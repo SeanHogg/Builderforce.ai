@@ -76,7 +76,7 @@ function findExecutablesOnPath(bins: string[]): string[] {
         matches.push(candidate);
         seen.add(candidate);
       } catch {
-        // keep scanning
+        // error-logging: executable probe; keep scanning candidates
       }
     }
   }
@@ -109,7 +109,7 @@ function ensureGcloudOnPath(): boolean {
       ensurePathIncludes(path.dirname(candidate), "append");
       return true;
     } catch {
-      // keep scanning
+      // error-logging: executable probe; keep scanning candidates
     }
   }
   return false;
@@ -137,7 +137,7 @@ export async function resolvePythonExecutablePath(): Promise<string | undefined>
       cachedPythonPath = resolved;
       return resolved;
     } catch {
-      // keep scanning
+      // error-logging: executable probe; keep scanning candidates
     }
   }
   cachedPythonPath = null;
@@ -348,7 +348,7 @@ export async function resolveProjectIdFromGogCredentials(): Promise<string | nul
         return projectId;
       }
     } catch {
-      // keep scanning
+      // error-logging: candidate lookup failure; keep scanning
     }
   }
   return null;

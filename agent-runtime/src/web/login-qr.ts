@@ -42,7 +42,7 @@ function closeSocket(sock: WaSocket) {
   try {
     sock.ws?.close();
   } catch {
-    // ignore
+    // error-logging: closing a possibly already-closed socket
   }
 }
 

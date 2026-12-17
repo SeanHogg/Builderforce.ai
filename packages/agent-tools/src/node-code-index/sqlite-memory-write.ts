@@ -37,6 +37,15 @@ function atomicFileChange(db: LocalSqliteDb, change: () => void): void {
   }
 }
 
+const SQL_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** SQLite cannot bind table names, so host-supplied names are validated before interpolation. */
+function assertSqlIdentifier(name: string | undefined): void {
+  if (name !== undefined && !SQL_IDENTIFIER.test(name)) {
+    throw new Error(`Invalid SQLite table name: ${name}`);
+  }
+}
+
 function clearFileChunks(db: LocalSqliteDb, file: Pick<SqliteMemoryFile, "path" | "source">, vectorTable?: string, ftsTable?: string): void {
   if (vectorTable) {
     try {
@@ -50,7 +59,7 @@ function clearFileChunks(db: LocalSqliteDb, file: Pick<SqliteMemoryFile, "path" 
         const remove = cachedStatement(db, `DELETE FROM ${vectorTable} WHERE id = ?`);
         for (const { id } of rows) remove.run(id);
       } catch {
-        // The optional extension or table may be unavailable in this host.
+        // error-logging: optional sqlite-vec extension/table unavailable in this host
       }
     }
   }
@@ -71,6 +80,8 @@ export function replaceSqliteMemoryFile(params: {
   ftsTable?: string;
 }): void {
   const { db, file, model, chunks, updatedAt, vectorTable, ftsTable } = params;
+  assertSqlIdentifier(vectorTable);
+  assertSqlIdentifier(ftsTable);
   atomicFileChange(db, () => {
     clearFileChunks(db, file, vectorTable, ftsTable);
 
@@ -110,7 +121,7 @@ export function replaceSqliteMemoryFile(params: {
         try {
           removeVector && removeVector.run(id);
         } catch {
-          // Keep the insert authoritative if the extension cannot delete an absent ID.
+          // error-logging: extension cannot delete an absent ID; the insert stays authoritative
         }
         insertVector.run(id, sqliteMemoryVectorBlob(embedding));
       }
@@ -137,6 +148,8 @@ export function deleteStaleIndexedPaths(params: {
   ftsAvailable: boolean;
 }): void {
   const { db, source, activePaths, vectorTable, ftsTable, ftsEnabled, ftsAvailable } = params;
+  assertSqlIdentifier(vectorTable);
+  assertSqlIdentifier(ftsTable);
   const rows = cachedStatement(db, "SELECT path FROM files WHERE source = ?").all(source) as Array<{ path: string }>;
   for (const { path } of rows) {
     if (activePaths.has(path)) continue;

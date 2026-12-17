@@ -9,6 +9,7 @@ import {
   archiveSessionTranscripts,
   cleanupArchivedSessionTranscripts,
 } from "../../gateway/session-utils.fs.js";
+import { logCaughtError, logRejection } from "../../logger.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import {
   deliveryContextFromSession,
@@ -304,7 +305,7 @@ export function resolveMaintenanceConfig(): ResolvedSessionMaintenanceConfig {
   try {
     maintenance = loadConfig().session?.maintenance;
   } catch {
-    // Config may not be available (e.g. in tests). Use defaults.
+    // error-logging: config may be unavailable (e.g. tests); defaults apply
   }
   return {
     mode: maintenance?.mode ?? DEFAULT_SESSION_MAINTENANCE_MODE,
@@ -475,12 +476,14 @@ export async function rotateSessionFile(
     if (backups.length > maxBackups) {
       const toDelete = backups.slice(maxBackups);
       for (const old of toDelete) {
-        await fs.promises.unlink(path.join(dir, old)).catch(() => undefined);
+        await fs.promises
+          .unlink(path.join(dir, old))
+          .catch(logRejection("config", "remove old session store backup"));
       }
       log.info("cleaned up old session store backups", { deleted: toDelete.length });
     }
-  } catch {
-    // Best-effort cleanup; don't fail the write.
+  } catch (err) {
+    logCaughtError("config", err, "debug", "clean up old session store backups");
   }
 
   return true;
@@ -609,7 +612,9 @@ async function saveSessionStoreUnlocked(
       }
       throw err;
     } finally {
-      await fs.promises.rm(tmp, { force: true }).catch(() => undefined);
+      await fs.promises
+        .rm(tmp, { force: true })
+        .catch(logRejection("config", "remove temp session store file"));
     }
     return;
   }
@@ -745,7 +750,7 @@ async function drainSessionStoreLockQueue(storePath: string): Promise<void> {
         hasFailure = true;
         failed = err;
       } finally {
-        await lock?.release().catch(() => undefined);
+        await lock?.release().catch(logRejection("config", "release session store lock"));
       }
       if (hasFailure) {
         task.reject(failed);

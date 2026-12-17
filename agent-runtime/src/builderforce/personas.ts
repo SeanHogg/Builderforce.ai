@@ -65,7 +65,9 @@ export class PersonaRegistry {
    * Register one or more built-in roles as personas.
    * These form the lowest-priority layer and are always available.
    */
-  registerBuiltins(roles: ReadonlyArray<AgentRole & { methodology?: import("./types.js").PersonaMethodology }>): void {
+  registerBuiltins(
+    roles: ReadonlyArray<AgentRole & { methodology?: import("./types.js").PersonaMethodology }>,
+  ): void {
     for (const role of roles) {
       const plugin: PersonaPlugin = { ...role, source: "builtin", active: false };
       this.builtins.push(plugin);
@@ -289,7 +291,7 @@ export async function loadPersonasFromDir(
       }
     }
   } catch {
-    // Directory does not exist or is inaccessible — not an error
+    // error-logging: plugin directory absent or inaccessible is a normal probe result
   }
   return plugins;
 }
@@ -308,7 +310,9 @@ export async function loadPersonasFromDir(
  * produce (outputFormat).  Returns an empty string when the role has no
  * persona or output-format metadata worth surfacing.
  */
-export function buildPersonaSystemBlock(role: AgentRole & { methodology?: { work?: string } }): string {
+export function buildPersonaSystemBlock(
+  role: AgentRole & { methodology?: { work?: string } },
+): string {
   const lines: string[] = [];
   const work = role.methodology?.work?.trim();
 

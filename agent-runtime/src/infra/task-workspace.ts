@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { logCaughtError } from "../logger.js";
 
 const pExecFile = promisify(execFile);
 
@@ -158,8 +159,9 @@ export async function releaseTaskWorkspaceOnTerminal(args: {
       await args.preserve();
       preserved = true;
     }
-  } catch {
-    /* the work could not be pushed; the directory is still reclaimed below */
+  } catch (err) {
+    // The directory is still reclaimed below, so unpushed work is lost: warn.
+    logCaughtError("infra", err, "warn", `preserve task workspace ${args.taskId}`);
   }
   const released = await removeTaskWorkspace(args.baseDir, args.taskId);
   return { released, preserved };
@@ -216,7 +218,7 @@ export async function sweepStaleTaskWorkspaces(
       }
       removed.push(dir);
     } catch {
-      /* best-effort — skip anything we can't stat/remove */
+      // error-logging: best-effort sweep; skip anything that cannot be stat'd or removed
     }
   }
   return { removed };

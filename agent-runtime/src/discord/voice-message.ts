@@ -18,6 +18,7 @@ import { promisify } from "node:util";
 import type { RequestClient } from "@buape/carbon";
 import type { RetryRunner } from "../infra/retry-policy.js";
 import { resolvePreferredBuilderForceAgentsTmpDir } from "../infra/tmp-builderforce-dir.js";
+import { logCaughtError } from "../logger.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -124,8 +125,8 @@ async function generateWaveformFromPcm(filePath: string): Promise<string> {
     // Clean up temp file
     try {
       await fs.unlink(tempPcm);
-    } catch {
-      // Ignore cleanup errors
+    } catch (err) {
+      logCaughtError("discord", err, "debug", "remove temp pcm file");
     }
   }
 }
@@ -177,7 +178,7 @@ export async function ensureOggOpus(filePath: string): Promise<{ path: string; c
         return { path: filePath, cleanup: false };
       }
     } catch {
-      // If probe fails, convert anyway
+      // error-logging: probe failure means convert anyway
     }
   }
 

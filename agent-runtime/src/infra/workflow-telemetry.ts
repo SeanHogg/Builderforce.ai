@@ -10,13 +10,13 @@
  *   grep '"kind":"task.fail"' .builderforce/telemetry/2026-03-21.jsonl | jq .
  */
 
-import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.js";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { projectDirPath } from "../builderforce/project-dir.js";
 import { logDebug } from "../logger.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
+import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.js";
 
 export type SpanKind =
   | "workflow.start"
@@ -210,7 +210,7 @@ export class WorkflowTelemetryService {
       try {
         this.relayHook(relayEvent, span);
       } catch {
-        // relay hook errors must never block telemetry writes
+        // error-logging: relay hook errors must never block telemetry writes
       }
     }
 
@@ -335,14 +335,18 @@ export class WorkflowTelemetryService {
     }
     // The server resolves a host from `Authorization: Bearer` + `X-AgentHost-Id` (or
     // `?agentHostId=`); a bare bearer key names no host and is refused with a 401.
-    fetchBuilderforce(`${normalizeBaseUrl(this.apiUrl)}/api/telemetry/spans`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-AgentHost-Id": this.agentNodeId,
+    fetchBuilderforce(
+      `${normalizeBaseUrl(this.apiUrl)}/api/telemetry/spans`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-AgentHost-Id": this.agentNodeId,
+        },
+        body: JSON.stringify(batch),
       },
-      body: JSON.stringify(batch),
-    }, this.apiKey).catch((err) => logDebug(`[telemetry] otel proxy forward failed: ${String(err)}`));
+      this.apiKey,
+    ).catch((err) => logDebug(`[telemetry] otel proxy forward failed: ${String(err)}`));
   }
 
   private spanToRelayEvent(kind: SpanKind): string | null {

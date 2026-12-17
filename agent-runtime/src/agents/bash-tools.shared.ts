@@ -2,8 +2,8 @@ import { existsSync, statSync } from "node:fs";
 import fs from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { truncateMiddle as truncateMiddleText } from "@builderforce/tool-output-policy";
 import { toPosixPath } from "@builderforce/code/walk";
+import { truncateMiddle as truncateMiddleText } from "@builderforce/tool-output-policy";
 import { assertSandboxPath } from "./sandbox-paths.js";
 
 const CHUNK_LIMIT = 8 * 1024;
@@ -121,7 +121,7 @@ export function resolveWorkdir(workdir: string, warnings: string[]) {
       return workdir;
     }
   } catch {
-    // ignore, fallback below
+    // error-logging: ignore, fallback below
   }
   warnings.push(`Warning: workdir "${workdir}" is unavailable; using "${fallback}".`);
   return fallback;

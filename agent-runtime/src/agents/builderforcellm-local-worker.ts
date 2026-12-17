@@ -22,6 +22,7 @@ parentPort.on("message", (message: WorkerRunMessage) => {
   }
 
   queue = queue
+    // error-logging: queue continuity; prior failure already reported to its caller
     .catch(() => undefined)
     .then(async () => {
       try {

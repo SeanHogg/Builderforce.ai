@@ -95,7 +95,7 @@ export async function readRecentGatewayLogErrors(
           errors.unshift(String(message).replace(/^- /, ""));
         }
       } catch {
-        // skip malformed JSON lines
+        // error-logging: malformed JSON line in per-line parse loop
       }
     }
     return errors.slice(0, maxEntries);

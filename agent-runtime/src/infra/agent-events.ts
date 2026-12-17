@@ -86,7 +86,7 @@ export function emitAgentEvent(event: Omit<AgentEventPayload, "seq" | "ts">) {
     try {
       listener(enriched);
     } catch {
-      /* ignore */
+      // error-logging: a failing listener must not stop dispatch to the others
     }
   }
 }

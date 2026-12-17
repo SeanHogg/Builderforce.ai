@@ -4,6 +4,7 @@ import { dispatchReplyWithBufferedBlockDispatcher } from "../auto-reply/reply/pr
 import { createReplyPrefixOptions } from "../channels/reply-prefix.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { danger, logVerbose } from "../globals.js";
+import { logRejection } from "../logger.js";
 import { normalizePluginHttpPath } from "../plugins/http-path.js";
 import { registerPluginHttpRoute } from "../plugins/http-registry.js";
 import type { RuntimeEnv } from "../runtime.js";
@@ -102,7 +103,7 @@ function startLineLoadingKeepalive(params: {
     void showLoadingAnimation(params.userId, {
       accountId: params.accountId,
       loadingSeconds,
-    }).catch(() => {});
+    }).catch(logRejection("line", "show loading animation"));
   };
 
   trigger();
@@ -209,7 +210,9 @@ export async function monitorLineProvider(
 
               // Show loading animation before each delivery (non-blocking)
               if (ctx.userId && !ctx.isGroup) {
-                void showLoadingAnimation(ctx.userId, { accountId: ctx.accountId }).catch(() => {});
+                void showLoadingAnimation(ctx.userId, { accountId: ctx.accountId }).catch(
+                  logRejection("line", "show loading animation"),
+                );
               }
 
               const { replyTokenUsed: nextReplyTokenUsed } = await deliverLineAutoReply({

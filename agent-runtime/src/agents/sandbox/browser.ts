@@ -6,6 +6,7 @@ import {
   DEFAULT_BUILDERFORCE_AGENTS_BROWSER_COLOR,
   DEFAULT_BUILDERFORCE_AGENTS_BROWSER_PROFILE_NAME,
 } from "../../browser/constants.js";
+import { logRejection } from "../../logger.js";
 import { defaultRuntime } from "../../runtime.js";
 import { BROWSER_BRIDGES } from "./browser-bridges.js";
 import { computeSandboxBrowserConfigHash } from "./config-hash.js";
@@ -41,7 +42,7 @@ async function waitForSandboxCdp(params: { cdpPort: number; timeoutMs: number })
         clearTimeout(t);
       }
     } catch {
-      // ignore
+      // error-logging: ignore
     }
     await new Promise((r) => setTimeout(r, 150));
   }
@@ -196,8 +197,14 @@ export async function ensureSandboxBrowser(params: {
     if (params.cfg.browser.enableNoVnc && !params.cfg.browser.headless) {
       args.push("-p", `127.0.0.1::${params.cfg.browser.noVncPort}`);
     }
-    args.push("-e", `BUILDERFORCE_AGENTS_BROWSER_HEADLESS=${params.cfg.browser.headless ? "1" : "0"}`);
-    args.push("-e", `BUILDERFORCE_AGENTS_BROWSER_ENABLE_NOVNC=${params.cfg.browser.enableNoVnc ? "1" : "0"}`);
+    args.push(
+      "-e",
+      `BUILDERFORCE_AGENTS_BROWSER_HEADLESS=${params.cfg.browser.headless ? "1" : "0"}`,
+    );
+    args.push(
+      "-e",
+      `BUILDERFORCE_AGENTS_BROWSER_ENABLE_NOVNC=${params.cfg.browser.enableNoVnc ? "1" : "0"}`,
+    );
     args.push("-e", `BUILDERFORCE_AGENTS_BROWSER_CDP_PORT=${params.cfg.browser.cdpPort}`);
     args.push("-e", `BUILDERFORCE_AGENTS_BROWSER_VNC_PORT=${params.cfg.browser.vncPort}`);
     args.push("-e", `BUILDERFORCE_AGENTS_BROWSER_NOVNC_PORT=${params.cfg.browser.noVncPort}`);
@@ -220,7 +227,10 @@ export async function ensureSandboxBrowser(params: {
 
   const existing = BROWSER_BRIDGES.get(params.scopeKey);
   const existingProfile = existing
-    ? resolveProfile(existing.bridge.state.resolved, DEFAULT_BUILDERFORCE_AGENTS_BROWSER_PROFILE_NAME)
+    ? resolveProfile(
+        existing.bridge.state.resolved,
+        DEFAULT_BUILDERFORCE_AGENTS_BROWSER_PROFILE_NAME,
+      )
     : null;
 
   let desiredAuthToken = params.bridgeAuth?.token?.trim() || undefined;
@@ -242,11 +252,15 @@ export async function ensureSandboxBrowser(params: {
     !existing ||
     (existing.authToken === desiredAuthToken && existing.authPassword === desiredAuthPassword);
   if (existing && !shouldReuse) {
-    await stopBrowserBridgeServer(existing.bridge.server).catch(() => undefined);
+    await stopBrowserBridgeServer(existing.bridge.server).catch(
+      logRejection("agents", "stop browser bridge"),
+    );
     BROWSER_BRIDGES.delete(params.scopeKey);
   }
   if (existing && shouldReuse && !authMatches) {
-    await stopBrowserBridgeServer(existing.bridge.server).catch(() => undefined);
+    await stopBrowserBridgeServer(existing.bridge.server).catch(
+      logRejection("agents", "stop browser bridge"),
+    );
     BROWSER_BRIDGES.delete(params.scopeKey);
   }
 

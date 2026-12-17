@@ -3,6 +3,7 @@ import path from "node:path";
 import { toPosixPath } from "@builderforce/code/walk";
 import chokidar, { type FSWatcher } from "chokidar";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
+import { logRejection } from "../../logger.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
 import { CONFIG_DIR, resolveUserPath } from "../../utils.js";
 import { normalizeBaseUrl } from "../../utils/normalize-base-url.js";
@@ -133,7 +134,10 @@ export function getSkillsSnapshotVersion(workspaceDir?: string): number {
   return Math.max(globalVersion, local);
 }
 
-export function ensureSkillsWatcher(params: { workspaceDir: string; config?: BuilderForceAgentsConfig }) {
+export function ensureSkillsWatcher(params: {
+  workspaceDir: string;
+  config?: BuilderForceAgentsConfig;
+}) {
   const workspaceDir = params.workspaceDir.trim();
   if (!workspaceDir) {
     return;
@@ -152,7 +156,7 @@ export function ensureSkillsWatcher(params: { workspaceDir: string; config?: Bui
       if (existing.timer) {
         clearTimeout(existing.timer);
       }
-      void existing.watcher.close().catch(() => {});
+      void existing.watcher.close().catch(logRejection("agents", "close skills watcher"));
     }
     return;
   }
@@ -167,7 +171,7 @@ export function ensureSkillsWatcher(params: { workspaceDir: string; config?: Bui
     if (existing.timer) {
       clearTimeout(existing.timer);
     }
-    void existing.watcher.close().catch(() => {});
+    void existing.watcher.close().catch(logRejection("agents", "close skills watcher"));
   }
 
   const watcher = chokidar.watch(watchTargets, {

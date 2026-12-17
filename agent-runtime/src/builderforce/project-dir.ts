@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
+import { logCaughtError } from "../logger.js";
 import { PERSONAS_SUBDIR } from "./personas.js";
 
 export const BUILDERFORCE_AGENTS_DIR = ".builderforce";
@@ -70,8 +71,8 @@ export async function readProjectFile(projectRoot: string, ...segments: string[]
     try {
       await fs.mkdir(path.dirname(current), { recursive: true });
       await fs.copyFile(legacy, current, fs.constants.COPYFILE_EXCL);
-    } catch {
-      // Copy-forward is an optimisation; the legacy read already succeeded.
+    } catch (err) {
+      logCaughtError("builderforce", err, "debug", "copy legacy project file forward");
     }
     return content;
   }

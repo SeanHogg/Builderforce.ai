@@ -6,6 +6,7 @@ import type { GatewayService } from "../../daemon/service.js";
 import { renderSystemdUnavailableHints } from "../../daemon/systemd-hints.js";
 import { isSystemdUserServiceAvailable } from "../../daemon/systemd.js";
 import { isWSL } from "../../infra/wsl.js";
+import { logCaughtError } from "../../logger.js";
 import { appendGatewayLifecycleAudit } from "../../logging.js";
 import { defaultRuntime } from "../../runtime.js";
 import {
@@ -51,6 +52,7 @@ async function detectServiceCrash(
     if (waitUntilHealthy) {
       const deadline = Date.now() + POST_START_HEALTH_TIMEOUT_MS;
       while (Date.now() < deadline) {
+        // error-logging: probe failure means unavailable
         if (await waitUntilHealthy().catch(() => false)) {
           return null;
         }
@@ -72,7 +74,7 @@ async function maybeAugmentSystemdHints(hints: string[]): Promise<string[]> {
   if (process.platform !== "linux") {
     return hints;
   }
-  const systemdAvailable = await isSystemdUserServiceAvailable().catch(() => false);
+  const systemdAvailable = await isSystemdUserServiceAvailable().catch(() => false); // error-logging: probe failure means unavailable
   if (systemdAvailable) {
     return hints;
   }
@@ -172,8 +174,9 @@ export async function runServiceUninstall(params: {
   if (loaded && params.stopBeforeUninstall) {
     try {
       await params.service.stop({ env: process.env, stdout });
-    } catch {
+    } catch (err) {
       // Best-effort stop; final loaded check gates success when enabled.
+      logCaughtError("cli", err, "debug", "service stop before uninstall");
     }
   }
   try {
@@ -378,8 +381,9 @@ export async function runServiceRestart(params: {
           }
         }
       }
-    } catch {
+    } catch (err) {
       // Non-fatal: token drift check is best-effort
+      logCaughtError("cli", err, "debug", "token drift check");
     }
   }
 

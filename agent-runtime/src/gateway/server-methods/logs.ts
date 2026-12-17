@@ -21,6 +21,7 @@ function isRollingLogFile(file: string): boolean {
 }
 
 async function resolveLogFile(file: string): Promise<string> {
+  // error-logging: missing log file is handled by the rolling-file lookup
   const stat = await fs.stat(file).catch(() => null);
   if (stat) {
     return file;
@@ -30,6 +31,7 @@ async function resolveLogFile(file: string): Promise<string> {
   }
 
   const dir = path.dirname(file);
+  // error-logging: unreadable log directory means no rolling candidates
   const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => null);
   if (!entries) {
     return file;
@@ -40,6 +42,7 @@ async function resolveLogFile(file: string): Promise<string> {
       .filter((entry) => entry.isFile() && ROLLING_LOG_RE.test(entry.name))
       .map(async (entry) => {
         const fullPath = path.join(dir, entry.name);
+        // error-logging: stat failure drops the candidate
         const fileStat = await fs.stat(fullPath).catch(() => null);
         return fileStat ? { path: fullPath, mtimeMs: fileStat.mtimeMs } : null;
       }),
@@ -56,6 +59,7 @@ async function readLogSlice(params: {
   limit: number;
   maxBytes: number;
 }) {
+  // error-logging: missing log file yields an empty result
   const stat = await fs.stat(params.file).catch(() => null);
   if (!stat) {
     return {

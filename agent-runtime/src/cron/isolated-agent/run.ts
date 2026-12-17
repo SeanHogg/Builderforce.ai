@@ -10,6 +10,8 @@ import { getCliSessionId, setCliSessionId } from "../../agents/cli-session.js";
 import { lookupContextTokens } from "../../agents/context.js";
 import { resolveCronStyleNow } from "../../agents/current-time.js";
 import { DEFAULT_CONTEXT_TOKENS, DEFAULT_MODEL, DEFAULT_PROVIDER } from "../../agents/defaults.js";
+import type { MessagingToolSend } from "../../agents/embedded-messaging.js";
+import { runEmbeddedAgent } from "../../agents/embedded-runner.js";
 import { loadModelCatalog } from "../../agents/model-catalog.js";
 import { runWithModelFallback } from "../../agents/model-fallback.js";
 import { modelKey } from "../../agents/model-selection.js";
@@ -21,8 +23,6 @@ import {
   resolveHooksGmailModel,
   resolveThinkingDefault,
 } from "../../agents/model-selection.js";
-import type { MessagingToolSend } from "../../agents/embedded-messaging.js";
-import { runEmbeddedAgent } from "../../agents/embedded-runner.js";
 import { runSubagentAnnounceFlow } from "../../agents/subagent-announce.js";
 import { countActiveDescendantRuns } from "../../agents/subagent-registry.js";
 import { resolveAgentTimeoutMs } from "../../agents/timeout.js";
@@ -46,7 +46,7 @@ import { registerAgentRunContext } from "../../infra/agent-events.js";
 import { deliverOutboundPayloads } from "../../infra/outbound/deliver.js";
 import { resolveAgentOutboundIdentity } from "../../infra/outbound/identity.js";
 import { resolveOutboundSessionRoute } from "../../infra/outbound/outbound-session.js";
-import { logWarn } from "../../logger.js";
+import { logCaughtError, logWarn } from "../../logger.js";
 import { buildAgentMainSessionKey, normalizeAgentId } from "../../routing/session-key.js";
 import {
   buildSafeExternalPrompt,
@@ -130,8 +130,8 @@ async function resolveCronAnnounceSessionKey(params: {
     if (resolved) {
       return resolved;
     }
-  } catch {
-    // Fall back to main session routing if announce session resolution fails.
+  } catch (err) {
+    logCaughtError("cron", err, "debug", "resolve announce session, using fallback routing");
   }
   return params.fallbackSessionKey;
 }
@@ -295,7 +295,9 @@ export async function runCronIsolatedAgentTurn(params: {
   const withRunSession = (
     result: Omit<RunCronAgentTurnResult, "sessionId" | "sessionKey">,
   ): RunCronAgentTurnResult => ({
-    ...(failedRunNotice !== undefined && result.status === "ok" ? { ...result, status: "error" as const, error: failedRunNotice } : result),
+    ...(failedRunNotice !== undefined && result.status === "ok"
+      ? { ...result, status: "error" as const, error: failedRunNotice }
+      : result),
     sessionId: runSessionId,
     sessionKey: runSessionKey,
   });

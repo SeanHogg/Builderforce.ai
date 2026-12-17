@@ -64,7 +64,7 @@ export async function listSessionHandoffs(projectRoot: string): Promise<SessionH
       handoffs.push(parseYaml(content) as SessionHandoff);
     }
   } catch {
-    // Directory doesn't exist or is empty
+    // error-logging: sessions directory absent or empty is a normal probe result
   }
 
   return handoffs;

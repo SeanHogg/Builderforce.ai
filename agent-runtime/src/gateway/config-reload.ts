@@ -1,6 +1,11 @@
 import chokidar from "chokidar";
 import { type ChannelId, listChannelPlugins } from "../channels/plugins/index.js";
-import type { BuilderForceAgentsConfig, ConfigFileSnapshot, GatewayReloadMode } from "../config/config.js";
+import type {
+  BuilderForceAgentsConfig,
+  ConfigFileSnapshot,
+  GatewayReloadMode,
+} from "../config/config.js";
+import { logRejection } from "../logger.js";
 import { getActivePluginRegistry } from "../plugins/runtime.js";
 import { isPlainObject } from "../utils.js";
 
@@ -366,7 +371,7 @@ export function startGatewayConfigReloader(opts: {
     }
     watcherClosed = true;
     opts.log.warn(`config watcher error: ${String(err)}`);
-    void watcher.close().catch(() => {});
+    void watcher.close().catch(logRejection("gateway", "close config watcher after error"));
   });
 
   return {
@@ -377,7 +382,7 @@ export function startGatewayConfigReloader(opts: {
       }
       debounceTimer = null;
       watcherClosed = true;
-      await watcher.close().catch(() => {});
+      await watcher.close().catch(logRejection("gateway", "close config watcher"));
     },
     trigger: async () => {
       await runReload();

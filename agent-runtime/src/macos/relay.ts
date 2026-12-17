@@ -39,6 +39,7 @@ async function main() {
       await runRelaySmokeTest(smokeTest);
       process.exit(0);
     } catch (err) {
+      // error-logging: terminal output for smoke test failure
       console.error(`Relay smoke test failed (${smokeTest}):`, err);
       process.exit(1);
     }
@@ -71,6 +72,7 @@ async function main() {
 }
 
 void main().catch((err) => {
+  // error-logging: fatal relay exit handler
   console.error(
     "[builderforce] Relay failed:",
     err instanceof Error ? (err.stack ?? err.message) : err,

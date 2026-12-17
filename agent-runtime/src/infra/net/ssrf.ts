@@ -1,6 +1,7 @@
 import { lookup as dnsLookupCb, type LookupAddress } from "node:dns";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { Agent, type Dispatcher } from "undici";
+import { logCaughtError } from "../../logger.js";
 import { normalizeHostname } from "./hostname.js";
 
 type LookupCallback = (
@@ -461,8 +462,7 @@ export async function closeDispatcher(dispatcher?: Dispatcher | null): Promise<v
     if (typeof candidate.destroy === "function") {
       candidate.destroy();
     }
-  } catch {
-    // ignore dispatcher cleanup errors
+  } catch (err) {
+    logCaughtError("infra", err, "debug", "dispatcher cleanup");
   }
 }
-

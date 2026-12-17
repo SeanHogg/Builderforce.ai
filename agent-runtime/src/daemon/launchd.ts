@@ -1,6 +1,7 @@
-import { toPosixPath } from "@builderforce/code/walk";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { toPosixPath } from "@builderforce/code/walk";
+import { logCaughtError } from "../logger.js";
 import {
   GATEWAY_LAUNCH_AGENT_LABEL,
   resolveGatewayServiceDescription,
@@ -242,7 +243,7 @@ export async function findLegacyLaunchAgents(
       await fs.access(plistPath);
       exists = true;
     } catch {
-      // ignore
+      // error-logging: ENOENT probe for plist existence
     }
     if (loaded || exists) {
       results.push({ label, plistPath, loaded, exists });
@@ -268,8 +269,8 @@ export async function uninstallLegacyLaunchAgents({
   const trashDir = path.join(home, ".Trash");
   try {
     await fs.mkdir(trashDir, { recursive: true });
-  } catch {
-    // ignore
+  } catch (err) {
+    logCaughtError("daemon", err, "debug", "create ~/.Trash");
   }
 
   for (const agent of agents) {
@@ -371,14 +372,16 @@ export async function installLaunchAgent({
 
   const domain = resolveGuiDomain();
   const label = resolveLaunchAgentLabel({ env });
-  for (const legacyLabel of resolveLegacyGatewayLaunchAgentLabels(env.BUILDERFORCE_AGENTS_PROFILE)) {
+  for (const legacyLabel of resolveLegacyGatewayLaunchAgentLabels(
+    env.BUILDERFORCE_AGENTS_PROFILE,
+  )) {
     const legacyPlistPath = resolveLaunchAgentPlistPathForLabel(env, legacyLabel);
     await execLaunchctl(["bootout", domain, legacyPlistPath]);
     await execLaunchctl(["unload", legacyPlistPath]);
     try {
       await fs.unlink(legacyPlistPath);
     } catch {
-      // ignore
+      // error-logging: legacy plist may already be gone
     }
   }
 

@@ -152,3 +152,5 @@ apps/android/local.properties
 
 # Per-scan analyzer artifacts (analyze_codebase writes them; never source)
 **/.builderforce/code-analysis/
+
+.universalcode/

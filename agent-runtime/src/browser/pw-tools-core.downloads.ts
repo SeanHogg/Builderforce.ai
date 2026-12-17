@@ -162,7 +162,7 @@ export async function armFileUploadViaPlaywright(opts: {
         try {
           await page.keyboard.press("Escape");
         } catch {
-          // Best-effort.
+          // error-logging: best-effort Escape keypress
         }
         return;
       }
@@ -179,11 +179,11 @@ export async function armFileUploadViaPlaywright(opts: {
           });
         }
       } catch {
-        // Best-effort for sites that don't react to setFiles alone.
+        // error-logging: best-effort for sites that do not react to setFiles alone
       }
     })
     .catch(() => {
-      // Ignore timeouts; the chooser may never appear.
+      // error-logging: timeouts are expected; the chooser may never appear
     });
 }
 
@@ -214,7 +214,7 @@ export async function armDialogViaPlaywright(opts: {
       }
     })
     .catch(() => {
-      // Ignore timeouts; the dialog may never appear.
+      // error-logging: timeouts are expected; the dialog may never appear
     });
 }
 

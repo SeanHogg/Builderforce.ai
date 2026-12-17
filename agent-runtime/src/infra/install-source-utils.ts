@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { logRejection } from "../logger.js";
 import { runCommandWithTimeout } from "../process/exec.js";
 import { resolveUserPath } from "../utils.js";
 import { fileExists, resolveArchiveKind } from "./archive.js";
@@ -13,7 +14,9 @@ export async function withTempDir<T>(
   try {
     return await fn(tmpDir);
   } finally {
-    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+    await fs
+      .rm(tmpDir, { recursive: true, force: true })
+      .catch(logRejection("infra", "remove temp dir"));
   }
 }
 

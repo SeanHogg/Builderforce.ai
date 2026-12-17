@@ -70,7 +70,7 @@ export function wrapFetchWithAbortSignal(fetchImpl: typeof fetch): typeof fetch 
       try {
         signal.removeEventListener("abort", onAbort);
       } catch {
-        // Foreign/custom AbortSignal implementations may throw here.
+        // error-logging: Foreign/custom AbortSignal implementations may throw here.
         // Never let cleanup mask the original fetch result/error.
       }
     };

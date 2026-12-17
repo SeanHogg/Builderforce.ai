@@ -296,6 +296,7 @@ export async function installCompletion(shell: string, yes: boolean, binName = "
 
   const isShellSupported = isCompletionShell(shell);
   if (!isShellSupported) {
+    // error-logging: user-facing CLI terminal output
     console.error(`Automated installation not supported for ${shell} yet.`);
     return;
   }
@@ -304,6 +305,7 @@ export async function installCompletion(shell: string, yes: boolean, binName = "
   const cachePath = resolveCompletionCachePath(shell, binName);
   const cacheExists = await pathExists(cachePath);
   if (!cacheExists) {
+    // error-logging: user-facing CLI terminal output
     console.error(
       `Completion cache not found at ${cachePath}. Run \`${binName} completion --write-state\` first.`,
     );
@@ -326,6 +328,7 @@ export async function installCompletion(shell: string, yes: boolean, binName = "
     profilePath = path.join(home, ".config", "fish", "config.fish");
     sourceLine = formatCompletionSourceLine("fish", binName, cachePath);
   } else {
+    // error-logging: user-facing CLI terminal output
     console.error(`Automated installation not supported for ${shell} yet.`);
     return;
   }
@@ -361,6 +364,7 @@ export async function installCompletion(shell: string, yes: boolean, binName = "
       console.log(`Completion installed. Restart your shell or run: source ${profilePath}`);
     }
   } catch (err) {
+    // error-logging: user-facing CLI terminal output
     console.error(`Failed to install completion: ${err as string}`);
   }
 }

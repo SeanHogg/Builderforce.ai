@@ -45,7 +45,9 @@ export async function installChromeExtension(opts?: {
 }): Promise<{ path: string }> {
   const src = opts?.sourceDir ?? resolveBundledExtensionRootDir();
   if (!hasManifest(src)) {
-    throw new Error("Bundled Chrome extension is missing. Reinstall BuilderForceAgents and try again.");
+    throw new Error(
+      "Bundled Chrome extension is missing. Reinstall BuilderForceAgents and try again.",
+    );
   }
 
   const stateDir = opts?.stateDir ?? resolveStateDir();
@@ -93,7 +95,7 @@ export function registerBrowserExtensionCommands(
       }
       const displayPath = shortenHomePath(installed.path);
       defaultRuntime.log(displayPath);
-      const copied = await copyToClipboard(installed.path).catch(() => false);
+      const copied = await copyToClipboard(installed.path).catch(() => false); // error-logging: probe failure means unavailable
       defaultRuntime.error(
         info(
           [
@@ -132,7 +134,7 @@ export function registerBrowserExtensionCommands(
       }
       const displayPath = shortenHomePath(dir);
       defaultRuntime.log(displayPath);
-      const copied = await copyToClipboard(dir).catch(() => false);
+      const copied = await copyToClipboard(dir).catch(() => false); // error-logging: probe failure means unavailable
       if (copied) {
         defaultRuntime.error(info("Copied to clipboard."));
       }

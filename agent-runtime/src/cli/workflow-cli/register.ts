@@ -1,8 +1,8 @@
 import type { Command } from "commander";
 import { loadProjectContext } from "../../builderforce/project-context-store.js";
 import { danger } from "../../globals.js";
-import { readSharedEnvVar } from "../../infra/env-file.js";
 import { builderforceApiBase } from "../../infra/builderforce-http.js";
+import { readSharedEnvVar } from "../../infra/env-file.js";
 import { triggerWorkflow } from "../../infra/workflow-trigger.js";
 import { defaultRuntime } from "../../runtime.js";
 import { formatDocsLink } from "../../terminal/links.js";
@@ -28,7 +28,7 @@ async function resolveConnection(): Promise<
 
   let agentNodeId = readSharedEnvVar("BUILDERFORCE_AGENT_NODE_ID")?.trim();
   if (!agentNodeId) {
-    const ctx = await loadProjectContext(process.cwd()).catch(() => null);
+    const ctx = await loadProjectContext(process.cwd()).catch(() => null); // error-logging: failure treated as absent/unavailable
     agentNodeId = ctx?.builderforce?.instanceId?.trim();
   }
   if (!agentNodeId) {

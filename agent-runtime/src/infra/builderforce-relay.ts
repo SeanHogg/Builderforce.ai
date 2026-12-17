@@ -9,12 +9,12 @@
  * Also sends periodic HTTP heartbeats to keep lastSeenAt fresh in the DB.
  */
 
-import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.js";
 import { createHash } from "node:crypto";
-import { toPosixPath } from "@builderforce/code/walk";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { evaluateRunWork, recordWorkSnapshot, type RunOutcomeRow } from "@builderforce/agent-run";
+import { asksForChange } from "@builderforce/agent-stall";
 import {
   type AgentEngine,
   type PolicyGate,
@@ -23,25 +23,27 @@ import {
   CURRENT_ENGINE_ID,
   resolveEngineById,
 } from "@builderforce/agent-tools";
+import { toPosixPath } from "@builderforce/code/walk";
 import { WebSocket } from "ws";
 import { AcpRelayChannels } from "../acp/relay-channels.js";
 import { ACP_RELAY_FRAME } from "../acp/relay-stream.js";
 import { buildAssignedCapabilityAppend } from "../agents/assigned-capabilities.js";
 import { resolveRelayTaskModel } from "../agents/model-routing.js";
-import { type OnPremRunSinks } from "../run/onPremAdapter.js";
-import { evaluateRunWork, recordWorkSnapshot, type RunOutcomeRow } from "@builderforce/agent-run";
-import { asksForChange } from "@builderforce/agent-stall";
 import { loadProjectContext, updateProjectContextFields } from "../builderforce/project-context.js";
 import { projectDirPath } from "../builderforce/project-dir.js";
 import type { IRelayService } from "../builderforce/relay-service.js";
 import { GatewayClient, type GatewayClientOptions } from "../gateway/client.js";
 import type { EventFrame } from "../gateway/protocol/index.js";
-import { logDebug, logWarn } from "../logger.js";
+import { logDebug, logWarn, logRejection } from "../logger.js";
+import { type OnPremRunSinks } from "../run/onPremAdapter.js";
+import { OnPremAgentEngine } from "../run/onPremEngine.js";
+import { configuredModelWindow } from "../run/onPremModelWindow.js";
+import type { OutcomeScope } from "../run/outcomeReporter.js";
+import { relayRunSinks } from "../run/relayRunSinks.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import type { RelayTaskEngine, EngineDispatch } from "./agent-engine.js";
 import { onAgentEvent } from "./agent-events.js";
 import { resolveApproval } from "./approval-gate.js";
-import { performHostEgress } from "./host-egress.js";
 import {
   makeCodingAgent,
   makeCodingFs,
@@ -54,13 +56,22 @@ import {
   mergeBuilderforceContext,
   type AssignmentContextResponse,
 } from "./builderforce-context.js";
+import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.js";
 import {
   RelayHeartbeat,
   RelayLogPoller,
   RelayPresencePoller,
 } from "./builderforce-relay-helpers.js";
+import {
+  createRemoteChunkQueue,
+  createToolAuditPersister,
+  type RemoteChunk,
+  type ToolAuditEvent,
+  type ToolAuditPersister,
+} from "./builderforce-relay-outboxes.js";
 import { resolveCodingSession } from "./coding-session-broker.js";
-import { createSteeringChannel, type SteeringChannel } from "./relay-steering.js";
+import { performHostEgress } from "./host-egress.js";
+import { getKnowledgeLoop } from "./memory-bridge.js";
 import {
   buildLateSteerReport,
   createLateSteerRegistry,
@@ -68,6 +79,7 @@ import {
   type LateSteer,
   type LateSteerReason,
 } from "./relay-late-steers.js";
+import { createSteeringChannel, type SteeringChannel } from "./relay-steering.js";
 import {
   parseRemoteCallbackFrame,
   pushRemoteResultChunk,
@@ -78,19 +90,7 @@ import {
   dispatchResultToRemoteAgentNode,
   type RemoteDispatchOptions,
 } from "./remote-subagent.js";
-import {
-  createRemoteChunkQueue,
-  createToolAuditPersister,
-  type RemoteChunk,
-  type ToolAuditEvent,
-  type ToolAuditPersister,
-} from "./builderforce-relay-outboxes.js";
-import { getKnowledgeLoop } from "./memory-bridge.js";
 import { createGitRepoSync } from "./repo-sync.js";
-import { OnPremAgentEngine } from "../run/onPremEngine.js";
-import { configuredModelWindow } from "../run/onPremModelWindow.js";
-import type { OutcomeScope } from "../run/outcomeReporter.js";
-import { relayRunSinks } from "../run/relayRunSinks.js";
 import {
   taskWorkspaceDir,
   buildTaskCloneUrl,
@@ -208,7 +208,12 @@ export class BuilderforceRelayService implements IRelayService {
   private readonly remoteChunks = createRemoteChunkQueue(
     (chunk: RemoteChunk) =>
       this.remoteDispatchOpts
-        ? dispatchChunkToRemoteAgentNode(this.remoteDispatchOpts, chunk.callbackAgentNodeId, chunk.correlationId, chunk.piece)
+        ? dispatchChunkToRemoteAgentNode(
+            this.remoteDispatchOpts,
+            chunk.callbackAgentNodeId,
+            chunk.correlationId,
+            chunk.piece,
+          )
         : Promise.resolve(),
     (err) => logDebug(`[builderforce-relay] remote chunk dispatch failed: ${String(err)}`),
   );
@@ -231,7 +236,10 @@ export class BuilderforceRelayService implements IRelayService {
    * NEXT runner (a future V4) is a wiring change, not a branch.
    */
   private resolveEngine(engineId?: string): RelayTaskEngine {
-    const current: RelayTaskEngine = { id: CURRENT_ENGINE_ID, run: (d, p) => this.runV2Engine(d, p) };
+    const current: RelayTaskEngine = {
+      id: CURRENT_ENGINE_ID,
+      run: (d, p) => this.runV2Engine(d, p),
+    };
     const registry: Record<string, RelayTaskEngine> = { [current.id]: current };
     return resolveEngineById(registry, engineId);
   }
@@ -296,7 +304,12 @@ export class BuilderforceRelayService implements IRelayService {
       // The run's own workspace keys its sidecar, so concurrent tickets on this host
       // never share (or overwrite) one assignment list.
       const workspaceDir = this.runWorkspaceDir(taskId);
-      await this.gatewayClient?.request("artifacts.sync", { artifacts, executionId, taskId, workspaceDir });
+      await this.gatewayClient?.request("artifacts.sync", {
+        artifacts,
+        executionId,
+        taskId,
+        workspaceDir,
+      });
     } catch (err) {
       logWarn(`[builderforce] artifacts.sync failed: ${String(err)}`);
     }
@@ -334,7 +347,7 @@ export class BuilderforceRelayService implements IRelayService {
   ): Promise<string> {
     const cwd = this.runWorkspaceDir(taskId);
     await fs.mkdir(cwd, { recursive: true }).catch(() => {
-      /* fall back to baseDir */
+      // error-logging: falls back to baseDir when the run dir cannot be created
     });
     if (repo?.repoId && taskId != null) {
       // Modular repo preparation through the shared strategy: clone once, then on
@@ -388,15 +401,20 @@ export class BuilderforceRelayService implements IRelayService {
       const base = normalizeBaseUrl(this.opts.baseUrl);
       await git.push(dir, buildTaskCloneUrl(base, this.opts.agentNodeId, repo.repoId), branch);
       // Open/keep a PR so the pending changes are reviewable (idempotent server-side).
-      const response = await fetchBuilderforce(`${base}/api/agent-hosts/${this.opts.agentNodeId}/tasks/${taskId}/pull-request`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await fetchBuilderforce(
+        `${base}/api/agent-hosts/${this.opts.agentNodeId}/tasks/${taskId}/pull-request`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ branch, base: repo.defaultBranch ?? undefined, title }),
+          signal: AbortSignal.timeout(30_000),
         },
-        body: JSON.stringify({ branch, base: repo.defaultBranch ?? undefined, title }),
-        signal: AbortSignal.timeout(30_000),
-      }, this.opts.apiKey);
-      if (!response.ok) logWarn(`[builderforce] task ${taskId}: pull request request failed (${response.status})`);
+        this.opts.apiKey,
+      );
+      if (!response.ok)
+        logWarn(`[builderforce] task ${taskId}: pull request request failed (${response.status})`);
       logWarn(`[builderforce] task ${taskId}: pushed pending changes to ${branch}`);
       return response.ok;
     } catch (err) {
@@ -429,13 +447,17 @@ export class BuilderforceRelayService implements IRelayService {
   private async outcomeScope(taskId?: number): Promise<OutcomeScope> {
     let projectId: number | undefined;
     try {
-      const raw = (await loadProjectContext(this.opts.workspaceDir ?? process.cwd()))?.builderforce?.projectId;
+      const raw = (await loadProjectContext(this.opts.workspaceDir ?? process.cwd()))?.builderforce
+        ?.projectId;
       const parsed = raw ? Number(raw) : NaN;
       if (Number.isInteger(parsed) && parsed > 0) projectId = parsed;
     } catch (err) {
       logDebug(`[relay] no project context for the outcome row: ${String(err)}`);
     }
-    return { ...(projectId !== undefined ? { projectId } : {}), ...(taskId !== undefined ? { taskId } : {}) };
+    return {
+      ...(projectId !== undefined ? { projectId } : {}),
+      ...(taskId !== undefined ? { taskId } : {}),
+    };
   }
 
   /**
@@ -454,18 +476,33 @@ export class BuilderforceRelayService implements IRelayService {
       emitAudit: (event) => this.toolAudit.emit(event),
       persistAudit: (event) => this.persistToolAudit(event),
     });
-    const ticket = payload.taskId != null && asksForChange([payload.title, payload.description].filter(Boolean).join("\n"))
-      ? { id: String(payload.taskId), criteria: [payload.title ?? `Task ${payload.taskId}`] } : undefined;
+    const ticket =
+      payload.taskId != null &&
+      asksForChange([payload.title, payload.description].filter(Boolean).join("\n"))
+        ? { id: String(payload.taskId), criteria: [payload.title ?? `Task ${payload.taskId}`] }
+        : undefined;
     let pendingOutcome: RunOutcomeRow | undefined;
-    const sinks: OnPremRunSinks = ticket ? { ...relaySinks, onOutcome(row) { pendingOutcome = row; } } : relaySinks;
+    const sinks: OnPremRunSinks = ticket
+      ? {
+          ...relaySinks,
+          onOutcome(row) {
+            pendingOutcome = row;
+          },
+        }
+      : relaySinks;
     const publishOutcome = async (reviewRequested = false): Promise<void> => {
       if (!pendingOutcome || !ticket) return;
       const row = pendingOutcome;
       pendingOutcome = undefined;
       const ledger = {};
-      recordWorkSnapshot(ledger, "relay-ticket", [ticket], reviewRequested
-        ? [{ id: ticket.id, status: "in_review", detail: "Relay confirmed the pull request" }]
-        : []);
+      recordWorkSnapshot(
+        ledger,
+        "relay-ticket",
+        [ticket],
+        reviewRequested
+          ? [{ id: ticket.id, status: "in_review", detail: "Relay confirmed the pull request" }]
+          : [],
+      );
       try {
         relaySinks.onOutcome?.({ ...row, work: evaluateRunWork(ledger) });
         await this.toolAudit.flush();
@@ -580,12 +617,18 @@ export class BuilderforceRelayService implements IRelayService {
       // A stop command steered in ends the run without a cancel frame, so the portal does not
       // know: it is reported cancelled here. A run that neither finished nor was stopped (it
       // parked on a person, or ran out of steps) did not complete, whatever `ok` says.
-      const state = result.cancelled ? "cancelled" : result.finished && result.ok ? "completed" : "failed";
+      const state = result.cancelled
+        ? "cancelled"
+        : result.finished && result.ok
+          ? "completed"
+          : "failed";
       if (payload.executionId != null) {
         await this.reportExecutionState(
           payload.executionId,
           state,
-          state === "completed" ? { result: result.text } : { errorMessage: result.text || "The run ended before it finished." },
+          state === "completed"
+            ? { result: result.text }
+            : { errorMessage: result.text || "The run ended before it finished." },
         );
       }
       if (state === "cancelled") terminal = "cancelled";
@@ -671,7 +714,9 @@ export class BuilderforceRelayService implements IRelayService {
       ...(preserve ? { preserve } : {}),
     });
     if (!result.released) {
-      logWarn(`[builderforce] task ${payload.taskId}: workspace release (${state}) did not complete`);
+      logWarn(
+        `[builderforce] task ${payload.taskId}: workspace release (${state}) did not complete`,
+      );
     }
   }
 
@@ -738,16 +783,23 @@ export class BuilderforceRelayService implements IRelayService {
     const url = `${base}/api/agent-hosts/${this.opts.agentNodeId}/late-steers`;
     let handled = false;
     try {
-      const res = await fetchBuilderforce(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const res = await fetchBuilderforce(
+        url,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(buildLateSteerReport(executionId, reason, steers)),
+          signal: AbortSignal.timeout(15_000),
         },
-        body: JSON.stringify(buildLateSteerReport(executionId, reason, steers)),
-        signal: AbortSignal.timeout(15_000),
-      }, this.opts.apiKey);
+        this.opts.apiKey,
+      );
       if (res.ok) {
-        const body = (await res.json().catch(() => null)) as { outcome?: { kind?: unknown } } | null;
+        // error-logging: best-effort / absent-on-failure; caller handles the fallback value
+        const body = (await res.json().catch(() => null)) as {
+          outcome?: { kind?: unknown };
+        } | null;
         handled = typeof body?.outcome?.kind === "string" && body.outcome.kind !== "none";
       }
     } catch (err) {
@@ -774,14 +826,18 @@ export class BuilderforceRelayService implements IRelayService {
     const base = normalizeBaseUrl(this.opts.baseUrl);
     const url = `${base}/api/agent-hosts/${this.opts.agentNodeId}/executions/${executionId}/state`;
     try {
-      await fetchBuilderforce(url, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
+      await fetchBuilderforce(
+        url,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status, ...extra }),
+          signal: AbortSignal.timeout(10_000),
         },
-        body: JSON.stringify({ status, ...extra }),
-        signal: AbortSignal.timeout(10_000),
-      }, this.opts.apiKey);
+        this.opts.apiKey,
+      );
       logDebug(`[builderforce-relay] execution ${executionId} → ${status}`);
     } catch (err) {
       logDebug(`[builderforce-relay] execution state report failed: ${String(err)}`);
@@ -845,9 +901,13 @@ export class BuilderforceRelayService implements IRelayService {
     const url = `${base}/api/agent-hosts/${encodeURIComponent(remoteAgentNodeId)}/context-bundle`;
     let bundle: { files: Array<{ path: string; content: string; sha256: string }> };
     try {
-      const res = await fetchBuilderforce(url, {
-        signal: AbortSignal.timeout(15_000),
-      }, this.opts.apiKey);
+      const res = await fetchBuilderforce(
+        url,
+        {
+          signal: AbortSignal.timeout(15_000),
+        },
+        this.opts.apiKey,
+      );
       if (!res.ok) {
         logDebug(
           `[builderforce-relay] context-bundle for agentNode ${remoteAgentNodeId} failed: ${res.status}`,
@@ -886,7 +946,7 @@ export class BuilderforceRelayService implements IRelayService {
         const digest = createHash("sha256").update(existing, "utf-8").digest("hex");
         existingSha = digest;
       } catch {
-        // File doesn't exist yet
+        // error-logging: file does not exist yet; existingSha stays undefined
       }
 
       if (existingSha === file.sha256) {
@@ -920,9 +980,7 @@ export class BuilderforceRelayService implements IRelayService {
           logWarn(`[builderforce] swept ${removed.length} stale ticket workspace(s)`);
         }
       })
-      .catch(() => {
-        /* best-effort */
-      });
+      .catch(logRejection("infra", "sweep stale task workspaces"));
     this.connectUpstream();
     this.connectLocalGateway();
     this.startRemoteResultTracking();
@@ -1051,7 +1109,7 @@ export class BuilderforceRelayService implements IRelayService {
         const msg = JSON.parse(rawText) as Record<string, unknown>;
         this.handleRelayMessage(msg);
       } catch {
-        /* ignore malformed frames */
+        // error-logging: malformed relay frame from the socket; drop it and keep the connection
       }
     });
 
@@ -1106,11 +1164,15 @@ export class BuilderforceRelayService implements IRelayService {
       }
 
       case "chat.abort":
-        this.gatewayClient?.request("chat.abort", {}).catch(() => {});
+        this.gatewayClient
+          ?.request("chat.abort", {})
+          .catch(logRejection("infra", "gateway chat.abort"));
         break;
 
       case "session.new":
-        this.gatewayClient?.request("chat.new", {}).catch(() => {});
+        this.gatewayClient
+          ?.request("chat.new", {})
+          .catch(logRejection("infra", "gateway chat.new"));
         break;
 
       case "logs.subscribe":
@@ -1178,19 +1240,26 @@ export class BuilderforceRelayService implements IRelayService {
         if (!requestId) {
           break;
         }
-        void performHostEgress({
-          requestId,
-          method: typeof msg.method === "string" ? msg.method : "POST",
-          url: typeof msg.url === "string" ? msg.url : undefined,
-          headers:
-            msg.headers && typeof msg.headers === "object" && !Array.isArray(msg.headers)
-              ? (msg.headers as Record<string, string>)
-              : {},
-          body: typeof msg.body === "string" ? msg.body : null,
-        }, {
-          ...(this.opts.ollamaLocalOrigin ? { allowedLocalOrigin: this.opts.ollamaLocalOrigin } : {}),
-          ...(this.opts.freetokenLocalOrigin ? { allowedFreetokenOrigin: this.opts.freetokenLocalOrigin } : {}),
-        }).then((frame) => {
+        void performHostEgress(
+          {
+            requestId,
+            method: typeof msg.method === "string" ? msg.method : "POST",
+            url: typeof msg.url === "string" ? msg.url : undefined,
+            headers:
+              msg.headers && typeof msg.headers === "object" && !Array.isArray(msg.headers)
+                ? (msg.headers as Record<string, string>)
+                : {},
+            body: typeof msg.body === "string" ? msg.body : null,
+          },
+          {
+            ...(this.opts.ollamaLocalOrigin
+              ? { allowedLocalOrigin: this.opts.ollamaLocalOrigin }
+              : {}),
+            ...(this.opts.freetokenLocalOrigin
+              ? { allowedFreetokenOrigin: this.opts.freetokenLocalOrigin }
+              : {}),
+          },
+        ).then((frame) => {
           this.sendToRelay(frame);
         });
         break;
@@ -1315,7 +1384,7 @@ export class BuilderforceRelayService implements IRelayService {
           // a self-hosted run enforces the SAME compiled policy (parsed identically).
           if (p) policyGates = coercePolicyGates(p.policyGates);
         } catch {
-          /* payload not JSON — use the engine default model + no gates */
+          // error-logging: payload not JSON; use the engine default model and no gates
         }
 
         // Repo coords (for cloning into the ticket workspace) + executing agent
@@ -1402,14 +1471,16 @@ export class BuilderforceRelayService implements IRelayService {
             try {
               ctrl.abort();
             } catch {
-              /* ignore */
+              // error-logging: controller already aborted; abort is idempotent
             }
           }
         }
         // V1 (pi) runs out of the live `main` session — abort the current turn.
         // The API already set the row to CANCELLED (terminal) before relaying
         // this frame, so we don't report state back — just stop the work.
-        this.gatewayClient?.request("chat.abort", {}).catch(() => {});
+        this.gatewayClient
+          ?.request("chat.abort", {})
+          .catch(logRejection("infra", "gateway chat.abort"));
         break;
       }
 
@@ -1668,10 +1739,14 @@ export class BuilderforceRelayService implements IRelayService {
       return;
     }
     try {
-      const response = await fetchBuilderforce(this.assignmentContextUrl, {
-        method: "GET",
-        signal: AbortSignal.timeout(10_000),
-      }, this.opts.apiKey);
+      const response = await fetchBuilderforce(
+        this.assignmentContextUrl,
+        {
+          method: "GET",
+          signal: AbortSignal.timeout(10_000),
+        },
+        this.opts.apiKey,
+      );
       if (!response.ok) {
         logDebug(`[builderforce-relay] assignment-context ${reason} failed: ${response.status}`);
         return;

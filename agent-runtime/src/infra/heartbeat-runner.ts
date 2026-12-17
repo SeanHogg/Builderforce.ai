@@ -123,7 +123,10 @@ function hasExplicitHeartbeatAgents(cfg: BuilderForceAgentsConfig) {
   return list.some((entry) => Boolean(entry?.heartbeat));
 }
 
-export function isHeartbeatEnabledForAgent(cfg: BuilderForceAgentsConfig, agentId?: string): boolean {
+export function isHeartbeatEnabledForAgent(
+  cfg: BuilderForceAgentsConfig,
+  agentId?: string,
+): boolean {
   const resolvedAgentId = normalizeAgentId(agentId ?? resolveDefaultAgentId(cfg));
   const list = cfg.agents?.list ?? [];
   const hasExplicit = hasExplicitHeartbeatAgents(cfg);
@@ -398,7 +401,7 @@ async function pruneHeartbeatTranscript(params: {
       await fs.truncate(transcriptPath, preHeartbeatSize);
     }
   } catch {
-    // File may not exist or may have been removed - ignore errors
+    // error-logging: File may not exist or may have been removed - ignore errors
   }
 }
 
@@ -530,7 +533,7 @@ export async function runHeartbeatOnce(opts: {
       return { status: "skipped", reason: "empty-heartbeat-file" };
     }
   } catch {
-    // File doesn't exist or can't be read - proceed with heartbeat.
+    // error-logging: File doesn't exist or can't be read - proceed with heartbeat.
     // The LLM prompt says "if it exists" so this is expected behavior.
   }
 

@@ -88,7 +88,9 @@ export function useCeremonyRoom(
       ws.onopen = () => {
         reconnector.opened();
         setConnected(true);
-        try { ws?.send(JSON.stringify({ type: 'join', ...meRef.current })); } catch { /* ignore */ }
+        try { ws?.send(JSON.stringify({ type: 'join', ...meRef.current })); } catch {
+          // error-logging: socket closed mid-open; onclose drives the reconnector
+        }
       };
       ws.onmessage = (ev) => {
         let msg: CeremonyRoomFrame;
@@ -123,7 +125,11 @@ export function useCeremonyRoom(
         setConnected(false);
         reconnector.closed(ev?.code);
       };
-      ws.onerror = () => { try { ws?.close(); } catch { /* ignore */ } };
+      ws.onerror = () => {
+        try { ws?.close(); } catch {
+          // error-logging: socket already closing; onclose reports to the reconnector
+        }
+      };
     };
     const reconnector = createReconnector({ connect });
     reconnector.start();
@@ -133,7 +139,9 @@ export function useCeremonyRoom(
       setConnected(false);
       setPeers([]);
       setMyId(null);
-      try { ws?.close(); } catch { /* ignore */ }
+      try { ws?.close(); } catch {
+        // error-logging: unmount close on an already-closed socket is harmless
+      }
       wsRef.current = null;
     };
   }, [projectId, onChange, onFrame, upsertPeer]);
@@ -141,7 +149,9 @@ export function useCeremonyRoom(
   const send = useCallback((frame: CeremonyRoomFrame) => {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      try { ws.send(JSON.stringify(frame)); } catch { /* ignore */ }
+      try { ws.send(JSON.stringify(frame)); } catch {
+        // error-logging: socket dropped between the readyState check and send; the reconnector rejoins
+      }
     }
   }, []);
 

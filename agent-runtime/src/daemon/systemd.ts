@@ -1,6 +1,6 @@
-import { toPosixPath } from "@builderforce/code/walk";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { toPosixPath } from "@builderforce/code/walk";
 import {
   LEGACY_GATEWAY_SYSTEMD_SERVICE_NAMES,
   resolveGatewayServiceDescription,
@@ -388,7 +388,7 @@ export async function findLegacySystemdUnits(
       await fs.access(unitPath);
       exists = true;
     } catch {
-      // ignore
+      // error-logging: ENOENT probe for unit file existence
     }
     let enabled = false;
     if (systemctlAvailable) {

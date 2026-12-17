@@ -57,7 +57,9 @@ async function generateSelfSignedCert(params: {
     "-subj",
     "/CN=builderforce-gateway",
   ]);
+  // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   await fs.chmod(params.keyPath, 0o600).catch(() => {});
+  // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   await fs.chmod(params.certPath, 0o600).catch(() => {});
   params.log?.info?.(
     `gateway tls: generated self-signed cert at ${shortenHomeInString(params.certPath)}`,

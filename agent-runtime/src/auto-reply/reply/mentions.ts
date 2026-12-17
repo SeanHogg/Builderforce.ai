@@ -35,7 +35,10 @@ function normalizeMentionPatterns(patterns: string[]): string[] {
   return patterns.map(normalizeMentionPattern);
 }
 
-function resolveMentionPatterns(cfg: BuilderForceAgentsConfig | undefined, agentId?: string): string[] {
+function resolveMentionPatterns(
+  cfg: BuilderForceAgentsConfig | undefined,
+  agentId?: string,
+): string[] {
   if (!cfg) {
     return [];
   }
@@ -52,7 +55,10 @@ function resolveMentionPatterns(cfg: BuilderForceAgentsConfig | undefined, agent
   return derived.length > 0 ? derived : [];
 }
 
-export function buildMentionRegexes(cfg: BuilderForceAgentsConfig | undefined, agentId?: string): RegExp[] {
+export function buildMentionRegexes(
+  cfg: BuilderForceAgentsConfig | undefined,
+  agentId?: string,
+): RegExp[] {
   const patterns = normalizeMentionPatterns(resolveMentionPatterns(cfg, agentId));
   return patterns
     .map((pattern) => {
@@ -146,7 +152,7 @@ export function stripMentions(
       const re = new RegExp(p, "gi");
       result = result.replace(re, " ");
     } catch {
-      // ignore invalid regex
+      // error-logging: user-supplied pattern may be an invalid regex; skip it
     }
   }
   if (providerMentions?.stripMentions) {

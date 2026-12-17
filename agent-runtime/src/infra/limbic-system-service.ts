@@ -21,12 +21,6 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-
-import { logDebug } from "../logger.js";
-import { onAgentEvent, type AgentEventPayload } from "./agent-events.js";
-import { getSsmMemoryService } from "./ssm-memory-service.js";
-import { globalPersonaRegistry } from "../builderforce/personas.js";
-import { getRoleProfile } from "../builderforce/psychometrics.js";
 import { limbicTraits } from "@builderforce/agent-tools";
 import { fnv1a32 } from "@builderforce/code/hash";
 import type { LimbicSample } from "@seanhogg/builderforce-memory-engine";
@@ -48,6 +42,11 @@ import {
   type LimbicSetpoints,
   type LimbicState,
 } from "@seanhogg/builderforce-memory-engine/limbic";
+import { globalPersonaRegistry } from "../builderforce/personas.js";
+import { getRoleProfile } from "../builderforce/psychometrics.js";
+import { logDebug, logRejection } from "../logger.js";
+import { onAgentEvent, type AgentEventPayload } from "./agent-events.js";
+import { getSsmMemoryService } from "./ssm-memory-service.js";
 
 export interface LimbicSystemServiceOptions {
   /** On-disk checkpoint path. Resolution: opt → env → '.builderforce/limbic.bin'. */
@@ -75,7 +74,9 @@ const MAX_SESSION_STATES = 256;
 
 /** Exported for testability. */
 export function resolveLimbicCheckpointPath(explicit?: string): string {
-  return explicit ?? process.env["BUILDERFORCE_AGENTS_LIMBIC_CHECKPOINT"] ?? DEFAULT_CHECKPOINT_PATH;
+  return (
+    explicit ?? process.env["BUILDERFORCE_AGENTS_LIMBIC_CHECKPOINT"] ?? DEFAULT_CHECKPOINT_PATH
+  );
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -106,7 +107,12 @@ export class LimbicSystemService {
     session: LimbicSession | null,
     gpuAvailable: boolean,
     checkpointPath: string,
-    opts: Required<Pick<LimbicSystemServiceOptions, "inputDim" | "trainEvery" | "trainEpochs" | "homeostasisRate" | "modelBlend">>,
+    opts: Required<
+      Pick<
+        LimbicSystemServiceOptions,
+        "inputDim" | "trainEvery" | "trainEpochs" | "homeostasisRate" | "modelBlend"
+      >
+    >,
   ) {
     this.session = session;
     this.modelAvailable = session != null;
@@ -153,7 +159,9 @@ export class LimbicSystemService {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const webgpuNode = (await _import("@webgpu/node")) as any;
-        gpuAdapter = await webgpuNode.create().requestAdapter({ powerPreference: "high-performance" });
+        gpuAdapter = await webgpuNode
+          .create()
+          .requestAdapter({ powerPreference: "high-performance" });
         gpuAvailable = gpuAdapter != null;
       } catch {
         logDebug("[limbic] @webgpu/node unavailable — limbic model runs on CPU");
@@ -165,7 +173,7 @@ export class LimbicSystemService {
         const buf = await fs.readFile(checkpointPath);
         checkpointBuffer = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
       } catch {
-        /* no checkpoint yet — cold start */
+        // error-logging: no checkpoint yet; cold start
       }
 
       session = await LimbicSessionCtor.create({
@@ -175,7 +183,9 @@ export class LimbicSystemService {
         modelConfig: { inputDim, stateDim: LIMBIC_STATE_DIM },
         seed: opts.seed,
       });
-      logDebug(`[limbic] model loaded (gpu=${gpuAvailable}, checkpoint=${checkpointBuffer ? "yes" : "cold"})`);
+      logDebug(
+        `[limbic] model loaded (gpu=${gpuAvailable}, checkpoint=${checkpointBuffer ? "yes" : "cold"})`,
+      );
     } catch (err) {
       logDebug(`[limbic] trainable model unavailable — heuristic regions only (${String(err)})`);
       session = null;
@@ -210,7 +220,9 @@ export class LimbicSystemService {
    */
   refreshSetpoints(): LimbicSetpoints {
     const active = globalPersonaRegistry.listActive?.() ?? [];
-    const profiles = active.map(getRoleProfile).filter((p): p is NonNullable<typeof p> => Boolean(p));
+    const profiles = active
+      .map(getRoleProfile)
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
     this.setpoints = meanLimbicSetpoints(profiles.map(limbicTraits));
     // Keep the trainable model's resting baseline aligned with the active personas
     // so GPU training + relaxation ride the personality setpoint, not a fixed
@@ -218,12 +230,11 @@ export class LimbicSystemService {
     // setSetpoint (older builderforce-memory) — the heuristic homeostasis still uses
     // `this.setpoints` regardless.
     try {
-      (this.session as { setSetpoint?: (t?: unknown, explicit?: ArrayLike<number>) => void } | null)?.setSetpoint?.(
-        undefined,
-        recordToState(this.setpoints),
-      );
+      (
+        this.session as { setSetpoint?: (t?: unknown, explicit?: ArrayLike<number>) => void } | null
+      )?.setSetpoint?.(undefined, recordToState(this.setpoints));
     } catch {
-      /* best-effort */
+      // error-logging: setpoint push to the model is best-effort
     }
     return this.currentSetpoints();
   }
@@ -248,7 +259,9 @@ export class LimbicSystemService {
         const out = await this.session.step(input, recordToState(preState));
         const modelVec: Float32Array = out.delta;
         // Blend: model refines the heuristic.
-        appliedVec = heuristicVec.map((h, i) => (1 - this.modelBlend) * h + this.modelBlend * (modelVec[i] ?? 0));
+        appliedVec = heuristicVec.map(
+          (h, i) => (1 - this.modelBlend) * h + this.modelBlend * (modelVec[i] ?? 0),
+        );
       } catch (err) {
         logDebug(`[limbic] model step failed, using heuristic: ${String(err)}`);
       }
@@ -306,10 +319,14 @@ export class LimbicSystemService {
   async train(): Promise<number[] | null> {
     if (!this.session || this.buffer.length === 0) return null;
     try {
-      const losses: number[] = await this.session.train(this.buffer.slice(), { epochs: this.trainEpochs });
+      const losses: number[] = await this.session.train(this.buffer.slice(), {
+        epochs: this.trainEpochs,
+      });
       this.observedSinceTrain = 0;
       await this.saveCheckpoint();
-      logDebug(`[limbic] trained on ${this.buffer.length} experiences (loss ${losses[0]?.toFixed(4)} → ${losses[losses.length - 1]?.toFixed(4)})`);
+      logDebug(
+        `[limbic] trained on ${this.buffer.length} experiences (loss ${losses[0]?.toFixed(4)} → ${losses[losses.length - 1]?.toFixed(4)})`,
+      );
       return losses;
     } catch (err) {
       logDebug(`[limbic] training failed: ${String(err)}`);
@@ -370,7 +387,9 @@ export class LimbicSystemService {
             this.saveSessionState(evt.sessionKey);
           }
         })
-        .catch(() => { /* affect is best-effort */ });
+        .catch(() => {
+          // error-logging: affect update is best-effort
+        });
     });
     logDebug("[limbic] attached to agent event stream");
     return this.eventUnsub;
@@ -382,7 +401,7 @@ export class LimbicSystemService {
       this.eventUnsub();
       this.eventUnsub = undefined;
     }
-    await this.train().catch(() => undefined);
+    await this.train().catch(logRejection("infra", "limbic train"));
   }
 
   // ── Session-scoped state (gap: was process-wide + ephemeral only) ───────────
@@ -457,7 +476,11 @@ export function mapAgentEventToLimbic(evt: AgentEventPayload): LimbicEvent | nul
     return { kind: "success", intensity: 0.6, text: "run complete" };
   }
   if (evt.stream === "error") {
-    return { kind: "error", intensity: 0.8, text: typeof data["error"] === "string" ? (data["error"] as string) : "error" };
+    return {
+      kind: "error",
+      intensity: 0.8,
+      text: typeof data["error"] === "string" ? (data["error"] as string) : "error",
+    };
   }
   return null;
 }

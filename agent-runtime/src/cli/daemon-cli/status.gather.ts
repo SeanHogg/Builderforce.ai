@@ -114,8 +114,8 @@ export async function gatherDaemonStatus(
 ): Promise<DaemonStatus> {
   const service = resolveGatewayService();
   const [loaded, command, runtime] = await Promise.all([
-    service.isLoaded({ env: process.env }).catch(() => false),
-    service.readCommand(process.env).catch(() => null),
+    service.isLoaded({ env: process.env }).catch(() => false), // error-logging: probe failure means unavailable
+    service.readCommand(process.env).catch(() => null), // error-logging: failure treated as absent/unavailable
     service.readRuntime(process.env).catch((err) => ({ status: "unknown", detail: String(err) })),
   ]);
   const configAudit = await auditGatewayServiceConfig({
@@ -142,8 +142,8 @@ export async function gatherDaemonStatus(
   });
 
   const [cliSnapshot, daemonSnapshot] = await Promise.all([
-    cliIO.readConfigFileSnapshot().catch(() => null),
-    daemonIO.readConfigFileSnapshot().catch(() => null),
+    cliIO.readConfigFileSnapshot().catch(() => null), // error-logging: failure treated as absent/unavailable
+    daemonIO.readConfigFileSnapshot().catch(() => null), // error-logging: failure treated as absent/unavailable
   ]);
   const cliCfg = cliIO.loadConfig();
   const daemonCfg = daemonIO.loadConfig();
@@ -192,8 +192,8 @@ export async function gatherDaemonStatus(
 
   const cliPort = resolveGatewayPort(cliCfg, process.env);
   const [portDiagnostics, portCliDiagnostics] = await Promise.all([
-    inspectPortUsage(daemonPort).catch(() => null),
-    cliPort !== daemonPort ? inspectPortUsage(cliPort).catch(() => null) : null,
+    inspectPortUsage(daemonPort).catch(() => null), // error-logging: failure treated as absent/unavailable
+    cliPort !== daemonPort ? inspectPortUsage(cliPort).catch(() => null) : null, // error-logging: failure treated as absent/unavailable
   ]);
   const portStatus: DaemonStatus["port"] | undefined = portDiagnostics
     ? {

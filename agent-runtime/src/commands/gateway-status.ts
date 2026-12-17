@@ -176,7 +176,7 @@ export async function gatewayStatusCommand(
           try {
             await tunnel.stop();
           } catch {
-            // best-effort
+            // error-logging: closing tunnel already gone; nothing to recover
           }
         }
       }

@@ -50,7 +50,7 @@ export function resolveBundledSkillsDir(
       return sibling;
     }
   } catch {
-    // ignore
+    // error-logging: ignore
   }
 
   // npm/dev: resolve `<packageRoot>/skills` relative to this module.
@@ -83,7 +83,7 @@ export function resolveBundledSkillsDir(
       current = next;
     }
   } catch {
-    // ignore
+    // error-logging: ignore
   }
 
   return undefined;

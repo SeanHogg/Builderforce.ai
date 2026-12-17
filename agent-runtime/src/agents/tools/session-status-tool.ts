@@ -183,216 +183,214 @@ export async function runSessionStatus(
   args: Record<string, unknown>,
 ): Promise<AgentToolResult<unknown>> {
   {
-      const params = args as Record<string, unknown>;
-      const cfg = opts?.config ?? loadConfig();
-      const { mainKey, alias } = resolveMainSessionAlias(cfg);
-      const a2aPolicy = createAgentToAgentPolicy(cfg);
+    const params = args as Record<string, unknown>;
+    const cfg = opts?.config ?? loadConfig();
+    const { mainKey, alias } = resolveMainSessionAlias(cfg);
+    const a2aPolicy = createAgentToAgentPolicy(cfg);
 
-      const requestedKeyParam = readStringParam(params, "sessionKey");
-      let requestedKeyRaw = requestedKeyParam ?? opts?.agentSessionKey;
-      if (!requestedKeyRaw?.trim()) {
-        throw new Error("sessionKey required");
+    const requestedKeyParam = readStringParam(params, "sessionKey");
+    let requestedKeyRaw = requestedKeyParam ?? opts?.agentSessionKey;
+    if (!requestedKeyRaw?.trim()) {
+      throw new Error("sessionKey required");
+    }
+
+    const requesterAgentId = resolveAgentIdFromSessionKey(opts?.agentSessionKey ?? requestedKeyRaw);
+    const ensureAgentAccess = (targetAgentId: string) => {
+      if (targetAgentId === requesterAgentId) {
+        return;
       }
-
-      const requesterAgentId = resolveAgentIdFromSessionKey(
-        opts?.agentSessionKey ?? requestedKeyRaw,
-      );
-      const ensureAgentAccess = (targetAgentId: string) => {
-        if (targetAgentId === requesterAgentId) {
-          return;
-        }
-        // Gate cross-agent access behind tools.agentToAgent settings.
-        if (!a2aPolicy.enabled) {
-          throw new Error(
-            "Agent-to-agent status is disabled. Set tools.agentToAgent.enabled=true to allow cross-agent access.",
-          );
-        }
-        if (!a2aPolicy.isAllowed(requesterAgentId, targetAgentId)) {
-          throw new Error("Agent-to-agent session status denied by tools.agentToAgent.allow.");
-        }
-      };
-
-      if (requestedKeyRaw.startsWith("agent:")) {
-        ensureAgentAccess(resolveAgentIdFromSessionKey(requestedKeyRaw));
+      // Gate cross-agent access behind tools.agentToAgent settings.
+      if (!a2aPolicy.enabled) {
+        throw new Error(
+          "Agent-to-agent status is disabled. Set tools.agentToAgent.enabled=true to allow cross-agent access.",
+        );
       }
-
-      const isExplicitAgentKey = requestedKeyRaw.startsWith("agent:");
-      let agentId = isExplicitAgentKey
-        ? resolveAgentIdFromSessionKey(requestedKeyRaw)
-        : requesterAgentId;
-      let storePath = resolveStorePath(cfg.session?.store, { agentId });
-      let store = loadSessionStore(storePath);
-
-      // Resolve against the requester-scoped store first to avoid leaking default agent data.
-      let resolved = resolveSessionEntry({
-        store,
-        keyRaw: requestedKeyRaw,
-        alias,
-        mainKey,
-      });
-
-      if (!resolved && shouldResolveSessionIdInput(requestedKeyRaw)) {
-        const resolvedKey = resolveSessionKeyFromSessionId({
-          cfg,
-          sessionId: requestedKeyRaw,
-          agentId: a2aPolicy.enabled ? undefined : requesterAgentId,
-        });
-        if (resolvedKey) {
-          // If resolution points at another agent, enforce A2A policy before switching stores.
-          ensureAgentAccess(resolveAgentIdFromSessionKey(resolvedKey));
-          requestedKeyRaw = resolvedKey;
-          agentId = resolveAgentIdFromSessionKey(resolvedKey);
-          storePath = resolveStorePath(cfg.session?.store, { agentId });
-          store = loadSessionStore(storePath);
-          resolved = resolveSessionEntry({
-            store,
-            keyRaw: requestedKeyRaw,
-            alias,
-            mainKey,
-          });
-        }
+      if (!a2aPolicy.isAllowed(requesterAgentId, targetAgentId)) {
+        throw new Error("Agent-to-agent session status denied by tools.agentToAgent.allow.");
       }
+    };
 
-      if (!resolved) {
-        const kind = shouldResolveSessionIdInput(requestedKeyRaw) ? "sessionId" : "sessionKey";
-        throw new Error(`Unknown ${kind}: ${requestedKeyRaw}`);
-      }
+    if (requestedKeyRaw.startsWith("agent:")) {
+      ensureAgentAccess(resolveAgentIdFromSessionKey(requestedKeyRaw));
+    }
 
-      const configured = resolveDefaultModelForAgent({ cfg, agentId });
-      const modelRaw = readStringParam(params, "model");
-      let changedModel = false;
-      if (typeof modelRaw === "string") {
-        const selection = await resolveModelOverride({
-          cfg,
-          raw: modelRaw,
-          sessionEntry: resolved.entry,
-          agentId,
-        });
-        const nextEntry: SessionEntry = { ...resolved.entry };
-        const applied = applyModelOverrideToSessionEntry({
-          entry: nextEntry,
-          selection:
-            selection.kind === "reset"
-              ? {
-                  provider: configured.provider,
-                  model: configured.model,
-                  isDefault: true,
-                }
-              : {
-                  provider: selection.provider,
-                  model: selection.model,
-                  isDefault: selection.isDefault,
-                },
-        });
-        if (applied.updated) {
-          store[resolved.key] = nextEntry;
-          await updateSessionStore(storePath, (nextStore) => {
-            nextStore[resolved.key] = nextEntry;
-          });
-          resolved.entry = nextEntry;
-          changedModel = true;
-        }
-      }
+    const isExplicitAgentKey = requestedKeyRaw.startsWith("agent:");
+    let agentId = isExplicitAgentKey
+      ? resolveAgentIdFromSessionKey(requestedKeyRaw)
+      : requesterAgentId;
+    let storePath = resolveStorePath(cfg.session?.store, { agentId });
+    let store = loadSessionStore(storePath);
 
-      const agentDir = resolveAgentDir(cfg, agentId);
-      const providerForCard = resolved.entry.providerOverride?.trim() || configured.provider;
-      const usageProvider = resolveUsageProviderId(providerForCard);
-      let usageLine: string | undefined;
-      if (usageProvider) {
-        try {
-          const usageSummary = await loadProviderUsageSummary({
-            timeoutMs: 3500,
-            providers: [usageProvider],
-            agentDir,
-          });
-          const snapshot = usageSummary.providers.find((entry) => entry.provider === usageProvider);
-          if (snapshot) {
-            const formatted = formatUsageWindowSummary(snapshot, {
-              now: Date.now(),
-              maxWindows: 2,
-              includeResets: true,
-            });
-            if (formatted && !formatted.startsWith("error:")) {
-              usageLine = `📊 Usage: ${formatted}`;
-            }
-          }
-        } catch {
-          // ignore
-        }
-      }
+    // Resolve against the requester-scoped store first to avoid leaking default agent data.
+    let resolved = resolveSessionEntry({
+      store,
+      keyRaw: requestedKeyRaw,
+      alias,
+      mainKey,
+    });
 
-      const isGroup =
-        resolved.entry.chatType === "group" ||
-        resolved.entry.chatType === "channel" ||
-        resolved.key.includes(":group:") ||
-        resolved.key.includes(":channel:");
-      const groupActivation = isGroup
-        ? (normalizeGroupActivation(resolved.entry.groupActivation) ?? "mention")
-        : undefined;
-
-      const queueSettings = resolveQueueSettings({
+    if (!resolved && shouldResolveSessionIdInput(requestedKeyRaw)) {
+      const resolvedKey = resolveSessionKeyFromSessionId({
         cfg,
-        channel: resolved.entry.channel ?? resolved.entry.lastChannel ?? "unknown",
-        sessionEntry: resolved.entry,
+        sessionId: requestedKeyRaw,
+        agentId: a2aPolicy.enabled ? undefined : requesterAgentId,
       });
-      const queueKey = resolved.key ?? resolved.entry.sessionId;
-      const queueDepth = queueKey ? getFollowupQueueDepth(queueKey) : 0;
-      const queueOverrides = Boolean(
-        resolved.entry.queueDebounceMs ?? resolved.entry.queueCap ?? resolved.entry.queueDrop,
-      );
+      if (resolvedKey) {
+        // If resolution points at another agent, enforce A2A policy before switching stores.
+        ensureAgentAccess(resolveAgentIdFromSessionKey(resolvedKey));
+        requestedKeyRaw = resolvedKey;
+        agentId = resolveAgentIdFromSessionKey(resolvedKey);
+        storePath = resolveStorePath(cfg.session?.store, { agentId });
+        store = loadSessionStore(storePath);
+        resolved = resolveSessionEntry({
+          store,
+          keyRaw: requestedKeyRaw,
+          alias,
+          mainKey,
+        });
+      }
+    }
 
-      const userTimezone = resolveUserTimezone(cfg.agents?.defaults?.userTimezone);
-      const userTimeFormat = resolveUserTimeFormat(cfg.agents?.defaults?.timeFormat);
-      const userTime = formatUserTime(new Date(), userTimezone, userTimeFormat);
-      const timeLine = userTime
-        ? `🕒 Time: ${userTime} (${userTimezone})`
-        : `🕒 Time zone: ${userTimezone}`;
+    if (!resolved) {
+      const kind = shouldResolveSessionIdInput(requestedKeyRaw) ? "sessionId" : "sessionKey";
+      throw new Error(`Unknown ${kind}: ${requestedKeyRaw}`);
+    }
 
-      const agentDefaults = cfg.agents?.defaults ?? {};
-      const defaultLabel = `${configured.provider}/${configured.model}`;
-      const agentModel =
-        typeof agentDefaults.model === "object" && agentDefaults.model
-          ? { ...agentDefaults.model, primary: defaultLabel }
-          : { primary: defaultLabel };
-      const statusText = await buildStatusMessage({
-        config: cfg,
-        agent: {
-          ...agentDefaults,
-          model: agentModel,
-        },
+    const configured = resolveDefaultModelForAgent({ cfg, agentId });
+    const modelRaw = readStringParam(params, "model");
+    let changedModel = false;
+    if (typeof modelRaw === "string") {
+      const selection = await resolveModelOverride({
+        cfg,
+        raw: modelRaw,
+        sessionEntry: resolved.entry,
         agentId,
-        sessionEntry: resolved.entry,
-        sessionKey: resolved.key,
-        sessionStorePath: storePath,
-        groupActivation,
-        modelAuth: await resolveModelAuthLabel({
-          provider: providerForCard,
-          cfg,
-          sessionEntry: resolved.entry,
-          agentDir,
-        }),
-        usageLine,
-        timeLine,
-        queue: {
-          mode: queueSettings.mode,
-          depth: queueDepth,
-          debounceMs: queueSettings.debounceMs,
-          cap: queueSettings.cap,
-          dropPolicy: queueSettings.dropPolicy,
-          showDetails: queueOverrides,
-        },
-        includeTranscriptUsage: false,
       });
+      const nextEntry: SessionEntry = { ...resolved.entry };
+      const applied = applyModelOverrideToSessionEntry({
+        entry: nextEntry,
+        selection:
+          selection.kind === "reset"
+            ? {
+                provider: configured.provider,
+                model: configured.model,
+                isDefault: true,
+              }
+            : {
+                provider: selection.provider,
+                model: selection.model,
+                isDefault: selection.isDefault,
+              },
+      });
+      if (applied.updated) {
+        store[resolved.key] = nextEntry;
+        await updateSessionStore(storePath, (nextStore) => {
+          nextStore[resolved.key] = nextEntry;
+        });
+        resolved.entry = nextEntry;
+        changedModel = true;
+      }
+    }
 
-      return {
-        content: [{ type: "text", text: statusText }],
-        details: {
-          ok: true,
-          sessionKey: resolved.key,
-          changedModel,
-          statusText,
-        },
-      };
+    const agentDir = resolveAgentDir(cfg, agentId);
+    const providerForCard = resolved.entry.providerOverride?.trim() || configured.provider;
+    const usageProvider = resolveUsageProviderId(providerForCard);
+    let usageLine: string | undefined;
+    if (usageProvider) {
+      try {
+        const usageSummary = await loadProviderUsageSummary({
+          timeoutMs: 3500,
+          providers: [usageProvider],
+          agentDir,
+        });
+        const snapshot = usageSummary.providers.find((entry) => entry.provider === usageProvider);
+        if (snapshot) {
+          const formatted = formatUsageWindowSummary(snapshot, {
+            now: Date.now(),
+            maxWindows: 2,
+            includeResets: true,
+          });
+          if (formatted && !formatted.startsWith("error:")) {
+            usageLine = `📊 Usage: ${formatted}`;
+          }
+        }
+      } catch {
+        // error-logging: ignore
+      }
+    }
+
+    const isGroup =
+      resolved.entry.chatType === "group" ||
+      resolved.entry.chatType === "channel" ||
+      resolved.key.includes(":group:") ||
+      resolved.key.includes(":channel:");
+    const groupActivation = isGroup
+      ? (normalizeGroupActivation(resolved.entry.groupActivation) ?? "mention")
+      : undefined;
+
+    const queueSettings = resolveQueueSettings({
+      cfg,
+      channel: resolved.entry.channel ?? resolved.entry.lastChannel ?? "unknown",
+      sessionEntry: resolved.entry,
+    });
+    const queueKey = resolved.key ?? resolved.entry.sessionId;
+    const queueDepth = queueKey ? getFollowupQueueDepth(queueKey) : 0;
+    const queueOverrides = Boolean(
+      resolved.entry.queueDebounceMs ?? resolved.entry.queueCap ?? resolved.entry.queueDrop,
+    );
+
+    const userTimezone = resolveUserTimezone(cfg.agents?.defaults?.userTimezone);
+    const userTimeFormat = resolveUserTimeFormat(cfg.agents?.defaults?.timeFormat);
+    const userTime = formatUserTime(new Date(), userTimezone, userTimeFormat);
+    const timeLine = userTime
+      ? `🕒 Time: ${userTime} (${userTimezone})`
+      : `🕒 Time zone: ${userTimezone}`;
+
+    const agentDefaults = cfg.agents?.defaults ?? {};
+    const defaultLabel = `${configured.provider}/${configured.model}`;
+    const agentModel =
+      typeof agentDefaults.model === "object" && agentDefaults.model
+        ? { ...agentDefaults.model, primary: defaultLabel }
+        : { primary: defaultLabel };
+    const statusText = await buildStatusMessage({
+      config: cfg,
+      agent: {
+        ...agentDefaults,
+        model: agentModel,
+      },
+      agentId,
+      sessionEntry: resolved.entry,
+      sessionKey: resolved.key,
+      sessionStorePath: storePath,
+      groupActivation,
+      modelAuth: await resolveModelAuthLabel({
+        provider: providerForCard,
+        cfg,
+        sessionEntry: resolved.entry,
+        agentDir,
+      }),
+      usageLine,
+      timeLine,
+      queue: {
+        mode: queueSettings.mode,
+        depth: queueDepth,
+        debounceMs: queueSettings.debounceMs,
+        cap: queueSettings.cap,
+        dropPolicy: queueSettings.dropPolicy,
+        showDetails: queueOverrides,
+      },
+      includeTranscriptUsage: false,
+    });
+
+    return {
+      content: [{ type: "text", text: statusText }],
+      details: {
+        ok: true,
+        sessionKey: resolved.key,
+        changedModel,
+        statusText,
+      },
+    };
   }
 }
 

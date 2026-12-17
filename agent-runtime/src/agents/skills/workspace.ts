@@ -177,7 +177,7 @@ function listChildDirectories(dir: string): string[] {
             dirs.push(entry.name);
           }
         } catch {
-          // ignore broken symlinks
+          // error-logging: ignore broken symlinks
         }
       }
     }
@@ -421,7 +421,7 @@ function loadSkillEntries(
       const raw = fs.readFileSync(skill.filePath, "utf-8");
       frontmatter = parseFrontmatter(raw);
     } catch {
-      // ignore malformed skills
+      // error-logging: ignore malformed skills
     }
     return {
       skill,

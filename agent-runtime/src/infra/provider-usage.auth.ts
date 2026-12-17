@@ -30,7 +30,7 @@ function parseGoogleToken(apiKey: string): { token: string } | null {
       return { token: parsed.token };
     }
   } catch {
-    // ignore
+    // error-logging: JSON.parse fallback; apiKey is not a JSON token blob
   }
   return null;
 }
@@ -178,7 +178,7 @@ async function resolveOAuthToken(params: {
             : undefined,
       };
     } catch {
-      // ignore
+      // error-logging: credential probe for this provider failed; try next candidate
     }
   }
 

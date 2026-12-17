@@ -42,7 +42,7 @@ function readSessionStore(storePath: string): Record<string, SessionDepthEntry> 
       return parsed as Record<string, SessionDepthEntry>;
     }
   } catch {
-    // ignore missing/invalid stores
+    // error-logging: ignore missing/invalid stores
   }
   return {};
 }

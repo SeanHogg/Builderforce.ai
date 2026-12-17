@@ -12,14 +12,12 @@ vi.mock("./env-file.js", async (importOriginal) => {
 vi.mock("../builderforce/project-context-store.js", () => ({
   loadProjectContext: vi.fn(),
 }));
-vi.mock("../logger.js", () => ({ logDebug: vi.fn(), logError: vi.fn() }));
+vi.mock("../logger.js", () => ({ logDebug: vi.fn() }));
 
 import { loadProjectContext } from "../builderforce/project-context-store.js";
-import { logError } from "../logger.js";
 import { isOfflineMode, readRuntimeEnvVar, readSharedEnvVar } from "./env-file.js";
 import {
   isPlatformErrorReportingEnabled,
-  logAndReportRuntimeError,
   sendRuntimeErrorReport,
 } from "./platform-error-reporter.js";
 
@@ -139,17 +137,5 @@ describe("sendRuntimeErrorReport", () => {
         workspaceDir: "/repo",
       }),
     ).resolves.toBeUndefined();
-  });
-});
-
-describe("logAndReportRuntimeError", () => {
-  it("logs locally even when nothing can be reported", async () => {
-    offline.mockReturnValue(false);
-    env.mockReturnValue(undefined);
-    await logAndReportRuntimeError(new Error("disk full"), {
-      operation: "memory/flush",
-    });
-    expect(vi.mocked(logError)).toHaveBeenCalledWith("[memory/flush] disk full");
-    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });

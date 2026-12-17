@@ -132,7 +132,7 @@ export async function handleCommands(params: HandleCommandsParams): Promise<Comm
                   messages.push(entry.message);
                 }
               } catch {
-                // skip malformed lines
+                // error-logging: per-line JSONL parse; skip malformed lines
               }
             }
           } else {

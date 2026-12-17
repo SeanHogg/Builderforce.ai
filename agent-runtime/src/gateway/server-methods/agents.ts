@@ -27,6 +27,7 @@ import {
 } from "../../commands/agents.config.js";
 import { loadConfig, writeConfigFile } from "../../config/config.js";
 import { resolveSessionTranscriptsDirForAgent } from "../../config/sessions/paths.js";
+import { logCaughtError } from "../../logger.js";
 import { DEFAULT_AGENT_ID, normalizeAgentId } from "../../routing/session-key.js";
 import { resolveUserPath } from "../../utils.js";
 import {
@@ -197,8 +198,8 @@ async function moveToTrashBestEffort(pathname: string): Promise<void> {
   }
   try {
     await movePathToTrash(pathname);
-  } catch {
-    // Best-effort: path may already be gone or trash unavailable.
+  } catch (err) {
+    logCaughtError("gateway", err, "debug", "move path to trash");
   }
 }
 
@@ -427,8 +428,8 @@ export const agentsHandlers: GatewayRequestHandlers = {
     let hideBootstrap = false;
     try {
       hideBootstrap = await isWorkspaceOnboardingCompleted(workspaceDir);
-    } catch {
-      // Fall back to showing BOOTSTRAP if workspace state cannot be read.
+    } catch (err) {
+      logCaughtError("gateway", err, "debug", "read workspace onboarding state");
     }
     const files = await listAgentFiles(workspaceDir, { hideBootstrap });
     respond(true, { agentId, workspace: workspaceDir, files }, undefined);

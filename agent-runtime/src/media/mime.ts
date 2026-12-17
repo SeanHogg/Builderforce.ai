@@ -82,7 +82,7 @@ export function getFileExtension(filePath?: string | null): string | undefined {
       return path.extname(url.pathname).toLowerCase() || undefined;
     }
   } catch {
-    // fall back to plain path parsing
+    // error-logging: unparseable URL falls back to plain path parsing
   }
   const ext = path.extname(filePath).toLowerCase();
   return ext || undefined;

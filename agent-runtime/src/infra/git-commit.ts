@@ -43,7 +43,7 @@ const readCommitFromBuildInfo = () => {
           return formatted;
         }
       } catch {
-        // ignore missing candidate
+        // error-logging: ignore missing candidate
       }
     }
     return null;

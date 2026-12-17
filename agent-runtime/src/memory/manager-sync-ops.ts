@@ -3,8 +3,9 @@ import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { isDependencyDirName } from "@builderforce/code/walk";
+import { openLocalSqlite } from "@builderforce/agent-tools/node-local-sqlite.js";
 import { isPathInside } from "@builderforce/agent-tools/node-path.js";
+import { isDependencyDirName } from "@builderforce/code/walk";
 import chokidar, { FSWatcher } from "chokidar";
 import { resolveAgentDir } from "../agents/agent-scope.js";
 import { ResolvedMemorySearchConfig } from "../agents/memory-search.js";
@@ -13,7 +14,10 @@ import { resolveSessionTranscriptsDirForAgent } from "../config/sessions/paths.j
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { onSessionTranscriptUpdate } from "../sessions/transcript-events.js";
 import { resolveUserPath } from "../utils.js";
-import { memoryEmbeddingFingerprint, memoryIndexFingerprintStale } from "./embedding-fingerprint.js";
+import {
+  memoryEmbeddingFingerprint,
+  memoryIndexFingerprintStale,
+} from "./embedding-fingerprint.js";
 import { hostedDefaultModel } from "./embeddings-hosted.js";
 import {
   createEmbeddingProvider,
@@ -31,7 +35,6 @@ import { type MemoryFileEntry } from "./internal.js";
 import { ensureMemoryIndexSchema } from "./memory-schema.js";
 import type { SessionFileEntry } from "./session-files.js";
 import { loadSqliteVecExtension } from "./sqlite-vec.js";
-import { openLocalSqlite } from "@builderforce/agent-tools/node-local-sqlite.js";
 import { syncMemoryFiles } from "./sync-memory-files.js";
 import type { SyncProgressState as MemorySyncProgressState } from "./sync-progress.js";
 import { syncSessionFiles } from "./sync-session-files.js";
@@ -286,7 +289,9 @@ export abstract class MemoryManagerSyncOps {
     } catch (err) {
       try {
         this.db.exec("ROLLBACK");
-      } catch {}
+      } catch {
+        // error-logging: rollback failure is secondary; the original error is rethrown below
+      }
       throw err;
     }
   }
@@ -357,15 +362,16 @@ export abstract class MemoryManagerSyncOps {
           if (!isPathInside(this.workspaceDir, entry)) watchPaths.add(entry);
         }
       } catch {
-        // Skip missing/unreadable additional paths.
+        // error-logging: extra watch path missing or unreadable; skip it
       }
     }
     this.watcher = chokidar.watch(Array.from(watchPaths), {
       ignoreInitial: true,
       followSymlinks: false,
-      ignored: (watchPath, stats) => shouldIgnoreMemoryWatchPath(watchPath)
-        || (stats?.isFile() === true && !watchPath.toLowerCase().endsWith(".md"))
-        || !noteRoots.some((root) => isPathInside(root, watchPath) || isPathInside(watchPath, root)),
+      ignored: (watchPath, stats) =>
+        shouldIgnoreMemoryWatchPath(watchPath) ||
+        (stats?.isFile() === true && !watchPath.toLowerCase().endsWith(".md")) ||
+        !noteRoots.some((root) => isPathInside(root, watchPath) || isPathInside(watchPath, root)),
       awaitWriteFinish: {
         stabilityThreshold: this.settings.sync.watchDebounceMs,
         pollInterval: 100,
@@ -766,9 +772,13 @@ export abstract class MemoryManagerSyncOps {
   private async syncLexicalNotes(force: boolean | undefined, progress?: MemorySyncProgressState) {
     if (!this.fts.enabled || !this.sources.has("memory")) return;
     const meta = this.readMeta();
-    const needsFullReindex = Boolean(force || meta?.model !== FTS_ONLY_MODEL
-      || meta.scopeKey !== this.scopeKey || meta.chunkTokens !== this.settings.chunking.tokens
-      || meta.chunkOverlap !== this.settings.chunking.overlap);
+    const needsFullReindex = Boolean(
+      force ||
+      meta?.model !== FTS_ONLY_MODEL ||
+      meta.scopeKey !== this.scopeKey ||
+      meta.chunkTokens !== this.settings.chunking.tokens ||
+      meta.chunkOverlap !== this.settings.chunking.overlap,
+    );
     if (!needsFullReindex && !this.dirty) return;
     // Refresh the Markdown source in place. Previously indexed session rows stay
     // available when the configured embedding provider is temporarily missing.
@@ -954,7 +964,9 @@ export abstract class MemoryManagerSyncOps {
     } catch (err) {
       try {
         this.db.close();
-      } catch {}
+      } catch {
+        // error-logging: db may already be closed; restore below proceeds either way
+      }
       await this.removeIndexFiles(tempDbPath);
       restoreOriginalState();
       throw err;
@@ -1016,7 +1028,9 @@ export abstract class MemoryManagerSyncOps {
     if (this.fts.enabled && this.fts.available) {
       try {
         this.db.exec(`DELETE FROM ${FTS_TABLE}`);
-      } catch {}
+      } catch {
+        // error-logging: FTS table may not exist when FTS is unavailable
+      }
     }
     this.dropVectorTable();
     this.vector.dims = undefined;

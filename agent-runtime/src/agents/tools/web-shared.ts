@@ -27,7 +27,8 @@ export function resolveCacheTtlMs(value: unknown, fallbackMinutes: number): numb
  * (Firecrawl) and web_search (Brave).
  */
 export function resolveProviderApiKey(config: unknown, envVar: string): string | undefined {
-  const raw = config && typeof config === "object" && "apiKey" in config ? config.apiKey : undefined;
+  const raw =
+    config && typeof config === "object" && "apiKey" in config ? config.apiKey : undefined;
   const fromConfig = typeof raw === "string" ? normalizeSecretInput(raw) : "";
   const fromEnv = normalizeSecretInput(process.env[envVar]);
   return fromConfig || fromEnv || undefined;
@@ -160,13 +161,13 @@ export async function readResponseText(
         }
       }
     } catch {
-      // Best-effort: return whatever we decoded so far.
+      // error-logging: Best-effort: return whatever we decoded so far.
     } finally {
       if (truncated) {
         try {
           await reader.cancel();
         } catch {
-          // ignore
+          // error-logging: ignore
         }
       }
     }

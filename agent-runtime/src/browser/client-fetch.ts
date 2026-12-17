@@ -60,7 +60,7 @@ function withLoopbackBrowserAuthImpl(
       return { ...init, headers };
     }
   } catch {
-    // ignore config/auth lookup failures and continue without auth headers
+    // error-logging: config/auth lookup failure continues without auth headers
   }
 
   // Sandbox bridge servers can run with per-process ephemeral auth on dynamic ports.
@@ -80,7 +80,7 @@ function withLoopbackBrowserAuthImpl(
       headers.set("x-builderforce-password", bridgeAuth.password);
     }
   } catch {
-    // ignore
+    // error-logging: bridge auth lookup failure continues without auth header
   }
 
   return { ...init, headers };
@@ -184,7 +184,7 @@ export async function fetchBrowserJson<T>(
       try {
         body = JSON.parse(body);
       } catch {
-        // keep as string
+        // error-logging: non-JSON body is kept as string
       }
     }
 

@@ -43,7 +43,7 @@ export async function resolveFileWithinRoot(
       return await tryOpen(path.posix.join(rel, "index.html"));
     }
   } catch {
-    // ignore
+    // error-logging: path not openable means file absent
   }
 
   return await tryOpen(rel);

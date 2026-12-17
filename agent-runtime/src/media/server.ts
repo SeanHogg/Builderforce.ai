@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import express, { type Express } from "express";
 import { danger } from "../globals.js";
 import { SafeOpenError, openFileWithinRoot } from "../infra/fs-safe.js";
+import { logRejection } from "../logger.js";
 import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
 import { detectMime } from "./mime.js";
 import { cleanOldMedia, getMediaDir, MEDIA_MAX_BYTES } from "./store.js";
@@ -44,17 +45,20 @@ export function attachMediaRoutes(
         relativePath: id,
       });
       if (stat.size > MAX_MEDIA_BYTES) {
+        // error-logging: closing a handle that may already be closed
         await handle.close().catch(() => {});
         res.status(413).send("too large");
         return;
       }
       if (Date.now() - stat.mtimeMs > ttlMs) {
+        // error-logging: closing a handle that may already be closed
         await handle.close().catch(() => {});
-        await fs.rm(realPath).catch(() => {});
+        await fs.rm(realPath).catch(logRejection("media", "remove expired media"));
         res.status(410).send("expired");
         return;
       }
       const data = await handle.readFile();
+      // error-logging: closing a handle that may already be closed
       await handle.close().catch(() => {});
       const mime = await detectMime({ buffer: data, filePath: realPath });
       if (mime) {
@@ -64,7 +68,7 @@ export function attachMediaRoutes(
       // best-effort single-use cleanup after response ends
       res.on("finish", () => {
         const cleanup = () => {
-          void fs.rm(realPath).catch(() => {});
+          void fs.rm(realPath).catch(logRejection("media", "remove served media"));
         };
         // Tests should not pay for time-based cleanup delays.
         if (process.env.VITEST || process.env.NODE_ENV === "test") {

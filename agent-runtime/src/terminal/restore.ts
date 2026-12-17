@@ -25,6 +25,7 @@ function reportRestoreFailure(scope: string, err: unknown, reason?: string): voi
   try {
     process.stderr.write(`${message}\n`);
   } catch (writeErr) {
+    // error-logging: last-resort fallback when stderr write fails; logger may be unusable
     console.error(`[terminal] restore reporting failed${suffix}: ${String(writeErr)}`);
   }
 }

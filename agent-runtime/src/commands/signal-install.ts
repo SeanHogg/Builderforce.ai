@@ -159,7 +159,7 @@ async function resolveBrewSignalCliPath(brewExe: string): Promise<string | null>
       }
     }
   } catch {
-    // ignore
+    // error-logging: optional lookup; absence handled by caller
   }
   return null;
 }
@@ -204,7 +204,7 @@ async function installSignalCliViaBrew(runtime: RuntimeEnv): Promise<SignalInsta
     // Output is typically "signal-cli 0.13.24"
     version = vResult.stdout.trim().replace(/^signal-cli\s+/, "") || undefined;
   } catch {
-    // non-critical; leave version undefined
+    // error-logging: version probe is optional; leave undefined
   }
 
   return { ok: true, cliPath, version };
@@ -272,7 +272,7 @@ async function installSignalCliFromRelease(runtime: RuntimeEnv): Promise<SignalI
     };
   }
 
-  await fs.chmod(cliPath, 0o755).catch(() => {});
+  await fs.chmod(cliPath, 0o755).catch(() => {}); // error-logging: best-effort cleanup/optional lookup
 
   return { ok: true, cliPath, version };
 }

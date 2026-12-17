@@ -339,6 +339,7 @@ async function handleDiscordReactionEvent(params: {
       }
 
       // For "own" mode, we need to fetch the message to check the author
+      // error-logging: null means message could not be fetched
       const messagePromise = data.message.fetch().catch(() => null);
 
       const [channelInfo, message] = await Promise.all([channelInfoPromise, messagePromise]);
@@ -396,6 +397,7 @@ async function handleDiscordReactionEvent(params: {
     }
 
     // For "own" mode, we need to fetch the message to check the author
+    // error-logging: null means message could not be fetched
     const message = await data.message.fetch().catch(() => null);
     const messageAuthorId = message?.author?.id ?? undefined;
     if (!shouldNotifyReaction({ mode: reactionMode, messageAuthorId })) {

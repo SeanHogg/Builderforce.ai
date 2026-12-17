@@ -143,7 +143,7 @@ export async function fetchClaudeUsage(
         message = raw.trim();
       }
     } catch {
-      // ignore parse errors
+      // error-logging: ignore parse errors
     }
 
     // Claude Code CLI setup-token yields tokens that can be used for inference, but may not

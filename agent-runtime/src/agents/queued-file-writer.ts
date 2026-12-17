@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { logRejection } from "../logger.js";
 
 export type QueuedFileWriter = {
   filePath: string;
@@ -16,7 +17,7 @@ export function getQueuedFileWriter(
   }
 
   const dir = path.dirname(filePath);
-  const ready = fs.mkdir(dir, { recursive: true }).catch(() => undefined);
+  const ready = fs.mkdir(dir, { recursive: true }).catch(logRejection("agents", "mkdir log dir"));
   let queue = Promise.resolve();
 
   const writer: QueuedFileWriter = {
@@ -25,7 +26,7 @@ export function getQueuedFileWriter(
       queue = queue
         .then(() => ready)
         .then(() => fs.appendFile(filePath, line, "utf8"))
-        .catch(() => undefined);
+        .catch(logRejection("agents", "append log line"));
     },
   };
 

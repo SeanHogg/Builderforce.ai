@@ -44,9 +44,6 @@ export interface TrigramModel {
     surprisal(tokens: readonly string[]): number | undefined;
 }
 
-/** The end-of-line marker as {@link TrigramModel.seen} lists it. */
-export const END_OF_LINE = EOS;
-
 interface Counts {
     /** n-gram → count. */
     gram: Map<string, number>;

@@ -2,9 +2,10 @@
 // the agent reports a model id. This includes custom models.json entries.
 
 import { loadConfig } from "../config/config.js";
+import { logCaughtError } from "../logger.js";
 import { resolveBuilderForceAgentsAgentDir } from "./agent-paths.js";
-import { ensureBuilderForceAgentsModelsJson } from "./models-config.js";
 import { discoverAuthStorage, discoverModels } from "./model-discovery.js";
+import { ensureBuilderForceAgentsModelsJson } from "./models-config.js";
 
 type ModelEntry = { id: string; contextWindow?: number };
 type ModelRegistryLike = {
@@ -73,8 +74,8 @@ const loadPromise = (async () => {
 
   try {
     await ensureBuilderForceAgentsModelsJson(cfg);
-  } catch {
-    // Continue with best-effort discovery/overrides.
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "ensure models.json");
   }
 
   try {
@@ -89,8 +90,8 @@ const loadPromise = (async () => {
       cache: MODEL_CACHE,
       models,
     });
-  } catch {
-    // If model discovery fails, continue with config overrides only.
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "model discovery");
   }
 
   applyConfiguredContextWindows({
@@ -98,7 +99,7 @@ const loadPromise = (async () => {
     modelsConfig: cfg.models as ModelsConfig | undefined,
   });
 })().catch(() => {
-  // Keep lookup best-effort.
+  // error-logging: context-window lookup is best-effort; defaults apply
 });
 
 export function lookupContextTokens(modelId?: string): number | undefined {

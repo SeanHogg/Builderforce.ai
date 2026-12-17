@@ -1,13 +1,11 @@
 import type { AgentEvent } from "../builderforce/model/agent-types.js";
 import { emitAgentEvent } from "../infra/agent-events.js";
+import { logCaughtError } from "../logger.js";
 import { getGlobalHookRunner } from "../plugins/hook-runner-global.js";
 import type { PluginHookAfterToolCallEvent } from "../plugins/types.js";
 import { normalizeTextForComparison } from "./embedded-helpers.js";
 import { isMessagingTool, isMessagingToolSendAction } from "./embedded-messaging.js";
-import type {
-  ToolCallSummary,
-  ToolHandlerContext,
-} from "./embedded-subscribe.handlers.types.js";
+import type { ToolCallSummary, ToolHandlerContext } from "./embedded-subscribe.handlers.types.js";
 import {
   extractToolErrorMessage,
   extractToolResultMediaPaths,
@@ -121,7 +119,7 @@ function collectMessagingMediaUrlsFromToolResult(result: unknown): string[] {
     try {
       appendFromRecord(JSON.parse(outputText));
     } catch {
-      // Ignore non-JSON tool output.
+      // error-logging: Ignore non-JSON tool output.
     }
   }
 
@@ -385,8 +383,8 @@ export async function handleToolExecutionEnd(
     if (mediaPaths.length > 0) {
       try {
         void ctx.params.onToolResult({ mediaUrls: mediaPaths });
-      } catch {
-        // ignore delivery failures
+      } catch (err) {
+        logCaughtError("agents", err, "debug", "deliver tool media result");
       }
     }
   }

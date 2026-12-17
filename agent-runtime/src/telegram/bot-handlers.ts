@@ -17,6 +17,7 @@ import { loadSessionStore, resolveStorePath } from "../config/sessions.js";
 import type { TelegramGroupConfig, TelegramTopicConfig } from "../config/types.js";
 import { danger, logVerbose, warn } from "../globals.js";
 import { enqueueSystemEvent } from "../infra/system-events.js";
+import { logCaughtError, logRejection } from "../logger.js";
 import { readChannelAllowFromStore } from "../pairing/pairing-store.js";
 import { resolveAgentRoute } from "../routing/resolve-route.js";
 import { resolveThreadSessionKeys } from "../routing/session-key.js";
@@ -305,7 +306,7 @@ export const registerTelegramHandlers = ({
       .then(async () => {
         await flushTextFragments(entry);
       })
-      .catch(() => undefined);
+      .catch(logRejection("telegram", "flush text fragments"));
     await textFragmentProcessing;
   };
 
@@ -589,7 +590,7 @@ export const registerTelegramHandlers = ({
           .then(async () => {
             await flushTextFragments(existing);
           })
-          .catch(() => undefined);
+          .catch(logRejection("telegram", "flush text fragments"));
         await textFragmentProcessing;
       }
 
@@ -619,7 +620,7 @@ export const registerTelegramHandlers = ({
             .then(async () => {
               await processMediaGroup(existing);
             })
-            .catch(() => undefined);
+            .catch(logRejection("telegram", "process media group"));
           await mediaGroupProcessing;
         }, mediaGroupTimeoutMs);
       } else {
@@ -631,7 +632,7 @@ export const registerTelegramHandlers = ({
               .then(async () => {
                 await processMediaGroup(entry);
               })
-              .catch(() => undefined);
+              .catch(logRejection("telegram", "process media group"));
             await mediaGroupProcessing;
           }, mediaGroupTimeoutMs),
         };
@@ -655,7 +656,7 @@ export const registerTelegramHandlers = ({
               bot.api.sendMessage(chatId, `⚠️ File too large. Maximum size is ${limitMb}MB.`, {
                 reply_to_message_id: msg.message_id,
               }),
-          }).catch(() => {});
+          }).catch(logRejection("telegram", "send oversize notice"));
         }
         logger.warn({ chatId, error: errMsg }, oversizeLogMessage);
         return;
@@ -712,7 +713,7 @@ export const registerTelegramHandlers = ({
       operation: "answerCallbackQuery",
       runtime,
       fn: answerCallbackQuery,
-    }).catch(() => {});
+    }).catch(logRejection("telegram", "answerCallbackQuery"));
     try {
       const data = (callback.data ?? "").trim();
       const callbackMessage = callback.message;
@@ -889,7 +890,9 @@ export const registerTelegramHandlers = ({
             if (errStr.includes("no text in the message")) {
               try {
                 await deleteCallbackMessage();
-              } catch {}
+              } catch (err) {
+                logCaughtError("telegram", err, "debug");
+              }
               await replyToCallbackChat(text, keyboard ? { reply_markup: keyboard } : undefined);
             } else if (!errStr.includes("message is not modified")) {
               throw editErr;

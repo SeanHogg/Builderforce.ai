@@ -3,6 +3,7 @@ import path from "node:path";
 import { formatCliCommand } from "../cli/command-format.js";
 import type { loadConfig } from "../config/config.js";
 import { resolveStateDir } from "../config/paths.js";
+import { logRejection } from "../logger.js";
 import { VERSION } from "../version.js";
 import { resolveBuilderForceAgentsPackageRoot } from "./builderforce-root.js";
 import { normalizeUpdateChannel, DEFAULT_PACKAGE_CHANNEL } from "./update-channels.js";
@@ -119,5 +120,5 @@ export function scheduleGatewayUpdateCheck(params: {
   log: { info: (msg: string, meta?: Record<string, unknown>) => void };
   isNixMode: boolean;
 }): void {
-  void runGatewayUpdateCheck(params).catch(() => {});
+  void runGatewayUpdateCheck(params).catch(logRejection("infra", "gateway update check"));
 }

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { logRejection } from "../logger.js";
 import { fetchJson, fetchOk } from "./cdp.helpers.js";
 import { appendCdpPath, createTargetViaCdp, normalizeCdpWsUrl } from "./cdp.js";
 import {
@@ -153,6 +154,7 @@ function createProfileContext(
       url,
     })
       .then((r) => r.targetId)
+      // error-logging: null means CDP target creation unavailable; caller falls back
       .catch(() => null);
 
     if (createdViaCdp) {
@@ -487,7 +489,9 @@ function createProfileContext(
 
   const resetProfile = async () => {
     if (profile.driver === "extension") {
-      await stopChromeExtensionRelayServer({ cdpUrl: profile.cdpUrl }).catch(() => {});
+      await stopChromeExtensionRelayServer({ cdpUrl: profile.cdpUrl }).catch(
+        logRejection("browser", "stop extension relay server during profile reset"),
+      );
       return { moved: false, from: profile.cdpUrl };
     }
     if (!profile.cdpIsLoopback) {
@@ -505,7 +509,7 @@ function createProfileContext(
         const mod = await import("./pw-ai.js");
         await mod.closePlaywrightBrowserConnection();
       } catch {
-        // ignore
+        // error-logging: best-effort browser/Playwright shutdown; nothing to recover
       }
     }
 
@@ -517,7 +521,7 @@ function createProfileContext(
       const mod = await import("./pw-ai.js");
       await mod.closePlaywrightBrowserConnection();
     } catch {
-      // ignore
+      // error-logging: best-effort browser/Playwright shutdown; nothing to recover
     }
 
     if (!fs.existsSync(userDataDir)) {
@@ -596,7 +600,7 @@ export function createBrowserRouteContext(opts: ContextOptions): BrowserRouteCon
           const tabs = await ctx.listTabs();
           tabCount = tabs.filter((t) => t.type === "page").length;
         } catch {
-          // Browser might not be responsive
+          // error-logging: browser may be unresponsive; tab count stays at default
         }
       } else {
         // Check if something is listening on the port
@@ -609,7 +613,7 @@ export function createBrowserRouteContext(opts: ContextOptions): BrowserRouteCon
             tabCount = tabs.filter((t) => t.type === "page").length;
           }
         } catch {
-          // Not reachable
+          // error-logging: endpoint not reachable; tab count stays at default
         }
       }
 

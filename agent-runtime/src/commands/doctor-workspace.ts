@@ -22,7 +22,7 @@ export async function shouldSuggestMemorySystem(workspaceDir: string): Promise<b
       await fs.promises.access(memoryPath);
       return false;
     } catch {
-      // keep scanning
+      // error-logging: ENOENT probe; keep scanning candidates
     }
   }
 
@@ -34,7 +34,7 @@ export async function shouldSuggestMemorySystem(workspaceDir: string): Promise<b
     // directory exists; no need to nag about installing memory system
     return false;
   } catch {
-    // dir missing, continue to other checks below
+    // error-logging: ENOENT probe; dir missing, continue to other checks
   }
 
   const agentsPath = resolveWorkspaceFilePath(workspaceDir, DEFAULT_AGENTS_FILENAME);
@@ -44,7 +44,7 @@ export async function shouldSuggestMemorySystem(workspaceDir: string): Promise<b
       return false;
     }
   } catch {
-    // no AGENTS.md or unreadable; treat as missing memory guidance
+    // error-logging: no AGENTS.md or unreadable; treat as missing guidance
   }
 
   return true;

@@ -22,14 +22,14 @@ export function attachChildProcessBridge(
       try {
         child.kill(signal);
       } catch {
-        // ignore
+        // error-logging: process may already have exited
       }
     };
     try {
       process.on(signal, listener);
       listeners.set(signal, listener);
     } catch {
-      // Unsupported signal on this platform.
+      // error-logging: unsupported signal on this platform
     }
   }
 

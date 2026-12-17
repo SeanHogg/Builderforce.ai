@@ -42,7 +42,7 @@ function matchesChannel(line: NonNullable<LogLine>, channel: string) {
 }
 
 async function readTailLines(file: string, limit: number): Promise<string[]> {
-  const stat = await fs.stat(file).catch(() => null);
+  const stat = await fs.stat(file).catch(() => null); // error-logging: failure treated as absent/unavailable
   if (!stat) {
     return [];
   }

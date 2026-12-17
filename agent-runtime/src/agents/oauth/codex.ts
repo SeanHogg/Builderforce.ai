@@ -67,7 +67,7 @@ function parseAuthorizationInput(input: string): { code?: string; state?: string
       state: url.searchParams.get("state") ?? undefined,
     };
   } catch {
-    /* not a URL */
+    // error-logging: input is not a URL; handled as a plain code
   }
   if (value.includes("#")) {
     const [code, state] = value.split("#", 2);
@@ -234,7 +234,7 @@ function startLocalOAuthServer(state: string): Promise<LocalServer> {
             try {
               server.close();
             } catch {
-              /* ignore */
+              // error-logging: callback server may already be closed
             }
           },
           cancelWait: () => {},

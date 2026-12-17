@@ -10,7 +10,21 @@
  */
 
 import { createHash } from "node:crypto";
-import type { Capability, CapabilityProvider, WorkspaceMemoryReadOptions, WorkspaceMemoryReadResult, WorkspaceMemorySearchOptions, WorkspaceMemorySearchResult } from "@builderforce/agent-tools";
+import type {
+  Capability,
+  CapabilityProvider,
+  WorkspaceMemoryReadOptions,
+  WorkspaceMemoryReadResult,
+  WorkspaceMemorySearchOptions,
+  WorkspaceMemorySearchResult,
+} from "@builderforce/agent-tools";
+import { resolveAgentConfig, resolveSessionAgentId } from "../../agents/agent-scope.js";
+import { resolveMemorySearchConfig } from "../../agents/memory-search.js";
+import { callGatewayTool } from "../../agents/tools/gateway.js";
+import {
+  resolveInternalSessionKey,
+  resolveMainSessionAlias,
+} from "../../agents/tools/sessions-helpers.js";
 import { loadConfig, type BuilderForceAgentsConfig } from "../../config/config.js";
 import { resolveConfigSnapshotHash } from "../../config/io.js";
 import { extractDeliveryInfo } from "../../config/sessions.js";
@@ -21,6 +35,7 @@ import {
   writeRestartSentinel,
 } from "../../infra/restart-sentinel.js";
 import { scheduleGatewaySigusr1Restart } from "../../infra/restart.js";
+import { logCaughtError } from "../../logger.js";
 import { resolveMemoryBackendConfig } from "../../memory/backend-config.js";
 import { getMemorySearchManager } from "../../memory/index.js";
 import type { MemorySearchResult } from "../../memory/types.js";
@@ -29,10 +44,6 @@ import {
   normalizeAgentId,
   parseAgentSessionKey,
 } from "../../routing/session-key.js";
-import { resolveAgentConfig, resolveSessionAgentId } from "../../agents/agent-scope.js";
-import { resolveMemorySearchConfig } from "../../agents/memory-search.js";
-import { callGatewayTool } from "../../agents/tools/gateway.js";
-import { resolveInternalSessionKey, resolveMainSessionAlias } from "../../agents/tools/sessions-helpers.js";
 import type { GatewayMessageChannel } from "../../utils/message-channel.js";
 
 /** The per-run dependency bag a Node service tool may close over. Extensible: new
@@ -85,11 +96,15 @@ export interface NodeWorkspaceMemoryProvider extends CapabilityProvider {
 
 const MAX_MEMORY_REFS = 2048;
 
-export function buildWorkspaceMemoryProvider(deps: NodeServiceToolDeps, issueRefs = true): NodeWorkspaceMemoryProvider | null {
+export function buildWorkspaceMemoryProvider(
+  deps: NodeServiceToolDeps,
+  issueRefs = true,
+): NodeWorkspaceMemoryProvider | null {
   const context = resolveMemoryToolContext(deps);
   if (!context) return null;
   const refs = new Map<string, MemoryGetOpts>();
-  const readPath = (path: string, options?: WorkspaceMemoryReadOptions) => runMemoryGet(context, { ...options, path });
+  const readPath = (path: string, options?: WorkspaceMemoryReadOptions) =>
+    runMemoryGet(context, { ...options, path });
   return {
     capabilities: WORKSPACE_MEMORY_CAPS,
     readPath,
@@ -97,24 +112,48 @@ export function buildWorkspaceMemoryProvider(deps: NodeServiceToolDeps, issueRef
       async search(query, options) {
         const outcome = await runMemorySearch(context, { ...options, query });
         if (!issueRefs) return outcome;
-        return { ...outcome, results: outcome.results.map((hit, index) => {
-          const { path, startLine, endLine, source } = hit;
-          if (index >= MAX_MEMORY_REFS || !path.endsWith(".md") || !Number.isSafeInteger(startLine) || !Number.isSafeInteger(endLine)
-            || startLine < 1 || endLine < startLine) return hit;
-          const ref = `wm_${createHash("sha256").update(JSON.stringify([
-            context.agentId, context.agentSessionKey, source, path, startLine, endLine,
-          ])).digest("base64url")}`;
-          refs.delete(ref);
-          refs.set(ref, { path, from: startLine, lines: endLine - startLine + 1 });
-          if (refs.size > MAX_MEMORY_REFS) refs.delete(refs.keys().next().value!);
-          return { ...hit, ref };
-        }) };
+        return {
+          ...outcome,
+          results: outcome.results.map((hit, index) => {
+            const { path, startLine, endLine, source } = hit;
+            if (
+              index >= MAX_MEMORY_REFS ||
+              !path.endsWith(".md") ||
+              !Number.isSafeInteger(startLine) ||
+              !Number.isSafeInteger(endLine) ||
+              startLine < 1 ||
+              endLine < startLine
+            )
+              return hit;
+            const ref = `wm_${createHash("sha256")
+              .update(
+                JSON.stringify([
+                  context.agentId,
+                  context.agentSessionKey,
+                  source,
+                  path,
+                  startLine,
+                  endLine,
+                ]),
+              )
+              .digest("base64url")}`;
+            refs.delete(ref);
+            refs.set(ref, { path, from: startLine, lines: endLine - startLine + 1 });
+            if (refs.size > MAX_MEMORY_REFS) refs.delete(refs.keys().next().value!);
+            return { ...hit, ref };
+          }),
+        };
       },
       async read(ref) {
         const range = refs.get(ref);
         return range
           ? runMemoryGet(context, range)
-          : { path: "", text: "", disabled: true, error: "Unknown workspace memory reference. Search workspace memory again." };
+          : {
+              path: "",
+              text: "",
+              disabled: true,
+              error: "Unknown workspace memory reference. Search workspace memory again.",
+            };
       },
     },
   };
@@ -124,12 +163,18 @@ export interface MemorySearchOpts extends WorkspaceMemorySearchOptions {
   query: string;
 }
 
-export async function runMemorySearch(ctx: MemoryToolContext, opts: MemorySearchOpts): Promise<WorkspaceMemorySearchResult> {
+export async function runMemorySearch(
+  ctx: MemoryToolContext,
+  opts: MemorySearchOpts,
+): Promise<WorkspaceMemorySearchResult> {
   const { manager, error } = await getMemorySearchManager({ cfg: ctx.cfg, agentId: ctx.agentId });
   if (!manager) return { results: [], disabled: true, error };
   try {
     const citationsMode = resolveMemoryCitationsMode(ctx.cfg);
-    const includeCitations = shouldIncludeCitations({ mode: citationsMode, sessionKey: ctx.agentSessionKey });
+    const includeCitations = shouldIncludeCitations({
+      mode: citationsMode,
+      sessionKey: ctx.agentSessionKey,
+    });
     const rawResults = await manager.search(opts.query, {
       maxResults: opts.maxResults,
       minScore: opts.minScore,
@@ -160,13 +205,25 @@ export interface MemoryGetOpts extends WorkspaceMemoryReadOptions {
   path: string;
 }
 
-export async function runMemoryGet(ctx: MemoryToolContext, opts: MemoryGetOpts): Promise<WorkspaceMemoryReadResult> {
+export async function runMemoryGet(
+  ctx: MemoryToolContext,
+  opts: MemoryGetOpts,
+): Promise<WorkspaceMemoryReadResult> {
   const { manager, error } = await getMemorySearchManager({ cfg: ctx.cfg, agentId: ctx.agentId });
   if (!manager) return { path: opts.path, text: "", disabled: true, error };
   try {
-    return await manager.readFile({ relPath: opts.path, from: opts.from ?? undefined, lines: opts.lines ?? undefined });
+    return await manager.readFile({
+      relPath: opts.path,
+      from: opts.from ?? undefined,
+      lines: opts.lines ?? undefined,
+    });
   } catch (err) {
-    return { path: opts.path, text: "", disabled: true, error: err instanceof Error ? err.message : String(err) };
+    return {
+      path: opts.path,
+      text: "",
+      disabled: true,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 
@@ -184,11 +241,17 @@ function decorateCitations(results: MemorySearchResult[], include: boolean): Mem
 }
 
 function formatCitation(entry: MemorySearchResult): string {
-  const lineRange = entry.startLine === entry.endLine ? `#L${entry.startLine}` : `#L${entry.startLine}-L${entry.endLine}`;
+  const lineRange =
+    entry.startLine === entry.endLine
+      ? `#L${entry.startLine}`
+      : `#L${entry.startLine}-L${entry.endLine}`;
   return `${entry.path}${lineRange}`;
 }
 
-function clampResultsByInjectedChars(results: MemorySearchResult[], budget?: number): MemorySearchResult[] {
+function clampResultsByInjectedChars(
+  results: MemorySearchResult[],
+  budget?: number,
+): MemorySearchResult[] {
   if (!budget || budget <= 0) return results;
   let remaining = budget;
   const clamped: MemorySearchResult[] = [];
@@ -206,7 +269,10 @@ function clampResultsByInjectedChars(results: MemorySearchResult[], budget?: num
   return clamped;
 }
 
-function shouldIncludeCitations(params: { mode: MemoryCitationsMode; sessionKey?: string }): boolean {
+function shouldIncludeCitations(params: {
+  mode: MemoryCitationsMode;
+  sessionKey?: string;
+}): boolean {
   if (params.mode === "on") return true;
   if (params.mode === "off") return false;
   return deriveChatTypeFromSessionKey(params.sessionKey) === "direct";
@@ -231,13 +297,17 @@ export function runAgentsList(deps: NodeServiceToolDeps): Record<string, unknown
       ? resolveInternalSessionKey({ key: deps.agentSessionKey, alias, mainKey })
       : alias;
   const requesterAgentId = normalizeAgentId(
-    deps.requesterAgentIdOverride ?? parseAgentSessionKey(requesterInternalKey)?.agentId ?? DEFAULT_AGENT_ID,
+    deps.requesterAgentIdOverride ??
+      parseAgentSessionKey(requesterInternalKey)?.agentId ??
+      DEFAULT_AGENT_ID,
   );
 
   const allowAgents = resolveAgentConfig(cfg, requesterAgentId)?.subagents?.allowAgents ?? [];
   const allowAny = allowAgents.some((value) => value.trim() === "*");
   const allowSet = new Set(
-    allowAgents.filter((value) => value.trim() && value.trim() !== "*").map((value) => normalizeAgentId(value)),
+    allowAgents
+      .filter((value) => value.trim() && value.trim() !== "*")
+      .map((value) => normalizeAgentId(value)),
   );
 
   const configuredAgents = Array.isArray(cfg.agents?.list) ? cfg.agents?.list : [];
@@ -279,15 +349,27 @@ function resolveBaseHashFromSnapshot(snapshot: unknown): string | undefined {
   );
 }
 
-export async function runGateway(deps: NodeServiceToolDeps, params: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function runGateway(
+  deps: NodeServiceToolDeps,
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const action = typeof params.action === "string" ? params.action : "";
-  const str = (k: string) => (typeof params[k] === "string" && (params[k] as string).trim() ? (params[k] as string).trim() : undefined);
-  const num = (k: string) => (typeof params[k] === "number" && Number.isFinite(params[k]) ? Math.floor(params[k] as number) : undefined);
+  const str = (k: string) =>
+    typeof params[k] === "string" && (params[k] as string).trim()
+      ? (params[k] as string).trim()
+      : undefined;
+  const num = (k: string) =>
+    typeof params[k] === "number" && Number.isFinite(params[k])
+      ? Math.floor(params[k] as number)
+      : undefined;
 
   try {
     if (action === "restart") {
       if (deps.config?.commands?.restart !== true) {
-        return { ok: false, error: "Gateway restart is disabled. Set commands.restart=true to enable." };
+        return {
+          ok: false,
+          error: "Gateway restart is disabled. Set commands.restart=true to enable.",
+        };
       }
       const sessionKey = str("sessionKey") ?? (deps.agentSessionKey?.trim() || undefined);
       const reason = str("reason")?.slice(0, 200);
@@ -306,32 +388,60 @@ export async function runGateway(deps: NodeServiceToolDeps, params: Record<strin
       };
       try {
         await writeRestartSentinel(payload);
-      } catch {
-        // best-effort
+      } catch (err) {
+        logCaughtError("builderforce", err, "debug", "write restart sentinel");
       }
-      return scheduleGatewaySigusr1Restart({ delayMs: num("delayMs"), reason }) as unknown as Record<string, unknown>;
+      return scheduleGatewaySigusr1Restart({
+        delayMs: num("delayMs"),
+        reason,
+      }) as unknown as Record<string, unknown>;
     }
 
-    const gatewayOpts = { gatewayUrl: str("gatewayUrl"), gatewayToken: str("gatewayToken"), timeoutMs: num("timeoutMs") };
-    const writeMeta = () => ({ sessionKey: str("sessionKey") ?? (deps.agentSessionKey?.trim() || undefined), note: str("note"), restartDelayMs: num("restartDelayMs") });
+    const gatewayOpts = {
+      gatewayUrl: str("gatewayUrl"),
+      gatewayToken: str("gatewayToken"),
+      timeoutMs: num("timeoutMs"),
+    };
+    const writeMeta = () => ({
+      sessionKey: str("sessionKey") ?? (deps.agentSessionKey?.trim() || undefined),
+      note: str("note"),
+      restartDelayMs: num("restartDelayMs"),
+    });
     const resolveConfigWrite = async () => {
       const raw = str("raw");
       if (!raw) throw new Error("raw is required for this action.");
       let baseHash = str("baseHash");
-      if (!baseHash) baseHash = resolveBaseHashFromSnapshot(await callGatewayTool("config.get", gatewayOpts, {}));
+      if (!baseHash)
+        baseHash = resolveBaseHashFromSnapshot(
+          await callGatewayTool("config.get", gatewayOpts, {}),
+        );
       if (!baseHash) throw new Error("Missing baseHash from config snapshot.");
       return { raw, baseHash, ...writeMeta() };
     };
 
-    if (action === "config.get") return { ok: true, result: await callGatewayTool("config.get", gatewayOpts, {}) };
-    if (action === "config.schema") return { ok: true, result: await callGatewayTool("config.schema", gatewayOpts, {}) };
-    if (action === "config.apply") return { ok: true, result: await callGatewayTool("config.apply", gatewayOpts, await resolveConfigWrite()) };
-    if (action === "config.patch") return { ok: true, result: await callGatewayTool("config.patch", gatewayOpts, await resolveConfigWrite()) };
+    if (action === "config.get")
+      return { ok: true, result: await callGatewayTool("config.get", gatewayOpts, {}) };
+    if (action === "config.schema")
+      return { ok: true, result: await callGatewayTool("config.schema", gatewayOpts, {}) };
+    if (action === "config.apply")
+      return {
+        ok: true,
+        result: await callGatewayTool("config.apply", gatewayOpts, await resolveConfigWrite()),
+      };
+    if (action === "config.patch")
+      return {
+        ok: true,
+        result: await callGatewayTool("config.patch", gatewayOpts, await resolveConfigWrite()),
+      };
     if (action === "update.run") {
       const timeoutMs = num("timeoutMs") ?? DEFAULT_UPDATE_TIMEOUT_MS;
       return {
         ok: true,
-        result: await callGatewayTool("update.run", { ...gatewayOpts, timeoutMs }, { ...writeMeta(), timeoutMs }),
+        result: await callGatewayTool(
+          "update.run",
+          { ...gatewayOpts, timeoutMs },
+          { ...writeMeta(), timeoutMs },
+        ),
       };
     }
     return { ok: false, error: `Unknown action: ${action}` };
@@ -339,4 +449,3 @@ export async function runGateway(deps: NodeServiceToolDeps, params: Record<strin
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
-

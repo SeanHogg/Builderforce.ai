@@ -1,5 +1,11 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { backgroundWaitAbort, createBackgroundJobRegistry, SHELL_CAPTURE_CHARS, keepTail, waitForBackgroundJob } from "@builderforce/tool-output-policy";
+import {
+  backgroundWaitAbort,
+  createBackgroundJobRegistry,
+  SHELL_CAPTURE_CHARS,
+  keepTail,
+  waitForBackgroundJob,
+} from "@builderforce/tool-output-policy";
 import { createSessionSlug as createSessionSlugId } from "./session-slug.js";
 
 const DEFAULT_JOB_TTL_MS = 30 * 60 * 1000; // 30 minutes
@@ -90,7 +96,9 @@ export function createSessionSlug(): string {
 
 export function addSession(session: ProcessSession) {
   let settle!: () => void;
-  const done = new Promise<void>((resolve) => { settle = resolve; });
+  const done = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
   sessions.set(session.id, { status: "running", session, done, settle });
   startSweeper();
 }
@@ -111,7 +119,11 @@ export function deleteSession(id: string) {
   sessions.delete(id);
 }
 
-export async function waitForProcessSession(id: string, waitMs: number, signal?: AbortSignal): Promise<void> {
+export async function waitForProcessSession(
+  id: string,
+  waitMs: number,
+  signal?: AbortSignal,
+): Promise<void> {
   const entry = sessions.get(id);
   if (entry?.status === "running" && waitMs > 0) {
     await waitForBackgroundJob(entry.done, waitMs, backgroundWaitAbort(signal));
@@ -206,7 +218,7 @@ function moveToFinished(session: ProcessSession, status: ProcessStatus) {
     try {
       (session.stdin as { destroyed?: boolean }).destroyed = true;
     } catch {
-      // Ignore if read-only
+      // error-logging: Ignore if read-only
     }
     delete session.stdin;
   }
@@ -276,7 +288,7 @@ export function listRunningSessions() {
 }
 
 export function listFinishedSessions() {
-  return [...sessions.values()].flatMap((job) => job.status === "finished" ? [job.session] : []);
+  return [...sessions.values()].flatMap((job) => (job.status === "finished" ? [job.session] : []));
 }
 
 export function clearFinished() {

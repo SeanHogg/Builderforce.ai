@@ -146,7 +146,7 @@ export function detectImageReferences(prompt: string): DetectedImageRef[] {
       const resolved = fileURLToPath(raw);
       refs.push({ raw, type: "path", resolved });
     } catch {
-      // Skip malformed file:// URLs
+      // error-logging: Skip malformed file:// URLs
     }
   }
 

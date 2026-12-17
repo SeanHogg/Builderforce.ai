@@ -4,6 +4,7 @@ import path from "node:path";
 import { formatCliCommand } from "../cli/command-format.js";
 import { resolveOAuthDir } from "../config/paths.js";
 import { info, success } from "../globals.js";
+import { logCaughtError } from "../logger.js";
 import { getChildLogger } from "../logging.js";
 import { DEFAULT_ACCOUNT_ID } from "../routing/session-key.js";
 import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
@@ -71,11 +72,11 @@ export function maybeRestoreCredsFromBackup(authDir: string): void {
     try {
       fsSync.chmodSync(credsPath, 0o600);
     } catch {
-      // best-effort on platforms that support it
+      // error-logging: chmod unsupported on some platforms
     }
     logger.warn({ credsPath }, "restored corrupted WhatsApp creds.json from backup");
-  } catch {
-    // ignore
+  } catch (err) {
+    logCaughtError("web", err, "warn", "restore creds from backup");
   }
 }
 

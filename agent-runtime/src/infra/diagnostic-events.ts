@@ -184,7 +184,7 @@ export function emitDiagnosticEvent(event: DiagnosticEventInput) {
     try {
       listener(enriched);
     } catch {
-      // Ignore listener failures.
+      // error-logging: Ignore listener failures.
     }
   }
 }

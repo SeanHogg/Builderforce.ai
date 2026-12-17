@@ -8,6 +8,8 @@
  * This module extracts meaningful keywords from such queries to improve FTS results.
  */
 
+import { logCaughtError } from "../logger.js";
+
 // Common stop words that don't add search value
 const STOP_WORDS_EN = new Set([
   // Articles and determiners
@@ -347,8 +349,13 @@ export async function expandQueryWithLlm(
       if (llmKeywords.length > 0) {
         return llmKeywords;
       }
-    } catch {
-      // LLM failed, fall back to local extraction
+    } catch (err) {
+      logCaughtError(
+        "memory",
+        err,
+        "debug",
+        "LLM query expansion, falling back to local extraction",
+      );
     }
   }
 

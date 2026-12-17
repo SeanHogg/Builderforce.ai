@@ -68,7 +68,7 @@ function candidateDirsFromArgv1(argv1: string): string[] {
       candidates.push(path.dirname(resolved));
     }
   } catch {
-    // realpathSync throws if path doesn't exist; keep original candidates
+    // error-logging: realpathSync throws if path doesn't exist; keep original candidates
   }
 
   const parts = normalized.split(path.sep);

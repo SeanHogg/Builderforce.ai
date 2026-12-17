@@ -28,11 +28,13 @@
  * - No credential of its own: the agent host's API key and id, exactly as
  *   `run-context-client.ts` and `project-facts-sync.ts` read them.
  *
- * Two entry points, because a crash handler has already printed its own richly
- * formatted line and must not print a second: `logAndReportRuntimeError` for
- * ordinary caught errors, `sendRuntimeErrorReport` for callers that own the log.
+ * Caught errors reach this module through `platform-error-transport.ts` (a log
+ * transport on ERROR/FATAL records); `sendRuntimeErrorReport` is for callers that
+ * own the log themselves, such as the crash handler, which has already printed its
+ * own richly formatted line and must not print a second.
  */
-import { logDebug, logError } from "../logger.js";
+import { logDebug } from "../logger.js";
+import { redactSensitiveText } from "../logging/redact.js";
 import { requestBuilderforce } from "./builderforce-http.js";
 import { isOfflineMode, isTruthyFlag, readRuntimeEnvVar, readSharedEnvVar } from "./env-file.js";
 
@@ -78,23 +80,6 @@ export function isPlatformErrorReportingEnabled(): boolean {
 }
 
 /**
- * Log a caught error locally, and — when the operator opted in and this host is
- * linked — file it against the workspace's project in the platform's error store.
- *
- * Never throws.
- */
-export async function logAndReportRuntimeError(
-  error: unknown,
-  report: RuntimeErrorReport,
-): Promise<void> {
-  // The local log is the contract and comes first: a machine with reporting off,
-  // no link, or no network still has the full record on disk.
-  const message = error instanceof Error ? error.message : String(error);
-  logError(`[${report.operation}] ${message}`);
-  await sendRuntimeErrorReport(error, report);
-}
-
-/**
  * The remote half on its own, for a caller that has ALREADY logged locally.
  *
  * No-ops when reporting is off, when this host is not linked, or when the
@@ -108,8 +93,9 @@ export async function sendRuntimeErrorReport(
     return;
   }
 
-  const message = error instanceof Error ? error.message : String(error);
-  const stack = error instanceof Error ? (error.stack ?? null) : null;
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const message = redactSensitiveText(rawMessage);
+  const stack = error instanceof Error && error.stack ? redactSensitiveText(error.stack) : null;
   const apiKey = readSharedEnvVar("BUILDERFORCE_API_KEY");
   if (!apiKey) {
     return;
@@ -133,29 +119,34 @@ export async function sendRuntimeErrorReport(
     // The credential and the platform it belongs to come from the same linked
     // `~/.builderforce/.env` pair, so the key is never sent to a different origin.
     const apiBase = readSharedEnvVar("BUILDERFORCE_URL");
-    const res = await requestBuilderforce("/api/quality-ingest/client-report", apiKey, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-AgentHost-Id": String(agentHostId),
+    const res = await requestBuilderforce(
+      "/api/quality-ingest/client-report",
+      apiKey,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-AgentHost-Id": String(agentHostId),
+        },
+        body: JSON.stringify({
+          source: "agent-runtime",
+          projectId,
+          events: [
+            {
+              type: error instanceof Error ? error.name : "AgentRuntimeError",
+              message,
+              stack,
+              level: report.level ?? "error",
+              operation: report.operation,
+              timestamp: new Date().toISOString(),
+              context: report.context ?? {},
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
       },
-      body: JSON.stringify({
-        source: "agent-runtime",
-        projectId,
-        events: [
-          {
-            type: error instanceof Error ? error.name : "AgentRuntimeError",
-            message,
-            stack,
-            level: report.level ?? "error",
-            operation: report.operation,
-            timestamp: new Date().toISOString(),
-            context: report.context ?? {},
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
-    }, apiBase);
+      apiBase,
+    );
     if (!res.ok) {
       logDebug(`[error-report] returned HTTP ${res.status}`);
     }

@@ -2,18 +2,16 @@
  * CLI command for initializing builderForceAgents projects
  */
 
-import { DEFAULT_ANTHROPIC_MODEL, GOOGLE_GEMINI_DEFAULT_MODEL, OPENAI_DEFAULT_MODEL } from "../agents/provider-model-defaults.js";
-import { createClackPrompter } from "../wizard/clack-prompter.js";
-import { WizardCancelledError } from "../wizard/prompts.js";
-import { SYNAPSE_PROVIDER } from "../infra/synapse-endpoint.js";
-import { WEBLLM_PROVIDER } from "../infra/webllm-endpoint.js";
-import { configureSynapse, configureWebLlm } from "./auth-choice.apply.local.js";
-import { builderforceApiBase, DEFAULT_BUILDERFORCE_API_URL } from "../infra/builderforce-http.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isIndexedDirName } from "@builderforce/code/walk";
 import { confirm, intro, note, outro, password, select, spinner, text } from "@clack/prompts";
 import { Command } from "commander";
+import {
+  DEFAULT_ANTHROPIC_MODEL,
+  GOOGLE_GEMINI_DEFAULT_MODEL,
+  OPENAI_DEFAULT_MODEL,
+} from "../agents/provider-model-defaults.js";
 import {
   initializeBuilderForceAgentsProject,
   isBuilderForceAgentsProject,
@@ -21,11 +19,18 @@ import {
   updateProjectContextFields,
 } from "../builderforce/project-context.js";
 import { readConfigFileSnapshot, writeConfigFile } from "../config/config.js";
+import { builderforceApiBase, DEFAULT_BUILDERFORCE_API_URL } from "../infra/builderforce-http.js";
 import { upsertSharedEnvVar, readSharedEnvVar } from "../infra/env-file.js";
+import { SYNAPSE_PROVIDER } from "../infra/synapse-endpoint.js";
+import { WEBLLM_PROVIDER } from "../infra/webllm-endpoint.js";
+import { logCaughtError, logRejection } from "../logger.js";
 import { theme } from "../terminal/theme.js";
 import { runTui } from "../tui/tui.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import { VERSION } from "../version.js";
+import { createClackPrompter } from "../wizard/clack-prompter.js";
+import { WizardCancelledError } from "../wizard/prompts.js";
+import { configureSynapse, configureWebLlm } from "./auth-choice.apply.local.js";
 import {
   authenticateWithPassword,
   builderforceApiFetch,
@@ -502,8 +507,9 @@ async function applyLlmProviderModel(
 ): Promise<void> {
   try {
     await updateProjectContextFields(projectRoot, { llm: { provider, model: modelRef } });
-  } catch {
+  } catch (err) {
     // non-fatal: context write failures shouldn't break init
+    logCaughtError("commands", err, "debug", "write llm project context");
   }
 }
 
@@ -719,8 +725,9 @@ async function promptLlmProvider(projectRoot: string): Promise<string | null> {
           },
         },
       });
-    } catch {
+    } catch (err) {
       // best-effort
+      logCaughtError("commands", err, "warn", "write vllm provider config");
     }
     await applyLlmProviderModel(projectRoot, "vllm", modelRef);
     return `vLLM configured (${vllmUrl.trim()}), model → ${modelRef}`;
@@ -750,7 +757,7 @@ async function ensureProjectMappingFromStoredCreds(params: {
     return;
   }
 
-  const ctx = await loadProjectContext(params.projectRoot).catch(() => null);
+  const ctx = await loadProjectContext(params.projectRoot).catch(() => null); // error-logging: failure treated as absent/unavailable
   const agentNodeId = ctx?.builderforce?.instanceId?.trim();
   if (!agentNodeId) {
     return;
@@ -778,7 +785,10 @@ async function ensureProjectMappingFromStoredCreds(params: {
       token: webToken,
       body: JSON.stringify({ tenantId }),
     },
-  ).catch(() => null);
+  ).catch((err) => {
+    logCaughtError("commands", err, "debug", "fetch tenant token");
+    return null;
+  });
   if (!tenantJwtRes?.token) {
     return;
   }
@@ -799,7 +809,7 @@ async function ensureProjectMappingFromStoredCreds(params: {
         ...ctx?.builderforce,
         projectId: mapped.projectId,
       },
-    }).catch(() => undefined);
+    }).catch(logRejection("commands", "save mapped project context"));
   }
 }
 
@@ -824,7 +834,7 @@ async function promptBuilderforceSetup(
     const existingUrl = builderforceApiBase();
     const existingTenantId = readSharedEnvVar("BUILDERFORCE_TENANT_ID");
     // Also check project context for the agentNode slug
-    const existingCtx = await loadProjectContext(projectRoot).catch(() => null);
+    const existingCtx = await loadProjectContext(projectRoot).catch(() => null); // error-logging: failure treated as absent/unavailable
     const agentNodeLabel =
       existingCtx?.builderforce?.instanceSlug ??
       existingCtx?.builderforce?.instanceName ??
@@ -950,8 +960,9 @@ async function promptBuilderforceSetup(
         url: serverUrl,
       },
     });
-  } catch {
+  } catch (err) {
     // best-effort
+    logCaughtError("commands", err, "debug", "write project context");
   }
 
   note(

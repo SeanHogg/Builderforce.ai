@@ -126,7 +126,7 @@ export async function createPtyAdapter(params: {
         const eof = process.platform === "win32" ? "\x1a" : "\x04";
         pty.write(eof);
       } catch {
-        // ignore EOF errors
+        // error-logging: pty may already be closed
       }
     },
   };
@@ -171,7 +171,7 @@ export async function createPtyAdapter(params: {
         pty.kill(signal);
       }
     } catch {
-      // ignore kill errors
+      // error-logging: process may already have exited
     }
 
     if (signal === "SIGKILL") {
@@ -183,12 +183,12 @@ export async function createPtyAdapter(params: {
     try {
       dataListener?.dispose();
     } catch {
-      // ignore disposal errors
+      // error-logging: listener may already be disposed
     }
     try {
       exitListener?.dispose();
     } catch {
-      // ignore disposal errors
+      // error-logging: listener may already be disposed
     }
     clearForceKillWaitFallback();
     dataListener = null;

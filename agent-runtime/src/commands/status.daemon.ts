@@ -16,9 +16,9 @@ async function buildDaemonStatusSummary(
 ): Promise<DaemonStatusSummary> {
   try {
     const [loaded, runtime, command] = await Promise.all([
-      service.isLoaded({ env: process.env }).catch(() => false),
-      service.readRuntime(process.env).catch(() => undefined),
-      service.readCommand(process.env).catch(() => null),
+      service.isLoaded({ env: process.env }).catch(() => false), // error-logging: probe failure means unavailable
+      service.readRuntime(process.env).catch(() => undefined), // error-logging: best-effort cleanup/optional lookup
+      service.readCommand(process.env).catch(() => null), // error-logging: failure treated as absent/unavailable
     ]);
     const installed = command != null;
     const loadedText = loaded ? service.loadedText : service.notLoadedText;

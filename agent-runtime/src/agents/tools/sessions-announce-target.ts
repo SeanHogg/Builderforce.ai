@@ -51,7 +51,7 @@ export async function resolveAnnounceTarget(params: {
       return { channel, to, accountId };
     }
   } catch {
-    // ignore
+    // error-logging: ignore
   }
 
   return fallback;

@@ -6,6 +6,7 @@ import { probeGateway } from "../gateway/probe.js";
 import { collectChannelStatusIssues } from "../infra/channels-status-issues.js";
 import { resolveOsSummary } from "../infra/os-summary.js";
 import { getTailnetHostname } from "../infra/tailscale.js";
+import { logCaughtError } from "../logger.js";
 import { getMemorySearchManager } from "../memory/index.js";
 import type { MemoryProviderStatus } from "../memory/types.js";
 import { runExec } from "../process/exec.js";
@@ -86,7 +87,7 @@ export async function scanStatus(
           ? null
           : await getTailnetHostname((cmd, args) =>
               runExec(cmd, args, { timeoutMs: 1200, maxBuffer: 200_000 }),
-            ).catch(() => null);
+            ).catch(() => null); // error-logging: failure treated as absent/unavailable
       const tailscaleHttpsUrl =
         tailscaleMode !== "off" && tailscaleDns
           ? `https://${tailscaleDns}${normalizeControlUiBasePath(cfg.gateway?.controlUi?.basePath)}`
@@ -119,7 +120,7 @@ export async function scanStatus(
             url: gatewayConnection.url,
             auth: resolveGatewayProbeAuth(cfg),
             timeoutMs: Math.min(opts.all ? 5000 : 2500, opts.timeoutMs ?? 10_000),
-          }).catch(() => null);
+          }).catch(() => null); // error-logging: failure treated as absent/unavailable
       const gatewayReachable = gatewayProbe?.ok === true;
       const gatewaySelf = gatewayProbe?.presence
         ? pickGatewaySelfPresence(gatewayProbe.presence)
@@ -135,7 +136,7 @@ export async function scanStatus(
               timeoutMs: Math.min(8000, opts.timeoutMs ?? 10_000),
             },
             timeoutMs: Math.min(opts.all ? 5000 : 2500, opts.timeoutMs ?? 10_000),
-          }).catch(() => null)
+          }).catch(() => null) // error-logging: failure treated as absent/unavailable
         : null;
       const channelIssues = channelsStatus ? collectChannelStatusIssues(channelsStatus) : [];
       progress.tick();
@@ -164,9 +165,11 @@ export async function scanStatus(
         }
         try {
           await manager.probeVectorAvailability();
-        } catch {}
+        } catch (err) {
+          logCaughtError("commands", err, "debug", "status: probe vector availability");
+        }
         const status = manager.status();
-        await manager.close?.().catch(() => {});
+        await manager.close?.().catch(() => {}); // error-logging: best-effort cleanup/optional lookup
         return { agentId, ...status };
       })();
       progress.tick();

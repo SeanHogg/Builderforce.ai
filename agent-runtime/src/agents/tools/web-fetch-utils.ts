@@ -209,7 +209,7 @@ export async function extractReadableContent(params: {
     try {
       (document as { baseURI?: string }).baseURI = params.url;
     } catch {
-      // Best-effort base URI for relative links.
+      // error-logging: Best-effort base URI for relative links.
     }
     const reader = new Readability(document, { charThreshold: 0 });
     const parsed = reader.parse();

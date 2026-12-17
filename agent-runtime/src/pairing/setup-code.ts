@@ -76,7 +76,7 @@ function normalizeUrl(raw: string, schemeFallback: "ws" | "wss"): string | null 
     const port = parsed.port ? `:${parsed.port}` : "";
     return `${resolvedScheme}://${host}${port}`;
   } catch {
-    // Fall through to host:port parsing.
+    // error-logging: URL parse failure falls through to host:port parsing
   }
 
   const withoutPath = trimmed.split("/")[0] ?? "";

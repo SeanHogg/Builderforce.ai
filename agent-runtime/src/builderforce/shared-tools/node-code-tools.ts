@@ -11,9 +11,9 @@
  * `builderforce-local` engine — PRD 11 §5.5(a).)
  */
 
-import { readRecentCommits } from "@builderforce/agent-tools/node-git-history";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { readRecentCommits } from "@builderforce/agent-tools/node-git-history";
 import {
   loadCustomAgentRoles,
   loadProjectArchitecture,
@@ -32,7 +32,10 @@ export interface GitHistoryOpts {
   author?: string;
 }
 
-export async function runGitHistory(projectRoot: string, opts: GitHistoryOpts): Promise<Record<string, unknown>> {
+export async function runGitHistory(
+  projectRoot: string,
+  opts: GitHistoryOpts,
+): Promise<Record<string, unknown>> {
   const { path: targetPath, limit = 50, author } = opts;
   try {
     const safeLimit = Math.min(Math.max(1, Math.floor(Number(limit) || 50)), 1000);
@@ -43,7 +46,8 @@ export async function runGitHistory(projectRoot: string, opts: GitHistoryOpts): 
       repoRelative: true,
       maxBuffer: 10 * 1024 * 1024,
     });
-    if (!("commits" in history)) throw new Error(history.stderr?.trim() || "Git history is unavailable");
+    if (!("commits" in history))
+      throw new Error(history.stderr?.trim() || "Git history is unavailable");
     const { commits } = history;
     const authors = new Set(commits.map((c) => c.author));
     const files = new Set(commits.flatMap((c) => c.paths));
@@ -68,7 +72,9 @@ export async function runGitHistory(projectRoot: string, opts: GitHistoryOpts): 
         .slice(0, 10),
     };
   } catch (error) {
-    return { error: `Failed to analyze git history: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      error: `Failed to analyze git history: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
@@ -79,11 +85,15 @@ export interface CodeAnalysisOpts {
   includeTests?: boolean;
 }
 
-export async function runCodeAnalysis(projectRoot: string, opts: CodeAnalysisOpts): Promise<Record<string, unknown>> {
+export async function runCodeAnalysis(
+  projectRoot: string,
+  opts: CodeAnalysisOpts,
+): Promise<Record<string, unknown>> {
   try {
     const context = await loadProjectContext(projectRoot);
     const patterns =
-      opts.filePatterns || (context?.languages.includes("typescript") ? ["**/*.ts", "**/*.tsx"] : ["**/*.js"]);
+      opts.filePatterns ||
+      (context?.languages.includes("typescript") ? ["**/*.ts", "**/*.tsx"] : ["**/*.js"]);
     const code = await analyzeWorkspaceCode(projectRoot, patterns);
     const total = (pick: (f: (typeof code.files)[number]) => number): number =>
       code.files.reduce((s, f) => s + pick(f), 0);
@@ -102,13 +112,18 @@ export async function runCodeAnalysis(projectRoot: string, opts: CodeAnalysisOpt
       dependencyGraph: code.nodes.slice(0, 50),
     };
   } catch (error) {
-    return { error: `Failed to analyze code: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      error: `Failed to analyze code: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
 // ── project_knowledge ────────────────────────────────────────────────────────────
 
-export async function runProjectKnowledge(projectRoot: string, query: string): Promise<Record<string, unknown>> {
+export async function runProjectKnowledge(
+  projectRoot: string,
+  query: string,
+): Promise<Record<string, unknown>> {
   try {
     const result: Record<string, unknown> = {};
     if (query === "context" || query === "all") {
@@ -134,13 +149,18 @@ export async function runProjectKnowledge(projectRoot: string, query: string): P
     if (query === "memory" || query === "all") {
       const dir = resolveBuilderForceAgentsDir(projectRoot);
       try {
-        const files = (await fs.readdir(dir.memoryDir)).filter((f) => f.endsWith(".md")).toSorted().slice(-7);
+        const files = (await fs.readdir(dir.memoryDir))
+          .filter((f) => f.endsWith(".md"))
+          .toSorted()
+          .slice(-7);
         if (files.length > 0) {
-          const contents = await Promise.all(files.map((f) => fs.readFile(path.join(dir.memoryDir, f), "utf-8")));
+          const contents = await Promise.all(
+            files.map((f) => fs.readFile(path.join(dir.memoryDir, f), "utf-8")),
+          );
           result.memory = contents.join("\n\n---\n\n");
         }
       } catch {
-        // missing/empty — silent
+        // error-logging: memory directory missing or empty means no memory section
       }
     }
     if (Object.keys(result).length === 0) {
@@ -148,6 +168,8 @@ export async function runProjectKnowledge(projectRoot: string, query: string): P
     }
     return result;
   } catch (error) {
-    return { error: `Failed to load project knowledge: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      error: `Failed to load project knowledge: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }

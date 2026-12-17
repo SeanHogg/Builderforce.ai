@@ -7,6 +7,7 @@
 
 import type { WorkspaceBootstrapFile } from "../agents/workspace.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { logCaughtError } from "../logger.js";
 
 export type InternalHookEventType = "command" | "session" | "agent" | "gateway" | "message";
 
@@ -188,10 +189,7 @@ export async function triggerInternalHook(event: InternalHookEvent): Promise<voi
     try {
       await handler(event);
     } catch (err) {
-      console.error(
-        `Hook error [${event.type}:${event.action}]:`,
-        err instanceof Error ? err.message : String(err),
-      );
+      logCaughtError("hooks", err, "error", `hook ${event.type}:${event.action}`);
     }
   }
 }

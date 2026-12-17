@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { logCaughtError } from "../logger.js";
 import { pathExists } from "../utils.js";
 import { CORE_PACKAGE_NAME, CORE_PACKAGE_NAMES } from "./package-names.js";
 
@@ -37,6 +38,7 @@ export async function resolveGlobalRoot(
     return resolveBunGlobalRoot();
   }
   const argv = manager === "pnpm" ? ["pnpm", "root", "-g"] : ["npm", "root", "-g"];
+  // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   const res = await runCommand(argv, { timeoutMs }).catch(() => null);
   if (!res || res.code !== 0) {
     return null;
@@ -80,6 +82,7 @@ export async function detectGlobalInstallManagerForRoot(
   ];
 
   for (const { manager, argv } of candidates) {
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     const res = await runCommand(argv, { timeoutMs }).catch(() => null);
     if (!res || res.code !== 0) {
       continue;
@@ -175,8 +178,8 @@ export async function cleanupGlobalRenameDirs(params: {
       }
       await fs.rm(target, { recursive: true, force: true });
       removed.push(entry);
-    } catch {
-      // ignore cleanup failures
+    } catch (err) {
+      logCaughtError("infra", err, "debug", "stale global install cleanup");
     }
   }
   return { removed };

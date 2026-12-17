@@ -12,6 +12,7 @@ import type { SessionEntry } from "../../config/sessions.js";
 import { loadSessionStore, resolveStorePath, updateSessionStore } from "../../config/sessions.js";
 import { callGateway } from "../../gateway/call.js";
 import { logVerbose } from "../../globals.js";
+import { logCaughtError } from "../../logger.js";
 import {
   isSubagentSessionKey,
   parseAgentSessionKey,
@@ -24,11 +25,10 @@ import {
   truncateLine,
 } from "../../shared/subagents-format.js";
 import { INTERNAL_MESSAGE_CHANNEL } from "../../utils/message-channel.js";
-import { AGENT_LANE_SUBAGENT } from "../lanes.js";
 import { abortEmbeddedRun } from "../embedded-runner.js";
+import { AGENT_LANE_SUBAGENT } from "../lanes.js";
 import { optionalStringEnum } from "../schema/typebox.js";
 import { getSubagentDepthFromSessionStore } from "../subagent-depth.js";
-import { canSpawnAtDepth } from "../subagent-spawn-depth.js";
 import {
   clearSubagentRunSteerRestart,
   listSubagentRunsForRequester,
@@ -37,6 +37,7 @@ import {
   replaceSubagentRunAfterSteer,
   type SubagentRunRecord,
 } from "../subagent-registry.js";
+import { canSpawnAtDepth } from "../subagent-spawn-depth.js";
 import type { AgentToolResult, AnyAgentTool } from "./common.js";
 import { jsonResult, readNumberParam, readStringParam } from "./common.js";
 import { resolveInternalSessionKey, resolveMainSessionAlias } from "./sessions-helpers.js";
@@ -347,334 +348,334 @@ export async function runSubagents(
   args: Record<string, unknown>,
 ): Promise<AgentToolResult<unknown>> {
   {
-      const params = args as Record<string, unknown>;
-      const action = (readStringParam(params, "action") ?? "list") as SubagentAction;
-      const cfg = loadConfig();
-      const requester = resolveRequesterKey({
-        cfg,
-        agentSessionKey: opts?.agentSessionKey,
-      });
-      const runs = sortSubagentRuns(listSubagentRunsForRequester(requester.requesterSessionKey));
-      const recentMinutesRaw = readNumberParam(params, "recentMinutes");
-      const recentMinutes = recentMinutesRaw
-        ? Math.max(1, Math.min(MAX_RECENT_MINUTES, Math.floor(recentMinutesRaw)))
-        : DEFAULT_RECENT_MINUTES;
+    const params = args as Record<string, unknown>;
+    const action = (readStringParam(params, "action") ?? "list") as SubagentAction;
+    const cfg = loadConfig();
+    const requester = resolveRequesterKey({
+      cfg,
+      agentSessionKey: opts?.agentSessionKey,
+    });
+    const runs = sortSubagentRuns(listSubagentRunsForRequester(requester.requesterSessionKey));
+    const recentMinutesRaw = readNumberParam(params, "recentMinutes");
+    const recentMinutes = recentMinutesRaw
+      ? Math.max(1, Math.min(MAX_RECENT_MINUTES, Math.floor(recentMinutesRaw)))
+      : DEFAULT_RECENT_MINUTES;
 
-      if (action === "list") {
-        const now = Date.now();
-        const recentCutoff = now - recentMinutes * 60_000;
-        const cache = new Map<string, Record<string, SessionEntry>>();
+    if (action === "list") {
+      const now = Date.now();
+      const recentCutoff = now - recentMinutes * 60_000;
+      const cache = new Map<string, Record<string, SessionEntry>>();
 
-        let index = 1;
-        const buildListEntry = (entry: SubagentRunRecord, runtimeMs: number) => {
-          const sessionEntry = resolveSessionEntryForKey({
-            cfg,
-            key: entry.childSessionKey,
-            cache,
-          }).entry;
-          const totalTokens = resolveTotalTokens(sessionEntry);
-          const usageText = formatTokenUsageDisplay(sessionEntry);
-          const status = resolveRunStatus(entry);
-          const runtime = formatDurationCompact(runtimeMs);
-          const label = truncateLine(resolveSubagentLabel(entry), 48);
-          const task = truncateLine(entry.task.trim(), 72);
-          const line = `${index}. ${label} (${resolveModelDisplay(sessionEntry, entry.model)}, ${runtime}${usageText ? `, ${usageText}` : ""}) ${status}${task.toLowerCase() !== label.toLowerCase() ? ` - ${task}` : ""}`;
-          const baseView = {
-            index,
-            runId: entry.runId,
-            sessionKey: entry.childSessionKey,
-            label,
-            task,
-            status,
-            runtime,
-            runtimeMs,
-            model: resolveModelRef(sessionEntry) || entry.model,
-            totalTokens,
-            startedAt: entry.startedAt,
-          };
-          index += 1;
-          return { line, view: entry.endedAt ? { ...baseView, endedAt: entry.endedAt } : baseView };
+      let index = 1;
+      const buildListEntry = (entry: SubagentRunRecord, runtimeMs: number) => {
+        const sessionEntry = resolveSessionEntryForKey({
+          cfg,
+          key: entry.childSessionKey,
+          cache,
+        }).entry;
+        const totalTokens = resolveTotalTokens(sessionEntry);
+        const usageText = formatTokenUsageDisplay(sessionEntry);
+        const status = resolveRunStatus(entry);
+        const runtime = formatDurationCompact(runtimeMs);
+        const label = truncateLine(resolveSubagentLabel(entry), 48);
+        const task = truncateLine(entry.task.trim(), 72);
+        const line = `${index}. ${label} (${resolveModelDisplay(sessionEntry, entry.model)}, ${runtime}${usageText ? `, ${usageText}` : ""}) ${status}${task.toLowerCase() !== label.toLowerCase() ? ` - ${task}` : ""}`;
+        const baseView = {
+          index,
+          runId: entry.runId,
+          sessionKey: entry.childSessionKey,
+          label,
+          task,
+          status,
+          runtime,
+          runtimeMs,
+          model: resolveModelRef(sessionEntry) || entry.model,
+          totalTokens,
+          startedAt: entry.startedAt,
         };
-        const active = runs
-          .filter((entry) => !entry.endedAt)
-          .map((entry) => buildListEntry(entry, now - (entry.startedAt ?? entry.createdAt)));
-        const recent = runs
-          .filter((entry) => !!entry.endedAt && (entry.endedAt ?? 0) >= recentCutoff)
-          .map((entry) =>
-            buildListEntry(entry, (entry.endedAt ?? now) - (entry.startedAt ?? entry.createdAt)),
-          );
+        index += 1;
+        return { line, view: entry.endedAt ? { ...baseView, endedAt: entry.endedAt } : baseView };
+      };
+      const active = runs
+        .filter((entry) => !entry.endedAt)
+        .map((entry) => buildListEntry(entry, now - (entry.startedAt ?? entry.createdAt)));
+      const recent = runs
+        .filter((entry) => !!entry.endedAt && (entry.endedAt ?? 0) >= recentCutoff)
+        .map((entry) =>
+          buildListEntry(entry, (entry.endedAt ?? now) - (entry.startedAt ?? entry.createdAt)),
+        );
 
-        const text = buildListText({ active, recent, recentMinutes });
+      const text = buildListText({ active, recent, recentMinutes });
+      return jsonResult({
+        status: "ok",
+        action: "list",
+        requesterSessionKey: requester.requesterSessionKey,
+        callerSessionKey: requester.callerSessionKey,
+        callerIsSubagent: requester.callerIsSubagent,
+        total: runs.length,
+        active: active.map((entry) => entry.view),
+        recent: recent.map((entry) => entry.view),
+        text,
+      });
+    }
+
+    if (action === "kill") {
+      const target = readStringParam(params, "target", { required: true });
+      if (target === "all" || target === "*") {
+        const cache = new Map<string, Record<string, SessionEntry>>();
+        const seenChildSessionKeys = new Set<string>();
+        const killedLabels: string[] = [];
+        let killed = 0;
+        for (const entry of runs) {
+          const childKey = entry.childSessionKey?.trim();
+          if (!childKey || seenChildSessionKeys.has(childKey)) {
+            continue;
+          }
+          seenChildSessionKeys.add(childKey);
+
+          if (!entry.endedAt) {
+            const stopResult = await killSubagentRun({ cfg, entry, cache });
+            if (stopResult.killed) {
+              killed += 1;
+              killedLabels.push(resolveSubagentLabel(entry));
+            }
+          }
+
+          // Traverse descendants even when the direct run is already finished.
+          const cascade = await cascadeKillChildren({
+            cfg,
+            parentChildSessionKey: childKey,
+            cache,
+            seenChildSessionKeys,
+          });
+          killed += cascade.killed;
+          killedLabels.push(...cascade.labels);
+        }
         return jsonResult({
           status: "ok",
-          action: "list",
-          requesterSessionKey: requester.requesterSessionKey,
-          callerSessionKey: requester.callerSessionKey,
-          callerIsSubagent: requester.callerIsSubagent,
-          total: runs.length,
-          active: active.map((entry) => entry.view),
-          recent: recent.map((entry) => entry.view),
-          text,
+          action: "kill",
+          target: "all",
+          killed,
+          labels: killedLabels,
+          text:
+            killed > 0
+              ? `killed ${killed} subagent${killed === 1 ? "" : "s"}.`
+              : "no running subagents to kill.",
         });
       }
-
-      if (action === "kill") {
-        const target = readStringParam(params, "target", { required: true });
-        if (target === "all" || target === "*") {
-          const cache = new Map<string, Record<string, SessionEntry>>();
-          const seenChildSessionKeys = new Set<string>();
-          const killedLabels: string[] = [];
-          let killed = 0;
-          for (const entry of runs) {
-            const childKey = entry.childSessionKey?.trim();
-            if (!childKey || seenChildSessionKeys.has(childKey)) {
-              continue;
-            }
-            seenChildSessionKeys.add(childKey);
-
-            if (!entry.endedAt) {
-              const stopResult = await killSubagentRun({ cfg, entry, cache });
-              if (stopResult.killed) {
-                killed += 1;
-                killedLabels.push(resolveSubagentLabel(entry));
-              }
-            }
-
-            // Traverse descendants even when the direct run is already finished.
-            const cascade = await cascadeKillChildren({
-              cfg,
-              parentChildSessionKey: childKey,
-              cache,
-              seenChildSessionKeys,
-            });
-            killed += cascade.killed;
-            killedLabels.push(...cascade.labels);
-          }
-          return jsonResult({
-            status: "ok",
-            action: "kill",
-            target: "all",
-            killed,
-            labels: killedLabels,
-            text:
-              killed > 0
-                ? `killed ${killed} subagent${killed === 1 ? "" : "s"}.`
-                : "no running subagents to kill.",
-          });
-        }
-        const resolved = resolveSubagentTarget(runs, target, { recentMinutes });
-        if (!resolved.entry) {
-          return jsonResult({
-            status: "error",
-            action: "kill",
-            target,
-            error: resolved.error ?? "Unknown subagent target.",
-          });
-        }
-        const killCache = new Map<string, Record<string, SessionEntry>>();
-        const stopResult = await killSubagentRun({
-          cfg,
-          entry: resolved.entry,
-          cache: killCache,
-        });
-        const seenChildSessionKeys = new Set<string>();
-        const targetChildKey = resolved.entry.childSessionKey?.trim();
-        if (targetChildKey) {
-          seenChildSessionKeys.add(targetChildKey);
-        }
-        // Traverse descendants even when the selected run is already finished.
-        const cascade = await cascadeKillChildren({
-          cfg,
-          parentChildSessionKey: resolved.entry.childSessionKey,
-          cache: killCache,
-          seenChildSessionKeys,
-        });
-        if (!stopResult.killed && cascade.killed === 0) {
-          return jsonResult({
-            status: "done",
-            action: "kill",
-            target,
-            runId: resolved.entry.runId,
-            sessionKey: resolved.entry.childSessionKey,
-            text: `${resolveSubagentLabel(resolved.entry)} is already finished.`,
-          });
-        }
-        const cascadeText =
-          cascade.killed > 0
-            ? ` (+ ${cascade.killed} descendant${cascade.killed === 1 ? "" : "s"})`
-            : "";
+      const resolved = resolveSubagentTarget(runs, target, { recentMinutes });
+      if (!resolved.entry) {
         return jsonResult({
-          status: "ok",
+          status: "error",
+          action: "kill",
+          target,
+          error: resolved.error ?? "Unknown subagent target.",
+        });
+      }
+      const killCache = new Map<string, Record<string, SessionEntry>>();
+      const stopResult = await killSubagentRun({
+        cfg,
+        entry: resolved.entry,
+        cache: killCache,
+      });
+      const seenChildSessionKeys = new Set<string>();
+      const targetChildKey = resolved.entry.childSessionKey?.trim();
+      if (targetChildKey) {
+        seenChildSessionKeys.add(targetChildKey);
+      }
+      // Traverse descendants even when the selected run is already finished.
+      const cascade = await cascadeKillChildren({
+        cfg,
+        parentChildSessionKey: resolved.entry.childSessionKey,
+        cache: killCache,
+        seenChildSessionKeys,
+      });
+      if (!stopResult.killed && cascade.killed === 0) {
+        return jsonResult({
+          status: "done",
           action: "kill",
           target,
           runId: resolved.entry.runId,
           sessionKey: resolved.entry.childSessionKey,
-          label: resolveSubagentLabel(resolved.entry),
-          cascadeKilled: cascade.killed,
-          cascadeLabels: cascade.killed > 0 ? cascade.labels : undefined,
-          text: stopResult.killed
-            ? `killed ${resolveSubagentLabel(resolved.entry)}${cascadeText}.`
-            : `killed ${cascade.killed} descendant${cascade.killed === 1 ? "" : "s"} of ${resolveSubagentLabel(resolved.entry)}.`,
+          text: `${resolveSubagentLabel(resolved.entry)} is already finished.`,
         });
       }
-      if (action === "steer") {
-        const target = readStringParam(params, "target", { required: true });
-        const message = readStringParam(params, "message", { required: true });
-        if (message.length > MAX_STEER_MESSAGE_CHARS) {
-          return jsonResult({
-            status: "error",
-            action: "steer",
-            target,
-            error: `Message too long (${message.length} chars, max ${MAX_STEER_MESSAGE_CHARS}).`,
-          });
-        }
-        const resolved = resolveSubagentTarget(runs, target, { recentMinutes });
-        if (!resolved.entry) {
-          return jsonResult({
-            status: "error",
-            action: "steer",
-            target,
-            error: resolved.error ?? "Unknown subagent target.",
-          });
-        }
-        if (resolved.entry.endedAt) {
-          return jsonResult({
-            status: "done",
-            action: "steer",
-            target,
-            runId: resolved.entry.runId,
-            sessionKey: resolved.entry.childSessionKey,
-            text: `${resolveSubagentLabel(resolved.entry)} is already finished.`,
-          });
-        }
-        if (
-          requester.callerIsSubagent &&
-          requester.callerSessionKey === resolved.entry.childSessionKey
-        ) {
-          return jsonResult({
-            status: "forbidden",
-            action: "steer",
-            target,
-            runId: resolved.entry.runId,
-            sessionKey: resolved.entry.childSessionKey,
-            error: "Subagents cannot steer themselves.",
-          });
-        }
-
-        const rateKey = `${requester.callerSessionKey}:${resolved.entry.childSessionKey}`;
-        const now = Date.now();
-        const lastSentAt = steerRateLimit.get(rateKey) ?? 0;
-        if (now - lastSentAt < STEER_RATE_LIMIT_MS) {
-          return jsonResult({
-            status: "rate_limited",
-            action: "steer",
-            target,
-            runId: resolved.entry.runId,
-            sessionKey: resolved.entry.childSessionKey,
-            error: "Steer rate limit exceeded. Wait a moment before sending another steer.",
-          });
-        }
-        steerRateLimit.set(rateKey, now);
-
-        // Suppress announce for the interrupted run before aborting so we don't
-        // emit stale pre-steer findings if the run exits immediately.
-        markSubagentRunForSteerRestart(resolved.entry.runId);
-
-        const targetSession = resolveSessionEntryForKey({
-          cfg,
-          key: resolved.entry.childSessionKey,
-          cache: new Map<string, Record<string, SessionEntry>>(),
+      const cascadeText =
+        cascade.killed > 0
+          ? ` (+ ${cascade.killed} descendant${cascade.killed === 1 ? "" : "s"})`
+          : "";
+      return jsonResult({
+        status: "ok",
+        action: "kill",
+        target,
+        runId: resolved.entry.runId,
+        sessionKey: resolved.entry.childSessionKey,
+        label: resolveSubagentLabel(resolved.entry),
+        cascadeKilled: cascade.killed,
+        cascadeLabels: cascade.killed > 0 ? cascade.labels : undefined,
+        text: stopResult.killed
+          ? `killed ${resolveSubagentLabel(resolved.entry)}${cascadeText}.`
+          : `killed ${cascade.killed} descendant${cascade.killed === 1 ? "" : "s"} of ${resolveSubagentLabel(resolved.entry)}.`,
+      });
+    }
+    if (action === "steer") {
+      const target = readStringParam(params, "target", { required: true });
+      const message = readStringParam(params, "message", { required: true });
+      if (message.length > MAX_STEER_MESSAGE_CHARS) {
+        return jsonResult({
+          status: "error",
+          action: "steer",
+          target,
+          error: `Message too long (${message.length} chars, max ${MAX_STEER_MESSAGE_CHARS}).`,
         });
-        const sessionId =
-          typeof targetSession.entry?.sessionId === "string" && targetSession.entry.sessionId.trim()
-            ? targetSession.entry.sessionId.trim()
-            : undefined;
+      }
+      const resolved = resolveSubagentTarget(runs, target, { recentMinutes });
+      if (!resolved.entry) {
+        return jsonResult({
+          status: "error",
+          action: "steer",
+          target,
+          error: resolved.error ?? "Unknown subagent target.",
+        });
+      }
+      if (resolved.entry.endedAt) {
+        return jsonResult({
+          status: "done",
+          action: "steer",
+          target,
+          runId: resolved.entry.runId,
+          sessionKey: resolved.entry.childSessionKey,
+          text: `${resolveSubagentLabel(resolved.entry)} is already finished.`,
+        });
+      }
+      if (
+        requester.callerIsSubagent &&
+        requester.callerSessionKey === resolved.entry.childSessionKey
+      ) {
+        return jsonResult({
+          status: "forbidden",
+          action: "steer",
+          target,
+          runId: resolved.entry.runId,
+          sessionKey: resolved.entry.childSessionKey,
+          error: "Subagents cannot steer themselves.",
+        });
+      }
 
-        // Interrupt current work first so steer takes precedence immediately.
-        if (sessionId) {
-          abortEmbeddedRun(sessionId);
-        }
-        const cleared = clearSessionQueues([resolved.entry.childSessionKey, sessionId]);
-        if (cleared.followupCleared > 0 || cleared.laneCleared > 0) {
-          logVerbose(
-            `subagents tool steer: cleared followups=${cleared.followupCleared} lane=${cleared.laneCleared} keys=${cleared.keys.join(",")}`,
-          );
-        }
+      const rateKey = `${requester.callerSessionKey}:${resolved.entry.childSessionKey}`;
+      const now = Date.now();
+      const lastSentAt = steerRateLimit.get(rateKey) ?? 0;
+      if (now - lastSentAt < STEER_RATE_LIMIT_MS) {
+        return jsonResult({
+          status: "rate_limited",
+          action: "steer",
+          target,
+          runId: resolved.entry.runId,
+          sessionKey: resolved.entry.childSessionKey,
+          error: "Steer rate limit exceeded. Wait a moment before sending another steer.",
+        });
+      }
+      steerRateLimit.set(rateKey, now);
 
-        // Best effort: wait for the interrupted run to settle so the steer
-        // message appends onto the existing conversation context.
-        try {
-          await callGateway({
-            method: "agent.wait",
-            params: {
-              runId: resolved.entry.runId,
-              timeoutMs: STEER_ABORT_SETTLE_TIMEOUT_MS,
-            },
-            timeoutMs: STEER_ABORT_SETTLE_TIMEOUT_MS + 2_000,
-          });
-        } catch {
-          // Continue even if wait fails; steer should still be attempted.
-        }
+      // Suppress announce for the interrupted run before aborting so we don't
+      // emit stale pre-steer findings if the run exits immediately.
+      markSubagentRunForSteerRestart(resolved.entry.runId);
 
-        const idempotencyKey = crypto.randomUUID();
-        let runId: string = idempotencyKey;
-        try {
-          const response = await callGateway<{ runId: string }>({
-            method: "agent",
-            params: {
-              message,
-              sessionKey: resolved.entry.childSessionKey,
-              sessionId,
-              idempotencyKey,
-              deliver: false,
-              channel: INTERNAL_MESSAGE_CHANNEL,
-              lane: AGENT_LANE_SUBAGENT,
-              timeout: 0,
-            },
-            timeoutMs: 10_000,
-          });
-          if (typeof response?.runId === "string" && response.runId) {
-            runId = response.runId;
-          }
-        } catch (err) {
-          // Replacement launch failed; restore normal announce behavior for the
-          // original run so completion is not silently suppressed.
-          clearSubagentRunSteerRestart(resolved.entry.runId);
-          const error = err instanceof Error ? err.message : String(err);
-          return jsonResult({
-            status: "error",
-            action: "steer",
-            target,
-            runId,
+      const targetSession = resolveSessionEntryForKey({
+        cfg,
+        key: resolved.entry.childSessionKey,
+        cache: new Map<string, Record<string, SessionEntry>>(),
+      });
+      const sessionId =
+        typeof targetSession.entry?.sessionId === "string" && targetSession.entry.sessionId.trim()
+          ? targetSession.entry.sessionId.trim()
+          : undefined;
+
+      // Interrupt current work first so steer takes precedence immediately.
+      if (sessionId) {
+        abortEmbeddedRun(sessionId);
+      }
+      const cleared = clearSessionQueues([resolved.entry.childSessionKey, sessionId]);
+      if (cleared.followupCleared > 0 || cleared.laneCleared > 0) {
+        logVerbose(
+          `subagents tool steer: cleared followups=${cleared.followupCleared} lane=${cleared.laneCleared} keys=${cleared.keys.join(",")}`,
+        );
+      }
+
+      // Best effort: wait for the interrupted run to settle so the steer
+      // message appends onto the existing conversation context.
+      try {
+        await callGateway({
+          method: "agent.wait",
+          params: {
+            runId: resolved.entry.runId,
+            timeoutMs: STEER_ABORT_SETTLE_TIMEOUT_MS,
+          },
+          timeoutMs: STEER_ABORT_SETTLE_TIMEOUT_MS + 2_000,
+        });
+      } catch (err) {
+        logCaughtError("agents", err, "debug", "wait for steer abort");
+      }
+
+      const idempotencyKey = crypto.randomUUID();
+      let runId: string = idempotencyKey;
+      try {
+        const response = await callGateway<{ runId: string }>({
+          method: "agent",
+          params: {
+            message,
             sessionKey: resolved.entry.childSessionKey,
             sessionId,
-            error,
-          });
-        }
-
-        replaceSubagentRunAfterSteer({
-          previousRunId: resolved.entry.runId,
-          nextRunId: runId,
-          fallback: resolved.entry,
-          runTimeoutSeconds: resolved.entry.runTimeoutSeconds ?? 0,
+            idempotencyKey,
+            deliver: false,
+            channel: INTERNAL_MESSAGE_CHANNEL,
+            lane: AGENT_LANE_SUBAGENT,
+            timeout: 0,
+          },
+          timeoutMs: 10_000,
         });
-
+        if (typeof response?.runId === "string" && response.runId) {
+          runId = response.runId;
+        }
+      } catch (err) {
+        // Replacement launch failed; restore normal announce behavior for the
+        // original run so completion is not silently suppressed.
+        clearSubagentRunSteerRestart(resolved.entry.runId);
+        const error = err instanceof Error ? err.message : String(err);
         return jsonResult({
-          status: "accepted",
+          status: "error",
           action: "steer",
           target,
           runId,
           sessionKey: resolved.entry.childSessionKey,
           sessionId,
-          mode: "restart",
-          label: resolveSubagentLabel(resolved.entry),
-          text: `steered ${resolveSubagentLabel(resolved.entry)}.`,
+          error,
         });
       }
-      return jsonResult({
-        status: "error",
-        error: "Unsupported action.",
+
+      replaceSubagentRunAfterSteer({
+        previousRunId: resolved.entry.runId,
+        nextRunId: runId,
+        fallback: resolved.entry,
+        runTimeoutSeconds: resolved.entry.runTimeoutSeconds ?? 0,
       });
+
+      return jsonResult({
+        status: "accepted",
+        action: "steer",
+        target,
+        runId,
+        sessionKey: resolved.entry.childSessionKey,
+        sessionId,
+        mode: "restart",
+        label: resolveSubagentLabel(resolved.entry),
+        text: `steered ${resolveSubagentLabel(resolved.entry)}.`,
+      });
+    }
+    return jsonResult({
+      status: "error",
+      error: "Unsupported action.",
+    });
   }
 }
 

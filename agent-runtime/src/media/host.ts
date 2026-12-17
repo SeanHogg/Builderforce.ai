@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { formatCliCommand } from "../cli/command-format.js";
 import { ensurePortAvailable, PortInUseError } from "../infra/ports.js";
 import { getTailnetHostname } from "../infra/tailscale.js";
-import { logInfo } from "../logger.js";
+import { logInfo, logRejection } from "../logger.js";
 import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
 import { startMediaServer } from "./server.js";
 import { saveMediaSource } from "./store.js";
@@ -35,7 +35,7 @@ export async function ensureMediaHosted(
   // Decide whether we must start a media server.
   const needsServerStart = await isPortFree(port);
   if (needsServerStart && !opts.startServer) {
-    await fs.rm(saved.path).catch(() => {});
+    await fs.rm(saved.path).catch(logRejection("media", "remove saved media"));
     throw new Error(
       `Media hosting requires the webhook/Funnel server. Start \`${formatCliCommand("builderforce webhook")}\`/\`${formatCliCommand("builderforce up")}\` or re-run with --serve-media.`,
     );

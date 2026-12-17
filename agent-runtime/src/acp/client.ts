@@ -148,6 +148,7 @@ function cancelledPermission(): RequestPermissionResponse {
 
 function promptUserPermission(toolName: string | undefined, toolTitle?: string): Promise<boolean> {
   if (!process.stdin.isTTY || !process.stderr.isTTY) {
+    // error-logging: interactive terminal prompt output for the user
     console.error(`[permission denied] ${toolName ?? "unknown"}: non-interactive terminal`);
     return Promise.resolve(false);
   }
@@ -169,6 +170,7 @@ function promptUserPermission(toolName: string | undefined, toolTitle?: string):
     };
 
     const timeout = setTimeout(() => {
+      // error-logging: interactive terminal prompt output for the user
       console.error(`\n[permission timeout] denied: ${toolName ?? "unknown"}`);
       finish(false);
     }, 30_000);
@@ -180,6 +182,7 @@ function promptUserPermission(toolName: string | undefined, toolTitle?: string):
       : (toolName ?? "unknown tool");
     rl.question(`\n[permission] Allow "${label}"? (y/N) `, (answer) => {
       const approved = answer.trim().toLowerCase() === "y";
+      // error-logging: interactive terminal prompt output for the user
       console.error(`[permission ${approved ? "approved" : "denied"}] ${toolName ?? "unknown"}`);
       finish(approved);
     });
@@ -190,6 +193,7 @@ export async function resolvePermissionRequest(
   params: RequestPermissionRequest,
   deps: PermissionResolverDeps = {},
 ): Promise<RequestPermissionResponse> {
+  // error-logging: default permission log writes to the user's terminal
   const log = deps.log ?? ((line: string) => console.error(line));
   const prompt = deps.prompt ?? promptUserPermission;
   const options = params.options ?? [];
@@ -282,7 +286,7 @@ function resolveSelfEntryPath(): string | null {
       return candidate;
     }
   } catch {
-    // ignore
+    // error-logging: candidate path probe; fall through to other lookups
   }
 
   const argv1 = process.argv[1]?.trim();
@@ -331,6 +335,7 @@ export async function createAcpClient(opts: AcpClientOptions = {}): Promise<AcpC
   const cwd = path.resolve(opts.cwd ?? process.cwd());
   const mcpServers = opts.mcpConfig ? await loadAcpMcpServers(opts.mcpConfig, cwd) : [];
   const verbose = Boolean(opts.verbose);
+  // error-logging: verbose CLI client output meant for the user
   const log = verbose ? (msg: string) => console.error(`[acp-client] ${msg}`) : () => {};
 
   ensureBuilderForceAgentsCliOnPath();
@@ -431,6 +436,7 @@ export async function runAcpClientInteractive(opts: AcpClientOptions = {}): Prom
         });
         console.log(`\n[${response.stopReason}]\n`);
       } catch (err) {
+        // error-logging: interactive CLI error shown to the user
         console.error(`\n[error] ${String(err)}\n`);
       }
 

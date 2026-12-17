@@ -84,7 +84,7 @@ export async function stopBrowserBridgeServer(server: Server): Promise<void> {
       deleteBridgeAuthForPort(address.port);
     }
   } catch {
-    // ignore
+    // error-logging: bridge auth cleanup on a server that may already be closed
   }
   await new Promise<void>((resolve) => {
     server.close(() => resolve());

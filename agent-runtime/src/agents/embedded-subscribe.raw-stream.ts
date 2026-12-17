@@ -19,12 +19,12 @@ export function appendRawStream(payload: Record<string, unknown>) {
     try {
       fs.mkdirSync(path.dirname(RAW_STREAM_PATH), { recursive: true });
     } catch {
-      // ignore raw stream mkdir failures
+      // error-logging: ignore raw stream mkdir failures
     }
   }
   try {
     void fs.promises.appendFile(RAW_STREAM_PATH, `${JSON.stringify(payload)}\n`);
   } catch {
-    // ignore raw stream write failures
+    // error-logging: ignore raw stream write failures
   }
 }

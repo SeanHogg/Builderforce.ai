@@ -7,6 +7,7 @@
 ## Contents
 
 - [PRD 50 — One-pipeline validation and diagnostic gaps](#prd-50--one-pipeline-validation-and-diagnostic-gaps)
+- [Status — Agent runtime and pipeline unification](#status--agent-runtime-and-pipeline-unification)
 - [Design — Agent pipeline map](#design--agent-pipeline-map)
 - [Tasks / Deliverables — review 2026-11-21](#tasks--deliverables--review-2026-11-21)
 - [PRD 09 — Cloud Agent Validation & Hardening](#prd-09--cloud-agent-validation--hardening)
@@ -168,6 +169,34 @@ All seven PRD 50 executable acceptance checks were executed on the current tree,
 Every PRD 50 §2 contract and §7 acceptance criterion now has an executed check on this checkout; no claim in this section rests on a name search. This run is the MK-50-SELFVAL method applied to itself.
 
 **Own-agent diagnostic check (this run).** `builtin_chats_diagnostics(chatId 300)` returns five stored captures (ids 198–202): two `run-in-progress` (198, 199) and three `healthy` (200–202), all surface VS Code (VSIX), newest at 04:02:21 — none for the current run yet, since captures are written at run end. The tool now returns distinct empty / in-progress / healthy results, so the MK-50-DIAG fix is observable in its output shape; the list view still truncates capture bodies, so per-capture `contextPressureOnly` agreement with the healthy sentence remains unverified from this surface.
+
+---
+
+## Status — Agent runtime and pipeline unification
+
+Reviewed 2026-12-17. PRD 50’s 90% is an estimate pending live evidence. Overall % is the plain average of the six displayed percentages.
+
+| # | Workstream | Source | Status | % |
+|---|---|---|---|---|
+| 1 | PRD 35 — One agent, one kernel | [specs index](./README.md), [design](../design/one-agent-one-kernel.html), [DONE.md](../../DONE.md) | Shipped | 100 |
+| 2 | PRD 50 — One pipeline above the kernel | [PRD 50](#prd-50--one-pipeline-validation-and-diagnostic-gaps), [pipeline map](#design--agent-pipeline-map) | Shipped 2026-11-23; live evidence capture open (`AE-G001`, [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md)) | 90 |
+| 3 | `AE-G076` — policy copies beside `openRun` | [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md) | In flight. Of the 8 named items checked in the code, 3 are gone¹ | 38 |
+| 4 | AVR convergence phases A–F | [AVR status table](../roadmap/03-AGENT-VIRTUALIZATION.md#agent-world-operating-model-and-decisions-operator-2026-12-09) | A, B, C, E, F shipped; D partial² | 92 |
+| 5 | Agent World P0–P8 (`AE-G082`) | [AVR-17](../roadmap/03-AGENT-VIRTUALIZATION.md#avr-17--3d-workforce-visualization), [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md) | P0–P5 shipped; P6–P8 open | 67 |
+| 6 | AVR-19 — One local-agent catalog for the VSIX and the agent runtime | [AVR-19](../roadmap/03-AGENT-VIRTUALIZATION.md#avr-19--one-local-agent-catalog-for-the-vsix-and-the-agent-runtime) | Planned | 0 |
+| | **Overall** | | | **≈65** |
+
+¹ Checked 2026-12-17. Gone: `agents/claude-cli-runner.ts`, the cloud `MAX_PLACEHOLDER_FINISH_BLOCKS` copy (only the shared `packages/agent-run` constant remains), and stale cloud comments referring to the old name `runCloudToolLoop`. Still present: `tool-result-context-guard.ts`, `continuation-policy.ts`, `infra/local-agent-transport.ts`, `transport/local-adapter.ts` and the Brain `windowFit/*` packer. The other `AE-G076` items were not checked one by one.
+
+² Phase D counts as 50%: chat delivery shipped, but One Play and `@agent` steering are unverified.
+
+**Remaining to 100%**
+
+- `AE-G001`: capture live PRD 50 evidence from the updated VSIX, on-prem and cloud builds.
+- `AE-G076`: remove the remaining on-prem, subagent, shared-package, cloud and Brain policy copies.
+- Phase D: verify One Play and `@agent` steering.
+- `AE-G082`: World P6–P8.
+- AVR-19: one local-agent catalog.
 
 ---
 

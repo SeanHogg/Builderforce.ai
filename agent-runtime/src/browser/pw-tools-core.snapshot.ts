@@ -26,6 +26,7 @@ export async function snapshotAriaViaPlaywright(opts: {
   ensurePageState(page);
   const session = await page.context().newCDPSession(page);
   try {
+    // error-logging: Accessibility.enable is optional; later calls surface real failures
     await session.send("Accessibility.enable").catch(() => {});
     const res = (await session.send("Accessibility.getFullAXTree")) as {
       nodes?: RawAXNode[];
@@ -33,6 +34,7 @@ export async function snapshotAriaViaPlaywright(opts: {
     const nodes = Array.isArray(res?.nodes) ? res.nodes : [];
     return { nodes: formatAriaSnapshot(nodes, limit) };
   } finally {
+    // error-logging: CDP session may already be detached
     await session.detach().catch(() => {});
   }
 }

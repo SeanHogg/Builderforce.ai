@@ -52,7 +52,7 @@ export async function findTailscaleBinary(): Promise<string | null> {
       return fromPath;
     }
   } catch {
-    // which failed, continue
+    // error-logging: which failed, continue
   }
 
   // Strategy 2: Known macOS app path
@@ -81,7 +81,7 @@ export async function findTailscaleBinary(): Promise<string | null> {
       return found;
     }
   } catch {
-    // find failed, continue
+    // error-logging: find failed, continue
   }
 
   // Strategy 4: locate command
@@ -97,7 +97,7 @@ export async function findTailscaleBinary(): Promise<string | null> {
       }
     }
   } catch {
-    // locate failed, continue
+    // error-logging: locate failed, continue
   }
 
   return null;
@@ -350,11 +350,14 @@ export async function ensureFunnel(
     const stdout = typeof errOutput.stdout === "string" ? errOutput.stdout : "";
     const stderr = typeof errOutput.stderr === "string" ? errOutput.stderr : "";
     if (stdout.includes("Funnel is not enabled")) {
+      // error-logging: user-facing terminal output / last-resort handler
       console.error(danger("Funnel is not enabled on this tailnet/device."));
       const linkMatch = stdout.match(/https?:\/\/\S+/);
       if (linkMatch) {
+        // error-logging: user-facing terminal output / last-resort handler
         console.error(info(`Enable it here: ${linkMatch[0]}`));
       } else {
+        // error-logging: user-facing terminal output / last-resort handler
         console.error(
           info(
             "Enable in admin console: https://login.tailscale.com/admin (see https://tailscale.com/kb/1223/funnel)",
@@ -363,6 +366,7 @@ export async function ensureFunnel(
       }
     }
     if (stderr.includes("client version") || stdout.includes("client version")) {
+      // error-logging: user-facing terminal output / last-resort handler
       console.error(
         warn(
           "Tailscale client/server version mismatch detected; try updating tailscale/tailscaled.",

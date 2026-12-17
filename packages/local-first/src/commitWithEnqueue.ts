@@ -81,21 +81,25 @@ async function unwind<TRecord, TSync>(
   try {
     store.restore(recordsBefore);
   } catch {
+    // error-logging: restore failure must not mask the original write/enqueue error rethrown below
     // The original failure is the one the caller must see.
   }
   try {
     enqueue.restore(syncBefore);
   } catch {
+    // error-logging: enqueue restore failure must not mask the original error rethrown below
     // Same: do not hide the write or enqueue error behind a restore error.
   }
   try {
     await store.rollback();
   } catch {
+    // error-logging: rollback is best-effort after the snapshot restore; original error is rethrown
     // Rollback is best-effort once restore has put the snapshot back.
   }
   try {
     await enqueue.rollback();
   } catch {
+    // error-logging: enqueue store may have staged nothing; original error is rethrown
     // The enqueue store may not have staged anything.
   }
   throw error;

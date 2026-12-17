@@ -13,6 +13,7 @@ import {
   emitGatewayRestart,
   setGatewaySigusr1RestartPolicy,
 } from "../infra/restart.js";
+import { logRejection } from "../logger.js";
 import { setCommandLaneConcurrency, getTotalQueueSize } from "../process/command-queue.js";
 import { CommandLane } from "../process/lanes.js";
 import type { ChannelKind, GatewayReloadPlan } from "./config-reload.js";
@@ -80,7 +81,9 @@ export function createGatewayReloadHandlers(params: {
 
     if (plan.restartBrowserControl) {
       if (state.browserControl) {
-        await state.browserControl.stop().catch(() => {});
+        await state.browserControl
+          .stop()
+          .catch(logRejection("gateway", "stop browser control for reload"));
       }
       try {
         nextState.browserControl = await startBrowserControlServerIfEnabled();
@@ -90,12 +93,14 @@ export function createGatewayReloadHandlers(params: {
     }
 
     if (plan.restartGmailWatcher) {
-      await stopGmailWatcher().catch(() => {});
+      await stopGmailWatcher().catch(logRejection("gateway", "stop gmail watcher for reload"));
       await startGmailWatcherWithLogs({
         cfg: nextConfig,
         log: params.logHooks,
         onSkipped: () =>
-          params.logHooks.info("skipping gmail watcher restart (BUILDERFORCE_AGENTS_SKIP_GMAIL_WATCHER=1)"),
+          params.logHooks.info(
+            "skipping gmail watcher restart (BUILDERFORCE_AGENTS_SKIP_GMAIL_WATCHER=1)",
+          ),
       });
     }
 

@@ -1,8 +1,9 @@
-import { builderforceApiBase, DEFAULT_BUILDERFORCE_API_URL } from "../infra/builderforce-http.js";
 import { confirm, note, select, spinner, text } from "@clack/prompts";
 import { loadProjectContext, updateProjectContextFields } from "../builderforce/project-context.js";
 import { buildLocalMachineProfile } from "../infra/builderforce-context.js";
+import { builderforceApiBase, DEFAULT_BUILDERFORCE_API_URL } from "../infra/builderforce-http.js";
 import { readSharedEnvVar, upsertSharedEnvVar } from "../infra/env-file.js";
+import { logCaughtError } from "../logger.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import { authenticateViaBrowser } from "./browser-auth-server.js";
 import {
@@ -22,7 +23,7 @@ export async function promptBuilderforceOnboarding(params: {
   if (existingKey) {
     const existingUrl = builderforceApiBase();
     const existingTenantId = readSharedEnvVar("BUILDERFORCE_TENANT_ID");
-    const existingCtx = await loadProjectContext(params.projectRoot).catch(() => null);
+    const existingCtx = await loadProjectContext(params.projectRoot).catch(() => null); // error-logging: failure treated as absent/unavailable
     const agentNodeLabel =
       existingCtx?.builderforce?.instanceSlug ??
       existingCtx?.builderforce?.instanceName ??
@@ -209,7 +210,9 @@ export async function promptBuilderforceOnboarding(params: {
         machineProfile,
       },
     });
-  } catch {}
+  } catch (err) {
+    logCaughtError("commands", err, "warn", "builderforce onboarding");
+  }
 
   note(
     [

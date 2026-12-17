@@ -262,7 +262,7 @@ async function* readJsonlRecords(filePath: string): AsyncGenerator<Record<string
         }
         yield parsed as Record<string, unknown>;
       } catch {
-        // Ignore malformed lines
+        // error-logging: malformed JSONL line in a transcript; skip it and keep scanning
       }
     }
   } finally {
@@ -353,6 +353,7 @@ export async function loadCostUsageSummary(params?: {
         .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
         .map(async (entry) => {
           const filePath = path.join(sessionsDir, entry.name);
+          // error-logging: best-effort / absent-on-failure; caller handles the fallback value
           const stats = await fs.promises.stat(filePath).catch(() => null);
           if (!stats) {
             return null;
@@ -430,6 +431,7 @@ export async function discoverAllSessions(params?: {
     }
 
     const filePath = path.join(sessionsDir, entry.name);
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     const stats = await fs.promises.stat(filePath).catch(() => null);
     if (!stats) {
       continue;
@@ -472,11 +474,11 @@ export async function discoverAllSessions(params?: {
             break; // Found first user message
           }
         } catch {
-          // Skip malformed lines
+          // error-logging: malformed JSONL line in a transcript; skip it and keep scanning
         }
       }
     } catch {
-      // Ignore read errors
+      // error-logging: transcript unreadable; return no first message instead of failing the summary
     }
 
     discovered.push({
@@ -1030,7 +1032,7 @@ export async function loadSessionLogs(params: {
         errorMessage,
       });
     } catch {
-      // Ignore malformed lines
+      // error-logging: malformed JSONL line in a transcript; skip it and keep scanning
     }
   }
 

@@ -148,7 +148,7 @@ export function parseRoutingRules(raw: unknown): RoutingRule[] {
           const flags = m[2] !== "" ? m[2] : undefined;
           condition["matches"] = new RegExp(m[1], flags);
         } catch {
-          // invalid regex — keep as string
+          // error-logging: invalid regex is kept as a plain string
         }
       }
     }

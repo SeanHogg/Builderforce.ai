@@ -19,6 +19,7 @@ import {
   isPlatformErrorReportingEnabled,
   sendRuntimeErrorReport,
 } from "./platform-error-reporter.js";
+import { installPlatformErrorTransport } from "./platform-error-transport.js";
 
 /** Longest a crash may wait for its report before the process goes down regardless. */
 const REPORT_DEADLINE_MS = 5_000;
@@ -40,6 +41,7 @@ export interface FatalExitOptions {
  * a fast crash into a wedged process.
  */
 export async function reportAndExit(error: unknown, options: FatalExitOptions): Promise<void> {
+  // error-logging: user-facing terminal output / last-resort handler
   console.error(options.label, formatUncaughtError(error));
 
   if (isPlatformErrorReportingEnabled()) {
@@ -70,6 +72,8 @@ export async function reportAndExit(error: unknown, options: FatalExitOptions): 
  * @param workspaceDir The workspace whose Builderforce link addresses reports.
  */
 export function installUncaughtExceptionHandler(workspaceDir?: string): void {
+  // Handled errors reach the central store through the same opt-in as crashes.
+  installPlatformErrorTransport(workspaceDir);
   process.on("uncaughtException", (error) => {
     void reportAndExit(error, {
       operation: "uncaughtException",

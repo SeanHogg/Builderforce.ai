@@ -68,7 +68,7 @@ export function printDaemonStatus(status: DaemonStatus, opts: { json: boolean })
     const logFile = getResolvedLoggerSettings().file;
     defaultRuntime.log(`${label("File logs:")} ${infoText(shortenHomePath(logFile))}`);
   } catch {
-    // ignore missing config/log resolution
+    // error-logging: config/log path resolution is optional display info
   }
   if (service.command?.programArguments?.length) {
     defaultRuntime.log(

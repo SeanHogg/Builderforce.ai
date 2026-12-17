@@ -3,8 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
-import { registerPluginHooksFromDir } from "../hooks/plugin-hooks.js";
 import type { GatewayRequestHandler } from "../gateway/server-methods/types.js";
+import { registerPluginHooksFromDir } from "../hooks/plugin-hooks.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { resolveUserPath } from "../utils.js";
 import { clearPluginCommands } from "./commands.js";
@@ -74,7 +74,7 @@ const resolvePluginSdkAliasFile = (params: {
       cursor = parent;
     }
   } catch {
-    // ignore
+    // error-logging: root lookup failure yields null
   }
   return null;
 };
@@ -271,7 +271,9 @@ export function loadBuilderForceAgentsPlugins(options: PluginLoadOptions = {}): 
       ...(pluginSdkAlias || pluginSdkAccountIdAlias
         ? {
             alias: {
-              ...(pluginSdkAlias ? { "@seanhogg/builderforce-agents/plugin-sdk": pluginSdkAlias } : {}),
+              ...(pluginSdkAlias
+                ? { "@seanhogg/builderforce-agents/plugin-sdk": pluginSdkAlias }
+                : {}),
               ...(pluginSdkAccountIdAlias
                 ? { "@seanhogg/builderforce-agents/plugin-sdk/account-id": pluginSdkAccountIdAlias }
                 : {}),

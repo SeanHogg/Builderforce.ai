@@ -217,7 +217,7 @@ async function runGatewayCommand(opts: GatewayRunOpts) {
   const passwordRaw = toOptionString(opts.password);
   const tokenRaw = toOptionString(opts.token);
 
-  const snapshot = await readConfigFileSnapshot().catch(() => null);
+  const snapshot = await readConfigFileSnapshot().catch(() => null); // error-logging: failure treated as absent/unavailable
   const configExists = snapshot?.exists ?? fs.existsSync(CONFIG_PATH);
   const configAuditPath = path.join(resolveStateDir(process.env), "logs", "config-audit.jsonl");
   const mode = cfg.gateway?.mode;
@@ -358,7 +358,7 @@ async function runGatewayCommand(opts: GatewayRunOpts) {
           }
         }
       } catch {
-        // ignore diagnostics failures
+        // error-logging: diagnostics are optional hints
       }
       await maybeExplainGatewayServiceStop();
       defaultRuntime.exit(1);

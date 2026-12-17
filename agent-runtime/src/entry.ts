@@ -69,6 +69,7 @@ function ensureExperimentalWarningSuppressed(): boolean {
   });
 
   child.once("error", (error) => {
+    // error-logging: last-resort respawn failure output
     console.error(
       "[builderforce] Failed to respawn CLI:",
       error instanceof Error ? (error.stack ?? error.message) : error,
@@ -86,6 +87,7 @@ if (!ensureExperimentalWarningSuppressed()) {
   const parsed = parseCliProfileArgs(process.argv);
   if (!parsed.ok) {
     // Keep it simple; Commander will handle rich help/errors after we strip flags.
+    // error-logging: terminal output for invalid CLI flags
     console.error(`[builderforce] ${parsed.error}`);
     process.exit(2);
   }
@@ -99,6 +101,7 @@ if (!ensureExperimentalWarningSuppressed()) {
   import("./cli/run-main.js")
     .then(({ runCli }) => runCli(process.argv))
     .catch((error) => {
+      // error-logging: fatal startup handler
       console.error(
         "[builderforce] Failed to start CLI:",
         error instanceof Error ? (error.stack ?? error.message) : error,

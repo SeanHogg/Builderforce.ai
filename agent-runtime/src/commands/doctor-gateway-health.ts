@@ -50,7 +50,7 @@ export async function checkGatewayHealth(params: {
         );
       }
     } catch {
-      // ignore: doctor already reported gateway health
+      // error-logging: doctor already reported gateway health
     }
   }
 

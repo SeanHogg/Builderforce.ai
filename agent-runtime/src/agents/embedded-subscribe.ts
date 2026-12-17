@@ -1,8 +1,9 @@
-import type { AgentMessage } from "../builderforce/model/agent-types.js";
 import { parseReplyDirectives } from "../auto-reply/reply/reply-directives.js";
 import { createStreamingDirectiveAccumulator } from "../auto-reply/reply/streaming-directives.js";
 import { formatToolAggregate } from "../auto-reply/tool-meta.js";
+import type { AgentMessage } from "../builderforce/model/agent-types.js";
 import { emitAgentEvent } from "../infra/agent-events.js";
+import { logCaughtError } from "../logger.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import type { InlineCodeState } from "../markdown/code-spans.js";
 import { buildCodeSpanIndex, createInlineCodeState } from "../markdown/code-spans.js";
@@ -330,8 +331,8 @@ export function subscribeEmbeddedSession(params: SubscribeEmbeddedSessionParams)
         text: cleanedText,
         mediaUrls: mediaUrls?.length ? mediaUrls : undefined,
       });
-    } catch {
-      // ignore tool result delivery failures
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "deliver tool result");
     }
   };
   const emitToolOutput = (toolName?: string, meta?: string, output?: string) => {
@@ -351,8 +352,8 @@ export function subscribeEmbeddedSession(params: SubscribeEmbeddedSessionParams)
         text: cleanedText,
         mediaUrls: mediaUrls?.length ? mediaUrls : undefined,
       });
-    } catch {
-      // ignore tool result delivery failures
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "deliver tool result");
     }
   };
 

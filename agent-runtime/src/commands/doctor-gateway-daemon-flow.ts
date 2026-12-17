@@ -107,7 +107,7 @@ export async function maybeRepairGatewayDaemon(params: {
   }
   let serviceRuntime: Awaited<ReturnType<typeof service.readRuntime>> | undefined;
   if (loaded) {
-    serviceRuntime = await service.readRuntime(process.env).catch(() => undefined);
+    serviceRuntime = await service.readRuntime(process.env).catch(() => undefined); // error-logging: best-effort cleanup/optional lookup
   }
 
   if (process.platform === "darwin" && params.cfg.gateway?.mode !== "remote") {
@@ -129,7 +129,7 @@ export async function maybeRepairGatewayDaemon(params: {
     if (gatewayRepaired) {
       loaded = await service.isLoaded({ env: process.env });
       if (loaded) {
-        serviceRuntime = await service.readRuntime(process.env).catch(() => undefined);
+        serviceRuntime = await service.readRuntime(process.env).catch(() => undefined); // error-logging: best-effort cleanup/optional lookup
       }
     }
   }
@@ -149,7 +149,7 @@ export async function maybeRepairGatewayDaemon(params: {
 
   if (!loaded) {
     if (process.platform === "linux") {
-      const systemdAvailable = await isSystemdUserServiceAvailable().catch(() => false);
+      const systemdAvailable = await isSystemdUserServiceAvailable().catch(() => false); // error-logging: probe failure means unavailable
       if (!systemdAvailable) {
         const wsl = await isWSL();
         note(renderSystemdUnavailableHints({ wsl }).join("\n"), "Gateway");

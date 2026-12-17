@@ -154,7 +154,7 @@ class QaCapture {
     try {
       this.outbox.enqueue(this.projectId, { ...ev, seq: this.seq++ });
     } catch {
-      /* capture must never throw */
+      // error-logging: QA capture must never throw into the host page
     }
   }
 
@@ -172,7 +172,7 @@ class QaCapture {
         ts: new Date().toISOString(),
       });
     } catch {
-      /* ignore */
+      // error-logging: a click on an unusual DOM target is dropped; capture must never break the page
     }
   }
 
@@ -183,7 +183,7 @@ class QaCapture {
       const { selector, label } = deriveSelector(form);
       this.push({ type: 'submit', selector, label, route: window.location.pathname, ts: new Date().toISOString() });
     } catch {
-      /* ignore */
+      // error-logging: submit capture is best-effort; never break the form
     }
   }
 
@@ -196,7 +196,7 @@ class QaCapture {
       const { selector, label } = deriveSelector(el);
       this.push({ type: 'input', selector, label, value, route: window.location.pathname, ts: new Date().toISOString() });
     } catch {
-      /* ignore */
+      // error-logging: input capture is best-effort; never break the input
     }
   }
 

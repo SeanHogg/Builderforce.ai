@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { logRejection } from "../logger.js";
 import { isPidAlive } from "../shared/pid-alive.js";
 import { resolveProcessScopedMap } from "../shared/process-scoped-map.js";
 
@@ -96,8 +97,11 @@ async function releaseHeldLock(normalizedFile: string): Promise<void> {
     return;
   }
   HELD_LOCKS.delete(normalizedFile);
+  // error-logging: handle may already be closed
   await current.handle.close().catch(() => undefined);
-  await fs.rm(current.lockPath, { force: true }).catch(() => undefined);
+  await fs
+    .rm(current.lockPath, { force: true })
+    .catch(logRejection("plugin-sdk", "remove lock file on release"));
 }
 
 export async function acquireFileLock(
@@ -134,7 +138,9 @@ export async function acquireFileLock(
         throw err;
       }
       if (await isStaleLock(lockPath, options.stale)) {
-        await fs.rm(lockPath, { force: true }).catch(() => undefined);
+        await fs
+          .rm(lockPath, { force: true })
+          .catch(logRejection("plugin-sdk", "remove stale lock file"));
         continue;
       }
       if (attempt >= attempts - 1) {

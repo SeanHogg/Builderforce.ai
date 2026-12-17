@@ -39,7 +39,7 @@ export async function loadCustomAgentRoles(projectRoot: string): Promise<AgentRo
       return migrated;
     }
   } catch {
-    // Legacy dir missing or inaccessible
+    // error-logging: legacy directory missing or inaccessible is a normal probe result
   }
 
   return plugins as AgentRole[];

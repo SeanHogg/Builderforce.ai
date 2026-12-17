@@ -12,7 +12,7 @@ export function resolveUserTimezone(configured?: string): string {
       new Intl.DateTimeFormat("en-US", { timeZone: trimmed }).format(new Date());
       return trimmed;
     } catch {
-      // ignore invalid timezone
+      // error-logging: ignore invalid timezone
     }
   }
   const host = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -107,7 +107,7 @@ function detectSystemTimeFormat(): boolean {
         return false;
       }
     } catch {
-      // Not set, fall through
+      // error-logging: Not set, fall through
     }
   }
 
@@ -124,7 +124,7 @@ function detectSystemTimeFormat(): boolean {
         return false;
       }
     } catch {
-      // Fall through
+      // error-logging: Fall through
     }
   }
 

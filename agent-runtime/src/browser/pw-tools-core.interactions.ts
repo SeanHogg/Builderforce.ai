@@ -1,3 +1,4 @@
+import { logRejection } from "../logger.js";
 import type { BrowserFormField } from "./client-actions-core.js";
 import {
   ensurePageState,
@@ -254,6 +255,7 @@ export async function evaluateViaPlaywright(opts: {
       abortReject = reject;
     });
     // Ensure the abort promise never becomes an unhandled rejection if we throw early.
+    // error-logging: abort promise rejection is intentionally swallowed to avoid unhandled rejection
     void abortPromise.catch(() => {});
   }
   if (signal) {
@@ -262,7 +264,7 @@ export async function evaluateViaPlaywright(opts: {
         cdpUrl: opts.cdpUrl,
         targetId: opts.targetId,
         reason: "evaluate aborted",
-      }).catch(() => {});
+      }).catch(logRejection("browser", "force disconnect on evaluate abort"));
     };
     if (signal.aborted) {
       disconnect();
@@ -319,6 +321,7 @@ export async function evaluateViaPlaywright(opts: {
       } catch (err) {
         // If abort wins the race, the underlying evaluate may reject later; ensure we don't
         // surface it as an unhandled rejection.
+        // error-logging: losing evaluate rejection is intentionally swallowed; original error is rethrown
         void evalPromise.catch(() => {});
         throw err;
       }
@@ -357,6 +360,7 @@ export async function evaluateViaPlaywright(opts: {
     try {
       return await Promise.race([evalPromise, abortPromise]);
     } catch (err) {
+      // error-logging: losing evaluate rejection is intentionally swallowed; original error is rethrown
       void evalPromise.catch(() => {});
       throw err;
     }
@@ -599,6 +603,7 @@ export async function screenshotWithLabelsViaPlaywright(opts: {
         const existing = document.querySelectorAll("[data-builderforce-labels]");
         existing.forEach((el) => el.remove());
       })
+      // error-logging: best-effort overlay cleanup in page
       .catch(() => {});
   }
 }
@@ -641,6 +646,6 @@ export async function setInputFilesViaPlaywright(opts: {
       });
     }
   } catch {
-    // Best-effort for sites that don't react to setInputFiles alone.
+    // error-logging: best-effort for sites that do not react to setInputFiles alone
   }
 }

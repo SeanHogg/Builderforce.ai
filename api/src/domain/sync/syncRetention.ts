@@ -23,8 +23,6 @@ export const SYNC_CHANGE_RETENTION_DAYS = 30;
 /** The tables this module sets a retention window for. */
 export const SYNC_RETENTION_TABLES = ['sync_events', 'sync_changes'] as const;
 
-export type SyncRetentionTable = (typeof SYNC_RETENTION_TABLES)[number];
-
 /**
  * Whether a row of `table` at `ageInDays` is old enough to sweep.
  *

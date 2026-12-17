@@ -205,5 +205,6 @@ acceptance:
   - CI accepts an in-budget fixture and rejects an injected regression. Upload raw measurements and link repeatable commands for cold boot, recovery and Worker size.
 evidence:
   - CI acceptance results
+  - "VSIX activation startup bytes gate: `clients/vscode/src/contracts/activationStartupBudget.test.ts` (injected-regression check runs; the budget is not measured yet, so the size gate skips)"
 blocker: null
 ```

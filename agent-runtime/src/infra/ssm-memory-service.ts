@@ -9,9 +9,8 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-
 import { LEGACY_PROJECT_DIR, projectDirPath } from "../builderforce/project-dir.js";
-import { logDebug } from "../logger.js";
+import { logDebug, logCaughtError } from "../logger.js";
 import { buildTeamMemoryContext as bridgeBuildTeamMemoryContext } from "./memory-bridge.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -108,7 +107,9 @@ async function fetchCheckpointToDisk(url: string, destPath: string): Promise<Buf
     const buf = Buffer.from(await res.arrayBuffer());
     await fs.mkdir(path.dirname(destPath), { recursive: true });
     await fs.writeFile(destPath, buf);
-    logDebug(`[ssm-memory] fetched checkpoint ${url} → cached at ${destPath} (${buf.byteLength} bytes)`);
+    logDebug(
+      `[ssm-memory] fetched checkpoint ${url} → cached at ${destPath} (${buf.byteLength} bytes)`,
+    );
     return buf;
   } catch (err) {
     logDebug(`[ssm-memory] checkpoint fetch failed (${url}): ${String(err)}`);
@@ -207,13 +208,21 @@ export class SsmMemoryService {
       // Dynamic import so a missing package is a runtime no-op
       memoryMod = await _import("@seanhogg/builderforce-memory");
     } catch {
-      logDebug("[ssm-memory] @seanhogg/builderforce-memory not available — skipping SSM memory layer");
+      logDebug(
+        "[ssm-memory] @seanhogg/builderforce-memory not available — skipping SSM memory layer",
+      );
       return null;
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any
-    const { SSMRuntime, MemoryStore, SSMAgent, SemanticCache, FetchSemanticCacheBackend, EvermindCognition } =
-      memoryMod as Record<string, any>;
+    const {
+      SSMRuntime,
+      MemoryStore,
+      SSMAgent,
+      SemanticCache,
+      FetchSemanticCacheBackend,
+      EvermindCognition,
+    } = memoryMod as Record<string, any>;
 
     // IDBFactory — always available via fake-indexeddb
     let idbFactory: unknown;
@@ -264,6 +273,7 @@ export class SsmMemoryService {
       bytes = await fs.readFile(checkpointPath);
     } catch {
       if (checkpointPath === DEFAULT_CHECKPOINT_PATH) {
+        // error-logging: best-effort / absent-on-failure; caller handles the fallback value
         bytes = await fs.readFile(LEGACY_CHECKPOINT_PATH).catch(() => null);
       }
       // No local checkpoint. If a hosted URL is configured, fetch it once and
@@ -279,7 +289,9 @@ export class SsmMemoryService {
         bytes.byteOffset + bytes.byteLength,
       );
       hadCheckpoint = true;
-      logDebug(`[ssm-memory] loading checkpoint from ${checkpointPath} (${bytes.byteLength} bytes)`);
+      logDebug(
+        `[ssm-memory] loading checkpoint from ${checkpointPath} (${bytes.byteLength} bytes)`,
+      );
     } else {
       logDebug(
         `[ssm-memory] no checkpoint at ${checkpointPath} — initialising fresh seeded weights ` +
@@ -292,7 +304,9 @@ export class SsmMemoryService {
     let runtime: SSMRuntime;
     try {
       runtime = await SSMRuntime.create({ session: sessionOpts });
-      logDebug(`[ssm-memory] SSMRuntime created (gpu=${gpuAvailable}, checkpoint=${hadCheckpoint})`);
+      logDebug(
+        `[ssm-memory] SSMRuntime created (gpu=${gpuAvailable}, checkpoint=${hadCheckpoint})`,
+      );
     } catch (err) {
       if (hadCheckpoint) {
         logDebug(
@@ -331,7 +345,7 @@ export class SsmMemoryService {
     try {
       await agent.init();
     } catch {
-      // init() failure is non-fatal (no persisted history yet)
+      // error-logging: init() failure is non-fatal (no persisted history yet)
     }
 
     // Semantic response cache: L1 = on-device SSM embeddings (only meaningful
@@ -341,7 +355,8 @@ export class SsmMemoryService {
       try {
         const gatewayUrl = opts.gatewayUrl ?? process.env["BUILDERFORCE_GATEWAY_URL"];
         const apiKey = opts.apiKey ?? process.env["BUILDERFORCE_API_KEY"];
-        const namespace = opts.semanticCacheNamespace ?? process.env["BUILDERFORCE_SEMCACHE_NAMESPACE"];
+        const namespace =
+          opts.semanticCacheNamespace ?? process.env["BUILDERFORCE_SEMCACHE_NAMESPACE"];
         const l2 =
           gatewayUrl && apiKey && typeof FetchSemanticCacheBackend === "function"
             ? new FetchSemanticCacheBackend({ baseUrl: gatewayUrl, apiKey, namespace })
@@ -517,7 +532,9 @@ export class SsmMemoryService {
       await fs.mkdir(path.dirname(this.checkpointPath), { recursive: true });
       await fs.writeFile(this.checkpointPath, Buffer.from(buffer));
       this.learnsSinceSave = 0;
-      logDebug(`[ssm-memory] checkpoint saved to ${this.checkpointPath} (${buffer.byteLength} bytes, fp16)`);
+      logDebug(
+        `[ssm-memory] checkpoint saved to ${this.checkpointPath} (${buffer.byteLength} bytes, fp16)`,
+      );
     } catch (err) {
       logDebug(`[ssm-memory] saveCheckpoint() failed: ${String(err)}`);
     }
@@ -571,8 +588,8 @@ export class SsmMemoryService {
     } catch {
       try {
         this.runtime.destroy();
-      } catch {
-        // ignore
+      } catch (err) {
+        logCaughtError("infra", err, "debug", "ssm runtime destroy");
       }
     }
   }

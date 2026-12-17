@@ -84,7 +84,7 @@ export class ModelRegistry {
           }
         }
       } catch {
-        // malformed models.json — leave empty; config fallbacks resolve models.
+        // error-logging: malformed models.json — leave empty; config fallbacks resolve models.
       }
     }
   }

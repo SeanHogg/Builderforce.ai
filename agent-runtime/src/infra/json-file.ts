@@ -6,6 +6,7 @@ import path from "node:path";
  *  stores, telegram sticker cache, subagent registry, and copilot-token cache. */
 export async function loadJsonFile(pathname: string): Promise<unknown | undefined> {
   try {
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     if (!(await fs.stat(pathname).catch(() => null))) {
       return undefined;
     }

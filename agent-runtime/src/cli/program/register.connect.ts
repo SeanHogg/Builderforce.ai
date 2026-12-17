@@ -28,7 +28,9 @@ export function registerConnectCommand(program: Command) {
     .action(async (opts) => {
       const apiUrl = (opts.apiUrl as string | undefined) ?? process.env.BUILDERFORCE_URL;
       try {
-        const token = opts.tokenStdin ? await readTokenFromStdin() : (opts.token as string | undefined) ?? process.env.BUILDERFORCE_TOKEN;
+        const token = opts.tokenStdin
+          ? await readTokenFromStdin()
+          : ((opts.token as string | undefined) ?? process.env.BUILDERFORCE_TOKEN);
         const result = await connectAgentHeadless({
           token: token ?? "",
           apiUrl,
@@ -37,6 +39,7 @@ export function registerConnectCommand(program: Command) {
         console.log(theme.heading(`✓ Connected as agent host "${result.name}" (id ${result.id})`));
         console.log(theme.muted("  Start it with:  builderforce gateway"));
       } catch (err) {
+        // error-logging: user-facing CLI terminal output
         console.error(theme.muted(String(err instanceof Error ? err.message : err)));
         process.exitCode = 1;
       }

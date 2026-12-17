@@ -73,7 +73,7 @@ function resolveRepoRoot(params: {
         return resolved;
       }
     } catch {
-      // ignore invalid config path
+      // error-logging: ignore invalid config path
     }
   }
   const candidates = [params.workspaceDir, params.cwd]

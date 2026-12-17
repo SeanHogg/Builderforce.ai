@@ -8,6 +8,7 @@ import type {
 } from "playwright-core";
 import { chromium } from "playwright-core";
 import { formatErrorMessage } from "../infra/errors.js";
+import { logRejection } from "../logger.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import { appendCdpPath, fetchJson, getHeadersWithAuth, withCdpSocket } from "./cdp.helpers.js";
 import { normalizeCdpWsUrl } from "./cdp.js";
@@ -328,6 +329,7 @@ async function connectBrowser(cdpUrl: string): Promise<ConnectedBrowser> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         const timeout = 5000 + attempt * 2000;
+        // error-logging: missing websocket URL falls back to the normalized endpoint
         const wsUrl = await getChromeWebSocketUrl(normalized, timeout).catch(() => null);
         const endpoint = wsUrl ?? normalized;
         const headers = getHeadersWithAuth(endpoint);
@@ -375,6 +377,7 @@ async function pageTargetId(page: Page): Promise<string | null> {
     const targetId = String(info?.targetInfo?.targetId ?? "").trim();
     return targetId || null;
   } finally {
+    // error-logging: CDP session may already be detached
     await session.detach().catch(() => {});
   }
 }
@@ -440,7 +443,7 @@ async function findPageByTargetId(
         }
       }
     } catch {
-      // Ignore fetch errors and fall through to return null
+      // error-logging: fetch failure falls through to return null
     }
   }
   return null;
@@ -521,7 +524,7 @@ export async function closePlaywrightBrowserConnection(): Promise<void> {
   if (cur.onDisconnected && typeof cur.browser.off === "function") {
     cur.browser.off("disconnected", cur.onDisconnected);
   }
-  await cur.browser.close().catch(() => {});
+  await cur.browser.close().catch(logRejection("browser", "close browser"));
 }
 
 function normalizeCdpHttpBaseForJsonEndpoints(cdpUrl: string): string {
@@ -569,6 +572,7 @@ async function tryTerminateExecutionViaCdp(opts: {
       id?: string;
       webSocketDebuggerUrl?: string;
     }>
+    // error-logging: null means no page list available
   >(listUrl, 2000).catch(() => null);
   if (!pages || pages.length === 0) {
     return;
@@ -613,13 +617,15 @@ async function tryTerminateExecutionViaCdp(opts: {
         await runWithTimeout(send("Runtime.terminateExecution", undefined, sessionId), 1500);
         if (sessionId) {
           // Best-effort cleanup; not required for termination to take effect.
+          // error-logging: CDP session may already be detached
           void send("Target.detachFromTarget", { sessionId }).catch(() => {});
         }
       } catch {
-        // Best-effort; ignore
+        // error-logging: best-effort CDP session detach
       }
     },
     { handshakeTimeoutMs: 2000 },
+    // error-logging: best-effort terminate of stuck execution
   ).catch(() => {});
 }
 
@@ -668,11 +674,12 @@ export async function forceDisconnectPlaywrightForTarget(opts: {
     // disconnect Playwright's CDP connection.
     const targetId = opts.targetId?.trim() || "";
     if (targetId) {
+      // error-logging: best-effort terminate of stuck execution
       await tryTerminateExecutionViaCdp({ cdpUrl: normalized, targetId }).catch(() => {});
     }
 
     // Fire-and-forget: don't await because browser.close() may hang on the stuck CDP pipe.
-    cur.browser.close().catch(() => {});
+    cur.browser.close().catch(logRejection("browser", "close browser after forced termination"));
   }
 }
 
@@ -698,6 +705,7 @@ export async function listPagesViaPlaywright(opts: { cdpUrl: string }): Promise<
   }> = [];
 
   for (const page of pages) {
+    // error-logging: null means target id unavailable; page is skipped
     const tid = await pageTargetId(page).catch(() => null);
     if (tid) {
       results.push({
@@ -733,11 +741,12 @@ export async function createPageViaPlaywright(opts: { cdpUrl: string; url: strin
   const targetUrl = opts.url.trim() || "about:blank";
   if (targetUrl !== "about:blank") {
     await page.goto(targetUrl, { timeout: 30_000 }).catch(() => {
-      // Navigation might fail for some URLs, but page is still created
+      // error-logging: navigation can fail for some URLs; the page is still created
     });
   }
 
   // Get the targetId for this page
+  // error-logging: null triggers the explicit error just below
   const tid = await pageTargetId(page).catch(() => null);
   if (!tid) {
     throw new Error("Failed to get targetId for new page");
@@ -790,6 +799,7 @@ export async function focusPageByTargetIdViaPlaywright(opts: {
     } catch {
       throw err;
     } finally {
+      // error-logging: CDP session may already be detached
       await session.detach().catch(() => {});
     }
   }

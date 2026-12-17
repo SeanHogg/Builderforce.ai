@@ -13,14 +13,14 @@ export async function rotateConfigBackups(
   const backupBase = `${configPath}.bak`;
   const maxIndex = CONFIG_BACKUP_COUNT - 1;
   await ioFs.unlink(`${backupBase}.${maxIndex}`).catch(() => {
-    // best-effort
+    // error-logging: the oldest backup may not exist yet
   });
   for (let index = maxIndex - 1; index >= 1; index -= 1) {
     await ioFs.rename(`${backupBase}.${index}`, `${backupBase}.${index + 1}`).catch(() => {
-      // best-effort
+      // error-logging: a backup slot may not exist yet
     });
   }
   await ioFs.rename(backupBase, `${backupBase}.1`).catch(() => {
-    // best-effort
+    // error-logging: no previous backup may exist yet
   });
 }

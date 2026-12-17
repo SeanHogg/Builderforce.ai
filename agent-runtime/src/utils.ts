@@ -181,7 +181,7 @@ function readLidReverseMapping(lid: string, opts?: JidToE164Options): string | n
       }
       return normalizeE164(String(phone));
     } catch {
-      // Try the next location.
+      // error-logging: try the next candidate location
     }
   }
   return null;
@@ -323,7 +323,7 @@ export function resolveConfigDir(
       return newDir;
     }
   } catch {
-    // best-effort
+    // error-logging: best-effort directory probe; fall back to newDir
   }
   return newDir;
 }

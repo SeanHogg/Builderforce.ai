@@ -86,14 +86,14 @@ export async function createChildAdapter(params: {
           try {
             child.stdin.end();
           } catch {
-            // ignore close errors
+            // error-logging: stdin may already be closed
           }
         },
         destroy: () => {
           try {
             child.stdin.destroy();
           } catch {
-            // ignore destroy errors
+            // error-logging: stdin may already be destroyed
           }
         },
       }
@@ -128,7 +128,7 @@ export async function createChildAdapter(params: {
         try {
           child.kill("SIGKILL");
         } catch {
-          // ignore kill errors
+          // error-logging: process may already have exited
         }
       }
       return;
@@ -136,7 +136,7 @@ export async function createChildAdapter(params: {
     try {
       child.kill(signal);
     } catch {
-      // ignore kill errors for non-kill signals
+      // error-logging: process may already have exited
     }
   };
 

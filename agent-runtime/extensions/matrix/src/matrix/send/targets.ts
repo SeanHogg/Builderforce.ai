@@ -39,7 +39,7 @@ async function persistDirectRoom(
   try {
     directContent = await client.getAccountData(EventType.Direct);
   } catch {
-    // Ignore fetch errors and fall back to an empty map.
+    // error-logging: missing m.direct account data is normal; fall back to an empty map
   }
   const existing = directContent && !Array.isArray(directContent) ? directContent : {};
   const current = Array.isArray(existing[userId]) ? existing[userId] : [];
@@ -53,7 +53,7 @@ async function persistDirectRoom(
       [userId]: next,
     });
   } catch {
-    // Ignore persistence errors.
+    // error-logging: persisting the m.direct cache is best-effort; the room id is still returned
   }
 }
 
@@ -80,7 +80,7 @@ async function resolveDirectRoomId(client: MatrixClient, userId: string): Promis
       return list[0];
     }
   } catch {
-    // Ignore and fall back.
+    // error-logging: cached direct-room lookup is optional; fall back to scanning joined rooms
   }
 
   // 2) Fallback: look for an existing joined room that looks like a 1:1 with the user.
@@ -109,7 +109,7 @@ async function resolveDirectRoomId(client: MatrixClient, userId: string): Promis
       }
     }
   } catch {
-    // Ignore and fall back.
+    // error-logging: joined-room scan is best-effort; fall back to creating a DM room
   }
 
   if (fallbackRoom) {

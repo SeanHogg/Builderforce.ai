@@ -2,8 +2,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 import type { StreamFn } from "../builderforce/agent-loop/index.js";
-import type { AssistantMessage, StopReason, TextContent, Usage } from "../builderforce/model/types.js";
 import { createAssistantMessageEventStream } from "../builderforce/agent-loop/index.js";
+import type {
+  AssistantMessage,
+  StopReason,
+  TextContent,
+  Usage,
+} from "../builderforce/model/types.js";
 import { resolveStateDir } from "../config/paths.js";
 import { resolveAgentRuntimeDir, resolveWorkspaceFilePath } from "./workspace.js";
 
@@ -80,7 +85,7 @@ export async function loadBuilderForceAgentsMemory(
         remaining = 0;
       }
     } catch {
-      // File absent — skip silently.
+      // error-logging: File absent — skip silently.
     }
   }
 
@@ -105,7 +110,7 @@ export async function loadBuilderForceAgentsMemory(
         remaining = 0;
       }
     } catch {
-      // File absent — skip silently.
+      // error-logging: File absent — skip silently.
     }
   }
 

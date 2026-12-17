@@ -5,6 +5,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import JSZip from "jszip";
 import * as tar from "tar";
+import { logRejection } from "../logger.js";
 import {
   resolveArchiveOutputPath,
   stripArchivePath,
@@ -68,7 +69,7 @@ export async function resolvePackedRootDir(extractDir: string): Promise<string> 
       return direct;
     }
   } catch {
-    // ignore
+    // error-logging: missing package/ dir is expected; fall back to extractDir
   }
 
   const entries = await fs.readdir(extractDir, { withFileTypes: true });
@@ -258,7 +259,7 @@ async function extractZip(params: {
         createWriteStream(outPath),
       );
     } catch (err) {
-      await fs.unlink(outPath).catch(() => undefined);
+      await fs.unlink(outPath).catch(logRejection("infra", "remove partial extracted file"));
       throw err;
     }
 
@@ -266,6 +267,7 @@ async function extractZip(params: {
     if (typeof entry.unixPermissions === "number") {
       const mode = entry.unixPermissions & 0o777;
       if (mode !== 0) {
+        // error-logging: best-effort / absent-on-failure; caller handles the fallback value
         await fs.chmod(outPath, mode).catch(() => undefined);
       }
     }

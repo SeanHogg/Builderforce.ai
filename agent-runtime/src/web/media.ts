@@ -1,8 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import { formatBytes } from "@builderforce/format-bytes";
-import { fileURLToPath } from "node:url";
 import { logVerbose, shouldLogVerbose } from "../globals.js";
 import type { SsrFPolicy } from "../infra/net/ssrf.js";
 import { type MediaKind, maxBytesForKind, mediaKindFromMime } from "../media/constants.js";
@@ -407,7 +407,7 @@ export async function optimizeImageToJpeg(
           };
         }
       } catch {
-        // Continue trying other size/quality combinations
+        // error-logging: try the next size/quality combination
       }
     }
   }

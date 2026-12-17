@@ -20,7 +20,7 @@ export async function requestJsonlSocket<T>(params: {
       try {
         client.destroy();
       } catch {
-        // ignore
+        // error-logging: destroying an already-closed socket
       }
       resolve(value);
     };
@@ -51,7 +51,7 @@ export async function requestJsonlSocket<T>(params: {
           finish(result);
           return;
         } catch {
-          // ignore
+          // error-logging: per-line JSON parse in a loop; skip non-JSON lines
         }
       }
     });

@@ -79,7 +79,7 @@ export async function commitRunKnowledgeIfAllowed(
     try {
       note?.(MEMORY_OFF_NOTE);
     } catch {
-      /* a trace line is best-effort */
+      // error-logging: a trace line is best-effort; a failing note callback must not break the run
     }
     return;
   }
@@ -87,7 +87,7 @@ export async function commitRunKnowledgeIfAllowed(
     const deps = await resolveDeps();
     if (deps) await commitRunKnowledge(root, run, deps, opts.learn === undefined ? undefined : { learn: opts.learn });
   } catch {
-    /* best-effort: a finished run never fails over its memory */
+    // error-logging: best-effort; a finished run never fails over its memory commit
   }
 }
 
@@ -106,14 +106,14 @@ export async function commitRunKnowledge(root: string, run: FinishedRun, deps: M
     try {
       await deps.stashMap({ ...(map ? { key: map.key, content: map.content } : {}), facts, at: new Date().toISOString() });
     } catch {
-      /* the stash is an accelerant; the adapter that owns the disk reports its own failure */
+      // error-logging: the stash is an accelerant; the adapter that owns the disk reports its own failure
     }
   };
   if (map) {
     try {
       await deps.remember(map.key, map.content);
     } catch {
-      /* the map is an accelerant; the learned facts below still get their chance */
+      // error-logging: the map is an accelerant; the learned facts below still get their chance
     }
   }
   if (opts?.learn === false) return stash([]);

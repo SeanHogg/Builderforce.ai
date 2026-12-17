@@ -180,7 +180,7 @@ async function resolveBrewBinDir(timeoutMs: number, brewExe?: string): Promise<s
         return candidate;
       }
     } catch {
-      // ignore
+      // error-logging: ignore
     }
   }
   return undefined;

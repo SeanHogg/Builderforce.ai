@@ -3,10 +3,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
+import { openLocalSqlite } from "@builderforce/agent-tools/node-local-sqlite.js";
 import { toPosixPath } from "@builderforce/code/walk";
 import { resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { resolveStateDir } from "../config/paths.js";
+import { logRejection } from "../logger.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { deriveQmdScopeChannel, deriveQmdScopeChatType, isQmdScopeAllowed } from "./qmd-scope.js";
 import {
@@ -14,7 +16,6 @@ import {
   buildSessionEntry,
   type SessionFileEntry,
 } from "./session-files.js";
-import { openLocalSqlite } from "@builderforce/agent-tools/node-local-sqlite.js";
 import type {
   MemoryEmbeddingProbeResult,
   MemoryProviderStatus,
@@ -242,7 +243,7 @@ export class QmdMemoryManager implements MemorySearchManager {
         }
       }
     } catch {
-      // ignore; older qmd versions might not support list --json.
+      // error-logging: older qmd versions do not support `list --json`
     }
 
     for (const collection of this.qmd.collections) {
@@ -564,8 +565,10 @@ export class QmdMemoryManager implements MemorySearchManager {
       this.updateTimer = null;
     }
     this.queuedForcedRuns = 0;
-    await this.pendingUpdate?.catch(() => undefined);
-    await this.queuedForcedUpdate?.catch(() => undefined);
+    await this.pendingUpdate?.catch(logRejection("memory", "await pending qmd update on close"));
+    await this.queuedForcedUpdate?.catch(
+      logRejection("memory", "await queued qmd update on close"),
+    );
     if (this.db) {
       this.db.close();
       this.db = null;
@@ -617,6 +620,7 @@ export class QmdMemoryManager implements MemorySearchManager {
           await this.runQmd(["embed"], { timeoutMs: this.qmd.update.embedTimeoutMs });
           this.lastEmbedAt = Date.now();
         } catch (err) {
+          // error-logging: embed is optional; search still works on the updated index
           log.warn(`qmd embed failed (${reason}): ${String(err)}`);
         }
       }
@@ -640,7 +644,9 @@ export class QmdMemoryManager implements MemorySearchManager {
   }
 
   private async drainForcedUpdates(reason: string): Promise<void> {
-    await this.pendingUpdate?.catch(() => undefined);
+    await this.pendingUpdate?.catch(
+      logRejection("memory", "await pending qmd update before drain"),
+    );
     while (!this.closed && this.queuedForcedRuns > 0) {
       this.queuedForcedRuns -= 1;
       await this.runUpdate(`${reason}:queued`, true, { fromForcedQueue: true });
@@ -686,7 +692,7 @@ export class QmdMemoryManager implements MemorySearchManager {
         // Already exists (directory, symlink, or file) – leave it alone
         return;
       } catch {
-        // Does not exist – proceed to create symlink
+        // error-logging: target missing is the expected path; proceed to create the symlink
       }
       // On Windows, creating directory symlinks requires either Administrator
       // privileges or Developer Mode.  Fall back to a directory junction which
@@ -704,7 +710,7 @@ export class QmdMemoryManager implements MemorySearchManager {
       }
       log.debug(`symlinked qmd models: ${defaultModelsDir} → ${targetModelsDir}`);
     } catch (err) {
-      // Non-fatal: if we can't symlink, qmd will fall back to downloading
+      // error-logging: non-fatal: qmd falls back to downloading models
       log.warn(`failed to symlink qmd models directory: ${String(err)}`);
     }
   }
@@ -799,7 +805,10 @@ export class QmdMemoryManager implements MemorySearchManager {
       return this.db;
     }
     // Read-only, and a busy timeout of 1 ms keeps QMD recall responsive when the updater holds a write lock.
-    this.db = openLocalSqlite<SqliteDatabase>(this.indexPath, { readOnly: true, busyTimeoutMs: 1 }).db;
+    this.db = openLocalSqlite<SqliteDatabase>(this.indexPath, {
+      readOnly: true,
+      busyTimeoutMs: 1,
+    }).db;
     return this.db;
   }
 
@@ -1156,7 +1165,7 @@ export class QmdMemoryManager implements MemorySearchManager {
       return;
     }
     await Promise.race([
-      pending.catch(() => undefined),
+      pending.catch(logRejection("memory", "await pending qmd update before search")),
       new Promise<void>((resolve) => setTimeout(resolve, SEARCH_PENDING_UPDATE_WAIT_MS)),
     ]);
   }

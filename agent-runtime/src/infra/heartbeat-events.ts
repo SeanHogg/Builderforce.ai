@@ -43,7 +43,7 @@ export function emitHeartbeatEvent(evt: Omit<HeartbeatEventPayload, "ts">) {
     try {
       listener(enriched);
     } catch {
-      /* ignore */
+      // error-logging: a failing listener must not stop dispatch to the others
     }
   }
 }

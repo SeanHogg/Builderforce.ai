@@ -62,23 +62,24 @@ async function safeSaveCreds(
         try {
           fsSync.chmodSync(backupPath, 0o600);
         } catch {
-          // best-effort on platforms that support it
+          // error-logging: chmod unsupported on some platforms (Windows); backup still written
         }
       } catch {
-        // keep existing backup
+        // error-logging: creds JSON invalid; keep the previous good backup rather than overwrite it
       }
     }
   } catch {
-    // ignore backup failures
+    // error-logging: backup is best-effort; saving the live creds below must still run
   }
   try {
     await Promise.resolve(saveCreds());
     try {
       fsSync.chmodSync(resolveWebCredsPath(authDir), 0o600);
     } catch {
-      // best-effort on platforms that support it
+      // error-logging: chmod unsupported on some platforms (Windows)
     }
   } catch (err) {
+    // error-logging: saveCreds is fire-and-forget from the socket event; the next creds.update retries
     logger.warn({ error: String(err) }, "failed saving WhatsApp creds");
   }
 }
@@ -135,6 +136,7 @@ export async function createWaSocket(
         if (connection === "close") {
           const status = getStatusCode(lastDisconnect?.error);
           if (status === DisconnectReason.loggedOut) {
+            // error-logging: terminal output meant for the user
             console.error(
               danger(
                 `WhatsApp session logged out. Run: ${formatCliCommand("builderforce channels login")}`,

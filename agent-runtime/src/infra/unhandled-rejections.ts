@@ -1,4 +1,5 @@
 import process from "node:process";
+import { logWarn } from "../logger.js";
 import { extractErrorCode, formatUncaughtError } from "./errors.js";
 import { reportAndExit } from "./fatal-exit.js";
 
@@ -132,6 +133,7 @@ export function isUnhandledRejectionHandled(reason: unknown): boolean {
         return true;
       }
     } catch (err) {
+      // error-logging: user-facing terminal output / last-resort handler
       console.error(
         "[builderforce] Unhandled rejection handler failed:",
         err instanceof Error ? (err.stack ?? err.message) : err,
@@ -150,7 +152,7 @@ export function installUnhandledRejectionHandler(): void {
     // AbortError is typically an intentional cancellation (e.g., during shutdown)
     // Log it but don't crash - these are expected during graceful shutdown
     if (isAbortError(reason)) {
-      console.warn("[builderforce] Suppressed AbortError:", formatUncaughtError(reason));
+      logWarn(`unhandled-rejection: suppressed AbortError: ${formatUncaughtError(reason)}`);
       return;
     }
 
@@ -171,9 +173,8 @@ export function installUnhandledRejectionHandler(): void {
     }
 
     if (isTransientNetworkError(reason)) {
-      console.warn(
-        "[builderforce] Non-fatal unhandled rejection (continuing):",
-        formatUncaughtError(reason),
+      logWarn(
+        `unhandled-rejection: non-fatal unhandled rejection (continuing): ${formatUncaughtError(reason)}`,
       );
       return;
     }

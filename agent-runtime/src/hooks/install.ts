@@ -16,6 +16,7 @@ import {
   withTempDir,
 } from "../infra/install-source-utils.js";
 import { validateRegistryNpmSpec } from "../infra/npm-registry-spec.js";
+import { logRejection } from "../logger.js";
 import { CONFIG_DIR, resolveUserPath } from "../utils.js";
 import { parseFrontmatter } from "./frontmatter.js";
 
@@ -302,14 +303,20 @@ async function installHookFromDir(params: {
     await fs.cp(params.hookDir, targetDir, { recursive: true });
   } catch (err) {
     if (backupDir) {
-      await fs.rm(targetDir, { recursive: true, force: true }).catch(() => undefined);
-      await fs.rename(backupDir, targetDir).catch(() => undefined);
+      await fs
+        .rm(targetDir, { recursive: true, force: true })
+        .catch(logRejection("hooks", "roll back failed hook install (remove target)"));
+      await fs
+        .rename(backupDir, targetDir)
+        .catch(logRejection("hooks", "roll back failed hook install (restore backup)"));
     }
     return { ok: false, error: `failed to copy hook: ${String(err)}` };
   }
 
   if (backupDir) {
-    await fs.rm(backupDir, { recursive: true, force: true }).catch(() => undefined);
+    await fs
+      .rm(backupDir, { recursive: true, force: true })
+      .catch(logRejection("hooks", "remove hook install backup"));
   }
 
   return { ok: true, hookPackId: hookName, hooks: [hookName], targetDir };

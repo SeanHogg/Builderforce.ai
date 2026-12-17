@@ -241,14 +241,18 @@ export function useMediaRoom(
       timers.delete(ref);
     }, holdMs));
     if (speak && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try { window.speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch { /* voicing is best-effort */ }
+      try { window.speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch {
+        // error-logging: voicing is best-effort
+      }
     }
   }, []);
 
   const send = useCallback((frame: Record<string, unknown>) => {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      try { ws.send(JSON.stringify(frame)); } catch { /* ignore */ }
+      try { ws.send(JSON.stringify(frame)); } catch {
+        // error-logging: socket may have closed between the readyState check and send
+      }
     }
   }, []);
 
@@ -302,7 +306,9 @@ export function useMediaRoom(
   const closePeer = useCallback((peerId: string) => {
     const p = peersRef.current.get(peerId);
     if (!p) return;
-    try { p.pc.close(); } catch { /* ignore */ }
+    try { p.pc.close(); } catch {
+      // error-logging: peer connection may already be closed
+    }
     peersRef.current.delete(peerId);
     setMediaPaths((current) => current.filter((item) => item.peerId !== peerId));
     syncTiles();
@@ -405,7 +411,9 @@ export function useMediaRoom(
       try {
         const cfg = await transport.ice(privacyMode, roomKey);
         if (!cancelled && cfg.iceServers?.length) iceRef.current = cfg.iceServers as RTCIceServer[];
-      } catch { /* keep default STUN */ }
+      } catch {
+        // error-logging: keep default STUN servers when ICE config cannot be fetched
+      }
 
       // 3) Signaling socket.
       //
@@ -452,7 +460,9 @@ export function useMediaRoom(
             setConnection('retrying');
             reconnector?.closed(ev?.code);
           };
-          socket.onerror = () => { try { socket.close(); } catch { /* ignore */ } };
+          socket.onerror = () => { try { socket.close(); } catch {
+            // error-logging: socket may already be closed
+          } };
         },
       });
       reconnector.start();
@@ -462,9 +472,13 @@ export function useMediaRoom(
     return () => {
       cancelled = true;
       reconnector?.stop();
-      try { ws?.close(); } catch { /* ignore */ }
+      try { ws?.close(); } catch {
+        // error-logging: socket may already be closed during teardown
+      }
       wsRef.current = null;
-      for (const [id] of peersRef.current) { try { peersRef.current.get(id)?.pc.close(); } catch { /* ignore */ } }
+      for (const [id] of peersRef.current) { try { peersRef.current.get(id)?.pc.close(); } catch {
+        // error-logging: peer connection may already be closed during teardown
+      } }
       peersRef.current.clear();
       stopStream(localRef.current);
       localRef.current = null;
@@ -479,7 +493,9 @@ export function useMediaRoom(
       setCaptions({});
       setSpeaking(new Set());
       setMediaPaths([]);
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch { /* ignore */ } }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch {
+        // error-logging: cancelling speech is best-effort during teardown
+      } }
     };
   }, [enabled, roomKey, audioOnly, privacyMode, transport, send, handleFrame]);
 

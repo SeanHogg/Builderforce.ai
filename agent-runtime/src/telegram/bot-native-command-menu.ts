@@ -3,6 +3,7 @@ import {
   normalizeTelegramCommandName,
   TELEGRAM_COMMAND_NAME_PATTERN,
 } from "../config/telegram-custom-commands.js";
+import { logRejection } from "../logger.js";
 import type { RuntimeEnv } from "../runtime.js";
 import { withTelegramApiErrorLogging } from "./api-logging.js";
 
@@ -86,7 +87,7 @@ export function syncTelegramMenuCommands(params: {
         operation: "deleteMyCommands",
         runtime,
         fn: () => bot.api.deleteMyCommands(),
-      }).catch(() => {});
+      }).catch(logRejection("telegram", "deleteMyCommands"));
     }
 
     if (commandsToRegister.length === 0) {

@@ -170,7 +170,7 @@ export async function ensureSessionHeader(params: {
     await fs.stat(file);
     return;
   } catch {
-    // create
+    // error-logging: create
   }
   await fs.mkdir(path.dirname(file), { recursive: true });
   const sessionVersion = 2;

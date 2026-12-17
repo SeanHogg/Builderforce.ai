@@ -1,3 +1,4 @@
+import { logCaughtError } from "../logger.js";
 import type { ResolvedBrowserConfig } from "./config.js";
 import { resolveProfile } from "./config.js";
 import { ensureChromeExtensionRelayServer } from "./extension-relay.js";
@@ -38,8 +39,8 @@ export async function stopKnownBrowserProfiles(params: {
     for (const name of listKnownProfileNames(current)) {
       try {
         await ctx.forProfile(name).stopRunningBrowser();
-      } catch {
-        // ignore
+      } catch (err) {
+        logCaughtError("browser", err, "debug", "stop running browser during shutdown");
       }
     }
   } catch (err) {

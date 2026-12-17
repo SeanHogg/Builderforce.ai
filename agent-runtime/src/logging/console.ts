@@ -38,7 +38,11 @@ function normalizeConsoleLevel(level?: string): LogLevel {
   if (isVerbose()) {
     return "debug";
   }
-  if (!level && process.env.VITEST === "true" && process.env.BUILDERFORCE_AGENTS_TEST_CONSOLE !== "1") {
+  if (
+    !level &&
+    process.env.VITEST === "true" &&
+    process.env.BUILDERFORCE_AGENTS_TEST_CONSOLE !== "1"
+  ) {
     return "silent";
   }
   return normalizeLogLevel(level, "info");
@@ -264,7 +268,7 @@ export function enableConsoleCapture(): void {
           resolvedLogger.info(formatted);
         }
       } catch {
-        // never block console output on logging failures
+        // error-logging: never block console output on logging failures
       }
       if (loggingState.forceConsoleToStderr) {
         // in RPC/JSON mode, keep stdout clean

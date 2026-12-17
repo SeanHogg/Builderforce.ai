@@ -405,7 +405,7 @@ export const usageHandlers: GatewayRequestHandlers = {
           });
         }
       } catch {
-        // File doesn't exist - no results for this key
+        // error-logging: session file absent means no results for this key
       }
     } else {
       // Full discovery for list view

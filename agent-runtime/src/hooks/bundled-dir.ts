@@ -16,7 +16,7 @@ export function resolveBundledHooksDir(): string | undefined {
       return sibling;
     }
   } catch {
-    // ignore
+    // error-logging: candidate path probe; fall through to other lookups
   }
 
   // npm: resolve `<packageRoot>/dist/hooks/bundled` relative to this module (compiled hooks).
@@ -28,7 +28,7 @@ export function resolveBundledHooksDir(): string | undefined {
       return distBundled;
     }
   } catch {
-    // ignore
+    // error-logging: candidate path probe; fall through to other lookups
   }
 
   // dev: resolve `<packageRoot>/src/hooks/bundled` relative to dist/hooks/bundled-dir.js
@@ -41,7 +41,7 @@ export function resolveBundledHooksDir(): string | undefined {
       return srcBundled;
     }
   } catch {
-    // ignore
+    // error-logging: candidate path probe; fall through to other lookups
   }
 
   return undefined;

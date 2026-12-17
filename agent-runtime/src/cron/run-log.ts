@@ -25,6 +25,7 @@ export function resolveCronRunLogPath(params: { storePath: string; jobId: string
 const writesByPath = new Map<string, Promise<void>>();
 
 async function pruneIfNeeded(filePath: string, opts: { maxBytes: number; keepLines: number }) {
+  // error-logging: missing run-log file means nothing to prune
   const stat = await fs.stat(filePath).catch(() => null);
   if (!stat || stat.size <= opts.maxBytes) {
     return;
@@ -49,6 +50,7 @@ export async function appendCronRunLog(
   const resolved = path.resolve(filePath);
   const prev = writesByPath.get(resolved) ?? Promise.resolve();
   const next = prev
+    // error-logging: previous write's failure is surfaced to its own caller
     .catch(() => undefined)
     .then(async () => {
       await fs.mkdir(path.dirname(resolved), { recursive: true });
@@ -134,7 +136,7 @@ export async function readCronRunLogEntries(
       }
       parsed.push(entry);
     } catch {
-      // ignore invalid lines
+      // error-logging: invalid run-log lines are skipped
     }
   }
   return parsed.toReversed();

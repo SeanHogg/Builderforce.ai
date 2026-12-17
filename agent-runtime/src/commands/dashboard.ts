@@ -40,7 +40,7 @@ export async function dashboardCommand(
 
   runtime.log(`Dashboard URL: ${dashboardUrl}`);
 
-  const copied = await copyToClipboard(dashboardUrl).catch(() => false);
+  const copied = await copyToClipboard(dashboardUrl).catch(() => false); // error-logging: probe failure means unavailable
   runtime.log(copied ? "Copied to clipboard." : "Copy to clipboard unavailable.");
 
   let opened = false;

@@ -68,7 +68,7 @@ export function readSessionMessages(
           messages.push(entry.message);
         }
       } catch {
-        // Skip malformed lines
+        // error-logging: per-line JSONL parse; skip malformed lines
       }
     }
     return messages;

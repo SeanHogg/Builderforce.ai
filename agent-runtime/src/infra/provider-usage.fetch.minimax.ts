@@ -332,6 +332,7 @@ export async function fetchMinimaxUsage(
     };
   }
 
+  // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   const data = (await res.json().catch(() => null)) as MinimaxUsageResponse;
   if (!isRecord(data)) {
     return {

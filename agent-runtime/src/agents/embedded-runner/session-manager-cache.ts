@@ -64,6 +64,6 @@ export async function prewarmSessionFile(sessionFile: string): Promise<void> {
     }
     trackSessionManagerAccess(sessionFile);
   } catch {
-    // File doesn't exist yet, SessionManager will create it
+    // error-logging: File doesn't exist yet, SessionManager will create it
   }
 }

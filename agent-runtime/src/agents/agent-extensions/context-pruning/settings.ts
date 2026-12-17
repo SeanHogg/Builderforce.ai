@@ -80,7 +80,7 @@ export function computeEffectiveSettings(raw: unknown): EffectiveContextPruningS
     try {
       s.ttlMs = parseDurationMs(cfg.ttl, { defaultUnit: "m" });
     } catch {
-      // keep default ttl
+      // error-logging: keep default ttl
     }
   }
 

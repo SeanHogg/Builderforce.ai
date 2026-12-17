@@ -30,7 +30,7 @@ function findPackageRoot(fromModuleUrl: string): string | null {
           }
         }
       } catch {
-        // continue
+        // error-logging: package.json probe while walking up directories
       }
       const parent = path.dirname(dir);
       if (parent === dir) {
@@ -39,7 +39,7 @@ function findPackageRoot(fromModuleUrl: string): string | null {
       dir = parent;
     }
   } catch {
-    // ignore
+    // error-logging: install root lookup failure yields null
   }
   return null;
 }

@@ -8,7 +8,6 @@ import {
   type RunKnowledgeRecorder,
   toolCallPaths,
 } from "@builderforce/agent-tools";
-
 import { fetchBuilderforce, DEFAULT_BUILDERFORCE_API_URL } from "./builderforce-http.js";
 
 /**
@@ -25,19 +24,7 @@ function deltaPathEnabled(): boolean {
   return raw === "1" || raw === "true" || raw === "yes";
 }
 import { appendKnowledgeMemory } from "../builderforce/project-context.js";
-import { contributeProjectEvermindFromText, type ProjectEvermindSyncConfig } from "./project-evermind-sync.js";
-import { contributeProjectEvermindFromDelta } from "./project-evermind-delta.js";
-import { pushProjectFact, recallSharedProjectFacts } from "./project-facts-sync.js";
-import { isRunKnowledgeFedByLoop, releaseRunKnowledge, runKnowledgeFor } from "./run-knowledge-registry.js";
-import {
-  checkResultFromToolEvent,
-  commitRunOutcomeMemory,
-  recordOnPremVerify,
-  type OnPremVerifyEvent,
-  type RecordedCheckResult,
-} from "./run-outcome-memory.js";
-import { logDebug } from "../logger.js";
-import { upgradeKnowledgeWorkspace } from "./knowledge-workspace-upgrade.js";
+import { logDebug, logCaughtError } from "../logger.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import { getAgentRunContext, onAgentEvent } from "./agent-events.js";
 import type { TeamMemoryEntry } from "./api-contract.js";
@@ -45,7 +32,26 @@ import {
   syncBuilderForceAgentsDirectory,
   type SyncBuilderForceAgentsDirParams,
 } from "./builderforce-directory-sync.js";
+import { upgradeKnowledgeWorkspace } from "./knowledge-workspace-upgrade.js";
 import { registerKnowledgeLoop, registerTeamMemoryContextBuilder } from "./memory-bridge.js";
+import { contributeProjectEvermindFromDelta } from "./project-evermind-delta.js";
+import {
+  contributeProjectEvermindFromText,
+  type ProjectEvermindSyncConfig,
+} from "./project-evermind-sync.js";
+import { pushProjectFact, recallSharedProjectFacts } from "./project-facts-sync.js";
+import {
+  isRunKnowledgeFedByLoop,
+  releaseRunKnowledge,
+  runKnowledgeFor,
+} from "./run-knowledge-registry.js";
+import {
+  checkResultFromToolEvent,
+  commitRunOutcomeMemory,
+  recordOnPremVerify,
+  type OnPremVerifyEvent,
+  type RecordedCheckResult,
+} from "./run-outcome-memory.js";
 import { getSsmMemoryService } from "./ssm-memory-service.js";
 
 /**
@@ -67,7 +73,7 @@ function pathFromToolEvent(
   const args =
     data["args"] && typeof data["args"] === "object" && !Array.isArray(data["args"])
       ? (data["args"] as Record<string, unknown>)
-      : pendingArgs ?? null;
+      : (pendingArgs ?? null);
   // The shared extraction (`path` / `file_path` / `filePath` …) the policy gates use.
   return args ? (toolCallPaths(args)[0] ?? null) : null;
 }
@@ -154,7 +160,11 @@ export class KnowledgeLoopService {
     registerKnowledgeLoop(this);
     registerTeamMemoryContextBuilder(async () => {
       const entries = await this.pullTeamMemory(5);
-      const typed = entries as Array<{ summary?: string; agentNodeId?: string; timestamp?: string }>;
+      const typed = entries as Array<{
+        summary?: string;
+        agentNodeId?: string;
+        timestamp?: string;
+      }>;
       if (!typed || typed.length === 0) {
         return "";
       }
@@ -219,7 +229,8 @@ export class KnowledgeLoopService {
     const factsCfg = this.projectEvermindConfig();
     if (!factsCfg || !consolidated || typeof consolidated !== "object") return;
     const { key, content } = consolidated as { key?: unknown; content?: unknown };
-    if (typeof key === "string" && typeof content === "string") void pushProjectFact(factsCfg, key, content);
+    if (typeof key === "string" && typeof content === "string")
+      void pushProjectFact(factsCfg, key, content);
   }
 
   /** Stop listening and clear accumulated state. */
@@ -432,7 +443,11 @@ export class KnowledgeLoopService {
     // learning): adapt the project model on this run's activity and push the diff
     // to the coordinator. Fire-and-forget + fully guarded — a no-op unless the
     // runtime is configured to reach a seeded, connected project model.
-    void this.contributeToProjectEvermind((entry ?? summary ?? "").trim(), activity?.prompt, created.length + edited.length > 0);
+    void this.contributeToProjectEvermind(
+      (entry ?? summary ?? "").trim(),
+      activity?.prompt,
+      created.length + edited.length > 0,
+    );
 
     await this.syncIfConfigured();
   }
@@ -471,12 +486,16 @@ export class KnowledgeLoopService {
               result: event.result,
               ts: new Date().toISOString(),
             };
-      void fetchBuilderforce(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-      }, apiKey).catch((err) => {
+      void fetchBuilderforce(
+        url,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(10_000),
+        },
+        apiKey,
+      ).catch((err) => {
         logDebug(`[knowledge-loop] verify timeline post failed: ${String(err)}`);
       });
     } catch (err) {
@@ -506,7 +525,11 @@ export class KnowledgeLoopService {
    *  `producedChanges` weights the contribution by run quality: a run that actually
    *  created/edited files teaches harder than a no-op one (0.7 vs 0.4), replacing the
    *  old raw-text-length weight. */
-  private async contributeToProjectEvermind(text: string, prompt?: string, producedChanges = false): Promise<void> {
+  private async contributeToProjectEvermind(
+    text: string,
+    prompt?: string,
+    producedChanges = false,
+  ): Promise<void> {
     const cfg = this.projectEvermindConfig();
     if (!cfg || text.length < 20) return;
     try {
@@ -567,15 +590,19 @@ export class KnowledgeLoopService {
       timestamp: new Date().toISOString(),
     };
     try {
-      await fetchBuilderforce(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-AgentHost-Id": String(agentNodeId),
+      await fetchBuilderforce(
+        url,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-AgentHost-Id": String(agentNodeId),
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(10_000),
         },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(10_000),
-      }, apiKey);
+        apiKey,
+      );
       logDebug(`[knowledge-loop] pushed memory to mesh: ${summary.slice(0, 60)}`);
     } catch (err) {
       logDebug(`[knowledge-loop] pushMemoryToMesh failed: ${String(err)}`);
@@ -610,7 +637,7 @@ export class KnowledgeLoopService {
         return cached.entries;
       }
     } catch {
-      // cache miss or parse error — proceed to fetch
+      // error-logging: cache miss or parse error — proceed to fetch
     }
 
     if (!apiKey) {
@@ -618,9 +645,13 @@ export class KnowledgeLoopService {
     }
     const url = `${normalizeBaseUrl(baseUrl ?? DEFAULT_BUILDERFORCE_API_URL)}/api/teams/memory?limit=${limit}`;
     try {
-      const res = await fetchBuilderforce(url, {
-        signal: AbortSignal.timeout(10_000),
-      }, apiKey);
+      const res = await fetchBuilderforce(
+        url,
+        {
+          signal: AbortSignal.timeout(10_000),
+        },
+        apiKey,
+      );
       if (!res.ok) {
         logDebug(`[knowledge-loop] pullTeamMemory HTTP ${res.status}`);
         return [];
@@ -632,8 +663,8 @@ export class KnowledgeLoopService {
       try {
         await fs.mkdir(path.dirname(cacheFile), { recursive: true });
         await fs.writeFile(cacheFile, JSON.stringify({ ts: Date.now(), entries }), "utf-8");
-      } catch {
-        // cache write failure is non-fatal
+      } catch (err) {
+        logCaughtError("infra", err, "debug", "knowledge cache write");
       }
 
       return entries;

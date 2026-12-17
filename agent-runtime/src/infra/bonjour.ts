@@ -65,17 +65,17 @@ function serviceSummary(label: string, svc: BonjourService): string {
   try {
     fqdn = svc.getFQDN();
   } catch {
-    // ignore
+    // error-logging: FQDN unavailable on this service; summary keeps its "unknown" default
   }
   try {
     hostname = svc.getHostname();
   } catch {
-    // ignore
+    // error-logging: hostname unavailable on this service; summary keeps its "unknown" default
   }
   try {
     port = svc.getPort();
   } catch {
-    // ignore
+    // error-logging: port unavailable on this service; summary keeps its default
   }
   const state = typeof svc.serviceState === "string" ? svc.serviceState : "unknown";
   return `${label} fqdn=${fqdn} host=${hostname} port=${port} state=${state}`;
@@ -229,7 +229,7 @@ export async function startGatewayBonjourAdvertiser(
       try {
         key = `${label}:${svc.getFQDN()}`;
       } catch {
-        // ignore
+        // error-logging: FQDN unavailable; repair key stays the bare label
       }
       const now = Date.now();
       const last = lastRepairAttempt.get(key) ?? 0;
@@ -266,13 +266,13 @@ export async function startGatewayBonjourAdvertiser(
         try {
           await svc.destroy();
         } catch {
-          /* ignore */
+          // error-logging: service may already be destroyed during shutdown
         }
       }
       try {
         await responder.shutdown();
       } catch {
-        /* ignore */
+        // error-logging: responder may already be shut down
       } finally {
         ciaoCancellationRejectionHandler?.();
       }

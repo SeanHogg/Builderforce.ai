@@ -32,13 +32,15 @@ import {
   type ExecHostRunResult,
 } from "../infra/exec-host.js";
 import { validateSystemRunCommandConsistency } from "../infra/system-run-command.js";
+import { logCaughtError } from "../logger.js";
 import { runBrowserProxyCommand } from "./invoke-browser.js";
 
 const OUTPUT_CAP = 200_000;
 const OUTPUT_EVENT_TAIL = 20_000;
 const DEFAULT_NODE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
-const execHostEnforced = process.env.BUILDERFORCE_AGENTS_NODE_EXEC_HOST?.trim().toLowerCase() === "app";
+const execHostEnforced =
+  process.env.BUILDERFORCE_AGENTS_NODE_EXEC_HOST?.trim().toLowerCase() === "app";
 const execHostFallbackAllowed =
   process.env.BUILDERFORCE_AGENTS_NODE_EXEC_FALLBACK?.trim().toLowerCase() !== "0";
 
@@ -248,7 +250,7 @@ async function runCommand(
         try {
           child.kill("SIGKILL");
         } catch {
-          // ignore
+          // error-logging: child may already have exited
         }
       }, timeoutMs);
     }
@@ -867,8 +869,8 @@ async function sendInvokeResult(
 ) {
   try {
     await client.request("node.invoke.result", buildNodeInvokeResultParams(frame, result));
-  } catch {
-    // ignore: node invoke responses are best-effort
+  } catch (err) {
+    logCaughtError("node-host", err, "debug", "send node.invoke.result");
   }
 }
 
@@ -918,7 +920,7 @@ async function sendNodeEvent(client: GatewayClient, event: string, payload: unkn
       event,
       payloadJSON: payload ? JSON.stringify(payload) : null,
     });
-  } catch {
-    // ignore: node events are best-effort
+  } catch (err) {
+    logCaughtError("node-host", err, "debug", "send node event");
   }
 }

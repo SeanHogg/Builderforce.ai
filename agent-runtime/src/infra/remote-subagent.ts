@@ -12,10 +12,10 @@
  * which is the orchestrator's `IAgentTransport` adapter.
  */
 
-import { fetchBuilderforce } from "./builderforce-http.js";
 import { createHmac } from "node:crypto";
-import { logDebug } from "../logger.js";
+import { logDebug, logCaughtError } from "../logger.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
+import { fetchBuilderforce } from "./builderforce-http.js";
 
 /**
  * HMAC-SHA256 signature of the serialised payload using the agentNode's API key
@@ -64,12 +64,16 @@ export type FleetEntry = {
 export async function fetchFleetEntries(opts: RemoteDispatchOptions): Promise<FleetEntry[]> {
   const url = `${normalizeBaseUrl(opts.baseUrl)}/api/agent-hosts/fleet`;
   try {
-    const res = await fetchBuilderforce(url, {
-      headers: {
-        "X-AgentHost-From": opts.myAgentNodeId,
+    const res = await fetchBuilderforce(
+      url,
+      {
+        headers: {
+          "X-AgentHost-From": opts.myAgentNodeId,
+        },
+        signal: AbortSignal.timeout(15_000),
       },
-      signal: AbortSignal.timeout(15_000),
-    }, opts.apiKey);
+      opts.apiKey,
+    );
     if (!res.ok) {
       logDebug(`[remote-subagent] fleet query failed: HTTP ${res.status}`);
       return [];
@@ -114,7 +118,7 @@ function emitRetrySpan(
         }
       })
       .catch(() => {
-        // telemetry module unavailable
+        // error-logging: telemetry module may be unavailable
       });
     return; // first call: span is skipped; future calls will use the cached fn
   }
@@ -131,8 +135,8 @@ function emitRetrySpan(
       durationMs: attempt * 500,
       agentRole: `retry-attempt-${attempt}`,
     });
-  } catch {
-    // telemetry is best-effort
+  } catch (err) {
+    logCaughtError("infra", err, "debug", "remote subagent telemetry");
   }
 }
 
@@ -148,7 +152,9 @@ export async function dispatchToRemoteAgentNode(
   opts: RemoteDispatchOptions,
   targetAgentNodeId: string,
   task: string,
-  options?: RemoteDispatchExtendedOptions | { correlationId?: string; callbackAgentNodeId?: string },
+  options?:
+    | RemoteDispatchExtendedOptions
+    | { correlationId?: string; callbackAgentNodeId?: string },
 ): Promise<RemoteDispatchResult> {
   const extOpts = options as RemoteDispatchExtendedOptions | undefined;
   // API key moved to Authorization header; payload is HMAC-signed so the
@@ -168,7 +174,9 @@ export async function dispatchToRemoteAgentNode(
   const body = JSON.stringify(payload);
   const signature = signPayload(body, opts.apiKey);
 
-  logDebug(`[remote-subagent] dispatching to agentNode ${targetAgentNodeId}: ${task.slice(0, 80)}…`);
+  logDebug(
+    `[remote-subagent] dispatching to agentNode ${targetAgentNodeId}: ${task.slice(0, 80)}…`,
+  );
 
   let lastError: string = "unknown error";
 
@@ -181,17 +189,21 @@ export async function dispatchToRemoteAgentNode(
     }
 
     try {
-      const res = await fetchBuilderforce(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-AgentHost-From": opts.myAgentNodeId,
-          // SHA-256 HMAC of the exact body bytes — receiver should verify before accepting
-          "X-AgentHost-Signature": `sha256=${signature}`,
+      const res = await fetchBuilderforce(
+        url,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-AgentHost-From": opts.myAgentNodeId,
+            // SHA-256 HMAC of the exact body bytes — receiver should verify before accepting
+            "X-AgentHost-Signature": `sha256=${signature}`,
+          },
+          body,
+          signal: AbortSignal.timeout(extOpts?.timeoutMs ?? 30_000),
         },
-        body,
-        signal: AbortSignal.timeout(extOpts?.timeoutMs ?? 30_000),
-      }, opts.apiKey);
+        opts.apiKey,
+      );
 
       // Retry on 5xx server errors
       if (res.status >= 500) {
@@ -257,16 +269,20 @@ async function postRemoteCallback(
   });
   const signature = signPayload(body, opts.apiKey);
   try {
-    await fetchBuilderforce(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-AgentHost-From": opts.myAgentNodeId,
-        "X-AgentHost-Signature": `sha256=${signature}`,
+    await fetchBuilderforce(
+      url,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-AgentHost-From": opts.myAgentNodeId,
+          "X-AgentHost-Signature": `sha256=${signature}`,
+        },
+        body,
+        signal: AbortSignal.timeout(15_000),
       },
-      body,
-      signal: AbortSignal.timeout(15_000),
-    }, opts.apiKey);
+      opts.apiKey,
+    );
     logDebug(
       `[remote-subagent] ${String(frame.type)} dispatched to callback agentNode ${callbackAgentNodeId}`,
     );

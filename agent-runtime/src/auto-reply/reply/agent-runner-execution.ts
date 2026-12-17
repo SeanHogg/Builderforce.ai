@@ -3,14 +3,10 @@ import fs from "node:fs";
 import { runCliAgent } from "../../agents/cli-runner.js";
 import { governCliRun } from "../../agents/cli-runner/governance.js";
 import { getCliSessionId } from "../../agents/cli-session.js";
+import { isContextOverflowError, sanitizeUserFacingText } from "../../agents/embedded-helpers.js";
+import { runEmbeddedAgent } from "../../agents/embedded-runner.js";
 import { runWithModelFallback } from "../../agents/model-fallback.js";
 import { isCliProvider } from "../../agents/model-selection.js";
-import {
-  isContextOverflowError,
-  sanitizeUserFacingText,
-} from "../../agents/embedded-helpers.js";
-import { classifyAgentFailure, shownFailureMessage } from "./agent-failure-kind.js";
-import { runEmbeddedAgent } from "../../agents/embedded-runner.js";
 import {
   resolveGroupSessionKey,
   resolveSessionTranscriptPath,
@@ -29,6 +25,7 @@ import type { TemplateContext } from "../templating.js";
 import type { VerboseLevel } from "../thinking.js";
 import { isSilentReplyText, SILENT_REPLY_TOKEN } from "../tokens.js";
 import type { GetReplyOptions, ReplyPayload } from "../types.js";
+import { classifyAgentFailure, shownFailureMessage } from "./agent-failure-kind.js";
 import {
   buildEmbeddedRunBaseParams,
   buildEmbeddedRunContexts,
@@ -161,7 +158,8 @@ export async function runAgentTurnWithFallback(params: {
           // Tenant governance decides FIRST, before this model is announced as selected or its lifecycle starts: a CLI model it refuses
           // moves the run to the next candidate with no "selected", "start" or "error" for it (the web chat shows a lifecycle error as a
           // failed run on every turn of a governed CLI primary, and nothing about the run failed; it was routed elsewhere).
-          if (isCliProvider(provider, params.followupRun.run.config)) await governCliRun({ provider, model });
+          if (isCliProvider(provider, params.followupRun.run.config))
+            await governCliRun({ provider, model });
           // Notify that model selection is complete (including after fallback).
           // This allows responsePrefix template interpolation with the actual model.
           params.opts?.onModelSelected?.({
@@ -433,7 +431,13 @@ export async function runAgentTurnWithFallback(params: {
       break;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      const { isContextOverflow, isCompactionFailure, isSessionCorruption, isRoleOrderingError, isTransientHttp } = classifyAgentFailure(err, message);
+      const {
+        isContextOverflow,
+        isCompactionFailure,
+        isSessionCorruption,
+        isRoleOrderingError,
+        isTransientHttp,
+      } = classifyAgentFailure(err, message);
 
       if (
         isCompactionFailure &&
@@ -480,7 +484,7 @@ export async function runAgentTurnWithFallback(params: {
             try {
               fs.unlinkSync(transcriptPath);
             } catch {
-              // Ignore if file doesn't exist
+              // error-logging: transcript may already be gone (ENOENT)
             }
           }
 

@@ -48,14 +48,14 @@ export async function clearStaleGatewayProcessIfNeeded(): Promise<void> {
   const service = resolveGatewayService();
   const runtime = await service
     .readRuntime(process.env as Record<string, string | undefined>)
-    .catch(() => null);
+    .catch(() => null); // error-logging: failure treated as absent/unavailable
   if (runtime?.status === "running") {
     return;
   }
 
   const cfg = loadConfig();
   const port = resolveGatewayPort(cfg, process.env);
-  const diagnostics = await inspectPortUsage(port).catch(() => null);
+  const diagnostics = await inspectPortUsage(port).catch(() => null); // error-logging: failure treated as absent/unavailable
   if (!diagnostics || diagnostics.status !== "busy") {
     return;
   }
@@ -74,7 +74,7 @@ export async function clearStaleGatewayProcessIfNeeded(): Promise<void> {
 
   const deadline = Date.now() + STALE_GATEWAY_RELEASE_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    const next = await inspectPortUsage(port).catch(() => null);
+    const next = await inspectPortUsage(port).catch(() => null); // error-logging: failure treated as absent/unavailable
     const staleStillPresent =
       next?.status === "busy" &&
       next.listeners.some(

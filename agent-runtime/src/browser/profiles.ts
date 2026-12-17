@@ -72,7 +72,7 @@ export function getUsedPorts(
         used.add(port);
       }
     } catch {
-      // ignore invalid URLs
+      // error-logging: invalid profile URLs are skipped
     }
   }
   return used;

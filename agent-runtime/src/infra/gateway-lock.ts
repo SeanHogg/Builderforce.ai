@@ -202,6 +202,7 @@ export async function acquireGatewayLock(
         lockPath,
         configPath,
         release: async () => {
+          // error-logging: best-effort / absent-on-failure; caller handles the fallback value
           await handle.close().catch(() => undefined);
           await fs.rm(lockPath, { force: true });
         },

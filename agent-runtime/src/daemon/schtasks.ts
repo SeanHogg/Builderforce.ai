@@ -330,7 +330,7 @@ export async function uninstallScheduledTask({
     try {
       await fs.unlink(extra);
     } catch {
-      // ignore – file may not exist
+      // error-logging: file may not exist
     }
   }
 }

@@ -1,5 +1,6 @@
 import type { CDPSession, Page } from "playwright-core";
 import { devices as playwrightDevices } from "playwright-core";
+import { logRejection } from "../logger.js";
 import { ensurePageState, getPageForTargetId } from "./pw-session.js";
 
 async function withCdpSession<T>(page: Page, fn: (session: CDPSession) => Promise<T>): Promise<T> {
@@ -7,6 +8,7 @@ async function withCdpSession<T>(page: Page, fn: (session: CDPSession) => Promis
   try {
     return await fn(session);
   } finally {
+    // error-logging: CDP session may already be detached
     await session.detach().catch(() => {});
   }
 }
@@ -66,7 +68,7 @@ export async function setGeolocationViaPlaywright(opts: {
   const context = page.context();
   if (opts.clear) {
     await context.setGeolocation(null);
-    await context.clearPermissions().catch(() => {});
+    await context.clearPermissions().catch(logRejection("browser", "clear permissions"));
     return;
   }
   if (typeof opts.latitude !== "number" || typeof opts.longitude !== "number") {
@@ -87,7 +89,9 @@ export async function setGeolocationViaPlaywright(opts: {
       }
     })();
   if (origin) {
-    await context.grantPermissions(["geolocation"], { origin }).catch(() => {});
+    await context
+      .grantPermissions(["geolocation"], { origin })
+      .catch(logRejection("browser", "grant geolocation permission"));
   }
 }
 

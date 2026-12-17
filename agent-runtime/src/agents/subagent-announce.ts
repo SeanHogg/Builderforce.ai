@@ -10,6 +10,7 @@ import {
   resolveStorePath,
 } from "../config/sessions.js";
 import { callGateway } from "../gateway/call.js";
+import { logCaughtError } from "../logger.js";
 import { normalizeMainKey } from "../routing/session-key.js";
 import { defaultRuntime } from "../runtime.js";
 import { extractTextFromChatContent } from "../shared/chat-content.js";
@@ -64,7 +65,9 @@ function buildCompletionDeliveryMessage(params: {
  *  sections the editor and cloud owners read (`ownerSections`), each preceded by a blank line. */
 export function ownerSectionsOf(findings: string): string[] {
   const { openIssues, unverifiedClaims } = parseSubagentReport(findings);
-  return ownerSections({ state: "done", openIssues, unverifiedClaims }).flatMap((s) => (s ? ["", s] : []));
+  return ownerSections({ state: "done", openIssues, unverifiedClaims }).flatMap((s) =>
+    s ? ["", s] : [],
+  );
 }
 
 function summarizeDeliveryError(error: unknown): string {
@@ -739,9 +742,12 @@ export async function runSubagentAnnounceFlow(params: {
     let activeChildDescendantRuns = 0;
     try {
       const { countActiveDescendantRuns } = await import("./subagent-registry.js");
-      activeChildDescendantRuns = Math.max(0, await countActiveDescendantRuns(params.childSessionKey));
+      activeChildDescendantRuns = Math.max(
+        0,
+        await countActiveDescendantRuns(params.childSessionKey),
+      );
     } catch {
-      // Best-effort only; fall back to direct announce behavior when unavailable.
+      // error-logging: Best-effort only; fall back to direct announce behavior when unavailable.
     }
     if (!expectsCompletionMessage && activeChildDescendantRuns > 0) {
       // The finished run still has active descendant subagents. Defer announcing
@@ -817,7 +823,7 @@ export async function runSubagentAnnounceFlow(params: {
         await countActiveDescendantRuns(targetRequesterSessionKey),
       );
     } catch {
-      // Best-effort only; fall back to default announce instructions when unavailable.
+      // error-logging: Best-effort only; fall back to default announce instructions when unavailable.
     }
     const replyInstruction = buildAnnounceReplyInstruction({
       remainingActiveSubagentRuns,
@@ -892,8 +898,8 @@ export async function runSubagentAnnounceFlow(params: {
           params: { key: params.childSessionKey, label: params.label },
           timeoutMs: 10_000,
         });
-      } catch {
-        // Best-effort
+      } catch (err) {
+        logCaughtError("agents", err, "debug", "patch child session label");
       }
     }
     if (shouldDeleteChildSession) {
@@ -903,8 +909,8 @@ export async function runSubagentAnnounceFlow(params: {
           params: { key: params.childSessionKey, deleteTranscript: true },
           timeoutMs: 10_000,
         });
-      } catch {
-        // ignore
+      } catch (err) {
+        logCaughtError("agents", err, "debug", "delete child session");
       }
     }
   }

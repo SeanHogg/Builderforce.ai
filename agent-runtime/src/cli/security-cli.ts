@@ -1,5 +1,6 @@
 import type { Command } from "commander";
 import { loadConfig } from "../config/config.js";
+import { logCaughtError } from "../logger.js";
 import { defaultRuntime } from "../runtime.js";
 import { runSecurityAudit } from "../security/audit.js";
 import { fixSecurityFootguns } from "../security/fix.js";
@@ -37,7 +38,10 @@ export function registerSecurityCli(program: Command) {
         `\n${theme.heading("Examples:")}\n${formatHelpExamples([
           ["builderforce security audit", "Run a local security audit."],
           ["builderforce security audit --deep", "Include best-effort live Gateway probe checks."],
-          ["builderforce security audit --fix", "Apply safe remediations and file-permission fixes."],
+          [
+            "builderforce security audit --fix",
+            "Apply safe remediations and file-permission fixes.",
+          ],
           ["builderforce security audit --json", "Output machine-readable JSON."],
         ])}\n\n${theme.muted("Docs:")} ${formatDocsLink("/cli/security", "docs.builderforce.ai/cli/security")}\n`,
     );
@@ -49,7 +53,12 @@ export function registerSecurityCli(program: Command) {
     .option("--fix", "Apply safe fixes (tighten defaults + chmod state/config)", false)
     .option("--json", "Print JSON", false)
     .action(async (opts: SecurityAuditOptions) => {
-      const fixResult = opts.fix ? await fixSecurityFootguns().catch((_err) => null) : null;
+      const fixResult = opts.fix
+        ? await fixSecurityFootguns().catch((err) => {
+            logCaughtError("cli", err, "warn", "security fix");
+            return null;
+          })
+        : null;
 
       const cfg = loadConfig();
       const report = await runSecurityAudit({

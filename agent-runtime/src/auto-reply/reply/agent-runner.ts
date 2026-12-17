@@ -2,9 +2,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { lookupContextTokens } from "../../agents/context.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../../agents/defaults.js";
+import { queueEmbeddedMessage } from "../../agents/embedded-runner.js";
 import { resolveModelAuthMode } from "../../agents/model-auth.js";
 import { isCliProvider } from "../../agents/model-selection.js";
-import { queueEmbeddedMessage } from "../../agents/embedded-runner.js";
 import { hasNonzeroUsage } from "../../agents/usage.js";
 import {
   resolveAgentIdFromSessionKey,
@@ -17,6 +17,7 @@ import {
 import type { TypingMode } from "../../config/types.js";
 import { emitDiagnosticEvent, isDiagnosticsEnabled } from "../../infra/diagnostic-events.js";
 import { enqueueSystemEvent } from "../../infra/system-events.js";
+import { logCaughtError, logRejection } from "../../logger.js";
 import { defaultRuntime } from "../../runtime.js";
 import { estimateUsageCost, resolveModelCostConfig } from "../../utils/usage-format.js";
 import type { OriginatingChannelType, TemplateContext } from "../templating.js";
@@ -323,8 +324,8 @@ export async function runReplyAgent(params: {
       for (const candidate of transcriptCandidates) {
         try {
           fs.unlinkSync(candidate);
-        } catch {
-          // Best-effort cleanup.
+        } catch (err) {
+          logCaughtError("auto-reply", err, "debug", "remove transcript candidate");
         }
       }
     }
@@ -568,9 +569,7 @@ export async function runReplyAgent(params: {
               enqueueSystemEvent(contextContent, { sessionKey });
             }
           })
-          .catch(() => {
-            // Silent failure — post-compaction context is best-effort
-          });
+          .catch(logRejection("auto-reply", "read post-compaction context"));
 
         // Set pending audit flag for Layer 3 (post-compaction read audit)
         pendingPostCompactionAudits.set(sessionKey, true);
@@ -602,8 +601,8 @@ export async function runReplyAgent(params: {
             enqueueSystemEvent(formatAuditWarning(audit.missingPatterns), { sessionKey });
           }
         }
-      } catch {
-        // Silent failure — audit is best-effort
+      } catch (err) {
+        logCaughtError("auto-reply", err, "debug", "post-compaction audit");
       }
     }
 

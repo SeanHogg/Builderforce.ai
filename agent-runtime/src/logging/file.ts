@@ -3,8 +3,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { Logger as TsLogger } from "tslog";
 import { resolveStateDir } from "../config/paths.js";
-import { formatYmd } from "../infra/format-ymd.js";
 import type { BuilderForceAgentsConfig } from "../config/types.js";
+import { formatYmd } from "../infra/format-ymd.js";
 import { readLoggingConfig } from "./config.js";
 import type { ConsoleStyle } from "./console.js";
 import {
@@ -62,7 +62,7 @@ function attachExternalTransport(logger: TsLogger<LogObj>, transport: LogTranspo
     try {
       transport(logObj as LogTransportRecord);
     } catch {
-      // never block on logging failures
+      // error-logging: logging must never throw into the caller
     }
   });
 }
@@ -161,7 +161,7 @@ function buildLogger(settings: ResolvedSettings): TsLogger<LogObj> {
         fs.appendFileSync(settings.file, `${line}\n`, { encoding: "utf8" });
       }
     } catch {
-      // never block on logging failures
+      // error-logging: logging must never throw into the caller
     }
   });
   for (const transport of externalTransports) {
@@ -315,7 +315,7 @@ export function appendGatewayLifecycleAudit(params: {
       }) + "\n";
     fs.appendFileSync(logPath, line, { encoding: "utf8" });
   } catch {
-    // never block on logging failures
+    // error-logging: logging must never throw into the caller
   }
 }
 
@@ -337,10 +337,10 @@ function pruneOldRollingLogs(dir: string): void {
           fs.rmSync(fullPath, { force: true });
         }
       } catch {
-        // ignore errors during pruning
+        // error-logging: a file vanishing or locked mid-prune is skipped
       }
     }
   } catch {
-    // ignore missing dir or read errors
+    // error-logging: log dir missing or unreadable; nothing to prune
   }
 }

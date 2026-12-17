@@ -1,9 +1,9 @@
-import { getOAuthApiKey, getOAuthProviders } from "../oauth/index.js";
 import type { OAuthCredentials, OAuthProvider } from "../../builderforce/model/types.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { withFileLock } from "../../infra/file-lock.js";
 import { refreshQwenPortalCredentials } from "../../providers/qwen-portal-oauth.js";
 import { refreshChutesTokens } from "../chutes-oauth.js";
+import { getOAuthApiKey, getOAuthProviders } from "../oauth/index.js";
 import { AUTH_STORE_LOCK_OPTIONS, log } from "./constants.js";
 import { formatAuthDoctorHint } from "./doctor.js";
 import { ensureAuthStoreFile, resolveAuthStorePath } from "./paths.js";
@@ -274,7 +274,7 @@ export async function resolveApiKeyForProfile(
           return fallbackResolved;
         }
       } catch {
-        // keep original error
+        // error-logging: keep original error
       }
     }
 
@@ -299,7 +299,7 @@ export async function resolveApiKeyForProfile(
           });
         }
       } catch {
-        // keep original error if main agent fallback also fails
+        // error-logging: keep original error if main agent fallback also fails
       }
     }
 

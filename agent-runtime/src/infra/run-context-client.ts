@@ -65,6 +65,7 @@ export async function fetchRunContextEnvelope(
   // Not linked to a Builderforce workspace → there is no platform context to fetch.
   if (!apiKey) return null;
 
+  // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   const ctx = await loadProjectContext(req.workspaceDir).catch(() => null);
   const projectId = ctx?.builderforce?.projectId ? Number(ctx.builderforce.projectId) : undefined;
   const agentHostId = ctx?.builderforce?.instanceId;
@@ -76,12 +77,16 @@ export async function fetchRunContextEnvelope(
   if (req.query?.trim()) qs.set("query", req.query.trim().slice(0, 2000));
 
   try {
-    const res = await requestBuilderforce(`/api/agent/projects/${projectId}/run-context?${qs.toString()}`, apiKey, {
-      headers: {
-        "X-AgentHost-Id": String(agentHostId),
+    const res = await requestBuilderforce(
+      `/api/agent/projects/${projectId}/run-context?${qs.toString()}`,
+      apiKey,
+      {
+        headers: {
+          "X-AgentHost-Id": String(agentHostId),
+        },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+    );
     if (!res.ok) {
       logDebug(`[run-context] fetch returned HTTP ${res.status}`);
       return null;

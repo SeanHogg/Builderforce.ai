@@ -68,7 +68,7 @@ function parseEpochMs(isoString: string | undefined): number | undefined {
       return ms;
     }
   } catch {
-    // ignore parse errors
+    // error-logging: ignore parse errors
   }
   return undefined;
 }
@@ -81,7 +81,7 @@ async function parseErrorMessage(res: Response): Promise<string> {
       return message;
     }
   } catch {
-    // ignore parse errors
+    // error-logging: ignore parse errors
   }
   return `HTTP ${res.status}`;
 }

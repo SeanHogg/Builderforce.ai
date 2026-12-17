@@ -331,7 +331,7 @@ function readDesktopExecLine(desktopPath: string): string | null {
       }
     }
   } catch {
-    // ignore
+    // error-logging: executable probe failure means not found
   }
   return null;
 }

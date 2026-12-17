@@ -55,18 +55,9 @@ const PatchCredentialBody = z.object({
   isEnabled: z.boolean().optional(),
 });
 
-/**
- * Credential providers accepted by this endpoint come from ONE registry
- * (`application/integrations/providerTests`), which unions the hand-written
- * SCM/PM/ITSM probes with the Data + Marketing catalog. Adding a provider to the
- * catalog therefore makes it connectable here with no edit to this file — the
- * previous hard-coded list is exactly how the builder ended up advertising 24
- * integrations the backend would not accept.
- *
- * `google_calendar`, `rally` and `freshworks` remain absent: they are managed by
- * their own OAuth / board-sync flows.
- */
-type CredentialProvider = string;
+// Credential providers accepted by this endpoint come from ONE registry
+// (`application/integrations/providerTests`); `google_calendar`, `rally` and
+// `freshworks` are absent because their own OAuth / board-sync flows manage them.
 
 // ---------------------------------------------------------------------------
 // Routes

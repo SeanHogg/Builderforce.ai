@@ -23,6 +23,7 @@ import type {
 } from "../config/types.tts.js";
 import { logVerbose } from "../globals.js";
 import { stripMarkdown } from "../line/markdown-to-line.js";
+import { logCaughtError } from "../logger.js";
 import { isVoiceCompatibleAudio } from "../media/audio.js";
 import { CONFIG_DIR, resolveUserPath } from "../utils.js";
 import {
@@ -389,8 +390,8 @@ function atomicWriteFileSync(filePath: string, content: string): void {
   } catch (err) {
     try {
       unlinkSync(tmpPath);
-    } catch {
-      // ignore
+    } catch (err) {
+      logCaughtError("tts", err, "debug", "remove temp file after write failure");
     }
     throw err;
   }
@@ -596,16 +597,16 @@ export async function textToSpeech(params: {
             } catch (fallbackErr) {
               try {
                 rmSync(tempDir, { recursive: true, force: true });
-              } catch {
-                // ignore cleanup errors
+              } catch (err) {
+                logCaughtError("tts", err, "debug", "remove temp dir after fallback failure");
               }
               throw fallbackErr;
             }
           } else {
             try {
               rmSync(tempDir, { recursive: true, force: true });
-            } catch {
-              // ignore cleanup errors
+            } catch (err) {
+              logCaughtError("tts", err, "debug", "remove temp dir after failure");
             }
             throw err;
           }

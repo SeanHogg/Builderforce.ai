@@ -33,8 +33,8 @@ export async function maybeRepairUiProtocolFreshness(
 
   try {
     const [schemaStats, uiStats] = await Promise.all([
-      fs.stat(schemaPath).catch(() => null),
-      fs.stat(uiIndexPath).catch(() => null),
+      fs.stat(schemaPath).catch(() => null), // error-logging: failure treated as absent/unavailable
+      fs.stat(uiIndexPath).catch(() => null), // error-logging: failure treated as absent/unavailable
     ]);
 
     if (schemaStats && !uiStats) {
@@ -43,7 +43,7 @@ export async function maybeRepairUiProtocolFreshness(
       // In slim/docker environments we may not have the UI source tree. Trying
       // to build would fail (and spam logs), so skip the interactive repair.
       const uiSourcesPath = path.join(root, "ui/package.json");
-      const uiSourcesExist = await fs.stat(uiSourcesPath).catch(() => null);
+      const uiSourcesExist = await fs.stat(uiSourcesPath).catch(() => null); // error-logging: failure treated as absent/unavailable
       if (!uiSourcesExist) {
         note("Skipping UI build: ui/ sources not present.", "UI");
         return;
@@ -95,7 +95,7 @@ export async function maybeRepairUiProtocolFreshness(
           "src/gateway/protocol/schema.ts",
         ],
         { timeoutMs: 5000 },
-      ).catch(() => null);
+      ).catch(() => null); // error-logging: failure treated as absent/unavailable
 
       if (gitLog && gitLog.code === 0 && gitLog.stdout.trim()) {
         note(
@@ -114,7 +114,7 @@ export async function maybeRepairUiProtocolFreshness(
 
         if (shouldRepair) {
           const uiSourcesPath = path.join(root, "ui/package.json");
-          const uiSourcesExist = await fs.stat(uiSourcesPath).catch(() => null);
+          const uiSourcesExist = await fs.stat(uiSourcesPath).catch(() => null); // error-logging: failure treated as absent/unavailable
           if (!uiSourcesExist) {
             note("Skipping UI rebuild: ui/ sources not present.", "UI");
             return;
@@ -147,7 +147,7 @@ export async function maybeRepairUiProtocolFreshness(
       }
     }
   } catch {
-    // If files don't exist, we can't check.
+    // error-logging: missing files or git failure means nothing to check
     // If git fails, we silently skip.
     // runtime.debug(`UI freshness check failed: ${String(err)}`);
   }

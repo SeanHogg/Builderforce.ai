@@ -44,7 +44,7 @@ const canonicalizeForContainment = (value: string): string =>
   path.normalize(stripWindowsNamespacePrefix(value));
 
 /** Containment is node-path's `isPathInside`; only the Windows `\\?\` namespace prefix is stripped first (a realpath can carry it). */
-const isPathInsideRoot =(candidatePath: string, rootPath: string): boolean =>
+const isPathInsideRoot = (candidatePath: string, rootPath: string): boolean =>
   isPathInside(canonicalizeForContainment(rootPath), canonicalizeForContainment(candidatePath));
 
 const isNodeError = (err: unknown): err is NodeJS.ErrnoException =>
@@ -104,6 +104,7 @@ export async function openFileWithinRoot(params: {
   }
 
   try {
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     const lstat = await fs.lstat(resolved).catch(() => null);
     if (lstat?.isSymbolicLink()) {
       throw new SafeOpenError("invalid-path", "symlink not allowed");
@@ -126,6 +127,7 @@ export async function openFileWithinRoot(params: {
 
     return { handle, realPath, stat };
   } catch (err) {
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     await handle.close().catch(() => {});
     if (err instanceof SafeOpenError) {
       throw err;

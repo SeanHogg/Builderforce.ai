@@ -104,7 +104,7 @@ export async function stopBrowserControlServer(): Promise<void> {
       const mod = await import("./pw-ai.js");
       await mod.closePlaywrightBrowserConnection();
     } catch {
-      // ignore
+      // error-logging: best-effort browser/Playwright shutdown; nothing to recover
     }
   }
 }

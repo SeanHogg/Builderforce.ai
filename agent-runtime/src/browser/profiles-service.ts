@@ -3,6 +3,7 @@ import path from "node:path";
 import type { BrowserProfileConfig, BuilderForceAgentsConfig } from "../config/config.js";
 import { loadConfig, writeConfigFile } from "../config/config.js";
 import { deriveDefaultBrowserCdpPortRange } from "../config/port-defaults.js";
+import { logCaughtError } from "../logger.js";
 import { resolveBuilderForceAgentsUserDataDir } from "./chrome.js";
 import { parseHttpUrl, resolveProfile } from "./config.js";
 import { DEFAULT_BROWSER_DEFAULT_PROFILE_NAME } from "./constants.js";
@@ -150,8 +151,8 @@ export function createBrowserProfilesService(ctx: BrowserRouteContext) {
     if (resolved?.cdpIsLoopback) {
       try {
         await ctx.forProfile(name).stopRunningBrowser();
-      } catch {
-        // ignore
+      } catch (err) {
+        logCaughtError("browser", err, "debug", "stop running browser during profile delete");
       }
 
       const userDataDir = resolveBuilderForceAgentsUserDataDir(name);

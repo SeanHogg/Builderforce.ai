@@ -7,6 +7,7 @@ import {
   SessionManager,
 } from "../../builderforce/agent-loop/session-manager.js";
 import { updateSessionStore, type SessionEntry } from "../../config/sessions.js";
+import { logCaughtError } from "../../logger.js";
 import { parseAgentSessionKey, toAgentStoreSessionKey } from "../../routing/session-key.js";
 import { ErrorCodes, errorShape } from "../protocol/index.js";
 import { loadSessionEntry, resolveSessionTranscriptCandidates } from "../session-utils.js";
@@ -64,10 +65,10 @@ function writeEmptyForkTranscript(
   return { sessionId, sessionFile };
 }
 
-export function cloneSessionTranscript(params: {
-  parentFile?: string;
-  sessionDir: string;
-}): { sessionId: string; sessionFile: string } {
+export function cloneSessionTranscript(params: { parentFile?: string; sessionDir: string }): {
+  sessionId: string;
+  sessionFile: string;
+} {
   const parentFile = params.parentFile;
   if (parentFile && fs.existsSync(parentFile) && parentHasLeaf(parentFile)) {
     try {
@@ -79,8 +80,8 @@ export function cloneSessionTranscript(params: {
           return { sessionId: manager.getSessionId(), sessionFile };
         }
       }
-    } catch {
-      // Fall through to an empty branched transcript so /fork still allocates a key.
+    } catch (err) {
+      logCaughtError("gateway", err, "debug", "branch session transcript for fork");
     }
   }
   return writeEmptyForkTranscript(params.sessionDir, parentFile);

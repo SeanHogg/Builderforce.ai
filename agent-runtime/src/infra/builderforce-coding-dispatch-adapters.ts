@@ -1,3 +1,19 @@
+import { execFile } from "node:child_process";
+import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { promisify } from "node:util";
+import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
+import { isOutputDirName } from "@builderforce/code/walk";
+import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
+import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
+import type {
+  CodingDispatchAgent,
+  CodingDispatchFs,
+  CodingDispatchGit,
+  CodingDispatchHttp,
+  DispatchDetail,
+  WorkspaceFile,
+} from "./builderforce-coding-dispatch.js";
 /**
  * Concrete adapters that back runCodingDispatch's injected ports:
  *   - HTTP  → the host-authed Builderforce endpoints (Bearer agentHost API key)
@@ -9,22 +25,6 @@
  * Kept separate from the pure orchestration so the latter stays unit-testable.
  */
 import { builderforceAuthHeaders } from "./builderforce-http.js";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { isOutputDirName } from "@builderforce/code/walk";
-import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
-import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
-import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
-import type {
-  CodingDispatchAgent,
-  CodingDispatchFs,
-  CodingDispatchGit,
-  CodingDispatchHttp,
-  DispatchDetail,
-  WorkspaceFile,
-} from "./builderforce-coding-dispatch.js";
 import { awaitCodingSession } from "./coding-session-broker.js";
 
 const execFileAsync = promisify(execFile);
@@ -117,7 +117,10 @@ export function makeCodingHttp(opts: {
 export function makeCodingGit(opts: { apiKey: string }): CodingDispatchGit {
   // The agentHost key is sent as an HTTP extra-header so git authenticates to the
   // host git-proxy; the real provider token never reaches this process.
-  const authHeaderArgs = ["-c", `http.extraHeader=Authorization: ${builderforceAuthHeaders(opts.apiKey).Authorization}`];
+  const authHeaderArgs = [
+    "-c",
+    `http.extraHeader=Authorization: ${builderforceAuthHeaders(opts.apiKey).Authorization}`,
+  ];
   const identityArgs = [
     "-c",
     "user.email=agent@builderforce.ai",
@@ -217,7 +220,6 @@ export function makeCodingAgent(getGateway: () => GatewayLike | null): CodingDis
   };
 }
 
-
 /**
  * Local-disk port for the workspace path. Everything the agent sees is a normal
  * directory tree, so the agent (and its tools) need no notion of R2 — the diff on
@@ -259,6 +261,7 @@ export function makeCodingFs(): CodingDispatchFs {
           }
           if (!entry.isFile()) continue;
           const full = join(current, entry.name);
+          // error-logging: best-effort / absent-on-failure; caller handles the fallback value
           const buf = await readFile(full).catch(() => null);
           if (!buf || buf.byteLength > SNAPSHOT_FILE_MAX_BYTES) continue;
           // A NUL byte is the cheap, reliable "this is not text" signal; the

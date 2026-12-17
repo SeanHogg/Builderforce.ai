@@ -1,9 +1,9 @@
 import { shellFailure, type ShellFailureCode } from "@builderforce/agent-tools";
-import type { AgentTool, AgentToolResult } from "../builderforce/model/agent-types.js";
+import { killProcessTree } from "@builderforce/agent-tools/node-process.js";
 import { Type } from "@sinclair/typebox";
+import type { AgentTool, AgentToolResult } from "../builderforce/model/agent-types.js";
 import { formatDurationCompact } from "../infra/format-time/format-duration.ts";
 import { getDiagnosticSessionState } from "../logging/diagnostic-session-state.js";
-import { killProcessTree } from "@builderforce/agent-tools/node-process.js";
 import { getProcessSupervisor } from "../process/supervisor/index.js";
 import {
   type ProcessSession,
@@ -88,7 +88,10 @@ function resolvePollWaitMs(value: unknown) {
   return 0;
 }
 
-function failText(text: string, code: ShellFailureCode = "command_failed"): AgentToolResult<unknown> {
+function failText(
+  text: string,
+  code: ShellFailureCode = "command_failed",
+): AgentToolResult<unknown> {
   return {
     content: [
       {
@@ -114,7 +117,7 @@ function resetPollRetrySuggestion(sessionId: string): void {
     const sessionState = getDiagnosticSessionState({ sessionId });
     resetCommandPollCount(sessionState, sessionId);
   } catch {
-    // Ignore diagnostics state failures for process tool behavior.
+    // error-logging: Ignore diagnostics state failures for process tool behavior.
   }
 }
 
@@ -675,10 +678,17 @@ export function createProcessTool(
   tool.execute = async (...args) => {
     const result = await execute(...args);
     const details = result.details;
-    if (!details || typeof details !== "object" || !("status" in details) || details.status !== "failed" || "code" in details) {
+    if (
+      !details ||
+      typeof details !== "object" ||
+      !("status" in details) ||
+      details.status !== "failed" ||
+      "code" in details
+    ) {
       return result;
     }
-    const message = result.content.find((part) => part.type === "text")?.text ?? "The process action failed.";
+    const message =
+      result.content.find((part) => part.type === "text")?.text ?? "The process action failed.";
     return { ...result, details: { ...details, ...shellFailure("command_failed", message) } };
   };
   return tool;

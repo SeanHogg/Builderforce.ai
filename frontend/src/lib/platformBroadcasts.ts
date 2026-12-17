@@ -62,7 +62,9 @@ function writeDismissed(ids: number[]): void {
   if (typeof window === 'undefined') return;
   // Bounded: a visitor who has closed 200 banners is not going to be shown the
   // first one again, and an unbounded array in localStorage is a slow leak.
-  try { window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(ids.slice(-200))); } catch { /* private mode */ }
+  try { window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(ids.slice(-200))); } catch {
+    // error-logging: localStorage unavailable (private mode); dismissal is simply not persisted
+  }
 }
 
 /** The broadcasts targeted at this visitor right now. Empty on any failure —
@@ -96,7 +98,9 @@ export async function reportBroadcastEvent(id: number, kind: BroadcastEventKind)
       body: JSON.stringify({ visitorId, kind }),
       expectedErrors: AMBIENT_REQUEST_ERRORS,
     });
-  } catch { /* engagement is never worth failing a click over */ }
+  } catch {
+    // error-logging: engagement is never worth failing a click over
+  }
 }
 
 /** The relay URL for the shared broadcast room. No token: the frame carries no
@@ -149,13 +153,17 @@ export function usePlatformBroadcasts(): PlatformBroadcastsState {
           try {
             const frame = JSON.parse(typeof event.data === 'string' ? event.data : '');
             if (frame?.type === 'changed') refresh.trigger();
-          } catch { /* non-JSON frames are not ours */ }
+          } catch {
+            // error-logging: non-JSON frames are not ours
+          }
         };
         opened.onclose = (event) => {
           if (socket === opened) socket = null;
           reconnector.closed(event?.code);
         };
-        opened.onerror = () => { try { opened.close(); } catch { /* already gone */ } };
+        opened.onerror = () => { try { opened.close(); } catch {
+          // error-logging: socket already closed
+        } };
       },
     });
     reconnector.start();
@@ -163,7 +171,9 @@ export function usePlatformBroadcasts(): PlatformBroadcastsState {
     return () => {
       reconnector.stop();
       refresh.cancel();
-      try { socket?.close(); } catch { /* already gone */ }
+      try { socket?.close(); } catch {
+        // error-logging: socket already closed
+      }
     };
   }, [reload]);
 

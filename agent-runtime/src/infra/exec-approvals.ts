@@ -306,7 +306,7 @@ export function saveExecApprovals(file: ExecApprovalsFile) {
   try {
     fs.chmodSync(filePath, 0o600);
   } catch {
-    // best-effort on platforms without chmod
+    // error-logging: best-effort on platforms without chmod
   }
 }
 

@@ -140,6 +140,30 @@ export function logError(message: string, runtime: RuntimeEnv = defaultRuntime) 
   }
 }
 
+export type CaughtErrorLevel = "debug" | "warn" | "error";
+
+/** The one way a catch block records an error: keeps name + stack as structured meta. */
+export function logCaughtError(
+  subsystem: string,
+  err: unknown,
+  level: CaughtErrorLevel = "error",
+  context?: string,
+): void {
+  const message = err instanceof Error ? err.message : String(err);
+  const meta =
+    err instanceof Error ? { errorName: err.name, stack: err.stack, subsystem } : { subsystem };
+  getSubsystem(subsystem)[level](context ? `${context}: ${message}` : message, meta);
+}
+
+/** Rejection handler for best-effort promises: `.catch(logRejection("browser", "detach CDP session"))`. */
+export function logRejection(
+  subsystem: string,
+  context: string,
+  level: CaughtErrorLevel = "debug",
+): (err: unknown) => void {
+  return (err) => logCaughtError(subsystem, err, level, context);
+}
+
 export function logDebug(message: string) {
   getLogger().debug(message);
   logVerboseConsole(message);

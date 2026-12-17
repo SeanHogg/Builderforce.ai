@@ -11,8 +11,9 @@
 import os from "node:os";
 import { updateProjectContextFields } from "../builderforce/project-context.js";
 import { buildLocalMachineProfile } from "../infra/builderforce-context.js";
-import { upsertSharedEnvVar } from "../infra/env-file.js";
 import { builderforceApiBase, requestBuilderforce } from "../infra/builderforce-http.js";
+import { upsertSharedEnvVar } from "../infra/env-file.js";
+import { logCaughtError } from "../logger.js";
 
 export interface ConnectAgentHeadlessParams {
   /** Workspace JWT (from $BUILDERFORCE_TOKEN). Scopes the tenant + authorizes registration. */
@@ -50,7 +51,9 @@ export async function connectAgentHeadless(
 ): Promise<ConnectAgentHeadlessResult> {
   const token = params.token?.trim();
   if (!token) {
-    throw new Error("A workspace token is required. Use --token-stdin, BUILDERFORCE_TOKEN, or --token.");
+    throw new Error(
+      "A workspace token is required. Use --token-stdin, BUILDERFORCE_TOKEN, or --token.",
+    );
   }
   const apiUrl = builderforceApiBase(params.apiUrl);
   const projectRoot = params.projectRoot ?? process.cwd();
@@ -65,11 +68,16 @@ export async function connectAgentHeadless(
   });
 
   // Register against the SERVER contract: POST /api/agent-hosts -> { agentHost, apiKey }.
-  const res = await requestBuilderforce("/api/agent-hosts", token, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, machineProfile }),
-  }, apiUrl);
+  const res = await requestBuilderforce(
+    "/api/agent-hosts",
+    token,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, machineProfile }),
+    },
+    apiUrl,
+  );
   const body = (await res.json().catch(() => ({}))) as {
     agentHost?: { id: number | string; name?: string; slug?: string };
     apiKey?: string;
@@ -100,8 +108,9 @@ export async function connectAgentHeadless(
         machineProfile,
       },
     });
-  } catch {
+  } catch (err) {
     // Context write is best-effort; the API key in ~/.builderforce/.env is the source of truth.
+    logCaughtError("commands", err, "debug", "write project context");
   }
 
   return { id, slug: body.agentHost.slug, name: body.agentHost.name ?? name, apiUrl };

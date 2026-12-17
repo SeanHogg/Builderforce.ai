@@ -10,6 +10,7 @@ import { resolveMarkdownTableMode } from "../config/markdown-tables.js";
 import { recordChannelActivity } from "../infra/channel-activity.js";
 import type { RetryConfig } from "../infra/retry.js";
 import { resolvePreferredBuilderForceAgentsTmpDir } from "../infra/tmp-builderforce-dir.js";
+import { logCaughtError } from "../logger.js";
 import { convertMarkdownTables } from "../markdown/tables.js";
 import { maxBytesForKind } from "../media/constants.js";
 import { extensionForMime } from "../media/mime.js";
@@ -127,8 +128,8 @@ export async function sendMessageDiscord(
   try {
     const channel = (await rest.get(Routes.channel(channelId))) as APIChannel | undefined;
     channelType = channel?.type;
-  } catch {
-    // If we can't fetch the channel, fall through to the normal send path.
+  } catch (err) {
+    logCaughtError("discord", err, "debug", "fetch channel type");
   }
 
   if (isForumLikeType(channelType)) {
@@ -444,14 +445,14 @@ export async function sendVoiceMessageDiscord(
     if (oggCleanup && oggPath) {
       try {
         await fs.unlink(oggPath);
-      } catch {
-        // Ignore cleanup errors
+      } catch (err) {
+        logCaughtError("discord", err, "debug", "remove converted ogg file");
       }
     }
     try {
       await fs.unlink(localInputPath);
-    } catch {
-      // Ignore cleanup errors
+    } catch (err) {
+      logCaughtError("discord", err, "debug", "remove local input file");
     }
   }
 }

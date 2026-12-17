@@ -5,6 +5,7 @@ import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { type BackoffPolicy, computeBackoff, sleepWithAbort } from "../infra/backoff.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { resetDirectoryCache } from "../infra/outbound/target-resolver.js";
+import { logCaughtError } from "../logger.js";
 import type { createSubsystemLogger } from "../logging/subsystem.js";
 import { DEFAULT_ACCOUNT_ID } from "../routing/session-key.js";
 import type { RuntimeEnv } from "../runtime.js";
@@ -246,8 +247,8 @@ export function createChannelManager(opts: ChannelManagerOptions): ChannelManage
                 preserveRestartAttempts: true,
                 preserveManualStop: true,
               });
-            } catch {
-              // abort or startup failure — next crash will retry
+            } catch (err) {
+              logCaughtError("gateway", err, "debug", "restart channel after crash");
             }
           })
           .finally(() => {
@@ -309,8 +310,8 @@ export function createChannelManager(opts: ChannelManagerOptions): ChannelManage
         }
         try {
           await task;
-        } catch {
-          // ignore
+        } catch (err) {
+          logCaughtError("gateway", err, "debug", "await stopped channel task");
         }
         store.aborts.delete(id);
         store.tasks.delete(id);

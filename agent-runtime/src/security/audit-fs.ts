@@ -88,7 +88,7 @@ export async function inspectPathPermissions(
       effectiveMode = typeof target.mode === "number" ? target.mode : st.mode;
       effectiveIsDir = target.isDirectory();
     } catch {
-      // Keep lstat-derived metadata when target lookup fails.
+      // error-logging: keep lstat-derived metadata when target lookup fails
     }
   }
 

@@ -144,7 +144,7 @@ export async function fetchRemoteMedia(options: FetchMediaOptions): Promise<Fetc
       const base = path.basename(parsed.pathname);
       fileNameFromUrl = base || undefined;
     } catch {
-      // ignore parse errors; leave undefined
+      // error-logging: unparseable URL leaves file name undefined
     }
 
     const headerFileName = parseContentDispositionFileName(res.headers.get("content-disposition"));

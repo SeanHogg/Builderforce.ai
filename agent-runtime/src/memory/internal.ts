@@ -4,8 +4,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import {
+  isWorkspaceNotePath,
+  WORKSPACE_NOTES_DIR,
+  WORKSPACE_NOTES_FILES,
+} from "@builderforce/agent-tools/watch-port";
 import { walkWorkspace } from "@builderforce/agent-tools/workspace";
-import { isWorkspaceNotePath, WORKSPACE_NOTES_DIR, WORKSPACE_NOTES_FILES } from "@builderforce/agent-tools/watch-port";
 import { toPosixPath } from "@builderforce/code/walk";
 import { resolveAgentRuntimeDir, resolveWorkspaceFilePath } from "../agents/workspace.js";
 import { runTasksWithConcurrency } from "../utils/run-with-concurrency.js";
@@ -24,12 +28,16 @@ export { parseSqliteMemoryEmbedding as parseEmbedding } from "@builderforce/agen
 export function ensureDir(dir: string): string {
   try {
     fsSync.mkdirSync(dir, { recursive: true });
-  } catch {}
+  } catch {
+    // error-logging: directory creation is best-effort; a real failure surfaces on first use
+  }
   return dir;
 }
 
 export function normalizeRelPath(value: string): string {
-  return toPosixPath(value.trim()).replace(/^(?:\.\/)+/, "").replace(/^\/+/, "");
+  return toPosixPath(value.trim())
+    .replace(/^(?:\.\/)+/, "")
+    .replace(/^\/+/, "");
 }
 
 export function normalizeExtraMemoryPaths(workspaceDir: string, extraPaths?: string[]): string[] {
@@ -103,19 +111,27 @@ export async function readWorkspaceMemoryFile(
       try {
         const stat = await fs.lstat(additionalPath);
         if (stat.isSymbolicLink()) continue;
-        if (stat.isDirectory() && (absPath === additionalPath || absPath.startsWith(`${additionalPath}${path.sep}`))
-          || stat.isFile() && absPath === additionalPath) {
+        if (
+          (stat.isDirectory() &&
+            (absPath === additionalPath || absPath.startsWith(`${additionalPath}${path.sep}`))) ||
+          (stat.isFile() && absPath === additionalPath)
+        ) {
           allowedRoot = stat.isDirectory() ? additionalPath : path.dirname(additionalPath);
           break;
         }
-      } catch {}
+      } catch {
+        // error-logging: unreadable extra path is skipped; it simply grants no access
+      }
     }
   }
   if (!allowedRoot || !absPath.endsWith(".md")) throw new Error("path required");
   const stat = await fs.lstat(absPath);
   if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("path required");
   const realPath = await fs.realpath(absPath);
-  const expected = path.resolve(await fs.realpath(allowedRoot), path.relative(allowedRoot, absPath));
+  const expected = path.resolve(
+    await fs.realpath(allowedRoot),
+    path.relative(allowedRoot, absPath),
+  );
   if (path.relative(expected, realPath) !== "") throw new Error("path required");
   const content = await fs.readFile(realPath, "utf-8");
   if (!params.from && !params.lines) return { text: content, path: relPath };
@@ -154,7 +170,9 @@ export async function listMemoryFiles(
         return;
       }
       result.push(absPath);
-    } catch {}
+    } catch {
+      // error-logging: unreadable file is skipped from the markdown listing
+    }
   };
 
   await addMarkdownFile(memoryFile);
@@ -168,7 +186,9 @@ export async function listMemoryFiles(
       if (!dirStat.isSymbolicLink() && dirStat.isDirectory()) {
         await walkMarkdownDirectory(dir, result);
       }
-    } catch {}
+    } catch {
+      // error-logging: missing or unreadable memory directory is skipped
+    }
   }
 
   const normalizedExtraPaths = normalizeExtraMemoryPaths(workspaceDir, extraPaths);
@@ -186,7 +206,9 @@ export async function listMemoryFiles(
         if (stat.isFile() && inputPath.endsWith(".md")) {
           result.push(inputPath);
         }
-      } catch {}
+      } catch {
+        // error-logging: unreadable extra path is skipped from the listing
+      }
     }
   }
   if (result.length <= 1) {
@@ -198,7 +220,9 @@ export async function listMemoryFiles(
     let key = entry;
     try {
       key = await fs.realpath(entry);
-    } catch {}
+    } catch {
+      // error-logging: realpath failure keeps the unresolved path as the dedupe key
+    }
     if (seen.has(key)) {
       continue;
     }

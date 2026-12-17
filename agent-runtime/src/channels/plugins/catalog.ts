@@ -57,7 +57,10 @@ const DEFAULT_CATALOG_PATHS = [
   path.join(CONFIG_DIR, "plugins", "catalog.json"),
 ];
 
-const ENV_CATALOG_PATHS = ["BUILDERFORCE_AGENTS_PLUGIN_CATALOG_PATHS", "BUILDERFORCE_AGENTS_MPM_CATALOG_PATHS"];
+const ENV_CATALOG_PATHS = [
+  "BUILDERFORCE_AGENTS_PLUGIN_CATALOG_PATHS",
+  "BUILDERFORCE_AGENTS_MPM_CATALOG_PATHS",
+];
 
 type ManifestKey = typeof MANIFEST_KEY;
 
@@ -112,7 +115,7 @@ function loadExternalCatalogEntries(options: CatalogOptions): ExternalCatalogEnt
       const payload = JSON.parse(fs.readFileSync(resolved, "utf-8")) as unknown;
       entries.push(...parseCatalogEntries(payload));
     } catch {
-      // Ignore invalid catalog files.
+      // error-logging: invalid catalog file is skipped by design
     }
   }
   return entries;

@@ -84,7 +84,9 @@ export async function ensureBuilderForceAgentsModelsJson(
   agentDirOverride?: string,
 ): Promise<{ agentDir: string; wrote: boolean }> {
   const cfg = config ?? loadConfig();
-  const agentDir = agentDirOverride?.trim() ? agentDirOverride.trim() : resolveBuilderForceAgentsAgentDir();
+  const agentDir = agentDirOverride?.trim()
+    ? agentDirOverride.trim()
+    : resolveBuilderForceAgentsAgentDir();
 
   const explicitProviders = cfg.models?.providers ?? {};
   const implicitProviders = await resolveImplicitProviders({ agentDir, explicitProviders });
@@ -182,7 +184,7 @@ export async function ensureBuilderForceAgentsModelsJson(
         const { invalidateModelCatalogCache } = await import("./model-catalog.js");
         invalidateModelCatalogCache();
       } catch {
-        // ignore; discovery failures are already logged in discoverOllamaModels
+        // error-logging: ignore; discovery failures are already logged in discoverOllamaModels
       }
     };
     void runBackgroundDiscovery();

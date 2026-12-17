@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { resolveRequiredHomeDir } from "../infra/home-dir.js";
+import { logCaughtError, logRejection } from "../logger.js";
 import { runCommandWithTimeout } from "../process/exec.js";
 import { isCronSessionKey, isSubagentSessionKey } from "../routing/session-key.js";
 import { resolveUserPath } from "../utils.js";
@@ -230,7 +231,7 @@ async function writeWorkspaceOnboardingState(
     await fs.writeFile(tmpPath, payload, { encoding: "utf-8" });
     await fs.rename(tmpPath, statePath);
   } catch (err) {
-    await fs.unlink(tmpPath).catch(() => {});
+    await fs.unlink(tmpPath).catch(logRejection("agents", "remove temp state file"));
     throw err;
   }
 }
@@ -273,8 +274,8 @@ async function ensureGitRepo(dir: string, isBrandNewWorkspace: boolean) {
   }
   try {
     await runCommandWithTimeout(["git", "init"], { cwd: dir, timeoutMs: 10_000 });
-  } catch {
-    // Ignore git init failures; workspace creation should still succeed.
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "git init");
   }
 }
 
@@ -413,7 +414,7 @@ async function resolveMemoryBootstrapEntries(
       await fs.access(filePath);
       entries.push({ name, filePath });
     } catch {
-      // optional
+      // error-logging: optional
     }
   }
   if (entries.length <= 1) {
@@ -426,7 +427,9 @@ async function resolveMemoryBootstrapEntries(
     let key = entry.filePath;
     try {
       key = await fs.realpath(entry.filePath);
-    } catch {}
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "workspace: resolve bootstrap file realpath");
+    }
     if (seen.has(key)) {
       continue;
     }
@@ -516,7 +519,7 @@ export async function loadExtraBootstrapFiles(
   try {
     realResolvedDir = await fs.realpath(resolvedDir);
   } catch {
-    // Keep lexical root if realpath fails.
+    // error-logging: Keep lexical root if realpath fails.
   }
 
   // Resolve glob patterns into concrete file paths
@@ -566,7 +569,7 @@ export async function loadExtraBootstrapFiles(
         missing: false,
       });
     } catch {
-      // Silently skip missing extra files
+      // error-logging: Silently skip missing extra files
     }
   }
   return result;

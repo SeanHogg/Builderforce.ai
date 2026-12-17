@@ -66,7 +66,6 @@ import {
   reassignOrphanedTasksOnLaneDelete,
 } from '../../application/swimlane/reassignOrphanedTasks';
 import { renameLaneKey, uniqueLaneKey, validateLaneKeyChange } from '../../application/swimlane/laneKey';
-import type { AgentHostRelayNamespace } from '../../application/swimlane/agentHostStageDispatcher';
 import type { WorkflowStatus } from '../../application/swimlane/transitions';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -80,9 +79,6 @@ import { bumpBoardLive, invalidateBoardLanesCache, readBoardDispatches, readBoar
 import { parseBody, z, zNonEmptyString, zPositiveInt } from './requestBody';
 
 const WORKFLOW_STATUSES = ['pending', 'running', 'completed', 'failed', 'cancelled'] as const satisfies readonly WorkflowStatus[];
-
-/** Env shape we read for agentHost dispatch — AGENT_HOST_RELAY is optional (browser-only works without it). */
-type BoardEnv = { AGENT_HOST_RELAY?: AgentHostRelayNamespace };
 
 const CreateBoardBody = z.object({
   projectId: zPositiveInt,

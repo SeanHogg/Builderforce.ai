@@ -119,7 +119,7 @@ export function extractGeminiCliCredentials(): { clientId: string; clientSecret:
       return cachedGeminiCliCredentials;
     }
   } catch {
-    // Gemini CLI not installed or extraction failed
+    // error-logging: Gemini CLI not installed or credential extraction failed; caller falls back to null
   }
   return null;
 }
@@ -154,7 +154,9 @@ function findFile(dir: string, name: string, depth: number): string | null {
         }
       }
     }
-  } catch {}
+  } catch {
+    // error-logging: unreadable/missing Gemini CLI install dir is expected; caller falls back to null
+  }
   return null;
 }
 
@@ -302,7 +304,7 @@ async function waitForLocalCallback(params: {
       try {
         server.close();
       } catch {
-        // ignore close errors
+        // error-logging: server may already be closed; close errors are irrelevant once the callback finished
       }
       if (err) {
         reject(err);
@@ -385,7 +387,7 @@ async function getUserEmail(accessToken: string): Promise<string | undefined> {
       return data.email;
     }
   } catch {
-    // ignore
+    // error-logging: email lookup is optional profile enrichment; undefined is a valid result
   }
   return undefined;
 }

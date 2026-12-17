@@ -60,7 +60,7 @@ function resolveShellFromPath(name: string): string | undefined {
       fs.accessSync(candidate, fs.constants.X_OK);
       return candidate;
     } catch {
-      // ignore missing or non-executable entries
+      // error-logging: ignore missing or non-executable entries
     }
   }
   return undefined;

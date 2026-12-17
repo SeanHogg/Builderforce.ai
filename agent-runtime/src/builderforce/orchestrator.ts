@@ -8,8 +8,6 @@ import path from "node:path";
 import type { SpawnSubagentContext } from "../agents/subagent-spawn.js";
 import { logDebug } from "../logger.js";
 import { findAgentRole } from "./agent-roles.js";
-import { PRD_FILE, projectDirPath, readProjectFile } from "./project-dir.js";
-import { isPrdTask, readPrdWip, writePrdWip } from "./prd-wip.js";
 import { applyTransform, etlContext, evalPredicate } from "./node-eval.js";
 import type {
   AgentTransportDispatchResult,
@@ -20,6 +18,7 @@ import type {
   IDataProviderService,
   ITelemetryService,
 } from "./ports.js";
+import { isPrdTask, readPrdWip, writePrdWip } from "./prd-wip.js";
 import {
   saveWorkflowState,
   loadWorkflowState,
@@ -27,6 +26,7 @@ import {
   type PersistedWorkflow,
   type PersistedTask,
 } from "./project-context.js";
+import { PRD_FILE, projectDirPath, readProjectFile } from "./project-dir.js";
 import type { IRelayService } from "./relay-service.js";
 import {
   DEFAULT_ROUTING_RULES,
@@ -191,7 +191,7 @@ export class AgentOrchestrator {
         logDebug(`[orchestrator] loaded ${parsed.length} routing rule(s) from ${filePath}`);
       }
     } catch {
-      // File absent or invalid JSON — use defaults silently
+      // error-logging: routing rules file absent or invalid; defaults are used
     }
   }
 
@@ -216,7 +216,8 @@ export class AgentOrchestrator {
     if (config.llmService !== undefined) {
       this.llmService = config.llmService;
     }
-    const dataProviderService = config.dataProviderService !== undefined ? config.dataProviderService : config.mcpService;
+    const dataProviderService =
+      config.dataProviderService !== undefined ? config.dataProviderService : config.mcpService;
     if (dataProviderService !== undefined) this.dataProviderService = dataProviderService;
     if (config.limbicSystem !== undefined) {
       this.limbicSystem = config.limbicSystem;
@@ -609,8 +610,7 @@ export class AgentOrchestrator {
     if (this.projectRoot && !isPrdTask(task.agentRole, task.description)) {
       const prd = await readPrdWip(this.projectRoot);
       if (prd?.trim()) {
-        taskInput =
-          `## Shared PRD (working document — ${PRD_FILE})\n\n${prd}\n\n---\n\n${taskInput}`;
+        taskInput = `## Shared PRD (working document — ${PRD_FILE})\n\n${prd}\n\n---\n\n${taskInput}`;
       }
     }
 
@@ -741,7 +741,12 @@ export class AgentOrchestrator {
       task.completedAt = new Date();
       task.output = output;
       this.taskResults.set(task.id, output);
-      this.telemetry?.emitTaskEnd(workflow.id, task.id, task.agentRole, task.startedAt ?? new Date());
+      this.telemetry?.emitTaskEnd(
+        workflow.id,
+        task.id,
+        task.agentRole,
+        task.startedAt ?? new Date(),
+      );
       this.persistWorkflow(workflow);
       return output;
     } catch (err) {
@@ -777,7 +782,7 @@ export class AgentOrchestrator {
         if (!kind && parsed.kind) kind = parsed.kind;
         if (Object.keys(config).length === 0 && parsed.config) config = parsed.config;
       } catch {
-        /* input was plain task text, not a node blob — leave defaults */
+        // error-logging: input was plain task text, not a node blob; defaults stay
       }
     }
     return { kind, config };
@@ -860,7 +865,7 @@ export class AgentOrchestrator {
         const parsed = JSON.parse(String(config.params)) as unknown;
         if (parsed && typeof parsed === "object") params = parsed as Record<string, unknown>;
       } catch {
-        /* leave params empty on malformed JSON */
+        // error-logging: malformed JSON leaves params empty
       }
     }
     return this.dataProviderService.invoke({ integration, operation, params });
@@ -881,7 +886,10 @@ export class AgentOrchestrator {
     if (!this.memoryService) return "[memory:recall] memory service unavailable";
     const query = String(config.query ?? upstream).slice(0, 2_000);
     const limit = Number(config.limit ?? 5);
-    const entries = await this.memoryService.recallSimilar(query, Number.isFinite(limit) ? limit : 5);
+    const entries = await this.memoryService.recallSimilar(
+      query,
+      Number.isFinite(limit) ? limit : 5,
+    );
     if (entries.length === 0) return "[memory:recall] no matches";
     return ["[Memory Recall]", ...entries.map((e) => `- ${e.key}: ${e.content}`)].join("\n");
   }
@@ -904,7 +912,10 @@ export class AgentOrchestrator {
     if (!this.memoryService) return "[knowledge:query] knowledge service unavailable";
     const query = String(config.query ?? upstream).slice(0, 2_000);
     const limit = Number(config.limit ?? 5);
-    const entries = await this.memoryService.recallSimilar(query, Number.isFinite(limit) ? limit : 5);
+    const entries = await this.memoryService.recallSimilar(
+      query,
+      Number.isFinite(limit) ? limit : 5,
+    );
     if (entries.length === 0) return "[knowledge:query] no matches";
     return ["[Knowledge Base]", ...entries.map((e) => `- ${e.key}: ${e.content}`)].join("\n");
   }
@@ -917,7 +928,11 @@ export class AgentOrchestrator {
     const dataset = String(config.dataset ?? config.content ?? "");
     const epochs = Number(config.epochs ?? 1);
     if (this.memoryService?.train) {
-      return this.memoryService.train({ model, dataset, epochs: Number.isFinite(epochs) ? epochs : 1 });
+      return this.memoryService.train({
+        model,
+        dataset,
+        epochs: Number.isFinite(epochs) ? epochs : 1,
+      });
     }
     logDebug(`[orchestrator] train node "${model}" — no training port on the memory service`);
     return `[train] no training port available — recorded intent for "${model}"`;

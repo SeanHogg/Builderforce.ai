@@ -38,7 +38,7 @@ export function getHeadersWithAuth(url: string, headers: Record<string, string> 
       return { ...mergedHeaders, Authorization: `Basic ${auth}` };
     }
   } catch {
-    // ignore
+    // error-logging: malformed URL means no basic-auth headers to add
   }
   return mergedHeaders;
 }
@@ -76,7 +76,7 @@ function createCdpSender(ws: WebSocket) {
     try {
       ws.close();
     } catch {
-      // ignore
+      // error-logging: closing an already-closed socket
     }
   };
 
@@ -101,7 +101,7 @@ function createCdpSender(ws: WebSocket) {
       }
       p.resolve(parsed.result);
     } catch {
-      // ignore
+      // error-logging: non-JSON CDP frames are skipped
     }
   });
 
@@ -174,7 +174,7 @@ export async function withCdpSocket<T>(
     try {
       ws.close();
     } catch {
-      // ignore
+      // error-logging: closing an already-closed socket
     }
   }
 }

@@ -201,7 +201,9 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
     }
 
     private rollback(): void {
-        try { this.db.exec('ROLLBACK'); } catch { /* the statement already aborted the transaction */ }
+        try { this.db.exec('ROLLBACK'); } catch {
+          // error-logging: the failing statement already aborted the transaction
+        }
     }
 
     /**

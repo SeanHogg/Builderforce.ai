@@ -155,6 +155,7 @@ export function startRecorder(handoff: ReplayHandoff, deps: RecorderDeps = {}): 
     try {
       console.warn('[BFReplay] recorder disabled after an error', error);
     } catch {
+      // error-logging: console itself unavailable; nothing left to log to
       /* no console */
     }
     shutdown(false);
@@ -287,12 +288,14 @@ export function startRecorder(handoff: ReplayHandoff, deps: RecorderDeps = {}): 
       try {
         cleanup();
       } catch {
+        // error-logging: one failing cleanup must not stop the remaining cleanups during shutdown
         /* keep going */
       }
     }
     try {
       stopRrweb?.();
     } catch {
+      // error-logging: rrweb stop failure during shutdown is irrelevant; recorder is already stopped
       /* ignore */
     }
     stopRrweb = undefined;
@@ -365,6 +368,7 @@ if (typeof window !== 'undefined' && window.__bfReplay) {
   try {
     startRecorder(window.__bfReplay);
   } catch {
+    // error-logging: the replay recorder must never break the host page
     /* never break the host page */
   }
 }

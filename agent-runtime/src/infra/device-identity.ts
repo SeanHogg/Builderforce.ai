@@ -85,7 +85,7 @@ export function loadOrCreateDeviceIdentity(
           try {
             fs.chmodSync(filePath, 0o600);
           } catch {
-            // best-effort
+            // error-logging: best-effort
           }
           return {
             deviceId: derivedId,
@@ -101,7 +101,7 @@ export function loadOrCreateDeviceIdentity(
       }
     }
   } catch {
-    // fall through to regenerate
+    // error-logging: fall through to regenerate
   }
 
   const identity = generateIdentity();
@@ -117,7 +117,7 @@ export function loadOrCreateDeviceIdentity(
   try {
     fs.chmodSync(filePath, 0o600);
   } catch {
-    // best-effort
+    // error-logging: best-effort
   }
   return identity;
 }

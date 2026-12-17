@@ -6,6 +6,7 @@ import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { recordSessionMetaFromInbound, resolveStorePath } from "../../config/sessions.js";
 import { parseDiscordTarget } from "../../discord/targets.js";
 import { parseIMessageTarget, normalizeIMessageHandle } from "../../imessage/targets.js";
+import { logCaughtError } from "../../logger.js";
 import { buildAgentSessionKey, type RoutePeer } from "../../routing/resolve-route.js";
 import { resolveThreadSessionKeys } from "../../routing/session-key.js";
 import {
@@ -979,7 +980,7 @@ export async function ensureOutboundSessionEntry(params: {
       sessionKey: params.route.sessionKey,
       ctx,
     });
-  } catch {
-    // Do not block outbound sends on session meta writes.
+  } catch (err) {
+    logCaughtError("infra", err, "debug", "outbound session meta write");
   }
 }

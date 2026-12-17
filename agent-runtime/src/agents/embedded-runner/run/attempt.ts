@@ -1,5 +1,9 @@
 import fs from "node:fs/promises";
 import os from "node:os";
+import {
+  ensureCompactionReserveTokens,
+  resolveCompactionReserveTokensFloor,
+} from "@builderforce/agent-run";
 import { resolveHeartbeatPrompt } from "../../../auto-reply/heartbeat.js";
 import { nativeStreamSimple } from "../../../builderforce/agent-loop/index.js";
 import {
@@ -11,16 +15,16 @@ import type { AgentMessage } from "../../../builderforce/model/agent-types.js";
 import type { AgentTool } from "../../../builderforce/model/agent-types.js";
 import type { Api, ImageContent, Model } from "../../../builderforce/model/types.js";
 import { globalPersonaRegistry } from "../../../builderforce/personas.js";
+import { onPremPrefetchPort } from "../../../builderforce/prefetch/onprem-prefetch-port.js";
 import { raiseThinkLevel } from "../../../builderforce/psychometrics.js";
 import { resolveChannelCapabilities } from "../../../config/channel-capabilities.js";
 import { emitAgentEvent } from "../../../infra/agent-events.js";
-import { claimRunKnowledge } from "../../../infra/run-knowledge-registry.js";
-import { onPremPrefetchPort } from "../../../builderforce/prefetch/onprem-prefetch-port.js";
 import { resolveHiredAgentRef } from "../../../infra/hired-agents-sync.js";
 import { getLimbicSystemService } from "../../../infra/limbic-system-service.js";
 import { getMachineDisplayName } from "../../../infra/machine-name.js";
 import { reportPersonalityEvent } from "../../../infra/personality-event-reporter.js";
 import { fetchRunContextSection } from "../../../infra/run-context-client.js";
+import { claimRunKnowledge } from "../../../infra/run-knowledge-registry.js";
 import { MAX_IMAGE_BYTES } from "../../../media/constants.js";
 import { getGlobalHookRunner } from "../../../plugins/hook-runner-global.js";
 import {
@@ -37,10 +41,6 @@ import { normalizeMessageChannel } from "../../../utils/message-channel.js";
 import { isReasoningTagProvider } from "../../../utils/provider-utils.js";
 import { resolveBuilderForceAgentsAgentDir } from "../../agent-paths.js";
 import { resolveSessionAgentIds } from "../../agent-scope.js";
-import {
-  ensureCompactionReserveTokens,
-  resolveCompactionReserveTokensFloor,
-} from "@builderforce/agent-run";
 import { createAnthropicPayloadLogger } from "../../anthropic-payload-log.js";
 import {
   buildActiveLimbicPrompt,
@@ -58,7 +58,6 @@ import {
   createBuilderForceAgentsCodingTools,
   resolveToolLoopDetectionConfig,
 } from "../../coding-tools.js";
-import { resolveOnPremLocalBackings } from "../../on-prem-local-backings.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../../defaults.js";
 import { resolveBuilderForceAgentsDocsPath } from "../../docs-path.js";
 import {
@@ -75,6 +74,7 @@ import { createLlamaStreamFn } from "../../llama-stream.js";
 import { resolveModelAuthMode } from "../../model-auth.js";
 import { resolveDefaultModelForAgent } from "../../model-selection.js";
 import { createOllamaStreamFn, OLLAMA_NATIVE_BASE_URL } from "../../ollama-stream.js";
+import { resolveOnPremLocalBackings } from "../../on-prem-local-backings.js";
 import { resolveSandboxContext } from "../../sandbox.js";
 import { resolveSandboxRuntimeStatus } from "../../sandbox/runtime-status.js";
 import { repairSessionFileIfNeeded } from "../../session-file-repair.js";
@@ -368,7 +368,7 @@ export async function runEmbeddedAttempt(
         },
       });
     } catch {
-      /* personality-usage observability is best-effort */
+      // error-logging: personality-usage observability is best-effort
     }
 
     // Residual R2 — the in-process event above is EPHEMERAL. Cloud runs persist a
@@ -403,7 +403,7 @@ export async function runEmbeddedAttempt(
         });
       }
     } catch {
-      /* durable personality-usage report is best-effort */
+      // error-logging: durable personality-usage report is best-effort
     }
 
     // The BuilderForce PLATFORM context — strategy / PRD / governance / project memory /
@@ -672,6 +672,7 @@ export async function runEmbeddedAttempt(
       const hadSessionFile = await fs
         .stat(params.sessionFile)
         .then(() => true)
+        // error-logging: false means session file absent
         .catch(() => false);
 
       const transcriptPolicy = resolveTranscriptPolicy({
@@ -797,7 +798,8 @@ export async function runEmbeddedAttempt(
       // from the same recorder. Keyed by run, so a retry attempt continues one record.
       activeSession.agent.runId = params.runId;
       activeSession.agent.knowledge = claimRunKnowledge(params.runId, params.prompt);
-      activeSession.agent.subagent = Boolean(params.spawnedBy) || isSubagentSessionKey(params.sessionKey);
+      activeSession.agent.subagent =
+        Boolean(params.spawnedBy) || isSubagentSessionKey(params.sessionKey);
       // The deterministic-first PreFetch gate (`onprem-prefetch-port.ts`): the SAME shared
       // actions the editor runs, at this loop's preamble. Not in a sandbox — its disk
       // provider writes the host's tree, not the container's.

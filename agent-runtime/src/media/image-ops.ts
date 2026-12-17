@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { logRejection } from "../logger.js";
 import { runExec } from "../process/exec.js";
 
 type SharpInstance = import("sharp").Sharp;
@@ -28,7 +29,9 @@ function isBun(): boolean {
 function prefersSips(): boolean {
   return (
     process.env.BUILDERFORCE_AGENTS_IMAGE_BACKEND === "sips" ||
-    (process.env.BUILDERFORCE_AGENTS_IMAGE_BACKEND !== "sharp" && isBun() && process.platform === "darwin")
+    (process.env.BUILDERFORCE_AGENTS_IMAGE_BACKEND !== "sharp" &&
+      isBun() &&
+      process.platform === "darwin")
   );
 }
 
@@ -140,7 +143,9 @@ async function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
   try {
     return await fn(dir);
   } finally {
-    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+    await fs
+      .rm(dir, { recursive: true, force: true })
+      .catch(logRejection("media", "remove temp dir"));
   }
 }
 
@@ -218,6 +223,7 @@ async function sipsConvertToJpeg(buffer: Buffer): Promise<Buffer> {
 
 export async function getImageMetadata(buffer: Buffer): Promise<ImageMetadata | null> {
   if (prefersSips()) {
+    // error-logging: null means metadata unavailable
     return await sipsMetadataFromBuffer(buffer).catch(() => null);
   }
 
@@ -450,7 +456,7 @@ export async function optimizeImageToPng(
           };
         }
       } catch {
-        // Continue trying other size/compression combinations.
+        // error-logging: try next size/compression combination
       }
     }
   }

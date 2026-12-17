@@ -30,7 +30,7 @@ export function resolveLsofCommandSync(): string {
       fs.accessSync(candidate, fs.constants.X_OK);
       return candidate;
     } catch {
-      // keep trying
+      // error-logging: keep trying
     }
   }
   return "lsof";

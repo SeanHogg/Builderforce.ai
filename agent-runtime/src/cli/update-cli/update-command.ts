@@ -591,7 +591,7 @@ export async function updateCommand(opts: UpdateCommandOptions): Promise<void> {
         restartScriptPath = await prepareRestartScript(process.env);
       }
     } catch {
-      // Ignore errors during pre-check; fallback to standard restart
+      // error-logging: pre-check failure falls back to standard restart
     }
   }
 

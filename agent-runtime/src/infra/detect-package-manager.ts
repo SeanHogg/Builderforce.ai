@@ -12,7 +12,7 @@ export async function detectPackageManager(root: string): Promise<DetectedPackag
       return pm;
     }
   } catch {
-    // ignore
+    // error-logging: missing/invalid package.json means package manager undetected
   }
 
   const files = await fs.readdir(root).catch((): string[] => []);

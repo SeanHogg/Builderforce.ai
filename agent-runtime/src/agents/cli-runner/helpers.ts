@@ -2,16 +2,16 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { ThinkLevel } from "../../auto-reply/thinking.js";
 import type { AgentTool } from "../../builderforce/model/agent-types.js";
 import type { ImageContent } from "../../builderforce/model/types.js";
-import type { ThinkLevel } from "../../auto-reply/thinking.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import type { CliBackendConfig } from "../../config/types.js";
 import { buildTtsSystemPromptHint } from "../../tts/tts.js";
 import { isRecord } from "../../utils.js";
+import type { EmbeddedContextFile } from "../embedded-helpers.js";
 import { buildModelAliasLines } from "../model-alias-lines.js";
 import { resolveDefaultModelForAgent } from "../model-selection.js";
-import type { EmbeddedContextFile } from "../embedded-helpers.js";
 import { detectRuntimeShell } from "../shell-utils.js";
 import { buildSystemPromptParams } from "../system-prompt-params.js";
 import { buildAgentSystemPrompt } from "../system-prompt.js";
@@ -20,9 +20,11 @@ export { buildCliSupervisorScopeKey, resolveCliNoOutputTimeoutMs } from "./relia
 const CLI_RUN_QUEUE = new Map<string, Promise<unknown>>();
 export function enqueueCliRun<T>(key: string, task: () => Promise<T>): Promise<T> {
   const prior = CLI_RUN_QUEUE.get(key) ?? Promise.resolve();
+  // error-logging: queue continuity; each run's rejection is surfaced to its own caller
   const chained = prior.catch(() => undefined).then(task);
   // Keep queue continuity even when a run rejects, without emitting unhandled rejections.
   const tracked = chained
+    // error-logging: queue continuity; each run's rejection is surfaced to its own caller
     .catch(() => undefined)
     .finally(() => {
       if (CLI_RUN_QUEUE.get(key) === tracked) {

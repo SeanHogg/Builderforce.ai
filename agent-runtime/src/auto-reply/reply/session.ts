@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { CURRENT_SESSION_VERSION, SessionManager } from "../../builderforce/agent-loop/index.js";
 import { resolveSessionAgentId } from "../../agents/agent-scope.js";
+import { CURRENT_SESSION_VERSION, SessionManager } from "../../builderforce/agent-loop/index.js";
 import { normalizeChatType } from "../../channels/chat-type.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import {
@@ -27,6 +27,7 @@ import {
 import type { TtsAutoMode } from "../../config/types.tts.js";
 import { archiveSessionTranscripts } from "../../gateway/session-utils.fs.js";
 import { deliverSessionMaintenanceWarning } from "../../infra/session-maintenance-warning.js";
+import { logRejection } from "../../logger.js";
 import { getGlobalHookRunner } from "../../plugins/hook-runner-global.js";
 import { normalizeMainKey } from "../../routing/session-key.js";
 import { normalizeSessionDeliveryFields } from "../../utils/delivery-context.js";
@@ -437,7 +438,7 @@ export async function initSessionState(params: {
               agentId: resolveSessionAgentId({ sessionKey, config: cfg }),
             },
           )
-          .catch(() => {});
+          .catch(logRejection("auto-reply", "session_end hook"));
       }
     }
 
@@ -454,7 +455,7 @@ export async function initSessionState(params: {
             agentId: resolveSessionAgentId({ sessionKey, config: cfg }),
           },
         )
-        .catch(() => {});
+        .catch(logRejection("auto-reply", "session_start hook"));
     }
   }
 

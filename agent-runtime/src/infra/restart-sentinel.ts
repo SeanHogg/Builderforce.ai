@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { formatCliCommand } from "../cli/command-format.js";
 import { resolveStateDir } from "../config/paths.js";
+import { logRejection } from "../logger.js";
 
 export type RestartSentinelLog = {
   stdoutTail?: string | null;
@@ -83,11 +84,11 @@ export async function readRestartSentinel(
     try {
       parsed = JSON.parse(raw) as RestartSentinel | undefined;
     } catch {
-      await fs.unlink(filePath).catch(() => {});
+      await fs.unlink(filePath).catch(logRejection("infra", "remove corrupt sentinel"));
       return null;
     }
     if (!parsed || parsed.version !== 1 || !parsed.payload) {
-      await fs.unlink(filePath).catch(() => {});
+      await fs.unlink(filePath).catch(logRejection("infra", "remove invalid sentinel"));
       return null;
     }
     return parsed;
@@ -104,7 +105,7 @@ export async function consumeRestartSentinel(
   if (!parsed) {
     return null;
   }
-  await fs.unlink(filePath).catch(() => {});
+  await fs.unlink(filePath).catch(logRejection("infra", "remove consumed sentinel"));
   return parsed;
 }
 

@@ -4,6 +4,7 @@ import path from "node:path";
 import type { ReplyPayload } from "../../auto-reply/types.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { resolveStateDir } from "../../config/paths.js";
+import { logCaughtError } from "../../logger.js";
 import type { OutboundChannel } from "./targets.js";
 
 const QUEUE_DIRNAME = "delivery-queue";
@@ -169,7 +170,7 @@ export async function loadPendingDeliveries(stateDir?: string): Promise<QueuedDe
       const raw = await fs.promises.readFile(filePath, "utf-8");
       entries.push(JSON.parse(raw));
     } catch {
-      // Skip malformed or inaccessible entries.
+      // error-logging: Skip malformed or inaccessible entries.
     }
   }
   return entries;
@@ -296,8 +297,8 @@ export async function recoverPendingDeliveries(opts: {
           err instanceof Error ? err.message : String(err),
           opts.stateDir,
         );
-      } catch {
-        // Best-effort update.
+      } catch (err) {
+        logCaughtError("infra", err, "debug", "mark recovered delivery failed");
       }
       failed += 1;
       opts.log.warn(

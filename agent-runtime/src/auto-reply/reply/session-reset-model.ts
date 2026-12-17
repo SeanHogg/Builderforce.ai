@@ -9,6 +9,7 @@ import {
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import type { SessionEntry } from "../../config/sessions.js";
 import { updateSessionStore } from "../../config/sessions.js";
+import { logRejection } from "../../logger.js";
 import { applyModelOverrideToSessionEntry } from "../../sessions/model-overrides.js";
 import type { MsgContext, TemplateContext } from "../templating.js";
 import { resolveModelDirectiveSelection, type ModelDirectiveSelection } from "./model-selection.js";
@@ -77,11 +78,10 @@ function applySelectionToSession(params: {
   }
   sessionStore[sessionKey] = sessionEntry;
   if (storePath) {
+    // The in-memory session still proceeds if the write fails; the failure is recorded.
     updateSessionStore(storePath, (store) => {
       store[sessionKey] = sessionEntry;
-    }).catch(() => {
-      // Ignore persistence errors; session still proceeds.
-    });
+    }).catch(logRejection("auto-reply", "persist session model reset", "warn"));
   }
 }
 

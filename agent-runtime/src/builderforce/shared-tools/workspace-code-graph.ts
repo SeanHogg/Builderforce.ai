@@ -6,14 +6,14 @@
  * TypeScript-compiler code map (`ast-parser.ts` + `code-map.ts`).
  */
 
-import { matchGlob, isIndexedDirName } from "@builderforce/code/walk";
-import { extractSymbols, symbolLanguageOf, type CodeSymbol } from "@builderforce/code/parse";
-import { isMapCandidate, RepoGraph, repoMapPort } from "@builderforce/code/graph";
-import { walkWorkspace } from "@builderforce/agent-tools/workspace";
-import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
-import { logWarn } from "../../logger.js";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { walkWorkspace } from "@builderforce/agent-tools/workspace";
+import { isMapCandidate, RepoGraph, repoMapPort } from "@builderforce/code/graph";
+import { extractSymbols, symbolLanguageOf, type CodeSymbol } from "@builderforce/code/parse";
+import { matchGlob, isIndexedDirName } from "@builderforce/code/walk";
+import { logWarn } from "../../logger.js";
 
 export interface WorkspaceCodeFile {
   /** Absolute path (the platform's separators), as the tool has always reported it. */
@@ -48,7 +48,9 @@ export interface WorkspaceCodeGraph {
 /** Every file under `root` (repo-relative, `/`-separated) matching any of `patterns`. */
 export async function matchingFiles(root: string, patterns: readonly string[]): Promise<string[]> {
   const report = (dir: string, error: unknown): void =>
-    logWarn(`[code_analysis] cannot list ${dir || "."}: ${error instanceof Error ? error.message : String(error)}`);
+    logWarn(
+      `[code_analysis] cannot list ${dir || "."}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   try {
     const found = await walkWorkspace(nodeWorkspaceFs(root), {
       start: "",
@@ -73,9 +75,13 @@ export async function matchingFiles(root: string, patterns: readonly string[]): 
   }
 }
 
-const isTopLevelExport = (s: CodeSymbol): boolean => s.exported && !s.container && s.kind !== "method";
+const isTopLevelExport = (s: CodeSymbol): boolean =>
+  s.exported && !s.container && s.kind !== "method";
 
-export async function analyzeWorkspaceCode(root: string, patterns: readonly string[]): Promise<WorkspaceCodeGraph> {
+export async function analyzeWorkspaceCode(
+  root: string,
+  patterns: readonly string[],
+): Promise<WorkspaceCodeGraph> {
   const builder = repoMapPort.create();
   const files: WorkspaceCodeFile[] = [];
   const exports: WorkspaceCodeExport[] = [];
@@ -96,10 +102,11 @@ export async function analyzeWorkspaceCode(root: string, patterns: readonly stri
         classes: count("class"),
         interfaces: count("interface"),
       });
-      for (const s of symbols) if (isTopLevelExport(s)) exports.push({ name: s.name, kind: s.kind, file: abs });
+      for (const s of symbols)
+        if (isTopLevelExport(s)) exports.push({ name: s.name, kind: s.kind, file: abs });
       read.push(rel);
     } catch {
-      // a file that cannot be read or parsed is skipped, as before
+      // error-logging: unreadable or unparsable file is skipped inside a per-file loop
     }
   }
   const repo = RepoGraph.fromJSON(builder.build());
@@ -110,7 +117,11 @@ export async function analyzeWorkspaceCode(root: string, patterns: readonly stri
     if (i === undefined) continue;
     const dependencies = repo.graph.dependencies(i).length;
     dependencyCount += dependencies;
-    nodes.push({ file: path.join(root, rel), dependencies, dependents: repo.graph.dependents(i).length });
+    nodes.push({
+      file: path.join(root, rel),
+      dependencies,
+      dependents: repo.graph.dependents(i).length,
+    });
   }
   return { files, exports, nodes, dependencyCount };
 }

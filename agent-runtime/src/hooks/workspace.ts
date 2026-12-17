@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { MANIFEST_KEY } from "../compat/legacy-names.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { logCaughtError } from "../logger.js";
 import { CONFIG_DIR, resolveUserPath } from "../utils.js";
 import { resolveBundledHooksDir } from "./bundled-dir.js";
 import { shouldIncludeHook } from "./config.js";
@@ -188,8 +189,8 @@ export function loadHookEntriesFromDir(params: {
     try {
       const raw = fs.readFileSync(hook.filePath, "utf-8");
       frontmatter = parseFrontmatter(raw);
-    } catch {
-      // ignore malformed hooks
+    } catch (err) {
+      logCaughtError("hooks", err, "debug", "read hook frontmatter");
     }
     const entry: HookEntry = {
       hook: {
@@ -263,8 +264,8 @@ function loadHookEntries(
     try {
       const raw = fs.readFileSync(hook.filePath, "utf-8");
       frontmatter = parseFrontmatter(raw);
-    } catch {
-      // ignore malformed hooks
+    } catch (err) {
+      logCaughtError("hooks", err, "debug", "read hook frontmatter");
     }
     return {
       hook,

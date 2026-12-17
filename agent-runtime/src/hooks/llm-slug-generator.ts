@@ -10,9 +10,10 @@ import {
   resolveAgentWorkspaceDir,
   resolveAgentDir,
 } from "../agents/agent-scope.js";
-import { resolveDefaultModelForAgent } from "../agents/model-selection.js";
 import { runEmbeddedAgent } from "../agents/embedded-runner.js";
+import { resolveDefaultModelForAgent } from "../agents/model-selection.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { logCaughtError } from "../logger.js";
 
 /**
  * Generate a short 1-2 word filename slug from session content using LLM
@@ -74,15 +75,15 @@ Reply with ONLY the slug, nothing else. Examples: "vendor-pitch", "api-design", 
 
     return null;
   } catch (err) {
-    console.error("[llm-slug-generator] Failed to generate slug:", err);
+    logCaughtError("hooks", err, "warn", "llm-slug-generator: generate slug");
     return null;
   } finally {
     // Clean up temporary session file
     if (tempSessionFile) {
       try {
         await fs.rm(path.dirname(tempSessionFile), { recursive: true, force: true });
-      } catch {
-        // Ignore cleanup errors
+      } catch (err) {
+        logCaughtError("hooks", err, "debug", "remove temp slug session dir");
       }
     }
   }

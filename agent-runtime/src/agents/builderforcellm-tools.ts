@@ -17,10 +17,11 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { stripLeadingDotSlash, toPosixPath } from "@builderforce/code/walk";
 import type { RepoReadCapability } from "@builderforce/agent-tools";
-import { createRepoCapabilities } from "@builderforce/agent-tools/workspace";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { createRepoCapabilities } from "@builderforce/agent-tools/workspace";
+import { stripLeadingDotSlash, toPosixPath } from "@builderforce/code/walk";
+import { logRejection } from "../logger.js";
 
 const CODE_EXEC_TIMEOUT_MS = 10_000;
 const MAX_OUTPUT_CHARS = 4_000;
@@ -71,7 +72,7 @@ export function parseToolCalls(text: string): ToolCall[] {
       }
       calls.push(obj as unknown as ToolCall);
     } catch {
-      // malformed JSON — skip
+      // error-logging: malformed JSON — skip
     }
   }
   return calls;
@@ -139,7 +140,10 @@ async function toolGrepFiles(
   workspaceDir: string,
   call: { pattern: string; dir?: string },
 ): Promise<string> {
-  const r = await repoReadFor(workspaceDir).searchCode(call.pattern, dirPrefix(call.dir) || undefined);
+  const r = await repoReadFor(workspaceDir).searchCode(
+    call.pattern,
+    dirPrefix(call.dir) || undefined,
+  );
   if (!r.ok) refusal(r);
   const lines: string[] = [];
   for (const m of r.matches ?? []) {
@@ -203,7 +207,9 @@ async function toolRunCode(
     const msg = err instanceof Error ? err.message : String(err);
     return `Error: ${msg.slice(0, MAX_OUTPUT_CHARS)}`;
   } finally {
-    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+    await fs
+      .rm(tmpDir, { recursive: true, force: true })
+      .catch(logRejection("agents", "remove tool tmp dir"));
   }
 }
 

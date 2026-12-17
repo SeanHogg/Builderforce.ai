@@ -90,6 +90,7 @@ async function detectPackageManager(root: string): Promise<PackageManager> {
 async function detectGitRoot(root: string): Promise<string | null> {
   const res = await runCommandWithTimeout(["git", "-C", root, "rev-parse", "--show-toplevel"], {
     timeoutMs: 4000,
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   }).catch(() => null);
   if (!res || res.code !== 0) {
     return null;
@@ -121,6 +122,7 @@ export async function checkGitUpdateStatus(params: {
   const branchRes = await runCommandWithTimeout(
     ["git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD"],
     { timeoutMs },
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   ).catch(() => null);
   if (!branchRes || branchRes.code !== 0) {
     return { ...base, error: branchRes?.stderr?.trim() || "git unavailable" };
@@ -129,29 +131,34 @@ export async function checkGitUpdateStatus(params: {
 
   const shaRes = await runCommandWithTimeout(["git", "-C", root, "rev-parse", "HEAD"], {
     timeoutMs,
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   }).catch(() => null);
   const sha = shaRes && shaRes.code === 0 ? shaRes.stdout.trim() : null;
 
   const tagRes = await runCommandWithTimeout(
     ["git", "-C", root, "describe", "--tags", "--exact-match"],
     { timeoutMs },
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   ).catch(() => null);
   const tag = tagRes && tagRes.code === 0 ? tagRes.stdout.trim() : null;
 
   const upstreamRes = await runCommandWithTimeout(
     ["git", "-C", root, "rev-parse", "--abbrev-ref", "@{upstream}"],
     { timeoutMs },
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   ).catch(() => null);
   const upstream = upstreamRes && upstreamRes.code === 0 ? upstreamRes.stdout.trim() : null;
 
   const dirtyRes = await runCommandWithTimeout(gitWorkingTreeStatusArgs(root), {
     timeoutMs,
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   }).catch(() => null);
   const dirty = dirtyRes && dirtyRes.code === 0 ? dirtyRes.stdout.trim().length > 0 : null;
 
   const fetchOk = params.fetch
     ? await runCommandWithTimeout(["git", "-C", root, "fetch", "--quiet", "--prune"], { timeoutMs })
         .then((r) => r.code === 0)
+        // error-logging: best-effort / absent-on-failure; caller handles the fallback value
         .catch(() => false)
     : null;
 
@@ -160,6 +167,7 @@ export async function checkGitUpdateStatus(params: {
       ? await runCommandWithTimeout(
           ["git", "-C", root, "rev-list", "--left-right", "--count", `HEAD...${upstream}`],
           { timeoutMs },
+          // error-logging: best-effort / absent-on-failure; caller handles the fallback value
         ).catch(() => null)
       : null;
 

@@ -599,9 +599,9 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - Fix: measure the per-step `[prepublish]` timings first, then split the entry, keep the stamp independent of the version, and cache the hash.
   - Fixing this unblocks faster ship loops.
 - `AE-G082` **Agent World: the Visualizer, the old Agent World and the Canvas room are three separate pictures of the same project** (user, 2026-12-12).
-  - P6 brings the room designer, board cards, kiosks, sources, creations and game portal into the World and verifies room-file round trips.
-  - P7 brings reviewer questions, findings, clean-ups and proposed-commit replay into the World.
-  - P8 retires the remaining renderers and diff copies, consolidates the code editor and measures bundle size, rendering and heap use.
+  - P6 brings the room designer, board cards, kiosks, sources, creations and game portal into the World and verifies room-file round trips. Broken into P6.1–P6.4 ([agent-world.md §5.1](../specs/agent-world.md#51-remaining-work-brief-by-brief)).
+  - P7 brings reviewer questions, findings, clean-ups and proposed-commit replay into the World. Broken into P7.1–P7.4 ([agent-world.md §5.1](../specs/agent-world.md#51-remaining-work-brief-by-brief)).
+  - P8 retires the remaining renderers and diff copies, consolidates the code editor and measures bundle size, rendering and heap use. Broken into P8.1–P8.4 ([agent-world.md §5.1](../specs/agent-world.md#51-remaining-work-brief-by-brief)).
   - P2–P5 are recorded in [DONE.md](../../DONE.md). The outstanding work overlaps `AE-G059`, `AE-G060` and `AE-G057` §10.
   - Design: [agent-world.md](../specs/agent-world.md). Mockup: `.builderforce/design/agent-world.html`.
 - `AE-G087` **There is no single design system across the VSIX webview, the web app, the 3D packages and the Agent World mockup** (review, 2026-12-12; user: "review the overall Design System").

@@ -1,4 +1,5 @@
 import { stopBrowserBridgeServer } from "../../browser/bridge-server.js";
+import { logCaughtError, logRejection } from "../../logger.js";
 import { defaultRuntime } from "../../runtime.js";
 import { BROWSER_BRIDGES } from "./browser-bridges.js";
 import { dockerContainerState, execDocker } from "./docker.js";
@@ -52,8 +53,8 @@ async function pruneSandboxRegistryEntries<TEntry extends PruneableRegistryEntry
       await execDocker(["rm", "-f", entry.containerName], {
         allowFailure: true,
       });
-    } catch {
-      // ignore prune failures
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "prune sandbox container");
     } finally {
       await params.remove(entry.containerName);
       await params.onRemoved?.(entry);
@@ -77,7 +78,9 @@ async function pruneSandboxBrowsers(cfg: SandboxConfig) {
     onRemoved: async (entry) => {
       const bridge = BROWSER_BRIDGES.get(entry.sessionKey);
       if (bridge?.containerName === entry.containerName) {
-        await stopBrowserBridgeServer(bridge.bridge.server).catch(() => undefined);
+        await stopBrowserBridgeServer(bridge.bridge.server).catch(
+          logRejection("agents", "stop browser bridge"),
+        );
         BROWSER_BRIDGES.delete(entry.sessionKey);
       }
     },

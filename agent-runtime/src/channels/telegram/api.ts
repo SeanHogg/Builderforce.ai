@@ -9,6 +9,7 @@ export async function fetchTelegramChatId(params: {
     if (!res.ok) {
       return null;
     }
+    // error-logging: null means response body was not JSON
     const data = (await res.json().catch(() => null)) as {
       ok?: boolean;
       result?: { id?: number | string };

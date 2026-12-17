@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
-import type { OAuthCredentials } from "../builderforce/model/types.js";
 import type { ChutesOAuthAppConfig } from "../agents/chutes-oauth.js";
 import {
   CHUTES_AUTHORIZE_ENDPOINT,
@@ -8,7 +7,9 @@ import {
   generateChutesPkce,
   parseOAuthCallbackInput,
 } from "../agents/chutes-oauth.js";
+import type { OAuthCredentials } from "../builderforce/model/types.js";
 import { isLoopbackHost } from "../gateway/net.js";
+import { logCaughtError } from "../logger.js";
 
 type OAuthPrompt = {
   message: string;
@@ -147,7 +148,9 @@ async function waitForLocalCallback(params: {
     timeout = setTimeout(() => {
       try {
         server.close();
-      } catch {}
+      } catch (err) {
+        logCaughtError("commands", err, "debug", "chutes-oauth: close callback server");
+      }
       reject(new Error("OAuth callback timeout"));
     }, params.timeoutMs);
   });

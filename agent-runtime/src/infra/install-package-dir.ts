@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { logRejection } from "../logger.js";
 import { runCommandWithTimeout } from "../process/exec.js";
 import { fileExists } from "./archive.js";
 
@@ -24,8 +25,12 @@ export async function installPackageDir(params: {
     if (!backupDir) {
       return;
     }
-    await fs.rm(params.targetDir, { recursive: true, force: true }).catch(() => undefined);
-    await fs.rename(backupDir, params.targetDir).catch(() => undefined);
+    await fs
+      .rm(params.targetDir, { recursive: true, force: true })
+      .catch(logRejection("infra", "rollback: remove target dir"));
+    await fs
+      .rename(backupDir, params.targetDir)
+      .catch(logRejection("infra", "rollback: restore backup dir"));
   };
 
   try {
@@ -61,7 +66,9 @@ export async function installPackageDir(params: {
   }
 
   if (backupDir) {
-    await fs.rm(backupDir, { recursive: true, force: true }).catch(() => undefined);
+    await fs
+      .rm(backupDir, { recursive: true, force: true })
+      .catch(logRejection("infra", "remove backup dir"));
   }
 
   return { ok: true };

@@ -4,6 +4,7 @@ import type { CanvasHostHandler, CanvasHostServer } from "../canvas-host/server.
 import { type ChannelId, listChannelPlugins } from "../channels/plugins/index.js";
 import { stopGmailWatcher } from "../hooks/gmail-watcher.js";
 import type { HeartbeatRunner } from "../infra/heartbeat-runner.js";
+import { logRejection } from "../logger.js";
 import type { PluginServicesHandle } from "../plugins/services.js";
 
 export function createGatewayCloseHandler(params: {
@@ -41,7 +42,7 @@ export function createGatewayCloseHandler(params: {
       try {
         await params.bonjourStop();
       } catch {
-        /* ignore */
+        // error-logging: shutdown step is independent; others must still run
       }
     }
     if (params.tailscaleCleanup) {
@@ -51,21 +52,21 @@ export function createGatewayCloseHandler(params: {
       try {
         await params.canvasHost.close();
       } catch {
-        /* ignore */
+        // error-logging: shutdown step is independent; others must still run
       }
     }
     if (params.canvasHostServer) {
       try {
         await params.canvasHostServer.close();
       } catch {
-        /* ignore */
+        // error-logging: shutdown step is independent; others must still run
       }
     }
     for (const plugin of listChannelPlugins()) {
       await params.stopChannel(plugin.id);
     }
     if (params.pluginServices) {
-      await params.pluginServices.stop().catch(() => {});
+      await params.pluginServices.stop().catch(logRejection("gateway", "stop plugin services"));
     }
     await stopGmailWatcher();
     params.cron.stop();
@@ -85,14 +86,14 @@ export function createGatewayCloseHandler(params: {
       try {
         params.agentUnsub();
       } catch {
-        /* ignore */
+        // error-logging: shutdown step is independent; others must still run
       }
     }
     if (params.heartbeatUnsub) {
       try {
         params.heartbeatUnsub();
       } catch {
-        /* ignore */
+        // error-logging: shutdown step is independent; others must still run
       }
     }
     params.chatRunState.clear();
@@ -100,13 +101,13 @@ export function createGatewayCloseHandler(params: {
       try {
         c.socket.close(1012, "service restart");
       } catch {
-        /* ignore */
+        // error-logging: socket may already be closed; the restart proceeds regardless
       }
     }
     params.clients.clear();
-    await params.configReloader.stop().catch(() => {});
+    await params.configReloader.stop().catch(logRejection("gateway", "stop config reloader"));
     if (params.browserControl) {
-      await params.browserControl.stop().catch(() => {});
+      await params.browserControl.stop().catch(logRejection("gateway", "stop browser control"));
     }
     await new Promise<void>((resolve) => params.wss.close(() => resolve()));
     const servers =

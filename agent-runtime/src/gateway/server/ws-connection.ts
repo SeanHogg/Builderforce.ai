@@ -155,7 +155,7 @@ export function attachGatewayWsConnectionHandler(params: {
       try {
         socket.send(JSON.stringify(obj));
       } catch {
-        /* ignore */
+        // error-logging: socket may already be closed
       }
     };
 
@@ -178,7 +178,7 @@ export function attachGatewayWsConnectionHandler(params: {
       try {
         socket.close(code, reason);
       } catch {
-        /* ignore */
+        // error-logging: socket may already be closed
       }
     };
 

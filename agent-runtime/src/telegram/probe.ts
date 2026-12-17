@@ -1,4 +1,5 @@
 import type { BaseProbeResult } from "../channels/plugins/types.js";
+import { logCaughtError } from "../logger.js";
 import { fetchWithTimeout } from "../utils/fetch-timeout.js";
 import { makeProxyFetch } from "./proxy.js";
 
@@ -100,8 +101,8 @@ export async function probeTelegram(
           hasCustomCert: webhookJson.result?.has_custom_certificate ?? null,
         };
       }
-    } catch {
-      // ignore webhook errors for probe
+    } catch (err) {
+      logCaughtError("telegram", err, "debug", "probe webhook info");
     }
 
     result.ok = true;

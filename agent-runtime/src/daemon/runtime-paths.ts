@@ -116,7 +116,7 @@ export async function resolveSystemNodePath(
       await fs.access(candidate);
       return candidate;
     } catch {
-      // keep going
+      // error-logging: ENOENT probe; try next candidate
     }
   }
   return null;

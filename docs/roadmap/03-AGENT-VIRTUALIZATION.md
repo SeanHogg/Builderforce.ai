@@ -42,9 +42,9 @@ The 2026-12-09 convergence plan (phases A–F) was retired on 2026-12-17. [DONE.
 | D. Agents in Chat + one Play | Workforce messages on the chat timeline | Partial. Chat delivery shipped. One Play and `@agent` steering remain unverified. | AVR-07, AVR-16, AVR-17 |
 | E. Agents build the canvas | Canvas tools for agents, also on `/mcp` | Shipped (DONE.md, WC-G022) | AVR-06 |
 | F. Paid schedules in the cloud | Per-object schedules in `SessionScheduleDO` | Shipped (DONE.md, WC-G023) | [HOST-11](./06-APPLICATION-HOSTING.md#host-11--scheduled-and-background-workloads) |
-| World P6–P8 | Complete Canvas integration and reviews in the World, retire old renderers and verify performance budgets | Open (`AE-G082`, [GAP-REGISTER.md](./GAP-REGISTER.md)) | AVR-17 |
+| World P6–P8 | Complete Canvas integration and reviews in the World, retire old renderers and verify performance budgets | Open (`AE-G082`, [GAP-REGISTER.md](./GAP-REGISTER.md)): P6.1 in progress | AVR-17 (full); AVR-04, AVR-06–09 (visual only) |
 
-The status column covers the work listed here. Each AVR entry has separate acceptance criteria.
+The status column covers the work listed here. Each AVR entry has separate acceptance criteria. None of the 19 entries has passed its acceptance test; the World phases do not close AVR-02, 03, 10–15, 18 or 19 ([agent-world.md §7](../specs/agent-world.md#7-what-the-world-does-not-cover)).
 
 
 ## Entries

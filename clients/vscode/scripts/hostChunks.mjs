@@ -6,13 +6,16 @@
  */
 import * as esbuild from "esbuild";
 import { readdirSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+
+const HOST_ENTRY = "extension.js";
+const STARTUP_MANIFEST = "host-startup.json";
 
 /** The package's runtime bundle guards also apply to lazy host chunks. */
 export function hostChunkFiles(outdir) {
   return readdirSync(outdir)
-    .filter(name => name === "extension.js" || /^host-.*\.js$/.test(name))
+    .filter(name => name === HOST_ENTRY || /^host-.*\.js$/.test(name))
     .map(name => path.join(outdir, name));
 }
 
@@ -43,6 +46,21 @@ export function activationChunks(outputs, entry) {
   }
   visit(entry);
   return order;
+}
+
+/** JavaScript bytes loaded through host startup, before the runtime's activate() runs.
+ * @param {string} outdir
+ * @returns {Promise<{ files: string[], bytes: number }>}
+ */
+export async function startupBytes(outdir) {
+  const order = JSON.parse(await readFile(path.join(outdir, STARTUP_MANIFEST), "utf8"));
+  if (!Array.isArray(order) || !order.length || !order.every(name => typeof name === "string" && /^[\w-]+\.js$/.test(name))) {
+    throw new Error("Expected a non-empty array of JavaScript basenames in " + STARTUP_MANIFEST);
+  }
+  const files = [...new Set([HOST_ENTRY, ...order])];
+  const stats = await Promise.all(files.map(name => lstat(path.join(outdir, name))));
+  if (stats.some(stat => !stat.isFile())) throw new Error("Expected regular files in the startup set");
+  return { files, bytes: stats.reduce((sum, stat) => sum + stat.size, 0) };
 }
 
 /** esbuild emits a literal relative import for each split point. These generated modules
@@ -101,7 +119,7 @@ export function hostChunkOptions(base) {
             await writeFile(file.path, transformed.code + map);
           }));
           // Publish the load order last so a manifest never points at an unwritten chunk.
-          await writeFile(path.join(outdir, "host-startup.json"), JSON.stringify(activationChunks(outputs, entry)));
+          await writeFile(path.join(outdir, STARTUP_MANIFEST), JSON.stringify(activationChunks(outputs, entry)));
         });
       },
     }],

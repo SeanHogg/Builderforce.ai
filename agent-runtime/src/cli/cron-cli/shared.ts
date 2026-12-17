@@ -31,7 +31,7 @@ export async function warnIfCronSchedulerDisabled(opts: GatewayRpcOpts) {
         .join("\n"),
     );
   } catch {
-    // Ignore status failures (older gateway, offline, etc.)
+    // error-logging: older or offline gateway has no status; omit it
   }
 }
 

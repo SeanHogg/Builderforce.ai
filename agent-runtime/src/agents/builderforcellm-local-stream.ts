@@ -33,11 +33,17 @@
 import { randomUUID } from "node:crypto";
 import { Worker } from "node:worker_threads";
 import type { StreamFn } from "../builderforce/agent-loop/index.js";
-import type { AssistantMessage, StopReason, TextContent, Usage } from "../builderforce/model/types.js";
 import { createAssistantMessageEventStream } from "../builderforce/agent-loop/index.js";
+import type {
+  AssistantMessage,
+  StopReason,
+  TextContent,
+  Usage,
+} from "../builderforce/model/types.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { getSsmMemoryService } from "../infra/ssm-memory-service.js";
+import { logRejection } from "../logger.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
-import { runProviderCascade, type ProviderCascadeOptions } from "./provider-cascade.js";
 import { retrieveRelevantContext } from "./builderforcellm-rag.js";
 import { checkLocalBrainRequirements } from "./builderforcellm-syscheck.js";
 import {
@@ -49,7 +55,7 @@ import {
   type ToolResult,
 } from "./builderforcellm-tools.js";
 import { loadMambaState, mambaStateToContextLine } from "./mamba-state-engine.js";
-import { getSsmMemoryService } from "../infra/ssm-memory-service.js";
+import { runProviderCascade, type ProviderCascadeOptions } from "./provider-cascade.js";
 import {
   AMYGDALA_DEFAULT_DTYPE,
   AMYGDALA_DEFAULT_MODEL_ID,
@@ -394,7 +400,10 @@ function getLocalBrainEligibilityKey(request: BuilderForceAgentsLlmLocalRunReque
 }
 
 function resolveAmygdalaRoutingTimeoutMs(): number {
-  const raw = Number.parseInt(process.env.BUILDERFORCE_AGENTS_AMYGDALA_ROUTING_TIMEOUT_MS ?? "", 10);
+  const raw = Number.parseInt(
+    process.env.BUILDERFORCE_AGENTS_AMYGDALA_ROUTING_TIMEOUT_MS ?? "",
+    10,
+  );
   if (Number.isFinite(raw) && raw > 0) {
     return raw;
   }
@@ -486,7 +495,7 @@ async function restartLocalBrainWorker(): Promise<void> {
   if (!worker) {
     return;
   }
-  await worker.terminate().catch(() => undefined);
+  await worker.terminate().catch(logRejection("agents", "terminate local llm worker"));
 }
 
 async function runBuilderForceAgentsLlmLocalRequestInWorker(
@@ -821,7 +830,10 @@ export function createBuilderForceAgentsLlmLocalStreamFn(
 
         let finalText: string;
         try {
-          finalText = await runBuilderForceAgentsLlmLocalRequestInWorker(request, timeoutController.signal);
+          finalText = await runBuilderForceAgentsLlmLocalRequestInWorker(
+            request,
+            timeoutController.signal,
+          );
         } catch (err) {
           if (!timedOut) {
             throw err;

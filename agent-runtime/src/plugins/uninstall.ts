@@ -215,6 +215,7 @@ export async function uninstallPlugin(
       (await fs
         .access(deleteTarget)
         .then(() => true)
+        // error-logging: access probe; false means the path does not exist
         .catch(() => false)) ?? false;
     try {
       await fs.rm(deleteTarget, { recursive: true, force: true });

@@ -1,4 +1,5 @@
 import { loadConfig } from "../config/config.js";
+import { logCaughtError } from "../logger.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { resolveBrowserConfig } from "./config.js";
 import { ensureBrowserControlAuth } from "./control-auth.js";
@@ -74,7 +75,7 @@ export async function stopBrowserControlService(): Promise<void> {
   try {
     const mod = await import("./pw-ai.js");
     await mod.closePlaywrightBrowserConnection();
-  } catch {
-    // ignore
+  } catch (err) {
+    logCaughtError("browser", err, "debug", "close Playwright connection");
   }
 }

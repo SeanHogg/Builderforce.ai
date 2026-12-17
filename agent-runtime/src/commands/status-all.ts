@@ -10,8 +10,8 @@ import { buildGatewayConnectionDetails, callGateway } from "../gateway/call.js";
 import { normalizeControlUiBasePath } from "../gateway/control-ui-shared.js";
 import { resolveGatewayProbeAuth } from "../gateway/probe-auth.js";
 import { probeGateway } from "../gateway/probe.js";
-import { collectChannelStatusIssues } from "../infra/channels-status-issues.js";
 import { resolveBuilderForceAgentsPackageRoot } from "../infra/builderforce-root.js";
+import { collectChannelStatusIssues } from "../infra/channels-status-issues.js";
 import { resolveOsSummary } from "../infra/os-summary.js";
 import { inspectPortUsage } from "../infra/ports.js";
 import { readRestartSentinel } from "../infra/restart-sentinel.js";
@@ -38,7 +38,7 @@ export async function statusAllCommand(
     progress.setLabel("Loading config…");
     const cfg = loadConfig();
     const osSummary = resolveOsSummary();
-    const snap = await readConfigFileSnapshot().catch(() => null);
+    const snap = await readConfigFileSnapshot().catch(() => null); // error-logging: failure treated as absent/unavailable
     progress.tick();
 
     progress.setLabel("Checking Tailscale…");
@@ -117,7 +117,7 @@ export async function statusAllCommand(
       url: connection.url,
       auth: probeAuth,
       timeoutMs: Math.min(5000, opts?.timeoutMs ?? 10_000),
-    }).catch(() => null);
+    }).catch(() => null); // error-logging: failure treated as absent/unavailable
     const gatewayReachable = gatewayProbe?.ok === true;
     const gatewaySelf = pickGatewaySelfPresence(gatewayProbe?.presence ?? null);
     progress.tick();
@@ -126,9 +126,9 @@ export async function statusAllCommand(
     const readServiceSummary = async (service: GatewayService) => {
       try {
         const [loaded, runtimeInfo, command] = await Promise.all([
-          service.isLoaded({ env: process.env }).catch(() => false),
-          service.readRuntime(process.env).catch(() => undefined),
-          service.readCommand(process.env).catch(() => null),
+          service.isLoaded({ env: process.env }).catch(() => false), // error-logging: probe failure means unavailable
+          service.readRuntime(process.env).catch(() => undefined), // error-logging: best-effort cleanup/optional lookup
+          service.readCommand(process.env).catch(() => null), // error-logging: failure treated as absent/unavailable
         ]);
         const installed = command != null;
         return {
@@ -192,16 +192,16 @@ export async function statusAllCommand(
           params: { probe: false, timeoutMs: opts?.timeoutMs ?? 10_000 },
           timeoutMs: Math.min(8000, opts?.timeoutMs ?? 10_000),
           ...callOverrides,
-        }).catch(() => null)
+        }).catch(() => null) // error-logging: failure treated as absent/unavailable
       : null;
     const channelIssues = channelsStatus ? collectChannelStatusIssues(channelsStatus) : [];
     progress.tick();
 
     progress.setLabel("Checking local state…");
-    const sentinel = await readRestartSentinel().catch(() => null);
-    const lastErr = await readLastGatewayErrorLine(process.env).catch(() => null);
+    const sentinel = await readRestartSentinel().catch(() => null); // error-logging: failure treated as absent/unavailable
+    const lastErr = await readLastGatewayErrorLine(process.env).catch(() => null); // error-logging: failure treated as absent/unavailable
     const port = resolveGatewayPort(cfg);
-    const portUsage = await inspectPortUsage(port).catch(() => null);
+    const portUsage = await inspectPortUsage(port).catch(() => null); // error-logging: failure treated as absent/unavailable
     progress.tick();
 
     const defaultWorkspace =

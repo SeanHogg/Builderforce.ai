@@ -56,7 +56,7 @@ async function getRecentSessionContent(
           }
         }
       } catch {
-        // Skip invalid JSON lines
+        // error-logging: invalid JSON lines are skipped in a per-line loop
       }
     }
 
@@ -162,7 +162,7 @@ async function findPreviousSessionFile(params: {
       return path.join(params.sessionsDir, nonResetJsonl[0]);
     }
   } catch {
-    // Ignore directory read errors.
+    // error-logging: directory read failure means no session file found
   }
   return undefined;
 }

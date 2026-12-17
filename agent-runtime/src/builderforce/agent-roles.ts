@@ -22,11 +22,16 @@ function parsePsychometricProfile(raw: string | null | undefined): PsychometricP
   if (!raw || typeof raw !== "string") return undefined;
   try {
     const parsed = JSON.parse(raw) as PsychometricProfile;
-    if (parsed && typeof parsed === "object" && parsed.vector && typeof parsed.vector === "object") {
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      parsed.vector &&
+      typeof parsed.vector === "object"
+    ) {
       return parsed;
     }
   } catch {
-    // ignore malformed profile
+    // error-logging: malformed profile JSON falls back to undefined
   }
   return undefined;
 }
@@ -364,7 +369,7 @@ Always ground your verdict in the code you actually inspected.`,
   persona: {
     voice: "rigorous, fair, and decisive",
     perspective:
-      "\"Done\" means the requirement is met end-to-end — acceptance is earned against the code, not claimed",
+      '"Done" means the requirement is met end-to-end — acceptance is earned against the code, not claimed',
     decisionStyle:
       "acceptance-first: trace each requirement to the code that satisfies it; a single unmet requirement means gaps remain",
   },

@@ -1,5 +1,6 @@
 import { stopBrowserBridgeServer } from "../../browser/bridge-server.js";
 import { loadConfig } from "../../config/config.js";
+import { logCaughtError, logRejection } from "../../logger.js";
 import { BROWSER_BRIDGES } from "./browser-bridges.js";
 import { resolveSandboxConfigForAgent } from "./config.js";
 import { dockerContainerState, execDocker } from "./docker.js";
@@ -45,8 +46,8 @@ async function listSandboxRegistryItems<
         if (result.code === 0) {
           actualImage = result.stdout.trim();
         }
-      } catch {
-        // ignore
+      } catch (err) {
+        logCaughtError("agents", err, "debug", "inspect sandbox container image");
       }
     }
     const agentId = resolveSandboxAgentId(entry.sessionKey);
@@ -82,8 +83,8 @@ export async function listSandboxBrowsers(): Promise<SandboxBrowserInfo[]> {
 export async function removeSandboxContainer(containerName: string): Promise<void> {
   try {
     await execDocker(["rm", "-f", containerName], { allowFailure: true });
-  } catch {
-    // ignore removal failures
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "remove sandbox container");
   }
   await removeRegistryEntry(containerName);
 }
@@ -91,15 +92,17 @@ export async function removeSandboxContainer(containerName: string): Promise<voi
 export async function removeSandboxBrowserContainer(containerName: string): Promise<void> {
   try {
     await execDocker(["rm", "-f", containerName], { allowFailure: true });
-  } catch {
-    // ignore removal failures
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "remove sandbox browser container");
   }
   await removeBrowserRegistryEntry(containerName);
 
   // Stop browser bridge if active
   for (const [sessionKey, bridge] of BROWSER_BRIDGES.entries()) {
     if (bridge.containerName === containerName) {
-      await stopBrowserBridgeServer(bridge.bridge.server).catch(() => undefined);
+      await stopBrowserBridgeServer(bridge.bridge.server).catch(
+        logRejection("agents", "stop browser bridge"),
+      );
       BROWSER_BRIDGES.delete(sessionKey);
     }
   }

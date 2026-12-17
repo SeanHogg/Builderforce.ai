@@ -171,7 +171,7 @@ async function askRecheck(local: KnowledgeStore, named: readonly string[]): Prom
         for (const hash of new Set(named)) if ((await local.getExtracted?.(hash)) === undefined) absent.push(hash);
         if (absent.length > 0) await local.markRecheck(absent);
     } catch {
-        // Best effort: the pump's own handling is unchanged.
+        // error-logging: best effort; the pump's own handling is unchanged
     }
 }
 
@@ -201,7 +201,9 @@ export async function pumpReplica(args: PumpArgs): Promise<ReplicaState> {
             if (state.failed.length > MAX_FAILED_KEPT) state.failed.splice(0, state.failed.length - MAX_FAILED_KEPT);
             state.dirty = await queue.size();
             args.onState?.({ ...state, failed: [...state.failed] });
-        } catch { /* reporting never stops the pump */ }
+        } catch {
+          // error-logging: reporting never stops the pump
+        }
     };
 
     let attempt = 0, streak = 0;
@@ -306,7 +308,9 @@ export async function pumpReplica(args: PumpArgs): Promise<ReplicaState> {
                 if (built.waiting > 0) {
                     state.awaitingReview = built.waiting;
                     // Already known to be absent (the builder checked): no second lookup.
-                    try { await local.markRecheck?.(built.waitingHashes); } catch { /* best effort */ }
+                    try { await local.markRecheck?.(built.waitingHashes); } catch {
+                      // error-logging: best-effort recheck marking; held-back files are retried later
+                    }
                     // Only held-back files remain (and no analysis to send): the rest of the root already landed.
                     if (built.sentKeys.length === 0 && !built.analysisSent) break;
                 } else delete state.awaitingReview;
@@ -318,7 +322,9 @@ export async function pumpReplica(args: PumpArgs): Promise<ReplicaState> {
                 let commitSha: string | undefined;
                 try { commitSha = await args.commitSha?.(); } catch (error) {
                     // No commit is sent (the review's baseline source is then unknown), but the fault is seen.
-                    try { args.report?.('replica review commit', error); } catch { /* a sink never stops the pump */ }
+                    try { args.report?.('replica review commit', error); } catch {
+                      // error-logging: a report sink never stops the pump
+                    }
                 }
                 let ack: Awaited<ReturnType<ReplicaClient['sync']>> | undefined;
                 for (let i = 0; i < parts.length; i++) {
@@ -398,7 +404,9 @@ export async function pumpReplica(args: PumpArgs): Promise<ReplicaState> {
     } finally {
         state.sending = false;
         delete state.waitingUntil; delete state.waitingFor; delete state.parts;
-        try { await queue.flush(); } catch { /* durable on the next flush */ }
+        try { await queue.flush(); } catch {
+          // error-logging: durable on the next flush
+        }
         await emit();
     }
     return state;

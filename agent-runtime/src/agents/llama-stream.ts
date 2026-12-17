@@ -9,6 +9,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { StreamFn } from "../builderforce/agent-loop/index.js";
+import { createAssistantMessageEventStream } from "../builderforce/agent-loop/index.js";
 import type {
   AssistantMessage,
   StopReason,
@@ -17,7 +18,6 @@ import type {
   Tool,
   Usage,
 } from "../builderforce/model/types.js";
-import { createAssistantMessageEventStream } from "../builderforce/agent-loop/index.js";
 import { importNodeLlamaCpp } from "../memory/node-llama.js";
 
 export interface LlamaStreamOptions {
@@ -259,7 +259,7 @@ export function createLlamaStreamFn(modelPath: string, options?: LlamaStreamOpti
               const chunk = llamaContext.model.detokenize(tokens);
               accumulatedText += chunk;
             } catch {
-              // detokenize may not be exposed on context.model in all versions
+              // error-logging: detokenize may not be exposed on context.model in all versions
             }
           },
         };
@@ -296,7 +296,7 @@ export function createLlamaStreamFn(modelPath: string, options?: LlamaStreamOpti
               finalText = parsed.content ?? "";
             }
           } catch {
-            // Not a JSON tool-call response — treat as plain text
+            // error-logging: Not a JSON tool-call response — treat as plain text
           }
         }
 

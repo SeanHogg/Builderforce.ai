@@ -54,7 +54,7 @@ export function listWhatsAppAuthDirs(cfg: BuilderForceAgentsConfig): string[] {
       authDirs.add(path.join(whatsappDir, entry.name));
     }
   } catch {
-    // ignore missing dirs
+    // error-logging: auth dir may not exist
   }
 
   return Array.from(authDirs);
@@ -93,7 +93,10 @@ function legacyAuthExists(authDir: string): boolean {
   }
 }
 
-export function resolveWhatsAppAuthDir(params: { cfg: BuilderForceAgentsConfig; accountId: string }): {
+export function resolveWhatsAppAuthDir(params: {
+  cfg: BuilderForceAgentsConfig;
+  accountId: string;
+}): {
   authDir: string;
   isLegacy: boolean;
 } {
@@ -151,7 +154,9 @@ export function resolveWhatsAppAccount(params: {
   };
 }
 
-export function listEnabledWhatsAppAccounts(cfg: BuilderForceAgentsConfig): ResolvedWhatsAppAccount[] {
+export function listEnabledWhatsAppAccounts(
+  cfg: BuilderForceAgentsConfig,
+): ResolvedWhatsAppAccount[] {
   return listWhatsAppAccountIds(cfg)
     .map((accountId) => resolveWhatsAppAccount({ cfg, accountId }))
     .filter((account) => account.enabled);

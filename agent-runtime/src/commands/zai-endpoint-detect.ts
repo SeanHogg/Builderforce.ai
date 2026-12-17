@@ -77,7 +77,7 @@ async function probeZaiChatCompletions(params: {
         errorMessage = msg;
       }
     } catch {
-      // ignore
+      // error-logging: endpoint probe failure means not detected
     }
 
     return { ok: false, status: res.status, errorCode, errorMessage };

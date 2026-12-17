@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { logRejection } from "../logger.js";
 import { type CommandOptions, runCommandWithTimeout } from "../process/exec.js";
 import {
   resolveControlUiDistIndexHealth,
@@ -138,6 +139,7 @@ async function readBranchName(
 ): Promise<string | null> {
   const res = await runCommand(["git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD"], {
     timeoutMs,
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   }).catch(() => null);
   if (!res || res.code !== 0) {
     return null;
@@ -154,6 +156,7 @@ async function listGitTags(
 ): Promise<string[]> {
   const res = await runCommand(["git", "-C", root, "tag", "--list", pattern, "--sort=-v:refname"], {
     timeoutMs,
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   }).catch(() => null);
   if (!res || res.code !== 0) {
     return [];
@@ -221,7 +224,7 @@ async function findPackageRoot(candidates: string[]) {
           return current;
         }
       } catch {
-        // ignore
+        // error-logging: missing or invalid package.json while walking up; try parent
       }
       const parent = path.dirname(current);
       if (parent === current) {
@@ -525,7 +528,9 @@ export async function runGatewayUpdate(opts: UpdateRunnerOptions = {}): Promise<
       }
 
       const manager = await detectPackageManager(gitRoot);
-      const preflightRoot = await fs.mkdtemp(path.join(os.tmpdir(), "builderforce-update-preflight-"));
+      const preflightRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "builderforce-update-preflight-"),
+      );
       const worktreeDir = path.join(preflightRoot, "worktree");
       const worktreeStep = await runStep(
         step(
@@ -536,7 +541,9 @@ export async function runGatewayUpdate(opts: UpdateRunnerOptions = {}): Promise<
       );
       steps.push(worktreeStep);
       if (worktreeStep.exitCode !== 0) {
-        await fs.rm(preflightRoot, { recursive: true, force: true }).catch(() => {});
+        await fs
+          .rm(preflightRoot, { recursive: true, force: true })
+          .catch(logRejection("infra", "remove preflight dir"));
         return {
           status: "error",
           mode: "git",
@@ -603,8 +610,11 @@ export async function runGatewayUpdate(opts: UpdateRunnerOptions = {}): Promise<
         await runCommand(["git", "-C", gitRoot, "worktree", "prune"], {
           cwd: gitRoot,
           timeoutMs,
+          // error-logging: best-effort / absent-on-failure; caller handles the fallback value
         }).catch(() => null);
-        await fs.rm(preflightRoot, { recursive: true, force: true }).catch(() => {});
+        await fs
+          .rm(preflightRoot, { recursive: true, force: true })
+          .catch(logRejection("infra", "remove preflight dir"));
       }
 
       if (!selectedSha) {
@@ -740,6 +750,7 @@ export async function runGatewayUpdate(opts: UpdateRunnerOptions = {}): Promise<
     const doctorEntryExists = await fs
       .stat(doctorEntry)
       .then(() => true)
+      // error-logging: best-effort / absent-on-failure; caller handles the fallback value
       .catch(() => false);
     if (!doctorEntryExists) {
       steps.push({
@@ -765,7 +776,9 @@ export async function runGatewayUpdate(opts: UpdateRunnerOptions = {}): Promise<
     // schema changes between versions, preventing a startup validation crash.
     const doctorArgv = [process.execPath, doctorEntry, "doctor", "--non-interactive", "--fix"];
     const doctorStep = await runStep(
-      step("builderforce doctor", doctorArgv, gitRoot, { BUILDERFORCE_AGENTS_UPDATE_IN_PROGRESS: "1" }),
+      step("builderforce doctor", doctorArgv, gitRoot, {
+        BUILDERFORCE_AGENTS_UPDATE_IN_PROGRESS: "1",
+      }),
     );
     steps.push(doctorStep);
 

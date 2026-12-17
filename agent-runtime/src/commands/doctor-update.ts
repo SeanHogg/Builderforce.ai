@@ -6,10 +6,12 @@ import type { RuntimeEnv } from "../runtime.js";
 import { note } from "../terminal/note.js";
 import type { DoctorOptions } from "./doctor-prompter.js";
 
-async function detectBuilderForceAgentsGitCheckout(root: string): Promise<"git" | "not-git" | "unknown"> {
+async function detectBuilderForceAgentsGitCheckout(
+  root: string,
+): Promise<"git" | "not-git" | "unknown"> {
   const res = await runCommandWithTimeout(["git", "-C", root, "rev-parse", "--show-toplevel"], {
     timeoutMs: 5000,
-  }).catch(() => null);
+  }).catch(() => null); // error-logging: failure treated as absent/unavailable
   if (!res) {
     return "unknown";
   }

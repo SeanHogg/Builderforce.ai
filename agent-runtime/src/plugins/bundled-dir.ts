@@ -16,7 +16,7 @@ export function resolveBundledPluginsDir(): string | undefined {
       return sibling;
     }
   } catch {
-    // ignore
+    // error-logging: candidate path probe; fall through to other lookups
   }
 
   // npm/dev: walk up from this module to find `extensions/` at the package root.
@@ -34,7 +34,7 @@ export function resolveBundledPluginsDir(): string | undefined {
       cursor = parent;
     }
   } catch {
-    // ignore
+    // error-logging: candidate path probe; undefined when not found
   }
 
   return undefined;

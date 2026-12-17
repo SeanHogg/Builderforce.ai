@@ -1316,14 +1316,15 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
   });
 
   // -------------------------------------------------------------------------
-  // GET /api/agent-hosts/:id/status – connection status (no auth required for polling)
+  // GET /api/agent-hosts/:id/status – connection status (tenant JWT; scoped to the caller's tenant)
   // -------------------------------------------------------------------------
-  router.get('/:id/status', async (c) => {
+  router.get('/:id/status', authMiddleware, async (c) => {
+    const tenantId = c.get('tenantId') as number;
     const id = Number(c.req.param('id'));
     const [row] = await db
       .select({ connected: agentHosts.connected, connectedAt: agentHosts.connectedAt, lastSeenAt: agentHosts.lastSeenAt })
       .from(agentHosts)
-      .where(eq(agentHosts.id, id));
+      .where(and(eq(agentHosts.id, id), eq(agentHosts.tenantId, tenantId)));
     if (!row) return c.json({ error: 'not found' }, 404);
     return c.json({ connected: isAgentHostOnline(row), connectedAt: row.connectedAt });
   });

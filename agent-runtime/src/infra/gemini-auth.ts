@@ -26,7 +26,7 @@ export function parseGeminiAuth(apiKey: string): { headers: Record<string, strin
         };
       }
     } catch {
-      // Parse failed, fallback to API key mode
+      // error-logging: Parse failed, fallback to API key mode
     }
   }
 

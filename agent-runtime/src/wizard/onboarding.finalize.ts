@@ -277,7 +277,7 @@ export async function finalizeOnboardingWizard(
   const hasBootstrap = await fs
     .access(bootstrapPath)
     .then(() => true)
-    .catch(() => false);
+    .catch(() => false); // error-logging: probe failure means unavailable
 
   await prompter.note(
     [

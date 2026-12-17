@@ -34,7 +34,7 @@ vi.mock('../CanvasVisitorsSurface', () => ({ CanvasVisitorsSurface: probe.make('
 vi.mock('../CanvasOperateSurface', () => ({ CanvasOperateSurface: probe.make('operate') }));
 vi.mock('../CanvasLaunchSurface', () => ({ CanvasLaunchSurface: probe.make('launch') }));
 vi.mock('./CanvasDockContent', () => ({ CanvasDockContent: () => null }));
-vi.mock('./CanvasRoomStage', () => ({ CanvasRoomStage: () => null }));
+vi.mock('../room/WorldRoomDesignTab', () => ({ WorldRoomDesignTab: () => null }));
 vi.mock('../CanvasIdeasSurface', () => ({ CanvasIdeasSurface: probe.make('ideas') }));
 
 const { CanvasTestValues } = await import('../testing/CanvasTestValues');

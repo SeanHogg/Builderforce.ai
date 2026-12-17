@@ -1,4 +1,5 @@
 import { toPosixPath } from "@builderforce/code/walk";
+import { logRejection } from "../logger.js";
 import { normalizeAgentId, parseAgentSessionKey } from "../routing/session-key.js";
 import { asString, extractTextFromMessage, isCommandMessage } from "./tui-formatters.js";
 import { TuiStreamAssembler } from "./tui-stream-assembler.js";
@@ -435,7 +436,9 @@ export function createEventHandlers(context: EventHandlerContext) {
     // if the run read any files, prompt the agent to continue planning. this
     // ensures we don't stop prematurely right after memory/config reads.
     if (stats.readFiles.size > 0 && context.sendMessage) {
-      void context.sendMessage("continuing plan").catch(() => {});
+      void context
+        .sendMessage("continuing plan")
+        .catch(logRejection("tui", "send continuing plan"));
     }
 
     clearRunActivity(runId);
@@ -750,7 +753,9 @@ export function createEventHandlers(context: EventHandlerContext) {
       clearPendingFinalTimeout(evt.runId);
       const wasActiveRun = state.activeChatRunId === evt.runId;
       // A failed run that said why as its reply already has that text on screen (the stream is kept): the error line does not repeat it.
-      chatLog.addSystem(evt.replyStreamed ? "run failed" : `run error: ${evt.errorMessage ?? "unknown"}`);
+      chatLog.addSystem(
+        evt.replyStreamed ? "run failed" : `run error: ${evt.errorMessage ?? "unknown"}`,
+      );
       streamAssembler.drop(evt.runId);
       reportRunActivitySummary(evt.runId);
       sessionRuns.delete(evt.runId);

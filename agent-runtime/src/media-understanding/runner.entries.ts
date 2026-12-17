@@ -14,6 +14,7 @@ import type {
   MediaUnderstandingModelConfig,
 } from "../config/types.tools.js";
 import { logVerbose, shouldLogVerbose } from "../globals.js";
+import { logCaughtError, logRejection } from "../logger.js";
 import { runExec } from "../process/exec.js";
 import { MediaAttachmentCache } from "./attachments.js";
 import {
@@ -67,7 +68,9 @@ function extractSherpaOnnxText(raw: string): string | null {
           return text.trim();
         }
       }
-    } catch {}
+    } catch (err) {
+      logCaughtError("media-understanding", err, "debug");
+    }
     return null;
   };
 
@@ -153,7 +156,9 @@ async function resolveCliOutput(params: {
       if (content.trim()) {
         return content.trim();
       }
-    } catch {}
+    } catch (err) {
+      logCaughtError("media-understanding", err, "debug");
+    }
   }
 
   if (commandId === "gemini") {
@@ -590,6 +595,8 @@ export async function runCliEntry(params: {
       model: command,
     };
   } finally {
-    await fs.rm(outputDir, { recursive: true, force: true }).catch(() => {});
+    await fs
+      .rm(outputDir, { recursive: true, force: true })
+      .catch(logRejection("media-understanding", "remove output dir"));
   }
 }

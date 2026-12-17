@@ -5,12 +5,15 @@ import {
   resolveConfiguredModelRef,
   resolveHooksGmailModel,
 } from "../agents/model-selection.js";
-import { resolveFreetokenApiBase, resolveOllamaApiBase } from "../agents/models-config.providers.js";
+import {
+  resolveFreetokenApiBase,
+  resolveOllamaApiBase,
+} from "../agents/models-config.providers.js";
 import { resolveAgentSessionDirs } from "../agents/session-dirs.js";
 import { cleanStaleLockFiles } from "../agents/session-write-lock.js";
 import { registerPlatformPersonasAsRoles } from "../builderforce/agent-roles.js";
-import { globalPersonaRegistry } from "../builderforce/personas.js";
 import { globalOrchestrator } from "../builderforce/orchestrator.js";
+import { globalPersonaRegistry } from "../builderforce/personas.js";
 import { loadProjectContext } from "../builderforce/project-context.js";
 import type { CliDeps } from "../cli/deps.js";
 import type { loadConfig } from "../config/config.js";
@@ -25,15 +28,16 @@ import { loadInternalHooks } from "../hooks/loader.js";
 import { BuilderforceAgentTransport } from "../infra/agent-transport.js";
 import { initApprovalGate } from "../infra/approval-gate.js";
 import { syncBuilderForceAgentsDirectoryOnStartup } from "../infra/builderforce-directory-sync.js";
+import { builderforceApiBase } from "../infra/builderforce-http.js";
 import { BuilderforceRelayService } from "../infra/builderforce-relay.js";
 import { CompositeAgentTransport } from "../infra/composite-agent-transport.js";
 import { CronPollerService } from "../infra/cron-poller.js";
 import { isOfflineMode, readSharedEnvVar } from "../infra/env-file.js";
-import { builderforceApiBase } from "../infra/builderforce-http.js";
 import { isTruthyEnvValue } from "../infra/env.js";
 import { GatewayLlmService } from "../infra/gateway-llm-service.js";
 import { loadHiredAgentsCached } from "../infra/hired-agents-sync.js";
 import { KnowledgeLoopService, setKnowledgeLoopService } from "../infra/knowledge-loop.js";
+import { initLimbicSystemService } from "../infra/limbic-system-service.js";
 import { LocalAgentTransport } from "../infra/local-agent-transport.js";
 import {
   LimbicSystemAdapter,
@@ -47,8 +51,8 @@ import { pushProjectContextToBuilderforce } from "../infra/project-context-push.
 import { checkAndWarnQuota } from "../infra/quota-monitor.js";
 import { fetchAndLoadSkills } from "../infra/skill-registry.js";
 import { initSsmMemoryService } from "../infra/ssm-memory-service.js";
-import { initLimbicSystemService } from "../infra/limbic-system-service.js";
 import { WorkflowPollerService } from "../infra/workflow-poller.js";
+import { flushTelemetry } from "../infra/workflow-telemetry.js";
 import type { loadBuilderForceAgentsPlugins } from "../plugins/loader.js";
 import { type PluginServicesHandle, startPluginServices } from "../plugins/services.js";
 import { startBrowserControlServerIfEnabled } from "./server-browser.js";
@@ -56,7 +60,6 @@ import {
   scheduleRestartSentinelWake,
   shouldWakeFromRestartSentinel,
 } from "./server-restart-sentinel.js";
-import { flushTelemetry } from "../infra/workflow-telemetry.js";
 import { startGatewayMemoryBackend } from "./server-startup-memory.js";
 
 const SESSION_LOCK_STALE_MS = 30 * 60 * 1000;
@@ -277,7 +280,9 @@ async function startMemoryBackend(
     checkpointPath: `${params.defaultWorkspaceDir}/.builderforce/limbic.bin`,
   })
     .then((svc) => {
-      params.log.warn(`[limbic] affective layer started (model=${svc.modelAvailable}, gpu=${svc.gpuAvailable})`);
+      params.log.warn(
+        `[limbic] affective layer started (model=${svc.modelAvailable}, gpu=${svc.gpuAvailable})`,
+      );
       globalOrchestrator.configure({ limbicSystem: new LimbicSystemAdapter() });
     })
     .catch((err) => {
@@ -312,7 +317,9 @@ function startLocalKnowledgeLoop(
  * that can run an agent turn (cron with its catch-up jobs, the heartbeat, the message channels, plugins, the restart wake). A host that
  * linked later ran those first turns with no gates. No-ops for a standalone or offline host, which have no tenant to govern them.
  */
-export async function linkHostToBuilderforce(params: Pick<SidecarParams, "defaultWorkspaceDir" | "log">): Promise<void> {
+export async function linkHostToBuilderforce(
+  params: Pick<SidecarParams, "defaultWorkspaceDir" | "log">,
+): Promise<void> {
   if (isOfflineMode()) {
     return;
   }
@@ -328,7 +335,9 @@ export async function linkHostToBuilderforce(params: Pick<SidecarParams, "defaul
       initApprovalGate({ baseUrl, agentNodeId: String(agentNodeId), apiKey });
     }
   } catch (err) {
-    params.log.warn(`[builderforce] could not link this host (${String(err)}); governance gates and approvals are unavailable until restart`);
+    params.log.warn(
+      `[builderforce] could not link this host (${String(err)}); governance gates and approvals are unavailable until restart`,
+    );
   }
 }
 
@@ -424,7 +433,7 @@ async function startBuilderforceServices(
         try {
           relayRef.stop();
         } catch {
-          /* ignore */
+          // error-logging: relay may already be stopped during shutdown
         }
         // Batched spans wait up to ~2 s to leave; don't drop that tail on exit.
         flushTelemetry();

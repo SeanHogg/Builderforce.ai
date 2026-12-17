@@ -750,7 +750,7 @@ export class ExecApprovalButton extends Button {
           components: [],
         });
       } catch {
-        // Interaction may have expired
+        // error-logging: interaction may have expired
       }
       return;
     }
@@ -765,7 +765,7 @@ export class ExecApprovalButton extends Button {
           ephemeral: true,
         });
       } catch {
-        // Interaction may have expired
+        // error-logging: interaction may have expired
       }
       return;
     }
@@ -784,7 +784,7 @@ export class ExecApprovalButton extends Button {
         components: [], // Remove buttons
       });
     } catch {
-      // Interaction may have expired, try to continue anyway
+      // error-logging: interaction may have expired; continue anyway
     }
 
     const ok = await this.ctx.handler.resolveApproval(parsed.approvalId, parsed.action);
@@ -797,7 +797,7 @@ export class ExecApprovalButton extends Button {
           ephemeral: true,
         });
       } catch {
-        // Interaction may have expired
+        // error-logging: interaction may have expired
       }
     }
     // On success, the handleApprovalResolved event will update the message with the final result

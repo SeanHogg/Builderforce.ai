@@ -1,6 +1,6 @@
 # Agent World: one 3D world for code, agents and the Canvas
 
-Status: design, 2026-12-12. This spec covers the decisions, an analysis of today's Code Visualizer, and the plan that consolidates the Visualizer, the old Agent World and the Canvas room into one Agent World.
+Status: P0–P5 and the fidelity pass shipped (DONE.md, 2026-12-17). P6–P8 open under `AE-G082`. Updated 2026-12-17.
 Mockup: [`.builderforce/design/agent-world.html`](../../.builderforce/design/agent-world.html), built from `agent-world.src.html` by `node build-code-visualizer.mjs agent-world`.
 Gaps: `AE-G082` (this program) and `AE-G083` (broken ViewSpec seams). Supersedes the scattered parts of `AE-G059`, `AE-G057` §10 and `UX-07` that describe separate 3D scenes.
 
@@ -29,6 +29,7 @@ Gaps: `AE-G082` (this program) and `AE-G083` (broken ViewSpec seams). Supersedes
 10. **Every view and modality has exactly one place (user, 12 Dec 2026).** All Visualizer views, VSIX surfaces and web Canvas/Studio surfaces fold into this one surface; nothing survives as a second surface for the same job. The full map is §4.5.
 11. **Scanning is visible (user, 12 Dec 2026).** How the codebase becomes the world (scan, review, index, live updates, every load state) is shown in the world as surveying and construction (§4.6), not hidden in a drawer or a toast.
 12. **One side panel, on the left, overlaying the world (user, 12 Dec 2026).** The rail, the inspector and every Visualizer drawer become tabs of ONE slide-out panel on the left that overlays the stage. Everything else is drawn in the world (§4.7).
+13. **The World is the workspace; objects open in the panel; agents speak in the chat (user, 17 Dec 2026).** The World is always on screen. Every former usage, action or view is an object or place in it. Clicking one opens it in the ONE left slide-out panel over the still-visible World (§4.7, object mode). Agents never talk inside the World. Their messages, questions and replies are in the BuilderForce chat (decision 3); the World shows only their position, activity and ask cards.
 
 ## 2. What the Visualizer is today (inventory, 2026-12-12)
 
@@ -105,7 +106,7 @@ So consolidation does not put two apps side by side. **Agent World is the Visual
 ### 4.1 Packages (one owner each)
 
 | Package | Owns | Gains | Loses |
-|---|---|---|---|
+|---|---|---|---|---|
 | `@builderforce/stage3d` | The one 3D stage for every surface | From kgv `stage/`: the camera rig (orbit, flat tilt, semantic zoom bands, **walk mode** as a rig mode), picking and the pick grid, troika labels plus a projected-DOM plate layer with **declutter** (from the mockup's `declutterPlates`), the `--stage-*` token reader (from `KG_TOKENS`), and an instanced shell (floors, walls, openings that also emit colliders). Keeps: room, avatars (an instanced crowd for 50+ agents), seating and speech. | drei `OrbitControls` users; rapier outside lazy game worlds |
 | `@builderforce/knowledge-graph-view` | Code structure: graph → MarkSet → placements, lenses, review, findings, compare, drill and code | A **`world` placement** (districts, skyscrapers with one storey per layer, rooms per file, an exploded interior), the **layer level** in semantic zoom, and a `ViewSpec` reducer (fixes `AE-G083`). History compare becomes the replay source. | `stage/rig`, `stage/labels`, picking and tokens (moved to stage3d); the B8 legacy renderers |
 | `@builderforce/agent-world` | Agent activity: Protocol v1 types, **one reducer** for chat agents and workforce agents, the stream tracker, the ask model, the `AgentLayer` presentation (avatars, plates and ask cards over stage3d), and `AskCard` | `agent.joined/tool/status/said/message/waiting/answered/approved/left`, `file.changed`, `user.said`, `budget.updated`, and the existing `WorkforceEvent`s mapped onto them | `view.ts`, `geometry.ts`, `labels.ts`, `styles.ts` (the DOM office) |
@@ -316,19 +317,38 @@ The VSIX maps the tokens onto `--vscode-*`. The 3D stage reads colours through t
 
 ## 5. Plan (order matters; each phase leaves everything working)
 
-| Phase | Scope | Deletes | Gate |
-|---|---|---|---|
-| **P0** Fix the broken seams (`AE-G083`) | A kgv `viewSpec` prop plus a reducer that applies a ViewSpec (camera, select, dim, lens, colourBy) and reports `knowledge.viewApplied`. The webview handles `knowledge.view` and `takeView`. Export `WorkingChangesPort`. Declare `changes`. | none | `visualizer_show` round-trips in the VSIX and through `?view=` on the web |
-| **P1** Protocol and hub | Protocol v1 types and the extended reducer in `agent-world`. `AgentWorldHub` in `clients/vscode/src/agentWorld/` with adapters for RunHostMessage, ACP, child runs, approvals and WorkforceEvent. The MCP `world_report` tool and the Claude Code hooks plugin. | none | Recorded chat runs fold to the same state the mockup shows |
-| **P2** One stage (`AE-G059`) | Move the kgv rig, labels, picking and tokens into stage3d. Walk becomes a rig mode. `world3d`, `Scene3D` and `Model3dViewport` move onto `StageViewport`. | the per-surface `<Canvas>` roots, drei OrbitControls | kgv's 313 tests run **unchanged**; the canvas room still walks |
-| **P3** World placement | Add the layer level to semantic zoom. The `world` placement: districts, skyscrapers with storeys, rooms, exploded interior, elevator. The Map camera becomes the World. | `StationMark`, `TowerMark`, `PathStrip` | Mockup geometry matches in headless screenshots at 1600, 1220, 760 and 360 px, dark and light |
-| **P4** Agents and asks | `AgentLayer` (instanced crowd, plates with declutter, tethers), `AskCard` (overlay, panel, agent), `AskPort` on the approval inbox, chat visibility (eye) and focus dimming | `agent-world` `view.ts`, `geometry.ts`, `labels.ts`, `styles.ts` | An approval answered in the world releases the run; answered in the chat, the world updates |
-| **P5** Shell and hosts | `AgentWorldSurface` (§4.7): the ONE left slide-out panel (Needs you, Chats, Agents, Selected, Reviews, Changes, Places and per-place tabs; no right inspector), timeline with Live/commit/range replay, the construction site sign and site states (§4.6) driven by the existing review/load state machines. Every row of §4.5 D–E gets its place; `auditResults`, Project 360, the board panel and the Visualizer's Knowledge/Canvas/Changes switch are deleted. The VSIX panel and the web `CanvasWorldSurface` use it. The launcher plugin opens it. ViewSpec gains `chat`, `agents` and `replay`. | `AgentWorldView.tsx`, `CanvasKnowledgeSurface` (merged), the launcher DOM mount | One component and one experience on both hosts |
-| **P6** The Canvas folds in | Room designer, board cards on the ground, kiosks (App, Insights, Terminal), sources, creations, the game portal | the remaining `world3d` scene code | Canvas tabs reach the same objects; `.room.json` round-trips unchanged |
-| **P7** Questions in the world | Review as a reviewer workforce, findings as paint, clean-ups as scaffolding plus a proposed-commit replay, fundamentals as asks | the separate review drawer flow | The three questions answered without leaving the world |
-| **P8** Retire and measure | `Graph2D`, `MindMap` and the other B8 deletions, one `CodeSurface` (`AE-G060`), the three diff copies merged into one, chunk splits for `AE-G061` | the legacy renderers | Bundle budget, 60 fps with 50 agents and 5k marks, no heap regression (`AE-G077`) |
+| Phase | Scope | Deletes | Gate | Status |
+|---|---|---|---|---|
+| **P0** Fix the broken seams (`AE-G083`) | A kgv `viewSpec` prop plus a reducer that applies a ViewSpec (camera, select, dim, lens, colourBy) and reports `knowledge.viewApplied`. The webview handles `knowledge.view` and `takeView`. Export `WorkingChangesPort`. Declare `changes`. | none | `visualizer_show` round-trips in the VSIX and through `?view=` on the web | Shipped (DONE.md) |
+| **P1** Protocol and hub | Protocol v1 types and the extended reducer in `agent-world`. `AgentWorldHub` in `clients/vscode/src/agentWorld/` with adapters for RunHostMessage, ACP, child runs, approvals and WorkforceEvent. The MCP `world_report` tool and the Claude Code hooks plugin. | none | Recorded chat runs fold to the same state the mockup shows | Shipped (DONE.md) |
+| **P2** One stage (`AE-G059`) | Move the kgv rig, labels, picking and tokens into stage3d. Walk becomes a rig mode. `world3d`, `Scene3D` and `Model3dViewport` move onto `StageViewport`. | the per-surface `<Canvas>` roots, drei OrbitControls | kgv's 313 tests run **unchanged**; the canvas room still walks | Shipped (DONE.md) |
+| **P3** World placement | Add the layer level to semantic zoom. The `world` placement: districts, skyscrapers with storeys, rooms, exploded interior, elevator. The Map camera becomes the World. | `StationMark`, `TowerMark`, `PathStrip` | Mockup geometry matches in headless screenshots at 1600, 1220, 760 and 360 px, dark and light | Shipped (DONE.md) |
+| **P4** Agents and asks | `AgentLayer` (instanced crowd, plates with declutter, tethers), `AskCard` (overlay, panel, agent), `AskPort` on the approval inbox, chat visibility (eye) and focus dimming | `agent-world` `view.ts`, `geometry.ts`, `labels.ts`, `styles.ts` | An approval answered in the world releases the run; answered in the chat, the world updates | Shipped (DONE.md) |
+| **P5** Shell and hosts | `AgentWorldSurface` (§4.7): the ONE left slide-out panel (Needs you, Chats, Agents, Selected, Reviews, Changes, Places and per-place tabs; no right inspector), timeline with Live/commit/range replay, the construction site sign and site states (§4.6) driven by the existing review/load state machines. Every row of §4.5 D–E gets its place; `auditResults`, Project 360, the board panel and the Visualizer's Knowledge/Canvas/Changes switch are deleted. The VSIX panel and the web `CanvasWorldSurface` use it. The launcher plugin opens it. ViewSpec gains `chat`, `agents` and `replay`. | `AgentWorldView.tsx`, `CanvasKnowledgeSurface` (merged), the launcher DOM mount | One component and one experience on both hosts | Shipped (DONE.md) |
+| **P6** The Canvas folds in | Room designer, board cards on the ground, kiosks (App, Insights, Terminal), sources, creations, the game portal | the remaining `world3d` scene code | Canvas tabs reach the same objects; `.room.json` round-trips unchanged | In progress: P6.1 this pass |
+| **P7** Questions in the world | Review as a reviewer workforce, findings as paint, clean-ups as scaffolding plus a proposed-commit replay, fundamentals as asks | the separate review drawer flow | The three questions answered without leaving the world | Open |
+| **P8** Retire and measure | `Graph2D`, `MindMap` and the other B8 deletions, one `CodeSurface` (`AE-G060`), the three diff copies merged into one, chunk splits for `AE-G061` | the legacy renderers | Bundle budget, 60 fps with 50 agents and 5k marks, no heap regression (`AE-G077`) | Open |
 
 Each phase is one Sonnet implementation brief, followed by one fresh review of the whole diff (Opus for P1's hub security and P2's cross-package moves).
+
+### 5.1 Remaining work, brief by brief
+
+Each brief is one pass with its own gate. A brief that deletes files deletes them only once nothing imports them.
+
+| Brief | Scope | Gate |
+|---|---|---|
+| **P6.1** Room design tab | The World's Room design tab renders only `RoomDesignerRail` (`room/WorldRoomDesignTab.tsx`) against the shared `useRoomDesign` reading; no second 3D scene. `stage/CanvasRoomStage.tsx` is deleted. Known follow-up: a piece selected in the World and a piece selected in the rail are separate selections. | `.room.json` download, upload and save round-trip unchanged; a furniture move in the World shows in the rail |
+| **P6.2** Board cards on the ground | Board cards drawn as flat World objects | Opening a card uses `ObjectPanel` |
+| **P6.3** Kiosks | App, Insights and Terminal kiosks open their existing panels | Each kiosk opens its panel in the object panel |
+| **P6.4** Sources, creations, game portal | `CanvasPlaySurface` and `CanvasWorldView` (`world` / `play` surfaces) open through the object panel. Deletes `world3d/{Scene3D,WorldViewport,LazyWorldViewport}.tsx` and `CanvasRoomSurface.tsx` | Canvas tabs reach the same objects; nothing imports the deleted files |
+| **P7.1** Reviewer workforce | Review runs as a reviewer workforce | A review run shows as agents in the World |
+| **P7.2** Findings as paint | Findings shown as paint on buildings | Each finding is reachable from its building |
+| **P7.3** Clean-ups | Clean-ups shown as scaffolding, with a proposed-commit replay | A clean-up replays before it is accepted |
+| **P7.4** Fundamentals as asks | Fundamentals shown as ask cards. Deletes the separate review drawer flow | The three questions answered without leaving the World |
+| **P8.1** Retire renderers | Delete the legacy renderers (B8 list) | Nothing imports them |
+| **P8.2** One `CodeSurface` | One `CodeSurface` (`AE-G060`), one diff copy instead of three | One code editor and one diff on both hosts |
+| **P8.3** Chunk splits | Chunk splits for `AE-G061` | The 3D chunk stays lazy on both hosts |
+| **P8.4** Measure | Bundle budget, 60 fps with 50 agents and 5k marks, no heap regression (`AE-G077`) | The three budgets measured and met |
 
 ## 6. Risks
 
@@ -337,3 +357,15 @@ Each phase is one Sonnet implementation brief, followed by one fresh review of t
 - **Bundle.** The 3D chunk stays lazy on both hosts. The launcher plugin never statically imports it.
 - **Security of the hub.** It binds to 127.0.0.1 with a per-session token. Events carry paths and ranges only, and the hub reads diffs itself, so file content is never accepted from adapters.
 - **Consolidation rule.** Moved code keeps its tests unchanged. Every move deletes the old copy in the same pass.
+
+## 7. What the World does not cover
+
+The World is how agents and the project are *seen*. It is not the agent runtime, factory or evaluation work in [03-AGENT-VIRTUALIZATION.md](../roadmap/03-AGENT-VIRTUALIZATION.md).
+
+| AVR entries | Relation to the World |
+|---|---|
+| AVR-17 | The World *is* the delivery |
+| AVR-04, AVR-06, AVR-07, AVR-08, AVR-09 | Partial: the World shows manifest agents, tool use, messages (through the chat), memory and checkpoints, but does not implement them |
+| AVR-02, AVR-03, AVR-10–15, AVR-18, AVR-19 | Runtime, factory and evaluation work outside the World |
+
+Finishing P8 does not finish 03-AGENT-VIRTUALIZATION. As of 2026-12-17 none of the 19 entries has passed its acceptance test.

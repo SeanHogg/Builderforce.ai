@@ -664,6 +664,6 @@ export function emit(state: CronServiceState, evt: CronEvent) {
   try {
     state.deps.onEvent?.(evt);
   } catch {
-    /* ignore */
+    // error-logging: an onEvent listener error must not break the cron timer
   }
 }

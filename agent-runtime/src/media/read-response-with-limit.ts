@@ -33,7 +33,9 @@ export async function readResponseWithLimit(
         if (total > maxBytes) {
           try {
             await reader.cancel();
-          } catch {}
+          } catch {
+            /* error-logging: stream already closed; cleanup is best-effort */
+          }
           throw onOverflow({ size: total, maxBytes, res });
         }
         chunks.push(value);
@@ -42,7 +44,9 @@ export async function readResponseWithLimit(
   } finally {
     try {
       reader.releaseLock();
-    } catch {}
+    } catch {
+      /* error-logging: stream already closed; cleanup is best-effort */
+    }
   }
 
   return Buffer.concat(

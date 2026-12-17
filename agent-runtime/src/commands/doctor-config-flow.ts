@@ -341,7 +341,7 @@ async function maybeRepairTelegramAllowFromUsernames(cfg: BuilderForceAgentsConf
           return id;
         }
       } catch {
-        // ignore and try next token
+        // error-logging: token candidate unusable; try next
       } finally {
         clearTimeout(timeout);
       }
@@ -719,7 +719,7 @@ async function maybeMigrateLegacyConfig(): Promise<string[]> {
     await fs.access(targetPath);
     return changes;
   } catch {
-    // missing config
+    // error-logging: config file missing; fall through to legacy migration
   }
 
   const legacyCandidates = [
@@ -735,7 +735,7 @@ async function maybeMigrateLegacyConfig(): Promise<string[]> {
       legacyPath = candidate;
       break;
     } catch {
-      // continue
+      // error-logging: legacy candidate missing; try next
     }
   }
   if (!legacyPath) {
@@ -747,7 +747,7 @@ async function maybeMigrateLegacyConfig(): Promise<string[]> {
     await fs.copyFile(legacyPath, targetPath, fs.constants.COPYFILE_EXCL);
     changes.push(`Migrated legacy config: ${legacyPath} -> ${targetPath}`);
   } catch {
-    // If it already exists, skip silently.
+    // error-logging: target already exists; skip migration
   }
 
   return changes;
@@ -821,7 +821,9 @@ export async function loadAndMaybeMigrateDoctorConfig(params: {
     if (shouldRepair) {
       cfg = normalized.config;
     } else {
-      fixHints.push(`Run "${formatCliCommand("builderforce doctor --fix")}" to apply these changes.`);
+      fixHints.push(
+        `Run "${formatCliCommand("builderforce doctor --fix")}" to apply these changes.`,
+      );
     }
   }
 
@@ -833,7 +835,9 @@ export async function loadAndMaybeMigrateDoctorConfig(params: {
     if (shouldRepair) {
       cfg = autoEnable.config;
     } else {
-      fixHints.push(`Run "${formatCliCommand("builderforce doctor --fix")}" to apply these changes.`);
+      fixHints.push(
+        `Run "${formatCliCommand("builderforce doctor --fix")}" to apply these changes.`,
+      );
     }
   }
 

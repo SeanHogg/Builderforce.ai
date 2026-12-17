@@ -105,14 +105,14 @@ export function createGatewayBroadcaster(params: { clients: Set<GatewayWsClient>
         try {
           c.socket.close(1008, "slow consumer");
         } catch {
-          /* ignore */
+          // error-logging: socket may already be closed
         }
         continue;
       }
       try {
         c.socket.send(frame);
       } catch {
-        /* ignore */
+        // error-logging: send to a closing socket fails; the consumer is dropped
       }
     }
   };

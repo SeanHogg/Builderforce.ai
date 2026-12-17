@@ -1,3 +1,4 @@
+import { logCaughtError } from "../../logger.js";
 type IdleAwareAgent = {
   waitForIdle?: (() => Promise<void>) | undefined;
 };
@@ -26,8 +27,8 @@ async function waitForAgentIdleBestEffort(
         timeoutHandle.unref?.();
       }),
     ]);
-  } catch {
-    // Best-effort during cleanup.
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "wait for idle before flush");
   } finally {
     if (timeoutHandle) {
       clearTimeout(timeoutHandle);

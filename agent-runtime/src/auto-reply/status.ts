@@ -232,7 +232,7 @@ const readUsageFromSessionLog = (
         }
         model = parsed.message?.model ?? parsed.model ?? model;
       } catch {
-        // ignore bad lines
+        // error-logging: per-line JSONL parse; skip bad lines
       }
     }
 

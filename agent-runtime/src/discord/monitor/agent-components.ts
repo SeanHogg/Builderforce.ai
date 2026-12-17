@@ -117,6 +117,13 @@ function resolveAgentComponentRoute(params: {
   });
 }
 
+/** Best-effort replies can fail when the interaction expired; record it at debug level instead of swallowing it. */
+function logBestEffortReplyFailure(err: unknown) {
+  logDebug(
+    `discord component: best-effort reply failed (interaction may have expired): ${String(err)}`,
+  );
+}
+
 async function ackComponentInteraction(params: {
   interaction: AgentComponentInteraction;
   replyOpts: { ephemeral?: boolean };
@@ -286,8 +293,8 @@ async function ensureGuildComponentMemberAllowed(params: {
       content: unauthorizedReply,
       ...replyOpts,
     });
-  } catch {
-    // Interaction may have expired
+  } catch (err) {
+    logBestEffortReplyFailure(err);
   }
   return false;
 }
@@ -328,8 +335,8 @@ async function ensureComponentUserAllowed(params: {
       content: params.unauthorizedReply,
       ...params.replyOpts,
     });
-  } catch {
-    // Interaction may have expired
+  } catch (err) {
+    logBestEffortReplyFailure(err);
   }
   return false;
 }
@@ -437,8 +444,8 @@ async function ensureDmComponentAuthorized(params: {
         content: "DM interactions are disabled.",
         ...replyOpts,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return false;
   }
@@ -483,8 +490,8 @@ async function ensureDmComponentAuthorized(params: {
           : "Pairing already requested. Ask the bot owner to approve your code.",
         ...replyOpts,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return false;
   }
@@ -495,8 +502,8 @@ async function ensureDmComponentAuthorized(params: {
       content: `You are not authorized to use this ${componentLabel}.`,
       ...replyOpts,
     });
-  } catch {
-    // Interaction may have expired
+  } catch (err) {
+    logBestEffortReplyFailure(err);
   }
   return false;
 }
@@ -909,8 +916,8 @@ async function handleDiscordComponentEvent(params: {
         content: "This component is no longer valid.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -922,8 +929,8 @@ async function handleDiscordComponentEvent(params: {
         content: "This component has expired.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -982,8 +989,8 @@ async function handleDiscordComponentEvent(params: {
         content: "This component has expired.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -994,8 +1001,8 @@ async function handleDiscordComponentEvent(params: {
         content: "This form is no longer available.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -1046,8 +1053,8 @@ async function handleDiscordModalTrigger(params: {
         content: "This button is no longer valid.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -1058,8 +1065,8 @@ async function handleDiscordModalTrigger(params: {
         content: "This button has expired.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -1071,8 +1078,8 @@ async function handleDiscordModalTrigger(params: {
         content: "This form is no longer available.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -1132,8 +1139,8 @@ async function handleDiscordModalTrigger(params: {
         content: "This form has expired.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -1146,8 +1153,8 @@ async function handleDiscordModalTrigger(params: {
         content: "This form has expired.",
         ephemeral: true,
       });
-    } catch {
-      // Interaction may have expired
+    } catch (err) {
+      logBestEffortReplyFailure(err);
     }
     return;
   }
@@ -1180,8 +1187,8 @@ export class AgentComponentButton extends Button {
           content: "This button is no longer valid.",
           ephemeral: true,
         });
-      } catch {
-        // Interaction may have expired
+      } catch (err) {
+        logBestEffortReplyFailure(err);
       }
       return;
     }
@@ -1269,8 +1276,8 @@ export class AgentSelectMenu extends StringSelectMenu {
           content: "This select menu is no longer valid.",
           ephemeral: true,
         });
-      } catch {
-        // Interaction may have expired
+      } catch (err) {
+        logBestEffortReplyFailure(err);
       }
       return;
     }
@@ -1506,8 +1513,8 @@ class DiscordComponentModal extends Modal {
           content: "This form is no longer valid.",
           ephemeral: true,
         });
-      } catch {
-        // Interaction may have expired
+      } catch (err) {
+        logBestEffortReplyFailure(err);
       }
       return;
     }
@@ -1519,8 +1526,8 @@ class DiscordComponentModal extends Modal {
           content: "This form has expired.",
           ephemeral: true,
         });
-      } catch {
-        // Interaction may have expired
+      } catch (err) {
+        logBestEffortReplyFailure(err);
       }
       return;
     }
@@ -1567,8 +1574,8 @@ class DiscordComponentModal extends Modal {
           content: "This form has expired.",
           ephemeral: true,
         });
-      } catch {
-        // Interaction may have expired
+      } catch (err) {
+        logBestEffortReplyFailure(err);
       }
       return;
     }

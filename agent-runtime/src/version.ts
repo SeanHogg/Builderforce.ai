@@ -35,7 +35,7 @@ function readVersionFromJsonCandidates(
         }
         return version;
       } catch {
-        // ignore missing or unreadable candidate
+        // error-logging: missing or unreadable candidate; try the next one
       }
     }
     return null;

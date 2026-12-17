@@ -18,7 +18,7 @@ export async function copyToClipboard(value: string): Promise<boolean> {
         return true;
       }
     } catch {
-      // keep trying the next fallback
+      // error-logging: keep trying the next fallback
     }
   }
   return false;

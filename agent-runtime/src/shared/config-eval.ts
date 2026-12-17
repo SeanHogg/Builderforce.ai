@@ -148,7 +148,7 @@ export function hasBinary(bin: string): boolean {
         hasBinaryCache.set(bin, true);
         return true;
       } catch {
-        // keep scanning
+        // error-logging: executable probe; keep scanning candidates
       }
     }
   }

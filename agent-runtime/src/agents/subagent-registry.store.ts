@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { resolveStateDir } from "../config/paths.js";
 import { loadJsonFile, saveJsonFile } from "../infra/json-file.js";
+import { logCaughtError } from "../logger.js";
 import { normalizeDeliveryContext } from "../utils/delivery-context.js";
 import type { SubagentRunRecord } from "./subagent-registry.js";
 
@@ -110,8 +111,8 @@ export async function loadSubagentRegistryFromDisk(): Promise<Map<string, Subage
   if (migrated) {
     try {
       await saveSubagentRegistryToDisk(out);
-    } catch {
-      // ignore migration write failures
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "write migrated subagent registry");
     }
   }
   return out;

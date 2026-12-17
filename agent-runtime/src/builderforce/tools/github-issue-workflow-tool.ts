@@ -11,19 +11,20 @@
  *   github_issue_workflow({ issue: "https://github.com/owner/repo/issues/42" })
  */
 
-import type { AgentTool, AgentToolResult } from "../model/agent-types.js";
-import { Type } from "@sinclair/typebox";
-import { jsonResult } from "../../agents/tools/common.js";
-import { runExec } from "../../process/exec.js";
 import { parsePorcelainPaths } from "@builderforce/agent-tools";
 import { slugify } from "@builderforce/creation-canvas-contract";
-import { dirtyCheckoutRefusal } from "./git-checkout-guard.js";
+import { Type } from "@sinclair/typebox";
+import { jsonResult } from "../../agents/tools/common.js";
+import { logCaughtError } from "../../logger.js";
+import { runExec } from "../../process/exec.js";
+import type { AgentTool, AgentToolResult } from "../model/agent-types.js";
 import {
   globalOrchestrator,
   createFeatureWorkflow,
   createBugFixWorkflow,
   type SpawnSubagentContext,
 } from "../orchestrator.js";
+import { dirtyCheckoutRefusal } from "./git-checkout-guard.js";
 
 // ---------------------------------------------------------------------------
 // Schema
@@ -182,8 +183,8 @@ async function getDefaultBranch(owner: string, repo: string, token: string): Pro
       const data = (await res.json()) as { default_branch: string };
       return data.default_branch ?? "main";
     }
-  } catch {
-    // fallback
+  } catch (err) {
+    logCaughtError("builderforce", err, "debug", "resolve default branch, falling back to main");
   }
   return "main";
 }
@@ -248,192 +249,191 @@ export async function runGithubIssueWorkflow(
   params: GithubIssueWorkflowParams,
 ): Promise<AgentToolResult<string>> {
   {
-      const {
-        issue: issueRef,
-        projectRoot = process.cwd(),
-        branchPrefix = "agentNode/issue-",
-        createPr = true,
-      } = params;
+    const {
+      issue: issueRef,
+      projectRoot = process.cwd(),
+      branchPrefix = "agentNode/issue-",
+      createPr = true,
+    } = params;
 
-      // Resolve GitHub token
-      const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN ?? "";
-      if (!token) {
-        return jsonResult({
-          error:
-            "GITHUB_TOKEN is not set. Export it in your environment or set it in .builderForceAgents config env.vars.",
-        }) as AgentToolResult<string>;
-      }
-
-      // Parse issue reference
-      const ref = parseIssueRef(issueRef);
-      if (!ref) {
-        return jsonResult({
-          error: `Cannot parse issue reference: "${issueRef}". Expected "owner/repo#42" or a full GitHub URL.`,
-        }) as AgentToolResult<string>;
-      }
-
-      // Fetch issue from GitHub
-      let issue: GitHubIssue;
-      try {
-        issue = await fetchIssue(ref, token);
-      } catch (err) {
-        return jsonResult({
-          error: `Failed to fetch issue: ${String(err)}`,
-        }) as AgentToolResult<string>;
-      }
-
-      if (issue.state === "closed") {
-        return jsonResult({
-          warning: `Issue #${ref.number} is already closed. Proceeding anyway.`,
-          issue: { number: issue.number, title: issue.title, state: issue.state },
-        }) as AgentToolResult<string>;
-      }
-
-      // Classify + build workflow steps
-      const kind = classifyIssue(issue);
-      const issueDescription =
-        `${issue.title}\n\n${issue.body ?? ""}`.trim() + `\n\nFixes: ${issue.html_url}`;
-
-      const steps =
-        kind === "feature"
-          ? createFeatureWorkflow(issueDescription)
-          : createBugFixWorkflow(issueDescription);
-
-      // Create and register the branch name before workflow starts
-      const branchSlug = slugify(issue.title, { maxLength: 40 });
-      const branchName = `${branchPrefix}${ref.number}-${branchSlug}`;
-
-      // Never switch the branch of a dirty checkout: git would carry the
-      // person's uncommitted edits onto the new branch and `commitAll` would
-      // sweep them into the issue's commit and push them. The workflow agents
-      // edit their configured agent workspace (resolveAgentWorkspaceDir), not a
-      // per-call root, so they cannot be redirected into a worktree — refuse
-      // before any git mutation or workflow run instead.
-      try {
-        const pending = parsePorcelainPaths(await git(projectRoot, ["status", "--porcelain"]));
-        if (pending.length > 0) {
-          return jsonResult({
-            error: dirtyCheckoutRefusal(projectRoot, pending),
-          }) as AgentToolResult<string>;
-        }
-      } catch (err) {
-        return jsonResult({
-          error: `Failed to read git status in ${projectRoot}: ${String(err)}. Ensure projectRoot is a git checkout.`,
-        }) as AgentToolResult<string>;
-      }
-
-      // Create the working branch BEFORE the agents edit files so their changes
-      // land on it. The tree is clean (checked above), so nothing is carried over.
-      try {
-        await createAndCheckoutBranch(projectRoot, branchName);
-      } catch (err) {
-        return jsonResult({
-          error: `Failed to create branch "${branchName}" in ${projectRoot}: ${String(err)}. Ensure projectRoot is a git checkout with a clean working tree.`,
-        }) as AgentToolResult<string>;
-      }
-
-      // Run the workflow
-      const workflow = globalOrchestrator.createWorkflow(steps);
-      let resultsMap: Map<string, string>;
-      let succeeded = false;
-      try {
-        resultsMap = await globalOrchestrator.executeWorkflow(workflow.id, context);
-        succeeded = workflow.status === "completed";
-      } catch (err) {
-        return jsonResult({
-          error: `Workflow execution failed: ${String(err)}`,
-          workflowId: workflow.id,
-          issue: { number: issue.number, title: issue.title },
-        }) as AgentToolResult<string>;
-      }
-
-      // Commit the agents' edits, push the branch, then (optionally) open a PR.
-      // Without an explicit commit + push the branch has no commits and PR
-      // creation would reference an empty / non-existent head.
-      let prUrl: string | null = null;
-      let committed = false;
-      if (succeeded) {
-        const commitMessage =
-          `${kind === "bugfix" ? "fix" : "feat"}: #${ref.number} ${issue.title}\n\n` +
-          `Closes ${issue.html_url}`;
-        try {
-          committed = await commitAll(projectRoot, commitMessage);
-        } catch (err) {
-          return jsonResult({
-            error: `Failed to commit changes on branch "${branchName}": ${String(err)}`,
-            branch: branchName,
-            workflow: { id: workflow.id, status: workflow.status },
-          }) as AgentToolResult<string>;
-        }
-
-        if (!committed) {
-          // Workflow succeeded but produced no file changes — never open an
-          // empty PR; report it honestly instead.
-          return jsonResult({
-            issue: { number: issue.number, title: issue.title, url: issue.html_url, kind },
-            workflow: { id: workflow.id, status: workflow.status, tasks: resultsMap.size },
-            branch: branchName,
-            pr: null,
-            message:
-              "Workflow completed but produced no file changes — no commit or PR was created.",
-          }) as AgentToolResult<string>;
-        }
-
-        try {
-          await pushBranch(projectRoot, ref.owner, ref.repo, branchName, token);
-        } catch (err) {
-          return jsonResult({
-            error: `Failed to push branch "${branchName}": ${String(err)}`,
-            branch: branchName,
-            workflow: { id: workflow.id, status: workflow.status },
-          }) as AgentToolResult<string>;
-        }
-
-        if (createPr) {
-          const defaultBranch = await getDefaultBranch(ref.owner, ref.repo, token);
-          const prTitle = `${kind === "bugfix" ? "fix" : "feat"}: resolve #${ref.number} — ${issue.title}`;
-          const prBody =
-            `## Summary\n\nThis PR was generated by BuilderForceAgents in response to issue #${ref.number}.\n\n` +
-            `**Issue:** ${issue.html_url}\n\n` +
-            `### Changes\n\n_Implemented by multi-agent ${kind} workflow._\n\n` +
-            `Closes #${ref.number}`;
-
-          prUrl = await createGitHubPR({
-            owner: ref.owner,
-            repo: ref.repo,
-            token,
-            head: branchName,
-            base: defaultBranch,
-            title: prTitle,
-            body: prBody,
-          });
-        }
-      }
-
+    // Resolve GitHub token
+    const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN ?? "";
+    if (!token) {
       return jsonResult({
-        issue: {
-          number: issue.number,
-          title: issue.title,
-          url: issue.html_url,
-          kind,
-        },
-        workflow: {
-          id: workflow.id,
-          status: workflow.status,
-          tasks: resultsMap.size,
-        },
-        branch: branchName,
-        pr: prUrl ? { url: prUrl, draft: true } : null,
-        message: succeeded
-          ? `Workflow completed successfully. Branch ${branchName} pushed.${
-              prUrl
-                ? ` Draft PR created: ${prUrl}`
-                : createPr
-                  ? " PR creation returned no URL — check GitHub API permissions."
-                  : " PR creation skipped (createPr=false)."
-            }`
-          : "Workflow encountered errors. Review the task outputs above.",
+        error:
+          "GITHUB_TOKEN is not set. Export it in your environment or set it in .builderForceAgents config env.vars.",
       }) as AgentToolResult<string>;
+    }
+
+    // Parse issue reference
+    const ref = parseIssueRef(issueRef);
+    if (!ref) {
+      return jsonResult({
+        error: `Cannot parse issue reference: "${issueRef}". Expected "owner/repo#42" or a full GitHub URL.`,
+      }) as AgentToolResult<string>;
+    }
+
+    // Fetch issue from GitHub
+    let issue: GitHubIssue;
+    try {
+      issue = await fetchIssue(ref, token);
+    } catch (err) {
+      return jsonResult({
+        error: `Failed to fetch issue: ${String(err)}`,
+      }) as AgentToolResult<string>;
+    }
+
+    if (issue.state === "closed") {
+      return jsonResult({
+        warning: `Issue #${ref.number} is already closed. Proceeding anyway.`,
+        issue: { number: issue.number, title: issue.title, state: issue.state },
+      }) as AgentToolResult<string>;
+    }
+
+    // Classify + build workflow steps
+    const kind = classifyIssue(issue);
+    const issueDescription =
+      `${issue.title}\n\n${issue.body ?? ""}`.trim() + `\n\nFixes: ${issue.html_url}`;
+
+    const steps =
+      kind === "feature"
+        ? createFeatureWorkflow(issueDescription)
+        : createBugFixWorkflow(issueDescription);
+
+    // Create and register the branch name before workflow starts
+    const branchSlug = slugify(issue.title, { maxLength: 40 });
+    const branchName = `${branchPrefix}${ref.number}-${branchSlug}`;
+
+    // Never switch the branch of a dirty checkout: git would carry the
+    // person's uncommitted edits onto the new branch and `commitAll` would
+    // sweep them into the issue's commit and push them. The workflow agents
+    // edit their configured agent workspace (resolveAgentWorkspaceDir), not a
+    // per-call root, so they cannot be redirected into a worktree — refuse
+    // before any git mutation or workflow run instead.
+    try {
+      const pending = parsePorcelainPaths(await git(projectRoot, ["status", "--porcelain"]));
+      if (pending.length > 0) {
+        return jsonResult({
+          error: dirtyCheckoutRefusal(projectRoot, pending),
+        }) as AgentToolResult<string>;
+      }
+    } catch (err) {
+      return jsonResult({
+        error: `Failed to read git status in ${projectRoot}: ${String(err)}. Ensure projectRoot is a git checkout.`,
+      }) as AgentToolResult<string>;
+    }
+
+    // Create the working branch BEFORE the agents edit files so their changes
+    // land on it. The tree is clean (checked above), so nothing is carried over.
+    try {
+      await createAndCheckoutBranch(projectRoot, branchName);
+    } catch (err) {
+      return jsonResult({
+        error: `Failed to create branch "${branchName}" in ${projectRoot}: ${String(err)}. Ensure projectRoot is a git checkout with a clean working tree.`,
+      }) as AgentToolResult<string>;
+    }
+
+    // Run the workflow
+    const workflow = globalOrchestrator.createWorkflow(steps);
+    let resultsMap: Map<string, string>;
+    let succeeded = false;
+    try {
+      resultsMap = await globalOrchestrator.executeWorkflow(workflow.id, context);
+      succeeded = workflow.status === "completed";
+    } catch (err) {
+      return jsonResult({
+        error: `Workflow execution failed: ${String(err)}`,
+        workflowId: workflow.id,
+        issue: { number: issue.number, title: issue.title },
+      }) as AgentToolResult<string>;
+    }
+
+    // Commit the agents' edits, push the branch, then (optionally) open a PR.
+    // Without an explicit commit + push the branch has no commits and PR
+    // creation would reference an empty / non-existent head.
+    let prUrl: string | null = null;
+    let committed = false;
+    if (succeeded) {
+      const commitMessage =
+        `${kind === "bugfix" ? "fix" : "feat"}: #${ref.number} ${issue.title}\n\n` +
+        `Closes ${issue.html_url}`;
+      try {
+        committed = await commitAll(projectRoot, commitMessage);
+      } catch (err) {
+        return jsonResult({
+          error: `Failed to commit changes on branch "${branchName}": ${String(err)}`,
+          branch: branchName,
+          workflow: { id: workflow.id, status: workflow.status },
+        }) as AgentToolResult<string>;
+      }
+
+      if (!committed) {
+        // Workflow succeeded but produced no file changes — never open an
+        // empty PR; report it honestly instead.
+        return jsonResult({
+          issue: { number: issue.number, title: issue.title, url: issue.html_url, kind },
+          workflow: { id: workflow.id, status: workflow.status, tasks: resultsMap.size },
+          branch: branchName,
+          pr: null,
+          message: "Workflow completed but produced no file changes — no commit or PR was created.",
+        }) as AgentToolResult<string>;
+      }
+
+      try {
+        await pushBranch(projectRoot, ref.owner, ref.repo, branchName, token);
+      } catch (err) {
+        return jsonResult({
+          error: `Failed to push branch "${branchName}": ${String(err)}`,
+          branch: branchName,
+          workflow: { id: workflow.id, status: workflow.status },
+        }) as AgentToolResult<string>;
+      }
+
+      if (createPr) {
+        const defaultBranch = await getDefaultBranch(ref.owner, ref.repo, token);
+        const prTitle = `${kind === "bugfix" ? "fix" : "feat"}: resolve #${ref.number} — ${issue.title}`;
+        const prBody =
+          `## Summary\n\nThis PR was generated by BuilderForceAgents in response to issue #${ref.number}.\n\n` +
+          `**Issue:** ${issue.html_url}\n\n` +
+          `### Changes\n\n_Implemented by multi-agent ${kind} workflow._\n\n` +
+          `Closes #${ref.number}`;
+
+        prUrl = await createGitHubPR({
+          owner: ref.owner,
+          repo: ref.repo,
+          token,
+          head: branchName,
+          base: defaultBranch,
+          title: prTitle,
+          body: prBody,
+        });
+      }
+    }
+
+    return jsonResult({
+      issue: {
+        number: issue.number,
+        title: issue.title,
+        url: issue.html_url,
+        kind,
+      },
+      workflow: {
+        id: workflow.id,
+        status: workflow.status,
+        tasks: resultsMap.size,
+      },
+      branch: branchName,
+      pr: prUrl ? { url: prUrl, draft: true } : null,
+      message: succeeded
+        ? `Workflow completed successfully. Branch ${branchName} pushed.${
+            prUrl
+              ? ` Draft PR created: ${prUrl}`
+              : createPr
+                ? " PR creation returned no URL — check GitHub API permissions."
+                : " PR creation skipped (createPr=false)."
+          }`
+        : "Workflow encountered errors. Review the task outputs above.",
+    }) as AgentToolResult<string>;
   }
 }
 
@@ -449,6 +449,7 @@ export function createGithubIssueWorkflowTool(
       "(feature or bugfix based on labels), and optionally open a draft PR when done. " +
       "Requires GITHUB_TOKEN in the environment.",
     parameters: GithubIssueWorkflowSchema,
-    execute: async (_toolCallId, params) => runGithubIssueWorkflow(context, params as GithubIssueWorkflowParams),
+    execute: async (_toolCallId, params) =>
+      runGithubIssueWorkflow(context, params as GithubIssueWorkflowParams),
   };
 }

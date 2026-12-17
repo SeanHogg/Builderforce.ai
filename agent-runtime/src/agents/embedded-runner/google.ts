@@ -1,14 +1,15 @@
 import { EventEmitter } from "node:events";
-import type { AgentMessage, AgentTool } from "../../builderforce/model/agent-types.js";
-import type { SessionManager } from "../../builderforce/agent-loop/index.js";
 import type { TSchema } from "@sinclair/typebox";
+import type { SessionManager } from "../../builderforce/agent-loop/index.js";
+import type { AgentMessage, AgentTool } from "../../builderforce/model/agent-types.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { registerUnhandledRejectionHandler } from "../../infra/unhandled-rejections.js";
+import { logCaughtError } from "../../logger.js";
 import {
   hasInterSessionUserProvenance,
   normalizeInputProvenance,
 } from "../../sessions/input-provenance.js";
-import { resolveImageSanitizationLimits } from "../image-sanitization.js";
+import { cleanToolSchemaForGemini } from "../coding-tools.schema.js";
 import {
   downgradeOpenAIReasoningBlocks,
   isCompactionFailureError,
@@ -16,7 +17,7 @@ import {
   sanitizeGoogleTurnOrdering,
   sanitizeSessionMessagesImages,
 } from "../embedded-helpers.js";
-import { cleanToolSchemaForGemini } from "../coding-tools.schema.js";
+import { resolveImageSanitizationLimits } from "../image-sanitization.js";
 import {
   sanitizeToolCallInputs,
   stripToolResultDetails,
@@ -351,8 +352,8 @@ function readLastModelSnapshot(sessionManager: SessionManager): ModelSnapshotEnt
 function appendModelSnapshot(sessionManager: SessionManager, data: ModelSnapshotEntry): void {
   try {
     sessionManager.appendCustomEntry(MODEL_SNAPSHOT_CUSTOM_TYPE, data);
-  } catch {
-    // ignore persistence failures
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "persist model snapshot");
   }
 }
 
@@ -384,8 +385,8 @@ function markGoogleTurnOrderingMarker(sessionManager: SessionManager): void {
     sessionManager.appendCustomEntry(GOOGLE_TURN_ORDERING_CUSTOM_TYPE, {
       timestamp: Date.now(),
     });
-  } catch {
-    // ignore marker persistence failures
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "persist google turn-ordering marker");
   }
 }
 

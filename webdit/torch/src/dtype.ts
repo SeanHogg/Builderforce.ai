@@ -19,17 +19,3 @@ export function newTypedArray(dtype: DType, length: number): AnyTypedArray {
       return new BigInt64Array(length);
   }
 }
-
-export function dtypeBytes(dtype: DType): number {
-  switch (dtype) {
-    case "float32":
-    case "int32":
-      return 4;
-    case "int64":
-      return 8;
-  }
-}
-
-export function isFloatDType(dtype: DType): boolean {
-  return dtype === "float32";
-}

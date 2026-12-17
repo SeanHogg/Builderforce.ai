@@ -99,7 +99,11 @@ export interface CodingDispatchHttp {
   pushWorkspaceChanges(
     filesPath: string,
     body: { taskId: number | null; agent: string } & WorkspaceChangeSet,
-  ): Promise<{ written: number; deleted: number; rejected: Array<{ path: string; reason: string }> } | null>;
+  ): Promise<{
+    written: number;
+    deleted: number;
+    rejected: Array<{ path: string; reason: string }>;
+  } | null>;
   /** POST the terminal result so the swimlane advances. */
   reportResult(
     dispatchId: string,
@@ -366,6 +370,7 @@ async function runWorkspaceDispatch(
   const { http, agent } = deps;
   const dir = deps.joinPath(deps.workspaceDir, `dispatch-${dispatchId}`);
 
+  // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   const tree = await http.fetchWorkspaceFiles(workspace.filesPath).catch(() => null);
   if (!tree) {
     await http.reportResult(dispatchId, {
@@ -414,7 +419,10 @@ async function runWorkspaceDispatch(
   try {
     gone = tree.truncated
       ? new Set()
-      : await fs.missing(dir, [...before.keys()].filter((p) => !seenAfter.has(p)));
+      : await fs.missing(
+          dir,
+          [...before.keys()].filter((p) => !seenAfter.has(p)),
+        );
   } catch (err) {
     await http.reportResult(dispatchId, {
       status: "failed",
@@ -438,6 +446,7 @@ async function runWorkspaceDispatch(
       writes: changes.writes,
       deletes: changes.deletes,
     })
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     .catch(() => null);
   if (!pushed) {
     await http.reportResult(dispatchId, {
@@ -482,7 +491,9 @@ export function diffWorkspace(
     seen.add(file.path);
     if (before.get(file.path) !== file.content) writes.push(file);
   }
-  const deletes = truncated ? [] : [...before.keys()].filter((p) => !seen.has(p) && (!gone || gone.has(p)));
+  const deletes = truncated
+    ? []
+    : [...before.keys()].filter((p) => !seen.has(p) && (!gone || gone.has(p)));
   return { writes, deletes };
 }
 

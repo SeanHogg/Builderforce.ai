@@ -579,7 +579,7 @@ export async function modelsStatusCommand(
           }
         }
       } catch {
-        // ignore usage failures
+        // error-logging: usage lookup is optional display info
       }
     }
 

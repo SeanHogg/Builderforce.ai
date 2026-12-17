@@ -1,6 +1,7 @@
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { logCaughtError, logRejection } from "../logger.js";
 import { isPidAlive } from "../shared/pid-alive.js";
 import { resolveProcessScopedMap } from "../shared/process-scoped-map.js";
 
@@ -131,7 +132,7 @@ async function releaseHeldLock(
   }
 
   if (held.releasePromise) {
-    await held.releasePromise.catch(() => undefined);
+    await held.releasePromise.catch(logRejection("agents", "await lock release"));
     return true;
   }
 
@@ -139,13 +140,13 @@ async function releaseHeldLock(
   held.releasePromise = (async () => {
     try {
       await held.handle.close();
-    } catch {
-      // Ignore errors during cleanup - best effort.
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "close lock handle");
     }
     try {
       await fs.rm(held.lockPath, { force: true });
-    } catch {
-      // Ignore errors during cleanup - best effort.
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "remove lock file");
     }
   })();
 
@@ -165,15 +166,16 @@ function releaseAllLocksSync(): void {
   for (const [sessionFile, held] of HELD_LOCKS) {
     try {
       if (typeof held.handle.close === "function") {
+        // error-logging: process-exit cleanup; best-effort
         void held.handle.close().catch(() => {});
       }
     } catch {
-      // Ignore errors during cleanup - best effort
+      // error-logging: Ignore errors during cleanup - best effort
     }
     try {
       fsSync.rmSync(held.lockPath, { force: true });
     } catch {
-      // Ignore errors during cleanup - best effort
+      // error-logging: Ignore errors during cleanup - best effort
     }
     HELD_LOCKS.delete(sessionFile);
   }
@@ -209,7 +211,7 @@ function ensureWatchdogStarted(intervalMs: number): void {
   watchdogState.intervalMs = intervalMs;
   watchdogState.timer = setInterval(() => {
     void runLockWatchdogCheck().catch(() => {
-      // Ignore watchdog errors - best effort cleanup only.
+      // error-logging: watchdog is best-effort cleanup; the next tick retries
     });
   }, intervalMs);
   watchdogState.timer.unref?.();
@@ -228,7 +230,7 @@ function handleTerminationSignal(signal: CleanupSignal): void {
     try {
       process.kill(process.pid, signal);
     } catch {
-      // Ignore errors during shutdown
+      // error-logging: Ignore errors during shutdown
     }
   }
 }
@@ -255,7 +257,7 @@ function registerCleanupHandlers(): void {
       cleanupState.cleanupHandlers.set(signal, handler);
       process.on(signal, handler);
     } catch {
-      // Ignore unsupported signals on this platform.
+      // error-logging: Ignore unsupported signals on this platform.
     }
   }
 }
@@ -403,7 +405,7 @@ export async function acquireSessionWriteLock(params: {
   try {
     normalizedDir = await fs.realpath(sessionDir);
   } catch {
-    // Fall back to the resolved path if realpath fails (permissions, transient FS).
+    // error-logging: Fall back to the resolved path if realpath fails (permissions, transient FS).
   }
   const normalizedSessionFile = path.join(normalizedDir, path.basename(sessionFile));
   const lockPath = `${normalizedSessionFile}.lock`;

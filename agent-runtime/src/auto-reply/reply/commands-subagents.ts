@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import { AGENT_LANE_SUBAGENT } from "../../agents/lanes.js";
 import { abortEmbeddedRun } from "../../agents/embedded-runner.js";
+import { AGENT_LANE_SUBAGENT } from "../../agents/lanes.js";
 import type { SubagentRunRecord } from "../../agents/subagent-registry.js";
 import {
   clearSubagentRunSteerRestart,
@@ -26,6 +26,7 @@ import {
 import { callGateway } from "../../gateway/call.js";
 import { logVerbose } from "../../globals.js";
 import { formatTimeAgo } from "../../infra/format-time/format-relative.ts";
+import { logCaughtError } from "../../logger.js";
 import { parseAgentSessionKey } from "../../routing/session-key.js";
 import { extractTextFromChatContent } from "../../shared/chat-content.js";
 import {
@@ -540,8 +541,8 @@ export const handleSubagentsCommand: CommandHandler = async (params, allowTextCo
           },
           timeoutMs: STEER_ABORT_SETTLE_TIMEOUT_MS + 2_000,
         });
-      } catch {
-        // Continue even if wait fails; steer should still be attempted.
+      } catch (err) {
+        logCaughtError("auto-reply", err, "debug", "wait for subagent abort settle");
       }
     }
 

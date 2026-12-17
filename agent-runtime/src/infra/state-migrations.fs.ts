@@ -55,7 +55,7 @@ export function readSessionStoreJson5(storePath: string): {
       return { store: parsed as Record<string, SessionEntryLike>, ok: true };
     }
   } catch {
-    // ignore
+    // error-logging: unreadable/invalid store returns ok:false to caller
   }
   return { store: {}, ok: false };
 }

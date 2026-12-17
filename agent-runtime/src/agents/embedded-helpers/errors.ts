@@ -1,7 +1,7 @@
+import { stableStringify } from "@builderforce/agent-tools";
 import type { AssistantMessage } from "../../builderforce/model/types.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { formatSandboxToolPolicyBlockedMessage } from "../sandbox.js";
-import { stableStringify } from "@builderforce/agent-tools";
 import type { FailoverReason } from "./types.js";
 
 export function formatBillingErrorMessage(provider?: string, model?: string): string {
@@ -307,7 +307,7 @@ function parseApiErrorPayload(raw: string): ErrorPayload | null {
         return parsed;
       }
     } catch {
-      // ignore parse errors
+      // error-logging: ignore parse errors
     }
   }
   return null;

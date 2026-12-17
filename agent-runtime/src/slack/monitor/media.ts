@@ -1,5 +1,6 @@
 import type { WebClient as SlackWebClient } from "@slack/web-api";
 import { normalizeHostname } from "../../infra/net/hostname.js";
+import { logCaughtError } from "../../logger.js";
 import type { FetchLike } from "../../media/fetch.js";
 import { fetchRemoteMedia } from "../../media/fetch.js";
 import { saveMediaBuffer } from "../../media/store.js";
@@ -291,8 +292,8 @@ export async function resolveSlackAttachmentContent(params: {
             placeholder: `[Forwarded image: ${label}]`,
           });
         }
-      } catch {
-        // Skip images that fail to download
+      } catch (err) {
+        logCaughtError("slack", err, "debug", "download forwarded image");
       }
     }
 

@@ -128,7 +128,7 @@ export async function writeUrlToFile(filePath: string, url: string) {
   }
 
   if (thrown) {
-    await fs.unlink(filePath).catch(() => {});
+    await fs.unlink(filePath).catch(() => {}); // error-logging: best-effort cleanup/optional lookup
     throw thrown;
   }
 

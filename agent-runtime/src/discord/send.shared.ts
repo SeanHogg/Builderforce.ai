@@ -205,7 +205,7 @@ async function buildDiscordSendError(
     }
     missing = required.filter((permission) => !current.has(permission));
   } catch {
-    /* ignore permission probe errors */
+    // error-logging: permission probe is best-effort; missing stays empty
   }
 
   const missingLabel = missing.length

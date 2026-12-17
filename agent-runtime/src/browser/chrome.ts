@@ -59,7 +59,9 @@ function resolveBrowserExecutable(resolved: ResolvedBrowserConfig): BrowserExecu
   return resolveBrowserExecutableForPlatform(resolved, process.platform);
 }
 
-export function resolveBuilderForceAgentsUserDataDir(profileName = DEFAULT_BUILDERFORCE_AGENTS_BROWSER_PROFILE_NAME) {
+export function resolveBuilderForceAgentsUserDataDir(
+  profileName = DEFAULT_BUILDERFORCE_AGENTS_BROWSER_PROFILE_NAME,
+) {
   return path.join(CONFIG_DIR, "browser", profileName, "user-data");
 }
 
@@ -126,7 +128,7 @@ async function canOpenWebSocket(wsUrl: string, timeoutMs = 800): Promise<boolean
         try {
           ws.terminate();
         } catch {
-          // ignore
+          // error-logging: closing an already-closed socket
         }
         resolve(false);
       },
@@ -137,7 +139,7 @@ async function canOpenWebSocket(wsUrl: string, timeoutMs = 800): Promise<boolean
       try {
         ws.close();
       } catch {
-        // ignore
+        // error-logging: closing an already-closed socket
       }
       resolve(true);
     });
@@ -255,7 +257,7 @@ export async function launchBuilderForceAgentsChrome(
     try {
       bootstrap.kill("SIGTERM");
     } catch {
-      // ignore
+      // error-logging: process may already have exited
     }
     const exitDeadline = Date.now() + 5000;
     while (Date.now() < exitDeadline) {
@@ -298,7 +300,7 @@ export async function launchBuilderForceAgentsChrome(
     try {
       proc.kill("SIGKILL");
     } catch {
-      // ignore
+      // error-logging: process may already have exited
     }
     throw new Error(
       `Failed to start Chrome CDP on port ${profile.cdpPort} for profile "${profile.name}".`,
@@ -328,7 +330,7 @@ export async function stopBuilderForceAgentsChrome(running: RunningChrome, timeo
   try {
     proc.kill("SIGTERM");
   } catch {
-    // ignore
+    // error-logging: process may already have exited
   }
 
   const start = Date.now();
@@ -345,6 +347,6 @@ export async function stopBuilderForceAgentsChrome(running: RunningChrome, timeo
   try {
     proc.kill("SIGKILL");
   } catch {
-    // ignore
+    // error-logging: process may already have exited
   }
 }

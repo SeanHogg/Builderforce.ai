@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { logCaughtError } from "../logger.js";
 import {
   DEFAULT_BUILDERFORCE_AGENTS_BROWSER_COLOR,
   DEFAULT_BUILDERFORCE_AGENTS_BROWSER_PROFILE_NAME,
@@ -184,8 +185,8 @@ export function decorateBuilderForceAgentsProfile(
 
   try {
     fs.writeFileSync(decoratedMarkerPath(userDataDir), `${Date.now()}\n`, "utf-8");
-  } catch {
-    // ignore
+  } catch (err) {
+    logCaughtError("browser", err, "debug", "write decoration marker");
   }
 }
 

@@ -268,6 +268,7 @@ async function cleanupNewBitable(
         });
         cleanedFields++;
       } catch (err) {
+        // error-logging: cosmetic cleanup of the default primary field; non-critical
         logger.debug(`Failed to rename primary field: ${err}`);
       }
     }
@@ -289,6 +290,7 @@ async function cleanupNewBitable(
           });
           cleanedFields++;
         } catch (err) {
+          // error-logging: cosmetic cleanup of default fields; non-critical
           logger.debug(`Failed to delete default field ${field.field_name}: ${err}`);
         }
       }
@@ -323,6 +325,7 @@ async function cleanupNewBitable(
             });
             cleanedRows++;
           } catch (err) {
+            // error-logging: removing placeholder empty rows is cosmetic; non-critical
             logger.debug(`Failed to delete empty row ${recordId}: ${err}`);
           }
         }
@@ -372,6 +375,7 @@ async function createApp(
       }
     }
   } catch (err) {
+    // error-logging: whole cleanup pass is non-critical; table creation already succeeded
     log.debug(`Cleanup failed (non-critical): ${err}`);
   }
 

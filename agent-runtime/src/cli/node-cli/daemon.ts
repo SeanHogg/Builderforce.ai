@@ -146,7 +146,9 @@ export async function runNodeDaemonInstall(opts: NodeDaemonInstallOptions) {
     });
     if (!json) {
       defaultRuntime.log(`Node service already ${service.loadedText}.`);
-      defaultRuntime.log(`Reinstall with: ${formatCliCommand("builderforce node install --force")}`);
+      defaultRuntime.log(
+        `Reinstall with: ${formatCliCommand("builderforce node install --force")}`,
+      );
     }
     return;
   }
@@ -231,8 +233,8 @@ export async function runNodeDaemonStatus(opts: NodeDaemonStatusOptions = {}) {
   const json = Boolean(opts.json);
   const service = resolveNodeService();
   const [loaded, command, runtime] = await Promise.all([
-    service.isLoaded({ env: process.env }).catch(() => false),
-    service.readCommand(process.env).catch(() => null),
+    service.isLoaded({ env: process.env }).catch(() => false), // error-logging: probe failure means unavailable
+    service.readCommand(process.env).catch(() => null), // error-logging: failure treated as absent/unavailable
     service
       .readRuntime(process.env)
       .catch((err): GatewayServiceRuntime => ({ status: "unknown", detail: String(err) })),

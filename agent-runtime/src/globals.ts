@@ -23,7 +23,7 @@ export function logVerbose(message: string) {
   try {
     getLogger().debug({ message }, "verbose");
   } catch {
-    // ignore logger failures to avoid breaking verbose printing
+    // error-logging: logger failures must not break verbose printing
   }
   if (!globalVerbose) {
     return;

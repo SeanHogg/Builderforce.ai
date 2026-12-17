@@ -214,6 +214,7 @@ async function startPreviewDevServer(spec, box) {
     try {
       scripts = JSON.parse(pkg.content).scripts ?? {};
     } catch (e) {
+      // error-logging: invalid package.json is reported and the preview falls back to marker-only detection (scripts = {})
       console.warn(`[container] preview: package.json is not valid JSON (${e.message})`);
     }
   }
@@ -467,6 +468,7 @@ async function postWebScanStage(spec, stage, payload) {
     });
     if (!res.ok) console.error(`[container] web-scan stage ${stage} ingest → ${res.status}`);
   } catch (e) {
+    // error-logging: ingest is best-effort and never throws; the Worker times the audit out if a stage never lands
     console.error(`[container] web-scan stage ${stage} ingest failed`, e);
   }
 }
@@ -501,7 +503,11 @@ function describeTlsPeer(host, port) {
     }
 
     const fail = (message) => {
-      try { socket.destroy(); } catch { /* already gone */ }
+      try {
+        socket.destroy();
+      } catch {
+        // error-logging: socket may already be destroyed; failure is reported via finish() below
+      }
       finish({ host, port, protocol: null, cipherName: null, cipherStandardName: null, authorized: false, authorizationError: null, certificate: null, handshakeError: message });
     };
     socket.once('error', (e) => fail(e.message));
@@ -549,7 +555,11 @@ function describeTlsPeer(host, port) {
       } catch (e) {
         observation = { host, port, protocol: null, cipherName: null, cipherStandardName: null, authorized: false, authorizationError: null, certificate: null, handshakeError: `the peer certificate could not be read: ${e.message}` };
       }
-      try { socket.end(); } catch { /* best effort */ }
+      try {
+        socket.end();
+      } catch {
+        // error-logging: socket may already be closed; the observation is already captured
+      }
       finish(observation);
     });
   });

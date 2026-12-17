@@ -38,7 +38,7 @@ export async function readSystemdUserLingerStatus(
       return { user, linger: value };
     }
   } catch {
-    // ignore; loginctl may be unavailable
+    // error-logging: loginctl may be unavailable
   }
   return null;
 }

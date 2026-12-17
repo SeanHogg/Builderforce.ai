@@ -1,10 +1,10 @@
-import { clearActiveProgressLine } from "../terminal/progress-line.js";
-import { restoreTerminalState } from "../terminal/restore.js";
 import { loadConfig } from "../config/config.js";
 import { callGateway } from "../gateway/call.js";
 import { onAgentEvent } from "../infra/agent-events.js";
-import { logWarn } from "../logger.js";
+import { logCaughtError, logWarn } from "../logger.js";
 import { defaultRuntime } from "../runtime.js";
+import { clearActiveProgressLine } from "../terminal/progress-line.js";
+import { restoreTerminalState } from "../terminal/restore.js";
 import { type DeliveryContext, normalizeDeliveryContext } from "../utils/delivery-context.js";
 import { resetAnnounceQueuesForTests } from "./subagent-announce-queue.js";
 import { runSubagentAnnounceFlow, type SubagentRunOutcome } from "./subagent-announce.js";
@@ -274,8 +274,8 @@ async function sweepSubagentRuns() {
         params: { key: entry.childSessionKey, deleteTranscript: true },
         timeoutMs: 10_000,
       });
-    } catch {
-      // ignore
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "delete subagent session");
     }
   }
   if (mutated) {
@@ -362,9 +362,12 @@ function finalizeSubagentCleanup(runId: string, cleanup: "delete" | "keep", didA
     if (entry.expectsCompletionMessage !== true) {
       return;
     }
-    setTimeout(() => {
-      resumeSubagentRun(runId);
-    }, resolveAnnounceRetryDelayMs(entry.announceRetryCount ?? 0)).unref?.();
+    setTimeout(
+      () => {
+        resumeSubagentRun(runId);
+      },
+      resolveAnnounceRetryDelayMs(entry.announceRetryCount ?? 0),
+    ).unref?.();
     return;
   }
   if (cleanup === "delete") {
@@ -833,7 +836,9 @@ export async function countActiveDescendantRuns(rootSessionKey: string): Promise
   return count;
 }
 
-export async function listDescendantRunsForRequester(rootSessionKey: string): Promise<SubagentRunRecord[]> {
+export async function listDescendantRunsForRequester(
+  rootSessionKey: string,
+): Promise<SubagentRunRecord[]> {
   const root = rootSessionKey.trim();
   if (!root) {
     return [];

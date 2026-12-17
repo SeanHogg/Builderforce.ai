@@ -1,5 +1,6 @@
 import { loadConfig, resolveGatewayPort } from "../../config/config.js";
 import { callGateway } from "../../gateway/call.js";
+import { logCaughtError } from "../../logger.js";
 import { GATEWAY_CLIENT_MODES, GATEWAY_CLIENT_NAMES } from "../../utils/message-channel.js";
 import { readStringParam } from "./common.js";
 
@@ -67,8 +68,8 @@ function validateGatewayUrlOverrideForAgentTools(urlOverride: string): string {
     try {
       const remote = canonicalizeToolGatewayWsUrl(remoteUrl);
       allowed.add(remote.key);
-    } catch {
-      // ignore: misconfigured remote url; tools should fall back to default resolution.
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "canonicalize remote gateway url");
     }
   }
 

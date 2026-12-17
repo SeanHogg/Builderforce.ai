@@ -31,7 +31,7 @@ export function readTalkApiKeyFromProfile(deps: TalkApiKeyDeps = {}): string | n
         return value;
       }
     } catch {
-      // Ignore profile read errors.
+      // error-logging: shell profile read failure; try the next candidate
     }
   }
   return null;

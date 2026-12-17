@@ -7,6 +7,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import { loadConfig } from "../config/config.js";
 import { isLoopbackAddress, isLoopbackHost } from "../gateway/net.js";
 import { rawDataToString } from "../infra/ws.js";
+import { logCaughtError } from "../logger.js";
 
 type CdpCommand = {
   id: number;
@@ -139,7 +140,7 @@ function rejectUpgrade(socket: Duplex, status: number, bodyText: string) {
   try {
     socket.destroy();
   } catch {
-    // ignore
+    // error-logging: destroying an already-closed socket
   }
 }
 
@@ -148,7 +149,8 @@ const relayAuthByPort = new Map<number, string>();
 
 function resolveGatewayAuthToken(): string | null {
   const envToken =
-    process.env.BUILDERFORCE_AGENTS_GATEWAY_TOKEN?.trim() || process.env.BUILDERFORCE_AGENTS_GATEWAY_TOKEN?.trim();
+    process.env.BUILDERFORCE_AGENTS_GATEWAY_TOKEN?.trim() ||
+    process.env.BUILDERFORCE_AGENTS_GATEWAY_TOKEN?.trim();
   if (envToken) {
     return envToken;
   }
@@ -159,7 +161,7 @@ function resolveGatewayAuthToken(): string | null {
       return configToken;
     }
   } catch {
-    // ignore config read failures; caller can fallback to per-process random token
+    // error-logging: config read failure falls back to per-process random token
   }
   return null;
 }
@@ -472,8 +474,8 @@ export async function ensureChromeExtensionRelayServer(opts: {
             method: "forwardCDPCommand",
             params: { method: "Target.activateTarget", params: { targetId } },
           });
-        } catch {
-          // ignore
+        } catch (err) {
+          logCaughtError("browser", err, "debug", "activate target via extension");
         }
       })();
       res.writeHead(200);
@@ -496,8 +498,8 @@ export async function ensureChromeExtensionRelayServer(opts: {
             method: "forwardCDPCommand",
             params: { method: "Target.closeTarget", params: { targetId } },
           });
-        } catch {
-          // ignore
+        } catch (err) {
+          logCaughtError("browser", err, "debug", "close target via extension");
         }
       })();
       res.writeHead(200);
@@ -682,7 +684,7 @@ export async function ensureChromeExtensionRelayServer(opts: {
         try {
           client.close(1011, "extension disconnected");
         } catch {
-          // ignore
+          // error-logging: closing an already-closed socket
         }
       }
       cdpClients.clear();
@@ -806,13 +808,13 @@ export async function ensureChromeExtensionRelayServer(opts: {
       try {
         extensionWs?.close(1001, "server stopping");
       } catch {
-        // ignore
+        // error-logging: closing an already-closed socket
       }
       for (const ws of cdpClients) {
         try {
           ws.close(1001, "server stopping");
         } catch {
-          // ignore
+          // error-logging: closing an already-closed socket
         }
       }
       await new Promise<void>((resolve) => {

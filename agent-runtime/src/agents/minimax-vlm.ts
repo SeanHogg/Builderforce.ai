@@ -1,3 +1,4 @@
+import { logCaughtError } from "../logger.js";
 import { isRecord } from "../utils.js";
 import { normalizeSecretInput } from "../utils/normalize-secret-input.js";
 
@@ -21,7 +22,9 @@ function coerceApiHost(params: {
   try {
     const url = new URL(raw);
     return url.origin;
-  } catch {}
+  } catch (err) {
+    logCaughtError("agents", err, "debug", "minimax-vlm: parse base URL");
+  }
 
   try {
     const url = new URL(`https://${raw}`);
@@ -89,6 +92,7 @@ export async function minimaxUnderstandImage(params: {
     );
   }
 
+  // error-logging: null triggers explicit not-JSON error below
   const json = (await res.json().catch(() => null)) as unknown;
   if (!isRecord(json)) {
     const trace = traceId ? ` Trace-Id: ${traceId}` : "";

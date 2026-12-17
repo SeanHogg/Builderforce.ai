@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import JSON5 from "json5";
 import { expandHomePrefix } from "../infra/home-dir.js";
+import { logCaughtError } from "../logger.js";
 import { CONFIG_DIR } from "../utils.js";
 import type { CronStoreFile } from "./types.js";
 
@@ -55,7 +56,7 @@ export async function saveCronStore(storePath: string, store: CronStoreFile) {
   await fs.promises.rename(tmp, storePath);
   try {
     await fs.promises.copyFile(storePath, `${storePath}.bak`);
-  } catch {
-    // best-effort
+  } catch (err) {
+    logCaughtError("cron", err, "debug", "write cron store backup");
   }
 }

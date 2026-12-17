@@ -142,7 +142,7 @@ function createLogWriters() {
         clearActiveProgressLine();
         process.stderr.write(`${message}\n`);
       } catch {
-        // ignore secondary failures while reporting the broken pipe
+        // error-logging: stderr write failed while already reporting a broken pipe
       }
     },
   });

@@ -118,7 +118,7 @@ export async function resolveDiscordTarget(
       return buildMessagingTarget("user", userId, trimmed);
     }
   } catch {
-    // Directory lookup failed - fall through to parse as-is
+    // error-logging: directory lookup failure falls through to parse as-is
     // This preserves existing behavior for channel names
   }
 

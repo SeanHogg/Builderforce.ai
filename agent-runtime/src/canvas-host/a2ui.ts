@@ -52,7 +52,7 @@ async function resolveA2uiRoot(): Promise<string | null> {
       await fs.stat(bundlePath);
       return dir;
     } catch {
-      // try next
+      // error-logging: candidate dir missing; try next
     }
   }
   return null;
@@ -103,7 +103,7 @@ export function injectCanvasLiveReload(html: string): string {
           return true;
         }
       }
-    } catch {}
+    } catch { /* error-logging: runs in page context; bridge/websocket may be unavailable */ }
     return false;
   }
   function sendUserAction(userAction) {
@@ -125,7 +125,7 @@ export function injectCanvasLiveReload(html: string): string {
     ws.onmessage = (ev) => {
       if (String(ev.data || "") === "reload") location.reload();
     };
-  } catch {}
+  } catch { /* error-logging: runs in page context; bridge/websocket may be unavailable */ }
 })();
 </script>
 `.trim();
@@ -202,6 +202,7 @@ export async function handleA2uiHttpRequest(
     res.end(await result.handle.readFile());
     return true;
   } finally {
+    // error-logging: closing a handle that may already be closed
     await result.handle.close().catch(() => {});
   }
 }

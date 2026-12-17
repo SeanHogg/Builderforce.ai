@@ -119,14 +119,6 @@ export function parseOnboardingProgress(raw: string | null | undefined): Onboard
   }
 }
 
-type TokenPayload = {
-  sub: string;
-  jti?: string;
-  sid?: string;
-  tid?: number;
-  exp: number;
-};
-
 const SUPERADMIN_EMAIL = 'seanhogg@gmail.com';
 
 function canUseSuperAdmin(user: Pick<typeof users.$inferSelect, 'email' | 'isSuperadmin'>): boolean {

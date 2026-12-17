@@ -8,7 +8,7 @@ import { CanvasVisitorsSurface } from '../CanvasVisitorsSurface';
 import { CanvasOperateSurface } from '../CanvasOperateSurface';
 import { CanvasLaunchSurface, type CanvasPlaceDoors } from '../CanvasLaunchSurface';
 import { BoardAgentWorld } from './BoardAgentWorld';
-import { CanvasRoomStage } from './CanvasRoomStage';
+import { WorldRoomDesignTab } from '../room/WorldRoomDesignTab';
 import { CanvasIdeasSurface } from '../CanvasIdeasSurface';
 import { CanvasPageSurface } from '../CanvasPageSurface';
 import { CanvasPlaySurface } from '../CanvasPlaySurface';
@@ -216,7 +216,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   return <BoardAgentWorld
       reading={worldReading}
       objectView={objectView ?? panelView}
-      roomDesigner={<CanvasRoomStage />}
+      roomDesigner={<WorldRoomDesignTab />}
       prompt={surface === 'knowledge' && !promptInBrainPanel ? composer : undefined}
       sessionId={sessionId}
       projectId={projectId}

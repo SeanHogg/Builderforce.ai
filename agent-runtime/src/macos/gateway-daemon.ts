@@ -194,7 +194,9 @@ async function main() {
                 `gateway: full process restart failed (${respawn.detail ?? "unknown error"}); falling back to in-process restart`,
               );
             } else {
-              defaultRuntime.log("gateway: restart mode in-process restart (BUILDERFORCE_AGENTS_NO_RESPAWN)");
+              defaultRuntime.log(
+                "gateway: restart mode in-process restart (BUILDERFORCE_AGENTS_NO_RESPAWN)",
+              );
             }
             shuttingDown = false;
             restartResolver?.();
@@ -271,6 +273,7 @@ async function main() {
 }
 
 void main().catch((err) => {
+  // error-logging: fatal daemon exit handler
   console.error(
     "[builderforce] Gateway daemon failed:",
     err instanceof Error ? (err.stack ?? err.message) : err,

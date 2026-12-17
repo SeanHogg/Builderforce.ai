@@ -306,7 +306,7 @@ async function discoverWideAreaViaTailnetDns(
         break;
       }
     } catch {
-      // ignore
+      // error-logging: tailscale CLI absent or failing; try next candidate
     }
   }
   if (ips.length === 0) {
@@ -354,7 +354,7 @@ async function discoverWideAreaViaTailnetDns(
         ptrs = lines;
         return;
       } catch {
-        // ignore
+        // error-logging: dig probe against this nameserver failed; try next
       }
     }
   };
@@ -383,6 +383,7 @@ async function discoverWideAreaViaTailnetDns(
 
     const srv = await run(["dig", "+short", "+time=1", "+tries=1", nameserverArg, ptrName, "SRV"], {
       timeoutMs: Math.max(1, Math.min(350, budget)),
+      // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     }).catch(() => null);
     const srvParsed = srv ? parseDigSrv(srv.stdout) : null;
     if (!srvParsed) {
@@ -403,6 +404,7 @@ async function discoverWideAreaViaTailnetDns(
 
     const txt = await run(["dig", "+short", "+time=1", "+tries=1", nameserverArg, ptrName, "TXT"], {
       timeoutMs: Math.max(1, Math.min(350, txtBudget)),
+      // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     }).catch(() => null);
     const txtTokens = txt ? parseDigTxt(txt.stdout) : [];
     const txtMap = txtTokens.length > 0 ? parseTxtTokens(txtTokens) : {};

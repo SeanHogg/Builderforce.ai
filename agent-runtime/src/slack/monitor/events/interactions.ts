@@ -1,6 +1,7 @@
 import type { SlackActionMiddlewareArgs } from "@slack/bolt";
 import type { Block, KnownBlock } from "@slack/web-api";
 import { enqueueSystemEvent } from "../../../infra/system-events.js";
+import { logCaughtError } from "../../../logger.js";
 import { parseSlackModalPrivateMetadata } from "../../modal-metadata.js";
 import type { SlackMonitorContext } from "../context.js";
 
@@ -527,8 +528,8 @@ export function registerSlackInteractionEvents(params: { ctx: SlackMonitorContex
             text: `Button "${actionId}" clicked!`,
             response_type: "ephemeral",
           });
-        } catch {
-          // Action was acknowledged and system event enqueued even when response updates fail.
+        } catch (err) {
+          logCaughtError("slack", err, "debug", "update button response");
         }
       }
     },

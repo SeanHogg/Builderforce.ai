@@ -98,6 +98,7 @@ function collectBrowserProxyPaths(payload: unknown): string[] {
 }
 
 async function readBrowserProxyFile(filePath: string): Promise<BrowserProxyFile | null> {
+  // error-logging: missing file means no proxy file
   const stat = await fsPromises.stat(filePath).catch(() => null);
   if (!stat || !stat.isFile()) {
     return null;

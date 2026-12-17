@@ -23,7 +23,7 @@ function applyTelegramNetworkWorkarounds(network?: TelegramNetworkConfig): void 
       const label = decision.source ? ` (${decision.source})` : "";
       log.info(`telegram: autoSelectFamily=${decision.value}${label}`);
     } catch {
-      // ignore if unsupported by the runtime
+      // error-logging: setDefaultAutoSelectFamily unsupported by runtime (feature detection)
     }
   }
 }

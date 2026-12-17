@@ -29,7 +29,7 @@ export async function writeJsonAtomic(
   try {
     await fs.chmod(tmp, mode);
   } catch {
-    // best-effort; ignore on platforms without chmod
+    // error-logging: best-effort; ignore on platforms without chmod
   }
   try {
     await fs.rename(tmp, filePath);
@@ -38,19 +38,19 @@ export async function writeJsonAtomic(
     // or is momentarily observed by another process. Fall back to copy+unlink.
     if (!shouldUseCopyFallback(err)) {
       await fs.unlink(tmp).catch(() => {
-        // best-effort cleanup
+        // error-logging: best-effort cleanup; temp file may already be gone
       });
       throw err;
     }
     await fs.copyFile(tmp, filePath);
     await fs.unlink(tmp).catch(() => {
-      // best-effort cleanup
+      // error-logging: best-effort cleanup; temp file may already be gone
     });
   }
   try {
     await fs.chmod(filePath, mode);
   } catch {
-    // best-effort; ignore on platforms without chmod
+    // error-logging: best-effort; ignore on platforms without chmod
   }
 }
 

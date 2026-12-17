@@ -6,6 +6,7 @@ import { request as httpsRequest } from "node:https";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { resolvePinnedHostname } from "../infra/net/ssrf.js";
+import { logRejection } from "../logger.js";
 import { resolveConfigDir } from "../utils.js";
 import { detectMime, extensionForMime } from "./mime.js";
 
@@ -93,12 +94,13 @@ export async function cleanOldMedia(ttlMs = DEFAULT_TTL_MS) {
     await Promise.all(
       dirEntries.map(async (entry) => {
         const full = path.join(dir, entry);
+        // error-logging: null means file vanished; skipped
         const stat = await fs.stat(full).catch(() => null);
         if (!stat || !stat.isFile()) {
           return;
         }
         if (now - stat.mtimeMs > ttlMs) {
-          await fs.rm(full).catch(() => {});
+          await fs.rm(full).catch(logRejection("media", "remove expired media"));
         }
       }),
     );
@@ -107,6 +109,7 @@ export async function cleanOldMedia(ttlMs = DEFAULT_TTL_MS) {
   await Promise.all(
     entries.map(async (file) => {
       const full = path.join(mediaDir, file);
+      // error-logging: null means file vanished; skipped
       const stat = await fs.stat(full).catch(() => null);
       if (!stat) {
         return;
@@ -116,7 +119,7 @@ export async function cleanOldMedia(ttlMs = DEFAULT_TTL_MS) {
         return;
       }
       if (stat.isFile() && now - stat.mtimeMs > ttlMs) {
-        await fs.rm(full).catch(() => {});
+        await fs.rm(full).catch(logRejection("media", "remove expired media"));
       }
     }),
   );

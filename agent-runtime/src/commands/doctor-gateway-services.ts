@@ -13,6 +13,7 @@ import {
   SERVICE_AUDIT_CODES,
 } from "../daemon/service-audit.js";
 import { resolveGatewayService } from "../daemon/service.js";
+import { logCaughtError } from "../logger.js";
 import type { RuntimeEnv } from "../runtime.js";
 import { note } from "../terminal/note.js";
 import { buildGatewayInstallPlan } from "./daemon-install-helpers.js";
@@ -50,7 +51,10 @@ function normalizeExecutablePath(value: string): string {
   return path.resolve(value);
 }
 
-function resolveGatewayAuthToken(cfg: BuilderForceAgentsConfig, env: NodeJS.ProcessEnv): string | undefined {
+function resolveGatewayAuthToken(
+  cfg: BuilderForceAgentsConfig,
+  env: NodeJS.ProcessEnv,
+): string | undefined {
   const configToken = cfg.gateway?.auth?.token?.trim();
   if (configToken) {
     return configToken;
@@ -73,14 +77,14 @@ async function cleanupLegacyLaunchdService(params: {
   plistPath: string;
 }): Promise<string | null> {
   const domain = typeof process.getuid === "function" ? `gui/${process.getuid()}` : "gui/501";
-  await execFileAsync("launchctl", ["bootout", domain, params.plistPath]).catch(() => undefined);
-  await execFileAsync("launchctl", ["unload", params.plistPath]).catch(() => undefined);
+  await execFileAsync("launchctl", ["bootout", domain, params.plistPath]).catch(() => undefined); // error-logging: best-effort cleanup/optional lookup
+  await execFileAsync("launchctl", ["unload", params.plistPath]).catch(() => undefined); // error-logging: best-effort cleanup/optional lookup
 
   const trashDir = path.join(os.homedir(), ".Trash");
   try {
     await fs.mkdir(trashDir, { recursive: true });
-  } catch {
-    // ignore
+  } catch (err) {
+    logCaughtError("commands", err, "debug", "create ~/.Trash for plist");
   }
 
   try {

@@ -168,6 +168,7 @@ Options:
 if (isMainModule({ currentFile: fileURLToPath(import.meta.url) })) {
   const opts = parseArgs(process.argv.slice(2));
   serveAcpGateway(opts).catch((err) => {
+    // error-logging: fatal startup handler before exit
     console.error(String(err));
     process.exit(1);
   });

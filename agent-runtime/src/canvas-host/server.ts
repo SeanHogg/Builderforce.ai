@@ -8,6 +8,7 @@ import chokidar from "chokidar";
 import { type WebSocket, WebSocketServer } from "ws";
 import { resolveStateDir } from "../config/paths.js";
 import { isTruthyEnvValue } from "../infra/env.js";
+import { logCaughtError, logRejection } from "../logger.js";
 import { detectMime } from "../media/mime.js";
 import type { RuntimeEnv } from "../runtime.js";
 import { ensureDir, resolveUserPath } from "../utils.js";
@@ -184,8 +185,8 @@ async function prepareCanvasRoot(rootDir: string) {
   } catch {
     try {
       await fs.writeFile(path.join(rootReal, "index.html"), defaultIndexHTML(), "utf8");
-    } catch {
-      // ignore; we'll still serve the "missing file" message if needed.
+    } catch (err) {
+      logCaughtError("canvas-host", err, "warn", "write default index.html");
     }
   }
   return rootReal;
@@ -243,7 +244,7 @@ export async function createCanvasHostHandler(
       try {
         ws.send("reload");
       } catch {
-        // ignore
+        // error-logging: websocket client may have closed
       }
     }
   };
@@ -282,7 +283,7 @@ export async function createCanvasHostHandler(
     opts.runtime.error(
       `canvasHost watcher error: ${String(err)} (live reload disabled; consider canvasHost.liveReload=false or a smaller canvasHost.root)`,
     );
-    void watcher.close().catch(() => {});
+    void watcher.close().catch(logRejection("canvas-host", "close file watcher after error"));
   });
 
   const handleUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -350,6 +351,7 @@ export async function createCanvasHostHandler(
       try {
         data = await handle.readFile();
       } finally {
+        // error-logging: closing a handle that may already be closed
         await handle.close().catch(() => {});
       }
 
@@ -389,7 +391,7 @@ export async function createCanvasHostHandler(
         clearTimeout(debounce);
       }
       watcherClosed = true;
-      await watcher?.close().catch(() => {});
+      await watcher?.close().catch(logRejection("canvas-host", "close file watcher"));
       if (wss) {
         await new Promise<void>((resolve) => wss.close(() => resolve()));
       }

@@ -49,7 +49,10 @@ function mergePath(params: { existing: string; prepend?: string[]; append?: stri
   return merged.join(path.delimiter);
 }
 
-function candidateBinDirs(opts: EnsureBuilderForceAgentsPathOpts): { prepend: string[]; append: string[] } {
+function candidateBinDirs(opts: EnsureBuilderForceAgentsPathOpts): {
+  prepend: string[];
+  append: string[];
+} {
   const execPath = opts.execPath ?? process.execPath;
   const cwd = opts.cwd ?? process.cwd();
   const homeDir = opts.homeDir ?? os.homedir();
@@ -66,7 +69,7 @@ function candidateBinDirs(opts: EnsureBuilderForceAgentsPathOpts): { prepend: st
       prepend.push(execDir);
     }
   } catch {
-    // ignore
+    // error-logging: optional PATH augmentation probe; skip on failure
   }
 
   // Project-local installs are a common repo-based attack vector (bin hijacking). Keep this

@@ -1,8 +1,7 @@
-import { builderforceApiBase } from "./builderforce-http.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isOutputDirName } from "@builderforce/code/walk";
 import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
+import { isOutputDirName } from "@builderforce/code/walk";
 import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
 import {
   loadProjectContext,
@@ -11,6 +10,7 @@ import {
   updateWorkspaceState,
 } from "../builderforce/project-context.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
+import { builderforceApiBase } from "./builderforce-http.js";
 import { readSharedEnvVar } from "./env-file.js";
 
 type SyncLog = { warn: (msg: string) => void };
@@ -67,6 +67,7 @@ async function collectFiles(
       if (!entry.isFile() || !shouldSyncFile(fullPath)) {
         continue;
       }
+      // error-logging: best-effort / absent-on-failure; caller handles the fallback value
       const stat = await fs.stat(fullPath).catch(() => null);
       if (!stat || stat.size > SNAPSHOT_FILE_MAX_BYTES) {
         continue;
@@ -108,6 +109,7 @@ export async function syncBuilderForceAgentsDirectory(
   const exists = await fs
     .stat(builderForceAgentsDir.root)
     .then((s) => s.isDirectory())
+    // error-logging: best-effort / absent-on-failure; caller handles the fallback value
     .catch(() => false);
   if (!exists) {
     return { fileCount: 0 };
@@ -171,6 +173,7 @@ export async function syncBuilderForceAgentsDirectoryOnStartup(params: {
     return;
   }
 
+  // error-logging: best-effort / absent-on-failure; caller handles the fallback value
   const ctx = await loadProjectContext(params.workspaceDir).catch(() => null);
   const agentNodeId = ctx?.builderforce?.instanceId?.trim();
   if (!agentNodeId) {

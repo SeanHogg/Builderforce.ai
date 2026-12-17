@@ -144,7 +144,7 @@ function inferAttachmentFilename(params: {
         }
       }
     } catch {
-      // fall through to content-type based default
+      // error-logging: fall through to content-type based default
     }
   }
   const ext = params.contentType ? extensionForMime(params.contentType) : undefined;

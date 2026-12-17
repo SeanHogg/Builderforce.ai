@@ -60,7 +60,7 @@ export async function saveNodeHostConfig(config: NodeHostConfig): Promise<void> 
   try {
     await fs.chmod(filePath, 0o600);
   } catch {
-    // best-effort on platforms without chmod
+    // error-logging: chmod is unsupported on some platforms
   }
 }
 

@@ -12,6 +12,7 @@ import {
   shouldDeferShellEnvFallback,
   shouldEnableShellEnvFallback,
 } from "../infra/shell-env.js";
+import { logCaughtError } from "../logger.js";
 import { VERSION } from "../version.js";
 import { DuplicateAgentDirError, findDuplicateAgentDirs } from "./agent-dirs.js";
 import { rotateConfigBackups } from "./backup-rotation.js";
@@ -384,8 +385,8 @@ async function appendConfigWriteAuditRecord(
       encoding: "utf-8",
       mode: 0o600,
     });
-  } catch {
-    // best-effort
+  } catch (err) {
+    logCaughtError("config", err, "debug", "append config write audit record");
   }
 }
 
@@ -425,7 +426,10 @@ function stampConfigVersion(cfg: BuilderForceAgentsConfig): BuilderForceAgentsCo
   };
 }
 
-function warnIfConfigFromFuture(cfg: BuilderForceAgentsConfig, logger: Pick<typeof console, "warn">): void {
+function warnIfConfigFromFuture(
+  cfg: BuilderForceAgentsConfig,
+  logger: Pick<typeof console, "warn">,
+): void {
   const touched = cfg.meta?.lastTouchedVersion;
   if (!touched) {
     return;
@@ -551,10 +555,13 @@ export function createConfigIO(overrides: ConfigIoDeps = {}) {
       if (typeof resolvedConfig !== "object" || resolvedConfig === null) {
         return {};
       }
-      const preValidationDuplicates = findDuplicateAgentDirs(resolvedConfig as BuilderForceAgentsConfig, {
-        env: deps.env,
-        homedir: deps.homedir,
-      });
+      const preValidationDuplicates = findDuplicateAgentDirs(
+        resolvedConfig as BuilderForceAgentsConfig,
+        {
+          env: deps.env,
+          homedir: deps.homedir,
+        },
+      );
       if (preValidationDuplicates.length > 0) {
         throw new DuplicateAgentDirError(preValidationDuplicates);
       }
@@ -882,15 +889,20 @@ export function createConfigIO(overrides: ConfigIoDeps = {}) {
           ) as BuilderForceAgentsConfig;
         }
       }
-    } catch {
-      // If reading the current file fails, write cfg as-is (no env restoration)
+    } catch (err) {
+      logCaughtError("config", err, "debug", "read current config for env restoration");
     }
 
     const dir = path.dirname(configPath);
     await deps.fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
     const outputConfig =
       envRefMap && changedPaths
-        ? (restoreEnvRefsFromMap(cfgToWrite, "", envRefMap, changedPaths) as BuilderForceAgentsConfig)
+        ? (restoreEnvRefsFromMap(
+            cfgToWrite,
+            "",
+            envRefMap,
+            changedPaths,
+          ) as BuilderForceAgentsConfig)
         : cfgToWrite;
     // Do NOT apply runtime defaults when writing — user config should only contain
     // explicitly set values. Runtime defaults are applied when loading (issue #6070).
@@ -1007,7 +1019,7 @@ export function createConfigIO(overrides: ConfigIoDeps = {}) {
       if (deps.fs.existsSync(configPath)) {
         await rotateConfigBackups(configPath, deps.fs.promises);
         await deps.fs.promises.copyFile(configPath, `${configPath}.bak`).catch(() => {
-          // best-effort
+          // error-logging: the .bak copy is best-effort; the config write proceeds
         });
       }
 
@@ -1019,10 +1031,10 @@ export function createConfigIO(overrides: ConfigIoDeps = {}) {
         if (code === "EPERM" || code === "EEXIST") {
           await deps.fs.promises.copyFile(tmp, configPath);
           await deps.fs.promises.chmod(configPath, 0o600).catch(() => {
-            // best-effort
+            // error-logging: chmod is unsupported on some filesystems (e.g. Windows)
           });
           await deps.fs.promises.unlink(tmp).catch(() => {
-            // best-effort
+            // error-logging: temp file may already be gone
           });
           logConfigOverwrite();
           logConfigWriteAnomalies();
@@ -1030,7 +1042,7 @@ export function createConfigIO(overrides: ConfigIoDeps = {}) {
           return;
         }
         await deps.fs.promises.unlink(tmp).catch(() => {
-          // best-effort
+          // error-logging: temp file may already be gone
         });
         throw err;
       }

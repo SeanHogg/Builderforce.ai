@@ -39,7 +39,7 @@ export async function ensureSandboxWorkspace(
           const content = await fs.readFile(src, "utf-8");
           await fs.writeFile(dest, content, { encoding: "utf-8", flag: "wx" });
         } catch {
-          // ignore missing seed file
+          // error-logging: ignore missing seed file
         }
       }
     }

@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { EdgeTTS } from "node-edge-tts";
+import { resolveModel } from "../agents/embedded-runner/model.js";
 import { getApiKeyForModel, requireApiKey } from "../agents/model-auth.js";
 import {
   buildModelAliasIndex,
@@ -7,9 +8,9 @@ import {
   resolveModelRefFromString,
   type ModelRef,
 } from "../agents/model-selection.js";
-import { resolveModel } from "../agents/embedded-runner/model.js";
 import { nativeComplete } from "../builderforce/model/native-llm.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { logCaughtError } from "../logger.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import type {
   ResolvedTtsConfig,
@@ -495,8 +496,8 @@ export function scheduleCleanup(
   const timer = setTimeout(() => {
     try {
       rmSync(tempDir, { recursive: true, force: true });
-    } catch {
-      // ignore cleanup errors
+    } catch (err) {
+      logCaughtError("tts", err, "debug", "remove temp dir");
     }
   }, delayMs);
   timer.unref();

@@ -29,6 +29,7 @@ function createRuntimeIo(): Pick<RuntimeEnv, "log" | "error"> {
     },
     error: (...args: Parameters<typeof console.error>) => {
       clearActiveProgressLine();
+      // error-logging: runtime console sink
       console.error(...args);
     },
   };

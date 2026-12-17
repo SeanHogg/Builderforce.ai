@@ -135,6 +135,7 @@ export async function evaluateJavaScript(opts: {
   exceptionDetails?: CdpExceptionDetails;
 }> {
   return await withCdpSocket(opts.wsUrl, async (send) => {
+    // error-logging: Runtime.enable is optional; later calls surface real failures
     await send("Runtime.enable").catch(() => {});
     const evaluated = (await send("Runtime.evaluate", {
       expression: opts.expression,
@@ -254,6 +255,7 @@ export async function snapshotAria(opts: {
 }): Promise<{ nodes: AriaSnapshotNode[] }> {
   const limit = Math.max(1, Math.min(2000, Math.floor(opts.limit ?? 500)));
   return await withCdpSocket(opts.wsUrl, async (send) => {
+    // error-logging: Accessibility.enable is optional; later calls surface real failures
     await send("Accessibility.enable").catch(() => {});
     const res = (await send("Accessibility.getFullAXTree")) as {
       nodes?: RawAXNode[];
@@ -291,7 +293,7 @@ export async function snapshotDom(opts: {
       const role = el.getAttribute && el.getAttribute("role") ? String(el.getAttribute("role")) : undefined;
       const name = el.getAttribute && el.getAttribute("aria-label") ? String(el.getAttribute("aria-label")) : undefined;
       let text = "";
-      try { text = String(el.innerText || "").trim(); } catch {}
+      try { text = String(el.innerText || "").trim(); } catch { /* error-logging: runs in page context; property read on a detached element can throw */ }
       if (maxText && text.length > maxText) text = text.slice(0, maxText) + "…";
       const href = (el.href !== undefined && el.href !== null) ? String(el.href) : undefined;
       const type = (el.type !== undefined && el.type !== null) ? String(el.type) : undefined;
@@ -412,12 +414,12 @@ export async function querySelector(opts: {
       const id = el.id ? String(el.id) : undefined;
       const className = el.className ? String(el.className).slice(0, 300) : undefined;
       let text = "";
-      try { text = String(el.innerText || "").trim(); } catch {}
+      try { text = String(el.innerText || "").trim(); } catch { /* error-logging: runs in page context; property read on a detached element can throw */ }
       if (maxText && text.length > maxText) text = text.slice(0, maxText) + "…";
       const value = (el.value !== undefined && el.value !== null) ? String(el.value).slice(0, 500) : undefined;
       const href = (el.href !== undefined && el.href !== null) ? String(el.href) : undefined;
       let outerHTML = "";
-      try { outerHTML = String(el.outerHTML || ""); } catch {}
+      try { outerHTML = String(el.outerHTML || ""); } catch { /* error-logging: runs in page context; property read on a detached element can throw */ }
       if (maxHtml && outerHTML.length > maxHtml) outerHTML = outerHTML.slice(0, maxHtml) + "…";
       return {
         index: i + 1,

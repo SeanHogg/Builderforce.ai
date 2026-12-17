@@ -8,6 +8,7 @@ import { resolveGatewayAuth } from "../gateway/auth.js";
 import { buildGatewayConnectionDetails } from "../gateway/call.js";
 import { resolveGatewayProbeAuth } from "../gateway/probe-auth.js";
 import { probeGateway } from "../gateway/probe.js";
+import { logCaughtError } from "../logger.js";
 import { collectChannelSecurityFindings } from "./audit-channel.js";
 import {
   collectAttackSurfaceSummaryFindings,
@@ -633,7 +634,10 @@ export async function runSecurityAudit(opts: SecurityAuditOptions): Promise<Secu
 
   const configSnapshot =
     opts.includeFilesystem !== false
-      ? await readConfigSnapshotForAudit({ env, configPath }).catch(() => null)
+      ? await readConfigSnapshotForAudit({ env, configPath }).catch((err) => {
+          logCaughtError("security", err, "debug", "read config snapshot for audit");
+          return null;
+        })
       : null;
 
   if (opts.includeFilesystem !== false) {

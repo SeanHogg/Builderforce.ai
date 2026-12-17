@@ -7,6 +7,7 @@ import type { MsgContext } from "../auto-reply/templating.js";
 import type { MediaUnderstandingAttachmentsConfig } from "../config/types.tools.js";
 import { logVerbose, shouldLogVerbose } from "../globals.js";
 import { isAbortError } from "../infra/unhandled-rejections.js";
+import { logRejection } from "../logger.js";
 import { fetchRemoteMedia, MediaFetchError } from "../media/fetch.js";
 import { detectMime, getFileExtension, isAudioFileName, kindFromMime } from "../media/mime.js";
 import { MediaUnderstandingSkipError } from "./errors.js";
@@ -356,7 +357,9 @@ export class MediaAttachmentCache {
     await fs.writeFile(tmpPath, bufferResult.buffer);
     entry.tempPath = tmpPath;
     entry.tempCleanup = async () => {
-      await fs.unlink(tmpPath).catch(() => {});
+      await fs
+        .unlink(tmpPath)
+        .catch(logRejection("media-understanding", "remove temp attachment file"));
     };
     return { path: tmpPath, cleanup: entry.tempCleanup };
   }

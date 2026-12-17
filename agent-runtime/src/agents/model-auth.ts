@@ -1,11 +1,11 @@
 import path from "node:path";
-import { getEnvApiKey } from "./model-sdk-shims.js";
 import type { Api, Model } from "../builderforce/model/types.js";
 import { formatCliCommand } from "../cli/command-format.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { ModelProviderAuthMode, ModelProviderConfig } from "../config/types.js";
 import { readSharedEnvVar } from "../infra/env-file.js";
 import { getShellEnvAppliedKeys } from "../infra/shell-env.js";
+import { logCaughtError } from "../logger.js";
 import {
   normalizeOptionalSecretInput,
   normalizeSecretInput,
@@ -18,6 +18,7 @@ import {
   resolveAuthProfileOrder,
   resolveAuthStorePathForDisplay,
 } from "./auth-profiles.js";
+import { getEnvApiKey } from "./model-sdk-shims.js";
 import { normalizeProviderId } from "./model-selection.js";
 
 export { ensureAuthProfileStore, resolveAuthProfileOrder } from "./auth-profiles.js";
@@ -192,7 +193,9 @@ export async function resolveApiKeyForProvider(params: {
           mode: mode === "oauth" ? "oauth" : mode === "token" ? "token" : "api-key",
         };
       }
-    } catch {}
+    } catch (err) {
+      logCaughtError("agents", err, "debug", "model-auth: resolve auth profile");
+    }
   }
 
   const envResolved = resolveEnvApiKey(provider);

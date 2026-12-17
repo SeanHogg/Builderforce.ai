@@ -39,7 +39,7 @@ function writeStore(filePath: string, store: DeviceAuthStore): void {
   try {
     fs.chmodSync(filePath, 0o600);
   } catch {
-    // best-effort
+    // error-logging: best-effort
   }
 }
 

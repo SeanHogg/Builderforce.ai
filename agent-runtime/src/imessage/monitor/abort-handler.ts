@@ -21,11 +21,11 @@ export function attachIMessageMonitorAbortHandler(params: {
           subscription: subscriptionId,
         })
         .catch(() => {
-          // Ignore disconnect errors during shutdown.
+          // error-logging: disconnect errors are expected during shutdown
         });
     }
     void params.client.stop().catch(() => {
-      // Ignore disconnect errors during shutdown.
+      // error-logging: disconnect errors are expected during shutdown
     });
   };
 

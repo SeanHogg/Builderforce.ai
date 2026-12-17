@@ -1,3 +1,4 @@
+import { logCaughtError } from "../../../logger.js";
 import { promptAccountId as promptAccountIdSdk } from "../../../plugin-sdk/onboarding.js";
 import type { WizardPrompter } from "../../../wizard/prompts.js";
 import type { PromptAccountId, PromptAccountIdParams } from "../onboarding-types.js";
@@ -62,7 +63,10 @@ export async function promptResolvedAllowFrom(params: {
         token: params.token,
         entries: parts,
       })
-      .catch(() => null);
+      .catch((err) => {
+        logCaughtError("channels", err, "warn", "resolve usernames");
+        return null;
+      });
     if (!results) {
       await params.prompter.note("Failed to resolve usernames. Try again.", params.label);
       continue;

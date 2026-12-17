@@ -40,7 +40,7 @@ async function resolveCliEntrypointPathForService(): Promise<string> {
         await fs.access(normalized);
         return normalized;
       } catch {
-        // Fall through to return resolvedPath
+        // error-logging: ENOENT probe; fall through to resolved path
       }
     }
     return resolvedPath;
@@ -53,7 +53,7 @@ async function resolveCliEntrypointPathForService(): Promise<string> {
       await fs.access(candidate);
       return candidate;
     } catch {
-      // keep going
+      // error-logging: ENOENT probe; try next candidate
     }
   }
 

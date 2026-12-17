@@ -13,7 +13,6 @@ import type {
 } from "../../channels/plugins/types.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { resolveMarkdownTableMode } from "../../config/markdown-tables.js";
-import { stripWhatsAppLeadingBlankLines } from "./whatsapp-text.js";
 import {
   appendAssistantMessageToSessionTranscript,
   resolveMirroredTranscriptText,
@@ -21,6 +20,7 @@ import {
 import type { sendMessageDiscord } from "../../discord/send.js";
 import { createInternalHookEvent, triggerInternalHook } from "../../hooks/internal-hooks.js";
 import type { sendMessageIMessage } from "../../imessage/send.js";
+import { logCaughtError, logRejection } from "../../logger.js";
 import { getAgentScopedMediaLocalRoots } from "../../media/local-roots.js";
 import { getGlobalHookRunner } from "../../plugins/hook-runner-global.js";
 import { markdownToSignalTextChunks, type SignalTextStyleRange } from "../../signal/format.js";
@@ -34,6 +34,7 @@ import type { OutboundIdentity } from "./identity.js";
 import type { NormalizedOutboundPayload } from "./payloads.js";
 import { normalizeReplyPayloadsForDelivery } from "./payloads.js";
 import type { OutboundChannel } from "./targets.js";
+import { stripWhatsAppLeadingBlankLines } from "./whatsapp-text.js";
 
 export type { NormalizedOutboundPayload } from "./payloads.js";
 export { normalizeOutboundPayloads } from "./payloads.js";
@@ -243,6 +244,7 @@ export async function deliverOutboundPayloads(
         gifPlayback: params.gifPlayback,
         silent: params.silent,
         mirror: params.mirror,
+        // error-logging: best-effort / absent-on-failure; caller handles the fallback value
       }).catch(() => null); // Best-effort — don't block delivery if queue write fails.
 
   // Wrap onError to detect partial failures under bestEffort mode.
@@ -264,19 +266,21 @@ export async function deliverOutboundPayloads(
     const results = await deliverOutboundPayloadsCore(wrappedParams);
     if (queueId) {
       if (hadPartialFailure) {
-        await failDelivery(queueId, "partial delivery failure (bestEffort)").catch(() => {});
+        await failDelivery(queueId, "partial delivery failure (bestEffort)").catch(
+          logRejection("infra", "fail queued delivery"),
+        );
       } else {
-        await ackDelivery(queueId).catch(() => {}); // Best-effort cleanup.
+        await ackDelivery(queueId).catch(logRejection("infra", "ack queued delivery")); // Best-effort cleanup.
       }
     }
     return results;
   } catch (err) {
     if (queueId) {
       if (isAbortError(err)) {
-        await ackDelivery(queueId).catch(() => {});
+        await ackDelivery(queueId).catch(logRejection("infra", "ack aborted delivery"));
       } else {
         await failDelivery(queueId, err instanceof Error ? err.message : String(err)).catch(
-          () => {},
+          logRejection("infra", "fail aborted delivery"),
         );
       }
     }
@@ -473,7 +477,7 @@ async function deliverOutboundPayloadsCore(
               conversationId: to,
             },
           )
-          .catch(() => {});
+          .catch(logRejection("infra", "message_sent hook"));
       }
       if (!sessionKeyForInternalHooks) {
         return;
@@ -489,7 +493,7 @@ async function deliverOutboundPayloadsCore(
           conversationId: to,
           messageId: params.messageId,
         }),
-      ).catch(() => {});
+      ).catch(logRejection("infra", "message_sent internal hook"));
     };
     try {
       throwIfAborted(abortSignal);
@@ -516,8 +520,8 @@ async function deliverOutboundPayloadsCore(
             effectivePayload = { ...payload, text: sendingResult.content };
             payloadSummary.text = sendingResult.content;
           }
-        } catch {
-          // Don't block delivery on hook failure
+        } catch (err) {
+          logCaughtError("infra", err, "debug", "message_sending hook");
         }
       }
 

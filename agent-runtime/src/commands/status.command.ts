@@ -124,7 +124,7 @@ export async function statusCommand(
           method: "last-heartbeat",
           params: {},
           timeoutMs: opts.timeoutMs,
-        }).catch(() => null)
+        }).catch(() => null) // error-logging: failure treated as absent/unavailable
       : null;
 
   const configChannel = normalizeUpdateChannel(cfg.update?.channel);

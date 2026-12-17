@@ -64,6 +64,7 @@ export async function collectIncludePathsRecursive(params: {
       visited.add(resolved);
       result.push(resolved);
 
+      // error-logging: unreadable include file is treated as absent
       const rawText = await fs.readFile(resolved, "utf-8").catch(() => null);
       if (!rawText) {
         continue;

@@ -12,6 +12,7 @@ import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { STATE_DIR } from "../config/paths.js";
 import { logVerbose } from "../globals.js";
 import { loadJsonFile, saveJsonFile } from "../infra/json-file.js";
+import { logCaughtError } from "../logger.js";
 import { describeImageWithModel } from "../media-understanding/providers/image.js";
 import { resolveAutoImageModel } from "../media-understanding/runner.js";
 
@@ -125,7 +126,11 @@ export async function getAllCachedStickers(): Promise<CachedSticker[]> {
 /**
  * Get cache statistics.
  */
-export async function getCacheStats(): Promise<{ count: number; oldestAt?: string; newestAt?: string }> {
+export async function getCacheStats(): Promise<{
+  count: number;
+  oldestAt?: string;
+  newestAt?: string;
+}> {
   const cache = await loadCache();
   const stickers = Object.values(cache.stickers);
   if (stickers.length === 0) {
@@ -170,8 +175,8 @@ export async function describeStickerImage(params: DescribeStickerParams): Promi
     if (supportsVision) {
       activeModel = { provider: defaultModel.provider, model: defaultModel.model };
     }
-  } catch {
-    // Ignore catalog failures; fall back to auto selection.
+  } catch (err) {
+    logCaughtError("telegram", err, "debug", "resolve model catalog for vision");
   }
 
   const hasProviderKey = async (provider: string) => {

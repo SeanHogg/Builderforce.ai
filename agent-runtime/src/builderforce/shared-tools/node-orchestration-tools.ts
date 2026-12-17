@@ -10,12 +10,13 @@
  * `builderforce-local` engine — PRD 11 §5.5(a).)
  */
 
-import { builderforceApiBase } from "../../infra/builderforce-http.js";
 import { randomUUID } from "node:crypto";
+import { builderforceApiBase } from "../../infra/builderforce-http.js";
 import { readSharedEnvVar } from "../../infra/env-file.js";
 import { loadHiredAgentsCached } from "../../infra/hired-agents-sync.js";
 import { fetchFleetEntries } from "../../infra/remote-subagent.js";
 import { pushSpec } from "../../infra/spec-sync.js";
+import { logCaughtError } from "../../logger.js";
 import { findAgentRole } from "../agent-roles.js";
 import {
   createAdversarialReviewWorkflow,
@@ -73,8 +74,8 @@ async function refreshHiredAgentRoles(): Promise<void> {
   }
   try {
     await loadHiredAgentsCached({ baseUrl, agentNodeId, apiKey });
-  } catch {
-    // Never block orchestration on hired-agent discovery.
+  } catch (err) {
+    logCaughtError("builderforce", err, "debug", "hired-agent discovery");
   }
 }
 
@@ -98,7 +99,10 @@ function validateRole(role: string): string | null {
   );
 }
 
-export async function runOrchestrate(opts: OrchestrateOpts, context: OrchestrationContext): Promise<Record<string, unknown>> {
+export async function runOrchestrate(
+  opts: OrchestrateOpts,
+  context: OrchestrationContext,
+): Promise<Record<string, unknown>> {
   const { workflow, description, customSteps } = opts;
   try {
     // Pull hired agents into the role registry before resolving any role.
@@ -163,7 +167,9 @@ export async function runOrchestrate(opts: OrchestrateOpts, context: Orchestrati
       };
     }
   } catch (error) {
-    return { error: `Failed to create workflow: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      error: `Failed to create workflow: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
@@ -174,23 +180,40 @@ export interface AgentFleetOpts {
   requireCapabilities?: string[];
 }
 
-export async function runAgentFleet(projectRoot: string, opts: AgentFleetOpts): Promise<Record<string, unknown>> {
+export async function runAgentFleet(
+  projectRoot: string,
+  opts: AgentFleetOpts,
+): Promise<Record<string, unknown>> {
   const { onlineOnly = false, requireCapabilities } = opts;
   try {
     const apiKey = readSharedEnvVar("BUILDERFORCE_API_KEY");
     const baseUrl = builderforceApiBase();
     if (!apiKey) {
-      return { ok: false, error: "BUILDERFORCE_API_KEY not configured. Set it in ~/.builderforce/.env to enable fleet discovery." };
+      return {
+        ok: false,
+        error:
+          "BUILDERFORCE_API_KEY not configured. Set it in ~/.builderforce/.env to enable fleet discovery.",
+      };
     }
     const ctx = await loadProjectContext(projectRoot);
     const agentNodeId = ctx?.builderforce?.instanceId;
     if (!agentNodeId) {
-      return { ok: false, error: "builderforce.instanceId not found in .builderforce/context.yaml. Run 'builderforce init' and register this agentNode first." };
+      return {
+        ok: false,
+        error:
+          "builderforce.instanceId not found in .builderforce/context.yaml. Run 'builderforce init' and register this agentNode first.",
+      };
     }
-    const allEntries = await fetchFleetEntries({ baseUrl, myAgentNodeId: String(agentNodeId), apiKey });
+    const allEntries = await fetchFleetEntries({
+      baseUrl,
+      myAgentNodeId: String(agentNodeId),
+      apiKey,
+    });
     let filtered = onlineOnly ? allEntries.filter((c) => c.online) : allEntries;
     if (requireCapabilities && requireCapabilities.length > 0) {
-      filtered = filtered.filter((c) => requireCapabilities.every((cap) => c.capabilities.includes(cap)));
+      filtered = filtered.filter((c) =>
+        requireCapabilities.every((cap) => c.capabilities.includes(cap)),
+      );
     }
     const autoTip =
       requireCapabilities && requireCapabilities.length > 0
@@ -205,20 +228,26 @@ export async function runAgentFleet(projectRoot: string, opts: AgentFleetOpts): 
       tip: autoTip,
     };
   } catch (error) {
-    return { error: `Failed to query fleet: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      error: `Failed to query fleet: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
 // ── workflow_status ──────────────────────────────────────────────────────────────
 
 export function runWorkflowStatus(workflowId?: string): Record<string, unknown> {
-  const requestedWorkflowId = typeof workflowId === "string" && workflowId.trim().length > 0 ? workflowId.trim() : undefined;
+  const requestedWorkflowId =
+    typeof workflowId === "string" && workflowId.trim().length > 0 ? workflowId.trim() : undefined;
   try {
     const workflow = requestedWorkflowId
       ? globalOrchestrator.getWorkflowStatus(requestedWorkflowId)
-      : (globalOrchestrator.getLatestWorkflow({ activeOnly: true }) ?? globalOrchestrator.getLatestWorkflow());
+      : (globalOrchestrator.getLatestWorkflow({ activeOnly: true }) ??
+        globalOrchestrator.getLatestWorkflow());
     if (!workflow) {
-      return requestedWorkflowId ? { error: `Workflow ${requestedWorkflowId} not found` } : { error: "No workflows found" };
+      return requestedWorkflowId
+        ? { error: `Workflow ${requestedWorkflowId} not found` }
+        : { error: "No workflows found" };
     }
     const runnableTasks = globalOrchestrator.getRunnableTasks(workflow.id);
     return {
@@ -230,10 +259,15 @@ export function runWorkflowStatus(workflowId?: string): Record<string, unknown> 
       taskStatus: {
         pending: Array.from(workflow.tasks.values()).filter((t) => t.status === "pending").length,
         running: Array.from(workflow.tasks.values()).filter((t) => t.status === "running").length,
-        completed: Array.from(workflow.tasks.values()).filter((t) => t.status === "completed").length,
+        completed: Array.from(workflow.tasks.values()).filter((t) => t.status === "completed")
+          .length,
         failed: Array.from(workflow.tasks.values()).filter((t) => t.status === "failed").length,
       },
-      nextTasks: runnableTasks.map((task) => ({ id: task.id, role: task.agentRole, description: task.description })),
+      nextTasks: runnableTasks.map((task) => ({
+        id: task.id,
+        role: task.agentRole,
+        description: task.description,
+      })),
       tasks: Array.from(workflow.tasks.values()).map((task) => ({
         id: task.id,
         role: task.agentRole,
@@ -246,7 +280,9 @@ export function runWorkflowStatus(workflowId?: string): Record<string, unknown> 
       })),
     };
   } catch (error) {
-    return { error: `Failed to check workflow status: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      error: `Failed to check workflow status: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
@@ -261,7 +297,10 @@ export interface SaveHandoffOpts {
   artifacts?: string[];
 }
 
-export async function runSaveSessionHandoff(projectRoot: string, opts: SaveHandoffOpts): Promise<Record<string, unknown>> {
+export async function runSaveSessionHandoff(
+  projectRoot: string,
+  opts: SaveHandoffOpts,
+): Promise<Record<string, unknown>> {
   try {
     const handoff = {
       sessionId: opts.sessionId ?? randomUUID(),
@@ -281,7 +320,8 @@ export async function runSaveSessionHandoff(projectRoot: string, opts: SaveHando
       timestamp: handoff.timestamp,
     };
   } catch (error) {
-    return { error: `Failed to save session handoff: ${error instanceof Error ? error.message : String(error)}` };
+    return {
+      error: `Failed to save session handoff: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
-

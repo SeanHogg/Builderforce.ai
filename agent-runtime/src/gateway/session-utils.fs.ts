@@ -7,6 +7,7 @@ import {
   resolveSessionTranscriptPathInDir,
 } from "../config/sessions.js";
 import { resolveRequiredHomeDir } from "../infra/home-dir.js";
+import { logRejection } from "../logger.js";
 import { hasInterSessionUserProvenance } from "../sessions/input-provenance.js";
 import { extractToolCallNames, hasToolCall } from "../utils/transcript-tools.js";
 import { stripEnvelope } from "./chat-sanitize.js";
@@ -107,7 +108,7 @@ export function readSessionMessages(
         });
       }
     } catch {
-      // ignore bad lines
+      // error-logging: skip malformed transcript lines
     }
   }
   return messages;
@@ -124,7 +125,7 @@ export function resolveSessionTranscriptCandidates(
     try {
       candidates.push(resolve());
     } catch {
-      // Ignore invalid paths/IDs and keep scanning other safe candidates.
+      // error-logging: invalid paths/IDs are ignored while other safe candidates are scanned
     }
   };
 
@@ -191,7 +192,7 @@ export function archiveSessionTranscripts(opts: {
     try {
       archived.push(archiveFileOnDisk(candidate, opts.reason));
     } catch {
-      // Best-effort.
+      // error-logging: archiving is best-effort
     }
   }
   return archived;
@@ -246,11 +247,12 @@ export async function cleanupArchivedSessionTranscripts(opts: {
         continue;
       }
       const fullPath = path.join(dir, entry);
+      // error-logging: stat failure means the entry is skipped
       const stat = await fs.promises.stat(fullPath).catch(() => null);
       if (!stat?.isFile()) {
         continue;
       }
-      await fs.promises.rm(fullPath).catch(() => undefined);
+      await fs.promises.rm(fullPath).catch(logRejection("gateway", "remove archived session file"));
       removed += 1;
     }
   }
@@ -337,7 +339,7 @@ export function readSessionTitleFieldsFromTranscript(
         firstUserMessage = extractFirstUserMessageFromTranscriptChunk(chunk, opts);
       }
     } catch {
-      // ignore head read errors
+      // error-logging: head read errors leave the first-user-message preview empty
     }
 
     // Tail (last message preview)
@@ -345,7 +347,7 @@ export function readSessionTitleFieldsFromTranscript(
     try {
       lastMessagePreview = readLastMessagePreviewFromOpenTranscript({ fd, size });
     } catch {
-      // ignore tail read errors
+      // error-logging: tail read errors leave the last-message preview empty
     }
 
     const result = { firstUserMessage, lastMessagePreview };
@@ -358,7 +360,7 @@ export function readSessionTitleFieldsFromTranscript(
       try {
         fs.closeSync(fd);
       } catch {
-        /* ignore */
+        // error-logging: fd may already be closed
       }
     }
   }
@@ -417,7 +419,7 @@ function extractFirstUserMessageFromTranscriptChunk(
         return text;
       }
     } catch {
-      // skip malformed lines
+      // error-logging: skip malformed transcript lines
     }
   }
   return null;
@@ -439,7 +441,7 @@ function withOpenTranscriptFd<T>(filePath: string, read: (fd: number) => T | nul
     fd = fs.openSync(filePath, "r");
     return read(fd);
   } catch {
-    // file read error
+    // error-logging: unreadable transcript yields no result
   } finally {
     if (fd !== null) {
       fs.closeSync(fd);
@@ -498,7 +500,7 @@ function readLastMessagePreviewFromOpenTranscript(params: {
         return text;
       }
     } catch {
-      // skip malformed
+      // error-logging: skip malformed transcript lines
     }
   }
   return null;
@@ -692,7 +694,7 @@ function readRecentMessagesFromTranscript(
           }
         }
       } catch {
-        // skip malformed lines
+        // error-logging: skip malformed transcript lines
       }
     }
     return collected.toReversed();
