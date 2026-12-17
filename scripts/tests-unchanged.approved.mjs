@@ -476,6 +476,20 @@ export const APPROVED_PERMANENT = [
     reason: 'The git start gate moved out of node-git-history into its own module/subpath (node-git-start-gate) so tests that mock node-git-history no longer strip the gate from the modules that start git (outcomeGit.args.test.ts failed on it).',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/pipeline-bench/src/cliGuards.test.ts',
+    blob: '10befe70aab6b91058cd5f044d5764a79904334a',
+    changed: "In 'a selection covering only some surfaces of a vocabulary is refused…', the refusal-line regex expects `read-only (canonical vocabulary): recorded from the reference surface vscode alone; deselect cloud, which replays it` instead of `selected cloud, not vscode, on-prem`; the exit code, nothing-staged and no-suite-run assertions are unchanged.",
+    reason: 'Reference-surface recording (pipeline-bench §4): canonical cassettes are recorded from vscode alone, so a canonical selection with other surfaces is refused by design.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/pipeline-bench/src/cli.test.ts',
+    blob: '53d1bdd9c422cc1a37225d057e2d03c5598b5fe9',
+    changed: "In 'record mode needs a pinned model and records into a staging root…', the record run selects `--surface vscode` instead of `vscode,cloud,on-prem`; every assertion (one staging root, every suite on it, nothing promoted, discarded) is unchanged.",
+    reason: 'Reference-surface recording (pipeline-bench §4): canonical cassettes are recorded from vscode alone, so a canonical selection with other surfaces is refused by design.',
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

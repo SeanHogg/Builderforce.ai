@@ -17,6 +17,8 @@ import type { BenchRun, Fingerprint, ToolRecording } from "./contract.js";
 export interface SurfaceProfile {
   surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string>; vocabulary?: string; recording?: ToolRecording }>;
   owners: Record<string, string>;
+  /** Vocabulary → the one surface that records that vocabulary's cassettes; the vocabulary's other surfaces replay them (`vocabulary.ts`). */
+  reference?: Record<string, string>;
 }
 
 /** `stepOwners.json`: the shared pipeline's owners and the helpers every surface must report alike. */

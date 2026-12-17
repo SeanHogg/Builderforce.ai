@@ -76,7 +76,7 @@ describe("main", () => {
     dirs.push(out);
     const { p, staged, runs } = ports(out, () => {});
     await expect(main(["--mode", "record", "--surface", "cloud", "--out", out], p)).rejects.toThrow(/--model/);
-    await main(["--mode", "record", "--model", "m", "--surface", "vscode,cloud,on-prem", "--prompt", "read-only", "--out", out], p);
+    await main(["--mode", "record", "--model", "m", "--surface", "vscode", "--prompt", "read-only", "--out", out], p);
     expect(staged).toHaveLength(1);
     expect(runs.every((r) => r.env.PIPELINE_BENCH_CASSETTES === staged[0]!.root)).toBe(true);
     expect(staged[0]!.promoted).toEqual([]);

@@ -7,10 +7,13 @@
  * consistency finding `baseline.json` does not already know, a budget breach, a suite that could not run or a surface that
  * wrote no record. Relative `--out` and `PIPELINE_BENCH_CASSETTES` are resolved against the caller's cwd before any suite is
  * spawned (each suite runs in its own package dir). `--repeat N` is an alias of `--runs N`. Record mode re-records a prompt's
- * cassette per tool vocabulary (`vocabulary.ts`) and refuses a selection that covers a vocabulary's surfaces only in part; it
- * records into a staging root and swaps a (prompt, vocabulary) cassette into place only when its whole group recorded cleanly
- * (no run or turn error, no gap in a lane's ordinals), so a failed recording leaves the committed cassette as it was. `--update-baseline` refuses a `--surface`/`--prompt` that
- * narrows the matrix, and refuses to write after any suite failed. All I/O is a port, so the orchestration is tested whole.
+ * cassette per tool vocabulary (`vocabulary.ts`): a vocabulary with a reference surface (`surfaceProfile.json` `reference`, the
+ * VSIX for `canonical`) is recorded from that surface alone and its other surfaces replay it, so selecting one of them is refused;
+ * a vocabulary with no reference refuses a selection that covers its surfaces only in part. It records into a staging root and
+ * swaps a (prompt, vocabulary) cassette into place only when its whole group recorded cleanly (no run or turn error, no gap in a
+ * lane's ordinals), so a failed recording leaves the committed cassette as it was. `--update-baseline` refuses a
+ * `--surface`/`--prompt` that narrows the matrix, and refuses to write after any suite failed. All I/O is a port, so the
+ * orchestration is tested whole.
  */
 
 import { parseArgs } from "node:util";
@@ -179,10 +182,11 @@ export async function main(argv: readonly string[], ports: CliPorts): Promise<nu
   let staging: CassetteStaging | undefined;
   let recording: RecordingGroup[] = [];
   if (parsed.mode === "record") {
-    // A vocabulary's cassette is shared by its surfaces: re-record it only when every surface of the group that runs the prompt is selected.
+    // A vocabulary's cassette is shared by its surfaces: re-record it from its reference surface alone, or, with no reference,
+    // only when every surface of the group that runs the prompt is selected.
     const plan = recordingPlan(prompts, Object.keys(allTargets), targets.map(([s]) => s), profile);
     if (plan.partial.length) {
-      ports.log(`pipeline-bench: refusing to record: these selections cover only part of a vocabulary's surfaces, and re-recording would wipe the others' turns. Select every surface of the group, or none:\n${plan.partial.map((p) => `- ${p}`).join("\n")}`);
+      ports.log(`pipeline-bench: refusing to record: these selections would write a vocabulary's shared cassette from the wrong surfaces (a surface that replays the reference recording, or only part of a group with no reference), and re-recording would wipe the others' turns:\n${plan.partial.map((p) => `- ${p}`).join("\n")}`);
       return 1;
     }
     recording = plan.replace;
