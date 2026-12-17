@@ -10,28 +10,26 @@ name: Pipeline bench
 # sign in with the QA account (BF_QA_EMAIL / BF_QA_PASSWORD secrets) and pass its 1 h workspace token to the bench as
 # BF_EDITOR_KEY.
 #
-# Manual-only for now: the committed cassettes cover read-only alone and baseline.json lists no triaged findings yet, so a
-# replay on push would fail every time. Re-enable the push trigger in the same commit that lands recorded cassettes + a
-# triaged baseline (Phase 0 exit). Restore it verbatim:
-#
-#   push:
-#     branches: [main]
-#     paths:
-#       - '.github/workflows/pipeline-bench.yml'
-#       - 'packages/agent-*/**'
-#       - 'packages/pipeline-bench/**'
-#       - 'packages/brain-embedded/**'
-#       - 'clients/**'
-#       - 'api/src/application/runtime/**'
-#       - 'agent-runtime/**'
-#       - 'frontend/src/lib/brain/**'
-#       - 'frontend/src/components/creation-canvas/bench/**'
-#       - 'frontend/src/lib/browserRuntime/**'
-#       - 'frontend/src/lib/canvas*.ts'
-#       - 'api/scripts/**'
-#       - 'packages/device-auth/**'
+# Replay gates every push that touches a surface, the pipeline or the bench (Phase 0 landed 2026-12-17: recorded
+# cassettes + a triaged baseline.json).
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pipeline-bench.yml'
+      - 'packages/agent-*/**'
+      - 'packages/pipeline-bench/**'
+      - 'packages/brain-embedded/**'
+      - 'clients/**'
+      - 'api/src/application/runtime/**'
+      - 'agent-runtime/**'
+      - 'frontend/src/lib/brain/**'
+      - 'frontend/src/components/creation-canvas/bench/**'
+      - 'frontend/src/lib/browserRuntime/**'
+      - 'frontend/src/lib/canvas*.ts'
+      - 'api/scripts/**'
+      - 'packages/device-auth/**'
   workflow_dispatch:
     inputs:
       mode:

@@ -2,7 +2,7 @@
  * The budget gate (spec §7 "Gate"): `baseline.json` holds, per (prompt, stage), a replay p95 budget in ms, plus maximums for
  * model turns, tool calls and prompt tokens per turn. Stage budgets in `defaults` apply to every prompt (the §2 per-step
  * targets); a prompt's own `stages` override them once measured. `--update-baseline` rewrites every prompt from the measured
- * report: p95 + 25% headroom. Live mode is never gated. Pure.
+ * report: p95 + 25% headroom (stage ms budgets at least `MIN_STAGE_SLACK_MS` over the p95). Live mode is never gated. Pure.
  */
 
 import type { KnownFinding } from "./knownFindings.js";
@@ -73,12 +73,22 @@ export function checkBudgets(report: BenchReport, baseline: Baseline): BudgetBre
   return report.cells.flatMap((cell) => cellBreaches(cell, baseline));
 }
 
+/**
+ * The minimum absolute slack, in ms, a rewritten stage budget gets over its measured worst p95. Replay stage times are a few
+ * ms and CI runner jitter is several ms; the percentage headroom alone gives a 0 ms budget for a 0 ms stage, so any jitter
+ * would breach the push-triggered replay gate.
+ */
+export const MIN_STAGE_SLACK_MS = 15;
+
 const withHeadroom = (value: number, headroom: number): number => Math.ceil(value * (1 + headroom));
 
+/** A stage's ms budget: the worst p95 + headroom, but never less than the worst + `MIN_STAGE_SLACK_MS`. */
+const stageBudgetMs = (worst: number, headroom: number): number => Math.max(withHeadroom(worst, headroom), worst + MIN_STAGE_SLACK_MS);
+
 /**
- * The baseline rewritten from a measured replay report: per prompt, each stage's worst p95 across surfaces + headroom (the
- * `per` of the default it replaces is kept), and the worst turns/tool calls (exact: replay is deterministic) and prompt tokens
- * per turn (+ headroom). Prompts the report did not run keep their budgets.
+ * The baseline rewritten from a measured replay report: per prompt, each stage's worst p95 across surfaces + headroom, at least
+ * `MIN_STAGE_SLACK_MS` over the worst (the `per` of the default it replaces is kept), and the worst turns/tool calls (exact:
+ * replay is deterministic) and prompt tokens per turn (+ headroom only). Prompts the report did not run keep their budgets.
  */
 export function updatedBaseline(report: BenchReport, prior: Baseline): Baseline {
   const prompts: Record<string, PromptBudget> = { ...prior.prompts };
@@ -90,7 +100,7 @@ export function updatedBaseline(report: BenchReport, prior: Baseline): Baseline 
     for (const key of [...keys].sort()) {
       const per = prior.prompts[promptId]?.stages?.[key]?.per ?? prior.defaults[key]?.per;
       const worst = Math.max(...cells.map((c) => measuredFor(c, key, { ...(per ? { per } : {}) }) ?? 0));
-      stages[key] = { p95Ms: withHeadroom(worst, prior.headroom), ...(per ? { per } : {}) };
+      stages[key] = { p95Ms: stageBudgetMs(worst, prior.headroom), ...(per ? { per } : {}) };
     }
     prompts[promptId] = {
       stages,

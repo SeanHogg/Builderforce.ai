@@ -1,13 +1,13 @@
 /**
  * The findings ratchet (spec §9): `baseline.json` `knownFindings` lists the consistency findings the Phase 0 baseline already
- * has, each tied to the divergence (`D1`–`D6`) or performance step (`P1`–`P3`) that will close it. The gate fails only on a
+ * has, each tied to the divergence (`D1`–`D7`) or performance step (`P1`–`P3`) that will close it. The gate fails only on a
  * finding that is NOT known; a known finding that no longer appears is reported as closed, and leaves the baseline only through
  * `--update-baseline`. Pure.
  */
 
 import type { ConsistencyFinding } from "./consistency.js";
 
-const DIVERGENCE_IDS = ["D1", "D2", "D3", "D4", "D5", "D6", "P1", "P2", "P3"] as const;
+const DIVERGENCE_IDS = ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "P1", "P2", "P3"] as const;
 export type DivergenceId = (typeof DIVERGENCE_IDS)[number];
 
 export interface KnownFinding {

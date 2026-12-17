@@ -1,3 +1,13 @@
+## ✅ RESOLVED 2026-12-17 — DEFER-G026 pipeline-bench Phase 0: recorded, baselined and gating every push
+
+Phase 0 of the pipeline-bench program is complete: every surface is measured against one recording, the findings are triaged, and the replay gate runs on every push that touches a surface, the pipeline or the bench.
+
+- **Recording.** The canonical cassettes are recorded from the VSIX alone (the reference surface; every other canonical surface replays them) and the workforce records its own vocabulary, live on `claude-haiku-5-5` through the exempt QA account (runs 50074449890, 50079799071). Unblocked by DEFER-G030 (an exempt account is served the model it pins).
+- **Baseline.** A replay on all 7 surfaces (run 50080372798) wrote `packages/pipeline-bench/baseline.json`: stage budgets are the worst p95 + 25%, at least +15 ms (replay stages are a few ms, so the percentage alone gave 0 ms budgets that CI jitter breaks), and 74 known findings are triaged to the step that closes each: D2 11, D3 38, D4 20, D5 1, and D7 4 (new: a Stop settles as a failed run on cloud and workforce). The readable report is `packages/pipeline-bench/pipeline-bench-baseline.md`; the per-step Before numbers are in `docs/specs/pipeline-bench.md` §6.1.
+- **Fixes found on the way.** The workflow uploads every recording and writes a baseline from a replay (`update_baseline`); the recorder keeps a stopped run whose own error is the Stop; reporting a model failure no longer throws outside the editor (DEFER-G032).
+- **Tests.** `regression:` `vocabulary.reference.test.ts`, `cliRecordingFault.runAbort.test.ts`, `knownFindings.d7.test.ts`, `baseline.slack.test.ts`, `.github/scripts/pipeline-bench-workflow.test.mjs`.
+- **Next.** Fixes 1–10 run one at a time against this baseline (§6.1).
+
 ## ✅ RESOLVED 2026-12-17 — DEFER-G032 reporting a model failure no longer throws outside the extension host
 
 The pipeline-bench record run (50072751652) printed every failed model call (a 429) followed by `Cannot find package 'vscode'`: `clients/vscode/src/host/hostLog.ts` lazily imported `diagnostics/errorReporter.ts`, which imports `vscode`, so in any headless host (the bench) each logged failure dragged a second error and a stack trace with it.

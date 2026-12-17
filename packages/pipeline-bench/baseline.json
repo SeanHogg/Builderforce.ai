@@ -2,42 +2,1195 @@
   "schemaVersion": 1,
   "headroom": 0.25,
   "defaults": {
-    "surface:host_policy_gates": { "p95Ms": 20 },
-    "surface:host_directives": { "p95Ms": 20 },
-    "surface:host_grounding": { "p95Ms": 150 },
-    "surface:host_identity_bind": { "p95Ms": 50 },
-    "surface:host_tool_catalog": { "p95Ms": 300 },
-    "surface:host_model_setup": { "p95Ms": 20 },
-    "route": { "p95Ms": 5 },
-    "outcome:answered_prefetch": { "p95Ms": 300 },
-    "outcome:answered_memory": { "p95Ms": 2500 },
-    "start": { "p95Ms": 50 },
-    "start:host_journal": { "p95Ms": 50 },
-    "start:host_change_set": { "p95Ms": 50 },
-    "compose": { "p95Ms": 5 },
-    "work": { "p95Ms": 20 },
-    "opening:context_pack": { "p95Ms": 400 },
-    "kernel:model_request": { "p95Ms": 30, "per": "turn" },
-    "dispatch:governance_check": { "p95Ms": 20, "per": "call" },
-    "dispatch:guard_check": { "p95Ms": 20, "per": "call" },
-    "dispatch:platform_preflight": { "p95Ms": 20, "per": "call" },
-    "spawn": { "p95Ms": 100 },
-    "ledger": { "p95Ms": 10 },
-    "finish:close_out": { "p95Ms": 50 },
-    "finish:user_stop": { "p95Ms": 500 },
-    "settle:store_save": { "p95Ms": 100 },
-    "settle:memory_consolidate": { "p95Ms": 500 },
-    "grade": { "p95Ms": 5 }
+    "surface:host_policy_gates": {
+      "p95Ms": 20
+    },
+    "surface:host_directives": {
+      "p95Ms": 20
+    },
+    "surface:host_grounding": {
+      "p95Ms": 150
+    },
+    "surface:host_identity_bind": {
+      "p95Ms": 50
+    },
+    "surface:host_tool_catalog": {
+      "p95Ms": 300
+    },
+    "surface:host_model_setup": {
+      "p95Ms": 20
+    },
+    "route": {
+      "p95Ms": 5
+    },
+    "outcome:answered_prefetch": {
+      "p95Ms": 300
+    },
+    "outcome:answered_memory": {
+      "p95Ms": 2500
+    },
+    "start": {
+      "p95Ms": 50
+    },
+    "start:host_journal": {
+      "p95Ms": 50
+    },
+    "start:host_change_set": {
+      "p95Ms": 50
+    },
+    "compose": {
+      "p95Ms": 5
+    },
+    "work": {
+      "p95Ms": 20
+    },
+    "opening:context_pack": {
+      "p95Ms": 400
+    },
+    "kernel:model_request": {
+      "p95Ms": 30,
+      "per": "turn"
+    },
+    "dispatch:governance_check": {
+      "p95Ms": 20,
+      "per": "call"
+    },
+    "dispatch:guard_check": {
+      "p95Ms": 20,
+      "per": "call"
+    },
+    "dispatch:platform_preflight": {
+      "p95Ms": 20,
+      "per": "call"
+    },
+    "spawn": {
+      "p95Ms": 100
+    },
+    "ledger": {
+      "p95Ms": 10
+    },
+    "finish:close_out": {
+      "p95Ms": 50
+    },
+    "finish:user_stop": {
+      "p95Ms": 500
+    },
+    "settle:store_save": {
+      "p95Ms": 100
+    },
+    "settle:memory_consolidate": {
+      "p95Ms": 500
+    },
+    "grade": {
+      "p95Ms": 5
+    }
   },
   "prompts": {
-    "greeting": { "maxModelTurns": 0, "maxToolCalls": 0 },
-    "memory-recall": { "maxModelTurns": 0, "maxToolCalls": 0 },
-    "read-only": { "maxModelTurns": 2, "maxToolCalls": 1 },
-    "single-edit": { "maxModelTurns": 4, "maxToolCalls": 3 },
-    "multi-edit-test": { "maxModelTurns": 6, "maxToolCalls": 6 },
-    "plan-only": { "maxModelTurns": 2, "maxToolCalls": 2 },
-    "spawn-child": { "maxModelTurns": 6, "maxToolCalls": 4 },
-    "stop-midrun": { "maxModelTurns": 2, "maxToolCalls": 2 }
+    "greeting": {
+      "stages": {
+        "compose": {
+          "p95Ms": 16
+        },
+        "dispatch": {
+          "p95Ms": 34
+        },
+        "dispatch:governance_check": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "finish": {
+          "p95Ms": 16
+        },
+        "finish:close_out": {
+          "p95Ms": 15
+        },
+        "grade": {
+          "p95Ms": 16
+        },
+        "kernel": {
+          "p95Ms": 255
+        },
+        "kernel:model_request": {
+          "p95Ms": 31,
+          "per": "turn"
+        },
+        "ledger": {
+          "p95Ms": 17
+        },
+        "opening": {
+          "p95Ms": 15
+        },
+        "opening:context_pack": {
+          "p95Ms": 22
+        },
+        "outcome": {
+          "p95Ms": 15
+        },
+        "route": {
+          "p95Ms": 31
+        },
+        "settle": {
+          "p95Ms": 18
+        },
+        "settle:host_settle": {
+          "p95Ms": 16
+        },
+        "settle:memory_consolidate": {
+          "p95Ms": 16
+        },
+        "settle:store_save": {
+          "p95Ms": 16
+        },
+        "start": {
+          "p95Ms": 16
+        },
+        "surface": {
+          "p95Ms": 38
+        },
+        "surface:host_directives": {
+          "p95Ms": 16
+        },
+        "surface:host_grounding": {
+          "p95Ms": 17
+        },
+        "surface:host_identity_bind": {
+          "p95Ms": 16
+        },
+        "surface:host_model_setup": {
+          "p95Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p95Ms": 16
+        },
+        "surface:host_tool_catalog": {
+          "p95Ms": 17
+        },
+        "work": {
+          "p95Ms": 16
+        }
+      },
+      "maxModelTurns": 7,
+      "maxToolCalls": 4,
+      "maxPromptTokensPerTurn": 26690
+    },
+    "memory-recall": {
+      "stages": {
+        "compose": {
+          "p95Ms": 15
+        },
+        "dispatch": {
+          "p95Ms": 120
+        },
+        "dispatch:governance_check": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "finish": {
+          "p95Ms": 16
+        },
+        "finish:close_out": {
+          "p95Ms": 15
+        },
+        "grade": {
+          "p95Ms": 16
+        },
+        "kernel": {
+          "p95Ms": 135
+        },
+        "kernel:model_request": {
+          "p95Ms": 38,
+          "per": "turn"
+        },
+        "ledger": {
+          "p95Ms": 15
+        },
+        "opening": {
+          "p95Ms": 16
+        },
+        "opening:context_pack": {
+          "p95Ms": 20
+        },
+        "outcome": {
+          "p95Ms": 15
+        },
+        "route": {
+          "p95Ms": 16
+        },
+        "settle": {
+          "p95Ms": 17
+        },
+        "settle:host_settle": {
+          "p95Ms": 15
+        },
+        "settle:memory_consolidate": {
+          "p95Ms": 16
+        },
+        "settle:store_save": {
+          "p95Ms": 16
+        },
+        "start": {
+          "p95Ms": 16
+        },
+        "surface": {
+          "p95Ms": 17
+        },
+        "surface:host_directives": {
+          "p95Ms": 16
+        },
+        "surface:host_grounding": {
+          "p95Ms": 16
+        },
+        "surface:host_identity_bind": {
+          "p95Ms": 15
+        },
+        "surface:host_model_setup": {
+          "p95Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p95Ms": 16
+        },
+        "surface:host_tool_catalog": {
+          "p95Ms": 16
+        },
+        "work": {
+          "p95Ms": 16
+        }
+      },
+      "maxModelTurns": 2,
+      "maxToolCalls": 2,
+      "maxPromptTokensPerTurn": 20500
+    },
+    "read-only": {
+      "stages": {
+        "compose": {
+          "p95Ms": 16
+        },
+        "dispatch": {
+          "p95Ms": 17
+        },
+        "dispatch:governance_check": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "finish": {
+          "p95Ms": 16
+        },
+        "finish:close_out": {
+          "p95Ms": 15
+        },
+        "grade": {
+          "p95Ms": 15
+        },
+        "kernel": {
+          "p95Ms": 80
+        },
+        "kernel:model_request": {
+          "p95Ms": 41,
+          "per": "turn"
+        },
+        "ledger": {
+          "p95Ms": 15
+        },
+        "opening": {
+          "p95Ms": 16
+        },
+        "opening:context_pack": {
+          "p95Ms": 19
+        },
+        "outcome": {
+          "p95Ms": 15
+        },
+        "route": {
+          "p95Ms": 16
+        },
+        "settle": {
+          "p95Ms": 16
+        },
+        "settle:host_settle": {
+          "p95Ms": 15
+        },
+        "settle:memory_consolidate": {
+          "p95Ms": 16
+        },
+        "settle:store_save": {
+          "p95Ms": 16
+        },
+        "start": {
+          "p95Ms": 16
+        },
+        "surface": {
+          "p95Ms": 16
+        },
+        "surface:host_directives": {
+          "p95Ms": 16
+        },
+        "surface:host_grounding": {
+          "p95Ms": 16
+        },
+        "surface:host_identity_bind": {
+          "p95Ms": 15
+        },
+        "surface:host_model_setup": {
+          "p95Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p95Ms": 15
+        },
+        "surface:host_tool_catalog": {
+          "p95Ms": 15
+        },
+        "work": {
+          "p95Ms": 15
+        }
+      },
+      "maxModelTurns": 3,
+      "maxToolCalls": 2,
+      "maxPromptTokensPerTurn": 21608
+    },
+    "single-edit": {
+      "stages": {
+        "compose": {
+          "p95Ms": 16
+        },
+        "dispatch": {
+          "p95Ms": 51
+        },
+        "dispatch:governance_check": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "finish": {
+          "p95Ms": 16
+        },
+        "finish:close_out": {
+          "p95Ms": 15
+        },
+        "grade": {
+          "p95Ms": 15
+        },
+        "kernel": {
+          "p95Ms": 139
+        },
+        "kernel:model_request": {
+          "p95Ms": 25,
+          "per": "turn"
+        },
+        "kernel:model_synthesis": {
+          "p95Ms": 15
+        },
+        "ledger": {
+          "p95Ms": 15
+        },
+        "opening": {
+          "p95Ms": 15
+        },
+        "opening:context_pack": {
+          "p95Ms": 20
+        },
+        "outcome": {
+          "p95Ms": 15
+        },
+        "route": {
+          "p95Ms": 16
+        },
+        "settle": {
+          "p95Ms": 17
+        },
+        "settle:host_settle": {
+          "p95Ms": 15
+        },
+        "settle:memory_consolidate": {
+          "p95Ms": 16
+        },
+        "settle:store_save": {
+          "p95Ms": 15
+        },
+        "start": {
+          "p95Ms": 16
+        },
+        "surface": {
+          "p95Ms": 16
+        },
+        "surface:host_directives": {
+          "p95Ms": 16
+        },
+        "surface:host_grounding": {
+          "p95Ms": 15
+        },
+        "surface:host_identity_bind": {
+          "p95Ms": 16
+        },
+        "surface:host_model_setup": {
+          "p95Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p95Ms": 15
+        },
+        "surface:host_tool_catalog": {
+          "p95Ms": 15
+        },
+        "work": {
+          "p95Ms": 15
+        }
+      },
+      "maxModelTurns": 12,
+      "maxToolCalls": 12,
+      "maxPromptTokensPerTurn": 24662
+    },
+    "multi-edit-test": {
+      "stages": {
+        "compose": {
+          "p95Ms": 15
+        },
+        "dispatch": {
+          "p95Ms": 104
+        },
+        "dispatch:governance_check": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "finish": {
+          "p95Ms": 16
+        },
+        "grade": {
+          "p95Ms": 15
+        },
+        "kernel": {
+          "p95Ms": 197
+        },
+        "kernel:model_request": {
+          "p95Ms": 17,
+          "per": "turn"
+        },
+        "kernel:model_synthesis": {
+          "p95Ms": 17
+        },
+        "ledger": {
+          "p95Ms": 15
+        },
+        "opening": {
+          "p95Ms": 15
+        },
+        "opening:context_pack": {
+          "p95Ms": 15
+        },
+        "outcome": {
+          "p95Ms": 15
+        },
+        "route": {
+          "p95Ms": 16
+        },
+        "settle": {
+          "p95Ms": 16
+        },
+        "settle:host_settle": {
+          "p95Ms": 15
+        },
+        "settle:memory_consolidate": {
+          "p95Ms": 16
+        },
+        "settle:store_save": {
+          "p95Ms": 15
+        },
+        "spawn": {
+          "p95Ms": 16
+        },
+        "start": {
+          "p95Ms": 15
+        },
+        "surface": {
+          "p95Ms": 16
+        },
+        "surface:host_directives": {
+          "p95Ms": 16
+        },
+        "surface:host_grounding": {
+          "p95Ms": 16
+        },
+        "surface:host_identity_bind": {
+          "p95Ms": 16
+        },
+        "surface:host_model_setup": {
+          "p95Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p95Ms": 15
+        },
+        "surface:host_tool_catalog": {
+          "p95Ms": 16
+        },
+        "work": {
+          "p95Ms": 16
+        }
+      },
+      "maxModelTurns": 15,
+      "maxToolCalls": 17,
+      "maxPromptTokensPerTurn": 25382
+    },
+    "plan-only": {
+      "stages": {
+        "compose": {
+          "p95Ms": 15
+        },
+        "dispatch": {
+          "p95Ms": 56
+        },
+        "dispatch:governance_check": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "finish": {
+          "p95Ms": 16
+        },
+        "finish:close_out": {
+          "p95Ms": 15
+        },
+        "grade": {
+          "p95Ms": 15
+        },
+        "kernel": {
+          "p95Ms": 164
+        },
+        "kernel:model_request": {
+          "p95Ms": 33,
+          "per": "turn"
+        },
+        "kernel:model_synthesis": {
+          "p95Ms": 18
+        },
+        "ledger": {
+          "p95Ms": 16
+        },
+        "opening": {
+          "p95Ms": 15
+        },
+        "opening:context_pack": {
+          "p95Ms": 19
+        },
+        "outcome": {
+          "p95Ms": 16
+        },
+        "route": {
+          "p95Ms": 16
+        },
+        "settle": {
+          "p95Ms": 17
+        },
+        "settle:host_settle": {
+          "p95Ms": 16
+        },
+        "settle:memory_consolidate": {
+          "p95Ms": 16
+        },
+        "settle:store_save": {
+          "p95Ms": 16
+        },
+        "start": {
+          "p95Ms": 15
+        },
+        "surface": {
+          "p95Ms": 16
+        },
+        "surface:host_directives": {
+          "p95Ms": 16
+        },
+        "surface:host_grounding": {
+          "p95Ms": 16
+        },
+        "surface:host_identity_bind": {
+          "p95Ms": 16
+        },
+        "surface:host_model_setup": {
+          "p95Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p95Ms": 15
+        },
+        "surface:host_tool_catalog": {
+          "p95Ms": 15
+        },
+        "work": {
+          "p95Ms": 15
+        }
+      },
+      "maxModelTurns": 4,
+      "maxToolCalls": 5,
+      "maxPromptTokensPerTurn": 26521
+    },
+    "spawn-child": {
+      "stages": {
+        "compose": {
+          "p95Ms": 15
+        },
+        "dispatch": {
+          "p95Ms": 48
+        },
+        "dispatch:governance_check": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "finish": {
+          "p95Ms": 15
+        },
+        "finish:close_out": {
+          "p95Ms": 15
+        },
+        "grade": {
+          "p95Ms": 15
+        },
+        "kernel": {
+          "p95Ms": 58
+        },
+        "kernel:model_request": {
+          "p95Ms": 16,
+          "per": "turn"
+        },
+        "ledger": {
+          "p95Ms": 15
+        },
+        "opening": {
+          "p95Ms": 15
+        },
+        "opening:context_pack": {
+          "p95Ms": 15
+        },
+        "outcome": {
+          "p95Ms": 15
+        },
+        "route": {
+          "p95Ms": 16
+        },
+        "settle": {
+          "p95Ms": 15
+        },
+        "settle:host_settle": {
+          "p95Ms": 15
+        },
+        "settle:memory_consolidate": {
+          "p95Ms": 15
+        },
+        "settle:store_save": {
+          "p95Ms": 15
+        },
+        "spawn": {
+          "p95Ms": 19
+        },
+        "start": {
+          "p95Ms": 15
+        },
+        "surface": {
+          "p95Ms": 16
+        },
+        "surface:host_directives": {
+          "p95Ms": 16
+        },
+        "surface:host_grounding": {
+          "p95Ms": 16
+        },
+        "surface:host_identity_bind": {
+          "p95Ms": 15
+        },
+        "surface:host_model_setup": {
+          "p95Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p95Ms": 15
+        },
+        "surface:host_tool_catalog": {
+          "p95Ms": 15
+        },
+        "work": {
+          "p95Ms": 15
+        }
+      },
+      "maxModelTurns": 10,
+      "maxToolCalls": 6,
+      "maxPromptTokensPerTurn": 26873
+    },
+    "stop-midrun": {
+      "stages": {
+        "compose": {
+          "p95Ms": 16
+        },
+        "dispatch": {
+          "p95Ms": 18
+        },
+        "dispatch:governance_check": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p95Ms": 15,
+          "per": "call"
+        },
+        "finish:user_stop": {
+          "p95Ms": 16
+        },
+        "grade": {
+          "p95Ms": 16
+        },
+        "kernel": {
+          "p95Ms": 83
+        },
+        "kernel:model_request": {
+          "p95Ms": 41,
+          "per": "turn"
+        },
+        "opening": {
+          "p95Ms": 15
+        },
+        "opening:context_pack": {
+          "p95Ms": 19
+        },
+        "outcome": {
+          "p95Ms": 15
+        },
+        "route": {
+          "p95Ms": 16
+        },
+        "settle": {
+          "p95Ms": 16
+        },
+        "settle:host_settle": {
+          "p95Ms": 15
+        },
+        "settle:memory_consolidate": {
+          "p95Ms": 16
+        },
+        "settle:store_save": {
+          "p95Ms": 15
+        },
+        "start": {
+          "p95Ms": 15
+        },
+        "surface": {
+          "p95Ms": 16
+        },
+        "surface:host_directives": {
+          "p95Ms": 16
+        },
+        "surface:host_grounding": {
+          "p95Ms": 16
+        },
+        "surface:host_identity_bind": {
+          "p95Ms": 15
+        },
+        "surface:host_model_setup": {
+          "p95Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p95Ms": 15
+        },
+        "surface:host_tool_catalog": {
+          "p95Ms": 16
+        },
+        "work": {
+          "p95Ms": 15
+        }
+      },
+      "maxModelTurns": 2,
+      "maxToolCalls": 1,
+      "maxPromptTokensPerTurn": 12922
+    }
   },
-  "knownFindings": []
+  "knownFindings": [
+    {
+      "id": "greeting | canvas | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "greeting | cloud | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "greeting | cloud | helpers.deterministicFinish | true | false",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "greeting | cloud | path | surface | start",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "greeting | on-prem | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "greeting | on-prem | helpers.deterministicFinish | true | false",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "greeting | on-prem | path | surface | start",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "greeting | rovr | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "greeting | vscode | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "greeting | workforce | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "greeting | workforce | helpers.deterministicFinish | true | false",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "greeting | workforce | modelTurns | {\"plan\":7} | {\"plan\":1}",
+      "divergence": "D3",
+      "note": "model turns where a deterministic answer is expected — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "greeting | workforce | path | surface | start",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "greeting | workforce | toolSequence | [\"git_status\",\"list_files\",\"read_file\",\"list_files\"] | []",
+      "divergence": "D2",
+      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
+    },
+    {
+      "id": "memory-recall | canvas | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "memory-recall | cloud | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "memory-recall | cloud | helpers.deterministicFinish | true | false",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "memory-recall | cloud | path | surface | start",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "memory-recall | rovr | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "memory-recall | vscode | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "memory-recall | workforce | accepted | true | false",
+      "divergence": "D3",
+      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "memory-recall | workforce | helpers.deterministicFinish | true | false",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "memory-recall | workforce | modelTurns | {\"code\":2} | {\"code\":1}",
+      "divergence": "D3",
+      "note": "model turns where a deterministic answer is expected — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "memory-recall | workforce | path | surface | start",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "memory-recall | workforce | toolSequence | [\"search_code\",\"search_code\"] | []",
+      "divergence": "D2",
+      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
+    },
+    {
+      "id": "multi-edit-test | vscode | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "multi-edit-test | vscode | modelTurns | {\"plan\":6} | {\"chat\":1,\"code\":4,\"plan\":2,\"review\":8}",
+      "divergence": "D4",
+      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "multi-edit-test | vscode | path | start | surface",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "multi-edit-test | vscode | toolSequence | [\"read_file\",\"edit_file\",\"run_command\",\"edit_file\",\"run_command\",\"git_diff\",\"run_command\"] | [\"read_file\",\"edit_file\",\"run_command\",\"git_diff\",\"run_command\",\"run_command\",\"git_diff\",\"read_file\",\"run_command\",\"run_command\",\"git_commit\",\"read_file\",\"run_command\",\"spawn_agent\",\"run_command\",\"run_command\",\"run_command\"]",
+      "divergence": "D2",
+      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
+    },
+    {
+      "id": "plan-only | canvas | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "plan-only | canvas | modelTurns | {\"plan\":4} | {\"chat\":1,\"plan\":3}",
+      "divergence": "D4",
+      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "plan-only | cloud | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "plan-only | cloud | path | surface | start",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "plan-only | on-prem | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "plan-only | on-prem | path | surface | start",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "plan-only | rovr | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "plan-only | rovr | modelTurns | {\"plan\":4} | {\"chat\":1,\"plan\":3}",
+      "divergence": "D4",
+      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "plan-only | vscode | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "plan-only | vscode | helpers.deterministicFinish | false | true",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "plan-only | vscode | path | kernel:model_synthesis | kernel:model_request",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-loop/src"
+    },
+    {
+      "id": "plan-only | workforce | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "plan-only | workforce | modelTurns | {\"plan\":4} | {\"plan\":3}",
+      "divergence": "D4",
+      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "plan-only | workforce | path | surface | start",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "plan-only | workforce | toolNaming | list_files | env_fs_list",
+      "divergence": "D2",
+      "note": "surface tool names differ from the one catalog — toolNaming diverges at packages/agent-run/src/runCatalog.ts"
+    },
+    {
+      "id": "plan-only | workforce | toolNaming | read_file | env_fs_read",
+      "divergence": "D2",
+      "note": "surface tool names differ from the one catalog — toolNaming diverges at packages/agent-run/src/runCatalog.ts"
+    },
+    {
+      "id": "plan-only | workforce | toolSequence | [\"semantic_search\",\"repo_map\",\"search_code\",\"list_files\",\"read_file\"] | [\"list_files\",\"read_file\",\"read_file\"]",
+      "divergence": "D2",
+      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
+    },
+    {
+      "id": "read-only | on-prem | path | settle | kernel:model_request",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "read-only | vscode | helpers.deterministicFinish | false | true",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "read-only | vscode | path | start | surface",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "read-only | workforce | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "read-only | workforce | modelTurns | {\"code\":2} | {\"code\":3}",
+      "divergence": "D4",
+      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "read-only | workforce | path | settle | kernel:model_request",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "read-only | workforce | toolNaming | list_files | env_fs_list",
+      "divergence": "D2",
+      "note": "surface tool names differ from the one catalog — toolNaming diverges at packages/agent-run/src/runCatalog.ts"
+    },
+    {
+      "id": "read-only | workforce | toolSequence | [\"list_files\"] | [\"list_files\",\"list_files\"]",
+      "divergence": "D2",
+      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
+    },
+    {
+      "id": "single-edit | cloud | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "single-edit | on-prem | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "single-edit | on-prem | modelTurns | {\"plan\":6} | {\"chat\":1,\"plan\":5}",
+      "divergence": "D4",
+      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "single-edit | on-prem | path | settle | kernel:model_request",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "single-edit | vscode | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "single-edit | vscode | helpers.deterministicFinish | false | true",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "single-edit | vscode | modelTurns | {\"plan\":6} | {\"code\":3,\"plan\":3,\"review\":6}",
+      "divergence": "D4",
+      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "single-edit | vscode | path | start | surface",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "single-edit | vscode | toolSequence | [\"list_files\",\"read_file\",\"edit_file\",\"git_diff\",\"edit_file\",\"git_diff\",\"run_command\",\"git_status\"] | [\"list_files\",\"read_file\",\"edit_file\",\"git_diff\",\"run_command\",\"git_status\",\"run_command\",\"list_files\",\"run_command\",\"git_status\",\"run_command\",\"git_status\"]",
+      "divergence": "D2",
+      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
+    },
+    {
+      "id": "spawn-child | vscode | accepted | true | false",
+      "divergence": "D4",
+      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "spawn-child | vscode | helpers.deterministicFinish | false | true",
+      "divergence": "D3",
+      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
+    },
+    {
+      "id": "spawn-child | vscode | modelTurns | {\"plan\":4} | {\"code\":4,\"plan\":4}",
+      "divergence": "D4",
+      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
+    },
+    {
+      "id": "spawn-child | vscode | path | start | surface",
+      "divergence": "D3",
+      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "spawn-child | vscode | toolSequence | [\"list_files\",\"list_files\",\"spawn_agents\",\"wait_agents\"] | [\"list_files\",\"list_files\",\"spawn_agents\",\"wait_agents\",\"child:0/read_file\",\"child:1/read_file\"]",
+      "divergence": "D2",
+      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
+    },
+    {
+      "id": "stop-midrun | cloud | accepted | true | false",
+      "divergence": "D7",
+      "note": "a Stop settles as a failed run (error cancelled) instead of stopped — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "stop-midrun | cloud | path | kernel:model_request | settle",
+      "divergence": "D7",
+      "note": "a Stop settles as a failed run (error cancelled) instead of stopped — path diverges at packages/agent-loop/src"
+    },
+    {
+      "id": "stop-midrun | vscode | path | start | surface",
+      "divergence": "D7",
+      "note": "a Stop settles as a failed run (error cancelled) instead of stopped — path diverges at packages/agent-run/src/openRun.ts"
+    },
+    {
+      "id": "stop-midrun | vscode | repeatPath | dispatch:governance_check | finish:user_stop",
+      "divergence": "D5",
+      "note": "repeat path differs across repeats (seeded random, D5) — repeatPath diverges at packages/agent-run/src/kernelToolHooks.ts"
+    },
+    {
+      "id": "stop-midrun | workforce | accepted | true | false",
+      "divergence": "D7",
+      "note": "a Stop settles as a failed run (error cancelled) instead of stopped — accepted diverges at packages/agent-run/src/runSettle.ts"
+    },
+    {
+      "id": "stop-midrun | workforce | toolNaming | list_files | env_fs_list",
+      "divergence": "D2",
+      "note": "surface tool names differ from the one catalog — toolNaming diverges at packages/agent-run/src/runCatalog.ts"
+    }
+  ]
 }

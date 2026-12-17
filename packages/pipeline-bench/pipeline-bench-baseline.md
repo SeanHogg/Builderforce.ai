@@ -1,0 +1,1002 @@
+# Pipeline bench — Phase 0 baseline (2026-12-17)
+
+Replay of every surface over the committed cassettes (pipeline-bench run 50080372798, 5 repeats per prompt), recorded live from the VSIX reference surface and the workforce on `claude-haiku-5-5` (runs 50074449890, 50079799071). Budgets in `baseline.json` are each stage's worst p95 + 25%, at least +15 ms; the 74 consistency findings below are triaged there to the divergence that closes them (D2 11, D3 38, D4 20, D5 1, D7 4). Replay times are in-process (no network); live timings come from `mode=live`.
+
+# Pipeline bench (replay)
+
+Distributions are p50 / p95. Waste = re-reads/retries/aborted turns/compactions/fallbacks/guard blocks.
+
+| prompt | surface | n | end to end ms | overhead ms | first token ms | model turns | no model | prompt tokens/turn | cache read | tool calls | waste | stop ms | request drift |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| greeting | browser-worker | 5 | 0 / 2 | 0 / 1 | 0 / 2 (completion) | 1 / 1 | no | 20658 / 20658 | 0% | 0 / 0 | 0/0/0/0/0/0 | — | 0 changed, 5 unrecorded |
+| plan-only | browser-worker | 5 | 2 / 3 | 0 / 0 | 0 / 1 (completion) | 4 / 4 | no | 21217 / 21217 | 99% | 5 / 5 | 0/0/0/0/0/0 | — | 0 changed, 20 unrecorded |
+| greeting | canvas | 5 | 72 / 150 | 17 / 92 | 11 / 58 (stream) | 7 / 7 | no | 21352 / 21352 | 85% | 4 / 4 | 0/0/0/0/0/0 | — | 0 changed, 35 unrecorded |
+| memory-recall | canvas | 5 | 17 / 18 | 7 / 8 | 9 / 10 (stream) | 2 / 2 | no | 16400 / 16400 | 49% | 2 / 2 | 0/0/0/0/0/0 | — | 0 changed, 10 unrecorded |
+| plan-only | canvas | 5 | 30 / 34 | 8 / 10 | 10 / 14 (stream) | 4 / 4 | no | 21217 / 21217 | 99% | 5 / 5 | 0/0/0/0/0/0 | — | 0 changed, 20 unrecorded |
+| greeting | cloud | 5 | 201 / 354 | 194 / 347 | 35 / 97 (completion) | 7 / 7 | no | 21352 / 21352 | 85% | 4 / 4 | 0/0/0/0/0/0 | — | 0 changed, 35 unrecorded |
+| memory-recall | cloud | 5 | 151 / 175 | 150 / 174 | 31 / 33 (completion) | 2 / 2 | no | 16400 / 16400 | 49% | 2 / 2 | 0/0/0/0/0/0 | — | 0 changed, 10 unrecorded |
+| plan-only | cloud | 5 | 168 / 187 | 164 / 186 | 31 / 33 (completion) | 4 / 4 | no | 21217 / 21217 | 99% | 5 / 5 | 0/0/0/0/0/0 | — | 0 changed, 20 unrecorded |
+| read-only | cloud | 5 | 103 / 106 | 101 / 104 | 30 / 32 (completion) | 2 / 2 | no | 17286 / 17286 | 50% | 1 / 1 | 0/0/0/0/0/0 | — | 0 changed, 10 unrecorded |
+| single-edit | cloud | 5 | 183 / 192 | 178 / 187 | 32 / 37 (completion) | 6 / 6 | no | 19729 / 19729 | 84% | 8 / 8 | 0/0/0/0/0/0 | — | 0 changed, 30 unrecorded |
+| stop-midrun | cloud | 5 | 91 / 101 | 91 / 100 | 30 / 32 (completion) | 2 / 2 | no | 10337 / 10337 | 100% | 1 / 1 | 0/0/0/0/0/0 | — | 0 changed, 5 unrecorded |
+| greeting | on-prem | 5 | 13 / 59 | 6 / 51 | 3 / 30 (completion) | 7 / 7 | no | 21352 / 21352 | 85% | 4 / 4 | 0/2/0/0/0/1 | — | 0 changed, 35 unrecorded |
+| multi-edit-test | on-prem | 5 | 68 / 81 | 62 / 74 | 2 / 3 (completion) | 6 / 6 | no | 20305 / 20305 | 83% | 7 / 7 | 0/0/0/0/0/2 | — | 0 changed, 30 unrecorded |
+| plan-only | on-prem | 5 | 18 / 28 | 15 / 26 | 2 / 2 (completion) | 4 / 4 | no | 21217 / 21217 | 99% | 5 / 5 | 0/0/0/0/0/0 | — | 0 changed, 20 unrecorded |
+| read-only | on-prem | 5 | 3 / 5 | 3 / 5 | 1 / 2 (completion) | 2 / 2 | no | 17286 / 17286 | 50% | 1 / 1 | 0/0/0/0/0/0 | — | 0 changed, 10 unrecorded |
+| single-edit | on-prem | 5 | 9 / 27 | 5 / 24 | 2 / 2 (completion) | 6 / 6 | no | 19729 / 19729 | 84% | 8 / 8 | 0/0/0/0/0/4 | — | 0 changed, 30 unrecorded |
+| spawn-child | on-prem | 5 | 5 / 5 | 2 / 4 | 2 / 2 (completion) | 4 / 4 | no | 21498 / 21498 | 97% | 4 / 4 | 0/0/0/0/0/0 | — | 0 changed, 20 unrecorded |
+| stop-midrun | on-prem | 5 | 2 / 3 | 1 / 2 | 1 / 2 (completion) | 2 / 2 | no | 10337 / 10337 | 100% | 1 / 1 | 0/0/2/0/0/0 | — | 0 changed, 5 unrecorded |
+| greeting | rovr | 5 | 20 / 90 | 8 / 79 | 3 / 47 (stream) | 7 / 7 | no | 21352 / 21352 | 85% | 4 / 4 | 0/0/0/0/0/0 | — | 0 changed, 35 unrecorded |
+| memory-recall | rovr | 5 | 4 / 4 | 3 / 4 | 2 / 2 (stream) | 2 / 2 | no | 16400 / 16400 | 49% | 2 / 2 | 0/0/0/0/0/0 | — | 0 changed, 10 unrecorded |
+| plan-only | rovr | 5 | 5 / 6 | 3 / 4 | 1 / 2 (stream) | 4 / 4 | no | 21217 / 21217 | 99% | 5 / 5 | 0/0/0/0/0/0 | — | 0 changed, 20 unrecorded |
+| greeting | vscode | 5 | 37 / 114 | 23 / 94 | 5 / 46 (stream) | 7 / 7 | no | 21352 / 21352 | 85% | 4 / 4 | 0/0/0/0/0/0 | — | 28 changed, 0 unrecorded |
+| memory-recall | vscode | 5 | 20 / 27 | 17 / 24 | 5 / 8 (stream) | 2 / 2 | no | 16400 / 16400 | 49% | 2 / 2 | 0/0/0/0/0/0 | — | 8 changed, 0 unrecorded |
+| multi-edit-test | vscode | 5 | 137 / 162 | 107 / 133 | 5 / 5 (stream) | 15 / 15 | no | 20167 / 20167 | 81% | 17 / 17 | 0/0/0/0/0/8 | — | 60 changed, 0 unrecorded |
+| plan-only | vscode | 5 | 26 / 33 | 17 / 24 | 4 / 5 (stream) | 4 / 4 | no | 21217 / 21217 | 99% | 5 / 5 | 0/0/0/0/0/0 | — | 16 changed, 0 unrecorded |
+| read-only | vscode | 5 | 8 / 11 | 5 / 7 | 4 / 4 (stream) | 2 / 2 | no | 17286 / 17286 | 50% | 1 / 1 | 0/0/0/0/0/0 | — | 8 changed, 0 unrecorded |
+| single-edit | vscode | 5 | 78 / 83 | 57 / 62 | 4 / 5 (stream) | 12 / 12 | no | 18853 / 18853 | 83% | 12 / 12 | 0/0/0/0/0/4 | — | 48 changed, 0 unrecorded |
+| spawn-child | vscode | 5 | 37 / 45 | 19 / 32 | 4 / 5 (stream) | 8 / 10 | no | 18143 / 18143 | 79% | 6 / 6 | 0/0/0/0/0/0 | — | 35 changed, 0 unrecorded |
+| stop-midrun | vscode | 5 | 6 / 6 | 3 / 5 | 4 / 4 (stream) | 2 / 2 | no | 10337 / 10337 | 100% | 1 / 1 | 0/0/2/0/0/0 | 1 / 1 | 4 changed, 0 unrecorded |
+| greeting | workforce | 5 | 4 / 38 | 4 / 36 | 2 / 29 (completion) | 1 / 1 | no | 1248 / 1248 | 0% | 0 / 0 | 0/0/0/0/0/0 | — | 0 changed, 0 unrecorded |
+| memory-recall | workforce | 5 | 5 / 7 | 4 / 6 | 2 / 3 (completion) | 1 / 1 | no | 1309 / 1309 | 89% | 0 / 0 | 0/0/0/0/0/0 | — | 0 changed, 0 unrecorded |
+| plan-only | workforce | 5 | 6 / 11 | 6 / 10 | 1 / 2 (completion) | 3 / 3 | no | 1550 / 1550 | 87% | 3 / 3 | 0/0/0/0/0/0 | — | 0 changed, 0 unrecorded |
+| read-only | workforce | 5 | 5 / 6 | 5 / 5 | 1 / 2 (completion) | 3 / 3 | no | 1390 / 1390 | 91% | 2 / 2 | 0/0/0/0/0/1 | — | 0 changed, 0 unrecorded |
+| stop-midrun | workforce | 5 | 2 / 4 | 2 / 3 | 1 / 2 (completion) | 2 / 2 | no | 632 / 632 | 0% | 1 / 1 | 0/0/2/0/0/0 | — | 0 changed, 0 unrecorded |
+
+## Consistency
+
+| status | surface | prompt | field | expected | actual | diverges at |
+| --- | --- | --- | --- | --- | --- | --- |
+| NEW | canvas | greeting | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | cloud | greeting | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | on-prem | greeting | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | rovr | greeting | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | greeting | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | workforce | greeting | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | cloud | greeting | path | surface | start | packages/agent-run/src/openRun.ts |
+| NEW | on-prem | greeting | path | surface | start | packages/agent-run/src/openRun.ts |
+| NEW | workforce | greeting | path | surface | start | packages/agent-run/src/openRun.ts |
+| NEW | cloud | greeting | helpers.deterministicFinish | true | false | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | on-prem | greeting | helpers.deterministicFinish | true | false | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | workforce | greeting | helpers.deterministicFinish | true | false | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | workforce | greeting | toolSequence | ["git_status","list_files","read_file","list_files"] | [] | packages/agent-run/src/kernelToolHooks.ts |
+| NEW | workforce | greeting | modelTurns | {"plan":7} | {"plan":1} | packages/agent-run/src/turnModel.ts |
+| NEW | canvas | memory-recall | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | cloud | memory-recall | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | rovr | memory-recall | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | memory-recall | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | workforce | memory-recall | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | cloud | memory-recall | path | surface | start | packages/agent-run/src/openRun.ts |
+| NEW | workforce | memory-recall | path | surface | start | packages/agent-run/src/openRun.ts |
+| NEW | cloud | memory-recall | helpers.deterministicFinish | true | false | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | workforce | memory-recall | helpers.deterministicFinish | true | false | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | workforce | memory-recall | toolSequence | ["search_code","search_code"] | [] | packages/agent-run/src/kernelToolHooks.ts |
+| NEW | workforce | memory-recall | modelTurns | {"code":2} | {"code":1} | packages/agent-run/src/turnModel.ts |
+| NEW | canvas | plan-only | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | cloud | plan-only | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | on-prem | plan-only | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | rovr | plan-only | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | plan-only | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | workforce | plan-only | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | workforce | plan-only | toolNaming | list_files | env_fs_list | packages/agent-run/src/runCatalog.ts |
+| NEW | workforce | plan-only | toolNaming | read_file | env_fs_read | packages/agent-run/src/runCatalog.ts |
+| NEW | cloud | plan-only | path | surface | start | packages/agent-run/src/openRun.ts |
+| NEW | on-prem | plan-only | path | surface | start | packages/agent-run/src/openRun.ts |
+| NEW | vscode | plan-only | path | kernel:model_synthesis | kernel:model_request | packages/agent-loop/src |
+| NEW | workforce | plan-only | path | surface | start | packages/agent-run/src/openRun.ts |
+| NEW | vscode | plan-only | helpers.deterministicFinish | false | true | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | workforce | plan-only | toolSequence | ["semantic_search","repo_map","search_code","list_files","read_file"] | ["list_files","read_file","read_file"] | packages/agent-run/src/kernelToolHooks.ts |
+| NEW | canvas | plan-only | modelTurns | {"plan":4} | {"chat":1,"plan":3} | packages/agent-run/src/turnModel.ts |
+| NEW | rovr | plan-only | modelTurns | {"plan":4} | {"chat":1,"plan":3} | packages/agent-run/src/turnModel.ts |
+| NEW | workforce | plan-only | modelTurns | {"plan":4} | {"plan":3} | packages/agent-run/src/turnModel.ts |
+| NEW | workforce | read-only | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | workforce | read-only | toolNaming | list_files | env_fs_list | packages/agent-run/src/runCatalog.ts |
+| NEW | on-prem | read-only | path | settle | kernel:model_request | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | read-only | path | start | surface | packages/agent-run/src/openRun.ts |
+| NEW | workforce | read-only | path | settle | kernel:model_request | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | read-only | helpers.deterministicFinish | false | true | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | workforce | read-only | toolSequence | ["list_files"] | ["list_files","list_files"] | packages/agent-run/src/kernelToolHooks.ts |
+| NEW | workforce | read-only | modelTurns | {"code":2} | {"code":3} | packages/agent-run/src/turnModel.ts |
+| NEW | cloud | single-edit | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | on-prem | single-edit | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | single-edit | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | on-prem | single-edit | path | settle | kernel:model_request | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | single-edit | path | start | surface | packages/agent-run/src/openRun.ts |
+| NEW | vscode | single-edit | helpers.deterministicFinish | false | true | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | vscode | single-edit | toolSequence | ["list_files","read_file","edit_file","git_diff","edit_file","git_diff","run_command","git_status"] | ["list_files","read_file","edit_file","git_diff","run_command","git_status","run_command","list_files","run_command","git_status","run_command","git_status"] | packages/agent-run/src/kernelToolHooks.ts |
+| NEW | on-prem | single-edit | modelTurns | {"plan":6} | {"chat":1,"plan":5} | packages/agent-run/src/turnModel.ts |
+| NEW | vscode | single-edit | modelTurns | {"plan":6} | {"code":3,"plan":3,"review":6} | packages/agent-run/src/turnModel.ts |
+| NEW | cloud | stop-midrun | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | workforce | stop-midrun | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | workforce | stop-midrun | toolNaming | list_files | env_fs_list | packages/agent-run/src/runCatalog.ts |
+| NEW | cloud | stop-midrun | path | kernel:model_request | settle | packages/agent-loop/src |
+| NEW | vscode | stop-midrun | path | start | surface | packages/agent-run/src/openRun.ts |
+| NEW | vscode | multi-edit-test | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | multi-edit-test | path | start | surface | packages/agent-run/src/openRun.ts |
+| NEW | vscode | multi-edit-test | toolSequence | ["read_file","edit_file","run_command","edit_file","run_command","git_diff","run_command"] | ["read_file","edit_file","run_command","git_diff","run_command","run_command","git_diff","read_file","run_command","run_command","git_commit","read_file","run_command","spawn_agent","run_command","run_command","run_command"] | packages/agent-run/src/kernelToolHooks.ts |
+| NEW | vscode | multi-edit-test | modelTurns | {"plan":6} | {"chat":1,"code":4,"plan":2,"review":8} | packages/agent-run/src/turnModel.ts |
+| NEW | vscode | spawn-child | accepted | true | false | packages/agent-run/src/runSettle.ts |
+| NEW | vscode | spawn-child | path | start | surface | packages/agent-run/src/openRun.ts |
+| NEW | vscode | spawn-child | helpers.deterministicFinish | false | true | packages/brain-embedded/src/runStore/deterministicFinish.ts |
+| NEW | vscode | spawn-child | toolSequence | ["list_files","list_files","spawn_agents","wait_agents"] | ["list_files","list_files","spawn_agents","wait_agents","child:0/read_file","child:1/read_file"] | packages/agent-run/src/kernelToolHooks.ts |
+| NEW | vscode | spawn-child | modelTurns | {"plan":4} | {"code":4,"plan":4} | packages/agent-run/src/turnModel.ts |
+| NEW | vscode | stop-midrun | repeatPath | dispatch:governance_check | finish:user_stop (repeat 1) | packages/agent-run/src/kernelToolHooks.ts |
+
+## Budget
+
+| prompt | surface | metric | budget | measured |
+| --- | --- | --- | --- | --- |
+| greeting | browser-worker | model turns | 0 | 1 |
+| plan-only | browser-worker | model turns | 2 | 4 |
+| plan-only | browser-worker | tool calls | 2 | 5 |
+| greeting | canvas | route p95 ms | 5 | 13 |
+| greeting | canvas | model turns | 0 | 7 |
+| greeting | canvas | tool calls | 0 | 4 |
+| memory-recall | canvas | model turns | 0 | 2 |
+| memory-recall | canvas | tool calls | 0 | 2 |
+| plan-only | canvas | model turns | 2 | 4 |
+| plan-only | canvas | tool calls | 2 | 5 |
+| greeting | cloud | model turns | 0 | 7 |
+| greeting | cloud | tool calls | 0 | 4 |
+| memory-recall | cloud | model turns | 0 | 2 |
+| memory-recall | cloud | tool calls | 0 | 2 |
+| plan-only | cloud | model turns | 2 | 4 |
+| plan-only | cloud | tool calls | 2 | 5 |
+| single-edit | cloud | model turns | 4 | 6 |
+| single-edit | cloud | tool calls | 3 | 8 |
+| greeting | on-prem | route p95 ms | 5 | 13 |
+| greeting | on-prem | model turns | 0 | 7 |
+| greeting | on-prem | tool calls | 0 | 4 |
+| multi-edit-test | on-prem | tool calls | 6 | 7 |
+| plan-only | on-prem | model turns | 2 | 4 |
+| plan-only | on-prem | tool calls | 2 | 5 |
+| single-edit | on-prem | model turns | 4 | 6 |
+| single-edit | on-prem | tool calls | 3 | 8 |
+| greeting | rovr | route p95 ms | 5 | 16 |
+| greeting | rovr | model turns | 0 | 7 |
+| greeting | rovr | tool calls | 0 | 4 |
+| memory-recall | rovr | model turns | 0 | 2 |
+| memory-recall | rovr | tool calls | 0 | 2 |
+| plan-only | rovr | model turns | 2 | 4 |
+| plan-only | rovr | tool calls | 2 | 5 |
+| greeting | vscode | route p95 ms | 5 | 12 |
+| greeting | vscode | model turns | 0 | 7 |
+| greeting | vscode | tool calls | 0 | 4 |
+| memory-recall | vscode | model turns | 0 | 2 |
+| memory-recall | vscode | tool calls | 0 | 2 |
+| multi-edit-test | vscode | model turns | 6 | 15 |
+| multi-edit-test | vscode | tool calls | 6 | 17 |
+| plan-only | vscode | model turns | 2 | 4 |
+| plan-only | vscode | tool calls | 2 | 5 |
+| single-edit | vscode | model turns | 4 | 12 |
+| single-edit | vscode | tool calls | 3 | 12 |
+| spawn-child | vscode | model turns | 6 | 10 |
+| spawn-child | vscode | tool calls | 4 | 6 |
+| greeting | workforce | route p95 ms | 5 | 13 |
+| greeting | workforce | model turns | 0 | 1 |
+| memory-recall | workforce | model turns | 0 | 1 |
+| plan-only | workforce | model turns | 2 | 3 |
+| plan-only | workforce | tool calls | 2 | 3 |
+| read-only | workforce | model turns | 2 | 3 |
+| read-only | workforce | tool calls | 1 | 2 |
+
+## greeting · browser-worker
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| kernel | model_request | 0 | 2 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+
+## plan-only · browser-worker
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| kernel | model_request | 2 | 3 | 5 |
+| dispatch |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+
+## greeting · canvas
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 17 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 13 | 5 |
+| work |  | 0 | 1 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 66 | 111 | 5 |
+| kernel | model_request | 53 | 78 | 5 |
+| dispatch |  | 0 | 1 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 1 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 1 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 1 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## memory-recall · canvas
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 2 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 13 | 15 | 5 |
+| kernel | model_request | 10 | 10 | 5 |
+| dispatch |  | 0 | 0 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 1 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## plan-only · canvas
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 1 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 25 | 29 | 5 |
+| kernel | model_request | 19 | 24 | 5 |
+| kernel | model_synthesis | 2 | 3 | 5 |
+| dispatch |  | 0 | 4 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 0 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## greeting · cloud
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 2 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 4 | 7 | 5 |
+| compose |  | 0 | 1 | 5 |
+| kernel |  | 117 | 204 | 5 |
+| kernel | model_request | 65 | 116 | 5 |
+| dispatch |  | 6 | 11 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 2 | 3 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+
+## memory-recall · cloud
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 1 | 5 |
+| opening | context_pack | 4 | 5 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 107 | 108 | 5 |
+| kernel | model_request | 44 | 46 | 5 |
+| dispatch |  | 88 | 96 | 5 |
+| dispatch | governance_check | 0 | 1 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 1 | 2 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+
+## plan-only · cloud
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 4 | 4 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 104 | 131 | 5 |
+| kernel | model_request | 49 | 72 | 5 |
+| dispatch |  | 26 | 27 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 1 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 2 | 2 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+
+## read-only · cloud
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 1 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 1 | 5 |
+| opening | context_pack | 3 | 4 | 5 |
+| compose |  | 0 | 1 | 5 |
+| kernel |  | 61 | 64 | 5 |
+| kernel | model_request | 47 | 52 | 5 |
+| dispatch |  | 1 | 1 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 1 | 1 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 1 | 5 |
+| grade |  | 0 | 0 | 5 |
+
+## single-edit · cloud
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 1 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 4 | 5 | 5 |
+| compose |  | 0 | 1 | 5 |
+| kernel |  | 107 | 111 | 5 |
+| kernel | model_request | 54 | 58 | 5 |
+| dispatch |  | 10 | 11 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 1 | 5 |
+| settle |  | 2 | 2 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+
+## stop-midrun · cloud
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 4 | 4 | 5 |
+| compose |  | 0 | 1 | 5 |
+| kernel |  | 57 | 66 | 5 |
+| kernel | model_request | 47 | 52 | 5 |
+| dispatch |  | 1 | 3 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| settle |  | 1 | 1 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 1 | 5 |
+
+- error: Aborted
+- error: Aborted
+- error: Aborted
+- error: Aborted
+- error: Aborted
+
+## greeting · on-prem
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 13 | 5 |
+| work |  | 0 | 1 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 12 | 35 | 5 |
+| kernel | model_request | 8 | 8 | 5 |
+| dispatch |  | 1 | 6 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 1 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 1 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## multi-edit-test · on-prem
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 1 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 67 | 80 | 5 |
+| kernel | model_request | 6 | 7 | 5 |
+| dispatch |  | 57 | 62 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 1 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## plan-only · on-prem
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 17 | 27 | 5 |
+| kernel | model_request | 3 | 4 | 5 |
+| dispatch |  | 13 | 21 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## read-only · on-prem
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 1 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 3 | 5 | 5 |
+| kernel | model_request | 1 | 2 | 5 |
+| dispatch |  | 0 | 2 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## single-edit · on-prem
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 1 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 8 | 26 | 5 |
+| kernel | model_request | 4 | 4 | 5 |
+| kernel | model_synthesis | 0 | 0 | 5 |
+| dispatch |  | 3 | 21 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## spawn-child · on-prem
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 4 | 5 | 5 |
+| kernel | model_request | 3 | 4 | 5 |
+| dispatch |  | 0 | 2 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| spawn |  | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## stop-midrun · on-prem
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 2 | 2 | 5 |
+| kernel | model_request | 1 | 2 | 5 |
+| dispatch |  | 0 | 1 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## greeting · rovr
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 23 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 16 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 15 | 52 | 5 |
+| kernel | model_request | 9 | 14 | 5 |
+| dispatch |  | 1 | 3 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 1 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 1 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 1 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## memory-recall · rovr
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 1 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 3 | 3 | 5 |
+| kernel | model_request | 1 | 2 | 5 |
+| dispatch |  | 0 | 0 | 5 |
+| dispatch | governance_check | 0 | 1 | 5 |
+| dispatch | platform_preflight | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## plan-only · rovr
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 1 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 4 | 4 | 5 |
+| kernel | model_request | 2 | 3 | 5 |
+| kernel | model_synthesis | 1 | 1 | 5 |
+| dispatch |  | 0 | 3 | 5 |
+| dispatch | governance_check | 0 | 1 | 5 |
+| dispatch | platform_preflight | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## greeting · vscode
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 18 | 5 |
+| surface | host_directives | 0 | 1 | 5 |
+| surface | host_grounding | 1 | 2 | 5 |
+| surface | host_identity_bind | 0 | 1 | 5 |
+| surface | host_model_setup | 0 | 0 | 5 |
+| surface | host_policy_gates | 0 | 1 | 5 |
+| surface | host_tool_catalog | 0 | 2 | 5 |
+| start |  | 0 | 1 | 5 |
+| route |  | 1 | 12 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 1 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 34 | 76 | 5 |
+| kernel | model_request | 16 | 22 | 5 |
+| dispatch |  | 13 | 19 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 1 | 5 |
+| ledger |  | 0 | 2 | 5 |
+| finish |  | 0 | 1 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | host_settle | 0 | 1 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## memory-recall · vscode
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 1 | 5 |
+| surface | host_directives | 0 | 1 | 5 |
+| surface | host_grounding | 0 | 1 | 5 |
+| surface | host_identity_bind | 0 | 0 | 5 |
+| surface | host_model_setup | 0 | 0 | 5 |
+| surface | host_policy_gates | 0 | 1 | 5 |
+| surface | host_tool_catalog | 0 | 1 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 1 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 16 | 23 | 5 |
+| kernel | model_request | 3 | 4 | 5 |
+| dispatch |  | 18 | 26 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 1 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## multi-edit-test · vscode
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 1 | 5 |
+| surface | host_directives | 0 | 1 | 5 |
+| surface | host_grounding | 0 | 1 | 5 |
+| surface | host_identity_bind | 0 | 1 | 5 |
+| surface | host_model_setup | 0 | 0 | 5 |
+| surface | host_policy_gates | 0 | 0 | 5 |
+| surface | host_tool_catalog | 0 | 1 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 134 | 157 | 5 |
+| kernel | model_request | 30 | 30 | 5 |
+| kernel | model_synthesis | 1 | 2 | 5 |
+| dispatch |  | 73 | 83 | 5 |
+| dispatch | governance_check | 0 | 1 | 5 |
+| dispatch | platform_preflight | 1 | 2 | 5 |
+| spawn |  | 0 | 1 | 5 |
+| finish |  | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## plan-only · vscode
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 1 | 5 |
+| surface | host_directives | 0 | 1 | 5 |
+| surface | host_grounding | 0 | 1 | 5 |
+| surface | host_identity_bind | 0 | 1 | 5 |
+| surface | host_model_setup | 0 | 0 | 5 |
+| surface | host_policy_gates | 0 | 0 | 5 |
+| surface | host_tool_catalog | 0 | 0 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 23 | 30 | 5 |
+| kernel | model_request | 9 | 10 | 5 |
+| dispatch |  | 26 | 41 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 1 | 5 |
+| ledger |  | 0 | 1 | 5 |
+| finish |  | 0 | 0 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 1 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## read-only · vscode
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 1 | 5 |
+| surface | host_directives | 0 | 1 | 5 |
+| surface | host_grounding | 1 | 1 | 5 |
+| surface | host_identity_bind | 0 | 0 | 5 |
+| surface | host_model_setup | 0 | 0 | 5 |
+| surface | host_policy_gates | 0 | 0 | 5 |
+| surface | host_tool_catalog | 0 | 0 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 1 | 5 |
+| kernel |  | 6 | 10 | 5 |
+| kernel | model_request | 3 | 4 | 5 |
+| dispatch |  | 0 | 2 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## single-edit · vscode
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 1 | 5 |
+| surface | host_directives | 0 | 1 | 5 |
+| surface | host_grounding | 0 | 0 | 5 |
+| surface | host_identity_bind | 0 | 1 | 5 |
+| surface | host_model_setup | 0 | 0 | 5 |
+| surface | host_policy_gates | 0 | 0 | 5 |
+| surface | host_tool_catalog | 0 | 0 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 76 | 82 | 5 |
+| kernel | model_request | 21 | 23 | 5 |
+| dispatch |  | 36 | 36 | 5 |
+| dispatch | governance_check | 0 | 1 | 5 |
+| dispatch | platform_preflight | 0 | 1 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## spawn-child · vscode
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 1 | 5 |
+| surface | host_directives | 1 | 1 | 5 |
+| surface | host_grounding | 0 | 1 | 5 |
+| surface | host_identity_bind | 0 | 0 | 5 |
+| surface | host_model_setup | 0 | 0 | 5 |
+| surface | host_policy_gates | 0 | 0 | 5 |
+| surface | host_tool_catalog | 0 | 0 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 35 | 43 | 5 |
+| kernel | model_request | 8 | 9 | 5 |
+| dispatch |  | 25 | 33 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 1 | 5 |
+| spawn |  | 1 | 4 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 0 | 5 |
+| finish | close_out | 0 | 0 | 5 |
+| settle |  | 0 | 0 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## stop-midrun · vscode
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 1 | 1 | 5 |
+| surface | host_directives | 0 | 1 | 5 |
+| surface | host_grounding | 0 | 1 | 5 |
+| surface | host_identity_bind | 0 | 0 | 5 |
+| surface | host_model_setup | 0 | 0 | 5 |
+| surface | host_policy_gates | 0 | 0 | 5 |
+| surface | host_tool_catalog | 0 | 1 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 4 | 4 | 5 |
+| kernel | model_request | 3 | 4 | 5 |
+| dispatch |  | 0 | 1 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| dispatch | platform_preflight | 0 | 0 | 5 |
+| finish | user_stop | 1 | 1 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | host_settle | 0 | 0 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 1 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## greeting · workforce
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 3 | 5 |
+| start |  | 0 | 1 | 5 |
+| route |  | 0 | 13 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 2 | 14 | 5 |
+| kernel | model_request | 0 | 2 | 5 |
+| ledger |  | 0 | 1 | 5 |
+| finish |  | 0 | 1 | 5 |
+| settle |  | 1 | 1 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 1 | 1 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## memory-recall · workforce
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 1 | 5 |
+| start |  | 0 | 1 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 1 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 2 | 4 | 5 |
+| kernel | model_request | 1 | 1 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 1 | 5 |
+| settle |  | 1 | 1 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 1 | 5 |
+| grade |  | 0 | 1 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## plan-only · workforce
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 1 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 0 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 4 | 9 | 5 |
+| kernel | model_request | 1 | 2 | 5 |
+| dispatch |  | 1 | 2 | 5 |
+| dispatch | governance_check | 0 | 1 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 1 | 5 |
+| settle |  | 1 | 1 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 1 | 1 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 1 | 5 |
+
+## read-only · workforce
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 0 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 3 | 3 | 5 |
+| kernel | model_request | 0 | 1 | 5 |
+| dispatch |  | 0 | 2 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| ledger |  | 0 | 0 | 5 |
+| finish |  | 0 | 1 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | memory_consolidate | 0 | 0 | 5 |
+| settle | store_save | 0 | 1 | 5 |
+| grade |  | 0 | 0 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+## stop-midrun · workforce
+
+| stage | operation | p50 ms | p95 ms | n |
+| --- | --- | --- | --- | --- |
+| surface |  | 0 | 0 | 5 |
+| start |  | 0 | 0 | 5 |
+| route |  | 0 | 1 | 5 |
+| work |  | 0 | 0 | 5 |
+| opening |  | 0 | 0 | 5 |
+| opening | context_pack | 0 | 0 | 5 |
+| compose |  | 0 | 0 | 5 |
+| kernel |  | 2 | 2 | 5 |
+| kernel | model_request | 1 | 2 | 5 |
+| dispatch |  | 0 | 0 | 5 |
+| dispatch | governance_check | 0 | 0 | 5 |
+| settle |  | 0 | 1 | 5 |
+| settle | memory_consolidate | 0 | 1 | 5 |
+| settle | store_save | 0 | 0 | 5 |
+| grade |  | 0 | 1 | 5 |
+| outcome |  | 0 | 0 | 5 |
+
+- error: cancelled
+- error: cancelled
+- error: cancelled
+- error: cancelled
+- error: cancelled

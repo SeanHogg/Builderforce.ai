@@ -90,7 +90,7 @@ describe("main", () => {
     expect(await main(["--out", out, "--update-baseline"], p)).toBe(0);
     const baselineFile = join(REPO, "packages", "pipeline-bench", "baseline.json");
     const baseline = JSON.parse(written.get(baselineFile)!);
-    expect(baseline.prompts["read-only"].stages.start).toEqual({ p95Ms: 2 });
+    expect(baseline.prompts["read-only"].stages.start).toEqual({ p95Ms: 16 });
     expect(baseline.knownFindings).toEqual([]);
   });
 

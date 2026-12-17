@@ -49,8 +49,8 @@ describe("updatedBaseline", () => {
   it("writes the measured p95 + 25% per stage, keeping each stage's per-unit, and the measured maximums", () => {
     const next = updatedBaseline(report(8, 80), baseline);
     const prompt = next.prompts["read-only"]!;
-    expect(prompt.stages?.route).toEqual({ p95Ms: 10 });
-    expect(prompt.stages?.["kernel:model_request"]).toEqual({ p95Ms: 50, per: "turn" });
+    expect(prompt.stages?.route).toEqual({ p95Ms: 23 });
+    expect(prompt.stages?.["kernel:model_request"]).toEqual({ p95Ms: 55, per: "turn" });
     expect(prompt.maxModelTurns).toBe(2);
     expect(prompt.maxToolCalls).toBe(1);
     expect(prompt.maxPromptTokensPerTurn).toBe(63);

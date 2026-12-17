@@ -485,9 +485,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/pipeline-bench/src/cli.test.ts',
-    blob: '53d1bdd9c422cc1a37225d057e2d03c5598b5fe9',
-    changed: "In 'record mode needs a pinned model and records into a staging root…', the record run selects `--surface vscode` instead of `vscode,cloud,on-prem`; every assertion (one staging root, every suite on it, nothing promoted, discarded) is unchanged.",
-    reason: 'Reference-surface recording (pipeline-bench §4): canonical cassettes are recorded from vscode alone, so a canonical selection with other surfaces is refused by design.',
+    blob: 'd697038dc3247f63b9a248d7a08cb203dea29b4b',
+    changed: "In 'record mode needs a pinned model and records into a staging root…', the record run selects `--surface vscode` instead of `vscode,cloud,on-prem`; every assertion (one staging root, every suite on it, nothing promoted, discarded) is unchanged. Re-approved 2026-12-17: The --update-baseline case expects `start` -> 16 (was 2) under the stage minimum slack; no other assertion changes.",
+    reason: 'Reference-surface recording (pipeline-bench §4): canonical cassettes are recorded from vscode alone, so a canonical selection with other surfaces is refused by design. Re-approved 2026-12-17: Replay stage times are a few ms, so p95 x 1.25 alone gave 0-5 ms budgets that CI jitter breaches on the push-triggered replay gate; stage budgets now get at least +15 ms (MIN_STAGE_SLACK_MS, 2026-12-17, Phase 0 baseline).',
     approvedBy: APPROVED_BY,
   },
   {
@@ -495,6 +495,13 @@ export const APPROVED_PERMANENT = [
     blob: 'f4ff29a377ae6f021c739b1ccccb91aa0f449b12',
     changed: "The `tenants` fixture and the `tenants={tenants}` prop are removed; beforeEach spies `adminApi.userWorkspaces` to resolve one workspace (tenantId 7). 'loads permissions for the first workspace when the tab opens' is retitled 'loads permissions for the user's first workspace when the tab opens'; its `toHaveBeenCalledWith('user-1', 7)` and every other assertion are unchanged.",
     reason: "Admin user drawer reads the user's own workspaces (DEFER-G029): the tenants prop is gone and the first workspace is the user's, not the platform's.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/pipeline-bench/src/baseline.test.ts',
+    blob: '9faecc234a120633a5dc8340ec2c45d9ecbcf225',
+    changed: 'The p95-plus-headroom case expects the stage minimum slack: route 8 ms -> 23 (was 10), kernel:model_request 40 ms/turn -> 55 (was 50); no other assertion changes.',
+    reason: 'Replay stage times are a few ms, so p95 x 1.25 alone gave 0-5 ms budgets that CI jitter breaches on the push-triggered replay gate; stage budgets now get at least +15 ms (MIN_STAGE_SLACK_MS, 2026-12-17, Phase 0 baseline).',
     approvedBy: APPROVED_BY,
   },
 ];
