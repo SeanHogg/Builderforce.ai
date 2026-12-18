@@ -22,6 +22,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { usePolledResource } from '@/hooks/usePolledResource';
 import { useTranslations } from 'next-intl';
 import { isServerConversionReason } from '@builderforce/creation-canvas-contract';
 import { ApiRequestError, faultText } from '@/lib/apiClient';
@@ -80,14 +81,10 @@ export function ServerConversionNotice({ projectId, onPublish, disabled = false 
   }, [load]);
 
   // Re-read the plan while an agent run is working, so its proposals appear without a reload.
-  useEffect(() => {
-    if (pollUntil === 0) return undefined;
-    const timer = setInterval(() => {
-      if (Date.now() > pollUntil) setPollUntil(0);
-      else void load();
-    }, AGENT_POLL_MS);
-    return () => clearInterval(timer);
-  }, [pollUntil, load]);
+  usePolledResource(() => {
+    if (Date.now() > pollUntil) setPollUntil(0);
+    else return load();
+  }, { intervalMs: AGENT_POLL_MS, immediate: false, enabled: pollUntil > 0 });
 
   const appliedText = useCallback((applied: ServerConversionApplyResult) => {
     const changed = applied.written.length + applied.removed.length + applied.flaggedStale.length;

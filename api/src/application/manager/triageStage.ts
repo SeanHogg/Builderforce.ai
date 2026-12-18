@@ -1009,7 +1009,7 @@ export async function applyRemedy(
     case 'assign': {
       if (!policy.autoAssign) return nothing;
       const pick = await assignTicketOwner(env, db, {
-        projectId, taskId: task.id, actionType: task.actionType,
+        tenantId, projectId, taskId: task.id, actionType: task.actionType,
       });
       // Staffing RAN and found nobody. That is a failed attempt, not a skipped one —
       // re-running it next pass will find the same nobody.

@@ -190,7 +190,7 @@ describe('MEM-08 recall of the learning', () => {
     approveAndPublish(1);
 
     const mine = await facts.recall({ tenantId: TENANT, projectId: PROJECT }, 'payments pool exhausted');
-    const entries = mine.ok ? mine.entries : [];
+    const entries = mine.ok ? mine.entries ?? [] : [];
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ key: `incident-learning:${INCIDENT}`, scope: 'project' });
     expect(entries[0]!.content).toContain(`[incident=${INCIDENT} rca=/knowledge/documents/rca-77`);

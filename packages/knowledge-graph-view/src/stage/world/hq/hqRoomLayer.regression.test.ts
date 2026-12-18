@@ -4,8 +4,8 @@ import { WORLD_TOKENS, type ThemeColors, type WorldColors } from '../../../scene
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { readHandleTag } from '../../interaction/affordances';
 import { boardBands } from '../board/boardLayout';
-import { sharedPlaceHandle } from '../placeHandle';
-import { classifyPlaces, rowsIn } from '../placeRegistry';
+import type { sharedPlaceHandle } from '../placeHandle';
+import { classifyPlaces } from '../placeRegistry';
 import type { WorkspaceSiteValue } from './siteContext';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -37,11 +37,12 @@ describe('the HQ room layer wiring', () => {
     it('regression: the HQ shell group carries the shared place handle of the HQ rows', () => {
         const s = site(PLACES);
         const wiring = hqRoomWiring({ site: s, places: classifyPlaces(PLACES) }, COLORS, WORLD);
-        expect(wiring.handle).toEqual(sharedPlaceHandle(rowsIn(PLACES, 'hq'), s));
         const tag = readHandleTag(wiring.handle!)!;
         expect(tag.key).toBe('canvas:chat');
         expect(tag.alsoOpens).toEqual([{ id: 'canvas:room', name: 'Room design' }]);
         expect(tag.running).toBe(true);
+        tag.actions?.run?.();
+        expect(s.placeAction).toHaveBeenCalledWith('canvas:chat', 'run');
     });
 
     it('stands untagged without an HQ row, and lays one diorama band per board card', () => {
@@ -58,7 +59,10 @@ describe('the HQ room layer wiring', () => {
         renderToStaticMarkup(createElement(HqRoomLayer, { colors: COLORS, world: WORLD, crowd: null, reducedMotion: true, shadows: false }));
         const props = vi.mocked(HqRoom).mock.calls.at(-1)![0];
         const shell = props.wrapShell!('shell') as ReactElement<{ userData: ReturnType<typeof sharedPlaceHandle> }>;
-        expect(shell.props.userData).toEqual(sharedPlaceHandle(rowsIn(PLACES, 'hq'), state));
+        const handle = readHandleTag(shell.props.userData)!;
+        expect(handle.key).toBe('canvas:chat');
+        handle.actions?.publish?.();
+        expect(state.placeAction).toHaveBeenCalledWith('canvas:chat', 'publish');
         expect((props.tableTop as ReactElement<{ bands: string[] }>).props.bands).toEqual(boardBands(2, COLORS, WORLD));
     });
 });

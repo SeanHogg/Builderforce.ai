@@ -24,16 +24,15 @@ describe('serverCandidates', () => {
   });
 
   it('regression: the budget is total BYTES, spent on server-looking paths first', () => {
-    const big = Math.floor(MAX_TOTAL_BYTES / 2) - 1;
+    const slots = MAX_TOTAL_BYTES / MAX_FILE_BYTES;
     const picked = serverCandidates([
-      entry('lib/a.ts', big),
-      entry('lib/b.ts', big),
-      entry('server/index.ts', big),
+      ...Array.from({ length: slots }, (_, i) => entry(`lib/file-${i}.ts`, MAX_FILE_BYTES)),
+      entry('server/index.ts', MAX_FILE_BYTES),
       entry('lib/huge.ts', MAX_FILE_BYTES + 1),
       entry('lib/empty.ts', 0),
     ]).map((f) => f.path);
     expect(picked).toContain('server/index.ts');
-    expect(picked).toHaveLength(2);
+    expect(picked).toHaveLength(slots);
     expect(picked).not.toContain('lib/huge.ts');
     expect(picked).not.toContain('lib/empty.ts');
   });

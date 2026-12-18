@@ -114,7 +114,7 @@ describe('MEM-13: a refused import publishes nothing', () => {
   it('regression: a pack frame with a bad checksum is 422 bad_pack and nothing is published', async () => {
     const { pack } = await exported();
     const bytes = await bfkpOf(pack);
-    bytes[bytes.length - 1] ^= 0xff; // the CRC-32 trailer
+    bytes[bytes.length - 1] = bytes[bytes.length - 1]! ^ 0xff; // the CRC-32 trailer
     await expect(p.client.sync(ROOT, { bytes })).rejects.toMatchObject({ status: 422, code: 'bad_pack' });
     expectNothingPublished();
   });

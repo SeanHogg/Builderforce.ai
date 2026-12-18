@@ -10,6 +10,7 @@
  * of its card. Pure.
  */
 
+import { clipText } from '../../../../spend-contract/src/clipText.js';
 import { DEFAULT_INDEX_PARAMS, type IndexHit, type IndexTier } from '@seanhogg/builderforce-memory/knowledge';
 import type { RecalledHit } from './contract.js';
 
@@ -34,16 +35,11 @@ export function hitConfidence(hits: readonly IndexHit[], tiers: readonly IndexTi
     return lists >= 2 ? norm : norm * SINGLE_TIER_WEIGHT;
 }
 
-const clip = (s: string, n: number): string => {
-    const t = s.replace(/\s+/g, ' ').trim();
-    return t.length > n ? `${t.slice(0, n - 1)}…` : t;
-};
-
 /** One hit as a markdown list line. */
 export function hitLine(h: RecalledHit): string {
     const name = h.path ? `\`${h.path}\`` : `**${h.meta?.label ?? h.id}**`;
     const facets = [h.meta?.kind, h.meta?.partition].filter(Boolean).join(', ');
-    const excerpt = h.meta?.text ? ` — ${clip(h.meta.text, HIT_EXCERPT_CHARS)}` : '';
+    const excerpt = h.meta?.text ? ` — ${clipText(h.meta.text, HIT_EXCERPT_CHARS)}` : '';
     return `- ${name}${facets ? ` (${facets})` : ''}${excerpt}`;
 }
 
@@ -68,7 +64,7 @@ export function renderKnowledgeContext(query: string, hits: readonly RecalledHit
     const related = shown.filter((h) => h.expanded);
     const lines = [
         '## Knowledge index (deterministic recall over this root\'s knowledge graph, gathered with no model call)',
-        `Query: "${clip(query, 120)}" · tiers: ${tiers.join(', ')}`,
+        `Query: "${clipText(query, 120)}" · tiers: ${tiers.join(', ')}`,
         ...own.map(hitLine),
         ...(related.length ? ['Related (one hop in the graph):', ...related.map(hitLine)] : []),
         'Open these first instead of searching for them.',
@@ -82,7 +78,7 @@ export function renderKnowledgeAnswer(query: string, hits: readonly RecalledHit[
     const own = shown.filter((h) => !h.expanded);
     const related = shown.filter((h) => h.expanded);
     const lines = [
-        `**Knowledge index** — what this root's knowledge graph says about "${clip(query, 120)}":`,
+        `**Knowledge index** — what this root's knowledge graph says about "${clipText(query, 120)}":`,
         '',
         ...own.map(hitLine),
         ...(related.length ? ['', 'Related:', ...related.map(hitLine)] : []),

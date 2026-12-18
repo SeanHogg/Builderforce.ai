@@ -1576,5 +1576,23 @@ export const APPROVED_THIS_PUSH = [
     ['packages/knowledge-graph-view/src/stage/world/landmarks/landmarkSites.test.ts', '98212b3394769424e3ed7fd90d841b50c88a1c92', 'Import-only: busyAnchorIds moved to placeAnchors.'],
     ['packages/knowledge-graph-view/src/stage/world/landmarks/landmarkHandle.test.ts', 'ad7b234062d7fd15bedb1896c05581dda8c695ec', 'Import-only: kindOfPlace comes from ../placeRegistry instead of ../../interaction/affordances. No assertion changes.'],
   ].map(([file, blob, changed]) => ({ file, blob, changed, reason: 'Place registry (WP-0, 2026-12-18): one registry, one handle module and one layer per place; each test follows the module or layer that owns what it asserts.', approvedBy: APPROVED_BY })),
+  // Release 50374584738: reconcile the rebased API contracts and the World's independent menu state.
+  ...[
+    ["api/src/application/backend/ingressRequestInput.test.ts", "05b932d66b47586b603c311c1388b18342242d97", "Disable stream prefetch so the fixture records consumer reads."],
+    ["api/src/application/backend/serverConversion/agentRun.test.ts", "6a8b55578c36f64714d8407c1c1663283d993e8c", "Assert the specific already-running refusal returned when a conversion job is already active."],
+    ["api/src/application/backend/serverConversion/detect.test.ts", "751121a74c743fce8ae7810e43bb1b082f253ee3", "Check the explicit opaque server placeholder returned for unresolved server registrations."],
+    ["api/src/application/backend/serverConversion/planChecks.order.test.ts", "a223f660db80a2e93b68b383e8b3c51400efed34", "Constrain the route fixture method to ClassifiedRoute.method."],
+    ["api/src/application/backend/serverConversion/planChecks.round7.test.ts", "d89c9460ce70a630035cb6abf9a11b16234c534b", "Constrain the route fixture method to ClassifiedRoute.method."],
+    ["api/src/application/backend/serverConversion/sources.test.ts", "783cfc6c6a9542403893c524ecb1f97d26e4c2f1", "Exercise the total byte limit using files that qualify under the individual file limit."],
+    ["api/src/application/incident/incidentLearning.acceptance.test.ts", "0b43f1404101a8ae6616adfd52055d13cb934130", "Normalize missing result entries to an empty array before the existing count and content checks."],
+    ["api/src/application/marketing/featureInterest.test.ts", "9b732a10d0a0cbfd5ab7602db0c07a68af1a95a7", "Type the activity recorder mock with the real function signature."],
+    ["api/src/application/runOutcomes/verifiedOutcomeLearning.acceptance.test.ts", "ce23bb83eecb214f79ab6776acaf849f6e5e8a91", "Normalize missing result entries to an empty array before the existing count and content checks."],
+    ["api/src/application/runtime/cloudAdapterTools.writeScope.test.ts", "b930cb894c14389df4310f280ef0bdf8e0c24450", "Accept the readonly tool schema array in the test helper."],
+    ["api/src/application/runtime/cloudAgent/runWritePaths.test.ts", "22de40ee71c2514366815172c473418ad6b89524", "Use an explicitly typed provider fixture for the write-scope assertions."],
+    ["api/src/infrastructure/database/connection.savepoint.pglite.test.ts", "a5348458d6506872163d54d7f2322896779636e6", "Await the query inside the transaction callback and inspect the PostgreSQL cause code wrapped by Drizzle."],
+    ["api/src/presentation/routes/projectKnowledgePacks.portability.test.ts", "04ad79249f43611d3bc06be518a9ac78d1a90347", "Type the known final CRC byte in the intentionally damaged fixture."],
+    ["api/src/presentation/routes/projectServerConversionRoutes.test.ts", "ab2ea6885f8003b380cf3b52963b03c5a4c5a787", "Check storage in env.UPLOADS on the launched conversion job."],
+    ["frontend/src/components/creation-canvas/CanvasWorldSurface.header.test.tsx", "e746be77b84098c21b377ce86ada36bee6d1dd96", "Assert that opening a host object supplies its model without forcing the menu open or setting its width."],
+  ].map(([file, blob, changed]) => ({ file, blob, changed, reason: 'Repair the CI failures after integrating main on 2026-12-18.', approvedBy: APPROVED_BY })),
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

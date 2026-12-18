@@ -25,7 +25,7 @@ import { platformToolSchemasFor, platformTools, SCOPED_RUN_PLATFORM_TOOLS } from
 import { SKILLS_READ_TOOL } from '../llm/skillLibraryToolCatalog';
 
 const args = { env: {} as never, db: {} as never, tenantId: 1, projectId: 2, meterExecutionId: 3, executionId: 3 };
-const names = (schemas: Array<{ function: { name: string } }>) => schemas.map((s) => s.function.name);
+const names = (schemas: ReadonlyArray<{ function: { name: string } }>) => schemas.map((s) => s.function.name);
 
 beforeEach(() => vi.clearAllMocks());
 

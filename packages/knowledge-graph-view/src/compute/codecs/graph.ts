@@ -1,5 +1,6 @@
 /** The codecs of the tasks that read a whole graph (and the mind map, which reads a node and finding subset of one). */
 
+import { rememberWithheld } from '../../explorer/nodeQuery';
 import type { KindResult } from '../kinds';
 import { lookupOf } from '../stationLookup';
 import { mapBack, type Codec } from './codec';
@@ -20,7 +21,10 @@ export const surface: Codec<'surface'> = {
         const fallback = communityFallback && communityFallback !== COMMUNITY_FALLBACK_DEFAULT ? { communityFallback } : {};
         return { graph: id, req: { graph: id, changed: [...changed], ...(repoConfigName ? { repoConfigName } : {}), ...fallback } };
     },
-    decode: (raw) => raw,
+    decode: ({ withheld, stations, lines }, { graph }) => {
+        rememberWithheld(graph, new Set(withheld));
+        return { stations, lines };
+    },
 };
 
 /** The transit layout is a pure function of the worker-produced stations and lines (no graph residency needed): passes through. */

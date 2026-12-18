@@ -29,6 +29,8 @@
  * number in a URL.
  */
 
+import { parseBody, z } from './requestBody';
+import { RequestValidationError } from '../../domain/shared/errors';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -41,6 +43,7 @@ import { accessOrRefusal } from './llm/access';
 
 /** Same ceiling the in-process runtime applies — a handler runs inside a
  *  webhook's latency budget wherever it happens to be deployed. */
+const writeBody = z.object({ record: z.record(z.string(), z.unknown()) });
 const MAX_LIMIT = 100;
 
 /** Room for the `{ "record": … }` wrapper around a submission at the submit cap. */
@@ -98,13 +101,13 @@ export function createBackendRuntimeRoutes(db: Db): Hono<HonoEnv> {
     const project = await findProjectForTenant(db, access.tenantId, Number(c.req.param('projectId')));
     if (!project) return c.json({ error: 'Project not found' }, 404);
 
-    const body = await c.req.json<{ record?: unknown }>().catch(() => null);
-    const record = body?.record;
-    if (typeof record !== 'object' || record === null || Array.isArray(record)) {
-      return c.json({ error: 'Send { "record": { … } }' }, 400);
-    }
+    const body = await parseBody(c, writeBody).catch((error: unknown) => {
+      if (error instanceof RequestValidationError) return null;
+      throw error;
+    });
+    if (!body) return c.json({ error: 'Send { "record": { … } }' }, 400);
     const write = siteCollectionWriter(c.env, db, access.tenantId, project.id);
-    const result = await write({ collection: c.req.param('name'), record: record as Record<string, unknown> });
+    const result = await write({ collection: c.req.param('name'), record: body.record });
     if (!result.ok) return c.json({ error: result.error ?? 'The write was refused' }, (result.status ?? 502) as ContentfulStatusCode);
     return c.json({ ok: true, id: result.id ?? null }, 201);
   });

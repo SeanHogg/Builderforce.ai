@@ -76,7 +76,8 @@ async function readCollection(env, args) {
       count: typeof data?.count === 'number' ? data.count : (data?.records ?? []).length,
       records: Array.isArray(data?.records) ? data.records : [],
     };
-  } catch {
+  } catch (error) {
+    console.error('Could not read site data', error);
     return empty;
   }
 }
@@ -99,8 +100,13 @@ async function writeCollection(env, args) {
       body: JSON.stringify({ record: args.record }),
       signal: AbortSignal.timeout(10000),
     });
-    const data = await res.json().catch(() => null);
     if (res.status === 401 || res.status === 403) return { ok: false, status: 500, error: 'dataWrite step: ' + KEY_REFUSED };
+    let data;
+    try {
+      data = await res.json();
+    } catch (error) {
+      console.error('Invalid collection write response', error);
+    }
     if (!res.ok) return { ok: false, status: res.status, error: data?.error ?? 'The write was refused' };
     return { ok: true, id: data?.id ?? null };
   } catch (e) {

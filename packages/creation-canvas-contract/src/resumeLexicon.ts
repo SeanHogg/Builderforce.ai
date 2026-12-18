@@ -160,12 +160,11 @@ export function canonicalize(word: string): string {
  * then the remainder is split on non-word characters, canonicalised, and filtered
  * against the stop list and a two-character floor.
  */
-export function tokenize(text: string): string[] {
+function* resumeTokens(text: string): IterableIterator<string> {
   let working = ` ${text.toLowerCase()} `;
-  const found: string[] = [];
   for (const [phrase] of PHRASES) {
     if (working.includes(phrase)) {
-      found.push(canonicalize(phrase.replace(/\s+/g, '')));
+      yield canonicalize(phrase.replace(/\s+/g, ''));
       working = working.split(phrase).join(' ');
     }
   }
@@ -174,26 +173,23 @@ export function tokenize(text: string): string[] {
     if (!token || token.length < 2) continue;
     if (STOP_WORDS.has(token)) continue;
     if (/^\d+$/.test(token)) continue;
-    found.push(token);
+    yield token;
   }
-  return found;
+}
+
+/** Materialize all token occurrences for callers that need an array. */
+export function tokenize(text: string): string[] {
+  return [...resumeTokens(text)];
 }
 
 /** Distinct tokens, preserving first-seen order (stable output for the same input). */
 export function tokenSet(text: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const token of tokenize(text)) {
-    if (seen.has(token)) continue;
-    seen.add(token);
-    out.push(token);
-  }
-  return out;
+  return [...new Set(resumeTokens(text))];
 }
 
 /** Occurrence counts per canonical token. */
 export function tokenCounts(text: string): Map<string, number> {
-  return countOccurrences(tokenize(text));
+  return countOccurrences(resumeTokens(text));
 }
 
 /** True when a canonical token is a recognised skill (not just any noun). */

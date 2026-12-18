@@ -131,7 +131,7 @@ describe('MEM-07 recall of the outcome', () => {
 
     const mine = await facts.recall({ tenantId: TENANT, projectId: PROJECT }, 'invoice retry backoff');
     expect(mine.ok).toBe(true);
-    const entries = mine.ok ? mine.entries : [];
+    const entries = mine.ok ? mine.entries ?? [] : [];
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ key: KEY, scope: 'project' });
     expect(entries[0]!.content).toContain('execution:812');

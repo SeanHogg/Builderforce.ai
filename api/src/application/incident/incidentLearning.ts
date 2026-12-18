@@ -85,14 +85,6 @@ export interface IncidentLearningDeps {
   queueFor(tenantId: number, projectId: number): LearningQueuePort;
 }
 
-/** The production deps: the anchor lookup and the Evermind learning review queue. */
-export function incidentLearningDeps(env: Env, db: Db): IncidentLearningDeps {
-  return {
-    anchorProject: (tenantId) => resolveAnchorProjectId(env, db, tenantId),
-    queueFor: (tenantId, projectId) => learningQueueFor(env, db, tenantId, projectId, 'incident'),
-  };
-}
-
 export type IncidentLearningQueued =
   | { queued: true; candidateId: number | null; factKey: string; projectId: number }
   | { queued: false; reason: FailureLearningSkip | 'replay' | 'no-project'; candidateId?: number | null };
@@ -153,7 +145,10 @@ export async function queuePostmortemLearning(
 ): Promise<boolean> {
   if (!env) return false;
   try {
-    const queued = await queueIncidentLearning(incidentLearningDeps(env, db), tenantId, {
+    const queued = await queueIncidentLearning({
+      anchorProject: (owner) => resolveAnchorProjectId(env, db, owner),
+      queueFor: (owner, project) => learningQueueFor(env, db, owner, project, 'incident'),
+    }, tenantId, {
       ...rca,
       incidentId: inc.id,
       projectId: inc.projectId,

@@ -53,10 +53,10 @@
 
 import type { ParseProgram } from '@builderforce/run-delta';
 import { isNode } from './ast';
-import { guardApplies, joinPath, type SourceFile } from './detectHelpers';
+import { guardApplies, joinPath, type ModuleScope, type SourceFile } from './detectHelpers';
 import { detected, opaqueRoute, type Binding, type FileFacts } from './detectFacts';
 import { analyzeFile } from './detectFile';
-import { guardSourceText, guardsUnderOf, type GuardSource, type PlacedGuard } from './detectGuards';
+import { guardClosure, guardsUnderOf, type GuardSource, type PlacedGuard } from './detectGuards';
 import type { RegistrationOrder, ServerFramework } from './types';
 import { inventoryOf, type DetectedRoute, type DetectResult } from './detectResult';
 
@@ -70,13 +70,14 @@ const MAX_REEXPORT_DEPTH = 8;
  * Inventory the project's server, or null when it has none. `listed`: every workspace
  * path, so a guard imported from a file detection did not read is known as such (L3).
  */
-export async function detectServer(files: readonly SourceFile[], parse: ParseProgram, listed: ReadonlySet<string> = new Set()): Promise<DetectResult | null> {
+export async function detectServer(files: readonly SourceFile[], parse: ParseProgram, options: ReadonlySet<string> | Pick<ModuleScope, 'listed' | 'aliases'> = new Set<string>()): Promise<DetectResult | null> {
   const known = new Set(files.map((f) => f.path));
+  const scope = 'listed' in options ? { known, ...options } : { known, listed: options, aliases: [] };
   const facts: FileFacts[] = [];
   for (const file of files) {
     const parsed = await parse(file.path, file.source);
     const program = isNode(parsed.program) ? parsed.program : null;
-    if (program) facts.push(analyzeFile(file, program, known, listed));
+    if (program) facts.push(analyzeFile(file, program, scope));
   }
   const byFile = new Map(facts.map((f) => [f.file.path, f]));
 
@@ -139,13 +140,14 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
   // Which roots the server serves: `listen` / a host call, or `export default app` in a
   // file no other project file imports (a sub-app module exports itself the same way).
   const imported = new Set(facts.flatMap((f) => [...[...f.imports.values()].map((i) => i.file), ...[...f.reexports.values()].map((r) => r.file), ...f.reexportAll]));
+  const unresolved = facts.some(f => f.unresolved);
   const served = new Set(facts.flatMap((f) => [
     ...[...f.served].map((k) => global(f, k)),
-    f.exportedDefault !== null && !imported.has(f.file.path) ? global(f, f.exportedDefault) : null,
+    f.exportedDefault !== null && !unresolved && !imported.has(f.file.path) ? global(f, f.exportedDefault) : null,
   ].filter((k): k is string => k !== null).map((k) => chainRoot(k))));
   const servedRoots = roots.filter(([key]) => served.has(key));
   const entryRoot = servedRoots[0] ?? roots.find(([, b]) => b.kind !== 'express-router') ?? null;
-  const trusted = new Set((servedRoots.length > 0 ? servedRoots : entryRoot ? [entryRoot] : []).map(([key]) => key));
+  const trusted = new Set((servedRoots.length > 0 ? servedRoots : !unresolved && roots.length === 1 && entryRoot ? [entryRoot] : []).map(([key]) => key));
 
   const visit = async (key: string, prefix: string, ancestors: ReadonlySet<string>, guarded: readonly PlacedGuard[], order: RegistrationOrder, isTrusted: boolean): Promise<void> => {
     // A cycle guard on the PATH, not a global "seen": a router mounted at two prefixes is listed at both.
@@ -159,11 +161,13 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
       const full = r.path === null ? '(dynamic)' : joinPath(base, r.path);
       const applied = here.filter((g) => guardApplies(full, g.path, g.exact)).map((g) => g.source);
       const all = [...(r.guards ? [r.guards] : []), ...applied];
+      const closure = guardClosure(all, byFile);
       routes.push(await detected(f, binding.kind === 'hono' ? 'hono' : 'express', r, full, {
         middleware: r.middleware || applied.length > 0 || !isTrusted,
-        guardText: guardSourceText(all, byFile),
+        guardText: closure.text,
+        guardLabels: all.map(guard => guard.label).filter(Boolean),
         order: [...order, [f.file.path, r.call.start]],
-        unreadableGuard: all.some((s) => s.opaque),
+        unreadableGuard: closure.opaque,
       }));
     }
     const next = new Set([...ancestors, key]);

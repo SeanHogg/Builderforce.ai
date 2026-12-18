@@ -1,10 +1,8 @@
 # Unscoped Drizzle statements against tenant-owned tables, as path:count.
 # Counts may only go DOWN — see scripts/check-tenant-scope.mjs.
 # Regenerate with: node scripts/check-tenant-scope.mjs --update
-application/approvals/runApprovalExpirySweep.ts:2
 application/backend/index.ts:2
-application/boardsync/drizzleStore.ts:8
-application/ceremony/ceremonyMeeting.ts:4
+application/ceremony/ceremonyMeeting.ts:3
 application/ceremony/ceremonyNotifier.ts:2
 application/ceremony/dispatchCeremonyCompletion.ts:1
 application/ceremony/runDueCeremonies.ts:1
@@ -18,7 +16,6 @@ application/insights/devexInsights.ts:2
 application/kanban/attributeRunToManifest.ts:3
 application/kanban/ticketParticipants.ts:2
 application/kernel/ObjectRegistry.ts:1
-application/manager/assignOwner.ts:1
 application/manager/coordinateTicket.ts:3
 application/manager/ManagerService.ts:3
 application/manager/runManagerSweep.ts:2
@@ -32,10 +29,6 @@ application/monitoring/runMonitorSweep.ts:1
 application/prd/taskPrd.ts:1
 application/qa/QaFindingRouter.ts:4
 application/repos/recordPullRequestRow.ts:4
-application/runtime/cloudAgent/routing.ts:1
-application/runtime/cloudAgent/runContext.ts:3
-application/runtime/cloudSelfHeal.ts:1
-application/runtime/scoreRunOutcome.ts:3
 application/seams/webhookService.ts:5
 application/seams/workItemWebhook.ts:1
 application/security/findingMarkers.ts:1
@@ -58,7 +51,7 @@ application/workflow/cloudExecutor.ts:2
 application/workflow/inboundEmail.ts:1
 application/workflow/triggerSync.ts:2
 infrastructure/repositories/AgentHostRepository.ts:3
-presentation/routes/activityRoutes.ts:9
+presentation/routes/activityRoutes.ts:5
 presentation/routes/boardWebhookRoutes.ts:1
 presentation/routes/ceremonyRoutes.ts:2
 presentation/routes/freelancerMessagingRoutes.ts:3
@@ -67,7 +60,6 @@ presentation/routes/githubWebhookRoutes.ts:1
 presentation/routes/ideProjectRoutes.ts:1
 presentation/routes/knowledgeRoutes.ts:2
 presentation/routes/projectRoutes.ts:1
-presentation/routes/promptLibraryRoutes.ts:4
 presentation/routes/qualityRoutes.ts:1
 presentation/routes/taskRoutes.ts:1
 presentation/routes/workflowRoutes.ts:4

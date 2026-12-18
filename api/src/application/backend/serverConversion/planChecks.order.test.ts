@@ -8,7 +8,7 @@ import { matchHandler } from '../routeMatch';
 import { registrationOrderConflicts } from './planChecks';
 import type { ClassifiedRoute } from './types';
 
-const route = (method: string, path: string, line: number, file = 'server.ts'): ClassifiedRoute => ({
+const route = (method: ClassifiedRoute['method'], path: string, line: number, file = 'server.ts'): ClassifiedRoute => ({
   method, path, params: [], file, line, bodyHash: `${line}`, snippet: '',
   outcome: { status: 'needsAgent', reason: 'control-flow', handlerName: `srv-${line}`, sample: { method, path, query: {}, body: {} } },
 });

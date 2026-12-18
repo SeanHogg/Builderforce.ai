@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Capability } from '@builderforce/agent-tools';
+import type { Capability, CapabilityProvider } from '@builderforce/agent-tools';
 
 import { stripClientPolicyGates } from '../runDispatchPayload';
 import {
@@ -26,7 +26,7 @@ const fakeWrite = () => ({
 const readRunWritePaths = (payload: string | null) => taskRunWritePaths(payload, null);
 /** A scoped provider's `repoWrite`, through the public seam. */
 const scopeRepoWrite = (inner: ReturnType<typeof fakeWrite>, prefixes: string[]) =>
-  scopeRunProvider({ capabilities: new Set<Capability>(['repo.write']), repoWrite: inner } as never, prefixes).repoWrite!;
+  scopeRunProvider({ capabilities: new Set<Capability>(['repo.write']), repoWrite: inner } as unknown as CapabilityProvider, prefixes).repoWrite!;
 const isAllowedWritePath = async (path: string, prefixes: string[]) => {
   const inner = fakeWrite();
   await scopeRepoWrite(inner, prefixes).writeFile(path, '{}');
@@ -223,7 +223,7 @@ describe('scoped provider is an ALLOWLIST (round 4, M7)', () => {
 
   it('a capability the platform adds later is out of a scoped run until it is listed', () => {
     const p = { ...provider(), capabilities: new Set<Capability>(['repo.read', 'visualizer.view', 'knowledge.dossier']) };
-    expect([...scopeRunProvider(p as never, [PROPOSALS]).capabilities]).toEqual(['repo.read']);
+    expect([...scopeRunProvider(p as unknown as CapabilityProvider, [PROPOSALS]).capabilities]).toEqual(['repo.read']);
   });
 
   it('an unscoped run keeps its provider untouched', () => {

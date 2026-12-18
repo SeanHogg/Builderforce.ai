@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeDb } from '../../../test/fakeDb';
 
 const h = vi.hoisted(() => ({
-  recordActivity: vi.fn(async () => undefined),
+  recordActivity: vi.fn<typeof import('../activity/activityLog').recordActivity>(async () => undefined),
   invalidateCached: vi.fn(async () => undefined),
   getOrSetCached: vi.fn(async (_env: unknown, _key: string, loader: () => Promise<unknown>) => loader()),
 }));

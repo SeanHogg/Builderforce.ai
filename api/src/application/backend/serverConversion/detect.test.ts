@@ -82,7 +82,7 @@ describe('detectServer — opaque servers and blockers', () => {
   it('regression: `export default { fetch }` is a server with no readable routes', async () => {
     const files: SourceFile[] = [{ path: 'worker.ts', source: 'export default {\n  async fetch(request: Request) { return new Response("hi"); },\n};' }];
     const detected = await detectServer(files, parse);
-    expect(detected?.inventory).toMatchObject({ entry: 'worker.ts', framework: 'opaque', routes: [] });
+    expect(detected?.inventory).toMatchObject({ entry: 'worker.ts', framework: 'opaque', routes: [{ method: 'ANY', path: '(server)', file: 'worker.ts' }] });
   });
 
   it('treats node `http.createServer` as opaque but not Vite’s `createServer`', async () => {

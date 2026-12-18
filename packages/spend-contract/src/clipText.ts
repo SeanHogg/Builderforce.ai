@@ -7,7 +7,7 @@
 /** At most this many characters of free text (a task, an output, a summary, a said line) travel on an event. */
 export const TEXT_LIMIT = 280;
 
-export function clipText(value: string, limit = TEXT_LIMIT): string {
+export function clipText(value: string, limit = TEXT_LIMIT, budget: 'including-ellipsis' | 'content' = 'including-ellipsis'): string {
   const flat = value.replace(/\s+/g, ' ').trim();
-  return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
+  return flat.length > limit ? `${flat.slice(0, budget === 'content' ? limit : limit - 1)}…` : flat;
 }

@@ -10,7 +10,7 @@
  * workspaces' member emails.
  */
 import { Hono } from 'hono';
-import type { Env, HonoEnv } from '../../env';
+import type { HonoEnv } from '../../env';
 import { requestDb } from '../../application/shared/dbHandle';
 import { featureDemand } from '../../application/marketing/featureInterest';
 import { auditAdmin } from './adminRouteAudit';
@@ -19,7 +19,7 @@ export function createAdminFeatureDemandRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
   router.get('/feature-demand', async (c) => {
-    const view = await featureDemand(c.env as Env, requestDb(c));
+    const view = await featureDemand(c.env, requestDb(c));
     await auditAdmin(c, 'FEATURE_DEMAND_VIEWED', { metadata: { rows: view.rows.length } });
     return c.json(view);
   });

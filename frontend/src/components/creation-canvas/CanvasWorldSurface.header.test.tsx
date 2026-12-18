@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The web Canvas has ONE header (its top bar), and an opened app is the Selected tab's object panel, not an "Agent" sub-tab. */
+/** The web Canvas has ONE header (its top bar), and an opened app has its own object panel. */
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -49,13 +49,14 @@ describe('CanvasWorldSurface header and object panel', () => {
     expect(seen.props?.objectView).toBe(objectView);
     expect(seen.props?.objectPanel).toBeUndefined();
     expect((seen.props?.tabPanels as { selected?: unknown }).selected).toBeUndefined();
-    expect(seen.props?.widePanel).toBe(true);
-    expect(seen.props?.focusTab).toEqual({ tab: 'selected', nonce: 0 });
+    expect(seen.props?.widePanel).toBeUndefined();
+    expect(seen.props?.focusTab).toBeUndefined();
   });
 
   it('regression: with nothing opened there is no object panel', () => {
     render(<CanvasWorldSurface projectId={7} />);
     expect(seen.props?.objectPanel).toBeUndefined();
-    expect(seen.props?.widePanel).toBe(false);
+    expect(seen.props?.objectView).toBeUndefined();
+    expect(seen.props?.widePanel).toBeUndefined();
   });
 });

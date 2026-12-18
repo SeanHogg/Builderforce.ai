@@ -95,7 +95,7 @@ describe('server conversion routes', () => {
     h.launch.mockResolvedValue({ ok: false, status: 409, reason: 'A conversion run is already working on this project (task 41)' });
     const res = await router().request('/7/backend/server-conversion/agent', post({}), ENV);
     expect(res.status).toBe(409);
-    expect(h.launch).toHaveBeenCalledWith(expect.objectContaining({ bucket: {}, projectId: 7, tenantId: 3 }));
+    expect(h.launch).toHaveBeenCalledWith(expect.objectContaining({ env: { UPLOADS: {} }, projectId: 7, tenantId: 3 }));
   });
 
   it('regression: a repo-backed refusal carries its shared reason code', async () => {

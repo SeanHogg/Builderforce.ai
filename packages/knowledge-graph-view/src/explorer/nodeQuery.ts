@@ -16,6 +16,7 @@
 
 import { pathOfRef } from '@seanhogg/builderforce-memory/knowledge';
 import type { KNode, KnowledgeGraph, NodeRef, Origin } from '@seanhogg/builderforce-memory/knowledge';
+import { nodeIndex } from '../graphModel';
 import { weakMemo } from '../memo';
 import { cmp } from '../order';
 
@@ -123,29 +124,33 @@ export function exploreNodes(nodes: readonly KNode[], q: NodeQuery, limit: numbe
 
 export type NodeAccess = 'ok' | 'missing' | 'restricted';
 
-interface AccessIndex {
-    nodes: ReadonlyMap<string, KNode>;
-    /** Edge endpoints with no node in the projection: withheld from this caller. */
-    withheld: ReadonlySet<string>;
+type Projection = Pick<KnowledgeGraph, 'nodes' | 'edges'>;
+const projectedNodes = weakMemo(nodeIndex, graph => graph.nodes);
+const missingEnds = new WeakMap<Projection['edges'], { nodes: Projection['nodes']; refs: ReadonlySet<string> }>();
+
+/** Adopt a reading of the exact immutable projection (also used when its worker result arrives). */
+export function rememberWithheld(graph: Projection, refs: ReadonlySet<string>): void {
+    missingEnds.set(graph.edges, { nodes: graph.nodes, refs });
 }
 
-const accessIndex = weakMemo((graph: Pick<KnowledgeGraph, 'nodes' | 'edges'>): AccessIndex => {
-    const nodes = new Map<string, KNode>(graph.nodes.map((n) => [n.ref, n] as const));
-    const withheld = new Set<string>();
-    for (const e of graph.edges) {
-        const { from, to } = e;
-        if (!nodes.has(from)) withheld.add(from);
-        if (!nodes.has(to)) withheld.add(to);
+export function withheldRefs(graph: Projection): ReadonlySet<string> {
+    const cached = missingEnds.get(graph.edges);
+    if (cached?.nodes === graph.nodes) return cached.refs;
+    const nodes = projectedNodes(graph);
+    const refs = new Set<string>();
+    for (const { from, to } of graph.edges) {
+        if (!nodes.has(from)) refs.add(from);
+        if (!nodes.has(to)) refs.add(to);
     }
-    return { nodes, withheld };
-}, (graph) => graph.edges, (graph) => graph.nodes);
-
-export function nodeAccess(graph: Pick<KnowledgeGraph, 'nodes' | 'edges'>, ref: string): NodeAccess {
-    const { nodes, withheld } = accessIndex(graph);
-    const node = nodes.get(ref);
-    if (node) return node.kind === 'missing' ? 'missing' : 'ok';
-    return withheld.has(ref) ? 'restricted' : 'missing';
+    rememberWithheld(graph, refs);
+    return refs;
 }
 
-/** How many nodes the projection points at but withholds from this caller. */
-export const withheldCount = (graph: Pick<KnowledgeGraph, 'nodes' | 'edges'>): number => accessIndex(graph).withheld.size;
+export function nodeAccess(graph: Projection, ref: string): NodeAccess {
+    const node = projectedNodes(graph).get(ref);
+    if (node) return node.kind === 'missing' ? 'missing' : 'ok';
+    return withheldRefs(graph).has(ref) ? 'restricted' : 'missing';
+}
+
+/** How many distinct endpoints are absent from this projection. */
+export const withheldCount = (graph: Projection): number => withheldRefs(graph).size;

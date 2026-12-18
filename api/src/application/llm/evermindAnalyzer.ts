@@ -22,6 +22,7 @@
  * Analysis is READ-ONLY unless the caller explicitly applies findings, so an operator
  * always sees what would change before anything does.
  */
+import { clipText } from '@builderforce/spend-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { llmProxyForPlan } from './LlmProxyService';
@@ -170,8 +171,7 @@ function memoryText(e: ProjectEvermindRecentEntry): string {
 }
 
 function excerpt(s: string, max = DISPLAY_EXCERPT_CHARS): string {
-  const clean = s.replace(/\s+/g, ' ').trim();
-  return clean.length > max ? `${clean.slice(0, max)}…` : clean;
+  return clipText(s, max, 'content');
 }
 
 /**

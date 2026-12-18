@@ -32,7 +32,7 @@ beforeEach(async () => {
   queries.length = 0;
 });
 
-const insertRow = (handle: Db | Tx, id: number) => handle.execute(sql`INSERT INTO t (id) VALUES (${id})`);
+const insertRow = async (handle: Db | Tx, id: number) => handle.execute(sql`INSERT INTO t (id) VALUES (${id})`);
 const ids = async (): Promise<number[]> => (await pg.query<{ id: number }>('SELECT id FROM t ORDER BY id')).rows.map((r) => r.id);
 const savepoints = (): string[] => queries.filter((q) => /savepoint/i.test(q));
 
@@ -53,9 +53,9 @@ describe('inSavepointIfTransaction', () => {
   it('without the savepoint the same failure aborts the transaction (what the savepoint is for)', async () => {
     await expect(inTransaction(db, async (tx) => {
       await insertRow(tx, 1);
-      await insertRow(tx, 1).catch(() => undefined);
+      await expect(insertRow(tx, 1)).rejects.toMatchObject({ cause: { code: '23505' } });
       await insertRow(tx, 2);
-    })).rejects.toThrow(/aborted/i);
+    })).rejects.toMatchObject({ cause: { code: '25P02' } });
     expect(await ids()).toEqual([]);
   });
 

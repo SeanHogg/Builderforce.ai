@@ -193,7 +193,7 @@ describe('launchConversionAgent', () => {
   it('regression: a second run is refused (409) while the first conversion task is open', async () => {
     lock.open = 41;
     const outcome = await launch(true);
-    expect(outcome).toEqual({ ok: false, status: 409, reason: expect.stringContaining('task 41') });
+    expect(outcome).toEqual({ ok: false, status: 409, code: 'already-running', reason: expect.stringContaining('task 41') });
     expect(run.createTask).not.toHaveBeenCalled();
     expect(run.dispatch).not.toHaveBeenCalled();
   });

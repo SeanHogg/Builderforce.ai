@@ -38,9 +38,8 @@ function headerOf(source: string): string {
 describe('regression: a dock in the World object panel shows one header', () => {
   it('regression: the dock aside in the panel drops its floating frame', () => {
     const rule = ruleFor(PANEL_CSS, '.panelBody.dockBody > aside {');
-    expect(rule).toContain('border:0');
-    expect(rule).toContain('border-radius:0');
-    expect(rule).toContain('box-shadow:none');
+    const declarations = Object.fromEntries(rule.split(';').filter(Boolean).map(entry => entry.split(':')));
+    expect(declarations).toMatchObject({ border: '0', 'border-radius': '0', 'box-shadow': 'none' });
     // The panel's own header has the title and X, so the marked chrome stands down.
     expect(ruleFor(PANEL_CSS, '.panelBody [data-surface-chrome]')).toContain('display:none');
   });

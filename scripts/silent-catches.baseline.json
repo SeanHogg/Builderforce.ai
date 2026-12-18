@@ -2,14 +2,14 @@
   "api/src": {
     "empty-catch": 0,
     "empty-promise-catch": 0,
-    "literal-promise-catch": 275,
+    "literal-promise-catch": 274,
     "console-only": 0,
     "durable-object-direct-report": 0
   },
   "frontend/src": {
     "empty-catch": 139,
     "empty-promise-catch": 70,
-    "literal-promise-catch": 210,
+    "literal-promise-catch": 209,
     "console-only": 0,
     "durable-object-direct-report": 0
   },

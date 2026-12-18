@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { dedupeRoutes, registrationOrderConflicts, terminalCovers } from './planChecks';
 import type { ClassifiedRoute } from './types';
 
-const agentRoute = (method: string, path: string, line: number, handlerName = `srv-${line}`): ClassifiedRoute => ({
+const agentRoute = (method: ClassifiedRoute['method'], path: string, line: number, handlerName = `srv-${line}`): ClassifiedRoute => ({
   method, path, params: [], file: 'server.ts', line, bodyHash: `${line}`, snippet: '',
   outcome: { status: 'needsAgent', reason: 'control-flow', handlerName, sample: { method, path, query: {}, body: {} } },
 });
