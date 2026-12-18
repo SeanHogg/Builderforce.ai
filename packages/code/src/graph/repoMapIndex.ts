@@ -21,7 +21,7 @@ import { contentHash } from '@seanhogg/builderforce-memory/knowledge';
 import { Lru } from '../cache/lru.js';
 import { HeldFiles } from '../parse/heldFiles.js';
 import { toRepoKey } from '../walk/glob.js';
-import { extractFileFacts, type FileFacts, type SymbolRow } from './extract.js';
+import { extractFileFacts, isMapSource, type FileFacts, type SymbolRow } from './extract.js';
 import { RepoGraphBuilder, type SerializedRepoGraph } from './repoGraph.js';
 
 /** Scopes (reviewed folders) one workspace keeps an index for. */
@@ -86,6 +86,11 @@ class RepoMapIndex {
     return {
       addFile: (path, content) => {
         const key = toRepoKey(path);
+        // A language the map does not read is decided by its path alone: never hashed, extracted or held, so it costs nothing on any pass.
+        if (!isMapSource(key)) {
+          this.files.delete(key);
+          return false;
+        }
         const stamp: Stamp = { revision: contentHash(utf8.encode(content)), bytes: content.length };
         if (!this.files.isCurrent(key, stamp)) {
           const facts = this.extract(key, content);
