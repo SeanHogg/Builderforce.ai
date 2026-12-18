@@ -1,6 +1,6 @@
 import { defineConfig, type UserConfig } from "tsdown";
 import { jsoncParserEsmResolve } from "./scripts/jsoncParserEsmResolve.ts";
-import { memoryBundleAlias } from "./scripts/memoryBundleAlias.ts";
+import { memoryBundleResolve } from "./scripts/memoryBundleResolve.ts";
 
 const external = ["tsx"];
 
@@ -10,10 +10,11 @@ const base = {
   platform: "node",
   external,
   // tsconfig `paths` give tsc the memory `.d.ts` types; the bundle must inline the runtime `.js`
-  // (memory is not a runtime dependency of the source-only packages that import it).
-  alias: memoryBundleAlias(),
-  // jsonc-parser's UMD `main` leaves unbundled relative requires (see the plugin).
-  plugins: [jsoncParserEsmResolve],
+  // (memory is not a runtime dependency of the source-only packages that import it). That takes a
+  // `resolveId` plugin, not `alias`: rolldown applies tsconfig paths ahead of `resolve.alias`, which
+  // shipped `memoryJsonSchema is not defined`. The plugin also fails the build on a MISSING_EXPORT
+  // from a declaration file. jsonc-parser's UMD `main` leaves unbundled relative requires (see its plugin).
+  plugins: [memoryBundleResolve(), jsoncParserEsmResolve],
   // Compress syntax and strip whitespace for a smaller dist footprint, but never
   // mangle, so identifier names survive for stack traces, plugin discovery, and
   // dynamic property access at runtime. (Rolldown's shape — the esbuild-style

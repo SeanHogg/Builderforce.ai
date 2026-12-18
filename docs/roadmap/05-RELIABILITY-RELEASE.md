@@ -38,7 +38,7 @@ evidence:
   - [December 8 QA job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48014622548/job/147300634713) passed credential preflight and installation. Tenant selection returned HTTP 428 (required terms v2.2.0, accepted v2.1.0). The job failed before Playwright started, so no tests ran and no report was produced.
   - [Retry job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48016107959/job/147305502769) again returned HTTP 428 during tenant selection, with accepted v2.1.0 and required v2.2.0. No Playwright tests ran. The job uses the identity configured by the repository secret BF_QA_EMAIL.
   - [Manual workflow validation at afc3007c3](https://github.com/SeanHogg/Builderforce.ai/actions/runs/48018816076/job/147314520512) logged the authenticated account ID, failed the setup step on HTTP 428 and marked Playwright skipped. The overall manual run failed. Separately, all three deployed smoke routes passed locally with the authorized workspace account.
-blocker: The authorized CI QA account owner must review and accept the current terms before authenticated post-deploy QA can run.
+blocker: "Decision (user, 2026-12-18): CI signs in as the owner account seanhogg@gmail.com. The repo secrets BF_QA_EMAIL / BF_QA_PASSWORD must be set to that account (OPERATOR-DECISIONS.md)."
 ```
 
 ### REL-08 — Database migration dry-run
