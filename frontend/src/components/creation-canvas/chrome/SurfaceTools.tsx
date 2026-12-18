@@ -15,11 +15,13 @@ export interface SurfaceToolsProps {
 }
 
 /**
- * The row over the flat board: the way back to the World, then the board's contributed tools (`useCanvasSurfaceActions`).
+ * The row over a surface drawn on its own: the way back to the World, then the surface's contributed tools
+ * (`useCanvasSurfaceActions`).
  *
  * There is no tab strip of surfaces. There is ONLY the World: Board, Preview, Code, Data, Runs, Insights, Chat, Ideas and
- * Knowledge are objects in it, each opened in its ONE object panel by clicking it (`canvasWorldReading`). The flat board is
- * the one surface drawn on its own, so this is where it hands the World back.
+ * Knowledge are objects in it, each opened in its ONE object panel by clicking it (`canvasWorldReading`). Only an object
+ * opened with no origin (a lens's entry object, `canvasWorldReading` null) is drawn on its own, so this is where it hands the
+ * World back.
  */
 export function SurfaceTools({ onWorld, collapsed }: SurfaceToolsProps) {
   const t = useTranslations('creationCanvas.workspaceViews');

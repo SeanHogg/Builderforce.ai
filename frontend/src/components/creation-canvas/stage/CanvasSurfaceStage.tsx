@@ -1,4 +1,4 @@
-import { canvasWorldReading } from '@/lib/canvasSurfaces';
+import { DEFAULT_CANVAS_SURFACE, canvasWorldOpening, canvasWorldReading } from '@/lib/canvasSurfaces';
 import { useMemo, type ComponentType } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter, type CanvasSurfaceNodes } from '../CanvasSurfaceRouter';
@@ -38,13 +38,14 @@ interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit
 
 /**
  * The runtime that takes the centre. The board itself is not in the map — it is the React Flow tree above, rendered
- * unconditionally so the viewport, the selection and every node's state survive a trip through another surface and back. Adding a
+ * unconditionally so the viewport, the selection and every node's state survive a trip through another surface and back; opened
+ * in the World it is laid over the object panel's page frame (`objectSlot`, as the App is). Adding a
  * runtime is a key here plus an entry in `canvasSurfaces.ts`. It is handed nothing: where a surface's doors lead and what it is
  * handed are decided here, from the board, the actions and the chat. (The App surface is NOT in this map: it opens in the World's
  * object panel over the still-visible world — the shared `ObjectPanel`, drawn from `objectView`, with the app kept alive by
  * `CanvasObjectPanelRegion` and laid over the panel's page frame, `objectSlot`.) Every other surface the World reads
  * (`canvasWorldReading`) is drawn by that same panel too, as its body (`useSurfacePanelView`): there is ONLY the World, and a
- * surface never replaces it. Only the flat board, and what is opened from it, is drawn on its own.
+ * surface never replaces it. Only an object opened with no origin (a lens's entry object) is drawn on its own.
  */
 export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLElement | null) => void } = {}) {
   const onScreen = useBoardOnScreen();
@@ -213,7 +214,13 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const routed = <CanvasSurfaceRouter surface={surface} hostSurfaces={hostSurfaces} surfaces={surfaces} />;
   const worldReading = canvasWorldReading(surface, surfaceOrigin);
   // In the World every other surface is an object too: the World's ONE object panel draws it over the still-visible world.
-  const panelView = useSurfacePanelView({ surface, body: worldReading ? surfaces[surface] ?? null : null, object: surfaceNode?.data, onRename: renameSurfaceObject, onClose: exitToBoard });
+  // What it is drawn as is the registry's ONE answer (`canvasWorldOpening`): a World reading is the 3D World itself, no panel.
+  const inPanel = worldReading !== null && canvasWorldOpening(surface) === 'panel';
+  // The Board is the React Flow tree the stage keeps mounted: its panel is an empty page frame the stage lays that one board
+  // over (`BoardPanelFrame`, the same frame the App's kept-alive page uses), so it is never mounted twice nor re-mounted.
+  const boardFrame = inPanel && surface === DEFAULT_CANVAS_SURFACE ? objectSlot : undefined;
+  const panelBody = inPanel && !boardFrame ? surfaces[surface] ?? null : null;
+  const panelView = useSurfacePanelView({ surface, body: panelBody, bodySlot: boardFrame, object: surfaceNode?.data, onRename: renameSurfaceObject, onClose: exitToBoard });
   if (!onScreen || !worldReading || hostSurfaces?.[surface]) return routed;
   return <BoardAgentWorld
       reading={worldReading}

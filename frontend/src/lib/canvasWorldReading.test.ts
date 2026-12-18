@@ -3,9 +3,8 @@ import { boardCanvasSurfaces, canvasWorldReading } from './canvasSurfaces';
 
 /** There is ONLY the World: every board surface is an object in it, opened in its ONE object panel, never a page over it. */
 describe('canvasWorldReading', () => {
-  it('regression: every board surface but the flat board reads in the World, whoever opened it (a deep link included)', () => {
+  it('regression: every board surface, the Board included, reads in the World, whoever opened it (a deep link included)', () => {
     for (const { id } of boardCanvasSurfaces()) {
-      if (id === 'graph') continue;
       expect(canvasWorldReading(id, null), id).toBe(id === 'knowledge' ? 'knowledge' : 'room');
       expect(canvasWorldReading(id, 'room'), id).toBe(id === 'knowledge' ? 'knowledge' : 'room');
       expect(canvasWorldReading(id), id).toBe(id === 'knowledge' ? 'knowledge' : 'room');
@@ -18,10 +17,10 @@ describe('canvasWorldReading', () => {
     expect(canvasWorldReading('site', 'knowledge')).toBe('knowledge');
   });
 
-  it('regression: the flat board is drawn on its own, and an object opened from it returns to it', () => {
-    expect(canvasWorldReading('graph', null)).toBeNull();
-    expect(canvasWorldReading('graph', 'room')).toBeNull();
-    expect(canvasWorldReading('site', 'graph')).toBeNull();
+  it('regression: the Board opens in the World\'s object panel, an object opened from it stays in the World, and only an object with no origin is drawn on its own', () => {
+    expect(canvasWorldReading('graph', null)).toBe('room');
+    expect(canvasWorldReading('graph', 'room')).toBe('room');
+    expect(canvasWorldReading('site', 'graph')).toBe('room');
     expect(canvasWorldReading('page', null)).toBeNull();
   });
 

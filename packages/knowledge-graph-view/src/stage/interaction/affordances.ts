@@ -93,7 +93,7 @@ export interface Target {
 export interface ActionPorts {
     /** Opens a shell place in the object panel (a world object's Open / Enter). */
     openPlace?(id: string): void;
-    /** Selects a shell place in the world without opening it (a click on its object). */
+    /** A click on a place's object: opens it in the panel where the host opens places (`useWorldSite`), else only selects it. */
     pickPlace?(id: string): void;
     selectMark?(key: string): void;
     enterMark?(key: string): void;

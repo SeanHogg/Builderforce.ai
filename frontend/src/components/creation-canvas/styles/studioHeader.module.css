@@ -46,18 +46,25 @@
   .header .saveChip > .pillText { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
 /* ONE ROW (`data-rows='one'`: the World's header, no toolbar row under it), as the mockup's top bar. On a desktop-wide stage
-   nothing wraps: the commands keep their size, the title and the last notice give way (cut, whole in their tooltip), and the
-   labels fold to icons as the stage narrows. Under 1100px it wraps rather than overflows. */
+   nothing wraps: the commands keep their size, the stage strip keeps its NAMES (the mockup's Idea / Make / Run / Measure /
+   Reach), and the title and the last notice give way (cut, whole in their tooltip). Under 1100px it wraps rather than overflows.
+   Nothing may paint over a sibling: the project picker's trigger shrinks AND clips its own name (a `flex:none` trigger used to
+   spill out of its shrunk box, under the stepper's first step), and the status box clips its chips. */
 @container (min-width:1100px) {
   .header[data-rows='one'], .header[data-rows='one'] > .actions, .header[data-rows='one'] > .actions > * { flex-wrap:nowrap; }
   .header[data-rows='one'] > .actions { flex:0 0 auto; }
-  .header[data-rows='one'] > .project { flex:0 1 auto; }
+  .header[data-rows='one'] > .project { flex:0 1 auto; min-width:7rem; }
+  .header[data-rows='one'] .breadcrumb > .pill { flex:0 1 auto; min-width:0; overflow:hidden; }
+  .header[data-rows='one'] .breadcrumb > .pill > svg { flex:none; }
+  .header[data-rows='one'] .workspaceSwitcher :global(.tenant-chip) { overflow:hidden; }
   .header[data-rows='one'] > .phase { flex:none; }
-  .header[data-rows='one'] > .status { flex:0 1 auto; max-width:240px; }
+  /* The names stay on the World: `phase.module.css` folds them on a narrow window, never in this row. */
+  .header[data-rows='one'] .phase [role='tab'] span:nth-child(2) { display:inline; }
+  .header[data-rows='one'] > .status { flex:0 1 auto; min-width:0; overflow:hidden; padding:3px; max-width:240px; }
 }
 @container (min-width:1100px) and (max-width:1600px) {
-  .header[data-rows='one'] .phase [role='tab']:not([aria-selected='true']) span:nth-child(2),
   .header[data-rows='one'] .pillText { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .header[data-rows='one'] .phase [role='tab'] { padding:2px 5px; }
   .header[data-rows='one'] .breadcrumb .pill:last-child { max-width:180px; }
   .header[data-rows='one'] > .status { max-width:160px; }
 }

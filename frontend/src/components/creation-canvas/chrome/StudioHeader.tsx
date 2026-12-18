@@ -17,8 +17,9 @@ export interface StudioHeaderProps {
 
 /**
  * Project navigation and primary actions stay visible while secondary tools are folded. With no `tools` row (the World) the
- * header is ONE row (`data-rows="one"`): on a desktop-wide stage nothing in it wraps, the long pieces (title, last notice)
- * shrink and the labels fold to icons as it narrows (`studioHeader.module.css`).
+ * header is ONE row (`data-rows="one"`): on a desktop-wide stage nothing in it wraps, the phase names stay, the long pieces
+ * (title, last notice) shrink and clip inside their own boxes, and the chip labels fold to icons as it narrows
+ * (`studioHeader.module.css`).
  */
 export function StudioHeader({ breadcrumb, phase, status, actions, tools, persistence }: StudioHeaderProps) {
   return (

@@ -109,7 +109,7 @@ describe('the captioned groups on the bar', () => {
    * name, once as stray text inside it.
    */
   it('captions each group with its stage without naming the group twice', () => {
-    render(<CreationCanvas sessionId="bar-group-caption-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="bar-group-caption-test" persistence="local" />);
 
     const make = screen.getByRole('group', { name: 'Make — shape what is on the board' });
     // The RAIL's word, not a canvas copy of it.
@@ -117,17 +117,17 @@ describe('the captioned groups on the bar', () => {
     expect(within(make).getByRole('button', { name: 'Undo canvas change' })).toBeInTheDocument();
   });
 
-  /** Putting something down is a board view tool, so its door is in the stage toolbar. */
-  it('puts the one door onto the palette in the stage toolbar, not on the bar', () => {
-    render(<CreationCanvas sessionId="bar-group-idea-test" persistence="local" />);
+  /** Putting something down is a board view tool, so its door is on the Board's own bar (its World object panel's). */
+  it('puts the one door onto the palette in the Board panel\'s bar, not on the bar', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="bar-group-idea-test" persistence="local" />);
 
-    expect(within(screen.getByTestId('stage-toolbar')).getByTestId('canvas-quick-add')).toBeInTheDocument();
+    expect(within(await screen.findByTestId('agent-world-object-bar')).getByTestId('canvas-quick-add')).toBeInTheDocument();
     expect(within(screen.getByTestId('canvas-command-bar')).queryByTestId('canvas-quick-add')).toBeNull();
   });
 
   /** Who is here, how to invite somebody and where the work GOES are in the header. */
   it('regression: the header gathers the people and the doors but no longer offers Publish (moved to the object panel, user decision 2026-12-12)', () => {
-    render(<CreationCanvas sessionId="bar-group-reach-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="bar-group-reach-test" persistence="local" />);
 
     const header = screen.getByTestId('studio-header');
     expect(within(header).getByLabelText('Active collaborators')).toBeInTheDocument();
@@ -143,7 +143,7 @@ describe('the captioned groups on the bar', () => {
    * `Tools` shelf formed.
    */
   it('captions the board group with its own word, not a stage', () => {
-    render(<CreationCanvas sessionId="bar-group-board-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="bar-group-board-test" persistence="local" />);
 
     expect(canvasBarGroup('board').stage).toBeUndefined();
     const board = screen.getByRole('group', { name: 'This board' });
@@ -162,7 +162,7 @@ describe('the captioned groups on the bar', () => {
    * two toolbars over one canvas is what the left-hand rail was deleted for.
    */
   it('keeps zoom off the bar and inside the board menu', () => {
-    render(<CreationCanvas sessionId="bar-group-view-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="bar-group-view-test" persistence="local" />);
 
     const bar = screen.getByTestId('canvas-command-bar');
     expect(within(bar).queryByRole('button', { name: 'Zoom in' })).toBeNull();
@@ -200,7 +200,7 @@ describe('the group for the canvas’s phase', () => {
   /** The host wiring: a fresh canvas opens at its frontier (Idea), and the bar says so. */
   it('marks Idea on a fresh canvas', () => {
     window.localStorage.clear();
-    render(<CreationCanvas sessionId="bar-group-current-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="bar-group-current-test" persistence="local" />);
     const bar = screen.getByTestId('canvas-command-bar');
     const lit = [...bar.querySelectorAll('[data-current="true"]')];
     expect(lit).toHaveLength(1);

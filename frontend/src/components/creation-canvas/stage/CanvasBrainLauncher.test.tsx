@@ -37,15 +37,27 @@ function Launcher({ presenting, brainDockDrawn, leavePresent = vi.fn(), updateBr
 describe('the Brain launcher\'s decision badge', () => {
   beforeEach(() => { reads.mockClear(); open = [waiting('a')]; });
 
-  it('regression: announces a waiting decision while presenting, and opening it leaves the presentation first', () => {
+  it('regression: announces a waiting decision while presenting, and opening it keeps the presentation', () => {
     const updateBrainDock = vi.fn();
     const leavePresent = vi.fn();
     render(<Launcher presenting brainDockDrawn={false} leavePresent={leavePresent} updateBrainDock={updateBrainDock} />);
     const launcher = screen.getByTestId('canvas-brain-launcher');
     expect(launcher).toHaveAttribute('data-state', 'conflicts');
     fireEvent.click(launcher);
-    expect(leavePresent).toHaveBeenCalledTimes(1);
+    expect(leavePresent).not.toHaveBeenCalled();
     expect(updateBrainDock).toHaveBeenCalledWith({ open: true, mode: 'docked' });
+  });
+
+  it('regression: presenting never hides the Brain launcher, and clicking it opens the Brain without leaving the presentation', () => {
+    open = [];
+    const updateBrainDock = vi.fn();
+    const leavePresent = vi.fn();
+    render(<Launcher presenting brainDockDrawn={false} leavePresent={leavePresent} updateBrainDock={updateBrainDock} />);
+    const launcher = screen.getByTestId('canvas-brain-launcher');
+    expect(launcher).toHaveAttribute('data-state', 'idle');
+    fireEvent.click(launcher);
+    expect(updateBrainDock).toHaveBeenCalledWith({ open: true });
+    expect(leavePresent).not.toHaveBeenCalled();
   });
 
   it('regression: the launcher is offered only while the dock is shut, read from context (AE-G089)', () => {

@@ -94,8 +94,9 @@ test.describe('Canvas offline and outage acceptance', () => {
 
     await page.goto(`/create/${boardId}?surface=graph`);
     await expect(page).toHaveURL(new RegExp(`/create/local\\?surface=graph&board=${boardId}`));
-    // The flat board (there is no surface tab strip — only the World): its row hands the World back.
-    await expect(page.getByTestId('surface-tools-world')).toBeVisible();
+    // The Board (there is no surface tab strip — only the World) opens as the World's object panel, the board laid over it.
+    await expect(page.getByTestId('agent-world-object')).toBeVisible();
+    await expect(page.getByTestId('canvas-board-frame')).toHaveAttribute('data-in-panel', 'true');
 
     await context.setOffline(false);
     await page.reload();

@@ -1,3 +1,28 @@
+## ✅ RESOLVED 2026-12-18 — Canvas: every World object opens directly, the Board opens in the panel, presenting keeps the Brain, legible header, Dependabot alerts closed
+
+User report (2026-12-17, screenshots of builderforce.ai/create).
+
+- **Objects open directly.** Clicking a World place now opens it straight into the one ObjectPanel (`viewSpec/useWorldSite.ts`). Previously it first showed an "App [Open]" pane that needed a second click. The App opens on its page frame with Run and Publish, and a second click brings the panel forward. VS Code uses the same path through `onPlace`.
+  - `lib/canvasSurfaces.ts` `canvasWorldOpening` is registry data (`worldReading`), and Room opened from Knowledge now turns the World to the Room.
+  - A test walks every surface and object kind and checks each opens as a reading or a non-empty panel.
+- **The Board opens in the panel, over the World.** `stage/BoardPanelFrame.tsx` and `stage/useFollowSlot.ts`, the latter extracted from `useKeepAliveSlot`, lay the single kept-alive React Flow board over the panel frame. It is never mounted a second time and never moved to another parent, so its state survives. In the panel it sits at z-index 8; only in explicit full screen does it go to 10000. That keeps it under the Brain dock, the composer, menus, the picker and dialogs.
+- **Landing.** A fresh or reloaded canvas lands on the World with no panel open (`CANVAS_LANDING_SURFACE = 'room'`). Only World readings are remembered across reloads. The onboarding palette step opens the Board itself.
+- **Presenting keeps the Brain.**
+  - `hooks/brainChatShown.ts`: presenting no longer hides the Brain dock, the composer or the launcher.
+  - Opening the Brain no longer ends the presentation.
+  - Each presentation step opens its object in the panel (`stage/useWorldPresentationPanel.ts`).
+- **Header.** The yellow chip drawn over the title was the selected Idea phase step. The title's shrunken box let the `flex:none` picker trigger overflow under the stepper. The trigger now shrinks and ellipsizes inside its own box, and the project box has a 7rem floor. Phase names stay visible: the band rule that hid them is gone, and an override beats the 1180px hide rule in `phase.module.css`.
+- **World left edge.** The `keepOnStage` `stageX` clamp keeps place plates and the site sign clear of the 28px collapsed drawer strip (`DRAWER_STRIP_PX`).
+- **Security** (Dependabot #1789–#1792):
+  - vite is now 6.4.6, 7.3.8 or 8.3.7 or later, and semver 5.7.3, 6.3.2 or 7.8.6, through `pnpm-workspace.yaml` overrides.
+  - `agent-runtime/ui` vite is now 7.3.8.
+  - `pnpm-lock.yaml` is refreshed, and its overrides block matches the workspace file.
+  - The Angular starter lock and its generated `package.json` overrides were updated together.
+- **Kept:** the Files and Download icons in the panel footer (user decision, 2026-12-18).
+- **Checks.**
+  - `check-tests-unchanged`: PASS, 108 bound approvals.
+  - Duplicate check (`--base 7d5e34499`): 77 → 77, touched files 0 → 0.
+
 ## ✅ RESOLVED 2026-12-17 — Canvas: the header is one row again, and no false "someone else is editing" conflict
 
 User report (2026-12-16, screenshots): the Canvas header had grown to three rows, and the user kept seeing "1 edit conflicts with a change from another tab or device" and a Brain card "1 edit needs your decision… Changed on another device or by a collaborator" with nobody else editing.

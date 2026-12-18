@@ -190,7 +190,7 @@ describe('the session actions on the canvas', () => {
    * class is not what a future refactor has to keep true.
    */
   it('files each command under the stage of the arc it serves', () => {
-    render(<CreationCanvas sessionId="session-actions-cluster-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-cluster-test" persistence="local" />);
 
     // Shaping what is on the board is MAKE.
     const make = screen.getByRole('group', { name: 'Make — shape what is on the board' });
@@ -226,13 +226,13 @@ describe('the session actions on the canvas', () => {
    * jsdom has no viewport: `usePhoneViewport` answers `false` here, which is exactly the
    * desktop arrangement, and the sheet is the same component either way.
    */
-  it('carries every registry action for the surface in the actions sheet', () => {
-    render(<CreationCanvas sessionId="session-actions-sheet-test" persistence="local" />);
+  it('carries every registry action for the surface in the actions sheet', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-sheet-test" persistence="local" />);
 
     // Several actions (`run`, `outcomes`, `prove`) declare `needs: 'objects'` and the
     // host withdraws them at runtime until the canvas actually holds one — a different
     // question from whether the surface can carry objects at all.
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the board' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
     fireEvent.click(screen.getByTestId('canvas-picker-task'));
 
     fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
@@ -263,7 +263,7 @@ describe('the session actions on the canvas', () => {
    *  Both come from being a `CanvasMenuSheet`, which is why the actions sheet gets them
    *  by construction rather than by remembering to add them. */
   it('closes the actions sheet from its header and on Escape', () => {
-    render(<CreationCanvas sessionId="session-actions-sheet-close-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-sheet-close-test" persistence="local" />);
 
     fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
     fireEvent.click(within(screen.getByTestId('canvas-actions-sheet')).getByRole('button', { name: 'Close Actions' }));
@@ -288,7 +288,7 @@ describe('the session actions on the canvas', () => {
    * say, and a missing button says nothing.
    */
   it('offers the call from the command bar on a canvas with no room, and draws no dock', () => {
-    render(<CreationCanvas sessionId="session-actions-call-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-call-test" persistence="local" />);
 
     const call = within(screen.getByTestId('canvas-command-bar')).getByRole('button', { name: 'Start call' });
     expect(call).toBeDisabled();
@@ -307,7 +307,7 @@ describe('the session actions on the canvas', () => {
    * registry was written to prevent, repeated on the other half of the same bar.
    */
   it('opens the invite panel from Share and from nowhere else', () => {
-    render(<CreationCanvas sessionId="session-actions-share-door-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-share-door-test" persistence="local" />);
 
     const roster = screen.getByLabelText('Active collaborators');
     expect(within(roster).queryByRole('button', { name: 'Invite collaborator' })).toBeNull();
@@ -324,7 +324,7 @@ describe('the session actions on the canvas', () => {
   /** Acting from the sheet dismisses the sheet — a menu that stays open over the panel it
    *  just opened is a menu in the way. */
   it('closes the actions sheet when one of its session actions runs', () => {
-    render(<CreationCanvas sessionId="session-actions-dismiss-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-dismiss-test" persistence="local" />);
     fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
 
     const sheet = screen.getByTestId('canvas-actions-sheet');
@@ -344,7 +344,7 @@ describe('the session actions on the canvas', () => {
    * Both bar sheets carry the same header now, because it belongs to being a sheet.
    */
   it('closes either bar sheet from its own header, and on Escape', () => {
-    render(<CreationCanvas sessionId="session-actions-sheet-close-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="session-actions-sheet-close-test" persistence="local" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
     const sheet = screen.getByTestId('canvas-more-menu');
@@ -374,13 +374,13 @@ describe('the board rail', () => {
    * switcher, and that is a worded STRIP under the canvas app bar now — so there is no
    * floating rail left at any width.
    */
-  it('gives add-to-canvas to the stage toolbar and the view commands to the board menu, and keeps no floating rail', () => {
-    render(<CreationCanvas sessionId="board-rail-test" persistence="local" />);
+  it('gives add-to-canvas to the Board panel\'s bar and the view commands to the board menu, and keeps no floating rail', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="board-rail-test" persistence="local" />);
 
-    // ONE door onto the palette, and it is a board view tool in the stage toolbar.
-    const add = screen.getAllByRole('button', { name: 'Add to the board' });
+    // ONE door onto the palette, and it is a board view tool on the Board's World object panel bar.
+    const add = await screen.findAllByRole('button', { name: 'Add to the board' });
     expect(add).toHaveLength(1);
-    expect(add[0].closest('[data-testid="stage-toolbar"]')).not.toBeNull();
+    expect(add[0].closest('[data-testid="agent-world-object-bar"]')).not.toBeNull();
 
     // MOVING THE VIEWPORT IS NOT A STAGE OF ANYTHING, so it cannot be captioned by the
     // arc — and a floating pill in the corner would have put "what can I do here" back

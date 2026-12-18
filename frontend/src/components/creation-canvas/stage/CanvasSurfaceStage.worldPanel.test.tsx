@@ -104,12 +104,18 @@ describe('regression: a surface object opens in the World\'s ONE object panel, o
     expect(typeof view?.onClose).toBe('function');
   });
 
-  it('regression: the flat board, and an object opened from it, are drawn on their own (no World)', () => {
+  it('regression: the Board, and an object opened from it, open in the World\'s object panel (no flat board in its place)', () => {
     renderStage('graph', null);
-    expect(probe.seen.world).toBeUndefined();
+    expect(probe.seen.world?.reading).toBe('room');
+    // The Board's panel is a page frame the stage's ONE kept-mounted board is laid over, not a second board as its body.
+    expect(typeof opened().view?.bodySlot).toBe('function');
+    expect(opened().body).toBeNull();
+    cleanup();
+    delete probe.seen.world;
     renderStage('site', 'graph');
-    expect(probe.seen.world).toBeUndefined();
-    expect(probe.seen.site).toBeDefined();
+    expect(probe.seen.world?.reading).toBe('room');
+    expect(opened().view?.title).toBe('Campaign landing page');
+    expect(opened().body).not.toBeNull();
   });
 
   it('regression: the World with nothing open has no object panel', () => {

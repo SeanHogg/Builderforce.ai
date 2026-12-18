@@ -9,7 +9,7 @@ import { CreationCanvas } from './CreationCanvas';
 
 describe('the floating command bar', () => {
   it('regression: the Studio header keeps navigation and commands but no longer offers Publish or Stop (moved to the object panel, user decision 2026-12-12)', () => {
-    render(<CreationCanvas sessionId="studio-header-tools" lens="canvas" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="studio-header-tools" lens="canvas" persistence="local" />);
     const header = within(screen.getByTestId('studio-header'));
     expect(header.getByTestId('canvas-command-bar')).toBeVisible();
     expect(header.getByRole('button', { name: 'Share' })).toBeVisible();
@@ -22,7 +22,7 @@ describe('the floating command bar', () => {
   });
 
   it('is one bar, and the chrome band it replaced is gone', () => {
-    render(<CreationCanvas sessionId="command-bar-one" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="command-bar-one" persistence="local" />);
 
     expect(screen.getAllByTestId('canvas-command-bar')).toHaveLength(1);
     expect(within(screen.getByTestId('canvas-roster-invite')).getByRole('button', { name: 'Share' })).toBeInTheDocument();
@@ -51,7 +51,7 @@ describe('the floating command bar', () => {
   });
 
   it('offers no Run over a board that builds nothing yet', () => {
-    render(<CreationCanvas sessionId="command-bar-run" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="command-bar-run" persistence="local" />);
 
     // A fresh board carries a Brain conversation and nothing else.
     expect(screen.queryByTestId('canvas-run')).toBeNull();
@@ -65,10 +65,10 @@ describe('the floating command bar', () => {
    * glyph told nobody what it did, so the shortlist collapsed into its own "everything"
    * door and the picker's own rail is what still narrows to one group.
    */
-  it('opens the shared picker on every group, and its own rail still narrows to one', () => {
-    render(<CreationCanvas sessionId="command-bar-quick-add" persistence="local" />);
+  it('opens the shared picker on every group, and its own rail still narrows to one', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="command-bar-quick-add" persistence="local" />);
 
-    fireEvent.click(screen.getByTestId('canvas-quick-add'));
+    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
     const picker = screen.getByTestId('canvas-object-picker');
 
     // No pre-filter: the one button always opens on every group.
@@ -89,15 +89,15 @@ describe('the floating command bar', () => {
     expect(within(picker).getByTestId('canvas-picker-website')).toBeInTheDocument();
   });
 
-  it('adds the object the picker was asked for', () => {
-    render(<CreationCanvas sessionId="command-bar-pick" persistence="local" />);
+  it('adds the object the picker was asked for', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="command-bar-pick" persistence="local" />);
     // Counted, not asserted-present: a new session is seeded with demo objects and one of
     // them is already a website, so "there is a website on the board" was true before the
     // press and would have passed whether or not the picker did anything.
     const websites = () => document.querySelectorAll('[data-node-kind="website"]').length;
     const before = websites();
 
-    fireEvent.click(screen.getByTestId('canvas-quick-add'));
+    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
     fireEvent.click(within(screen.getByTestId('canvas-object-picker')).getByTestId('canvas-picker-website'));
 
     expect(websites()).toBe(before + 1);

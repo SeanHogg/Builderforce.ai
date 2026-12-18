@@ -67,10 +67,10 @@ describe('node density', () => {
    * React Flow measures what is rendered and a hidden card still reserves a card's worth
    * of graph.
    */
-  it('draws a card down to an orb and back', () => {
-    render(<CreationCanvas sessionId="node-density-test" persistence="local" />);
+  it('draws a card down to an orb and back', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="node-density-test" persistence="local" />);
 
-    fireEvent.click(screen.getByTestId('canvas-quick-add'));
+    fireEvent.click(await screen.findByTestId('canvas-quick-add'));
     fireEvent.click(screen.getByTestId('canvas-picker-code'));
 
     const card = () => screen.getByTestId('canvas-node-code');

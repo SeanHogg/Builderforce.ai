@@ -2,9 +2,7 @@
  * No `'use client'`: a hook, imported only from inside the `CreationCanvas` client boundary.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-
-/** Above the slide-out panel (9998 / 9999) so the kept-alive host is drawn over its empty slot. */
-const HOST_Z_INDEX = '10000';
+import { useFollowSlot } from './useFollowSlot';
 
 /**
  * A DOM home for content that must outlive the panel it is shown in.
@@ -43,34 +41,8 @@ export function useKeepAliveSlot(hostClassName: string, slot: HTMLElement | null
     if (element && host && host.parentNode !== element) element.appendChild(host);
   }, [host]);
 
-  // Panel / full screen / closed — CSS on the host only.
-  useEffect(() => {
-    if (!host) return undefined;
-    if (!slot) { host.style.display = 'none'; return undefined; }
-    let last = '';
-    const follow = () => {
-      const rect = slot.getBoundingClientRect();
-      const key = `${rect.left}|${rect.top}|${rect.width}|${rect.height}`;
-      if (key === last) return;
-      last = key;
-      host.style.cssText = `position:fixed;z-index:${HOST_Z_INDEX};display:flex;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;`;
-    };
-    follow();
-    // Event-driven, never a frame loop: the slot's size, any scroll or window resize, and the end of the panel's slide-in.
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(follow);
-    observer?.observe(slot);
-    window.addEventListener('resize', follow);
-    window.addEventListener('scroll', follow, true);
-    window.addEventListener('transitionend', follow, true);
-    window.addEventListener('animationend', follow, true);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', follow);
-      window.removeEventListener('scroll', follow, true);
-      window.removeEventListener('transitionend', follow, true);
-      window.removeEventListener('animationend', follow, true);
-    };
-  }, [host, slot]);
+  // Panel / full screen / closed — CSS on the host only (`useFollowSlot`); with no slot it is hidden, its document kept alive.
+  useFollowSlot(host, slot, 'hide');
 
   return { host, parkRef };
 }

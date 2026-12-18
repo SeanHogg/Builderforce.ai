@@ -18,6 +18,7 @@ import { creationObjectName } from '../creationObjectRegistry';
 import { openAppPanel } from '../chrome/openAppPanel';
 import { useBoardCardPanelView } from './useBoardCardPanelView';
 import { useObjectRename } from './useObjectRename';
+import { objectPlaceId, useWorldPresentationPanel } from './useWorldPresentationPanel';
 
 const CARD_LANDMARK: AgentWorldLandmark = 'card';
 const TERMINAL_LANDMARK: AgentWorldLandmark = 'terminal';
@@ -82,13 +83,13 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     for (const node of nodes) {
       const surface = creationObjectSurface(node.data.kind);
       destinations.push(surface ? {
-        id: 'object:' + node.id,
+        id: objectPlaceId(node.id),
         title: node.data.title || t(`surface.${surface}.label` as 'surface.page.label'),
         landmark: SURFACE_LANDMARKS[surface],
         open: () => setSurface(surface, node.id, props.reading),
       } : {
         // The card IS the object: it lies on the ground and opens in the object panel (`cardView`).
-        id: 'object:' + node.id,
+        id: objectPlaceId(node.id),
         inPanel: true,
         title: creationObjectName(node.data),
         landmark: CARD_LANDMARK,
@@ -97,7 +98,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     }
     // Every app made on this board: its own kiosk, opening that app (no app yet ⇒ App above opens the choice of what to make).
     for (const app of apps) destinations.push({
-      id: 'object:' + app.nodeId,
+      id: objectPlaceId(app.nodeId),
       title: app.title,
       landmark: SURFACE_LANDMARKS.app,
       open: () => { selectApp(app.nodeId); setSurface('app', null, props.reading); },
@@ -118,6 +119,13 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), landmark: TOUR_LANDMARK, open: handlers.present.run });
     return destinations;
   }, [ads, appWorkspaceId, connectedAccountGate, environments, handlers.present, nodes, apps, props.reading, selectApp, setDockPanel, setSurface, showApp, startNewApp, t, tApp]);
+  // THE ONE open of a place, whoever asks: a click in the world, its plate, its Open chip, or the presentation's step.
+  const openPlace = (id: string) => {
+    const place = destinations.find(candidate => candidate.id === id);
+    if (!place?.inPanel) closeCard();
+    place?.open();
+  };
+  useWorldPresentationPanel(openPlace);
   return (
     <RoomDesignProvider value={roomDesign}>
       <div className={styles.worldHost}>
@@ -128,11 +136,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
           siteName={title}
           places={destinations}
           objectView={cardView ?? props.objectView}
-          onPlace={id => {
-            const place = destinations.find(candidate => candidate.id === id);
-            if (!place?.inPanel) closeCard();
-            place?.open();
-          }}
+          onPlace={openPlace}
           placeContent={dockPanel ? <div className={styles.worldDock}><CanvasDockContent /></div> : undefined}
         />
       </div>

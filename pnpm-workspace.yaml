@@ -74,9 +74,12 @@ overrides:
   # ── Floors that differ by major ─────────────────────────────────────────────
   # vite: clients/vscode and webdit/runtime build on 6, agent-runtime/ui on 7, everything else on 8. The 8 floor is the
   # highest any project set (brain-embedded, webdit/*); packages/sdk and builderforce-embedded's exact 8.1.6 rises to it.
-  'vite@>=6 <6.4.4': ^6.4.4
-  'vite@>=7 <7.3.7': ^7.3.7
-  'vite@>=8 <8.3.3': ^8.3.3
+  'semver@<5.7.3': ^5.7.3
+  'semver@>=6 <6.3.2': ^6.3.2
+  'semver@>=7 <7.8.6': ^7.8.6
+  'vite@>=6 <6.4.6': ^6.4.6
+  'vite@>=7 <7.3.8': ^7.3.8
+  'vite@>=8 <8.3.7': ^8.3.7
   # protobufjs: clients/vscode, studio, frontend and webdit/runtime resolve 7; agent-runtime pinned 8.8.0. Each floor is
   # the first patched release of its major for GHSA-vr58-973w-rrxh and GHSA-85hq-9rm8-3w8q (7.6.6 / 8.8.0; 8.8.0 also
   # GHSA-v773-3wx6-qc35). Dependabot shows no open protobufjs alert (checked 2026-12-16).

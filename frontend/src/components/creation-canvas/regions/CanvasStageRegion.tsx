@@ -11,6 +11,8 @@ import { BrainSurfaceProvider } from '../brainSurfaceContext';
 import { useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { CanvasObjectPanelRegion } from './CanvasObjectPanelRegion';
+import { BoardPanelFrame } from '../stage/BoardPanelFrame';
+import { DEFAULT_CANVAS_SURFACE } from '@/lib/canvasSurfaces';
 
 /**
  * The stage: the board (React Flow, rendered unconditionally so the viewport, the selection and every node's state survive a trip
@@ -21,7 +23,8 @@ import { CanvasObjectPanelRegion } from './CanvasObjectPanelRegion';
  * takes no props and reads none of it, so a streamed token re-renders the Brain Object and not the board.
  */
 export function CanvasStageRegion({ children }: { children?: ReactNode }) {
-  // The World object panel's page frame: the shared panel hands it to the stage's object view, the region lays the app over it.
+  // The World object panel's page frame: the shared panel hands it to the stage's object view, the region lays the app (or,
+  // with the Board open, the board itself) over it. One surface is open at a time, so the two never share it.
   const [objectSlot, setObjectSlot] = useState<HTMLElement | null>(null);
   const { phoneViewport } = useCanvasViewSlice();
   const { surface } = useCanvasSurfaceSlice();
@@ -36,7 +39,10 @@ export function CanvasStageRegion({ children }: { children?: ReactNode }) {
       <CanvasFrameFocusBar />
       <CanvasLoadingSkeleton />
       <CanvasLargeSessionNotice />
-      <BrainSurfaceProvider value={brainSurface}><CanvasBoardFlow /></BrainSurfaceProvider>
+      {/* The ONE board: opened from the World it is laid over the object panel's page frame (never mounted a second time). */}
+      <BoardPanelFrame slot={surface === DEFAULT_CANVAS_SURFACE ? objectSlot : null}>
+        <BrainSurfaceProvider value={brainSurface}><CanvasBoardFlow /></BrainSurfaceProvider>
+      </BoardPanelFrame>
       <CanvasObjectPanelRegion slot={objectSlot} />
       <CanvasSurfaceStage objectSlot={setObjectSlot} />
       {children}

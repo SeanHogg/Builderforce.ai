@@ -15,6 +15,15 @@ import { frontendFragment, KIT_API_PORT, KIT_WEB_PORT } from './fragments';
 
 const ANGULAR = '^19.2.0';
 
+/**
+ * The security floors the seeded `package-lock.json` was resolved under (Dependabot: semver ReDoS, vite dev-server file
+ * reads). They live in the package.json too, so `npm ci` accepts the lock and `npm install --package-lock-only` keeps them.
+ */
+const ANGULAR_OVERRIDES = {
+  semver: '^7.8.6',
+  '@angular/build': { vite: '^6.4.6' },
+} as const;
+
 const PACKAGE_JSON = JSON.stringify({
   name: 'web',
   version: '1.0.0',
@@ -41,6 +50,7 @@ const PACKAGE_JSON = JSON.stringify({
     '@angular/compiler-cli': ANGULAR,
     typescript: '~5.7.2',
   },
+  overrides: ANGULAR_OVERRIDES,
 }, null, 2);
 
 const ANGULAR_JSON = JSON.stringify({

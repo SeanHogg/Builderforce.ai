@@ -15,6 +15,8 @@ export interface KeepOptions {
     hud?: number;
     /** The zoom rail's width on the right, px. */
     rail?: number;
+    /** What covers the stage's left edge (the World drawer's collapsed strip, {@link DRAWER_STRIP_PX}), px. Absent ⇒ nothing. */
+    left?: number;
     /** The stage's height: a sign that must always show (the site sign) stops at the bottom edge instead of leaving it. */
     bottom?: number;
 }
@@ -22,6 +24,20 @@ export interface KeepOptions {
 const HUD_PX = 56;
 const RAIL_PX = 60;
 const MARGIN = 8;
+/**
+ * The World drawer's collapsed chevron strip, px: the `.aw-drawer` width in `agentWorldSurface.css`. It overlays the stage's
+ * left edge, so a sign clamped to that edge drew under it ("Launch" read "unch", the site sign's card sat beneath the chevron).
+ */
+export const DRAWER_STRIP_PX = 28;
+
+/**
+ * A sign's centre x kept on the visible stage: its `half` width (margin included) clear of the left inset (what overlays the
+ * stage's left edge) and of the zoom rail on the right. A stage too narrow for both keeps the left edge. Pure.
+ */
+export function stageX(x: number, half: number, stageWidth: number, options: Pick<KeepOptions, 'left' | 'rail'> = {}): number {
+    const min = (options.left ?? 0) + half;
+    return clampTo(x, min, Math.max(min, stageWidth - half - (options.rail ?? RAIL_PX)));
+}
 
 /**
  * Where a sign of `size` anchored at `at` draws (its bottom-centre), or null when the anchor is behind the camera.
@@ -31,7 +47,7 @@ export function keepOnStage(at: { x: number; y: number; ok: boolean }, size: { w
     placed: PlacedSign[], options: KeepOptions = {}): { x: number; y: number } | null {
     if (!at.ok) return null;
     const half = size.width / 2 + MARGIN, h = size.height;
-    const x = clampTo(at.x, half, Math.max(half, stageWidth - half - (options.rail ?? RAIL_PX)));
+    const x = stageX(at.x, half, stageWidth, options);
     let y = Math.max(at.y, h + (options.hud ?? HUD_PX));
     for (const q of placed) if (Math.abs(q.x - x) < half + q.half && y > q.y - q.h - 6 && y - h < q.y + 6) y = q.y + h + 8;
     if (options.bottom !== undefined) y = Math.min(y, Math.max(h + MARGIN, options.bottom - MARGIN));

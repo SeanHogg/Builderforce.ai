@@ -21,6 +21,8 @@ export interface SurfacePanelViewInput {
   status?: ReactNode;
   /** Renames the object the panel shows; absent where it cannot be renamed (the title is then plain). */
   onRename?: ((title: string) => void) | undefined;
+  /** A host-kept surface (the Board's React Flow tree) is laid over the panel's empty page frame instead of being its body. */
+  bodySlot?: ((frame: HTMLElement | null) => void) | undefined;
 }
 
 /**
@@ -29,12 +31,13 @@ export interface SurfacePanelViewInput {
  * surface's contributed controls and status ride the panel's slim bar (`toolbar`, `status`), the bar the flat board's row
  * would otherwise carry. Pure, so the mapping is pinned without a canvas.
  */
-export function surfacePanelView({ title, body, onClose, controls, status, onRename }: SurfacePanelViewInput): ObjectViewModel {
+export function surfacePanelView({ title, body, onClose, controls, status, onRename, bodySlot }: SurfacePanelViewInput): ObjectViewModel {
   return {
     title, body, onClose, running: false, runnable: false, chromeless: true,
     ...(controls != null && { toolbar: controls }),
     ...(status != null && { status }),
     ...(onRename && { onRename }),
+    ...(bodySlot && { bodySlot }),
   };
 }
 
@@ -42,9 +45,11 @@ export function surfacePanelView({ title, body, onClose, controls, status, onRen
  * The open surface's panel model while the World draws it (`body` is the surface, null while none is open), else undefined. An
  * object-scoped surface is titled by its object; a board surface by its own name (`creationCanvas.surface.<id>.label`).
  */
-export function useSurfacePanelView({ surface, body, object, onClose, onRename }: {
+export function useSurfacePanelView({ surface, body, bodySlot, object, onClose, onRename }: {
   surface: CanvasSurfaceId;
   body: ReactNode;
+  /** The panel's page frame setter for a host-kept surface (the Board); when given, the panel opens with no `body`. */
+  bodySlot?: ((frame: HTMLElement | null) => void) | undefined;
   object: Pick<CreationNodeData, 'kind' | 'title'> | null | undefined;
   onClose: () => void;
   /** Renames the open object; only an object-scoped surface forwards it (a board surface's name is a fixed label). */
@@ -61,8 +66,11 @@ export function useSurfacePanelView({ surface, body, object, onClose, onRename }
     ? creationObjectName(object)
     : t(`surface.${surface}.label` as 'surface.graph.label');
   // The surface sits in the panel-body wrapper, which drops its stage-sized offsets so it fills the panel (`worldPanel.module.css`).
-  return useMemo(() => (body == null ? undefined : surfacePanelView({
-    title, onClose: close, controls, status, onRename: rename,
-    body: createElement('div', { className: panelStyles.panelBody, 'data-testid': 'world-panel-body' }, body),
-  })), [body, title, close, controls, status, rename]);
+  return useMemo(() => {
+    if (bodySlot) return surfacePanelView({ title, onClose: close, controls, status, onRename: rename, body: null, bodySlot });
+    return body == null ? undefined : surfacePanelView({
+      title, onClose: close, controls, status, onRename: rename,
+      body: createElement('div', { className: panelStyles.panelBody, 'data-testid': 'world-panel-body' }, body),
+    });
+  }, [body, bodySlot, title, close, controls, status, rename]);
 }

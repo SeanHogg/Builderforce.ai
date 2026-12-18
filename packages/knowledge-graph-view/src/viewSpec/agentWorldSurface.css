@@ -23,6 +23,7 @@
   inset: 0 auto 0 0;
   display: flex;
   box-sizing: border-box;
+  /* The collapsed strip: the world's signs keep clear of it (`DRAWER_STRIP_PX`, signs/keepOnStage.ts) — change both together. */
   width: 28px;
   max-width: calc(100% - 32px);
   color: var(--bf-text);
