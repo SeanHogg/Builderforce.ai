@@ -13,7 +13,7 @@ import { idArg } from '../builtinToolIds';
 import { patchId, patchNum, PATCH_BOOL, patchStr, touchedPatch } from '../builtinToolPatch';
 import { updateSegmentRow } from '../builtinSegmentScope';
 import { segmentTool, deleteTool } from './toolFactories';
-import { listEnvelope, compactWorkflowDef } from './shared';
+import { listEnvelope, compactRow, WORKFLOW_DEF_LIST_FIELDS } from './shared';
 
 export const ALERTS_TOOLS: BuiltinTool[] = [
   // ---- Alerts (segment-scoped rules) + alert events (tenant-scoped) ----
@@ -54,7 +54,7 @@ export const ALERTS_TOOLS: BuiltinTool[] = [
   // ---- Workflow DEFINITIONS (design-time graphs) — distinct from the `workflows` (RUNS) table the
   //       workflows.list/get tools above read. New `workflow_definitions` domain to avoid name collision.
   //       Segment-scoped. (run / import_yaml SKIPPED — they dispatch executions / parse YAML, not table ops.) ----
-  segmentTool({ tool: 'workflow_definitions.list', mutates: false, description: 'List workflow DEFINITIONS (the visually-authored agentic graphs; compact: id/name/projectId + snippet — the full node/edge graph is dropped here, read it with workflow_definitions.get), distinct from workflow runs. Capped by limit (default 50, max 200).', parameters: obj({ limit: N }), run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(workflowDefinitions).where(and(eq(workflowDefinitions.tenantId, ctx.tenantId), eq(workflowDefinitions.segmentId, seg))).orderBy(desc(workflowDefinitions.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('workflowDefinitions', rows.map((r) => compactWorkflowDef(r as unknown as Record<string, unknown>)), clampLimit(a.limit)); } }),
+  segmentTool({ tool: 'workflow_definitions.list', mutates: false, description: 'List workflow DEFINITIONS (the visually-authored agentic graphs; compact: id/name/projectId + snippet — the full node/edge graph is dropped here, read it with workflow_definitions.get), distinct from workflow runs. Capped by limit (default 50, max 200).', parameters: obj({ limit: N }), run: async (ctx, a, seg) => { const rows = await ctx.db.select().from(workflowDefinitions).where(and(eq(workflowDefinitions.tenantId, ctx.tenantId), eq(workflowDefinitions.segmentId, seg))).orderBy(desc(workflowDefinitions.updatedAt)).limit(LIST_MAX_LIMIT); return listEnvelope('workflowDefinitions', rows.map((r) => compactRow(r as unknown as Record<string, unknown>, WORKFLOW_DEF_LIST_FIELDS, 'description')), clampLimit(a.limit)); } }),
   segmentTool({ tool: 'workflow_definitions.get', mutates: false, description: 'Get one workflow definition (with its graph) by id.', parameters: obj({ id: S }, ['id']), run: async (ctx, a, seg) => { return (await ctx.db.select().from(workflowDefinitions).where(and(eq(workflowDefinitions.id, str(a.id)), eq(workflowDefinitions.tenantId, ctx.tenantId), eq(workflowDefinitions.segmentId, seg))).limit(1))[0] ?? null; } }),
   {
     tool: 'workflow_definitions.create', mutates: true,

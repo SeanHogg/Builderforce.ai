@@ -156,14 +156,17 @@ export async function startDispatchedExecution(
   // on-prem host forwards `modelStrict` and never infers it (D4). A cloud run decides its own pick (`cloudRunHost`).
   const folded = withDefaultModel(dispatched, agent.baseModel ?? projectEvermindPin);
   // The project head was resolved through the coding gate just above, so the decision takes that answer rather than asking again.
-  const effectivePayload = hostBound
+  // The decided payload is for HOST delivery only: it may have dropped a `tenant_model:` ref and stamped its directives and
+  // sampling, which the cloud path never reads. Every cloud path (the start guards, a fallen-back run's kickoff) takes `folded`,
+  // the undecided payload, so `cloudRunHost` expands the ref and applies its directives itself.
+  const hostPayload = hostBound
     ? await strictPinnedPayload(env as Env, db, tenantId, folded, projectEvermindPin ? { qualifiedEvermindHead: projectEvermindPin } : {})
     : folded;
 
   // Where the agent asked this run to execute (an On-Prem fall-back to the cloud is always durable).
   const surface = resolveCloudSurface(agent.runtimeSurface, pinnedHostId != null);
   const { checkCloudStart, refuseCloudStart } = cloudStartGuards({
-    env, db, runtimeService, tenantId, execution, taskRow, agent, surface, effectivePayload, repoRef,
+    env, db, runtimeService, tenantId, execution, taskRow, agent, surface, effectivePayload: folded, repoRef,
   });
   if (!hostBound) {
     const refusal = await checkCloudStart();
@@ -190,7 +193,10 @@ export async function startDispatchedExecution(
       taskRow.projectId,
       taskRow.id,
       agent.label ?? 'BuilderForce Agent',
-      parseModel(effectivePayload) ?? agent.baseModel,
+      // The draft is a CLOUD-side call drafted before delivery is known to succeed (a host-bound run drafts it ahead of
+      // delivery and never again on fallback), so it takes the run's own model from `folded`: the host decision may have
+      // dropped a `tenant_model:` ref or an unpinned Evermind head, which would draft it on the wrong model.
+      parseModel(folded) ?? agent.baseModel,
     ).catch((error) => reportCaughtError(error, {
       source: 'application/runtime/startDispatchedExecution.ts',
       operation: 'startDispatchedExecution',
@@ -205,7 +211,7 @@ export async function startDispatchedExecution(
     type: 'task.assign',
     executionId: execution.id,
     taskId: taskRow.id,
-    payload: effectivePayload,
+    payload: hostPayload,
     agentLabel: agent.label,
     repo: repoRef ? { repoId: repoRef.repoId, defaultBranch: repoRef.defaultBranch } : undefined,
     task: { title: taskRow.title, description: taskRow.description },
@@ -297,7 +303,7 @@ export async function startDispatchedExecution(
 
     kickoffCloudExecutor({
       env, db, runtimeService, waitUntil, tenantId, execution, taskRow, agent, artifacts, surface,
-      effectivePayload, typeLabel, hasCloudRunner, notifyDone,
+      effectivePayload: folded, typeLabel, hasCloudRunner, notifyDone,
     });
   }
 

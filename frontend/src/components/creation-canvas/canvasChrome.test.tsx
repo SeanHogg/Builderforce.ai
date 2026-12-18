@@ -111,17 +111,18 @@ describe('the collapsed session bar', () => {
     expect(readCanvasBarCollapsed()).toBe(false);
   });
 
-  it('keeps navigation, sharing and presence visible with editing tools collapsed', () => {
-    // Navigation is the way back to the World: there is no surface switcher (only the World).
-    render(<CreationCanvas sessionId="chrome-collapse-test" persistence="local" />);
+  it('keeps navigation, sharing and presence visible with editing tools collapsed', async () => {
+    // Navigation is the way back to the World: there is no surface switcher (only the World). The Board is the World's object
+    // panel, so the way back is that panel's X.
+    render(<CreationCanvas initialSurface="graph" sessionId="chrome-collapse-test" persistence="local" />);
 
     // Expanded: the way back to the World and Share are both reachable.
-    expect(screen.getByRole('button', { name: 'Back to the world' })).toBeInTheDocument();
+    expect(await screen.findByTestId('agent-world-object-close')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('canvas-bar-collapse'));
 
-    expect(screen.getByRole('button', { name: 'Back to the world' })).toBeVisible();
+    expect(screen.getByTestId('agent-world-object-close')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Share' })).toBeVisible();
 
     // Navigation, sharing and status stay visible. The roster is the reason the rule exists — the pill
@@ -134,7 +135,7 @@ describe('the collapsed session bar', () => {
   });
 
   it('anchors sharing and exporting to the header Share button', () => {
-    render(<CreationCanvas sessionId="chrome-roster-invite-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="chrome-roster-invite-test" persistence="local" />);
     const rosterInvite = within(screen.getByTestId('studio-header')).getByTestId('canvas-roster-invite');
     fireEvent.click(within(rosterInvite).getByRole('button', { name: 'Share' }));
     const dialog = within(rosterInvite).getByRole('dialog', { name: 'Invite collaborators' });
@@ -145,7 +146,7 @@ describe('the collapsed session bar', () => {
   /** A collapse with no way back is a one-way door, so the toggle is the one control
    *  that is never folded away — and it says which direction it goes in. */
   it('never folds away its own toggle', () => {
-    render(<CreationCanvas sessionId="chrome-toggle-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="chrome-toggle-test" persistence="local" />);
     const toggle = () => screen.getByTestId('canvas-bar-collapse');
 
     expect(toggle()).toHaveAttribute('aria-pressed', 'false');

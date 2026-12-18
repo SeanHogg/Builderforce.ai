@@ -12,10 +12,12 @@
 
 import {
   MambaModelProvider,
+  WEBGPU_UNAVAILABLE_REASON,
   type MambaProviderConfig,
   type ModelContext,
   type ModelProvider,
 } from './model-provider';
+import { recordedFailure } from './reportError';
 import type {
   InitResult,
   TrainRequestOptions,
@@ -27,6 +29,16 @@ import type {
 /** True when this runtime can spawn a dedicated Web Worker. */
 export function hasWorker(): boolean {
   return typeof Worker !== 'undefined';
+}
+
+/**
+ * Report an engine initialisation failure, on the main thread. The engine itself (`model-provider`, which also runs
+ * inside the worker) only records its reason; the reporter lives here so the worker bundle never pulls in the API
+ * client graph. A browser without WebGPU is an expected not-ready, not a failure, so it is not reported.
+ */
+function reportMambaInitFailure(reason: string | null): void {
+  if (!reason || reason === WEBGPU_UNAVAILABLE_REASON) return;
+  recordedFailure('Initialising the on-device Mamba engine', undefined)(new Error(reason));
 }
 
 /** Injectable so tests can supply a fake Worker; prod uses the bundler URL form. */
@@ -90,9 +102,13 @@ export class MambaWorkerProvider implements ModelProvider {
       const result = (await this.send({ type: 'init', config: this.config })) as InitResult;
       this._ready = result.ready;
       this._failureReason = result.failureReason;
+      // The worker's engine hands its failure reason back instead of reporting it; this is where it is reported.
+      if (!result.ready) reportMambaInitFailure(result.failureReason);
     } catch (err) {
+      // The worker failed to load or crashed before answering `init`: report it here, the same as a not-ready answer.
       this._failureReason = err instanceof Error ? err.message : String(err);
       this._ready = false;
+      reportMambaInitFailure(this._failureReason);
     }
   }
 
@@ -219,14 +235,19 @@ export async function initMambaProvider(
   config: MambaProviderConfig,
   workerFactory: WorkerFactory = defaultWorkerFactory,
 ): Promise<MambaTrainingProvider> {
+  let workerReason: string | null = null;
   if (hasWorker()) {
     const worker = new MambaWorkerProvider(config, workerFactory);
     await worker.init();
     if (worker.isReady()) return worker;
-    console.warn('[mamba] worker unavailable, training in-page:', worker.failureReason());
+    workerReason = worker.failureReason();
+    console.warn('[mamba] worker unavailable, training in-page:', workerReason);
     worker.dispose();
   }
   const inPage = new MambaModelProvider(config);
   await inPage.init();
+  // The in-page engine records its reason without reporting it; report it here unless the worker already
+  // reported the same cause, so one failure is one report.
+  if (!inPage.isReady() && inPage.failureReason() !== workerReason) reportMambaInitFailure(inPage.failureReason());
   return inPage;
 }

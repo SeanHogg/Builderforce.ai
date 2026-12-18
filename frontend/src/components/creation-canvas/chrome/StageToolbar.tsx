@@ -8,7 +8,7 @@ export interface StageToolbarProps extends SurfaceToolsProps {
 }
 
 /**
- * The row over the flat board: the way back to the World with the board's tools, and the prompt's placement.
+ * The row over a surface drawn on its own: the way back to the World with that surface's tools, and the prompt's placement.
  * It wraps onto more rows when the stage is narrow, so icons never overlap.
  */
 export function StageToolbar({ promptControl, ...tools }: StageToolbarProps) {

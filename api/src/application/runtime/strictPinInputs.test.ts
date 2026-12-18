@@ -40,7 +40,9 @@ vi.mock('../llm/tenantModelService', () => ({
 }));
 
 import { byoVendorIdsFromCredentials } from '../llm/byoVendorDerivation';
-import { resolveRunModel, resolveStrictPinInputs, strictPinTenantInputs } from './strictPinInputs';
+import {
+  resolveDispatchEvermindPin, resolveDispatchRunModel, resolveDispatchTenantInputs, resolveRunModel, strictPinTenantInputs,
+} from './strictPinInputs';
 
 beforeEach(() => { h.cacheKeys.length = 0; h.cacheOpts.length = 0; h.routingLookups = 0; h.credLookups = 0; h.gateLookups = 0; });
 
@@ -68,34 +70,52 @@ describe('strictPinTenantInputs', () => {
   });
 });
 
-describe('resolveStrictPinInputs', () => {
-  it('regression: reads a dispatch\'s tenant facts through the read-through cache, keyed by tenant, with a short TTL (S4)', async () => {
-    const resolved = await resolveStrictPinInputs({} as never, {} as never, 9, 'vendor/m');
-    expect(h.cacheKeys).toEqual(['strict-pin-tenant-inputs:9']);
-    expect(h.cacheOpts[0]).toMatchObject({ kvTtlSeconds: expect.any(Number), l1TtlMs: expect.any(Number) });
-    expect(resolved?.model).toBe('vendor/m');
-    expect(resolved?.inputs?.tenant).toMatchObject({ effectivePlan: 'pro', premiumEntitled: true, registeredModels: ['openrouter/x'] });
-  });
-
+describe('resolveDispatchRunModel', () => {
   it('regression: decides over the expanded tenant_model base model (S2)', async () => {
-    expect((await resolveStrictPinInputs({} as never, {} as never, 9, 'tenant_model:fast'))?.model).toBe('vendor/base');
+    expect((await resolveDispatchRunModel({} as never, {} as never, 9, 'tenant_model:fast')).model).toBe('vendor/base');
+    expect((await resolveDispatchRunModel({} as never, {} as never, 9, 'vendor/m')).model).toBe('vendor/m');
   });
 
-  it('makes no tenant lookup when the run has no model', async () => {
-    expect(await resolveStrictPinInputs({} as never, {} as never, 9, undefined)).toEqual({});
+  it('makes no tenant lookup, and has no model when the run has none', async () => {
+    expect(await resolveDispatchRunModel({} as never, {} as never, 9, undefined)).toEqual({});
     expect(h.cacheKeys).toEqual([]);
     expect(h.routingLookups + h.credLookups).toBe(0);
   });
 
   it('regression: carries the tenant model\'s stored sampling as the operator\'s (B1)', async () => {
-    expect((await resolveStrictPinInputs({} as never, {} as never, 9, 'tenant_model:warm'))?.sampling).toEqual({ temperature: 0.7, topP: 0.9 });
-    expect((await resolveStrictPinInputs({} as never, {} as never, 9, 'vendor/m'))?.sampling).toBeUndefined();
+    expect((await resolveDispatchRunModel({} as never, {} as never, 9, 'tenant_model:warm')).sampling).toEqual({ temperature: 0.7, topP: 0.9 });
+    expect((await resolveDispatchRunModel({} as never, {} as never, 9, 'vendor/m')).sampling).toBeUndefined();
   });
 
+  it('regression: carries the tenant model\'s directives from the same resolution, never through the tenant-keyed cache (DEFER-G033)', async () => {
+    expect((await resolveDispatchRunModel({} as never, {} as never, 9, 'tenant_model:fast')).directives).toBe('Be brief.');
+    expect((await resolveDispatchRunModel({} as never, {} as never, 9, 'tenant_model:warm')).directives).toBeUndefined();
+    expect((await resolveDispatchRunModel({} as never, {} as never, 9, 'vendor/m')).directives).toBeUndefined();
+    expect(h.cacheKeys).toEqual([]);
+  });
+});
+
+describe('resolveDispatchTenantInputs', () => {
+  it('regression: reads a dispatch\'s tenant facts through the read-through cache, keyed by tenant, with a short TTL (S4)', async () => {
+    const tenant = await resolveDispatchTenantInputs({} as never, 9);
+    expect(h.cacheKeys).toEqual(['strict-pin-tenant-inputs:9']);
+    expect(h.cacheOpts[0]).toMatchObject({ kvTtlSeconds: expect.any(Number), l1TtlMs: expect.any(Number) });
+    expect(tenant).toMatchObject({ effectivePlan: 'pro', premiumEntitled: true, registeredModels: ['openrouter/x'] });
+  });
+});
+
+describe('resolveDispatchEvermindPin', () => {
   it('regression: a known qualified project head is pinned without asking the coding gate again (N3)', async () => {
-    const resolved = await resolveStrictPinInputs({} as never, {} as never, 9, 'evermind/head-3', { qualifiedEvermindHead: 'evermind/head-3' });
+    const evermind = await resolveDispatchEvermindPin({} as never, {} as never, 9, 'evermind/head-3', { qualifiedEvermindHead: 'evermind/head-3' });
     expect(h.gateLookups).toBe(0);
-    expect(resolved.inputs?.evermind).toEqual({ evermindCoding: { model: 'evermind/head-3', qualified: true }, pinned: 'evermind/head-3' });
+    expect(evermind).toEqual({ evermindCoding: { model: 'evermind/head-3', qualified: true }, pinned: 'evermind/head-3' });
+  });
+
+  it('regression: reads no tenant fact — the Evermind answer is resolved apart from the tenant cache (S1)', async () => {
+    await resolveDispatchEvermindPin({} as never, {} as never, 9, 'evermind/head-4');
+    expect(h.gateLookups).toBe(1);
+    expect(h.cacheKeys).toEqual([]);
+    expect(h.routingLookups + h.credLookups).toBe(0);
   });
 });
 

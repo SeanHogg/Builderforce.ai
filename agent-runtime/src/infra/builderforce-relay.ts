@@ -19,6 +19,7 @@ import {
   type AgentEngine,
   SIDE_EFFECT_GATES_WIRE_LEVEL,
   CURRENT_ENGINE_ID,
+  isHostDispatchFrameType,
   resolveEngineById,
 } from "@builderforce/agent-tools";
 import { toPosixPath } from "@builderforce/code/walk";
@@ -33,7 +34,7 @@ import type { IRelayService } from "../builderforce/relay-service.js";
 import { GatewayClient, type GatewayClientOptions } from "../gateway/client.js";
 import type { EventFrame } from "../gateway/protocol/index.js";
 import { logDebug, logWarn, logRejection } from "../logger.js";
-import { readRelayDispatchPayload } from "./relayDispatchPayload.js";
+import { readRelayDispatchFrame } from "./relayDispatchFrame.js";
 import { type OnPremRunSinks } from "../run/onPremAdapter.js";
 import { OnPremAgentEngine } from "../run/onPremEngine.js";
 import { configuredModelWindow } from "../run/onPremModelWindow.js";
@@ -577,8 +578,9 @@ export class BuilderforceRelayService implements IRelayService {
           model: payload.model ?? (await resolveRelayTaskModel({ prompt })),
           // Strictness is the server's decision (`payload.modelStrict`, the one strict-pin rule); a routed model is only a seed.
           ...(payload.model && payload.modelStrict ? { modelStrict: true } : {}),
-          // The operator's sampling is the server's too (`payload.sampling`): forwarded, never read from anywhere else.
+          // The operator's sampling and a dropped tenant model's directives are the server's too: forwarded, never read elsewhere.
           ...(payload.sampling ? { sampling: payload.sampling } : {}),
+          ...(payload.directives ? { directives: payload.directives } : {}),
           signal: abortController.signal,
           ...(payload.policyGates?.length ? { policy: { gates: payload.policyGates } } : {}),
         });
@@ -1141,6 +1143,15 @@ export class BuilderforceRelayService implements IRelayService {
    */
   private handleRelayMessage(msg: Record<string, unknown>): void {
     const type = typeof msg.type === "string" ? msg.type : "";
+    // Every host dispatch frame — THE shared list, which the API's `/forward` door refuses — takes one branch.
+    if (isHostDispatchFrameType(type)) {
+      const dispatch = readRelayDispatchFrame(type, msg);
+      if (dispatch) {
+        this.dispatchTaskFromRelay(dispatch);
+        void this.syncAssignmentContext(type);
+      }
+      return;
+    }
 
     switch (type) {
       case "relay_connected":
@@ -1331,86 +1342,6 @@ export class BuilderforceRelayService implements IRelayService {
         logDebug(
           `[builderforce-relay] remote.task.result ${parsed.correlationId}: ${resolved ? "resolved" : "no pending callback"}`,
         );
-        break;
-      }
-
-      case "task.assign":
-      case "task.broadcast": {
-        const taskRecord =
-          msg.task && typeof msg.task === "object" ? (msg.task as Record<string, unknown>) : null;
-        const title = typeof taskRecord?.title === "string" ? taskRecord.title.trim() : "";
-        const description =
-          typeof taskRecord?.description === "string" ? taskRecord.description.trim() : "";
-        const executionId =
-          typeof msg.executionId === "number" && Number.isFinite(msg.executionId)
-            ? msg.executionId
-            : undefined;
-        const taskId =
-          typeof msg.taskId === "number" && Number.isFinite(msg.taskId) ? msg.taskId : undefined;
-
-        // Extract artifact assignments from the dispatch payload
-        const rawArtifacts =
-          msg.artifacts && typeof msg.artifacts === "object"
-            ? (msg.artifacts as Record<string, unknown>)
-            : undefined;
-        const artifacts = rawArtifacts
-          ? {
-              skills: Array.isArray(rawArtifacts.skills)
-                ? (rawArtifacts.skills as string[])
-                : undefined,
-              personas: Array.isArray(rawArtifacts.personas)
-                ? (rawArtifacts.personas as string[])
-                : undefined,
-              content: Array.isArray(rawArtifacts.content)
-                ? (rawArtifacts.content as string[])
-                : undefined,
-            }
-          : undefined;
-
-        if (!title && !description) {
-          logWarn(`[builderforce] received ${type} without task content`);
-          break;
-        }
-
-        // One engine — the current version. Any legacy `engine` on the message is
-        // ignored (resolveEngine maps everything to the current runner).
-        const engine = typeof msg.engine === "string" ? msg.engine : CURRENT_ENGINE_ID;
-        const { model, modelStrict, sampling, policyGates } = readRelayDispatchPayload(msg.payload);
-
-        // Repo coords (for cloning into the ticket workspace) + executing agent
-        // label (for change traceability) are resolved by the API.
-        const repoRaw =
-          msg.repo && typeof msg.repo === "object" ? (msg.repo as Record<string, unknown>) : null;
-        const repo =
-          repoRaw && typeof repoRaw.repoId === "string"
-            ? {
-                repoId: repoRaw.repoId,
-                defaultBranch:
-                  typeof repoRaw.defaultBranch === "string" ? repoRaw.defaultBranch : null,
-              }
-            : undefined;
-        const agentLabel = typeof msg.agentLabel === "string" ? msg.agentLabel : undefined;
-
-        logWarn(
-          `[builderforce] received ${type}${taskId != null ? ` task=${taskId}` : ""}${executionId != null ? ` execution=${executionId}` : ""} engine=${engine}`,
-        );
-
-        this.dispatchTaskFromRelay({
-          sourceType: type,
-          title: title || "Assigned task",
-          description: description || undefined,
-          executionId,
-          taskId,
-          artifacts,
-          engine,
-          model,
-          ...(modelStrict ? { modelStrict } : {}),
-          ...(sampling ? { sampling } : {}),
-          repo,
-          agentLabel,
-          ...(policyGates.length ? { policyGates } : {}),
-        });
-        void this.syncAssignmentContext(type);
         break;
       }
 

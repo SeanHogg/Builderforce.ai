@@ -19,7 +19,7 @@
  * change, no dispatch-site edits.
  */
 
-import type { PolicyGate } from "@builderforce/agent-tools";
+import type { HostDispatchFrameType, PolicyGate } from "@builderforce/agent-tools";
 import type { ModelSampling } from "@builderforce/agent-run";
 
 /** Everything an engine needs to run one dispatched task. Surface-agnostic. */
@@ -28,7 +28,7 @@ export interface EngineDispatch {
   description?: string;
   executionId?: number;
   taskId?: number;
-  sourceType: "task.assign" | "task.broadcast";
+  sourceType: HostDispatchFrameType;
   artifacts?: { skills?: string[]; personas?: string[]; content?: string[] };
   /** Engine id from the run payload (selects the implementation). */
   engine?: string;
@@ -38,6 +38,8 @@ export interface EngineDispatch {
   modelStrict?: true;
   /** The server's operator sampling (`payload.sampling`, a tenant model's stored params): outranks the role table. */
   sampling?: ModelSampling;
+  /** The server's tenant-model directives (`payload.directives`, stamped when it dropped the ref): ahead of the system prompt. */
+  directives?: string;
   /** Repo bound to the task's project (cloned into the ticket workspace). */
   repo?: { repoId: string; defaultBranch: string | null };
   /** Human label of the executing agent (for change traceability). */

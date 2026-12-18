@@ -40,7 +40,7 @@ export interface BrainSurfaceContextValue {
    * the first time either changed. Computed once by `useBrainUnreadReplies`.
    */
   unreadReplies: number;
-  /** False while presenting, where nothing can reveal Brain — so nothing offers to. */
+  /** Whether anything may offer to reveal Brain. Presenting no longer hides it (`brainChatShown`), so the canvas always passes true. */
   canOpen: boolean;
   mode: BrainDockMode;
   /** The person's ONE "Show execution steps" choice (`useExecutionStepsPreference`) - default ON. */

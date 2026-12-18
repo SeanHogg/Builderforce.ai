@@ -50,10 +50,20 @@ export function useWorldSite({ places, openPlace, pickPlace, picked, objectView,
         pending.current = null;
         act();
     }, [objectView, openId]);
-    // Only a world place becomes the open object's place (a place TAB opened meanwhile is not one).
-    const open = useCallback((id: string) => { if (places.some((row) => row.id === id)) setOpened(id); openPlace(id); }, [places, openPlace]);
+    // Only a world place becomes the open object's place (a place TAB opened meanwhile is not one). The place already open in
+    // the panel is brought forward rather than opened again (a second click, its plate, its Open chip).
+    const open = useCallback((id: string) => {
+        if (hasObject && openId === id) { focusPanel(); return; }
+        // A place tab opened meanwhile replaces the panel's object: the world place it showed is put down, so a click on that
+        // place opens it again instead of only bringing a panel forward that now shows something else.
+        setOpened(places.some((row) => row.id === id) ? id : undefined);
+        openPlace(id);
+    }, [places, openPlace, hasObject, openId, focusPanel]);
+    // A click on a place's object OPENS it, straight into the panel: never a Selected pane that only names it beside an
+    // Open button. Only a host that opens no places (`canOpen` false) is left with the pick.
+    const pick = canOpen ? open : pickPlace;
     const value = useMemo<WorkspaceSiteValue>(() => ({
-        places, openPlace: open, pickPlace,
+        places, openPlace: open, pickPlace: pick,
         run: placeRunOf(openId, objectView),
         ...(openId ? { openId } : {}),
         ...(hasObject ? { focusPanel } : {}),
@@ -74,6 +84,6 @@ export function useWorldSite({ places, openPlace, pickPlace, picked, objectView,
                 openPlace(id);
             },
         } : {}),
-    }), [places, open, pickPlace, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room]);
+    }), [places, open, pick, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room]);
     return { site: value, openPlace: open };
 }

@@ -15,6 +15,15 @@ export interface ArtifactWriteStore {
   put(key: string, value: ArrayBuffer | string): Promise<unknown>;
 }
 
+/** A base model to seed a project head from: the weights and their BPE tokenizer. */
+interface SeedEvermindParams {
+  tenantId: number;
+  projectId: number;
+  name?: string;
+  modelBlob: ArrayBuffer;
+  tokenizer: { vocab: Record<string, number>; merges: string[] };
+}
+
 /**
  * Write a model version's two objects (model.evermind + tokenizer.json) to R2 at
  * the immutable per-version ref. Pure R2 IO — the caller owns the DB version bump
@@ -45,13 +54,7 @@ export async function seedProjectEvermind(
   env: Env,
   db: Db,
   store: ArtifactWriteStore,
-  params: {
-    tenantId: number;
-    projectId: number;
-    name?: string;
-    modelBlob: ArrayBuffer;
-    tokenizer: { vocab: Record<string, number>; merges: string[] };
-  },
+  params: SeedEvermindParams,
 ): Promise<ProjectEvermindHead> {
   const { tenantId, projectId } = params;
   const existing = await getProjectEvermindHead(env, db, tenantId, projectId);
@@ -106,13 +109,7 @@ export async function reseedProjectEvermind(
   env: Env,
   db: Db,
   store: ArtifactWriteStore,
-  params: {
-    tenantId: number;
-    projectId: number;
-    name?: string;
-    modelBlob: ArrayBuffer;
-    tokenizer: { vocab: Record<string, number>; merges: string[] };
-  },
+  params: SeedEvermindParams,
 ): Promise<ProjectEvermindHead> {
   const { tenantId, projectId } = params;
   const existing = await getProjectEvermindHead(env, db, tenantId, projectId);

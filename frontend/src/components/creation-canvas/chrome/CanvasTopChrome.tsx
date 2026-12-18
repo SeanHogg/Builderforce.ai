@@ -59,7 +59,7 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
   // ONE header: while the World is on screen its tools (Views, Search, More) sit in this bar, at its end as in the mockup.
   const worldToolsSlot = worldTools && worldToolsMount ? <div ref={worldToolsMount} className={headerStyles.worldTools} data-testid="canvas-world-tools" /> : null;
   const { phase, setPhase } = phaseValue;
-  // The flat board is the one surface drawn on its own (`canvasWorldReading`): its row hands the World back.
+  // A surface drawn on its own (an entry object with no origin, `canvasWorldReading` null): its row hands the World back.
   const toWorld = () => setSurface('room');
   // The commands (people, undo / redo, views, full screen): their own row under the header, but while the World is on screen
   // they join the header's actions so the World gets ONE header row, as in the mockup (its own tools sit there too).
@@ -76,7 +76,7 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
   /> : null;
   return <>
       {/* THE PHONE'S APP CHROME — a 52px canvas app bar (over the board's tools while the
-          flat board is on screen), drawn in place of the shell's header on a stage route
+          surface drawn on its own is on screen), drawn in place of the shell's header on a stage route
           (`AppShell`, `data-phone-chrome="stage"`). Stands down above 767px, where the
           floating cards below are the chrome instead. There is no surface strip: there is
           ONLY the World, and every surface is an object in it.
@@ -126,7 +126,9 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
               onShare={worldTools ? shareRun : undefined}
             /> : undefined}
           />}
-          actions={<>{worldToolsSlot}{worldTools ? commandRow : null}{actions}</>}
+          // The prompt's placement control joins the World's ONE row too: the Board now opens in the World's panel, and a prompt
+          // docked into the Brain column has no header of its own, so without it there would be no way to float or close it.
+          actions={<>{worldToolsSlot}{worldTools ? <>{commandRow}{promptControl}</> : null}{actions}</>}
           tools={worldTools ? undefined : <>
             <StageToolbar onWorld={toWorld} collapsed={collapsed} promptControl={promptControl} />
             {commandRow}

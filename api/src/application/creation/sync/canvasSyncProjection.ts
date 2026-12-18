@@ -19,17 +19,19 @@
  *   transcript is append-only: a message already in `sync_records` is never rewritten (a device-pushed
  *   one keeps its canonical payload) and a message is never tombstoned.
  * - `canvas-board` carries the server-owned `canvasRevision` (the push importer ignores it), so a
- *   board-scoped pull tells the device which revision its snapshot is.
+ *   board-scoped pull tells the device which revision its snapshot is. A change of that revision ALONE refreshes the
+ *   record at its current version (`isRevisionOnlyBoardChange`): the version is what a header edit is checked against.
  * - Read access is NOT decided here: pull filters every Canvas record by board membership
  *   (`SyncPullRepository`), so a record projected for a board is invisible to people who are not on it.
  * - Every board-set read is batched: ONE query each for the boards, objects, edges, transcript and
  *   projected records of the whole set (`planBoardSetProjection`), never a query per board.
  */
 
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, getTableName, inArray, or, sql } from 'drizzle-orm';
 import { destinationKey, isLocalId, type EntityDestination } from '@builderforce/local-first';
 import type { Db } from '../../../infrastructure/database/connection';
 import { inTransaction } from '../../../infrastructure/database/connection';
+import { bulkUpdateByIdCount, type SqlExecutor } from '../../../infrastructure/database/bulkUpdate';
 import {
   creationSessionConnections,
   creationSessionFolders,
@@ -81,7 +83,49 @@ export const PROJECTED_SESSION_COLUMNS = {
   branchParentId: creationSessions.branchParentSessionId,
 };
 
-/** Two multi-row inserts (records, then change rows) for any number of changes — never one write per row. */
+/**
+ * Every revision-only board refresh as ONE set-based UPDATE. A board whose only change is its server-owned revision keeps
+ * its version (`isRevisionOnlyBoardChange`): its payload is refreshed in place, guarded per row on the tenant, type, id and
+ * that version, so a concurrent real change is never overwritten, and on the stored revision, so of two reconciles racing
+ * at one version the older revision never overwrites the newer one. No change row. Returns how many records it refreshed.
+ */
+async function refreshBoardRevisions(
+  tx: SqlExecutor,
+  tenantId: number,
+  refreshes: readonly CanvasProjectionChange[],
+  now: Date,
+): Promise<number> {
+  return bulkUpdateByIdCount(tx, {
+    table: getTableName(syncRecords),
+    idColumn: { name: syncRecords.clientEntityId.name, sqlType: 'uuid' },
+    columns: [
+      { name: syncRecords.payload.name, sqlType: 'jsonb' },
+      { name: syncRecords.payloadHash.name, sqlType: 'varchar' },
+      { name: syncRecords.updatedAt.name, sqlType: 'timestamp' },
+    ],
+    guards: [
+      { name: syncRecords.entityType.name, sqlType: 'varchar' },
+      { name: syncRecords.version.name, sqlType: 'integer' },
+    ],
+    rows: refreshes.map((change) => ({
+      id: change.clientEntityId,
+      set: {
+        [syncRecords.payload.name]: JSON.stringify(change.payload),
+        [syncRecords.payloadHash.name]: hashSyncPayload(change.payload),
+        [syncRecords.updatedAt.name]: now,
+      },
+      guard: { [syncRecords.entityType.name]: change.entityType, [syncRecords.version.name]: change.version },
+    })),
+    where: sql`t.tenant_id = ${tenantId}
+      AND coalesce((t.payload ->> 'canvasRevision')::bigint, 0) <= coalesce((v.payload ->> 'canvasRevision')::bigint, 0)`,
+  });
+}
+
+/**
+ * At most three set-based statements for any number of changes — never one write per row: ONE version-guarded UPDATE
+ * for every revision-only board refresh (`refreshBoardRevisions`), then two multi-row inserts (records, then change rows)
+ * for the versioned changes.
+ */
 export async function writeCanvasProjection(
   db: Db,
   scope: CanvasProjectionScope,
@@ -90,8 +134,12 @@ export async function writeCanvasProjection(
 ): Promise<number> {
   if (changes.length === 0) return 0;
   const key = destinationKey(scope.destination);
+  const refreshes = changes.filter((change) => change.revisionOnly);
+  const versioned = changes.filter((change) => !change.revisionOnly);
   return inTransaction(db, async (tx) => {
-    const applied = await tx.insert(syncRecords).values(changes.map((change) => ({
+    const refreshed = await refreshBoardRevisions(tx, scope.tenantId, refreshes, now);
+    if (versioned.length === 0) return refreshed;
+    const applied = await tx.insert(syncRecords).values(versioned.map((change) => ({
       tenantId: scope.tenantId,
       entityType: change.entityType,
       clientEntityId: change.clientEntityId,
@@ -119,9 +167,9 @@ export async function writeCanvasProjection(
         provenance: sql`excluded.provenance`,
       },
     }).returning({ entityType: syncRecords.entityType, clientEntityId: syncRecords.clientEntityId });
-    if (!applied.length) return 0;
+    if (!applied.length) return refreshed;
     const written = new Set(applied.map(({ entityType, clientEntityId }) => `${entityType}:${clientEntityId}`));
-    await tx.insert(syncChanges).values(changes.filter(({ entityType, clientEntityId }) => written.has(`${entityType}:${clientEntityId}`)).map((change) => ({
+    await tx.insert(syncChanges).values(versioned.filter(({ entityType, clientEntityId }) => written.has(`${entityType}:${clientEntityId}`)).map((change) => ({
       tenantId: scope.tenantId,
       entityType: change.entityType,
       clientEntityId: change.clientEntityId,
@@ -146,7 +194,7 @@ export async function writeCanvasProjection(
       // Unique per (record, version): a retried reconcile that finds the row already at this version writes nothing.
       eventId: crypto.randomUUID(),
     })));
-    return applied.length;
+    return refreshed + applied.length;
   });
 }
 

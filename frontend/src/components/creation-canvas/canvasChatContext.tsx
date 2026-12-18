@@ -11,6 +11,7 @@ import { useCanvasPromptPlacement } from './chrome/useCanvasPromptPlacement';
 import { useAppAgentDeclarationHost } from './agents/useAppAgentDeclarationHost';
 import { useCanvasConversationProps } from './stage/useCanvasConversationProps';
 import { CanvasComposer } from './CanvasComposer';
+import { composerShown } from './hooks/brainChatShown';
 
 /**
  * HOW THE PERSON TALKS TO BRAIN, decided once: where the prompt sits (`useCanvasPromptPlacement`), THE ONE composer element, the
@@ -43,7 +44,7 @@ function useBuildCanvasChat() {
   const composerSeedFocus = useCanvasComposerSeed({ value: prompt, setValue: setPrompt, reveal: () => { if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); } });
   // A reader who may not write is offered no way to declare an agent in the app.
   const agentDeclaration = useAppAgentDeclarationHost(canEdit ? intake.boardProjectId : null, setNotice);
-  const composer = !presentMode && effectivePromptPlacement !== 'closed' && <CanvasComposer
+  const composer = composerShown({ placement: effectivePromptPlacement, presenting: presentMode }) && <CanvasComposer
     docked={promptInBrainPanel} preferAsk={phoneViewport && brain.brainSurfaceOpen} brainDockDrawn={brainDockDrawn}
     onAsk={() => turns.startCanvasTurn()} onCaptureIdea={intake.captureIdeaFromComposer} appAgents={agentDeclaration.appAgents} hostRef={composerDockRef}
     input={{

@@ -18,6 +18,7 @@ import { useAuth } from './AuthContext';
 import { autoSelectTenant, getMyTenants } from './auth/credentials';
 import { profileApi, type OnboardingProgress } from './auth/session';
 import { creationSessionsApi } from './builderforceApi';
+import { recordedFailure } from './reportError';
 
 /**
  * Adopt the user's workspace when they have exactly one (or have set a default),
@@ -262,9 +263,9 @@ export function useOnboardingState(): OnboardingState {
         // the workspace has none, so a returning user never accumulates duplicates.
         const existing = await creationSessionsApi.list().catch(() => null);
         if (existing && existing.sessions.length === 0) {
-          await creationSessionsApi.create({ title: 'My first creation' }).catch(() => {
-            console.warn('[onboarding] first Creation Session provisioning failed; Dashboard local-first creation remains available');
-          });
+          // Dashboard local-first creation remains available when this fails.
+          await creationSessionsApi.create({ title: 'My first creation' })
+            .catch(recordedFailure('Provisioning the first Creation Session', undefined));
         }
       } catch {
         /* fall through to the manual /tenants picker (pending-tenant phase) */

@@ -42,29 +42,35 @@ let reportingStorageFailure = false;
  * A storage failure is still `null`/`false` to the caller, but it is reported ONCE per `id`. The report itself reads storage
  * (the visitor id), so the id is recorded BEFORE the lazy import starts and reads made while a report is in flight never report.
  * Loaded on demand: reportError reaches this module through visitor (no import cycle).
+ * Deliberately no `.catch`: when the reporter chunk itself cannot load there is no reporter to call, so the rejection is left to
+ * the page's `unhandledrejection` listener (`QualityErrorReporter`), which is the durable sink for exactly that case.
  */
 function reportStorageFailure(id: string, what: string, error: unknown): void {
   if (reportingStorageFailure || reportedStorageFailures.has(id)) return;
   reportedStorageFailures.add(id);
-  void import('./reportError')
-    .then(({ recordedFailure }) => {
-      reportingStorageFailure = true;
-      try {
-        recordedFailure(what, undefined)(error);
-      } finally {
-        reportingStorageFailure = false;
-      }
-    })
-    .catch((loadError) => console.error('Reporting a storage failure failed', loadError, error));
+  void import('./reportError').then(({ recordedFailure }) => {
+    reportingStorageFailure = true;
+    try {
+      recordedFailure(what, undefined)(error);
+    } finally {
+      reportingStorageFailure = false;
+    }
+  });
 }
 
-function writeTo(kind: StoreKind, key: string, value: string): boolean {
+/**
+ * A refused write is `false` to the caller. Only a caller that does not act on that `false` asks for the report
+ * (`reportFailure`): one that checks it already reports in its own words (e.g. `webAgentFlowSettings`), and reporting
+ * here too would file every refusal twice. Reported once per key, through the same door and dedupe as reads.
+ */
+function writeTo(kind: StoreKind, key: string, value: string, reportFailure = false): boolean {
   const store = webStore(kind);
   if (!store) return false;
   try {
     store.setItem(key, value);
     return true;
-  } catch {
+  } catch (error) {
+    if (reportFailure) reportStorageFailure(`${kind}:write:${key}`, `Writing ${kind} key "${key}"`, error);
     return false;
   }
 }
@@ -86,6 +92,9 @@ export const readLocal = (key: string): string | null => readFrom('localStorage'
 
 /** `true` when the value is now stored; `false` on quota, private mode or the server. */
 export const writeLocal = (key: string, value: string): boolean => writeTo('localStorage', key, value);
+
+/** `writeLocal` for a caller with nothing to do on `false`: a refused write is reported (once per key) instead. */
+export const writeLocalReported = (key: string, value: string): boolean => writeTo('localStorage', key, value, true);
 
 export const removeLocal = (key: string): void => removeFrom('localStorage', key);
 

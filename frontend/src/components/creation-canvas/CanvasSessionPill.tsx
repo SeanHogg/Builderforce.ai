@@ -28,7 +28,8 @@ export interface CanvasSessionPillProps {
 export function CanvasSessionPill({ notice }: CanvasSessionPillProps) {
   if (!notice) return null;
   return (
-    <div className={styles.pillStatus} role="status" data-testid="canvas-session-pill">
+    // In the one-row header it is a compact chip: the text is cut to fit, the whole of it is its tooltip (and what is announced).
+    <div className={styles.pillStatus} role="status" title={notice} data-testid="canvas-session-pill">
       <span className={styles.spark} aria-hidden><Icon source="✦" size="1em" /></span>
       <span className={styles.saved}>{notice}</span>
     </div>

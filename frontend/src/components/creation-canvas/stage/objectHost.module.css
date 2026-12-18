@@ -4,6 +4,13 @@
 .park { display:contents; }
 .host { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
 
+/* The ONE board's box (`BoardPanelFrame`): the whole stage, as the board always filled it — no z-index, so the board's own
+   stacking rules against the 3D World (CreationCanvas.module.css) still compete in the stage. Laid over the World panel's page
+   frame it is `position:fixed` inline; there the board fills the frame, with no band left for the phone's docked prompt. */
+.boardFrame { position:absolute; inset:0; }
+.boardFrame[data-in-panel] { background:var(--canvas-board-background); }
+.boardFrame[data-in-panel] :global(.react-flow) { width:100%; height:100%; }
+
 /* One mounted site. A site that was opened stays mounted (so it keeps running) and is only hidden while another is shown. */
 .siteSlot { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
 .siteSlot[data-active='false'] { display:none; }

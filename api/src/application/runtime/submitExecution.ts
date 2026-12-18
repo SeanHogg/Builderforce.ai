@@ -10,7 +10,7 @@ import {
 } from '../../domain/shared/types';
 import { NotFoundError, ForbiddenError, ServiceUnavailableError } from '../../domain/shared/errors';
 import { parseCloudAgentRef, stripAdmissionStamps } from './cloudDispatch';
-import { coercePolicyGates } from '@builderforce/agent-tools';
+import { mergeTenantPolicyGates } from './runDispatchPayload';
 import { notifyExecutionSubscribers } from './executionEvents';
 import type { RuntimeDeps } from './runtimeDeps';
 
@@ -53,9 +53,7 @@ async function withPolicyGates(
     const gates = await deps.ports.resolvePolicyGates({
       tenantId, projectId, agentRef: parseCloudAgentRef(payload) ?? null,
     });
-    const supplied = Array.isArray(obj.policyGates) ? coercePolicyGates(obj.policyGates) : [];
-    const tenantIds = new Set(gates.map((g) => g.id));
-    const merged = [...gates, ...supplied.filter((g) => !tenantIds.has(g.id))];
+    const merged = mergeTenantPolicyGates(gates, obj.policyGates);
     if (merged.length === 0) return payload;
     // ALWAYS the compact form: it is what the cloud engines enforce (a class gate also catches MCP, builtin and connector
     // tools). A host that predates class gates is handed them spelled out per tool where the frame is sent to it (the host relay).

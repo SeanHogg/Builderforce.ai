@@ -75,7 +75,7 @@ describe('CreationCanvas with the real XYFlow store', () => {
       ],
     });
 
-    render(<CreationCanvas sessionId={sessionId} persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId={sessionId} persistence="local" />);
 
     // The board is read from the device's store now (asynchronous), so wait for THIS board's cards — the
     // starter board that precedes it also has a dashboard card.

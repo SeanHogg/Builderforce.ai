@@ -132,6 +132,7 @@ export {
 } from "./policy/model/index.js";
 export { DEFAULT_SAMPLING_ROLE, ROLE_SAMPLING, samplingFor, samplingPolicy, samplingFields, openAiSamplingFields, samplingOfFields, samplingOfOpenAiFields, isFiniteSamplingValue, type SamplingOverride } from "./policy/model/sampling.js";
 export { CODE_CHANGE_TOOLS } from "./policy/model/reask.js";
+export { withModelDirectives } from "./policy/model/directives.js";
 export { ROLE_CORE_TOOLS, selectCatalog, deferredToolRole, coreToolNames } from "./policy/tools/catalog.js";
 export { runToolSearch, promptNamedTools } from "./policy/tools/searchHelpers.js";
 export { withVolatileTail } from "./turnContext.js";

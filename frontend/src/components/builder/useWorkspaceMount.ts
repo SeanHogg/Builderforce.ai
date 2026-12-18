@@ -3,6 +3,7 @@
 import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import { repairScaffold, type ScaffoldRestoreReason } from '@/lib/scaffoldRepair';
 import { hashString } from '@/lib/hashString';
+import { recordedWorkspaceFileFailure } from './workspaceFileFailure';
 import type { RunLog } from '@/lib/runLog';
 import { bootSharedPreviewRuntime } from '@/lib/browserRuntime/previewRuntime';
 import { installOrRestore, installSnapshotKey } from '@/lib/browserRuntime/installSnapshots';
@@ -58,7 +59,8 @@ export function useWorkspaceMount({ store, modality, files, setFiles, fileConten
           fetched[f.path] = content;
         } catch (error) {
           onLog?.error('fileFetchFailed', { path: f.path });
-          console.error(`Failed to fetch ${f.path}:`, error);
+          // A fixed label and a path-free error: the report goes to the product Quality ingest, so it carries no workspace path.
+          recordedWorkspaceFileFailure('Fetching a workspace file')(error);
         }
       }));
       // Persist only real project data (never the run-only defaults below).
@@ -95,7 +97,7 @@ export function useWorkspaceMount({ store, modality, files, setFiles, fileConten
       // the mount already has the content either way.
       await Promise.all(
         Object.entries(restoredMap).map(([path, content]) =>
-          store.write(path, content).catch((e) => console.error(`Failed to restore ${path}:`, e)),
+          store.write(path, content).catch(recordedWorkspaceFileFailure('Restoring a workspace file')),
         ),
       );
     }

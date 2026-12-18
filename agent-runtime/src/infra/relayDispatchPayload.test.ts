@@ -29,6 +29,16 @@ describe("readRelayDispatchPayload", () => {
     expect(readRelayDispatchPayload(JSON.stringify({ sampling: 0.5 }))).toEqual({ policyGates: [] });
   });
 
+  it("regression: the server's tenant-model directives pass through to the engine dispatch (DEFER-G033)", () => {
+    expect(readRelayDispatchPayload(JSON.stringify({ directives: "Answer in French.", sampling: { topP: 0.9 } })))
+      .toEqual({ sampling: { topP: 0.9 }, directives: "Answer in French.", policyGates: [] });
+  });
+
+  it("drops directives that are not a non-empty string", () => {
+    expect(readRelayDispatchPayload(JSON.stringify({ directives: "  " }))).toEqual({ policyGates: [] });
+    expect(readRelayDispatchPayload(JSON.stringify({ directives: ["Answer in French."] }))).toEqual({ policyGates: [] });
+  });
+
   it("reads a missing or non-JSON payload as empty", () => {
     expect(readRelayDispatchPayload(undefined)).toEqual({ policyGates: [] });
     expect(readRelayDispatchPayload("not json")).toEqual({ policyGates: [] });

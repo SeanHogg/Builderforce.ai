@@ -23,7 +23,7 @@ import { WorldActivityContext } from '../../../viewSpec/worldActivity';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
 import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import type { WorldLayerProps } from '../worldLayers';
-import { keepOnStage, nearness, PHONE_STAGE_PX, ZOOM_BANDS, type PlacedSign } from './keepOnStage';
+import { DRAWER_STRIP_PX, keepOnStage, nearness, PHONE_STAGE_PX, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
 import { busyAnchorIds, gateAnchor, landmarkAnchors, type LandmarkAnchor } from '../landmarks';
 import { PlacePlate } from './PlacePlate';
@@ -52,6 +52,8 @@ export interface SignsOverlayProps {
 const pointOf = ([x, y, z]: readonly [number, number, number]): WorldPoint => ({ x, y, z });
 /** The site sign's spot: the city gate's plate anchor, or (no gate place) where the gate stands in the design. */
 const gatePoint = (anchors: readonly LandmarkAnchor[]): WorldPoint => pointOf(gateAnchor(anchors).label);
+/** Every sign keeps clear of the World drawer's collapsed strip over the stage's left edge (`DRAWER_STRIP_PX`). */
+const CLEAR_DRAWER: KeepOptions = { left: DRAWER_STRIP_PX };
 /** Storey labels show from this near (mockup rig.r < 62), in `nearness` px. */
 const STOREY_NEAR = 18;
 
@@ -89,13 +91,13 @@ export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace
         const near = nearness(projector.pxPerWorld), placed: PlacedSign[] = [], writes: SignWrite[] = [];
         // The read pass: every placement reads its sign's size from the cache (a measure only when stale), writing nothing.
         if (anchor) {
-            const at = keepOnStage(project(gatePoint(landmarks)), sizes.get(anchor), projector.width, placed, { bottom: projector.height });
+            const at = keepOnStage(project(gatePoint(landmarks)), sizes.get(anchor), projector.width, placed, { ...CLEAR_DRAWER, bottom: projector.height });
             writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: near < ZOOM_BANDS.far } });
         }
         for (const landmark of landmarks) {
             const plate = found.plates.get(landmark.id);
             if (!plate) continue;
-            const at = keepOnStage(project(pointOf(landmark.label)), sizes.get(plate), projector.width, placed);
+            const at = keepOnStage(project(pointOf(landmark.label)), sizes.get(plate), projector.width, placed, CLEAR_DRAWER);
             writes.push({ el: plate, hidden: !at, at });
         }
         const readable = near >= (projector.width < PHONE_STAGE_PX ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
@@ -103,7 +105,7 @@ export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace
             const sign = found.signs.get(lot.row.id), badge = found.badges.get(lot.row.id);
             let shown = false;
             if (sign) {
-                const at = readable ? keepOnStage(project(lot.sign), sizes.get(sign), projector.width, placed) : null;
+                const at = readable ? keepOnStage(project(lot.sign), sizes.get(sign), projector.width, placed, CLEAR_DRAWER) : null;
                 shown = !!at;
                 writes.push({ el: sign, hidden: !shown, at, flag: { name: 'near', on: near >= ZOOM_BANDS.lotDetail } });
             }

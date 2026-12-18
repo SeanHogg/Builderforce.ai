@@ -321,11 +321,12 @@ const STANDARD_BODY_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Pick out non-standard fields from the request body so they can be passed
- *  through as `extraBody` to the vendor. */
-export function stripStandardFields(body: ChatCompletionRequest): Record<string, unknown> {
+ *  through as `extraBody` to the vendor. `standard` is the surface's own list (the
+ *  image surface passes its `STANDARD_IMAGE_BODY_FIELDS`). */
+export function stripStandardFields(body: object, standard: ReadonlySet<string> = STANDARD_BODY_FIELDS): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(body)) {
-    if (STANDARD_BODY_FIELDS.has(key)) continue;
+    if (standard.has(key)) continue;
     out[key] = (body as Record<string, unknown>)[key];
   }
   return out;

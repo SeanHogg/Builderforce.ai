@@ -24,7 +24,7 @@ export const APPROVED_PERMANENT = [
     ['clients/vscode/src/projects/projectTypeActions.test.ts', 'f7df408b80468e5b491755b65b1aa2a263510147', 'The project-type action opens the canvas route instead of /studio.'],
     ['frontend/src/components/TopBar.test.tsx', '5179eac1f5bf5b88bbc50c7b59437c9096a413ac', 'The expected canvas link is the canvas route constant.'],
     ['frontend/src/components/creation-canvas/canvasAppSurface.test.tsx', '8bcb423ddaa4b9a43f547533c17ac90eb7e99e6b', "The app link expected is the canvas app path instead of the studio one. Earlier approval kept: in \"the panel's own X closes the surface\" the surface lookup is screen.getByTestId (useKeepAliveSlot positions the kept-alive host over the slot instead of reparenting it into the dialog). Re-approved for AE-G105 (2026-12-16): the panel cases render through the shared ObjectPanel (InPanel harness) and close via its X (AGENT_WORLD_COPY_EN.close); see the APPROVED_THIS_PUSH entry. Re-bound 2026-12-16 (Agent World review): import-only, ObjectPanel now comes from the package's /testing entry (it is a host-test export, not part of the public index). Re-bound 2026-12-16 (World App picker): the session() fixture also carries startingNew: false and startNewApp, which the session app shape now requires; no assertion changes."],
-    ['frontend/src/components/creation-canvas/canvasCommandBar.test.tsx', 'e24acc9e43238f61f290bb8a103bef763098b6d1', 'One expected href is the canvas route. Re-bound 2026-12-16 (Only the World): the switcher assertions go with the switcher (no Board tab, no \'Canvas view\' group) and \'takes its add-object button away on a surface with no board\' is deleted; see the APPROVED_THIS_PUSH entry.'],
+    ['frontend/src/components/creation-canvas/canvasCommandBar.test.tsx', '86d05a7c87fd20422984f4d64378ec37fc2f3f8b', 'Re-bound 2026-12-18 (World landing): a canvas with no deep link lands on the World with no object open (CANVAS_LANDING_SURFACE), so every CreationCanvas render opens the Board with initialSurface="graph" (its ?surface=graph deep link), the state these cases were written against; no assertion changes. Re-bound 2026-12-17 (Board in the World panel): the two quick-add cases are async and find canvas-quick-add with findByTestId (it rides the Board\'s World object panel bar, drawn once the lazy World loads); no assertion changes. One expected href is the canvas route. Re-bound 2026-12-16 (Only the World): the switcher assertions go with the switcher (no Board tab, no \'Canvas view\' group) and \'takes its add-object button away on a surface with no board\' is deleted; see the APPROVED_THIS_PUSH entry.'],
     ['frontend/src/components/creation-canvas/hooks/useCounterBrainDockSide.test.ts', '6df2a315e0dfa9748ebeffdc6641f1d6f7b59545', 'A /studio pathname case is dropped: that route no longer renders (it redirects to the canvas, which is still covered).'],
     ['frontend/src/components/creation-canvas/testing/canvasContextReads.test.tsx', '4a58e656e3a822b60e3ff7e43247b8c92d806040', 'Surface names and paths read studio -> canvas.'],
     ['frontend/src/components/navigation/RailTop.test.tsx', 'e9c60fe098ca3f13e403f11b675e78929c4d6a3a', 'The rail entry expected is the canvas route.'],
@@ -40,7 +40,7 @@ export const APPROVED_PERMANENT = [
     ['packages/ide-templates/src/projectTypes.test.ts', '8914fe2ef457d7ae2627a1d07bdfb7a876bb5395', 'The project-type launch path expected is the canvas route; a regression case pins that no type opens /studio.'],
     ['api/src/application/creation/boardSnapshotWriter.test.ts', '6356c5e062962137dd48a228601ad93b281aad2e', 'One assertion reads the written preview through writtenPreview() (rendered SQL) instead of objectContaining on the payload, plus that import line; the preview now keeps the row frontier atomically in SQL.'],
     ['api/src/application/creation/creationGraphWriter.perEdit.test.ts', 'bbd4f9196e96cd274561ea0a7cfcca38eadf3274', 'Line 78 splits: canvasRevision/viewport stay asserted on the payload, objectCount is asserted on writtenPreview() of the rendered preview SQL; plus that import line.'],
-    ['qa-e2e/tests/creation-canvas.spec.ts', '1cce6b1347098e4e7e991f472700197c316c1590', 'Waits with toHaveURL for the client-side local-<id> re-key, which moved from the middleware to the canvas page so the legacy board import runs. Re-approved for AE-G105 (2026-12-16): the panel is the shared agent-world-object, its Code reading a pressed readings button and its X agent-world-object-close; see the APPROVED_THIS_PUSH entry. Re-bound 2026-12-16 (Only the World): surfaces open from the World\'s Places (openPlace) instead of the surface tabs and strip; see the APPROVED_THIS_PUSH entry.'],
+    ['qa-e2e/tests/creation-canvas.spec.ts', 'd493c2ad9f1eda82323c539218338abe2111f1e3', 'Re-bound 2026-12-17 (Board in the World panel): the bookmarks case asserts ?surface=graph opens the Board as the World\'s object panel (agent-world-object visible, canvas-board-frame data-in-panel) instead of the flat board\'s surface-tools-world row. Waits with toHaveURL for the client-side local-<id> re-key, which moved from the middleware to the canvas page so the legacy board import runs. Re-approved for AE-G105 (2026-12-16): the panel is the shared agent-world-object, its Code reading a pressed readings button and its X agent-world-object-close; see the APPROVED_THIS_PUSH entry. Re-bound 2026-12-16 (Only the World): surfaces open from the World\'s Places (openPlace) instead of the surface tabs and strip; see the APPROVED_THIS_PUSH entry.'],
   ].map(([file, blob, changed]) => ({
     file,
     blob,
@@ -247,9 +247,50 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/brain-embedded/src/run/parity/normalise.ts',
-    blob: '33e5ebf99c1466a9dddbfd1fc805cf68faf733be',
-    changed: 'Rules 1-5 (UUID / fallback-id numbering, instant keys, duration keys, ISO instants in text, epoch run clocks) and `normaliser`/`normalise` are removed here; the header points at `@builderforce/pipeline-bench/wire-mask`, which holds the same regexes, key sets and walk byte-for-byte (covered by wireMask.test.ts). Rule 6 (`wireEquivalent`) and `withoutUniformTelemetry` stay unchanged.',
-    reason: 'Intended change (a1d94c521, 2026-12-16): extract, not duplicate. The bench needs the identical masking outside tests to hash cassette requests; the parity harness imports normalise from the shared module, so every snapshot is masked exactly as before.',
+    blob: '8d8a0ccd72e6a1670785e4c7670b3c5c4cd72122',
+    changed: 'Rules 1-5 (UUID / fallback-id numbering, instant keys, duration keys, ISO instants in text, epoch run clocks) and `normaliser`/`normalise` are removed here; the header points at `@builderforce/pipeline-bench/wire-mask`, which holds the same regexes, key sets and walk byte-for-byte (covered by wireMask.test.ts). Rule 6 (`wireEquivalent`) and `withoutUniformTelemetry` stay unchanged. Re-bound 2026-12-18 (pipeline-bench D4): rule 10 is added to `wireEquivalent` — a `temperature` equal to the ONE role table\'s value for the request\'s role (`samplingFor`), with no `topP`, is dropped as the body its absence builds; any other temperature is still a difference (normalise.sampling.test.ts).',
+    reason: 'Intended change (a1d94c521, 2026-12-16): extract, not duplicate. The bench needs the identical masking outside tests to hash cassette requests; the parity harness imports normalise from the shared module, so every snapshot is masked exactly as before. D4 (2026-12-18): the agent now sends the sampling its model policy decided, and the stream sends the same table value when given none, so the two bodies are equivalent by construction.',
+    approvedBy: APPROVED_BY,
+  },
+  // pipeline-bench D4 (2026-12-18): every surface names the ONE code-change tool set, so an unpinned on-prem run in `plan` re-asks its
+  // first edit of the coding model (as the Brain already did). The scripts gain the coder's answer; no assertion changes.
+  {
+    file: 'agent-runtime/src/run/onPremRunRecord.test.ts',
+    blob: 'b6991d2065108859e7e25f804561f0bc63962cc9',
+    changed: 'One scripted turn is added after the planner\'s edit_file: the coding model\'s answer to the D4 re-ask (`toolUse("3c", "edit_file", …)`, the same call). Every assertion is unchanged and the run stays unpinned.',
+    reason: 'Intended change (pipeline-bench D4): the planner\'s first code change is re-asked of the coder on every surface, so the scripted transport needs the coder\'s turn; without it the re-ask consumed the next entry and the edit never ran.',
+    approvedBy: APPROVED_BY,
+  },
+  ...[
+    ['packages/brain-embedded/src/run/parity/snapshots/six-failures-one-turn.json', '47cbfbbeae8ccf6f887312153610ce6f6dc468dd', 'The closing step\'s recorded role reads "plan" instead of "chat" (three lines); every other field is unchanged.'],
+    ['packages/brain-embedded/src/run/parity/snapshots/tool-failure-breaker.json', 'd324d829c486dc97b34ab123cbcf3b1b85459fdd', 'The closing step\'s recorded role reads "plan" instead of "chat" (three lines); every other field is unchanged.'],
+    ['packages/brain-embedded/src/run/parity/snapshots.ts', '1862492be6558523a1297be7682039cc4ab06d25', 'Header comment only: records the D4 hand-update of the two snapshots above.'],
+  ].map(([file, blob, changed]) => ({
+    file,
+    blob,
+    changed,
+    reason: 'Intended change (pipeline-bench D4, 2026-12-18): the closing synthesis of a tool run keeps the run\'s role (agent-run closingModelContext) instead of asking for `chat`, so the role table samples it as the run\'s work; bound to the blob so a later edit needs its own approval.',
+    approvedBy: APPROVED_BY,
+  })),
+  {
+    file: 'api/src/application/runtime/transportProxy.droppedFields.test.ts',
+    blob: 'c3645622380a4bfc28074c94a2b3dd915d5eaa08',
+    changed: 'One expected value gains `sampling: { temperature: 0.2 }` (the body\'s temperature, carried as ModelRequest.sampling). The title and every other assertion are unchanged.',
+    reason: 'Intended change (pipeline-bench D4): the cloud proxy seam carries a body\'s temperature to the transport as the turn\'s sampling (samplingOfOpenAiFields) instead of dropping it, so the operator\'s or role\'s sampling reaches the model.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/brain-embedded/src/streamChatCompletion.test.ts',
+    blob: 'ddc540c1cd76181112c1dde68e76c326076fd127',
+    changed: 'Line 221: the expected temperature of a `role: \'code\'` call is 0.2 instead of 0.3. The title and every other assertion are unchanged.',
+    reason: 'Intended change (pipeline-bench D4): the Brain stream samples from the ONE role table (code = 0.2) instead of a hard-coded 0.3 for every turn.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'agent-runtime/src/run/onPremAdapter.test.ts',
+    blob: 'fcaff840bec9ac859f5e40573757ce661e243f39',
+    changed: 'The path-scoped block gate case scripts WRITE_SECRET twice: the planner\'s write and the coder\'s answer to the D4 re-ask. Every assertion is unchanged.',
+    reason: 'Intended change (pipeline-bench D4): without the coder\'s turn the re-ask consumed `{ content: "blocked" }` and the gate was never exercised; with it the coder repeats the write and the gate refuses it, so the case tests what it names again.',
     approvedBy: APPROVED_BY,
   },
   {
@@ -546,6 +587,49 @@ export const APPROVED_PERMANENT = [
     blob: 'e6f3d00cab8d048e4d5980bab9c69d42d0464ea4',
     changed: 'The three rewritten-budget expectations (lines 18, 22, 26) rename the stage budget key `p95Ms` -> `p50Ms`; the values (15, 19, 250) and every other line are unchanged.',
     reason: 'Replay ms budgets gate on the stage median: with 5 repeats p95 is the max, so one GC/PGlite spike or a cold first repeat breached by 2-6x (run 50084042037); the budget key is renamed to say what it holds.',
+    approvedBy: APPROVED_BY,
+  },
+  // THE BOARD OPENS IN THE WORLD'S OBJECT PANEL (user, 2026-12-16/17: the web Canvas is ONLY the World; every object opens in 3D
+  // and/or the ONE left slide-out ObjectPanel). `graph` is no longer a flat editor that replaces the World: it reads in the World
+  // (canvasWorldReading → room) and the stage's ONE kept-mounted React Flow tree is laid over the panel's page frame
+  // (BoardPanelFrame + useFollowSlot). A canvas that lands on the board therefore draws the World with the Board panel open, and
+  // the board's Add / Fit ride that panel's bar, drawn once the lazy World loads. Tests that pressed the flat board's toolbar
+  // synchronously now find it (findBy*) in that bar, in an async case; tests that asserted the flat row assert the panel instead.
+  // RE-BOUND 2026-12-18 (World landing, user: "the Canvas is the World; an object's panel opens only when the person clicks it"):
+  // a canvas with no deep link now lands on the World with NO object open (CANVAS_LANDING_SURFACE = 'room'), so the suites below,
+  // which exercise the Board, open it the way a person's link does: `initialSurface="graph"` on every CreationCanvas render (the
+  // `?surface=graph` deep link). That reproduces exactly the state they were written against; no assertion changes unless noted.
+  ...[
+    ['frontend/src/lib/canvasWorldReading.test.ts', '04d3511cf2dfee471d4c3d122971c54f9f4ecf3f', "The first case no longer skips graph (the Board reads in the World too); 'the flat board is drawn on its own…' becomes 'the Board opens in the World's object panel…': graph → room (null and room origins), site from graph → room; page with no origin stays null."],
+    ['frontend/src/components/creation-canvas/canvasChrome.test.tsx', 'df4e40b514681fec614220001f21cb4e323f7a15', "Re-bound 2026-12-18 (World landing): every CreationCanvas render opens the Board with initialSurface=\"graph\". The collapsed-bar case is async and asserts the Board panel's X (agent-world-object-close, found once the World loads) as the way back to the World, expanded and collapsed, instead of the flat board's 'Back to the world' button."],
+    ['frontend/src/components/creation-canvas/canvasBarGroup.test.tsx', '2e18a58cb392deb8099941aca66d05c8b2270253', "Re-bound 2026-12-18 (World landing): every CreationCanvas render opens the Board with initialSurface=\"graph\". The palette-door case is async and finds canvas-quick-add inside the Board panel's bar (agent-world-object-bar) instead of the stage-toolbar; the not-on-the-command-bar assertion is unchanged."],
+    ['frontend/src/components/creation-canvas/canvasSessionActions.test.tsx', '2359e95bf369536e49e4418ea44ccdd31ea041e1', "Re-bound 2026-12-18 (World landing): every CreationCanvas render opens the Board with initialSurface=\"graph\". Two cases are async: the actions-sheet case finds 'Add to the board' with findByRole; the board-rail case finds the ONE add button with findAllByRole and asserts it sits in agent-world-object-bar instead of stage-toolbar. Every other assertion is unchanged."],
+    ['frontend/src/components/creation-canvas/canvasNodeDelete.test.tsx', 'a1e7e93a85fd6fb1fb87ad393f08a06e709d286b', 'Re-bound 2026-12-18 (World landing): every CreationCanvas render opens the Board with initialSurface="graph". addObject is async and finds canvas-quick-add with findByTestId; its three cases are async and await it. No assertion changes.'],
+    ['frontend/src/components/creation-canvas/canvasNodeDensity.test.tsx', 'eb8b7f57a83f80ee75a04cbaf554915ed353f127', "Re-bound 2026-12-18 (World landing): its CreationCanvas render opens the Board with initialSurface=\"graph\". 'draws a card down to an orb and back' is async and finds canvas-quick-add with findByTestId. No assertion changes."],
+    ['frontend/src/components/creation-canvas/canvasSurfaces.test.tsx', 'bc126b2718143d3439697ddfd461993d2eb65e58', "Re-bound 2026-12-18 (World landing): the four CreationCanvas renders open the Board with initialSurface=\"graph\"; useCanvasSurfaceState with no initial surface starts on 'room' (CANVAS_LANDING_SURFACE) instead of 'graph'; 'remembers a surface the visitor chose…' remembers 'knowledge' (a World reading) instead of 'chat' (a panel surface, never restored now) and a stored 'room' reads back as CANVAS_LANDING_SURFACE instead of DEFAULT_CANVAS_SURFACE; a regression case is added (a remembered panel surface, the Board included, lands on the World). The four open-from-details cases are async and find 'Add to the board' with findByRole. No assertion changes (the opened surfaces and 'Back to the board' are the same; they now draw in the World's panel)."],
+    ['frontend/src/components/creation-canvas/CreationCanvas.build.test.tsx', '4a34a36cf8961ed256b495c0f50617a140fe9b7a', "Re-bound 2026-12-18 (World landing): every CreationCanvas render opens the Board with initialSurface=\"graph\". addBuilder is async and finds 'Add to the board' with findByRole; its three callers are async and await it, and the website case finds the button the same way. No assertion changes."],
+    ['frontend/src/components/creation-canvas/CreationCanvas.test.tsx', '4d62d063b4d83dce1d454fc1f78876a418759ad1', "Re-bound 2026-12-18 (CI fix after World landing): the compact-composer case uploads through the composer's OWN file input (the one beside its Add button) instead of the document's first file input, because the World drawn behind the Board panel carries its own Pinpoint file input earlier in the document; it still asserts concept.png is shown. Earlier re-bind 2026-12-18 (World landing): every CreationCanvas render but one opens the Board with initialSurface=\"graph\"; the designer-rail case renders with no deep link and no longer closes a Board panel first (the canvas lands on the World with no object open), so its first step is the World's Places tab, as it was before the Board moved into the panel. Every 'Add to the board' press finds the button with findByRole and its 18 cases are async; openPlace drops its surface-tools-world step (no flat row; an open panel, the Board's included, is closed first, as before); the designer-rail case closes the Board panel (agent-world-object-close) instead of pressing surface-tools-world; the view-controls case is async and asserts Fit in agent-world-object-bar instead of stage-toolbar. No case is lost."],
+    ['frontend/src/components/creation-canvas/stage/CanvasSurfaceStage.worldPanel.test.tsx', 'eb3085ca0e6fdf81e9fe6297267fe3a55beb61f2', "'the flat board, and an object opened from it, are drawn on their own (no World)' becomes 'the Board, and an object opened from it, open in the World's object panel': graph reads in the room with a bodySlot page frame and no body; site opened from graph reads in the room as its panel, titled by the object (cleanup between the two renders). Re-bound 2026-12-18 (CI type-check fix): between the two renders every spy record is cleared with the beforeEach loop instead of a literal `delete probe.seen.world`, which narrowed probe.seen.world to undefined (TS2339 on .reading); the assertions are unchanged."],
+    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '0b084696654285a450a1b38e6522b01d10a22be2', "?surface=graph asserts the Board opens as the World's object panel (agent-world-object visible, canvas-board-frame data-in-panel) instead of the flat board's surface-tools-world row."],
+  ].map(([file, blob, changed]) => ({
+    file,
+    blob,
+    changed,
+    reason: "Board in the World panel (user, 2026-12-16/17): the Board opens in the World's ONE object panel over the still-visible World, its one kept-mounted board laid over the panel's page frame, so tests follow the board's tools into that panel's bar.",
+    approvedBy: APPROVED_BY,
+  })),
+  {
+    file: 'frontend/src/components/creation-canvas/CreationCanvas.realFlow.test.tsx',
+    blob: 'f3b916d31b1cc8ea22e01da4f730cee65b54b75a',
+    changed: "'keeps every card mounted across a board update' renders with initialSurface=\"graph\" (the Board's deep link). The hydration case is unchanged. No assertion changes.",
+    reason: "World landing (user, 2026-12-18): a canvas with no deep link lands on the World with no object open (CANVAS_LANDING_SURFACE), so the case that exercises the board's cards opens the Board the way a person's link does, reproducing the state it was written against.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'frontend/src/components/creation-canvas/stage/CanvasBrainLauncher.test.tsx',
+    blob: '04c612b0c99f82183f16c50bfbb56abbc0a499a8',
+    changed: "'announces a waiting decision while presenting, and opening it leaves the presentation first' becomes '…and opening it keeps the presentation': leavePresent is expected NOT to be called (was: called once); the docked open with the conflicts is unchanged. A regression case is added: while presenting the launcher is visible and opening it calls updateBrainDock({ open: true }) without leaving the presentation.",
+    reason: "Presenting never hides the Brain chat (user, 2026-12-17): a presentation is shown beside the conversation (brainChatShown), so the launcher is offered while presenting and opening the Brain no longer ends the presentation.",
     approvedBy: APPROVED_BY,
   },
   {

@@ -953,7 +953,7 @@
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
     },
     {
-      "id": "multi-edit-test | vscode | modelTurns | {\"plan\":6} | {\"chat\":1,\"code\":4,\"plan\":2,\"review\":8}",
+      "id": "multi-edit-test | vscode | modelTurns | {\"code\":4,\"plan\":2} | {\"code\":4,\"plan\":2,\"review\":9}",
       "divergence": "D4",
       "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
     },
@@ -971,11 +971,6 @@
       "id": "plan-only | canvas | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "plan-only | canvas | modelTurns | {\"plan\":4} | {\"chat\":1,\"plan\":3}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
     },
     {
       "id": "plan-only | cloud | accepted | true | false",
@@ -1001,11 +996,6 @@
       "id": "plan-only | rovr | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "plan-only | rovr | modelTurns | {\"plan\":4} | {\"chat\":1,\"plan\":3}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
     },
     {
       "id": "plan-only | vscode | accepted | true | false",
@@ -1103,11 +1093,6 @@
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
     },
     {
-      "id": "single-edit | on-prem | modelTurns | {\"plan\":6} | {\"chat\":1,\"plan\":5}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
       "id": "single-edit | on-prem | path | settle | kernel:model_request",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/runSettle.ts"
@@ -1123,7 +1108,7 @@
       "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
     },
     {
-      "id": "single-edit | vscode | modelTurns | {\"plan\":6} | {\"code\":3,\"plan\":3,\"review\":6}",
+      "id": "single-edit | vscode | modelTurns | {\"code\":3,\"plan\":3} | {\"code\":3,\"plan\":3,\"review\":6}",
       "divergence": "D4",
       "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
     },

@@ -160,8 +160,9 @@ test('guest bookmarks keep distinct workspaces and explicit readings', async ({ 
     const entry = new URL(page.url());
     expect(entry.pathname).toBe('/create/' + first);
     expect(entry.searchParams.get('share')).toBe('1');
-    // `?surface=graph` is the flat board, whose row hands the World back.
-    await expect(page.getByTestId('surface-tools-world')).toBeVisible();
+    // `?surface=graph` is the Board, opened as the World's object panel (the board laid over its page frame).
+    await expect(page.getByTestId('agent-world-object')).toBeVisible();
+    await expect(page.getByTestId('canvas-board-frame')).toHaveAttribute('data-in-panel', 'true');
     await page.goto('/create/' + second);
     await expect(page.getByTestId('agent-world-surface')).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/create/' + second);

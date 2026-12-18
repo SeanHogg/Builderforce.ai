@@ -17,17 +17,17 @@ import { CreationCanvas } from './CreationCanvas';
  * the trash could most easily have broken.
  */
 
-/** Put one object on the board and hand back its node id. */
-function addObject(kind: string) {
-  fireEvent.click(screen.getByTestId('canvas-quick-add'));
+/** Put one object on the board and hand back its node id. The add door is on the Board's World panel bar, drawn once the World loads. */
+async function addObject(kind: string) {
+  fireEvent.click(await screen.findByTestId('canvas-quick-add'));
   fireEvent.click(screen.getByTestId(`canvas-picker-${kind}`));
   return screen.getByTestId(`canvas-node-${kind}`).getAttribute('data-node-id')!;
 }
 
 describe('deleting an object from its card', () => {
-  it('draws a trash on the card and takes the object off the board', () => {
-    render(<CreationCanvas sessionId="node-delete-test" persistence="local" />);
-    const nodeId = addObject('code');
+  it('draws a trash on the card and takes the object off the board', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="node-delete-test" persistence="local" />);
+    const nodeId = await addObject('code');
 
     // The attribute rather than `toHaveAccessibleName`, for the reason spelled out in
     // `canvasNodeDensity.test.tsx`: React Flow's node subtree computes as hidden under
@@ -42,9 +42,9 @@ describe('deleting an object from its card', () => {
 
   /** Present and explained, not absent: "you cannot do this yet" and "this object is not
    *  deletable" are different statements, and only one of them is true. */
-  it('disables the trash on a locked object and refuses the delete', () => {
-    render(<CreationCanvas sessionId="node-delete-locked-test" persistence="local" />);
-    const nodeId = addObject('code');
+  it('disables the trash on a locked object and refuses the delete', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="node-delete-locked-test" persistence="local" />);
+    const nodeId = await addObject('code');
 
     fireEvent.click(screen.getByTestId('canvas-node-code'));
     fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
@@ -62,9 +62,9 @@ describe('deleting an object from its card', () => {
    * no header row at all, so they have nowhere to put a trash — and a selection of twelve
    * objects has no single card to press one on.
    */
-  it('offers Delete in the selection toolbar', () => {
-    render(<CreationCanvas sessionId="selection-delete-test" persistence="local" />);
-    addObject('code');
+  it('offers Delete in the selection toolbar', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="selection-delete-test" persistence="local" />);
+    await addObject('code');
 
     fireEvent.click(screen.getByTestId('canvas-node-code'));
     fireEvent.click(screen.getByTestId('canvas-selection-delete'));

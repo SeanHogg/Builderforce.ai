@@ -34,6 +34,12 @@ export interface AgentRunInput {
    * Structurally agent-run's `ModelSampling`: agent-run imports agent-tools, so agent-tools cannot import it back.
    */
   readonly sampling?: { readonly temperature?: number; readonly topP?: number };
+  /**
+   * The tenant model's directives the server stamped on an ON-PREM host delivery when it removed the model's `tenant_model:` ref:
+   * only the on-prem engine reads this, putting them ahead of `systemPrompt` (agent-run's `withModelDirectives`). A cloud run never
+   * sets it: the cloud keeps the ref and `cloudRunHost` expands the tenant model and applies its directives itself. Absent ⇒ none.
+   */
+  readonly directives?: string;
   /** Co-operative cancellation. */
   readonly signal?: AbortSignal;
   /** Opaque resume state from a prior partial run (durable tick / paused-on-human). */

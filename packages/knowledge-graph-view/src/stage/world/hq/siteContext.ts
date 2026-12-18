@@ -24,7 +24,7 @@ export interface WorkspaceSiteValue {
     places: readonly AgentWorldRow[];
     /** Opens a place in the object panel (the shell's drawer, host `onPlace`): a world object's Open. */
     openPlace: (id: string) => void;
-    /** Selects a place in the world (the Selected tab) without opening it: a click on a world object. */
+    /** A click on a world object: opens it in the object panel where the host opens places, else selects it (the Selected tab). */
     pickPlace: (id: string) => void;
     /** Places that run now, by id (`placeRunOf`). Absent ⇒ nothing runs. */
     run?: Readonly<Record<string, PlaceRun>>;

@@ -45,7 +45,9 @@ export function useBoardConflicts(boardId: string, enabled: boolean): { conflict
     const runtime = await getStudioRuntime();
     if (!runtime) return;
     try {
-      await resolveBoardConflict({ store: runtime.store, deviceId: runtime.deviceId }, conflictId, choice);
+      // The page's write context (its `tabId`): a settlement is THIS tab's own write, so its next commit of the object does not
+      // read the settled value as another writer's and ask again.
+      await resolveBoardConflict(runtime.ctx, conflictId, choice);
       runtime.driver.trigger();
     } catch (error) {
       reportLocalFirstFailure('useBoardConflicts.resolve', error);

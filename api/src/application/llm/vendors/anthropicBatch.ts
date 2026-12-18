@@ -19,6 +19,7 @@ import { fetchWithVendorTimeout, parseOpenAIResponse } from './types';
 import type { BatchItemResult } from '../batch/batchTypes';
 import {
   parseJsonLines,
+  requireBatchOk,
   vendorParamsFor,
   type BatchPollState,
   type BatchSubmitItem,
@@ -38,12 +39,6 @@ const FATAL_ERROR_TYPES: ReadonlySet<string> = new Set(['invalid_request_error',
 
 function headersFor(apiKey: string, model: string): Record<string, string> {
   return prepareAnthropicRequest({ apiKey, model, messages: [], maxTokens: 1 }, false).headers;
-}
-
-async function requireOk(resp: Response, what: string): Promise<Response> {
-  if (resp.ok) return resp;
-  const text = (await resp.text()).slice(0, 300);
-  throw new Error(`anthropic batch ${what} HTTP ${resp.status}: ${text}`);
 }
 
 /** One JSONL result line → the job's outcome. Exported for tests. */
@@ -80,18 +75,18 @@ export const anthropicBatchAdapter: BatchVendorAdapter = {
       params: prepareAnthropicRequest(vendorParamsFor(apiKey, item.model, item.request), false).body,
     }));
     const model = items[0]?.model ?? '';
-    const resp = await requireOk(await fetchWithVendorTimeout('anthropic', model, ANTHROPIC_BATCHES_ENDPOINT, {
+    const resp = await requireBatchOk(await fetchWithVendorTimeout('anthropic', model, ANTHROPIC_BATCHES_ENDPOINT, {
       method: 'POST', headers: headersFor(apiKey, model), body: JSON.stringify({ requests }),
-    }, CONTROL_TIMEOUT_MS), 'submit');
+    }, CONTROL_TIMEOUT_MS), 'anthropic', 'submit');
     const body = (await resp.json()) as { id?: unknown };
     if (typeof body.id !== 'string' || !body.id) throw new Error('anthropic batch submit returned no id');
     return body.id;
   },
 
   async poll(apiKey: string, providerBatchId: string): Promise<BatchPollState> {
-    const resp = await requireOk(await fetchWithVendorTimeout('anthropic', 'batch', `${ANTHROPIC_BATCHES_ENDPOINT}/${encodeURIComponent(providerBatchId)}`, {
+    const resp = await requireBatchOk(await fetchWithVendorTimeout('anthropic', 'batch', `${ANTHROPIC_BATCHES_ENDPOINT}/${encodeURIComponent(providerBatchId)}`, {
       method: 'GET', headers: headersFor(apiKey, 'batch'),
-    }, CONTROL_TIMEOUT_MS), 'poll');
+    }, CONTROL_TIMEOUT_MS), 'anthropic', 'poll');
     const body = (await resp.json()) as { processing_status?: unknown; results_url?: unknown };
     if (body.processing_status !== 'ended') return { state: 'pending' };
     return { state: 'ended', resultsRef: typeof body.results_url === 'string' ? body.results_url : null };
@@ -99,9 +94,9 @@ export const anthropicBatchAdapter: BatchVendorAdapter = {
 
   async results(apiKey: string, providerBatchId: string, resultsRef: string | null): Promise<Map<string, BatchItemResult>> {
     const url = resultsRef ?? `${ANTHROPIC_BATCHES_ENDPOINT}/${encodeURIComponent(providerBatchId)}/results`;
-    const resp = await requireOk(await fetchWithVendorTimeout('anthropic', 'batch', url, {
+    const resp = await requireBatchOk(await fetchWithVendorTimeout('anthropic', 'batch', url, {
       method: 'GET', headers: headersFor(apiKey, 'batch'),
-    }, RESULTS_TIMEOUT_MS), 'results');
+    }, RESULTS_TIMEOUT_MS), 'anthropic', 'results');
     const out = new Map<string, BatchItemResult>();
     const lines = parseJsonLines(await resp.text(), (bad) => reportCaughtError(new Error('malformed batch result line'), {
       source: 'application/llm/vendors/anthropicBatch.ts', operation: 'results', level: 'warning', context: { providerBatchId, line: bad },

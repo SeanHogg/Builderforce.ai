@@ -44,7 +44,7 @@ import {
   emitModelSelection, hasVendorKeys, refuseCloudRunWithoutByo, requestedModelForRole, requestedReviewModel, resolveCloudRouting,
   resolveLearnedRoutingInputs, cloudRunRoleForModelPin, type CloudRouting,
 } from './cloudAgent/routing';
-import { turnRole } from '@builderforce/agent-run';
+import { turnRole, withModelDirectives } from '@builderforce/agent-run';
 import { composeRunProvider } from './cloudAgent/runProvider';
 import { seedWrittenHashes, type WrittenFileHashes } from './cloudAgent/writtenFileHashes';
 import { heartbeatExecution } from './cloudAgent/runContext';
@@ -180,7 +180,7 @@ export async function openCloudRunHost(
   }).from(executionLimits).where(and(eq(executionLimits.tenantId, tenantId), eq(executionLimits.executionId, executionId))).limit(1);
   // The core tools the registry derives from the provider's capabilities, plus the curated platform tools.
   const cloudTools: ToolSchema[] = [...cloudAgentToolsFor(surfaceCaps), ...cloudAgentPlatformToolSchemas(opts.originatingChatId)];
-  const systemPrompt = tenantModel?.directives ? `${tenantModel.directives}\n\n${input.systemPrompt}` : input.systemPrompt;
+  const systemPrompt = withModelDirectives(input.systemPrompt, tenantModel?.directives);
 
   // Project Evermind consumer: the ONE Evermind coding-pin decision (`evermindCodingPin.ts`), shared with the on-prem dispatch.
   const evermind = await resolveEvermindCodingPin(env, db, tenantId, effectiveModel);

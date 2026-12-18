@@ -92,16 +92,61 @@ function firstDivergence(expected: readonly string[], actual: readonly string[])
   return undefined;
 }
 
+/**
+ * How one field's values (one per surface, in surface order) are judged: for each surface, the `expected` / `actual` it is
+ * named with, or `undefined` when it agrees.
+ */
+export type FieldComparator = (values: readonly unknown[]) => ({ expected: string; actual: string } | undefined)[];
+
+/** The default: the whole value, against the value most surfaces reported. */
+export const wholeValueComparator: FieldComparator = (values) => {
+  const keys = values.map((v) => stableStringify(v));
+  const reference = majority(keys);
+  return keys.map((key) => key === reference ? undefined : { expected: reference ?? "", actual: key });
+};
+
+/**
+ * A per-key map (`samplingByRole`: role → temperature) judged key by key, over the keys a surface itself reported: each key's
+ * reference is the value most surfaces that reported that key gave. A key only some surfaces report is not a divergence here
+ * (which roles a surface ran is `modelTurns`' finding); a key reported with a different value is. A finding names the surface's
+ * own keys: the reference for each, and what the surface reported. A surface that reports no map (or an empty one) while
+ * another surface reports one is a finding against every key's reference.
+ */
+export const sharedKeysComparator: FieldComparator = (values) => {
+  const maps = values.map((v) => (v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {}));
+  const referenceOf = new Map<string, unknown>();
+  for (const key of new Set(maps.flatMap((m) => Object.keys(m)))) {
+    const reported = maps.filter((m) => key in m).map((m) => m[key]);
+    const reference = majority(reported.map((v) => stableStringify(v)));
+    referenceOf.set(key, reported.find((v) => stableStringify(v) === reference));
+  }
+  const anyReported = referenceOf.size > 0;
+  return maps.map((m, i) => {
+    const keys = Object.keys(m);
+    // A surface that reports no map while others do is a divergence (D4: every transport sends sampling).
+    if (keys.length === 0) {
+      return anyReported ? { expected: stableStringify(Object.fromEntries(referenceOf)), actual: stableStringify(values[i]) } : undefined;
+    }
+    if (keys.every((key) => stableStringify(m[key]) === stableStringify(referenceOf.get(key)))) return undefined;
+    return { expected: stableStringify(Object.fromEntries(keys.map((key) => [key, referenceOf.get(key)]))), actual: stableStringify(m) };
+  });
+};
+
+/** Helpers judged other than by whole value (data, not inline cases); every other compared helper uses {@link wholeValueComparator}. */
+export const HELPER_COMPARATORS: Readonly<Record<string, FieldComparator>> = {
+  samplingByRole: sharedKeysComparator,
+};
+
 function compareField(
   fingerprints: readonly Fingerprint[], field: string, valueOf: (fp: Fingerprint) => unknown, owner: string,
-  skip: (fp: Fingerprint) => boolean = () => false,
+  skip: (fp: Fingerprint) => boolean = () => false, comparator: FieldComparator = wholeValueComparator,
 ): ConsistencyFinding[] {
   const considered = fingerprints.filter((fp) => !skip(fp));
-  const values = considered.map((fp) => stableStringify(valueOf(fp)));
-  const reference = majority(values);
-  return considered.flatMap((fp, i) => values[i] === reference ? [] : [{
-    surface: fp.surface, prompt: fp.promptId, field, expected: reference ?? "", actual: values[i]!, divergesAt: owner,
-  }]);
+  const verdicts = comparator(considered.map(valueOf));
+  return considered.flatMap((fp, i) => {
+    const verdict = verdicts[i];
+    return verdict ? [{ surface: fp.surface, prompt: fp.promptId, field, expected: verdict.expected, actual: verdict.actual, divergesAt: owner }] : [];
+  });
 }
 
 /** The surface's renamed tools: `[canonical, its own name]` for every non-identity `toolNames` entry. */
@@ -186,6 +231,7 @@ export function compareFingerprints(fingerprints: readonly Fingerprint[], profil
     findings.push(...compareField(
       fingerprints, `helpers.${helper}`, (fp) => (fp.helpers as Record<string, unknown>)[helper] ?? null, ownerOf(helper, profile),
       (fp) => profile.surfaces[fp.surface]?.allowedHelpers.includes(helper) ?? false,
+      HELPER_COMPARATORS[helper],
     ));
   }
   findings.push(...compareField(fingerprints, "toolSequence", (fp) => fp.toolSequence, ownerOf("toolSequence", profile)));

@@ -26,4 +26,14 @@ describe("OnPremAgentEngine sampling", () => {
     await engine().run({ systemPrompt: "", userContent: "fix", model: "m" });
     expect(h.params[0]).not.toHaveProperty("sampling");
   });
+
+  it("regression: the server's tenant-model directives reach the on-prem run beside its system prompt (DEFER-G033)", async () => {
+    await engine().run({ systemPrompt: "You review handlers.", userContent: "fix", directives: "Answer in French." });
+    expect(h.params[0]).toMatchObject({ directives: "Answer in French.", appendSystemPrompt: "You review handlers." });
+  });
+
+  it("no directives on the input sends none to the run", async () => {
+    await engine().run({ systemPrompt: "", userContent: "fix", model: "m" });
+    expect(h.params[0]).not.toHaveProperty("directives");
+  });
 });

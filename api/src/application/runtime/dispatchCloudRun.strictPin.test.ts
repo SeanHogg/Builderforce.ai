@@ -17,6 +17,11 @@ const h = vi.hoisted(() => ({
   /** Heads that cannot call tools: never pinned, even when the coding gate qualified them. */
   toolless: new Set<string>(),
   gateLookups: 0,
+  /** The payload each cloud start guard / cloud kickoff was handed. */
+  cloudPayloads: [] as Array<string | undefined>,
+  kickoffPayloads: [] as Array<string | undefined>,
+  tenantModels: new Map<string, { baseModel: string; directives: string | null }>(),
+  prdModels: [] as Array<string | undefined>,
 }));
 
 const resolveCloudAgent = vi.fn();
@@ -74,12 +79,27 @@ vi.mock('./dispatchAdmission', async (importOriginal) => ({
   admitCloudRun: async () => undefined,
 }));
 vi.mock('./cloudStartPreflight', () => ({
-  cloudStartGuards: () => ({
+  cloudStartGuards: (input: { effectivePayload?: string }) => (h.cloudPayloads.push(input.effectivePayload), {
     checkCloudStart: async () => ({ reason: 'test_stop' }),
     refuseCloudStart: async () => ({ cloudStartRefused: 'test_stop' }),
   }),
 }));
-vi.mock('./cloudAgent/prd', () => ({ ensureTaskPrd: async () => '# PRD' }));
+// A host-bound run that falls back to the cloud is kicked off here: the payload it carries is recorded.
+vi.mock('./cloudExecutorKickoff', () => ({
+  kickoffCloudExecutor: (input: { effectivePayload?: string }) => { h.kickoffPayloads.push(input.effectivePayload); },
+}));
+// `tenant_model:` refs this file configures expand to their base model and directives; every other ref is not a tenant model.
+vi.mock('../llm/tenantModelService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../llm/tenantModelService')>()),
+  resolveTenantModel: async (_env: unknown, _db: unknown, _tenantId: number, ref: string | undefined) => {
+    const t = ref ? h.tenantModels.get(ref) : undefined;
+    return t ? { id: 't', slug: ref!.slice('tenant_model:'.length), name: 'T', baseModel: t.baseModel, directives: t.directives, params: {} } : null;
+  },
+}));
+// The model each PRD draft was asked to run on (`ensureTaskPrd`'s ninth argument).
+vi.mock('./cloudAgent/prd', () => ({
+  ensureTaskPrd: async (...a: unknown[]) => { h.prdModels.push(a[8] as string | undefined); return '# PRD'; },
+}));
 vi.mock('./cloudAgentEngine', () => ({
   markCloudExecutionRunning: async () => undefined,
   recordCloudToolEvent: async () => undefined,
@@ -119,8 +139,8 @@ const db = {
   update: () => ({ set: () => ({ where: () => Promise.resolve([]) }) }),
 } as unknown as Db;
 
-/** A relay that records the payload each host delivery carried. */
-function hostEnv() {
+/** A relay that records the payload each host delivery carried; an offline host answers 503 (not delivered). */
+function hostEnv(online = true) {
   const delivered: Array<Record<string, unknown>> = [];
   const env = {
     AGENT_HOST_RELAY: {
@@ -129,7 +149,7 @@ function hostEnv() {
         fetch: async (_url: string, init?: { body?: string }) => {
           const message = JSON.parse(init?.body ?? '{}') as { payload?: string };
           delivered.push(JSON.parse(message.payload ?? '{}') as Record<string, unknown>);
-          return new Response('ok', { status: 200 });
+          return online ? new Response('ok', { status: 200 }) : new Response('offline', { status: 503 });
         },
       }),
     },
@@ -144,7 +164,8 @@ const modelOf = (payload: string | undefined) => (JSON.parse(payload ?? '{}') as
 
 beforeEach(() => {
   h.decided.length = 0; h.stampStrict = false; h.evermindHead = undefined; h.credentialsFail = false; h.qualifiedHeads.clear();
-  h.toolless.clear(); h.gateLookups = 0;
+  h.toolless.clear(); h.gateLookups = 0; h.cloudPayloads.length = 0; h.kickoffPayloads.length = 0; h.tenantModels.clear();
+  h.prdModels.length = 0;
   resolveCloudAgent.mockReset(); reportCaughtError.mockClear(); resolveProjectInferenceModel.mockClear();
   taskRow.assignedAgentHostId = 7;
 });
@@ -213,6 +234,37 @@ describe('startDispatchedExecution: the strict-pin seam', () => {
       JSON.stringify({ cloudAgentRef: 'agent-1', model: 'evermind/other-2' }));
     expect(h.gateLookups).toBe(1);
     expect(delivered[0]).toMatchObject({ model: 'evermind/other-2', modelStrict: true });
+  });
+
+  it('regression: a host-bound run whose host is offline falls back to the cloud with the UNDECIDED payload (B1)', async () => {
+    // A tenant model on an unqualified Evermind head: the host delivery drops the ref and stamps its directives in its place.
+    h.tenantModels.set('tenant_model:ever', { baseModel: 'evermind/head-1', directives: 'Answer in French.' });
+    resolveCloudAgent.mockResolvedValue(agentWith(undefined));
+    const { env, delivered } = hostEnv(false);
+    await startDispatchedExecution(env, db, {} as never, vi.fn(), 1, execution, taskRow,
+      JSON.stringify({ cloudAgentRef: 'agent-1', model: 'tenant_model:ever' }));
+    expect(delivered[0]).not.toHaveProperty('model');
+    expect(delivered[0]?.directives).toBe('Answer in French.');
+    // The cloud keeps the ref (cloudRunHost expands it and applies its directives itself) and carries no stamped decision.
+    expect(h.kickoffPayloads).toHaveLength(1);
+    for (const payload of [...h.cloudPayloads, ...h.kickoffPayloads]) {
+      const cloud = JSON.parse(payload ?? '{}') as Record<string, unknown>;
+      expect(cloud.model).toBe('tenant_model:ever');
+      expect(cloud).not.toHaveProperty('directives');
+      expect(cloud).not.toHaveProperty('modelStrict');
+    }
+  });
+
+  it.each([true, false])('regression: the PRD is drafted on the run\'s own model, not the host decision that dropped its ref (host online: %s)', async (online) => {
+    // The host delivery drops this ref (its base is an unqualified Evermind head); the cloud-side draft still runs on it.
+    h.tenantModels.set('tenant_model:ever', { baseModel: 'evermind/head-1', directives: 'Answer in French.' });
+    resolveCloudAgent.mockResolvedValue(agentWith(undefined));
+    const { env, delivered } = hostEnv(online);
+    await startDispatchedExecution(env, db, {} as never, vi.fn(), 1, execution, taskRow,
+      JSON.stringify({ cloudAgentRef: 'agent-1', model: 'tenant_model:ever' }));
+    expect(delivered[0]).not.toHaveProperty('model');
+    // Drafted once (before delivery, never again on the fallback), on the ref.
+    expect(h.prdModels).toEqual(['tenant_model:ever']);
   });
 
   it('regression: a cloud-bound dispatch makes no strict-pin lookup', async () => {

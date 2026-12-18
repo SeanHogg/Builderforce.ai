@@ -27,7 +27,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { RUN_CANCELLED_REASON, workFinishPorts } from "@builderforce/agent-run";
+import { RUN_CANCELLED_REASON, withModelDirectives, workFinishPorts } from "@builderforce/agent-run";
 import type { ChildModelSeam, ContextSource, EventSink, ModelSampling, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder, type CapabilityProvider, type PolicyGate, type RunKnowledgeLog } from "@builderforce/agent-tools";
 import type { QueuedSteer, SteeringChannel } from "../infra/relay-steering.js";
@@ -51,6 +51,8 @@ export interface OnPremRunParams {
   modelStrict?: boolean;
   /** The operator's sampling the server decided (a tenant model's stored params): outranks the role table on every turn. */
   sampling?: ModelSampling;
+  /** The tenant model's directives the server stamped (its ref removed): ahead of the system prompt, as the cloud run puts them. */
+  directives?: string;
   /** Working directory the agent operates in (the repo/workspace). */
   cwd: string;
   /** Gateway base (`<host>/llm`); the transport appends `/v1/chat/completions`. */
@@ -173,6 +175,8 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
   // ONE id for this run: the owner's row carries it as its `runId`, and every sub-agent it spawns
   // names it as its `parentRunId`, so a child's row points at a row that exists.
   const runId = params.executionId !== undefined ? String(params.executionId) : randomUUID();
+  // The run's system prompt: the tenant model's directives ahead of the assigned block (the ONE rule the cloud run applies).
+  const persona = withModelDirectives(params.appendSystemPrompt ?? "", params.directives).trim();
 
   let result: OnPremRunResult;
   try {
@@ -205,6 +209,7 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
       ...(signal ? { signal } : {}),
       parentRunId: runId,
       basePrompt: params.appendSystemPrompt,
+      ...(params.directives ? { directives: params.directives } : {}),
       workspace: params.cwd,
       context: params.context,
       ...(params.work ? { work: params.work } : {}),
@@ -226,7 +231,7 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
         runId,
         prompt: params.prompt,
         ...(params.work ? { assignedWork: params.work.assigned } : {}),
-        ...(params.appendSystemPrompt?.trim() ? { persona: params.appendSystemPrompt.trim() } : {}),
+        ...(persona ? { persona } : {}),
         dispatch: { source: "manual" },
         workspace: { defaultRepo: params.cwd },
       },

@@ -17,7 +17,7 @@ import { type BuiltinTool } from '../builtinToolContext';
 import { idArg } from '../builtinToolIds';
 import { isAttachmentKeyOwnedByTenant } from '../../assets/tenantAssetStore';
 import { routeReplayTool } from './toolFactories';
-import { compactProject, listEnvelope } from './shared';
+import { compactRow, listEnvelope, PROJECT_LIST_FIELDS } from './shared';
 
 export const PROJECTS_TOOLS: BuiltinTool[] = [
   // ---- Projects ----
@@ -26,7 +26,7 @@ export const PROJECTS_TOOLS: BuiltinTool[] = [
     description: 'List projects (compact: id/key/name/status/modality + a short description snippet), capped by limit (default 50, max 200). Use projects.get for one project\'s full detail.',
     parameters: obj({ limit: N }),
     run: async (ctx, a) => {
-      const rows = (await ctx.projects.listProjects(ctx.tenantId)).map((p) => compactProject(p.toPlain() as unknown as Record<string, unknown>));
+      const rows = (await ctx.projects.listProjects(ctx.tenantId)).map((p) => compactRow(p.toPlain() as unknown as Record<string, unknown>, PROJECT_LIST_FIELDS, 'description'));
       return listEnvelope('projects', rows, clampLimit(a.limit));
     },
   },

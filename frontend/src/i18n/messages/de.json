@@ -40813,8 +40813,8 @@
     "nodeAria": "{label}, {kind}",
     "mapMore": "+{count} weitere",
     "zoomLabel": "Zoom",
-    "zoomIn": "Vergrößern",
-    "zoomOut": "Verkleinern",
+    "zoomIn": "3D-Ansicht vergrößern",
+    "zoomOut": "3D-Ansicht verkleinern",
     "zoomReset": "An Ansicht anpassen",
     "insightsTitle": "Auswertung",
     "metrics": {

@@ -1,7 +1,7 @@
 /** Which surface the board shows, and the per-viewer chrome preferences beside it — bar, prompt placement, phase. */
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { normalizeModelComparisonIds } from '@/lib/modelComparisonRequest';
-import { canvasSurfaceDefinition, type CanvasSurfaceId, DEFAULT_CANVAS_SURFACE, writeCanvasSurface } from '@/lib/canvasSurfaces';
+import { CANVAS_LANDING_SURFACE, canvasSurfaceDefinition, type CanvasSurfaceId, DEFAULT_CANVAS_SURFACE, writeCanvasSurface } from '@/lib/canvasSurfaces';
 import { readCanvasBarCollapsed, writeCanvasBarCollapsed } from '@/lib/canvasChrome';
 import { type CanvasPromptPlacement, DEFAULT_CANVAS_PROMPT_PLACEMENT, readCanvasPromptPlacement, writeCanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { type CanvasPhase, readChosenCanvasPhase, writeCanvasPhase } from '@/lib/canvasPhases';
@@ -52,7 +52,10 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
    * models side by side is to read the results in depth.
    */
   const comparisonModelIds = useMemo(() => normalizeModelComparisonIds(initialModelComparisonIds), [initialModelComparisonIds]);
-  const initialBoardSurface = initialSurface && canvasSurfaceDefinition(initialSurface).scope === 'board' ? initialSurface : comparisonModelIds.length >= 2 ? 'room' : DEFAULT_CANVAS_SURFACE;
+  // With no deep link the canvas lands on THE WORLD with no object open (`CANVAS_LANDING_SURFACE`), never on the Board's panel:
+  // an object's panel opens only when the person clicks it, or a command / deep link (`initialSurface`) names it. A model
+  // comparison lands there too: the World's room reading is the space the results are read in.
+  const initialBoardSurface = initialSurface && canvasSurfaceDefinition(initialSurface).scope === 'board' ? initialSurface : CANVAS_LANDING_SURFACE;
   const [surface, setSurfaceState] = useState<CanvasSurfaceId>(initialBoardSurface);
   const latestSurface = useLatestRef(surface);
   /**

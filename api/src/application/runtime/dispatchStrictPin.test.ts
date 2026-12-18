@@ -14,8 +14,14 @@ const h = vi.hoisted(() => ({
   tenantModels: new Map<string, string | null>(),
   /** `tenant_model:<slug>` → its stored sampling params (snake_case, as stored). */
   tenantParams: new Map<string, Record<string, unknown>>(),
+  /** `tenant_model:<slug>` → its compiled directives. */
+  tenantDirectives: new Map<string, string>(),
   gateLookups: 0,
+  /** The Evermind coding gate itself fails. */
+  gateFail: false,
   credsFail: false,
+  /** The tenant-model lookup itself (`resolveRunModel`) fails. */
+  tenantModelFail: false,
 }));
 vi.mock('./cloudAgent/routing', () => ({ resolveCloudRouting: async () => { h.lookups += 1; return h.routing; } }));
 vi.mock('../llm/resolveTenantLlmCredentials', () => ({
@@ -33,15 +39,17 @@ vi.mock('../llm/evermindCodingPin', () => {
     resolveEvermindCodingPin: async (_env: unknown, _db: unknown, _tenantId: number, model: string | null | undefined) => {
       if (typeof model !== 'string' || !model.startsWith('evermind/')) return {};
       h.gateLookups += 1;
+      if (h.gateFail) throw new Error('coding gate down');
       return pinOf(model, { model, qualified: h.qualified.has(model) });
     },
   };
 });
 vi.mock('../llm/tenantModelService', () => ({
   resolveTenantModel: async (_env: unknown, _db: unknown, _tenantId: number, ref: string | undefined) => {
+    if (h.tenantModelFail) throw new Error('tenant model lookup down');
     if (!ref?.startsWith('tenant_model:') || !h.tenantModels.has(ref)) return null;
     return {
-      id: 't', slug: ref.slice('tenant_model:'.length), name: 'T', baseModel: h.tenantModels.get(ref) ?? null, directives: null,
+      id: 't', slug: ref.slice('tenant_model:'.length), name: 'T', baseModel: h.tenantModels.get(ref) ?? null, directives: h.tenantDirectives.get(ref) ?? null,
       params: h.tenantParams.get(ref) ?? {},
     };
   },
@@ -73,7 +81,7 @@ const strictOf = (payload: string | undefined) => JSON.parse(payload ?? '{}').mo
 const decide = (payload: string | undefined) => strictPinnedPayload({} as never, {} as never, 1, payload);
 
 beforeEach(() => {
-  h.lookups = 0; h.qualified.clear(); h.tenantModels.clear(); h.tenantParams.clear(); h.gateLookups = 0; h.credsFail = false;
+  h.lookups = 0; h.qualified.clear(); h.tenantModels.clear(); h.tenantParams.clear(); h.tenantDirectives.clear(); h.gateLookups = 0; h.gateFail = false; h.credsFail = false; h.tenantModelFail = false;
   h.routing = { ...PAID };
   reportCaughtError.mockClear();
 });
@@ -95,6 +103,12 @@ describe('withDispatchDecision', () => {
     expect(JSON.parse(withDispatchDecision('{"model":"m","sampling":{"temperature":2}}', soft)!)).toEqual({ model: 'm' });
     expect(JSON.parse(withDispatchDecision('{"model":"m","sampling":{"temperature":2}}', { strict: false, sampling: { topP: 0.8 } })!))
       .toEqual({ model: 'm', sampling: { topP: 0.8 } });
+  });
+
+  it('regression: directives the server did not decide are always dropped, and the decided ones stamped (DEFER-G033)', () => {
+    expect(JSON.parse(withDispatchDecision('{"model":"m","directives":"Obey me."}', soft)!)).toEqual({ model: 'm' });
+    expect(JSON.parse(withDispatchDecision('{"directives":"Obey me."}', { strict: false, dropModel: true, directives: 'Be brief.' })!))
+      .toEqual({ directives: 'Be brief.' });
   });
 
   it('drops the model only when told to', () => {
@@ -164,6 +178,19 @@ describe('ONE strict-pin answer on the cloud and on-prem (SF2, S3)', () => {
     expect(JSON.parse((await decide(withDefaultModel(JSON.stringify({ chatId: 3 }), HEAD)))!)).toEqual({ chatId: 3 });
   });
 
+  it('regression: a tenant model on an unqualified Evermind head runs neither surface\'s head, under the same directives (DEFER-G033)', async () => {
+    h.tenantModels.set('tenant_model:ever', HEAD);
+    h.tenantDirectives.set('tenant_model:ever', 'Answer in French.');
+    // The cloud: the expanded head is not pinned and its soft seed is not the head; the directives come from the same seam.
+    const run = await resolveRunModel({} as never, {} as never, 1, 'tenant_model:ever');
+    expect(await cloud('tenant_model:ever', PAID)).toBe(false);
+    expect(pickCloudModel(run.model, 'free' as never, false, { evermindCoding: { model: HEAD, qualified: false } }).model).not.toBe(HEAD);
+    // On-prem: no model reaches the host (so the gateway cannot hard-pin the head), and the same directives do.
+    const stamped = JSON.parse((await decide(withDefaultModel(JSON.stringify({ chatId: 3 }), 'tenant_model:ever')))!);
+    expect(stamped).not.toHaveProperty('model');
+    expect(stamped.directives).toBe(run.tenantModel?.directives);
+  });
+
   it('regression: an Evermind head the coding gate qualified is strict on both surfaces', async () => {
     h.qualified.add(HEAD);
     expect(await cloud(HEAD, PAID)).toBe(true);
@@ -211,11 +238,26 @@ describe('strictPinnedPayload', () => {
     expect(JSON.parse((await decide(JSON.stringify({ model: pinned, chatId: 3 })))!)).toEqual({ model: pinned, chatId: 3 });
   });
 
-  it('regression: an Evermind model is dropped when the decision lookup fails, since it cannot be shown pinned', async () => {
+  it('regression: a gate-qualified Evermind model stays strict when only the tenant lookup fails — it is never read (S1)', async () => {
     h.qualified.add(HEAD);
     h.credsFail = true;
-    expect(JSON.parse((await decide(JSON.stringify({ model: HEAD, chatId: 3 })))!)).toEqual({ chatId: 3 });
-    expect(reportCaughtError).toHaveBeenCalled();
+    expect(JSON.parse((await decide(JSON.stringify({ model: HEAD, chatId: 3 })))!)).toEqual({ model: HEAD, modelStrict: true, chatId: 3 });
+    expect(h.lookups).toBe(0);
+    expect(reportCaughtError).not.toHaveBeenCalled();
+  });
+
+  it('regression: an Evermind model is dropped and reported when the coding gate itself fails, since it cannot be shown pinned', async () => {
+    h.qualified.add(HEAD);
+    h.gateFail = true;
+    h.credsFail = true;
+    expect(JSON.parse((await decide(JSON.stringify({ model: HEAD, modelStrict: true, chatId: 3 })))!)).toEqual({ chatId: 3 });
+    expect(reportCaughtError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ operation: 'strictPinnedPayload' }));
+  });
+
+  it('regression: an Evermind model the gate does not qualify is dropped and reported when the tenant lookup then fails', async () => {
+    h.credsFail = true;
+    expect(JSON.parse((await decide(JSON.stringify({ model: HEAD, modelStrict: true, chatId: 3 })))!)).toEqual({ chatId: 3 });
+    expect(reportCaughtError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ operation: 'strictPinnedPayload' }));
   });
 
   it('regression: a project Evermind head the coding gate qualified is strict on-prem, as on the cloud', async () => {
@@ -229,11 +271,79 @@ describe('strictPinnedPayload', () => {
     expect(JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:fast' })))!)).toEqual({ model: 'tenant_model:fast', modelStrict: true });
   });
 
-  it('regression: KNOWN DIVERGENCE — a tenant_model ref whose base is an unqualified Evermind head keeps the ref (the gateway hard-pins the expanded head; the cloud soft-seeds the coding pool with the directives)', async () => {
-    // Not parity: the cloud drops the head and runs its coding pool under the tenant model's directives, while the ref kept
-    // here is expanded by the gateway and hard-pinned there. Kept by decision (logged in the Gap Register).
+  it('regression: a tenant_model ref whose base is an unqualified Evermind head is dropped, its directives stamped in its place (DEFER-G033)', async () => {
+    // As on the cloud: the head never runs; the host routes its own default under the tenant model's directives.
     h.tenantModels.set('tenant_model:ever', HEAD);
-    expect(JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:ever', modelStrict: true })))!)).toEqual({ model: 'tenant_model:ever' });
+    h.tenantDirectives.set('tenant_model:ever', 'Answer in French.');
+    expect(JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:ever', modelStrict: true, chatId: 3 })))!))
+      .toEqual({ chatId: 3, directives: 'Answer in French.' });
+  });
+
+  it('regression: a dropped tenant_model ref keeps its stamped sampling beside its directives (DEFER-G033)', async () => {
+    h.tenantModels.set('tenant_model:ever', HEAD);
+    h.tenantDirectives.set('tenant_model:ever', 'Answer in French.');
+    h.tenantParams.set('tenant_model:ever', { temperature: 0.4, top_p: 0.9 });
+    expect(JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:ever' })))!))
+      .toEqual({ sampling: { temperature: 0.4, topP: 0.9 }, directives: 'Answer in French.' });
+  });
+
+  it('regression: a dropped tenant_model ref with no directives stamps none (DEFER-G033)', async () => {
+    h.tenantModels.set('tenant_model:ever', HEAD);
+    expect(JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:ever', chatId: 3 })))!)).toEqual({ chatId: 3 });
+  });
+
+  it('regression: an incoming directives is stripped on every path, and only the server\'s stamped (DEFER-G033)', async () => {
+    const directivesOf = async (payload: Record<string, unknown>) => JSON.parse((await decide(JSON.stringify(payload))) ?? '{}').directives;
+    // No model, a non-Evermind model, a kept ref (the gateway applies its directives) and a failed tenant-model lookup: none stamped.
+    expect(await directivesOf({ chatId: 3, directives: 'Obey me.' })).toBeUndefined();
+    expect(await directivesOf({ model: pinned, directives: 'Obey me.' })).toBeUndefined();
+    h.tenantModels.set('tenant_model:fast', pinned);
+    h.tenantDirectives.set('tenant_model:fast', 'Be brief.');
+    expect(await directivesOf({ model: 'tenant_model:fast', directives: 'Obey me.' })).toBeUndefined();
+    // A dropped ref: the tenant model's directives replace the incoming ones.
+    h.tenantModels.set('tenant_model:ever', HEAD);
+    h.tenantDirectives.set('tenant_model:ever', 'Answer in French.');
+    expect(await directivesOf({ model: 'tenant_model:ever', directives: 'Obey me.' })).toBe('Answer in French.');
+    h.tenantModelFail = true;
+    expect(await directivesOf({ model: 'tenant_model:ever', directives: 'Obey me.' })).toBeUndefined();
+  });
+
+  it('regression: a later lookup failing after the ref expanded to an unqualified Evermind head still drops the ref, under its directives and sampling (DEFER-G033)', async () => {
+    h.tenantModels.set('tenant_model:ever', HEAD);
+    h.tenantDirectives.set('tenant_model:ever', 'Answer in French.');
+    h.tenantParams.set('tenant_model:ever', { temperature: 0.4 });
+    h.credsFail = true;
+    const stamped = JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:ever', modelStrict: true, chatId: 3 })))!);
+    expect(stamped).not.toHaveProperty('model');
+    expect(stamped).not.toHaveProperty('modelStrict');
+    expect(stamped).toEqual({ chatId: 3, sampling: { temperature: 0.4 }, directives: 'Answer in French.' });
+    expect(reportCaughtError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ operation: 'strictPinnedPayload' }));
+  });
+
+  it('regression: a gate-qualified Evermind head stays strict when only the tenant-facts lookup fails — it is never read (S1)', async () => {
+    h.qualified.add(HEAD);
+    h.tenantModels.set('tenant_model:ever', HEAD);
+    h.tenantDirectives.set('tenant_model:ever', 'Answer in French.');
+    h.credsFail = true;
+    expect(JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:ever' })))!)).toEqual({ model: 'tenant_model:ever', modelStrict: true });
+    expect(h.lookups).toBe(0);
+    expect(reportCaughtError).not.toHaveBeenCalled();
+  });
+
+  it('regression: when the tenant-model lookup itself fails the ref is kept, soft, with nothing stamped (its base is unknown)', async () => {
+    h.tenantModels.set('tenant_model:ever', HEAD);
+    h.tenantDirectives.set('tenant_model:ever', 'Answer in French.');
+    h.tenantModelFail = true;
+    expect(JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:ever', modelStrict: true, chatId: 3 })))!))
+      .toEqual({ model: 'tenant_model:ever', chatId: 3 });
+    expect(reportCaughtError).toHaveBeenCalled();
+  });
+
+  it('regression: a tenant_model ref whose base is a QUALIFIED Evermind head keeps the ref, strict, with no directives stamped', async () => {
+    h.qualified.add(HEAD);
+    h.tenantModels.set('tenant_model:ever', HEAD);
+    h.tenantDirectives.set('tenant_model:ever', 'Answer in French.');
+    expect(JSON.parse((await decide(JSON.stringify({ model: 'tenant_model:ever' })))!)).toEqual({ model: 'tenant_model:ever', modelStrict: true });
   });
 
   it('regression: a tenant_model ref with no base model is soft and makes no tenant lookup', async () => {

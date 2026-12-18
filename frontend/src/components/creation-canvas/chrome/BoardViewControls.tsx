@@ -15,8 +15,9 @@ const EDGE = 12;
 const GAP_BELOW = 8;
 
 /**
- * THE BOARD VIEW'S TOOLS — Add and Fit, contributed to the stage toolbar the same way the
- * App and Insights views contribute theirs. Mounted only while the board is the view.
+ * THE BOARD VIEW'S TOOLS — Add and Fit, contributed the same way the App and Insights views
+ * contribute theirs: in the World they ride the Board's object panel bar (`useSurfacePanelView`).
+ * Mounted only while the board is the view.
  * Renders nothing itself.
  */
 export function BoardViewControls() {

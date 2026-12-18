@@ -21,13 +21,11 @@ vi.mock('./hostDelivery', () => ({
   },
 }));
 vi.mock('./strictPinInputs', () => ({
-  resolveStrictPinInputs: async (_env: unknown, _db: unknown, _tenantId: number, model: string | undefined) => model ? {
-    model,
-    inputs: {
-      tenant: { effectivePlan: 'free', premiumOverride: false, premiumEntitled: false, isSuperadmin: false, byoVendors: [], registeredModels: [] },
-      evermind: h.strict.has(model) ? { evermindCoding: { model, qualified: true }, pinned: model } : {},
-    },
-  } : {},
+  resolveDispatchRunModel: async (_env: unknown, _db: unknown, _tenantId: number, model: string | undefined) => (model ? { model } : {}),
+  resolveDispatchEvermindPin: async (_env: unknown, _db: unknown, _tenantId: number, model: string) =>
+    (h.strict.has(model) ? { evermindCoding: { model, qualified: true }, pinned: model } : {}),
+  resolveDispatchTenantInputs: async () =>
+    ({ effectivePlan: 'free', premiumOverride: false, premiumEntitled: false, isSuperadmin: false, byoVendors: [], registeredModels: [] }),
 }));
 vi.mock('../observability/caughtErrorReporter', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../observability/caughtErrorReporter')>()),

@@ -9,9 +9,11 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 
 import {
   boardCanvasSurfaces,
+  CANVAS_LANDING_SURFACE,
   CANVAS_SURFACES,
   CANVAS_SURFACE_STORAGE_KEY,
   canvasSurfaceDefinition,
+  canvasWorldOpening,
   DEFAULT_CANVAS_SURFACE,
   readCanvasSurface,
   sanitizeCanvasSurface,
@@ -227,16 +229,30 @@ describe('canvas surface registry', () => {
    * registry so no call site has to know which surfaces are which.
    */
   it('remembers a surface the visitor chose and forgets one they only looked through', () => {
-    writeCanvasSurface('chat');
-    expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).toBe('chat');
-    expect(readCanvasSurface()).toBe('chat');
+    writeCanvasSurface('knowledge');
+    expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).toBe('knowledge');
+    expect(readCanvasSurface()).toBe('knowledge');
 
     writeCanvasSurface('room');
     // Unwritten, so the last PLACE survives rather than being overwritten by a moment.
-    expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).toBe('chat');
+    expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).toBe('knowledge');
 
     window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, 'room');
-    expect(readCanvasSurface()).toBe(DEFAULT_CANVAS_SURFACE);
+    expect(readCanvasSurface()).toBe(CANVAS_LANDING_SURFACE);
+  });
+
+  it('regression: a reload never reopens an object panel — a remembered panel surface (the Board included) lands on the World', () => {
+    expect(CANVAS_LANDING_SURFACE).toBe('room');
+    expect(canvasWorldOpening(CANVAS_LANDING_SURFACE)).toBe('reading');
+    for (const panelSurface of ['graph', 'chat', 'app', 'insights'] as const) {
+      writeCanvasSurface(panelSurface);
+      expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).not.toBe(panelSurface);
+      // A value stored by an older build is not restored either.
+      window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, panelSurface);
+      expect(readCanvasSurface()).toBe(CANVAS_LANDING_SURFACE);
+    }
+    window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, 'not-a-surface');
+    expect(readCanvasSurface()).toBe(CANVAS_LANDING_SURFACE);
   });
 });
 
@@ -269,14 +285,14 @@ describe('the chat surface on the canvas', () => {
    * size from its details panel, and get the board back. The button is not wired per kind
    * — it reads `creationObjectSurface`, which is why one control opens all three runtimes.
    */
-  it('opens an object at full size from its details panel, and hands the board back', () => {
-    render(<CreationCanvas sessionId="surface-page-open-test" persistence="local" />);
+  it('opens an object at full size from its details panel, and hands the board back', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="surface-page-open-test" persistence="local" />);
     const board = () => document.querySelector<HTMLElement>('[data-view]')!;
 
     // Adding selects, which is what opens the details panel the control lives in.
     // The seeded board's own cards draw the SAME control on their own header now
     // (it is no longer panel-only), so this scopes to the panel deliberately.
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the board' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
     fireEvent.click(screen.getByTestId('canvas-picker-resume'));
     const panel = screen.getByRole('dialog', { name: /Everything/ });
     const open = within(panel).getByTestId('open-page-surface');
@@ -303,11 +319,11 @@ describe('the chat surface on the canvas', () => {
    * its own source — and the month opens at full size from the card, through the same
    * control that opens a page, a build and an edit.
    */
-  it('adds a calendar as a card and opens the month from it', () => {
-    render(<CreationCanvas sessionId="surface-calendar-open-test" persistence="local" />);
+  it('adds a calendar as a card and opens the month from it', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="surface-calendar-open-test" persistence="local" />);
     const board = () => document.querySelector<HTMLElement>('[data-view]')!;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the board' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
     fireEvent.click(screen.getByTestId('canvas-picker-calendar'));
     // The card draws the month itself, at card size, from the same component the
     // surface mounts — so a board-bound calendar is readable without opening anything.
@@ -345,9 +361,9 @@ describe('the chat surface on the canvas', () => {
    * A card is the whole object for most kinds. Offering "open at full size" on a task
    * would promise a runtime that does not exist, so the control renders nothing.
    */
-  it('offers no full-size surface for a kind whose card is the whole object', () => {
-    render(<CreationCanvas sessionId="surface-no-open-test" persistence="local" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the board' }));
+  it('offers no full-size surface for a kind whose card is the whole object', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="surface-no-open-test" persistence="local" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
     fireEvent.click(screen.getByTestId('canvas-picker-task'));
     // Scoped to the task's OWN object panel and its OWN card — other seeded
     // objects on this board (a website among them) draw this control on their
@@ -369,13 +385,13 @@ describe('the chat surface on the canvas', () => {
    * could never offer — so the surface is only worth having if that control is real and
    * if changing it does not quietly re-author the object the author designed at desktop.
    */
-  it('opens a site at a width the reader picks, without re-authoring the object', () => {
-    render(<CreationCanvas sessionId="surface-site-open-test" persistence="local" />);
+  it('opens a site at a width the reader picks, without re-authoring the object', async () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="surface-site-open-test" persistence="local" />);
     const board = () => document.querySelector<HTMLElement>('[data-view]')!;
 
     // Scoped to the object panel — the seeded board already carries its own
     // website card, which draws this same control on its own header now.
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the board' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to the board' }));
     fireEvent.click(screen.getByTestId('canvas-picker-website'));
     const panel = screen.getByRole('dialog', { name: /Everything/ });
     const open = within(panel).getByTestId('open-site-surface');
@@ -428,7 +444,7 @@ describe('useCanvasSurfaceState', () => {
   it('uses an explicit object origin from the board and clears the target and origin on exit', () => {
     const { result } = mount('object-origin', BOARDS.idea);
     const { setSurface } = result.current;
-    expect(result.current.surface).toBe('graph');
+    expect(result.current.surface).toBe('room');
 
     act(() => { setSurface('page', 'page-card', 'knowledge'); });
     expect(result.current).toMatchObject({ surface: 'page', surfaceTarget: 'page-card', surfaceOrigin: 'knowledge' });

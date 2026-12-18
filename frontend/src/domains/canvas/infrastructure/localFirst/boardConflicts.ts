@@ -26,6 +26,7 @@ import {
 } from '@builderforce/local-first';
 import { appendRecordEvent, writeRecord, type JournalContext } from './boardJournal';
 import { localProvenance, serverProvenance, withWriter } from './boardWriter';
+import { sameServerValue, withServerBoardFields } from './boardServerForm';
 import {
   CANVAS_BOARD,
   CANVAS_EDGE,
@@ -70,12 +71,56 @@ function remoteRecordOf(snapshot: ServerBoardSnapshot, local: LocalRecord, at: s
       ? { ...base, payload: edgePayloadOf(snapshot.id, { ...connection, metadata: connection.metadata ?? {} }) }
       : { ...base, occurredAt: at, updatedAt: at, payload: local.payload, deletedAt: at };
   }
-  return { ...base, payload: { title: snapshot.title } };
+  // A board's server value is what a header edit can change: its title AND mode (a mode another writer changed is theirs).
+  return { ...base, payload: { title: snapshot.title, ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}) } };
+}
+
+/** What this device wants the server to hold for a record (a board: its synced fields only). */
+const localValueOf = (local: LocalRecord): unknown =>
+  local.entityType === CANVAS_BOARD ? syncedBoardPayload(local.payload as BoardPayload) : local.payload;
+
+/** Every live pending event of the record (held or queued): the ones a settlement acknowledges. */
+async function heldEventsOf(tx: LocalFirstTransaction, local: Pick<LocalRecord, 'id' | 'entityType'>): Promise<JournalEvent[]> {
+  const events: JournalEvent[] = [];
+  await tx.scanPending((event) => {
+    if (!event.deadLetter && event.clientEntityId === local.id && event.entityType === local.entityType) events.push(event as JournalEvent);
+  });
+  return events;
+}
+
+/** The latest-sequenced of a record's pending events: the write that carries the value this device still has to send. */
+const newestOf = (events: readonly JournalEvent[]): JournalEvent | undefined =>
+  events.reduce<JournalEvent | undefined>((last, event) => (!last || event.localSequence > last.localSequence ? event : last), undefined);
+
+/**
+ * Keep this device's value over the server's version `serverVersion`: the server's version becomes the new base, so the
+ * re-sent write is the NEXT one, not a second conflict. The caller has acknowledged the held events.
+ */
+async function rebaseOntoServer(tx: LocalFirstTransaction, current: LocalRecord, serverVersion: number, stamp: string): Promise<void> {
+  await tx.putMapping({ destination: current.destination, entityType: current.entityType, clientEntityId: current.id, serverId: current.id, serverVersion });
+  const rewritten: LocalRecord = { ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp };
+  await tx.put(rewritten, current.version);
+  await appendRecordEvent(
+    tx,
+    rewritten,
+    current.entityType === CANVAS_BOARD
+      ? { syncPayload: syncedBoardPayload(current.payload as BoardPayload) }
+      : { boardId: (current.payload as { boardId: string }).boardId },
+  );
 }
 
 /**
  * Record a `SyncConflict` for every held-in-conflict canvas event of this board that has none yet,
  * with the server's value from `remote` beside the local one. Returns how many were recorded.
+ *
+ * Two holds are NOT a question for the person:
+ *   - OWN ECHO: the server already holds this device's value (`sameServerValue`) — its version moved for a reason of its
+ *     own, or the same edit reached it another way. The held events are acknowledged and the mapping takes its version.
+ *   - ALREADY ANSWERED: the person settled exactly this pair (this device's value against this same server value) by
+ *     choosing "Keep mine", and the re-sent write met the same server value again. That decision is
+ *     applied again (`rebaseOntoServer`) instead of asking twice. A different value on either side is a new question.
+ * Both hold only while this device's value is still unsent (the record's newest pending write carries it): a later write
+ * accepted past the held one overwrote the other writer's value, and that is always asked.
  */
 export async function captureBoardConflicts(
   store: LocalFirstStore,
@@ -84,8 +129,10 @@ export async function captureBoardConflicts(
 ): Promise<number> {
   const at = (options.now?.() ?? new Date()).toISOString();
   return store.transact(async (tx) => {
+    const conflicts = await tx.conflicts();
     // Only OPEN conflicts count: a settled one must not hide the object's next conflict.
-    const known = new Set((await tx.conflicts()).filter((conflict) => !conflict.resolvedAt).map((conflict) => conflict.id));
+    const known = new Set(conflicts.filter((conflict) => !conflict.resolvedAt).map((conflict) => conflict.id));
+    const settled = new Map(conflicts.filter((conflict) => conflict.resolvedAt).map((conflict) => [conflict.id, conflict]));
     const held: JournalEvent[] = [];
     await tx.scanPending((event) => { if (isHeldConflict(event)) held.push(event as JournalEvent); });
     let recorded = 0;
@@ -98,6 +145,28 @@ export async function captureBoardConflicts(
       if (owner !== remote.id) continue;
       const theirs = remoteRecordOf(remote, local, at);
       known.add(id);
+      const mine = localValueOf(local);
+      const pending = await heldEventsOf(tx, local);
+      // Both sides live: a held DELETE keeps its last payload, so "same value" would acknowledge (lose) the delete.
+      const bothLive = !local.deletedAt && !theirs.deletedAt;
+      // This device's value is still UNSENT only when the record's NEWEST pending write carries it. When a later write of
+      // the record was already ACCEPTED past this held one (its base was the other writer's version), the server holds this
+      // device's value only because that later write overwrote the other writer's: the held write is a genuine conflict,
+      // never an own echo, and never a repeat of a settled pair.
+      const unsent = bothLive && sameServerValue(local.entityType, mine, newestOf(pending)?.payload);
+      if (unsent && sameServerValue(local.entityType, mine, theirs.payload)) {
+        await tx.acknowledge(pending.map((row) => row.eventId));
+        await tx.putMapping({ destination: local.destination, entityType: local.entityType, clientEntityId: local.id, serverId: local.id, serverVersion: theirs.version });
+        continue;
+      }
+      const answered = settled.get(id);
+      if (answered && unsent && !answered.local.deletedAt
+        && sameServerValue(local.entityType, localValueOf(answered.local), mine)
+        && sameServerValue(local.entityType, answered.remote.payload, theirs.payload)) {
+        await tx.acknowledge(pending.map((row) => row.eventId));
+        await rebaseOntoServer(tx, local, theirs.version, at);
+        continue;
+      }
       await tx.putConflict({
         id,
         clientEntityId: local.id,
@@ -188,28 +257,18 @@ export async function resolveBoardConflict(plain: ConflictResolveContext, confli
       await tx.putConflict({ ...conflict, resolvedAt: stamp });
       return;
     }
-    const heldEvents: JournalEvent[] = [];
-    await tx.scanPending((event) => {
-      if (!event.deadLetter && event.clientEntityId === local.id && event.entityType === local.entityType) heldEvents.push(event as JournalEvent);
-    });
-    await tx.acknowledge(heldEvents.map((event) => event.eventId));
+    await tx.acknowledge((await heldEventsOf(tx, local)).map((event) => event.eventId));
     const remoteDeleted = Boolean(remote.deletedAt);
 
     if (choice === 'theirs') {
-      await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, payload: remote.payload, ...(remoteDeleted ? { deletedAt: stamp } : { deletedAt: undefined }), provenance: serverProvenance(remote.provenance) }, current.version);
+      // A board takes the server's fields only: its device-only header fields (viewport, role, …) are this device's own.
+      const payload = current.entityType === CANVAS_BOARD && !remoteDeleted
+        ? withServerBoardFields(current.payload as BoardPayload, remote.payload)
+        : remote.payload;
+      await tx.put({ ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp, payload, ...(remoteDeleted ? { deletedAt: stamp } : { deletedAt: undefined }), provenance: serverProvenance(remote.provenance) }, current.version);
       await tx.putMapping({ destination: current.destination, entityType: current.entityType, clientEntityId: current.id, serverId: current.id, serverVersion: remote.version });
     } else if (choice === 'mine' && !remoteDeleted) {
-      // The server's version is the new base, so the re-sent write is the NEXT one, not a second conflict.
-      await tx.putMapping({ destination: current.destination, entityType: current.entityType, clientEntityId: current.id, serverId: current.id, serverVersion: remote.version });
-      const rewritten: LocalRecord = { ...current, version: current.version + 1, baseVersion: current.version, updatedAt: stamp };
-      await tx.put(rewritten, current.version);
-      await appendRecordEvent(
-        tx,
-        rewritten,
-        current.entityType === CANVAS_BOARD
-          ? { syncPayload: syncedBoardPayload(current.payload as BoardPayload) }
-          : { boardId: (current.payload as { boardId: string }).boardId },
-      );
+      await rebaseOntoServer(tx, current, remote.version, stamp);
     } else {
       // restore-copy (and `mine` against a delete, which can only mean this): the edit lives on under a new id.
       const copyId = (ctx.newId ?? (() => crypto.randomUUID()))();

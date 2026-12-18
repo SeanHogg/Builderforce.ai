@@ -18,6 +18,11 @@ vi.mock("../run/onPremEngine.js", () => ({
   },
 }));
 vi.mock("../agents/assigned-capabilities.js", () => ({ buildAssignedCapabilityAppend: async () => "" }));
+// A dispatch with no model is routed on this host's chain; the host's own config is not what is under test.
+vi.mock("../agents/model-routing.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../agents/model-routing.js")>()),
+  resolveRelayTaskModel: async () => "routed/default",
+}));
 
 import { BuilderforceRelayService } from "./builderforce-relay.js";
 
@@ -85,5 +90,28 @@ describe("the relay forwards the server's dispatch decision", () => {
 
     expect(h.runs[0]).not.toHaveProperty("modelStrict");
     expect(h.runs[0]).not.toHaveProperty("sampling");
+    expect(h.runs[0]).not.toHaveProperty("directives");
+  });
+
+  // A tenant model on an unqualified Evermind head: the server dropped its ref and stamped its directives (DEFER-G033).
+  const DROPPED = { sampling: { temperature: 0.4 }, directives: "Answer in French." };
+
+  it("regression: a task.assign frame's directives reach the engine dispatch, with no model (DEFER-G033)", () => {
+    const internals = relay();
+    const dispatched: EngineDispatch[] = [];
+    internals.dispatchTaskFromRelay = (payload) => void dispatched.push(payload);
+
+    internals.handleRelayMessage({ type: "task.assign", task: { title: "Fix the handler" }, payload: JSON.stringify(DROPPED) });
+
+    expect(dispatched[0]).toMatchObject(DROPPED);
+    expect(dispatched[0]?.model).toBeUndefined();
+  });
+
+  it("regression: the engine dispatch's directives reach the run the on-prem engine starts (DEFER-G033)", async () => {
+    await relay().runV2Engine({ sourceType: "task.assign", title: "Fix the handler", ...DROPPED }, "Fix the handler");
+
+    // The host routes its own model (never the dropped head), softly, under the server's directives and sampling.
+    expect(h.runs[0]).toMatchObject({ ...DROPPED, model: "routed/default" });
+    expect(h.runs[0]).not.toHaveProperty("modelStrict");
   });
 });

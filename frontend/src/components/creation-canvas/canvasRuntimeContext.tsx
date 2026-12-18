@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { canvasSurface } from '@/lib/canvasHost';
-import { canvasSurfaceDefinition } from '@/lib/canvasSurfaces';
+import { canvasSurfaceDefinition, DEFAULT_CANVAS_SURFACE } from '@/lib/canvasSurfaces';
 import { canvasLensDefinition } from '@/lib/canvasLens';
 import { useSectionTour } from '@/components/onboarding/useSectionTour';
 import { usePublishBoardToShell } from '@/lib/canvas/usePublishBoardToShell';
@@ -66,8 +66,13 @@ function useBuildCanvasRuntime() {
   const prepareTourStep = useCallback((step: number) => {
     setMoreOpen(false);
     setShareOpen(false);
-    if (step === 1) openObjectPicker();
-  }, [openObjectPicker, setMoreOpen, setShareOpen]);
+    // The palette step points at the Board's Add, and the canvas lands on the World with no object open
+    // (`CANVAS_LANDING_SURFACE`): the tour names the Board, so it opens it (its panel) before opening the picker.
+    if (step === 1) {
+      setSurface(DEFAULT_CANVAS_SURFACE);
+      openObjectPicker();
+    }
+  }, [openObjectPicker, setMoreOpen, setShareOpen, setSurface]);
   const { updateBrainDock, toggleFullscreen } = useCanvasDockAndFullscreen();
   const { setAutoApplyMode, setSessionMode } = useCanvasSessionModes();
   const { memoryEnabled, memoryLoading, setMemoryMode } = useCanvasMemorySwitch({ nodes, sessionId, persistence });

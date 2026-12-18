@@ -14,6 +14,7 @@ import type {
   SchemaSupport,
 } from '../types';
 import { DEFAULT_VENDOR, INDEX, MODULES, MODULES_BY_ID } from './modules';
+import { parseVendorPrefixFrom } from '../../vendorPrefix';
 
 // ---------------------------------------------------------------------------
 // Lookups
@@ -68,12 +69,7 @@ export const VENDOR_PREFIXES: ReadonlyArray<{ prefix: string; vendor: VendorId }
  * fall back to catalog lookup via `vendorForModel`.
  */
 export function parseVendorPrefix(modelId: string): { vendor: VendorId; modelId: string } | null {
-  for (const { prefix, vendor } of VENDOR_PREFIXES) {
-    if (modelId.startsWith(prefix)) {
-      return { vendor, modelId: modelId.slice(prefix.length) };
-    }
-  }
-  return null;
+  return parseVendorPrefixFrom(modelId, VENDOR_PREFIXES);
 }
 
 export function vendorForModel(modelId: string): VendorId {

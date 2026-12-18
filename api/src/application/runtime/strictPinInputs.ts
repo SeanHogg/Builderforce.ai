@@ -17,8 +17,8 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { byoVendorIdsFromCredentials } from '../llm/byoVendorDerivation';
-import type { StrictPinInputs, StrictPinTenantInputs } from '../llm/decideStrictPin';
-import { evermindCodingPinOf, resolveEvermindCodingPin } from '../llm/evermindCodingPin';
+import type { StrictPinTenantInputs } from '../llm/decideStrictPin';
+import { evermindCodingPinOf, resolveEvermindCodingPin, type EvermindCodingPin } from '../llm/evermindCodingPin';
 import { resolveTenantLlmCredentials } from '../llm/resolveTenantLlmCredentials';
 import type { ResolvedByoCredentials } from '../llm/tenantCredentialTypes';
 import { resolveTenantModel } from '../llm/tenantModelService';
@@ -60,8 +60,11 @@ export function strictPinTenantInputs(
   };
 }
 
-/** The tenant half for a dispatch, through the read-through cache (see the header for the TTL). */
-function cachedStrictPinTenantInputs(env: Env, tenantId: number): Promise<StrictPinTenantInputs> {
+/**
+ * The tenant half for a dispatch, through the read-through cache (see the header for the TTL). Read only when the Evermind gate
+ * did not pin the run model ({@link resolveDispatchEvermindPin}).
+ */
+export function resolveDispatchTenantInputs(env: Env, tenantId: number): Promise<StrictPinTenantInputs> {
   return getOrSetCached(
     env,
     `strict-pin-tenant-inputs:${tenantId}`,
@@ -73,31 +76,38 @@ function cachedStrictPinTenantInputs(env: Env, tenantId: number): Promise<Strict
   );
 }
 
-/** What a dispatch's decision reads: the operator's sampling, and — when the run has a model — that model and the decision's inputs. */
-export type DispatchDecisionInputs = { sampling?: ModelSampling } & (
-  | { model: string; inputs: StrictPinInputs }
-  | { model?: undefined; inputs?: undefined }
-);
+/**
+ * The run half of a dispatch's decision: the model it executes on (a `tenant_model:` ref expanded; absent ⇒ nothing to pin), the
+ * operator's sampling and the tenant model's directives — all from ONE {@link resolveRunModel} call, never the tenant-keyed cache.
+ */
+export interface DispatchRunModel {
+  model?: string;
+  sampling?: ModelSampling;
+  directives?: string;
+}
 
 /**
- * The decision's model, inputs and operator sampling for a dispatch, resolved as the cloud run resolves them. With no model once
- * a tenant-model ref is expanded there is nothing to pin, and no tenant lookup is made.
+ * The dispatch's run half, resolved as the cloud run resolves it. Its own step so a caller whose later lookup fails still knows
+ * the expanded base model (an unqualified Evermind base is dropped either way, DEFER-G033).
+ */
+export async function resolveDispatchRunModel(env: Env, db: Db, tenantId: number, model: string | undefined): Promise<DispatchRunModel> {
+  const run = await resolveRunModel(env, db, tenantId, model);
+  const directives = run.tenantModel?.directives;
+  return { ...(run.model ? { model: run.model } : {}), ...(run.sampling ? { sampling: run.sampling } : {}), ...(directives ? { directives } : {}) };
+}
+
+/**
+ * The Evermind coding gate's answer over a dispatch's (expanded) run model — the decision's first precedence, which reads no
+ * tenant fact. Asked first and on its own, so a head it pins is decided without the tenant lookup (whose failure then cannot drop
+ * it) and costs no tenant read. Only asked when the run has a model.
  *
  * `qualifiedEvermindHead` is a project Evermind head the caller already resolved through the coding gate
  * (`startDispatchedExecution`, `purpose: 'coding'`): when it is the run model, the gate's answer is taken as given rather than
  * asked again.
  */
-export async function resolveStrictPinInputs(
-  env: Env, db: Db, tenantId: number, model: string | undefined, opts: { qualifiedEvermindHead?: string } = {},
-): Promise<DispatchDecisionInputs> {
-  const run = await resolveRunModel(env, db, tenantId, model);
-  const sampling = run.sampling ? { sampling: run.sampling } : {};
-  const runModel = run.model;
-  if (!runModel) return sampling;
+export async function resolveDispatchEvermindPin(
+  env: Env, db: Db, tenantId: number, runModel: string, opts: { qualifiedEvermindHead?: string } = {},
+): Promise<EvermindCodingPin> {
   const known = opts.qualifiedEvermindHead !== undefined && opts.qualifiedEvermindHead === runModel;
-  const [tenant, evermind] = await Promise.all([
-    cachedStrictPinTenantInputs(env, tenantId),
-    known ? evermindCodingPinOf(runModel, { model: runModel, qualified: true }) : resolveEvermindCodingPin(env, db, tenantId, runModel),
-  ]);
-  return { ...sampling, model: runModel, inputs: { tenant, evermind } };
+  return known ? evermindCodingPinOf(runModel, { model: runModel, qualified: true }) : resolveEvermindCodingPin(env, db, tenantId, runModel);
 }

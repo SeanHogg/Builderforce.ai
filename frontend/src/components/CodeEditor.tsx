@@ -2,6 +2,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { getLanguage } from '@/lib/utils';
+import { recordedFailure } from '@/lib/reportError';
 import type { OnMount } from '@monaco-editor/react';
 import { MonacoEdit } from '@builderforce/code-editor';
 import { ChunkErrorBoundary } from '@/components/ChunkErrorBoundary';
@@ -78,7 +79,7 @@ export function CodeEditor({ filePath, content, onChange, ydoc, modelNamespace }
         const editors = editor.getModel() === model ? new Set([editor]) : new Set<MonacoEditorInstance>();
         binding = new MonacoBinding(yText, model, editors as Set<MonacoEditorInstance>);
       } catch (e) {
-        console.warn('Failed to init Yjs binding:', e);
+        recordedFailure('Binding the editor to the shared Yjs document', undefined)(e);
       }
     })();
     return () => {

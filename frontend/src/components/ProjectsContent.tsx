@@ -13,6 +13,7 @@ import { fetchProjects, createProject, deleteProject, updateProject } from '@/li
 import type { ReschedulePatch } from '@/lib/schedule';
 import { fetchProjectConnections, type ProjectConnection } from '@/lib/projectConnections';
 import { trackActivity } from '@/lib/activity/tracker';
+import { recordedFailure } from '@/lib/reportError';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { agentHosts } from '@/lib/builderforceApi';
 import { ProjectDetailsPanel } from '@/components/ProjectDetailsPanel';
@@ -246,7 +247,7 @@ export function ProjectsContent({ limit, viewAllHref, onCount }: ProjectsContent
       const updated = await updateProject(project.publicId ?? project.id, patch);
       applyProjectPatch(updated);
     } catch (err) {
-      console.error(err);
+      recordedFailure('Rescheduling a project', undefined)(err);
       setError(tSchedule('rescheduleFailed'));
     }
   }, [applyProjectPatch, tSchedule]);
@@ -274,7 +275,7 @@ export function ProjectsContent({ limit, viewAllHref, onCount }: ProjectsContent
       if (scope?.currentProjectId === p.id) scope.setProject(null);
       scope?.reload();
     } catch (err) {
-      console.error(err);
+      recordedFailure('Deleting a project', undefined)(err);
       toast.error(t('errDelete'));
     }
   }, [scope, t, toast]);

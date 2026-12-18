@@ -21,6 +21,7 @@ import { useCanvasRefusalBanner } from './useCanvasTurnGate';
 import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
 import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
 import type { CardActBoardBinding } from '../cardActRunner';
+import { brainChatShown } from './brainChatShown';
 import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasPresenceGroup, useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
 
 /**
@@ -141,12 +142,12 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   /**
    * A tool approval the run is WAITING on is answered on the Brain surface (its footer's
    * ToolConfirmBar) — reveal it, as a guest wall is revealed, or a board with Brain closed
-   * (or presenting) sits on a turn nobody can see is asking. Present mode yields to it.
+   * sits on a turn nobody can see is asking. Presenting never hides it (`brainChatShown`).
    */
   const runSnapshot = useRunSnapshot(canvasRunKey(sessionId));
   const awaitingApproval = runSnapshot.pendingConfirm != null;
   useEffect(() => { if (awaitingApproval) openBrainDock(); }, [awaitingApproval, openBrainDock]);
-  const brainSurfaceOpen = (!presentMode || awaitingApproval) && brainDock.open;
+  const brainSurfaceOpen = brainChatShown({ dockOpen: brainDock.open, presenting: presentMode });
   /**
    * Brain turns a COLLABORATOR started. Every Brain surface narrates one — the
    * thinking animation and its elapsed clock — so the whole board sees Brain
@@ -212,7 +213,8 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   const brainSurface = useMemo<BrainSurfaceContextValue>(() => ({
     open: brainSurfaceOpen,
     unreadReplies: brainUnreadReplies,
-    canOpen: !presentMode,
+    // Presenting no longer hides the Brain (`brainChatShown`), so it can always be revealed.
+    canOpen: true,
     mode: brainPlacement,
     showExecutionSteps,
     running: brainRunning,
@@ -244,6 +246,6 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
     onModeChange: (mode) => updateBrainDock({ mode }),
     onShowExecutionStepsChange: setShowExecutionSteps,
     onClose: () => updateBrainDock({ open: false }),
-  }), [brainCollaborators, composerCommands, showExecutionSteps, setShowExecutionSteps, brainMessages, brainPlacement, brainRatings, brainRunShownStartedAt, brainRunning, brainSurfaceOpen, brainTrace, brainUnreadReplies, edges, guestSignupPrompt, joinedCollaborator, nodes, openBrainDock, persistence, presentMode, rateBrainMessage, brainRefusal, refusalComposerId, replayBrainMessage, answerBrainQuestion, runSnapshot.pendingTurn, runSnapshot.servedBy, sessionId, setSelectedId, setSelectedIds, updateBrainDock]);
+  }), [brainCollaborators, composerCommands, showExecutionSteps, setShowExecutionSteps, brainMessages, brainPlacement, brainRatings, brainRunShownStartedAt, brainRunning, brainSurfaceOpen, brainTrace, brainUnreadReplies, edges, guestSignupPrompt, joinedCollaborator, nodes, openBrainDock, persistence, rateBrainMessage, brainRefusal, refusalComposerId, replayBrainMessage, answerBrainQuestion, runSnapshot.pendingTurn, runSnapshot.servedBy, sessionId, setSelectedId, setSelectedIds, updateBrainDock]);
   return { openWorldAgent, worldAgentsRequest, brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, agentNodes, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage };
 }

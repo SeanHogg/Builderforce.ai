@@ -38,13 +38,11 @@ vi.mock('./hostDelivery', () => ({
 vi.mock('../audit/toolAuditWrite', () => ({ insertToolAudit: async () => undefined }));
 // The decision's inputs: a tenant that may not choose a model, so only a model the Evermind precedence pins is strict.
 vi.mock('./strictPinInputs', () => ({
-  resolveStrictPinInputs: async (_env: unknown, _db: unknown, _tenantId: number, model: string | undefined) => model ? {
-    model,
-    inputs: {
-      tenant: { effectivePlan: 'free', premiumOverride: false, premiumEntitled: false, isSuperadmin: false, byoVendors: [], registeredModels: [] },
-      evermind: h.strict.has(model) ? { evermindCoding: { model, qualified: true }, pinned: model } : {},
-    },
-  } : {},
+  resolveDispatchRunModel: async (_env: unknown, _db: unknown, _tenantId: number, model: string | undefined) => (model ? { model } : {}),
+  resolveDispatchEvermindPin: async (_env: unknown, _db: unknown, _tenantId: number, model: string) =>
+    (h.strict.has(model) ? { evermindCoding: { model, qualified: true }, pinned: model } : {}),
+  resolveDispatchTenantInputs: async () =>
+    ({ effectivePlan: 'free', premiumOverride: false, premiumEntitled: false, isSuperadmin: false, byoVendors: [], registeredModels: [] }),
 }));
 
 import { redispatchHostRun } from './hostFailoverRedispatch';

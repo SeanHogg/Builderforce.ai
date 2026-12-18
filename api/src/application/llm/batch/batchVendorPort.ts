@@ -48,6 +48,13 @@ export function vendorParamsFor(apiKey: string, model: string, request: Deferred
   };
 }
 
+/** The response when it is ok; otherwise throw with the vendor, the step and the start of the body. */
+export async function requireBatchOk(resp: Response, vendor: string, what: string): Promise<Response> {
+  if (resp.ok) return resp;
+  const text = (await resp.text()).slice(0, 300);
+  throw new Error(`${vendor} batch ${what} HTTP ${resp.status}: ${text}`);
+}
+
 /** Split a JSONL body into parsed lines, logging (not throwing on) a malformed one. */
 export function parseJsonLines(body: string, onBadLine: (line: string) => void): unknown[] {
   const out: unknown[] = [];

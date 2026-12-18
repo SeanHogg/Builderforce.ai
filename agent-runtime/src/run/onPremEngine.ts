@@ -67,6 +67,7 @@ export class OnPremAgentEngine implements AgentEngine {
         model: input.model,
         ...(input.model && input.modelStrict ? { modelStrict: true } : {}),
         ...(input.sampling ? { sampling: input.sampling } : {}),
+        ...(input.directives ? { directives: input.directives } : {}),
         cwd: this.deps.cwd,
         anthropicBaseUrl: this.deps.anthropicBaseUrl,
         gatewayAuthKey: this.deps.gatewayAuthKey,

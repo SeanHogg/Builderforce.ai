@@ -38,6 +38,7 @@
  */
 
 import type { CanvasComposerIntentId } from './canvasComposerIntents';
+import { readLocal, writeLocalReported } from './storage';
 
 export type CanvasSurfaceId = 'chat' | 'graph' | 'ideas' | 'knowledge' | 'scene3d' | 'app' | 'operate' | 'insights' | 'sessions' | 'launch' | 'room' | 'calendar' | 'form' | 'page' | 'play' | 'site' | 'timeline' | 'world' | 'facilitate' | 'model3d';
 
@@ -100,6 +101,11 @@ export interface CanvasSurfaceDef {
    */
   phasePathInScene?: true;
   /**
+   * The World's own 3D reading this surface IS: opening it turns the World itself to that reading (interactive in 3D), never a
+   * panel over it. Absent ⇒ the surface opens in the World's ONE object panel. See `canvasWorldOpening`.
+   */
+  worldReading?: 'room' | 'knowledge';
+  /**
    * What a plain line typed into the ONE composer MEANS on this surface, in offer
    * order — the FIRST is this surface's default verb.
    *
@@ -157,7 +163,7 @@ export const CANVAS_SURFACES: readonly CanvasSurfaceDef[] = [
   // the contracts, the research folder) is where an idea starts — and kept in every later
   // phase, where the code pack's Structure, Partitions and Live judge what was built. It
   // persists: a reviewed folder is a place somebody chose to keep reading.
-  { id: 'knowledge', scope: 'board', order: 2.5, showsBoard: false, showsObjects: false, brainIsSurface: false, persist: true, composerIntents: ['ask'] },
+  { id: 'knowledge', scope: 'board', order: 2.5, showsBoard: false, showsObjects: false, brainIsSurface: false, persist: true, worldReading: 'knowledge', composerIntents: ['ask'] },
   // THE ROOM — the people AND the work, in one space.
   //
   // It took the slot "3D space" used to hold, because it absorbed it. The 3D space
@@ -181,11 +187,10 @@ export const CANVAS_SURFACES: readonly CanvasSurfaceDef[] = [
   // the selection toolbar rather than a second flag here that would be wrong half
   // the time.
   //
-  // It does NOT persist, and this is the one board surface where that needs saying.
-  // A reload should put you back on the board where the work is: landing tomorrow
-  // inside a room whose standup ended last night is the same wrong answer
-  // `facilitate` gives for a poll that closed.
-  { id: 'room', scope: 'board', order: 3, showsBoard: false, showsObjects: false, brainIsSurface: false, persist: false, phasePathInScene: true, composerIntents: ['ask'] },
+  // It does NOT persist as a remembered choice, and it does not need to: the room is
+  // where every fresh or reloaded canvas lands anyway (`CANVAS_LANDING_SURFACE` — the
+  // World with no object open), so there is nothing to restore.
+  { id: 'room', scope: 'board', order: 3, showsBoard: false, showsObjects: false, brainIsSurface: false, persist: false, phasePathInScene: true, worldReading: 'room', composerIntents: ['ask'] },
   // The first surface that reads MANY objects as ONE artifact.
   //
   // Everything below this line is `scope: 'object'` — a medium whose own axis will not
@@ -299,19 +304,31 @@ export const DEFAULT_CANVAS_SURFACE: CanvasSurfaceId = 'graph';
 const BY_ID = new Map<CanvasSurfaceId, CanvasSurfaceDef>(CANVAS_SURFACES.map((def) => [def.id, def]));
 
 /**
- * Which World reading a surface is drawn in, or null when it is drawn on its own (the flat board).
+ * Which World reading a surface is drawn in, or null when it is drawn on its own.
  *
- * THERE IS ONLY THE WORLD. Every board surface (Chat, Ideas, App, Operate, Insights, Visitors, Launch) is an object in it: it
- * opens in the World's ONE object panel over the still-visible world, never as a page that replaces it. `knowledge` is the
- * World's own knowledge reading, and a surface opened from it stays in that reading. The flat board (`graph`) is the React Flow
- * tree itself, entered from the World's Board pad, so it has no World reading; an object opened from it (its origin) returns
- * to it, so it is drawn over the board as before. An object-scoped surface reads in the World when the World opened it.
+ * THERE IS ONLY THE WORLD. Every board surface (Board, Chat, Ideas, App, Operate, Insights, Visitors, Launch) is an object in it:
+ * it opens in the World's ONE object panel over the still-visible world, never as a page that replaces it — the Board too, its
+ * kept-mounted React Flow tree laid over the panel's page frame. `knowledge` is the World's own knowledge reading, and a surface
+ * opened from it stays in that reading. An object-scoped surface reads in the World its origin reads in (opened from the World,
+ * or from a board surface in its panel); with no origin (a lens's entry object) it is drawn on its own.
  */
 export function canvasWorldReading(surface: CanvasSurfaceId, origin?: CanvasSurfaceId | null): 'room' | 'knowledge' | null {
-  if (surface === 'knowledge') return 'knowledge';
-  if (surface === DEFAULT_CANVAS_SURFACE) return null;
-  if (canvasSurfaceDefinition(surface).scope === 'object') return origin === 'room' || origin === 'knowledge' ? origin : null;
+  const def = canvasSurfaceDefinition(surface);
+  if (def.worldReading) return def.worldReading;
+  if (def.scope === 'object') return origin && canvasSurfaceDefinition(origin).scope === 'board' ? canvasWorldReading(origin) : null;
   return origin === 'knowledge' ? 'knowledge' : 'room';
+}
+
+/**
+ * How a surface opens from its object in the World — ONE answer per registry entry, read by the stage and pinned table-driven:
+ * `reading` turns the World itself to that 3D reading (interactive in 3D: the Room, Knowledge); `panel` draws the surface in the
+ * World's ONE object panel over the still-visible world (every other surface: the Board's and the App's kept-alive trees laid
+ * over its page frame, the rest as its body).
+ */
+export type CanvasWorldOpening = 'reading' | 'panel';
+
+export function canvasWorldOpening(surface: CanvasSurfaceId): CanvasWorldOpening {
+  return canvasSurfaceDefinition(surface).worldReading ? 'reading' : 'panel';
 }
 
 /** The surface's rules. Falls back to the default rather than throwing, so a stale
@@ -331,26 +348,36 @@ export function sanitizeCanvasSurface(value: unknown): CanvasSurfaceId {
 export const CANVAS_SURFACE_STORAGE_KEY = 'builderforce:create:surface';
 
 /**
- * The surface a returning visitor lands on. A non-persisting surface was a reading of
- * the board rather than a place, so it resolves back to the board — the rule lives in
- * the registry, not in a `=== 'scene3d'` check at the call site.
+ * WHERE A FRESH OR RELOADED CANVAS LANDS: THE WORLD, in its room reading, with NO object open.
+ *
+ * The Canvas IS the World, and an object's panel opens only when the person clicks that object (or a command / deep link names
+ * it). The Board is an object like any other (`canvasWorldOpening('graph') === 'panel'`), so landing on `DEFAULT_CANVAS_SURFACE`
+ * would open the Board's panel unasked. `DEFAULT_CANVAS_SURFACE` stays the board: it is the stage's kept-mounted React Flow tree
+ * and the fallback for an unknown id, not where a canvas opens.
  */
+export const CANVAS_LANDING_SURFACE: CanvasSurfaceId = 'room';
+
+/**
+ * Whether a surface is remembered across a reload: a PLACE the person chose (`persist`) that is drawn as the World itself (a
+ * World reading, `canvasWorldOpening` 'reading'). A surface that opens in the object panel is never restored — a reload must not
+ * open a panel nobody clicked — and a projection is never remembered. ONE rule, read by both the write and the read.
+ */
+function restoredOnReload(id: CanvasSurfaceId): boolean {
+  return canvasSurfaceDefinition(id).persist && canvasWorldOpening(id) === 'reading';
+}
+
+/** The surface a returning visitor lands on: the remembered World reading, else the World (`CANVAS_LANDING_SURFACE`). */
+// Storage goes through THE localStorage door (`./storage`): an unavailable store reads as `null` (⇒ the World) and a failed
+// write is `false`, and the door reports the failure durably once — no local catch here to swallow or console-log it.
 export function readCanvasSurface(): CanvasSurfaceId {
-  if (typeof window === 'undefined') return DEFAULT_CANVAS_SURFACE;
-  try {
-    const stored = sanitizeCanvasSurface(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY));
-    return canvasSurfaceDefinition(stored).persist ? stored : DEFAULT_CANVAS_SURFACE;
-  } catch {
-    return DEFAULT_CANVAS_SURFACE;
-  }
+  const stored = sanitizeCanvasSurface(readLocal(CANVAS_SURFACE_STORAGE_KEY));
+  return restoredOnReload(stored) ? stored : CANVAS_LANDING_SURFACE;
 }
 
 export function writeCanvasSurface(id: CanvasSurfaceId): void {
-  if (typeof window === 'undefined') return;
-  try {
-    // A projection is never written, so leaving 3D cannot resurrect a surface the user
-    // has since moved on from — the last PLACE they chose is what is remembered.
-    if (!canvasSurfaceDefinition(id).persist) return;
-    window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, id);
-  } catch { /* storage can be unavailable in hardened contexts */ }
+  // Only what a reload restores is written, so leaving a panel or a projection cannot resurrect it — the last World reading
+  // the person chose is what is remembered.
+  if (!restoredOnReload(id)) return;
+  // Nothing here can act on a refused write, so the door reports it (once per key).
+  writeLocalReported(CANVAS_SURFACE_STORAGE_KEY, id);
 }
