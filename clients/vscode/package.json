@@ -1676,7 +1676,7 @@
     "@react-three/fiber": "^9.7.0",
     "@seanhogg/builderforce-brain-embedded": "workspace:*",
     "@seanhogg/builderforce-brain-ui": "workspace:*",
-    "@seanhogg/builderforce-memory": "^2026.10.110",
+    "@seanhogg/builderforce-memory": "^2026.10.111",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@seanhogg/builderforce-memory-mcp": "^2026.10.107",
     "@seanhogg/builderforce-studio": "workspace:*",

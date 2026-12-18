@@ -695,6 +695,27 @@ export const APPROVED_PERMANENT = [
     reason: "MEM-G001: semanticEval now tokenizes through the memory package's shared contentTokens, so the local set helper was renamed to avoid shadowing it",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/agent-tools/src/knowledge/index/hostIndex.refreshIsolation.test.ts',
+    blob: '02ed4a64552f2fcc19bc6d161abcf7f1c4e145aa',
+    changed: "Two assertions about the renamed export now check the exact tier: the 'old name is gone' check filters hits to tier 'exact' before expecting none, and the 'new name resolves' check expects the top hit to be the file with tier 'exact'.",
+    reason: "MEM-09: the index returns lexical-tier hits for the renamed export's tokens (alpha/fn) from every file in the area; the isolation claim is about exact keys, so the unfiltered empty-result assertion was testing the wrong tier",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/index/hostIndex.commit.test.ts',
+    blob: '7af11eb90427c65f7e8bdf728acaaf7c8032f83a',
+    changed: "The post-load test no longer expects a serialize snapshot on a real change (the commit path journals only the touched ids instead); a new churn test pins that unchanged cards add no churn and one changed card adds one.",
+    reason: "MEM-09 round 5: the all-or-nothing commit now uses KnowledgeIndex.journal/restore (memory 2026.10.111) rather than serializing the whole index per commit, so 'serialize called once' no longer describes the rollback mechanism",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/index/hostIndexCommit.test.ts',
+    blob: 'dcf634c3c4b08d53f03a9a45fa66d0d4fbed5dc1',
+    changed: "Rewritten around journal/restore: a failed upsert or remove restores the journaled ids, a rollback failure rethrows the original error with cause, and an engine without journal commits forward.",
+    reason: "MEM-09 round 5: the unit under test replaced its serialize/load snapshot with the memory package's journal/restore undo log",
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

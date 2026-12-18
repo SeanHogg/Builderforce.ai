@@ -61,7 +61,8 @@ async function revisionOf(index: HostKnowledgeIndexCore): Promise<Revision> {
 /** Nothing of the failed refresh is visible: not even the first chunk's (alpha's) rows, which were staged before the failure. */
 async function expectNoRowOfTheRefresh(index: HostKnowledgeIndexCore): Promise<void> {
     for (const zone of ZONES) {
-        expect(await index.search(`${symbolOf(zone, 0)}V2`)).toEqual([]);
+        // The renamed export is no exact key of any card (lexical hits on its tokens, `alpha` / `fn`, match every file of the area).
+        expect((await index.search(`${symbolOf(zone, 0)}V2`)).filter((h) => h.tier === 'exact')).toEqual([]);
         expect((await index.search(`${zone}_moved_${num(1)}.ts`)).map((h) => h.id)).not.toContain(srcRef(ROOT, pathOf(zone, 1, true)));
         expect((await index.search(symbolOf(zone, 2)))[0]?.id).toBe(srcRef(ROOT, pathOf(zone, 2)));
         expect((await index.search(symbolOf(zone, 0)))[0]?.id).toBe(srcRef(ROOT, pathOf(zone, 0)));
@@ -76,7 +77,7 @@ async function expectCleanBuild(index: HostKnowledgeIndexCore, checkpoint: Set<s
     expect(await index.size()).toBe(await clean.size());
     for (const q of QUERIES) expect(await index.search(q)).toEqual(await clean.search(q));
     for (const zone of ZONES) {
-        expect((await index.search(`${symbolOf(zone, 0)}V2`))[0]?.id).toBe(srcRef(ROOT, pathOf(zone, 0)));
+        expect((await index.search(`${symbolOf(zone, 0)}V2`))[0]).toMatchObject({ id: srcRef(ROOT, pathOf(zone, 0)), tier: 'exact' });
         expect((await index.search(symbolOf(zone, 2))).map((h) => h.id)).not.toContain(srcRef(ROOT, pathOf(zone, 2)));
     }
 }

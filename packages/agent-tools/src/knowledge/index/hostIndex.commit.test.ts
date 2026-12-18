@@ -65,7 +65,7 @@ describe('host knowledge index — one write path (MEM-09)', () => {
         expect(await index.size()).toBe(clean.size());
     });
 
-    it('regression: after a load from disk, re-seeding the unchanged tree keeps no engine state (no serialize) and leaves the digest as it was', async () => {
+    it('regression: after a load from disk, re-seeding the unchanged tree copies no index (no serialize) and leaves the digest as it was', async () => {
         const files = memoryFiles();
         const first = createHostKnowledgeIndex({ rootId: ROOT, path: PATH, files, idle: manualIdle() });
         await seedCodeCards(first, WORKSPACE_FILES);
@@ -79,10 +79,24 @@ describe('host knowledge index — one write path (MEM-09)', () => {
         await seedCodeCards(second, WORKSPACE_FILES);
         expect(serialize).not.toHaveBeenCalled();
         expect(await second.digest()).toBe(digest);
+    });
 
-        // A real change after the load still takes the snapshot: the records are what the engine holds, not empty.
-        await seedCodeCards(second, WORKSPACE_FILES.map((f) => (f.path.endsWith('retryPolicy.ts') ? { ...f, symbols: [...f.symbols, { ...f.symbols[0]!, name: 'jitter' }] } : f)));
-        expect(serialize).toHaveBeenCalledTimes(1);
+    it('regression: after a load from disk, re-upserting unchanged cards adds no churn, and one changed card adds one', async () => {
+        const files = memoryFiles();
+        const first = createHostKnowledgeIndex({ rootId: ROOT, path: PATH, files, idle: manualIdle() });
+        await first.upsertGraph(graphOf(20));
+        await first.flush();
+
+        const second = createHostKnowledgeIndex({ rootId: ROOT, path: PATH, files, idle: manualIdle() });
+        const churn = () => (second as unknown as { churn: number }).churn;
+        expect(await second.size()).toBe(20);
+        await second.upsertGraph(graphOf(20));
+        expect(churn()).toBe(0);
+
+        const base = graphOf(20);
+        const changed: KnowledgeGraph = { ...base, nodes: base.nodes.map((n, i) => (i === 4 ? { ...n, partition: 'moved' } : n)) };
+        await second.upsertGraph(changed);
+        expect(churn()).toBe(1);
     });
 
     it('regression: a recall issued while a graph upsert is still staging its cards resolves before the commit, on the revision before it', async () => {

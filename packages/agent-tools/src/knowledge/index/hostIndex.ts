@@ -20,6 +20,7 @@ import {
     type EmbedderPort, type GraphNeighbours, type IndexDoc, type IndexHit, type IndexParams, type KnowledgeGraph, type NodeRef, type SimilarPair,
 } from '@seanhogg/builderforce-memory/knowledge';
 import type { HitMeta, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit, StagedGraph } from './contract.js';
+import { upsertBudget } from './cooperativeUpsert.js';
 import { commitCards, stageCards, type CommitTarget } from './hostIndexCommit.js';
 import { forgetRecords, graphNeighbours, recordStoredSignatures, type Edge, type GraphRecords } from './hostIndexGraph.js';
 import { readStoredIndex, writeIndexAtomic, type LoadedIndex } from './persistence.js';
@@ -62,9 +63,8 @@ const fileOfCardId = (id: string): string => fileRefOf(id as NodeRef);
 
 class HostIndex implements HostKnowledgeIndexCore {
     private index: LoadedIndex | undefined;
+    /** The fingerprint of the embedder the live index is bound to (undefined: none). */
     private bound: string | undefined;
-    /** The embedder port `bound` is the fingerprint of: a commit that fails reloads its kept state under it. */
-    private boundPort: EmbedderPort | undefined;
     private loading: Promise<void> | undefined;
     private persisted: string | undefined;
     private churn = 0;
@@ -106,11 +106,10 @@ class HostIndex implements HostKnowledgeIndexCore {
         const index = stored ?? createKnowledgeIndex({ ...(embedder ? { embedder } : {}), ...(this.o.params ? { params: this.o.params } : {}) });
         this.index = index;
         this.bound = embedder?.fingerprint;
-        this.boundPort = embedder;
         if (stored) {
             this.persisted = index.digest();
-            // What the stored index holds, so the first commit after the load compares against it (`hostIndexCommit.ts`).
-            recordStoredSignatures(this.records, index);
+            // What the stored index holds, so churn after the load counts only real changes (`hostIndexCommit.ts`). Cooperatively.
+            await recordStoredSignatures(this.records, index, upsertBudget(this.o.pause));
         }
         if (embedder && index.size() > 0 && !index.tiers().includes('dense')) this.scheduleIdle();
         if (this.o.seed) void this.o.seed(this).catch((e: unknown) => this.o.onError?.(e));
@@ -257,51 +256,36 @@ class HostIndex implements HostKnowledgeIndexCore {
         await this.commit(batch, removeIds, undefined);
     }
 
-    private readonly commitTarget: CommitTarget = {
-        engine: () => this.index!,
-        records: this.records,
-        reload: (bytes) => { this.index = loadKnowledgeIndex(bytes, this.boundPort); },
-    };
+    private readonly commitTarget: CommitTarget = { engine: () => this.index!, records: this.records };
 
     private async upsert(g: KnowledgeGraph, extraKeys: ReadonlyMap<string, readonly string[]> | undefined, settleProvisional: boolean): Promise<void> {
         await this.ready();
         if (settleProvisional) await this.o.waitForSeed?.()?.catch(() => undefined);
-        await this.commit([{ graph: g, ...(extraKeys ? { extraKeys } : {}) }], [], settleProvisional ? g : undefined);
+        await this.commit([{ graph: g, ...(extraKeys ? { extraKeys } : {}) }], [], settleProvisional ? new Set(g.nodes.map((n) => n.ref)) : undefined);
     }
 
     /**
      * The ONE write path (`hostIndexCommit.ts`): the cards are staged in the exclusive section but outside the read gate (reads
-     * go on), then committed behind it, all or nothing. `settle` is a review's graph: the provisional claim cards it does not
-     * hold were never written, so they are removed in the same commit, and the provisional set is cleared only once it lands.
+     * go on), then committed behind it, all or nothing. `settle` keeps these provisional claim cards and settles the rest
+     * (a review's graph: the claims it does not hold were never written; a discarded review: none kept): they are removed in
+     * the same commit, and the provisional set is cleared only once it lands.
      */
-    private async commit(batch: readonly StagedGraph[], removeIds: readonly string[], settle: KnowledgeGraph | undefined): Promise<void> {
+    private async commit(batch: readonly StagedGraph[], removeIds: readonly string[], settle: ReadonlySet<string> | undefined): Promise<void> {
         await this.exclusive(async () => {
             const staged = await stageCards(batch, this.o.pause);
             await this.gate.write(async () => {
-                const keep = settle ? new Set<string>(settle.nodes.map((n) => n.ref)) : undefined;
-                const phantoms = keep ? [...this.provisional].filter((id) => !keep.has(id)) : [];
+                const phantoms = settle ? [...this.provisional].filter((id) => !settle.has(id)) : [];
                 this.churn += await commitCards(this.commitTarget, staged, [...removeIds, ...phantoms], this.o.pause);
-                if (keep) this.provisional.clear();
+                if (settle) this.provisional.clear();
             });
         });
         this.scheduleIdle();
     }
 
-    /** Forget every provisional card, and clear the set. Call inside `exclusive`, behind the gate. (A review's graph settles them in its commit.) */
-    private dropProvisional(): void {
-        const phantoms = [...this.provisional];
-        this.provisional.clear();
-        if (phantoms.length > 0) {
-            this.index!.remove(phantoms);
-            this.churn += phantoms.length;
-        }
-    }
-
     async discardProvisional(): Promise<void> {
         if (this.provisional.size === 0) return;
         await this.ready();
-        await this.exclusive(() => this.gate.write(async () => this.dropProvisional()));
-        this.scheduleIdle();
+        await this.commit([], [], new Set());
     }
 
     remove(ids: string[]): void {
@@ -361,7 +345,6 @@ class HostIndex implements HostKnowledgeIndexCore {
                 // fingerprint leaves the dense tier absent until the compaction below.
                 index = this.index = loadKnowledgeIndex(index.serialize(), embedder);
                 this.bound = embedder?.fingerprint;
-                this.boundPort = embedder;
             }
             const size = index.size();
             const mismatch = !!embedder && size > 0 && !index.tiers().includes('dense');

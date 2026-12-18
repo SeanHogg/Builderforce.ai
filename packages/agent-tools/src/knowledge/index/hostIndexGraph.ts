@@ -1,11 +1,11 @@
 /**
- * What the host index records of a graph beside the engine (`hostIndex.ts`): each card's signature (its text hash and keys:
- * to count churn and to tell whether a commit changes the engine), each node's hit meta (kind, label, a short text excerpt)
+ * What the host index records of a graph beside the engine (`hostIndex.ts`): each card's signature (its text hash and keys,
+ * to count churn: only a card that really changed counts), each node's hit meta (kind, label, a short text excerpt)
  * and the graph's edges (for one-hop recall expansion). The maps are the host index's own fields; these functions are its
  * graph write and the bookkeeping around it, run inside its exclusive section behind the read gate.
  */
 
-import { canonicalIndexKeys, sha256Hex, type GraphNeighbours, type IndexDoc, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { canonicalIndexKeys, sha256Hex, type CooperativeBudget, type GraphNeighbours, type IndexDoc, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { HitMeta } from './contract.js';
 import type { LoadedIndex } from './persistence.js';
 
@@ -63,10 +63,12 @@ export function cardSignature(c: IndexDoc): string {
  * Records the signature of every card `engine` holds (`entry`: its stored hash and canonical keys) — a stored index just
  * loaded from disk, which this session never wrote — so the first commit after a load compares against what is there.
  */
-export function recordStoredSignatures(records: GraphRecords, engine: Pick<LoadedIndex, 'ids' | 'entry'>): void {
+export async function recordStoredSignatures(records: GraphRecords, engine: Pick<LoadedIndex, 'ids' | 'entry'>, budget: CooperativeBudget): Promise<void> {
+    // Cooperatively, through the same budget the upserts yield by: a large stored index must not hold the host's thread.
     for (const id of engine.ids()) {
         const stored = engine.entry(id);
         if (stored) records.hashes.set(id, signatureOf(stored.hash, stored.keys));
+        if (budget.due()) await budget.pause();
     }
 }
 
