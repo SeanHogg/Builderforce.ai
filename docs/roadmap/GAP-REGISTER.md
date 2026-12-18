@@ -677,7 +677,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `MEM-G119` **The recall vector floor (0.3) is unmeasured on the production embedder.** `api/src/application/memory/recallRelevance.ts` `RECALL_RELEVANCE_FLOORS.vector` was set conservatively on the bag-of-words fixture embedder, where it lets unrelated facts through (combined no-answer 0.375 vs lexical 0.75). Fixing it unblocks a tuned combined recall. *Blocker: Bonsai 4B scores for the recallEval fixture — a CI capture job that embeds the fixture with the production embedder.*
 - `MEM-G120` **The L3 worker runs one job per thread, so the held RepoMap is reused across jobs only on the main thread.** `clients/vscode/src/knowledge/l3WorkerJob.ts`. Needs a long-lived per-folder worker or a persisted repo-map index; unblocks incremental RepoMap in production.
 - `MEM-G121` **Web search keeps a second BM25 tokenizer** (`textIndex.ts`) beside the shared `contentTokens`.
-- `MEM-G122` **`RECALL_STOPWORDS` is English-only;** non-English queries keep their function words as required terms, which lowers recall under the coverage floor.
 - `MEM-G123` **The browser has no offline memory write path;** only the IDE journals offline writes (MEM-03 covers browser restart + recall).
 - `MEM-G124` **The IDE `rememberProjectFact` POST carries no idempotency key;** a retried write relies on server-side key dedup.
 - `MEM-G125` **Offline VS Code recall has no relevance floor;** the floor lives in the API (`recallRelevance.ts`), so offline recall still returns irrelevant facts.
