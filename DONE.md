@@ -42,7 +42,7 @@ Pipeline-bench step 1 (`docs/specs/pipeline-bench.md` §6.1, divergence D4).
   - `check-tests-unchanged`: PASS. The committed-test edits are bound in `tests-unchanged.approved.mjs`.
   - Silent-catch baseline: every count went down.
   - Duplicate check (`--base origin/main`): 393 → 384, touched files 9 → 0.
-- **Still to do for D4:** re-record the bench cassettes (D4 changes the request hash), then fill in the after-metrics in §6.1.
+- **Measured (replay run 50291313022, green, inside budget, 0 new findings):** sampling findings 0 on all 7 surfaces. The bench compares `helpers.samplingByRole` role by role over shared roles (`06df9de8e`). Four turns-by-role findings closed. Model turns per prompt unchanged. Cassette request hashes drift ("changed" in the report), which does not fail the gate; they refresh on the next record run.
 
 ## ✅ RESOLVED 2026-12-18 — Canvas: every World object opens directly, the Board opens in the panel, presenting keeps the Brain, legible header, Dependabot alerts closed
 

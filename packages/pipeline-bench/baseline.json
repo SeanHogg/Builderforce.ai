@@ -973,11 +973,6 @@
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
     },
     {
-      "id": "plan-only | canvas | modelTurns | {\"plan\":4} | {\"chat\":1,\"plan\":3}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
       "id": "plan-only | cloud | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
@@ -1001,11 +996,6 @@
       "id": "plan-only | rovr | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "plan-only | rovr | modelTurns | {\"plan\":4} | {\"chat\":1,\"plan\":3}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
     },
     {
       "id": "plan-only | vscode | accepted | true | false",
