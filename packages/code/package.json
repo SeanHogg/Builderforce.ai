@@ -24,7 +24,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.107",
+    "@seanhogg/builderforce-memory": "^2026.10.108",
     "oxc-parser": "0.161.0",
     "oxc-resolver": "11.24.2",
     "tree-sitter-wasms": "^0.1.11",

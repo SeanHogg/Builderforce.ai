@@ -52,7 +52,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.107",
+    "@seanhogg/builderforce-memory": "^2026.10.108",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "fflate": "^0.8.2",
     "tree-sitter-wasms": "^0.1.11",

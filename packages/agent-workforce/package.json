@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.107",
+    "@seanhogg/builderforce-memory": "^2026.10.108",
     "@seanhogg/builderforce-webcontainers": "2026.11.71"
   },
   "devDependencies": {

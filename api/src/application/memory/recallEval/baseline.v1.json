@@ -1,0 +1,36 @@
+{
+  "fixture": {
+    "name": "cloud-memory-recall",
+    "version": "1",
+    "digest": "cc9cca845a30458074d9a09feb0b21175cf72cd1d2c543691ada024c6354db1c"
+  },
+  "k": 5,
+  "systems": {
+    "combined": {
+      "versions": {
+        "ranker": "rankMemoryArms+dedupe+cutRecall",
+        "embedder": "fixture-bow-v1",
+        "fixture": "v1"
+      },
+      "recallAtK": 0.5833,
+      "precisionAtK": 0.1769,
+      "mrr": 0.4295,
+      "ndcgAtK": 0.4593,
+      "noAnswerAccuracy": 0,
+      "meanContextTokens": 137.5588
+    },
+    "lexical": {
+      "versions": {
+        "ranker": "rankMemoryArms+dedupe+cutRecall",
+        "embedder": "none",
+        "fixture": "v1"
+      },
+      "recallAtK": 0.1154,
+      "precisionAtK": 0.0462,
+      "mrr": 0.059,
+      "ndcgAtK": 0.0459,
+      "noAnswerAccuracy": 0,
+      "meanContextTokens": 134.1471
+    }
+  }
+}
