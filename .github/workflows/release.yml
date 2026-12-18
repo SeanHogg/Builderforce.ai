@@ -1554,6 +1554,10 @@ jobs:
               bash "$GITHUB_WORKSPACE/.github/scripts/run-parallel.sh"
               "node ../packages/brain-embedded/src/run/parity/runOracle.mjs packages/brain-embedded"
               "pnpm --dir ../packages/brain-embedded exec vitest run src/run/parity --reporter=default --reporter=hanging-process"
+              "pnpm --dir ../packages/brain-embedded exec vitest run src/runStore/runCells.partialCell.test.ts src/runStore/chatTickets.listing.test.ts src/runStore/openLinkedWorkHold.test.ts src/runStore/shipGates.preflight.test.ts src/runStore/specTicketCoverageGate.test.ts src/runStore/configLog.test.ts --reporter=default"
+          # The third command above: the run-store GATE suites. They trace onto a partial cell fake rather than
+          # drive startRun, so the oracle list (which names only startRun drivers) never picked them up, and an
+          # unguarded read in `emit` (runCells.ts) broke all of them on main with no CI step to notice.
           - name: oracle (clients/chrome)
             also-install: clients/chrome
             run: node ../packages/brain-embedded/src/run/parity/runOracle.mjs clients/chrome
