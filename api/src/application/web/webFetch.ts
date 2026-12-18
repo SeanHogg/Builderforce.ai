@@ -289,7 +289,7 @@ export async function fetchWebDocumentCached(env: Env | undefined, rawUrl: strin
  * Read a response body as UTF-8 text but stop after `maxBytes`, so a huge/streamed body
  * can neither exhaust memory nor blow the model's context. THE capped body reader for every
  * server-side fetch (Brain tool, cloud agent tool, search vendors via `runtime/cloudWeb`).
- * A body cut mid-multibyte-sequence decodes to a replacement char instead of throwing.
+ * A cut that lands mid-multibyte-sequence drops the partial character, so the text stays within `maxBytes`.
  */
 export async function readCapped(res: Response, maxBytes: number): Promise<{ text: string; truncated: boolean }> {
   const body = res.body;
@@ -297,7 +297,7 @@ export async function readCapped(res: Response, maxBytes: number): Promise<{ tex
     // The cap is in BYTES, as on the streamed path: compare the UTF-8 length, not the UTF-16 `.length`.
     const bytes = new TextEncoder().encode(await res.text());
     if (bytes.byteLength <= maxBytes) return { text: new TextDecoder().decode(bytes), truncated: false };
-    return { text: new TextDecoder().decode(bytes.subarray(0, maxBytes)), truncated: true };
+    return { text: new TextDecoder().decode(utf8Boundary(bytes.subarray(0, maxBytes))), truncated: true };
   }
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
@@ -332,5 +332,15 @@ export async function readCapped(res: Response, maxBytes: number): Promise<{ tex
   const joined = new Uint8Array(total);
   let offset = 0;
   for (const c of chunks) { joined.set(c, offset); offset += c.byteLength; }
-  return { text: new TextDecoder().decode(joined), truncated };
+  return { text: new TextDecoder().decode(truncated ? utf8Boundary(joined) : joined), truncated };
+}
+
+/** `bytes` without a trailing incomplete UTF-8 sequence (a cut mid-character would decode to a 3-byte U+FFFD). */
+function utf8Boundary(bytes: Uint8Array): Uint8Array {
+  let lead = bytes.byteLength - 1;
+  while (lead >= 0 && lead > bytes.byteLength - 4 && (bytes[lead]! & 0xc0) === 0x80) lead--;
+  if (lead < 0) return bytes;
+  const b = bytes[lead]!;
+  const need = b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : b >= 0xc0 ? 2 : 1;
+  return bytes.byteLength - lead < need ? bytes.subarray(0, lead) : bytes;
 }

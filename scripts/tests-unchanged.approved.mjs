@@ -653,6 +653,13 @@ export const APPROVED_PERMANENT = [
     reason: "Security review LOW-3 + SEC-G022 (2026-12-18): the cascade is the one place a deleted project's published verdict and its site's host caches are dropped; that needs the project's tenant, the Worker env passed explicitly, and the hosts read before the core delete (on an unsplit database the FK takes the site rows first).",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'api/src/presentation/routes/previewResourceRoutes.test.ts',
+    blob: 'b51aa32f957c51019400518e7bcf308e007ab76b',
+    changed: 'The PGlite `users` fixture table gains the `is_suspended boolean` column; every request and assertion is unchanged.',
+    reason: 'SEC-G022 (2026-12-18): the live membership read (`resolveTenantMembership`) now selects `users.is_suspended` so a suspended user has no membership; the fixture table must carry the real column the read touches.',
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

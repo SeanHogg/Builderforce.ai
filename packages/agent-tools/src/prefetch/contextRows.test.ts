@@ -72,9 +72,14 @@ describe('contextExecutors', () => {
 
     it('pre-search carries the definitions the index finds', async () => {
         const ex = contextExecutors(caps({ symbols: { find: async () => found } }));
-        const r = await ex[CONTEXT_PRE_SEARCH]!.run('how does Widget work', signal);
+        const r = await ex[CONTEXT_PRE_SEARCH]!.run('how does `Widget` work', signal);
         expect(r?.actionId).toBe(CONTEXT_PRE_SEARCH);
         expect(r?.text).toContain('src/widget.ts');
+    });
+
+    it('regression: pre-search does not treat a lone capitalised English word as an identifier', async () => {
+        const ex = contextExecutors(caps({ symbols: { find: async () => found } }));
+        expect(await ex[CONTEXT_PRE_SEARCH]!.run('how does Widget work', signal)).toBeUndefined();
     });
 
     it('supplies pre-search but not where-defined when only tree search exists', () => {

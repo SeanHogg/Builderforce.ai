@@ -30,6 +30,7 @@ vi.mock('../database/connection', () => ({
 import {
   adminIssuerCacheKey,
   invalidateSuperadminFlag,
+  resolveAdminIssuerStanding,
   resolveIsSuperadmin,
   revokeSuperadminStanding,
   superadminFlagCacheKey,
@@ -65,6 +66,24 @@ describe('resolveIsSuperadmin', () => {
   it('an unsuspended superadmin is', async () => {
     h.rows = [{ isSuperadmin: true, isSuspended: false }];
     expect(await resolveIsSuperadmin(env, 'sa-live')).toBe(true);
+  });
+});
+
+describe('resolveAdminIssuerStanding', () => {
+  const dbWith = (rows: unknown[]) => {
+    const chain = { from: () => chain, where: () => chain, limit: async () => rows };
+    return { select: () => chain } as never;
+  };
+
+  it('a live, unsuspended superadmin stands, carrying only their usage-limit verdict', async () => {
+    expect(await resolveAdminIssuerStanding(env, dbWith([{ isSuperadmin: true, isSuspended: false, limitsExempt: true }]), 'a1'))
+      .toEqual({ limitsExempt: true });
+  });
+
+  it('a demoted, suspended or missing user does not stand', async () => {
+    expect(await resolveAdminIssuerStanding(env, dbWith([{ isSuperadmin: false, isSuspended: false, limitsExempt: true }]), 'a2')).toBeNull();
+    expect(await resolveAdminIssuerStanding(env, dbWith([{ isSuperadmin: true, isSuspended: true, limitsExempt: true }]), 'a3')).toBeNull();
+    expect(await resolveAdminIssuerStanding(env, dbWith([]), 'a4')).toBeNull();
   });
 });
 

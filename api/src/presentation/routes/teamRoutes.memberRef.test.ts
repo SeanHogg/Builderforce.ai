@@ -24,12 +24,12 @@ import { createTeamRoutes } from './teamRoutes';
 
 function fakeDb() {
   const insert = vi.fn();
-  // ownsTeam: select().from().where() resolves to the team row.
-  const select = vi.fn(() => ({ from: () => ({ where: () => Promise.resolve([{ id: 1 }]) }) }));
+  // ownsTeam (existsInTenant): select().from().where().limit() resolves to the team row.
+  const select = vi.fn(() => ({ from: () => ({ where: () => ({ limit: () => Promise.resolve([{ one: 1 }]) }) }) }));
   return { db: { select, insert } as unknown as Db, insert };
 }
 
-function post(db: Db, body: unknown) {
+async function post(db: Db, body: unknown): Promise<Response> {
   const root = new Hono<HonoEnv>();
   root.route('/api/teams', createTeamRoutes(db));
   return root.request('/api/teams/1/members', {

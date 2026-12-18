@@ -117,19 +117,21 @@ export interface ContextCapabilities {
 }
 
 /** {@link ContextCapabilities} with every key present (each may still be `undefined` = "this host cannot"). */
-export type TotalContextCapabilities = { [K in keyof ContextCapabilities]-?: ContextCapabilities[K] | undefined };
+// `Record` (not a homomorphic `-?` mapped type, which strips the explicit `| undefined` again) keeps every key required
+// while letting each value be `undefined`.
+export type TotalContextCapabilities = Record<keyof ContextCapabilities, ContextCapability | undefined>;
 
 /** `symbols.where-defined` over a provider's definition index (and its tree search as the cold-index fallback). */
 function capsWhereDefined(caps: CapabilityProvider): ContextCapability | undefined {
     const { symbols, repoRead } = caps;
     if (!symbols) return undefined;
-    return (request, signal) => answerWhereDefined(request, async (name): Promise<SymbolFindResult> => {
+    return async (request, signal) => (await answerWhereDefined(request, async (name): Promise<SymbolFindResult> => {
         const indexed = await symbols.find(name, { limit: 50 });
         if (indexed.matches?.some((m) => m.name === name && m.kind !== 'heading') || !repoRead) return indexed;
         // The index misses it (cold or stale): the tree's own text search finds the definition line.
         const hits = await repoRead.searchCode(escapeRegex(name), undefined, { signal });
         return { ok: hits.ok, matches: definitionsInSearchHits(name, hits) };
-    });
+    })) ?? undefined;
 }
 
 /** `context.pre-search` over a provider's definition index or tree search. */

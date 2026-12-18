@@ -73,6 +73,15 @@ describe('regression: the proof queue and pilot report live in the admin console
     }
   });
 
+  it('regression: render their rows through the ONE shared Collection, never a hand-rolled table', () => {
+    for (const file of ['ProofQueuePanel.tsx', 'PilotReportPanel.tsx']) {
+      const source = read(file);
+      expect(source, file).toContain('<LocalCollection');
+      expect(source, file).toMatch(/CollectionDescriptor</);
+      expect(source, file).not.toMatch(/<table\b|data-table/);
+    }
+  });
+
   it('translate the new strings rather than copying English', () => {
     for (const locale of ['zh', 'es', 'fr', 'de']) {
       expect(lookup(CATALOGS[locale]!, 'admin.proofQueue.title'), locale).not.toBe(lookup(CATALOGS.en!, 'admin.proofQueue.title'));

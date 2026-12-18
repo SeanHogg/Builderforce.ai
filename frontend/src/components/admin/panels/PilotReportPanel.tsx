@@ -1,6 +1,8 @@
 import { useTranslations } from 'next-intl';
-import { adminApi, type AdminPilotConsole } from '@/lib/adminApi';
+import { adminApi, type AdminPilotConsole, type AdminPilotRow } from '@/lib/adminApi';
 import { AdminError, AdminLoading, AdminPanelHeader, useAdminData, useAdminFormat } from '@/components/admin/adminShared';
+import type { CollectionDescriptor } from '@/components/collection/descriptor';
+import { LocalCollection } from '@/components/pm/LocalCollection';
 import { StatTile } from '@/components/ui/StatTile';
 import { useFormat } from '@/i18n/useFormat';
 
@@ -10,7 +12,8 @@ const GONE = ['very', 'somewhat', 'not'] as const;
 /**
  * Admin ▸ Growth ▸ Pilot report — what each pilot cohort said (UX-G008).
  * It replaced a public `/pilot-report` feed that carried participants' contacts;
- * the superadmin gate on the API is what keeps them private.
+ * the superadmin gate on the API is what keeps them private. The rows render through
+ * the ONE shared `<Collection>` (read-only, in memory), newest first.
  */
 export default function PilotReportPanel() {
   const t = useTranslations('admin.pilotReport');
@@ -24,6 +27,35 @@ export default function PilotReportPanel() {
     value && (USED as readonly string[]).includes(value) ? t(`used.${value as (typeof USED)[number]}`) : (value ?? '—');
   const goneLabel = (value: string | null) =>
     value && (GONE as readonly string[]).includes(value) ? t(`gone.${value as (typeof GONE)[number]}`) : (value ?? '—');
+  const workspace = (row: AdminPilotRow) => row.tenantName ?? String(row.tenantId);
+  const who = (row: AdminPilotRow) => <span style={{ wordBreak: 'break-all' }}>{row.who ?? '—'}</span>;
+  const friction = (row: AdminPilotRow) => <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>{row.friction || '—'}</span>;
+  const descriptor: CollectionDescriptor<AdminPilotRow> = {
+    entity: null,
+    surfaceKey: 'admin.growth.pilotReport',
+    rowId: (row) => String(row.id),
+    label: workspace,
+    defaultView: 'table',
+    defaultSort: { key: 'when', dir: 'desc' },
+    emptyKey: 'empty',
+    columns: [
+      { key: 'when', header: t('colWhen'), compare: (a, b) => a.createdAt.localeCompare(b.createdAt), cell: (row) => <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(row.createdAt)}</span> },
+      { key: 'workspace', header: t('colWorkspace'), compare: (a, b) => workspace(a).localeCompare(workspace(b)), cell: workspace },
+      { key: 'who', header: t('colWho'), cell: who },
+      { key: 'week', header: t('colWeek'), compare: (a, b) => (a.week ?? 0) - (b.week ?? 0), cell: (row) => row.week ?? '—' },
+      { key: 'used', header: t('colUsed'), cell: (row) => usedLabel(row.used) },
+      { key: 'ifGone', header: t('colIfGone'), cell: (row) => goneLabel(row.disappointed) },
+      { key: 'friction', header: t('colFriction'), cell: friction },
+    ],
+    card: (row) => (
+      <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+        <div className="text-muted">{fmtDate(row.createdAt)} · {workspace(row)}</div>
+        {who(row)}
+        <div>{usedLabel(row.used)} · {goneLabel(row.disappointed)}</div>
+        {friction(row)}
+      </div>
+    ),
+  };
 
   return (
     <div>
@@ -41,27 +73,11 @@ export default function PilotReportPanel() {
         </div>
       )}
       {rows.length === 0 ? (error ? null : <p className="text-muted" style={{ padding: 24 }}>{t('empty')}</p>) : (
-        <div className="table-wrap">
-          <table className="data-table" style={{ fontSize: 'var(--font-size-small)' }}>
-            <thead>
-              <tr>
-                <th>{t('colWhen')}</th><th>{t('colWorkspace')}</th><th>{t('colWho')}</th><th>{t('colWeek')}</th>
-                <th>{t('colUsed')}</th><th>{t('colIfGone')}</th><th>{t('colFriction')}</th>
-              </tr>
-            </thead>
-            <tbody>{rows.map((row) => (
-              <tr key={row.id}>
-                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(row.createdAt)}</td>
-                <td>{row.tenantName ?? row.tenantId}</td>
-                <td style={{ wordBreak: 'break-all' }}>{row.who ?? '—'}</td>
-                <td>{row.week ?? '—'}</td>
-                <td>{usedLabel(row.used)}</td>
-                <td>{goneLabel(row.disappointed)}</td>
-                <td style={{ maxWidth: 520, whiteSpace: 'normal', wordBreak: 'break-word' }}>{row.friction || '—'}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
+        <LocalCollection
+          descriptor={descriptor}
+          rows={rows}
+          searchText={(row) => `${workspace(row)} ${row.who ?? ''} ${row.friction}`}
+        />
       )}
     </div>
   );

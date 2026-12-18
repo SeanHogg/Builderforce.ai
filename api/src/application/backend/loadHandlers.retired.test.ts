@@ -72,7 +72,7 @@ describe('loadHandlers — the retired proof consoles', () => {
 
   it('regression: a cache entry written before `retired` existed is partitioned on read', async () => {
     const stale: { specs: HandlerSpec[]; errors: [] } = {
-      specs: [legacyQueue as HandlerSpec, userQuote as HandlerSpec],
+      specs: [legacyQueue as unknown as HandlerSpec, userQuote as unknown as HandlerSpec],
       errors: [],
     };
     store.cached = stale;
@@ -108,7 +108,7 @@ describe('materializeBackend — export to a self-hosted backend', () => {
     expect(engine).toBeDefined();
     const match = /export const HANDLERS = ([\s\S]*?);\n/.exec(engine as string);
     expect(match).not.toBeNull();
-    const handlers = JSON.parse((match as RegExpExecArray)[1]) as HandlerSpec[];
+    const handlers = JSON.parse((match as RegExpExecArray)[1] ?? '[]') as HandlerSpec[];
     expect(handlers.map((h) => h.name)).toEqual(['quote']);
     expect(handlers.some((h) => h.route === '/queue' || h.route === '/pilot-report')).toBe(false);
   });

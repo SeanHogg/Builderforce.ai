@@ -82,6 +82,13 @@ describe('regression: readCapped flags truncation only when bytes exist beyond t
     expect(fits).toEqual({ text: '€€€€', truncated: false });
   });
 
+  it('regression: a streamed cut mid-character drops the partial character instead of a replacement char', async () => {
+    const out = await readCapped(streamOf(new TextEncoder().encode('€€€€')), 10);
+    expect(out).toEqual({ text: '€€€', truncated: true });
+    const ascii = await readCapped(streamOf(bytes(12)), 10);
+    expect(ascii.text).toHaveLength(10);
+  });
+
   it('an extra chunk after an exact fit is truncated', async () => {
     const out = await readCapped(streamOf(bytes(10), bytes(1)), 10);
     expect(out.text).toHaveLength(10);

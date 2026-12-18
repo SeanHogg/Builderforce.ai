@@ -47,7 +47,8 @@ describe("memory-lancedb on the shared memory tool contract", () => {
     expect(failure.isError).toBe(true);
     expect(failure.details).toEqual({ status: "error", error: "embeddings down" });
     expect(failure.content).toEqual([{ type: "text", text: "memory_recall failed: embeddings down" }]);
-    expect(memoryToolFailure("memory_forget", "key is required").content[0]?.text).toBe("memory_forget failed: key is required");
+    const block = memoryToolFailure("memory_forget", "key is required").content[0];
+    expect(block?.type === "text" ? block.text : undefined).toBe("memory_forget failed: key is required");
   });
 
   it("regression: the runtime's tool-error detector treats memoryToolFailure as a failed call", () => {
