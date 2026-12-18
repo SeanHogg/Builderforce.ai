@@ -15,8 +15,9 @@ import type { HonoEnv } from '../../env';
 export function background(c: Context<HonoEnv>, work: Promise<unknown> | Promise<unknown>[], operation?: string): void {
   const promise = Array.isArray(work) ? Promise.all(work) : work;
   const swallowed = promise.then(() => undefined).catch((error) => {
-    // error-logging: best-effort work must never fail the response; a labelled caller still wants the failure seen.
-    if (operation) reportCaughtError(error, { source: 'presentation/middleware/background.ts', operation });
+    // Best-effort work must never fail the response, but its failure is always reported —
+    // an unlabelled caller gets the default `background` label rather than losing the error.
+    reportCaughtError(error, { source: 'presentation/middleware/background.ts', operation: operation ?? 'background' });
   });
   try {
     c.executionCtx.waitUntil(swallowed);

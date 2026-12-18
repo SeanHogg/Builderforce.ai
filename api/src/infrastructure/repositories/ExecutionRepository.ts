@@ -11,6 +11,7 @@ import type { Db } from '../database/connection';
 import { EXECUTION_NON_TERMINAL_STATUSES } from '../../domain/shared/terminalStatus';
 import { redactJsonText, redactSecrets } from '../security/redactSecrets';
 import { createRunBlocker } from '@builderforce/run-guards';
+import { findOneMapped } from './rowLookup';
 
 /** A run the reaper failed, as its fan-out reads it (snake_case: the shape the read-path repair also speaks). */
 export interface ReapedExecutionRow {
@@ -53,11 +54,8 @@ export class ExecutionRepository implements IExecutionRepository {
     } = {},
   ) {}
 
-  async findById(id: ExecutionId): Promise<Execution | null> {
-    const [row] = await this.db
-      .select().from(executionsTable)
-      .where(eq(executionsTable.id, id)).limit(1);
-    return row ? toDomain(row) : null;
+  findById(id: ExecutionId): Promise<Execution | null> {
+    return findOneMapped(this.db, executionsTable, eq(executionsTable.id, id), toDomain);
   }
 
   /** CAPPED: every non-terminal run plus the ticket's newest {@link TASK_EXECUTION_HISTORY_LIMIT}

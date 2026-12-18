@@ -22,6 +22,7 @@ import {
 import { fileToolKind, type ToolSchema } from '@builderforce/agent-tools';
 import { maxOutputTokensOf } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
+import { parseTenantRole } from '../../domain/shared/types';
 import type { Db } from '../../infrastructure/database/connection';
 import { buildGatewaySummarizer } from '../llm/gatewaySummarizer';
 import { callBuiltinTool } from '../llm/builtinMcpService';
@@ -154,7 +155,7 @@ export async function runAgentReply(input: AgentReplyRunInput): Promise<ReplyTur
           tenantId, tool: toolIdOf(name), arguments: withHostChat(toolIdOf(name), args, input.chatId), env,
           // Trusted server state, never read from the arguments: the chat this reply runs in.
           hostChatId: input.chatId,
-          userId, role: opts?.role as never, authToken: opts?.authToken, executionCtx: opts?.executionCtx,
+          userId, role: parseTenantRole(opts?.role), authToken: opts?.authToken, executionCtx: opts?.executionCtx,
           // The reply IS this agent acting: the ref is what lets a tool act "as me" and credits a replayed write to the agent.
           agentRef,
         });

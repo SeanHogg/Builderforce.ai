@@ -53,6 +53,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { stripComments } from '../../scripts/lib/stripComments.mjs';
 import { printDelta, readTallies, tallyByFile, writeTallies } from './lib/ratchetDelta.mjs';
 
@@ -330,8 +331,10 @@ const BASELINE = {
    * 3209 → 3186 (2026-11-28): slack, not a raise — the same descriptor splits continued, net 23 fewer.
    *
    * 3104 → 3101 (2026-12-16): slack, not a raise — three fewer literal font sizes; slack had turned the check red.
+   *
+   * 3101 → 3100 (2026-12-18): slack, not a raise — one fewer literal font size; slack had turned the check red.
    */
-  offScaleFontSizes: 3101,
+  offScaleFontSizes: 3100,
   /**
    * Page-column literals on the PUBLIC surface — a `max-width` (or `width`)
    * typed as a number between 900px and 1500px on a marketing file.
@@ -704,7 +707,7 @@ function radiusParts(value) {
     .filter(Boolean);
 }
 
-const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: ['node_modules', '.next'] });
+const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: SKIP_DIRS });
 const hexFiles = [];
 const lockedColours = [];
 const offScale = [];

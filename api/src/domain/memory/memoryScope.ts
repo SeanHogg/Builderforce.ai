@@ -112,7 +112,7 @@ export function isExpired(expiresAt: Date | string | null | undefined, now: Date
 }
 
 /** Turn a TTL in days into an absolute expiry, or null for a durable fact. Clamped to
- *  a sane band so a model cannot store `ttl_days: 1e9` (never expires, defeats the
+ *  a sane band so a model cannot store `ttlMs: 1e9 days` (never expires, defeats the
  *  point) or `0.0001` (expires before the next run reads it). */
 export function expiryFromTtlDays(ttlDays: number | null | undefined, now: Date): Date | null {
   if (ttlDays == null || !Number.isFinite(ttlDays) || ttlDays <= 0) return null;

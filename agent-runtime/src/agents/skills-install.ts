@@ -175,12 +175,9 @@ async function resolveBrewBinDir(timeoutMs: number, brewExe?: string): Promise<s
   }
 
   for (const candidate of ["/opt/homebrew/bin", "/usr/local/bin"]) {
-    try {
-      if (fs.existsSync(candidate)) {
-        return candidate;
-      }
-    } catch {
-      // error-logging: ignore
+    // `fs.existsSync` never throws, so there is no failure to catch here.
+    if (fs.existsSync(candidate)) {
+      return candidate;
     }
   }
   return undefined;
@@ -253,23 +250,48 @@ function resolveBrewMissingFailure(spec: SkillInstallSpec): SkillInstallResult {
   return createInstallFailure({ message: `brew not installed — ${hint}` });
 }
 
-async function ensureUvInstalled(params: {
+type Toolchain = "uv" | "go";
+
+/** What to do for a missing toolchain when Homebrew is not available. */
+const TOOLCHAIN_WITHOUT_BREW: Record<
+  Toolchain,
+  (timeoutMs: number) => Promise<SkillInstallResult | undefined>
+> = {
+  uv: async () =>
+    createInstallFailure({
+      message:
+        "uv not installed — install manually: https://docs.astral.sh/uv/getting-started/installation/",
+    }),
+  go: async (timeoutMs) =>
+    hasBinary("apt-get")
+      ? installGoViaApt(timeoutMs)
+      : createInstallFailure({
+          message: "go not installed — install manually: https://go.dev/doc/install",
+        }),
+};
+
+const isToolchain = (kind: string): kind is Toolchain => kind === "uv" || kind === "go";
+
+/**
+ * The ONE toolchain bootstrap for `uv` and `go` installs: nothing to do when the spec needs
+ * no toolchain or its binary is present; otherwise install it with Homebrew, or fall back to
+ * the toolchain's own no-brew path.
+ */
+export async function ensureToolchainInstalled(params: {
   spec: SkillInstallSpec;
   brewExe?: string;
   timeoutMs: number;
 }): Promise<SkillInstallResult | undefined> {
-  if (params.spec.kind !== "uv" || hasBinary("uv")) {
+  const kind = params.spec.kind;
+  if (!isToolchain(kind) || hasBinary(kind)) {
     return undefined;
   }
 
   if (!params.brewExe) {
-    return createInstallFailure({
-      message:
-        "uv not installed — install manually: https://docs.astral.sh/uv/getting-started/installation/",
-    });
+    return TOOLCHAIN_WITHOUT_BREW[kind](params.timeoutMs);
   }
 
-  const brewResult = await runCommandSafely([params.brewExe, "install", "uv"], {
+  const brewResult = await runCommandSafely([params.brewExe, "install", kind], {
     timeoutMs: params.timeoutMs,
   });
   if (brewResult.code === 0) {
@@ -277,7 +299,7 @@ async function ensureUvInstalled(params: {
   }
 
   return createInstallFailure({
-    message: "Failed to install uv (brew)",
+    message: `Failed to install ${kind} (brew)`,
     ...brewResult,
   });
 }
@@ -332,37 +354,6 @@ async function installGoViaApt(timeoutMs: number): Promise<SkillInstallResult | 
   return createInstallFailure({
     message: aptFailureMessage,
     ...aptResult,
-  });
-}
-
-async function ensureGoInstalled(params: {
-  spec: SkillInstallSpec;
-  brewExe?: string;
-  timeoutMs: number;
-}): Promise<SkillInstallResult | undefined> {
-  if (params.spec.kind !== "go" || hasBinary("go")) {
-    return undefined;
-  }
-
-  if (params.brewExe) {
-    const brewResult = await runCommandSafely([params.brewExe, "install", "go"], {
-      timeoutMs: params.timeoutMs,
-    });
-    if (brewResult.code === 0) {
-      return undefined;
-    }
-    return createInstallFailure({
-      message: "Failed to install go (brew)",
-      ...brewResult,
-    });
-  }
-
-  if (hasBinary("apt-get")) {
-    return installGoViaApt(params.timeoutMs);
-  }
-
-  return createInstallFailure({
-    message: "go not installed — install manually: https://go.dev/doc/install",
   });
 }
 
@@ -443,14 +434,9 @@ export async function installSkill(params: SkillInstallRequest): Promise<SkillIn
     return withWarnings(resolveBrewMissingFailure(spec), warnings);
   }
 
-  const uvInstallFailure = await ensureUvInstalled({ spec, brewExe, timeoutMs });
-  if (uvInstallFailure) {
-    return withWarnings(uvInstallFailure, warnings);
-  }
-
-  const goInstallFailure = await ensureGoInstalled({ spec, brewExe, timeoutMs });
-  if (goInstallFailure) {
-    return withWarnings(goInstallFailure, warnings);
+  const toolchainFailure = await ensureToolchainInstalled({ spec, brewExe, timeoutMs });
+  if (toolchainFailure) {
+    return withWarnings(toolchainFailure, warnings);
   }
 
   const argv = command.argv ? [...command.argv] : null;

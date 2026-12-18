@@ -5,7 +5,7 @@ import { loadConfig } from "../../config/config.js";
 import { textToSpeech } from "../../tts/tts.js";
 import type { GatewayMessageChannel } from "../../utils/message-channel.js";
 import type { AgentToolResult, AnyAgentTool } from "./common.js";
-import { readStringParam } from "./common.js";
+import { defineRunnerTool, readStringParam } from "./common.js";
 
 const TtsToolSchema = Type.Object({
   text: Type.String({ description: "Text to convert to speech." }),
@@ -54,11 +54,14 @@ export async function runTts(
 }
 
 export function createTtsTool(opts?: TtsDeps): AnyAgentTool {
-  return {
-    label: "TTS",
-    name: "tts",
-    description: `Convert text to speech. Audio is delivered automatically from the tool result — reply with ${SILENT_REPLY_TOKEN} after a successful call to avoid duplicate messages.`,
-    parameters: TtsToolSchema,
-    execute: async (_toolCallId, args) => runTts(opts, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "TTS",
+      name: "tts",
+      description: `Convert text to speech. Audio is delivered automatically from the tool result — reply with ${SILENT_REPLY_TOKEN} after a successful call to avoid duplicate messages.`,
+      parameters: TtsToolSchema,
+    },
+    runTts,
+    opts,
+  );
 }

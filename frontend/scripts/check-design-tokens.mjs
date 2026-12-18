@@ -46,6 +46,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -67,7 +68,7 @@ const REFERENCE = /var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,([^;}\n]*))?\)/g;
 
 const JSDOC_LINE = /^\s*(\/\/|\*)\s.*$/gm;
 
-const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: ['node_modules', '.next'] });
+const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: SKIP_DIRS });
 // globals.css imports the shared token declarations from outside frontend/src.
 const sharedTokens = resolve(here, '../../packages/design-system/src/tokens.css');
 const declared = new Set();

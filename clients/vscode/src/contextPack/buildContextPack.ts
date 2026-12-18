@@ -38,8 +38,7 @@ import {
 } from "./renderContextPack";
 
 /** The whole fan-out's budget. A pack that is late is a pack without that part. */
-import { CONTEXT_PACK_DEADLINE_MS } from "./deadline";
-export { CONTEXT_PACK_DEADLINE_MS };
+import { CONTEXT_PREFETCH_BUDGET_MS } from "@builderforce/agent-tools/prefetch";
 /** A file larger than this is not read at all — its outline would not be worth the read. */
 const MAX_FOCUS_BYTES = 2_000_000;
 /** Code paths the focus files name, at most, in the recall hint — a query, not a listing. */
@@ -105,7 +104,7 @@ export async function loadFocusFile(root: string, candidate: string): Promise<{ 
 export async function buildContextPack(
   secrets: vscode.SecretStorage,
   input: ContextPackInput,
-  deadlineMs: number = CONTEXT_PACK_DEADLINE_MS,
+  deadlineMs: number = CONTEXT_PREFETCH_BUDGET_MS,
 ): Promise<ContextPackResult | undefined> {
   const candidates = input.root ? extractFocusPaths(input.request) : [];
   // An open folder alone is enough: its workspace map answers "where do I run this?".

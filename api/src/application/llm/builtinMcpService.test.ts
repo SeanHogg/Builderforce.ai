@@ -349,19 +349,19 @@ describe('listBuiltinTools', () => {
 
 describe('callBuiltinTool', () => {
   it('composes a native creative manifest without an external provider', async () => {
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'creative.compose', arguments: { kind: 'model3d', title: 'Gear housing', brief: 'Parametric enclosure', outputFormat: 'STL' } });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'creative.compose', role: null, arguments: { kind: 'model3d', title: 'Gear housing', brief: 'Parametric enclosure', outputFormat: 'STL' } });
     expect(res).toMatchObject({ kind: 'model3d', capabilityId: 'creative.model3d', mediaKind: 'model3d', provider: 'native', title: 'Gear housing', outputFormat: 'STL', status: 'Draft' });
     expect(res).not.toHaveProperty('externalProvider');
   });
 
   it('rejects unsupported creative kinds and output formats', async () => {
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'creative.compose', arguments: { kind: 'unknown', title: 'Nope' } })).rejects.toThrow(/Unsupported creative kind/);
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'creative.compose', arguments: { kind: 'image', title: 'Poster', outputFormat: 'EXE' } })).rejects.toThrow(/Unsupported image output/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'creative.compose', role: null, arguments: { kind: 'unknown', title: 'Nope' } })).rejects.toThrow(/Unsupported creative kind/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'creative.compose', role: null, arguments: { kind: 'image', title: 'Poster', outputFormat: 'EXE' } })).rejects.toThrow(/Unsupported image output/);
   });
 
   it('dispatches a read to the service, tenant-scoped', async () => {
     projectSvc.listProjects.mockResolvedValue([{ toPlain: () => ({ id: 1, name: 'P' }) }]);
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.list', arguments: {} });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.list', role: null, arguments: {} });
     expect(projectSvc.listProjects).toHaveBeenCalledWith(TENANT);
     // projects.list returns a compact projection inside a paging envelope so the
     // Brain's context stays bounded (see LIST_DEFAULT_LIMIT / listEnvelope).
@@ -370,7 +370,7 @@ describe('callBuiltinTool', () => {
 
   it('creates in the caller tenant through the collision-safe key path', async () => {
     projectSvc.createProjectWithGeneratedKey.mockResolvedValue({ toPlain: () => ({ id: 2 }) });
-    await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', arguments: { name: 'Acme App' } });
+    await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', role: TenantRole.DEVELOPER, arguments: { name: 'Acme App' } });
     expect(projectSvc.createProjectWithGeneratedKey).toHaveBeenCalledWith(
       expect.objectContaining({ tenantId: TENANT, name: 'Acme App' }),
     );
@@ -380,7 +380,7 @@ describe('callBuiltinTool', () => {
     const project = { id: 2, toPlain: () => ({ id: 2 }) };
     projectSvc.createProjectWithGeneratedKey.mockResolvedValue(project);
     const env = { UPLOADS: {} } as never;
-    await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', arguments: { name: 'Acme App' }, env });
+    await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', role: TenantRole.DEVELOPER, arguments: { name: 'Acme App' }, env });
     expect(codingTarget.afterBrainProjectCreate).toHaveBeenCalledWith(env, db, TENANT, project);
     expect(codingTarget.ensureProjectCodingTarget).not.toHaveBeenCalled();
   });
@@ -388,7 +388,7 @@ describe('callBuiltinTool', () => {
   it('still binds the IDE workspace when env is missing (no starter-file provision)', async () => {
     const project = { id: 2, toPlain: () => ({ id: 2 }) };
     projectSvc.createProjectWithGeneratedKey.mockResolvedValue(project);
-    await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', arguments: { name: 'Acme App' } });
+    await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', role: TenantRole.DEVELOPER, arguments: { name: 'Acme App' } });
     expect(codingTarget.ensureProjectCodingTarget).toHaveBeenCalledWith(db, TENANT, project);
     expect(codingTarget.afterBrainProjectCreate).not.toHaveBeenCalled();
   });
@@ -397,36 +397,36 @@ describe('callBuiltinTool', () => {
     const project = { id: 2, toPlain: () => ({ id: 2 }) };
     projectSvc.createProjectWithGeneratedKey.mockResolvedValue(project);
     codingTarget.afterBrainProjectCreate.mockRejectedValueOnce(new Error('r2 down'));
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', arguments: { name: 'Acme App' }, env: { UPLOADS: {} } as never });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', role: TenantRole.DEVELOPER, arguments: { name: 'Acme App' }, env: { UPLOADS: {} } as never });
     expect(res).toEqual({ id: 2 });
   });
 
   it('rejects create without a name', async () => {
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', arguments: {} })).rejects.toThrow(/name is required/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.create', role: TenantRole.DEVELOPER, arguments: {} })).rejects.toThrow(/name is required/);
   });
 
   it('passes tenant through to createTask', async () => {
     taskSvc.createTask.mockResolvedValue({ toPlain: () => ({ id: 5 }) });
-    await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', arguments: { projectId: 3, title: 'Do it', assignedUserId: 'coordinator-1' } });
+    await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', role: TenantRole.DEVELOPER, arguments: { projectId: 3, title: 'Do it', assignedUserId: 'coordinator-1' } });
     expect(taskSvc.createTask).toHaveBeenCalledWith(expect.objectContaining({ projectId: 3, title: 'Do it' }), TENANT);
   });
 
   it('tasks.create links the created ticket to the host-stamped chat in the same call', async () => {
     taskSvc.listTasks.mockResolvedValue([]);
     taskSvc.createTask.mockResolvedValue({ toPlain: () => ({ id: 51, taskType: 'epic', projectId: 3 }) });
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', userId: 'u1', arguments: { projectId: 3, title: 'Epic it', assignedUserId: 'coordinator-1', chatId: 42 } });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', role: TenantRole.DEVELOPER, userId: 'u1', arguments: { projectId: 3, title: 'Epic it', assignedUserId: 'coordinator-1', chatId: 42 } });
     expect(chatLink.linkTicket).toHaveBeenCalledWith(expect.anything(), TENANT, 42, 'u1', { kind: 'epic', ref: '51', linkType: 'created', createdBy: 'u1' });
     expect(res).toMatchObject({ id: 51, chatLink: { linked: true, chatId: 42, linkType: 'created' } });
     // Without a stamped chat nothing is linked and the result keeps its shape.
     chatLink.linkTicket.mockClear();
-    expect(await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', arguments: { projectId: 3, title: 'Epic it', assignedUserId: 'coordinator-1' } })).not.toHaveProperty('chatLink');
+    expect(await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', role: TenantRole.DEVELOPER, arguments: { projectId: 3, title: 'Epic it', assignedUserId: 'coordinator-1' } })).not.toHaveProperty('chatLink');
     expect(chatLink.linkTicket).not.toHaveBeenCalled();
   });
 
   it('a cloud agent links into its HOST chat tenant-scoped; a chat named only in the arguments gets no exception', async () => {
     taskSvc.listTasks.mockResolvedValue([]);
     taskSvc.createTask.mockResolvedValue({ toPlain: () => ({ id: 52, projectId: 3 }) });
-    const agent = { userId: 'agent-7', agentRef: 'agent-7' };
+    const agent = { userId: 'agent-7', agentRef: 'agent-7', role: TenantRole.DEVELOPER };
     await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', ...agent, hostChatId: 42, arguments: { projectId: 3, title: 'T', assignedUserId: 'c-1', chatId: 42 } });
     expect(chatLink.linkTicket).toHaveBeenLastCalledWith(expect.anything(), TENANT, 42, null, expect.objectContaining({ createdBy: 'agent-7' }));
     await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', ...agent, arguments: { projectId: 3, title: 'T', assignedUserId: 'c-1', chatId: 42 } });
@@ -438,9 +438,9 @@ describe('callBuiltinTool', () => {
     const kinds = ((entry.parameters as { properties: { kind: { enum: string[] } } }).properties.kind.enum);
     expect(kinds).toEqual(['portfolio', 'objective', 'initiative', 'roadmap', 'spec', 'epic', 'gap', 'task', 'retro', 'poker']);
     expect(entry.description).toContain('retro|poker');
-    await callBuiltinTool(db, { tenantId: TENANT, tool: 'chats.link_ticket', userId: 'agent-7', agentRef: 'agent-7', hostChatId: 42, arguments: { chatId: 42, kind: 'retro', ref: 'r-1' } });
+    await callBuiltinTool(db, { tenantId: TENANT, tool: 'chats.link_ticket', role: TenantRole.DEVELOPER, userId: 'agent-7', agentRef: 'agent-7', hostChatId: 42, arguments: { chatId: 42, kind: 'retro', ref: 'r-1' } });
     expect(chatLink.linkTicket).toHaveBeenLastCalledWith(expect.anything(), TENANT, 42, null, { kind: 'retro', ref: 'r-1', linkType: 'linked', createdBy: 'agent-7' });
-    await callBuiltinTool(db, { tenantId: TENANT, tool: 'chats.link_ticket', userId: 'u1', arguments: { chatId: 42, kind: 'poker', ref: 'p-1' } });
+    await callBuiltinTool(db, { tenantId: TENANT, tool: 'chats.link_ticket', role: TenantRole.DEVELOPER, userId: 'u1', arguments: { chatId: 42, kind: 'poker', ref: 'p-1' } });
     expect(chatLink.linkTicket).toHaveBeenLastCalledWith(expect.anything(), TENANT, 42, 'u1', expect.objectContaining({ kind: 'poker' }));
   });
 
@@ -468,7 +468,7 @@ describe('callBuiltinTool', () => {
   it('tasks.create is idempotent — a same-title task on the project is returned, not duplicated', async () => {
     // Existing board already has "Ship OKRs"; a re-run with different casing/spacing must dedup.
     taskSvc.listTasks.mockResolvedValue([{ toPlain: () => ({ id: 42, title: 'Ship OKRs', projectId: 3, assignedUserId: 'coordinator-1' }) }]);
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', arguments: { projectId: 3, title: '  ship   okrs ', assignedUserId: 'coordinator-1' } });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', role: TenantRole.DEVELOPER, arguments: { projectId: 3, title: '  ship   okrs ', assignedUserId: 'coordinator-1' } });
     expect(taskSvc.createTask).not.toHaveBeenCalled();
     expect(res).toMatchObject({ deduped: true, id: 42, title: 'Ship OKRs' });
   });
@@ -510,30 +510,30 @@ describe('callBuiltinTool', () => {
     } as never;
     const ids = (res: unknown) => (res as { tasks: Array<{ id: number }> }).tasks.map((t) => t.id);
 
-    const open = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', arguments: { projectId: 3 } });
+    const open = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', role: null, arguments: { projectId: 3 } });
     expect(ids(open)).toEqual([1]);
     expect(taskRepo.findPage).toHaveBeenLastCalledWith(TENANT, expect.objectContaining({ projectId: 3, scope: 'open' }), { limit: 50, offset: 0 }, {});
 
-    const closed = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', arguments: { projectId: 3, scope: 'closed' } });
+    const closed = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', role: null, arguments: { projectId: 3, scope: 'closed' } });
     expect(ids(closed)).toEqual([2, 3, 4]);
     expect(taskRepo.findPage).toHaveBeenLastCalledWith(TENANT, expect.objectContaining({ projectId: 3, scope: 'closed' }), { limit: 50, offset: 0 }, {});
 
     // An explicit status is its own scope, so "done" is not emptied by the open default.
-    const done = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', arguments: { projectId: 3, status: 'done' } });
+    const done = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', role: null, arguments: { projectId: 3, status: 'done' } });
     expect(ids(done)).toEqual([3]);
 
     // Offset paging walks the whole set in stable id order; slim omits progress.
-    const p1 = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', arguments: { scope: 'all', limit: 2, fields: 'slim' } });
+    const p1 = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', role: null, arguments: { scope: 'all', limit: 2, fields: 'slim' } });
     expect(ids(p1)).toEqual([1, 2]);
     expect(p1).toMatchObject({ total: 4, returned: 2, offset: 0, truncated: true, nextOffset: 2 });
     expect((p1 as { tasks: Array<Record<string, unknown>> }).tasks[0]).not.toHaveProperty('progress');
-    const p2 = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', arguments: { scope: 'all', limit: 2, offset: 2, fields: 'slim' } });
+    const p2 = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', role: null, arguments: { scope: 'all', limit: 2, offset: 2, fields: 'slim' } });
     expect(ids(p2)).toEqual([3, 4]);
     expect(p2).toMatchObject({ offset: 2, truncated: false });
     expect(p2).not.toHaveProperty('nextOffset');
 
     // `index` is one pipe-delimited line per ticket, paged the same way, so a survey fits a tool-result cap.
-    const i1 = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', arguments: { scope: 'all', limit: 2, fields: 'index' } }) as { lines: string; format: string };
+    const i1 = await callBuiltinTool(emptyDb, { tenantId: TENANT, tool: 'tasks.list', role: null, arguments: { scope: 'all', limit: 2, fields: 'index' } }) as { lines: string; format: string };
     expect(i1).toMatchObject({ total: 4, returned: 2, offset: 0, truncated: true, nextOffset: 2, format: 'id|status|type|parent|title' });
     expect(i1.lines.split('\n')).toHaveLength(2);
     expect(i1.lines.split('\n')[0]).toMatch(/^1\|/);
@@ -544,7 +544,7 @@ describe('callBuiltinTool', () => {
     taskSvc.getTask.mockResolvedValue({ projectId: 4, toPlain: () => ({ id: 9 }) });
     projectSvc.getProject.mockResolvedValue({ id: 4 });
     taskSvc.updateTask.mockResolvedValue({ toPlain: () => ({ id: 9, title: 'x' }) });
-    await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.update', arguments: { id: 9, title: 'x' } });
+    await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.update', role: TenantRole.DEVELOPER, arguments: { id: 9, title: 'x' } });
     expect(taskSvc.getTask).toHaveBeenCalledWith(9);
     expect(projectSvc.getProject).toHaveBeenCalledWith(4, TENANT); // ownership guard
     expect(taskSvc.updateTask).toHaveBeenCalled();
@@ -556,18 +556,18 @@ describe('callBuiltinTool', () => {
     taskRepo.findTypesByIds.mockImplementation(async (_tenant: number, ids: number[]) => ids.filter((id) => id !== 8).map((id) => ({ id, projectId: 4, taskType: 'task' })));
     taskSvc.archiveMany.mockImplementation(async (_tenant: number, ids: number[]) => ids.map((id) => ({ id, projectId: 4 })));
 
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.archive_many', arguments: { ids: [7, 8, 9] } });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.archive_many', role: TenantRole.DEVELOPER, arguments: { ids: [7, 8, 9] } });
     expect(res).toMatchObject({ archived: [7, 9], count: 2 });
     expect((res as { failed: Array<{ id: unknown; error: string }> }).failed).toEqual([{ id: 8, error: 'Task not found' }]);
     expect(taskSvc.archiveMany).toHaveBeenCalledTimes(1);
     expect(taskSvc.archiveMany).toHaveBeenCalledWith(TENANT, [7, 9], true);
 
-    const back = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.archive_many', arguments: { ids: [7], archived: false } });
+    const back = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.archive_many', role: TenantRole.DEVELOPER, arguments: { ids: [7], archived: false } });
     expect(back).toMatchObject({ restored: [7], count: 1 });
     expect(taskSvc.archiveMany).toHaveBeenLastCalledWith(TENANT, [7], false);
 
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.archive_many', arguments: { ids: [] } })).rejects.toThrow(/non-empty/);
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.archive_many', arguments: { ids: Array.from({ length: 201 }, (_, i) => i + 1) } })).rejects.toThrow(/capped at 200/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.archive_many', role: TenantRole.DEVELOPER, arguments: { ids: [] } })).rejects.toThrow(/non-empty/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.archive_many', role: TenantRole.DEVELOPER, arguments: { ids: Array.from({ length: 201 }, (_, i) => i + 1) } })).rejects.toThrow(/capped at 200/);
   });
 
   it('tasks.get includes implementer activity and stale-delivery evidence', async () => {
@@ -595,7 +595,7 @@ describe('callBuiltinTool', () => {
       }),
     } as never;
 
-    const result = await callBuiltinTool(activityDb, { tenantId: TENANT, tool: 'tasks.get', arguments: { id: 9 } });
+    const result = await callBuiltinTool(activityDb, { tenantId: TENANT, tool: 'tasks.get', role: null, arguments: { id: 9 } });
 
     expect(result).toMatchObject({
       id: 9,
@@ -610,7 +610,7 @@ describe('callBuiltinTool', () => {
   });
 
   it('throws on an unknown tool', async () => {
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.nuke', arguments: {} })).rejects.toThrow(/Unknown built-in tool/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'projects.nuke', role: null, arguments: {} })).rejects.toThrow(/Unknown built-in tool/);
   });
 
   it('agents.list reads ide_agents, not the legacy agents table', async () => {
@@ -627,7 +627,7 @@ describe('callBuiltinTool', () => {
         return chain;
       }),
     } as never;
-    await callBuiltinTool(listDb, { tenantId: TENANT, tool: 'agents.list', arguments: {} });
+    await callBuiltinTool(listDb, { tenantId: TENANT, tool: 'agents.list', role: null, arguments: {} });
     expect(fromTables).toEqual([ideAgents]);
   });
 
@@ -645,7 +645,7 @@ describe('callBuiltinTool', () => {
         return chain;
       }),
     } as never;
-    await callBuiltinTool(listDb, { tenantId: TENANT, tool: 'registered_agents.list', arguments: {} });
+    await callBuiltinTool(listDb, { tenantId: TENANT, tool: 'registered_agents.list', role: null, arguments: {} });
     expect(fromTables).toEqual([agentRegistrations]);
   });
 });
@@ -662,18 +662,18 @@ describe('attachments tools (Brain uploads, R2-backed)', () => {
 
   it('attachments.read returns a paginated window for a tenant-owned key', async () => {
     const store = new Map([[`${TENANT}/u/rm.md`, 'HELLO WORLD']]);
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.read', arguments: { key: `${TENANT}/u/rm.md`, offset: 0, limit: 5 }, env: fakeEnv(store) });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.read', role: null, arguments: { key: `${TENANT}/u/rm.md`, offset: 0, limit: 5 }, env: fakeEnv(store) });
     expect(res).toMatchObject({ key: `${TENANT}/u/rm.md`, content: 'HELLO', offset: 0, returned: 5, total: 11, truncated: true });
   });
 
   it('attachments.read refuses a key owned by another tenant', async () => {
     const store = new Map([['99/u/secret.md', 'top secret']]);
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.read', arguments: { key: '99/u/secret.md' }, env: fakeEnv(store) })).rejects.toThrow(/not found/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.read', role: null, arguments: { key: '99/u/secret.md' }, env: fakeEnv(store) })).rejects.toThrow(/not found/);
   });
 
   it('attachments.write overwrites an owned attachment in place (the real write-back path)', async () => {
     const store = new Map([[`${TENANT}/u/rm.md`, 'old body']]);
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.write', arguments: { key: `${TENANT}/u/rm.md`, content: 'new body' }, env: fakeEnv(store) });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.write', role: TenantRole.DEVELOPER, arguments: { key: `${TENANT}/u/rm.md`, content: 'new body' }, env: fakeEnv(store) });
     expect(res).toMatchObject({ key: `${TENANT}/u/rm.md`, size: 8, updated: true });
     expect(store.get(`${TENANT}/u/rm.md`)).toBe('new body');
   });
@@ -681,19 +681,19 @@ describe('attachments tools (Brain uploads, R2-backed)', () => {
   it('attachments.read refuses a PRIVATE key (a data subject export) even for its own tenant', async () => {
     const key = `${TENANT}/private/dsr/abc.json`;
     const store = new Map([[key, '{"email":"subject@example.com"}']]);
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.read', arguments: { key }, env: fakeEnv(store) })).rejects.toThrow(/not found/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.read', role: null, arguments: { key }, env: fakeEnv(store) })).rejects.toThrow(/not found/);
   });
 
   it('attachments.write will not overwrite a PRIVATE key, and leaves it untouched', async () => {
     const key = `${TENANT}/private/dsr/abc.json`;
     const store = new Map([[key, 'original']]);
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.write', arguments: { key, content: 'tampered' }, env: fakeEnv(store) })).rejects.toThrow(/not found/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.write', role: TenantRole.DEVELOPER, arguments: { key, content: 'tampered' }, env: fakeEnv(store) })).rejects.toThrow(/not found/);
     expect(store.get(key)).toBe('original');
   });
 
   it('attachments.write will not create/overwrite a missing or foreign key', async () => {
     const store = new Map<string, string>();
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.write', arguments: { key: `${TENANT}/u/nope.md`, content: 'x' }, env: fakeEnv(store) })).rejects.toThrow(/not found/);
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'attachments.write', role: TenantRole.DEVELOPER, arguments: { key: `${TENANT}/u/nope.md`, content: 'x' }, env: fakeEnv(store) })).rejects.toThrow(/not found/);
     expect(store.size).toBe(0);
   });
 });

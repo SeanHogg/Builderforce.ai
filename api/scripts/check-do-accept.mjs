@@ -10,12 +10,13 @@ import { readFileSync } from 'node:fs';
 import { extname, relative, resolve } from 'node:path';
 import { findRawAccepts } from './lib/doAccept.mjs';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 
 const api = resolve(import.meta.dirname, '..');
 const root = resolve(api, 'src');
 
 const filesUnder = (path) =>
-  collectSourceFiles(path, { match: (name) => name.endsWith('.ts'), skipDirs: ['node_modules', 'dist'] });
+  collectSourceFiles(path, { match: (name) => name.endsWith('.ts'), skipDirs: SKIP_DIRS });
 
 const violations = [];
 for (const file of filesUnder(root)) {

@@ -8,7 +8,7 @@ import { cascadeProjectDelete } from './siblingCascade';
 describe('cascadeProjectDelete', () => {
   it('deletes the sites and detaches run outcomes AND PRD 41 run features from the project', async () => {
     const db = fakeDb();
-    await cascadeProjectDelete(db as unknown as Db, [5, 6]);
+    await cascadeProjectDelete(db as unknown as Db, undefined, 3, [5, 6], []);
     expect(db.calls.map((c) => [c.kind, c.args[0]])).toEqual([
       ['delete', projectSites],
       ['update', runModelOutcomes],
@@ -19,7 +19,7 @@ describe('cascadeProjectDelete', () => {
 
   it('does nothing for no projects', async () => {
     const db = fakeDb();
-    await cascadeProjectDelete(db as unknown as Db, []);
+    await cascadeProjectDelete(db as unknown as Db, undefined, 3, [], []);
     expect(db.calls).toHaveLength(0);
   });
 });

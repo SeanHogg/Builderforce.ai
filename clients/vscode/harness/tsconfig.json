@@ -76,6 +76,7 @@
       "@builderforce/code/hash": ["../../../packages/code/src/hash/fnv.ts"],
       "@builderforce/diagnostics-report": ["../../../packages/diagnostics-report/src/index.ts"],
       "@builderforce/format-bytes": ["../../../packages/format-bytes/src/index.ts"],
+      "@builderforce/base64-bytes": ["../../../packages/base64-bytes/src/index.ts"],
       "@builderforce/secret-redaction": ["../../../packages/secret-redaction/src/index.ts"],
       "@builderforce/run-guards": ["../../../packages/run-guards/src/index.ts"],
       "@builderforce/spend-contract": ["../../../packages/spend-contract/src/index.ts"],

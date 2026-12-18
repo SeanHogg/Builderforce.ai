@@ -43,6 +43,32 @@ export function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+/**
+ * The byte length `b64` decodes to, known WITHOUT decoding (or copying) it: whitespace and control characters are
+ * ignored, `=` padding is subtracted, unpadded input is fine, and a `data:...,` URL prefix is skipped. An estimate for
+ * budgets — it does not validate the alphabet (callers that must reject junk check that themselves).
+ */
+export function base64DecodedLength(b64: string): number {
+  let start = 0;
+  if (b64.startsWith('data:')) {
+    const comma = b64.indexOf(',');
+    if (comma >= 0) start = comma + 1;
+  }
+  let significant = 0;
+  for (let i = start; i < b64.length; i++) if (b64.charCodeAt(i) > 0x20) significant++;
+  if (significant === 0) return 0;
+  let padding = 0;
+  let end = b64.length - 1;
+  while (end >= start && b64.charCodeAt(end) <= 0x20) end--;
+  if (end >= start && b64[end] === '=') {
+    padding = 1;
+    end--;
+    while (end >= start && b64.charCodeAt(end) <= 0x20) end--;
+    if (end >= start && b64[end] === '=') padding = 2;
+  }
+  return Math.max(0, Math.floor((significant * 3) / 4) - padding);
+}
+
 /** base64url (RFC 4648 §5), UNPADDED — what JWS, PKCE and Gmail's `raw` all specify. */
 export function bytesToBase64Url(input: ByteInput): string {
   return bytesToBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

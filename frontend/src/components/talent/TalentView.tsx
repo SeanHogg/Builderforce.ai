@@ -17,6 +17,7 @@ import { listEngagements, terminateEngagement, reviewFreelancer, scheduleMeeting
 import { listMyJobs, postJob, updateJob, listJobProposals, acceptProposal, declineProposal, evaluateProposal, shortlistProposal, type JobPosting, type JobProposal, type PostingAttachment, type PostingType, type EngagementType } from '@/lib/freelance/postings';
 import { deleteJobAttachment, openJobAttachment, openProposalAttachmentAsEmployer, uploadJobAttachment } from '@/lib/freelance/postingAttachments';
 import { AttachmentsPanel } from '@/components/talent/AttachmentsPanel';
+import { ScoreChip } from '@/components/talent/ScoreChip';
 import {
   listEmployerTimecards, approveTimecard, rejectTimecard, getTimecardReview, type Timecard, type TimecardEntry,
 } from '@/lib/freelance/timecards';
@@ -40,18 +41,6 @@ const fmtHrs = (m: number) => `${(m / 60).toFixed(1)}h`;
 const DISCIPLINES = ['developer', 'dba', 'designer', 'devops', 'qa', 'pm', 'data', 'security', 'other'] as const;
 const POSTING_TYPES: PostingType[] = ['project_bid', 'design', 'fte'];
 const ENGAGEMENT_TYPES: EngagementType[] = ['fixed_bid', 'hourly', 'fte'];
-
-/** AI eval headline (0..100) as a translucent chip — mirrors the eval-score chip
- *  convention (translucent bg + saturated text, readable in both themes). */
-function ScoreChip({ score }: { score: number }) {
-  const hue = score >= 75 ? '34,197,94' : score >= 50 ? '245,158,11' : '239,68,68';
-  const fg = score >= 75 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--error)';
-  return (
-    <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 'var(--radius-sm)', background: `rgba(${hue},0.16)`, color: fg, flexShrink: 0 }}>
-      {Math.round(score)}
-    </span>
-  );
-}
 
 type Tab = 'team' | 'jobs' | 'timecards' | 'invoices';
 

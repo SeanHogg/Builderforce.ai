@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -55,7 +56,7 @@ const productionTs = (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(nam
 
 const missing = [];
 
-for (const file of collectSourceFiles(srcDir, { match: productionTs, skipDirs: ['node_modules', '.next'] })) {
+for (const file of collectSourceFiles(srcDir, { match: productionTs, skipDirs: SKIP_DIRS })) {
   const rel = relative(srcDir, file).split('\\').join('/');
   const text = stripComments(readFileSync(file, 'utf8'));
 

@@ -26,6 +26,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, relative, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(ROOT, '..');
@@ -53,7 +54,7 @@ const ROOTS = [resolve(ROOT, 'src'), resolve(REPO, 'api', 'src'), ...clientSrcs]
 const hits = [];
 
 function scan(dir) {
-  for (const full of collectSourceFiles(dir, { match: (name) => EXTENSIONS.has(extname(name)), skipDirs: ['node_modules', '.next'] })) {
+  for (const full of collectSourceFiles(dir, { match: (name) => EXTENSIONS.has(extname(name)), skipDirs: SKIP_DIRS })) {
     const repoRelative = relative(REPO, full).split(sep).join('/');
     if (LEGAL_DOCUMENT_FILES.has(repoRelative)) continue;
     readFileSync(full, 'utf8').split('\n').forEach((line, index) => {

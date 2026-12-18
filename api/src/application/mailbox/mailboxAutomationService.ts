@@ -1,5 +1,7 @@
 /** Persisted, provider-neutral inbox automation rules and their governed runner. */
 import { and, asc, desc, eq, lt } from 'drizzle-orm';
+import { htmlFromText } from '@builderforce/creation-canvas-contract';
+import { existsInTenant } from '../../infrastructure/database/tenantQueries';
 import type { Env } from '../../env';
 import type { DbHandle as Db } from '../shared/dbHandle';
 import {
@@ -45,11 +47,7 @@ export async function listMailboxAutomationRules(db: Db, tenantId: number, conne
 }
 
 async function ownsConnection(db: Db, tenantId: number, connectionId: number): Promise<boolean> {
-  const [row] = await db.select({ id: mailboxConnections.id }).from(mailboxConnections).where(and(
-    eq(mailboxConnections.tenantId, tenantId),
-    eq(mailboxConnections.id, connectionId),
-  )).limit(1);
-  return !!row;
+  return existsInTenant(db, mailboxConnections, tenantId, eq(mailboxConnections.id, connectionId));
 }
 
 export async function createMailboxAutomationRule(
@@ -111,10 +109,6 @@ function matches(rule: typeof mailboxAutomationRules.$inferSelect, message: Mail
 
 function replySubject(subject: string): string {
   return /^re:/i.test(subject) ? subject : `Re: ${subject || '(no subject)'}`;
-}
-
-function htmlFromText(text: string): string {
-  return text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!)).replace(/\n/g, '<br>');
 }
 
 async function generateAgentReply(

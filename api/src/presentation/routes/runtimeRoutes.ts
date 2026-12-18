@@ -29,7 +29,7 @@ import { readToolAuditEvents } from '../../application/runtime/toolAuditRead';
 import {
   capacityMessage, handlePreviewOp, mintPreviewForExecution, mintPreviewForProject,
 } from '../../application/runtime/previewDevServer';
-import { previewEnabled, previewIngressConfigured } from '../../application/runtime/previewIngress';
+import { previewAccess, previewIngressConfigured, previewRefusalMessage } from '../../application/runtime/previewIngress';
 import { checkPreviewCapacity } from '../../application/runtime/previewSessions';
 import { agentHostOnlineCondition } from '../../infrastructure/database/agentHostOnline';
 import { resolveArtifacts } from '../../application/artifact/resolveArtifacts';
@@ -842,17 +842,18 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
     return c.json({ events });
   });
 
-  // Live container-preview URL for a run (Replit-parity phase 2, flag-gated). Mints a
+  // Live container-preview URL for a run (Replit-parity phase 2). Mints a
   // signed, time-limited URL that proxies to the dev server the run started inside its
-  // container (see application/runtime/previewDevServer). 404 unless
-  // ingress is enabled globally or for this execution. Tenant-scoped via
+  // container (see application/runtime/previewDevServer). 404 unless the run's project
+  // is published (or the run is operator allow-listed), with the reason. Tenant-scoped via
   // loadOwnedExecution so a guessed id can't mint another
   // tenant's preview, and PAID-PLAN gated through the one shared evaluator (402 on a
   // miss) because a preview pins a container instance open for as long as it is watched.
   router.get('/executions/:id/preview-url', async (c) => {
     const id = Number(c.req.param('id'));
     const tenantId = c.get('tenantId') as number;
-    if (!(await previewEnabled(c.env, id, { tenantId }, db))) return c.json({ error: 'Live preview is not enabled.' }, 404);
+    const access = await previewAccess(c.env, id, { tenantId }, db);
+    if (!access.ok) return c.json({ error: previewRefusalMessage(access), reason: access.reason }, 404);
     // The runtime router widens Bindings with AGENT_HOST_RELAY; the shared gate is typed
     // against the base HonoEnv, so the context is narrowed at the call (same shape, one
     // extra binding the gate never reads).

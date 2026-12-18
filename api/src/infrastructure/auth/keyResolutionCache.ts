@@ -40,7 +40,8 @@
  */
 
 import type { Env } from '../../env';
-import { INVALIDATE_WITH_LKG, LATE_WRITE_RECHECK_MS, OUTAGE_STALE_TTL_SECONDS, invalidateCachedStrictInBackground, getOrSetCached, invalidateCached, invalidateCachedStrict, peekCached, setCached } from '../cache/readThroughCache';
+import { INVALIDATE_WITH_LKG, OUTAGE_STALE_TTL_SECONDS, getOrSetCached, invalidateCached, peekCached, setCached } from '../cache/readThroughCache';
+import { invalidateCachedStrictAfterRevoke } from '../cache/invalidateAfterDelete';
 
 /** 365 days. Long-lived because mutations invalidate explicitly. */
 const TTL_SECONDS = 365 * 24 * 60 * 60;
@@ -89,18 +90,32 @@ export type ResolvedKey =
  *
  * Only versions > 1 emit a segment, so `clk`/`jwt` keys stay byte-identical to what is
  * already in KV and keep their hits across this deploy.
+ *
+ * bfk v4: the payload gained `adminIssued` (migration 1415). A v3 entry has no such field and
+ * would read as "not admin-issued", killing every working admin-console key for a year.
  */
-const KEY_CACHE_SCHEMA: Record<KeyCacheType, number> = { bfk: 3, clk: 1, jwt: 1 };
+const KEY_CACHE_SCHEMA: Record<KeyCacheType, number> = { bfk: 4, clk: 1, jwt: 1 };
 
 /**
  * The ONE spelling of a key-resolution cache key — read AND invalidated through this,
  * so a version bump above reaches both halves without any caller changing.
  */
 export function keyCacheKey(keyType: KeyCacheType, hash: string): string {
-  const version = KEY_CACHE_SCHEMA[keyType] ?? 1;
+  return keyCacheKeyAt(keyType, hash, KEY_CACHE_SCHEMA[keyType] ?? 1);
+}
+
+function keyCacheKeyAt(keyType: KeyCacheType, hash: string, version: number): string {
   const versionSegment = version > 1 ? `v${version}:` : '';
   return `auth:${keyType}:${versionSegment}${hash}`;
 }
+
+/**
+ * The bfk schema version the current one replaced (v3, before migration 1415's `adminIssued`).
+ * {@link invalidateKeyCache} drops that key too, so if this release is rolled back the v3 reader
+ * cannot serve a key that was revoked while v4 was live. KEEP THIS FOR ONE RELEASE ONLY: delete it
+ * (and its use below) in the release after the one that shipped bfk v4.
+ */
+const PREVIOUS_BFK_SCHEMA = 3;
 
 /**
  * Look up a key, consulting the cache first. `loader` is called on a miss (or
@@ -144,6 +159,8 @@ export async function resolveKeyCached(
 export async function invalidateKeyCache(env: Env, keyType: KeyCacheType, hash: string): Promise<void> {
   // Only the jwt regime reads with `staleOnUnavailableSeconds`, so only it has an lkg copy.
   await invalidateCached(env, keyCacheKey(keyType, hash), keyType === 'jwt' ? INVALIDATE_WITH_LKG : undefined);
+  // Rollback safety for one release (see PREVIOUS_BFK_SCHEMA).
+  if (keyType === 'bfk') await invalidateCached(env, keyCacheKeyAt('bfk', hash, PREVIOUS_BFK_SCHEMA));
 }
 
 /**
@@ -186,9 +203,7 @@ export async function invalidateJwtMembershipCache(
   change: 'grant' | 'revoke' = 'revoke',
 ): Promise<void> {
   const key = keyCacheKey('jwt', jwtMembershipHash(tenantId, userId));
-  if (change === 'revoke') {
-    await invalidateCachedStrict(env, key);
-    // Closes the cross-isolate late-write race (see LATE_WRITE_RECHECK_MS).
-    invalidateCachedStrictInBackground(env, key, LATE_WRITE_RECHECK_MS);
-  } else await invalidateCached(env, key, INVALIDATE_WITH_LKG);
+  // A revoke closes the cross-isolate late-write race too (see LATE_WRITE_RECHECK_MS).
+  if (change === 'revoke') await invalidateCachedStrictAfterRevoke(env, key);
+  else await invalidateCached(env, key, INVALIDATE_WITH_LKG);
 }

@@ -29,6 +29,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { projectSites, siteReleases } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { invalidateSite } from './siteHosting';
+import { invalidateProjectPublished } from './sitePublished';
 import { appsDatabaseOf } from './appsDatabase';
 
 /**
@@ -177,6 +178,8 @@ export async function restoreSiteRelease(
     })
     .where(scopedToTenant(projectSites, tenantId, eq(projectSites.id, site.id)));
   await invalidateSite(env, site.subdomain);
+  // A restore re-activates the site (`status: 'active'`), which can change whether it is published.
+  await invalidateProjectPublished(env, projectId, tenantId);
 
   return { ok: true, versionToken, url: `https://${site.subdomain}.${hostingApex}` };
 }

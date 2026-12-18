@@ -1,5 +1,6 @@
 import { useOptionalAuth } from './AuthContext';
 import type { AuthUser } from './types';
+import { hasMinRole, ROLE_ORDER as TENANT_ROLE_ORDER, type TenantRoleName } from '@builderforce/tenant-role';
 
 /**
  * Frontend mirror of the API's tenant RBAC model
@@ -17,10 +18,12 @@ import type { AuthUser } from './types';
 // `contributor` — seated by a canvas share that grants EDIT on a board. Sees the
 // workspace like a viewer; its write authority is its BOARD role on the canvases
 // it is a member of, which the canvas reads from the session, never from here.
-export type TenantRole = 'owner' | 'manager' | 'developer' | 'contributor' | 'viewer';
+export type TenantRole = TenantRoleName;
 
-// Higher index = more authority. Mirrors ROLE_ORDER on the API.
-export const ROLE_ORDER: TenantRole[] = ['viewer', 'contributor', 'developer', 'manager', 'owner'];
+// Higher index = more authority. The ladder and its gate are the ONE definition in
+// `@builderforce/tenant-role`, shared with the API.
+export const ROLE_ORDER: TenantRole[] = [...TENANT_ROLE_ORDER] as TenantRole[];
+export { hasMinRole };
 
 // A role's NAME and DESCRIPTION are localized chrome, not model data — they live in
 // the catalogs (`common.tenantRoleLabel` / `common.tenantRoleDescription`) and are
@@ -30,12 +33,6 @@ export const ROLE_ORDER: TenantRole[] = ['viewer', 'contributor', 'developer', '
  *  Includes `contributor` so a canvas guest's row shows its real role and can be
  *  promoted or demoted like any other. */
 export const ASSIGNABLE_ROLES: TenantRole[] = ROLE_ORDER;
-
-export function hasMinRole(actual: TenantRole | string | undefined | null, required: TenantRole): boolean {
-  if (!actual) return false;
-  const i = ROLE_ORDER.indexOf(actual as TenantRole);
-  return i >= 0 && i >= ROLE_ORDER.indexOf(required);
-}
 
 /**
  * Capability → minimum role. Adding a capability here makes it gateable from

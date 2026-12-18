@@ -9,6 +9,28 @@ import { sanitizeToolResultImages } from "../tool-images.js";
 export type AnyAgentTool = AgentTool<any, unknown>;
 export type { AgentToolResult };
 
+/** The static half of a tool: everything except `execute`. */
+export type AgentToolSpec = Pick<
+  AnyAgentTool,
+  "label" | "name" | "description" | "parameters" | "idempotent"
+>;
+
+/**
+ * The ONE pi-tool factory shape: a tool whose work lives in a shared `run<Tool>(deps, args)`
+ * (the native ToolDefinition delegates to the same function). Every such `create<Tool>Tool`
+ * passes its spec, runner and deps here instead of re-writing the `execute` adapter.
+ */
+export function defineRunnerTool<TDeps>(
+  spec: AgentToolSpec,
+  run: (deps: TDeps | undefined, args: Record<string, unknown>) => Promise<AgentToolResult<unknown>>,
+  deps?: TDeps,
+): AnyAgentTool {
+  return {
+    ...spec,
+    execute: async (_toolCallId, args) => run(deps, args as Record<string, unknown>),
+  };
+}
+
 export type StringParamOptions = {
   required?: boolean;
   trim?: boolean;

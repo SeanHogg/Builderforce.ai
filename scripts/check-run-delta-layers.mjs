@@ -10,14 +10,14 @@
  * prediction's type is one refactor away from reading its value.
  *
  * The rule itself lives in scripts/lib/runDeltaLayers.mjs (pinned by its test); imports are
- * read from the TypeScript AST (scripts/lib/moduleImports.mjs), never by regex.
+ * read from the oxc AST (scripts/lib/moduleImports.mjs), never by regex.
  * Run from anywhere; it derives the repo root from its own location.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectModuleSources, loadTypeScript, parseModuleSpecifiers, resolveRelativeFile, toPosix } from './lib/moduleImports.mjs';
+import { collectModuleSources, loadParser, parseModuleSpecifiers, resolveRelativeFile, toPosix } from './lib/moduleImports.mjs';
 import { PACKAGE_NAME, RUN_DELTA_SRC, findLayerViolations } from './lib/runDeltaLayers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,7 +42,7 @@ function selfExports() {
   return out;
 }
 
-const ts = loadTypeScript(root);
+const ts = loadParser(root);
 const self = selfExports();
 const rel = (file) => toPosix(path.relative(root, file));
 

@@ -1,5 +1,6 @@
 import { getChannelPlugin, normalizeChannelId } from "../../channels/plugins/index.js";
 import { callGateway } from "../../gateway/call.js";
+import { logCaughtError } from "../../logger.js";
 import { SessionListRow } from "./sessions-helpers.js";
 import type { AnnounceTarget } from "./sessions-send-helpers.js";
 import { resolveAnnounceTargetFromKey } from "./sessions-send-helpers.js";
@@ -50,8 +51,9 @@ export async function resolveAnnounceTarget(params: {
     if (channel && to) {
       return { channel, to, accountId };
     }
-  } catch {
-    // error-logging: ignore
+  } catch (err) {
+    // Falls back to the target parsed from the session key; record why the lookup failed.
+    logCaughtError("agents/tools", err, "warn", "sessions.list lookup for announce target");
   }
 
   return fallback;

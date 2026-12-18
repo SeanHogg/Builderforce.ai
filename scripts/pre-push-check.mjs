@@ -140,6 +140,11 @@ async function main() {
       hookDetailPattern: /^  FAIL (?:skip markers|[^/:\s]+\/[^:]+|[^/:\s]+\.[\w.-]+): \S/,
     });
   }
+  // AE-G090: the run-delta duplicate-implementation gate, against the same base. It exits 0 itself when no code file changed.
+  tasks.push({
+    name: 'duplicate-implementations', dir: '.', kind: 'base',
+    steps: [['node', 'scripts/check-duplicate-implementations.mjs', '--base', baseRef]], env: { AGENT_RUN_BASE: baseRef },
+  });
   let complete = true;
   for (const area of active) {
     try {

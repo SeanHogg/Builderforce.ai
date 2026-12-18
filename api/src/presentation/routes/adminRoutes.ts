@@ -16,6 +16,7 @@
  *   adminRoutesPlatformCatalog — platform personas and project governance
  *   adminRoutesAccess / adminRoutesAccessModules — audit log, permissions, modules, tenant API keys
  *   adminRoutesPublishers     — publisher state, suspension, partner track
+ *   adminRoutesProofConsoles  — the Wizard-of-Oz operator queue and the pilot report
  */
 import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
@@ -31,6 +32,7 @@ import { createAdminMarketingRoutes } from './adminRoutesMarketing';
 import { createAdminNewsletterRoutes } from './adminRoutesNewsletter';
 import { createAdminPlatformCatalogRoutes } from './adminRoutesPlatformCatalog';
 import { createAdminPlatformHealthRoutes } from './adminRoutesPlatformHealth';
+import { createAdminProofConsoleRoutes } from './adminRoutesProofConsoles';
 import { createAdminPublisherRoutes } from './adminRoutesPublishers';
 import { createAdminSecurityRoutes } from './adminRoutesSecurity';
 import { createAdminUsersRoutes } from './adminRoutesUsers';
@@ -55,6 +57,7 @@ export function createAdminRoutes(): Hono<HonoEnv> {
   router.route('/', createAdminAccessRoutes());
   router.route('/', createAdminAccessModulesRoutes());
   router.route('/', createAdminPublisherRoutes());
+  router.route('/', createAdminProofConsoleRoutes());
 
   return router;
 }

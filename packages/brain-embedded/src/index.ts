@@ -118,7 +118,7 @@ export type { LocalFirstAttemptSummary } from './localFirstTraces';
 // the Prompt API) — its own surface, in `onDeviceExports.ts`.
 export * from './onDeviceExports';
 // Does this shell call only READ? Shared by the read guard and a read-only sub-agent's gate.
-export { isReadOnlyShellCall } from './readOnlyShell';
+export { isReadOnlyShellCall } from '@builderforce/agent-tools';
 export type {
   BrainTransport,
   BrainToolSpec,

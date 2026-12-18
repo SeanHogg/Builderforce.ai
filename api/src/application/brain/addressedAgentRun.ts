@@ -33,6 +33,7 @@ import { ExecutionStatus } from '../../domain/shared/types';
 import { isTerminalExecutionStatus, parseCloudAgentRef } from '../runtime/cloudDispatch';
 import { isLifecycleManagedTask } from '../kanban/managedExecutionGuard';
 import { advertisedName } from '../llm/toolNaming';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { replayRoute, type BuiltinCtx } from '../llm/builtinToolContext';
 
 export interface AgentRunCandidate {
@@ -123,7 +124,16 @@ export function addressedAgentRunDeps(ctx: BuiltinCtx): AddressedAgentRunDeps {
         .orderBy(desc(executions.createdAt))
         .limit(50);
     },
-    isLifecycleManaged: (taskId) => isLifecycleManagedTask(ctx.db, ctx.tenantId, taskId).catch(() => false),
+    // FAIL CLOSED: a DB error must not make a lifecycle-managed task look unmanaged
+    // (that would let a direct run bypass the lifecycle). Treat as managed + report.
+    isLifecycleManaged: (taskId) => isLifecycleManagedTask(ctx.db, ctx.tenantId, taskId).catch((error: unknown) => {
+      reportCaughtError(error, {
+        source: 'application/brain/addressedAgentRun.ts',
+        operation: 'isLifecycleManaged',
+        context: { taskId, tenantId: ctx.tenantId },
+      });
+      return true;
+    }),
     replay: (method, path, body) => replayRoute(ctx, method, path, body),
   };
 }

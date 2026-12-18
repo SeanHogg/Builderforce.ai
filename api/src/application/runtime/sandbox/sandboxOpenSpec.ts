@@ -46,7 +46,7 @@ export async function buildSandboxOpenSpec(
   const token = await mintContainerRunToken(env.JWT_SECRET, run.executionId);
   const internalBaseUrl = internalApiBaseUrl(env);
   // Live preview: the port, the host-tuned config files, the env (project secrets) and the
-  // ordered start candidates. Null while preview ingress is off or the plan lacks it.
+  // ordered start candidates. Null unless the run's project is published (or the run is operator allow-listed) and the plan includes it.
   const [preview, metadata] = await Promise.all([
     previewStepForRun(env, db, run.tenantId, run.projectId, run.executionId),
     githubRequest<{ size?: number }>({ coords: repo.ctx, token: repo.ctx.token, path: repoPath(repo.ctx, '') }),

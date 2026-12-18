@@ -40,9 +40,10 @@ import { checkVerdict, isBuildInputName, isDistCurrent } from './lib/linkedBuild
 import { importerBlocks, lockSection, reachableSnapshots } from './lib/pnpmLockfile.mjs';
 import { readWorkspaceConfig } from './lib/workspacePackages.mjs';
 import { readSourcePackages } from './sourcePackages.mjs';
+import { SKIP_DIRS as SHARED_SKIP_DIRS } from './lib/skipDirs.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', '.turbo', 'coverage', '.vitest-cache', '.vite']);
+const SKIP_DIRS = SHARED_SKIP_DIRS.extend('.vitest-cache', '.vite');
 const PACKAGE_INPUTS = ['tsup.config.ts', 'tsup.config.mjs', 'tsup.config.js', 'tsconfig.json', 'package.json'];
 // The root workspace config (overrides, patches) resolves every package's dependencies, and every patch file it names
 // changes what is installed. The ONE lockfile is not hashed whole (`lockInputs`): only what the package and the packages

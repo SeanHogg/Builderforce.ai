@@ -3,7 +3,7 @@
  * tokenise a segment, drop the construct words before its program, and find a `git`
  * invocation's subcommand past its global options.
  *
- * Moved here from `@builderforce/run-guards` `readOnlyShell.ts` (which still uses it) because
+ * Moved here from `@builderforce/run-guards` `readOnlyShell.ts` (which now lives beside it) because
  * run-guards depends on THIS package — the branch-switch detector (`branch-switch.ts`) lives
  * here, next to `run_command`, and must read commands exactly the way the read-only
  * classifier does. Pure: string in, strings out.

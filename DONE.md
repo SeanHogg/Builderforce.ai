@@ -1,3 +1,40 @@
+## ✅ RESOLVED 2026-12-18 — SEC-G022 a removed or suspended creator's gateway API key no longer works
+
+- **Admin-issued keys are marked at mint.** Migration `api/migrations/1415_tenant_api_keys_admin_issued.sql` (expand-only) adds `tenant_api_keys.admin_issued` with a one-time conservative backfill, an index on `created_by_user_id`, and a `BEFORE DELETE` trigger on `users` that revokes the deleted user's keys. `mintTenantApiKey` sets the flag from the admin console route; the gateway loader carries it; `resolveAdminIssuer` vouches only for marked keys. A key minted by the old Worker during the deploy window is refused (fail closed) and the admin re-mints it. Rollout checks: [`api/migrations/notes/1415_rollout_queries.sql`](api/migrations/notes/1415_rollout_queries.sql).
+- **Suspension ends membership.** `resolveTenantMembership` reads `users.isSuspended`; a suspended superadmin is not a superadmin. `setUserSuspended` revokes sessions first, then drops every membership entry and the superadmin standing.
+- **Caches.** `adminIssuerCacheKey` is defined once (`superadminFlag.ts`) and dropped on flag, suspension and usage-limit exemption changes. The key cache moved to `bfk` v4; the v3 entry is also deleted on revoke for one release (SEC-G023 removes that).
+- **Published-cache gaps.** `cascadeProjectDelete` is the one place that drops published, subdomain and custom-domain caches, now and again after `LATE_WRITE_RECHECK_MS` (`infrastructure/cache/invalidateAfterDelete.ts`). `ProjectRepository.delete` is tenant-scoped; every caller passes the hosts read before the delete.
+- **Tests.** `gatewayActingWorkspace.adminIssuer`, `gatewayAccess.nonMemberKey`/`.keyActor`/`.role`, `mintTenantApiKey.adminIssued`, `gatewayTenantApiKeyLoader.adminIssued`, `tenantApiKeysAdminIssuedMigration` (PGlite), `tenantMembership.suspended`, `superadminFlag.adminIssuer`, `adminUserManagement.standingCaches`, `ProjectRepository.delete`, `siblingCascade.published`, `invalidateAfterDelete`, `demoSeedService.hostCaches`, `migrationStore.rollbackHostCaches`, `keyResolutionCache.bfk`.
+
+## ✅ RESOLVED 2026-12-18 — HOST-G007 live container preview is served for published projects
+
+- **Decision (user, 2026-12-18).** Not a global switch. The `PREVIEW_INGRESS_ENABLED` flag is retired.
+- **Fix.** `previewIngressConfigured` only checks the container binding. `previewAccess` allows an execution when it or its task is on the operator QA allow-lists (`PREVIEW_INGRESS_EXECUTIONS`/`_TASKS`) or when its project is published (`ide/sitePublished.ts`: active site with `published_at`, same tenant, read through `getOrSetCached`). Publish, release and project delete drop the cached verdict. Refused callers say the project is not published.
+- **Tests.** `previewPublished.test.ts` (published, draft, inactive, cross-tenant, allow-lists, caching, cascade invalidation), retired-flag `regression:` cases in `previewIngress.test.ts` and `previewDevServer.test.ts`.
+
+## ✅ RESOLVED 2026-12-18 — UX-G008 + SEC-G021 proof consoles move into the admin console; old public routes answer 410
+
+- **UX-G008 (user decision: move to admin).** The wizard-of-oz and pilot targets write no public handlers. Admin › Growth gains "Proof queue" and "Pilot report" (`ProofQueuePanel`, `PilotReportPanel`, typed client `adminProofConsoleApi.ts`, all five locales), served by superadmin-gated `GET /api/admin/proof-consoles/{queue,pilot}`. Every read is audited as `PROOF_CONSOLE_VIEWED`.
+- **SEC-G021.** Apps built before the change keep their old handlers, so `loadHandlers` retires the exact legacy shape (`backend/legacyProofConsole.ts`) and ingress answers 410 Gone for it; a user's own `queue` handler is still served. The admin reader only reads collections a realization target built.
+- **Tests.** `adminProofConsoles.test.ts`, `adminRoutesProofConsoles.test.ts`, `proofConsolePanels.test.ts`, `loadHandlers.retired.test.ts`, `ingress.test.ts` (410 + user handler), `adminProofConsoleScope.test.ts`.
+
+## ✅ RESOLVED 2026-12-18 — Deterministic tools review: SEC-G017, SEC-G018, SEC-G020, REL-G022, REL-G024, AE-G108, AE-G109, UX-G017
+
+- **SEC-G017.** `mayRunBuiltinTool` refuses a mutating tool with no role; route replay mints VIEWER; `agentReplyRun` parses the role instead of casting. Tests: `builtinToolAuthority`, `builtinToolContext.failClosed`, `agentReplyPrompt.role`.
+- **SEC-G018.** The cloud `web_fetch` runs through the same `fetchFollowingRedirects` (per-hop `assertSafeUrl`), `htmlToText` and `readCapped` as `web.fetch`; `ssrfGuard` also blocks IPv6 multicast, NAT64 local-use, Teredo, IPv4-embedded forms, trailing root dots and embedded credentials. Tests: `webFetchUnified`, `ssrfGuard.embedded`, `webFetch.readDeadline`.
+- **SEC-G020.** Tenant predicates on the four sites: board sync task update, manager stale-run reap, live member names, ticket audit reads. Tests: one `*.tenantScope.test.ts` per site plus `teamRoutes.memberRef`.
+- **REL-G022.** The duplicate-implementation check runs in `check:ci` (`api/scripts/checks.ci.manifest.mjs`), a `guards (slow)` CI leg with full history, and pre-push against the base ref.
+- **REL-G024.** The localization hook runs `frontend/scripts/check-hardcoded-strings.mjs`, the same guard CI runs with its baseline; the rule has its own test.
+- **AE-G108.** One read-only shell classifier (`agent-tools/readOnlyShell.ts`), one mutating-tool classifier, one `base64DecodedLength` (`packages/base64-bytes`); the copies in run-guards, brain-embedded, agent-runtime and agent-run are deleted.
+- **AE-G109.** `agent-tools/prefetch/contextRows.ts` defines the context rows once with their real surfaces; the editor and on-prem registries derive from it; `memory.answer` is gone.
+- **UX-G017.** `/` commands run from `runComposerCommand` record their chat line first; a parity test checks package.json commands against registrations (`openKnowledgeReview` is the PreFetch chip command, not dead); seed prompts pass tool ids as `{n}` arguments so a translation cannot corrupt them, pinned by `seedPromptToolIds.test.ts`.
+- **Also landed (partial entries stay in the register):** shared `skipDirs` (REL-G023), oxc for every guard but one (REL-G025), tests for `secret-redaction`, `score-math`, `workspace-mcp`, `builderforce-mcp` (REL-G026), and REL-G028's silent-catch precision with its three real defects fixed (`addressedAgentRun` fails closed, `SurveysManager` toasts, freelancer workspace no longer swallows), the tenant-scope pragma and the react-hooks `--prune`.
+
+## ✅ RESOLVED 2026-12-18 — MEM-G118 memory knowledge-store re-put fix upstreamed; the pinned patch is gone
+
+- **Fix.** builderforce-memory 2026.10.107 (`b1e0308`) compares re-put entries by identity before `canonicalJson` in `localSnapshotStore` and `extractRefs.put`, with `regression.extractRePut.test.ts`. Builderforce consumes `^2026.10.107` everywhere; `packages/agent-tools/patches/builderforce-memory-2026.10.105.patch` and its `patchedDependencies` entry are deleted.
+- **Same release train (MEM-G117, parameter contract).** builderforce-memory 2026.10.106 (`8488adb`, `a7e2460`) is a BREAKING release: one memory tool contract (`limit`, `ttlMs`, `scope`; `topK`, `k`, `ttl_days` rejected) enforced by every surface, with old-to-new names in the release notes. Tool-name unification stays open under MEM-G117.
+
 ## ✅ RESOLVED 2026-12-18 — Pipeline bench D4: one role/sampling table and a server-decided strict pin on every surface; DEFER-G033 closed
 
 Pipeline-bench step 1 (`docs/specs/pipeline-bench.md` §6.1, divergence D4).

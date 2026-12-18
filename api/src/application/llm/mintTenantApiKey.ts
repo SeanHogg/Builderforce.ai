@@ -10,6 +10,15 @@ import {
   type TenantApiKeyClient,
 } from './tenantApiKeyRecord';
 
+/**
+ * The name an admin-console key gets when the admin gives none. Migration 1415's one-time backfill
+ * matches this exact text to recognise keys the console minted, so do not reword it.
+ */
+export const ADMIN_ISSUED_KEY_DEFAULT_NAME = 'Admin-issued tenant API key';
+
+/** The `admin_audit_log` event a superadmin's admin-console mint writes. */
+export const TENANT_API_KEY_MINTED_EVENT = 'TENANT_API_KEY_MINTED';
+
 interface MintedTenantApiKey {
   /** Raw `bfk_*` key — only available at mint time. */
   key:        string;
@@ -49,6 +58,11 @@ export interface MintTenantApiKeyInput extends ApiKeyPolicyInput {
    *   - ['ingest:feedback', …] → key limited to exactly these scopes
    */
   scopes?: string[] | null;
+  /**
+   * Minted by a platform superadmin from the admin console (`createPlatformTenantApiKeyRoutes`). The ONLY
+   * key that may keep running while its creator is not a member of the workspace (see `resolveAdminIssuer`).
+   */
+  adminIssued?: boolean;
 }
 
 /** Characters of the raw key kept for recognising it in a list (`bfk_` plus a few). */
@@ -81,6 +95,7 @@ export async function mintTenantApiKey(
       keyHash,
       createdByUserId: input.createdByUserId,
       client:          input.client ?? null,
+      adminIssued:     input.adminIssued === true,
       allowedOrigins:  serializeOrigins(input.allowedOrigins),
       ...scopeColumns(input.scopes),
       keyPrefix:       rawKey.slice(0, KEY_PREFIX_LENGTH),

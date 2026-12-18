@@ -23,7 +23,8 @@ import { promises as fs } from "fs";
 import * as path from "path";
 import type { ShellResult } from "@builderforce/agent-tools";
 import { runGit } from "@builderforce/agent-tools/node-git-history";
-import { IN_RUN_VERIFY_SCRIPT_NAMES, isReadOnlyShellCommand } from "@builderforce/run-guards";
+import { isReadOnlyShellCommand } from "@builderforce/agent-tools";
+import { IN_RUN_VERIFY_SCRIPT_NAMES } from "@builderforce/run-guards";
 import type { JobOwner } from "./localShellJobs";
 
 /** Package scripts that only check: the in-run verify set, plus lint / check / tsc and their `:sub` variants. */

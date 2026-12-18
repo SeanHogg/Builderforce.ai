@@ -31,7 +31,7 @@ describe("workspace_launch_app", () => {
     const { run, runComposerLine } = setup({ [at(MANIFEST)]: WITH_AGENTS });
     const reply = await run();
     expect(runComposerLine).toHaveBeenCalledTimes(1);
-    expect(runComposerLine).toHaveBeenCalledWith(`/launch "${app.path}"`);
+    expect(runComposerLine).toHaveBeenCalledWith(`/launch "${app.path}"`, undefined);
     expect(reply).toMatchObject({ ok: true, launched: true, folder: "app", agents: ["executive", "research"], next: GRANT_REVIEW_STEPS });
     expect(reply.next).toContain("Accept and activate");
     expect(reply.next).toContain("Start the workforce");
@@ -63,7 +63,7 @@ describe("workspace_launch_app", () => {
   it("launches a folder inside the workspace folder, and refuses one outside it", async () => {
     const { run, runComposerLine } = setup();
     await run({ path: "apps/web" });
-    expect(runComposerLine).toHaveBeenCalledWith(`/launch "${at("apps/web")}"`);
+    expect(runComposerLine).toHaveBeenCalledWith(`/launch "${at("apps/web")}"`, undefined);
     const outside = await run({ path: "../elsewhere" });
     expect(outside.ok).toBe(false);
     expect(runComposerLine).toHaveBeenCalledTimes(1);

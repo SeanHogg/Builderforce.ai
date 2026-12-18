@@ -31,8 +31,11 @@ import {
   revokeTenantApiKey,
   updateTenantApiKey,
   isTenantApiScope,
+  ADMIN_ISSUED_KEY_DEFAULT_NAME,
+  TENANT_API_KEY_MINTED_EVENT,
   type ApiKeyPolicyInput,
 } from '../../application/llm/tenantApiKeyService';
+import { auditAdmin } from './adminRouteAudit';
 import { readBaselineField } from '../../application/llm/routerProduct';
 import { limitParam } from './queryParams';
 import { parseBody, parseOptionalBody, z } from './requestBody';
@@ -129,12 +132,21 @@ function buildTenantApiKeyRouter(scope: TenantApiKeyScope, dbOf: (c: Context<Hon
     const body = admin ? await parseOptionalBody(c, MintKeyBody) : await parseBody(c, MintKeyBody);
     const minted = await mintTenantApiKey(dbOf(c), {
       tenantId: tenantOf(c),
-      name: (body.name ?? '').trim() || (admin ? 'Admin-issued tenant API key' : 'Tenant API Key'),
+      name: (body.name ?? '').trim() || (admin ? ADMIN_ISSUED_KEY_DEFAULT_NAME : 'Tenant API Key'),
       createdByUserId: (c.get('userId') as string | undefined) ?? null,
       allowedOrigins: normalizeOrigins(body.allowedOrigins),
-      ...(admin ? {} : { scopes: body.scopes ? body.scopes.filter(isTenantApiScope) : null }),
+      // The admin scope records its origin: only such a key outlives its creator's membership.
+      ...(admin ? { adminIssued: true } : { scopes: body.scopes ? body.scopes.filter(isTenantApiScope) : null }),
       ...policyOf(body),
     });
+    // A superadmin minting a credential for a workspace they may not belong to is an admin action:
+    // it is audited like every other one (the owner scope is the workspace's own business).
+    if (admin) {
+      await auditAdmin(c, TENANT_API_KEY_MINTED_EVENT, {
+        tenantId: tenantOf(c),
+        metadata: { keyId: minted.id, keyPrefix: minted.keyPrefix ?? null, name: minted.name },
+      });
+    }
     return c.json(minted, 201);
   });
 

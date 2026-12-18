@@ -27,15 +27,16 @@ export function sha256File(file) {
  * a digest needs (sorted, a missing `dir` yields nothing, any other read error throws).
  *
  * @param {string} dir
- * @param {{ skipDirs?: Iterable<string>, accept?: (name: string) => boolean, includeSymlinks?: boolean }} [options]
+ * @param {{ skipDirs?: Iterable<string>, skip?: (dirName: string, parentPath: string) => boolean, accept?: (name: string) => boolean, includeSymlinks?: boolean }} [options]
  *   `skipDirs`: directory names never entered. `accept`: filters FILES by name (directories are always
  *   walked). `includeSymlinks`: yield symlinks as files (default: only real files).
  * @returns {string[]}
  */
-export function walkFiles(dir, { skipDirs = [], accept = () => true, includeSymlinks = false } = {}) {
+export function walkFiles(dir, { skipDirs = [], skip, accept = () => true, includeSymlinks = false } = {}) {
   return collectSourceFiles(dir, {
     match: accept,
     skipDirs,
+    skip,
     sorted: true,
     symlinks: includeSymlinks ? 'include' : 'skip',
     tolerateVanished: true,

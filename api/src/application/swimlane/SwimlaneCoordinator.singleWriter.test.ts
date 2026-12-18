@@ -144,6 +144,16 @@ describe('SwimlaneCoordinator.expireParkedRun', () => {
     expect(calls.recordTransition).toHaveLength(0);
   });
 
+  it('regression: an already-parsed (jsonb) stageHistory on the caller\'s run is not mutated by the appended entry', async () => {
+    const { store, calls } = recordingStore();
+    const parsedHistory = [{ swimlaneId: 'sl-1', workflowId: null, status: 'awaiting_workflow', at: '2026-01-01T00:00:00.000Z' }];
+    await new SwimlaneCoordinator(store).expireParkedRun({ ...parkedRow, stageHistory: parsedHistory as never }, 'd');
+
+    expect(parsedHistory).toHaveLength(1);
+    const written = JSON.parse(String(calls.updateTicketRun[0]!.patch.stageHistory)) as Array<{ status: string }>;
+    expect(written.map((h) => h.status)).toEqual(['awaiting_workflow', 'park_timeout']);
+  });
+
   it('a store failure propagates instead of being swallowed', async () => {
     const { store } = recordingStore();
     store.updateTicketRun = async () => { throw new Error('db down'); };

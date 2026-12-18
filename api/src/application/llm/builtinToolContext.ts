@@ -138,12 +138,13 @@ export async function replayRoute(
   const bearer = auth.kind === 'forward'
     ? auth.forwardToken
     : auth.kind === 'user'
-      ? await signInProcessUserToken(ctx.env.JWT_SECRET, { sub: auth.subject, tid: ctx.tenantId, role: ctx.role ?? TenantRole.DEVELOPER })
+      ? await signInProcessUserToken(ctx.env.JWT_SECRET, { sub: auth.subject, tid: ctx.tenantId, role: ctx.role ?? TenantRole.VIEWER })
       : await signJwt(
         {
           sub: auth.subject,
           tid: ctx.tenantId,
-          role: ctx.role ?? TenantRole.DEVELOPER,
+          // Fail closed: a caller with no known role replays as the least-privileged role.
+          role: ctx.role ?? TenantRole.VIEWER,
           // Signed authorship: when an AGENT is driving this call, the replayed route
           // credits the agent instead of mistaking its ref in `sub` for a user id.
           ...(ctx.agentRef ? { agt: ctx.agentRef } : {}),

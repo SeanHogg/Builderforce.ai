@@ -25,12 +25,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../../scripts/lib/skipDirs.mjs';
 
 /** Repo root — `api/scripts/lib` is three levels down from it. */
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 /** Directories a source search must never descend into. */
-const SKIP = new Set(['node_modules', '.next', '.git', 'dist', 'build', 'out', '.turbo']);
+const SKIP = SKIP_DIRS;
 
 /** `foo/barBaz.ts` → `barbaz`. */
 function stem(name) {

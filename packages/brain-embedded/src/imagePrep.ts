@@ -24,6 +24,8 @@
  * a non-raster type (e.g. SVG/PDF) — callers fall back to the text-link path.
  */
 
+import { base64DecodedLength } from '@builderforce/base64-bytes';
+
 /** Long-edge ceiling — matches the effective resolution frontier vision models use. */
 export const DEFAULT_IMAGE_MAX_EDGE = 1568;
 /** First rung of the JPEG/WebP quality ladder. */
@@ -140,13 +142,6 @@ function fileDataUrl(file: File): Promise<string> {
   });
 }
 
-/** Approximate decoded byte length of a base64 data URL without allocating it. */
-function dataUrlBytes(dataUrl: string): number {
-  const comma = dataUrl.indexOf(',');
-  const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-  return Math.floor((b64.length * 3) / 4);
-}
-
 const EXT_BY_MIME: Record<string, string> = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png' };
 
 /** The encoded picture as a File named after the original, with the encode's extension. */
@@ -214,7 +209,7 @@ export async function prepareImageDataUrl(file: File, opts: ImagePrepOptions = {
   let last = '';
   for (const q of decision.qualities) {
     last = canvas.toDataURL(decision.mime, q);
-    if (dataUrlBytes(last) <= MAX_DATA_URL_BYTES) return { dataUrl: last, file: dataUrlFile(last, file.name) };
+    if (base64DecodedLength(last) <= MAX_DATA_URL_BYTES) return { dataUrl: last, file: dataUrlFile(last, file.name) };
   }
   return last ? { tooLarge: true, file: dataUrlFile(last, file.name) } : { tooLarge: true };
 }

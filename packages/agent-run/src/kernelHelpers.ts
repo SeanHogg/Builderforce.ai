@@ -1,6 +1,6 @@
 /** Small pure helpers of the kernel's hooks (`kernelHooks.ts`): what a call is, who made a turn final, how a control and a row read. */
 import type { LoopControl, ParsedToolCall } from "@builderforce/agent-loop";
-import { isReadOnlyShellCall } from "@builderforce/run-guards";
+import { isReadOnlyShellCall } from "@builderforce/agent-tools";
 import type { RunMessage } from "./contract.js";
 import type { KernelRun } from "./kernelHooks.js";
 import type { GuardControl } from "./policy/index.js";
@@ -24,11 +24,8 @@ export async function emitCompacted(events: EventSink, step: number, compacted: 
 import type { TurnSelection } from "./runTurn.js";
 import type { TurnMenu } from "./surface.js";
 
-/** A call that changed (or may have changed) the workspace: a write/edit/delete tool, or a `run_command` the read classifier cannot clear. */
-export const MUTATING_TOOLS: ReadonlySet<string> = new Set(["write_file", "edit_file", "delete_file"]);
-
+/** A call that changed (or may have changed) the workspace: any call except a `run_command` the read classifier clears (a file write is never read-only shell). */
 export function isMutationCall(name: string, args: Record<string, unknown>): boolean {
-  if (MUTATING_TOOLS.has(name)) return true;
   return !isReadOnlyShellCall(name, args);
 }
 

@@ -23,7 +23,7 @@ import { resolveSessionAgentId } from "../agent-scope.js";
 import { resolveImageSanitizationLimits } from "../image-sanitization.js";
 import { optionalStringEnum, stringEnum } from "../schema/typebox.js";
 import { sanitizeToolResultImages } from "../tool-images.js";
-import { type AnyAgentTool, jsonResult, readStringParam } from "./common.js";
+import { type AnyAgentTool, defineRunnerTool, jsonResult, readStringParam } from "./common.js";
 import { callGatewayTool, readGatewayCallOptions } from "./gateway.js";
 import { listNodes, resolveNodeIdFromList, resolveNodeId } from "./nodes-utils.js";
 
@@ -554,12 +554,15 @@ export async function runNodes(
 }
 
 export function createNodesTool(options?: NodesDeps): AnyAgentTool {
-  return {
-    label: "Nodes",
-    name: "nodes",
-    description:
-      "Discover and control paired nodes (status/describe/pairing/notify/camera/screen/location/run/invoke).",
-    parameters: NodesToolSchema,
-    execute: async (_toolCallId, args) => runNodes(options, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Nodes",
+      name: "nodes",
+      description:
+        "Discover and control paired nodes (status/describe/pairing/notify/camera/screen/location/run/invoke).",
+      parameters: NodesToolSchema,
+    },
+    runNodes,
+    options,
+  );
 }

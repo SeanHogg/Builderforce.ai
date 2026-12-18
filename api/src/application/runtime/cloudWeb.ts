@@ -45,6 +45,7 @@ import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/rea
 import { enforceOutboundFetchCap, recordOutboundFetch } from '../web/outboundFetchLedger';
 import type { WebSearchAuth, WebSearchVendor } from './webSearchVendors';
 import { classifyWebEgress } from './cloudWebEgress';
+import { fetchFollowingRedirects, htmlToText, readCapped } from '../web/webFetch';
 
 /** Hard ceiling on bytes read off one response. Beyond this the content is truncated
  *  (and flagged) rather than the fetch failing — a truncated doc is still useful. */
@@ -61,45 +62,9 @@ const CACHE_L1_TTL_MS = 60_000;
 // The egress policy (a pure rule set) lives in `cloudWebEgress.ts`; callers keep importing it from here.
 export { classifyWebEgress };
 
-/**
- * Reduce an HTML document to the readable text a model can actually use: drop the
- * non-content elements wholesale (script/style/noscript/head-ish chrome), turn block
- * boundaries into newlines so paragraphs and list items stay separated, strip the
- * remaining tags, then decode the handful of entities that survive. Intentionally a
- * regex reduction, not a parser — a DOM parser is not available on the Worker and the
- * goal is legible prose, not fidelity. Pure → unit-testable.
- */
-export function htmlToText(html: string): string {
-  return html
-    // 1. Drop what carries no readable content at all.
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-    // 2. Flatten SOURCE whitespace FIRST. A newline in the markup is not structure —
-    //    HTML collapses it like any other whitespace — so it must be neutralized
-    //    BEFORE step 3 introduces the newlines that ARE structure. Doing these two in
-    //    the other order cannot tell an authored line-wrap from a paragraph boundary,
-    //    and every hand-formatted page comes out shredded into one-word lines.
-    .replace(/\s+/g, ' ')
-    // 3. Only now do the block boundaries the markup actually declares become newlines.
-    .replace(/<\/(p|div|section|article|header|footer|li|tr|h[1-6]|blockquote|pre|ul|ol|table)\s*>/gi, '\n\n')
-    .replace(/<(br|hr)\s*\/?>/gi, '\n\n')
-    // 4. Everything else is inline markup — it separates words, so it becomes a space.
-    .replace(/<[^>]+>/g, ' ')
-    // 5. Decode the entities that survive. `&amp;` goes LAST so a double-encoded
-    //    `&amp;lt;` yields the literal text `&lt;` instead of being re-decoded to `<`.
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_m, d: string) => String.fromCodePoint(Number(d)))
-    .replace(/&amp;/gi, '&')
-    // 6. Tidy: collapse the runs of spaces and stacked blank lines the steps above
-    //    left behind, so adjacent block tags yield ONE paragraph break, not four.
-    .replace(/[^\S\n]+/g, ' ')
-    .replace(/ ?\n[\n ]*/g, '\n\n')
-    .trim();
-}
+// HTML → text and the capped body reader live ONCE in `web/webFetch` (the owner of the
+// guarded fetch pipeline); this surface re-exports `htmlToText` for its existing callers.
+export { htmlToText };
 
 /** True for a content type this surface can turn into text for the model. Anything
  *  else (image/pdf/zip/binary) is refused with its type named, so the agent stops
@@ -117,61 +82,22 @@ function isTextualContentType(contentType: string): boolean {
   );
 }
 
-/** Read at most {@link MAX_FETCH_BYTES} off the response body, decoding as UTF-8.
- *  Streams so an oversized body is abandoned rather than buffered whole. Exported so
- *  the search vendors (`webSearchVendors.ts`) read their JSON under the SAME cap
- *  instead of growing a second, unbounded HTTP path. */
-export async function readCapped(res: Response): Promise<{ text: string; truncated: boolean }> {
-  const body = res.body;
-  if (!body) return { text: '', truncated: false };
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  let truncated = false;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      const room = MAX_FETCH_BYTES - total;
-      if (value.byteLength >= room) {
-        chunks.push(value.subarray(0, room));
-        total += room;
-        truncated = true;
-        break;
-      }
-      chunks.push(value);
-      total += value.byteLength;
-    }
-  } finally {
-    await reader.cancel().catch((error) => reportCaughtError(error, { source: "application/runtime/cloudWeb.ts", operation: "readCapped", level: 'warning', context: { logMessage: '[cloud-web] response reader cancellation failed', details: { error } } }));
-  }
-  const joined = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) { joined.set(c, offset); offset += c.byteLength; }
-  // Default TextDecoder is utf-8 and non-fatal, so a body cut mid-multibyte-sequence
-  // (the truncation case) decodes to a replacement char instead of throwing.
-  return { text: new TextDecoder().decode(joined), truncated };
-}
-
 /** One real (uncached) fetch, fully bounded. Never throws — every failure comes back
- *  as `{ ok: false, error }` so a bad URL costs the agent one turn, not the run. */
+ *  as `{ ok: false, error }` so a bad URL costs the agent one turn, not the run.
+ *
+ *  Goes through the SAME guarded pipeline as the Brain's `web.fetch` tool
+ *  ({@link fetchFollowingRedirects}): redirects are followed manually and EVERY hop is
+ *  re-validated through the SSRF guard BEFORE it is requested, with the DNS-rebinding
+ *  recheck wrapped around each request — so an open redirector on a public host is
+ *  refused before the internal address is ever contacted, not merely noticed afterwards. */
 async function fetchUncached(url: string): Promise<WebFetchResult> {
   try {
-    const res = await fetch(url, {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: {
-        // Identify the agent honestly, and ask for prose over markup where a server
-        // content-negotiates.
-        'User-Agent': 'BuilderforceAgent/1.0 (+https://builderforce.ai)',
-        Accept: 'text/html,text/plain,application/json;q=0.9,*/*;q=0.5',
-      },
+    const { res, finalUrl } = await fetchFollowingRedirects(url, AbortSignal.timeout(FETCH_TIMEOUT_MS), {
+      // Identify the agent honestly.
+      userAgent: 'BuilderforceAgent/1.0 (+https://builderforce.ai)',
     });
-    // A redirect chain can land somewhere the policy would have refused up front, so
-    // re-run it on the FINAL URL — otherwise an open redirector on a public host is a
-    // trivial bypass straight back to the metadata endpoint.
-    const finalUrl = res.url || url;
+    // Defence in depth with the agent-facing wording: the final URL must still pass the
+    // egress policy (a no-op when the per-hop guard passed, since both use one classifier).
     const landedBlocked = classifyWebEgress(finalUrl);
     if (landedBlocked) return { ok: false, url: finalUrl, error: `redirected to a blocked address: ${landedBlocked}` };
 
@@ -179,7 +105,7 @@ async function fetchUncached(url: string): Promise<WebFetchResult> {
     if (!isTextualContentType(contentType)) {
       return { ok: false, url: finalUrl, status: res.status, contentType, error: `content type '${contentType}' is not readable as text` };
     }
-    const { text, truncated: bytesTruncated } = await readCapped(res);
+    const { text, truncated: bytesTruncated } = await readCapped(res, MAX_FETCH_BYTES);
     const isHtml = contentType.includes('html') || /^\s*<(!doctype|html)\b/i.test(text);
     const extracted = isHtml ? htmlToText(text) : text.trim();
     const content = extracted.slice(0, MAX_TEXT_CHARS);
@@ -246,7 +172,7 @@ export async function fetchVendorJson(url: string, opts: {
     });
     // Read the body under the same byte cap as a page fetch: a vendor is trusted to be
     // well-behaved, but "trusted" is not a size guarantee.
-    const { text } = await readCapped(res);
+    const { text } = await readCapped(res, MAX_FETCH_BYTES);
     if (!res.ok) {
       return { ok: false, status: res.status, error: `${label} returned HTTP ${res.status}${statusHint?.(res.status) ?? ''}` };
     }

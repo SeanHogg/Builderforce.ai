@@ -8,7 +8,7 @@
 
 import { randomUUID } from "node:crypto";
 import type * as LanceDB from "@lancedb/lancedb";
-import type { BuilderForceAgentsPluginApi } from "@seanhogg/builderforce-agents/plugin-sdk";
+import type { AgentToolResult, BuilderForceAgentsPluginApi } from "@seanhogg/builderforce-agents/plugin-sdk";
 // Hybrid retrieval primitives — the canonical, zero-dep RAG layer lives in the
 // memory package; the `/retrieval` subpath avoids pulling the WebGPU engine.
 import {
@@ -16,6 +16,14 @@ import {
   hybridRetrieve,
   type RetrievalCandidate,
 } from "@seanhogg/builderforce-memory/retrieval";
+// The ONE memory tool contract (MEM-G117) — zero-dependency subpath, no engine load.
+import {
+  formatMemoryHit,
+  memoryArgsError,
+  memoryForgotText,
+  memoryJsonSchema,
+  memoryRememberedText,
+} from "@seanhogg/builderforce-memory/tool-contract";
 import { Type } from "@sinclair/typebox";
 import OpenAI from "openai";
 import {
@@ -31,6 +39,15 @@ import {
   storeIsStale,
   writeStoredFingerprint,
 } from "./fingerprint.js";
+import {
+  DEFAULT_IMPORTANCE,
+  LANCEDB_UNSUPPORTED_FORGET,
+  LANCEDB_UNSUPPORTED_REMEMBER,
+  LANCEDB_UNSUPPORTED_REMEMBER_PARAMS,
+  MEMORY_HIT_MAX_CHARS,
+  memoryToolFailure,
+  withExtension,
+} from "./memory-contract.js";
 
 // ============================================================================
 // Types
@@ -410,186 +427,170 @@ const memoryPlugin = {
         label: "Memory Recall",
         description:
           "Search through long-term memories. Use when you need context about user preferences, past decisions, or previously discussed topics.",
-        parameters: Type.Object({
-          query: Type.String({ description: "Search query" }),
-          limit: Type.Optional(Type.Number({ description: "Max results (default: 5)" })),
-        }),
+        // The ONE memory tool contract (MEM-G117): the schema comes from the shared table, not from here.
+        parameters: Type.Unsafe<{ query: string; limit?: number }>(
+          memoryJsonSchema("memory_recall", { notes: { limit: "Default 5." } }),
+        ),
         async execute(_toolCallId, params) {
-          const { query, limit = 5 } = params as { query: string; limit?: number };
-
-          const vector = await embeddings.embed(query);
-          const results = await db.searchHybrid(query, vector, limit, 0.1);
-
-          if (results.length === 0) {
-            return {
-              content: [{ type: "text", text: "No relevant memories found." }],
-              details: { count: 0 },
-            };
+          const args = params as Record<string, unknown>;
+          const rejected = memoryArgsError("memory_recall", args);
+          if (rejected) return memoryToolFailure("memory_recall", rejected);
+          const { query, limit = 5 } = params as { query?: string; limit?: number };
+          if (typeof query !== "string" || !query.trim()) return memoryToolFailure("memory_recall", "query is required");
+          try {
+            return await recallMemories(query, limit);
+          } catch (err) {
+            return memoryToolFailure("memory_recall", err);
           }
-
-          const text = results
-            .map(
-              (r, i) =>
-                `${i + 1}. [${r.entry.category}] ${r.entry.text} (${(r.score * 100).toFixed(0)}%)`,
-            )
-            .join("\n");
-
-          // Strip vector data for serialization (typed arrays can't be cloned)
-          const sanitizedResults = results.map((r) => ({
-            id: r.entry.id,
-            text: r.entry.text,
-            category: r.entry.category,
-            importance: r.entry.importance,
-            score: r.score,
-          }));
-
-          return {
-            content: [{ type: "text", text: `Found ${results.length} memories:\n\n${text}` }],
-            details: { count: results.length, memories: sanitizedResults },
-          };
         },
       },
       { name: "memory_recall" },
     );
 
+    const recallMemories = async (query: string, limit: number): Promise<AgentToolResult<unknown>> => {
+      const vector = await embeddings.embed(query);
+      const results = await db.searchHybrid(query, vector, limit, 0.1);
+
+      if (results.length === 0) {
+        return {
+          content: [{ type: "text", text: "No relevant memories found." }],
+          details: { count: 0 },
+        };
+      }
+
+      const text = results
+        .map((r) =>
+          formatMemoryHit(
+            { key: r.entry.id, score: r.score, content: `[${r.entry.category}] ${r.entry.text}` },
+            MEMORY_HIT_MAX_CHARS,
+          ),
+        )
+        .join("\n");
+
+      // Strip vector data for serialization (typed arrays can't be cloned)
+      const sanitizedResults = results.map((r) => ({
+        id: r.entry.id,
+        text: r.entry.text,
+        category: r.entry.category,
+        importance: r.entry.importance,
+        score: r.score,
+      }));
+
+      return {
+        content: [{ type: "text", text: `Found ${results.length} memories:\n\n${text}` }],
+        details: { count: results.length, memories: sanitizedResults },
+      };
+    };
+
+    const rememberMemory = async (
+      text: string,
+      importance: number,
+      category: MemoryCategory,
+    ): Promise<AgentToolResult<unknown>> => {
+      const vector = await embeddings.embed(text);
+
+      // Check for duplicates
+      const existing = await db.search(vector, 1, 0.95);
+      if (existing.length > 0) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Similar memory already exists: "${existing[0].entry.text}"`,
+            },
+          ],
+          details: {
+            action: "duplicate",
+            existingId: existing[0].entry.id,
+            existingText: existing[0].entry.text,
+          },
+        };
+      }
+
+      // Chunk long inputs (documents) so retrieval returns precise passages;
+      // short facts store as a single entry.
+      const entries = await db.storeText({ importance, category }, text, (t) => embeddings.embed(t));
+
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              entries.length > 1
+                ? `${memoryRememberedText(entries[0].id)} (${entries.length} chunks: ${entries.map((e) => e.id).join(", ")})`
+                : memoryRememberedText(entries[0].id),
+          },
+        ],
+        details: { action: "created", id: entries[0].id, ids: entries.map((e) => e.id) },
+      };
+    };
+
+    // The contract's memory_forget: delete by `key` (here, the memory id memory_recall / memory_remember returned).
+    const forgetMemory = async (key: string): Promise<AgentToolResult<unknown>> => {
+      await db.delete(key);
+      return {
+        content: [{ type: "text", text: memoryForgotText(key) }],
+        details: { action: "deleted", id: key },
+      };
+    };
+
     api.registerTool(
       {
-        name: "memory_store",
-        label: "Memory Store",
+        name: "memory_remember",
+        label: "Memory Remember",
         description:
-          "Save important information in long-term memory. Use for preferences, facts, decisions.",
-        parameters: Type.Object({
-          text: Type.String({ description: "Information to remember" }),
-          importance: Type.Optional(Type.Number({ description: "Importance 0-1 (default: 0.7)" })),
-          category: Type.Optional(
-            Type.Unsafe<MemoryCategory>({
-              type: "string",
-              enum: [...MEMORY_CATEGORIES],
-            }),
-          ),
-        }),
+          "Save important information in long-term memory. Use for preferences, facts, decisions. Returns the memory's id: pass it to memory_forget as key.",
+        // Contract subset this backend can honour: it assigns ids, keeps no tags or expiry and has one scope.
+        // `category` is this backend's own extension.
+        parameters: Type.Unsafe<{ content: string; importance?: number; category?: MemoryCategory }>(
+          withExtension(memoryJsonSchema("memory_remember", { omit: LANCEDB_UNSUPPORTED_REMEMBER_PARAMS }), {
+            category: { type: "string", enum: [...MEMORY_CATEGORIES], description: "What kind of memory this is (this plugin's own field)." },
+          }),
+        ),
         async execute(_toolCallId, params) {
-          const {
-            text,
-            importance = 0.7,
-            category = "other",
-          } = params as {
-            text: string;
+          const args = params as Record<string, unknown>;
+          // The contract's pre-flight: renamed names (`text` → `content`, …) first, then what this store cannot honour.
+          const rejected = memoryArgsError("memory_remember", args, LANCEDB_UNSUPPORTED_REMEMBER);
+          if (rejected) return memoryToolFailure("memory_remember", rejected);
+          const { content, importance = DEFAULT_IMPORTANCE, category = "other" } = params as {
+            content?: string;
             importance?: number;
             category?: MemoryEntry["category"];
           };
-
-          const vector = await embeddings.embed(text);
-
-          // Check for duplicates
-          const existing = await db.search(vector, 1, 0.95);
-          if (existing.length > 0) {
-            return {
-              content: [
-                {
-                  type: "text",
-                  text: `Similar memory already exists: "${existing[0].entry.text}"`,
-                },
-              ],
-              details: {
-                action: "duplicate",
-                existingId: existing[0].entry.id,
-                existingText: existing[0].entry.text,
-              },
-            };
+          if (!content?.trim()) return memoryToolFailure("memory_remember", "content is required");
+          try {
+            return await rememberMemory(content, importance, category);
+          } catch (err) {
+            return memoryToolFailure("memory_remember", err);
           }
-
-          // Chunk long inputs (documents) so retrieval returns precise passages;
-          // short facts store as a single entry.
-          const entries = await db.storeText(
-            { importance, category },
-            text,
-            (t) => embeddings.embed(t),
-          );
-
-          return {
-            content: [
-              {
-                type: "text",
-                text:
-                  entries.length > 1
-                    ? `Stored ${entries.length} chunks of "${text.slice(0, 80)}..."`
-                    : `Stored: "${text.slice(0, 100)}..."`,
-              },
-            ],
-            details: { action: "created", ids: entries.map((e) => e.id) },
-          };
         },
       },
-      { name: "memory_store" },
+      { name: "memory_remember" },
     );
 
     api.registerTool(
       {
         name: "memory_forget",
         label: "Memory Forget",
-        description: "Delete specific memories. GDPR-compliant.",
-        parameters: Type.Object({
-          query: Type.Optional(Type.String({ description: "Search to find memory" })),
-          memoryId: Type.Optional(Type.String({ description: "Specific memory ID" })),
-        }),
+        description:
+          "Delete a specific memory by its id (GDPR-compliant). Find the id with memory_recall first, then pass it as key.",
+        // Exactly the contract's memory_forget: `key` required (here, a memory id this store assigned).
+        parameters: Type.Unsafe<{ key: string }>(
+          memoryJsonSchema("memory_forget", {
+            notes: { key: "Here: the memory id returned by memory_recall or memory_remember." },
+          }),
+        ),
         async execute(_toolCallId, params) {
-          const { query, memoryId } = params as { query?: string; memoryId?: string };
-
-          if (memoryId) {
-            await db.delete(memoryId);
-            return {
-              content: [{ type: "text", text: `Memory ${memoryId} forgotten.` }],
-              details: { action: "deleted", id: memoryId },
-            };
+          const args = params as Record<string, unknown>;
+          const rejected = memoryArgsError("memory_forget", args, LANCEDB_UNSUPPORTED_FORGET);
+          if (rejected) return memoryToolFailure("memory_forget", rejected);
+          const key = typeof args.key === "string" ? args.key.trim() : "";
+          if (!key) return memoryToolFailure("memory_forget", "key is required");
+          try {
+            return await forgetMemory(key);
+          } catch (err) {
+            return memoryToolFailure("memory_forget", err);
           }
-
-          if (query) {
-            const vector = await embeddings.embed(query);
-            const results = await db.search(vector, 5, 0.7);
-
-            if (results.length === 0) {
-              return {
-                content: [{ type: "text", text: "No matching memories found." }],
-                details: { found: 0 },
-              };
-            }
-
-            if (results.length === 1 && results[0].score > 0.9) {
-              await db.delete(results[0].entry.id);
-              return {
-                content: [{ type: "text", text: `Forgotten: "${results[0].entry.text}"` }],
-                details: { action: "deleted", id: results[0].entry.id },
-              };
-            }
-
-            const list = results
-              .map((r) => `- [${r.entry.id.slice(0, 8)}] ${r.entry.text.slice(0, 60)}...`)
-              .join("\n");
-
-            // Strip vector data for serialization
-            const sanitizedCandidates = results.map((r) => ({
-              id: r.entry.id,
-              text: r.entry.text,
-              category: r.entry.category,
-              score: r.score,
-            }));
-
-            return {
-              content: [
-                {
-                  type: "text",
-                  text: `Found ${results.length} candidates. Specify memoryId:\n${list}`,
-                },
-              ],
-              details: { action: "candidates", candidates: sanitizedCandidates },
-            };
-          }
-
-          return {
-            content: [{ type: "text", text: "Provide query or memoryId." }],
-            details: { error: "missing_param" },
-          };
         },
       },
       { name: "memory_forget" },

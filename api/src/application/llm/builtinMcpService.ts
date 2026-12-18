@@ -207,9 +207,9 @@ export { advertisedName };
 function buildCtx(
   db: Db,
   tenantId: number,
-  opts?: { env?: Env; userId?: string | null; agentRef?: string | null; hostChatId?: number | null; role?: TenantRole; authToken?: string | null; executionCtx?: ExecutionContext; executionId?: number | null; origin?: FactOriginCost | null; replay?: RouteReplay },
+  opts?: { env?: Env; userId?: string | null; agentRef?: string | null; hostChatId?: number | null; role?: TenantRole | null; authToken?: string | null; executionCtx?: ExecutionContext; executionId?: number | null; origin?: FactOriginCost | null; replay?: RouteReplay },
 ): BuiltinCtx {
-  const projectRepo = new ProjectRepository(db);
+  const projectRepo = new ProjectRepository(db, opts?.env);
   const taskRepo = new TaskRepository(db);
   return {
     db,
@@ -229,7 +229,7 @@ function buildCtx(
     userId: opts?.userId ?? null,
     agentRef: opts?.agentRef ?? null,
     hostChatId: opts?.hostChatId ?? null,
-    role: opts?.role,
+    role: opts?.role ?? undefined,
     authToken: opts?.authToken ?? null,
     executionCtx: opts?.executionCtx,
     executionId: opts?.executionId ?? null,
@@ -315,7 +315,7 @@ function findRenamedCatalogEntry(tool: string): (typeof CATALOG)[number] | undef
 export async function callBuiltinTool(
   db: Db,
   /** `hostChatId`: the chat the HOST put this call in (server state — never read from `arguments`). */
-  args: { tenantId: number; tool: string; arguments: unknown; env?: Env; userId?: string | null; agentRef?: string | null; hostChatId?: number | null; role?: TenantRole; authToken?: string | null; executionCtx?: ExecutionContext; executionId?: number | null; origin?: FactOriginCost | null; replay?: RouteReplay },
+  args: { tenantId: number; tool: string; arguments: unknown; env?: Env; userId?: string | null; agentRef?: string | null; hostChatId?: number | null; role: TenantRole | null; authToken?: string | null; executionCtx?: ExecutionContext; executionId?: number | null; origin?: FactOriginCost | null; replay?: RouteReplay },
 ): Promise<unknown> {
   const entry = CATALOG.find((t) => t.tool === args.tool) ?? findRenamedCatalogEntry(args.tool);
   if (!entry) throw new Error(`Unknown built-in tool '${args.tool}'`);

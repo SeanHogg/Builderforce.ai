@@ -13,8 +13,11 @@
  *
  * Options:
  *  - `match`: a RegExp or a `(name) => boolean` on the file NAME (default: `.ts` / `.tsx`);
- *  - `skipDirs`: directory NAMES never descended into (an iterable, default none);
- *  - `skip`: a `(dirName) => boolean` for directories `skipDirs` cannot name (default none);
+ *  - `skipDirs`: directory NAMES never descended into (an iterable, default none). The shared `SKIP_DIRS` from
+ *    `skipDirs.mjs` also answers `skips(name, parentPath)`, which this honours: `target` only beside a `Cargo.toml`,
+ *    `venv` / `.venv` only with a `pyvenv.cfg`, and never `vendor`;
+ *  - `skip`: a `(dirName, parentPath) => boolean` for directories `skipDirs` cannot name (default none) — pass
+ *    `shouldSkipDir` from `skipDirs.mjs` for the shared rule, whose ambiguous names (`target`, `venv`) need the parent;
  *  - `missingOk`: a missing `dir` gives `[]` instead of throwing (`check-worker-size` relies on the throw to report a
  *    missing bundle; `check-layering` and `moduleImports` want the `[]`);
  *  - `allowFile`: `dir` may itself be a file, in which case the result is `[dir]` when `match` accepts its name;
@@ -44,7 +47,7 @@ export const isNonTestTs = (name) => name.endsWith('.ts') && !name.endsWith('.te
  * @param {{
  *   match?: RegExp | ((name: string) => boolean),
  *   skipDirs?: Iterable<string>,
- *   skip?: (dirName: string) => boolean,
+ *   skip?: (dirName: string, parentPath: string) => boolean,
  *   missingOk?: boolean,
  *   allowFile?: boolean,
  *   sorted?: boolean,
@@ -59,6 +62,8 @@ export function collectSourceFiles(dir, opts = {}) {
   const accepts = typeof match === 'function' ? match : (name) => match.test(name);
   if (allowFile && !statSync(dir).isDirectory()) return accepts(basename(dir)) ? [dir] : [];
   const skipped = new Set(skipDirs);
+  // The shared `SKIP_DIRS` also carries the marker rules (`target` beside Cargo.toml, `venv` with pyvenv.cfg).
+  const skipsByRule = typeof skipDirs.skips === 'function' ? (name, parent) => skipDirs.skips(name, parent) : null;
   const out = [];
   const ancestors = new Set(); // real paths of the directories being walked, so a followed link cannot loop
   /** Rethrows unless the error is a tolerated "it is not there" one. */
@@ -110,7 +115,7 @@ export function collectSourceFiles(dir, opts = {}) {
       const full = resolve(current, entry.name);
       const kind = kindOf(entry, full);
       if (kind === 'dir') {
-        if (!skipped.has(entry.name) && !skip?.(entry.name)) walk(full);
+        if (!skipped.has(entry.name) && !skipsByRule?.(entry.name, current) && !skip?.(entry.name, current)) walk(full);
       } else if (kind === 'file' && accepts(entry.name)) out.push(full);
     }
   };

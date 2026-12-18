@@ -97,6 +97,9 @@ export interface ToolContext {
 export interface ToolResult {
   /** The payload serialized back to the model. */
   data: Record<string, unknown>;
+  /** Set on a failure a tool reports in the MCP error shape (`isError: true`, text `<tool> failed: <message>` in
+   *  `content`). `data` still carries `{ ok: false, error }` for callers that read the structured result. */
+  isError?: true;
   /** Optional control signal for the engine to interpret after this call. */
   control?: ToolControl;
   /** Optional rich output blocks (generated/fetched media + extra text) for tools that

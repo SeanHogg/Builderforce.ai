@@ -59,7 +59,6 @@ vi.mock("../brain/brainRunHost", () => ({ OWNER_NAME: "owner" }));
 vi.mock("./chatReferences", () => ({ referencesTurnBlock: async () => "", workspaceReferenceReader: () => ({}) }));
 vi.mock("../host/hostIngress", () => ({ hostIngressDeps: () => ({}), routeMentionBudget: () => 0 }));
 vi.mock("../contextPack/preSearchSource", () => ({ whereDefinedOnce: vi.fn() }));
-vi.mock("../contextPack/deadline", () => ({ CONTEXT_PACK_DEADLINE_MS: 1 }));
 vi.mock("../run/editorRunEnd", () => ({}));
 vi.mock("../run/editorRunSettings", () => ({}));
 vi.mock("../models/noLocalModelPrompt", () => ({}));

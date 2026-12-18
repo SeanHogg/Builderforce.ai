@@ -6118,6 +6118,7 @@
       "template": "Vorlage",
       "noTemplate": "Keine Vorlage",
       "anonymous": "Anonym",
+      "periodPlaceholder": "JJJJ-MM",
       "create": "Kampagne starten"
     },
     "campaigns": {
@@ -17388,6 +17389,8 @@
     "sub": {
       "pricing": "Preise",
       "emailDeliveries": "E-Mail-Zustellungen",
+      "proofQueue": "Nachweis-Warteschlange",
+      "pilotReport": "Pilotbericht",
       "managedAgentHosts": "Verwaltete AgentHosts",
       "health": "Zustand",
       "outcomes": "Wertbeiträge",
@@ -18759,6 +18762,56 @@
         },
         "noteWarn": "Über 80 %: Der nächtliche Wartungslauf bereinigt jetzt alle komprimierbaren Protokolltabellen mit verkürzter Aufbewahrung und gibt Speicher sofort frei, statt auf das wöchentliche Umschreiben zu warten.",
         "noteCritical": "Über 90 %: Alle komprimierbaren Protokolltabellen werden mit ihrer kürzesten deklarierten Aufbewahrung bereinigt. Compliance- und Abrechnungsfenster werden niemals verkürzt."
+      }
+    },
+    "proofQueue": {
+      "title": "Nachweis-Warteschlange",
+      "subtitle": "Wizard-of-Oz-Anfragen, die auf eine Person warten, über alle Arbeitsbereiche hinweg, gemessen am zugesagten Antwortzeitraum. Nur für angemeldete Operatoren: Sie zeigt die E-Mail-Adressen der Anfragenden.",
+      "waiting": "Wartend",
+      "waitingHint": "Anfragen in der Warteschlange",
+      "overdue": "Überfällig",
+      "overdueHint": "über die {minutes}-Minuten-Zusage hinaus",
+      "oldest": "Älteste",
+      "oldestHint": "Minuten Wartezeit",
+      "empty": "Nichts wartet.",
+      "colWaiting": "Wartezeit",
+      "colWorkspace": "Arbeitsbereich",
+      "colAsk": "Anfrage",
+      "colUrgency": "Dringlichkeit",
+      "colReplyTo": "Antwort an",
+      "minutes": "{count} Min.",
+      "urgency": {
+        "today": "Heute",
+        "this-week": "Diese Woche",
+        "no-rush": "Keine Eile"
+      }
+    },
+    "pilotReport": {
+      "title": "Pilotbericht",
+      "subtitle": "Was jede Pilotgruppe gesagt hat, über alle Arbeitsbereiche hinweg. Nur für angemeldete Operatoren: Er zeigt Namen oder Adressen der Teilnehmenden.",
+      "cohort": "Gruppe",
+      "cohortHint": "Personen pro Pilot",
+      "responses": "Erhaltenes Feedback",
+      "responsesHint": "Antworten unter den letzten {count}",
+      "veryDisappointed": "Sehr enttäuscht, wenn es wegfiele",
+      "veryHint": "die einzige Frage, die etwas vorhersagt",
+      "empty": "Noch kein Feedback.",
+      "colWhen": "Wann",
+      "colWorkspace": "Arbeitsbereich",
+      "colWho": "Wer",
+      "colWeek": "Woche",
+      "colUsed": "Genutzt",
+      "colIfGone": "Wenn es wegfiele",
+      "colFriction": "Was im Weg stand",
+      "used": {
+        "daily": "Fast täglich",
+        "weekly": "Ein- oder zweimal",
+        "no": "Gar nicht"
+      },
+      "gone": {
+        "very": "Sehr enttäuscht",
+        "somewhat": "Etwas enttäuscht",
+        "not": "Nicht enttäuscht"
       }
     },
     "emailDeliveries": {

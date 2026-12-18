@@ -17,6 +17,7 @@ import type { Env } from '../../env';
 import { invalidateTenantPlan } from '../tenant/tenantPlanCache';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { cascadeProjectDelete } from '../shared/siblingCascade';
+import { siteHostsOf } from '../ide/siteHosting';
 import {
   activityLog,
   errorEvents,
@@ -241,8 +242,8 @@ async function ensureAgents(db: Db, bp: DemoBlueprint, tenantId: number): Promis
   return lookup;
 }
 
-/** Delete all reseedable content for the tenant (leads and auth data survive). */
-async function wipeTenantContent(env: Env, db: Db, tenantId: number, keepProjectKeys: string[]): Promise<void> {
+/** Delete all reseedable content for the tenant (leads and auth data survive). Exported for its regression test. */
+export async function wipeTenantContent(env: Env, db: Db, tenantId: number, keepProjectKeys: string[]): Promise<void> {
   // `llm_usage_log` and `activity_log` are the two relations here that live on the
   // TRANSACTIONAL endpoint. Wiping them off `db` cleared the unused primary copies and
   // left the rows a reseeded tenant actually reads, so demo activity accumulated across
@@ -258,10 +259,13 @@ async function wipeTenantContent(env: Env, db: Db, tenantId: number, keepProject
   await db.delete(portfolios).where(eq(portfolios.tenantId, tenantId));
   await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.tenantId, tenantId)); // versions/tags/acks cascade
   // Visitor-created projects go entirely; blueprint projects survive but their tasks reset.
+  // The tenant's site hosts are read BEFORE the delete (the FK takes the rows on an unsplit
+  // database); a surviving blueprint site's lookup is dropped too, which costs one re-read.
+  const hosts = await siteHostsOf(db, tenantId);
   const dropped = await db.delete(projects)
     .where(and(eq(projects.tenantId, tenantId), notInArray(projects.key, keepProjectKeys)))
     .returning({ id: projects.id });
-  await cascadeProjectDelete(db, dropped.map((p) => p.id));
+  await cascadeProjectDelete(db, env, tenantId, dropped.map((p) => p.id), hosts);
   const remaining = await db.select({ id: projects.id }).from(projects).where(eq(projects.tenantId, tenantId));
   const ids = remaining.map((p) => p.id);
   if (ids.length > 0) await db.delete(tasks).where(scopedToTenant(tasks, tenantId, inArray(tasks.projectId, ids)));

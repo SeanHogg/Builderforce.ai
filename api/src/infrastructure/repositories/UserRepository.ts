@@ -4,36 +4,25 @@ import { User, UserProps } from '../../domain/user/User';
 import { UserId } from '../../domain/shared/types';
 import { users as usersTable } from '../database/schema';
 import type { Db } from '../database/connection';
+import { findOneMapped } from './rowLookup';
 
 export class UserRepository implements IUserRepository {
   constructor(private readonly db: Db) {}
 
-  async findById(id: UserId): Promise<User | null> {
-    const [row] = await this.db
-      .select().from(usersTable)
-      .where(eq(usersTable.id, id)).limit(1);
-    return row ? toDomain(row) : null;
+  findById(id: UserId): Promise<User | null> {
+    return findOneMapped(this.db, usersTable, eq(usersTable.id, id), toDomain);
   }
 
-  async findByEmail(email: string): Promise<User | null> {
-    const [row] = await this.db
-      .select().from(usersTable)
-      .where(eq(usersTable.email, email.toLowerCase())).limit(1);
-    return row ? toDomain(row) : null;
+  findByEmail(email: string): Promise<User | null> {
+    return findOneMapped(this.db, usersTable, eq(usersTable.email, email.toLowerCase()), toDomain);
   }
 
-  async findByApiKeyHash(hash: string): Promise<User | null> {
-    const [row] = await this.db
-      .select().from(usersTable)
-      .where(eq(usersTable.apiKeyHash, hash)).limit(1);
-    return row ? toDomain(row) : null;
+  findByApiKeyHash(hash: string): Promise<User | null> {
+    return findOneMapped(this.db, usersTable, eq(usersTable.apiKeyHash, hash), toDomain);
   }
 
-  async findByUsername(username: string): Promise<User | null> {
-    const [row] = await this.db
-      .select().from(usersTable)
-      .where(eq(usersTable.username, username)).limit(1);
-    return row ? toDomain(row) : null;
+  findByUsername(username: string): Promise<User | null> {
+    return findOneMapped(this.db, usersTable, eq(usersTable.username, username), toDomain);
   }
 
   async save(user: User): Promise<User> {

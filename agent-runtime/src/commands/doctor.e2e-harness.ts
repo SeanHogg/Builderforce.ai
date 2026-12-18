@@ -16,7 +16,7 @@ function setStdinTty(value: boolean | undefined) {
       configurable: true,
     });
   } catch {
-    // ignore
+    // error-logging: test harness — on a runtime where stdin.isTTY is non-configurable the tests run with the real TTY value.
   }
 }
 

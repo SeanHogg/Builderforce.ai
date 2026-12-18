@@ -18,6 +18,11 @@ import { writeExecutors } from './writeExecutors.js';
 export * from './contract.js';
 export { AUDIT_TOOL, PREFETCH_TOOLS, TOOL_GROUPS, declaredPackages, detectTools, offeredToolIds, type ToolProbe } from './tools.js';
 export { DIAG_TYPECHECK, SHARED_PREFETCH_ROWS } from './rows.js';
+export {
+    CONTEXT_PREFETCH_BUDGET_MS, CONTEXT_PREFETCH_ROWS, CONTEXT_PRE_SEARCH, SYMBOLS_WHERE_DEFINED,
+    contextExecutors, rowsForSurface, seamExecutors, type ContextCapabilities, type ContextCapability, type PrefetchSurface,
+    type TotalContextCapabilities,
+} from './contextRows.js';
 export { PREFETCH_LIST_CAP, PREFETCH_OUTPUT_CAP, PREFETCH_SCRATCH_DIR, capOutput, fenced, safePath } from './exec.js';
 export {
     OPEN_IN_GRAPH_LABEL_KEY, OPEN_KNOWLEDGE_GRAPH_COMMAND, codePackFindings, forgetCodePackFindings, readPartitions,

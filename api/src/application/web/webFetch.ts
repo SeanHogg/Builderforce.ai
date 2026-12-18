@@ -115,25 +115,26 @@ function extractTitle(html: string): string | null {
   return m?.[1] != null ? decodeEntities(m[1].trim()) : null;
 }
 
-/** Strip HTML to readable text: drop script/style/head, tags → spaces, collapse
- *  whitespace, decode the common entities. Deliberately lightweight (no DOM in
- *  the Workers runtime) — good enough to feed a page's prose to the model. */
-function htmlToText(html: string): string {
-  const body = html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|head|noscript|svg)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<\/(p|div|section|article|li|tr|h[1-6]|br)>/gi, '\n')
-    .replace(/<br\s*\/?>(?=)/gi, '\n')
+/**
+ * THE HTML → readable-text reduction, shared by the Brain `web.fetch` tool and the cloud
+ * agent `web_fetch` tool (`runtime/cloudWeb`, which re-exports it). Drops non-content
+ * elements wholesale (script/style/head/noscript/svg/template), flattens SOURCE whitespace
+ * BEFORE block boundaries become newlines (an authored line-wrap is not structure), turns
+ * block tags into paragraph breaks, strips the remaining tags, then decodes entities with
+ * the shared decoder (`&amp;` last, so a double-escaped `&amp;lt;` shows as `&lt;`).
+ * Deliberately a regex reduction (no DOM in the Workers runtime). Pure → unit-testable.
+ */
+export function htmlToText(html: string): string {
+  const stripped = html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|head|noscript|svg|template)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/<\/(p|div|section|article|header|footer|li|tr|h[1-6]|blockquote|pre|ul|ol|table)\s*>/gi, '\n\n')
+    .replace(/<(br|hr)\s*\/?>/gi, '\n\n')
     .replace(/<[^>]+>/g, ' ');
-  return collapse(decodeEntities(body));
-}
-
-/** Collapse runs of blank space while keeping paragraph breaks. */
-function collapse(s: string): string {
-  return s
-    .replace(/[ \t\f\v]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
+  return decodeEntities(stripped)
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n[\n ]*/g, '\n\n')
     .trim();
 }
 
@@ -152,9 +153,10 @@ function collapse(s: string): string {
  * {@link MAX_REDIRECTS} hops. Throws on a blocked hop; returns the final response
  * plus the URL actually fetched.
  */
-async function fetchFollowingRedirects(
+export async function fetchFollowingRedirects(
   startUrl: string,
   signal: AbortSignal,
+  opts: { userAgent?: string } = {},
 ): Promise<{ res: Response; finalUrl: string }> {
   let current = startUrl;
   for (let hop = 0; ; hop++) {
@@ -169,7 +171,7 @@ async function fetchFollowingRedirects(
       signal,
       headers: {
         // A real UA + text Accept — some origins 403 an empty UA.
-        'User-Agent': 'BuilderforceBrain/1.0 (+https://builderforce.ai)',
+        'User-Agent': opts.userAgent ?? 'BuilderforceBrain/1.0 (+https://builderforce.ai)',
         'Accept': 'text/html,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5',
       },
     });
@@ -197,24 +199,37 @@ export async function fetchWebDocument(rawUrl: string): Promise<WebFetchResult> 
   const requestedUrl = rawUrl;
   const target = normalizeFetchUrl(rawUrl);
 
+  // The deadline covers the whole exchange, body read included: the timer is cleared only
+  // once the body is read (or on any error), so a slow-drip origin cannot hold the worker.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  let res: Response;
-  let finalUrl: string;
   try {
-    ({ res, finalUrl } = await fetchFollowingRedirects(target, controller.signal));
-  } catch (e) {
-    clearTimeout(timer);
-    // A BlockedUrlError / SSRF assertion is a security decision, not a transport
-    // failure — re-throw it verbatim so the caller sees why the URL was refused.
-    if (e instanceof BlockedUrlError || (e instanceof Error && /public host|valid absolute URL|http:\/\/ or https/.test(e.message))) {
+    let res: Response;
+    let finalUrl: string;
+    try {
+      ({ res, finalUrl } = await fetchFollowingRedirects(target, controller.signal));
+    } catch (e) {
+      // A BlockedUrlError / SSRF assertion is a security decision, not a transport
+      // failure — re-throw it verbatim so the caller sees why the URL was refused.
+      if (e instanceof BlockedUrlError || (e instanceof Error && /public host|valid absolute URL|http:\/\/ or https|embedded credentials/.test(e.message))) {
+        throw e;
+      }
+      const reason = e instanceof Error && e.name === 'AbortError' ? 'timed out' : 'failed';
+      throw new Error(`Could not reach ${target} (request ${reason}).`);
+    }
+    try {
+      return await readWebDocument(res, finalUrl, requestedUrl);
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') throw new Error(`Could not read ${target} (request timed out).`);
       throw e;
     }
-    const reason = e instanceof Error && e.name === 'AbortError' ? 'timed out' : 'failed';
-    throw new Error(`Could not reach ${target} (request ${reason}).`);
+  } finally {
+    clearTimeout(timer);
   }
-  clearTimeout(timer);
+}
 
+/** Read an already-fetched response into a {@link WebFetchResult} (body capped by {@link MAX_BYTES}). */
+async function readWebDocument(res: Response, finalUrl: string, requestedUrl: string): Promise<WebFetchResult> {
   const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
   const frame = framePolicy(res.headers.get('x-frame-options'), res.headers.get('content-security-policy'));
 
@@ -226,12 +241,12 @@ export async function fetchWebDocument(rawUrl: string): Promise<WebFetchResult> 
   }
 
   // Bound how much we read off the wire regardless of content-type.
-  const raw = await readCapped(res, MAX_BYTES);
+  const { text: raw, truncated: bytesTruncated } = await readCapped(res, MAX_BYTES);
   const isHtml = contentType.includes('text/html') || /^\s*<(!doctype|html)/i.test(raw);
   const title = isHtml ? extractTitle(raw) : null;
   let text = isHtml ? htmlToText(raw) : raw.trim();
 
-  let truncated = raw.length >= MAX_BYTES;
+  let truncated = bytesTruncated;
   if (text.length > MAX_TEXT_CHARS) {
     text = text.slice(0, MAX_TEXT_CHARS);
     truncated = true;
@@ -270,26 +285,52 @@ export async function fetchWebDocumentCached(env: Env | undefined, rawUrl: strin
   );
 }
 
-/** Read a response body as text but stop after `maxBytes` so a huge/streamed
- *  body can't exhaust memory. */
-async function readCapped(res: Response, maxBytes: number): Promise<string> {
-  const reader = res.body?.getReader();
-  if (!reader) return (await res.text()).slice(0, maxBytes);
-  const decoder = new TextDecoder();
-  let out = '';
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    out += decoder.decode(value, { stream: true });
-    if (total >= maxBytes) {
-      await reader.cancel().catch((error) => {
-        reportCaughtError(error, { source: "application/web/webFetch.ts", operation: "readCapped" });
-      });
-      break;
-    }
+/**
+ * Read a response body as UTF-8 text but stop after `maxBytes`, so a huge/streamed body
+ * can neither exhaust memory nor blow the model's context. THE capped body reader for every
+ * server-side fetch (Brain tool, cloud agent tool, search vendors via `runtime/cloudWeb`).
+ * A body cut mid-multibyte-sequence decodes to a replacement char instead of throwing.
+ */
+export async function readCapped(res: Response, maxBytes: number): Promise<{ text: string; truncated: boolean }> {
+  const body = res.body;
+  if (!body) {
+    // The cap is in BYTES, as on the streamed path: compare the UTF-8 length, not the UTF-16 `.length`.
+    const bytes = new TextEncoder().encode(await res.text());
+    if (bytes.byteLength <= maxBytes) return { text: new TextDecoder().decode(bytes), truncated: false };
+    return { text: new TextDecoder().decode(bytes.subarray(0, maxBytes)), truncated: true };
   }
-  out += decoder.decode();
-  return out;
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let truncated = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      const room = maxBytes - total;
+      // Truncated only when bytes exist BEYOND the cap: a body of exactly `maxBytes`
+      // fills `room` to 0 and the next read reports `done`.
+      if (room <= 0) {
+        truncated = true;
+        break;
+      }
+      if (value.byteLength > room) {
+        chunks.push(value.subarray(0, room));
+        total += room;
+        truncated = true;
+        break;
+      }
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    await reader.cancel().catch((error) => {
+      reportCaughtError(error, { source: "application/web/webFetch.ts", operation: "readCapped", level: 'warning', context: { logMessage: '[web-fetch] response reader cancellation failed', details: { error } } });
+    });
+  }
+  const joined = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) { joined.set(c, offset); offset += c.byteLength; }
+  return { text: new TextDecoder().decode(joined), truncated };
 }

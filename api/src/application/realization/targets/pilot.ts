@@ -14,14 +14,18 @@
  */
 
 import { escapeHtml } from '@builderforce/creation-canvas-contract';
-import { renderProofShell, INGRESS_PRELUDE } from '../proofShell';
+import { renderProofShell } from '../proofShell';
 import { audienceOf, criteriaFrom, goalHeadline } from './shared';
 import type { RealizationTarget, RealizeContext, RealizationOutput } from '../realizationTarget';
 
-const COLLECTION = 'pilot-feedback';
+/** The collection the feedback form posts to. Exported: the admin console's
+ *  pilot report (`application/admin/adminProofConsoles.ts`) reads it back. */
+export const PILOT_COLLECTION = 'pilot-feedback';
+const COLLECTION = PILOT_COLLECTION;
 
 /** Defaults, stated so they can be argued with rather than inherited silently. */
-const COHORT = 10;
+export const PILOT_COHORT = 10;
+const COHORT = PILOT_COHORT;
 const WEEKS = 4;
 
 function renderDashboard(ctx: RealizeContext): string {
@@ -35,15 +39,9 @@ function renderDashboard(ctx: RealizeContext): string {
       <div class="bar"><i id="week-bar" style="width:0%"></i></div>
     </div>
     <div class="card">
-      <p class="label">Feedback received</p>
-      <div class="num" id="responses">—</div>
-      <div class="muted">from a cohort of ${COHORT}</div>
-    </div>
-    <div class="card">
-      <p class="label">Would be annoyed if it went away</p>
-      <div class="num" id="pmf">—</div>
-      <div class="muted">the only question that predicts anything</div>
-      <div class="bar"><i id="pmf-bar" style="width:0%"></i></div>
+      <p class="label">Cohort</p>
+      <div class="num">${COHORT}</div>
+      <div class="muted">people, named in <code>pilot/charter.md</code></div>
     </div>
   </section>
 
@@ -86,21 +84,9 @@ function renderDashboard(ctx: RealizeContext): string {
     </div>
   </section>
 
-  <section>
-    <h2>What the cohort said</h2>
-    <div class="card scroll">
-      <table>
-        <thead><tr><th>When</th><th>Used it</th><th>If it went away</th><th>What got in the way</th></tr></thead>
-        <tbody id="rows"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
-      </table>
-    </div>
-  </section>
+  <footer>${escapeHtml(spec.title)} — pilot page. Exit criteria are in <code>pilot/charter.md</code>; what the cohort said is in the admin console (Admin &gt; Growth &gt; Pilot report).</footer>`;
 
-  <footer>${escapeHtml(spec.title)} — pilot dashboard. Exit criteria are in <code>pilot/charter.md</code>.</footer>`;
-
-  const script = `${INGRESS_PRELUDE}
-  var COHORT = ${COHORT};
-  var WEEKS = ${WEEKS};
+  const script = `  var WEEKS = ${WEEKS};
   var STARTED_KEY = 'bf.pilot.started';
 
   // The clock starts the first time anyone opens the dashboard, so a pilot that
@@ -110,39 +96,6 @@ function renderDashboard(ctx: RealizeContext): string {
   var week = Math.min(WEEKS, Math.floor((Date.now() - started) / (7 * 86400000)) + 1);
   document.getElementById('week').textContent = week;
   document.getElementById('week-bar').style.width = Math.round((week / WEEKS) * 100) + '%';
-
-  function render(data) {
-    var records = data.records || [];
-    document.getElementById('responses').textContent = records.length;
-
-    var answered = records.filter(function (r) { return r.disappointed; });
-    var very = answered.filter(function (r) { return r.disappointed === 'very'; }).length;
-    var pct = answered.length ? Math.round((very / answered.length) * 100) : 0;
-    document.getElementById('pmf').textContent = answered.length ? pct + '%' : '—';
-    document.getElementById('pmf-bar').style.width = pct + '%';
-
-    document.getElementById('rows').innerHTML = records.length
-      ? records.map(function (r) {
-          return '<tr><td>' + (r.createdAt || '').slice(0, 10) + '</td><td>' + (r.used || '—') +
-            '</td><td>' + (r.disappointed || '—') + '</td><td>' + ((r.friction || '').slice(0, 200) || '—') + '</td></tr>';
-        }).join('')
-      : '<tr><td colspan="4" class="muted">No feedback yet.</td></tr>';
-  }
-
-  function load() {
-    if (!INGRESS) {
-      document.getElementById('rows').innerHTML =
-        '<tr><td colspan="4" class="muted">This dashboard has no backend address yet — rebuild the proof.</td></tr>';
-      return;
-    }
-    fetch(INGRESS + '/pilot-report')
-      .then(function (r) { return r.json(); })
-      .then(render)
-      .catch(function () {
-        document.getElementById('rows').innerHTML =
-          '<tr><td colspan="4" class="muted">Could not reach the backend.</td></tr>';
-      });
-  }
 
   document.getElementById('feedback').addEventListener('submit', function (event) {
     event.preventDefault();
@@ -166,14 +119,10 @@ function renderDashboard(ctx: RealizeContext): string {
       if (!res.ok) throw new Error('rejected');
       status.textContent = 'Thank you — see you next week.';
       document.getElementById('feedback').reset();
-      load();
     }).catch(function () {
       status.textContent = 'That did not send. Try again in a moment.';
     }).then(function () { submit.disabled = false; });
-  });
-
-  load();
-  void COHORT;`;
+  });`;
 
   return renderProofShell({
     title: `${spec.title} — pilot`,
@@ -267,25 +216,9 @@ At the end date, one of three, written down and dated:
   than a running one nobody is looking at.
 `,
       },
-      handlers: {
-        'pilot-report': {
-          name: 'pilot-report',
-          route: '/pilot-report',
-          method: 'GET',
-          verify: 'none',
-          description: 'Cohort feedback for the pilot dashboard.',
-          steps: [
-            { kind: 'data', id: 'feedback', collection: COLLECTION, limit: 100 },
-          ],
-          respond: {
-            kind: 'json',
-            body: {
-              count: '{{steps.feedback.count}}',
-              records: '{{steps.feedback.records}}',
-            },
-          },
-        },
-      },
+      // No public report handler (UX-G008): the cohort's answers carry names and
+      // addresses, so they are read in the admin console, never over a public URL.
+      handlers: {},
       tasks: [
         {
           order: 10,
@@ -310,13 +243,6 @@ At the end date, one of three, written down and dated:
         },
         {
           order: 40,
-          title: 'Make the pilot dashboard reachable only by the cohort',
-          description:
-            'The dashboard and its /pilot-report handler are public so the pilot can start with zero setup. Before real customer feedback is in it, put the page behind a link only the cohort has, or verify a shared secret on the handler.',
-          kind: 'build',
-        },
-        {
-          order: 50,
           title: 'Write the decision on the end date',
           description:
             'Ship, extend once with a reason, or stop with a reason. All three are results. The only failure is a pilot that is still running because nobody wrote anything down.',

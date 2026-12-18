@@ -2,6 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const hasFeature = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('../tenant/featureEntitlements', () => ({ tenantHasFeature: hasFeature }));
+/** The execution → project resolution and the published read, so a test states which project is published. */
+const pub = vi.hoisted(() => ({ ref: vi.fn(), published: vi.fn() }));
+vi.mock('./previewPublished', async (orig) => ({
+  ...(await orig<typeof import('./previewPublished')>()),
+  previewExecutionRef: pub.ref,
+  executionProjectPublished: pub.published,
+}));
 
 import {
   buildPreviewDevServerStep,
@@ -15,6 +22,7 @@ import {
   PREVIEW_PUBLIC_ORIGIN,
 } from './previewDevServer';
 import { PREVIEW_TENANT_CONCURRENCY_CAP } from './previewSessions';
+import { PREVIEW_UNPUBLISHED_MESSAGE } from './previewPublished';
 import type { Env } from '../../env';
 
 /**
@@ -98,14 +106,31 @@ describe('buildPreviewDevServerStep', () => {
 
 describe('previewStepForRun', () => {
   const container = {} as Env['AGENT_CONTAINER'];
-  beforeEach(() => { hasFeature.mockReset(); hasFeature.mockResolvedValue(true); });
+  beforeEach(() => {
+    hasFeature.mockReset();
+    hasFeature.mockResolvedValue(true);
+    // Execution N is task N + 50 of project 9; no project is published unless a test says so.
+    pub.ref.mockReset();
+    pub.ref.mockImplementation(async (_env: unknown, _db: unknown, id: number) => ({ taskId: id + 50, projectId: 9, tenantId: 1 }));
+    pub.published.mockReset();
+    pub.published.mockResolvedValue(false);
+  });
 
-  it('is inert until the flag AND the container binding are both present', async () => {
-    // Mock db and secrets - should return null when feature is off
+  it('is inert without the container binding, without an execution, and for an unpublished project', async () => {
     const mockDb = {} as any;
+    pub.published.mockResolvedValue(true);
+    expect(await previewStepForRun({} as Env, mockDb, 1, 1, 5)).toBeNull();
     expect(await previewStepForRun({ AGENT_CONTAINER: container } as Env, mockDb, 1, 1)).toBeNull();
-    expect(await previewStepForRun({ PREVIEW_INGRESS_ENABLED: 'true' } as Env, mockDb, 1, 1)).toBeNull();
-    expect(await previewStepForRun({ PREVIEW_INGRESS_ENABLED: 'false', AGENT_CONTAINER: container } as Env, mockDb, 1, 1)).toBeNull();
+    pub.published.mockResolvedValue(false);
+    expect(await previewStepForRun({ AGENT_CONTAINER: container } as Env, mockDb, 1, 1, 5)).toBeNull();
+    expect(hasFeature).not.toHaveBeenCalled();
+  });
+
+  it('regression: the retired PREVIEW_INGRESS_ENABLED flag gives an unpublished run no step', async () => {
+    const env = { PREVIEW_INGRESS_ENABLED: 'true', AGENT_CONTAINER: container } as unknown as Env;
+    expect(await previewStepForRun(env, {} as any, 1, null, 5)).toBeNull();
+    expect((await handlePreviewOp(env, {} as any, { tenantId: 1, executionId: 5 }, { action: 'start' })).body)
+      .toEqual({ ok: false, error: PREVIEW_UNPUBLISHED_MESSAGE, reason: 'unpublished' });
   });
 
   it('prepares only selected runs and checks their plan before reading secrets', async () => {
@@ -121,10 +146,12 @@ describe('previewStepForRun', () => {
 
   it('uses the persisted task of the execution for rollout before acquiring project secrets', async () => {
     const env = { PREVIEW_INGRESS_TASKS: '91', AGENT_CONTAINER: container } as Env;
-    const where = vi.fn().mockReturnValue({ limit: async () => [{ taskId: 91 }] });
-    const db = { select: () => ({ from: () => ({ where }) }) } as unknown as Parameters<typeof previewStepForRun>[1];
+    const db = {} as Parameters<typeof previewStepForRun>[1];
+    pub.ref.mockResolvedValue({ taskId: 91, projectId: 9, tenantId: 1 });
     expect((await previewStepForRun(env, db, 1, null, 42))?.port).toBe(PREVIEW_PORT);
-    where.mockReturnValue({ limit: async () => [{ taskId: 92 }] });
+    expect(pub.ref).toHaveBeenCalledWith(env, db, 42, { tenantId: 1 });
+    expect(pub.published).not.toHaveBeenCalled();
+    pub.ref.mockResolvedValue({ taskId: 92, projectId: 9, tenantId: 1 });
     expect(await previewStepForRun(env, db, 1, 91, 42)).toBeNull();
     expect((await handlePreviewOp(env, db, { tenantId: 1, executionId: 42 }, { action: 'start', taskId: 91 })).body)
       .toMatchObject({ ok: false });
@@ -137,8 +164,9 @@ describe('previewStepForRun', () => {
       const result = await handlePreviewOp(env, db, { tenantId: 1, executionId: 8 }, { action, executionId: 7 });
       expect(result.body).toMatchObject({ ok: false });
     }
-    expect(await resolvePreviewRunState(env, db, 1, 8)).toEqual({ status: 'unavailable' });
-    expect(await mintPreviewForExecution(env, db, 1, 8)).toEqual({ available: false });
+    // Execution 8's project is unpublished, and the refusal says so.
+    expect(await resolvePreviewRunState(env, db, 1, 8)).toEqual({ status: 'unavailable', detail: PREVIEW_UNPUBLISHED_MESSAGE });
+    expect(await mintPreviewForExecution(env, db, 1, 8)).toEqual({ available: false, detail: PREVIEW_UNPUBLISHED_MESSAGE });
   });
 
   it('checks the tenant-owned project lease before probing its execution', async () => {
@@ -147,28 +175,32 @@ describe('previewStepForRun', () => {
     }) }) });
     const env = { PREVIEW_INGRESS_EXECUTIONS: '7', AGENT_CONTAINER: container } as Env;
     const db = { select } as unknown as Parameters<typeof mintPreviewForProject>[1];
-    expect(await mintPreviewForProject(env, db, 1, 9)).toEqual({ available: false });
+    expect(await mintPreviewForProject(env, db, 1, 9)).toEqual({ available: false, detail: PREVIEW_UNPUBLISHED_MESSAGE });
     expect(select).toHaveBeenCalledTimes(1);
   });
 
-  it('produces the step once the operator turns it on', async () => {
+  it('produces the step once the run\'s project is published, with no operator allow-list', async () => {
+    pub.published.mockResolvedValue(true);
     // Mock db that returns empty secrets
     const mockDb = {
       select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }),
     } as any;
-    const step = await previewStepForRun({ PREVIEW_INGRESS_ENABLED: 'true', AGENT_CONTAINER: container } as Env, mockDb, 1, 1);
+    const step = await previewStepForRun({ AGENT_CONTAINER: container } as Env, mockDb, 1, 1, 5);
     expect(step?.port).toBe(PREVIEW_PORT);
+    expect(pub.published).toHaveBeenCalledWith(expect.anything(), mockDb, { taskId: 55, projectId: 9, tenantId: 1 });
   });
 
   it('gives a tenant whose plan lacks livePreview no step, so its run never starts a dev server', async () => {
+    pub.published.mockResolvedValue(true);
     hasFeature.mockResolvedValue(false);
-    const step = await previewStepForRun({ PREVIEW_INGRESS_ENABLED: 'true', AGENT_CONTAINER: container } as Env, {} as any, 1, 1);
+    const step = await previewStepForRun({ AGENT_CONTAINER: container } as Env, {} as any, 1, 1, 5);
     expect(step).toBeNull();
     expect(hasFeature).toHaveBeenCalledWith(expect.anything(), 1, null, 'livePreview');
   });
 
   it('builds a step without secrets for a run that has no project', async () => {
-    const step = await previewStepForRun({ PREVIEW_INGRESS_ENABLED: 'true', AGENT_CONTAINER: container } as Env, {} as any, 1, null);
+    pub.published.mockResolvedValue(true);
+    const step = await previewStepForRun({ AGENT_CONTAINER: container } as Env, {} as any, 1, null, 5);
     expect(step?.port).toBe(PREVIEW_PORT);
   });
 });

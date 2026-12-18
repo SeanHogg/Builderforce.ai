@@ -3,7 +3,12 @@
  * gateway auth. Carved out of `gatewayAccess`.
  */
 import type { Context } from 'hono';
+import { eq } from 'drizzle-orm';
 import { GATEWAY_WORKSPACE_HEADER } from '@builderforce/device-auth';
+import { users } from '../../infrastructure/database/schema';
+import { usageLimitsExemptSql } from '../../infrastructure/database/usageLimitsExemptSql';
+import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { adminIssuerCacheKey } from '../../infrastructure/auth/superadminFlag';
 import type { HonoEnv } from '../../env';
 import { requestDb } from '../shared/dbHandle';
 import { keyMayActInOtherWorkspace } from './tenantApiKeyService';
@@ -23,6 +28,53 @@ import { loadTenantApiKey } from './gatewayTenantApiKeyLoader';
  */
 export function resolveMembership(c: Context<HonoEnv>, tenantId: number, userId: string): Promise<ResolvedMembership | null> {
   return resolveTenantMembership(c.env, () => requestDb(c), tenantId, userId);
+}
+
+/** The live standing of an admin-issued key's creator, who is NOT a member of the workspace the key acts in. */
+export interface AdminIssuerStanding {
+  /** The issuer's own plan usage-limit verdict (`usageLimitsExemptSql`) — never an authority signal. */
+  limitsExempt: boolean;
+}
+
+/** KV TTL of the issuer verdict: the KV floor, the same window as `resolveIsSuperadmin`. */
+const ADMIN_ISSUER_TTL_SECONDS = 60;
+const ADMIN_ISSUER_L1_TTL_MS = 15_000;
+
+/** The key whose non-member creator is asked to vouch for it. */
+export interface AdminIssuedKey {
+  createdByUserId: string;
+  /** `tenant_api_keys.admin_issued`: minted from the admin console (migration 1415). */
+  adminIssued?: boolean | null;
+}
+
+/**
+ * Does this key's creator — who is NOT a member of the workspace — still vouch for it? Only
+ * for a key MINTED FROM THE ADMIN CONSOLE (`adminIssued`, set by `createPlatformTenantApiKeyRoutes`
+ * for a customer workspace the admin does not belong to), and only while that creator is a live
+ * platform superadmin who has not been suspended. Any other key of a non-member — a member key
+ * whose creator was removed from the workspace, superadmin or not — gets `null` without a read:
+ * removal revokes it. The standing is read LIVE from `users` (cached 60 s under
+ * {@link adminIssuerCacheKey}, dropped by every writer of it), never from the key's year-long
+ * cached envelope. `null` = the caller refuses the key.
+ */
+export async function resolveAdminIssuer(c: Context<HonoEnv>, key: AdminIssuedKey): Promise<AdminIssuerStanding | null> {
+  if (key.adminIssued !== true) return null;
+  const userId = key.createdByUserId;
+  const verdict = await getOrSetCached<AdminIssuerStanding | { none: true }>(
+    c.env,
+    adminIssuerCacheKey(userId),
+    async () => {
+      const [row] = await requestDb(c)
+        .select({ isSuperadmin: users.isSuperadmin, isSuspended: users.isSuspended, limitsExempt: usageLimitsExemptSql() })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (!row || row.isSuperadmin !== true || row.isSuspended === true) return { none: true };
+      return { limitsExempt: row.limitsExempt === true };
+    },
+    { kvTtlSeconds: ADMIN_ISSUER_TTL_SECONDS, l1TtlMs: ADMIN_ISSUER_L1_TTL_MS },
+  );
+  return 'none' in verdict ? null : { limitsExempt: verdict.limitsExempt === true };
 }
 
 /** Request header a `bfk_*` caller sets to act in a workspace other than the key's own. */

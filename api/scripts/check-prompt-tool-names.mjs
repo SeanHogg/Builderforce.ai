@@ -48,8 +48,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
 import { collectSourceFiles, isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
+import { loadParser, walk } from '../../scripts/lib/oxcParse.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
 
 /**
@@ -62,6 +63,7 @@ import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
  */
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(apiRoot, '..');
+const parse = loadParser(repoRoot);
 
 /**
  * Roots scanned for TypeScript prompts.
@@ -147,7 +149,6 @@ if (CATALOG.size === 0) {
 }
 
 /** Skipped wholesale: build output and vendored code are not prompts anyone authored. */
-const SKIP_DIRS = ['node_modules', 'dist', 'build', '.next', '.turbo'];
 const files = TS_ROOTS.flatMap((root) =>
   collectSourceFiles(root, { match: isNonTestTs, skipDirs: SKIP_DIRS }));
 
@@ -170,9 +171,7 @@ for (const filePath of files) {
     throw error;
   }
 
-  const sourceFile = ts.createSourceFile(
-    filePath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
-  );
+  const parsed = parse(filePath, text);
 
   /**
    * Identifiers bound directly to a catalog id in this file — `const SIGNOFF_TOOL =
@@ -182,14 +181,13 @@ for (const filePath of files) {
    * must fail this script, not only the unit tests.)
    */
   const catalogIdConsts = new Set();
-  (function collect(node) {
+  walk(parsed.program, (node) => {
     if (
-      ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)
-      && node.initializer && ts.isStringLiteral(node.initializer)
-      && CATALOG.has(node.initializer.text)
-    ) catalogIdConsts.add(node.name.text);
-    ts.forEachChild(node, collect);
-  })(sourceFile);
+      node.type === 'VariableDeclarator' && node.id.type === 'Identifier'
+      && node.init && node.init.type === 'Literal' && typeof node.init.value === 'string'
+      && CATALOG.has(node.init.value)
+    ) catalogIdConsts.add(node.id.name);
+  });
 
   /**
    * Whether `text` names `id` as a WHOLE token.
@@ -219,9 +217,8 @@ for (const filePath of files) {
     for (const id of CATALOG) {
       if (!namesTool(text, id)) continue;
       if (text.includes(advertisedName(id))) continue; // names both — fine
-      const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
       violations.push(
-        `${rel}:${line + 1} a prompt string names the catalog id '${id}', which appears nowhere `
+        `${rel}:${parsed.lineOf(node.start)} a prompt string names the catalog id '${id}', which appears nowhere `
         + `in the model's tool list. Use advertisedName('${id}') — the model sees `
         + `'${advertisedName(id)}'.`,
       );
@@ -229,30 +226,29 @@ for (const filePath of files) {
     }
   }
 
-  function visit(node) {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) check(node, node.text);
-    else if (ts.isTemplateExpression(node)) {
+  const cooked = (quasi) => quasi.value.cooked ?? quasi.value.raw;
+  walk(parsed.program, (node) => {
+    if (node.type === 'Literal' && typeof node.value === 'string') check(node, node.value);
+    else if (node.type === 'TemplateLiteral' && node.expressions.length === 0) check(node, cooked(node.quasis[0]));
+    else if (node.type === 'TemplateLiteral') {
       // Static spans first — a hand-typed id between substitutions is still a hand-typed id.
-      const prose = node.head.text + node.templateSpans.map((s) => s.literal.text).join(' ');
+      const prose = cooked(node.quasis[0]) + node.quasis.slice(1).map(cooked).join(' ');
       check(node, prose);
       // Then the substitutions: a prose template that interpolates a CATALOG-ID constant
       // is the same defect wearing a variable. `${SIGNOFF_TOOL_NAME}` — an advertised
       // name — is not in that set and passes.
       if (prose.includes(' ')) {
-        for (const span of node.templateSpans) {
-          if (!ts.isIdentifier(span.expression) || !catalogIdConsts.has(span.expression.text)) continue;
-          const { line } = sourceFile.getLineAndCharacterOfPosition(span.expression.getStart(sourceFile));
+        for (const expression of node.expressions) {
+          if (expression.type !== 'Identifier' || !catalogIdConsts.has(expression.name)) continue;
           violations.push(
-            `${rel}:${line + 1} a prompt string interpolates \`${span.expression.text}\`, which holds a `
+            `${rel}:${parsed.lineOf(expression.start)} a prompt string interpolates \`${expression.name}\`, which holds a `
             + 'catalog id the model was never given. Interpolate the advertised name instead '
-            + `(e.g. advertisedName(${span.expression.text})).`,
+            + `(e.g. advertisedName(${expression.name})).`,
           );
         }
       }
     }
-    ts.forEachChild(node, visit);
-  }
-  visit(sourceFile);
+  });
 }
 
 // ---------------------------------------------------------------------------

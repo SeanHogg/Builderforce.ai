@@ -46,5 +46,7 @@ export function classifyWebEgress(rawUrl: string): string | null {
     case 'ipv6-loopback': return `'${host}' is the IPv6 loopback/unspecified address and cannot be fetched`;
     case 'ipv6-unique-local': return `'${host}' is a unique-local IPv6 address and cannot be fetched`;
     case 'ipv6-link-local': return `'${host}' is a link-local IPv6 address and cannot be fetched`;
+    case 'ipv6-multicast': return `'${host}' is a multicast IPv6 address and cannot be fetched`;
+    case 'ipv6-transition': return `'${host}' is a NAT64 local-use or Teredo IPv6 address and cannot be fetched`;
   }
 }

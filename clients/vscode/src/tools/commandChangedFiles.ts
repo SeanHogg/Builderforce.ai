@@ -10,7 +10,7 @@
  */
 
 import { toPosixRel } from "@builderforce/agent-tools/node-path";
-import { isReadOnlyShellCall } from "@builderforce/run-guards";
+import { isReadOnlyShellCall } from "@builderforce/agent-tools";
 import { hostLog } from "../host/hostLog";
 import { runGitRaw } from "../git/gitCli";
 import { parsePorcelain } from "../git/gitChangeModel";

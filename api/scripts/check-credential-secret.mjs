@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { extname, relative, resolve } from 'node:path';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const api = resolve(import.meta.dirname, '..');
@@ -38,7 +39,7 @@ const INLINE_CHAIN = /INTEGRATION_ENCRYPTION_SECRET\s*\?\?[\s\S]{0,40}?JWT_SECRE
 const LOCAL_HELPER = /\b(?:function|const)\s+(?:credentialSecret|integrationCredentialSecret|gitSecret)\b/;
 
 const filesUnder = (path) =>
-  collectSourceFiles(path, { match: (name) => name.endsWith('.ts'), skipDirs: ['node_modules', 'dist'] });
+  collectSourceFiles(path, { match: (name) => name.endsWith('.ts'), skipDirs: SKIP_DIRS });
 
 const violations = [];
 for (const file of filesUnder(root)) {

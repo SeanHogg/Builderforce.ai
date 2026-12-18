@@ -39,6 +39,10 @@
  *   node scripts/check-react-hooks-ratchet.mjs --update --changed
  *   node scripts/check-react-hooks-ratchet.mjs --update             # full sweep
  *
+ *   # Prune: lint ONLY the files already in the baseline; lower or drop entries, never add or raise one.
+ *   # Works while other files in the tree are above their baseline (where a sweep `--update` refuses).
+ *   node scripts/check-react-hooks-ratchet.mjs --prune
+ *
  *   # The one way to raise an entry (or add a file), and it must say why:
  *   node scripts/check-react-hooks-ratchet.mjs --update --file src/Foo.tsx --allow-raise "<reason>"
  *
@@ -61,7 +65,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
-import { mergeBaseline, serializeBaseline } from './lib/reactHooksBaseline.mjs';
+import { mergeBaseline, pruneBaseline, serializeBaseline } from './lib/reactHooksBaseline.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const frontendDir = resolve(here, '..');
@@ -85,6 +89,7 @@ const RULES = [
 const argv = process.argv.slice(2);
 const UPDATE = argv.includes('--update');
 const CHANGED = argv.includes('--changed');
+const PRUNE = argv.includes('--prune');
 const FILE_AT = argv.indexOf('--file');
 const RAISE_AT = argv.indexOf('--allow-raise');
 /** `null` when `--allow-raise` was not passed; '' when it was passed without a reason. */
@@ -195,6 +200,12 @@ function recordUpdate(baseline, measured, scope) {
   process.exit(0);
 }
 
+/** A lint result that says nothing reliable about the rules above: fatal, erroring, or ignored. */
+const isUnmeasured = (result) =>
+  result.fatalErrorCount > 0
+  || result.errorCount > 0
+  || result.messages.some((m) => m.fatal || (!m.ruleId && /ignored/i.test(m.message)));
+
 /**
  * Warning count per file, for the rules above only.
  *
@@ -209,11 +220,18 @@ async function countWarnings(patterns) {
   const results = await eslint.lintFiles(patterns);
   /** @type {Map<string, number>} */
   const counts = new Map();
+  /**
+   * Files whose result cannot be read as "zero warnings": a fatal (parse) error, lint errors, or an ignored file
+   * (ESLint reports it with a message and no rule). `--prune` keeps their entries instead of dropping them.
+   * @type {Set<string>}
+   */
+  const unmeasured = new Set();
   for (const result of results) {
     const hits = result.messages.filter((message) => message.ruleId && RULES.includes(message.ruleId));
     if (hits.length > 0) counts.set(key(result.filePath), hits.length);
+    if (isUnmeasured(result)) unmeasured.add(key(result.filePath));
   }
-  return { counts, results };
+  return { counts, results, unmeasured };
 }
 
 async function main() {
@@ -222,6 +240,20 @@ async function main() {
   if (RAISE_AT !== -1 && !UPDATE) {
     console.error('❌  --allow-raise only means something with --update.');
     process.exit(1);
+  }
+
+  // ── Prune: lint only the baseline's own files, lower or drop entries, never add or raise ──
+  if (PRUNE) {
+    const present = [...baseline.keys()].filter((file) => existsSync(resolve(frontendDir, file)));
+    const { counts, unmeasured } = present.length > 0 ? await countWarnings(present) : { counts: new Map(), unmeasured: new Set() };
+    const { next, lowered, above, kept } = pruneBaseline(baseline, counts, unmeasured);
+    for (const file of kept) console.warn(`⚠️   ${file}: lint result is fatal, erroring or ignored — entry kept as is`);
+    for (const { file, was, now } of lowered) console.log(`📉  ${file}: ${was} → ${now}`);
+    for (const { file, was, now } of above) console.warn(`⚠️   ${file}: ${was} → ${now} (above baseline — left as is; fix the new sites)`);
+    if (lowered.length > 0) writeFileSync(baselineFile, serializeBaseline(next), 'utf8');
+    const total = [...next.values()].reduce((sum, n) => sum + n, 0);
+    console.log(`📝  Pruned: ${lowered.length} entr(ies) lowered or removed; ${next.size} file(s), ${total} warning(s) remain.`);
+    process.exit(0);
   }
 
   // ── One file: the edit-time ratchet ──────────────────────────────────────────

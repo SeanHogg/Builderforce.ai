@@ -18,7 +18,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.105",
+    "@seanhogg/builderforce-memory": "^2026.10.107",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@builderforce/run-delta": "workspace:*",
     "@builderforce/run-guards": "workspace:*"

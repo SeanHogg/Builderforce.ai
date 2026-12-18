@@ -353,7 +353,7 @@ export async function dispatchIngressRequest(args: {
     };
   }
 
-  const { specs, errors } = await loadHandlersCached(env, env.UPLOADS, target.projectId);
+  const { specs, errors, retired = [] } = await loadHandlersCached(env, env.UPLOADS, target.projectId);
 
   // A CORS preflight asks about a method it is not using. Resolve the handler
   // against the method the browser INTENDS, so `Access-Control-Request-Method:
@@ -362,6 +362,21 @@ export async function dispatchIngressRequest(args: {
     method === 'OPTIONS' ? request.headers.get('access-control-request-method')?.trim().toUpperCase() || null : null;
 
   const handler = matchHandler(specs, route, preflightMethod ?? method);
+  // SEC-G021: the retired public proof consoles leaked requester / cohort contacts.
+  // `loadHandlers` keeps them out of `specs` (so an export never carries them either);
+  // here they are matched only to answer 410 Gone — before the preflight, so not even a
+  // CORS answer is given for them.
+  if (!handler && matchHandler(retired, route, preflightMethod ?? method)) {
+    const detail = 'This endpoint was retired; the proof console now lives in the admin console.';
+    await finish(410, 'error', detail);
+    return {
+      matched: true,
+      response: new Response(JSON.stringify({ error: detail }), {
+        status: 410,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      }),
+    };
+  }
   if (!handler) {
     // A broken spec for this exact route is the likeliest reason a handler is
     // "missing", so say so rather than reporting a bare 404 the author will

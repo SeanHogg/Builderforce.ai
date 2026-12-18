@@ -23,6 +23,8 @@ import {
   type DevexQuestionType, type DevexDimension, type DevexAnswerMap, type DevexAnswerValue,
 } from '@/lib/devexApi';
 import { usePanelTask } from '@/hooks/usePanelTask';
+import { useToast } from '@/components/ToastProvider';
+import { useErrorText } from '@/i18n/useErrorMessage';
 const inputStyle: React.CSSProperties = {
   padding: '8px 10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)',
   background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.85rem', width: '100%',
@@ -140,8 +142,10 @@ function TemplateAuthor({ onCreated }: { onCreated: () => void }) {
 
 function TemplatesList({ templates, onChanged }: { templates: DevexTemplate[]; onChanged: () => void }) {
   const t = useTranslations('surveys');
+  const toast = useToast();
+  const errorText = useErrorText();
   const remove = async (id: number) => {
-    try { await devexApi.templates.remove(id); onChanged(); } catch { /* surfaced via global toast */ }
+    try { await devexApi.templates.remove(id); onChanged(); } catch (e) { toast.error(errorText(e)); }
   };
   return (
     <PmCard title={t('templates.title')}>
@@ -216,7 +220,7 @@ function CampaignLauncher({ templates, onLaunched }: { templates: DevexTemplate[
             <option value="">{t('launch.noTemplate')}</option>
             {templates.map((tpl) => <option key={tpl.id} value={String(tpl.id)}>{tpl.name}</option>)}
           </Select>
-          <input style={{ ...inputStyle, width: 'auto' }} placeholder="YYYY-MM" value={periodMonth} onChange={(e) => setPeriodMonth(e.target.value)} />
+          <input style={{ ...inputStyle, width: 'auto' }} placeholder={t('launch.periodPlaceholder')} value={periodMonth} onChange={(e) => setPeriodMonth(e.target.value)} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
             <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
             {t('launch.anonymous')}
@@ -237,10 +241,12 @@ function CampaignsList({
   campaigns, templates, onChanged,
 }: { campaigns: DevexCampaign[]; templates: DevexTemplate[]; onChanged: () => void }) {
   const t = useTranslations('surveys');
+  const toast = useToast();
+  const errorText = useErrorText();
   const [respondTo, setRespondTo] = useState<number | null>(null);
 
   const close = async (id: number) => {
-    try { await devexApi.campaigns.update(id, { status: 'closed' }); onChanged(); } catch { /* toast */ }
+    try { await devexApi.campaigns.update(id, { status: 'closed' }); onChanged(); } catch (e) { toast.error(errorText(e)); }
   };
 
   return (

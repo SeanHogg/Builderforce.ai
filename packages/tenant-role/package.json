@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/tenant-role",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "THE tenant role ladder (TenantRole, ROLE_ORDER) and its gate (hasMinRole, isTenantRole, parseTenantRole), shared by the API and the web client's RBAC layer. Source-only: every consumer aliases the bare specifier straight at src/index.ts.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  }
+}

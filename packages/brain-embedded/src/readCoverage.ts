@@ -13,7 +13,7 @@
 import { ReadCoverage as SharedReadCoverage, type ReadCoverageTraits } from '@builderforce/run-guards';
 import { activityTarget, visitTarget, VISIT_QUESTION_SEPARATOR } from './runActivity';
 import { isUnscopedMutationTool, isCodeChangeTool, isLocalWorkspaceTool, isRepoPublishTool, isRepoStateReadTool } from './localWorkspaceTools';
-import { isReadOnlyShellCall } from './readOnlyShell';
+import { isReadOnlyShellCall } from '@builderforce/agent-tools';
 
 /**
  * Could this call have changed ANY file, unnamed? A shell command or a tree-rewriting

@@ -31,7 +31,7 @@
  * premium-override-aware, defined once.
  */
 import { Hono } from 'hono';
-import { and, desc, eq, ilike, ne, or, sql as dsql } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql as dsql } from 'drizzle-orm';
 import { authMiddleware, optionalAuthMiddleware } from '../middleware/authMiddleware';
 import { optionalTenantId } from '../middleware/tenantContext';
 import { tenantHasFeature } from '../middleware/featureGate';
@@ -46,6 +46,7 @@ import {
 } from '../../application/persona/psychometricCatalog';
 import { marketplacePersonas } from '../../infrastructure/database/schema';
 import { invalidateCapabilityCache } from '../../application/artifact/capabilityContext';
+import { publicSafeSlug, type PublicSlugTable } from '../../application/shared/publicSafeSlug';
 import { getOrSetCached, getCacheVersion, bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
@@ -109,14 +110,13 @@ function sanitizePersonaBody(v: unknown): Record<string, unknown> {
   };
 }
 
-/** A public slug globally unique among PUBLIC rows (partial unique index in 0203). */
-async function publicSafeSlug(db: Db, base: string, excludeId: string | null): Promise<string> {
-  const conds = [eq(marketplacePersonas.slug, base), eq(marketplacePersonas.visibility, 'public')];
-  if (excludeId) conds.push(ne(marketplacePersonas.id, excludeId));
-  const [clash] = await db.select({ id: marketplacePersonas.id }).from(marketplacePersonas).where(and(...conds));
-  if (!clash) return base;
-  return `${base}-${(excludeId ?? `${Date.now()}`).replace(/-/g, '').slice(0, 6)}`;
-}
+/** Public persona slugs are unique among PUBLIC rows (partial unique index in 0203). */
+const PERSONA_PUBLIC_SLUGS: PublicSlugTable = {
+  table: marketplacePersonas,
+  idColumn: marketplacePersonas.id,
+  slugColumn: marketplacePersonas.slug,
+  visibilityColumn: marketplacePersonas.visibility,
+};
 
 type PersonaRow = typeof marketplacePersonas.$inferSelect;
 function publicView(r: PersonaRow) {
@@ -260,7 +260,7 @@ export function createPersonaRoutes(db: Db): Hono<HonoEnv> {
     const body = await parseBody(c, PersonaCreateBody);
     const visibility = body.visibility ?? 'private';
     let slug = slugify(body.name);
-    if (visibility === 'public') slug = await publicSafeSlug(db, slug, null);
+    if (visibility === 'public') slug = await publicSafeSlug(db, PERSONA_PUBLIC_SLUGS, slug, null);
 
     // Psychometric profiles are a Pro feature — silently store none for free plans
     // (rather than failing the whole publish) so the persona still saves.
@@ -306,6 +306,7 @@ export function createPersonaRoutes(db: Db): Hono<HonoEnv> {
     if (!row || (row.visibility !== 'public' && row.tenantId !== tenantId)) {
       return c.json({ error: 'Persona not found' }, 404);
     }
+    // tenant-scope: parent-verified — the row was just read and checked public or owned by this tenant; the write only bumps its install counter
     const [updated] = await db
       .update(marketplacePersonas)
       .set({ installCount: dsql`${marketplacePersonas.installCount} + 1` })
@@ -340,7 +341,7 @@ export function createPersonaRoutes(db: Db): Hono<HonoEnv> {
     }
     const nextVisibility = body.visibility ?? existing.visibility;
     if (body.visibility !== undefined) updates.visibility = nextVisibility;
-    if (nextVisibility === 'public') slug = await publicSafeSlug(db, slug, id);
+    if (nextVisibility === 'public') slug = await publicSafeSlug(db, PERSONA_PUBLIC_SLUGS, slug, id);
     updates.slug = slug;
     if (body.description !== undefined) updates.description = body.description ?? null;
     if (body.category !== undefined) updates.category = body.category ?? null;

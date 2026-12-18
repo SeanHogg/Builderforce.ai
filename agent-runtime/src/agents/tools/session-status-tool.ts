@@ -16,6 +16,7 @@ import {
   loadProviderUsageSummary,
   resolveUsageProviderId,
 } from "../../infra/provider-usage.js";
+import { logCaughtError } from "../../logger.js";
 import {
   buildAgentMainSessionKey,
   DEFAULT_AGENT_ID,
@@ -34,7 +35,7 @@ import {
   resolveModelRefFromString,
 } from "../model-selection.js";
 import type { AgentToolResult, AnyAgentTool } from "./common.js";
-import { readStringParam } from "./common.js";
+import { defineRunnerTool, readStringParam } from "./common.js";
 import {
   shouldResolveSessionIdInput,
   resolveInternalSessionKey,
@@ -314,8 +315,9 @@ export async function runSessionStatus(
             usageLine = `📊 Usage: ${formatted}`;
           }
         }
-      } catch {
-        // error-logging: ignore
+      } catch (err) {
+        // The card still renders without the usage line; record why it is missing.
+        logCaughtError("agents/tools", err, "debug", `load ${usageProvider} usage for session_status`);
       }
     }
 
@@ -395,12 +397,15 @@ export async function runSessionStatus(
 }
 
 export function createSessionStatusTool(opts?: SessionStatusDeps): AnyAgentTool {
-  return {
-    label: "Session Status",
-    name: "session_status",
-    description:
-      "Show a /status-equivalent session status card (usage + time + cost when available). Use for model-use questions (📊 session_status). Optional: set per-session model override (model=default resets overrides).",
-    parameters: SessionStatusToolSchema,
-    execute: async (_toolCallId, args) => runSessionStatus(opts, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Session Status",
+      name: "session_status",
+      description:
+        "Show a /status-equivalent session status card (usage + time + cost when available). Use for model-use questions (📊 session_status). Optional: set per-session model override (model=default resets overrides).",
+      parameters: SessionStatusToolSchema,
+    },
+    runSessionStatus,
+    opts,
+  );
 }

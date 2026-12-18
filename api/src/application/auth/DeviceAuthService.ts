@@ -152,6 +152,7 @@ export class DeviceAuthService {
   }
 
   async deny(userCode: string): Promise<void> {
+    // tenant-scope: credential-keyed — the pending row is addressed by its user code (RFC 8628); it has no tenant until approved
     await this.db
       .update(deviceAuthorizations)
       .set({ status: 'denied' })
@@ -192,6 +193,7 @@ export class DeviceAuthService {
 
     if (row.status === 'approved' && row.issuedKeyEnc && row.tenantId != null) {
       const accessKey = await decryptSecretFromStorage(row.issuedKeyEnc, envSecret, { tenantId: row.tenantId, legacySecret });
+      // tenant-scope: credential-keyed — the row was found by the polling device's code hash; the device knows no tenant
       const [claim] = await this.db
         .update(deviceAuthorizations)
         .set({ status: 'claimed', issuedKeyEnc: null, lastPolledAt: sql`now()` })
@@ -200,6 +202,7 @@ export class DeviceAuthService {
       if (!claim) return { state: 'expired' };
       return { state: 'approved', accessKey, tenantId: row.tenantId };
     }
+    // tenant-scope: credential-keyed — the row was found by the polling device's code hash; the device knows no tenant
     const [updated] = await this.db
       .update(deviceAuthorizations)
       .set({ lastPolledAt: sql`now()` })
@@ -210,6 +213,7 @@ export class DeviceAuthService {
 
   /** Best-effort cleanup of long-expired rows. */
   async sweep(): Promise<void> {
+    // tenant-scope: system-sweep — deletes long-expired device codes across every tenant
     await this.db
       .delete(deviceAuthorizations)
       .where(lt(deviceAuthorizations.expiresAt, sql`now() - interval '1 day'`));

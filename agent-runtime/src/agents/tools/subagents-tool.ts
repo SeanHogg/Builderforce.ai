@@ -39,7 +39,7 @@ import {
 } from "../subagent-registry.js";
 import { canSpawnAtDepth } from "../subagent-spawn-depth.js";
 import type { AgentToolResult, AnyAgentTool } from "./common.js";
-import { jsonResult, readNumberParam, readStringParam } from "./common.js";
+import { defineRunnerTool, jsonResult, readNumberParam, readStringParam } from "./common.js";
 import { resolveInternalSessionKey, resolveMainSessionAlias } from "./sessions-helpers.js";
 
 const SUBAGENT_ACTIONS = ["list", "kill", "steer"] as const;
@@ -680,12 +680,15 @@ export async function runSubagents(
 }
 
 export function createSubagentsTool(opts?: SubagentsDeps): AnyAgentTool {
-  return {
-    label: "Subagents",
-    name: "subagents",
-    description:
-      "List, kill, or steer spawned sub-agents for this requester session. Use this for sub-agent orchestration.",
-    parameters: SubagentsToolSchema,
-    execute: async (_toolCallId, args) => runSubagents(opts, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Subagents",
+      name: "subagents",
+      description:
+        "List, kill, or steer spawned sub-agents for this requester session. Use this for sub-agent orchestration.",
+      parameters: SubagentsToolSchema,
+    },
+    runSubagents,
+    opts,
+  );
 }

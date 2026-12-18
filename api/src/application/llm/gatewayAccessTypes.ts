@@ -34,9 +34,11 @@ export type TenantAccess = TenantPlanSnapshot & {
    *  role (it is that member's editor credential), and `userId` names the creator;
    *  `clk_*`/`bfa_*` agent-host keys are anonymous DEVELOPERs. */
   role: TenantRole;
-  /** True when `users.isSuperadmin` holds for the caller — the JWT's subject, or the
-   *  creator of a `bfk_*` key. AUTHORITY and model-choice entitlements (strict pin,
-   *  premium selection) read this. Always false for the `clk_*`/`bfa_*` agent-host path. */
+  /** True when `users.isSuperadmin` holds LIVE for the caller — the JWT's subject, or the
+   *  creator of a `bfk_*` key who is an active MEMBER of the acting workspace. A key never
+   *  carries it otherwise: an admin-issued key (non-member creator) and a creator-less key are
+   *  always false. AUTHORITY and model-choice entitlements (strict pin, premium selection)
+   *  read this. Always false for the `clk_*`/`bfa_*` agent-host path. */
   isSuperadmin: boolean;
   /** True when the caller is exempt from plan USAGE LIMITS and their upgrade walls
    *  (`domain/tenant/usageLimitsExempt`: `users.usage_limits_exempt ?? users.isSuperadmin`,

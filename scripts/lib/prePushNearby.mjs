@@ -14,7 +14,7 @@ import { listRepoFiles } from './repoFiles.mjs';
 import { SKIP_DIRS } from './skipDirs.mjs';
 import { sourcePackageAliasMap } from '../sourcePackages.mjs';
 
-// A regex, not `parseModuleSpecifiers`: that needs the TypeScript compiler loaded, which costs seconds this check exists to save.
+// A regex, not `parseModuleSpecifiers`: that needs the oxc parser loaded, which costs seconds this check exists to save.
 const IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bvi\.(?:mock|importActual)\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 const MAX_TESTS = 40;
 

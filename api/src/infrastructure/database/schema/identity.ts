@@ -301,8 +301,16 @@ export const tenantApiKeys = pgTable('tenant_api_keys', {
   expiresAt:        timestamp('expires_at', { withTimezone: true }),
   /** First characters of the raw key, for recognising it in a list (migration 1394). */
   keyPrefix:        varchar('key_prefix', { length: 16 }),
+  /** Minted by a platform superadmin from the admin console (migration 1415) for a workspace they need not
+   *  belong to. Only such a key may run while its creator is not a member (`resolveAdminIssuer`); any other key
+   *  dies with its creator's membership. Not `client`: that column also decides API-wallet billing. */
+  adminIssued:      boolean('admin_issued').notNull().default(false),
   createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('tenant_api_keys_tenant_id_idx').on(t.tenantId)]);
+}, (t) => [
+  index('tenant_api_keys_tenant_id_idx').on(t.tenantId),
+  // The user-delete trigger (migration 1415) revokes a deleted user's keys by creator.
+  index('tenant_api_keys_created_by_user_id_idx').on(t.createdByUserId),
+]);
 
 
 /**

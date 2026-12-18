@@ -2,10 +2,10 @@
  * The editor's PreFetch REGISTRY and EXECUTORS (docs/done/2026-11.md, deterministic-first PreFetch archive) —
  * split from `vscodePrefetchPort.ts`, which only assembles the port:
  *
- *   - the editor's own rows: `symbols.where-defined` (`whereDefinedAnswer`, the symbol
- *     index) and `context.pre-search` (the context pack's own `preSearchOnce`, the SAME
- *     memoized computation the pack and the participant read, so it never runs twice);
- *     `memory.answer` is a row only — memory stays in `runMemory.answerFromMemory`;
+ *   - the shared context rows (`agent-tools/prefetch/contextRows.ts`, assembled by `rowsForSurface`),
+ *     run by the shared `contextExecutors`, with the editor's memoized computations injected (`whereDefinedOnce`,
+ *     `preSearchOnce` — the SAME computation the pack and the participant read, so it never runs twice);
+ *     memory is not a gate row — it stays in `runMemory.lookupMemoryAnswer`;
  *   - `knowledge.ask` (`knowledgeAskRow.ts`): the workspace's knowledge index, answering
  *     or — below its learned threshold — riding into the turn as PREFETCH context;
  *   - the SHARED rows and executors (`@builderforce/agent-tools/prefetch` — lint, typecheck,
@@ -18,19 +18,22 @@
  * No `vscode` import: the editor-only parts are handed in.
  */
 
-import { WHERE_DEFINED_LEAD, type CapabilityProvider } from "@builderforce/agent-tools";
+import type { CapabilityProvider } from "@builderforce/agent-tools";
 import {
+  CONTEXT_PREFETCH_BUDGET_MS,
   DIAG_TYPECHECK,
   SHARED_PREFETCH_ROWS,
+  seamExecutors,
+  rowsForSurface,
   fenced,
   sharedPrefetchExecutors,
+  type TotalContextCapabilities,
   type DetectedTools,
   type PrefetchExecHost,
   type ScaffoldTemplates,
 } from "@builderforce/agent-tools/prefetch";
 import { repoMapPort } from "@builderforce/code/graph";
 import { defineRegistry, type PrefetchAction, type PrefetchExecutors } from "@builderforce/prefetch";
-import { CONTEXT_PACK_DEADLINE_MS } from "../contextPack/deadline";
 import { preSearchOnce, whereDefinedOnce } from "../contextPack/preSearchSource";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import type { Extracted, PartitionRegistry } from "@seanhogg/builderforce-memory/knowledge";
@@ -45,40 +48,31 @@ export const PREFETCH_LIST_CAP_LINES = 200;
 /** What the language servers reported: `available` false ⇒ none has the focus files open. */
 export type LspDiagnostics = (root: string) => Promise<{ available: boolean; lines: string[]; files?: number }>;
 
-/** The editor's own rows, ahead of the shared ones. Labels are `prefetch.action.<id>` (`prefetchLabels.ts`). */
-const EDITOR_ROWS: PrefetchAction[] = [
-  {
-    id: "symbols.where-defined",
-    kind: "answer",
-    sideEffect: "read",
-    surfaces: ["vscode", "onprem"],
-    patterns: [WHERE_DEFINED_LEAD],
-    examples: ["where is fooBar defined", "which file defines Widget", "find the definition of parseConfig", "where are the routes declared"],
-    budgetMs: CONTEXT_PACK_DEADLINE_MS,
-    labelKey: "prefetch.action.symbols.where-defined",
-  },
-  {
-    id: "context.pre-search",
-    kind: "prefetch",
-    sideEffect: "read",
-    surfaces: ["vscode", "onprem", "cloud", "web"],
-    examples: ["fix the bug in parseConfig", "how does resolveMembership work", "what calls createRunHost", "update the Widget component"],
-    budgetMs: CONTEXT_PACK_DEADLINE_MS,
-    labelKey: "prefetch.action.context.pre-search",
-  },
-  {
-    id: "memory.answer",
-    kind: "answer",
-    sideEffect: "read",
-    surfaces: ["vscode", "onprem", "cloud", "web"],
-    examples: ["what did we decide about the billing schema", "remind me how deploys work here", "what was the answer last time"],
-    budgetMs: CONTEXT_PACK_DEADLINE_MS,
-    labelKey: "prefetch.action.memory.answer",
-  },
-];
+/** The editor's context capabilities: the context pack's own memoized computations, injected into the shared `contextExecutors`. */
+function editorContextCapabilities(root: () => string, ownWords: string | undefined): TotalContextCapabilities {
+  return {
+    whereDefined: async (request) => (await whereDefinedOnce(root(), ownWords ?? request, CONTEXT_PREFETCH_BUDGET_MS)) || undefined,
+    preSearch: async (request, signal) => (await preSearchOnce(root(), ownWords ?? request, CONTEXT_PREFETCH_BUDGET_MS, { signal })) || undefined,
+  };
+}
 
-/** The editor's rows, `knowledge.ask`, then the shared ones — one registry, validated once. */
-export const VSCODE_PREFETCH_REGISTRY: readonly PrefetchAction[] = defineRegistry([...EDITOR_ROWS, ...KNOWLEDGE_ASK_ROWS, ...SHARED_PREFETCH_ROWS]);
+/** The editor's context executors — the ONE factory both the registry's ids and the port's runners come from. */
+function editorContextExecutors(root: () => string, ownWords: string | undefined): PrefetchExecutors {
+  return seamExecutors(editorContextCapabilities(root, ownWords));
+}
+
+/**
+ * The context rows whose executors the editor supplies — DERIVED from the executors `editorPrefetchExecutors` builds
+ * (the same factory, `editorContextExecutors`), so a registered row always has a runner.
+ */
+export const VSCODE_CONTEXT_EXECUTOR_IDS: readonly string[] = Object.keys(editorContextExecutors(() => "", undefined));
+
+/** The shared context rows this surface is offered (`rowsForSurface`), `knowledge.ask`, then the shared ones — one registry, validated once. */
+export const VSCODE_PREFETCH_REGISTRY: readonly PrefetchAction[] = defineRegistry([
+  ...rowsForSurface("vscode", VSCODE_CONTEXT_EXECUTOR_IDS),
+  ...KNOWLEDGE_ASK_ROWS,
+  ...SHARED_PREFETCH_ROWS,
+]);
 
 /** The knowledge-graph root id of a workspace folder (`knowledge/knowledgeRoots.ts`) — what the Open-in-graph chip's refs name. */
 export { knowledgeRootId };
@@ -144,18 +138,7 @@ export function editorPrefetchExecutors(options: EditorExecutorOptions): Prefetc
   return {
     ...shared,
     ...knowledgeAskExecutors(root, ownWords),
-    "symbols.where-defined": {
-      run: async (request) => {
-        const text = await whereDefinedOnce(root(), ownWords ?? request, CONTEXT_PACK_DEADLINE_MS);
-        return text ? { actionId: "symbols.where-defined", text } : undefined;
-      },
-    },
-    "context.pre-search": {
-      run: async (request, signal) => {
-        const text = await preSearchOnce(root(), ownWords ?? request, CONTEXT_PACK_DEADLINE_MS, { signal });
-        return text ? { actionId: "context.pre-search", text } : undefined;
-      },
-    },
+    ...editorContextExecutors(root, ownWords),
     [DIAG_TYPECHECK]: {
       run: async (request, signal) => {
         const lsp = await options.diagnostics?.(root()).catch(() => undefined);

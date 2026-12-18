@@ -72,8 +72,8 @@ export interface UpdateProjectDto {
 export interface ProjectStoragePurge {
   /** Resolve which storage prefixes the project owns — BEFORE its rows are gone. */
   plan(projectId: number): Promise<readonly string[]>;
-  /** Delete everything under those prefixes. */
-  run(prefixes: readonly string[]): Promise<void>;
+  /** Delete everything under those prefixes — called once the project's rows are gone. */
+  run(prefixes: readonly string[], projectId: number): Promise<void>;
 }
 
 /**
@@ -294,7 +294,7 @@ export class ProjectService {
 
     if (this.purgeStorage && prefixes.length) {
       try {
-        await this.purgeStorage.run(prefixes);
+        await this.purgeStorage.run(prefixes, id);
       } catch (error) {
         reportCaughtError(error, { source: 'application/project/ProjectService.ts', operation: 'runStoragePurge' });
       }

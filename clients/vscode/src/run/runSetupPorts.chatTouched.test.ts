@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const buildContextPack = vi.fn();
 vi.mock("../contextPack/buildContextPack", () => ({
   buildContextPack: (...args: unknown[]) => buildContextPack(...args),
-  CONTEXT_PACK_DEADLINE_MS: 100,
+}));
+vi.mock("@builderforce/agent-tools/prefetch", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  CONTEXT_PREFETCH_BUDGET_MS: 100,
 }));
 vi.mock("../contextPack/preSearchSource", () => ({
   preSearchOnce: () => Promise.resolve(undefined),

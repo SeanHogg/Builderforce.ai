@@ -22,6 +22,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listRepoFiles } from './lib/repoFiles.mjs';
+import { SKIP_DIRS } from './lib/skipDirs.mjs';
 import { matchesWorkspace, readWorkspaceConfig, workspaceGlobRegExp } from './lib/workspacePackages.mjs';
 
 /**
@@ -106,7 +107,7 @@ export function singleWorkspaceProblems({ files, patterns, readManifest }) {
 function listCandidateFiles(root) {
   return listRepoFiles(root, {
     pathspecs: ['*package.json', '*pnpm-lock.yaml', '*pnpm-workspace.yaml', '*package-lock.json'],
-    skipDirs: ['node_modules', '.git', 'dist', '.next', '.wrangler'],
+    skipDirs: SKIP_DIRS,
     tolerateVanished: true,
     emptyMeansUnknown: true,
   }).filter((file) => /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|package-lock\.json)$/.test(file)

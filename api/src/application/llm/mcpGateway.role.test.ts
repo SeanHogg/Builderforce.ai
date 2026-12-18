@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { roleFilterBuiltinTools } from './mcpGateway';
+import { mayRunBuiltinTool } from './builtinToolAuthority';
 import { TenantRole } from '../../domain/shared/types';
 
 /** The advertisement half of the tool-path role gate: a sub-developer caller is never
@@ -28,8 +29,25 @@ describe('roleFilterBuiltinTools — the advertised catalog honours the caller r
     }
   });
 
-  it('leaves a role-less (machine/agent) caller the whole catalog', () => {
-    expect(roleFilterBuiltinTools(null, tools)).toHaveLength(tools.length);
-    expect(roleFilterBuiltinTools(undefined, tools)).toHaveLength(tools.length);
+  it('offers a role-less (machine/agent) caller only the read-only tools', () => {
+    expect(roleFilterBuiltinTools(null, tools).map((t) => t.tool)).toEqual(['tasks.list']);
+    expect(roleFilterBuiltinTools(undefined, tools).map((t) => t.tool)).toEqual(['tasks.list']);
+  });
+
+  it('regression: the role-less list is exactly what the dispatch predicate admits (one predicate for list and dispatch)', () => {
+    for (const role of [null, undefined]) {
+      const listed = roleFilterBuiltinTools(role, tools).map((t) => t.tool);
+      const dispatchable = tools.filter((t) => mayRunBuiltinTool(t.tool, t.mutates === true, role)).map((t) => t.tool);
+      expect(listed).toEqual(dispatchable);
+    }
+  });
+
+  it('regression: a role-less caller is never advertised a mutating tool the dispatcher would refuse', () => {
+    const advertised = roleFilterBuiltinTools(null, tools);
+    expect(advertised.some((t) => t.mutates === true)).toBe(false);
+    for (const t of tools.filter((x) => x.mutates)) {
+      expect(advertised.map((a) => a.tool)).not.toContain(t.tool);
+      expect(mayRunBuiltinTool(t.tool, true, null)).toBe(false);
+    }
   });
 });

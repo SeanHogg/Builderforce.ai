@@ -1124,6 +1124,8 @@ jobs:
         include:
           - { name: type-check, run: npm run type-check }
           - { name: guards, run: npm run check }
+          # The slow guards (duplicate-implementations, scan-codebase) leave `npm test`'s pretest and run as their own leg.
+          - { name: guards (slow), run: npm run check:ci }
           # The shared thread pool hit native V8 JIT allocation failures on shards 1, 3 and 4
           # and a Zone OOM on shard 2. Run each shard in one fork at a time.
           - { name: vitest 1/4, run: npx vitest run --shard=1/4 --pool=forks --maxWorkers=1 }
@@ -1133,7 +1135,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: ${{ matrix.name == 'guards' && '0' || '1' }}
+          # Both guard legs read git history: `guards` (check:tests-unchanged's originals) and `guards (slow)`
+          # (check:duplicate-implementations measures against AGENT_RUN_BASE).
+          fetch-depth: ${{ startsWith(matrix.name, 'guards') && '0' || '1' }}
 
       - uses: pnpm/action-setup@v6
         with:
@@ -1146,10 +1150,14 @@ jobs:
       # packages/agent-tools is compiled from source (tsconfig paths), and its imports of npm
       # packages (@seanhogg/builderforce-memory/working) resolve from ITS node_modules.
       # Likewise packages/agent-run (its imports of @seanhogg/builderforce-memory/handoff).
+      # The `guards (slow)` leg loads packages/run-delta's source (its @seanhogg/builderforce-memory imports resolve from
+      # ITS node_modules), with oxc-parser and tsx from packages/code and code-shield's dependency-free source. Every other
+      # tree it measures is read as TEXT and parsed by oxc, so frontend / clients/vscode / agent-runtime need no install.
+      # run-delta is named here although packages/agent-run's `workspace:*` dependency already pulls it in.
       - uses: ./.github/actions/pnpm-install
         with:
           cache-scope: verify-api
-          filters: api packages/agent-tools packages/code packages/agent-run packages/builderforce-mcp
+          filters: api packages/agent-tools packages/code packages/agent-run packages/run-delta packages/builderforce-mcp
 
       - name: ${{ matrix.name }}
         working-directory: api

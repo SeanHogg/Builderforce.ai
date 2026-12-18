@@ -1,5 +1,6 @@
 import { and, eq, inArray, notExists, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import {
   agentHosts,
   brainChats,
@@ -19,6 +20,13 @@ import {
   usageSnapshots,
 } from '../../infrastructure/database/schema';
 import { appsDatabaseOf } from '../ide/appsDatabase';
+import { invalidateProjectPublishedAfterDelete } from '../ide/sitePublished';
+import {
+  SITE_HOST_COLUMNS,
+  invalidateCustomDomainAfterDelete,
+  invalidateSiteAfterDelete,
+  type SiteHosts,
+} from '../ide/siteHosting';
 import { runTelemetryDatabase } from './runTelemetryDatabase';
 import { chunked } from './chunked';
 
@@ -61,21 +69,63 @@ const uncited = notExists(
 const CHUNK = 1000;
 const chunks = <T>(list: readonly T[]): T[][] => chunked(list, CHUNK);
 
-/** After projects are deleted: their sites go, their run outcomes and PRD 41 run features
- *  lose the project (the `ON DELETE SET NULL` a cross-database key cannot carry — the run
- *  still teaches the tenant's router and models). */
-export async function cascadeProjectDelete(core: Db, projectIds: readonly number[]): Promise<void> {
+/** How many after-delete cache drops run at once, so a large reseed does not fan out unbounded. */
+const CACHE_DROP_BATCH = 25;
+
+/** Each host name once (custom domains compare case-insensitively, as their cache key does). */
+function distinctHosts(hosts: readonly SiteHosts[]): { subdomains: string[]; customDomains: string[] } {
+  const subdomains = new Set<string>();
+  const customDomains = new Set<string>();
+  for (const site of hosts) {
+    if (site.subdomain) subdomains.add(site.subdomain);
+    if (site.customDomain) customDomains.add(site.customDomain.toLowerCase());
+  }
+  return { subdomains: [...subdomains], customDomains: [...customDomains] };
+}
+
+/**
+ * After a workspace's projects are deleted: their sites go, their run outcomes and PRD 41 run
+ * features lose the project (the `ON DELETE SET NULL` a cross-database key cannot carry — the run
+ * still teaches the tenant's router and models), and EVERY cache keyed on what was deleted is dropped:
+ * each project's "published" verdict (live preview) and each site's subdomain and custom-domain
+ * lookups. THE one place every project delete passes through (the project service, the demo reseed,
+ * an import rollback), so no caller can delete a site and leave it served for a TTL — whether or not
+ * a storage purge is wired or ran. Each drop is the now-and-later `*AfterDelete` double drop.
+ *
+ * The host names come from two reads, unioned and de-duplicated: `hostsBeforeDelete`, which every
+ * caller reads with `siteHostsOf` BEFORE its core project delete (with the apps database not split
+ * out, the core foreign key removes the site rows together with the project, so they cannot be read
+ * afterwards), and the rows this site delete removes (`RETURNING`), which catch a site published
+ * between that read and the delete on a split-out apps database.
+ */
+export async function cascadeProjectDelete(
+  core: Db,
+  env: CacheEnv,
+  tenantId: number,
+  projectIds: readonly number[],
+  hostsBeforeDelete: readonly SiteHosts[],
+): Promise<void> {
   if (projectIds.length === 0) return;
+  const hosts: SiteHosts[] = [...hostsBeforeDelete];
   for (const ids of chunks(projectIds)) {
-    await appsDatabaseOf(core).delete(projectSites).where(inArray(projectSites.projectId, ids));
+    hosts.push(...await appsDatabaseOf(core).delete(projectSites).where(inArray(projectSites.projectId, ids))
+      .returning(SITE_HOST_COLUMNS));
     await runTelemetryDatabase(core).update(runModelOutcomes).set({ projectId: null }).where(inArray(runModelOutcomes.projectId, ids));
     await runTelemetryDatabase(core).update(runFeatures).set({ projectId: null }).where(inArray(runFeatures.projectId, ids));
   }
+  const { subdomains, customDomains } = distinctHosts(hosts);
+  const drops: Array<() => Promise<void>> = [
+    ...projectIds.map((projectId) => () => invalidateProjectPublishedAfterDelete(env, projectId, tenantId)),
+    ...subdomains.map((subdomain) => () => invalidateSiteAfterDelete(env, subdomain)),
+    ...customDomains.map((hostname) => () => invalidateCustomDomainAfterDelete(env, hostname)),
+  ];
+  for (const batch of chunked(drops, CACHE_DROP_BATCH)) await Promise.all(batch.map((drop) => drop()));
 }
 
 /** After a workspace is deleted: its sites and its run telemetry go; its scored
  *  outcomes are detached from it (`SET NULL`), as they were on core. */
 export async function cascadeTenantDelete(core: Db, tenantId: number): Promise<void> {
+  // No published-verdict invalidation here (unlike a project delete): the tenant's runs, and so its previews, die with the tenant.
   await appsDatabaseOf(core).delete(projectSites).where(eq(projectSites.tenantId, tenantId));
   const telemetry = runTelemetryDatabase(core);
   // Claims first (CASCADE evidence), then the trail — RESTRICT no longer blocks.

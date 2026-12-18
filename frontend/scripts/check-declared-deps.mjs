@@ -41,7 +41,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadTypeScript, packageRoot, scanBareImports } from '../../scripts/lib/moduleImports.mjs';
+import { loadParser, packageRoot, scanBareImports } from '../../scripts/lib/moduleImports.mjs';
 import { aliasPrefixes, declaredNames, undeclaredImports } from '../../scripts/lib/declaredDependencies.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -67,7 +67,7 @@ const ALLOWED = new Map([
   ['client-only', 'A Next.js build-time poison-pill module, resolved by the bundler; it has no runtime surface to declare.'],
 ]);
 
-const ts = loadTypeScript(repoRoot);
+const ts = loadParser(repoRoot);
 const imports = await scanBareImports({
   ts,
   repoRoot: frontendDir,

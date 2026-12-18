@@ -17,7 +17,8 @@ import {
   sanitizeDiscordThreadName,
   shouldEmitDiscordReactionNotification,
 } from "./monitor.js";
-import { DiscordMessageListener, DiscordReactionListener } from "./monitor/listeners.js";
+import { DiscordMessageListener } from "./monitor/listeners.js";
+import { DiscordReactionListener } from "./monitor/reaction-listeners.js";
 
 const fakeGuild = (id: string, name: string) => ({ id, name }) as Guild;
 
@@ -1055,6 +1056,30 @@ describe("discord reaction notification modes", () => {
 
     expect(messageFetch).toHaveBeenCalledOnce();
     expect(enqueueSystemEventSpy).toHaveBeenCalledOnce();
+  });
+
+  it("regression: reports a failed message fetch in own mode instead of silently dropping the reaction", async () => {
+    enqueueSystemEventSpy.mockClear();
+    resolveAgentRouteMock.mockClear();
+
+    const messageFetch = vi.fn(async () => {
+      throw new Error("Unknown Message");
+    });
+    const data = makeReactionEvent({ guildId, guild, messageFetch });
+    const client = makeReactionClient({ channelType: ChannelType.GuildText });
+    const guildEntries = makeEntries({
+      [guildId]: { reactionNotifications: "own" },
+    });
+    const params = makeReactionListenerParams({ guildEntries });
+    const listener = new DiscordReactionListener(params);
+
+    await listener.handle(data, client);
+
+    expect(messageFetch).toHaveBeenCalledOnce();
+    expect(enqueueSystemEventSpy).not.toHaveBeenCalled();
+    expect(params.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("message fetch failed, reaction not delivered: Error: Unknown Message"),
+    );
   });
 
   it("skips message fetch for thread channels in all mode", async () => {

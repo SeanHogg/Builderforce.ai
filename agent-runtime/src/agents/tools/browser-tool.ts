@@ -27,7 +27,14 @@ import { loadConfig } from "../../config/config.js";
 import { wrapExternalContent } from "../../security/external-content.js";
 import { BrowserToolSchema } from "./browser-tool.schema.js";
 import { isBrowserStateAction, runBrowserStateAction } from "./browser-tool.state-actions.js";
-import { type AgentToolResult, type AnyAgentTool, imageResultFromFile, jsonResult, readStringParam } from "./common.js";
+import {
+  type AgentToolResult,
+  type AnyAgentTool,
+  defineRunnerTool,
+  imageResultFromFile,
+  jsonResult,
+  readStringParam,
+} from "./common.js";
 import { callGatewayTool } from "./gateway.js";
 import { listNodes, resolveNodeIdFromList, type NodeListNode } from "./nodes-utils.js";
 
@@ -838,11 +845,14 @@ export async function runBrowser(
 }
 
 export function createBrowserTool(opts?: BrowserDeps): AnyAgentTool {
-  return {
-    label: "Browser",
-    name: "browser",
-    description: browserToolDescription(opts),
-    parameters: BrowserToolSchema,
-    execute: async (_toolCallId, args) => runBrowser(opts, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Browser",
+      name: "browser",
+      description: browserToolDescription(opts),
+      parameters: BrowserToolSchema,
+    },
+    runBrowser,
+    opts,
+  );
 }

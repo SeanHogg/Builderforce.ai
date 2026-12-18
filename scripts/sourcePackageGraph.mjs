@@ -24,7 +24,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readSourcePackages } from './sourcePackages.mjs';
-import { createImportScanner, loadTypeScript, packageRoot } from './lib/moduleImports.mjs';
+import { createImportScanner, loadParser, packageRoot } from './lib/moduleImports.mjs';
 
 /**
  * @typedef {object} SourcePackageNode
@@ -54,10 +54,10 @@ import { createImportScanner, loadTypeScript, packageRoot } from './lib/moduleIm
  * Build the graph.
  *
  * @param {string} repoRoot
- * @param {import('typescript')} [ts] Injected by callers that already loaded it.
+ * @param {(file: string, text: string) => import('./lib/oxcParse.mjs').ParsedModule} [ts] The oxc parser, injected by callers that already loaded it.
  * @returns {SourcePackageGraph}
  */
-export async function sourcePackageGraph(repoRoot, ts = loadTypeScript(repoRoot)) {
+export async function sourcePackageGraph(repoRoot, ts = loadParser(repoRoot)) {
   const scanner = createImportScanner({ ts, repoRoot });
   const entries = readSourcePackages(repoRoot);
 

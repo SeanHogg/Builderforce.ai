@@ -60,8 +60,7 @@ import { REVISIT_HARD_AT, VisitTally, type VisitTallyState } from "./visitTally.
 import { pathArgOf } from "./fingerprint.js";
 import { changedPathsOf } from "./callChanges.js";
 import { childReportProgressOf, delegatedChangedPathsOf, delegationReportedOf, waitDigestOf } from "./delegatedChanges.js";
-import type { ChildReportLike } from "@builderforce/agent-tools";
-import { isReadOnlyShellCall } from "./readOnlyShell.js";
+import { isReadOnlyShellCall, type ChildReportLike } from "@builderforce/agent-tools";
 import { isVcsBookkeeping, shellCommandOf } from "./checkCommand.js";
 import { VerifiedWork, type VerifiedWorkState } from "./verifiedWork.js";
 import { UNKEPT_READY_AT, UnkeptClaimTracker, type UnkeptClaimState } from "./readinessClaim.js";

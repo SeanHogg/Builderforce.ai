@@ -4,13 +4,13 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadTypeScript, parseModuleSpecifiers } from './lib/moduleImports.mjs';
+import { loadParser, parseModuleSpecifiers } from './lib/moduleImports.mjs';
 
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 const ASSET = /\.(css|json|svg|png|jpe?g|webp|gif)$/;
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-/** The TypeScript compiler API, loaded on first use. */
-let typescript;
+/** The oxc parser, loaded on first use. */
+let parser;
 
 /** True for a specifier naming a non-code asset (css, json, image): never followed. */
 export function isAssetSpecifier(specifier) {
@@ -18,7 +18,7 @@ export function isAssetSpecifier(specifier) {
 }
 
 /**
- * Specifiers a file imports or re-exports STATICALLY, read from the TypeScript AST by the
+ * Specifiers a file imports or re-exports STATICALLY, read from the oxc AST by the
  * repo's one import extractor (`lib/moduleImports.mjs` explains why a regex cannot be trusted here).
  * Type-only imports are erased at build time and `import()` / `require()` are not static: neither is an edge.
  * @param {string} source
@@ -26,8 +26,8 @@ export function isAssetSpecifier(specifier) {
  * @returns {string[]}
  */
 export function staticSpecifiers(source, file = 'source.tsx') {
-  typescript ??= loadTypeScript(REPO_ROOT);
-  return parseModuleSpecifiers(typescript, file, source)
+  parser ??= loadParser(REPO_ROOT);
+  return parseModuleSpecifiers(parser, file, source)
     .filter((site) => !site.dynamic && !site.typeOnly)
     .map((site) => site.specifier);
 }

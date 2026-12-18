@@ -89,8 +89,14 @@ export function focusRoot(scopes: readonly KnowledgeScopeRecord[]): KnowledgeSco
     ?? [...scopes].filter((s) => s.kind === 'pack').sort((a, b) => (b.lastReviewedAt ?? '').localeCompare(a.lastReviewedAt ?? ''))[0];
 }
 
-/** The rows a browser host runs: the shared knowledge rows and `knowledge.ask`. */
-export const BROWSER_KNOWLEDGE_REGISTRY = defineRegistry([...KNOWLEDGE_PREFETCH_ROWS, KNOWLEDGE_ASK_ROW]);
+/**
+ * The rows a browser host runs: the shared knowledge rows and `knowledge.ask`. The web has no workspace definition
+ * index or tree search, so it runs none of the shared context rows (`symbols.where-defined`, `context.pre-search`).
+ */
+export const BROWSER_KNOWLEDGE_REGISTRY = defineRegistry([
+  ...KNOWLEDGE_PREFETCH_ROWS,
+  KNOWLEDGE_ASK_ROW,
+]);
 
 export function createBrowserKnowledgePrefetchPort(opts: BrowserKnowledgePrefetchOptions): PrefetchPort {
   const { client } = opts;

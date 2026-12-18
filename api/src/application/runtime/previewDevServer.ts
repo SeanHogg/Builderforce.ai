@@ -21,10 +21,17 @@ import { executionContainer } from './sandbox/executionContainer';
  * step. Whatever runs the step writes them verbatim — the tuning is shipped, not
  * described.
  *
- * ── FLAG GATE ──────────────────────────────────────────────────────────────────────
- * {@link previewStepForRun} omits the spec unless ingress is enabled globally or for the run.
+ * ── PUBLISHED GATE ─────────────────────────────────────────────────────────────────
+ * {@link previewStepForRun} omits the spec unless the run's project is published (or the
+ * operator allow-listed the run or its task) — `previewIngress.previewAccess`.
  */
-import { PREVIEW_CONTAINER_PATH_PREFIX, previewEnabled, previewIngressConfigured } from './previewIngress';
+import {
+  PREVIEW_CONTAINER_PATH_PREFIX,
+  previewAccess,
+  previewEnabled,
+  previewIngressConfigured,
+  previewRefusalMessage,
+} from './previewIngress';
 import { PREVIEW_HOST } from '../../domain/shared/previewHosts';
 import { PREVIEW_PUBLIC_ORIGIN, metroConfigFile, viteConfigFile, type PreviewConfigFile } from './previewConfigFiles';
 import { mintPreviewToken, PREVIEW_TOKEN_TTL_SECONDS } from './previewToken';
@@ -144,13 +151,14 @@ export function buildPreviewDevServerStep(
 }
 
 /**
- * The preview step for a run, or null when the run gets no preview: the feature is off
- * for the deployment, or the tenant's plan does not include `livePreview`.
+ * The preview step for a run, or null when the run gets no preview: the run's project is
+ * not published (and the run is not operator allow-listed), or the tenant's plan does not
+ * include `livePreview`.
  *
  * The ONE place a step is built for a real run — the launcher puts it on the wire and
  * the `start` op hands it back to the container — so the plan gate and the project's
- * secrets can never be present on one path and missing on the other. While the flag is
- * unset every run is launched EXACTLY as before.
+ * secrets can never be present on one path and missing on the other. A run that gets no
+ * preview is launched EXACTLY as before.
  *
  * The plan is checked here, not only at the mint route, because acquiring an instance is
  * what costs money: a free tenant's run must never START a dev server that the 402 at the
@@ -217,7 +225,10 @@ interface PreviewRunState {
 export async function resolvePreviewRunState(
   env: Env, db: Db, tenantId: number, executionId: number,
 ): Promise<PreviewRunState> {
-  if (!(await previewEnabled(env, executionId, { tenantId }, db))) return { status: 'unavailable' };
+  const access = await previewAccess(env, executionId, { tenantId }, db);
+  if (!access.ok) {
+    return access.reason === 'unpublished' ? { status: 'unavailable', detail: previewRefusalMessage(access) } : { status: 'unavailable' };
+  }
   const lease = await loadPreviewSession(db, tenantId, executionId);
   if (!lease || lease.status === 'failed' || lease.status === 'stopped' || lease.status === 'idle_evicted') {
     return { status: 'unavailable', ...(lease?.detail ? { detail: lease.detail } : {}) };
@@ -250,8 +261,9 @@ export async function handlePreviewOp(
   ctx: { tenantId: number; executionId: number },
   args: Record<string, unknown>,
 ): Promise<{ status: number; body: unknown }> {
-  if (!(await previewEnabled(env, ctx.executionId, ctx, db))) {
-    return { status: 200, body: { ok: false, error: 'live preview is not enabled' } };
+  const access = await previewAccess(env, ctx.executionId, { tenantId: ctx.tenantId }, db);
+  if (!access.ok) {
+    return { status: 200, body: { ok: false, error: previewRefusalMessage(access), reason: access.reason } };
   }
   const action = typeof args.action === 'string' ? args.action : '';
   const { tenantId, executionId } = ctx;

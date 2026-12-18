@@ -8,10 +8,11 @@
  * submitted deliverables show their AI evaluation score chip + status. Web-JWT
  * surface — theme-safe (CSS variables only) and fluid to 360px.
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import PageContainer from '@/components/PageContainer';
 import NotificationsPanel from '@/components/freelance/NotificationsPanel';
+import { ScoreChip } from '@/components/talent/ScoreChip';
 import { submitDeliverable, listMyDeliverables, type Deliverable } from '@/lib/freelance/deliverables';
 import { listEngagementBoard, listEngagementTasks, requestReview, type EngagementBoard, type EngagementTask } from '@/lib/freelance/engagements';
 import { faultMessage } from '@/lib/apiClient';
@@ -32,13 +33,6 @@ const ghostBtn: React.CSSProperties = {
   padding: '7px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)',
   color: 'var(--text-primary)', fontSize: 12, fontWeight: 600, cursor: 'pointer',
 };
-
-/** AI eval headline (0..100) chip — translucent bg + saturated text, both themes. */
-function ScoreChip({ score }: { score: number }) {
-  const hue = score >= 75 ? '34,197,94' : score >= 50 ? '245,158,11' : '239,68,68';
-  const fg = score >= 75 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--error)';
-  return <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 'var(--radius-sm)', background: `rgba(${hue},0.16)`, color: fg, flexShrink: 0 }}>{Math.round(score)}</span>;
-}
 
 const DELIVERABLE_TONE: StatusToneMap<Deliverable['status']> = {
   submitted: 'info',
@@ -62,6 +56,8 @@ export default function FreelancerWorkspacePage() {
   const [proposeFor, setProposeFor] = useState<number | null>(null);
   const [draft, setDraft] = useState<{ title: string; body: string }>({ title: '', body: '' });
 
+  const loadSeq = useRef(0);
+
   const loadBoards = useCallback(async () => {
     setLoading(true); setError(null);
     try {
@@ -73,15 +69,20 @@ export default function FreelancerWorkspacePage() {
   }, [tg]);
 
   const loadEngagement = useCallback(async (engagementId: string) => {
-    setTasksLoading(true); setError(null);
-    try {
-      const [ts, ds] = await Promise.all([
-        listEngagementTasks(engagementId).catch(() => []),
-        listMyDeliverables(engagementId).catch(() => []),
-      ]);
-      setTasks(ts); setMyDeliverables(ds); setReviewed({});
-    } catch (e) { setError(faultMessage(e, tg('workspace.loadError'))); }
-    finally { setTasksLoading(false); }
+    const token = ++loadSeq.current;
+    // A new engagement never shows the previous one's tasks, deliverables or review flags.
+    setTasksLoading(true); setError(null); setTasks([]); setMyDeliverables([]); setReviewed({});
+    // allSettled: one failing half must not discard the other — show what loaded, report what did not.
+    const [ts, ds] = await Promise.allSettled([
+      listEngagementTasks(engagementId),
+      listMyDeliverables(engagementId),
+    ]);
+    if (token !== loadSeq.current) return; // a newer engagement was selected meanwhile
+    if (ts.status === 'fulfilled') setTasks(ts.value);
+    if (ds.status === 'fulfilled') setMyDeliverables(ds.value);
+    const failed = ts.status === 'rejected' ? ts.reason : ds.status === 'rejected' ? ds.reason : undefined;
+    if (failed !== undefined) setError(faultMessage(failed, tg('workspace.loadError')));
+    setTasksLoading(false);
   }, [tg]);
 
   useEffect(() => { void loadBoards(); }, [loadBoards]);

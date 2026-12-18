@@ -40,8 +40,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { fileURLToPath } from 'node:url';
 import { collectSourceFiles, isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
+import { loadParser, nameOf, stringValue, walk } from '../../scripts/lib/oxcParse.mjs';
+
+const parse = loadParser(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
 
 /** Functions that can start a billable agent run. */
 const DISPATCHERS = new Set([
@@ -113,45 +116,34 @@ for (const filePath of files) {
   const rel = path.relative(process.cwd(), filePath);
   const source = fs.readFileSync(filePath, 'utf8');
   if (rel !== SINGLE_DOOR_OWNER && (source.includes(SINGLE_DOOR_IMPORT) || source.includes(SINGLE_DOOR_MODULE))) {
-    const probe = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const probe = parse(filePath, source);
     const flag = (node, how) => {
-      const { line } = probe.getLineAndCharacterOfPosition(node.getStart(probe));
       violations.push(
-        `${rel}:${line + 1} ${how} ${SINGLE_DOOR_IMPORT}: enter a lane through routeLaneEntry (laneEntryTrigger.ts), `
+        `${rel}:${probe.lineOf(node.start)} ${how} ${SINGLE_DOOR_IMPORT}: enter a lane through routeLaneEntry (laneEntryTrigger.ts), `
         + 'which picks the manager / coordinator / one-agent engine. Omit onManagedBoard from inside the manager.',
       );
     };
-    const namesDoor = (specifiers) => specifiers.some((e) => (e.propertyName ?? e.name).text === SINGLE_DOOR_IMPORT);
-    const isDoorModule = (spec) => spec && ts.isStringLiteralLike(spec) && /(^|\/)laneEntryTrigger(\.[a-z]+)?$/.test(spec.text);
-    const scan = (node) => {
+    const namesDoor = (specifiers) => specifiers.some((e) => nameOf(e.type === 'ImportSpecifier' ? e.imported : e.local) === SINGLE_DOOR_IMPORT);
+    const isDoorModule = (spec) => /(^|\/)laneEntryTrigger(\.[a-z]+)?$/.test(stringValue(spec) ?? '');
+    walk(probe.program, (node) => {
       // import { maybeAutoRunOnLaneEntry } from '…'
-      if (ts.isImportDeclaration(node)) {
-        const named = node.importClause?.namedBindings;
-        if (named && ts.isNamedImports(named) && namesDoor(named.elements)) flag(node, 'imports');
-      }
+      if (node.type === 'ImportDeclaration' && namesDoor(node.specifiers.filter((s) => s.type === 'ImportSpecifier'))) flag(node, 'imports');
       // export { maybeAutoRunOnLaneEntry } from '…'  (a re-export is a second door in one hop)
-      if (ts.isExportDeclaration(node) && node.moduleSpecifier && node.exportClause && ts.isNamedExports(node.exportClause)
-        && namesDoor(node.exportClause.elements)) flag(node, 're-exports');
+      if (node.type === 'ExportNamedDeclaration' && node.source && namesDoor(node.specifiers)) flag(node, 're-exports');
       // import('…/laneEntryTrigger') - a dynamic import hands back the whole module, so the door comes with it.
-      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && isDoorModule(node.arguments[0])) {
-        flag(node, 'dynamically imports the module that exports');
-      }
-      ts.forEachChild(node, scan);
-    };
-    scan(probe);
+      if (node.type === 'ImportExpression' && isDoorModule(node.source)) flag(node, 'dynamically imports the module that exports');
+    });
   }
   if (!inScope(filePath) || ALLOWLIST.has(rel)) continue;
 
-  const sourceFile = ts.createSourceFile(
-    filePath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
-  );
-
-  const text = sourceFile.getFullText();
+  const parsed = parse(filePath, source);
+  const text = parsed.text;
+  const lines = text.split(/\r?\n/);
+  const textOf = (node) => text.slice(node.start, node.end);
 
   /** `// dispatch-budget: exempt — …` on or just above the call. */
   function isExempt(call) {
-    const { line } = sourceFile.getLineAndCharacterOfPosition(call.getStart(sourceFile));
-    const lines = text.split(/\r?\n/);
+    const line = parsed.lineOf(call.start) - 1;
     for (let i = Math.max(0, line - 6); i <= line; i += 1) {
       if (/dispatch-budget:\s*exempt/.test(lines[i] ?? '')) return true;
     }
@@ -163,73 +155,65 @@ for (const filePath of files) {
    * before the statement that dispatches. This is the dominant shape in `applyRemedy`,
    * where each remedy branch refuses up front and then acts unconditionally.
    */
-  function hasEarlyReturnGuard(block, stmt) {
-    const index = block.statements.indexOf(stmt);
+  function hasEarlyReturnGuard(statements, stmt) {
+    const index = statements.indexOf(stmt);
     if (index < 0) return false;
     for (let i = 0; i < index; i += 1) {
-      const s = block.statements[i];
-      if (!ts.isIfStatement(s) || s.elseStatement) continue;
-      if (!GUARD.test(s.expression.getText(sourceFile))) continue;
-      const branch = ts.isBlock(s.thenStatement) ? s.thenStatement.statements[0] : s.thenStatement;
-      if (branch && (ts.isReturnStatement(branch) || ts.isBreakStatement(branch) || ts.isContinueStatement(branch) || ts.isThrowStatement(branch))) {
+      const s = statements[i];
+      if (s.type !== 'IfStatement' || s.alternate) continue;
+      if (!GUARD.test(textOf(s.test))) continue;
+      const branch = s.consequent.type === 'BlockStatement' ? s.consequent.body[0] : s.consequent;
+      if (branch && ['ReturnStatement', 'BreakStatement', 'ContinueStatement', 'ThrowStatement'].includes(branch.type)) {
         return true;
       }
     }
     return false;
   }
 
-  /** Is this call reserved, guarded, or delegating? Walks OUT from the call site. */
-  function isAccountedFor(call) {
-    if (DELEGATES.test(call.getText(sourceFile))) return true;
+  /** A class or object-literal method (what the compiler API called a MethodDeclaration): the climb stops there. */
+  const isMethod = (node) => (node.type === 'MethodDefinition' && node.kind === 'method') || (node.type === 'Property' && node.method === true);
+
+  /** Is this call reserved, guarded, or delegating? Walks OUT from the call site. `ancestors` runs root-first to the call's parent. */
+  function isAccountedFor(call, ancestors) {
+    if (DELEGATES.test(textOf(call))) return true;
     if (isExempt(call)) return true;
-    let node = call;
     let child = call;
-    while (node.parent) {
-      child = node;
-      node = node.parent;
-      if (ts.isBlock(node) && ts.isStatement(child) && hasEarlyReturnGuard(node, child)) return true;
-      if (ts.isCaseClause(node) || ts.isDefaultClause(node)) {
-        const clause = { statements: node.statements, };
-        const index = node.statements.indexOf(child);
-        if (index >= 0 && hasEarlyReturnGuard(clause, child)) return true;
-      }
+    for (let i = ancestors.length - 1; i >= 0; i -= 1) {
+      const node = ancestors[i];
+      if (node.type === 'BlockStatement' && hasEarlyReturnGuard(node.body, child)) return true;
+      if (node.type === 'SwitchCase' && hasEarlyReturnGuard(node.consequent, child)) return true;
       // (a) inside a `.spend(fn, …)` callback — reserve-then-dispatch by construction.
       if (
-        ts.isCallExpression(node)
-        && ts.isPropertyAccessExpression(node.expression)
-        && node.expression.name.text === 'spend'
+        node.type === 'CallExpression'
+        && node.callee.type === 'MemberExpression'
+        && !node.callee.computed
+        && node.callee.property.type === 'Identifier'
+        && node.callee.property.name === 'spend'
       ) return true;
       // (b) guarded by a budget-ish condition.
-      if (ts.isIfStatement(node) && GUARD.test(node.expression.getText(sourceFile))) return true;
-      if (ts.isConditionalExpression(node) && node.condition !== child && GUARD.test(node.condition.getText(sourceFile))) return true;
-      if (
-        ts.isBinaryExpression(node)
-        && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-        && GUARD.test(node.left.getText(sourceFile))
-      ) return true;
+      if (node.type === 'IfStatement' && GUARD.test(textOf(node.test))) return true;
+      if (node.type === 'ConditionalExpression' && node.test !== child && GUARD.test(textOf(node.test))) return true;
+      if (node.type === 'LogicalExpression' && node.operator === '&&' && GUARD.test(textOf(node.left))) return true;
       // Stop at the enclosing function — a guard further out is too far to be meaningful.
-      if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) break;
+      if (node.type === 'FunctionDeclaration' || isMethod(node)) break;
+      child = node;
     }
     return false;
   }
 
-  function visit(node) {
-    if (ts.isCallExpression(node)) {
-      const callee = ts.isIdentifier(node.expression)
-        ? node.expression.text
-        : (ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : null);
-      if (callee && DISPATCHERS.has(callee) && !isAccountedFor(node)) {
-        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-        violations.push(
-          `${rel}:${line + 1} ${callee}() starts a billable run with no reservation, budget guard, `
-          + 'or delegated dispatch flag. Spend through a DispatchReserver (`runs.spend(...)`), '
-          + 'guard on the budget, or pass the decision down.',
-        );
-      }
+  walk(parsed.program, (node, ancestors) => {
+    if (node.type !== 'CallExpression') return;
+    const callee = node.callee.type === 'Identifier'
+      ? node.callee.name
+      : (node.callee.type === 'MemberExpression' && !node.callee.computed && node.callee.property.type === 'Identifier' ? node.callee.property.name : null);
+    if (callee && DISPATCHERS.has(callee) && !isAccountedFor(node, ancestors)) {
+      violations.push(
+        `${rel}:${parsed.lineOf(node.start)} ${callee}() starts a billable run with no reservation, budget guard, `
+        + 'or delegated dispatch flag. Spend through a DispatchReserver (`runs.spend(...)`), '
+        + 'guard on the budget, or pass the decision down.',
+      );
     }
-    ts.forEachChild(node, visit);
-  }
-  visit(sourceFile);
+  });
 }
 
 if (violations.length > 0) {

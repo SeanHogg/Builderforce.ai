@@ -12,6 +12,7 @@
 import type * as vscode from "vscode";
 import { memoryRecallTool, memoryRememberTool, type Capability, type MemoryCapability, type MemoryRecallResult, type MemoryRememberResult } from "@builderforce/agent-tools";
 import { advertiseName } from "@seanhogg/builderforce-mcp";
+import { memoryArgsError, memoryFailureText, type MemoryToolName, type UnsupportedMemoryParams } from "@seanhogg/builderforce-memory/tool-contract";
 import { recallProjectFacts, rememberProjectFact } from "../bfApi";
 import type { ToolDef } from "../tools/fileTools";
 import { toolMutating } from "../tools/toolMutating";
@@ -24,6 +25,27 @@ const MEMORY_CAPABILITIES: ReadonlySet<Capability> = new Set<Capability>(["memor
 const recallSchema = memoryRecallTool.schema.function.parameters;
 const rememberSchema = memoryRememberTool.schema.function.parameters;
 const rememberProperties = rememberSchema.properties ?? {};
+
+/**
+ * The canonical `memory_remember` parameters `remember_fact` does not advertise: the shared project facts
+ * store keeps a key and a statement, scoped to the active project. Rejected with the reason (the memory
+ * contract's pre-flight), never dropped — so a model that sends `scope: "tenant"` learns it did not apply.
+ */
+const REMEMBER_FACT_UNSUPPORTED: UnsupportedMemoryParams = {
+  tags: "project facts keep no tags.",
+  importance: "project facts have no importance.",
+  ttlMs: "project facts do not expire.",
+  scope: "project facts are always scoped to the active project.",
+};
+
+/**
+ * The memory contract's pre-flight for one editor memory tool: a renamed (`topK`, `ttl_days`, …) or
+ * unsupported parameter answers with the contract's failure text in this tool's JSON envelope.
+ */
+function rejectedMemoryArgs(tool: MemoryToolName, args: Record<string, unknown>, unsupported?: UnsupportedMemoryParams): string | null {
+  const rejected = memoryArgsError(tool, args, unsupported);
+  return rejected ? JSON.stringify({ ok: false, error: memoryFailureText(tool, rejected) }) : null;
+}
 
 function projectFactsMemory(
   secrets: vscode.SecretStorage,
@@ -96,6 +118,8 @@ export function cognitionToolDefs(
       mutating: toolMutating(memoryRecallTool.name),
       execute: async (args, root) => {
         if (!projectId) return JSON.stringify({ ok: false, error: "Select a project first — memory is scoped to the active project." });
+        const rejected = rejectedMemoryArgs("memory_recall", args);
+        if (rejected) return rejected;
         const query = String(args.query ?? "").trim();
         const limit = typeof args.limit === "number" && Number.isFinite(args.limit) ? args.limit : undefined;
         const memory = projectFactsMemory(secrets, projectId, root);
@@ -128,6 +152,8 @@ export function cognitionToolDefs(
       mutating: toolMutating(memoryRememberTool.name),
       execute: async (args, root) => {
         if (!projectId) return JSON.stringify({ ok: false, error: "Select a project first — memory is scoped to the active project." });
+        const rejected = rejectedMemoryArgs("memory_remember", args, REMEMBER_FACT_UNSUPPORTED);
+        if (rejected) return rejected;
         const key = String(args.key ?? "");
         const content = String(args.content ?? "");
         const memory = projectFactsMemory(secrets, projectId, root, serverChatId);

@@ -36,8 +36,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
 import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
+import { loadParser, walk } from '../../scripts/lib/oxcParse.mjs';
 
 /**
  * Anchored at this module rather than at `process.cwd()` — the same reason
@@ -45,6 +45,7 @@ import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
  * launched from `api/` is a guard the next runner disarms by accident.
  */
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const parse = loadParser(repoRoot);
 
 /**
  * Every source file that DECLARES canvas actions.
@@ -80,12 +81,13 @@ const CANVAS_ACTION_FILES = fs.existsSync(CANVAS_ACTIONS_DIR)
  */
 function composedModules(entry, seen = new Set([entry])) {
   const libDir = path.resolve(repoRoot, 'frontend', 'src', 'lib');
-  const source = ts.createSourceFile(entry, fs.readFileSync(entry, 'utf8'), ts.ScriptTarget.Latest, true);
+  const source = parse(entry, fs.readFileSync(entry, 'utf8')).program;
   const modules = [];
-  for (const node of source.statements) {
-    const typeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : ts.isExportDeclaration(node) ? node.isTypeOnly : undefined;
-    if (typeOnly === undefined || typeOnly === true || !node.moduleSpecifier) continue;
-    const specifier = node.moduleSpecifier.getText().slice(1, -1);
+  for (const node of source.body) {
+    const typeOnly = node.type === 'ImportDeclaration' ? node.importKind === 'type'
+      : node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration' ? node.exportKind === 'type' : undefined;
+    if (typeOnly === undefined || typeOnly === true || !node.source) continue;
+    const specifier = node.source.value;
     const base = specifier.startsWith('@/lib/') ? path.resolve(libDir, specifier.slice('@/lib/'.length))
       : specifier.startsWith('.') ? path.resolve(path.dirname(entry), specifier)
         : null;
@@ -282,15 +284,16 @@ const PROMPT_FILES = [
 
 /** True when this node sits inside the true-branch of a `persistence === 'server'`
  *  conditional — i.e. the text only reaches a signed-in board. */
-function isServerOnly(node) {
-  for (let current = node; current; current = current.parent) {
-    const parent = current.parent;
-    if (!parent) break;
-    if (ts.isConditionalExpression(parent) && parent.whenTrue === current
-      && /persistence\s*===\s*'server'/.test(parent.condition.getText())) return true;
+function isServerOnly(node, ancestors, text) {
+  const chain = [...ancestors, node];
+  for (let i = chain.length - 1; i > 0; i -= 1) {
+    const current = chain[i];
+    const parent = chain[i - 1];
+    if (parent.type !== 'ConditionalExpression') continue;
+    const condition = text.slice(parent.test.start, parent.test.end);
+    if (parent.consequent === current && /persistence\s*===\s*'server'/.test(condition)) return true;
     // The mirror form: `persistence === 'local' ? [] : [ … ]`.
-    if (ts.isConditionalExpression(parent) && parent.whenFalse === current
-      && /persistence\s*===\s*'local'/.test(parent.condition.getText())) return true;
+    if (parent.alternate === current && /persistence\s*===\s*'local'/.test(condition)) return true;
   }
   return false;
 }
@@ -301,23 +304,20 @@ for (const promptFile of PROMPT_FILES) {
     failures.push(`the canvas prompt is missing — expected ${rel}. This guard reads it; a moved file must move this path too.`);
     continue;
   }
-  const source = ts.createSourceFile(promptFile, fs.readFileSync(promptFile, 'utf8'), ts.ScriptTarget.Latest, true);
-  const visit = (node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) {
-      const text = node.getText();
-      const named = new Set([...text.matchAll(/canvas_[a-z0-9_]+/g)].map((m) => m[0]));
-      const reachable = [...named].filter((name) => declared.has(name));
-      if (reachable.length && !isServerOnly(node)) {
-        for (const name of reachable) {
-          if (guestAdvertised.has(name)) continue;
-          const { line } = source.getLineAndCharacterOfPosition(node.getStart());
-          failures.push(`the canvas system prompt names ${name} at ${rel}:${line + 1}, but that tool is account-required and absent from an anonymous board. Either reclassify it as guest-gated so it states its own reason when called, or move that prompt block inside the \`options.persistence === 'server'\` branch.`);
-        }
+  const parsed = parse(promptFile, fs.readFileSync(promptFile, 'utf8'));
+  walk(parsed.program, (node, ancestors) => {
+    const isString = node.type === 'Literal' && typeof node.value === 'string';
+    if (!isString && node.type !== 'TemplateLiteral') return;
+    const text = parsed.text.slice(node.start, node.end);
+    const named = new Set([...text.matchAll(/canvas_[a-z0-9_]+/g)].map((m) => m[0]));
+    const reachable = [...named].filter((name) => declared.has(name));
+    if (reachable.length && !isServerOnly(node, ancestors, parsed.text)) {
+      for (const name of reachable) {
+        if (guestAdvertised.has(name)) continue;
+        failures.push(`the canvas system prompt names ${name} at ${rel}:${parsed.lineOf(node.start)}, but that tool is account-required and absent from an anonymous board. Either reclassify it as guest-gated so it states its own reason when called, or move that prompt block inside the \`options.persistence === 'server'\` branch.`);
       }
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+  });
 }
 if (failures.length) {
   console.error('check-canvas-tool-contract FAILED:\n');

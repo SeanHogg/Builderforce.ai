@@ -28,6 +28,7 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { eq, ne, and, desc } from 'drizzle-orm';
 import { brainChats, brainChatMessages } from '../../infrastructure/database/schema';
+import { parseTenantRole } from '../../domain/shared/types';
 import { readTimelineTail } from '../../domain/shared/timelineTail';
 import { explicitModelPreemptsByo } from '../llm/LlmProxyService';
 import { loadCanvasBoardGrounding } from '../creation/canvasBoardGrounding';
@@ -157,7 +158,7 @@ export async function agentReply(
   // whatever the column says — driving work IS what those conversations are for.
   const chatMode = resolveChatMode(chat as { origin?: string | null; mode?: string | null });
 
-  const toolset = agentReplyToolset();
+  const toolset = agentReplyToolset(parseTenantRole(opts?.role));
   // The workspace's Agent Skills catalog, as a cloud run is shown it — the addressed
   // agent loads a matching skill through `skills.read`, which its toolset carries.
   const skillCatalog = await skillLibraryCatalog(env, db, tenantId, projectHint).then(renderSkillCatalogBlock).catch((error: unknown) => {

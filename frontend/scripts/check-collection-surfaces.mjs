@@ -41,6 +41,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -244,7 +245,7 @@ export function measure(root) {
   const counts = new Map();
   const sites = new Map();
   const files = [];
-  for (const file of collectSourceFiles(root, { match: productionTsx, skipDirs: ['node_modules'] })) {
+  for (const file of collectSourceFiles(root, { match: productionTsx, skipDirs: SKIP_DIRS })) {
     const rel = relative(root, file).split('\\').join('/');
     files.push(rel);
     if (rel.startsWith(COLLECTION_HOME)) continue;

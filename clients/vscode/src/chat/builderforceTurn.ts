@@ -21,7 +21,7 @@ import { hostLog } from "../host/hostLog";
 import { referencesTurnBlock, workspaceReferenceReader } from "./chatReferences";
 import { hostIngressDeps, routeMentionBudget } from "../host/hostIngress";
 import { whereDefinedOnce } from "../contextPack/preSearchSource";
-import { CONTEXT_PACK_DEADLINE_MS } from "../contextPack/deadline";
+import { CONTEXT_PREFETCH_BUDGET_MS } from "@builderforce/agent-tools/prefetch";
 import { installRunRecovery } from "../run/installRunRecovery";
 
 /** Said when the chat's previous request is still in flight (read per use, so it follows the UI language). */
@@ -158,7 +158,7 @@ export function createBuilderForceTurn(
     // "Where is X defined?" answered from the symbol index for the `#file` reference read below
     // - the same memoized computation the run's PreFetch gate asks (`runSetupPorts.ts`), so it
     // runs once per request.
-    const deterministicAnswer = root ? () => whereDefinedOnce(root, input.prompt, CONTEXT_PACK_DEADLINE_MS) : undefined;
+    const deterministicAnswer = root ? () => whereDefinedOnce(root, input.prompt, CONTEXT_PREFETCH_BUDGET_MS) : undefined;
     // `#file` / `#selection` references, inlined into the turn under the route's mention
     // budget (long prose compressed first) — the panel's attachment ingress. Started now,
     // overlapping the setup below; never read for a turn answered without a model, and

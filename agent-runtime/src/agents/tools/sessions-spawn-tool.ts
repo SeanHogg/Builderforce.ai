@@ -3,7 +3,7 @@ import type { GatewayMessageChannel } from "../../utils/message-channel.js";
 import { optionalStringEnum } from "../schema/typebox.js";
 import { spawnSubagentDirect } from "../subagent-spawn.js";
 import type { AgentToolResult, AnyAgentTool } from "./common.js";
-import { jsonResult, readStringParam } from "./common.js";
+import { defineRunnerTool, jsonResult, readStringParam } from "./common.js";
 
 const SessionsSpawnToolSchema = Type.Object({
   task: Type.String(),
@@ -77,12 +77,15 @@ export async function runSessionsSpawn(
 }
 
 export function createSessionsSpawnTool(opts?: SessionsSpawnDeps): AnyAgentTool {
-  return {
-    label: "Sessions",
-    name: "sessions_spawn",
-    description:
-      "Spawn a background sub-agent run in an isolated session and announce the result back to the requester chat.",
-    parameters: SessionsSpawnToolSchema,
-    execute: async (_toolCallId, args) => runSessionsSpawn(opts, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Sessions",
+      name: "sessions_spawn",
+      description:
+        "Spawn a background sub-agent run in an isolated session and announce the result back to the requester chat.",
+      parameters: SessionsSpawnToolSchema,
+    },
+    runSessionsSpawn,
+    opts,
+  );
 }

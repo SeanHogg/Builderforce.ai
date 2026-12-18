@@ -12,6 +12,8 @@
  * panels reference-equal.
  */
 
+import { base64DecodedLength } from '@builderforce/base64-bytes';
+
 export const COMIC_SCHEMA_VERSION = 1;
 export const DEFAULT_COMIC_WIDTH = 800;
 export const DEFAULT_COMIC_HEIGHT = 1200;
@@ -154,8 +156,7 @@ export function isCompleteImageDataUrl(value: string): boolean {
   if (type === 'gif') return tail[tail.length - 1] === 0x3b;
   if (type === 'webp') {
     const header = atob(payload.slice(0, 16));
-    const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
-    const total = (payload.length / 4) * 3 - padding;
+    const total = base64DecodedLength(payload);
     const declared = header.charCodeAt(4) | (header.charCodeAt(5) << 8) | (header.charCodeAt(6) << 16) | (header.charCodeAt(7) << 24);
     return header.startsWith('RIFF') && declared + 8 === total;
   }

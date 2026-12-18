@@ -8,7 +8,6 @@ import type { PublishedAgent } from '@/lib/types';
 import { llmChat } from '@/lib/builderforceApi';
 import {
   mailboxApi,
-  htmlFromText,
   replyAddress,
   type MailboxAutomationRule,
   type MailboxAutomationRuleInput,
@@ -17,6 +16,7 @@ import {
   type MailboxFilter,
   type MailboxMessage,
 } from '@/lib/mailboxApi';
+import { htmlFromText } from '@builderforce/creation-canvas-contract';
 import styles from './InboxClient.module.css';
 import { useFormat } from "@/i18n/useFormat";
 import { faultText } from '@/lib/apiClient';

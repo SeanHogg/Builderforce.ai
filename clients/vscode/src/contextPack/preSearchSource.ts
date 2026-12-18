@@ -47,7 +47,7 @@ async function searchIdentifier(root: string, query: string, signal: AbortSignal
 }
 
 /** The hits block for `request` in the workspace at `root`, '' when none or later than
- *  `deadlineMs` (the pack's own deadline, `CONTEXT_PACK_DEADLINE_MS`). At the deadline
+ *  `deadlineMs` (the pack's own deadline, `CONTEXT_PREFETCH_BUDGET_MS`). At the deadline
  *  (or on Stop) every ripgrep the pre-search started is killed — none outlives the pack. */
 export async function preSearchBlock(root: string, request: string, deadlineMs: number, opts: PreSearchBlockOptions = {}): Promise<string> {
   if (!request.trim()) return "";

@@ -34,9 +34,9 @@ export function mountAppMiddleware(app: Hono<HonoEnv>, db: Db): void {
   // The documents port, published once per request; routes read it through `requestDocuments(c)`.
   app.use('*', documentsPortMiddleware);
 
-  // Live container-preview ingress (Replit-parity phase 2, flag-gated). A request on
+  // Live container-preview ingress (Replit-parity phase 2). A request on
   // `preview.builderforce.ai` is proxied (HTTP + WebSocket) through the run's container
-  // DO to a dev server it started. Inert (404) unless ingress is enabled for the run —
+  // DO to a dev server it started. Inert (404) unless the run's project is published —
   // runs BEFORE site-hosting so the reserved `preview` label reaches the proxy, not R2.
   // In-browser canvas previews: the relay page, service worker, process Workers and .NET
   // bundle of the isolated preview origins (`preview.builderforce.ai`, and each app's

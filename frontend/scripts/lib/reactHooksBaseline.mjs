@@ -23,6 +23,38 @@ export function mergeBaseline(baseline, measured, scope, allowRaise) {
   return { next, lowered, raised };
 }
 
+/**
+ * The prune behind `--prune`: touches ONLY files already in the baseline, and only ever lowers them. An entry becomes
+ * min(was, measured); one measured at zero (or whose file is gone — `measured` has no entry and `existing` says so) leaves
+ * the list. A file above its baseline keeps its baseline (reported in `above`, never raised); a file NOT in the baseline is
+ * never added, however many warnings it carries.
+ *
+ * @param {Map<string, number>} baseline
+ * @param {Map<string, number>} measured counts for the baseline files that were linted (absent = 0)
+ * @param {Set<string>} [unmeasured] baseline files whose lint result says nothing about their warnings (a fatal parse
+ *   error, lint errors, or an ignored file): they read as zero, so they keep their entry untouched instead of being dropped
+ * @returns {{ next: Map<string, number>, lowered: Array<{file: string, was: number, now: number}>, above: Array<{file: string, was: number, now: number}>, kept: string[] }}
+ */
+export function pruneBaseline(baseline, measured, unmeasured = new Set()) {
+  const next = new Map();
+  const lowered = [];
+  const above = [];
+  const kept = [];
+  for (const [file, was] of baseline) {
+    if (unmeasured.has(file)) {
+      next.set(file, was);
+      kept.push(file);
+      continue;
+    }
+    const now = measured.get(file) ?? 0;
+    if (now > was) above.push({ file, was, now });
+    else if (now < was) lowered.push({ file, was, now });
+    const remaining = Math.min(was, now > was ? was : now);
+    if (remaining > 0) next.set(file, remaining);
+  }
+  return { next, lowered, above, kept };
+}
+
 /** @param {Map<string, number>} entries */
 export function serializeBaseline(entries) {
   const header =

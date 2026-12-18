@@ -11,7 +11,7 @@
 
 import { ReadsWithoutSpawn, READS_BEFORE_DELEGATION_NUDGE, type DelegationCallKind } from '@builderforce/run-guards';
 import { earlyDelegationNudge, isSpawnTool, leftDelegationUndone } from '@builderforce/agent-run';
-import { isReadOnlyShellCall } from '../readOnlyShell';
+import { isReadOnlyShellCall } from '@builderforce/agent-tools';
 import { nowIso, pushTrace, runTrace } from './runCells';
 import type { BrainRunContext } from './brainRunContext';
 

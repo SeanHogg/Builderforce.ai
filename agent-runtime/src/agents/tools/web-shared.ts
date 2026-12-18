@@ -167,7 +167,7 @@ export async function readResponseText(
         try {
           await reader.cancel();
         } catch {
-          // error-logging: ignore
+          // error-logging: cancelling a body we deliberately truncated; a rejection only means the stream already closed.
         }
       }
     }
