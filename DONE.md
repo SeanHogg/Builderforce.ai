@@ -1,3 +1,11 @@
+## ✅ RESOLVED 2026-12-18 — SEC-G019 the main origin's production CSP no longer allows `'unsafe-eval'`
+
+- **Unblocked by the user (2026-12-18).** The live Google Tag Manager container has no Custom JavaScript variables, so nothing on the page needs eval.
+- **Fix.** Notebook cells run in a same-origin worker script, `frontend/public/workers/notebook-worker.js`, loaded by URL. Per CSP3 a URL-loaded worker gets its own response's policy: `default-src 'none'; script-src 'unsafe-eval'`, delivered by `public/_headers` in production and `next.config.js` in dev. The worker keeps its network-less sandbox, and `connect-src 'none'` now also blocks WebTransport. The page rule excludes exactly that file; production `script-src` keeps `'wasm-unsafe-eval'` only (`'unsafe-eval'` remains in `next dev` for HMR). The WebContainers check worker loads from its own `/_next/static` URL with no CSP, and the app runtime's process workers run on the preview origin, so neither needs the page's eval.
+- **Checked live.** Every HTML response, prerendered or not, is served through the Worker with the full page CSP.
+- **Tests.** `cspUnsafeEval.test.ts` (production script-src, worker rule and `_headers` parity, near-miss paths keep the page CSP) and `canvasNotebook.test.ts` (the kernel runs the real worker file; no blob URL).
+- **Follow-up.** `UX-G019`: notebook cells have never run inside the VS Code webview.
+
 ## ✅ RESOLVED 2026-12-18 — SEC-G022 a removed or suspended creator's gateway API key no longer works
 
 - **Admin-issued keys are marked at mint.** Migration `api/migrations/1415_tenant_api_keys_admin_issued.sql` (expand-only) adds `tenant_api_keys.admin_issued` with a one-time conservative backfill, an index on `created_by_user_id`, and a `BEFORE DELETE` trigger on `users` that revokes the deleted user's keys. `mintTenantApiKey` sets the flag from the admin console route; the gateway loader carries it; `resolveAdminIssuer` vouches only for marked keys. A key minted by the old Worker during the deploy window is refused (fail closed) and the admin re-mints it. Rollout checks: [`api/migrations/notes/1415_rollout_queries.sql`](api/migrations/notes/1415_rollout_queries.sql).

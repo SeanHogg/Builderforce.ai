@@ -16,7 +16,7 @@ The five stages describe what a customer can accomplish. Platform defines contra
 | Scope | Implementation evidence | Remaining proof or work |
 |---|---|---|
 | Idea | The Canvas session routes record outcomes. The stage PRD keeps its delivery contract and operations runbook. | UX-G004 covers idea capture and UX-G005 covers the experiment verdict that returns to Measure. |
-| Make | The browser and IDE share manifest acceptance scenarios. The deploy registry offers static R2, GitHub Actions and Cloudflare Workers. | Protected preview enforcement (SEC-03), full-stack managed deployment (DEP-G002) and a golden-path autonomous ticket (AE-06). |
+| Make | The browser and IDE share manifest acceptance scenarios. The deploy registry offers static R2, GitHub Actions and Cloudflare Workers. | Protected preview enforcement (SEC-03), full-stack managed deployment (HOST-G015) and a golden-path autonomous ticket (AE-06). |
 | Run | The governance service and PolicyPacksPanel implement policy-pack management. | SOC 2 scope, SIEM destination, control owners and independent attestation (SEC-15). |
 | Measure | **15 of 20 inventory items implemented (75%)**. The KPI producers, dashboard integrations and delivery-cost attribution are archived by ID. | Design-partner use, event lake, replay site key, replay checkout and a live experiment measurement source. |
 | Reach | PRD 30 has **1 of 5 tracks implemented (20%)**, the C0 journey prompt. The Growth campaign engine handles audiences, rendering and delivery. | PRD 30 C1–C4 cover Canvas mailbox connection, the executive catalog entry, the ICP picker and attributed campaign ROI. |

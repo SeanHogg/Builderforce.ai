@@ -33,6 +33,17 @@
 /sw.js
   Cache-Control: no-cache, max-age=0, must-revalidate
 
+# The notebook kernel worker's OWN CSP (SEC-G019). It compiles canvas cells with
+# `new Function`, so it needs 'unsafe-eval'; the page does not. A dedicated worker
+# loaded from an http(s) URL is governed by its script response's CSP, not the
+# page's, so this grants eval on this one path only. The asset layer answers this
+# file without running the Worker, so next.config.js headers() never reaches it in
+# production: this entry is what does. Keep the value identical to
+# NOTEBOOK_WORKER_CSP in next.config.js (src/lib/cspUnsafeEval.test.ts checks it).
+/workers/notebook-worker.js
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-eval'
+
 # The message catalogs (scripts/publish-message-catalogs.mjs). They used to be
 # hashed JS chunks and cached forever; as assets they need the same treatment, or
 # every non-English visitor revalidates ~1 MB of JSON on each navigation and each
