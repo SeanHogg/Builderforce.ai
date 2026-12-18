@@ -21,11 +21,12 @@ export function memoryInstallDir(from: string = import.meta.dirname): string | n
 }
 
 /**
- * The bundler's view of memory: each exported SUBPATH -> the runtime file its `exports` map
- * names for `import`. tsconfig `paths` map the same subpaths onto the `.d.ts` files (so tsc
- * sees types); a bundler that followed those would inline a declaration with no values
- * (`/tokens` declares CHARS_PER_TOKEN only in its index.d.ts). The `exports` map is the single
- * source of the layout; the paths test holds tsconfig to it.
+ * The bundler's view of memory: each exported specifier (the bare package for `.`, else
+ * `<package>/<subpath>`) -> the runtime file its `exports` map names for `import`. tsconfig
+ * `paths` map the same subpaths onto the `.d.ts` files (so tsc sees types); a bundler that
+ * followed those would inline a declaration with no values (`/tokens` declares CHARS_PER_TOKEN
+ * only in its index.d.ts). The `exports` map is the single source of the layout; the paths test
+ * holds tsconfig to it, and scripts/memoryBundleResolve.ts resolves every memory import from it.
  */
 export function memoryBundleAlias(installDir: string | null = memoryInstallDir()): Record<string, string> {
   // No install means the bundle would silently fall back to the `.d.ts` paths and ship without
@@ -36,9 +37,9 @@ export function memoryBundleAlias(installDir: string | null = memoryInstallDir()
   };
   const alias: Record<string, string> = {};
   for (const [key, entry] of Object.entries(manifest.exports ?? {})) {
-    if (key === "." || typeof entry === "string" || !entry.import) continue;
+    if (typeof entry === "string" || !entry.import) continue;
     const file = join(installDir, entry.import);
-    if (existsSync(file)) alias[`${MEMORY_PACKAGE}/${key.slice(2)}`] = file;
+    if (existsSync(file)) alias[key === "." ? MEMORY_PACKAGE : `${MEMORY_PACKAGE}/${key.slice(2)}`] = file;
   }
   return alias;
 }

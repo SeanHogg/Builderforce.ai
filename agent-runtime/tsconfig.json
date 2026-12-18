@@ -110,9 +110,11 @@
       // so a new subpath needs no entry. The guard holds it (scripts/check-source-package-graph.mjs, rule 9).
       // These are the TYPES (`.d.ts`): tsc reads a `.js` target as untyped JS (TS7016), and TS 6 does
       // not probe an extensionless target to `index.d.ts` through `paths` (TS2307). The RUNTIME files
-      // are mapped separately, for the bundler only: tsdown.config.ts `alias`, built from memory's own
-      // `exports` map (scripts/memoryBundleAlias.ts), because a bundler following these paths would
-      // inline declarations with no values (CHARS_PER_TOKEN lives only in `/tokens`' index.d.ts).
+      // are mapped separately, for the bundler only: the `resolveId` plugin in tsdown.config.ts
+      // (scripts/memoryBundleResolve.ts, built from memory's own `exports` map by scripts/memoryBundleAlias.ts),
+      // which runs before rolldown's resolver applies these paths (a `resolve.alias` does not: tsconfig paths
+      // win over it), because a bundler following these paths inlines declarations with no values
+      // (`memoryJsonSchema is not defined`; CHARS_PER_TOKEN lives only in `/tokens`' index.d.ts).
       // src/memorySubpathPaths.test.ts holds the two views to each other.
       "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
