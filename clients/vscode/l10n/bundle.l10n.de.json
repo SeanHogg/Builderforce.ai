@@ -2134,5 +2134,11 @@
   "Hide chat agents": "Chat-Agenten ausblenden",
   "Show all chats": "Alle Chats anzeigen",
   "This approval is no longer available.": "Diese Genehmigung ist nicht mehr verfügbar.",
-  "The command did not finish within {0} seconds.": "Der Befehl wurde nicht innerhalb von {0} Sekunden abgeschlossen."
+  "The command did not finish within {0} seconds.": "Der Befehl wurde nicht innerhalb von {0} Sekunden abgeschlossen.",
+  "The notebook cell request was not understood.": "Die Anfrage für die Notebook-Zelle wurde nicht verstanden.",
+  "The notebook kernel could not start: {0}": "Der Notebook-Kernel konnte nicht gestartet werden: {0}",
+  "The notebook kernel stopped before the cell finished.": "Der Notebook-Kernel wurde beendet, bevor die Zelle fertig war.",
+  "The cell produced no result.": "Die Zelle hat kein Ergebnis geliefert.",
+  "Other notebook cells are still running. Try again when they finish.": "Andere Notebook-Zellen laufen noch. Versuchen Sie es erneut, wenn sie fertig sind.",
+  "The cell's result is too large to show.": "Das Ergebnis der Zelle ist zu groß für die Anzeige."
 }

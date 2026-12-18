@@ -27,6 +27,13 @@
  * `importScripts` are deleted from its global scope before any cell runs, and its CSP is
  * `default-src 'none'` — a cell can compute, and cannot exfiltrate.
  *
+ * The VS Code webview can start neither kind (UX-G019): its own origin serves no files, a
+ * worker URL from the extension's resource origin is cross-origin, and a blob worker would
+ * need `'unsafe-eval'` on the page. So the editor registers a {@link NotebookKernel} on the
+ * canvas host port that runs this same worker program in the extension host (a QuickJS
+ * isolate compiled to WebAssembly, inside a terminable worker thread) — same program, same
+ * protocol, same budget; only the transport differs.
+ *
  * ── WHY THE LAST EXPRESSION IS THE RESULT ────────────────────────────────────────
  * Every REPL a data scientist has ever used works this way, and the alternative — an
  * explicit `return` — is the single most common source of "my cell printed nothing".
@@ -43,8 +50,11 @@
  * is the same argument `CANVAS_IMAGE_ACCOUNT_GATE` makes for images.
  */
 
-import { NOTEBOOK_CELL_TIMEOUT_MS, type NotebookLanguage, type NotebookOutputKind } from '@builderforce/creation-canvas-contract';
+import {
+  NOTEBOOK_CELL_TIMEOUT_MS, type NotebookKernelReply, type NotebookKernelRequest, type NotebookLanguage, type NotebookOutputKind,
+} from '@builderforce/creation-canvas-contract';
 import type { TabularSource } from './canvasTabularData';
+import { getCanvasHost } from './canvasHost';
 
 export interface NotebookCell {
   id: string;
@@ -136,53 +146,75 @@ export function unsupportedLanguageMessage(language: NotebookLanguage): string {
  * Resolves — never rejects — so one failing cell reports its error into the notebook
  * beside the others rather than aborting the run. A cell that fails is a result.
  */
-export function runNotebookCell(
+export async function runNotebookCell(
   cell: NotebookCell,
   frame: TabularSource,
   language: NotebookLanguage = 'js',
   timeoutMs: number = NOTEBOOK_CELL_TIMEOUT_MS,
 ): Promise<NotebookOutput> {
   if (language !== 'js') {
-    return Promise.resolve({ cellId: cell.id, kind: 'error', preview: unsupportedLanguageMessage(language), error: unsupportedLanguageMessage(language), runtimeMs: 0 });
+    return { cellId: cell.id, kind: 'error', preview: unsupportedLanguageMessage(language), error: unsupportedLanguageMessage(language), runtimeMs: 0 };
   }
-  if (typeof Worker === 'undefined') {
-    return Promise.resolve({ cellId: cell.id, kind: 'error', preview: 'No kernel available in this environment.', error: 'No kernel available in this environment.', runtimeMs: 0 });
+  // The host's kernel when one is registered (the VS Code webview, UX-G019), else the
+  // page's own Worker. ONE protocol either way, so everything below is shared.
+  const kernel = getCanvasHost()?.notebookKernel ?? browserWorkerKernel();
+  if (!kernel) {
+    return { cellId: cell.id, kind: 'error', preview: 'No kernel available in this environment.', error: 'No kernel available in this environment.', runtimeMs: 0 };
   }
-  return new Promise<NotebookOutput>((resolve) => {
-    const worker = new Worker(NOTEBOOK_WORKER_URL);
-    let settled = false;
-    const finish = (output: NotebookOutput) => {
-      if (settled) return;
-      settled = true;
-      worker.terminate();
-      resolve(output);
-    };
-    // Terminate rather than ask: a runaway loop cannot service a cooperative cancel,
-    // which is the whole reason the kernel is a worker and not an `eval` on this thread.
-    const timer = setTimeout(() => finish({
+  // Rows are copied across the kernel boundary (structured clone to a worker, JSON to
+  // the editor host), so a cell mutating them cannot touch the canvas object they came from.
+  const reply = await kernel
+    .run({ source: cell.source, frame: { columns: frame.columns, rows: frame.rows } }, timeoutMs)
+    .catch((error: unknown): NotebookKernelReply => ({ ok: false, error: error instanceof Error ? error.message : String(error), runtimeMs: 0 }));
+  if (!reply.ok && reply.timedOut) {
+    return {
       cellId: cell.id,
       kind: 'error',
       preview: `Cell stopped after ${timeoutMs} ms.`,
       error: `Cell stopped after ${timeoutMs} ms. It either loops forever or is doing more work than a canvas cell should — move heavy work to a Builder workspace.`,
       runtimeMs: timeoutMs,
-    }), timeoutMs);
-    worker.onmessage = (event: MessageEvent) => {
-      clearTimeout(timer);
-      const data = event.data as { ok: boolean; result?: unknown; error?: string; runtimeMs: number };
-      if (!data.ok) {
-        finish({ cellId: cell.id, kind: 'error', preview: data.error ?? 'Cell failed.', error: data.error, runtimeMs: data.runtimeMs });
-        return;
-      }
-      finish({ cellId: cell.id, preview: describe(data.result), runtimeMs: data.runtimeMs, ...classify(data.result) });
     };
-    worker.onerror = (event: ErrorEvent) => {
-      clearTimeout(timer);
-      finish({ cellId: cell.id, kind: 'error', preview: event.message || 'Cell failed.', error: event.message || 'Cell failed.', runtimeMs: 0 });
-    };
-    // Rows are structured-cloned to the worker, so a cell mutating them cannot touch
-    // the canvas object they came from.
-    worker.postMessage({ source: cell.source, frame: { columns: frame.columns, rows: frame.rows } });
-  });
+  }
+  if (!reply.ok) return { cellId: cell.id, kind: 'error', preview: reply.error ?? 'Cell failed.', error: reply.error, runtimeMs: reply.runtimeMs };
+  return { cellId: cell.id, preview: describe(reply.result), runtimeMs: reply.runtimeMs, ...classify(reply.result) };
+}
+
+/**
+ * Where a cell runs. The web's kernel is {@link browserWorkerKernel}; a host whose page
+ * cannot start that worker (the VS Code webview) registers its own on the canvas host
+ * port (`CanvasHost.notebookKernel`). Every kernel runs the SAME program and speaks the
+ * protocol in `@builderforce/creation-canvas-contract`; a kernel resolves `timedOut` when
+ * it stops a cell at `timeoutMs`, and must enforce that budget itself.
+ */
+export interface NotebookKernel {
+  run(request: NotebookKernelRequest, timeoutMs: number): Promise<NotebookKernelReply>;
+}
+
+/**
+ * The page's kernel: one dedicated Worker per cell from `url`, terminated on reply or at
+ * the budget. Null when this environment has no `Worker` at all.
+ */
+export function browserWorkerKernel(url: string = NOTEBOOK_WORKER_URL): NotebookKernel | null {
+  if (typeof Worker === 'undefined') return null;
+  return {
+    run: (request, timeoutMs) => new Promise<NotebookKernelReply>((resolve) => {
+      const worker = new Worker(url);
+      let settled = false;
+      const finish = (reply: NotebookKernelReply) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        worker.terminate();
+        resolve(reply);
+      };
+      // Terminate rather than ask: a runaway loop cannot service a cooperative cancel,
+      // which is the whole reason the kernel is a worker and not an `eval` on this thread.
+      const timer = setTimeout(() => finish({ ok: false, timedOut: true, runtimeMs: timeoutMs }), timeoutMs);
+      worker.onmessage = (event: MessageEvent) => finish(event.data as NotebookKernelReply);
+      worker.onerror = (event: ErrorEvent) => finish({ ok: false, error: event.message || 'Cell failed.', runtimeMs: 0 });
+      worker.postMessage(request);
+    }),
+  };
 }
 
 /** Run every cell in order. Sequential on purpose: cells are read top-to-bottom and a

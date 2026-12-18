@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-18 — UX-G019 canvas notebook cells run inside the VS Code extension
+
+- **Cause.** The webview cannot start a page worker from a URL (cross-origin `asWebviewUri`), and a `blob:` worker inherits the webview CSP, which deliberately has no `unsafe-eval`. Cells never ran.
+- **Fix.** The canvas host port gains an optional `notebookKernel`; `runNotebookCell` uses it, else the web Worker (web unchanged). In the VSIX, `notebook.run` goes to the extension host, which runs the same `frontend/public/workers/notebook-worker.js` program inside a QuickJS (WebAssembly) isolate on a `worker_threads` thread (`clients/vscode/src/notebook/`). Only strings cross: program, cell and frame in; one length-capped reply out. The thread gets `env: {}`, `execArgv: []`, a 256 MB heap; the isolate a 128 MB memory and 1 MB stack limit and an interrupt deadline; the host terminates at budget + 500 ms. At most two cells run at once; oversized sources, frames and replies are refused with localized messages.
+- **Security.** A first version on `node:vm` was rejected in review: a crafted cell reached `process` and `child_process` through `Error.prepareStackTrace`. QuickJS has no host bindings; 60 hostile probe cells (stack-trace, caller walks, constructor chains, module imports, regex and sort loops, memory bombs, engine aborts) stayed contained.
+- **Tests.** `quickjsCell.test.ts` (including the original escape payload), `hostNotebookKernel.test.ts`, `canvasNotebookKernel.test.ts`. VSIX 2026.11.309.
+
 ## ✅ RESOLVED 2026-12-18 — SEC-G019 the main origin's production CSP no longer allows `'unsafe-eval'`
 
 - **Unblocked by the user (2026-12-18).** The live Google Tag Manager container has no Custom JavaScript variables, so nothing on the page needs eval.

@@ -2134,5 +2134,11 @@
   "Hide chat agents": "Hide chat agents",
   "Show all chats": "Show all chats",
   "This approval is no longer available.": "This approval is no longer available.",
-  "The command did not finish within {0} seconds.": "The command did not finish within {0} seconds."
+  "The command did not finish within {0} seconds.": "The command did not finish within {0} seconds.",
+  "The notebook cell request was not understood.": "The notebook cell request was not understood.",
+  "The notebook kernel could not start: {0}": "The notebook kernel could not start: {0}",
+  "The notebook kernel stopped before the cell finished.": "The notebook kernel stopped before the cell finished.",
+  "The cell produced no result.": "The cell produced no result.",
+  "Other notebook cells are still running. Try again when they finish.": "Other notebook cells are still running. Try again when they finish.",
+  "The cell's result is too large to show.": "The cell's result is too large to show."
 }

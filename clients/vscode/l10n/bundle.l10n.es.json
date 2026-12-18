@@ -2134,5 +2134,11 @@
   "Hide chat agents": "Ocultar los agentes del chat",
   "Show all chats": "Mostrar todos los chats",
   "This approval is no longer available.": "Esta aprobación ya no está disponible.",
-  "The command did not finish within {0} seconds.": "El comando no terminó en {0} segundos."
+  "The command did not finish within {0} seconds.": "El comando no terminó en {0} segundos.",
+  "The notebook cell request was not understood.": "No se entendió la solicitud de la celda del cuaderno.",
+  "The notebook kernel could not start: {0}": "No se pudo iniciar el kernel del cuaderno: {0}",
+  "The notebook kernel stopped before the cell finished.": "El kernel del cuaderno se detuvo antes de que terminara la celda.",
+  "The cell produced no result.": "La celda no produjo ningún resultado.",
+  "Other notebook cells are still running. Try again when they finish.": "Otras celdas del cuaderno aún se están ejecutando. Vuelve a intentarlo cuando terminen.",
+  "The cell's result is too large to show.": "El resultado de la celda es demasiado grande para mostrarlo."
 }

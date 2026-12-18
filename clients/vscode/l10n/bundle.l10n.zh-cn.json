@@ -2134,5 +2134,11 @@
   "Hide chat agents": "隐藏聊天智能体",
   "Show all chats": "显示所有聊天",
   "This approval is no longer available.": "此审批请求已失效。",
-  "The command did not finish within {0} seconds.": "该命令未在 {0} 秒内完成。"
+  "The command did not finish within {0} seconds.": "该命令未在 {0} 秒内完成。",
+  "The notebook cell request was not understood.": "无法识别该笔记本单元格请求。",
+  "The notebook kernel could not start: {0}": "笔记本内核无法启动：{0}",
+  "The notebook kernel stopped before the cell finished.": "笔记本内核在单元格完成前已停止。",
+  "The cell produced no result.": "该单元格未产生任何结果。",
+  "Other notebook cells are still running. Try again when they finish.": "其他笔记本单元格仍在运行。请在它们完成后重试。",
+  "The cell's result is too large to show.": "该单元格的结果过大，无法显示。"
 }
