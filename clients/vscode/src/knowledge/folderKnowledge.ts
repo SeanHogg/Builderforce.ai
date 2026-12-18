@@ -9,6 +9,7 @@
 import { forgetRootPorts } from "@builderforce/agent-tools/knowledge";
 import { migrateLegacyKnowledge, nodeKnowledgeStore, sweepPreimages, type NodeKnowledgeStore } from "@builderforce/agent-tools/node-knowledge-store";
 import { disposeReplicas } from "./knowledgeReplica";
+import { checkpointInWorker } from "./vacuumWorker";
 import type { KnowledgeFiles } from "./knowledgeStores";
 
 export interface FolderKnowledgeLog {
@@ -35,7 +36,9 @@ export function folderKnowledge(folderPath: string, log?: Pick<FolderKnowledgeLo
     if (closing) throw new Error("knowledge_shutting_down: the knowledge store is closing; a store opened now would never be closed");
     const what = `knowledge store of ${folderPath} recovered from a failure`;
     const onError = (err: unknown): void => { if (log?.error) log.error(what, err); else console.error(`[knowledge] ${what}`, err); };
-    folders.set(folderPath, (held = nodeKnowledgeStore(folderPath, { onError })));
+    // The host's connection never checkpoints inside a COMMIT: the WAL's PASSIVE checkpoint runs in the knowledge-file worker.
+    const checkpointRunner = (dir: string) => checkpointInWorker(dir);
+    folders.set(folderPath, (held = nodeKnowledgeStore(folderPath, { onError, checkpointRunner })));
     if (held.recoveredFrom) log?.info(`knowledge index of ${folderPath} was corrupt; kept as ${held.recoveredFrom} and started empty (the next review re-indexes)`);
     if (held.formatNewer) log?.info(`knowledge index of ${folderPath} was written by a newer BuilderForce; it is read-only here until this extension is updated`);
     // PRD 41 C1.3: run pre-images past their retention (and pins of runs that never finalized) go when the store opens.
@@ -81,6 +84,8 @@ export async function closeFolderKnowledge(): Promise<void> {
       try {
         await folder.store.batched((flush) => flush()); // a held checkpoint must not be lost with the connection
       } catch { /* a failed flush keeps its rows dirty; the file stays as the last commit left it */ }
+      // The close's own checkpoint would copy the whole log on this thread: checkpoint off it first (never rejects; failures reach onError).
+      await folder.checkpointWal?.();
       folder.close();
     }
   } finally {

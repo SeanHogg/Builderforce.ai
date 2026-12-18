@@ -25,7 +25,7 @@ import {
   type FsDirectorySource, type KnowledgeReviewOptions, type ReviewRecorder,
 } from "@builderforce/agent-tools/knowledge";
 import { readPartitions } from "@builderforce/agent-tools/prefetch";
-import { gitBlobId, gitIndexHints } from "@builderforce/agent-tools/node-knowledge-store";
+import { gitBlobId, walkGitIndexHints } from "@builderforce/agent-tools/node-knowledge-store";
 import { createKnowledgeClient, type KnowledgeClient } from "@builderforce/knowledge-client";
 import { deferredHashCache, type KnowledgeGraph, type KnowledgeStore, type LocalSnapshotStore, type PlanDetail, type ReviewReport, type SimilarPair } from "@seanhogg/builderforce-memory/knowledge";
 import type { IngestManifest } from "@seanhogg/builderforce-memory/ingest";
@@ -157,7 +157,8 @@ export function openRoot(secrets: vscode.SecretStorage, root: KnowledgeRoot, opt
       fs: vscodeKnowledgeFs(), rootPath: root.rootPath, rootId, title: root.title, hashCache,
       // A workspace folder nested inside this root is indexed by its OWN root: this root's walk leaves it out.
       workspaceFolders,
-      gitHints: (path) => gitIndexHints(path),
+      // A folder with no `.git` above it starts no git at all (a spawn is a synchronous fork on this thread).
+      gitHints: (path) => walkGitIndexHints(path),
       gitBlobId,
       onHashCacheError: (error) => log("stat manifest", error),
     }),

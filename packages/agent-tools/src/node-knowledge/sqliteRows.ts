@@ -6,7 +6,8 @@
  * stat manifest, read and written by `statRows.ts` only). `stat` is ADDITIVE: a reader of the same format that predates it
  * never looks at it, so it does not move {@link FORMAT_VERSION}.
  *
- * `apply` runs in ONE `BEGIN IMMEDIATE`, synchronously (node:sqlite is synchronous), so a body read can never see half of it:
+ * `apply` runs in ONE `BEGIN IMMEDIATE`, synchronously (node:sqlite is synchronous; the rows by `changeRows.ts`), so a body read
+ * can never see half of it:
  *   - it compares `meta.generation` with the generation this store last saw; on a mismatch another window wrote, and the
  *     full rows are read INSIDE the transaction, after the change, and returned as `reloaded` (bodies are not included);
  *   - every upsert is `ON CONFLICT DO UPDATE` and every delete is by key, so a retry with a SUPERSET of a committed change
@@ -23,37 +24,15 @@ import type { KnowledgeSnapshot, RowChange, RowPersistence } from '@seanhogg/bui
 import type { ChunkFingerprint } from '@seanhogg/builderforce-memory/ingest';
 import type { LocalSqliteDb } from '../node-local-sqlite.js';
 import { writeManifestEntries, type ManifestBuffer, type ManifestSink, type PendingManifest } from './manifestBuffer.js';
-import { deleteStatOf } from './statRows.js';
+import { writeChangeRows } from './changeRows.js';
 import type { UnreadableManifestReport } from './extractedSweep.js';
 import { cachedStatement } from './statementCache.js'; // every statement here is compiled once per connection (DEFER-G023)
+import { createTimeBudget, type TimeBudget } from '../knowledge/timeBudgetedYield.js';
+import { ensureSchema, FORMAT_VERSION, readFormat } from './knowledgeSchema.js';
+import type { WalCheckpointHook } from './walCheckpoint.js';
 
-export const FORMAT_VERSION = '1';
-
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS scope(root_id TEXT PRIMARY KEY, json TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS fact(root_id TEXT NOT NULL, "key" TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(root_id, "key")) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS relation(root_id TEXT NOT NULL, from_ref TEXT NOT NULL, to_ref TEXT NOT NULL, kind TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(root_id, from_ref, to_ref, kind)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS recheck(hash TEXT PRIMARY KEY) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS extracted(hash TEXT PRIMARY KEY, json TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS manifest(source_id TEXT PRIMARY KEY, json TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS stat(root_id TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, mtime_ns TEXT NOT NULL, file_id TEXT, hash TEXT NOT NULL, git_blob TEXT, PRIMARY KEY(root_id, path)) WITHOUT ROWID;
-`;
-
-/** The format a file was written with (0 for a new file with no `meta` table yet; any other failure, e.g. SQLITE_BUSY, is rethrown). The ONE reader. */
-export function readFormat(db: LocalSqliteDb): number {
-    try {
-        const row = cachedStatement(db, "SELECT v FROM meta WHERE k = 'format'").get() as { v: string } | undefined;
-        return Number(row?.v ?? 0);
-    } catch (err) {
-        // Only "no meta table yet" means a new file; a busy or failing file is not a new file.
-        if (/no such table: meta/i.test(err instanceof Error ? err.message : String(err))) return 0;
-        throw err;
-    }
-}
-
-/** Creates the tables (idempotent). */
-export function ensureSchema(db: LocalSqliteDb): void { db.exec(SCHEMA); }
+// The tables and the format stamp live in `knowledgeSchema.ts`; re-exported so `./sqliteRows.js` importers are unchanged.
+export { ensureSchema, FORMAT_VERSION, readFormat } from './knowledgeSchema.js';
 
 const rows = <T>(db: LocalSqliteDb, sql: string, ...params: unknown[]): T[] => cachedStatement(db, sql).all(...params) as T[];
 
@@ -91,7 +70,12 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
      */
     onUnreadableManifest: UnreadableManifestReport | undefined;
 
-    constructor(readonly db: LocalSqliteDb, private readonly buffer: ManifestBuffer) {
+    /** The ONE time-budgeted slice of a run of body reads ({@link loadExtracted}). */
+    private readonly budget: TimeBudget;
+
+    /** `opts.budget`: tests inject a counting budget; default the time-budgeted slice (`createTimeBudget`). */
+    constructor(readonly db: LocalSqliteDb, private readonly buffer: ManifestBuffer, opts: { budget?: TimeBudget } = {}) {
+        this.budget = opts.budget ?? createTimeBudget();
         // A newer file is checked BEFORE the schema statements: opening it must not write to it at all.
         this.formatNewer = readFormat(db) > Number(FORMAT_VERSION);
         if (!this.formatNewer) ensureSchema(db);
@@ -120,6 +104,14 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
         const run = this.tail.then(step);
         this.tail = run.catch(() => undefined);
         return run;
+    }
+
+    /** Told after each commit of a gated write; it checkpoints the log off this thread (`walCheckpoint.ts`). Unset off WAL. */
+    walCheckpoint: WalCheckpointHook | undefined;
+
+    /** The fallback checkpoint: PASSIVE (never waits on a reader or writer) on this connection, on the gate, outside any transaction. */
+    checkpointOnGate(): Promise<void> {
+        return this.serial(() => { cachedStatement(this.db, 'PRAGMA wal_checkpoint(PASSIVE)').get(); });
     }
 
     getMeta(k: string): string | undefined {
@@ -171,35 +163,6 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
         });
     }
 
-    /** Writes the rows of one change. The caller owns the transaction. */
-    private writeChange(c: RowChange, mode: 'update' | 'keep' = 'update'): void {
-        const { db } = this;
-        const st = (sql: string) => cachedStatement(db, sql);
-        // `keep` (a legacy import) never overwrites a row a newer review already wrote.
-        const onConflict = (key: string): string => (mode === 'keep' ? `ON CONFLICT(${key}) DO NOTHING` : `ON CONFLICT(${key}) DO UPDATE SET json = excluded.json`);
-        const upScope = st(`INSERT INTO scope(root_id, json) VALUES (?, ?) ${onConflict('root_id')}`);
-        const upFact = st(`INSERT INTO fact(root_id, "key", json) VALUES (?, ?, ?) ${onConflict('root_id, "key"')}`);
-        const upRel = st(`INSERT INTO relation(root_id, from_ref, to_ref, kind, json) VALUES (?, ?, ?, ?, ?) ${onConflict('root_id, from_ref, to_ref, kind')}`);
-        const upExt = st(`INSERT INTO extracted(hash, json) VALUES (?, ?) ${onConflict('hash')}`);
-        const upRecheck = st('INSERT INTO recheck(hash) VALUES (?) ON CONFLICT(hash) DO NOTHING');
-        for (const s of c.upserts.scopes) upScope.run(s.rootId, JSON.stringify(s));
-        for (const [root, f] of c.upserts.facts) upFact.run(root, f.key, JSON.stringify(f));
-        for (const [root, r] of c.upserts.relations) upRel.run(root, r.from, r.to, r.kind, JSON.stringify(r));
-        for (const [h, e] of c.upserts.extracted) upExt.run(h, JSON.stringify(e));
-        for (const h of c.upserts.recheck) upRecheck.run(h);
-        const delScope = st('DELETE FROM scope WHERE root_id = ?');
-        const delFact = st('DELETE FROM fact WHERE root_id = ? AND "key" = ?');
-        const delRel = st('DELETE FROM relation WHERE root_id = ? AND from_ref = ? AND to_ref = ? AND kind = ?');
-        const delExt = st('DELETE FROM extracted WHERE hash = ?');
-        const delRecheck = st('DELETE FROM recheck WHERE hash = ?');
-        // A removed root takes its stat manifest with it.
-        for (const id of c.deletes.scopes) { delScope.run(id); deleteStatOf(db, id); }
-        for (const [root, key] of c.deletes.facts) delFact.run(root, key);
-        for (const [root, from, to, kind] of c.deletes.relations) delRel.run(root, from, to, kind);
-        for (const h of c.deletes.extracted) delExt.run(h);
-        for (const h of c.deletes.recheck) delRecheck.run(h);
-    }
-
     private rollback(): void {
         try { this.db.exec('ROLLBACK'); } catch {
           // error-logging: the failing statement already aborted the transaction
@@ -222,11 +185,12 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
 
     private applyTaken(change: RowChange, taken: PendingManifest): { generation: number; reloaded?: KnowledgeSnapshot } {
         this.assertWritable();
+        let result: { generation: number; reloaded?: KnowledgeSnapshot };
         try {
             this.db.exec('BEGIN IMMEDIATE'); // inside the try: a BUSY here rolls back (a no-op) and restores the entries
             const current = this.generation();
             const mismatch = current !== this.seen;
-            this.writeChange(change);
+            writeChangeRows(this.db, change);
             if (taken.size > 0) writeManifestEntries(this.db, taken); // nothing buffered: no statement to compile or run
             const next = current + 1;
             this.setMeta('generation', String(next));
@@ -239,14 +203,22 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
             this.seen = next;
             this.dataVersion = version;
             this.manifestSeen = manifestSeq;
-            return { generation: next, ...(reloaded ? { reloaded } : {}) };
+            result = { generation: next, ...(reloaded ? { reloaded } : {}) };
         } catch (err) {
             this.rollback();
             throw err;
         }
+        this.walCheckpoint?.afterCommit(); // outside the try: nothing after the COMMIT can roll it back
+        return result;
     }
 
+    /**
+     * One body by content hash. A review's preload asks for thousands in one chain of promises that never leaves the microtask
+     * queue on its own (121 ms in one block on a /scan): each read hands the event loop back first when the time budget is due.
+     * No transaction is open across that pause (an apply is one synchronous block), so the read sees whole commits only.
+     */
     async loadExtracted(hash: string): Promise<Extracted[] | undefined> {
+        if (this.budget.due()) await this.budget.pause();
         return jsonRow<Extracted[]>(this.db, 'SELECT json FROM extracted WHERE hash = ?', hash);
     }
 
@@ -302,6 +274,7 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
                 this.rollback();
                 throw err;
             }
+            this.walCheckpoint?.afterCommit(); // outside the try: nothing after the COMMIT can roll it back
         }).catch((err: unknown) => { this.buffer.restore(taken); throw err; });
     }
 
@@ -335,6 +308,7 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
                 this.rollback();
                 throw err;
             }
+            this.walCheckpoint?.afterCommit();
         });
     }
 
@@ -343,11 +317,12 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
         return this.serial(async () => {
             this.assertWritable();
             let wrote = false;
+            let out: T;
             try {
                 this.db.exec('BEGIN IMMEDIATE');
-                const out = await work({
+                out = await work({
                     // A legacy import keeps what a newer review already wrote.
-                    upsert: (c) => { wrote = true; this.writeChange(c, 'keep'); },
+                    upsert: (c) => { wrote = true; writeChangeRows(this.db, c, 'keep'); },
                     upsertManifest: (e) => { wrote = true; writeManifestEntries(this.db, new Map(Object.entries(e)), 'keep'); },
                     setMeta: (k, v) => this.setMeta(k, v),
                     getMeta: (k) => this.getMeta(k),
@@ -355,15 +330,19 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
                 });
                 if (wrote) this.setMeta('generation', String(this.generation() + 1));
                 this.db.exec('COMMIT');
-                return out;
             } catch (err) {
                 this.rollback();
                 throw err;
             }
+            this.walCheckpoint?.afterCommit();
+            return out;
         });
     }
 
-    close(): void { this.db.close(); }
+    close(): void {
+        this.walCheckpoint?.dispose();
+        this.db.close();
+    }
 }
 
 // The extract-cache sweep lives in its own module; re-exported so `./sqliteRows.js` importers are unchanged.

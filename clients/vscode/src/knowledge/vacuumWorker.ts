@@ -6,6 +6,9 @@
  * Unlike those workers there is NO in-thread fallback: with no worker bundle the statement is not run at all ({@link VacuumOutcome}
  * `no-worker`), because a multi-GB `VACUUM` on the host's thread is the very stall this avoids. The disk is checked first
  * (`vacuumSpace`: about 2x the file free); a short disk skips the run with the figures, for the caller to log.
+ *
+ * The same worker bundle also runs the write-ahead log's PASSIVE checkpoint ({@link checkpointInWorker}), which the host's
+ * connection never runs itself (agent-tools `walCheckpoint.ts`).
  */
 
 import * as fs from "node:fs";
@@ -47,6 +50,12 @@ const workerFile = (): string | null => {
   return fs.existsSync(file) ? file : null;
 };
 
+/** The worker's job (`vacuumWorkerEntry.ts`): `VACUUM`, or the WAL's PASSIVE checkpoint. Any other message fails, reported; it never runs VACUUM. */
+export type KnowledgeFileJobKind = "vacuum" | "checkpoint";
+export type KnowledgeFileJob = { folderPath: string; job: KnowledgeFileJobKind };
+
+type JobOutcome = Exclude<VacuumOutcome, { reason: "low-disk" }>;
+
 /** `VACUUM`s the folder's knowledge file in a worker; never rejects (the outcome says why it did not run). */
 export async function vacuumInWorker(folderPath: string, seams: VacuumWorkerSeams = {}): Promise<VacuumOutcome> {
   let space: VacuumSpace;
@@ -59,13 +68,32 @@ export async function vacuumInWorker(folderPath: string, seams: VacuumWorkerSeam
   const file = seams.file === undefined ? workerFile() : seams.file;
   if (!file) return { ran: false, reason: "no-worker" };
   markVacuumRunning(folderPath);
-  return new Promise<VacuumOutcome>((resolve) => {
+  try {
+    return await runInWorker(file, { folderPath, job: "vacuum" }, seams);
+  } finally {
+    clearVacuumRunning(folderPath);
+  }
+}
+
+/**
+ * The write-ahead log's PASSIVE checkpoint of the folder's file, in the same worker bundle on its own connection (agent-tools
+ * `checkpointKnowledgeFile`): the host's connection never checkpoints inside a COMMIT. No disk check (a checkpoint needs no copy
+ * of the file). With no bundle it answers `no-worker`; the store reports it and retries at the next threshold of growth. Never rejects.
+ */
+export async function checkpointInWorker(folderPath: string, seams: Omit<VacuumWorkerSeams, "space"> = {}): Promise<JobOutcome> {
+  const file = seams.file === undefined ? workerFile() : seams.file;
+  if (!file) return { ran: false, reason: "no-worker" };
+  return runInWorker(file, { folderPath, job: "checkpoint" }, seams);
+}
+
+/** ONE worker per job: spawn, post the job, settle on its reply, an error or its exit, then terminate it. */
+function runInWorker(file: string, job: KnowledgeFileJob, seams: Pick<VacuumWorkerSeams, "spawn">): Promise<JobOutcome> {
+  return new Promise<JobOutcome>((resolve) => {
     let settled = false;
     let worker: VacuumWorkerHandle | undefined;
-    const settle = (outcome: VacuumOutcome): void => {
+    const settle = (outcome: JobOutcome): void => {
       if (settled) return;
       settled = true;
-      clearVacuumRunning(folderPath);
       if (worker) void Promise.resolve(worker.terminate()).catch(() => undefined);
       resolve(outcome);
     };
@@ -77,7 +105,7 @@ export async function vacuumInWorker(folderPath: string, seams: VacuumWorkerSeam
     }
     worker.on("message", (reply: VacuumReply) => settle(reply.type === "done" ? { ran: true } : { ran: false, reason: "failed", error: reply.error }));
     worker.on("error", (error: unknown) => settle({ ran: false, reason: "failed", error: messageOf(error) }));
-    worker.on("exit", (code: number) => settle({ ran: false, reason: "failed", error: `vacuum worker exited (${code})` }));
-    worker.postMessage({ folderPath });
+    worker.on("exit", (code: number) => settle({ ran: false, reason: "failed", error: `knowledge ${job.job} worker exited (${code})` }));
+    worker.postMessage(job);
   });
 }

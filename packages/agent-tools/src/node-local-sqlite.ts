@@ -13,7 +13,8 @@
  *   - `wal`: ask for WAL; when the pragma does not answer `wal`, or the path is a network share (UNC, `\\wsl$`), use
  *     `journal_mode = DELETE`. The mode is reported.
  *   - `synchronousNormalInWal`: `synchronous = NORMAL` when the mode in effect is WAL (no fsync per COMMIT; see the option).
- * A read-only open skips all three.
+ *   - `manualWalCheckpoint`: no automatic checkpoint inside a COMMIT when the mode in effect is WAL (the owner runs them).
+ * A read-only open skips all four.
  *
  * It also owns the process warning filter (one wrapper of `process.emitWarning`, rules added by whoever needs one): the
  * SQLite ExperimentalWarning rule is installed on load, and agent-runtime adds its own rules to the same filter.
@@ -172,6 +173,15 @@ export interface OpenLocalSqliteOptions {
      * keeps the default FULL: there NORMAL is NOT corruption-safe. Ignored when read-only.
      */
     synchronousNormalInWal?: boolean;
+    /**
+     * When the journal mode in effect is `wal`, turn this connection's automatic checkpoint off (`wal_autocheckpoint = 0`) and
+     * cap the log file left behind (`journal_size_limit`). Opt-in (the knowledge store's host connection). SQLite otherwise runs
+     * the checkpoint INSIDE the COMMIT that crosses 1000 pages: it copies the log into the file and fsyncs it on the committing
+     * thread (264 ms on a /scan, Release run 50183571650). The owner checkpoints off that thread instead (`walCheckpoint.ts`).
+     * The size cap makes the log's file size follow its live frames after each restart, which is what the owner measures.
+     * Both pragmas are per connection and write nothing to the file. Ignored when read-only.
+     */
+    manualWalCheckpoint?: { journalSizeLimitBytes: number };
 }
 
 export interface OpenedLocalSqlite<Db = LocalSqliteDb> {
@@ -206,10 +216,14 @@ export function openLocalSqlite<Db = LocalSqliteDb>(path: string, opts: OpenLoca
         } else {
             journalMode = 'unchanged'; // no statement beyond the busy timeout: the caller's own journal mode stands
         }
-        if (opts.synchronousNormalInWal) {
+        if (opts.synchronousNormalInWal || opts.manualWalCheckpoint) {
             // The mode IN EFFECT decides (a file left alone, `unchanged`, may already be WAL): reading it writes nothing.
             const inEffect = journalMode === 'unchanged' ? String(firstValue(db.prepare('PRAGMA journal_mode').all()) ?? '').toLowerCase() : journalMode;
-            if (inEffect === 'wal') db.exec('PRAGMA synchronous = NORMAL');
+            if (inEffect === 'wal' && opts.synchronousNormalInWal) db.exec('PRAGMA synchronous = NORMAL');
+            if (inEffect === 'wal' && opts.manualWalCheckpoint) {
+                db.exec('PRAGMA wal_autocheckpoint = 0');
+                db.exec(`PRAGMA journal_size_limit = ${Math.max(0, Math.floor(opts.manualWalCheckpoint.journalSizeLimitBytes))}`);
+            }
         }
         return { db: db as unknown as Db, journalMode };
     } catch (err) {

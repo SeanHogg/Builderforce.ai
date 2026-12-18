@@ -401,6 +401,14 @@ export const APPROVED_PERMANENT = [
     reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
     approvedBy: APPROVED_BY,
   },
+  // Knowledge-file worker jobs (2026-12-18): the WAL checkpoint shares the vacuum worker, so the message names its job.
+  {
+    file: 'clients/vscode/src/knowledge/vacuumWorker.test.ts',
+    blob: '0785c4d7e0063c59cc075e5c7cecfeb935246e19',
+    changed: "The local `fakeWorker` helper moves unchanged into `vacuumWorker.test-util.ts` (shared with `vacuumWorker.checkpoint.test.ts`) and is imported; the posted-message expectation gains `job: \"vacuum\"`. No other assertion changed.",
+    reason: "The knowledge-file worker now runs two jobs (VACUUM and the off-thread WAL checkpoint that keeps the 264 ms auto-checkpoint out of the host's COMMIT), so every message names its job and an unknown job never runs VACUUM.",
+    approvedBy: APPROVED_BY,
+  },
   // Sub-agent dispatch lineage carries the owner (db38edb8b, 2026-12-17): oracle expectations strengthened, none weakened.
   {
     file: 'agent-runtime/src/run/onPremSubagents.openRun.test.ts',

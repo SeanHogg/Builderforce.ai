@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { openLocalSqlite, type OpenedLocalSqlite } from '../node-local-sqlite.js';
 import { ManifestBuffer } from './manifestBuffer.js';
 import { FORMAT_VERSION, SqliteKnowledgeDb, readFormat } from './sqliteRows.js';
+import { WAL_CHECKPOINT_THRESHOLD_BYTES, WalCheckpointScheduler } from './walCheckpoint.js';
 
 /** How long a statement waits on another window's write lock. */
 export const KNOWLEDGE_BUSY_TIMEOUT_MS = 5_000;
@@ -24,6 +25,8 @@ export interface OpenKnowledgeDb {
     journalMode: string;
     /** Set when the file was corrupt: where its bytes were moved, and the store started empty. */
     recoveredFrom?: string;
+    /** On a WAL file this host writes: its off-thread checkpoints (the host sets the runner and the error report). */
+    walCheckpoint?: WalCheckpointScheduler;
 }
 
 /**
@@ -31,7 +34,11 @@ export interface OpenKnowledgeDb {
  * `synchronous = NORMAL` while the file is in WAL (DEFER-G023): no fsync per COMMIT, still atomic and uncorruptible; a power
  * loss may drop the last commits, which the next review re-derives (this file is a cache under `.builderforce/cache`).
  */
-const knowledgeOpen = (busyTimeoutMs: number, wal = true) => ({ busyTimeoutMs, check: true, wal, synchronousNormalInWal: true });
+const knowledgeOpen = (busyTimeoutMs: number, wal = true) => ({
+    busyTimeoutMs, check: true, wal, synchronousNormalInWal: true,
+    // The host never checkpoints inside a COMMIT (`walCheckpoint.ts`). A file of a newer format (opened without WAL) is left as it is.
+    ...(wal ? { manualWalCheckpoint: { journalSizeLimitBytes: WAL_CHECKPOINT_THRESHOLD_BYTES } } : {}),
+});
 
 /**
  * The `format` a file already on disk was written with, read through a READ-ONLY connection (0 when there is no file, no `meta`
@@ -107,5 +114,11 @@ export function openKnowledgeDb(folderDir: string, busyTimeoutMs = KNOWLEDGE_BUS
         try { opened.db.close(); } catch { /* already unusable */ }
         throw err;
     }
-    return { persistence, buffer, journalMode: opened.journalMode, ...(recoveredFrom ? { recoveredFrom } : {}) };
+    let walCheckpoint: WalCheckpointScheduler | undefined;
+    if (opened.journalMode === 'wal' && !persistence.formatNewer) {
+        const store = persistence;
+        walCheckpoint = new WalCheckpointScheduler({ folderDir, dbPath: path, onHost: () => store.checkpointOnGate() });
+        persistence.walCheckpoint = walCheckpoint;
+    }
+    return { persistence, buffer, journalMode: opened.journalMode, ...(walCheckpoint ? { walCheckpoint } : {}), ...(recoveredFrom ? { recoveredFrom } : {}) };
 }
