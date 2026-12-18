@@ -715,14 +715,19 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
   - A rollback failure can lose its error and leaves a half-written engine that a later idle pass persists.
   - Several doc comments are inaccurate.
   - Files: `packages/agent-tools/src/knowledge/index/{hostIndexCommit,hostIndex,readGate,hostIndexGraph}.ts`.
-- `MEM-G129` **MEM-04/13 project, environment and portable knowledge packs: coded, unreviewed, never run (uncommitted).**
-  - New: `packAdmission`, `packInstall`, `packCredentials`, `packPush`, `platformPacks`; server traversal and undeclared-scope checks in `packValidation.ts`.
-  - Needs an Opus storage-format and security review and its first test run:
-    - traversal forms;
-    - redaction completeness;
-    - what is left if a replace's push fails after its delete;
-    - whether the IDE's and the browser's top hits match.
-  - Unblocks MEM-04 and MEM-13 acceptance.
+- `MEM-G129` **MEM-04/13 project, environment and portable knowledge packs: reviewed and green, uncommitted, five findings open.**
+  - Review state (2026-12-18, Opus): tests pass (agent-tools 187/187, api 175/175, knowledge-browser 119/119, vscode packs 40 passed + 1 skipped), and no duplicate group touches these files.
+  - Already fixed in the tree:
+    - `installablePack` now redacts credentials;
+    - `packCredentials` masks home-directory paths;
+    - the shared `knowledgePackPlatform.mocks.test-util.ts`;
+    - a host-path fixture.
+  - Commit the tree, then fix:
+    - **(High)** The BFKP SCOPE section has no provenance slot, so `reviewedBy`/`judgeModel` never reach the platform; only `uploadedBy` is recorded. Fix: a PROV section in builderforce-memory `pack/sections`, released, and the server storing it. The install test (`projectKnowledgePacks.install.test.ts:~56`) carries a comment naming this gap.
+    - **(Medium)** A replace is delete-then-push (`clients/vscode/src/knowledge/packs/packUpload.ts:~69`): a push failure after the delete leaves no pack. Fix: a server-side atomic replace, i.e. accept a full generation-0 pack onto an existing root in one transaction in `applyKnowledgePack`.
+    - **(Low)** `knowledgePackCommands.ts:~135`, "Load Knowledge Pack", skips `assertPackAdmissible`.
+    - **(Low)** `packAdmission.ts:~40` `fileOf` splits at `#`, so `x#/../../y` is judged as `x`. Harmless today, but check the full path.
+    - **(Low)** Re-export shims to delete: `clients/vscode/src/knowledge/safePath.ts` (4 importers to migrate to agent-tools) and the `PACK_TRANSIENT_STREAK` re-export in `packs/packPush.ts`.
 - `MEM-G130` **MEM-14 knowledge-graph explorer: coded, unreviewed, never run (uncommitted).**
   - In `packages/knowledge-graph-view/src/explorer/*`: one node query drives both the list and the graph, plus a roving-focus list, a source and revision inspector, and missing and withheld nodes that cannot be inspected. 20 `knowledgeGraph.explorer*` keys are added in five locales.
   - Needs its first test run and a review.
