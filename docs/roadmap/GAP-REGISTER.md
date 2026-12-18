@@ -680,6 +680,55 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `MEM-G123` **The browser has no offline memory write path;** only the IDE journals offline writes (MEM-03 covers browser restart + recall).
 - `MEM-G124` **The IDE `rememberProjectFact` POST carries no idempotency key;** a retried write relies on server-side key dedup.
 - `MEM-G125` **Offline VS Code recall has no relevance floor;** the floor lives in the API (`recallRelevance.ts`), so offline recall still returns irrelevant facts.
+- `MEM-G126` **MEM-02 knowledge arm in `memory_recall`: Opus review findings open (code uncommitted).**
+  - **Cost:** every recall, including a cache hit, runs the arm's `open()`, which does a DB repo and credential lookup plus a provider head-sha call. Hits must cost one KV read: cache the opened plan by (tenant, project, knowledge version).
+  - **Freshness:**
+    - A failed `search()` is cached as `unavailable` under the healthy key. Fix with one `getOrSetCachedWhen` in `readThroughCache.ts`, migrating the four private copies in `brain/chatCacheVersions.ts` and `llm/deployStatusToolCatalog.ts`.
+    - Graph `fact` nodes can serve lapsed facts for up to 24h.
+    - The knowledge version is missing from the recall key.
+  - **Correctness:**
+    - `dedupeBySource` drops a fact for a knowledge hit about the same file.
+    - On a miss, every root reads the full graph and runs `toCards`; this needs a ref→text map per digest. Roots are not merged best-first, and `Promise.all` lets one root fail the whole arm.
+  - **Smaller items:**
+    - stale and revision labels are wrong;
+    - the `memory_recall` description does not mention knowledge entries;
+    - the `termFrequencies`/`tokenCounts` duplicate group;
+    - `errorMessageOf` copies across `api/src`;
+    - a lone 0x97 byte in `domain/shared/errors.ts`.
+  - **Unblocks:** MEM-02 acceptance, and closing MEM-G121 and MEM-G124, whose code ships with it.
+- `MEM-G127` **MEM-07/08 learning from verified outcomes and incidents: Opus review findings open (code uncommitted).**
+  - **Lost or repeated lessons:**
+    - A post-mortem published before resolution queues nothing (a regression).
+    - The replay guard dies after the 90-day `evermind_learning_runs` sweep, so a rejected candidate can re-queue.
+    - Find-then-insert can double-queue. This needs a partial unique index on `evermind_learning_candidates` (expand migration).
+  - **Redaction gaps:** bare hostnames, unseparated E.164 numbers and compressed IPv6 get through. Extract one shared private-data redactor with `marketing/campaign/send.ts`. MEM-07 summaries and `check:` lines also need it.
+  - **Metrics:** incident runs inflate `learningPipelineReport`; this needs a `producer` column.
+  - **Coverage:**
+    - MEM-07 projects cloud completions only (the synced-outcome import is missing).
+    - Approved incident learnings never expire.
+    - MEM-07 is keyed on the execution, not the logical run.
+    - Execution failures are not queued. MEM-08's Design requires it; the plan is to queue resolved failures after a verified completion of the same task.
+  - **Unblocks:** MEM-07 and MEM-08 acceptance.
+- `MEM-G128` **MEM-09 host index commit, round-6 follow-ups** (round 5 shipped in 5cbbbf2ba).
+  - The optional `journal?.`/`restore?.` calls are dead code that weakens atomicity, and the same applies to the `lister` fallback in `hostIndex.ts`.
+  - Regression tests are missing for the read-gate `nextTurn` wait and for `recordStoredSignatures` pacing.
+  - A rollback failure can lose its error and leaves a half-written engine that a later idle pass persists.
+  - Several doc comments are inaccurate.
+  - Files: `packages/agent-tools/src/knowledge/index/{hostIndexCommit,hostIndex,readGate,hostIndexGraph}.ts`.
+- `MEM-G129` **MEM-04/13 project, environment and portable knowledge packs: coded, unreviewed, never run (uncommitted).**
+  - New: `packAdmission`, `packInstall`, `packCredentials`, `packPush`, `platformPacks`; server traversal and undeclared-scope checks in `packValidation.ts`.
+  - Needs an Opus storage-format and security review and its first test run:
+    - traversal forms;
+    - redaction completeness;
+    - what is left if a replace's push fails after its delete;
+    - whether the IDE's and the browser's top hits match.
+  - Unblocks MEM-04 and MEM-13 acceptance.
+- `MEM-G130` **MEM-14 knowledge-graph explorer: coded, unreviewed, never run (uncommitted).**
+  - In `packages/knowledge-graph-view/src/explorer/*`: one node query drives both the list and the graph, plus a roving-focus list, a source and revision inspector, and missing and withheld nodes that cannot be inspected. 20 `knowledgeGraph.explorer*` keys are added in five locales.
+  - Needs its first test run and a review.
+  - The `explorerFixture.ts` / `surface/transit/testFixtures.ts` duplicate group must be merged.
+  - Check that the frontend and VS Code hosts pass the translated labels; otherwise the view shows English defaults.
+  - Unblocks MEM-14 acceptance.
 
 ### Agent runtime, desktop and VS Code `[agents]` `[platform]`
 
