@@ -49,6 +49,13 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   })),
   {
+    file: 'frontend/src/lib/cspUnsafeEval.test.ts',
+    blob: 'a6184f7387217c680898fc95bcf73075d1dde1b5',
+    changed: "headerRules() requires '../../scripts/securityHeaders.cjs' and returns securityHeaderRules({ isDev: process.env.NODE_ENV === 'development' }) instead of loading next.config.js and calling config.headers(); one doc-comment line names the new module. Every case name and assertion is unchanged.",
+    reason: "SEC-G019 CI fix: load the CSP from securityHeaders.cjs instead of next.config.js (next-intl's native watcher cannot load in the vitest worker); assertions unchanged",
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'packages/brain-embedded/src/run/parity/oracle.test.ts',
     blob: '8c607e3ef233318dc2fcd1e06f5149be9e9abf43',
     changed: "Two path lines only: the repo root climbs one more level (`'../../../../..'`), and the scanned source directory is `packages/brain-embedded/src`. Every case and assertion is unchanged.",

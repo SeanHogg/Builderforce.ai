@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { version } = require('./package.json');
 const { exportSpecifier, linkedSourceAliases } = require('./scripts/linkedSourceAliases.cjs');
+// The page hardening rule + the notebook worker's own CSP (SEC-G019). Pure, so its test never loads this file.
+const { securityHeaderRules } = require('./scripts/securityHeaders.cjs');
 
 /** WebContainer dev only (`BF_LINKED_SOURCE=1`): the built workspace packages resolve to `src`, not git-ignored `dist`. */
 const linkedSource = linkedSourceAliases(__dirname);
@@ -292,63 +294,6 @@ class CanonicalPackagePathsPlugin {
 
 // next-intl: points the plugin at the per-request locale/message resolver.
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
-/**
- * Dev-only `connect-src` additions.
- *
- * It was the single literal `http://localhost:8787`, and a local API on any
- * other port was blocked by CSP with no clue in the failure: the request never
- * leaves the page, so the console says "refused to connect" and the feature
- * (guest chat, the diagnostics catalog, anything through the gateway) just does
- * nothing. `wrangler dev` picks a free port when 8787 is taken, and the api,
- * agent-runtime and worker packages each run one — so pinning one number was
- * always going to be wrong for somebody.
- *
- * Any loopback port and scheme, development only. Production keeps `'self'
- * https: wss:` exactly as before, so this loosens nothing that ships.
- */
-const developmentConnectOrigins = process.env.NODE_ENV === 'development'
-  ? ' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*'
-  : '';
-
-/**
- * SEC-G019: the main origin's script-src carries NO `'unsafe-eval'` in production.
- *
- * Only `next dev` keeps it: its webpack dev build evaluates modules through `eval` for
- * source maps and HMR. Google Tag Manager does not need it — the live container has no
- * Custom JavaScript variables (confirmed 2026-12-18), and those are the only GTM feature
- * that evals. `'wasm-unsafe-eval'` stays: WASM compilation is a separate keyword.
- */
-const developmentScriptEval = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '';
-
-/**
- * The notebook kernel worker (src/lib/canvasNotebook.ts → public/workers/notebook-worker.js)
- * is the one script that needs eval: it compiles each cell with `new Function`. It used to
- * be a `blob:` worker, and a worker created from a local-scheme URL (blob:, data:) INHERITS
- * its creator's CSP, which is why the whole page carried `'unsafe-eval'`. A dedicated worker
- * loaded from an http(s) URL instead gets the CSP delivered with its OWN script response
- * (CSP3 §4.2.2 "Initialize a global object's CSP list"; MDN "Content-Security-Policy → Workers":
- * "Workers are in general not governed by the content security policy of the document that
- * created them"). So `'unsafe-eval'` is granted on this one path and nothing broader:
- * `default-src 'none'` also refuses every fetch the worker could make. The creating page
- * admits the script itself through its `worker-src 'self'`.
- *
- * Production: Cloudflare's asset layer serves public/ files WITHOUT running the Worker, so
- * the header there comes from `public/_headers` (an identical entry, kept in parity by
- * src/lib/cspUnsafeEval.test.ts). The rule in headers() below covers `next dev`.
- *
- * The BuilderForce WebContainers check worker (`@seanhogg/builderforce-webcontainers/check`,
- * dist/check/worker.js, which also compiles code with `new Function`) DOES run on this
- * origin: siteTools.ts calls `createChecker()`, which builds it with
- * `new Worker(new URL('./worker.js', import.meta.url))`, so webpack emits it as a hashed
- * `/_next/static/…` chunk loaded by URL, not blob. Its CSP is therefore its own response's:
- * in production `/_next/static/*` comes from the asset layer, whose `_headers` sets no CSP
- * on it, so removing `'unsafe-eval'` from the page does not reach it; in `next dev` the page
- * rule below still matches it and keeps `'unsafe-eval'` there. The app runtime's process
- * workers (process-worker.js and friends, which also eval) run on preview.builderforce.ai,
- * the preview relay's origin, under that origin's own headers — never under this CSP.
- */
-const NOTEBOOK_WORKER_PATH = '/workers/notebook-worker.js';
-const NOTEBOOK_WORKER_CSP = "default-src 'none'; script-src 'unsafe-eval'";
 
 const nextConfig = {
   env: {
@@ -642,87 +587,9 @@ const nextConfig = {
           { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
         ],
       },
-      {
-        // Baseline security hardening (L2): clickjacking protection + a pragmatic
-        // CSP. Deliberately EXCLUDES /embed — those routes are framed cross-origin
-        // by host apps (BurnRateOS, the VS Code webview) and set their OWN
-        // `frame-ancestors` CSP in middleware.ts; adding X-Frame-Options:SAMEORIGIN
-        // or frame-ancestors 'self' here would break that framing. /embed keeps the
-        // COOP/COEP rule above but is left out of this one so middleware stays
-        // authoritative for its framing. api/ is excluded as before. The notebook
-        // worker is excluded too, by its exact file (workers/notebook-worker.js, so
-        // near-misses like notebook-workerX or notebook-worker.js.map keep the page
-        // CSP): it gets its own CSP (the rule after this one), and two CSP headers
-        // on one response are both enforced, so the page's would still forbid the
-        // eval the worker exists to do.
-        source: '/((?!api/|embed|workers/notebook-worker\\.js$).*)',
-        headers: [
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          {
-            // Pragmatic (non-nonce) CSP: strict enough to block frame-based
-            // clickjacking, base-tag hijacking and plugin/object injection, while
-            // permissive enough for what the app genuinely loads —
-            //   • GTM/GA (script + connect + noscript frame)
-            //   • Cloudflare Web Analytics (static.cloudflareinsights.com/beacon.min.js) —
-            //     auto-injected by Cloudflare into responses from the deployed Worker,
-            //     so it is never in our source and must be allowlisted here or every
-            //     page logs a CSP violation. Its RUM POST is covered by `connect-src https:`.
-            //   • WASM + blob workers (onnxruntime-web, Monaco, transformers.js, BuilderForce
-            //     WebContainers' esbuild-wasm and type-check workers)
-            //   • the in-browser app preview — BuilderForce WebContainers' relay and preview
-            //     frames on preview.builderforce.ai, covered by `frame-src https:`
-            //   • WebRTC/relay sockets (wss:) for meetings, execution steering, live rooms
-            //   • cdn.builderforce.ai — the Insights loader/recorder on builderforce.ai
-            //     itself and the replay player bundle + stylesheet (PRD 33 D5, D17)
-            //   • on-device models (PRD 34): weights from huggingface.co (redirected to
-            //     its *.hf.co CDN) and WebLLM's model libraries from
-            //     raw.githubusercontent.com are credential-free CORS fetches covered by
-            //     `connect-src https:` (and admitted by COEP credentialless); WebLLM and
-            //     the WebGPU `bfi` compile them under 'wasm-unsafe-eval'
-            // 'unsafe-inline' is required because the app styles via inline
-            // style={} and injects inline <script> (theme anti-FOUC, GTM loader);
-            // a nonce CSP is impractical across the statically-prerendered shell.
-            key: 'Content-Security-Policy',
-            value: [
-              "default-src 'self'",
-              "base-uri 'self'",
-              "object-src 'none'",
-              "frame-ancestors 'self'",
-              // No 'unsafe-eval' outside `next dev` (SEC-G019, see developmentScriptEval).
-              `script-src 'self' 'unsafe-inline'${developmentScriptEval} 'wasm-unsafe-eval' blob: https://www.googletagmanager.com https://www.google-analytics.com https://ssl.google-analytics.com https://static.cloudflareinsights.com https://cdn.builderforce.ai`,
-              // Fonts are system stacks (`--font-sans` in globals.css) plus
-              // JetBrains Mono self-hosted by `next/font/google`, so 'self' is
-              // the whole font surface — no third-party font origin is loaded.
-              // cdn.builderforce.ai serves the replay player's rrweb stylesheet.
-              "style-src 'self' 'unsafe-inline' https://cdn.builderforce.ai",
-              "font-src 'self' data:",
-              "img-src 'self' data: blob: https:",
-              "media-src 'self' blob: data: https:",
-              "worker-src 'self' blob:",
-              "child-src 'self' blob:",
-              // `https:` is what lets the Creation Canvas frame an arbitrary web
-              // page in a Web page panel — the feature IS "load any page onto the
-              // board", so no allowlist can express it. Each frame is sandboxed
-              // and cross-origin, so it reads nothing of ours; our own
-              // clickjacking protection is `frame-ancestors`, which is unchanged.
-              "frame-src 'self' blob: https: https://www.googletagmanager.com",
-              `connect-src 'self' https: wss:${developmentConnectOrigins}`,
-              "manifest-src 'self'",
-            ].join('; '),
-          },
-        ],
-      },
-      {
-        // The notebook kernel worker's own CSP (SEC-G019, see NOTEBOOK_WORKER_CSP). Mirrors
-        // the `public/_headers` entry, which is what serves it in production.
-        source: NOTEBOOK_WORKER_PATH,
-        headers: [
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Content-Security-Policy', value: NOTEBOOK_WORKER_CSP },
-        ],
-      },
+      // The page hardening rule (excludes api/, /embed and the notebook worker) and the
+      // notebook worker's own CSP, in that order: scripts/securityHeaders.cjs.
+      ...securityHeaderRules({ isDev: process.env.NODE_ENV === 'development' }),
     ]
   },
 }

@@ -39,7 +39,7 @@
 # page's, so this grants eval on this one path only. The asset layer answers this
 # file without running the Worker, so next.config.js headers() never reaches it in
 # production: this entry is what does. Keep the value identical to
-# NOTEBOOK_WORKER_CSP in next.config.js (src/lib/cspUnsafeEval.test.ts checks it).
+# NOTEBOOK_WORKER_CSP in scripts/securityHeaders.cjs (src/lib/cspUnsafeEval.test.ts checks it).
 /workers/notebook-worker.js
   X-Content-Type-Options: nosniff
   Content-Security-Policy: default-src 'none'; script-src 'unsafe-eval'

@@ -8,7 +8,7 @@ import { NOTEBOOK_WORKER_URL } from './canvasNotebook';
  * SEC-G019: `'unsafe-eval'` leaves the main origin's production CSP. The one script that
  * needs eval — the notebook kernel worker — is served same-origin with its OWN CSP, from
  * `public/_headers` in production (the asset layer never runs the Worker for it) and from
- * next.config.js headers() in `next dev`.
+ * next.config.js headers() in `next dev`, whose rules come from scripts/securityHeaders.cjs.
  */
 const requireFromHere = createRequire(import.meta.url);
 const frontendRoot = resolve(__dirname, '../..');
@@ -16,9 +16,10 @@ const frontendRoot = resolve(__dirname, '../..');
 interface HeaderRule { source: string; headers: Array<{ key: string; value: string }> }
 
 async function headerRules(): Promise<HeaderRule[]> {
-  const loaded = requireFromHere('../../next.config.js');
-  const config = typeof loaded === 'function' ? await loaded('phase-production-build', { defaultConfig: {} }) : loaded;
-  return config.headers();
+  // The rules next.config.js headers() spreads in, read without loading next.config.js (next-intl's
+  // native watcher cannot load in a vitest worker). Same `isDev` input next.config.js passes.
+  const { securityHeaderRules } = requireFromHere('../../scripts/securityHeaders.cjs');
+  return securityHeaderRules({ isDev: process.env.NODE_ENV === 'development' });
 }
 
 function csp(rule: HeaderRule | undefined): string | undefined {
