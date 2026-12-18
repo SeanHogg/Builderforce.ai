@@ -1578,6 +1578,10 @@ export const APPROVED_THIS_PUSH = [
   ].map(([file, blob, changed]) => ({ file, blob, changed, reason: 'Place registry (WP-0, 2026-12-18): one registry, one handle module and one layer per place; each test follows the module or layer that owns what it asserts.', approvedBy: APPROVED_BY })),
   // Release 50374584738: reconcile the rebased API contracts and the World's independent menu state.
   ...[
+    ["api/src/application/backend/serverConversion/detect.fallthrough.test.ts", "566cf723f6f5de9db7678ddf333becc44ba35edf", "Exercise guarded routes and their unguarded sibling within the supported /api namespace."],
+    ["api/src/application/backend/serverConversion/detect.middleware.test.ts", "9361e6386f1469c7901ce7ab26633e138c49a310", "Use convertible /api paths to verify which requests middleware guards."],
+    ["api/src/application/backend/serverConversion/detect.round6.test.ts", "50b402f435ac80b6934b74578d004eb1639da4ad", "Exercise mount resolution, registration order and guard matching on convertible /api paths."],
+    ["frontend/src/components/ServerConversionNotice.test.tsx", "11670df94d2d4733d182b5a8fbedfca1b689e43b", "Drive the shared polling scheduler through its async timer and verify exactly one additional view request."],
     ["api/src/application/backend/ingressRequestInput.test.ts", "05b932d66b47586b603c311c1388b18342242d97", "Disable stream prefetch so the fixture records consumer reads."],
     ["api/src/application/backend/serverConversion/agentRun.test.ts", "6a8b55578c36f64714d8407c1c1663283d993e8c", "Assert the specific already-running refusal returned when a conversion job is already active."],
     ["api/src/application/backend/serverConversion/detect.test.ts", "751121a74c743fce8ae7810e43bb1b082f253ee3", "Check the explicit opaque server placeholder returned for unresolved server registrations."],

@@ -19,10 +19,10 @@ describe('round 4, H3 — an unreadable function on a LITERAL path guards that p
       ...EXPRESS,
       "app.all('/api/me', requireAuth);",
       "app.get('/api/me', (req, res) => res.json({ ok: true }));",
-      "app.get('/health', (req, res) => res.json({ ok: true }));",
+      "app.get('/api/health', (req, res) => res.json({ ok: true }));",
     ]);
     expect(routes['GET /api/me']).toMatchObject(MIDDLEWARE);
-    expect(routes['GET /health']).toMatchObject({ status: 'rule' });
+    expect(routes['GET /api/health']).toMatchObject({ status: 'rule' });
   });
 
   it('regression: whatever the method — a POST behind app.get(\'/api/me\', requireAuth) is guarded too', async () => {
@@ -41,7 +41,7 @@ describe('round 4, H3 — an unreadable function on a LITERAL path guards that p
 });
 
 describe('round 4, M1 — a router\'s use() guards its siblings at the same prefix', () => {
-  it('regression: app.use(\'/api\', authRouter); app.use(\'/api\', todosRouter) puts todos behind auth', async () => {
+  it('regression: app.use(\'/api/private\', authRouter); app.use(\'/api/private\', todosRouter) puts todos behind auth', async () => {
     const routes = await outcomes([
       {
         path: 'server.ts',
@@ -50,9 +50,9 @@ describe('round 4, M1 — a router\'s use() guards its siblings at the same pref
           "import authRouter from './auth';",
           "import todosRouter from './todos';",
           'const app = express();',
-          "app.use('/api', authRouter);",
-          "app.use('/api', todosRouter);",
-          "app.get('/health', (req, res) => res.json({ ok: true }));",
+          "app.use('/api/private', authRouter);",
+          "app.use('/api/private', todosRouter);",
+          "app.get('/api/health', (req, res) => res.json({ ok: true }));",
           'app.listen(3000);',
         ].join('\n'),
       },
@@ -71,8 +71,8 @@ describe('round 4, M1 — a router\'s use() guards its siblings at the same pref
         source: ["import { Router } from 'express';", 'const r = Router();', "r.get('/todos', (req, res) => res.json([]));", 'export default r;'].join('\n'),
       },
     ]);
-    expect(routes['GET /api/todos']).toMatchObject(MIDDLEWARE);
-    expect(routes['GET /health']).toMatchObject({ status: 'rule' });
+    expect(routes['GET /api/private/todos']).toMatchObject(MIDDLEWARE);
+    expect(routes['GET /api/health']).toMatchObject({ status: 'rule' });
   });
 
   it('a router\'s guard at another prefix leaves siblings alone', async () => {
