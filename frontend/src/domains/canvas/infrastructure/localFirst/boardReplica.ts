@@ -50,6 +50,7 @@ import {
 } from './boardRecords';
 import type { RecordAuthor } from './boardAuthors';
 import { serverProvenance } from './boardWriter';
+import { sameServerValue } from './boardServerForm';
 
 const OBJECTS_BY_BOARD = defineRecordIndex<ObjectPayload>(CANVAS_OBJECT, 'by-board', (row) => row.payload.boardId);
 const EDGES_BY_BOARD = defineRecordIndex<EdgePayload>(CANVAS_EDGE, 'by-board', (row) => row.payload.boardId);
@@ -253,7 +254,10 @@ export async function ingestFromServer(
       // must be ingested (an equal payload returns just below).
       if (existing && snapshot.versions?.[id] !== undefined && known > version) return;
       await tx.putMapping({ destination, entityType, clientEntityId: id, serverId: id, serverVersion: Math.max(version, known) });
-      if (existing && samePayload(existing.payload, payload)) return;
+      // OWN ECHO: the server's canonical copy of what this device holds (it fills in the nulls a push leaves out) is the
+      // same value — rewriting it would stamp this device's own write as a newer, server-authored version, and the tab's
+      // next edit of the object would read it as another writer's. The header compares whole (it carries device fields).
+      if (existing && (entityType === CANVAS_BOARD ? samePayload(existing.payload, payload) : sameServerValue(entityType, existing.payload, payload))) return;
       const record: LocalRecord<T> = existing
         ? { ...existing, version: existing.version + 1, baseVersion: existing.version, updatedAt: stamp, payload, provenance: serverProvenance(author) }
         : {

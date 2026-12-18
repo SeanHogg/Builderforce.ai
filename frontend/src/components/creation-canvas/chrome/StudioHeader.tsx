@@ -15,11 +15,15 @@ export interface StudioHeaderProps {
   persistence?: ReactNode;
 }
 
-/** Project navigation and primary actions stay visible while secondary tools are folded. */
+/**
+ * Project navigation and primary actions stay visible while secondary tools are folded. With no `tools` row (the World) the
+ * header is ONE row (`data-rows="one"`): on a desktop-wide stage nothing in it wraps, the long pieces (title, last notice)
+ * shrink and the labels fold to icons as it narrows (`studioHeader.module.css`).
+ */
 export function StudioHeader({ breadcrumb, phase, status, actions, tools, persistence }: StudioHeaderProps) {
   return (
     <header data-testid="studio-header" data-menus="down">
-      <div className={styles.header}>
+      <div className={styles.header} data-testid="studio-header-row" data-rows={tools == null ? 'one' : 'two'}>
         <div className={styles.project}>{breadcrumb}{persistence}</div>
         <div className={styles.phase}>{phase}</div>
         <div className={styles.status}>{status}</div>

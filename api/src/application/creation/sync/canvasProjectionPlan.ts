@@ -52,6 +52,33 @@ export interface ProjectedCanvasRecord {
 export interface CanvasProjectionChange extends DesiredCanvasRecord {
   operation: 'create' | 'update' | 'delete';
   version: number;
+  /**
+   * A board record whose only change is the server-owned `canvasRevision`: its payload is refreshed AT ITS CURRENT VERSION
+   * (no new optimistic version, no change row). See {@link isRevisionOnlyBoardChange}.
+   */
+  revisionOnly?: true;
+}
+
+/** The board fields the projection names besides the header: compared only when the stored record carries them. */
+const BOARD_PLACEMENT_FIELDS = ['folder', 'branchParentId'] as const;
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Whether a board record moved ONLY in its server-owned `canvasRevision`. Every object or edge write moves the board's
+ * revision, the device's own included; re-versioning the board record for it put the record's optimistic version ahead of
+ * the device's header mapping, so the device's next rename or mode switch came back `base_version_conflict` and was shown
+ * as "1 edit needs your decision" with nobody else on the board. The push gate reads this version (`findMapping`), so only
+ * a change of title, mode, folder or lineage moves it.
+ *
+ * A device's push stores `{ title, mode }` only (`importSyncedCanvasBoard`): a folder or lineage the stored record does
+ * not carry is not a change of it (else every header push of a board in a folder, or of a branch, was re-versioned at
+ * once and the device's next header edit was refused again). Present on both sides, null and absent are the same.
+ */
+export function isRevisionOnlyBoardChange(entityType: string, stored: unknown, desired: unknown): boolean {
+  if (entityType !== 'canvas-board' || !isPlainRecord(stored) || !isPlainRecord(desired)) return false;
+  const fields = ['title', 'mode', ...BOARD_PLACEMENT_FIELDS.filter((field) => field in stored)];
+  return fields.every((field) => canonicalJson(stored[field] ?? null) === canonicalJson(desired[field] ?? null));
 }
 
 export type SessionRow = Pick<typeof creationSessions.$inferSelect, 'id' | 'title' | 'mode' | 'status' | 'updatedAt'> & {
@@ -168,6 +195,10 @@ export function planCanvasProjection(
     if (current.destinationKey !== scopeKey || record.entityType === APPEND_ONLY_TYPE) continue;
     const dead = current.deletedAt !== null;
     if (record.deleted ? dead : !dead && current.payloadHash === hashSyncPayload(record.payload)) continue;
+    if (!record.deleted && !dead && isRevisionOnlyBoardChange(record.entityType, current.payload, record.payload)) {
+      changes.push({ ...record, operation: 'update', version: current.version, revisionOnly: true });
+      continue;
+    }
     changes.push({ ...record, operation: record.deleted ? 'delete' : 'update', version: current.version + 1 });
   }
   for (const current of existing) {

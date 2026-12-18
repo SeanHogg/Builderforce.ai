@@ -1,3 +1,26 @@
+## ✅ RESOLVED 2026-12-17 — Canvas: the header is one row again, and no false "someone else is editing" conflict
+
+User report (2026-12-16, screenshots): the Canvas header had grown to three rows, and the user kept seeing "1 edit conflicts with a change from another tab or device" and a Brain card "1 edit needs your decision… Changed on another device or by a collaborator" with nobody else editing.
+
+- **False conflict, root cause.** The board's sync record carries the server-owned `canvasRevision`. Every projection, including the one after the Canvas presence poll every 8 s, re-versioned the board record. The device's next rename or mode switch was sent against a stale base, failed with `base_version_conflict`, and was captured as `same_object_edited`. "Keep mine" did not stop it coming back.
+- **Server fix.** `canvasProjectionPlan.ts` `isRevisionOnlyBoardChange` keeps the version when only `canvasRevision` moved. Title and mode are always compared. Folder and lineage are compared only when the stored record carries them, so a device-pushed `{ title, mode }` record still matches. `canvasSyncProjection.ts` refreshes those records in place with ONE set-based `bulkUpdateById`, guarded on tenant, type, id, version and a monotonic `canvasRevision`, and writes no change row. A real title or mode change still gets a new version, so a stale header edit is still a conflict.
+- **Client fixes.**
+  - `boardServerForm.ts` is the one "is the server's value the one I hold" comparison and the one list of server-owned board fields.
+  - Read-in no longer rewrites the device's own canonical echoes.
+  - `captureBoardConflicts` acknowledges an own echo and re-applies an already-answered "Keep mine". It still asks when the value differs, including mode, and on any delete.
+  - "Keep theirs" now keeps device-only fields such as viewport and role.
+  - `useBoardConflicts` settles with the page's tab id.
+- **Header.** `.header` wrapped because the notice span is `nowrap`. On the World the header is now one row (`data-rows="one"`) from 1100px. Between 1100px and 1600px, phase labels and chips fold to visually-hidden text, and the notice chip is capped with its full text as a tooltip. Below 1100px it wraps without overflow, and the phone bar is unchanged.
+- **Tests.**
+  - `canvasProjectionRevisionOnly.test.ts`
+  - `boardOwnEcho.test.ts`
+  - `useBoardConflicts.pageTab.test.tsx`
+  - `canvasTopChromeNoticeRow.test.tsx`
+
+  Each changed behaviour has a `regression:` case, and no existing assertion was changed.
+- **Duplicate check** (`--base 1e17271c0`): 193 → 193, touched files 0 → 0.
+- **Still unproven:** the header-notice path that fires on a board-commit field conflict was not tied to a specific server-side writer. The echo routes above are fixed, and real-conflict detection is unchanged.
+
 ## ✅ RESOLVED 2026-12-17 — qa-e2e perf harness: the local relay serves `sw.js` again (webcontainers ROADMAP item 30)
 
 The installed runtime's service-worker gate (`serviceWorkerAllowed(url, extraEgress, frameAncestors)`) refuses any `ancestors` origin it is not told to vouch for. The perf harness relay passed only `url`, so every `sw.js` request got 403 and every WebContainer metric was skipped.

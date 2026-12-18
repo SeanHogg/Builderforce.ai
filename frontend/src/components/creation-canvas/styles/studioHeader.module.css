@@ -45,6 +45,22 @@
   .header .phase [role='tab']:not([aria-selected='true']) span:nth-child(2),
   .header .saveChip > .pillText { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
+/* ONE ROW (`data-rows='one'`: the World's header, no toolbar row under it), as the mockup's top bar. On a desktop-wide stage
+   nothing wraps: the commands keep their size, the title and the last notice give way (cut, whole in their tooltip), and the
+   labels fold to icons as the stage narrows. Under 1100px it wraps rather than overflows. */
+@container (min-width:1100px) {
+  .header[data-rows='one'], .header[data-rows='one'] > .actions, .header[data-rows='one'] > .actions > * { flex-wrap:nowrap; }
+  .header[data-rows='one'] > .actions { flex:0 0 auto; }
+  .header[data-rows='one'] > .project { flex:0 1 auto; }
+  .header[data-rows='one'] > .phase { flex:none; }
+  .header[data-rows='one'] > .status { flex:0 1 auto; max-width:240px; }
+}
+@container (min-width:1100px) and (max-width:1600px) {
+  .header[data-rows='one'] .phase [role='tab']:not([aria-selected='true']) span:nth-child(2),
+  .header[data-rows='one'] .pillText { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .header[data-rows='one'] .breadcrumb .pill:last-child { max-width:180px; }
+  .header[data-rows='one'] > .status { max-width:160px; }
+}
 .saveChip { display:inline-flex; align-items:center; gap:6px; color:var(--canvas-muted); font-size:12px; }
 .segmented { display:inline-flex; flex:none; gap:2px; }
 .segmented > [aria-checked='true'] { border-color:var(--canvas-accent); background:var(--canvas-hover); }
