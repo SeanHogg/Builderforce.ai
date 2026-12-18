@@ -4,8 +4,7 @@
     "prefetchVerdict",
     "memoryVerdict",
     "deterministicFinish",
-    "toolRanker",
-    "catalogOrderHash",
+    "catalogOrderStable",
     "promptCacheStable",
     "samplingByRole",
     "routingSource"
@@ -33,6 +32,7 @@
     "deterministicFinish": "packages/brain-embedded/src/runStore/deterministicFinish.ts",
     "toolRanker": "packages/agent-run/src/policy/tools/selectTools.ts",
     "catalogOrderHash": "packages/agent-run/src/runCatalog.ts",
+    "catalogOrderStable": "packages/agent-run/src/policy/tools/selectTools.ts",
     "promptCacheStable": "packages/agent-run/src/runCatalog.ts",
     "samplingByRole": "packages/agent-run/src/policy/model/sampling.ts",
     "routingSource": "packages/agent-run/src/route",

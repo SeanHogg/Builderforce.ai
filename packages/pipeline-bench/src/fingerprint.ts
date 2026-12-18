@@ -7,6 +7,7 @@
 import type { WorkflowMetric } from "@builderforce/agent-run";
 import { BENCH_LANES, type BenchPrompt, type BenchRun, type BenchToolCall, type Fingerprint } from "./contract.js";
 import { samplingByRoleOf } from "./samplingByRole.js";
+import { toolRankerOf } from "./advertisedTools.js";
 import type { StopOutcome } from "./stopTrigger.js";
 
 /** The id's trailing sequence (`<startedAt>:<n>`) orders spans that opened in the same millisecond. */
@@ -86,11 +87,19 @@ function outcomeFailures(prompt: BenchPrompt, run: BenchRun): string[] {
 /** A surface's tool names (`surfaceProfile.json` `toolNames`: canonical → the surface's own name). */
 export type ToolNames = Readonly<Record<string, string>>;
 
-/** The run with each tool call renamed from the surface's own name to the canonical one, so acceptance and consistency compare one vocabulary. */
+/**
+ * The run with each tool call, and each turn's advertised tool names, renamed from the surface's own name to the canonical one,
+ * so acceptance and consistency compare one vocabulary.
+ */
 export function canonicalRun(run: BenchRun, toolNames: ToolNames | undefined): BenchRun {
   const canonical = new Map(Object.entries(toolNames ?? {}).map(([name, own]) => [own, name]));
   if (!canonical.size) return run;
-  return { ...run, toolCalls: run.toolCalls.map((c) => (canonical.has(c.name) ? { ...c, name: canonical.get(c.name)! } : c)) };
+  const rename = (name: string): string => canonical.get(name) ?? name;
+  return {
+    ...run,
+    toolCalls: run.toolCalls.map((c) => (canonical.has(c.name) ? { ...c, name: rename(c.name) } : c)),
+    ...(run.turns ? { turns: run.turns.map((t) => (t.tools ? { ...t, tools: t.tools.map(rename) } : t)) } : {}),
+  };
 }
 
 /**
@@ -120,6 +129,9 @@ export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: St
     deterministicFinish: run.workflow.some((m) => m.operation === "close_out"),
     // D4: the temperature each role asked with, read off the recorded turns (a surface's own report of it is overridden).
     samplingByRole: samplingByRoleOf(run.turns) ?? run.helpers?.samplingByRole,
+    // D2, in canonical names: whether every turn's advertised order agrees (compared), and what the first tool-carrying turn
+    // advertised (count, ordered hash, sorted set; informational, since catalogs differ by surface by design).
+    ...toolRankerOf(run.turns),
   };
   const helpers = Object.fromEntries(
     Object.entries({ ...run.helpers, ...derived }).filter(([, value]) => value !== undefined),

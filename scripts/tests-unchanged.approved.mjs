@@ -1445,6 +1445,14 @@ export const APPROVED_THIS_PUSH = [
     reason: "MEM-G117 review M3 (user decision 2026-12-18: one breaking contract, no silent drops): remember_fact / recall_facts silently dropped renamed and unsupported parameters; they now run the contract's memoryArgsError and return its failure text. The old case pinned the silent drop.",
     approvedBy: APPROVED_BY,
   },
+  // Pipeline-bench D2 (2026-12-18): the cross-surface tool-set comparison is replaced by catalog-order stability.
+  {
+    file: 'packages/pipeline-bench/src/consistency.test.ts',
+    blob: 'b8f689aee1eb57d7cf7ded990899911fdf5c2620',
+    changed: "One assertion in 'consistencyRules over the shipped data files': `comparedHelpers` must contain `catalogOrderStable` instead of `toolRanker`. Every other case and assertion is unchanged.",
+    reason: "D2 measurement (replay run 50320777803): comparing the advertised tool SET across surfaces gave 48 findings that only reflect catalogs that differ by surface by design (cloud canvas_* vs vscode git/file tools), so no ranker change could close them. toolRanker / catalogOrderHash are now informational; the compared helper is catalogOrderStable (one tool order across a run's turns keeps the vendor prompt cache warm).",
+    approvedBy: APPROVED_BY,
+  },
   // Silent-catch fixes (2026-12-18): a catch reports, never swallows.
   {
     file: 'agent-runtime/src/discord/monitor.test.ts',

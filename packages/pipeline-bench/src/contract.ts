@@ -139,6 +139,8 @@ export interface BenchTurn {
   ttftMs?: number;
   /** The temperature the turn asked with (`ModelRequest.sampling` / the stream's `temperature`); absent when it named none. */
   temperature?: number;
+  /** The tool names the turn's request advertised, in the order sent (D2); absent when the request carried no tools array. */
+  tools?: string[];
   /** The turn's call threw (an abort, a failed request): it keeps its time and this message. */
   error?: string;
   /** The thrown value's own name beside {@link error} (`AbortError` for an abort); absent for a plain `Error`. */
@@ -224,9 +226,14 @@ export interface Fingerprint {
     prefetchVerdict?: string;
     memoryVerdict?: string;
     deterministicFinish?: boolean;
+    /** D2, informational (catalogs differ by surface by design): the first tool-carrying turn's advertised set, sorted. */
     toolRanker?: string;
+    /** D2, informational: how many tools the first tool-carrying turn advertised. */
     advertisedTools?: number;
+    /** D2, informational: a stable hash of the first tool-carrying turn's ordered advertised names. */
     catalogOrderHash?: string;
+    /** D2, compared: every tool-carrying turn's advertised order agrees with one total order (the prompt cache stays warm). */
+    catalogOrderStable?: boolean;
     promptCacheStable?: boolean;
     /** Each role's temperature; a role whose turns asked with different temperatures reports them all (sorted), a finding. */
     samplingByRole?: Record<string, number | number[]>;
