@@ -51,11 +51,13 @@ export function guardSourceOf(
   importedFile: (arg: unknown) => string | null,
   /** An argument imported from a workspace file detection did not read. */
   unread: (arg: unknown) => boolean = () => false,
+  /** The arguments that ARE the guard, for its label — a verb's final handler is hashed, never named a guard. */
+  labelArgs: readonly unknown[] = args,
 ): GuardSource {
   return {
     text: [textOf(source, call), ...args.map((a) => localText(a) ?? '')].join('\n'),
     files: args.flatMap((a) => { const f = importedFile(unwrap(a)); return f ? [f] : []; }),
-    label: args.flatMap((a) => { const n = unwrap(a); return n ? [shorten(textOf(source, n))] : []; }).join(', '),
+    label: labelArgs.flatMap((a) => { const n = unwrap(a); return n ? [shorten(textOf(source, n))] : []; }).join(', '),
     ...(args.some((a) => unread(unwrap(a))) ? { opaque: true as const } : {}),
   };
 }

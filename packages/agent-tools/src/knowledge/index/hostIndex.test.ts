@@ -168,20 +168,20 @@ describe('host knowledge index — search and recall', () => {
         expect((await index.search('sibling'))[0]?.id).toBe(kept);
     });
 
-    it('regression: removeSources on an engine that lists no ids removes the cards this session knows (sibling kept) and reports through onError', async () => {
+    it('regression: removeSources lists the retired cards through the engine\'s own ids (no session-only fallback, nothing reported), sibling kept', async () => {
         const gone = srcRef(ROOT, 'src/net/retryPolicy.ts');
         const kept = srcRef(ROOT, 'src/auth/session.ts');
         const onError = vi.fn();
         const { index } = host({ onError });
         await seedCodeCards(index, WORKSPACE_FILES);
-        // A host's own engine without `ids`: shadow it on the loaded engine.
-        (index as unknown as { index: { ids?: unknown } }).index.ids = undefined;
+        const engine = (index as unknown as { index: { ids(prefix?: string): string[] } }).index;
+        const ids = vi.spyOn(engine, 'ids');
         const before = await index.size();
         index.removeSources!([gone]);
         await index.flush();
+        expect(ids).toHaveBeenCalledWith(gone);
         expect(await index.size()).toBeLessThan(before);
-        expect(onError).toHaveBeenCalledTimes(1);
-        expect(String((onError.mock.calls[0]![0] as Error).message)).toMatch(/lists no ids/);
+        expect(onError).not.toHaveBeenCalled();
         expect(await index.search('retryPolicy')).not.toContainEqual(expect.objectContaining({ id: gone }));
         expect((await index.search('resolveMembership')).map((h) => h.id)).toContain(kept);
     });

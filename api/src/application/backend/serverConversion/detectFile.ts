@@ -210,15 +210,18 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
     return isFunctionNode(node) ? node : functions.get(name) ?? constFunctions.get(name) ?? null;
   };
   /** What guard arguments of `call` run: local definitions by text, imported ones by file (L7), unread ones opaque (L3). */
-  const guardSource = (call: AstNode, args: readonly unknown[]): GuardSource => guardSourceOf(file.source, call, args,
+  const guardSource = (call: AstNode, args: readonly unknown[], labelArgs: readonly unknown[] = args): GuardSource => guardSourceOf(file.source, call, args,
     (a) => { const def = localFunction(a) ?? constInits.get(identifierName(unwrap(a)) ?? ''); return def ? textOf(file.source, def) : null; },
     (a) => facts.imports.get(identifierName(a) ?? '')?.file ??
       (isNode(a) && a.type === 'CallExpression' && identifierName(calleeOf(a)) === 'require' ? resolvedFile(stringValue(argsOf(a)[0])) : null),
-    (a) => facts.outside.has(identifierName(a) ?? ''));
+    (a) => facts.outside.has(identifierName(a) ?? ''),
+    labelArgs);
   /** A route argument that can hand the request on: a local function taking `next`. */
   const passesOn = (arg: unknown, hono: boolean): boolean => takesNext(localFunction(arg), hono);
   /** A route argument this file cannot read (imported, or built by a call) that is not harmless: it may call `next`. */
   const unreadable = (arg: unknown): boolean => localFunction(arg) === null && isGuard(unwrap(arg)!);
+  /** The arguments of a registration that may hand the request on — what its guard label names. */
+  const handingOn = (args: readonly unknown[], hono: boolean): unknown[] => args.filter((a) => passesOn(a, hono) || unreadable(a));
 
   // Pass 2: bindings by name, then every route, mount and hand-off in the file.
   walk(program, (node) => {
@@ -295,11 +298,11 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
       // a prefix subtree. A route whose final function is this file's own and none of whose
       // functions hands the request on (`app.get('*', (req, res) => res.sendFile(index))`)
       // guards nothing and is TERMINAL: it answers every request it matches (round 7, M1).
-      const passes = handlerArgs.some((a) => passesOn(a, hono) || unreadable(a));
-      const terminal = !passes && localFunction(last) !== null;
+      const passing = handingOn(handlerArgs, hono);
+      const terminal = passing.length === 0 && localFunction(last) !== null;
       facts.routes.push({ key, method: verbMethod(prop), call: node, path: routePath, handler, middleware, guards, terminal });
-      if (passes) {
-        facts.guards.push({ key, prefix: routePath ?? '', source: guardSource(node, handlerArgs), ...(routePath !== null ? { exact: true } : {}) });
+      if (passing.length > 0) {
+        facts.guards.push({ key, prefix: routePath ?? '', source: guardSource(node, handlerArgs, passing), ...(routePath !== null ? { exact: true } : {}) });
       }
       return;
     }
@@ -309,12 +312,12 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
       // L4: only harmless middleware (`app.options('*', cors())`) changes nothing a handler answers.
       if (prop !== 'param' && fns.every((a) => !isGuard(a))) return;
       facts.passedOut.push({ key, call: node, label: `(app.${prop} …)` });
-      const source = guardSource(node, fns);
       // `app.param('id', fn)` runs before every route with that parameter.
-      if (prop === 'param') facts.guards.push({ key, prefix: '', source });
+      if (prop === 'param') facts.guards.push({ key, prefix: '', source: guardSource(node, fns) });
       // H1: like a verb, a function here that may hand the request on guards what its own
       // pattern matches — each path of Hono's `on(methods, path | paths, …)`, whatever the methods.
-      else if (fns.some((a) => passesOn(a, hono) || unreadable(a))) {
+      else if (handingOn(fns, hono).length > 0) {
+        const source = guardSource(node, fns, handingOn(fns, hono));
         for (const p of registrationPaths(prop === 'on' ? args[1] : args[0])) {
           facts.guards.push({ key, prefix: p ?? '', source, ...(p !== null ? { exact: true } : {}) });
         }

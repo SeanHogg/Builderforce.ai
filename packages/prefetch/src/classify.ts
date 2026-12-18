@@ -17,7 +17,7 @@
 
 import { headOf, predict, thresholdOf } from './calibrate.js';
 import { deadlineSignal, withinMs } from './deadline.js';
-import { lexicalFeatures, tokenize } from './lexical.js';
+import { lexicalFeatures, requestWords } from './lexical.js';
 import { AMBIGUOUS_FLOOR, TIER3_CANDIDATES, TIER3_MIN_MS, labelProbabilities, logprobPrompt } from './logprob.js';
 import { NEEDS_LLM, offeredActions } from './registry.js';
 import type { GateCandidate, GateDecision, GatePorts, GateTier, PrefetchAction } from './types.js';
@@ -91,10 +91,10 @@ export async function classify(request: string, registry: readonly PrefetchActio
 
   // Tiers 1 and 2 in one pass: every offered action gets its lexical features (an outcome
   // trains the head on them whichever tier decided), and an exact hit is p = 1.
-  const words = tokenize(request);
+  const words = requestWords(request);
   let exact = false;
   const scored: Scored[] = offered.map((action) => {
-    const features = lexicalFeatures(words, action.examples.map(tokenize));
+    const features = lexicalFeatures(words, action.examples.map(requestWords));
     if (exactHit(request, action)) {
       exact = true;
       return { id: action.id, action, p: 1, tier: 1, features };

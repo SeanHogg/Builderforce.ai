@@ -97,7 +97,7 @@ describe('queueLearningCandidate', () => {
 
 describe('learningQueueFor — the replay check', () => {
   it('regression: finds a REJECTED candidate, and a published fact whose candidate is gone', async () => {
-    const queue = learningQueueFor(env, db, T, P, 'incident');
+    const queue = learningQueueFor(env, db, 'incident')(T, P);
     const queued = await queue.enqueue({ statement: 'lesson', factKey: 'incident-learning:r' });
     await reviewLearningCandidate(db, T, P, queued.candidateId!, 'rejected', 'manager-1');
     expect(await queue.find('incident-learning:r')).toEqual({ id: queued.candidateId, status: 'rejected' });

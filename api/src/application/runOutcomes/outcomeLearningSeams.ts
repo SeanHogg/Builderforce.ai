@@ -14,7 +14,8 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import type { ParsedRunOutcome } from '../../domain/runOutcomes/runOutcomeRecord';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { executionFailureLearningDeps, queueRemediatedFailures, type ExecutionFailureLearningDeps } from './executionFailureLearning';
+import { learningQueueFor } from '../llm/evermindLearningQueue';
+import { failuresRemediatedIn, queueRemediatedFailures, type ExecutionFailureLearningDeps } from './executionFailureLearning';
 import { cloudVerifiedCompletion, syncedVerifiedCompletion, type CloudCompletionInput } from './verifiedCompletions';
 import { learnVerifiedOutcome, outcomeLearningPortsFor, type OutcomeLearningPortsFor, type OutcomeLearningResult } from './verifiedOutcomeLearning';
 
@@ -27,7 +28,10 @@ export interface OutcomeLearningSeamDeps {
 
 /** The production deps. */
 export function outcomeLearningSeamDeps(env: Env, db: Db): OutcomeLearningSeamDeps {
-  return { portsFor: outcomeLearningPortsFor(env, db), failures: executionFailureLearningDeps(env, db) };
+  return {
+    portsFor: outcomeLearningPortsFor(env, db),
+    failures: { failuresRemediatedBy: failuresRemediatedIn(db), queueFor: learningQueueFor(env, db, 'execution-failure') },
+  };
 }
 
 /** A landed cloud run: learn its verified completion, then queue the failures it remediated. Never throws. */

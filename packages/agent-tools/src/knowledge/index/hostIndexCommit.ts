@@ -25,9 +25,9 @@
  *
  * THE TRADE-OFF (accepted for all-or-nothing): a seed refresh stages EVERY chunk's graph and cards before the commit, so its
  * peak memory holds the whole refresh's cards at once (before MEM-09, one chunk's); the rollback itself costs only the
- * journal (each touched card's prior entry and a copy of its keys, held until the commit ends). And the commit holds the read gate across ALL chunks' engine slices (it still
- * yields between slices, but reads issued meanwhile wait until the whole batch is in), where it was held per chunk before.
- * What the host RETAINS after the commit is unchanged: one record per node, the meta text clamped to META_TEXT_EXCERPT
+ * journal (each touched card's prior entry and a copy of its keys, held until the commit ends). And the commit holds the
+ * read gate across ALL chunks' engine slices (it still yields between slices, but reads issued meanwhile wait until the
+ * whole batch is in), where it was held per chunk before. What the host RETAINS after the commit is unchanged: one record per node, the meta text clamped to META_TEXT_EXCERPT
  * (#6350; `hostIndex.multiChunkProfile.test.ts`).
  */
 
@@ -41,7 +41,10 @@ import type { LoadedIndex } from './persistence.js';
 export interface CommitTarget {
     engine(): LoadedIndex;
     readonly records: GraphRecords;
-    /** A failed commit's rollback failed too: the engine holds a half revision. Drop it and its records (nothing may read or persist it). */
+    /**
+     * A failed commit's rollback failed too: the engine holds a half revision. Drop it and its records, synchronously, before
+     * the error leaves the commit (nothing may read or persist it).
+     */
     discard(): void;
 }
 

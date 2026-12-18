@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
 // The production queue (`learningQueueFor`) is replaced; the queueing rules (`queueFailureLearning`) are the real ones.
 vi.mock('../llm/evermindLearningQueue', async (importActual) => ({
   ...(await importActual<typeof import('../llm/evermindLearningQueue')>()),
-  learningQueueFor: (...args: unknown[]) => {
+  learningQueueFor: (env: unknown, db: unknown, producer: unknown) => (tenantId: number, projectId: number) => {
+    const args = [env, db, tenantId, projectId, producer];
     mocks.queueFor(...args);
     return { find: (factKey: string) => mocks.find(factKey), enqueue: (candidate: unknown) => mocks.queue(...args, candidate) };
   },

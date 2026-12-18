@@ -18,7 +18,7 @@ const STOP = new Set([
 export const LEXICAL_FEATURES = 3;
 
 /** Lower-cased content words, camelCase and snake_case split, a plural `s` folded. */
-export function tokenize(text: string): string[] {
+export function requestWords(text: string): string[] {
   const words = (text ?? '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .toLowerCase()
@@ -64,5 +64,5 @@ export const REASK_SIMILARITY = 0.6;
  * did not settle it. The simplest faithful signal — no model, no UI.
  */
 export function isReask(previous: string, next: string): boolean {
-  return similarity(tokenize(previous), tokenize(next)) >= REASK_SIMILARITY;
+  return similarity(requestWords(previous), requestWords(next)) >= REASK_SIMILARITY;
 }

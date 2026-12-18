@@ -2,7 +2,8 @@
  * What the host index records of a graph beside the engine (`hostIndex.ts`): each card's signature (its text hash and keys,
  * to count churn: only a card that really changed counts), each node's hit meta (kind, label, a short text excerpt)
  * and the graph's edges (for one-hop recall expansion). The maps are the host index's own fields; these functions are its
- * graph write and the bookkeeping around it, run inside its exclusive section behind the read gate.
+ * graph write and the bookkeeping around it. {@link recordCards} and {@link forgetRecords} run inside its exclusive section
+ * behind the read gate; {@link recordStoredSignatures} runs during the load, before the host's `ready()` resolves.
  */
 
 import { canonicalIndexKeys, sha256Hex, type CooperativeBudget, type GraphNeighbours, type IndexDoc, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';

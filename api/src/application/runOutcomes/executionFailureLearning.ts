@@ -19,11 +19,10 @@ import { desc, eq, gt, lt, type SQL } from 'drizzle-orm';
 import { executions } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
-import type { Env } from '../../env';
 import { ExecutionStatus } from '../../domain/shared/types';
 import type { FailureClosure } from '../../domain/incident/failureLearning';
 import { liveExecution } from '../rehearsal/executionMode';
-import { learningQueueFor, queueFailureLearning, type LearningQueuePort } from '../llm/evermindLearningQueue';
+import { queueFailureLearning, type LearningQueuePort } from '../llm/evermindLearningQueue';
 
 /** Failures one verified run is credited with remediating. */
 export const MAX_REMEDIATED_FAILURES = 5;
@@ -41,27 +40,19 @@ export interface ExecutionFailureLearningDeps {
   queueFor(tenantId: number, projectId: number): LearningQueuePort;
 }
 
-/** The task's failures since its previous completion, read tenant-scoped. */
-async function failuresRemediatedBy(db: Db, tenantId: number, taskId: number, verifiedExecutionId: number): Promise<FailedExecution[]> {
-  const ofTask = (...conds: Array<SQL | undefined>) =>
-    scopedToTenant(executions, tenantId, eq(executions.taskId, taskId), lt(executions.id, verifiedExecutionId), liveExecution(), ...conds);
-  const [previous] = await db.select({ id: executions.id }).from(executions)
-    .where(ofTask(eq(executions.status, ExecutionStatus.COMPLETED)))
-    .orderBy(desc(executions.id))
-    .limit(1);
-  return db.select({ id: executions.id, errorMessage: executions.errorMessage }).from(executions)
-    .where(ofTask(eq(executions.status, ExecutionStatus.FAILED), previous ? gt(executions.id, previous.id) : undefined))
-    .orderBy(desc(executions.id))
-    .limit(MAX_REMEDIATED_FAILURES);
-}
-
-/** The production deps. */
-export function executionFailureLearningDeps(env: Env, db: Db): ExecutionFailureLearningDeps {
-  return {
-    failuresRemediatedBy: (tenantId, taskId, verifiedExecutionId) => failuresRemediatedBy(db, tenantId, taskId, verifiedExecutionId),
-    queueFor: (tenantId, projectId) => learningQueueFor(env, db, tenantId, projectId, 'execution-failure'),
+/** The production read: the task's failures since its previous completion, tenant-scoped. */
+export const failuresRemediatedIn = (db: Db): ExecutionFailureLearningDeps['failuresRemediatedBy'] =>
+    const ofTask = (...conds: Array<SQL | undefined>) =>
+      scopedToTenant(executions, tenantId, eq(executions.taskId, taskId), lt(executions.id, verifiedExecutionId), liveExecution(), ...conds);
+    const [previous] = await db.select({ id: executions.id }).from(executions)
+      .where(ofTask(eq(executions.status, ExecutionStatus.COMPLETED)))
+      .orderBy(desc(executions.id))
+      .limit(1);
+    return db.select({ id: executions.id, errorMessage: executions.errorMessage }).from(executions)
+      .where(ofTask(eq(executions.status, ExecutionStatus.FAILED), previous ? gt(executions.id, previous.id) : undefined))
+      .orderBy(desc(executions.id))
+      .limit(MAX_REMEDIATED_FAILURES);
   };
-}
 
 /** The verified run that remediated the task's failures. */
 export interface VerifiedRemediation {

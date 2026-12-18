@@ -6,7 +6,7 @@ import { capturingDb, filtersTenant } from '../../test/capturedWhere';
 import type { LearningQueuePort } from '../llm/evermindLearningQueue';
 import {
   MAX_REMEDIATED_FAILURES,
-  executionFailureLearningDeps,
+  failuresRemediatedIn,
   queueRemediatedFailures,
   type ExecutionFailureLearningDeps,
   type FailedExecution,
@@ -62,7 +62,7 @@ describe('queueRemediatedFailures', () => {
 describe('the production failure read', () => {
   it('reads the task’s failures after its previous completion, tenant-scoped, live top-level runs only', async () => {
     const { db, wheres } = capturingDb([{ id: 70, errorMessage: 'x' }]);
-    const failures = await executionFailureLearningDeps({} as never, db).failuresRemediatedBy(3, 5, 90);
+    const failures = await failuresRemediatedIn(db)(3, 5, 90);
     expect(failures).toEqual([{ id: 70, errorMessage: 'x' }]);
     expect(wheres).toHaveLength(2);
     for (const w of wheres) {

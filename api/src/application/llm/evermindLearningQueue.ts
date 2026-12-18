@@ -154,19 +154,19 @@ export interface LearningQueuePort {
   enqueue(candidate: { statement: string; factKey: string }): Promise<QueuedCandidate>;
 }
 
-/** The production queue for one tenant's project and producer. */
+/** The production queues of one producer: bound per call to ONE tenant's project. */
 export function learningQueueFor(
   env: Env,
   db: Db,
-  tenantId: number,
-  projectId: number,
   producer: Exclude<LearningProducer, 'text-learn'>,
-): LearningQueuePort {
-  const factExists = publishedFactExists(db, tenantId, projectId);
-  return {
-    find: async (factKey) => (await findLearningCandidateByKey(db, tenantId, projectId, factKey))
-      ?? ((await factExists(factKey)) ? { id: null, status: 'published' } : null),
-    enqueue: (candidate) => queueLearningCandidate(env, db, tenantId, projectId, producer, candidate),
+): (tenantId: number, projectId: number) => LearningQueuePort {
+  return (tenantId, projectId) => {
+    const factExists = publishedFactExists(db, tenantId, projectId);
+    return {
+      find: async (factKey) => (await findLearningCandidateByKey(db, tenantId, projectId, factKey))
+        ?? ((await factExists(factKey)) ? { id: null, status: 'published' } : null),
+      enqueue: (candidate) => queueLearningCandidate(env, db, tenantId, projectId, producer, candidate),
+    };
   };
 }
 

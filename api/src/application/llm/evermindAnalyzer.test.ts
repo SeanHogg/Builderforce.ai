@@ -285,3 +285,26 @@ describe('applyKnowledgeRepairs — write-through repair', () => {
     expect(out.skipped[0]).toMatchObject({ id: 1, reason: 'coordinator unavailable' });
   });
 });
+
+describe('analyzeProjectEvermindKnowledge — finding excerpts', () => {
+  const GIBBERISH = 'Oredionisiing chats code related tot, bound reposea this inatic exie. A cainstiel was ore, '
+    + 'thereb ancerin our propsal fromt bunted resole. Ther inatel sonce wortent flimber, and one '
+    + 'grantile morest bindow will hance that trumal serite.';
+  const MORE = ' Flombert quazzle trinot bexwar plindo, sammerath vuxi grontel weppa dorinth kalvexo. '
+    + 'Brindle smorvat quenty plasko driveneth wulpo tarngel.';
+
+  it('regression: a text one character past the display budget is shown whole, not clipped', async () => {
+    const fits = (GIBBERISH + MORE + MORE).slice(0, 401);
+    mocks.contributions.mockResolvedValue(contributions([memory(1, { text: fits })]));
+    const out = await analyzeProjectEvermindKnowledge(env, db, 7, 42);
+    expect(out.findings[0]?.excerpt).toBe(fits);
+  });
+
+  it('clips a longer text to the display budget, then an ellipsis', async () => {
+    mocks.contributions.mockResolvedValue(contributions([memory(1, { text: `${GIBBERISH} `.repeat(3) })]));
+    const out = await analyzeProjectEvermindKnowledge(env, db, 7, 42);
+    const excerpt = out.findings[0]?.excerpt ?? '';
+    expect(excerpt).toHaveLength(401);
+    expect(excerpt.endsWith('…')).toBe(true);
+  });
+});

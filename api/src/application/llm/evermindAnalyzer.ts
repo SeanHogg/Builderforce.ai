@@ -39,6 +39,7 @@ import {
   type ProjectEvermindRecentEntry,
 } from './projectEvermind';
 import { errorMessageOf } from '../../domain/shared/errors';
+import { clipText } from '@builderforce/spend-contract';
 
 /**
  * How many learned memories one analysis pass reviews.
@@ -169,9 +170,9 @@ function memoryText(e: ProjectEvermindRecentEntry): string {
   return (e.text ?? '').trim() || (e.prompt ?? '').trim();
 }
 
+/** At most `max` characters of flattened text, then an ellipsis — the shared `clipText`, which never clips a text that fits. */
 function excerpt(s: string, max = DISPLAY_EXCERPT_CHARS): string {
-  const clean = s.replace(/\s+/g, ' ').trim();
-  return clean.length > max ? `${clean.slice(0, max)}…` : clean;
+  return clipText(s, max + 1);
 }
 
 /**

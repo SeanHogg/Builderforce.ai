@@ -89,7 +89,7 @@ export interface IncidentLearningDeps {
 export function incidentLearningDeps(env: Env, db: Db): IncidentLearningDeps {
   return {
     anchorProject: (tenantId) => resolveAnchorProjectId(env, db, tenantId),
-    queueFor: (tenantId, projectId) => learningQueueFor(env, db, tenantId, projectId, 'incident'),
+    queueFor: learningQueueFor(env, db, 'incident'),
   };
 }
 

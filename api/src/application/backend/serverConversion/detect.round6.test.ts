@@ -15,7 +15,7 @@ const { parseSync } = await import('oxc-parser');
 const parse = (path: string, source: string) => parseSync(path, source);
 
 const outcomes = async (files: SourceFile[], listed?: ReadonlySet<string>) =>
-  Object.fromEntries(((await detectServer(files, parse, listed))?.routes ?? []).map((r) => [`${r.method} ${r.path}`, classifyRoute(r, []).outcome]));
+  Object.fromEntries(((await detectServer(files, parse, { listed }))?.routes ?? []).map((r) => [`${r.method} ${r.path}`, classifyRoute(r, []).outcome]));
 /** The plan's checks, as `planServerConversion` runs them. */
 const planned = async (files: SourceFile[]) => {
   const routes = registrationOrderConflicts(dedupeRoutes(((await detectServer(files, parse))?.routes ?? []).map((r) => classifyRoute(r, []))));

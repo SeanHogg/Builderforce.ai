@@ -53,10 +53,10 @@
 
 import type { ParseProgram } from '@builderforce/run-delta';
 import { isNode } from './ast';
-import { guardApplies, joinPath, type SourceFile } from './detectHelpers';
+import { guardApplies, joinPath, registrationAt, type PathAlias, type SourceFile } from './detectHelpers';
 import { detected, opaqueRoute, type Binding, type FileFacts } from './detectFacts';
 import { analyzeFile } from './detectFile';
-import { guardSourceText, guardsUnderOf, type GuardSource, type PlacedGuard } from './detectGuards';
+import { guardClosure, guardsUnderOf, type GuardSource, type PlacedGuard } from './detectGuards';
 import type { RegistrationOrder, ServerFramework } from './types';
 import { inventoryOf, type DetectedRoute, type DetectResult } from './detectResult';
 
@@ -66,34 +66,53 @@ export type { DetectedRoute, DetectResult } from './detectResult';
 /** Re-exports followed at most this deep (`export *` chains, barrels of barrels). */
 const MAX_REEXPORT_DEPTH = 8;
 
-/**
- * Inventory the project's server, or null when it has none. `listed`: every workspace
- * path, so a guard imported from a file detection did not read is known as such (L3).
- */
-export async function detectServer(files: readonly SourceFile[], parse: ParseProgram, listed: ReadonlySet<string> = new Set()): Promise<DetectResult | null> {
-  const known = new Set(files.map((f) => f.path));
+export interface DetectOptions {
+  /** Every OTHER workspace path, so a guard imported from a file detection did not read is known as such (L3). */
+  listed?: ReadonlySet<string>;
+  /** The project's tsconfig/jsconfig `paths` aliases (round 7, H2). */
+  aliases?: readonly PathAlias[];
+}
+
+/** Inventory the project's server, or null when it has none. */
+export async function detectServer(files: readonly SourceFile[], parse: ParseProgram, options: DetectOptions = {}): Promise<DetectResult | null> {
+  const scope = { known: new Set(files.map((f) => f.path)), listed: options.listed ?? new Set<string>(), aliases: options.aliases ?? [] };
   const facts: FileFacts[] = [];
   for (const file of files) {
     const parsed = await parse(file.path, file.source);
     const program = isNode(parsed.program) ? parsed.program : null;
-    if (program) facts.push(analyzeFile(file, program, known, listed));
+    if (program) facts.push(analyzeFile(file, program, scope));
   }
   const byFile = new Map(facts.map((f) => [f.file.path, f]));
 
-  // Every binding gets a project-wide key: `<file>#<local key>`, following re-exports.
-  const exportedKey = (file: string, name: string, depth: number): string | null => {
+  /**
+   * Follow `name` exported from `file` through re-exports and `export *`: `found` is asked
+   * of each file on the way, and the first answer wins.
+   */
+  const followExport = <T>(file: string, name: string, depth: number, found: (target: FileFacts, name: string, depth: number) => T | null): T | null => {
     const target = byFile.get(file);
     if (!target || depth > MAX_REEXPORT_DEPTH) return null;
-    const key = target.exports.get(name);
-    if (key) return global(target, key, depth + 1); // `const todos = t; export { todos }` names an import
+    const here = found(target, name, depth);
+    if (here !== null) return here;
     const re = target.reexports.get(name);
-    if (re) return exportedKey(re.file, re.name, depth + 1);
+    if (re) return followExport(re.file, re.name, depth + 1, found);
     if (name === 'default') return null; // `export *` never passes a default on
     for (const star of target.reexportAll) {
-      const found = exportedKey(star, name, depth + 1);
-      if (found) return found;
+      const hit = followExport(star, name, depth + 1, found);
+      if (hit !== null) return hit;
     }
     return null;
+  };
+  // Every binding gets a project-wide key: `<file>#<local key>`, following re-exports.
+  const exportedKey = (file: string, name: string, depth: number): string | null =>
+    followExport(file, name, depth, (target, at, d) => {
+      const key = target.exports.get(at);
+      return key ? global(target, key, d + 1) : null; // `const todos = t; export { todos }` names an import
+    });
+  /** The import `child` names is a function the project exports — middleware, never a router (M3). */
+  const importsFunction = (f: FileFacts, child: { local: string } | { key: string }): boolean => {
+    const local = 'local' in child ? child.local : child.key.startsWith('import:') ? child.key.slice('import:'.length) : null;
+    const imported = local !== null ? f.imports.get(local) : undefined;
+    return !!imported && followExport(imported.file, imported.name, 0, (target, at) => (target.functionExports.has(at) ? true : null)) === true;
   };
   function global(f: FileFacts, key: string, depth = 0): string | null {
     if (!key.startsWith('import:')) return `${f.file.path}#${key}`;
@@ -115,6 +134,8 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
   const chainedFrom = new Map<string, string>();
   const chainRoot = (key: string, hops = 0): string => (chainedFrom.has(key) && hops < MAX_REEXPORT_DEPTH ? chainRoot(chainedFrom.get(key)!, hops + 1) : key);
   const routes: DetectedRoute[] = [];
+  /** A mount child resolved to nothing a router could be (H2, M3). */
+  let unresolvedMount = false;
   for (const f of facts) {
     for (const m of f.mounts) {
       const parent = global(f, m.parent);
@@ -122,8 +143,14 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
       if (parent && (!child || !bindings.has(child))) {
         // `app.use(requireAuth)`: a `use` argument that is not a router is middleware.
         addGuard(parent, { prefix: m.prefix, source: m.source });
-        // A sub-app that cannot be resolved (`app.route('/', routes.todos)`): its routes are unreadable (H1).
-        if (m.via === 'route' || m.member) routes.push(await opaqueRoute(f, m.call, `(routes from app.${m.via} …)`));
+        // A sub-app that cannot be resolved (`app.route('/', routes.todos)`): its routes are
+        // unreadable (H1). Round 7, M3: a `use` child too — it may be a router whose routes
+        // would otherwise vanish — unless it is a package's middleware or a function the
+        // project exports.
+        if (m.via === 'route' || m.member || !(m.middlewareOnly || importsFunction(f, m.child))) {
+          routes.push(await opaqueRoute(f, m.call, `(routes from app.${m.via} …)`));
+          unresolvedMount = true;
+        }
         continue;
       }
       if (!parent || !child) continue;
@@ -136,16 +163,22 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
   const roots = [...bindings.entries()].filter(([key, b]) => !mounted.has(key) && b.kind !== 'express-router' && b.kind !== 'express-route');
   const guardsUnder = guardsUnderOf(bindings, guards, children);
 
-  // Which roots the server serves: `listen` / a host call, or `export default app` in a
-  // file no other project file imports (a sub-app module exports itself the same way).
+  // Which roots the server serves: `listen` / a host call, or the default export of a file
+  // no other project file imports (a sub-app module exports itself the same way). H2: an
+  // unknown import target or a mount that resolves to nothing may import ANY module, so
+  // while the project has one, a default export is not taken for "served".
+  const unresolved = unresolvedMount || facts.some((f) => f.unresolved);
   const imported = new Set(facts.flatMap((f) => [...[...f.imports.values()].map((i) => i.file), ...[...f.reexports.values()].map((r) => r.file), ...f.reexportAll]));
   const served = new Set(facts.flatMap((f) => [
     ...[...f.served].map((k) => global(f, k)),
-    f.exportedDefault !== null && !imported.has(f.file.path) ? global(f, f.exportedDefault) : null,
+    !unresolved && f.exportedDefault !== null && !imported.has(f.file.path) ? global(f, f.exportedDefault) : null,
   ].filter((k): k is string => k !== null).map((k) => chainRoot(k))));
   const servedRoots = roots.filter(([key]) => served.has(key));
-  const entryRoot = servedRoots[0] ?? roots.find(([, b]) => b.kind !== 'express-router') ?? null;
-  const trusted = new Set((servedRoots.length > 0 ? servedRoots : entryRoot ? [entryRoot] : []).map(([key]) => key));
+  // H3: with none served, a project's ONLY root is trusted while nothing is unresolved —
+  // several roots, or anything out of sight, and none is. Never "the first binding".
+  const trusted = new Set((servedRoots.length > 0 ? servedRoots : roots.length === 1 && !unresolved ? roots : []).map(([key]) => key));
+  /** What the panel names as the server (display only — trust is `trusted`). */
+  const entryRoot = servedRoots[0] ?? roots[0] ?? null;
 
   const visit = async (key: string, prefix: string, ancestors: ReadonlySet<string>, guarded: readonly PlacedGuard[], order: RegistrationOrder, isTrusted: boolean): Promise<void> => {
     // A cycle guard on the PATH, not a global "seen": a router mounted at two prefixes is listed at both.
@@ -159,11 +192,13 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
       const full = r.path === null ? '(dynamic)' : joinPath(base, r.path);
       const applied = here.filter((g) => guardApplies(full, g.path, g.exact)).map((g) => g.source);
       const all = [...(r.guards ? [r.guards] : []), ...applied];
+      const closure = guardClosure(all, byFile);
       routes.push(await detected(f, binding.kind === 'hono' ? 'hono' : 'express', r, full, {
         middleware: r.middleware || applied.length > 0 || !isTrusted,
-        guardText: guardSourceText(all, byFile),
-        order: [...order, [f.file.path, r.call.start]],
-        unreadableGuard: all.some((s) => s.opaque),
+        guardText: closure.text,
+        guardLabels: all.map((s) => s.label).filter((label) => label !== ''),
+        order: [...order, [f.file.path, registrationAt(r.call)]],
+        unreadableGuard: closure.opaque,
       }));
     }
     const next = new Set([...ancestors, key]);

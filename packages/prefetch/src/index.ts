@@ -9,7 +9,7 @@
 export type * from './types.js';
 export { NEEDS_LLM, defineRegistry, offeredActions } from './registry.js';
 export { DEFAULT_GATE_BUDGET_MS, classify } from './classify.js';
-export { LEXICAL_FEATURES, REASK_SIMILARITY, isReask, lexicalFeatures, similarity, tokenize } from './lexical.js';
+export { LEXICAL_FEATURES, REASK_SIMILARITY, isReask, lexicalFeatures, similarity, requestWords } from './lexical.js';
 export { AMBIGUOUS_FLOOR, TIER3_CANDIDATES, TIER3_MIN_MS, labelProbabilities, logprobPrompt } from './logprob.js';
 export {
   COLD_HEAD,
