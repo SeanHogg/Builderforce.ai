@@ -45,8 +45,8 @@ export function CanvasAdsPanel({ onClose }: CanvasAdsPanelProps) {
   return (
     <aside className={styles.drivePanel} aria-label={t('title')}>
       <header>
-        <strong>{t('title')}</strong>
-        <button type="button" aria-label={t('close')} title={t('close')} onClick={onClose}>×</button>
+        <strong data-surface-chrome="">{t('title')}</strong>
+        <button type="button" aria-label={t('close')} title={t('close')} onClick={onClose} data-surface-chrome="">×</button>
       </header>
 
       <PanelTabs<Mode>

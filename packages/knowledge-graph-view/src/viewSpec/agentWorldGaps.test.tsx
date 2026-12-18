@@ -241,8 +241,8 @@ describe('drawer', () => {
         fireEvent.change(screen.getByTestId('agent-world-whats-search'), { target: { value: 'pattern' } });
         expect(screen.getAllByTestId('agent-world-whats-row')).toHaveLength(1);
         fireEvent.click(screen.getByRole('button', { name: 'Patterns tab' }));
-        expect(screen.getByTestId('agent-world-tab-places').getAttribute('aria-selected')).toBe('true');
-        expect(screen.getByTestId('agent-world-place-patterns').getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByTestId('agent-world-object')).toBeTruthy();
+        expect(screen.getByTestId('agent-world-object').textContent).toContain('Patterns');
     });
 });
 

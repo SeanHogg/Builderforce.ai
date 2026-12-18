@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { BoxGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
 import { KG_TOKENS, WORLD_TOKENS, type ThemeColors, type WorldColors } from '../../../scene/themeColors';
-import { IDLE, droneHeight, orbAt, sourcesLit } from './idleLoop';
+import { DRONE_IDLE, droneHeight } from './ModelPlinth';
+import { KNOWLEDGE_IDLE, orbAt } from './Knowledge';
+import { sourcesLit } from './SourcesMast';
 import { LANDMARK_KINDS, LANDMARK_SITES } from './landmarkSites';
 import { landmarkTones } from './landmarkTones';
 import { YARD_OUTLINE, YARD_SEGMENTS } from './OpsYard';
 import { rectSegments } from '../construction/dashed';
-import { placeInstances, shapeGeometry } from './parts';
+import { placeInstances } from './parts';
+import { shapeGeometry } from '../worldShapes';
 import { PLACE_BUILDERS } from './placeBuilders';
 
 /** Every tone resolves to its own name, so a tone can be traced back to the token it came from. */
@@ -22,9 +25,10 @@ describe('the landmark builder registry', () => {
         }
     });
 
-    it('regression: the rocket, gate, office, depot, test lab, gateway, workshop, ops yard, knowledge, tank, mast, plinths and portal are all registered', () => {
+    it('regression: the rocket, gate, office, depot, test lab, gateway, workshop, ops yard, knowledge, tank, mast, plinths, portal and the six connector docks are all registered', () => {
         expect([...LANDMARK_KINDS].sort()).toEqual([
-            'data', 'depot', 'game', 'gate', 'gateway', 'knowledge', 'launch', 'model', 'office', 'ops', 'scene', 'sources', 'testlab', 'workshop', 'world3d',
+            'ads', 'data', 'depot', 'environments', 'files', 'game', 'gate', 'gateway', 'knowledge', 'launch', 'miro', 'model', 'office', 'ops',
+            'outline', 'scene', 'social', 'sources', 'testlab', 'workshop', 'world3d',
         ]);
         expect(new Set(Object.values(PLACE_BUILDERS)).size).toBe(LANDMARK_KINDS.length);
     });
@@ -45,6 +49,8 @@ describe('the landmark palette', () => {
 });
 
 describe('the idle loops', () => {
+    const IDLE = { ...DRONE_IDLE, ...KNOWLEDGE_IDLE };
+
     it('bobs the drone round its rest height', () => {
         expect(droneHeight(0)).toBe(IDLE.droneY);
         expect(droneHeight(Math.PI / (2 * IDLE.droneBobRate))).toBeCloseTo(IDLE.droneY + IDLE.droneBob);

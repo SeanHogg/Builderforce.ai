@@ -15,3 +15,10 @@
 .aw-header-tools summary { list-style:none; cursor:pointer; }
 .aw-header-tools summary::-webkit-details-marker { display:none; }
 .aw-header-tools .aw-header__search.aw-field { flex:0 1 12rem; }
+
+/* Narrow screens: the search stays (it is how a place opens without the 3D world) and shrinks to the room left, down to
+   two controls wide (the magnifier and Pinpoint); its hits never run wider than the screen. */
+@media (max-width:760px) {
+  .aw-header__search.aw-field, .aw-header-tools .aw-header__search.aw-field { flex:1 1 7rem; min-width:calc(var(--bf-ctl-size) * 2); }
+  .aw-header__search.aw-field .aw-search-results:not(:empty) { min-width:min(12rem, calc(100vw - 16px)); }
+}

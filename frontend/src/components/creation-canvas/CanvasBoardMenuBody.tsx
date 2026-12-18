@@ -10,6 +10,8 @@ import {
   type ConnectionStyle,
 } from '@/lib/canvasConnectionStyle';
 import { CREATION_CONNECTION_KINDS, type CreationConnectionKind } from '@builderforce/creation-canvas-contract';
+import type { CanvasDockKey } from '@builderforce/knowledge-graph-view';
+import { canvasDocksIn, openCanvasDock, useCanvasDockTitle } from './canvasDocks';
 import styles from './styles/chrome.module.css';
 import commandBarStyles from './styles/commandBar.module.css';
 import { PhaseFocusToggle } from './phase/PhaseFocusToggle';
@@ -58,17 +60,13 @@ import { useSessionDockSlice, useSessionPanelsSlice } from './chrome/canvasSessi
  * says how it is DRAWN, restyling whatever edges are selected as well as arming the next draw.
  */
 
-/** The side panels the board can put up. One at a time, so this is a value, not a set. */
-export type CanvasDockPanel = 'files' | 'miro' | 'social' | 'ads' | 'outline' | 'environments';
+/** The side panels the board can put up (the shared dock list, `CANVAS_DOCK_IDS`). One at a time, so this is a value, not a set. */
+export type CanvasDockPanel = CanvasDockKey;
 
 export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
   const t = useTranslations('creationCanvas');
   const tCommands = useTranslations('canvasCommands');
-  const tFiles = useTranslations('creationCanvas.files');
-  const tMiro = useTranslations('creationCanvas.miro');
-  const tSocial = useTranslations('creationCanvas.social');
-  const tAds = useTranslations('canvas.ads');
-  const tEnvironments = useTranslations('environments');
+  const dockTitle = useCanvasDockTitle();
   const { connectedAccountGate: allow } = useCanvasSessionControls();
   const { surfaceDef } = useCanvasSurfaceSlice();
   const { phoneViewport, minimapOpen, setMinimapOpen, showHidden, setShowHidden } = useCanvasViewSlice();
@@ -112,22 +110,19 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
       </>}
       {/* WHAT EVERY SURFACE HAS. This canvas's files and its readable outline are about
           the SESSION, not about which way it is being read. */}
-      <button type="button" className={styles.sessionActionButton} onClick={() => toggle('files')} aria-pressed={open === 'files'} aria-label={tFiles('title')} title={tFiles('title')}><Icon name="canvas-files" size={null} /></button>
-      <button type="button" className={styles.sessionActionButton} onClick={() => toggle('outline')} aria-pressed={open === 'outline'} aria-label={t('canvasOutline')} title={t('canvasOutline')}><Icon name="accessible-outline" size={null} /></button>
+      {canvasDocksIn('view').map(({ id, icon }) => <button key={id} type="button" className={styles.sessionActionButton} onClick={() => toggle(id)} aria-pressed={open === id} aria-label={dockTitle(id)} title={dockTitle(id)}><Icon {...icon} size={null} /></button>)}
     </div>
 
     <span className={commandBarStyles.moreMenuHeading}>{t('createAndView')}</span>
     <button onClick={() => { setTemplateOpen(true); onDismiss(); }}><span aria-hidden><Icon source="▦" size="1em" /></span>{t('templates')}</button>
     <button onClick={() => { setConversationOpen((value) => !value); onDismiss(); }}><span aria-hidden><Icon source="◌" size="1em" /></span>{t('conversation')}</button>
-    <button aria-pressed={open === 'environments'} onClick={() => { toggle('environments'); onDismiss(); }}><span aria-hidden><Icon source="▶" size="1em" /></span>{tEnvironments('title')}</button>
+    {canvasDocksIn('create').map(({ id, icon }) => <button key={id} aria-pressed={open === id} onClick={() => { openCanvasDock(id, dockTitle(id), allow, toggle); onDismiss(); }}><span aria-hidden><Icon {...icon} size="1em" /></span>{dockTitle(id)}</button>)}
 
     {/* Errands against a connected account, kept off the rail. Each one opens the SAME
         dock panel its rail button used to, drawn with the same glyph, so this is a move
         rather than a second entry point. */}
     <span className={commandBarStyles.moreMenuHeading}>{t('connectedSources')}</span>
-    <button aria-pressed={open === 'miro'} onClick={() => { if (allow(tMiro('title'))) toggle('miro'); onDismiss(); }}><span aria-hidden><Icon name="canvas-miro" size={null} /></span>{tMiro('title')}</button>
-    <button aria-pressed={open === 'social'} onClick={() => { if (allow(tSocial('title'))) toggle('social'); onDismiss(); }}><span aria-hidden><Icon name="canvas-social" size={null} /></span>{tSocial('title')}</button>
-    <button aria-pressed={open === 'ads'} onClick={() => { if (allow(tAds('title'))) toggle('ads'); onDismiss(); }}><span aria-hidden><Icon name="canvas-ads" size={null} /></span>{tAds('title')}</button>
+    {canvasDocksIn('connected').map(({ id, icon }) => <button key={id} aria-pressed={open === id} onClick={() => { openCanvasDock(id, dockTitle(id), allow, toggle); onDismiss(); }}><span aria-hidden><Icon {...icon} size={null} /></span>{dockTitle(id)}</button>)}
 
     <span className={commandBarStyles.moreMenuHeading}>{t('sessionTools')}</span>
     <button onClick={() => { files.openHistory(); onDismiss(); }}><span aria-hidden>↶</span>{t('history')}</button>

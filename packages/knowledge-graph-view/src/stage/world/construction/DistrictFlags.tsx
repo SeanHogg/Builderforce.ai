@@ -7,7 +7,8 @@
 import { useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import type { ThemeColors } from '../../../scene/themeColors';
-import { Repeat, type Shape } from '../landmarks/parts';
+import { Repeat } from '../landmarks/parts';
+import type { Shape } from '../worldShapes';
 import type { Triple } from '../landmarks/landmarkSites';
 import type { SiteDistrict } from './constructionModel';
 

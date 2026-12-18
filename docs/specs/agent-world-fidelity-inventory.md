@@ -361,7 +361,7 @@ The master reference is the standalone mockup `.builderforce/design/agent-world.
 
 Each package is sized for one engineer and owns its files exclusively.
 
-**Integration contract.** WP-A creates `KGV/stage/world/WorldScene.tsx`. This composition root mounts named components from the other packages' files: `WorldLandmarks`, `HqAndLots`, `AgentFigures`, `AgentEffects`, `WorldSigns`, `InteractionLayer` and `ConstructionLayer`. Each package exports its component from its own file. Only WP-A edits `WorldScene.tsx` and `Stage.tsx`.
+**Integration contract.** WP-A creates `KGV/stage/world/WorldScene.tsx`. This composition root mounts every entry of the layer registry, `KGV/stage/world/worldLayers.ts` (`WORLD_LAYERS`): `HqRoomLayer`, `BoardLayer`, `KioskLayer`, `WebsiteLotLayer`, `WorldLandmarks`, `ConstructionLayer`, `AgentFigures`, `AgentEffects`, `WorldSigns` and `InteractionLayer`. Each package exports its layer from its own file and adds it with one registry entry; `WorldScene.tsx` never branches per layer. Only WP-A edits `WorldScene.tsx` and `Stage.tsx`.
 
 Order: B → A → C2 → C1 → E → F → G → H → D → I → K → J → L.
 
@@ -386,12 +386,12 @@ Order: B → A → C2 → C1 → E → F → G → H → D → I → K → J →
 ### WP-C2: HQ room, board cards, kiosks, website lots (L, priority 3)
 - **Owns:**
   - `KGV/stage/agents/WorkspaceSite.tsx`: reduced to a thin adapter, then deleted.
-  - New: `KGV/stage/world/hq/HqRoom.tsx` (room design + `S3D/room/RoomFurnitureMesh.tsx` + diorama), `KGV/stage/world/board/BoardCards.tsx` and `KGV/stage/world/board/cardTexture.ts` (card and flat-object textures, links), `KGV/stage/world/kiosk/Kiosk.tsx` and `KGV/stage/world/kiosk/screens.ts` (App / Insights / Terminal canvas screens), `KGV/stage/world/lots/WebsiteLot.tsx` (folder buildings, roof in the site colour).
+  - New: `KGV/stage/world/hq/HqRoom.tsx` (room design + `S3D/room/RoomFurnitureMesh.tsx`, a `tableTop` slot) with its adapter `hq/HqRoomLayer.tsx` and `hq/Diorama.tsx`, the board's adapter `KGV/stage/world/board/BoardLayer.tsx` with its visuals `board/BoardCard.tsx` and `board/BoardPad.tsx`, its layout `board/boardLayout.ts` and `board/cardTexture.ts` (card and flat-object textures, links), the kiosks' adapter `KGV/stage/world/kiosk/KioskLayer.tsx` with `kiosk/Kiosk.tsx` and `kiosk/screens.ts` (App / Insights / Terminal canvas screens), the lots' adapter `KGV/stage/world/lots/WebsiteLotLayer.tsx` with `lots/WebsiteLot.tsx` (folder buildings, roof in the site colour). Every mesh takes its geometry from the world's one shape system, `KGV/stage/world/worldShapes.ts`.
 - **Fixes:** §3 HQ, cards, kiosks, lots; the "warm orange roofs".
 
 ### WP-C1: Place landmarks (L, priority 4)
 - **Owns:**
-  - New `KGV/stage/world/landmarks/*`: `LaunchPad` (rocket), `CityGate`, `SiteOffice`, `ServerDepot`, `TestLab`, `Gateway`, `Workshop`, `OpsYard`, `Knowledge`, `DataTank`, `SourcesMast`, `Plinths` (drone, scene, globe), `GamePortal`, plus `landmarks/index.ts` (one `PLACE_BUILDERS` table and the idle loops).
+  - New `KGV/stage/world/landmarks/*`: `LaunchPad` (rocket), `CityGate`, `SiteOffice`, `ServerDepot`, `TestLab`, `Gateway`, `Workshop`, `OpsYard`, `Knowledge`, `DataTank`, `SourcesMast`, `ModelPlinth` (drone), `ScenePlinth`, `GlobePlinth`, `GamePortal`, plus `landmarks/index.ts` (one `PLACE_BUILDERS` table and the idle loops).
   - `FE/stage/BoardAgentWorld.tsx`: emit place kinds.
   - `KGV/viewSpec/agentWorldTypes.ts`: the `landmark` union only.
 - **Fixes:** §3 landmark rows; §4 drone, globe, brain, light and gate loops.

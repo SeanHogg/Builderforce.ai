@@ -8,7 +8,8 @@ import { useRef } from 'react';
 import type { Group } from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { ThemeColors } from '../../../scene/themeColors';
-import { Part, type Shape } from '../landmarks/parts';
+import { Part } from '../landmarks/parts';
+import type { Shape } from '../worldShapes';
 import type { Triple } from '../landmarks/landmarkSites';
 import { jibAngle, type WorkSite } from './constructionModel';
 

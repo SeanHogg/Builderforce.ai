@@ -49,10 +49,10 @@ describe('where a canvas lands', () => {
     dismissTour();
     render(<CreationCanvas sessionId="landing-open-board-test" persistence="local" />);
     await expectWorldWithNoPanel();
-    const chevron = screen.queryByTestId('agent-world-chevron');
-    if (chevron) fireEvent.click(chevron);
-    fireEvent.click(await screen.findByTestId('agent-world-tab-places'));
-    fireEvent.click(within(screen.getByTestId('agent-world-drawer')).getAllByRole('button', { name: 'Board' }).at(-1)!);
+    // No Places list: the Board is reached through the world (in jsdom, which draws no 3D, its header search).
+    const tools = screen.queryByTestId('agent-world-header-tools') ?? screen.getByTestId('agent-world-surface');
+    fireEvent.change(tools.querySelector('input[type="search"]')!, { target: { value: 'Board' } });
+    fireEvent.click(within(tools.querySelector<HTMLElement>('.aw-search-results')!).getAllByRole('button', { name: 'Board' }).at(-1)!);
 
     expect(await screen.findByTestId('agent-world-object')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('canvas-board-frame')).toHaveAttribute('data-in-panel', 'true'));

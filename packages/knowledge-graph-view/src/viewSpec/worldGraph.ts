@@ -11,8 +11,8 @@ export const placePanelIds: Partial<Record<PlaceTab, string>> = {
 export interface WorldGraph {
     copy: AgentWorldCopy;
     replay: ReplaySelection;
-    tab: AgentWorldTab;
-    placeTab: PlaceTab;
+    tab: AgentWorldTab | 'object';
+    placeTab: PlaceTab | null;
     open: boolean;
     views: HTMLDivElement | null;
     hud: HTMLDivElement | null;

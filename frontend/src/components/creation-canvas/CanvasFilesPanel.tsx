@@ -66,9 +66,9 @@ export function CanvasFilesPanel({
   return (
     <aside className={styles.filesPanel} aria-label={t('title')}>
       <header>
-        <strong>{t('title')}</strong>
+        <strong data-surface-chrome="">{t('title')}</strong>
         {source === 'board' && <small>{t('count', { count: files.length })}</small>}
-        <button type="button" aria-label={t('close')} title={t('close')} onClick={onClose}>×</button>
+        <button type="button" aria-label={t('close')} title={t('close')} onClick={onClose} data-surface-chrome="">×</button>
       </header>
       <div className={styles.panelSources} role="group" aria-label={t('sourceGroup')}>
         {SOURCES.map(({ value, labelKey, icon }) => <button

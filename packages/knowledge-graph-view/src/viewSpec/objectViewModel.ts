@@ -34,6 +34,8 @@ export interface ObjectViewModel {
     onOpenInEditor?: () => void;
     /** The page, as a node the panel renders. Ignored when the host fills `bodySlot` instead. */
     body?: ReactNode;
+    /** Include the embedded stage's live review in this object's body. */
+    graphReview?: boolean;
     /**
      * The page's frame as a host slot: the panel renders an empty frame and hands it here (null when it goes), and the host lays
      * its own kept-alive element over it. The element is never re-parented, so an <iframe> in it does not reload when the panel

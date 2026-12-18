@@ -43,7 +43,8 @@ export function WorldHeaderTools({ copy, graph, stages, onStage, places, query, 
                 summary={<><Icon name="layer-guides" size={16} /><span className="lbl hx-1500">{copy.views}</span> <span aria-hidden="true">▾</span></>}>
                 {() => <div ref={setViews} className="aw-views__body" />}
             </PopMenu> : null}
-            <label className="aw-field aw-header__search hsearch hx-760">
+            {/* Never hidden at any width: with no Places menu the search is how a phone without WebGL opens a place. */}
+            <label className="aw-field aw-header__search hsearch">
                 <span className="aw-sr">{copy.search}</span>
                 <Icon name="search" size={14} />
                 <input ref={searchRef} type="search" placeholder={copy.search} aria-label={copy.search} value={query} onChange={event => onQuery(event.target.value)} onKeyDown={event => {

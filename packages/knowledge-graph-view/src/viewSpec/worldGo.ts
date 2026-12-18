@@ -22,6 +22,11 @@ export interface GoContext {
     host: ((target: string) => boolean) | undefined;
     /** The host takes world places (HQ, the Terminal kiosk, a website); absent ⇒ they are not reachable here. */
     hasPlace(id: string): boolean;
+    /**
+     * The host's world place standing as a landmark (the mockup's `place:APP` → the row whose landmark is `app`), so a go-to
+     * opens the object in the world the person would click; absent or undefined ⇒ the shell's own alias, else the host.
+     */
+    landmarkPlace?(landmark: string): string | undefined;
     hasEditor: boolean;
     hasBoard: boolean;
 }
@@ -32,10 +37,18 @@ const PANEL_VIEWS: Readonly<Record<string, FullView>> = { whats: 'whatsWhere', d
 /** The mockup's view ids where the camera is named differently. */
 const VIEW_CAMERAS: Readonly<Record<string, string>> = { world: 'transit', mind: 'map' };
 
+/** The shell's own tab for a mockup place, when the host has no object in the world standing as it. */
 const PLACE_ALIASES: Readonly<Record<string, AgentWorldTab | PlaceTab>> = {
-    TESTLAB: 'tests', GATEWAY: 'api', WORKSHOP: 'fix', HQ: 'room',
-    OFFICE: 'reviews', GATE: 'reviews', DEPOT: 'reviews', SOURCES: 'reviews', CODE: 'editor', KNOWLEDGE: 'places',
+    TESTLAB: 'tests', GATEWAY: 'api', WORKSHOP: 'fix',
+    OFFICE: 'reviews', GATE: 'reviews', DEPOT: 'reviews', SOURCES: 'reviews', CODE: 'editor',
 };
+/**
+ * Mockup places the shell names exactly, ahead of the host's landmark rows: the `hq` landmark stands for several rows (Chat
+ * first, then Room design), and the HQ place is the room with its Look, Walk and Design modes.
+ */
+const EXACT_PLACES: Readonly<Record<string, PlaceTab>> = { HQ: 'room' };
+/** Mockup places that are the world itself where the host has no landmark for them: its camera, never an empty tab. */
+const PLACE_VIEWS: Readonly<Record<string, string>> = { KNOWLEDGE: 'world' };
 
 const isShellTab = (id: string): id is AgentWorldTab => (AGENT_WORLD_TABS as readonly string[]).includes(id);
 
@@ -54,18 +67,22 @@ const runReview = (id: string, ctx: GoContext): boolean => {
     return true;
 };
 
+const showView = (id: string, ctx: GoContext): boolean => !!ctx.graph?.showView(VIEW_CAMERAS[id] ?? id);
+
 const hostTarget = (_arg: string, ctx: GoContext, target: string): boolean => ctx.host?.(target) ?? false;
 
 const GO: Readonly<Record<string, (arg: string, ctx: GoContext, target: string) => boolean>> = {
     ptab: openTab,
     tab: openTab,
     panel: (arg, ctx) => {
+        const board = arg === 'board' && ctx.landmarkPlace?.('board');
+        if (board) { ctx.openPlace(board); return true; }
         if (arg === 'board' && !ctx.hasBoard && ctx.host?.('panel:board')) return true;
         const view = PANEL_VIEWS[arg] ?? ((FULL_VIEWS as readonly string[]).includes(arg) ? arg as FullView : undefined);
         if (view) ctx.openFull(view);
         return !!view;
     },
-    view: (arg, ctx) => !!ctx.graph?.showView(VIEW_CAMERAS[arg] ?? arg),
+    view: showView,
     zoom: (arg, ctx) => {
         if (arg === 'fit' && ctx.rig) { ctx.rig.nav('reset'); return true; }
         if ((arg === 'flat' || arg === '3d') && ctx.graph) { ctx.graph.setFlat(arg === 'flat'); return true; }
@@ -95,8 +112,14 @@ const GO: Readonly<Record<string, (arg: string, ctx: GoContext, target: string) 
     host: hostTarget,
     place: (arg, ctx, target) => {
         if (isPlaceTab(arg) || ctx.hasPlace(arg)) { ctx.openPlace(arg); return true; }
+        const exact = EXACT_PLACES[arg];
+        if (exact) { ctx.openPlace(exact); return true; }
+        const landmark = ctx.landmarkPlace?.(arg.toLowerCase());
+        if (landmark) { ctx.openPlace(landmark); return true; }
         const tab = PLACE_ALIASES[arg];
         if (tab) return openTab(tab, ctx);
+        const view = PLACE_VIEWS[arg];
+        if (view && showView(view, ctx)) return true;
         return hostTarget(arg, ctx, target);
     },
 };

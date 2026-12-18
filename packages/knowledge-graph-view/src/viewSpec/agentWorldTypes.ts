@@ -4,29 +4,18 @@ import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-can
 import type { ObjectViewModel } from './objectViewModel';
 import type { AgentWorldCopy } from './agentWorldCopyTypes';
 
-export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes', 'places'] as const;
+export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
 
 /** The App kiosk's tabs (mockup: Preview, Files, Voice and media, Versions, Agent, Train, State). */
 export const APP_TABS = ['preview', 'files', 'media', 'versions', 'agent', 'train', 'state'] as const;
-export type AppTab = (typeof APP_TABS)[number];
 
-/** Per-place tabs inside Places (§4.7). Opening a place switches to one of these. */
+/**
+ * Per-place tabs (§4.7). Opening a place switches to one of these. `room` is the HQ's Room design: it opens in the ONE object
+ * panel (Design mode), never in the drawer, so it has no place-bar tab.
+ */
 export const PLACE_TABS = ['room', 'tests', 'patterns', 'api', 'domains', 'fix', 'simulate', ...APP_TABS] as const;
 export type PlaceTab = (typeof PLACE_TABS)[number];
-
-export type PlaceGroupId = 'city' | 'hq' | 'app';
-/** The place bar shows only the group of the place you are at (mockup line 652). */
-export const PLACE_GROUPS: readonly { id: PlaceGroupId; labelKey: keyof AgentWorldCopy; tabs: readonly PlaceTab[] }[] = [
-    { id: 'city', labelKey: 'groupCity', tabs: ['tests', 'patterns', 'api', 'domains', 'fix', 'simulate'] },
-    { id: 'hq', labelKey: 'groupHq', tabs: ['room'] },
-    { id: 'app', labelKey: 'groupApp', tabs: APP_TABS },
-];
-
-export function placeGroupOf(tab: PlaceTab): PlaceGroupId {
-    return PLACE_GROUPS.find(group => group.tabs.includes(tab))?.id ?? 'city';
-}
-
 /** Full views: opened in the drawer, wide, from More and the header. */
 export const FULL_VIEWS = ['board', 'connect', 'whatsWhere', 'designDoc'] as const;
 export type FullView = (typeof FULL_VIEWS)[number];
@@ -69,13 +58,16 @@ export interface ReplaySelection {
 export type { AgentWorldCopy } from './agentWorldCopyTypes';
 
 /**
- * What a place stands as in the world (the design's PLACES, M:1096). `site` (a lot), `card` (a flat object), `hq`, `board`
+ * What a place stands as in the world (the design's PLACES, M:1096). Each kind is ONE entry of the place registry
+ * (`stage/world/placeRegistry.ts`), which says the layer that draws it: `site` (a lot), `card` (a flat object), `hq`, `board`
  * and the `app` / `insights` / `terminal` kiosks are drawn by `stage/world/hq|board|kiosk|lots`; every other kind is a
  * landmark of `stage/world/landmarks` (`model`, `scene`, `world3d` and `game` are creations on their plinths).
  */
 export type AgentWorldLandmark = 'site' | 'model' | 'card' | 'hq' | 'board' | 'app' | 'insights' | 'terminal'
     | 'launch' | 'gate' | 'office' | 'sources' | 'depot' | 'testlab' | 'gateway' | 'workshop' | 'ops' | 'knowledge' | 'data'
-    | 'scene' | 'world3d' | 'game';
+    | 'scene' | 'world3d' | 'game'
+    /** The connector docks, each its own landmark (the web Canvas's Files, Outline, Environments, Miro, Social, Paid media). */
+    | 'files' | 'outline' | 'environments' | 'miro' | 'social' | 'ads';
 
 export interface AgentWorldRow {
     /** A website's address: its lot sign says "Running · {url}" while it runs. */
@@ -174,10 +166,11 @@ export interface AgentWorldSurfaceProps {
     selected?: AgentWorldRow | null;
     reviews?: readonly AgentWorldRow[];
     changes?: readonly AgentWorldRow[];
+    /** The places that stand in the world, each an object to click (the header search finds them too); never listed in a menu. */
     places?: readonly AgentWorldRow[];
-    /** Host-rendered tab bodies (the change tree, the canvas places). */
+    /** Host-rendered menu tab bodies (the change tree, the roster). A host's place is never one: it opens in `objectView`. */
     tabPanels?: Partial<Record<AgentWorldTab, ReactNode>>;
-    /** Bodies for the per-place tabs. Absent ⇒ the place list. */
+    /** Object panel bodies for places. The embedded stage supplies its own graph panels. */
     placePanels?: Partial<Record<PlaceTab, ReactNode>>;
     onPlace?: (id: string) => void;
     /** Header site name. Not a status chip. */

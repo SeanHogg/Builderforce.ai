@@ -74,7 +74,7 @@ export function Drawer(p: DrawerProps) {
     const { labels, drawer, graph, env } = p;
     const tabs = drawerTabs(graph, env, p.panels);
     const world = useContext(WorldGraphContext);
-    const requested = world ? world.tab === 'places' ? placePanelIds[world.placeTab] : world.tab === 'reviews' ? 'run' : world.tab : drawer.tab;
+    const requested = world ? world.placeTab ? placePanelIds[world.placeTab] : world.tab === 'reviews' ? 'run' : world.tab : drawer.tab;
     const open = tabs.find((t) => t.id === requested) ?? null;
     // A panel this graph does not offer (asked for by id from elsewhere) shows the Act tab rather than an empty body.
     const tabId = open ? open.id : ACT_TAB;

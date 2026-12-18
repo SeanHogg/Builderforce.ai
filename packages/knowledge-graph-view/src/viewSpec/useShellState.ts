@@ -14,10 +14,10 @@ interface Inputs {
 
 export function useShellState({ initialTab, initiallyOpen, focusTab, selectedId, onTab }: Inputs) {
     const [drawerOpen, setOpen] = useState(initiallyOpen);
-    const [tab, setTab] = useState<AgentWorldTab>(() => focusTab?.tab ?? readStored(SHELL_KEYS.tab, AGENT_WORLD_TABS, initialTab));
+    // A saved tab retired from the menu falls back to the initial tab.
+    const [tab, setTab] = useState<AgentWorldTab>(() => focusTab?.tab ?? readStored<AgentWorldTab>(SHELL_KEYS.tab, AGENT_WORLD_TABS, initialTab));
     const [pickedPlace, setPickedPlace] = useState<string>();
-    const [hostPlace, setHostPlace] = useState(true);
-    const [placeTab, setPlaceTab] = useState<PlaceTab>('room');
+    const [placeTab, setPlaceTab] = useState<PlaceTab | null>(null);
     const [fullView, setFullView] = useState<FullView | null>(null);
     const seenInitial = useRef(initialTab);
 
@@ -38,7 +38,6 @@ export function useShellState({ initialTab, initiallyOpen, focusTab, selectedId,
     useEffect(() => {
         if (!focusTab) return;
         setPickedPlace(undefined);
-        if (focusTab.tab === 'places') setHostPlace(true);
         choose(focusTab.tab);
     }, [focusTab, choose]);
 
@@ -48,7 +47,6 @@ export function useShellState({ initialTab, initiallyOpen, focusTab, selectedId,
         choose('selected');
     }, [selectedId, choose]);
 
-    const pickPlaceTab = useCallback((next: PlaceTab) => { setPlaceTab(next); setHostPlace(false); }, []);
     // A full view temporarily reveals the drawer without changing the previous tab or openness.
     const open = drawerOpen || fullView !== null;
     const openFull = useCallback((view: FullView) => setFullView(view), []);
@@ -56,21 +54,19 @@ export function useShellState({ initialTab, initiallyOpen, focusTab, selectedId,
     const closeFull = useCallback(() => setFullView(current => current === fullView ? null : current), [fullView]);
     const toggleDrawer = useCallback(() => { setFullView(null); setOpen(!open); }, [open]);
 
+    // Design mode IS the HQ's Room design: the surface draws it in the ONE object panel while the mode is on (never the drawer).
     const [mode, setModeState] = useState<WorldMode>(() => readStored(SHELL_KEYS.mode, WORLD_MODES, 'look'));
     const modeRef = useRef(mode);
     modeRef.current = mode;
     const setMode = useCallback((next: WorldMode) => {
-        const leaving = modeRef.current;
         modeRef.current = next;
         setModeState(next);
         remember(SHELL_KEYS.mode, next);
-        if (next === 'design') { choose('places'); pickPlaceTab('room'); }
-        else if (leaving === 'design') setHostPlace(true);
-    }, [choose, pickPlaceTab]);
+    }, []);
     const modeValue = useMemo<WorldModeValue>(() => ({ mode, setMode }), [mode, setMode]);
 
     return {
-        open, setOpen, toggleDrawer, tab, setTab, choose, pickedPlace, setPickedPlace, hostPlace, setHostPlace, placeTab, setPlaceTab, pickPlaceTab,
+        open, toggleDrawer, tab, setTab, choose, pickedPlace, setPickedPlace, placeTab, setPlaceTab,
         fullView, openFull, closeFull, mode, modeRef, setMode, modeValue,
     };
 }

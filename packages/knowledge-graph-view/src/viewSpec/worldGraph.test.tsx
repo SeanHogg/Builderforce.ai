@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { KnowledgeGraphView } from '../KnowledgeGraphView';
 import { fixtureSource, surfaceFixture } from '../testing';
@@ -20,7 +20,8 @@ it('regression: an embedded graph uses one drawer and real history, keeping host
     const source = { ...fixtureSource([surfaceFixture()]), baseline: async () => null, history: async () => ({ commits }) };
     render(<StageFactoryContext.Provider value={() => createNoopStage()}>
         <AgentWorldSurface stage={<KnowledgeGraphView source={source} />} replayHistory={replayHistory}
-            places={[{ id: 'canvas:board', title: 'Canvas board' }]} onPlace={onPlace} placePanels={{ preview: <p>Deployment</p> }} />
+            places={[{ id: 'canvas:board', title: 'Canvas board' }]} onPlace={onPlace} placePanels={{ preview: <p>Deployment</p> }}
+            consolidation={[{ section: 'A', was: 'App', name: 'App tabs', now: 'App kiosk tabs', go: 'ptab:preview', note: '' }]} />
     </StageFactoryContext.Provider>);
     // The stage is a lazy chunk. Wait for its import before timing the visible host assertion.
     await import('../stage/host/StageHost');
@@ -29,11 +30,14 @@ it('regression: an embedded graph uses one drawer and real history, keeping host
     expect(screen.queryByTestId('kg-drawer')).toBeNull();
     fireEvent.click(screen.getByTestId('agent-world-tab-reviews'));
     await waitFor(() => expect(document.querySelector('[data-world-graph-panel] #kg-drawer-body')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('agent-world-tab-places'));
-    fireEvent.click(screen.getByTestId('agent-world-place-group-app'));
-    fireEvent.click(screen.getByTestId('agent-world-place-preview'));
+    // No Places menu: the App kiosk's own tabs open from a go-to (What's where), the host's place from the world (its search).
+    const more = screen.getByTestId('agent-world-more') as HTMLDetailsElement;
+    act(() => { more.open = true; more.dispatchEvent(new Event('toggle')); });
+    fireEvent.click(within(more).getByTestId('agent-world-more-whatsWhere'));
+    fireEvent.click(screen.getByRole('button', { name: 'App kiosk tabs' }));
     expect(screen.getByText('Deployment')).toBeTruthy();
-    fireEvent.click(within(screen.getByTestId('agent-world-drawer')).getByRole('button', { name: 'Canvas board' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'Canvas' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Canvas board' }));
     expect(onPlace).toHaveBeenLastCalledWith('canvas:board');
     // The question bar renders into the HUD slot over the stage; the camera bar stays in the header's Views menu.
     const hud = screen.getByTestId('agent-world-hud');

@@ -754,9 +754,9 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     // webview screens (shared <ProjectListView>, same hosting model as the chat +
     // Project 360), each fed by its own REST endpoint. Replaces the retired /embed
     // "Open Page…" iframe picker, which never ran in the webview.
-    vscode.commands.registerCommand("builderforce.openPage", async () => {
-      const pick = await vscode.window.showQuickPick(
-        projectPageChoices().map((c) => ({ label: c.label, view: c.view })),
+    vscode.commands.registerCommand("builderforce.openPage", async (view?: unknown) => {
+      const choices = projectPageChoices();
+      const pick = choices.find(choice => choice.view === view) ?? await vscode.window.showQuickPick(choices,
         { title: vscode.l10n.t("Open a BuilderForce page"), placeHolder: vscode.l10n.t("Manage your project without leaving the editor") },
       );
       if (!pick) return;

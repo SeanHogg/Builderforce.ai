@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial } from 'three';
-import { kindOfPlace, readHandleTag } from '../../interaction/affordances';
+import { readHandleTag } from '../../interaction/affordances';
+import { kindOfPlace } from '../placeRegistry';
 import { tagTargets } from '../../interaction/targets';
 import { landmarkAnchors } from './landmarkSites';
 import { landmarkHandle } from './landmarkHandle';

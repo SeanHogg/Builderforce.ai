@@ -24,6 +24,13 @@ export const SURFACE_LANDMARKS: Readonly<Record<CanvasSurfaceKey, AgentWorldLand
     page: 'card', timeline: 'card', facilitate: 'card', calendar: 'card', form: 'card',
 };
 
+/**
+ * The canvas's connector docks — THE one list; the web's `CanvasDockPanel` is `CanvasDockKey`. Each dock stands as its own
+ * landmark in the world (a file cabinet, an outline map, a billboard…), so a dock's id IS its landmark (`satisfies`).
+ */
+export const CANVAS_DOCK_IDS = ['files', 'outline', 'environments', 'miro', 'social', 'ads'] as const satisfies readonly AgentWorldLandmark[];
+export type CanvasDockKey = (typeof CANVAS_DOCK_IDS)[number];
+
 /** The presentation tour: the talk track belongs to Reach, the launch pad (M:2145). */
 export const TOUR_LANDMARK: AgentWorldLandmark = 'launch';
 

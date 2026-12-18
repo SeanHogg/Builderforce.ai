@@ -3,7 +3,7 @@
  * ONE entry here (an id, a scope and its component, exported from the package's own file); `WorldScene` itself never
  * changes and never branches per layer.
  *
- * - `scope: 'world'`: mounted only at the world level (landmarks, HQ and lots, signs, construction).
+ * - `scope: 'world'`: mounted only at the world level (the HQ room, board, kiosks, website lots, landmarks, signs, construction).
  * - `scope: 'stage'`: mounted on every placement of the stage (the crowd keeps its anchors in the other views).
  *
  * Every layer receives the same {@link WorldLayerProps} and returns `null` when it has nothing to draw. Lit meshes take
@@ -13,7 +13,10 @@
 import type { ComponentType } from 'react';
 import type { ThemeColors, WorldColors } from '../../scene/themeColors';
 import type { ActivityLayout } from '../agents/AgentLayer';
-import { HqAndLots } from './hq/HqAndLots';
+import { HqRoomLayer } from './hq/HqRoomLayer';
+import { BoardLayer } from './board/BoardLayer';
+import { KioskLayer } from './kiosk/KioskLayer';
+import { WebsiteLotLayer } from './lots/WebsiteLotLayer';
 import { WorldLandmarks } from './landmarks';
 import { AgentFigures } from '../agents/AgentFigures';
 import { AgentEffects } from '../agents/AgentEffects';
@@ -46,7 +49,10 @@ export interface WorldLayer {
 
 /** Bottom first. Add a package's layer with one entry, in drawing order. */
 export const WORLD_LAYERS: readonly WorldLayer[] = [
-    { id: 'hq-and-lots', scope: 'world', Component: HqAndLots },
+    { id: 'hq-room', scope: 'world', Component: HqRoomLayer },
+    { id: 'board', scope: 'world', Component: BoardLayer },
+    { id: 'kiosks', scope: 'world', Component: KioskLayer },
+    { id: 'website-lots', scope: 'world', Component: WebsiteLotLayer },
     { id: 'landmarks', scope: 'world', Component: WorldLandmarks },
     { id: 'construction', scope: 'world', Component: ConstructionLayer },
     { id: 'agent-figures', scope: 'stage', Component: AgentFigures },

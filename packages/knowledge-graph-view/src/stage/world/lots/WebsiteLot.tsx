@@ -1,35 +1,31 @@
 /**
- * The website lots (M:2767-2779): each site the user makes stands on its own lot, a pad with one low building per folder and
- * a storey per file, roofed in the site's own colour (`siteColour`: the design's warm orange, its teal). While the site runs
- * its storeys glow in that colour and a beacon burns on the pad's corner; while it starts the beacon pulses. The storeys and
- * roofs of a lot are two instanced meshes over one shared unit box, so a lot costs the same few draw calls whatever its size.
- * The material is a prop, not a constructor argument, so a recolour (theme, Running) keeps the instances' transforms.
- * The lot's name, run state and Expand are WP-F's sign (`../signs/LotSign`), anchored by this layout's `lotAnchors`.
+ * A website lot (M:2767-2779): a pad with one low building per folder and a storey per file, roofed in the site's own colour
+ * (`siteColour`: the design's warm orange, its teal). While the site runs its storeys glow in that colour and a beacon burns on
+ * the pad's corner; while it starts the beacon pulses. The storeys and roofs are two instanced meshes over the layer's one unit
+ * box, so a lot costs the same few draw calls whatever its size. The material is a prop, not a constructor argument, so a
+ * recolour (theme, Running) keeps the instances' transforms. A pure visual: its shape, look and colours come in as props
+ * (`lotViews`); the layer tags its group. The lot's name, run state and Expand are the signs layer's (`LotSign`, `lotAnchors`).
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
-import { BoxGeometry, type InstancedMesh, type MeshStandardMaterial } from 'three';
-import type { ThemeColors, WorldColors } from '../../../scene/themeTokens';
-import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
+import type { BufferGeometry, InstancedMesh, MeshStandardMaterial } from 'three';
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
 import { finishInstances, writeInstance } from '../instanceMatrix';
-import { useIdleLoop } from '../landmarks/idleLoop';
-import { placeActions, type LotFolder, type PlaceRun, type WorkspaceSiteValue } from '../hq/siteContext';
-import { placeHandle } from '../hq/hqLayout';
-import { LOT, LOT_BEACON, lotLook, lotRoofColour, lotShape, type LotBox } from './lotLayout';
+import { useIdleLoop } from '../idleLoop';
+import { useShapeGeometry } from '../worldShapes';
+import { LOT, LOT_BEACON, type LotBox, type LotLook, type LotShape } from './lotLayout';
+import type { LotColours } from './lotView';
 
 const STOREY_SURFACE = { roughness: 0.6 } as const;
 export const BEACON_GLOW = 1.2;
 
-export interface WebsiteLotsProps {
-    rows: readonly AgentWorldRow[];
-    colors: ThemeColors;
-    world: WorldColors | null;
-    folders: Readonly<Record<string, readonly LotFolder[]>> | undefined;
-    run: Readonly<Record<string, PlaceRun>> | undefined;
+export interface WebsiteLotProps {
+    shape: LotShape;
+    look: LotLook;
+    colours: LotColours;
+    /** The layer's one unit box (`UNIT_BOX`) the pad, every storey and every roof scale. */
+    box: BufferGeometry;
     reducedMotion: boolean;
-    /** The site's place-action port: the object's Run / Publish chips run through it (`placeActions`). */
-    placeAction?: WorkspaceSiteValue['placeAction'];
 }
 
 /** Writes each box's transform (a unit box scaled to its size) into the instanced mesh. */
@@ -54,38 +50,25 @@ function Beacon({ colour, pulse, reducedMotion }: { colour: string; pulse: boole
     const pulsing = pulse && !reducedMotion;
     useIdleLoop(pulsing ? (now) => { material.emissiveIntensity = beaconGlow(now, true, false); } : null);
     useEffect(() => { if (!pulsing) material.emissiveIntensity = BEACON_GLOW; }, [pulsing, material]);
-    return <mesh material={material} position={[...LOT_BEACON.at]} castShadow>
-        <sphereGeometry args={[LOT_BEACON.radius, 16, 12]} />
-    </mesh>;
+    const geometry = useShapeGeometry(['sphere', LOT_BEACON.radius, 16, 12]);
+    return <mesh geometry={geometry} material={material} position={[...LOT_BEACON.at]} castShadow />;
 }
 
-function WebsiteLot({ row, index, box, props }: { row: AgentWorldRow; index: number; box: BoxGeometry; props: WebsiteLotsProps }) {
-    const { colors, world } = props;
-    const shape = useMemo(() => lotShape(index, props.folders?.[row.id]), [index, props.folders, row.id]);
+export function WebsiteLot({ shape, look, colours, box, reducedMotion }: WebsiteLotProps) {
     const storeys = useMemo(() => shape.buildings.flatMap((building) => building.storeys), [shape]);
     const roofs = useMemo(() => shape.buildings.map((building) => building.roof), [shape]);
-    const look = lotLook(props.run?.[row.id]);
-    const roof = world ? lotRoofColour(index, world) : colors.worldAccent;
-    const padMaterial = useWorldMaterial(colors.district);
-    const storeyMaterial: MeshStandardMaterial = useWorldMaterial(world?.buildingBody ?? colors.envelope,
-        { ...STOREY_SURFACE, emissive: roof, emissiveIntensity: look.glow });
-    const roofMaterial = useWorldMaterial(roof);
+    const padMaterial = useWorldMaterial(colours.pad);
+    const storeyMaterial: MeshStandardMaterial = useWorldMaterial(colours.body,
+        { ...STOREY_SURFACE, emissive: colours.roof, emissiveIntensity: look.glow });
+    const roofMaterial = useWorldMaterial(colours.roof);
     const storeyMesh = useRef<InstancedMesh>(null);
     const roofMesh = useRef<InstancedMesh>(null);
     useBoxes(storeyMesh, storeys);
     useBoxes(roofMesh, roofs);
-    return <group position={[shape.x, 0, shape.z]} name={`lot:${row.id}`} userData={placeHandle(row, look.running, { actions: placeActions(props, row.id) })}>
-        <mesh material={padMaterial} position={[...shape.pad.at]} receiveShadow>
-            <boxGeometry args={[...shape.pad.size]} />
-        </mesh>
+    return <group position={[shape.x, 0, shape.z]}>
+        <mesh geometry={box} material={padMaterial} position={[...shape.pad.at]} scale={[...shape.pad.size]} receiveShadow />
         <instancedMesh ref={storeyMesh} args={[box, undefined, LOT.maxFolders * LOT.maxStoreys]} material={storeyMaterial} {...SHADOWED} />
         <instancedMesh ref={roofMesh} args={[box, undefined, LOT.maxFolders]} material={roofMaterial} {...SHADOWED} />
-        {look.beacon !== 'off' && <Beacon colour={colors.diffAdded} pulse={look.beacon === 'pulse'} reducedMotion={props.reducedMotion} />}
+        {look.beacon !== 'off' && <Beacon colour={colours.beacon} pulse={look.beacon === 'pulse'} reducedMotion={reducedMotion} />}
     </group>;
-}
-
-export function WebsiteLots(props: WebsiteLotsProps) {
-    const box = useMemo(() => new BoxGeometry(1, 1, 1), []);
-    useEffect(() => () => box.dispose(), [box]);
-    return <>{props.rows.map((row, index) => <WebsiteLot key={row.id} row={row} index={index} box={box} props={props} />)}</>;
 }

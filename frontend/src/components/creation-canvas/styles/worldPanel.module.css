@@ -13,3 +13,11 @@
    the surface's own mark, title and "Back to the board" (`data-surface-chrome`) stand down. Its controls stay. */
 .panelBody.panelBody [data-surface-head] { padding:8px 12px; }
 .panelBody [data-surface-chrome] { display:none; }
+/* A connector dock in the panel (`useDockPanelView`): its side panel (an `aside` sized for beside the board) fills the body and
+   scrolls in it, instead of keeping its own width and height. It also drops the floating panel's frame (border, radius, shadow):
+   the object panel is the frame. Its header's title and × (`data-surface-chrome`) stand down under `.panelBody` above, and a
+   header left with nothing else in it goes too, so no empty bar sits under the panel's own header. */
+.panelBody.dockBody > aside { width:100%; max-width:100%; height:auto; max-height:none; overflow:auto; box-sizing:border-box; border:0; border-radius:0; box-shadow:none; }
+.panelBody.dockBody > aside > header:not(:has(> :not([data-surface-chrome]))) { display:none; }
+
+.dockBody > :global(.slide-panel-in-place) { display:flex; flex-direction:column; overflow:auto; min-width:0; }

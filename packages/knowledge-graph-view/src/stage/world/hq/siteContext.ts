@@ -1,6 +1,6 @@
 /**
  * What the world's HQ, board, kiosks and website lots draw: the shell's places (the host's `AgentWorldSurfaceProps.places`)
- * and the one way to open one. The shell provides it round the stage (`AgentWorldSurface`); the `HqAndLots` layer reads it.
+ * and the one way to open one. The shell provides it round the stage (`AgentWorldSurface`); the place layers read it (`usePlaceLayer`).
  * It moved here when the old flat workspace-site layer was retired.
  */
 

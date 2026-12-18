@@ -257,26 +257,24 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   });
 
   /**
-   * THERE IS ONLY THE WORLD: every surface (Board, Chat, Ideas, App…) is a place in it, opened from its Places list — there
-   * is no surface switcher. An open object panel (the Board's included) is closed first (the list sits where the panel is);
-   * a folded drawer is opened. The row is the LAST button of that name (a place group may share it).
+   * THERE IS ONLY THE WORLD: every surface (Board, Chat, Ideas, App…) is an object in it, opened by clicking it — there is
+   * no surface switcher and no Places list. jsdom draws no 3D, so the place is reached the other way the world offers: its
+   * header search, whose hit opens the same place. An open object panel (the Board's included) is closed first.
    */
   const openPlace = async (name: string) => {
     await screen.findByTestId('agent-world-drawer');
     const close = screen.queryByTestId('agent-world-object-close');
     if (close) fireEvent.click(close);
-    const chevron = screen.queryByTestId('agent-world-chevron');
-    if (chevron) fireEvent.click(chevron);
-    fireEvent.click(await screen.findByTestId('agent-world-tab-places'));
-    fireEvent.click(within(screen.getByTestId('agent-world-drawer')).getAllByRole('button', { name }).at(-1)!);
+    const tools = screen.queryByTestId('agent-world-header-tools') ?? screen.getByTestId('agent-world-surface');
+    fireEvent.change(tools.querySelector('input[type="search"]')!, { target: { value: name } });
+    fireEvent.click(within(tools.querySelector<HTMLElement>('.aw-search-results')!).getAllByRole('button', { name }).at(-1)!);
   };
 
   it('opens only the designer rail over the same World and returns to the board', async () => {
-    // A canvas lands on the World with no object open (`CANVAS_LANDING_SURFACE`): its drawer shows the Places.
+    // A canvas lands on the World with no object open (`CANVAS_LANDING_SURFACE`); Design mode opens the HQ's Room design.
     render(<CreationCanvas sessionId="world-room-design-test" persistence="local" />);
     const world = await screen.findByTestId('agent-world-surface');
-    fireEvent.click(within(world).getByTestId('agent-world-tab-places'));
-    fireEvent.click(within(world).getByTestId('agent-world-place-room'));
+    fireEvent.click(within(within(world).getByTestId('agent-world-modes')).getByRole('button', { name: /Design/ }));
     const drawer = within(world).getByTestId('agent-world-drawer');
     expect(await within(drawer).findByTestId('room-designer')).toBeInTheDocument();
     expect(screen.getByTestId('agent-world-surface')).toBe(world);

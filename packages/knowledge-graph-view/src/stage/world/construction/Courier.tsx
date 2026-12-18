@@ -9,7 +9,8 @@ import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
 import { useFrame } from '@react-three/fiber';
 import type { ThemeColors } from '../../../scene/themeColors';
-import { Part, Repeat, type Shape } from '../landmarks/parts';
+import { Part, Repeat } from '../landmarks/parts';
+import type { Shape } from '../worldShapes';
 import type { Triple } from '../landmarks/landmarkSites';
 import { courierAt, courierRoute, crateSpots } from './constructionModel';
 

@@ -449,4 +449,3 @@
 /* The shared tool fills its tab when it opens inside Agent World. */
 .worldHost { position:absolute; z-index:7; inset:0 var(--brain-dock-right, 0px) 0 var(--brain-dock-left, 0px); padding-block:var(--canvas-top-chrome-space) var(--composer-space, 0px); box-sizing:border-box; }
 .worldKnowledgeStage { position:absolute; inset:0; display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--canvas-board-background); }
-.worldDock > aside { position: static; inset: auto; width: 100%; max-width: 100%; height: auto; max-height: none; box-sizing: border-box; }

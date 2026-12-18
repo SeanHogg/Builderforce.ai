@@ -13,7 +13,6 @@ export interface AgentWorldCopy {
     tabSelected: string;
     tabReviews: string;
     tabChanges: string;
-    tabPlaces: string;
     tabEditor: string;
     placeRoom: string;
     placeTests: string;
@@ -249,9 +248,6 @@ export interface AgentWorldCopy {
     liveBehind: string;
     liveJumpBack: string;
     replaySpeed: string;
-    groupCity: string;
-    groupHq: string;
-    groupApp: string;
     appPreview: string;
     appFiles: string;
     appMedia: string;

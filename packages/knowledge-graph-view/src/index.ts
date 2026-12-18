@@ -42,7 +42,7 @@ export { planViewSpec, type ViewSpecContext, type ViewSpecPlan, type ViewSpecRep
 export { AgentWorldSurface, focusFromViewSpec, StageVeil } from './viewSpec/AgentWorldSurface';
 export { AGENT_WORLD_COPY_EN } from './viewSpec/agentWorldCopy';
 export type { ObjectReadings, WorldRoom } from './viewSpec/agentWorldTypes';
-export { REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TOUR_LANDMARK, landmarkOfSurface } from './viewSpec/placeLandmarks';
+export { CANVAS_DOCK_IDS, REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TOUR_LANDMARK, landmarkOfSurface, type CanvasDockKey } from './viewSpec/placeLandmarks';
 export type { AgentWorldLandmark } from './viewSpec/agentWorldTypes';
 export { WorldProjectSitesContext, type WorldProjectSites, type WorldProjectSitesSink } from './viewSpec/worldProjectSites';
 export type { AgentWorldCopy, AgentWorldSurfaceProps, AgentWorldTab, PlaceTab, ReplaySelection, SiteSignState, WorldStage, ObjectViewModel, ConnectHost, WorldBudget, LibraryAction, WorldHeaderHost } from './viewSpec/AgentWorldSurface';

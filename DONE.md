@@ -1,3 +1,7 @@
+## ✅ RESOLVED 2026-12-18 — Every Agent World place is in the 3D world
+
+Open any place by clicking its object in the world. Files, Outline, Environments, Miro, Social and Paid media each have a distinct landmark. Web Canvas and VS Code open places in one object panel, and Room design opens there from Design mode. The left drawer has no Places menu.
+
 ## ✅ RESOLVED 2026-12-18 — MEM: recall relevance eval + floor, offline memory, atomic incremental extraction, held RepoMap, restart-safe compaction
 
 Program MEM (Evermind and Knowledge), accepted: `MEM-01`, `MEM-03`, `MEM-09`, `MEM-10`, `MEM-12`. Gaps closed: `MEM-G001`, `MEM-G013`, `MEM-G101`–`MEM-G105`, `MEM-G107`–`MEM-G116`. Memory releases: `@seanhogg/builderforce-memory` + `memory-mcp` 2026.10.108, .109, .110 (contract pin fix `79e4d0a`, CI green).

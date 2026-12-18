@@ -283,8 +283,6 @@
 
 .aw-timeline { position:relative; overflow:visible; display:grid; grid-template-columns:auto auto auto minmax(0,1fr) auto; gap:10px; padding:6px 12px; }
 .aw-drawer:not([data-open=true]) .aw-chevron { flex:none; align-self:flex-start; margin-top:9px; width:28px; height:28px; min-width:0; padding:0; color:var(--bf-text-muted); background:transparent; }
-.aw-placebar { flex-wrap:wrap; gap:4px; padding:5px 8px; border-bottom:1px solid var(--bf-border); font-size:12px; }
-.aw-placebar .aw-tab { flex:none; min-height:26px; }
 .aw-source { display:flex; align-items:center; gap:2px; }
 .aw-srcpop { position:absolute; bottom:calc(100% + 4px); left:12px; z-index:30; width:min(22rem,calc(100% - 24px)); max-height:60vh; overflow:auto; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
 .aw-srcpop[hidden] { display:none; }
@@ -322,8 +320,6 @@
 .aw-edpane:has([data-world-editor]) { position:relative; min-height:0; }
 .aw-edtree { overflow:auto; border-inline-end:1px solid var(--bf-border); }
 .aw-edwrap:not(:has(.aw-edtree)) { grid-template-columns:minmax(0,1fr); }
-.aw-placebar__group { align-self:center; padding:2px 6px; border:0; border-radius:6px; font:inherit; font-weight:600; color:var(--bf-text-muted); background:transparent; cursor:pointer; }
-.aw-placebar__group[aria-pressed=true] { color:var(--bf-text); background:var(--bf-surface-2); }
 .ds-chip.count { margin-inline-start:4px; padding:0 5px; font-size:10px; }
 .aw-object, .aw-fullview { display:flex; flex-direction:column; gap:8px; min-height:0; height:100%; }
 .aw-ohead, .aw-obar, .aw-ofbar, .aw-fullview__head { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
@@ -365,7 +361,6 @@
 @media (max-width:1500px) {
   .hx-1500 { display:none !important; }
   .aw-header .ds-chip.pill:not([aria-selected=true]):not([aria-pressed=true]):not([aria-current=step]) { display:none; }
-  .aw-placebar .ds-chip.pill:not([aria-selected=true]):not([aria-pressed=true]):not([aria-current=step]) { display:inline-block; }
 }
 @media (max-width:1220px) { .aw-sign__status { max-width:190px; overflow:hidden; text-overflow:ellipsis; display:inline-block; white-space:nowrap; line-height:24px; } }
 @media (max-width:760px) {

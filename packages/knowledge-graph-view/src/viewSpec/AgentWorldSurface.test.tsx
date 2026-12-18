@@ -12,19 +12,18 @@ afterEach(() => {
 });
 
 describe('AgentWorldSurface', () => {
-    it('opens the left drawer on Needs you, Chats, Agents, Selected, Reviews, Changes, Places and the place tabs', () => {
+    it('regression: opens the left drawer on Needs you, Chats, Agents, Selected, Reviews and Changes, with no Places menu', () => {
         render(<AgentWorldSurface stage={<div data-testid="stage" />} />);
-        for (const id of ['needsYou', 'chats', 'agents', 'selected', 'reviews', 'changes', 'places']) {
+        for (const id of ['needsYou', 'chats', 'agents', 'selected', 'reviews', 'changes']) {
             expect(screen.getByTestId(`agent-world-tab-${id}`)).toBeTruthy();
         }
+        expect(screen.queryByTestId('agent-world-tab-places')).toBeNull();
         expect(screen.getByTestId('stage')).toBeTruthy();
         expect(screen.getByTestId('agent-world-header').textContent).not.toMatch(/Running|Publish/);
-        fireEvent.click(screen.getByTestId('agent-world-tab-places'));
+        // A place opened from the world (Design opens the HQ's Room design) shows only its own tabs: no switcher between places.
+        fireEvent.click(within(screen.getByTestId('agent-world-modes')).getByText('Design'));
         expect(screen.getByTestId('stage')).toBeTruthy();
-        expect(screen.getByTestId('agent-world-place-room').textContent).toBe('Room design');
-        fireEvent.click(screen.getByTestId('agent-world-place-group-app'));
-        expect(screen.getByTestId('agent-world-place-preview').textContent).toBe('Preview');
-        expect(screen.queryByTestId('agent-world-place-room')).toBeNull();
+        expect(screen.getByTestId('agent-world-object').textContent).toContain('Room design');
     });
 
     it('toggles the drawer with [ and remembers the tab', () => {
@@ -58,7 +57,7 @@ describe('AgentWorldSurface', () => {
     it('lists the tabs in the mockup order', () => {
         render(<AgentWorldSurface tabPanels={{ editor: <div /> }} />);
         const ids = screen.getAllByRole('tab').map(tab => tab.getAttribute('data-testid'));
-        expect(ids).toEqual(['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes', 'places'].map(id => `agent-world-tab-${id}`));
+        expect(ids).toEqual(['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes'].map(id => `agent-world-tab-${id}`));
     });
 
     it('puts the HUD slot and the needs chip in the stage top bar', () => {
@@ -81,10 +80,11 @@ describe('AgentWorldSurface', () => {
         render(<AgentWorldSurface selected={{ id: 'door', title: 'Door' }} places={[{ id: 'tests', title: 'Tests' }]} onPlace={onPlace} />);
         expect(screen.getByTestId('agent-world-tab-selected').getAttribute('aria-selected')).toBe('true');
         expect(screen.getByTestId('agent-world-drawer').getAttribute('data-wide')).toBe('true');
-        fireEvent.click(screen.getByTestId('agent-world-tab-places'));
+        // No Places list: the place is reached from the world, here through the header's search.
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'Tests' } });
         fireEvent.click(screen.getByRole('button', { name: 'Tests' }));
         expect(onPlace).toHaveBeenCalledWith('tests');
-        expect(screen.getByTestId('agent-world-place-tests').getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByTestId('agent-world-object').textContent).toContain('Tests');
     });
 });
 
@@ -216,9 +216,10 @@ describe('AgentWorldSurface world mode', () => {
         expect(within(modes()).getByText('Look').closest('button')?.getAttribute('aria-pressed')).toBe('true');
     });
 
-    it('Design opens Places > Room design', () => {
+    it('Design opens the HQ\'s Room design', () => {
         render(<AgentWorldSurface />);
         fireEvent.click(within(modes()).getByText('Design'));
-        expect(screen.getByTestId('agent-world-tab-places').getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByTestId('agent-world-object')).toBeTruthy();
+        expect(screen.getByTestId('agent-world-object').textContent).toContain('Room design');
     });
 });

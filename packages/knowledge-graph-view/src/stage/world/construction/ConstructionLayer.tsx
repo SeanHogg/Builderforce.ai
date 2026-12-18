@@ -16,7 +16,7 @@ import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { StageBusContext } from '../../anchor/stageBus';
 import type { Placement } from '../../types';
 import type { WorldLayerProps } from '../worldLayers';
-import { useLandmarkAnchors } from '../landmarks';
+import { usePlaceAnchors } from '../placeAnchors';
 import { useSiteState } from './constructionSite';
 import { planConstruction } from './constructionPlan';
 import { OUTLINE_DASH, writeOutline } from './ChangedOutlines';
@@ -53,7 +53,7 @@ export function ConstructionLayer({ colors, crowd, reducedMotion }: WorldLayerPr
     const site = useSiteState();
     const changes = useContext(ChangesPanelContext);
     const upload = useContext(RetryUploadContext);
-    const anchors = useLandmarkAnchors();
+    const anchors = usePlaceAnchors();
     const depot = anchors.find((anchor) => anchor.kind === 'depot')?.position ?? null;
     const office = anchors.find((anchor) => anchor.kind === 'office')?.position ?? null;
     const { bus, placement, incident } = useStageInputs();

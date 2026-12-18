@@ -3,8 +3,8 @@ import { onIntent, post, type InitData } from '../bridge/vscodeBridge';
 import { onHostMessage } from '../bridge/bridgeTransport';
 import { Project360Screen } from '../screens/Project360Screen';
 import { ProjectPageScreen } from '../screens/ProjectPageScreen';
-import type { AgentWorldTab } from '@builderforce/knowledge-graph-view';
-import type { WorldPlaceFrame, WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
+import type { AgentWorldTab, ObjectViewModel } from '@builderforce/knowledge-graph-view';
+import { isProjectPlace, type WorldPlaceFrame, type WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
 import { ProjectBoardPlace } from './ProjectBoardPlace';
 import { reviewSiteLandmark, worldPlaceRows, type ObjectPlace } from './worldPlaceRows';
 
@@ -27,7 +27,7 @@ function useCanvasPlaces(init: InitData, loadObjects: WorldPlacePorts['loadObjec
         const rows = await loadObjects(init, session);
         if (mine === generation) { setObjects(rows); setError(''); }
       } catch (reason) {
-        if (mine === generation) { setObjects([]); setError(String(reason)); }
+        if (mine === generation) { setObjects([]); setError(String(reason)); console.warn('[agent world] Could not load places', reason); }
       }
     };
     void load();
@@ -51,26 +51,32 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     setSelected(place?.kind ?? null);
     if (!place) return;
     if (place.kind === 'work') {
-      focus(place.record.kind === 'chat' ? 'chats' : place.record.kind === 'session' ? 'places' : 'selected');
-    } else {
-      focus(place.kind === 'audit' ? 'reviews' : place.kind === 'changes' ? 'changes' : 'places');
+      if (place.record.kind !== 'session') focus(place.record.kind === 'chat' ? 'chats' : 'selected');
+    } else if (place.kind === 'audit' || place.kind === 'changes') {
+      focus(place.kind === 'audit' ? 'reviews' : 'changes');
     }
   }), [focus]);
   const onPlace = useCallback((id: string) => {
-    if (reviewSiteLandmark(id)) { focus('reviews'); return; }
-    const kind = id === 'canvas:board' ? 'board' : id === 'canvas:health' ? 'health' : null;
+    const suffix = id.startsWith('canvas:') ? id.slice(7) : null;
+    const kind = isProjectPlace(suffix) ? suffix : null;
     setSelected(kind ?? id);
     if (kind) post('agentWorld.place', { kind });
-  }, [focus]);
+  }, []);
   // Object mode's Close: the selected canvas object is put down.
   const closeObject = useCallback(() => setSelected(null), []);
   const labels = { ...init.labels, ...frame?.labels };
+  const places = worldPlaceRows(labels, objects);
+  const review = selected && reviewSiteLandmark(selected) ? places.find(row => row.id === selected) : undefined;
   const object = objects.find(item => item.id === selected);
   const objectBody = object ? <article><h3>{object.title}</h3><p>{object.kind}</p>{object.detail && <p>{object.detail}</p>}</article> : null;
   let body = objectBody;
+  let title = object?.title ?? review?.title;
   // The project's board, for the places panel and the shell's Board view alike.
   const board = place?.kind === 'board' ? <ProjectBoardPlace key={place.project.id} projectId={place.project.id} labels={labels} /> : undefined;
   if (selected === place?.kind && place && 'project' in place) {
+    title = place.kind === 'board' || place.kind === 'health'
+      ? places.find(row => row.id === 'canvas:' + place.kind)?.title
+      : labels[place.kind + '.title'] ?? place.project.name;
     const context = { ...init, project: place.project, labels };
     if (place.kind === 'board') body = board ?? null;
     else if (place.kind === 'health') body = <Project360Screen init={context} />;
@@ -81,9 +87,12 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     {record.action && <button type="button" className="ds-btn" onClick={() => post('agentWorld.openRecord')}>{labels[record.action]}</button>}
   </article>;
   const audit = place?.kind === 'audit' ? place.codeAnalysis : null;
-  return { work, details, change: place?.kind === 'changes' ? place : null, places: worldPlaceRows(labels, objects),
-    onPlace, placesBody: <>{work?.kind === 'session' && selected === 'work' && details}{body}{error && <p role="status">{error}</p>}</>, audit,
-    board, object: object ? { title: object.title, body: objectBody } : null, closeObject };
+  if (work?.kind === 'session' && selected === 'work') { title = work.title; body = details || null; }
+  const objectView: ObjectViewModel | undefined = title && (body || review) ? {
+    title, running: false, chromeless: !object, graphReview: !!review, onClose: closeObject, body: <>{body}{error && <p role="status">{error}</p>}</>,
+  } : undefined;
+  return { work, details, change: place?.kind === 'changes' ? place : null, places,
+    onPlace, audit, board, objectView };
 }
 
 function recordDetails(record: WorldWorkRecord) {
