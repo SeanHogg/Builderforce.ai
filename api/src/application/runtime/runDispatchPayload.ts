@@ -113,6 +113,17 @@ export function parsePolicyGates(payload: string | undefined): PolicyGate[] {
 }
 
 /**
+ * THE gate merge: the tenant's resolved gates first, then any gates the payload already carried that the tenant does not hold
+ * (a sub-agent child inheriting its parent's, a `deploy()` run's own). Supplied gates can only ADD a restriction: they never
+ * replace or drop a tenant gate (an id the tenant holds keeps the tenant's gate). Used at `submit` and on a host-forwarded frame.
+ */
+export function mergeTenantPolicyGates(tenantGates: readonly PolicyGate[], suppliedRaw: unknown): PolicyGate[] {
+  const supplied = Array.isArray(suppliedRaw) ? coercePolicyGates(suppliedRaw) : [];
+  const tenantIds = new Set(tenantGates.map((g) => g.id));
+  return [...tenantGates, ...supplied.filter((g) => !tenantIds.has(g.id))];
+}
+
+/**
  * A client-supplied run payload without `policyGates`. Governance gates are resolved server-side at `submit`; a gate a client
  * writes into the body would otherwise ride under tenant ids, so the routes drop it here (internal callers, such as a sub-agent
  * child inheriting its parent's gates, do not pass through this and are merged by `RuntimeService.withPolicyGates`).

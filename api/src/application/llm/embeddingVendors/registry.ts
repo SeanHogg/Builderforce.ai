@@ -13,6 +13,8 @@ import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { openRouterEmbeddingModule } from './openrouter';
 import { voyageEmbeddingModule } from './voyage';
 import { cloudflareEmbeddingModule } from './cloudflare';
+import { MediaCascadeExhaustedError } from '../mediaVendorRegistry';
+import { parseVendorPrefixFrom } from '../vendorPrefix';
 import {
   VendorRetryableError,
   type EmbeddingGenParams,
@@ -64,12 +66,7 @@ const VENDOR_PREFIXES: ReadonlyArray<{ prefix: string; vendor: EmbeddingVendorId
  * `openrouter/` / `voyage/` prefixes as vendor selectors.
  */
 export function parseEmbeddingVendorPrefix(modelId: string): { vendor: EmbeddingVendorId; modelId: string } | null {
-  for (const { prefix, vendor } of VENDOR_PREFIXES) {
-    if (modelId.startsWith(prefix)) {
-      return { vendor, modelId: modelId.slice(prefix.length) };
-    }
-  }
-  return null;
+  return parseVendorPrefixFrom(modelId, VENDOR_PREFIXES);
 }
 
 // ---------------------------------------------------------------------------
@@ -90,19 +87,10 @@ interface EmbeddingDispatchAttempt {
  * structured `attempts[]` so the route can surface per-vendor failure detail
  * in the error envelope.
  */
-export class EmbeddingCascadeExhaustedError extends Error {
-  public readonly attempts: ReadonlyArray<EmbeddingDispatchAttempt>;
-  public readonly skippedNoKey: ReadonlyArray<string>;
-  constructor(
-    attempts: ReadonlyArray<EmbeddingDispatchAttempt>,
-    skippedNoKey: ReadonlyArray<string>,
-  ) {
-    const summary = attempts.map((a) => `${a.vendor}/${a.model}=${a.status}`).join(', ');
-    const noKey = skippedNoKey.length > 0 ? ` (skipped no-key: ${skippedNoKey.join(', ')})` : '';
-    super(`Embeddings vendor cascade exhausted (${attempts.length} attempts: ${summary})${noKey}`);
+export class EmbeddingCascadeExhaustedError extends MediaCascadeExhaustedError<EmbeddingDispatchAttempt> {
+  constructor(attempts: ReadonlyArray<EmbeddingDispatchAttempt>, skippedNoKey: ReadonlyArray<string>) {
+    super('Embeddings', attempts, skippedNoKey);
     this.name = 'EmbeddingCascadeExhaustedError';
-    this.attempts = attempts;
-    this.skippedNoKey = skippedNoKey;
   }
 }
 

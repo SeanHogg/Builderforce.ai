@@ -5,10 +5,12 @@
  * the by-id map, the `<vendor>/` prefixes, which vendors have credentials,
  * the tier of a model, and the interleaved pools the cascade walks — is derived
  * from that list here, once. The image and video registries each instantiate it
- * with their own modules and add only what is genuinely theirs (dispatch).
+ * with their own modules and add only what is genuinely theirs (dispatch). The
+ * cascade-exhausted error here is also read by the embeddings registry.
  */
 
 import type { ModelTier } from '@builderforce/model-catalog';
+import { parseVendorPrefixFrom } from './vendorPrefix';
 
 export interface MediaModelEntry {
   id: string;
@@ -24,6 +26,18 @@ export interface MediaVendorModuleBase<Id extends string, Env> {
   catalog: ReadonlyArray<MediaModelEntry>;
   apiKeyFrom(env: Env): string | null;
   tierFor(modelId: string): ModelTier;
+}
+
+/**
+ * Thrown when every candidate in a media (image, embeddings) cascade fails. Carries the structured `attempts[]` so the
+ * caller can surface per-vendor failure detail in its error envelope. Each surface subclasses it for its name.
+ */
+export class MediaCascadeExhaustedError<A extends { vendor: string; model: string; status: number }> extends Error {
+  constructor(surface: string, public readonly attempts: ReadonlyArray<A>, public readonly skippedNoKey: ReadonlyArray<string>) {
+    const summary = attempts.map((a) => `${a.vendor}/${a.model}=${a.status}`).join(', ');
+    const noKey = skippedNoKey.length > 0 ? ` (skipped no-key: ${skippedNoKey.join(', ')})` : '';
+    super(`${surface} vendor cascade exhausted (${attempts.length} attempts: ${summary})${noKey}`);
+  }
 }
 
 interface MediaVendorRegistry<Id extends string, Env, M extends MediaVendorModuleBase<Id, Env>> {
@@ -57,13 +71,8 @@ export function createMediaVendorRegistry<Id extends string, Env, M extends Medi
   const ownerOf = new Map<string, Id>();
   for (const mod of modules) for (const entry of mod.catalog) ownerOf.set(entry.id, mod.id);
 
-  const parsePrefix = (modelId: string): { vendor: Id; modelId: string } | null => {
-    for (const mod of modules) {
-      const prefix = `${mod.id}/`;
-      if (modelId.startsWith(prefix)) return { vendor: mod.id, modelId: modelId.slice(prefix.length) };
-    }
-    return null;
-  };
+  const prefixes = modules.map((mod) => ({ prefix: `${mod.id}/`, vendor: mod.id }));
+  const parsePrefix = (modelId: string): { vendor: Id; modelId: string } | null => parseVendorPrefixFrom(modelId, prefixes);
   const vendorFor = (modelId: string): Id => parsePrefix(modelId)?.vendor ?? ownerOf.get(modelId) ?? defaultVendor;
   const resolve = (modelId: string): { vendorId: Id; vendorModel: string } => {
     const prefix = parsePrefix(modelId);

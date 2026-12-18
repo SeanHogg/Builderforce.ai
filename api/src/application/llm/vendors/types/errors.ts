@@ -6,6 +6,24 @@
 import type { UpstreamDiagnostic } from './diagnostics';
 
 /**
+ * What every upstream-status vendor error carries: who failed, with which status, and the
+ * redacted evidence. Never thrown itself — the dispatcher switches on the subclasses below.
+ */
+abstract class VendorStatusError extends Error {
+  /** Redacted evidence about the upstream response — see {@link UpstreamDiagnostic}.
+   *  Set by the transport on its way out, absent for errors thrown before a
+   *  response existed (timeout, network). */
+  public diagnostic?: UpstreamDiagnostic;
+  /** `vendorId` is a string label so these classes can be shared between the chat surface
+   *  (`VendorId`) and the image surface (`ImageVendorId`) without the union pulling image
+   *  ids into the chat registry's `Record<VendorId, VendorModule>` lookup. */
+  constructor(name: string, public readonly vendorId: string, public readonly status: number, message: string) {
+    super(message);
+    this.name = name;
+  }
+}
+
+/**
  * Recoverable error: caller should try the next model/vendor in the chain.
  * Status semantics:
  *   0           — network / fetch threw (DNS, TLS, connection reset, etc.)
@@ -15,24 +33,9 @@ import type { UpstreamDiagnostic } from './diagnostics';
  *   5xx         — provider outage
  *   200 + error — provider returned a 200 with `{error: ...}` in the body or first SSE chunk
  */
-export class VendorRetryableError extends Error {
-  /** Vendor identifier as a string label so this class can be shared between
-   *  the chat surface (`VendorId`) and the image surface (`ImageVendorId`)
-   *  without the union pulling image ids into the chat registry's
-   *  `Record<VendorId, VendorModule>` lookup. */
-  public readonly vendorId: string;
-  public readonly status: number;
-  public readonly model: string;
-  /** Redacted evidence about the upstream response — see {@link UpstreamDiagnostic}.
-   *  Set by the transport on its way out, absent for errors thrown before a
-   *  response existed (timeout, network). */
-  public diagnostic?: UpstreamDiagnostic;
-  constructor(vendorId: string, model: string, status: number, message: string) {
-    super(`[${vendorId}/${model}] ${status}: ${message}`);
-    this.name = 'VendorRetryableError';
-    this.vendorId = vendorId;
-    this.status = status;
-    this.model = model;
+export class VendorRetryableError extends VendorStatusError {
+  constructor(vendorId: string, public readonly model: string, status: number, message: string) {
+    super('VendorRetryableError', vendorId, status, `[${vendorId}/${model}] ${status}: ${message}`);
   }
 }
 
@@ -40,16 +43,9 @@ export class VendorRetryableError extends Error {
  * Non-recoverable error: bubbles up to the caller. Cascading won't help — the
  * payload itself is bad. Currently only HTTP 400.
  */
-export class VendorFatalError extends Error {
-  public readonly vendorId: string;
-  public readonly status: number;
-  /** See {@link VendorRetryableError.diagnostic}. */
-  public diagnostic?: UpstreamDiagnostic;
+export class VendorFatalError extends VendorStatusError {
   constructor(vendorId: string, status: number, message: string) {
-    super(`[${vendorId}] ${status}: ${message}`);
-    this.name = 'VendorFatalError';
-    this.vendorId = vendorId;
-    this.status = status;
+    super('VendorFatalError', vendorId, status, `[${vendorId}] ${status}: ${message}`);
   }
 }
 
@@ -69,20 +65,11 @@ export class VendorFatalError extends Error {
  * payload) and {@link VendorRetryableError} (transient/rate-limit) so the
  * dispatcher can classify it without sniffing the message a second time.
  */
-export class VendorSchemaError extends Error {
-  public readonly vendorId: string;
-  public readonly model: string;
-  /** The real upstream HTTP status (usually 400) before the gateway normalized
+export class VendorSchemaError extends VendorStatusError {
+  /** `status` is the real upstream HTTP status (usually 400) before the gateway normalized
    *  it to the 422 request-error class. Surfaced as `FailoverEvent.upstreamStatus`. */
-  public readonly status: number;
-  /** See {@link VendorRetryableError.diagnostic}. */
-  public diagnostic?: UpstreamDiagnostic;
-  constructor(vendorId: string, model: string, status: number, message: string) {
-    super(`[${vendorId}/${model}] schema_too_complex (upstream ${status}): ${message}`);
-    this.name = 'VendorSchemaError';
-    this.vendorId = vendorId;
-    this.model = model;
-    this.status = status;
+  constructor(vendorId: string, public readonly model: string, status: number, message: string) {
+    super('VendorSchemaError', vendorId, status, `[${vendorId}/${model}] schema_too_complex (upstream ${status}): ${message}`);
   }
 }
 
@@ -102,13 +89,9 @@ export class VendorSchemaError extends Error {
  * production trace `llm-2cc6ba1b-...`.
  */
 export class WorkerSubrequestExhaustedError extends Error {
-  public readonly vendorId: string;
-  public readonly model: string;
-  constructor(vendorId: string, model: string, message: string) {
+  constructor(public readonly vendorId: string, public readonly model: string, message: string) {
     super(`[${vendorId}/${model}] worker subrequest cap exhausted: ${message}`);
     this.name = 'WorkerSubrequestExhaustedError';
-    this.vendorId = vendorId;
-    this.model = model;
   }
 }
 
@@ -121,13 +104,9 @@ export class WorkerSubrequestExhaustedError extends Error {
  * record the attempt and bubble up immediately.
  */
 export class RequestAbortedError extends Error {
-  public readonly vendorId: string;
-  public readonly model: string;
-  constructor(vendorId: string, model: string) {
+  constructor(public readonly vendorId: string, public readonly model: string) {
     super(`[${vendorId}/${model}] request aborted by caller`);
     this.name = 'RequestAbortedError';
-    this.vendorId = vendorId;
-    this.model = model;
   }
 }
 

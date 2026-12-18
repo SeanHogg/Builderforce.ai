@@ -5,6 +5,7 @@ import { scaffoldForModality, isScaffoldPath } from '@builderforce/ide-templates
 import { validateFileContentForPath } from '@builderforce/ide-file-contract';
 import { datasetNameForPath, looksLikeDatasetPath, parseJsonlDataset } from '@/lib/datasetFromFile';
 import { importCanvasDataset } from '@/lib/api';
+import { recordedWorkspaceFileFailure } from './workspaceFileFailure';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import { subscribeWorkspaceFiles } from '@/lib/workspaceFileEvents';
 import type { RunLog } from '@/lib/runLog';
@@ -69,7 +70,8 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
       // branch above short-circuits every future open and the file shows blank
       // forever. Leave the path uncached so the next click re-fetches; still
       // open the tab so the user sees something happened.
-      console.error(`Failed to load ${path}:`, e);
+      // A fixed label and a path-free error: the report goes to the product Quality ingest, so it carries no workspace path.
+      recordedWorkspaceFileFailure('Loading a workspace file')(e);
       refLog.error('fileLoadFailed', { path });
       setOpenFiles(prev => (prev.includes(path) ? prev : [...prev, path]));
       setActiveFile(path);
@@ -97,7 +99,7 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
     try {
       await store.write(activeFile, value);
     } catch (e) {
-      console.error('Failed to save:', e);
+      recordedWorkspaceFileFailure('Saving a workspace file')(e);
     }
   }, [activeFile, store, pushToPreview, setFileContents]);
 
@@ -112,7 +114,7 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
       setFileContents(prev => ({ ...prev, [path]: seed }));
       void openFile(path);
     } catch (e) {
-      console.error('Failed to create file:', e);
+      recordedWorkspaceFileFailure('Creating a workspace file')(e);
     }
     await refreshFiles();
   }, [store, openFile, modality, refreshFiles, setFiles, setFileContents]);
@@ -123,7 +125,7 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
       setFiles(prev => prev.filter(f => f.path !== path));
       closeTab(path);
     } catch (e) {
-      console.error('Failed to delete file:', e);
+      recordedWorkspaceFileFailure('Deleting a workspace file')(e);
     }
     await refreshFiles();
   }, [store, closeTab, refreshFiles, setFiles]);
@@ -155,7 +157,7 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
     if (!valid.ok) { console.error(valid.reason); return valid; }
     setFileContents(prev => ({ ...prev, [activeFile]: code }));
     pushToPreview(activeFile, code);
-    store.write(activeFile, code).catch(console.error);
+    store.write(activeFile, code).catch(recordedWorkspaceFileFailure('Saving a workspace file'));
     return { ok: true };
   }, [activeFile, store, pushToPreview, setFileContents]);
 
@@ -183,7 +185,7 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
               capabilityPrompt: `Written into the workspace as ${path}`,
             })
               .then(() => setDatasetsRegistered((n) => n + 1))
-              .catch((e) => console.error(`Created ${path} but could not register it as a dataset:`, e));
+              .catch(recordedWorkspaceFileFailure('Registering a created workspace file as a dataset'));
           }
         }
         void refreshFiles();
@@ -192,7 +194,7 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
           setActiveFile(path);
         }
       })
-      .catch(console.error);
+      .catch(recordedWorkspaceFileFailure('Creating a workspace file'));
     return { ok: true };
   }, [store, refreshFiles, openFiles, pushToPreview, setFileContents]);
 

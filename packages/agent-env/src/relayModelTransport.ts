@@ -12,7 +12,7 @@
 import { readOpenAiToolCalls, toOpenAiToolCall } from "@builderforce/agent-loop";
 import { maxOutputTokensOf, priceForUsage, snapshotPriceBook, tieredPriceOf, type ModelPrice, type PriceBook } from "@builderforce/model-catalog";
 import { computeCostMillicents, usdToMillicents } from "@builderforce/spend-contract";
-import type { ModelCompletion, ModelRequest, ModelTransport, ModelUsage, RunMessage } from "@builderforce/agent-run";
+import { openAiSamplingFields, type ModelCompletion, type ModelRequest, type ModelTransport, type ModelUsage, type RunMessage } from "@builderforce/agent-run";
 
 export interface RelayModelTransportDeps {
   /** Send one chat-completions body (not streamed) and return the parsed JSON answer. A transport failure throws. */
@@ -34,8 +34,11 @@ export function toWireMessage(message: RunMessage): Record<string, unknown> {
 export function toWireBody(request: ModelRequest): Record<string, unknown> {
   return {
     messages: request.messages.map(toWireMessage),
-    ...(request.model ? { model: request.model } : {}),
+    // A hard pin is sent as one, so the gateway serves that model or fails the turn (D4).
+    ...(request.model ? { model: request.model, ...(request.strict ? { strict: true } : {}) } : {}),
     ...(request.role ? { role: request.role } : {}),
+    // The model policy's sampling for the turn's role (the ONE table): sent, never decided here (D4).
+    ...openAiSamplingFields(request.sampling),
     ...(request.tools && request.tools.length > 0 ? { tools: request.tools, ...(request.toolChoice ? { tool_choice: request.toolChoice } : {}) } : {}),
     ...(request.maxTokens ? { max_tokens: request.maxTokens } : {}),
     stream: false,

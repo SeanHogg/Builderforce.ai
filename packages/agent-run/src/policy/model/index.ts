@@ -53,6 +53,7 @@ import { isModelRole } from "@builderforce/agent-tools";
 import type { ModelDecision, ModelHook } from "../hooks.js";
 import type { RunPolicy } from "../../contract.js";
 import { recoverProviderFailure } from "./failure.js";
+import { samplingFor } from "./sampling.js";
 import { replyAsk } from "../compaction/reserve.js";
 
 export type { RunPolicyEvent, RunPolicyState, StallStep, TurnRequest };
@@ -350,6 +351,7 @@ export function turnDecision(policy: RunPolicy, model: RunPolicyState, hasTools:
     excludeModels: routing.excludeModels,
     ...(routing.model ? { model: routing.model } : {}),
     ...(maxTokens !== undefined ? { maxTokens } : {}),
+    sampling: samplingFor(routing.role, policy.sampling),
   };
 }
 
@@ -361,7 +363,7 @@ export function turnDecision(policy: RunPolicy, model: RunPolicyState, hasTools:
  */
 export const modelHook: ModelHook = {
   resolve(ctx) {
-    // A3's final turn has no tools but keeps the run's role (`PolicyContext.finalTurn`).
+    // A final turn has no tools but keeps the run's role (`PolicyContext.finalTurn`, `turnModel.ts`).
     return turnDecision(ctx.policy, ctx.state.model, ctx.tools.length > 0 || ctx.finalTurn === true, () => replyAsk(ctx));
   },
   turnFields(ctx) {
@@ -373,6 +375,7 @@ export const modelHook: ModelHook = {
       ...(ask.excludeModels.length > 0 ? { excludeModels: ask.excludeModels } : {}),
       // A stall recovery's one-shot forced tool call, spent by the next request.
       ...(ctx.state.forceToolChoice ? { toolChoice: ctx.state.forceToolChoice } : {}),
+      // Sampling is NOT here: it is decided once per turn, on the decision (`turnDecision`), and the request reads it there (N1).
     };
   },
   preflight: runModelPreflight,

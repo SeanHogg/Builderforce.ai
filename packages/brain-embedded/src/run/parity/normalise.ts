@@ -23,10 +23,15 @@
  *     summarizer/fold request so the gateway can route it to the utility tier; the stored (old loop) request has no such field. Only
  *     `role === 'utility'` on a request the harness marked `summary: true` is dropped; any other role, or a utility role on a
  *     non-summary request, is still a difference.
+ * 10. The role table's temperature (`wireEquivalent`, pipeline-bench D4). The agent now sends the sampling its model policy decided
+ *     (`ModelRequest.sampling`); the stream, given none, sends the SAME table's value for the request's role (`samplingFor`). So a
+ *     `temperature` equal to the table's value for that role, with no `topP`, is the body its absence builds. A different value
+ *     (an operator's override) is still a difference.
  *
  * Nothing else is normalised: not message order, not step numbers, not counts, not wording.
  */
 
+import { samplingFor } from '@builderforce/agent-run';
 import { DEFAULT_MAX_TOKENS } from '../../effort';
 
 /** Rule 6: one request's options reduced to what the gateway body would carry. */
@@ -38,6 +43,8 @@ export function wireEquivalent<T extends Record<string, unknown>>(call: T): T {
   if (Array.isArray(out.tools) && out.tools.length === 0) delete out.tools;
   if (out.tools !== undefined && out.tool_choice === undefined) out.tool_choice = 'auto';
   if (out.metadata && Object.keys(out.metadata as object).length === 0) delete out.metadata;
+  // rule 10 (D4), before rule 9 drops the role it is read against.
+  if (out.topP === undefined && out.temperature === samplingFor(typeof out.role === 'string' ? out.role : undefined).temperature) delete out.temperature;
   if (out.summary === true && out.role === 'utility') delete out.role; // rule 9 (PRD 42 C1)
   return out as T;
 }

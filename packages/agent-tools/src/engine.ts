@@ -20,8 +20,26 @@
 export interface AgentRunInput {
   readonly systemPrompt: string;
   readonly userContent: string;
-  /** Model id to pin (engine decides strict-vs-seed); omit to let routing choose. */
+  /** Model id to run on, a soft seed unless `modelStrict` says the server decided it is a hard pin; omit to let routing choose. */
   readonly model?: string;
+  /**
+   * `model` is the caller's EXPLICIT pin (a dispatch that named a model), not a model the caller routed for it: an engine that
+   * honours it asks for that model strictly, so the gateway serves it or fails the turn instead of silently swapping another in.
+   * Absent ⇒ the engine decides, as before.
+   */
+  readonly modelStrict?: boolean;
+  /**
+   * The operator's sampling the server decided for the run (a tenant model's stored params): it outranks the engine's role table
+   * on every turn, and a `topP` with no `temperature` sends no temperature at all. Absent ⇒ the engine's table decides.
+   * Structurally agent-run's `ModelSampling`: agent-run imports agent-tools, so agent-tools cannot import it back.
+   */
+  readonly sampling?: { readonly temperature?: number; readonly topP?: number };
+  /**
+   * The tenant model's directives the server stamped on an ON-PREM host delivery when it removed the model's `tenant_model:` ref:
+   * only the on-prem engine reads this, putting them ahead of `systemPrompt` (agent-run's `withModelDirectives`). A cloud run never
+   * sets it: the cloud keeps the ref and `cloudRunHost` expands the tenant model and applies its directives itself. Absent ⇒ none.
+   */
+  readonly directives?: string;
   /** Co-operative cancellation. */
   readonly signal?: AbortSignal;
   /** Opaque resume state from a prior partial run (durable tick / paused-on-human). */

@@ -32,6 +32,7 @@ import {
 
 export { anyImageVendorBound };
 import { composeFreeCappedCascade } from './cascadeComposer';
+import { stripStandardFields } from './poolRouting';
 import { IMAGE_PRODUCT_NAMES, mediaProductForPlan, type ImageProductName } from './mediaProducts';
 import { loadCooldowns, recordFailure } from '../../infrastructure/auth/cooldownStore';
 import type { VendorId } from './vendors';
@@ -200,7 +201,7 @@ export class ImageProxyService {
         ...(body.n != null ? { n: body.n } : {}),
         ...(body.response_format ? { responseFormat: body.response_format } : {}),
         // Strip standard fields so the rest becomes vendor-specific passthrough.
-        extraBody: stripStandardFields(body),
+        extraBody: stripStandardFields(body, STANDARD_IMAGE_BODY_FIELDS),
       });
       // Record any pre-success failures so the cooled model is skipped next time
       // (fire-and-forget — never delay a successful response).
@@ -313,18 +314,9 @@ export function imageProxyForPlan(
 // Helpers
 // ---------------------------------------------------------------------------
 
-const STANDARD_IMAGE_BODY_FIELDS: ReadonlySet<string> = new Set([
+export const STANDARD_IMAGE_BODY_FIELDS: ReadonlySet<string> = new Set([
   'model', 'prompt', 'size', 'n', 'response_format',
   // Gateway-side only — stripped before vendor dispatch:
   'useCase',
   'metadata',
 ]);
-
-function stripStandardFields(body: ImageGenerationRequest): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const key of Object.keys(body)) {
-    if (STANDARD_IMAGE_BODY_FIELDS.has(key)) continue;
-    out[key] = (body as Record<string, unknown>)[key];
-  }
-  return out;
-}

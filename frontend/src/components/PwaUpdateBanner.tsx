@@ -102,9 +102,7 @@ export function PwaUpdateBanner() {
         window.addEventListener('focus', checkForUpdate);
         window.addEventListener('online', checkForUpdate);
       })
-      .catch((err) => {
-        console.warn('[SW] Registration failed:', err);
-      });
+      .catch(recordedFailure('Registering the service worker', undefined));
 
     return () => {
       document.removeEventListener('visibilitychange', onVisible);

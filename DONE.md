@@ -1,3 +1,49 @@
+## ✅ RESOLVED 2026-12-18 — Pipeline bench D4: one role/sampling table and a server-decided strict pin on every surface; DEFER-G033 closed
+
+Pipeline-bench step 1 (`docs/specs/pipeline-bench.md` §6.1, divergence D4).
+
+- **One sampling table.** `packages/agent-run/src/policy/model/sampling.ts` `samplingFor(role)` sets the temperature for every role:
+
+  | Roles | Temperature |
+  |---|---|
+  | plan, review, verify | 0 |
+  | code, explore, utility | 0.2 |
+  | chat | 0.3 |
+
+  - A persona's temperature applies to chat turns only.
+  - The operator's value outranks the persona's.
+  - Every transport sends `request.sampling` and never decides its own: gateway, relay, cloud adapter, transportProxy, agentReplyRun, channelModel, the brain-embedded stream, and the on-prem runner (`embedded-runner/run-sampling.ts`).
+- **The server decides the strict pin.**
+  - `decideStrictPin` and `strictPinnedPayload` stamp `modelStrict` and `sampling` on every host delivery: the pinned dispatch, the task broadcast, and the host-failover redispatch. Anything a caller sends in those fields is stripped first.
+  - The Evermind pin is decided first and needs no tenant read.
+  - Tenant facts are read through `getOrSetCached` (60 s in KV, 30 s in the in-process cache).
+- **A tenant model on an unqualified Evermind head now runs the same on-prem as on the cloud (DEFER-G033).**
+  - The server drops the `tenant_model:` ref and stamps the model's `directives`.
+  - The relay carries them to the on-prem runner and its sub-agents. There `withModelDirectives` (in `@builderforce/agent-run`) prepends them, the same helper `cloudRunHost` uses.
+  - A cloud fallback gets the undecided payload, so it expands the tenant model itself.
+  - If a later lookup fails after the base model is already known to be an Evermind head, the server still drops the ref.
+- **`/forward` refuses host dispatch frames.** `task.assign` and `task.broadcast` come from the one `HOST_DISPATCH_FRAME_TYPES` list in `@builderforce/agent-tools`, so a host can no longer inject a strict pin, sampling, directives or policy gates into another host's run.
+- **Planning turns.** A planning turn's first edit is re-asked of the coder (`CODE_CHANGE_TOOLS`), and closing turns keep the run's role.
+- **Guard fixes the push needed.**
+  - **Gateway code-size: 38,889 → about 38,793, against a cap of 38,815.** Duplicates in `application/llm` were consolidated:
+    - the vendor error base class and the media cascade error;
+    - `parseVendorPrefixFrom` (moved to `vendorPrefix.ts`);
+    - `requireBatchOk`, `stripStandardFields` and `finiteNum`;
+    - the provider-credential upsert;
+    - the dead `RUNTIME_AGENTS_TOOLS`, deleted.
+
+    Each consolidation has a unit or regression test.
+  - **Frontend silent catches: 17 → 0 console-only.**
+    - Each now reports through `recordedFailure`.
+    - Workspace-file reports carry no file paths (`workspaceFileFailure.ts`).
+    - The Mamba worker's failure is reported on the main thread.
+    - Failed canvas-surface writes are reported once per key.
+- **Checks.**
+  - `check-tests-unchanged`: PASS. The committed-test edits are bound in `tests-unchanged.approved.mjs`.
+  - Silent-catch baseline: every count went down.
+  - Duplicate check (`--base origin/main`): 393 → 384, touched files 9 → 0.
+- **Still to do for D4:** re-record the bench cassettes (D4 changes the request hash), then fill in the after-metrics in §6.1.
+
 ## ✅ RESOLVED 2026-12-18 — Canvas: every World object opens directly, the Board opens in the panel, presenting keeps the Brain, legible header, Dependabot alerts closed
 
 User report (2026-12-17, screenshots of builderforce.ai/create).

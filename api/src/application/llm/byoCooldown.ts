@@ -28,6 +28,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 import { getOrSetCached, invalidateCached, setCached } from '../../infrastructure/cache/readThroughCache';
 import { createIsolateMemo } from '../../infrastructure/cache/isolateMemo';
+import { finiteNum, parseResetDuration } from './providerHeadroom';
 import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 
 /** Narrow env slice — mirrors `CooldownEnv` / `VendorHealthEnv`. */
@@ -69,12 +70,6 @@ export function byoCooldownTtlSeconds(strikes: number): number {
   return exponentialBackoffMs(n - 1, { baseMs: BASE_TTL_SECONDS, capMs: MAX_TTL_SECONDS });
 }
 
-const finiteNum = (v: string | null): number | null => {
-  if (v == null || v.trim() === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
-
 /**
  * THE one `Retry-After` parser for the gateway (it was parsed nowhere in
  * application/llm before). Returns SECONDS to wait, or null when the provider
@@ -97,19 +92,9 @@ export function parseRetryAfter(headers: Headers, now: number = Date.now()): num
     }
   }
   for (const kind of ['requests', 'tokens']) {
-    const v = headers.get(`x-ratelimit-reset-${kind}`);
-    if (v == null) continue;
-    const bare = finiteNum(v);
-    if (bare != null) { candidates.push(bare); continue; }
-    // OpenAI duration format: a sum of <number><unit> parts, e.g. "6m0s", "1s200ms".
-    let total = 0;
-    let matched = false;
-    for (const m of v.matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h)/g)) {
-      matched = true;
-      const n = Number(m[1]);
-      total += m[2] === 'ms' ? n / 1000 : m[2] === 's' ? n : m[2] === 'm' ? n * 60 : n * 3600;
-    }
-    if (matched) candidates.push(total);
+    // Bare seconds or an OpenAI duration ("6m0s", "1s200ms") — the one parser, `parseResetDuration`.
+    const ms = parseResetDuration(headers.get(`x-ratelimit-reset-${kind}`));
+    if (ms != null) candidates.push(ms / 1000);
   }
   const reset = finiteNum(headers.get('x-ratelimit-reset'));
   if (reset != null) {

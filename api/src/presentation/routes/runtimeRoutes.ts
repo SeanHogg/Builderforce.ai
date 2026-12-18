@@ -53,10 +53,10 @@ import {
 } from '../../application/runtime/cloudAgentEngine';
 import { resolveDefaultCloudAgentRef, UNATTRIBUTED_RUN_MESSAGE } from '../../application/runtime/defaultCloudAgent';
 import {
-  dispatchCloudRunForTask, startDispatchedExecution, storedPayloadOf,
+  dispatchCloudRunForTask, startDispatchedExecution,
   type ExecutionTaskRow, type SubmittedExecution,
 } from '../../application/runtime/dispatchCloudRun';
-import { getDispatchTargets, dispatchToAgentHost, type DispatchMessage } from '../../application/runtime/hostDelivery';
+import { broadcastTaskToHosts } from '../../application/runtime/taskBroadcast';
 import { recordAutoRunSkip, clearAutoRunSkip } from '../../application/runtime/autoRunSkipLedger';
 import { enforceCloudRunCap, type CloudRunCapResult } from '../../application/runtime/cloudRunLedger';
 import { assessRerunBackoff, AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../../application/swimlane/evaluateAutoRun';
@@ -1495,22 +1495,10 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
       source: c.get('clientSurface') === 'vscode' ? 'vscode' : 'agent',
     });
 
-    const targets = await getDispatchTargets(db, c.get('tenantId'), null);
-    const message: DispatchMessage = {
-      type: 'task.broadcast',
-      executionId: execution.id,
-      taskId: taskRow.id,
-      payload: storedPayloadOf(execution, body.payload),
-      task: {
-        title: taskRow.title,
-        description: taskRow.description,
-      },
-    };
-
-    const results = await Promise.all(targets.map(async (targetId) => ({
-      agentHostId: targetId,
-      delivered: await dispatchToAgentHost(c.env, targetId, message).catch(() => false),
-    })));
+    // Through the one strict-pin decision: a caller's `modelStrict` is re-decided before any host sees it (D4).
+    const results = await broadcastTaskToHosts(c.env as Env, db, c.get('tenantId'), {
+      execution, payload: body.payload, task: taskRow,
+    });
 
     return c.json({
       execution: execution.toPlain(),

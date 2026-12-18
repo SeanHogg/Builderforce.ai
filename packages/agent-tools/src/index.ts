@@ -28,6 +28,8 @@ export * from "./engine.js";
 export * from "./spec.js";
 export * from "./tool-side-effect.js";
 export * from "./gate-lowering.js";
+// THE list of relay frames that carry a dispatch payload — the on-prem relay runs them; the API's `/forward` door refuses them.
+export * from "./hostDispatchFrame.js";
 export { PATCH_MARKERS, gatePathCandidates, parsePatchHeader, patchHeaderPaths, type PatchHeaderKind } from "./gatePaths.js";
 export * from "./policyGateCallKey.js";
 export * from "./core-tools.js";

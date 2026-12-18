@@ -24,7 +24,7 @@ import {
   type ImageVendorId,
   type ImageVendorModule,
 } from './types';
-import { createMediaVendorRegistry } from '../mediaVendorRegistry';
+import { createMediaVendorRegistry, MediaCascadeExhaustedError } from '../mediaVendorRegistry';
 
 /**
  * Vendor priority — the ONE list everything else derives from. Free vendors
@@ -97,19 +97,10 @@ export interface ImageDispatchAttempt {
  * structured `attempts[]` so the orchestrator can surface per-vendor failure
  * details in the response envelope.
  */
-export class ImageCascadeExhaustedError extends Error {
-  public readonly attempts: ReadonlyArray<ImageDispatchAttempt>;
-  public readonly skippedNoKey: ReadonlyArray<string>;
-  constructor(
-    attempts: ReadonlyArray<ImageDispatchAttempt>,
-    skippedNoKey: ReadonlyArray<string>,
-  ) {
-    const summary = attempts.map((a) => `${a.vendor}/${a.model}=${a.status}`).join(', ');
-    const noKey = skippedNoKey.length > 0 ? ` (skipped no-key: ${skippedNoKey.join(', ')})` : '';
-    super(`AI image vendor cascade exhausted (${attempts.length} attempts: ${summary})${noKey}`);
+export class ImageCascadeExhaustedError extends MediaCascadeExhaustedError<ImageDispatchAttempt> {
+  constructor(attempts: ReadonlyArray<ImageDispatchAttempt>, skippedNoKey: ReadonlyArray<string>) {
+    super('AI image', attempts, skippedNoKey);
     this.name = 'ImageCascadeExhaustedError';
-    this.attempts = attempts;
-    this.skippedNoKey = skippedNoKey;
   }
 }
 

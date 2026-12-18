@@ -17,53 +17,42 @@ import type { SubscriptionOAuthTokens } from './tenantCredentialTypes';
 
 type Env = HonoEnv['Bindings'];
 
-/** Store (or replace) a tenant's provider API key, encrypted at rest. */
-export async function setTenantProviderKey(
+/** The one credential upsert both setters share: encrypt at rest, upsert in place, invalidate the cached rows/models. */
+async function upsertProviderCredential(
   env: Env,
   tenantId: number,
   provider: LlmProvider,
-  plaintextKey: string,
+  plaintext: string,
+  authType: 'api_key' | 'oauth',
   userId: string | null,
 ): Promise<void> {
-  const keyEnc = await encryptSecretForStorage(plaintextKey, credentialSecret(env), { tenantId });
+  const keyEnc = await encryptSecretForStorage(plaintext, credentialSecret(env), { tenantId });
   const db = buildDatabase(env);
   await db
     .insert(tenantLlmProviderKeys)
-    .values({ tenantId, provider, keyEnc, authType: 'api_key', createdByUserId: userId })
+    .values({ tenantId, provider, keyEnc, authType, createdByUserId: userId })
     .onConflictDoUpdate({
       target: [tenantLlmProviderKeys.tenantId, tenantLlmProviderKeys.provider],
       // A NEW `id` on every write, because this row is upserted IN PLACE: without it a
-      // rotated key is indistinguishable from the key it replaced, and last month's
-      // spend silently re-attributes to a credential that never incurred it. Minting
-      // here retires the old instance — historical usage keeps naming it — and starts
-      // a new one. See migration 0953.
-      set: { id: sql`gen_random_uuid()`, keyEnc, authType: 'api_key', updatedAt: sql`NOW()` },
+      // rotated key (or a reconnected account) is indistinguishable from the credential it
+      // replaced, and last month's spend silently re-attributes to a credential that never
+      // incurred it. Minting here retires the old instance — historical usage keeps naming
+      // it — and starts a new one. See migration 0953.
+      set: { id: sql`gen_random_uuid()`, keyEnc, authType, updatedAt: sql`NOW()` },
     });
-  // A new key can serve a different model set (a Token Plan is a subset of pay-as-you-go),
-  // so the cached "what this account can call" list must follow it.
+  // A new credential can serve a different model set (a Token Plan is a subset of
+  // pay-as-you-go), so the cached "what this account can call" list must follow it.
   await Promise.all([invalidateProviderModelCaches(env, tenantId, provider), invalidateTenantProviderRows(env, tenantId)]);
 }
 
+/** Store (or replace) a tenant's provider API key, encrypted at rest. */
+export function setTenantProviderKey(env: Env, tenantId: number, provider: LlmProvider, plaintextKey: string, userId: string | null): Promise<void> {
+  return upsertProviderCredential(env, tenantId, provider, plaintextKey, 'api_key', userId);
+}
+
 /** Store (or replace) a tenant's OAuth subscription tokens, encrypted at rest. */
-export async function setTenantProviderOAuth(
-  env: Env,
-  tenantId: number,
-  provider: LlmProvider,
-  tokens: SubscriptionOAuthTokens,
-  userId: string | null,
-): Promise<void> {
-  const keyEnc = await encryptSecretForStorage(JSON.stringify(tokens), credentialSecret(env), { tenantId });
-  const db = buildDatabase(env);
-  await db
-    .insert(tenantLlmProviderKeys)
-    .values({ tenantId, provider, keyEnc, authType: 'oauth', createdByUserId: userId })
-    .onConflictDoUpdate({
-      target: [tenantLlmProviderKeys.tenantId, tenantLlmProviderKeys.provider],
-      // Same instance-identity rule as the api-key setter above: reconnecting an
-      // account replaces the credential, so it is a new instance (0953).
-      set: { id: sql`gen_random_uuid()`, keyEnc, authType: 'oauth', updatedAt: sql`NOW()` },
-    });
-  await Promise.all([invalidateProviderModelCaches(env, tenantId, provider), invalidateTenantProviderRows(env, tenantId)]);
+export function setTenantProviderOAuth(env: Env, tenantId: number, provider: LlmProvider, tokens: SubscriptionOAuthTokens, userId: string | null): Promise<void> {
+  return upsertProviderCredential(env, tenantId, provider, JSON.stringify(tokens), 'oauth', userId);
 }
 
 /**

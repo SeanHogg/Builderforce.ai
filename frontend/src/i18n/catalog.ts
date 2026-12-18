@@ -1,5 +1,6 @@
 import { fetchPublishedAsset } from '@/infrastructure/http/publishedAsset';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
+import { recordedFailure } from '@/lib/reportError';
 import { DEFAULT_LOCALE, type Locale } from './config';
 import enMessages from './messages/en.json';
 
@@ -141,9 +142,17 @@ async function loadFlatCatalog(locale: Locale, origin: string): Promise<Messages
       return (await response.json()) as Messages;
     });
   } catch (error) {
-    console.warn(`[i18n] catalog "${locale}" unavailable — rendering in ${DEFAULT_LOCALE}.`, error);
-    return defaultMessages;
+    return catalogUnavailable(locale, error);
   }
+}
+
+/**
+ * The flat catalog for `locale` could not be read: render in the default locale, record why durably, and keep the
+ * console line for the developer watching the page (the catalog tests assert it).
+ */
+function catalogUnavailable(locale: Locale, error: unknown): Messages {
+  console.warn(`[i18n] catalog "${locale}" unavailable — rendering in ${DEFAULT_LOCALE}.`, error);
+  return recordedFailure(`Loading the "${locale}" catalog (rendering in ${DEFAULT_LOCALE})`, defaultMessages)(error);
 }
 
 /**

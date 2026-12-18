@@ -13,6 +13,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { insertToolAudit } from '../audit/toolAuditWrite';
 import { wasReaperRequeued } from './cloudDispatch';
 import { dispatchToAgentHost, type DispatchMessage } from './hostDelivery';
+import { strictPinnedPayload } from './dispatchStrictPin';
 import { parseWriteAheadSupport } from './writeAheadAllowlist';
 import { assessWriteAheadRunState, loadWriteAheadRunState } from './writeAheadIntents';
 import { HOST_FAILOVER_REDISPATCH_REASON, hostFailoverUnsafeReason } from './orphanReasons';
@@ -71,8 +72,11 @@ export async function redispatchHostRun(env: Env, db: Db, executionRepo: Executi
 
   // Persist the once-only flag BEFORE re-dispatch so a mid-dispatch crash cannot loop.
   const requeuedPayload = await persistRequeuedFlag(db, row);
+  // The re-delivered run's strictness is the server's decision again (D4), never the stored payload's `modelStrict`:
+  // `strictPinnedPayload` strips any stamp and re-decides it by the one strict-pin rule.
+  const redelivered = (await strictPinnedPayload(env, db, row.tenant_id, requeuedPayload)) ?? requeuedPayload;
 
-  const delivered = await dispatchToAgentHost(env, target, hostRedispatchMessage(row, requeuedPayload));
+  const delivered = await dispatchToAgentHost(env, target, hostRedispatchMessage(row, redelivered));
   if (!delivered) return false;
 
   // Flip the stranded row back to submitted so the failover host can claim and re-run it —

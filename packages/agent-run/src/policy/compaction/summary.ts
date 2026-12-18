@@ -1,4 +1,8 @@
 import { renderForSummary, type TranscriptMessage } from "@seanhogg/builderforce-memory/working";
+import { ROLE_SAMPLING } from "../model/sampling.js";
+
+/** A memory summary samples as the role table's utility row (D4): one table, no constant of its own. */
+const SUMMARY_TEMPERATURE = ROLE_SAMPLING.utility.temperature;
 
 /** The instructions shared by the dropped-middle summary and its eval cases. */
 export const COMPACTION_SUMMARY_SYSTEM = 'You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.';
@@ -27,7 +31,7 @@ export function conversationMemorySummaryRequest(
   ].join("\n");
   // The renderer uses roles as text labels. Archived chats can also hold step and event labels.
   const transcript = renderForSummary(messages as readonly TranscriptMessage[]);
-  return { ...summaryRequest(system, transcript, 800), temperature: 0.2 };
+  return { ...summaryRequest(system, transcript, 800), temperature: SUMMARY_TEMPERATURE };
 }
 
 export function projectMemorySummaryRequest(projectName: string, memories: readonly { summary: string }[]) {
@@ -39,7 +43,7 @@ export function projectMemorySummaryRequest(projectName: string, memories: reado
     "Output only the consolidated memory, no preamble.",
   ].join("\n");
   const source = memories.map(({ summary }, index) => `Chat ${index + 1}:\n${summary}`).join("\n\n---\n\n");
-  return { ...summaryRequest(system, source, 1_200), temperature: 0.2 };
+  return { ...summaryRequest(system, source, 1_200), temperature: SUMMARY_TEMPERATURE };
 }
 
 /** The dropped-middle summary request shape the run transport and gateway use. */

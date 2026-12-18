@@ -143,38 +143,18 @@ export const parseTenantSettings = (raw: string | null | undefined): Json => par
 
 /** Project a full project row to the identity + status fields a planner needs. */
 export const PROJECT_LIST_FIELDS = ['id', 'key', 'name', 'status', 'modality', 'template'] as const;
-export function compactProject(plain: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const f of PROJECT_LIST_FIELDS) if (plain[f] !== undefined) out[f] = plain[f];
-  const s = snippet(plain.description);
-  if (s) out.descriptionSnippet = s;
-  return out;
-}
 
 /** Project a full spec/PRD row to identity + status, dropping the huge `prd` /
  *  `archSpec` / `taskList` bodies (a single PRD can be tens of KB — listing 200 of
  *  them in full is what blew the Brain's context window). The model gets the goal +
- *  a short PRD snippet here and reads the full document with specs.get on demand. */
+ *  a short PRD snippet (`compactRow(row, SPEC_LIST_FIELDS, 'prd', 'prdSnippet')`) and
+ *  reads the full document with specs.get on demand. */
 export const SPEC_LIST_FIELDS = ['id', 'projectId', 'goal', 'status', 'kind', 'createdAt', 'updatedAt'] as const;
-export function compactSpec(plain: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const f of SPEC_LIST_FIELDS) if (plain[f] !== undefined) out[f] = plain[f];
-  const s = snippet(plain.prd);
-  if (s) out.prdSnippet = s;
-  return out;
-}
 
 /** Project a workflow-definition row to identity fields, dropping the serialized
  *  `definition` graph JSON (unbounded — nodes+edges of a visual workflow). The model
  *  reads the full graph with workflow_definitions.get when it actually needs it. */
 export const WORKFLOW_DEF_LIST_FIELDS = ['id', 'name', 'projectId', 'runTargetRuntime', 'executionScope', 'createdAt', 'updatedAt'] as const;
-export function compactWorkflowDef(plain: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const f of WORKFLOW_DEF_LIST_FIELDS) if (plain[f] !== undefined) out[f] = plain[f];
-  const s = snippet(plain.description);
-  if (s) out.descriptionSnippet = s;
-  return out;
-}
 
 /** Wrap a projected page in the standard `{ items, total, returned, truncated }`
  *  envelope so the model can see there's more and re-query with a tighter filter. */
@@ -194,11 +174,11 @@ export const KEY_RESULT_LIST_FIELDS = ['id', 'objectiveId', 'title', 'metricType
 export const PROMPT_LIST_FIELDS = ['id', 'slug', 'title', 'category', 'visibility', 'authorName', 'currentVersion', 'usageCount', 'starCount', 'isFeatured', 'updatedAt'] as const;
 
 /** Project `fields` off a plain row, and (when `descFrom` is set) attach a bounded
- *  description snippet from that column. The shared body of the six compactors below. */
-export function compactRow(plain: Record<string, unknown>, fields: readonly string[], descFrom?: string): Record<string, unknown> {
+ *  snippet of that column as `snippetKey`. THE list compactor every `*.list` tool uses. */
+export function compactRow(plain: Record<string, unknown>, fields: readonly string[], descFrom?: string, snippetKey = 'descriptionSnippet'): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const f of fields) if (plain[f] !== undefined) out[f] = plain[f];
-  if (descFrom) { const s = snippet(plain[descFrom]); if (s) out.descriptionSnippet = s; }
+  if (descFrom) { const s = snippet(plain[descFrom]); if (s) out[snippetKey] = s; }
   return out;
 }
 

@@ -8,8 +8,8 @@
  * tool catalog and delivery rungs — stays in the adapter that owns it. Nothing here decides how the run behaves.
  */
 
-import { DEFAULT_READS_BEFORE_NUDGE, asksForSubagents, openRun } from "@builderforce/agent-run";
-import type { ContextSource, OpenRunInput, RunOutcome, RunPolicy, RunStore } from "@builderforce/agent-run";
+import { CODE_CHANGE_TOOLS, DEFAULT_READS_BEFORE_NUDGE, asksForSubagents, openRun, samplingPolicy } from "@builderforce/agent-run";
+import type { ContextSource, ModelSampling, OpenRunInput, RunOutcome, RunPolicy, RunStore } from "@builderforce/agent-run";
 import type { PolicyGate } from "@builderforce/agent-tools";
 import { logWarn } from "../logger.js";
 
@@ -53,6 +53,17 @@ export interface OnPremPolicyInput {
   policyGates?: readonly PolicyGate[];
   /** The model the run is pinned to, when the host chose one. */
   pinnedModel?: string;
+  /**
+   * `pinnedModel` is the dispatcher's explicit pin, not a routed seed: the model policy asks for it strictly, so the gateway serves
+   * that model or fails the turn rather than silently swapping in another (pipeline-bench D4). The pin is still the run's own: a
+   * rate limit, a too-small window or an outage releases it (`pinReleasable`), as on the cloud.
+   */
+  modelStrict?: boolean;
+  /**
+   * The operator's sampling the server decided for the run (a tenant model's stored params): it outranks the role table on every
+   * turn, and a `topP` with no `temperature` sends no temperature (`samplingFor`). A surface's own `extra.sampling` wins over it.
+   */
+  sampling?: ModelSampling;
   /** The surface's own policy data beyond the shared base (levers, hand-off, stall exhaustion). */
   extra?: Partial<RunPolicy>;
 }
@@ -65,7 +76,11 @@ export function onPremPolicy(input: OnPremPolicyInput): RunPolicy {
     role: "code",
     levers: [],
     budgets: {},
+    // The ONE code-change set (D4): a planning run's first edit moves it to `code` here exactly as on every other surface.
+    codeChangeTools: CODE_CHANGE_TOOLS,
     ...(input.pinnedModel ? { pinnedModel: input.pinnedModel } : {}),
+    ...(input.pinnedModel && input.modelStrict ? { modelOptions: { strictPin: true, pinReleasable: true } } : {}),
+    ...samplingPolicy(input.sampling),
     inference: "hybrid",
     verify: "none",
     approvalGates: [...(input.policyGates ?? [])],

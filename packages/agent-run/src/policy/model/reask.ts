@@ -16,8 +16,26 @@
 
 import { coderHandoffBrief, nextTurn, reduceRunPolicy } from "@builderforce/run-policy";
 import { isMutatingShellCall } from "@builderforce/run-guards";
+import { WORKSPACE_CODE_WRITE_TOOLS } from "@builderforce/agent-tools";
 import type { ModelCompletion, RunMessage, RunPolicy, RunState } from "../../contract.js";
 import type { TurnAsk } from "./handoff.js";
+import { samplingFor } from "./sampling.js";
+
+/**
+ * THE tools that change code, on every surface: the workspace writers, and the Studio's build-file writers (chat #129: the Studio
+ * changed a site twice and nothing counted it, so no ticket was opened and the change was never verified). `run_command` is not
+ * one: it mostly runs builds and tests (a mutating command is caught call by call, {@link changesCode}). A surface whose catalog
+ * lacks a name simply never calls it; the set is the same everywhere, so the phase moves on the same calls everywhere.
+ *
+ * Every surface's policy names it (`RunPolicy.codeChangeTools`): before D4 only the Brain did, so a planning run on the cloud,
+ * on-prem or the workforce never moved to `code` on its first edit and asked every later turn as `plan`.
+ */
+export const CODE_CHANGE_TOOLS: readonly string[] = [
+  ...WORKSPACE_CODE_WRITE_TOOLS,
+  "canvas_write_build_file",
+  "canvas_edit_build_file",
+  "canvas_restore_build_file",
+];
 
 /** What a re-ask is to ask: the coder's turn, and the brief that rides it. */
 export interface CoderReask {
@@ -59,7 +77,7 @@ function changedCode(policy: Pick<RunPolicy, "codeChangeTools">, completion: Mod
  */
 export function reaskAsCoder(
   state: RunState,
-  policy: Pick<RunPolicy, "codeChangeTools">,
+  policy: Pick<RunPolicy, "codeChangeTools" | "sampling">,
   completion: ModelCompletion,
   asked: { role?: string; hasTools: boolean },
 ): CoderReask | undefined {
@@ -75,6 +93,8 @@ export function reaskAsCoder(
       phase: state.model.phase,
       ...(next.strict ? { strict: true } : {}),
       ...(next.excludeModels.length > 0 ? { excludeModels: next.excludeModels } : {}),
+      // The coder's turn samples as a coder, from the one table (D4).
+      sampling: samplingFor(next.role, policy.sampling),
     },
     brief: { role: "user", content: coderHandoffBrief(completion.content ?? "", calls) },
   };

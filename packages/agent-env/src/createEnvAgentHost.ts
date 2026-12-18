@@ -14,6 +14,7 @@
  * names (`personality` port); then the instructions body, the host's context and the line naming its tools.
  */
 import {
+  CODE_CHANGE_TOOLS,
   firstTurnReplyTokens,
   firstTurnSize,
   openRun,
@@ -195,13 +196,15 @@ export function envAgentPersona(agent: EnvAgentDeclaration, toolBrief = "", reso
 const declaredPersonality = (agent: EnvAgentDeclaration): AgentPersonality => mergePersonality(parseAgentFrontMatter(agent.instructions).personality, agent.personality);
 
 /** The policy DATA of one agent's run: its role and budgets, read off its declaration. */
-function agentPolicy(agent: EnvAgentDeclaration, gates: RunPolicy["approvalGates"]): RunPolicy {
+export function agentPolicy(agent: EnvAgentDeclaration, gates: RunPolicy["approvalGates"]): RunPolicy {
   return {
     entryPoint: ENV_AGENT_ENTRY_POINT,
     toolScope: "subagent",
     role: agent.role,
     levers: [],
     budgets: { ...agent.budget },
+    // The ONE code-change set (D4): a planning run's first edit moves it to `code`, the same rule as every other surface.
+    codeChangeTools: CODE_CHANGE_TOOLS,
     inference: "hybrid",
     verify: "none",
     approvalGates: [...gates],

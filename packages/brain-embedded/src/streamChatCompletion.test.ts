@@ -218,7 +218,7 @@ describe('streamChatCompletion transport injection', () => {
     for (const key of ['strict', 'routingMode', 'excludeModels', 'role', 'arcStage', 'reasoning', 'metadata']) {
       expect(body).not.toHaveProperty(key);
     }
-    expect(body).toMatchObject({ model: 'k3', temperature: 0.3, stream: true, prompt_cache_key: 'chat-5091' });
+    expect(body).toMatchObject({ model: 'k3', temperature: 0.2, stream: true, prompt_cache_key: 'chat-5091' });
   });
 
   it('sends no temperature when the provider chooses sampling', async () => {

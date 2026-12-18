@@ -126,8 +126,8 @@ export async function agentReply(
   // The persona's compiled directives are already folded into `resolved.directives`
   // (→ the system prompt), and its compiled temperature drives sampling here — so the
   // agent replies UNDER its personality, tone AND sampling, instead of a flat default.
-  // Falls back to the prior 0.4 when the agent carries no psychometric profile.
-  const replyTemp = resolved?.execParams?.temperature ?? 0.4;
+  // An agent with no psychometric profile sets none: the ONE role table decides (D4).
+  const replyTemp = resolved?.execParams?.temperature;
 
   const authorName = (label: string | null): string => {
     if (!label) return 'BuilderForce';

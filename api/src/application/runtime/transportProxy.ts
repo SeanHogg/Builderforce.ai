@@ -5,16 +5,19 @@
  * proxy's one choice reader (`recordCloudLlmTurn` → `readProxyChoice`), and metering, the timeline, the trace and settle all run
  * as they do for a gateway turn. Production never sets the seam: {@link runProxyOf} then returns the plan proxy unchanged.
  */
-import { toRunRow, type ModelRequest, type ModelTransport } from '@builderforce/agent-run';
+import { samplingOfOpenAiFields, toRunRow, type ModelRequest, type ModelTransport } from '@builderforce/agent-run';
 import type { ChatCompletionRequest, LlmProxyService, ProxyResult } from '../llm/LlmProxyService';
 
 /**
  * The proxy request as the transport's request: the fields the model port routes by, nothing invented (each row read back by
  * the ONE `toRunRow`).
  *
- * DROPPED, on purpose: `tool_choice`, `excludeModels`, `temperature` and `reasoning` have no place on a `ModelRequest`, so they
- * never reach the transport. The bench's cassette hashes the `ModelRequest` it is handed, so it cannot see them: a change in
- * any of them is never reported as request drift.
+ * The turn's sampling (`temperature`, `top_p`) is read back as `ModelRequest.sampling`, so the bench records what the model
+ * policy decided and a change in it is request drift (D4).
+ *
+ * DROPPED, on purpose: `tool_choice`, `excludeModels` and `reasoning` have no place on a `ModelRequest`, so they never reach
+ * the transport. The bench's cassette hashes the `ModelRequest` it is handed, so it cannot see them: a change in any of them is
+ * never reported as request drift.
  */
 function modelRequestOf(body: ChatCompletionRequest): ModelRequest {
   const b = body as unknown as Record<string, unknown>;
@@ -26,6 +29,7 @@ function modelRequestOf(body: ChatCompletionRequest): ModelRequest {
     ...(typeof b.role === 'string' ? { role: b.role } : {}),
     ...(tools ? { tools } : {}),
     ...(typeof b.max_tokens === 'number' ? { maxTokens: b.max_tokens } : {}),
+    ...samplingOfOpenAiFields(b),
   };
 }
 

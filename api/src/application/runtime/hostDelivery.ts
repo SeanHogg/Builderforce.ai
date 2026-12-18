@@ -14,6 +14,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { agentHosts } from '../../infrastructure/database/schema';
 import { agentHostOnlineCondition } from '../../infrastructure/database/agentHostOnline';
 import type { AgentHostRelayDO } from '../../infrastructure/relay/AgentHostRelayDO';
+import type { HostDispatchFrameType } from '@builderforce/agent-tools';
 
 /**
  * The dispatcher's binding surface: the platform `Env` plus the On-Prem host
@@ -25,7 +26,7 @@ type DispatchEnv = Env & {
 };
 
 export type DispatchMessage = {
-  type: 'task.assign' | 'task.broadcast';
+  type: HostDispatchFrameType;
   executionId: number;
   taskId: number;
   payload?: string;

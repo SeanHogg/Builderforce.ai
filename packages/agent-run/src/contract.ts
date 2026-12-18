@@ -46,6 +46,7 @@ export * from "./runStateTypes.js";
 export * from "./contractModel.js";
 export * from "./contractSpend.js";
 import type { SpendMeter } from "./contractSpend.js";
+import type { SamplingOverride } from "./policy/model/sampling.js";
 export { newBrainRunRef, type RunRef } from "./runRef.js";
 
 // The reused types, re-exported so one import gives a consumer the whole contract.
@@ -107,10 +108,17 @@ export interface RunPolicy {
   };
   /**
    * The tools that CHANGE code. The first call to one in an analysis (`plan`) turn is re-asked of the coding model with a brief
-   * naming the change the planner was about to make, unless the model policy declines (a pin, a lock). Absent ⇒ no re-ask.
+   * naming the change the planner was about to make, unless the model policy declines (a pin, a lock). Absent ⇒ no re-ask. Every
+   * surface names the ONE shared set (`CODE_CHANGE_TOOLS`), so the phase moves on the same calls everywhere (pipeline-bench D4).
    */
   codeChangeTools?: readonly string[];
   pinnedModel?: string;
+  /**
+   * The run's sampling inputs: an operator's (a tenant model's stored params, a Run-now override, a runner's configured temperature)
+   * outranks the model policy's role table on every role; a persona's temperature applies to the `chat` role only. The ONE rule is
+   * `samplingFor` (`policy/model/sampling.ts`). Absent ⇒ the table alone.
+   */
+  sampling?: SamplingOverride;
   /**
    * Whether a steered message that IS a stop command ("stop", "cancel") ends the run (default: it does). A surface whose Stop is its own
    * control and whose composer never reads words as commands (the Brain's) sets `false`: the words reach the model like any steer.

@@ -197,7 +197,7 @@ function guarded(
   };
 }
 
-/** The catalog over a host port and the CATALOG's keys; `RUNTIME_AGENTS_TOOLS` is the default instance. */
+/** The catalog over a host port and the CATALOG's keys (`builtinMcpService` wires it over its own `CATALOG`). */
 export function createRuntimeAgentsTools(deps: RuntimeAgentsToolDeps): BuiltinTool[] {
   const files = deps.files ?? PROJECT_MANIFEST_FILES;
 
@@ -332,9 +332,3 @@ export function createRuntimeAgentsTools(deps: RuntimeAgentsToolDeps): BuiltinTo
     ),
   ];
 }
-
-/**
- * The default instance, with no catalog and no host: it can list, and it refuses every `start`
- * that names a non-env tool. `builtinMcpService` wires the real one over its own `CATALOG`.
- */
-export const RUNTIME_AGENTS_TOOLS: BuiltinTool[] = createRuntimeAgentsTools({ catalogKeys: () => new Set() });

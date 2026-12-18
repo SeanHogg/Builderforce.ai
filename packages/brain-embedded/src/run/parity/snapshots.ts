@@ -7,6 +7,8 @@
  * re-arm regeneration. PRD 45 (deterministic run gates) is the approved reason the records were regenerated once.
  * `fold-in-tool-loop` was later hand-updated for one intended change: a forced-ladder finish keeps the run's role
  * (`agent-run` `finalBy: 'forced'`), so its last step records `code`.
+ * `six-failures-one-turn` and `tool-failure-breaker` were later hand-updated for one intended change (pipeline-bench D4): the
+ * closing synthesis of a tool run keeps the run's role (`agent-run` `closingModelContext`), so their closing step records `plan`.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

@@ -18,6 +18,7 @@ import { buildOpenAIChatBody, fetchWithVendorTimeout, parseOpenAIResponse } from
 import type { BatchItemResult } from '../batch/batchTypes';
 import {
   parseJsonLines,
+  requireBatchOk,
   vendorParamsFor,
   type BatchPollState,
   type BatchSubmitItem,
@@ -37,12 +38,6 @@ const FAILED_STATUSES: ReadonlySet<string> = new Set(['failed', 'cancelled']);
 
 function auth(apiKey: string): Record<string, string> {
   return { authorization: `Bearer ${apiKey}` };
-}
-
-async function requireOk(resp: Response, what: string): Promise<Response> {
-  if (resp.ok) return resp;
-  const text = (await resp.text()).slice(0, 300);
-  throw new Error(`openai batch ${what} HTTP ${resp.status}: ${text}`);
 }
 
 /** One output/error JSONL line → the job's outcome. Exported for tests. */
@@ -66,18 +61,18 @@ export function openaiBatchLine(line: unknown): { customId: string; outcome: Bat
 }
 
 async function readFileLines(apiKey: string, fileId: string, providerBatchId: string): Promise<unknown[]> {
-  const resp = await requireOk(await fetchWithVendorTimeout('openai', 'batch', `${OPENAI_API_BASE}/files/${encodeURIComponent(fileId)}/content`, {
+  const resp = await requireBatchOk(await fetchWithVendorTimeout('openai', 'batch', `${OPENAI_API_BASE}/files/${encodeURIComponent(fileId)}/content`, {
     method: 'GET', headers: auth(apiKey),
-  }, FILE_TIMEOUT_MS), 'file content');
+  }, FILE_TIMEOUT_MS), 'openai', 'file content');
   return parseJsonLines(await resp.text(), (bad) => reportCaughtError(new Error('malformed batch result line'), {
     source: 'application/llm/vendors/openaiBatch.ts', operation: 'results', level: 'warning', context: { providerBatchId, line: bad },
   }));
 }
 
 async function readBatch(apiKey: string, providerBatchId: string): Promise<{ status?: unknown; output_file_id?: unknown; error_file_id?: unknown; errors?: unknown }> {
-  const resp = await requireOk(await fetchWithVendorTimeout('openai', 'batch', `${OPENAI_API_BASE}/batches/${encodeURIComponent(providerBatchId)}`, {
+  const resp = await requireBatchOk(await fetchWithVendorTimeout('openai', 'batch', `${OPENAI_API_BASE}/batches/${encodeURIComponent(providerBatchId)}`, {
     method: 'GET', headers: auth(apiKey),
-  }, CONTROL_TIMEOUT_MS), 'poll');
+  }, CONTROL_TIMEOUT_MS), 'openai', 'poll');
   return resp.json();
 }
 
@@ -97,16 +92,16 @@ export const openaiBatchAdapter: BatchVendorAdapter = {
     form.append('purpose', 'batch');
     form.append('file', new Blob([jsonl], { type: 'application/jsonl' }), 'batch.jsonl');
     const model = items[0]?.model ?? 'batch';
-    const upload = await requireOk(await fetchWithVendorTimeout('openai', model, `${OPENAI_API_BASE}/files`, {
+    const upload = await requireBatchOk(await fetchWithVendorTimeout('openai', model, `${OPENAI_API_BASE}/files`, {
       method: 'POST', headers: auth(apiKey), body: form,
-    }, FILE_TIMEOUT_MS), 'file upload');
+    }, FILE_TIMEOUT_MS), 'openai', 'file upload');
     const file = (await upload.json()) as { id?: unknown };
     if (typeof file.id !== 'string' || !file.id) throw new Error('openai batch file upload returned no id');
-    const created = await requireOk(await fetchWithVendorTimeout('openai', model, `${OPENAI_API_BASE}/batches`, {
+    const created = await requireBatchOk(await fetchWithVendorTimeout('openai', model, `${OPENAI_API_BASE}/batches`, {
       method: 'POST',
       headers: { ...auth(apiKey), 'content-type': 'application/json' },
       body: JSON.stringify({ input_file_id: file.id, endpoint: CHAT_PATH, completion_window: '24h' }),
-    }, CONTROL_TIMEOUT_MS), 'create');
+    }, CONTROL_TIMEOUT_MS), 'openai', 'create');
     const batch = (await created.json()) as { id?: unknown };
     if (typeof batch.id !== 'string' || !batch.id) throw new Error('openai batch create returned no id');
     return batch.id;

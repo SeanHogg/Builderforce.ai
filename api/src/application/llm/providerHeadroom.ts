@@ -56,7 +56,8 @@ interface AccountHeadroom {
 
 interface Window { used: number; resetAt: number | null }
 
-const num = (v: string | null): number | null => {
+/** A header value as a finite number; null when absent, blank or not a number. */
+export const finiteNum = (v: string | null): number | null => {
   if (v == null || v.trim() === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
@@ -66,7 +67,7 @@ const num = (v: string | null): number | null => {
 export function parseResetDuration(v: string | null): number | null {
   if (!v) return null;
   const s = v.trim();
-  const bare = num(s);
+  const bare = finiteNum(s);
   if (bare != null) return bare * 1000;
   let total = 0;
   let matched = false;
@@ -80,7 +81,7 @@ export function parseResetDuration(v: string | null): number | null {
 
 /** An RFC 3339 timestamp, epoch seconds or epoch ms — whichever the provider sent. */
 function parseResetInstant(v: string | null): number | null {
-  const n = num(v);
+  const n = finiteNum(v);
   if (n != null) return n > 1e12 ? n : n * 1000;
   if (!v) return null;
   const t = Date.parse(v);
@@ -106,7 +107,7 @@ function windowsOf(h: Headers, now: number): Window[] {
   // Anthropic subscription (unified limiter).
   const unifiedReset = parseResetInstant(h.get('anthropic-ratelimit-unified-reset'));
   for (const span of ['5h', '7d']) {
-    const used = fraction(num(h.get(`anthropic-ratelimit-unified-${span}-utilization`)));
+    const used = fraction(finiteNum(h.get(`anthropic-ratelimit-unified-${span}-utilization`)));
     if (used != null) push({ used, resetAt: parseResetInstant(h.get(`anthropic-ratelimit-unified-${span}-reset`)) ?? unifiedReset });
   }
   if (h.get('anthropic-ratelimit-unified-status')?.toLowerCase() === 'rejected') push({ used: 1, resetAt: unifiedReset });
@@ -114,15 +115,15 @@ function windowsOf(h: Headers, now: number): Window[] {
   // Anthropic API key, and the OpenAI-compatible family.
   for (const kind of ['tokens', 'requests']) {
     push(remainingWindow(
-      num(h.get(`anthropic-ratelimit-${kind}-remaining`)),
-      num(h.get(`anthropic-ratelimit-${kind}-limit`)),
+      finiteNum(h.get(`anthropic-ratelimit-${kind}-remaining`)),
+      finiteNum(h.get(`anthropic-ratelimit-${kind}-limit`)),
       parseResetInstant(h.get(`anthropic-ratelimit-${kind}-reset`)),
       now,
     ));
     const resetIn = parseResetDuration(h.get(`x-ratelimit-reset-${kind}`));
     push(remainingWindow(
-      num(h.get(`x-ratelimit-remaining-${kind}`)),
-      num(h.get(`x-ratelimit-limit-${kind}`)),
+      finiteNum(h.get(`x-ratelimit-remaining-${kind}`)),
+      finiteNum(h.get(`x-ratelimit-limit-${kind}`)),
       resetIn != null ? now + resetIn : null,
       now,
     ));
@@ -130,8 +131,8 @@ function windowsOf(h: Headers, now: number): Window[] {
 
   // ChatGPT / Codex subscription.
   for (const slot of ['primary', 'secondary']) {
-    const used = percent(num(h.get(`x-codex-${slot}-used-percent`)));
-    const resetIn = num(h.get(`x-codex-${slot}-reset-after-seconds`));
+    const used = percent(finiteNum(h.get(`x-codex-${slot}-used-percent`)));
+    const resetIn = finiteNum(h.get(`x-codex-${slot}-reset-after-seconds`));
     if (used != null) push({ used, resetAt: resetIn != null ? now + resetIn * 1000 : null });
   }
   return out;

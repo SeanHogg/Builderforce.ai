@@ -17,7 +17,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { sameChildModel, childPolicy, childProvider, childResult, childWorkPort, dispatchLineageOf, spawnChild, workFinishPorts, type RunWorkPort } from "@builderforce/agent-run";
+import { sameChildModel, childPolicy, childProvider, childResult, childWorkPort, dispatchLineageOf, spawnChild, withModelDirectives, workFinishPorts, type RunWorkPort } from "@builderforce/agent-run";
 import type { ChildModelSeam, ContextSource, EventSink, HumanChannel, ModelTransport, RunPolicy } from "@builderforce/agent-run";
 import type { CapabilityProvider, SubagentRequest, SubagentResult } from "@builderforce/agent-tools";
 import { observedModel, relayEventSink, type OnPremRunSinks } from "./onPremEvents.js";
@@ -44,6 +44,8 @@ export interface ChildRunContext {
   parentRunId: string;
   /** Compiled host persona/context, shared with the child without the parent's conversation. */
   basePrompt?: string;
+  /** The tenant model's directives the server stamped for the owner: ahead of the child's system prompt too, as a cloud child gets them. */
+  directives?: string;
   workspace?: string;
   context?: ContextSource;
   work?: RunWorkPort;
@@ -72,7 +74,7 @@ export function childRunner(owner: ChildRunContext): (request: SubagentRequest) 
         return openOnPremRun({
           // Its own id: the row it writes is reported under it, and names the owner's as its parent.
           task: {
-            runId: randomUUID(), prompt: child.prompt, persona: child.systemPrompt,
+            runId: randomUUID(), prompt: child.prompt, persona: withModelDirectives(child.systemPrompt, owner.directives),
             dispatch: { source: "subagent", ...dispatchLineageOf(child.lineage) },
             ...(owner.workspace ? { workspace: { defaultRepo: owner.workspace } } : {}),
             ...(work ? { assignedWork: work.assigned } : {}),

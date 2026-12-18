@@ -10,7 +10,9 @@ import { readProxyChoice, type LlmProxyService } from '../llm/LlmProxyService';
 import { classifyReplyAccount, buildReplyProvenance, vendorAccountLabel } from '../llm/replyProvenance';
 import { recordActivity, cloudAgentActor, buildModelActivityMetadata } from '../activity/activityLog';
 import { getProjectEvermindHead, recordEvermindServeOutcome } from '../llm/projectEvermind';
+import { isEvermindModelId } from '../llm/evermindCodingGate';
 import { isServableText } from '@seanhogg/builderforce-memory/evermind';
+import { openAiSamplingFields, samplingFor } from '@builderforce/agent-run';
 import { learnFromPersistedTurns } from './brainEvermindLearning';
 import { vendorForModel } from '../llm/vendors';
 import { resolveChatMode } from './chatMode';
@@ -45,7 +47,8 @@ export async function regenerateOnEvermind(args: {
   service: LlmProxyService;
   convo: Array<Record<string, unknown>>;
   agentName: string;
-  replyTemp: number;
+  /** The persona's temperature; absent ⇒ the role table's `chat` row (D4). */
+  replyTemp?: number;
   transcript: string;
   call: BrainCallContext;
   s: ReplyTurnState;
@@ -58,7 +61,8 @@ export async function regenerateOnEvermind(args: {
       const evResult = await completeTraced(db, service, {
         model: `evermind/${head.ref}`,
         messages: [...convo, { role: 'user', content: `Write your reply to the team AS ${agentName}: plain prose, first person, no tool calls. Summarise what you found or did.` }] as never,
-        temperature: replyTemp,
+        // A conversation reply: the role table's chat row, the persona's temperature outranking it (D4).
+        ...openAiSamplingFields(samplingFor('chat', { personaTemperature: replyTemp })),
         max_tokens: 1000,
       } as never, call);
       const evModel = readModel(evResult);
@@ -66,7 +70,7 @@ export async function regenerateOnEvermind(args: {
       // Adopt the Evermind turn ONLY when it served a substantive AND coherent reply
       // (same bar the memory-first resolver uses — DRY). An under-trained head emits
       // gibberish that clears the length check; keep the capable-model answer instead.
-      const evRan = evModel.startsWith('evermind/'); // false if it cascaded to a real model
+      const evRan = isEvermindModelId(evModel); // false if it cascaded to a real model
       // The transcript is passed as context so domain jargon the conversation already
       // uses is never mistaken for the invented-word gibberish the gate hunts for.
       const evCoherent = evRan && isServableText(evChoice.content, { context: transcript }).coherent;

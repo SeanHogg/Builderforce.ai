@@ -1025,7 +1025,7 @@
     "pipelineRoute": "full",
     "routeScore": 0.15
    },
-   "role": "chat",
+   "role": "plan",
    "maxTokens": 4096
   }
  ],
@@ -1341,7 +1341,7 @@
      "model": "fake-model",
      "requestedModel": "default",
      "step": 5,
-     "role": "chat",
+     "role": "plan",
      "toolCalls": 0,
      "advertisedTools": 0,
      "forcedFinish": true,
@@ -1633,7 +1633,7 @@
      "model": "fake-model",
      "requestedModel": "default",
      "step": 5,
-     "role": "chat",
+     "role": "plan",
      "toolCalls": 0,
      "advertisedTools": 0,
      "forcedFinish": true,

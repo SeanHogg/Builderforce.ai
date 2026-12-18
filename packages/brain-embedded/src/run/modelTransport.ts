@@ -22,7 +22,7 @@
 
 import { replayTextOf } from '@builderforce/agent-loop';
 import { isVolatileContent, volatileTail } from '@seanhogg/builderforce-memory/handoff';
-import type { ModelCompletion, ModelRequest, ModelTransport, RunMessage } from '@builderforce/agent-run';
+import { samplingFields, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
 import type { ChatCompletionMessage, CompletionMetadata, StreamChatOptions, StreamChatResult, StreamHandlers } from '../streamChatCompletion';
 import { turnInterruption } from '../finishReason';
 import { withImages } from './runMessages';
@@ -181,6 +181,8 @@ export function brainModelTransport(deps: BrainModelTransportDeps): ModelTranspo
             ...(req.model ? { model: req.model } : {}),
             ...(req.strict !== undefined ? { modelStrict: req.strict } : {}),
             ...(req.role ? { role: req.role } : {}),
+            // The model policy's sampling for the turn (D4); the stream drops it for a `providerSampling` runtime.
+            ...samplingFields(req.sampling),
             ...(req.excludeModels && req.excludeModels.length > 0 ? { excludeModels: [...req.excludeModels] } : {}),
             ...(maxTokens !== undefined ? { maxTokens } : {}),
             ...(signal ? { signal } : {}),

@@ -16,7 +16,7 @@
 import type { PlanTier } from '@builderforce/spend-contract';
 import { ASK_USER_TOOL, askUserBlock, readOpenAiToolCalls, type StepRowInput } from '@builderforce/agent-loop';
 import {
-  DEFAULT_READS_BEFORE_NUDGE, ModelTransportError, openRun,
+  DEFAULT_READS_BEFORE_NUDGE, ModelTransportError, openAiSamplingFields, openRun, samplingPolicy,
   type ModelCompletion, type ModelTransport, type RunEvent, type RunPolicy, type ToolExtension,
 } from '@builderforce/agent-run';
 import { fileToolKind, type ToolSchema } from '@builderforce/agent-tools';
@@ -51,7 +51,8 @@ export interface AgentReplyRunInput {
   convo: Array<Record<string, unknown>>;
   toolset: AgentReplyToolset;
   userRequest: string;
-  replyTemp: number;
+  /** The persona's temperature, the run's sampling override; absent ⇒ the role table decides each turn (D4). */
+  replyTemp?: number;
   pinnedModel: string | undefined;
   byoVendors: ReadonlySet<string>;
   plan: { effectivePlan: PlanTier; premiumOverride: boolean };
@@ -99,7 +100,8 @@ export async function runAgentReply(input: AgentReplyRunInput): Promise<ReplyTur
         prompt_cache_key: `brain-reply:${tenantId}:${agentRef}`,
         messages: request.messages.map(toGatewayMessage) as never,
         ...(request.tools && request.tools.length > 0 ? { tools: request.tools, ...(request.toolChoice ? { tool_choice: request.toolChoice } : {}) } : {}),
-        temperature: replyTemp,
+        // The model policy's sampling for the turn (D4): sent, never decided here.
+        ...openAiSamplingFields(request.sampling),
         max_tokens: request.tools && request.tools.length > 0 ? 1200 : request.maxTokens ?? 1000,
       } as never, call);
       noteServed(result);
@@ -168,6 +170,8 @@ export async function runAgentReply(input: AgentReplyRunInput): Promise<ReplyTur
     // A stall with nothing left to try posts what the reply said and why it stopped.
     stallExhausted: 'finish',
     inference: 'hybrid', verify: 'none', approvalGates: [], delegation: { requested: false, readsBeforeNudge: DEFAULT_READS_BEFORE_NUDGE },
+    // The persona's temperature is how the agent talks: it samples the reply's `chat` turns only; every other role keeps the table (D4).
+    ...samplingPolicy({ personaTemperature: replyTemp }),
     // The reply's own routing, as its loop always asked for it: the plain policy over the pin and the review model — no lock
     // after the first success, no releasable pin, no decline list.
     modelStart: { plain: true, ...(pinnedModel ? { model: pinnedModel } : {}), ...(reviewPin && reviewPin !== pinnedModel ? { phaseModels: { review: reviewPin } } : {}) },

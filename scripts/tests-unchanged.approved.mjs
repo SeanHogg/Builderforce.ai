@@ -247,9 +247,50 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/brain-embedded/src/run/parity/normalise.ts',
-    blob: '33e5ebf99c1466a9dddbfd1fc805cf68faf733be',
-    changed: 'Rules 1-5 (UUID / fallback-id numbering, instant keys, duration keys, ISO instants in text, epoch run clocks) and `normaliser`/`normalise` are removed here; the header points at `@builderforce/pipeline-bench/wire-mask`, which holds the same regexes, key sets and walk byte-for-byte (covered by wireMask.test.ts). Rule 6 (`wireEquivalent`) and `withoutUniformTelemetry` stay unchanged.',
-    reason: 'Intended change (a1d94c521, 2026-12-16): extract, not duplicate. The bench needs the identical masking outside tests to hash cassette requests; the parity harness imports normalise from the shared module, so every snapshot is masked exactly as before.',
+    blob: '8d8a0ccd72e6a1670785e4c7670b3c5c4cd72122',
+    changed: 'Rules 1-5 (UUID / fallback-id numbering, instant keys, duration keys, ISO instants in text, epoch run clocks) and `normaliser`/`normalise` are removed here; the header points at `@builderforce/pipeline-bench/wire-mask`, which holds the same regexes, key sets and walk byte-for-byte (covered by wireMask.test.ts). Rule 6 (`wireEquivalent`) and `withoutUniformTelemetry` stay unchanged. Re-bound 2026-12-18 (pipeline-bench D4): rule 10 is added to `wireEquivalent` — a `temperature` equal to the ONE role table\'s value for the request\'s role (`samplingFor`), with no `topP`, is dropped as the body its absence builds; any other temperature is still a difference (normalise.sampling.test.ts).',
+    reason: 'Intended change (a1d94c521, 2026-12-16): extract, not duplicate. The bench needs the identical masking outside tests to hash cassette requests; the parity harness imports normalise from the shared module, so every snapshot is masked exactly as before. D4 (2026-12-18): the agent now sends the sampling its model policy decided, and the stream sends the same table value when given none, so the two bodies are equivalent by construction.',
+    approvedBy: APPROVED_BY,
+  },
+  // pipeline-bench D4 (2026-12-18): every surface names the ONE code-change tool set, so an unpinned on-prem run in `plan` re-asks its
+  // first edit of the coding model (as the Brain already did). The scripts gain the coder's answer; no assertion changes.
+  {
+    file: 'agent-runtime/src/run/onPremRunRecord.test.ts',
+    blob: 'b6991d2065108859e7e25f804561f0bc63962cc9',
+    changed: 'One scripted turn is added after the planner\'s edit_file: the coding model\'s answer to the D4 re-ask (`toolUse("3c", "edit_file", …)`, the same call). Every assertion is unchanged and the run stays unpinned.',
+    reason: 'Intended change (pipeline-bench D4): the planner\'s first code change is re-asked of the coder on every surface, so the scripted transport needs the coder\'s turn; without it the re-ask consumed the next entry and the edit never ran.',
+    approvedBy: APPROVED_BY,
+  },
+  ...[
+    ['packages/brain-embedded/src/run/parity/snapshots/six-failures-one-turn.json', '47cbfbbeae8ccf6f887312153610ce6f6dc468dd', 'The closing step\'s recorded role reads "plan" instead of "chat" (three lines); every other field is unchanged.'],
+    ['packages/brain-embedded/src/run/parity/snapshots/tool-failure-breaker.json', 'd324d829c486dc97b34ab123cbcf3b1b85459fdd', 'The closing step\'s recorded role reads "plan" instead of "chat" (three lines); every other field is unchanged.'],
+    ['packages/brain-embedded/src/run/parity/snapshots.ts', '1862492be6558523a1297be7682039cc4ab06d25', 'Header comment only: records the D4 hand-update of the two snapshots above.'],
+  ].map(([file, blob, changed]) => ({
+    file,
+    blob,
+    changed,
+    reason: 'Intended change (pipeline-bench D4, 2026-12-18): the closing synthesis of a tool run keeps the run\'s role (agent-run closingModelContext) instead of asking for `chat`, so the role table samples it as the run\'s work; bound to the blob so a later edit needs its own approval.',
+    approvedBy: APPROVED_BY,
+  })),
+  {
+    file: 'api/src/application/runtime/transportProxy.droppedFields.test.ts',
+    blob: 'c3645622380a4bfc28074c94a2b3dd915d5eaa08',
+    changed: 'One expected value gains `sampling: { temperature: 0.2 }` (the body\'s temperature, carried as ModelRequest.sampling). The title and every other assertion are unchanged.',
+    reason: 'Intended change (pipeline-bench D4): the cloud proxy seam carries a body\'s temperature to the transport as the turn\'s sampling (samplingOfOpenAiFields) instead of dropping it, so the operator\'s or role\'s sampling reaches the model.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/brain-embedded/src/streamChatCompletion.test.ts',
+    blob: 'ddc540c1cd76181112c1dde68e76c326076fd127',
+    changed: 'Line 221: the expected temperature of a `role: \'code\'` call is 0.2 instead of 0.3. The title and every other assertion are unchanged.',
+    reason: 'Intended change (pipeline-bench D4): the Brain stream samples from the ONE role table (code = 0.2) instead of a hard-coded 0.3 for every turn.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'agent-runtime/src/run/onPremAdapter.test.ts',
+    blob: 'fcaff840bec9ac859f5e40573757ce661e243f39',
+    changed: 'The path-scoped block gate case scripts WRITE_SECRET twice: the planner\'s write and the coder\'s answer to the D4 re-ask. Every assertion is unchanged.',
+    reason: 'Intended change (pipeline-bench D4): without the coder\'s turn the re-ask consumed `{ content: "blocked" }` and the gate was never exercised; with it the coder repeats the write and the gate refuses it, so the case tests what it names again.',
     approvedBy: APPROVED_BY,
   },
   {

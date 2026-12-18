@@ -119,6 +119,7 @@ import {
   nullWhenNoJsonObject,
 } from './agentHostRoutes.schemas';
 import { reportExecutionState } from '../../application/runtime/reportExecutionState';
+import { forwardedHostFrame } from '../../application/runtime/forwardedHostFrame';
 import { buildRuntimeService } from '../../buildRuntimeService';
 import { registerLateSteerRoute } from './agentHostLateSteerRoute';
 import { registerHostTelemetryRoutes } from './agentHostTelemetryRoutes';
@@ -1419,6 +1420,8 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
   // The source agentHost authenticates with its OWN API key (not the target's key).
   // Both agentHosts must belong to the same tenant.
   // Accepts optional correlationId for remote task result tracking (P0-1).
+  // A host dispatch frame (`task.assign` / `task.broadcast`) is refused with 403
+  // `dispatch_frame_not_forwardable`: only the server dispatches a run.
   // -------------------------------------------------------------------------
   router.post('/:id/forward', async (c) => {
     const targetId = Number(c.req.param('id'));
@@ -1468,12 +1471,13 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     }
 
     // Preserve correlationId from the request body for result tracking (P0-1)
-    const correlationId = typeof payload.correlationId === 'string'
-      ? payload.correlationId
-      : undefined;
+    const correlationId = typeof payload.correlationId === 'string' ? payload.correlationId : undefined;
 
+    // Only the server dispatches a run: a host dispatch frame (`task.assign` / `task.broadcast`) is refused here, never delivered.
+    const forwarded = forwardedHostFrame(payload);
+    if (!forwarded.ok) return c.json({ ok: false, delivered: false, correlationId, error: forwarded.reason }, 403);
     // Inject fromAgentHostId so the target knows where to send the remote.result
-    const enrichedPayload = { ...payload, fromAgentHostId: fromId };
+    const enrichedPayload = { ...forwarded.frame, fromAgentHostId: fromId };
 
     // Forward to target agentHost via AgentHostRelayDO /dispatch endpoint
     const stub = env.AGENT_HOST_RELAY.get(env.AGENT_HOST_RELAY.idFromName(String(targetId)));

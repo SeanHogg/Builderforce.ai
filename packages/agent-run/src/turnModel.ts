@@ -26,12 +26,24 @@ export function sentMaxTokens(decision: TurnDecision | undefined): number | unde
 }
 
 /**
- * The context the model policy is asked in: the step's context with the tools this turn ADVERTISES (a turn with none is
- * conversation and asks for the `chat` role), and A3's final-turn flag when the guards (or the ladder's finish) made the turn
- * final: that turn keeps the run's role and model. A surface's own final menu routes as it always asked (a no-tool turn).
+ * THE role rule for a turn that advertises no tools (pipeline-bench D4), in one place for every surface: an ORDINARY turn with no
+ * tools is conversation and asks for the `chat` role; a FINAL turn is the run's report, not conversation, so it keeps the run's
+ * role and model (`PolicyContext.finalTurn`). Final, whoever made it so: A3's finish (`guards`), the guards' forced-ladder finish
+ * passed through (`forced`), or a surface's own final menu (`surface`). Before, a surface's own final turn asked `chat` while
+ * A3's kept the role, so the same closing turn was counted under two roles depending on who closed the run.
  */
 export function modelContext(pctx: PolicyContext, tools: readonly ToolSchema[], finalBy: "guards" | "forced" | "surface" | undefined): PolicyContext {
-  return { ...pctx, tools: [...tools], ...(finalBy === "guards" || finalBy === "forced" ? { finalTurn: true as const } : {}) };
+  return { ...pctx, tools: [...tools], ...(finalBy !== undefined ? { finalTurn: true as const } : {}) };
+}
+
+/**
+ * The context the forced closing synthesis (`runSynthesis.ts`) is decided in: it advertises no tools, and it is the run's final
+ * report, so a run that had tools keeps its role (the same rule as {@link modelContext}'s final turn). A run that never had a tool
+ * (a conversation) closes as the conversation it was, in the `chat` role. Before, the synthesis always asked `chat`: a tool run
+ * that ended through it counted one `chat` turn where a run closed by A3's final turn counted its own role.
+ */
+export function closingModelContext(pctx: PolicyContext, offered: readonly ToolSchema[]): PolicyContext {
+  return { ...pctx, tools: [], ...(offered.length > 0 ? { finalTurn: true as const } : {}) };
 }
 
 export async function decideModel(hooks: PolicyHooks, mctx: PolicyContext): Promise<TurnDecision> {

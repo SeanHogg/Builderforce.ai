@@ -19,6 +19,10 @@ type MambaDevice = Awaited<ReturnType<MambaEngineModule['initWebGPU']>>['device'
  *  enough vocab for a code-corpus training run. */
 const MAMBA_CORPUS_NUM_MERGES = 2000;
 
+/** The failure reason for a browser with no WebGPU: an expected, environmental not-ready rather than an
+ *  initialisation error, so the main-thread reporter (`mamba-worker-client`) does not report it. */
+export const WEBGPU_UNAVAILABLE_REASON = 'WebGPU is not available in this browser';
+
 /** Emit a fixed string word-by-word through `onToken` (used only for the
  *  not-ready fallback path, where there is no real model to stream from). */
 async function wordStream(text: string, onToken: (token: string) => void): Promise<void> {
@@ -157,7 +161,7 @@ export class MambaModelProvider implements ModelProvider {
     // `initWebGPU()` below does the real adapter/device request, whose failure
     // (present but no adapter) is captured with its actual message.
     if (!hasWebGpu()) {
-      this._failureReason = 'WebGPU is not available in this browser';
+      this._failureReason = WEBGPU_UNAVAILABLE_REASON;
       this._ready = false;
       return;
     }
@@ -193,7 +197,9 @@ export class MambaModelProvider implements ModelProvider {
       this._ready = true;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      console.warn('[MambaModelProvider] Initialisation failed:', err);
+      // A durable hand-off, not a swallow: the reason is kept on `failureReason()`, which the worker returns in its
+      // init result and the main thread reports (`mamba-worker-client`). No reporter is imported here: this module
+      // runs inside `mamba.worker.ts`, which must not pull in the API client graph.
       this._failureReason = message || 'WebGPU device initialisation failed';
       this._ready = false;
     }

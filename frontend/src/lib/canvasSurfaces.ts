@@ -38,7 +38,7 @@
  */
 
 import type { CanvasComposerIntentId } from './canvasComposerIntents';
-import { readLocal, writeLocal } from './storage';
+import { readLocal, writeLocalReported } from './storage';
 
 export type CanvasSurfaceId = 'chat' | 'graph' | 'ideas' | 'knowledge' | 'scene3d' | 'app' | 'operate' | 'insights' | 'sessions' | 'launch' | 'room' | 'calendar' | 'form' | 'page' | 'play' | 'site' | 'timeline' | 'world' | 'facilitate' | 'model3d';
 
@@ -378,5 +378,6 @@ export function writeCanvasSurface(id: CanvasSurfaceId): void {
   // Only what a reload restores is written, so leaving a panel or a projection cannot resurrect it — the last World reading
   // the person chose is what is remembered.
   if (!restoredOnReload(id)) return;
-  writeLocal(CANVAS_SURFACE_STORAGE_KEY, id);
+  // Nothing here can act on a refused write, so the door reports it (once per key).
+  writeLocalReported(CANVAS_SURFACE_STORAGE_KEY, id);
 }

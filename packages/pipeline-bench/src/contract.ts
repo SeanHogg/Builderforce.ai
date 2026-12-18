@@ -137,6 +137,8 @@ export interface BenchTurn {
   promptBytes?: number;
   ms?: number;
   ttftMs?: number;
+  /** The temperature the turn asked with (`ModelRequest.sampling` / the stream's `temperature`); absent when it named none. */
+  temperature?: number;
   /** The turn's call threw (an abort, a failed request): it keeps its time and this message. */
   error?: string;
   /** The thrown value's own name beside {@link error} (`AbortError` for an abort); absent for a plain `Error`. */
@@ -226,7 +228,8 @@ export interface Fingerprint {
     advertisedTools?: number;
     catalogOrderHash?: string;
     promptCacheStable?: boolean;
-    samplingByRole?: Record<string, number>;
+    /** Each role's temperature; a role whose turns asked with different temperatures reports them all (sorted), a finding. */
+    samplingByRole?: Record<string, number | number[]>;
     routingSource?: string;
   };
   toolSequence: string[];

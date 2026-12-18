@@ -55,6 +55,7 @@ import {
 } from "./compact.js";
 import { priceTierBoundary } from "@builderforce/model-catalog";
 import { turnRouting } from "../model/index.js";
+import { samplingFor } from "../model/sampling.js";
 import { foldRows } from "./fold.js";
 import { handOff } from "./modelHandOff.js";
 import { replyReserve, servingModel } from "./reserve.js";
@@ -112,6 +113,8 @@ function transportSummarizer(ctx: PolicyContext): CompactionSummarizer {
       const asked = {
         messages: request.messages,
         maxTokens: request.max_tokens,
+        // A summary samples as the role table's utility row (D4), never the run's override: it is not one of the run's turns.
+        sampling: samplingFor("utility"),
         ...(routing?.model ? { model: routing.model, strict: routing.strict } : {}),
         ...(routing && routing.excludeModels.length > 0 ? { excludeModels: routing.excludeModels } : {}),
       };

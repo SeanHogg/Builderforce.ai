@@ -17,7 +17,7 @@
  */
 
 import type { ToolSchema } from "@builderforce/agent-tools";
-import type { HumanAnswer, ModelCompletion, RunEvent, RunMessage, RunPolicy, RunPorts, RunState, RunTask, TurnSize } from "../contract.js";
+import type { HumanAnswer, ModelCompletion, ModelSampling, RunEvent, RunMessage, RunPolicy, RunPorts, RunState, RunTask, TurnSize } from "../contract.js";
 import type { TransportFailure, TurnInterruption } from "../surface.js";
 import type { ForcedTurnResult } from "./guards/forced/types.js";
 import type { CacheServedStreak } from "./tools/cacheServedStreak.js";
@@ -50,7 +50,7 @@ export interface PolicyContext {
   messages: readonly RunMessage[];
   /** The tool schemas the surface can run, before the tools policy narrows them. */
   tools: readonly ToolSchema[];
-  /** A3's final turn: it advertises no tools, yet it is the run's own turn — its role and model are the run's, not `chat`'s. */
+  /** A final turn (A3's, the forced finish, a surface's own, the closing synthesis of a tool run): it advertises no tools, yet it is the run's own turn — its role and model are the run's, not `chat`'s (`turnModel.ts`). */
   finalTurn?: true;
   /**
    * The run is FINISHING (the guards decided a finish turn, `GuardsHook.isFinishing`): its report is never sent back by a delivery
@@ -331,8 +331,8 @@ export interface ModelHook {
   resolve(ctx: PolicyContext): Promise<ModelDecision | void> | ModelDecision | void;
   /**
    * What the turn asks of the transport beyond the model: the role it is asked as, the run
-   * phase, whether the model is a hard pin and the models already broken this run. A
-   * transport that routes by role or strictness reads them off the request.
+   * phase, whether the model is a hard pin and the models already broken this run (the turn's sampling rides the decision,
+   * `ModelDecision.sampling`, decided once per turn). A transport reads them off the request and decides none.
    */
   turnFields?(ctx: PolicyContext): { role: string; phase: string; strict?: boolean; excludeModels?: string[]; toolChoice?: "required" };
   /** Before turn 1: the BYO preflight, as the `model.preflight` event the run emits. */
@@ -367,6 +367,8 @@ export interface ModelDecision {
   strict?: boolean;
   /** Models this run routes around. */
   excludeModels?: readonly string[];
+  /** How the turn samples: the one role table's row for `role`, under the run's override (`policy/model/sampling.ts`). */
+  sampling?: ModelSampling;
 }
 
 /** Every hook, in one object. The composition passes this whole object around. */

@@ -6,6 +6,7 @@
 
 import type { WorkflowMetric } from "@builderforce/agent-run";
 import { BENCH_LANES, type BenchPrompt, type BenchRun, type BenchToolCall, type Fingerprint } from "./contract.js";
+import { samplingByRoleOf } from "./samplingByRole.js";
 import type { StopOutcome } from "./stopTrigger.js";
 
 /** The id's trailing sequence (`<startedAt>:<n>`) orders spans that opened in the same millisecond. */
@@ -117,6 +118,8 @@ export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: St
     prefetchVerdict: answeredBy(run) === "prefetch" ? "ANSWER" : run.helpers?.prefetchVerdict,
     memoryVerdict: answeredBy(run) === "memory" ? "hit" : run.helpers?.memoryVerdict,
     deterministicFinish: run.workflow.some((m) => m.operation === "close_out"),
+    // D4: the temperature each role asked with, read off the recorded turns (a surface's own report of it is overridden).
+    samplingByRole: samplingByRoleOf(run.turns) ?? run.helpers?.samplingByRole,
   };
   const helpers = Object.fromEntries(
     Object.entries({ ...run.helpers, ...derived }).filter(([, value]) => value !== undefined),
