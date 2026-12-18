@@ -1,3 +1,13 @@
+## ✅ RESOLVED 2026-12-18 — Pipeline bench D2: one tool ranker on every surface; PR-open claim tokens never repeat
+
+Pipeline-bench step 2 (`docs/specs/pipeline-bench.md` §6.1, divergence D2).
+
+- **Measured first (`859a13edb`).** The bench compares `helpers.catalogOrderStable`: every tool-carrying turn's advertised order must agree with one total order, across turns and surfaces (`packages/pipeline-bench/src/advertisedTools.ts`). The advertised set, its order hash and its count are reported per surface but not compared, because catalogs differ by surface by design. Before (branch replay 50324958428): 0 findings.
+- **One ranker (`89234d1ca`).** `relevantTools` moved from the Brain into `packages/agent-run/src/policy/tools/toolRanker.ts`; `selectTools` uses it on every surface. The Brain's `selectTools.ts` override, the `rank` option, `scoreTool` and `capRequired` are deleted. Required tools are capped to the limit in catalog order everywhere; the agent-env catalog passes its full length.
+- **After.** Replay 50332291135: inside budget, 0 new findings; `catalogOrderStable` 0 → 0; tool rankers in code 2 → 1; duplicates 73 → 73 and 76 → 76, touched 0. The 11 triaged D2 findings (tool sequence and naming) are model behaviour; replay plays back recorded turns, so they move only when the cassettes are re-recorded (re-measured at D3).
+- **Tests.** `toolRanker.test.ts`, `requiredCap.test.ts`, `envCapabilities.selection.test.ts`, `advertisedTools.test.ts`; `toolVocabulary.test.ts` moved to agent-run (import only).
+- **PR-open claim tokens (`1f82e6770`).** Two claims taken in the same millisecond got the same token, so the stale owner's release also freed the new owner's claim (`prClaim.pglite.test.ts` failed intermittently in Release 50332291285). Tokens now come from `createStrictlyIncreasingClock` (`api/src/domain/shared/strictlyIncreasingClock.ts`), which also replaced the private copies in `ide/workspaceCheckpoints.ts` and `ide/workspaceStore.ts`. Tests: `strictlyIncreasingClock.test.ts`, `prClaim.token.pglite.test.ts` (`regression:`, frozen clock). Release 50344551490 green.
+
 ## ✅ RESOLVED 2026-12-18 — UX-G019 canvas notebook cells run inside the VS Code extension
 
 - **Cause.** The webview cannot start a page worker from a URL (cross-origin `asWebviewUri`), and a `blob:` worker inherits the webview CSP, which deliberately has no `unsafe-eval`. Cells never ran.
