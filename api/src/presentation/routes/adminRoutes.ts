@@ -17,6 +17,7 @@
  *   adminRoutesAccess / adminRoutesAccessModules — audit log, permissions, modules, tenant API keys
  *   adminRoutesPublishers     — publisher state, suspension, partner track
  *   adminRoutesProofConsoles  — the Wizard-of-Oz operator queue and the pilot report
+ *   adminRoutesFeatureDemand  — who asked for a platform feature that is not built yet (custom domains)
  */
 import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
@@ -25,6 +26,7 @@ import { createAdminAccessRoutes } from './adminRoutesAccess';
 import { createAdminAccessModulesRoutes } from './adminRoutesAccessModules';
 import { createAdminBillingRoutes } from './adminRoutesBilling';
 import { createAdminDiscountCodeRoutes } from './adminRoutesBillingDiscounts';
+import { createAdminFeatureDemandRoutes } from './adminRoutesFeatureDemand';
 import { createAdminImpersonationRoutes } from './adminRoutesImpersonation';
 import { createAdminLegalRoutes } from './adminRoutesLegal';
 import { createAdminLlmRoutes } from './adminRoutesLlm';
@@ -58,6 +60,7 @@ export function createAdminRoutes(): Hono<HonoEnv> {
   router.route('/', createAdminAccessModulesRoutes());
   router.route('/', createAdminPublisherRoutes());
   router.route('/', createAdminProofConsoleRoutes());
+  router.route('/', createAdminFeatureDemandRoutes());
 
   return router;
 }

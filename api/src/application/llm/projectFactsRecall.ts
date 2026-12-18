@@ -8,7 +8,7 @@ import { memoryEmbeddingText } from '../memory/memoryEmbedding';
 import { memoryQueryVector } from '../memory/memoryEmbeddingPolicy';
 import { annRecallProject } from '../memory/memorySemanticRecall';
 import { cutRecall } from './retrievalK';
-import { rankMemoryArms } from '../memory/memoryRecallRanking';
+import { memoryRecallRelevance, rankMemoryArms } from '../memory/memoryRecallRanking';
 import { projectFacts } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
@@ -55,6 +55,12 @@ const RECALL_CANDIDATE_MULTIPLIER = 4;
  *
  * Without a `query`, returns the most important/recent. Degrades to [] on any error
  * (e.g. pre-migration table).
+ *
+ * A query answer (the default) is ranked by relevance and floored (MEM-G001,
+ * `memoryRecallRelevance`): a fact that does not answer the question is not returned.
+ * `listing: true` is the run-start memory block's mode: the durable facts by importance and
+ * recency WHATEVER the question — no term filter on the lexical arm, no relevance scoring,
+ * no floor — with the semantic arm still nominating facts close to the question.
  */
 export async function recallProjectFacts(
   env: Env,
@@ -65,21 +71,24 @@ export async function recallProjectFacts(
     query?: string;
     limit?: number;
     readFileHash?: FileContentHashReader;
+    /** List by importance regardless of the question (the run-context block), not a floored query answer. */
+    listing?: boolean;
   },
 ): Promise<ProjectFact[]> {
   if (!Number.isInteger(projectId) || projectId <= 0) return [];
   const limit = Math.min(Math.max(1, Math.trunc(opts?.limit ?? RECALL_DEFAULT)), RECALL_MAX);
   const query = (opts?.query ?? '').trim();
+  const listing = opts?.listing === true;
   try {
     const token = await projectFactsVersion(env, tenantId, projectId);
     const cached = await getOrSetCached(
       env,
-      `project_facts:recall:v2:${tenantId}:${projectId}:v:${token}:${limit}:${query}`,
+      `project_facts:recall:v3:${tenantId}:${projectId}:v:${token}:${limit}:${listing ? 'list' : 'answer'}:${query}`,
       async () => {
         const queryVector = memoryQueryVector(env, query);
         const pull = Math.min(limit * RECALL_CANDIDATE_MULTIPLIER, 100);
-        const { vector, text } = await loadProjectFactRecallArms(db, tenantId, projectId, query, pull, queryVector);
-        const kept = await cutRecall({ env, tenantId, query, ranked: rankMemoryArms(vector, text), requested: limit, textOf: (row) => memoryEmbeddingText(row.key, row.content) });
+        const { vector, text } = await loadProjectFactRecallArms(db, tenantId, projectId, listing ? '' : query, pull, queryVector);
+        const kept = await cutRecall({ env, tenantId, query, ranked: rankMemoryArms(vector, text, Date.now(), listing ? undefined : memoryRecallRelevance(query)), requested: limit, textOf: (row) => memoryEmbeddingText(row.key, row.content) });
         return kept.map((row) => ({
           key: row.key,
           content: row.content,
@@ -287,7 +296,7 @@ export async function buildProjectFactsBlock(
   // pass their own.
   const readFileHash = opts?.readFileHash ?? hostDirectoryHashReader(db, tenantId);
   const [facts, maps] = await Promise.all([
-    recallProjectFacts(env, db, tenantId, projectId, { ...(query != null ? { query } : {}), readFileHash }),
+    recallProjectFacts(env, db, tenantId, projectId, { ...(query != null ? { query } : {}), readFileHash, listing: true }),
     query?.trim()
       ? recallAreaCodemaps(env, db, tenantId, projectId, query, { readFileHash }).catch((err: unknown): ProjectFact[] => {
           reportCaughtError(err, { source: 'project-facts', operation: 'area-codemap-recall', level: 'warning', context: { tenantId, projectId } });

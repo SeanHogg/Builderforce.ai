@@ -15,6 +15,7 @@
  */
 import { AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../swimlane/evaluateAutoRun';
 import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /**
  * `dispatch_error`: the dispatcher THREW before a run existed (a DB blip, an exception in
@@ -82,6 +83,6 @@ export function refuse(reason: CloudDispatchRefusalReason, detail?: string | nul
  * real message on instead of a reasonless null.
  */
 export function dispatchError(error: unknown): CloudDispatchOutcome {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessageOf(error);
   return refuse('dispatch_error', message.slice(0, 400));
 }

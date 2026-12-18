@@ -4,6 +4,7 @@
 
 import { observeUpstream, type VendorEgress } from './call';
 import { RequestAbortedError, VendorRetryableError, WorkerSubrequestExhaustedError, isSubrequestCapMessage } from './errors';
+import { errorMessageOf } from '../../../../domain/shared/errors';
 
 /**
  * Per-vendor-call timeout *default*. The caller (SDK) sets the *outer* deadline
@@ -84,7 +85,7 @@ export async function fetchWithVendorTimeout(
     if (controller.signal.aborted) {
       throw new VendorRetryableError(vendorId, model, 408, `vendor timed out after ${timeoutMs}ms`);
     }
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorMessageOf(err);
     // Cloudflare's per-invocation subrequest cap. Every later `fetch()` from
     // this isolate will throw the same thing, so trying the next vendor in
     // the cascade is guaranteed to burn budget on 0ms identical failures —

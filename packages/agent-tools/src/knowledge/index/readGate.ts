@@ -47,6 +47,24 @@ const realTimer: GateTimer = (fire, ms) => {
     return () => clearTimeout(t);
 };
 
+/**
+ * One turn of the event loop: a macrotask, after every pending microtask. A `MessageChannel` message where there is one
+ * (node, browsers, workers), so a test's fake timers do not hold it; `setTimeout` otherwise.
+ */
+function nextTurn(): Promise<void> {
+    const Channel = (globalThis as { MessageChannel?: typeof MessageChannel }).MessageChannel;
+    if (!Channel) return new Promise<void>((resolve) => setTimeout(resolve, 0));
+    return new Promise<void>((resolve) => {
+        const channel = new Channel();
+        channel.port1.onmessage = () => {
+            channel.port1.close();
+            channel.port2.close();
+            resolve();
+        };
+        channel.port2.postMessage(undefined);
+    });
+}
+
 /** The slice of node's `AsyncLocalStorage` the gate uses: which write (if any) the current async context runs inside. */
 interface WriteContext {
     getStore(): object | undefined;
@@ -112,7 +130,15 @@ export class ReadGate {
         this.tail = new Promise<void>((resolve) => { finish = resolve; });
         try {
             await before;
+            const waited = this.inFlight > 0;
             await this.drain();
+            // A read counts as settled when its work does, but its caller resumes a few microtasks later — and may then read
+            // the index again WITHOUT the gate, synchronously (the host index's `nearDuplicates`, a caller checking what it
+            // just read). A write that waited for reads gives them one turn of the event loop first, so no caller of a drained
+            // read resumes after the write's first change. (A write that stages its work before the gate, as the host
+            // index's commit does, has nothing else left to await before that change.) A write with no reads in flight does
+            // not wait the turn.
+            if (waited) await nextTurn();
             const self = {};
             this.running = self;
             return await (this.context ? this.context.run(self, work) : work());

@@ -31,6 +31,7 @@ import { projectRepositories } from '../../infrastructure/database/schema';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { resolveRepoCredential, isResolveError } from '../repos/resolveRepoCredential';
 import { resolveRepoApiTarget } from '../repos/repoApiTarget';
+import { splitRepoFullName } from '../repos/repoFullName';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { readJsonResponse } from '../shared/readJsonResponse';
@@ -112,12 +113,6 @@ export async function fetchBitbucketBranchForCommit(env: Env, coords: BitbucketR
   );
 }
 
-function splitFullName(fullName: string): { owner: string; repo: string } | null {
-  const slash = fullName.indexOf('/');
-  if (slash <= 0 || slash === fullName.length - 1) return null;
-  return { owner: fullName.slice(0, slash), repo: fullName.slice(slash + 1) };
-}
-
 /**
  * Resolve the branch for `sha` in the connected Bitbucket repo `fullName`
  * (`workspace/repo_slug`), using that repo's linked credential. Returns null when
@@ -131,7 +126,7 @@ export async function resolveBitbucketBranchForCommit(
   sha: string,
 ): Promise<string | null> {
   try {
-    const parts = splitFullName(fullName);
+    const parts = splitRepoFullName(fullName);
     if (!parts) return null;
     const [row] = await db
       .select({ id: projectRepositories.id, tenantId: projectRepositories.tenantId })

@@ -1,3 +1,4 @@
+import { contentTokens } from '@seanhogg/builderforce-memory/retrieval';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { clamp01 } from '../../domain/shared/numbers';
 /**
@@ -20,30 +21,13 @@ import { clamp01 } from '../../domain/shared/numbers';
  */
 
 // ── Tokenisation ────────────────────────────────────────────────────────────
-// A compact English stoplist so "content overlap" reflects substantive terms,
-// not function words. Worker-safe (no deps); intentionally not the full memory
-// package tokenizer (that pulls the WebGPU engine and cannot bundle here).
-const STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'but', 'if', 'then', 'is', 'are', 'was', 'were',
-  'be', 'been', 'being', 'to', 'of', 'in', 'on', 'for', 'with', 'as', 'by', 'at',
-  'from', 'this', 'that', 'these', 'those', 'it', 'its', 'i', 'you', 'we', 'they',
-  'he', 'she', 'do', 'does', 'did', 'can', 'will', 'would', 'should', 'could',
-  'has', 'have', 'had', 'not', 'no', 'so', 'what', 'which', 'who', 'how', 'why',
-  'when', 'where', 'your', 'our', 'their', 'my', 'me', 'about', 'into', 'than',
-]);
+// "Content overlap" reflects substantive terms, not function words: memory's ONE recall
+// tokenizer (`contentTokens` from the engine-free, Worker-safe `./retrieval` subpath —
+// `RECALL_STOPWORDS` and 1-char noise dropped, plurals folded), de-duplicated here.
 
-/** Lowercase word tokens, punctuation stripped. */
-export function evalTokenize(text: string): string[] {
-  return text.toLowerCase().split(/[\s\W]+/).filter(Boolean);
-}
-
-/** Content tokens: tokenised, stopwords + 1-char noise removed, de-duplicated. */
-export function contentTokens(text: string): Set<string> {
-  const out = new Set<string>();
-  for (const t of evalTokenize(text)) {
-    if (t.length > 1 && !STOPWORDS.has(t)) out.add(t);
-  }
-  return out;
+/** Content tokens of `text`, de-duplicated. */
+export function contentTermSet(text: string): Set<string> {
+  return new Set(contentTokens(text));
 }
 
 // ── Lexical primitives ──────────────────────────────────────────────────────
@@ -109,10 +93,10 @@ function composite(s: Omit<EvalScores, 'overall' | 'method'>, hasContext: boolea
  * With no context, faithfulness mirrors answer-relevance (nothing to ground against).
  */
 export function lexicalEval(m: EvalMaterials): EvalScores {
-  const q = contentTokens(m.question);
-  const a = contentTokens(m.answer);
+  const q = contentTermSet(m.question);
+  const a = contentTermSet(m.answer);
   const hasContext = !!m.context && m.context.trim().length > 0;
-  const c = hasContext ? contentTokens(m.context!) : new Set<string>();
+  const c = hasContext ? contentTermSet(m.context!) : new Set<string>();
 
   const answerRelevance = clamp01(tokenF1(a, q));
   const faithfulness = hasContext ? clamp01(coverage(a, c)) : answerRelevance;

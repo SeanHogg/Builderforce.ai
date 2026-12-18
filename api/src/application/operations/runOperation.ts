@@ -21,6 +21,7 @@ import { finishRun, invalidateLastRuns, lastRunFor, startRun } from './operation
 import { clearPendingWork, publishNextDue } from './workIndicators';
 import { recordLastRunSummary } from './lastRunSummaries';
 import { runInsideOperation } from './triggerOperation';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 const SOURCE = 'application/operations/runOperation.ts';
 
@@ -106,7 +107,7 @@ export async function runOperation(target: string | OperationDef, input: RunOper
     detail = result.detail;
   } catch (error) {
     ok = false;
-    summary = error instanceof Error ? error.message : String(error);
+    summary = errorMessageOf(error);
   }
 
   const finishedMs = Date.now();

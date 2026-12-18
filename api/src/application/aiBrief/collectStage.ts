@@ -19,6 +19,7 @@ import type { BriefSource } from './briefSources';
 import { BRIEF_COLLECT_SOURCES_PER_STAGE } from './briefStageCosts';
 import { collectCandidates } from './collectCandidates';
 import { ISSUE_WINDOW_HOURS } from './rankItems';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 const SOURCE = 'application/aiBrief/collectStage.ts';
 
@@ -152,7 +153,7 @@ async function storeCandidates(
       stored += await staging.upsertCandidates(mine, now);
     } catch (error) {
       reportCaughtError(error, { source: SOURCE, operation: 'upsertCandidates.source', context: { date, sourceKey: source.key } });
-      failures.push({ sourceKey: source.key, message: `could not store candidates: ${error instanceof Error ? error.message : String(error)}` });
+      failures.push({ sourceKey: source.key, message: `could not store candidates: ${errorMessageOf(error)}` });
     }
   }
   return { stored, failures };

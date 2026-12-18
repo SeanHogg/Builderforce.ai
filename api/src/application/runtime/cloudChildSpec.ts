@@ -61,9 +61,11 @@ export function childPayload(parentPayload: string | undefined, spec: CloudChild
   // An unreadable parent payload just carries nothing forward.
   const parent = parseJsonObject(parentPayload);
   // Only what routes and governs the run is inherited. A parent's follow-up directive,
-  // role instruction or review sign-off is ITS job, not the child's.
+  // role instruction or review sign-off is ITS job, not the child's. `writePaths` is a
+  // governance limit (HOST-G015): a child of a run that may write only proposals may
+  // write only proposals too, or spawning one would be the way around the limit.
   const inherited = Object.fromEntries(
-    ['chatId', 'cloudAgentRef', 'model', 'policyGates', 'routingBias'].filter((k) => k in parent).map((k) => [k, parent[k]]),
+    ['chatId', 'cloudAgentRef', 'model', 'policyGates', 'routingBias', 'writePaths'].filter((k) => k in parent).map((k) => [k, parent[k]]),
   );
   // `lifecycleNeutral`: a child never moves the ticket or speaks for a managed stage.
   return JSON.stringify({ ...inherited, executor: 'durable', lifecycleNeutral: true, [SPEC_KEY]: spec });

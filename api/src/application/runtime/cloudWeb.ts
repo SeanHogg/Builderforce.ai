@@ -46,6 +46,7 @@ import { enforceOutboundFetchCap, recordOutboundFetch } from '../web/outboundFet
 import type { WebSearchAuth, WebSearchVendor } from './webSearchVendors';
 import { classifyWebEgress } from './cloudWebEgress';
 import { fetchFollowingRedirects, htmlToText, readCapped } from '../web/webFetch';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Hard ceiling on bytes read off one response. Beyond this the content is truncated
  *  (and flagged) rather than the fetch failing — a truncated doc is still useful. */
@@ -119,7 +120,7 @@ async function fetchUncached(url: string): Promise<WebFetchResult> {
       ...(res.ok ? {} : { error: `HTTP ${res.status}` }),
     };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errorMessageOf(e);
     const timedOut = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
     return { ok: false, url, error: timedOut ? `timed out after ${FETCH_TIMEOUT_MS}ms` : `fetch failed: ${msg}` };
   }
@@ -183,7 +184,7 @@ export async function fetchVendorJson(url: string, opts: {
     }
   } catch (e) {
     const timedOut = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errorMessageOf(e);
     return { ok: false, error: timedOut ? `${label} timed out after ${FETCH_TIMEOUT_MS}ms` : `${label} request failed: ${msg}` };
   }
 }

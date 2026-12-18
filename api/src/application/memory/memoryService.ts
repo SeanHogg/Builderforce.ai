@@ -30,17 +30,15 @@
  * SQL, so a lapsed fact stops being recalled when it lapses, not when a sweep runs.
  */
 
-import { and, desc, eq, gt, ilike, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type {
   MemoryCapability,
-  MemoryEntry,
   MemoryForgetResult,
   MemoryRecallResult,
   MemoryRememberResult,
   MemoryScopeKind,
 } from '@builderforce/agent-tools';
 import {
-  dedupeBySpecificity,
   expiryFromTtlDays,
   isExpired,
   resolveWriteScope,
@@ -50,34 +48,30 @@ import {
   type ResolvedScope,
 } from '../../domain/memory/memoryScope';
 import { agentMemory, projectFacts } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { bumpCacheVersion, getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { bumpCacheVersion, getCacheVersion, getOrSetCached, getOrSetCachedWhen } from '../../infrastructure/cache/readThroughCache';
 import { QA_CACHE_SOURCE, projectFactsVersion, type FactFileAnchor } from '../llm/projectFactsStore';
-import { loadProjectFactRecallArms, stampFactRecall } from '../llm/projectFactsRecall';
+import { stampFactRecall } from '../llm/projectFactsRecall';
 import { writeProjectFact } from '../knowledge/writeProjectFact';
 import { deleteKnowledgeFact, type FactDeleteActor } from '../knowledge/deleteKnowledgeFact';
 import { knowledgeWritePortsFor } from '../knowledge/knowledgeWritePorts';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { rankMemoryArms } from './memoryRecallRanking';
+import { dbRecallArmSource, type RecallArmSource } from './recallArms';
 import { memoryVersionKey } from './memoryCacheVersion';
 import { memoryEmbeddingText } from './memoryEmbedding';
-import { memoryEmbeddingFieldsFor, memoryQueryVector } from './memoryEmbeddingPolicy';
-import { annRecallScoped, type RecalledRow } from './memorySemanticRecall';
-import { cutRecall } from '../llm/retrievalK';
+import { memoryEmbeddingFieldsFor } from './memoryEmbeddingPolicy';
+import { loadRankedRecall, type RankedRecall } from './rankedRecall';
+import { isCacheableRecall, knowledgeCacheToken, openKnowledgeArm } from './recallKnowledgeArm';
+import { projectKnowledgeRecallSource, type KnowledgeRecallSource } from '../knowledge/knowledgeRecallSource';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { clamp01 } from '../../domain/shared/numbers';
-import { queryTerms } from '../../domain/shared/queryTerms';
+import { errorMessageOf } from '../../domain/shared/errors';
 import { agentMemoryScopeClause, deleteAgentMemoryFact, mutateAgentMemoryFact, upsertAgentMemoryFact } from './agentMemoryFacts';
 
 const RECALL_DEFAULT = 5;
 const RECALL_MAX = 20;
 const RECALL_L1_TTL_MS = 30_000;
-/** Candidates pulled per arm per scope, as a multiple of the caller's limit —
- *  the same widening on-prem hybrid retrieval uses before it fuses. */
-const CANDIDATE_MULTIPLIER = 4;
 
-const errMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const versionKey = memoryVersionKey;
 
 /**
@@ -192,8 +186,18 @@ export async function remember(env: Env, db: Db, ctx: MemoryWriteContext, input:
     await bumpCacheVersion(env, versionKey(ctx.tenantId));
     return { ok: true, key };
   } catch (e) {
-    return { ok: false, error: errMessage(e) };
+    return { ok: false, error: errorMessageOf(e) };
   }
+}
+
+/** Seams of {@link recall}. Production passes none; the relevance eval injects a fixture. */
+export interface RecallDeps {
+  /** Where candidates come from. Default: the Drizzle stores ({@link dbRecallArmSource}). */
+  armSource?: RecallArmSource;
+  /** The clock recency decay ranks against. Default: `Date.now`. */
+  now?: () => number;
+  /** MEM-02: the project's knowledge index. Absent = no knowledge arm (the capability wires the production one). */
+  knowledgeSource?: KnowledgeRecallSource;
 }
 
 /**
@@ -206,113 +210,37 @@ export async function recall(
   ctx: MemoryScopeContext,
   query: string,
   limit?: number,
+  deps?: RecallDeps,
 ): Promise<MemoryRecallResult> {
   const n = Math.min(Math.max(1, Math.trunc(limit ?? RECALL_DEFAULT)), RECALL_MAX);
   const chain = visibleScopeChain(ctx);
   const projectScope = chain.find((scope) => scope.kind === 'project');
+  const armSource = deps?.armSource ?? dbRecallArmSource(db);
   try {
-    const token = await scopeCacheToken(env, ctx, chain);
-    const entries = await getOrSetCached(
+    // MEM-02: the knowledge arm opens HERE, from the resolved scope chain; its revision keys the cache.
+    const [token, knowledge] = await Promise.all([scopeCacheToken(env, ctx, chain), openKnowledgeArm(deps?.knowledgeSource, ctx, chain)]);
+    const recalled = await getOrSetCachedWhen<RankedRecall>(
       env,
-      `mem:recall:v3:${ctx.tenantId}:${token}:${n}:${query}`,
-      async () => {
-        // The semantic arm needs a query vector; without one (no key, or the vendor
-        // failed) recall is the lexical arm alone, which is the pre-1134 behaviour.
-        // One query vector, from the same embedder every row is stamped with.
-        const queryVector = memoryQueryVector(env, query).catch((error: unknown) => {
-          reportCaughtError(error, { source: 'memory-service', operation: 'query-embedding', level: 'warning' });
-          return null;
-        });
-        // Pull more candidates per arm than the caller asked for, so fusion has
-        // something to choose between rather than re-ordering the final N.
-        const perArm = n * CANDIDATE_MULTIPLIER;
-        const scopedKinds = chain.filter((s) => s.kind !== 'project');
-
-        // Four reads, fanned out — not an N+1: each store answers its whole scope
-        // chain in ONE query per arm.
-        const [scopedLexical, project, scopedVector] = await Promise.all([
-          scopedKinds.length === 0
-            ? Promise.resolve([] as Array<{ key: string; content: string; scopeKind: string; origin: string; expiresAt: Date | null; importance: number; updatedAt: Date | null }>)
-            : (() => {
-                const words = queryTerms(query);
-                const matchers = words.map((w) => ilike(agentMemory.content, `%${w}%`));
-                const scopeClause = agentMemoryScopeClause(scopedKinds);
-                const unexpiredNow = or(isNull(agentMemory.expiresAt), gt(agentMemory.expiresAt, new Date()));
-                const lexical: SQL | undefined = matchers.length > 0 ? or(...matchers) : undefined;
-                return db
-                  .select({
-                    key: agentMemory.key,
-                    content: agentMemory.content,
-                    scopeKind: agentMemory.scopeKind,
-                    origin: agentMemory.origin,
-                    expiresAt: agentMemory.expiresAt,
-                    importance: agentMemory.importance,
-                    updatedAt: agentMemory.updatedAt,
-                  })
-                  .from(agentMemory)
-                  .where(scopedToTenant(agentMemory, ctx.tenantId, scopeClause, unexpiredNow, lexical))
-                  .orderBy(desc(agentMemory.importance), desc(agentMemory.updatedAt))
-                  .limit(perArm);
-              })(),
-          projectScope
-            ? loadProjectFactRecallArms(db, ctx.tenantId, projectScope.id, query, perArm, queryVector).catch((error: unknown) => {
-                reportCaughtError(error, { source: 'memory-service', operation: 'project-recall', level: 'warning' });
-                return { vector: [], text: [] };
-              })
-            : Promise.resolve({ vector: [], text: [] }),
-          scopedKinds.length > 0
-            ? queryVector.then((literal) => (literal ? annRecallScoped(db, ctx.tenantId, scopedKinds, literal, perArm) : []))
-            : Promise.resolve([] as RecalledRow[]),
-        ]);
-
-        const scopedText: RecalledRow[] = scopedLexical.map((row) => ({
-          ...row,
-          id: `scoped:${row.scopeKind}:${row.key}`,
-          importance: Number(row.importance ?? 0.5),
-          updatedAt: row.updatedAt ? new Date(row.updatedAt) : null,
-          vectorScore: 0,
-        }));
-        const fused = rankMemoryArms<RecalledRow>([...scopedVector, ...project.vector], [...scopedText, ...project.text]);
-        const deduped = dedupeBySpecificity(fused.map((candidate) => ({
-          ...candidate, key: candidate.row.key, scope: candidate.row.scopeKind as MemoryScopeKind,
-        })));
-        // The cut: `n` as before, or reranked (C6) / adaptively sized (C4) when on.
-        // The cache key above holds the REQUESTED `n`, so an adaptive cut never
-        // fragments it.
-        return cutRecall<MemoryEntry>({
-          env,
-          tenantId: ctx.tenantId,
-          query,
-          ranked: deduped.map(({ row, score, scope }) => ({
-            row: {
-              key: row.key,
-              content: row.content,
-              scope,
-              origin: row.origin,
-              expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
-            },
-            score,
-          })),
-          requested: n,
-          textOf: (row) => memoryEmbeddingText(row.key, row.content),
-        });
-      },
+      `mem:recall:v5:${ctx.tenantId}:${token}:${knowledgeCacheToken(knowledge)}:${n}:${query}`,
+      () => loadRankedRecall({ env, ctx, chain, query, n, armSource, knowledge, now: deps?.now?.() ?? Date.now() }),
+      // An unreadable index answers this caller with the facts alone, and is asked again next time.
+      isCacheableRecall,
       { l1TtlMs: RECALL_L1_TTL_MS },
     );
     // Cache version tokens change on writes, not when the clock crosses an expiry.
     // Revalidate every cached entry at the return seam so neither L1 nor KV can keep
     // a lapsed belief alive for the remainder of its cache TTL.
     const now = new Date();
-    const live = entries.filter((entry) => !isExpired(entry.expiresAt, now));
+    const live = recalled.entries.filter((entry) => !isExpired(entry.expiresAt, now));
     if (projectScope) {
-      const keys = live.filter((entry) => entry.scope === 'project').map((entry) => entry.key);
+      const keys = live.filter((entry) => entry.scope === 'project' && entry.kind !== 'knowledge').map((entry) => entry.key);
       await stampFactRecall(db, ctx.tenantId, projectScope.id, keys).catch((error: unknown) => {
         reportCaughtError(error, { source: 'memory-service', operation: 'stamp-recall', level: 'warning' });
       });
     }
-    return { ok: true, query, entries: live };
+    return { ok: true, query, entries: live, ...(recalled.knowledge ? { knowledge: recalled.knowledge } : {}) };
   } catch (e) {
-    return { ok: false, error: errMessage(e) };
+    return { ok: false, error: errorMessageOf(e) };
   }
 }
 
@@ -364,7 +292,7 @@ export async function forget(
     }
     return { ok: true, key: k, deleted: false };
   } catch (e) {
-    return { ok: false, error: errMessage(e) };
+    return { ok: false, error: errorMessageOf(e) };
   }
 }
 
@@ -509,6 +437,10 @@ export function buildMemoryCapability(args: {
     origin: args.origin ?? 'agent',
     executionId: args.executionId ?? null,
   };
+  // MEM-02: a project run's recall also reads the project's knowledge index, bound to the run's own scope.
+  const recallDeps: RecallDeps | undefined = ctx.projectId != null
+    ? { knowledgeSource: projectKnowledgeRecallSource(args.env, args.db, ctx.tenantId, ctx.projectId) }
+    : undefined;
   return {
     remember: (key, content, opts) =>
       remember(args.env, args.db, ctx, {
@@ -520,7 +452,7 @@ export function buildMemoryCapability(args: {
         ttlDays: opts?.ttlDays,
         ...(opts?.fileAnchors?.length ? { fileAnchors: opts.fileAnchors } : {}),
       }),
-    recall: (query, limit) => recall(args.env, args.db, ctx, query, limit),
+    recall: (query, limit) => recall(args.env, args.db, ctx, query, limit, recallDeps),
     forget: (key) => forget(args.env, args.db, ctx, key),
   };
 }

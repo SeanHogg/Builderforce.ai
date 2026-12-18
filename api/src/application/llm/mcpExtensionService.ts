@@ -33,6 +33,7 @@ import { encryptSecretForStorage } from '../../infrastructure/auth/MfaService';
 import { authKindOf, resolveAuthorization, type McpAuthKind } from './mcp/mcpExtensionAuth';
 import { assertToolConsented, filterConsentedTools } from './mcp/mcpToolConsent';
 import { callRemoteTool, listRemoteTools, type McpProtocol } from './mcp/mcpWireClient';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Read-through cache key for a tenant's merged MCP tool list [1406]. */
 const mcpToolsCacheKey = (tenantId: number): string => `mcp-tools:tenant:${tenantId}`;
@@ -79,7 +80,7 @@ export function assertSafeServerUrl(serverUrl: string): void {
   } catch (e) {
     // Preserve this endpoint's "serverUrl …" wording (and its tests) while the
     // host/IP rules live once in the shared guard.
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errorMessageOf(e);
     throw new Error(msg.replace(/^URL/, 'serverUrl'));
   }
 }

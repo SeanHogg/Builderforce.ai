@@ -602,6 +602,37 @@ export interface MemoryEntry {
   origin?: string;
   /** ISO-8601 expiry, when the entry carries a TTL. */
   expiresAt?: string | null;
+  /**
+   * MEM-02 (additive, optional): what the entry is. Absent = a remembered fact (every
+   * surface that predates the knowledge arm); `knowledge` = a hit from the project's
+   * knowledge index, ranked into the same list. `key` is then the graph node ref.
+   */
+  kind?: "fact" | "knowledge";
+  /** Knowledge hits: where the hit came from — the root-relative source path, or the node ref when it has none. */
+  source?: string;
+  /** Knowledge hits: the revision the hit reflects — the commit its knowledge was read at when known (a stale root: its reviewed commit), else the index digest. */
+  revision?: string;
+  /** Knowledge hits: the knowledge root the hit belongs to. */
+  root?: string;
+  /** Knowledge hits: true when the root's review is behind the code it describes (treat as a lead, not a fact). */
+  stale?: boolean;
+}
+
+/**
+ * MEM-02: the knowledge arm's state for one recall. Absent when the recall had no
+ * knowledge arm (no project scope, or a caller that does not wire one).
+ *   ok          the index answered; its relevant hits are ranked into `entries`.
+ *   empty       there is nothing indexed for the project (no root, or no candidate).
+ *   stale       the index answered, and at least one RETURNED entry comes from a root whose
+ *               review is behind its code (that entry carries `stale: true`).
+ *   unavailable the index could not be read; `entries` holds the memory facts alone.
+ */
+export interface MemoryRecallKnowledgeState {
+  state: "ok" | "empty" | "stale" | "unavailable";
+  /** The token naming the knowledge version and the searched roots' revisions. */
+  revision?: string;
+  /** Why the state is not `ok`. */
+  reason?: string;
 }
 
 /**
@@ -896,6 +927,8 @@ export interface MemoryRecallResult {
   ok: boolean;
   query?: string;
   entries?: MemoryEntry[];
+  /** MEM-02 (additive, optional): the knowledge arm's state; absent when the recall had none. */
+  knowledge?: MemoryRecallKnowledgeState;
   error?: string;
 }
 export interface MemoryForgetResult {

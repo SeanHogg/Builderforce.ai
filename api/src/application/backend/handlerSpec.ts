@@ -39,6 +39,7 @@ import { parseTwimlNodes, type TwimlNode } from './twiml';
 // The kernel's own domain list — never a copy of it, so a domain cannot be valid
 // in a handler spec and unknown to the service that answers it.
 import { isDomain } from '../kernel/ObjectRegistry';
+import { parseDataWriteStep, type DataWriteStep } from './dataWriteStep';
 
 /** Methods a handler may claim. `ANY` matches every method — status callbacks vary. */
 export const HANDLER_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'ANY'] as const;
@@ -160,7 +161,8 @@ export interface EntityStep {
   when?: string;
 }
 
-export type HandlerStep = LlmStep | ConnectorStep | SetStep | DataStep | EntityStep;
+/** `dataWrite` (append to the site's own collection) lives in `dataWriteStep.ts`. */
+export type HandlerStep = LlmStep | ConnectorStep | SetStep | DataStep | EntityStep | DataWriteStep;
 
 // ---------------------------------------------------------------------------
 // Response
@@ -168,7 +170,7 @@ export type HandlerStep = LlmStep | ConnectorStep | SetStep | DataStep | EntityS
 
 export type HandlerResponse =
   | { kind: 'twiml'; nodes: TwimlNode[] }
-  | { kind: 'json'; body: Record<string, unknown> }
+  | { kind: 'json'; body: Record<string, unknown>; status?: number }
   | { kind: 'text'; text: string; contentType?: string }
   | { kind: 'empty'; status?: number };
 
@@ -228,7 +230,7 @@ const MAX_CORS_ORIGINS = 32;
  * sends only the origin, so honouring it silently would grant the WHOLE site
  * access under a spec that reads as though it did not.
  */
-export function normalizeOrigin(raw: unknown): string | null {
+export function normalizeCorsOrigin(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const value = raw.trim();
   if (value === '*') return '*';
@@ -380,8 +382,10 @@ function parseStep(raw: unknown, index: number): HandlerStep | { error: string }
         ...(when ? { when } : {}),
       };
     }
+    case 'dataWrite':
+      return parseDataWriteStep(raw, index, id, when);
     default:
-      return { error: `steps[${index}].kind must be one of: llm, connector, set, data, entity` };
+      return { error: `steps[${index}].kind must be one of: llm, connector, set, data, entity, dataWrite` };
   }
 }
 
@@ -390,8 +394,8 @@ function parseResponse(raw: unknown): HandlerResponse | { error: string } {
   switch (raw.kind) {
     case 'twiml':
       return { kind: 'twiml', nodes: parseTwimlNodes(raw.twiml ?? raw.nodes) };
-    case 'json':
-      return { kind: 'json', body: isRecord(raw.body) ? raw.body : {} };
+    case 'json': // `status` exists for a converted `res.status(201).json(…)`; 2xx–5xx only.
+      return { kind: 'json', body: isRecord(raw.body) ? raw.body : {}, ...(typeof raw.status === 'number' && raw.status >= 200 && raw.status <= 599 ? { status: Math.trunc(raw.status) } : {}) };
     case 'text':
       return {
         kind: 'text',
@@ -476,7 +480,7 @@ export function parseHandlerSpec(raw: unknown, fallbackName: string): ParseResul
     }
     const origins: string[] = [];
     for (const entry of raw.cors) {
-      const origin = normalizeOrigin(entry);
+      const origin = normalizeCorsOrigin(entry);
       if (!origin) {
         return {
           ok: false,
@@ -509,18 +513,5 @@ export function handlerNameFromPath(path: string): string {
   return (path.split('/').pop() ?? path).replace(/\.json$/i, '');
 }
 
-/**
- * Pick the handler for a request. Exact route match, then method: a handler
- * naming the method beats an `ANY` handler on the same route, so a spec can
- * define `GET /status` for a browser and `ANY /status` as the catch-all without
- * the order of the files deciding which wins.
- */
-export function matchHandler(
-  specs: readonly HandlerSpec[],
-  route: string,
-  method: string,
-): HandlerSpec | null {
-  const candidates = specs.filter((s) => s.route === route);
-  const upper = method.toUpperCase();
-  return candidates.find((s) => s.method === upper) ?? candidates.find((s) => s.method === 'ANY') ?? null;
-}
+/** Matching lives in `routeMatch.ts`; re-exported only for the tracked `handlerSpec.test.ts`. */
+export { matchHandler } from './routeMatch';

@@ -22,7 +22,7 @@
 
 import { eq } from 'drizzle-orm';
 import type { Env } from '../../env';
-import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { getOrSetCachedWhen } from '../../infrastructure/cache/readThroughCache';
 import { ambientEnv, bumpVersion, versionToken } from '../../infrastructure/cache/versionToken';
 import type { Db } from '../../infrastructure/database/connection';
 import { chatReadState } from '../../infrastructure/database/schema';
@@ -56,11 +56,6 @@ export interface ChatReadScope {
   tokens?: readonly string[];
 }
 
-/** Thrown by a loader to hand back a value WITHOUT caching it (a 404 must not stick). */
-class Uncached<T> {
-  constructor(readonly value: T) {}
-}
-
 /**
  * Serve `load()` from the cache, keyed on the chat's tokens. `isCacheable` lets the
  * loader's own verdict (e.g. an `{ error }` for a chat the caller cannot see) stay out
@@ -79,16 +74,8 @@ export async function cachedChatRead<T>(
     scope.messages ? versionToken(env, messagesKey(scope.chatId)) : Promise.resolve('-'),
   ]);
   const key = `chat-read:${name}:${scope.tenantId}:${scope.chatId}:${scope.userId}:${scope.variant ?? '-'}:s${structure}:m${messages}:${(scope.tokens ?? []).join(':')}`;
-  try {
-    return await getOrSetCached(env, key, async () => {
-      const value = await load();
-      if (!isCacheable(value)) throw new Uncached(value);
-      return value;
-    }, CHAT_READ_CACHE);
-  } catch (error) {
-    if (error instanceof Uncached) return error.value as T;
-    throw error;
-  }
+  // A denial is returned, never cached: it must not outlive the grant that follows it.
+  return getOrSetCachedWhen(env, key, load, isCacheable, CHAT_READ_CACHE);
 }
 
 /** `{ error }` results are the not-found / forbidden shape every chat use case returns. */
@@ -117,16 +104,7 @@ export async function cachedTeamChat<T>(
   if (!env) return load();
   const token = await versionToken(env, teamChatKey(tenantId));
   const key = `team-chat:${tenantId}:${userId}:p${scope.projectId ?? '-'}:t${scope.teamId ?? '-'}:v${token}`;
-  try {
-    return await getOrSetCached(env, key, async () => {
-      const value = await load();
-      if (!isNotError(value)) throw new Uncached(value);
-      return value;
-    }, { kvTtlSeconds: 300, l1TtlMs: 5_000 });
-  } catch (error) {
-    if (error instanceof Uncached) return error.value as T;
-    throw error;
-  }
+  return getOrSetCachedWhen(env, key, load, isNotError, { kvTtlSeconds: 300, l1TtlMs: 5_000 });
 }
 
 // ── unread counts (consumed by `chatUnreadCache.ts`) ──────────────────────────────

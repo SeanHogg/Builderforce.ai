@@ -189,9 +189,38 @@ export function siblingDatabaseOf(core: Db, which: SiblingDatabase): Db {
 /** The handle a transaction body receives: the same query builder as {@link Db}. */
 export type Tx = Parameters<Parameters<NeonDatabase<typeof schema>['transaction']>[0]>[0];
 
+/**
+ * The mark {@link inTransaction} and {@link inSavepoint} put on every handle they hand
+ * out. Recognising a transaction by its shape (a `rollback` method) also matched any
+ * object that happened to carry one, so the mark is explicit and set by the one opener.
+ */
+const TRANSACTION_HANDLE: unique symbol = Symbol('builderforce.db.transactionHandle');
+
+function markTransaction<H>(handle: H): H {
+  // A test double's `transaction()` may hand its body anything; only a real object is marked.
+  if (handle !== null && typeof handle === 'object' && Object.isExtensible(handle)) {
+    (handle as Record<symbol, unknown>)[TRANSACTION_HANDLE] = true;
+  }
+  return handle;
+}
+
+/** Whether `db` is a handle opened by {@link inTransaction} (or a savepoint inside one). */
+export function isTransactionHandle(db: Db | Tx): boolean {
+  return (db as unknown as Record<symbol, unknown>)[TRANSACTION_HANDLE] === true;
+}
+
 /** Roll back part of an existing interactive transaction without rolling back its caller. */
 export function inSavepoint<T>(tx: Tx, work: (savepoint: Tx) => Promise<T>): Promise<T> {
-  return tx.transaction(work);
+  return tx.transaction((savepoint) => work(markTransaction(savepoint)));
+}
+
+/**
+ * Run `work` in a savepoint when `db` is a transaction handle, else directly. A failed
+ * statement aborts a Postgres transaction; a retry of it (a unique-key race) only
+ * works when the failed attempt is rolled back to its own savepoint first.
+ */
+export function inSavepointIfTransaction<T>(db: Db | Tx, work: () => Promise<T>): Promise<T> {
+  return isTransactionHandle(db) ? inSavepoint(db as Tx, () => work()) : work();
 }
 
 /**
@@ -217,11 +246,12 @@ export function inSavepoint<T>(tx: Tx, work: (savepoint: Tx) => Promise<T>): Pro
  * its own `transaction()` — which is what those doubles implement.
  */
 export async function inTransaction<T>(db: Db, work: (tx: Tx) => Promise<T>): Promise<T> {
+  const marked = (tx: Tx): Promise<T> => work(markTransaction(tx));
   const url = handleUrl.get(db);
-  if (!url) return db.transaction(work as never) as Promise<T>;
+  if (!url) return db.transaction(marked as never) as Promise<T>;
   const pool = new Pool({ connectionString: url });
   try {
-    return await drizzlePool(pool, { schema }).transaction(work);
+    return await drizzlePool(pool, { schema }).transaction(marked);
   } catch (error) {
     throw asDatabaseUnavailable(error);
   } finally {

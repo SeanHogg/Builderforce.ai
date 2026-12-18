@@ -23,6 +23,7 @@ import {
   type VendorId,
 } from './vendors';
 import { createIsolateMemo } from '../../infrastructure/cache/isolateMemo';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export type VendorHealthStatus = 'ok' | 'degraded' | 'down' | 'unconfigured';
 
@@ -111,7 +112,7 @@ export async function runCatalogProbe<M extends { id: string }>(
         if (err instanceof VendorRetryableError || err instanceof VendorFatalError) {
           return { model: entry.id, ok: false, status: err.status, latencyMs, error: err.message.slice(0, 240) };
         }
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = errorMessageOf(err);
         return { model: entry.id, ok: false, status: 0, latencyMs, error: msg.slice(0, 240) };
       }
     }),

@@ -73,6 +73,8 @@ export interface TaskProps {
   archived: boolean;
   /** A fact about this work item: shipping it is news for the investor update and board pack. */
   investorMilestone?: boolean;
+  /** HOST-G015: the only path prefixes any run of this ticket may write (`tasks.write_paths`). Set at create only; absent = unscoped. */
+  writePaths?: readonly string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -160,6 +162,8 @@ export class Task {
       persona: props.persona ?? null,
       archived: false,
       investorMilestone: false,
+      // Only when given, so an ordinary ticket's props carry no `writePaths` key at all.
+      ...(props.writePaths ? { writePaths: [...props.writePaths] } : {}),
       createdAt: now,
       updatedAt: now,
     });

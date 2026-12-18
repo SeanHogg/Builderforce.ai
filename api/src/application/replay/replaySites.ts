@@ -30,7 +30,7 @@ import { ForbiddenError } from '../../domain/shared/errors';
 import { isReplaySiteId } from '../../domain/replay/replayScope';
 import { originAllowed, resolveTenantApiKey } from '../llm/tenantApiKeyService';
 import { siteForProject } from '../ide/siteTraffic';
-import { HOSTING_APEX } from '../ide/siteHosting';
+import { HOSTING_APEX, liveCustomDomain } from '../ide/siteHosting';
 import { siteRecordKey, siteTokenKey, tenantSitesKey } from './replayCacheKeys';
 
 /** The public key prefix of an external site. */
@@ -198,7 +198,8 @@ async function resolveHosted(env: Env | undefined, db: Db, siteId: string): Prom
   const hosted = await siteForProject(db, site.tenantId, site.projectId);
   if (!hosted) return null;
   const origins = [`https://${hosted.subdomain}.${HOSTING_APEX}`];
-  if (hosted.customDomain) origins.push(`https://${hosted.customDomain}`);
+  const custom = liveCustomDomain(hosted);
+  if (custom) origins.push(`https://${custom}`);
   return { site, origins: origins.map(normaliseOrigin) };
 }
 

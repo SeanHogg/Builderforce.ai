@@ -32,7 +32,7 @@
  * {@link joinList} assigns the next position at insert and it never moves.
  */
 
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notLike, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { regionWaitlist, waitlistEntries } from '../../infrastructure/database/schema';
@@ -64,18 +64,43 @@ const requireEmail = (v: string): string => {
 
 // ── Joining ─────────────────────────────────────────────────────────────────
 
+// ── The platform namespace ──────────────────────────────────────────────────
+
+/**
+ * List keys under `platform:` belong to the PLATFORM, not to a tenant: they record
+ * who asked for a Builderforce feature that is not built yet (`featureInterest.ts`,
+ * e.g. `platform:custom-domain`). A tenant's own waitlists live in the same table,
+ * so the namespace is what keeps the two apart: a tenant can neither join a
+ * platform list (it would inflate the operator's demand count) nor read, invite
+ * or close rows on one (they are platform records about its members, not its
+ * product's queue). Only {@link joinPlatformList} writes them.
+ */
+export const PLATFORM_LIST_PREFIX = 'platform:';
+
+export const isPlatformListKey = (listKey: string): boolean =>
+  listKey.trim().toLowerCase().startsWith(PLATFORM_LIST_PREFIX);
+
+/** The tenant-scoped reads and writes never touch a platform list. */
+const notPlatformList = () => notLike(waitlistEntries.listKey, `${PLATFORM_LIST_PREFIX}%`);
+
+type ListEntryInput = { listKey: string; email: string; name?: string | null; referrer?: string | null };
+
 /**
  * Join a named list. Idempotent on (list_key, email) — the unique index — so a
  * double-submitted form does not create a second place in the queue.
  *
  * The assigned position is the count at insert time and never moves afterwards;
- * see the module docstring.
+ * see the module docstring. A `platform:` key is refused: those lists are written
+ * only by {@link joinPlatformList}.
  */
-export async function joinList(
-  db: Db,
-  tenantId: number | null,
-  input: { listKey: string; email: string; name?: string | null; referrer?: string | null },
-) {
+export async function joinList(db: Db, tenantId: number | null, input: ListEntryInput) {
+  if (isPlatformListKey(input.listKey)) {
+    throw new WaitlistError(`list keys starting with "${PLATFORM_LIST_PREFIX}" are reserved for the platform`);
+  }
+  return insertListEntry(db, tenantId, input);
+}
+
+async function insertListEntry(db: Db, tenantId: number | null, input: ListEntryInput) {
   const listKey = input.listKey.trim().toLowerCase();
   if (!listKey) throw new WaitlistError('listKey is required');
   const email = requireEmail(input.email);
@@ -108,6 +133,19 @@ export async function joinList(
     .limit(1);
   if (!row) throw new WaitlistError('could not join the list');
   return row;
+}
+
+/**
+ * Join a PLATFORM list (`platform:<feature>`) — internal: `featureInterest.ts` is
+ * its only caller, and no route reaches it with a caller-supplied key. The row
+ * records the tenant the person asked from; the platform-wide read is
+ * `featureInterest.featureDemand`.
+ */
+export async function joinPlatformList(db: Db, tenantId: number, input: ListEntryInput) {
+  if (!isPlatformListKey(input.listKey)) {
+    throw new WaitlistError(`a platform list key must start with "${PLATFORM_LIST_PREFIX}"`);
+  }
+  return insertListEntry(db, tenantId, input);
 }
 
 /** Join the region waitlist — "we do not operate where you are, yet". */
@@ -160,6 +198,7 @@ export async function inviteFromList(
       eq(waitlistEntries.listKey, listKey.trim().toLowerCase()),
       inArray(waitlistEntries.email, normalised),
       eq(waitlistEntries.status, 'waiting'),
+      notPlatformList(),
     )))
     .returning({ email: waitlistEntries.email });
 
@@ -229,6 +268,7 @@ export async function markOutcome(
       .where(scopedToNullableTenant(waitlistEntries, tenantId, and(
         eq(waitlistEntries.email, address),
         inArray(waitlistEntries.status, ['waiting', 'invited']),
+        notPlatformList(),
       )))
       .returning({ id: waitlistEntries.id }),
     db.update(regionWaitlist)
@@ -256,6 +296,7 @@ export async function listEntries(db: Db, tenantId: number | null, listKey: stri
     .where(scopedToNullableTenant(waitlistEntries, tenantId, and(
       eq(waitlistEntries.listKey, listKey.trim().toLowerCase()),
       ...(status ? [eq(waitlistEntries.status, status)] : []),
+      notPlatformList(),
     )))
     .orderBy(asc(waitlistEntries.position));
 }
@@ -272,7 +313,7 @@ export async function waitlistOverview(db: Db, tenantId: number | null) {
       people: sql<number>`count(*)::int`,
     })
       .from(waitlistEntries)
-      .where(scopedToNullableTenant(waitlistEntries, tenantId))
+      .where(scopedToNullableTenant(waitlistEntries, tenantId, notPlatformList()))
       .groupBy(waitlistEntries.listKey, waitlistEntries.status),
     db.select({
       key: regionWaitlist.country,
@@ -319,6 +360,7 @@ export async function conversionFunnel(db: Db, tenantId: number | null, listKey?
       waitlistEntries,
       tenantId,
       listKey ? eq(waitlistEntries.listKey, listKey.trim().toLowerCase()) : undefined,
+      notPlatformList(),
     ));
 
   return row ?? { total: 0, waiting: 0, invited: 0, joined: 0, declined: 0, inviteConversion: null, medianWaitDays: null };

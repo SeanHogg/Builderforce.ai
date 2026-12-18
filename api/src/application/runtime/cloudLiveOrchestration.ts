@@ -46,6 +46,7 @@ import {
   type CloudChildSpec,
 } from './cloudChildRuns';
 import type { RuntimeService } from './RuntimeService';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** The owning run — what a child inherits (its ticket, agent, routing and assigned artifacts). */
 export interface LiveParentRun {
@@ -109,7 +110,7 @@ export function buildLiveOrchestration(deps: LiveOrchestrationDeps): Orchestrati
         cloudAgentRef: parent.cloudAgentRef, agentLabel: parent.agentLabel,
         payload, artifacts: parent.artifacts,
       }),
-    }).catch((e: unknown) => ({ ok: false, status: e instanceof Error ? e.message : String(e) }) as const);
+    }).catch((e: unknown) => ({ ok: false, status: errorMessageOf(e) }) as const);
     return res.ok ? null : `the cloud runner refused the sub-agent (${res.status})`;
   };
 
@@ -119,7 +120,7 @@ export function buildLiveOrchestration(deps: LiveOrchestrationDeps): Orchestrati
     try {
       assertCanSpawnChild(tree.depth);
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      return { ok: false, error: errorMessageOf(error) };
     }
     const who = await resolveDelegatePersona(deps.personaBrief, typeof input.asAgent === 'string' ? input.asAgent.trim() : '', input.role);
     if (!who.ok) return { ok: false, error: who.error };
@@ -179,7 +180,7 @@ export function buildLiveOrchestration(deps: LiveOrchestrationDeps): Orchestrati
           reportCaughtError(error, { source: 'application/runtime/cloudLiveOrchestration.ts', operation: 'cancelFailedChildAdmission', context: { executionId: admittedId } });
         }
       }
-      return { ok: false, error: e instanceof Error ? e.message : String(e), ...who.echo };
+      return { ok: false, error: errorMessageOf(e), ...who.echo };
     }
   };
 

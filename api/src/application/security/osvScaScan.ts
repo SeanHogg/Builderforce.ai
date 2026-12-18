@@ -26,6 +26,7 @@
  */
 import { normalizeSeverity, type FindingSeverity, type NormalizedFinding } from '@builderforce/sarif';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export const OSV_BASE = 'https://api.osv.dev';
 /** Packages per scan. A change that adds more than this is scanned for the first 500 and says so. */
@@ -292,7 +293,7 @@ export async function queryOsv(packages: readonly OsvPackage[], fetchFn: typeof 
     }
     results = body.results;
   } catch (error) {
-    return { ok: false, reason: `OSV.dev could not be reached: ${error instanceof Error ? error.message : String(error)}` };
+    return { ok: false, reason: `OSV.dev could not be reached: ${errorMessageOf(error)}` };
   }
 
   const idsByPackage = results.map((r) => (r.vulns ?? []).map((v) => v.id));

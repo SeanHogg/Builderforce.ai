@@ -11,6 +11,7 @@ import { postSystemMessage } from './chatSystemMessage';
 import type { ChatTicketDeps } from './chatTicketAccess';
 import { isTicketKind, type RunMilestonePhase } from './chatTicketTypes';
 import { listChatsForTicket } from './ticketChatLineage';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 const SOURCE = 'application/brain/chatRunMilestones.ts';
 
@@ -119,7 +120,7 @@ export async function postRunMilestone(deps: ChatTicketDeps, tenantId: number, i
     reportCaughtError(error, { source: SOURCE, operation: "postRunMilestone", context: { logMessage: '[brain:run-milestone] publish failed', details: {
       tenantId, executionId: input.executionId, phase: input.phase,
       ticketKind: input.kind, ticketRef: input.ref,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessageOf(error),
     } } });
   }
 }

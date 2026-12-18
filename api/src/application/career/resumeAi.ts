@@ -44,6 +44,7 @@ import {
   type BulletMergeBrief, type BulletMergeResult, type ResumeGrade,
   type XyzRewriteBrief, type XyzRewriteResult,
 } from './resumeAiPrompts';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Bumped when a PROMPT changes — a cached reply to a superseded prompt is not an answer. */
 const PROMPT_VERSION = 'v1';
@@ -238,7 +239,7 @@ export class ResumeAiService extends TenantAiService {
       // what happened instead of quietly showing less.
       const failure = error instanceof ModelUnavailableError
         ? error.message
-        : `The model call failed: ${error instanceof Error ? error.message : String(error)}`;
+        : `The model call failed: ${errorMessageOf(error)}`;
       return { content: '', model: null, cached: false, failure };
     }
   }

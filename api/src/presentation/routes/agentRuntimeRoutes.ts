@@ -69,7 +69,9 @@ export function createAgentRuntimeRoutes(db: Db): Hono<HonoEnv> {
     }
 
     // The coordinator is the single writer of dispatch state (AE-02): the claim is
-    // its guarded pending -> claimed compare-and-set.
+    // its guarded pending -> claimed compare-and-set. It never hands out a write-scoped
+    // ticket's dispatch (only the cloud run host enforces the scope): that one is failed
+    // and null comes back (`swimlane/dispatchWriteScope.ts`).
     const claimToken = crypto.randomUUID();
     const claimed = await mkCoordinator(c.env).claimPullDispatch(tenantId, 'browser', claimToken);
     if (!claimed) return c.json({ dispatch: null }); // nothing pending, or lost the race

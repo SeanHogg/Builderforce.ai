@@ -40,6 +40,7 @@ import {
 } from './emailLocaleResolver';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { DAY_MS } from '../../domain/shared/time';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** What a template is handed once the locale (and consent) are settled. */
 export interface TransactionalSendContext {
@@ -79,7 +80,7 @@ async function recordDeliveryFailure(
   error: unknown,
 ): Promise<void> {
   const providerError = error instanceof EmailDeliveryError ? error : null;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessageOf(error);
   try {
     await db.insert(emailDeliveryFailures).values({
       recipient: normalizeEmailKey(to).slice(0, 255),

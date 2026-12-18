@@ -104,12 +104,12 @@ async function resolveToolCounts(db: Db, tenantId: number, executionId: number):
  * `llm.complete` event; this asks the database whether ANY such event exists - a filter, so no sample of events
  * decides it and no ordering is needed.
  */
-async function runWasDegraded(db: Db, executionId: number): Promise<boolean> {
+async function runWasDegraded(db: Db, tenantId: number, executionId: number): Promise<boolean> {
   try {
     const [hit] = await db
       .select({ id: toolAuditEvents.id })
       .from(toolAuditEvents)
-      .where(and(
+      .where(scopedToTenant(toolAuditEvents, tenantId,
         eq(toolAuditEvents.executionId, executionId),
         eq(toolAuditEvents.toolName, 'llm.complete'),
         like(toolAuditEvents.args, `%${WEAKER_SERVED_MARKER}%`),
@@ -125,7 +125,7 @@ async function runWasDegraded(db: Db, executionId: number): Promise<boolean> {
 /** Human review outcome for a run in ONE query: did a human APPROVE any bubbled-up
  *  action (pins completion to full), and did a human REJECT one (a literal rejection
  *  signal for trait reinforcement)? */
-async function resolveApprovalOutcome(db: Db, executionId: number): Promise<{ approved: boolean; rejected: boolean }> {
+async function resolveApprovalOutcome(db: Db, tenantId: number, executionId: number): Promise<{ approved: boolean; rejected: boolean }> {
   try {
     const [row] = await db
       .select({
@@ -133,7 +133,7 @@ async function resolveApprovalOutcome(db: Db, executionId: number): Promise<{ ap
         rejected: sql<number>`count(*) FILTER (WHERE ${approvals.status} = 'rejected')::int`,
       })
       .from(approvals)
-      .where(eq(approvals.executionId, executionId))
+      .where(scopedToTenant(approvals, tenantId, eq(approvals.executionId, executionId)))
       .limit(1);
     return { approved: (Number(row?.approved) || 0) > 0, rejected: (Number(row?.rejected) || 0) > 0 };
   } catch {
@@ -163,7 +163,7 @@ export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: num
     const [task] = await db
       .select({ projectId: tasks.projectId, actionType: tasks.actionType, title: tasks.title, description: tasks.description })
       .from(tasks)
-      .where(eq(tasks.id, exec.taskId))
+      .where(scopedToTenant(tasks, exec.tenantId, eq(tasks.id, exec.taskId)))
       .limit(1);
     const projectId = task?.projectId ?? null;
     const actionType = normalizeActionType(task?.actionType);
@@ -183,8 +183,8 @@ export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: num
     const [{ model, steps, costMc }, pr, degraded, approval, toolCounts, plan] = await Promise.all([
       resolveRunModel(usageDb, args.executionId),
       resolveTaskPrSignal(db, exec.tenantId, exec.taskId),
-      runWasDegraded(telemetryDb, args.executionId),
-      resolveApprovalOutcome(db, args.executionId),
+      runWasDegraded(telemetryDb, exec.tenantId, args.executionId),
+      resolveApprovalOutcome(db, exec.tenantId, args.executionId),
       resolveToolCounts(telemetryDb, exec.tenantId, args.executionId),
       resolveTenantPlan(env, exec.tenantId).then((p) => p.effectivePlan).catch(() => 'free' as const),
     ]);

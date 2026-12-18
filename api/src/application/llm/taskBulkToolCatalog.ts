@@ -31,7 +31,7 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { advertisedName } from './toolNaming';
 import { TaskRepository } from '../../infrastructure/repositories/TaskRepository';
 import type { TaskListFilter, TaskQueryState } from '../../domain/task/ITaskRepository';
-import { NotFoundError } from '../../domain/shared/errors';
+import { NotFoundError, errorMessageOf } from '../../domain/shared/errors';
 import { TaskType } from '../../domain/shared/types';
 import { buildTaskProgressBreakdown } from '../task/taskProgressBreakdown';
 import {
@@ -203,7 +203,7 @@ export const TASK_BULK_TOOLS: BuiltinTool[] = [
         try {
           return { raw, id: idArg(raw, 'id') };
         } catch (e) {
-          return { raw, error: e instanceof Error ? e.message : String(e) };
+          return { raw, error: errorMessageOf(e) };
         }
       });
       const ids = [...new Set(parsed.flatMap((p) => (p.id !== undefined ? [p.id] : [])))];

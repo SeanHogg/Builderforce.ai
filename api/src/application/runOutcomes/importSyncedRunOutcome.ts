@@ -32,6 +32,9 @@ import {
   type BoundedImportOutcome,
 } from '../sync/importers/index';
 import { runOutcomesDatabase, writeRunOutcome, type RunOutcomeWrite } from './runOutcomeStore';
+import type { Env } from '../../env';
+import { learnSyncedRunOutcome } from './outcomeLearningSeams';
+import { outcomeLearningPortsFor } from './verifiedOutcomeLearning';
 
 export const RUN_OUTCOME_ENTITY_TYPE = 'run-outcome';
 
@@ -39,12 +42,18 @@ export const RUN_OUTCOME_ENTITY_TYPE = 'run-outcome';
 export interface SyncRunOutcomeStore {
   /** THROWS when the write fails, so the importer answers it as retryable. */
   write(tenantId: number, projectId: number | null, record: ParsedRunOutcome): Promise<RunOutcomeWrite>;
+  /**
+   * MEM-07: learn a WRITTEN record of a project when CI verified it (`learnSyncedRunOutcome`) —
+   * at most one learning per run, whatever the number of updates. Never throws. Absent: no learning.
+   */
+  learn?(tenantId: number, projectId: number, record: ParsedRunOutcome): Promise<unknown>;
 }
 
-/** Composition — the production store over the request's core handle. */
-export function syncRunOutcomeStore(core: Db): SyncRunOutcomeStore {
+/** Composition — the production store over the request's core handle; with `env`, it also learns verified runs. */
+export function syncRunOutcomeStore(core: Db, env?: Env): SyncRunOutcomeStore {
   return {
     write: (tenantId, projectId, record) => writeRunOutcome(runOutcomesDatabase(core), tenantId, projectId, record),
+    ...(env ? { learn: (tenantId: number, projectId: number, record: ParsedRunOutcome) => learnSyncedRunOutcome(outcomeLearningPortsFor(env, core), tenantId, projectId, record) } : {}),
   };
 }
 
@@ -84,13 +93,15 @@ export async function importSyncedRunOutcome(
   if (mapping && mapping.payloadHash === event.payloadHash) return appliedExisting(mapping, event.payload);
 
   let written: RunOutcomeWrite;
+  const projectId = await projectOf(ctx);
   try {
-    written = await store.write(tenantId, await projectOf(ctx), parsed.value);
+    written = await store.write(tenantId, projectId, parsed.value);
   } catch (error) {
     reportCaughtError(error, { source: 'application/runOutcomes/importSyncedRunOutcome.ts', operation: 'importSyncedRunOutcome' });
     return pending('run_outcome_write_failed');
   }
   if (!written.ok) return mapping ? conflict(mapping, written.detail) : rejected(written.detail);
+  if (projectId != null) await store.learn?.(tenantId, projectId, parsed.value);
   return mapping
     ? appliedNew(mapping.serverId, mapping.serverVersion + 1, ctx.destinationKey, event.payload)
     : appliedNew(event.clientEntityId, 1, ctx.destinationKey, event.payload);

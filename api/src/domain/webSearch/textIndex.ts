@@ -1,11 +1,56 @@
-import { bm25Idf, bm25LengthNorm, bm25TermScore } from '@seanhogg/builderforce-memory/retrieval';
+import { fnv1a32 } from '@builderforce/code/hash';
+import { countOccurrences } from '@builderforce/creation-canvas-contract';
+import { bm25Idf, bm25LengthNorm, bm25TermScore, RECALL_STOPWORDS } from '@seanhogg/builderforce-memory/retrieval';
 
 /** BM25 saturation for web documents — lower than the package default (1.5): a page
  *  that repeats a term is usually padding, not more relevant. */
 const WEB_BM25_K1 = 1.2;
 
-const STOP = new Set('a an and are as at be been by for from had has have he her hers him his i in is it its of on or our she that the their them they this to was we were will with you your'.split(' '));
+/** `web_search_terms.term` is `varchar(128)`: a longer run cannot be stored, so it is not indexed. */
+export const MAX_INDEXED_TERM_LENGTH = 128;
 
+/**
+ * The version of the analyzer below (splitter + stopwords + stemmer). The terms in
+ * `web_search_terms` are only as current as the analyzer that wrote them, so ANY change
+ * to the splitter or stemmer must bump this (a change to the shared stopword set is picked
+ * up automatically by {@link analyzerId}): it is folded into the stored content hash
+ * ({@link indexedContentFingerprint}), so the next crawl of every stored page sees a
+ * "changed" hash and re-indexes it, with no migration.
+ *
+ *  1 — private stopword list (unversioned fingerprint: `title\ntext`).
+ *  2 — stopwords are memory's shared `RECALL_STOPWORDS` (MEM-G121).
+ */
+export const WEB_SEARCH_ANALYZER_VERSION = 2;
+
+/**
+ * The analyzer's identity: the hand-maintained {@link WEB_SEARCH_ANALYZER_VERSION} (for
+ * changes to the splitter or stemmer in THIS file) plus a digest of the inputs that change
+ * OUTSIDE it — the shared stopword set, which a memory release can grow. Sorted first, so
+ * the digest depends on the set, not its iteration order. Pure; exported for tests.
+ */
+export function analyzerId(stopwords: Iterable<string>, version: number = WEB_SEARCH_ANALYZER_VERSION): string {
+  const digest = fnv1a32([...new Set(stopwords)].sort().join('\n')).toString(16).padStart(8, '0');
+  return `web-analyzer:${version}:${digest}`;
+}
+
+/** This build's analyzer identity, computed once at module load. */
+export const WEB_SEARCH_ANALYZER_ID = analyzerId(RECALL_STOPWORDS);
+
+/**
+ * What a stored page's `contentHash` is computed over: the analyzer identity plus the
+ * indexed content. Same content under a changed analyzer (a version bump OR a new shared
+ * stopword set) ⇒ a different hash ⇒ re-indexed on the next crawl.
+ */
+export function indexedContentFingerprint(title: string | null, text: string, analyzer: string = WEB_SEARCH_ANALYZER_ID): string {
+  return `${analyzer}\n${title ?? ''}\n${text}`;
+}
+
+/**
+ * A light suffix stemmer for the persisted inverted index ("testing"/"tested" → "test",
+ * "batteries" → "battery"). Web search owns this analyzer on purpose: memory's
+ * `contentTokens` only folds a trailing "s" (recall's query-term coverage, where a stem
+ * must stay a substring of the original for `ILIKE`), which is a different job.
+ */
 function stem(term: string): string {
   if (term.length > 5 && term.endsWith('ing')) return term.slice(0, -3);
   if (term.length > 4 && (term.endsWith('ied') || term.endsWith('ies'))) return `${term.slice(0, -3)}y`;
@@ -15,17 +60,26 @@ function stem(term: string): string {
   return term;
 }
 
+/**
+ * The index terms of `text`, in order and with repeats (BM25 counts frequency); the SAME
+ * function analyzes crawled pages and queries.
+ *
+ * Words are runs of two or more Unicode letters/digits (an unspaced Chinese/Japanese run
+ * stays one term). The splitter is not memory's `contentTokens`: that one folds plurals
+ * inside the split ("batteries" → "batterie", which this stemmer can no longer map to
+ * "battery") and emits CJK bigrams, both of which would change every stored term. What IS
+ * shared is the stopword list — memory's ONE `RECALL_STOPWORDS` (MEM-G121).
+ */
 export function tokenize(text: string): string[] {
   return (text.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
-    .filter((term) => !STOP.has(term))
+    .filter((term) => !RECALL_STOPWORDS.has(term))
     .map(stem)
-    .filter((term) => term.length <= 128);
+    .filter((term) => term.length <= MAX_INDEXED_TERM_LENGTH);
 }
 
+/** How often each index term occurs in `text` — the BM25 field frequencies of one stored page. */
 export function termFrequencies(text: string): Map<string, number> {
-  const frequencies = new Map<string, number>();
-  for (const term of tokenize(text)) frequencies.set(term, (frequencies.get(term) ?? 0) + 1);
-  return frequencies;
+  return countOccurrences(tokenize(text));
 }
 
 export interface LexicalCandidate {

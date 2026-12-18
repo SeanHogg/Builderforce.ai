@@ -14,6 +14,7 @@ import type { Env } from '../../env';
 import { SwimlaneCoordinator } from './SwimlaneCoordinator';
 import { DrizzleCoordinatorStore } from './DrizzleCoordinatorStore';
 import { AgentHostStageDispatcher } from './agentHostStageDispatcher';
+import { writeScopeHostRefusal } from './dispatchWriteScope';
 import { DrizzleStageWorkflowRunner } from './stageWorkflowRunner';
 import { DrizzlePrdEnsurer } from './DrizzlePrdEnsurer';
 
@@ -29,7 +30,8 @@ export interface CoordinatorEnv {
 export function makeSwimlaneCoordinator(db: Db, env: unknown): SwimlaneCoordinator {
   return new SwimlaneCoordinator(
     new DrizzleCoordinatorStore(db),
-    new AgentHostStageDispatcher((env as CoordinatorEnv | undefined)?.AGENT_HOST_RELAY as never),
+    // A write-scoped ticket's dispatch is refused at the push AND the pull-claim door (`dispatchWriteScope.ts`).
+    new AgentHostStageDispatcher((env as CoordinatorEnv | undefined)?.AGENT_HOST_RELAY as never, writeScopeHostRefusal(db)),
     new DrizzleStageWorkflowRunner(db, env as Env | undefined),
     new DrizzlePrdEnsurer(db, env as Env),
   );

@@ -48,6 +48,7 @@ import { AGENT_WORKFLOW_REVISION } from './githubActionsWorkflow';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { projectRepositories } from '../../infrastructure/database/schema';
 import type { Env } from '../../env';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Repos re-committed per tick. Three GitHub subrequests each, shared budget. */
 export const AGENT_WORKFLOW_REFRESH_MAX_PER_TICK = 10;
@@ -119,7 +120,7 @@ export async function runAgentWorkflowRefreshSweep(
     // The shared commit path. On success it stamps the revision and clears the queue
     // itself, so there is no second write to keep in step here.
     const written = await ensureAgentWorkflow(env, db, repo.tenantId, repo.id)
-      .catch((error: unknown) => ({ ok: false as const, code: 'provider_error', reason: error instanceof Error ? error.message : String(error) }));
+      .catch((error: unknown) => ({ ok: false as const, code: 'provider_error', reason: errorMessageOf(error) }));
 
     if (written.ok) {
       result.refreshed += 1;

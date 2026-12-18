@@ -1,7 +1,7 @@
 import { extractHtmlDocument } from '../../domain/webSearch/htmlExtraction';
 import { evaluateRobots } from '../../domain/webSearch/robots';
 import { isUrlAllowed, normalizeWebUrl } from '../../domain/webSearch/urlPolicy';
-import { tokenize } from '../../domain/webSearch/textIndex';
+import { indexedContentFingerprint, tokenize } from '../../domain/webSearch/textIndex';
 import type { CrawlerHttpPort, WebSearchStore } from './ports';
 import { sha256Hex } from '../../infrastructure/crypto/digest';
 import { DAY_MS } from '../../domain/shared/time';
@@ -62,7 +62,8 @@ export class WebCrawlerService {
       }
       const extracted = extractHtmlDocument(response.body, response.url);
       if (extracted.text.length < 40) { await this.store.markFailed(item, 'No indexable page content.', true); return { status: 'failed', url: item.url }; }
-      const contentHash = await sha256Hex(`${extracted.title ?? ''}\n${extracted.text}`);
+      // Over the analyzer version too: a page indexed by an older analyzer re-indexes on its next crawl.
+      const contentHash = await sha256Hex(indexedContentFingerprint(extracted.title, extracted.text));
       const stored = await this.store.storeDocument(item, { ...extracted, originalUrl: item.url, contentHash, httpStatus: response.status, contentType: response.contentType, wordCount: tokenize(extracted.text).length });
       const discovered = await this.store.enqueueLinks(item, extracted.outboundLinks);
       return { status: stored.duplicate ? 'duplicate' : 'indexed', url: item.url, documentId: stored.id, changed: stored.changed, discovered };

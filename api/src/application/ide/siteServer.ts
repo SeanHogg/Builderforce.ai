@@ -5,10 +5,11 @@
  * auth — these are public websites. Three addressing modes now:
  *   - Host-based (production): `<sub>.builderforce.ai/<path>`, delivered by the
  *     worker's wildcard route.
- *   - Custom domain: a tenant's own hostname, once it is verified AND has a
- *     certificate (`application/ide/customDomain.ts`). Resolved through the same
- *     `resolveSiteForHost` as the platform label, so the two cannot serve
- *     different content.
+ *   - Custom domain: a tenant's own hostname whose row is `active`. Resolved
+ *     through the same `resolveSiteForHost` as the platform label, so the two
+ *     cannot serve different content. Nothing activates one any more: HOST-G016
+ *     retired platform-hosted custom domains (no Cloudflare for SaaS); see
+ *     `application/ide/customDomainInterest.ts`.
  *   - Path-based (works without the wildcard route): `/api/sites/<sub>/<path>`.
  *
  * THREE THINGS THAT ARE NOT ASSET SERVING happen on this host:
@@ -46,7 +47,7 @@ import {
 } from './siteAuth';
 import { withSetCookies } from '../../domain/shared/hostCookie';
 import { sendRawEmail } from '../../infrastructure/email/EmailService';
-import { utcDay, visitorHash, visitorSalt } from './siteTraffic';
+import { siteSubmissionMeta } from './siteSubmissionMeta';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import { fireEventTriggers } from '../workflow/eventTriggers';
 import { SITE_LANDING_KEY } from './siteLandingPage';
@@ -153,13 +154,9 @@ async function handleSiteApi(
   const body = await readSubmission(request);
   if (body === null) return jsonResponse({ error: 'Could not read the submission.' }, 400);
 
-  const ip = request.headers.get('cf-connecting-ip') ?? undefined;
-  const day = utcDay(Date.now());
-  const salt = visitorSalt(env);
-  const ipHash = ip && salt ? await visitorHash(salt, ip, undefined, day) : null;
-  // A submission from a signed-in end user is OWNED by them, which is what makes
-  // it readable back. Anonymous posts keep owner null and behave exactly as before.
-  const author = await resolveSiteUser(db, site.siteId, site.tenantId, siteSessionCookie(request.headers.get('cookie')));
+  // Who submitted it (IP hash, agent, referrer, signed-in owner) — the same facts a
+  // converted handler's `dataWrite` records (`siteSubmissionMeta.ts`).
+  const meta = await siteSubmissionMeta(env, db, request, site);
 
   const result = await submitSiteRecord({
     db,
@@ -167,10 +164,7 @@ async function handleSiteApi(
     tenantId: site.tenantId,
     collectionName,
     body,
-    siteUserId: author?.userId ?? null,
-    ipHash,
-    userAgent: request.headers.get('user-agent'),
-    referrer: request.headers.get('referer'),
+    ...meta,
     env,
   });
 

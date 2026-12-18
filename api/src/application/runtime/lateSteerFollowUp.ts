@@ -45,6 +45,7 @@ import {
 } from './lateSteerStore';
 import type { LateSteerOutcomeKind } from './executionSteering';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Why the steer missed its run. */
 export type LateSteerReason = 'run_finishing' | 'no_live_run' | 'run_ended';
@@ -181,7 +182,7 @@ export async function dispatchLateSteerFollowUp(
       agentLabel: await ports.agentLabel(settled.tenantId, agentRef ?? task.assignedAgentRef ?? undefined),
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessageOf(error);
     await drop('failed', 'dispatch_error', `This message arrived after the run finished, but the follow-up run could not be started: ${message}`, { error: message });
     return { kind: 'failed', message };
   }

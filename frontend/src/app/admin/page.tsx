@@ -46,6 +46,7 @@ import EmailDeliveriesPanel from '@/components/admin/panels/EmailDeliveriesPanel
 import ManagedAgentHostsPanel from '@/components/admin/panels/ManagedAgentHostsPanel';
 import ProofQueuePanel from '@/components/admin/panels/ProofQueuePanel';
 import PilotReportPanel from '@/components/admin/panels/PilotReportPanel';
+import FeatureDemandPanel from '@/components/admin/panels/FeatureDemandPanel';
 
 /** The workspace detail drawer (`?tenant=`), opened from any panel; loaded only when /admin renders. */
 const TenantDetailDrawer = dynamic(() => import('@/components/admin/tenantDetail/TenantDetailDrawer'), { ssr: false });
@@ -93,6 +94,7 @@ const ADMIN_PANELS: Record<string, () => React.JSX.Element> = {
   managedAgentHosts: ManagedAgentHostsPanel,
   proofQueue: ProofQueuePanel,
   pilotReport: PilotReportPanel,
+  featureDemand: FeatureDemandPanel,
   errors: ErrorsPanel,
   emailDeliveries: EmailDeliveriesPanel,
   audit: AuditLogPanel,

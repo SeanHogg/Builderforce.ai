@@ -113,6 +113,29 @@ export async function siteHostsOf(db: Db, tenantId: number, projectIds?: readonl
  */
 export const HOSTING_APEX = 'builderforce.ai';
 
+/** The custom-domain columns an address builder needs. */
+export interface SiteAddressFields {
+  subdomain: string;
+  customDomain: string | null;
+  customDomainStatus: string | null;
+}
+
+/**
+ * The site's custom hostname ONLY when it is `active` (ownership proven AND a
+ * certificate issued) — the same rule {@link lookupSiteByCustomDomain} serves by.
+ * A claimed-but-unverified hostname is never an address: handing it out (a form
+ * endpoint, an email link, an allowed origin) points people at a host that does
+ * not serve this site, or that someone else controls.
+ */
+export function liveCustomDomain(site: Pick<SiteAddressFields, 'customDomain' | 'customDomainStatus'>): string | null {
+  return site.customDomain && site.customDomainStatus === 'active' ? site.customDomain : null;
+}
+
+/** The host a site answers on: its live custom domain, else `<sub>.builderforce.ai`. */
+export function liveSiteHost(site: SiteAddressFields): string {
+  return liveCustomDomain(site) ?? `${site.subdomain}.${HOSTING_APEX}`;
+}
+
 /**
  * Labels that can never be a user site — they collide with platform hostnames
  * or are confusing/abusable. Enforced in the route (not the schema) so it can
@@ -290,7 +313,9 @@ export async function lookupSite(env: Env, subdomain: string): Promise<SiteRecor
  * Resolve a tenant's OWN hostname to its site record. Only an `active` custom
  * domain resolves: a domain that is merely claimed (`pending_dns`) must NOT
  * serve, or claiming a hostname you don't control would hijack it the moment
- * someone pointed DNS at us.
+ * someone pointed DNS at us. HOST-G016 retired the platform-hosted flow and
+ * migrations 1416 / apps 0003 cleared every claim, active ones included, so this
+ * resolves no row until the own-account proxy exists.
  */
 export async function lookupSiteByCustomDomain(env: Env, hostname: string): Promise<SiteRecord | null> {
   const host = hostname.toLowerCase();
@@ -399,12 +424,11 @@ export async function checkSubdomainAvailability(
   };
 }
 
-/** Drop the cached custom-hostname lookup (call on claim / verify / release). */
-export async function invalidateCustomDomain(env: Env, hostname: string): Promise<void> {
-  await invalidateCached(env, customDomainCacheKey(hostname));
-}
-
-/** {@link invalidateCustomDomain} for a site that is GONE: the same now-and-later double drop as {@link invalidateSiteAfterDelete}. */
+/**
+ * Drop a GONE site's cached custom-hostname lookup: the same now-and-later double drop as
+ * {@link invalidateSiteAfterDelete}. Nothing claims or activates a custom domain any more
+ * (HOST-G016: platform-hosted custom domains are retired), so a delete is the only writer left.
+ */
 export async function invalidateCustomDomainAfterDelete(env: CacheEnv, hostname: string): Promise<void> {
   await invalidateCachedAfterDelete(env, customDomainCacheKey(hostname));
 }

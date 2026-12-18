@@ -15,11 +15,12 @@
  *
  * ── WHAT IS DELIBERATELY *NOT* HERE ──────────────────────────────────────────
  * The project overview COMPOSES clients that already exist — `fetchSite`
- * (`lib/api.ts`), `siteDomainApi` / `siteDataApi` / `siteTrafficApi`
- * (`lib/growthApi.ts`). Re-declaring those endpoints to get four numbers is
- * exactly the duplication that lets two surfaces disagree about what a site is.
- * This module adds ONE thing on top of them: a single cached read that answers
- * "what does this app run on" in one await instead of four scattered effects.
+ * (`lib/api.ts`), `siteDataApi` / `siteTrafficApi` (`lib/growthApi.ts`).
+ * Re-declaring those endpoints to get three numbers is exactly the duplication
+ * that lets two surfaces disagree about what a site is. This module adds ONE
+ * thing on top of them: a single cached read that answers "what does this app
+ * run on" in one await instead of three scattered effects. (A custom domain is
+ * not part of it: custom domains are coming soon, HOST-G016.)
  *
  * ── ADDRESS VALIDATION HAS NO CLIENT MIRROR, ON PURPOSE ──────────────────────
  * There is no local copy of `normalizeSubdomain` here. The server is the arbiter
@@ -41,9 +42,7 @@ import { apiRequest } from './apiClient';
 import { fetchSite, type SiteInfo } from './siteApi';
 import {
   siteDataApi,
-  siteDomainApi,
   siteTrafficApi,
-  type CustomDomainState,
   type SiteCollection,
   type SiteTrafficSummary,
 } from './growthApi';
@@ -130,7 +129,6 @@ export interface AddressAvailability {
  */
 export interface AppOverview {
   site: SiteInfo | null;
-  domain: CustomDomainState | null;
   collections: SiteCollection[];
   traffic: SiteTrafficSummary | null;
 }
@@ -229,8 +227,8 @@ export const embeddedAppsApi = {
   /**
    * What this app runs on, in one await.
    *
-   * The four reads are issued CONCURRENTLY — sequencing them would make the
-   * panel's first paint the sum of four round-trips — and each is allowed to
+   * The three reads are issued CONCURRENTLY — sequencing them would make the
+   * panel's first paint the sum of three round-trips — and each is allowed to
    * fail alone. A project with no site answers `site: null`, which is how the
    * panel decides it has nothing to say and renders nothing.
    */
@@ -238,13 +236,12 @@ export const embeddedAppsApi = {
     getOrSetClientCached(
       OVERVIEW_KEY(projectId),
       async () => {
-        const [site, domain, collections, traffic] = await Promise.all([
+        const [site, collections, traffic] = await Promise.all([
           fetchSite(projectId).catch(() => null),
-          siteDomainApi.get(projectId).catch(() => null),
           siteDataApi.listCollections(projectId).then((r) => r.collections).catch(() => []),
           siteTrafficApi.get(projectId, 30).catch(() => null),
         ]);
-        return { site, domain, collections, traffic } satisfies AppOverview;
+        return { site, collections, traffic } satisfies AppOverview;
       },
       { ttlMs: OVERVIEW_TTL_MS },
     ),
@@ -267,17 +264,12 @@ export function invalidateApp(scope: { sessionId?: string; projectId?: number | 
  * WHERE THE APP ANSWERS.
  *
  * `SiteInfo.url` is built server-side from the hosting apex, so the primary
- * address is never reconstructed here. The custom domain counts only once it is
- * genuinely reachable (`live`) — showing a hostname whose certificate is still
- * pending as "your address" is how somebody shares a link that 526s.
+ * address is never reconstructed here. There is no second, custom-domain
+ * address: custom domains are coming soon (HOST-G016), and a hostname that
+ * cannot get a certificate is a link that 526s.
  */
-export function appAddresses(overview: AppOverview): { primary: string | null; custom: string | null } {
-  return {
-    primary: overview.site?.url ?? null,
-    custom: overview.domain?.live && overview.domain.hostname
-      ? `https://${overview.domain.hostname}`
-      : null,
-  };
+export function appAddresses(overview: AppOverview): { primary: string | null } {
+  return { primary: overview.site?.url ?? null };
 }
 
 /**

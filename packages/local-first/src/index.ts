@@ -136,6 +136,7 @@ export {
 export * from './bootDeniedHost.js';
 export * from './holdLimits.js';
 export { canonicalJson, type CanonicalJsonOptions } from './canonicalJson.js';
+export { omitKeysDeep } from './omitKeysDeep.js';
 export * from './requeueJournalDeadLetter.js';
 export {
   HTTP_SYNC_PULL_PATH,
@@ -198,6 +199,7 @@ export {
 } from './chatTicketLink.js';
 export { stableEntityId } from './stableEntityId.js';
 export { MAX_PROJECT_MEMORY_STATEMENT_CHARS, PROJECT_MEMORY_FACT_KIND, isProjectMemoryFactExpired, memoryFactDestinationKind, projectMemoryFactId, readProjectMemoryFact, writeLocalProjectMemoryFacts, writeLocalScopedMemoryFacts, type ProjectMemoryFact } from './projectMemoryFact.js';
+export { readLocalScopedMemoryFact, readLocalScopedMemoryFacts, type LocalScopedMemoryFact } from './projectMemoryRecall.js';
 export {
   DESTINATION_FORGED,
   DESTINATION_REQUIRED,

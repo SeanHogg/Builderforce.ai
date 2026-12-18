@@ -24,6 +24,7 @@ import { evaluatePremiumModelAccess } from '../../../domain/tenant/planFeatures'
 import { resolveIsSuperadmin } from '../../../infrastructure/auth/superadminFlag';
 import { resolveUsageLimitsExemptFlag } from '../../../infrastructure/auth/usageLimitsExemptFlag';
 import { executions, tasks } from '../../../infrastructure/database/schema';
+import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
 import {
   RECOGNIZED_CODER_MODELS, codingModelsForPlan, pickCloudModel,
   type EffectivePlan,
@@ -232,7 +233,7 @@ export async function resolveLearnedRoutingInputs(
     let actionType: ActionType = 'other';
     const [row] = await db
       .select({ actionType: tasks.actionType })
-      .from(tasks).where(eq(tasks.id, args.taskRow.id)).limit(1);
+      .from(tasks).where(scopedToTenant(tasks, args.tenantId, eq(tasks.id, args.taskRow.id))).limit(1);
     if (row?.actionType) {
       actionType = normalizeActionType(row.actionType);
     } else {

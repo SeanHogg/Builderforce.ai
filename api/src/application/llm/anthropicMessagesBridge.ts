@@ -17,7 +17,8 @@
 import { createSseJsonReader, type SseJsonFrame } from './sseJsonFrames';
 import { pickUsage } from './vendors';
 import { toLlmUsage, type LlmUsage } from './proxyTypes';
-import { cancellableRelay, deliveredTextOf, estimateCancelledUsage } from './streamCancel';
+import { cancellableRelay, deliveredTextOf, estimateCancelledUsage } from './streamCancel';
+import { contentBlockTexts } from './contentBlockTexts';
 
 // ---------------------------------------------------------------------------
 // Request: Anthropic Messages → OpenAI Chat Completions
@@ -54,14 +55,7 @@ export interface AnthropicMessagesRequest {
 }
 
 function systemToText(system: unknown): string {
-  if (typeof system === 'string') return system;
-  if (Array.isArray(system)) {
-    return system
-      .map((b) => (b && typeof b === 'object' && typeof (b as { text?: unknown }).text === 'string' ? (b as { text: string }).text : ''))
-      .filter(Boolean)
-      .join('\n\n');
-  }
-  return '';
+  return contentBlockTexts(system).filter(Boolean).join('\n\n');
 }
 
 /** Flatten an Anthropic content value (string | blocks) to OpenAI text. */

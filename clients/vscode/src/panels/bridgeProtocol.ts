@@ -289,6 +289,9 @@ export const CANVAS_HOST_MESSAGES = [
   // asks for the current `environments.frame`; `environments.command` (request) restarts / stops / starts a service or stops a whole environment.
   'environments.sync',
   'environments.command',
+  // A notebook cell (`{ source, frame, timeoutMs }`, request/response): the webview cannot start the
+  // web's kernel Worker, so the host runs the same program (`notebook/hostNotebookKernel.ts`, UX-G019).
+  'notebook.run',
 ] as const;
 
 /**

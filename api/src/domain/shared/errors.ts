@@ -80,7 +80,7 @@ export class InternalError extends DomainError {
 }
 
 /**
- * A {@link DomainError} that carries its own HTTP status — the base of the ~35
+ * A {@link DomainError} that carries its own HTTP status â€” the base of the ~35
  * application error classes (`FormError`, `PayableError`, …) that used to extend
  * `Error` and be caught by a per-route `try/catch` mapping `.status` to JSON.
  * `statusOf` already honours `.status`; extending this class makes that explicit and
@@ -170,3 +170,6 @@ export function statusOf(error: unknown): number {
   if (typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599) return status;
   return 500;
 }
+
+/** An error's bare message (a non-Error thrown value as its string): what an `{ ok: false, error }` result carries. */
+export const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));

@@ -56,7 +56,7 @@ import {
   dispatchCloudRunForTask, startDispatchedExecution,
   type ExecutionTaskRow, type SubmittedExecution,
 } from '../../application/runtime/dispatchCloudRun';
-import { broadcastTaskToHosts } from '../../application/runtime/taskBroadcast';
+import { broadcastTaskFor, broadcastTaskToHosts } from '../../application/runtime/taskBroadcast';
 import { recordAutoRunSkip, clearAutoRunSkip } from '../../application/runtime/autoRunSkipLedger';
 import { enforceCloudRunCap, type CloudRunCapResult } from '../../application/runtime/cloudRunLedger';
 import { assessRerunBackoff, AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../../application/swimlane/evaluateAutoRun';
@@ -1456,27 +1456,10 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
     const taskId = Number(c.req.param('taskId'));
     const body = await parseBody(c, BroadcastBody);
 
-    const [taskRow] = await db
-      .select({
-        id: tasks.id,
-        title: tasks.title,
-        description: tasks.description,
-        priority: tasks.priority,
-        projectId: tasks.projectId,
-        assignedAgentHostId: tasks.assignedAgentHostId,
-      })
-      .from(tasks)
-      .innerJoin(projects, eq(projects.id, tasks.projectId))
-      .where(
-        and(
-          eq(tasks.id, taskId),
-          eq(projects.tenantId, c.get('tenantId')),
-        ),
-      );
-
-    if (!taskRow) {
-      return c.json({ error: 'Task not found' }, 404);
-    }
+    // The tenant's ticket; a write-scoped one (HOST-G015) is refused — hosts enforce no scope.
+    const found = await broadcastTaskFor(db, c.get('tenantId'), taskId, body.payload);
+    if (!found.ok) return found.status === 404 ? c.json({ error: found.error }, 404) : c.json(found.refusal, 409);
+    const taskRow = found.task;
 
     // Broadcast starts a real run on every connected host, so it must clear the
     // SAME governance gate as a targeted submit — otherwise it was a way to run a

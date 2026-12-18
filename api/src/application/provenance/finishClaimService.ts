@@ -3,6 +3,7 @@ import { executionClaimEvidence, executionClaims, toolAuditEvents } from '../../
 import type { Db } from '../../infrastructure/database/connection';
 import { supportsExecutionClaim, type ExecutionClaimKind } from '../../domain/provenance/finishEvidence';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /**
  * Persist an immutable completion claim and its exact supporting audit rows.
@@ -46,7 +47,7 @@ export async function recordCodeCompletionClaim(
       ));
     return { ok: true, claimId: claim.id, evidenceIds: attached.map((edge) => edge.id) };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    return { ok: false, error: errorMessageOf(error) };
   }
 }
 
@@ -64,5 +65,5 @@ export async function recordTypedExecutionClaim(
     if (!claim) return { ok: false, error: 'Could not persist the claim.' };
     const attached = await db.select({ id: executionClaimEvidence.toolAuditEventId }).from(executionClaimEvidence).where(and(eq(executionClaimEvidence.tenantId, args.tenantId), eq(executionClaimEvidence.claimId, claim.id)));
     return { ok: true, claimId: claim.id, evidenceIds: attached.map((edge) => edge.id) };
-  } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
+  } catch (error) { return { ok: false, error: errorMessageOf(error) }; }
 }

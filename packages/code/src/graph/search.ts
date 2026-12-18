@@ -13,7 +13,7 @@ import { LexicalIndex } from '@seanhogg/builderforce-memory/retrieval';
 import { personalization } from './render.js';
 import type { RepoGraph } from './repoGraph.js';
 import { queryTerms } from './terms.js';
-import { toPosixPath } from '../walk/glob.js';
+import { comparePaths, isUnderScopeDir, normalizeScopeDir } from '../walk/glob.js';
 
 export interface RepoSymbolHit {
   path: string;
@@ -30,11 +30,11 @@ export function searchRepoSymbols(
 ): RepoSymbolHit[] {
   const terms = queryTerms(query);
   if (terms.length === 0) return [];
-  const scope = toPosixPath((opts.scope ?? '').replace(/^\.\//, '')).replace(/\/+$/, '');
+  const scope = normalizeScopeDir(opts.scope);
   const lexical = new LexicalIndex();
   const scoped = new Map<string, (typeof repo.symbols)[number]>();
   repo.symbols.forEach((s, i) => {
-    if (scope && s.path !== scope && !s.path.startsWith(`${scope}/`)) return;
+    if (!isUnderScopeDir(s.path, scope)) return;
     const id = String(i);
     scoped.set(id, s);
     // A term matching the definition's NAME counts twice what one matching its path does.
@@ -48,6 +48,6 @@ export function searchRepoSymbols(
     const i = repo.graph.indexOf(s.path);
     return { path: s.path, line: s.line, symbol: s.name, signature: s.signature, score: score + (i === undefined ? 0 : rank[i] ?? 0) };
   });
-  hits.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path) || a.line - b.line);
+  hits.sort((a, b) => b.score - a.score || comparePaths(a.path, b.path) || a.line - b.line || comparePaths(a.symbol, b.symbol));
   return hits.slice(0, Math.max(1, opts.limit));
 }

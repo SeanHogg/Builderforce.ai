@@ -74,10 +74,14 @@ export const projectSites = pgTable('project_sites', {
   r2Prefix:      text('r2_prefix').notNull(),
   versionToken:  varchar('version_token', { length: 32 }).notNull(),
   indexDocument: varchar('index_document', { length: 128 }).notNull().default('index.html'),
-  /** Vanity hostname the tenant owns. Only routable once BOTH ownership is
-   *  proven and a certificate exists, so it is meaningless without the
-   *  lifecycle columns below (0412). `unset → pending_dns → pending_certificate
-   *  → active`, or `failed`. */
+  /** RETIRED (HOST-G016, 2026-12-18): platform-hosted custom domains needed
+   *  Cloudflare for SaaS, which the $0 directive rules out, so the claim/verify
+   *  flow is gone and a custom domain is "coming soon" (demand is counted in
+   *  `featureInterest.ts`). Migrations 1416 / apps 0003 cleared every row back to
+   *  `unset`; the columns stay until a contract migration drops them. Readers go
+   *  through `liveCustomDomain` / `liveSiteHost` (`application/ide/siteHosting.ts`),
+   *  which only ever honour an `active` domain. Former lifecycle (0412):
+   *  `unset → pending_dns → pending_certificate → active`, or `failed`. */
   customDomain:            varchar('custom_domain', { length: 255 }),
   customDomainStatus:      varchar('custom_domain_status', { length: 24 }).notNull().default('unset'),
   /** Published by the tenant as a TXT record at `_builderforce-challenge.<domain>`
@@ -200,6 +204,13 @@ export const siteCollections = pgTable('site_collections', {
    * session would attribute a stranger's submissions to whichever board was open.
    */
   originSessionId:      uuid('origin_session_id'),
+  /**
+   * Server conversion created this `srv-` collection for a converted in-memory store
+   * (HOST-G015; migrations 1418 / apps 0004). Set only by conversion's own insert, so
+   * a same-named collection someone else made is never claimed — ownership lives here,
+   * not in a workspace file anything editing the project could rewrite.
+   */
+  createdByConversion:  boolean('created_by_conversion').notNull().default(false),
   recordCount:          integer('record_count').notNull().default(0),
   createdAt:            timestamp('created_at').notNull().defaultNow(),
   updatedAt:            timestamp('updated_at').notNull().defaultNow(),

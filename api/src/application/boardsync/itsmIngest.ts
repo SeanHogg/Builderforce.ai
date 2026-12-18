@@ -22,6 +22,7 @@ import { findTenantIncidentManagerRef, dispatchIncidentTriage } from '../inciden
 import type { BoardProvider, NormalizedTicket } from './providers';
 import type { BoardSyncStore } from './SyncEngine';
 import { nonEmptyStr } from '../../domain/shared/coerce';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /**
  * Fork incident-type help-desk tickets into the incident-management flow: open an
@@ -202,7 +203,7 @@ export async function syncItsmConnection(
       status: 'error',
       itemsProcessed: 0,
       itemsErrored: 1,
-      errorMessage: err instanceof Error ? err.message : String(err),
+      errorMessage: errorMessageOf(err),
       cursorAfter: conn.pollCursor,
       durationMs: Date.now() - start,
     });

@@ -26,7 +26,6 @@ import { runPrMergeSweep } from '../../repos/prMergeSweep';
 import { runPrConductSweep } from '../../repos/prConductSweep';
 import { runRepoActivitySweep } from '../../contributors/runRepoActivitySweep';
 import { runBoardSyncSweep } from '../../boardsync/runBoardSyncSweep';
-import { runCustomDomainSweep } from '../../ide/customDomain';
 import { runSsoDomainSweep } from '../../auth/enterpriseSso';
 import { runPublisherDomainSweep } from '../../developer/domainVerification';
 import { runMailboxPushSweep } from '../../mailbox/mailboxWatch';
@@ -172,11 +171,6 @@ export const INTEGRATIONS_OPERATIONS: readonly OperationDef[] = [
   },
 
   // ── lazy: a "Check now", a client poll while the settings page is open, or the next use ───
-  {
-    key: 'custom-domains', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/presentation/routes/siteManageRoutes.ts', minIntervalMs: 2 * MINUTE_MS,
-    description: 'Re-check custom domains waiting on their DNS proof or certificate; activate the ready ones.',
-    run: async ({ env, db }) => tally(await runCustomDomainSweep(env, db), ['checked', 'activated']),
-  },
   {
     key: 'sso-domains', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/presentation/routes/ssoRoutes.ts', minIntervalMs: 2 * MINUTE_MS,
     // A TXT record is published by somebody else's administrator at a moment we cannot predict.

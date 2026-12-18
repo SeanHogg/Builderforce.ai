@@ -37,41 +37,19 @@
 
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { executeConnectorAction } from '../connectors/connectorRuntime';
-import { completeForTenant } from '../llm/tenantProxy';
-import { readProxyChoice } from '../llm/LlmProxyService';
-import { readTenantEntities } from './entityRead';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { checkSlidingWindow } from '../ratelimit/slidingWindow';
 import { loadProjectSecretValues, redactSecretValues } from '../secrets/projectSecrets';
-import { listSiteRecordsForHandler } from '../ide/siteData';
 import { loadHandlersCached, projectDisplayName, recordBackendRequest, type RequestVerdict } from './index';
-import { executeHandler, type HandlerRuntimeDeps } from './handlerRuntime';
-import { allowedCorsOrigin, matchHandler, type HandlerSpec } from './handlerSpec';
-import {
-  VERIFY_SECRET_NAME,
-  VERIFY_SIGNATURE_HEADER,
-  verifyShopifySignature,
-  verifySharedSecret,
-  verifyStripeSignature,
-  verifyTwilioSignature,
-} from './webhookVerification';
+import { executeHandler } from './handlerRuntime';
+import { allowedCorsOrigin, type HandlerSpec } from './handlerSpec';
+import { normaliseIngressRoute, resolveIngressHandler } from './ingressRoute';
+import { readableHeaders, readBody } from './ingressRequestInput';
+import { verifyIngressRequest } from './ingressVerification';
+import { ingressRuntimeDeps } from './ingressRuntimeDeps';
 
-/** Headers a handler template may read. An allow-list, so an author cannot
- *  accidentally echo an Authorization header or a provider signature into a
- *  reply that goes back out over SMS. */
-const READABLE_HEADERS = new Set([
-  'content-type',
-  'user-agent',
-  'x-forwarded-for',
-  'cf-connecting-ip',
-  'cf-ipcountry',
-  'accept-language',
-]);
-
-/** Inbound bodies are capped well below a webhook's realistic size — an oversized
- *  body on a public endpoint is an attack, not a message. */
-const MAX_BODY_BYTES = 128 * 1024;
+// Kept on this module for the tracked ingress.test.ts, which imports it from here.
+export { ingressRuntimeDeps } from './ingressRuntimeDeps';
 
 /**
  * Requests per minute accepted per ingress address.
@@ -129,167 +107,6 @@ export type IngressResult =
   | { matched: false; detail: string }
   | { matched: true; response: Response };
 
-interface ParsedBody {
-  body: Record<string, unknown>;
-  formParams: Array<[string, string]>;
-  rawBody: string;
-  isForm: boolean;
-}
-
-async function readBody(request: Request): Promise<ParsedBody | { tooLarge: true }> {
-  const method = request.method.toUpperCase();
-  if (method === 'GET' || method === 'HEAD') {
-    return { body: {}, formParams: [], rawBody: '', isForm: false };
-  }
-  const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return { tooLarge: true };
-
-  const contentType = request.headers.get('content-type') ?? '';
-  const isForm = contentType.includes('application/x-www-form-urlencoded');
-  if (isForm) {
-    const formParams = [...new URLSearchParams(raw).entries()];
-    const body: Record<string, unknown> = {};
-    // Last value wins for the scope object (a template wants ONE value), while
-    // `formParams` keeps every occurrence because the signature is computed over
-    // all of them.
-    for (const [k, v] of formParams) body[k] = v;
-    return { body, formParams, rawBody: raw, isForm: true };
-  }
-  if (!raw) return { body: {}, formParams: [], rawBody: '', isForm: false };
-  try {
-    const parsed = JSON.parse(raw);
-    return {
-      body: parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : { value: parsed },
-      formParams: [],
-      rawBody: raw,
-      isForm: false,
-    };
-  } catch {
-    return { body: { raw }, formParams: [], rawBody: raw, isForm: false };
-  }
-}
-
-/** Verify the request per the handler's declared kind. */
-async function verifyRequest(
-  handler: HandlerSpec,
-  request: Request,
-  parsed: ParsedBody,
-  secrets: Record<string, string>,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const header = (name: string) => request.headers.get(name);
-  // A handler may name its OWN secret — Stripe issues one per endpoint, so the
-  // kind's single default name can only ever verify one of several endpoints.
-  const secretFor = (kind: Exclude<typeof handler.verify, 'none'>) =>
-    secrets[handler.verifySecret ?? VERIFY_SECRET_NAME[kind]] ?? '';
-
-  switch (handler.verify) {
-    case 'none':
-      return { ok: true };
-    case 'twilio':
-      return verifyTwilioSignature({
-        url: request.url,
-        signature: header(VERIFY_SIGNATURE_HEADER.twilio),
-        authToken: secretFor('twilio'),
-        formParams: parsed.formParams,
-        rawBody: parsed.rawBody,
-        isForm: parsed.isForm,
-      });
-    case 'stripe':
-      return verifyStripeSignature({
-        signature: header(VERIFY_SIGNATURE_HEADER.stripe),
-        secret: secretFor('stripe'),
-        rawBody: parsed.rawBody,
-      });
-    case 'shopify':
-      return verifyShopifySignature({
-        signature: header(VERIFY_SIGNATURE_HEADER.shopify),
-        secret: secretFor('shopify'),
-        rawBody: parsed.rawBody,
-      });
-    case 'shared-secret':
-      // GitHub's header name is accepted too: a customer wiring a GitHub webhook
-      // has no way to rename it, and the payload format is identical.
-      return verifySharedSecret({
-        signature: header(VERIFY_SIGNATURE_HEADER['shared-secret']) ?? header('x-hub-signature-256'),
-        secret: secretFor('shared-secret'),
-        rawBody: parsed.rawBody,
-      });
-  }
-}
-
-/**
- * Runtime dependencies bound to one project.
- *
- * The connector step runs as `actorKind: 'agent'` against the TENANT's
- * connections — a project backend is acting on the tenant's behalf, and reusing
- * `executeConnectorAction` means the SSRF guard, credential decryption, redaction
- * and call log all apply to a webhook-driven call exactly as they do to an agent's.
- *
- * The `read` dependency is what makes the site's datastore two-way. `siteData`
- * deliberately exposes NO public read endpoint — a collection is write-only from
- * the internet, because a signup form that anyone can enumerate is a leak. A
- * handler is not the internet: it runs server-side, its output is shaped by a
- * spec the tenant wrote, and it is the intended way to build a page out of
- * collected data.
- */
-export function ingressRuntimeDeps(env: Env, db: Db, tenantId: number, projectId: number): HandlerRuntimeDeps {
-  return {
-    async llm(args) {
-      const result = await completeForTenant(
-        env,
-        tenantId,
-        {
-          messages: [
-            ...(args.system ? [{ role: 'system' as const, content: args.system }] : []),
-            { role: 'user' as const, content: args.prompt },
-          ],
-          temperature: args.temperature ?? 0.4,
-          max_tokens: args.maxTokens ?? 400,
-          useCase: 'project_backend_handler',
-        },
-        { meterUseCase: 'project_backend_handler' },
-      );
-      if (result.response.status >= 400) return '';
-      return (await readProxyChoice(result)).content;
-    },
-
-    callConnector(args) {
-      return executeConnectorAction({
-        db,
-        env,
-        tenantId,
-        connectorKey: args.connector,
-        actionKey: args.actionKey,
-        input: args.input,
-        connectionId: args.connectionId ?? null,
-        actorKind: 'agent',
-      });
-    },
-
-    readCollection(args) {
-      return listSiteRecordsForHandler({
-        db,
-        tenantId,
-        projectId,
-        collectionName: args.collection,
-        limit: args.limit,
-        match: args.match,
-      });
-    },
-
-    /**
-     * The tenant's own domain objects. Scoped to `tenantId` from the SITE record
-     * the caller already resolved — never from anything the spec or the request
-     * could influence, which is what keeps a handler authored inside one tenant
-     * from reading another. What a spec may vary is the filter, and only within
-     * the `(domain, kind)` pair it declared. See `entityRead.ts`.
-     */
-    readEntities(args) {
-      return readTenantEntities(db, env, tenantId, args);
-    },
-  };
-}
-
 /**
  * Run one inbound request against the project's canvas handlers.
  *
@@ -306,7 +123,8 @@ export async function dispatchIngressRequest(args: {
 }): Promise<IngressResult> {
   const { env, db, target, request } = args;
   const started = Date.now();
-  const route = (args.route.replace(/\/+$/, '') || '/').toLowerCase();
+  const path = normaliseIngressRoute(args.route);
+  const { route } = path;
   const method = request.method.toUpperCase();
 
   if (!env.UPLOADS) {
@@ -361,12 +179,10 @@ export async function dispatchIngressRequest(args: {
   const preflightMethod =
     method === 'OPTIONS' ? request.headers.get('access-control-request-method')?.trim().toUpperCase() || null : null;
 
-  const handler = matchHandler(specs, route, preflightMethod ?? method);
-  // SEC-G021: the retired public proof consoles leaked requester / cohort contacts.
-  // `loadHandlers` keeps them out of `specs` (so an export never carries them either);
-  // here they are matched only to answer 410 Gone — before the preflight, so not even a
-  // CORS answer is given for them.
-  if (!handler && matchHandler(retired, route, preflightMethod ?? method)) {
+  const resolved = resolveIngressHandler(specs, retired, path, preflightMethod ?? method);
+  // SEC-G021: a retired route is answered 410 Gone — before the preflight, so not even
+  // a CORS answer is given for it.
+  if (resolved.kind === 'retired') {
     const detail = 'This endpoint was retired; the proof console now lives in the admin console.';
     await finish(410, 'error', detail);
     return {
@@ -377,7 +193,7 @@ export async function dispatchIngressRequest(args: {
       }),
     };
   }
-  if (!handler) {
+  if (resolved.kind === 'none') {
     // A broken spec for this exact route is the likeliest reason a handler is
     // "missing", so say so rather than reporting a bare 404 the author will
     // spend an afternoon on.
@@ -388,6 +204,7 @@ export async function dispatchIngressRequest(args: {
     await finish(404, 'no-handler', detail);
     return { matched: false, detail };
   }
+  const { spec: handler, params } = resolved.match;
 
   // ── Preflight, answered BEFORE verification and before a single step ───────
   // A preflight carries neither the real body nor the provider's signature, so
@@ -442,7 +259,7 @@ export async function dispatchIngressRequest(args: {
     handler.verify === 'none' ? {} : await loadProjectSecretValues(db, env, target.tenantId, target.projectId);
   secretValues = secrets;
 
-  const verified = await verifyRequest(handler, request, parsed, secrets);
+  const verified = await verifyIngressRequest(handler, request, parsed, secrets);
   if (!verified.ok) {
     await finish(403, 'unverified', verified.reason);
     return { matched: true, response: new Response(verified.reason, { status: 403, headers: cors }) };
@@ -455,16 +272,15 @@ export async function dispatchIngressRequest(args: {
       {
         body: parsed.body,
         query: Object.fromEntries(url.searchParams.entries()),
-        headers: Object.fromEntries(
-          [...request.headers.entries()].filter(([k]) => READABLE_HEADERS.has(k.toLowerCase())),
-        ),
+        headers: readableHeaders(request),
         project: {
           id: target.projectId,
           name: await projectDisplayName(db, target.tenantId, target.projectId),
           ingressUrl: target.ingressUrl,
         },
+        params,
       },
-      ingressRuntimeDeps(env, db, target.tenantId, target.projectId),
+      ingressRuntimeDeps(env, db, target.tenantId, target.projectId, request),
     );
 
     const failed = execution.steps.filter((s) => !s.ok && !s.skipped);

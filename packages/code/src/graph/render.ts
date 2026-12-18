@@ -9,6 +9,7 @@ import { CHARS_PER_TOKEN } from '@builderforce/tool-output-policy';
 import { extractCodeRefs } from './codeRefs.js';
 import { moduleName } from './graph.js';
 import type { MapSymbol, RepoGraph } from './repoGraph.js';
+import { comparePaths } from '../walk/glob.js';
 import { identifiers } from './terms.js';
 
 /** Rough chars-per-token for code; the map is trimmed to `maxTokens * CHARS_PER_TOKEN`. */
@@ -94,7 +95,7 @@ export function rankedFiles(repo: RepoGraph, opts: RepoMapOptions): Array<{ path
     const i = graph.indexOf(path);
     return { path, focused: isFocus(path, focus), rank: i === undefined ? 0 : rank[i] ?? 0, symbols: syms.map((x) => x.s) };
   });
-  files.sort((a, b) => Number(b.focused) - Number(a.focused) || b.rank - a.rank || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  files.sort((a, b) => Number(b.focused) - Number(a.focused) || b.rank - a.rank || comparePaths(a.path, b.path));
   return files.map(({ path, rank: r, symbols }) => ({ path, rank: r, symbols }));
 }
 

@@ -27,3 +27,17 @@ export const isCleanKey = (s: string): boolean => !hasControlChar(s) && isWellFo
 
 /** Free text (a fact's content) the pack wire accepts: newlines and tabs are fine, NUL and lone surrogates are not. */
 export const isCleanText = (s: string): boolean => !s.includes('\u0000') && isWellFormedString(s);
+
+/**
+ * THE "root-relative name with no way out" test (MEM-04): not absolute (POSIX, drive, UNC, leading backslash), no NUL and no
+ * `..` segment. The editor's file operations, its root-id resolver, the portable pack's admission and the server's pack
+ * validation all ask this one predicate, so a path one side accepts the other never refuses.
+ */
+export function isSafeRelative(p: string): boolean {
+  if (p === '' || p.includes('\0')) return false;
+  if (p.startsWith('/') || p.startsWith('\\') || /^[a-zA-Z]:/.test(p)) return false;
+  return !p.split(/[\\/]/).includes('..');
+}
+
+/** A source path the pack wire accepts: a clean key that is also root-relative with no way out ({@link isSafeRelative}). */
+export const isPackPath = (p: string): boolean => isCleanKey(p) && isSafeRelative(p);

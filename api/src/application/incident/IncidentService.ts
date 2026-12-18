@@ -35,7 +35,7 @@ import { TaskRepository } from '../../infrastructure/repositories/TaskRepository
 import { ProjectRepository } from '../../infrastructure/repositories/ProjectRepository';
 import { TaskType, TaskPriority, TaskStatus } from '../../domain/shared/types';
 import { publishKnowledgeDoc } from '../knowledge/publishKnowledgeDoc';
-import { recordIncidentLearning } from './incidentLearning';
+import { LESSON_QUEUED_EVENT, queuePostmortemLearning, queueResolvedIncidentLearning } from './incidentLearning';
 import { fireEventTriggers } from '../workflow/eventTriggers';
 import { enqueueBoardPush } from '../boardsync/outbound';
 import type { Db } from '../../infrastructure/database/connection';
@@ -424,10 +424,11 @@ export class IncidentService {
         if (patch.status === 'resolved') {
           await fireEventTriggers(this.db, { tenantId, env: this.env, eventType: 'incident-resolved', payload, sourceIncidentId: incidentId, match });
         }
-      } catch (error) { /* event-trigger dispatch is best-effort */ 
+      } catch (error) { /* event-trigger dispatch is best-effort */
         reportCaughtError(error, { source: "application/incident/IncidentService.ts", operation: "updateIncident" });
       }
     }
+    if (patch.status === 'resolved' && await queueResolvedIncidentLearning(this.env, this.db, tenantId, incidentId)) await this.addEvent(tenantId, incidentId, LESSON_QUEUED_EVENT);
   }
 
   /**
@@ -507,20 +508,13 @@ export class IncidentService {
       message: `Post-mortem published (${url})${actionItemTaskIds.length ? ` — ${actionItemTaskIds.length} remediation action item(s) filed` : ''}`,
     });
 
-    // Feed the lesson into Evermind so the workforce stops repeating the cause.
-    // `this.db` is passed so a TENANT-WIDE incident (no project) falls back to the
-    // workspace's anchor project rather than contributing nothing — the case that
-    // used to learn least while usually mattering most.
-    const learned = await recordIncidentLearning(env, tenantId, {
-      projectId: inc.projectId ?? null,
-      title: inc.title,
-      severity: inc.severity,
-      affectedSystem: inc.affectedSystem ?? null,
-      rootCause,
-      whatWentWrong: input.whatWentWrong ?? null,
-      resolution: input.resolution ?? null,
-    }, this.db);
-    if (learned) await this.addEvent(tenantId, incidentId, { kind: 'note', actorRef: 'system', message: 'Lesson contributed to Evermind — the workforce will avoid repeating this cause' });
+    // MEM-08: queue the redacted lesson for review. Only an APPROVED remediation reaches the
+    // project's memory (the learning review queue's transfer); an unresolved incident queues
+    // nothing, and a replayed post-mortem finds its incident's candidate already queued.
+    const queued = await queuePostmortemLearning(env, this.db, tenantId, inc, {
+      rootCause, whatWentWrong: input.whatWentWrong ?? null, resolution: input.resolution ?? null, remediationTaskIds: actionItemTaskIds, postmortemUrl: url,
+    });
+    if (queued) await this.addEvent(tenantId, incidentId, LESSON_QUEUED_EVENT);
 
     return { docId, url, actionItemTaskIds, incidentTitle: inc.title, affectedSystem: inc.affectedSystem ?? null };
   }

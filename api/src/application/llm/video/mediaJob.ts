@@ -18,6 +18,7 @@
 import { VendorFatalError, VendorRetryableError, type VideoClipRequest } from '../videoVendors/types';
 import { VIDEO_REGISTRY, videoSecondsFor } from '../videoVendors/registry';
 import type { VideoVendorEnv } from '../videoVendors/types';
+import { errorMessageOf } from '../../../domain/shared/errors';
 
 type MediaJobKind = 'clip' | 'render';
 type MediaJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
@@ -172,7 +173,7 @@ async function advanceRender(job: MediaJobState, deps: MediaJobDeps): Promise<Me
     const durationSeconds = job.render.items.reduce((end, item) => Math.max(end, item.startSeconds + item.durationSeconds), 0);
     return finished({ ...job, status: 'succeeded', updatedAt: deps.now(), result: { ...stored, mimeType, durationSeconds } });
   } catch (error) {
-    return fail(job, `The movie could not be rendered: ${error instanceof Error ? error.message : String(error)}`, deps.now());
+    return fail(job, `The movie could not be rendered: ${errorMessageOf(error)}`, deps.now());
   }
 }
 
@@ -252,7 +253,7 @@ async function onClipError(job: MediaJobState, deps: MediaJobDeps, model: string
     return fail(job, `The video was refused: ${error.message.slice(0, 240)}`, deps.now());
   }
   // A network-level throw that escaped classification is treated as retryable.
-  return nextModel(job, deps, model, 0, error instanceof Error ? error.message : String(error));
+  return nextModel(job, deps, model, 0, errorMessageOf(error));
 }
 
 /** Record the failed attempt and step past it; the next step runs immediately. */

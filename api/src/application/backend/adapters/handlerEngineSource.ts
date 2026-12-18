@@ -42,6 +42,7 @@ import {
   VERIFY_SIGNATURE_HEADER,
 } from '../webhookVerification';
 import type { MaterializeContext } from '../hostingStrategy';
+import { renderEngineDataSource } from './handlerEngineData';
 
 /**
  * Path every generated backend answers its own readiness on.
@@ -493,48 +494,9 @@ async function callLlm(env, args) {
   return typeof content === 'string' ? content : '';
 }
 
-/**
- * Read back what this project's own site collected.
- *
- * The Builderforce-hosted ingress reads its own datastore directly. A backend
- * running in your account has no such datastore, so it asks the platform for the
- * collection over the same API key the model calls use. Without the key it binds
- * empty — the same posture as every other failing step.
- */
-async function readCollection(env, args) {
-  const key = env.BUILDERFORCE_API_KEY;
-  const empty = { collection: args.collection, count: 0, records: [] };
-  // Same key, same trap, but a READ binds empty rather than throwing: a missing
-  // collection already binds empty by contract (so count-based branching still works
-  // and the page renders its empty state), and changing that here would turn a soft
-  // path hard. The refusal is logged instead, so it is diagnosable.
-  if (!key) return empty;
-  const url = new URL('${ctx.apiOrigin}/api/backend-runtime/projects/${ctx.projectId}/collections/' + encodeURIComponent(args.collection));
-  if (args.limit) url.searchParams.set('limit', String(args.limit));
-  if (args.matchField) {
-    url.searchParams.set('matchField', args.matchField);
-    url.searchParams.set('matchValue', args.matchValue ?? '');
-  }
-  try {
-    const res = await fetch(url.toString(), {
-      headers: { Accept: 'application/json', Authorization: \`Bearer \${key}\` },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (res.status === 401 || res.status === 403) {
-      console.error('data step: BUILDERFORCE_API_KEY was refused by the platform (' + res.status + '). It must be a workspace API key from Settings > API Keys (bfk_...), not an agent-host key.');
-      return empty;
-    }
-    if (!res.ok) return empty;
-    const data = await res.json();
-    return {
-      collection: args.collection,
-      count: typeof data?.count === 'number' ? data.count : (data?.records ?? []).length,
-      records: Array.isArray(data?.records) ? data.records : [],
-    };
-  } catch {
-    return empty;
-  }
-}
+// ── Routes and site data (handlerEngineData.ts) ────────────────────────────
+
+${renderEngineDataSource(ctx)}
 
 // ── Cross-origin access ─────────────────────────────────────────────────────
 
@@ -587,9 +549,9 @@ export async function handleRequest(request, env) {
     ? (request.headers.get('access-control-request-method') ?? '').trim().toUpperCase() || null
     : null;
 
-  const candidates = HANDLERS.filter((h) => h.route === route);
-  const wanted = preflightMethod ?? method;
-  const handler = candidates.find((h) => h.method === wanted) ?? candidates.find((h) => h.method === 'ANY');
+  // Exact routes first, then \`:param\` routes — the platform's own matcher (ROUTES).
+  const matched = ROUTES.matchWithParams(HANDLERS, route, preflightMethod ?? method);
+  const handler = matched ? matched.spec : null;
   if (!handler) return null;
 
   // Answered before verification and before any step: a preflight carries
@@ -655,8 +617,10 @@ export async function handleRequest(request, env) {
     query: Object.fromEntries(url.searchParams.entries()),
     headers: Object.fromEntries([...request.headers.entries()].filter(([k]) => !/^(authorization|cookie|x-twilio-signature)$/i.test(k))),
     project: { id: ${ctx.projectId}, name: ${JSON.stringify(ctx.projectName)}, ingressUrl: url.origin },
+    params: matched.params,
     steps,
   };
+  let refusedWrite = null;
 
   for (const step of handler.steps) {
     if (!evaluateWhen(step.when, scope)) { steps[step.id] = ''; continue; }
@@ -690,6 +654,14 @@ export async function handleRequest(request, env) {
         // silently does nothing is the failure mode this whole file guards against.
         steps[step.id] = { domain: step.domain, kind: step.objectKind, count: 0, items: [] };
         console.error(\`step \${step.id}: entity reads are unavailable in a self-hosted deployment\`);
+      } else if (step.kind === 'dataWrite') {
+        // Append-only, through the platform's public-form caps. A refusal answers the request.
+        const record = renderValue(step.record, scope);
+        const written = record && typeof record === 'object' && !Array.isArray(record)
+          ? await writeCollection(env, { collection: step.collection, record })
+          : { ok: false, status: 400, error: 'The record did not render to an object' };
+        steps[step.id] = { collection: step.collection, id: written.ok ? written.id : null };
+        if (!written.ok) refusedWrite = refusedWrite ?? { status: written.status, error: written.error };
       }
     } catch (e) {
       // A failing step must not drop the call — see the note at the top.
@@ -698,6 +670,7 @@ export async function handleRequest(request, env) {
     }
   }
 
+  if (refusedWrite) return Response.json({ error: refusedWrite.error }, { status: refusedWrite.status, headers: cors });
   const respond = handler.respond;
   if (respond.kind === 'twiml') {
     return new Response(renderTwiml(renderValue(respond.nodes ?? respond.twiml ?? [], scope)), {
@@ -705,7 +678,7 @@ export async function handleRequest(request, env) {
     });
   }
   if (respond.kind === 'json') {
-    return Response.json(renderValue(respond.body, scope), { headers: cors });
+    return Response.json(renderValue(respond.body, scope), { status: respond.status ?? 200, headers: cors });
   }
   if (respond.kind === 'text') {
     return new Response(renderTemplate(respond.text, scope), {

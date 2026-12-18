@@ -64,6 +64,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { taskCreatedHook } from '../task/taskCreationHook';
 import { advertisedName } from '../llm/toolNaming';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export const DELTA_KINDS = ['improvement', 'fix', 'bug'] as const;
 export type DeltaKind = (typeof DELTA_KINDS)[number];
@@ -280,7 +281,7 @@ export class WorkDeltaService {
           chatLink = 'error' in linked ? { linked: false, chatId, reason: linked.error } : { linked: true, chatId, linkType };
         } catch (error) {
           reportCaughtError(error, { source: "application/delta/WorkDeltaService.ts", operation: "record" });
-          chatLink = { linked: false, chatId, reason: error instanceof Error ? error.message : String(error) };
+          chatLink = { linked: false, chatId, reason: errorMessageOf(error) };
         }
       }
     }

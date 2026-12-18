@@ -14,7 +14,7 @@
 export const MAX_BACKOFF_FACTOR = 8;
 
 /**
- * The cadence of the lazy domain checks (docs/specs/zero-cost-platform.md §3.1): `custom-domains`,
+ * The cadence of the lazy domain checks (docs/specs/zero-cost-platform.md §3.1):
  * `sso-domains` and `publisher-domains` run when the settings read (`GET`) happens, so while a
  * domain still waits on its DNS proof the page re-reads every 30 s (the first re-read waits one
  * interval — the page just loaded the "pending" state), for twenty minutes (40 ticks); after that,

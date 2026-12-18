@@ -42,6 +42,7 @@ import {
   type MaterializeResult,
 } from './hostingStrategy';
 import { HANDLERS_DIR, handlerNameFromPath, parseHandlerSpec, type HandlerSpec } from './handlerSpec';
+import { routeShape } from './routeMatch';
 import { isLegacyProofConsoleHandler } from './legacyProofConsole';
 import { randomBase64Url } from '../../domain/shared/bytes';
 import { parseJsonOr } from '../../domain/shared/json';
@@ -457,11 +458,10 @@ export async function saveHandler(
   const parsed = parseHandlerSpec(document, clean);
   if (!parsed.ok) return { ok: false, reason: parsed.reason, status: 400 };
 
-  // Two handlers claiming the same route+method would make which one answers a
-  // function of R2 listing order. Reject rather than shadow.
+  // Two handlers of one route SHAPE + method (`/a/:id`, `/a/:key`) would answer by listing order: reject, never shadow.
   const existing = await loadHandlers(bucket, projectId);
   const collision = existing.specs.find(
-    (s) => s.name !== clean && s.route === parsed.spec.route && s.method === parsed.spec.method,
+    (s) => s.name !== clean && routeShape(s.route) === routeShape(parsed.spec.route) && s.method === parsed.spec.method,
   );
   if (collision) {
     return { ok: false, reason: `${collision.name} already serves ${parsed.spec.method} ${parsed.spec.route}`, status: 409 };

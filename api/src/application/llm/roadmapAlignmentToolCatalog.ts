@@ -52,6 +52,7 @@ import { idArg } from './builtinToolIds';
 import { TASK_TABLE_KINDS } from '../../domain/sync/syncProtocol';
 
 import { N, obj, S, type Json } from './builtinToolSchema';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export const DEFAULT_ROADMAP_PATH = 'ROADMAP.md';
 /** The roadmap's read cap. GitHub's contents API serves files up to 1 MB inline; past that the read fails anyway. */
@@ -232,7 +233,7 @@ async function specItemsFrom(
       return loaded;
     },
     { kvTtlSeconds: CACHE_TTL_SECONDS },
-  ).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+  ).catch((e: unknown) => ({ error: errorMessageOf(e) }));
   return 'error' in r ? r : { ...r, cachedBy: 'commit-sha' };
 }
 
@@ -343,7 +344,7 @@ export const ROADMAP_ALIGNMENT_TOOLS: BuiltinTool[] = [
               return r;
             },
             { kvTtlSeconds: CACHE_TTL_SECONDS },
-          ).catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }))
+          ).catch((e: unknown) => ({ error: errorMessageOf(e) }))
           : await load();
         if ('error' in result) return result;
         parsed = result;

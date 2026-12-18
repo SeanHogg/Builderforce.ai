@@ -11,6 +11,14 @@ import { CLOUD_RUN_ID_PREFIX } from '@builderforce/run-delta/run-ids';
 
 export { CLOUD_RUN_ID_PREFIX, cloudRunId } from '@builderforce/run-delta/run-ids';
 
+/**
+ * The LOGICAL run of a cloud task: every execution of the task (a retry, a re-dispatch) is the same run to a learning
+ * keyed on it (MEM-07). In the cloud's namespace, so no client-reported run id can collide with it.
+ */
+export function cloudTaskRunId(taskId: number): string {
+  return `${CLOUD_RUN_ID_PREFIX}task:${taskId}`;
+}
+
 /** A client-reported run id may not claim the cloud's namespace. */
 export function isReservedClientRunId(clientRunId: string): boolean {
   return clientRunId.trim().startsWith(CLOUD_RUN_ID_PREFIX);

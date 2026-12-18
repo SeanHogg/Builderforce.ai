@@ -13,6 +13,7 @@ import { PR_MERGE_MIN_ROLE } from '../repos/prMergeAuthority';
 import { listTaskRepoBindings } from '../repos/taskRepoSet';
 import { resolveTenantMembership } from '../auth/tenantMembership';
 import { wouldRunOnHost } from './runHostBinding';
+import { taskRunWritePaths } from './cloudAgent/runWritePaths';
 
 /** Who is asking — read off the request's authenticated identity. */
 interface MergeGrantCaller {
@@ -58,12 +59,14 @@ export async function mergeGrantDispatchRefusal(
   a: { tenantId: number; taskId: number; agentHostId?: number | null; payload?: string },
 ): Promise<MergeGrantDispatchRefusal | null> {
   const [task] = await db
-    .select({ assignedAgentHostId: tasks.assignedAgentHostId, assignedAgentRef: tasks.assignedAgentRef })
+    .select({ assignedAgentHostId: tasks.assignedAgentHostId, assignedAgentRef: tasks.assignedAgentRef, writePaths: tasks.writePaths })
     .from(tasks)
     .where(scopedToTenant(tasks, a.tenantId, eq(tasks.id, a.taskId)))
     .limit(1);
   if (!task) return null;
-  if (await wouldRunOnHost(env, a.tenantId, { agentHostId: a.agentHostId ?? null, task, payload: a.payload })) {
+  // The same write-scope answer the dispatcher routes by, so the two cannot disagree.
+  const writeScoped = taskRunWritePaths(a.payload, task.writePaths) !== null;
+  if (await wouldRunOnHost(env, a.tenantId, { agentHostId: a.agentHostId ?? null, task, payload: a.payload, ...(writeScoped ? { writeScoped } : {}) })) {
     return {
       code: 'merge_grant_not_cloud',
       error: 'A merge grant applies to cloud runs only. This run would execute on an on-prem agent host; merge its pull request in-product instead.',

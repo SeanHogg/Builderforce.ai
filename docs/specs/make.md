@@ -2619,16 +2619,16 @@ Binding (2026-09-26): (1) hired.video still ports; (2) **paid tenants may choose
 
 | # | Decision still owed | Blocks | Recommendation |
 |---|---|---|---|
-| D1 | Buy **Workers for Platforms** (dispatch namespace) | W5 | Yes. |
+| D1 | ~~Buy **Workers for Platforms**~~ | W5 | **Declined (user, 2026-12-18, $0 platform).** Hand-written server routes are converted to canvas handlers at publish (HOST-G015). |
 | D2 | Separate Enterprise `TenantPlan`? | pricing | No; two `PlanLimits` booleans `ownInfrastructure`, `hostedCompute`, true on PRO/TEAMS. |
 | D3 | Neon project per app vs branch per app | W5 | A project per app, metered through the consumption meter. |
-| D4 | Enable **Cloudflare for SaaS** + `CLOUDFLARE_ZONE_ID` / `CLOUDFLARE_SAAS_API_TOKEN` | domains, W5 | Yes. |
+| D4 | ~~Enable **Cloudflare for SaaS**~~ | domains | **Declined (user, 2026-12-18, $0 platform).** Custom domains show "coming soon" and record demand; a proxy Worker in the customer's own Cloudflare account comes later (HOST-G016). |
 | D5 | Register the **GitHub App** | repo connect + secret push | Yes; code complete. |
 | D6 | Container **instance type** for run loops | W1 | `standard` at least. |
 | D7 | Browser run tier (W9) = free-plan run loop; container tier paid | W9 phase 5 gating | Yes. |
 
 **Remaining (verified 2026-11-17):**
-- D1, D3–D7 still owed. Neither `ownInfrastructure` nor `hostedCompute` exists in `planFeatures` (rg empty); no `instance_type` on `[[containers]] AgentContainerDO` (`api/wrangler.toml:160-164`).
+- D3, D5–D7 still owed (D1, D4 declined 2026-12-18). Neither `ownInfrastructure` nor `hostedCompute` exists in `planFeatures` (rg empty); no `instance_type` on `[[containers]] AgentContainerDO` (`api/wrangler.toml:160-164`).
 
 ### §3 Principles (do not relax)
 
@@ -2700,14 +2700,27 @@ Binding (2026-09-26): (1) hired.video still ports; (2) **paid tenants may choose
 
 ### §4 W5: Builderforce-hosted compute (paid)
 
-- **Workers for Platforms (D1):** one dispatch namespace; each app's Worker is a user worker with its bindings; R2/KV created in the Builderforce account, namespaced per app. DOs on user workers (**verify cron + DO WebSocket hibernation support first — the largest technical risk**). The dispatch Worker routes `<sub>.builderforce.ai` and custom hostnames (D4).
-- `project_sites.mode` gains **`'worker'`** (a column value, not a new table).
+End state (user, 2026-12-18, $0 platform): **Builderforce never hosts arbitrary server code.** No Workers for Platforms (D1 declined), no Cloudflare for SaaS (D4 declined).
+
+- **Server code becomes canvas handlers at publish (HOST-G015).** A hand-written Express or Hono entry is detected with oxc (through the `ParseProgram` port) and each route is classified:
+  - **rule**: converted deterministically into a declarative handler (`handlers/srv-*.json`, carrying a `source {file, line, bodyHash, by, docHash, classifier}` block). A stored handler that no longer hashes to its `docHash` was edited by a person and is never touched again. A rule handler that **reads** stored records is written only after a person approves its JSON;
+  - **needs agent**: the `server-to-handlers` skill proposes a handler in `.builderforce/conversion/proposed/` (the only path the run may write, enforced by the run host), validated by a contract run before a human approves it. Any route behind middleware (`requireAuth`, a validator) is in this group, never a rule. One conversion run per project at a time;
+  - **unsupported**: listed per route, with the reason, as "not running on the hosted site". This list never blocks publish. The reason vocabulary is shared with the panel through `@builderforce/creation-canvas-contract`.
+- Approvals carry the hash of the exact document shown; apply refuses (409) when the source or an approved document changed since.
+- A converted in-memory store lives in its own `srv-<name>` collection, created by apply (or by the first publish), never in a collection the site already had. Reads of it return payload, id and createdAt (no email), oldest first.
+- The handler vocabulary covers the conversions: `:param` routes (`backend/routeMatch.ts`, embedded verbatim in the self-hosted engine), a json `status`, and an append-only `dataWrite` step (`backend/dataWriteStep.ts`). `dataWrite` writes only to the site's **own** collection, through the same public-collection submit path, caps and daily limiter; a refused write answers with its own status (400/404/429). A self-hosted engine writes through `POST /api/backend-runtime/projects/:id/collections/:name`.
+  - Code: `api/src/application/backend/serverConversion/*`.
+  - Routes: `GET|POST /projects/:id/backend/server-conversion[/apply|/agent]` (`projectServerConversionRoutes.ts`; writes need DEVELOPER).
+  - UI: `frontend/src/components/ServerConversionNotice.tsx`, inside the publish panel.
+- An app that needs a real server (WebSockets, timers, child processes, native modules or a database driver) deploys into the **customer's own cloud** (W4/W6), not onto Builderforce.
+- **Custom domains** show "coming soon" and record demand. A proxy Worker in the customer's own Cloudflare account comes later (HOST-G016).
 - **Neon per app (D3)** under the Builderforce org, metered by the consumption meter. Collections stay the free default.
 - **Replace Operator decision 3** in `ProjectAppPanel.tsx` / `AppStatement.tsx` (and `ProjectAppPanel.test.tsx`) with a host/database picker that decides its own visibility from `ownInfrastructure` / `hostedCompute`; free tenants see it visible-disabled with the plan named.
-- Isolation: no service bindings to Builderforce internals, outbound limits on the namespace, CPU limits per plan.
 
-**Remaining (verified 2026-11-17):**
-- Entirely unbuilt: `project_sites.mode` defaults `'static'` (`api/src/infrastructure/database/schema/growth.ts:72`) with no `'worker'`; the Operator-decision-3 copy still lives in `frontend/src/components/apps/ProjectAppPanel.tsx` / `AppStatement.tsx`. Blocked on D1, D3, D4.
+**Remaining (verified 2026-12-18):**
+- `project_sites.mode` stays `'static'`; there is no `'worker'` mode (server routes run as handlers instead).
+- The Operator-decision-3 copy still lives in `frontend/src/components/apps/ProjectAppPanel.tsx` / `AppStatement.tsx`.
+- Neon per app is blocked on D3.
 
 ### §4 W6: Build + deploy pipeline
 

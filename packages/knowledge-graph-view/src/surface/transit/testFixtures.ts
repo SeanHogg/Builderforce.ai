@@ -4,8 +4,8 @@
  * describes the API area. Not a test file; it imports no testing library.
  */
 
-import type { KEdge, KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import { surfaceFixture } from '../../testing';
+import type { KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { edge, surfaceFixture } from '../../testing';
 
 export const USE_CASE = 'src:sys::api/useCase.ts';
 export const CLASS_REF = `${USE_CASE}#UseCase`;
@@ -14,8 +14,6 @@ export const FAIL_REF = `${USE_CASE}#UseCase.UseCaseError`;
 
 const symbol = (ref: string, label: string, badges: KNode['badges'], importance: number): KNode =>
     ({ ref: ref as KNode['ref'], kind: 'symbol', label, pack: 'code', importance, origin: 'extracted', ...(badges ? { badges } : {}) });
-const edge = (from: string, to: string, kind = 'references'): KEdge =>
-    ({ from: from as KEdge['from'], to: to as KEdge['to'], kind, weight: 1, origin: 'extracted' });
 
 export function withSymbols(graph: KnowledgeGraph = surfaceFixture()): KnowledgeGraph {
     return {

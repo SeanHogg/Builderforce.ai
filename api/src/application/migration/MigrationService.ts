@@ -15,6 +15,7 @@
  */
 
 import type { BoardProvider, DiscoveryResult } from '../boardsync/providers';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export type ImportMode = 'migrate' | 'sync' | 'both';
 export type ImportRunStatus =
@@ -218,7 +219,7 @@ export class MigrationService {
       await this.store.updateRun(run.id, { status: 'staged', summary });
       return this.getDetail(run.id, meta.tenantId) as Promise<RunDetail>;
     } catch (err) {
-      await this.store.updateRun(run.id, { status: 'failed', errorMessage: err instanceof Error ? err.message : String(err) });
+      await this.store.updateRun(run.id, { status: 'failed', errorMessage: errorMessageOf(err) });
       throw err;
     }
   }
@@ -377,7 +378,7 @@ export class MigrationService {
       await this.store.updateRun(runId, { status: 'completed', summary });
       return (await this.store.getRun(runId, tenantId))!;
     } catch (err) {
-      await this.store.updateRun(runId, { status: 'failed', errorMessage: err instanceof Error ? err.message : String(err) });
+      await this.store.updateRun(runId, { status: 'failed', errorMessage: errorMessageOf(err) });
       throw err;
     }
   }

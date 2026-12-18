@@ -61,7 +61,7 @@ export async function ensureCeremonyMeeting(
     const [existing] = await db
       .select({ id: meetings.id, roomKey: meetings.roomKey })
       .from(meetings)
-      .where(eq(meetings.id, session.meetingId))
+      .where(scopedToTenant(meetings, session.tenantId, eq(meetings.id, session.meetingId)))
       .limit(1);
     if (existing) return { meetingId: existing.id, roomKey: existing.roomKey };
     // The meeting was deleted (the FK is ON DELETE SET NULL by design — losing the shell

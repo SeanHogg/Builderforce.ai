@@ -49,6 +49,13 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   })),
   {
+    file: 'frontend/src/lib/cspUnsafeEval.test.ts',
+    blob: 'a6184f7387217c680898fc95bcf73075d1dde1b5',
+    changed: "headerRules() requires '../../scripts/securityHeaders.cjs' and returns securityHeaderRules({ isDev: process.env.NODE_ENV === 'development' }) instead of loading next.config.js and calling config.headers(); one doc-comment line names the new module. Every case name and assertion is unchanged.",
+    reason: "SEC-G019 CI fix: load the CSP from securityHeaders.cjs instead of next.config.js (next-intl's native watcher cannot load in the vitest worker); assertions unchanged",
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'packages/brain-embedded/src/run/parity/oracle.test.ts',
     blob: '8c607e3ef233318dc2fcd1e06f5149be9e9abf43',
     changed: "Two path lines only: the repo root climbs one more level (`'../../../../..'`), and the scanned source directory is `packages/brain-embedded/src`. Every case and assertion is unchanged.",
@@ -660,6 +667,19 @@ export const APPROVED_PERMANENT = [
     reason: 'SEC-G022 (2026-12-18): the live membership read (`resolveTenantMembership`) now selects `users.is_suspended` so a suspended user has no membership; the fixture table must carry the real column the read touches.',
     approvedBy: APPROVED_BY,
   },
+  // HOST-G016 (2026-12-18): the project overview no longer reads a custom-domain state, so the app panel states one address.
+  ...[
+    ['frontend/src/lib/embeddedApps.test.ts', 'a3ecbeda3b95ed0942e1ca493884d57d0345d523', "The overview fixture drops `domain: null`. 'issues the four reads concurrently…' becomes 'issues the three reads concurrently…' without the domain read and its `result.domain` assertion; 'shows a custom domain only once it is genuinely reachable' is replaced by 'regression: states the one platform address and no custom-domain address' (appAddresses returns { primary } only). New case: 'regression: no longer reads a custom-domain state…' (siteDomainApi.get is not called, no `domain` on the overview). Every other case is unchanged."],
+    ['api/src/application/replay/replaySites.test.ts', '0e49275521afd5b2fca8263b60e4ba53e353ad1a', "The hosted-site fixture gains `customDomainStatus: 'active'` (address builders now honour only an active custom domain via `liveCustomDomain`). New case: 'regression: refuses a custom domain that was claimed but never went active (HOST-G016)'. Every other case and assertion is unchanged."],
+    ['api/src/application/ide/siteTicketBridge.test.ts', '9dbb67ad1ab9caa5534d7b869b646af5884012dd', "The custom-domain site fixture gains `customDomainStatus: 'active'` (the bridge now names the host via `liveSiteHost`, which honours only an active custom domain). New case: 'regression: names the platform address, not a custom domain that never went active (HOST-G016)'. Every other case and assertion is unchanged."],
+    ['frontend/src/components/apps/ProjectAppPanel.test.tsx', '33646743be3a2e98b8cfe32f27b51d5eabed4a77', "The overview fixture drops `domain: null`. 'shows a custom domain only once it is genuinely reachable' becomes 'regression: states no custom-domain address' (no addressAlsoCustom detail, no custom hostname). Every other case is unchanged."],
+  ].map(([file, blob, changed]) => ({
+    file,
+    blob,
+    changed,
+    reason: 'HOST-G016 (user decision 2026-12-18): no Cloudflare for SaaS; platform-hosted custom domains retired',
+    approvedBy: APPROVED_BY,
+  })),
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate
@@ -822,8 +842,8 @@ export const APPROVED_THIS_PUSH = [
   },
   {
     file: 'api/src/application/ide/customDomain.test.ts',
-    changed: 'Append stale-claim cases for successful and unsuccessful DNS proof.',
-    reason: 'HOST-04 requires both verification results to be bound to the current domain claim. Existing fixtures and assertions stay intact.',
+    changed: 'Deleted together with application/ide/customDomain.ts: the claim / TXT verify / Cloudflare for SaaS certificate / release lifecycle and its sweep it tested no longer exist. Replacement coverage: customDomainRetired.regression.test.ts (no CF4SaaS code), featureInterest.test.ts and siteManageRoutes.customDomain.test.ts (coming soon + counted interest).',
+    reason: 'HOST-G016 (user decision 2026-12-18): no Cloudflare for SaaS; platform-hosted custom domains retired',
     approvedBy: APPROVED_BY,
   },
   {

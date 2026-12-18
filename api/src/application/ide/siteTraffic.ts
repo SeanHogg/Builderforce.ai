@@ -344,12 +344,14 @@ export async function siteForProject(
   db: Db,
   tenantId: number,
   projectId: number,
-): Promise<{ siteId: number; subdomain: string; customDomain: string | null } | null> {
+): Promise<{ siteId: number; subdomain: string; customDomain: string | null; customDomainStatus: string | null } | null> {
   const [row] = await appsDatabaseOf(db)
     .select({
       siteId: projectSites.id,
       subdomain: projectSites.subdomain,
       customDomain: projectSites.customDomain,
+      // Address builders hand out the custom domain only when it is `active` (`liveSiteHost`).
+      customDomainStatus: projectSites.customDomainStatus,
     })
     .from(projectSites)
     .where(and(eq(projectSites.projectId, projectId), eq(projectSites.tenantId, tenantId)))

@@ -18,6 +18,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { executions } from '../../infrastructure/database/schema';
 import type { RuntimeService } from './RuntimeService';
 import type { ExecutionTaskRow, SubmittedExecution } from './submittedExecution';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export interface CloudKickoffInput {
   env: Env;
@@ -89,7 +90,7 @@ export function kickoffCloudExecutor(input: CloudKickoffInput): void {
   const startGithubActions = async () => {
     const res = await dispatchGithubActionsRun(env, db, {
       tenantId, taskId: taskRow.id, executionId: execution.id,
-    }).catch((e) => ({ ok: false as const, code: 'threw', reason: e instanceof Error ? e.message : String(e) }));
+    }).catch((e) => ({ ok: false as const, code: 'threw', reason: errorMessageOf(e) }));
 
     if (!res.ok) {
       await failCloudRuntimeUnavailable(`GitHub Actions dispatch failed: ${res.reason}`);
@@ -127,7 +128,7 @@ export function kickoffCloudExecutor(input: CloudKickoffInput): void {
       }
       return true;
     } catch (e) {
-      await failCloudRuntimeUnavailable(`CloudRunnerDO /start threw: ${e instanceof Error ? e.message : String(e)}`);
+      await failCloudRuntimeUnavailable(`CloudRunnerDO /start threw: ${errorMessageOf(e)}`);
       return false;
     }
   };
@@ -187,12 +188,12 @@ export function kickoffCloudExecutor(input: CloudKickoffInput): void {
     try {
       const current = await runtimeService.getExecution(execution.id);
       if (isTerminalExecutionStatus(current.status)) return;
-      const msg = `Cloud dispatch failed before any executor took the run: ${err instanceof Error ? err.message : String(err)}`;
+      const msg = `Cloud dispatch failed before any executor took the run: ${errorMessageOf(err)}`;
       await runtimeService.update(execution.id, { status: ExecutionStatus.FAILED, errorMessage: msg }).catch((transitionError) => reportCaughtError(transitionError, { source: "application/runtime/cloudExecutorKickoff.ts", operation: "kickoffCloudExecutor", level: 'warning', context: { logMessage: '[runtime-dispatch] orchestration failure transition rejected', details: { tenantId, executionId: execution.id, transitionError } } }));
       await recordCloudToolEvent(db, {
         tenantId, cloudAgentRef: agent.ref, executionId: execution.id,
         toolName: 'run.failed', category: 'error',
-        detail: { reason: err instanceof Error ? err.message : String(err), phase: 'dispatch' },
+        detail: { reason: errorMessageOf(err), phase: 'dispatch' },
         result: msg,
       });
       await notifyDone();

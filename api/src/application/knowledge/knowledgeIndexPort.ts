@@ -16,7 +16,7 @@
  */
 import {
   createKnowledgeIndex, loadKnowledgeIndex, toCards, type EmbedderPort, type IndexDoc, type IndexHit,
-  type IndexParams, type IndexTier, type KnowledgeIndex,
+  type IndexParams, type IndexTier, type KnowledgeGraph, type KnowledgeIndex,
 } from '@seanhogg/builderforce-memory/knowledge';
 import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
 import type { Env } from '../../env';
@@ -101,18 +101,63 @@ export interface KnowledgeSearchResult {
   digest: string;
 }
 
-/** Search one root's knowledge (the search route): the graph's cards, indexed per graph digest. */
+/** A search's result together with the graph it searched — what a caller that must name each hit's node reads. */
+export interface KnowledgeGraphSearch {
+  result: KnowledgeSearchResult;
+  graph: KnowledgeGraph;
+  /** The card text of every node, by ref ({@link knowledgeCardTexts}): what each hit was matched on. */
+  texts(): Promise<Readonly<Record<string, string>>>;
+}
+
+/** The L1 key of one graph digest's ref → card text map: beside its index, named by the same scope. */
+export function knowledgeCardTextsKey(scope: KnowledgeIndexScope): string {
+  return `ktxt:${knowledgeIndexObjectKey(scope)}`;
+}
+
+/**
+ * ref → card text for one graph digest, built ONCE from the same cards the index is built
+ * from and then served from the cache, so naming a hit's text never re-derives every card
+ * (`toCards` hashes each one). In-isolate only, like the index itself: the map is the size of
+ * the graph's text, and a digest never changes, so it needs no invalidation.
+ */
+export function knowledgeCardTexts(
+  scope: KnowledgeIndexScope,
+  cards: () => Promise<readonly IndexDoc[]> | readonly IndexDoc[],
+): Promise<Readonly<Record<string, string>>> {
+  return getOrSetCached<Record<string, string>>(undefined, knowledgeCardTextsKey(scope), async () => {
+    const texts: Record<string, string> = {};
+    for (const card of await cards()) texts[card.id] = card.text;
+    return texts;
+  }, { l1TtlMs: INDEX_L1_TTL_MS });
+}
+
+/**
+ * THE knowledge query: one root's cards, indexed per graph digest, searched. The search
+ * route reads only the result ({@link searchKnowledge}); `memory_recall`'s knowledge arm
+ * (MEM-02) also reads the graph and the card texts, to turn each hit id back into its node,
+ * source and text.
+ */
+export async function searchKnowledgeGraph(
+  deps: { graph: KnowledgeGraphDeps; index: KnowledgeIndexPort },
+  q: { rootId: string; query: string; k: number },
+): Promise<KnowledgeGraphSearch | null> {
+  // The widest graph the server builds: search reaches every node it renders and more.
+  const graph = await getKnowledgeGraph(deps.graph, { rootId: q.rootId, maxNodes: Number.MAX_SAFE_INTEGER, outline: false });
+  if (!graph) return null;
+  const scope = { namespace: `${deps.graph.tenantId}/${deps.graph.projectId}`, rootId: q.rootId, digest: graph.scope.digest };
+  // One derivation of the cards per call, shared by an index build and a text-map build that both miss.
+  let cards: IndexDoc[] | undefined;
+  const cardsOf = (): IndexDoc[] => (cards ??= toCards(graph));
+  const texts = () => knowledgeCardTexts(scope, cardsOf);
+  const index = await deps.index.load(scope, async () => cardsOf());
+  if (!index) return { result: { hits: [], tiers: [], digest: graph.scope.digest }, graph, texts };
+  return { result: { hits: await index.search(q.query, { k: q.k }), tiers: index.tiers(), digest: index.digest() }, graph, texts };
+}
+
+/** Search one root's knowledge (the search route): {@link searchKnowledgeGraph}'s result alone. */
 export async function searchKnowledge(
   deps: { graph: KnowledgeGraphDeps; index: KnowledgeIndexPort },
   q: { rootId: string; query: string; k: number },
 ): Promise<KnowledgeSearchResult | null> {
-  // The widest graph the server builds: search reaches every node it renders and more.
-  const graph = await getKnowledgeGraph(deps.graph, { rootId: q.rootId, maxNodes: Number.MAX_SAFE_INTEGER, outline: false });
-  if (!graph) return null;
-  const index = await deps.index.load(
-    { namespace: `${deps.graph.tenantId}/${deps.graph.projectId}`, rootId: q.rootId, digest: graph.scope.digest },
-    async () => toCards(graph),
-  );
-  if (!index) return { hits: [], tiers: [], digest: graph.scope.digest };
-  return { hits: await index.search(q.query, { k: q.k }), tiers: index.tiers(), digest: index.digest() };
+  return (await searchKnowledgeGraph(deps, q))?.result ?? null;
 }

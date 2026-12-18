@@ -1,5 +1,5 @@
 import type * as vscode from "vscode";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { EvermindRunHooks, ProjectMemoryRequest } from "@seanhogg/builderforce-brain-embedded";
 import { projectMemoryHooks } from "@seanhogg/builderforce-brain-embedded";
 import { ttlCache } from "../localFirst/ttlCache";
@@ -109,24 +109,41 @@ export async function recallProjectFacts(
   }
 }
 
+/**
+ * The `Idempotency-Key` of one fact write (MEM-G124): the project, the change's journaled
+ * write id, and a hash of the exact body sent. The id is minted once per change and kept
+ * in the pending journal, so every retry and offline replay of THAT write carries the same
+ * key and the API's `idempotentReplay` answers it from the first response — no second
+ * write, no second facts-version bump. A new write of the same key (even back to an
+ * earlier content) is a new change id, so it is never mistaken for a replay.
+ */
+export function projectFactWriteKey(projectId: number, changeId: string, body: string): string {
+  const digest = createHash("sha256").update(body).digest("hex").slice(0, 32);
+  return `project-fact:${projectId}:${changeId}:${digest}`;
+}
+
 async function sendProjectFact(
   secrets: vscode.SecretStorage,
   projectId: number,
-  { key, content, meta }: ProjectFactChange,
+  { key, content, meta, id }: ProjectFactChange,
 ): Promise<{ ok: boolean; reason?: string }> {
   const base = `/api/projects/${projectId}/facts`;
-  const r = content === null
-    ? await authed<{ ok?: boolean }>(secrets, `${base}/${encodeURIComponent(key)}`, { method: 'DELETE' })
-    : await authed<{ ok?: boolean; reason?: string }>(secrets, base, {
-        method: 'POST',
-        body: JSON.stringify({
-          key,
-          content,
-          source: 'vscode',
-          ...(meta?.chatId != null ? { chatId: meta.chatId } : {}),
-          ...(meta?.fileAnchors?.length ? { fileAnchors: meta.fileAnchors } : {}),
-        }),
-      });
+  if (content === null) {
+    const r = await authed<{ ok?: boolean }>(secrets, `${base}/${encodeURIComponent(key)}`, { method: 'DELETE' });
+    return { ok: !!r?.ok };
+  }
+  const body = JSON.stringify({
+    key,
+    content,
+    source: 'vscode',
+    ...(meta?.chatId != null ? { chatId: meta.chatId } : {}),
+    ...(meta?.fileAnchors?.length ? { fileAnchors: meta.fileAnchors } : {}),
+  });
+  const r = await authed<{ ok?: boolean; reason?: string }>(secrets, base, {
+    method: 'POST',
+    headers: { "Idempotency-Key": projectFactWriteKey(projectId, id, body) },
+    body,
+  });
   const reason = r && "reason" in r && typeof r.reason === "string" ? r.reason : undefined;
   return { ok: !!r?.ok, ...(reason ? { reason } : {}) };
 }

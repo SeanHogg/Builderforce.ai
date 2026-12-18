@@ -34,6 +34,7 @@ import {
   type ImageVendorModule,
 } from './types';
 import { catalogById } from '../catalogIndex';
+import { errorMessageOf } from '../../../domain/shared/errors';
 
 const ENDPOINT = 'https://api.fluxapi.ai/api/v1/flux/kontext/generate';
 const TASK_ENDPOINT_BASE = 'https://api.fluxapi.ai/api/v1/flux/kontext/task';
@@ -156,7 +157,7 @@ export async function pollFluxTask(args: {
       raw = await fetchJson(taskId);
     } catch (err) {
       // A transient poll error is retryable at the cascade level.
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errorMessageOf(err);
       throw new VendorRetryableError('fluxapi', model, 502, `task poll failed: ${msg}`);
     }
     const state = classifyFluxTaskResponse(raw);

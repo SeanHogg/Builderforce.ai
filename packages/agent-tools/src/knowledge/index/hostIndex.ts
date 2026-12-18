@@ -5,9 +5,10 @@
  *
  *   - LAZY: nothing is read until the first call; then the stored index is loaded bound to
  *     the warm embedder (or none), and the host's `seed` runs in the background;
- *   - UPSERT: `toCards(graph)` → `upsert` (unchanged hashes are skipped by the engine),
- *     cooperatively (`cooperativeUpsert.ts`) behind the read gate (`readGate.ts`): reads wait for it and it
- *     waits for the reads already running, so none sees a half-written index; the graph's edges are kept for one-hop recall expansion;
+ *   - UPSERT: `toCards(graph)` → `upsert` (unchanged hashes are skipped by the engine), cooperatively (`cooperativeUpsert.ts`),
+ *     as ONE revision (`hostIndexCommit.ts`): the cards are staged while reads go on, then committed behind the read gate
+ *     (`readGate.ts`) — reads wait for the commit and it waits for the reads already running — and a commit that fails part-way
+ *     restores the revision before it, so none sees a half-written index; the graph's edges are kept for one-hop recall expansion;
  *   - IDLE: a changed embedder fingerprint (a warm model appeared, or another one) ⇒
  *     rebind, and `compact()` re-embeds every card — the engine never mixes fingerprints;
  *     churn over 10% since the last compaction ⇒ `compact()`; then persist when the digest
@@ -18,8 +19,10 @@ import {
     createKnowledgeIndex, fileRefOf, loadKnowledgeIndex, pathOfRef,
     type EmbedderPort, type GraphNeighbours, type IndexDoc, type IndexHit, type IndexParams, type KnowledgeGraph, type NodeRef, type SimilarPair,
 } from '@seanhogg/builderforce-memory/knowledge';
-import type { HitMeta, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit } from './contract.js';
-import { forgetRecords, graphNeighbours, writeGraph, type Edge, type GraphRecords } from './hostIndexGraph.js';
+import type { HitMeta, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit, StagedGraph } from './contract.js';
+import { upsertBudget } from './cooperativeUpsert.js';
+import { commitCards, stageCards, type CommitTarget } from './hostIndexCommit.js';
+import { forgetRecords, graphNeighbours, recordStoredSignatures, type Edge, type GraphRecords } from './hostIndexGraph.js';
 import { readStoredIndex, writeIndexAtomic, type LoadedIndex } from './persistence.js';
 import { ReadGate, type ReadGateOptions } from './readGate.js';
 
@@ -48,7 +51,11 @@ export interface HostIndexOptions {
     waitForSeed?: () => Promise<void> | undefined;
     params?: Partial<IndexParams>;
     onError?: (e: unknown) => void;
-    /** The yield of a graph upsert's card build and slices, asked after every card. Default: a fresh time budget per upsert (`upsertBudget`). Tests inject one. */
+    /**
+     * The yield of a graph upsert's card build and slices (asked after every card), and of the load-time signature recording
+     * of a stored index (asked after every stored card, `recordStoredSignatures`). Default: a fresh time budget per upsert and
+     * per load (`upsertBudget`). Tests inject one.
+     */
     pause?: () => Promise<void>;
     /** How long a write waits for running reads, and its timer (`readGate.ts`). Tests inject them. */
     readDrain?: Pick<ReadGateOptions, 'drainTimeoutMs' | 'timer'>;
@@ -60,6 +67,7 @@ const fileOfCardId = (id: string): string => fileRefOf(id as NodeRef);
 
 class HostIndex implements HostKnowledgeIndexCore {
     private index: LoadedIndex | undefined;
+    /** The fingerprint of the embedder the live index is bound to (undefined: none). */
     private bound: string | undefined;
     private loading: Promise<void> | undefined;
     private persisted: string | undefined;
@@ -102,7 +110,11 @@ class HostIndex implements HostKnowledgeIndexCore {
         const index = stored ?? createKnowledgeIndex({ ...(embedder ? { embedder } : {}), ...(this.o.params ? { params: this.o.params } : {}) });
         this.index = index;
         this.bound = embedder?.fingerprint;
-        if (stored) this.persisted = index.digest();
+        if (stored) {
+            this.persisted = index.digest();
+            // What the stored index holds, so churn after the load counts only real changes (`hostIndexCommit.ts`). Cooperatively.
+            await recordStoredSignatures(this.records, index, upsertBudget(this.o.pause));
+        }
         if (embedder && index.size() > 0 && !index.tiers().includes('dense')) this.scheduleIdle();
         if (this.o.seed) void this.o.seed(this).catch((e: unknown) => this.o.onError?.(e));
     }
@@ -115,7 +127,8 @@ class HostIndex implements HostKnowledgeIndexCore {
      */
     private async read<T>(work: (index: LoadedIndex) => Promise<T> | T): Promise<T> {
         await this.ready();
-        return this.gate.read(() => work(this.index!));
+        // The engine may have been dropped (a commit whose rollback failed: `dropEngine`) while this read waited: reload it.
+        return this.gate.read(async () => work(this.index ?? (await this.reloaded())));
     }
 
     private async warmEmbedder(): Promise<EmbedderPort | undefined> {
@@ -127,6 +140,8 @@ class HostIndex implements HostKnowledgeIndexCore {
         const mutate = async (): Promise<T> => {
             this.mutating = true;
             this.nearDup = undefined;
+            // A section queued before the engine was dropped (`dropEngine`) starts on the reloaded one.
+            if (!this.index) await this.ready();
             try { return await work(); }
             finally { this.mutating = false; }
         };
@@ -241,36 +256,67 @@ class HostIndex implements HostKnowledgeIndexCore {
         return this.upsert(g, extraKeys, false);
     }
 
+    /** A refresh's chunks and removals as one revision (`hostIndexCommit.ts`): all land, or the index stays as it was and this rejects. */
+    async commitGraphs(batch: readonly StagedGraph[], removeIds: readonly string[] = []): Promise<void> {
+        if (batch.length === 0 && removeIds.length === 0) return;
+        await this.ready();
+        await this.commit(batch, removeIds, undefined);
+    }
+
+    private readonly commitTarget: CommitTarget = { engine: () => this.index!, records: this.records, discard: () => this.dropEngine() };
+
+    /**
+     * A commit failed and so did its rollback (`hostIndexCommit.ts`): the live engine holds a half revision. It is dropped with
+     * every record of it and never persisted; the next use loads the last persisted revision again (in memory only: a fresh
+     * index, re-seeded). The provisional claims go with it.
+     */
+    private dropEngine(): void {
+        this.index = undefined;
+        this.loading = undefined;
+        this.bound = undefined;
+        this.persisted = undefined;
+        this.churn = 0;
+        this.nearDup = undefined;
+        this.hashes.clear();
+        this.meta.clear();
+        this.adjacency.clear();
+        this.provisional.clear();
+    }
+
+    /** The live engine, loaded again if it was dropped. */
+    private async reloaded(): Promise<LoadedIndex> {
+        await this.ready();
+        return this.index!;
+    }
+
     private async upsert(g: KnowledgeGraph, extraKeys: ReadonlyMap<string, readonly string[]> | undefined, settleProvisional: boolean): Promise<void> {
         await this.ready();
         if (settleProvisional) await this.o.waitForSeed?.()?.catch(() => undefined);
-        await this.exclusive(() => this.gate.write(() => this.writeGraph(g, extraKeys, settleProvisional)));
+        await this.commit([{ graph: g, ...(extraKeys ? { extraKeys } : {}) }], [], settleProvisional ? new Set(g.nodes.map((n) => n.ref)) : undefined);
+    }
+
+    /**
+     * The ONE write path (`hostIndexCommit.ts`): the cards are staged in the exclusive section but outside the read gate (reads
+     * go on), then committed behind it, all or nothing. `settle` keeps these provisional claim cards and settles the rest
+     * (a review's graph: the claims it does not hold were never written; a discarded review: none kept): they are removed in
+     * the same commit, and the provisional set is cleared only once it lands.
+     */
+    private async commit(batch: readonly StagedGraph[], removeIds: readonly string[], settle: ReadonlySet<string> | undefined): Promise<void> {
+        await this.exclusive(async () => {
+            const staged = await stageCards(batch, this.o.pause);
+            await this.gate.write(async () => {
+                const phantoms = settle ? [...this.provisional].filter((id) => !settle.has(id)) : [];
+                this.churn += await commitCards(this.commitTarget, staged, [...removeIds, ...phantoms], this.o.pause);
+                if (settle) this.provisional.clear();
+            });
+        });
         this.scheduleIdle();
-    }
-
-    /** Inside the exclusive section, with reads held: the cards, slice by slice, then what the host records of them. */
-    private async writeGraph(g: KnowledgeGraph, extraKeys: ReadonlyMap<string, readonly string[]> | undefined, settleProvisional: boolean): Promise<void> {
-        // The review's graph is the truth: provisional claim cards it does not hold were never written.
-        if (settleProvisional) this.dropProvisional(new Set(g.nodes.map((n) => n.ref)));
-        const added = await writeGraph(this.records, this.index!, g, extraKeys, this.o.pause);
-        this.churn += added;
-    }
-
-    /** Forget every provisional card not in `keep`, and clear the set. Call inside `exclusive`, behind the gate. */
-    private dropProvisional(keep: ReadonlySet<string> = new Set()): void {
-        const phantoms = [...this.provisional].filter((id) => !keep.has(id));
-        this.provisional.clear();
-        if (phantoms.length > 0) {
-            this.index!.remove(phantoms);
-            this.churn += phantoms.length;
-        }
     }
 
     async discardProvisional(): Promise<void> {
         if (this.provisional.size === 0) return;
         await this.ready();
-        await this.exclusive(() => this.gate.write(async () => this.dropProvisional()));
-        this.scheduleIdle();
+        await this.commit([], [], new Set());
     }
 
     remove(ids: string[]): void {

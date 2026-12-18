@@ -9,7 +9,7 @@ Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [
 
 A shared Worker is the gateway and control plane (domain mapping, authentication, WAF, routing) in front of an application registry and runtime scheduler (tenant identity, manifest, placement, quotas). Arbitrary customer code needs an isolated execution tier: dispatch namespaces, sandboxed runtimes or container infrastructure. Thousands of registered applications do not imply thousands of processes in one Worker isolate.
 
-Today's deploy targets live in one registry, `DEPLOY_TARGETS` in [`api/src/application/deploy/deployTargets.ts`](../../api/src/application/deploy/deployTargets.ts) (`static-r2`, `github-actions`, `cloudflare-workers`), served by `GET /api/ide/projects/:projectId/deploy-targets` with a decline code per unavailable target; a new target is a new entry there. One-click publish already hosts a WebContainer-built app on a subdomain together with its datastore, end-user sign-in and canvas-handler server code (`/api/<route>`). One gap remains against this shape: hand-written server code (an Express/Hono entry, a Postgres connection) cannot run on the hosted site ([`DEP-G002`](./GAP-REGISTER.md), blocked on [`HOST-G015`](./GAP-REGISTER.md)).
+Today's deploy targets live in one registry, `DEPLOY_TARGETS` in [`api/src/application/deploy/deployTargets.ts`](../../api/src/application/deploy/deployTargets.ts) (`static-r2`, `github-actions`, `cloudflare-workers`), served by `GET /api/ide/projects/:projectId/deploy-targets` with a decline code per unavailable target; a new target is a new entry there. One-click publish already hosts a WebContainer-built app on a subdomain together with its datastore, end-user sign-in and canvas-handler server code (`/api/<route>`). Hand-written server code (an Express/Hono entry) is not hosted as-is: at publish its routes are converted to canvas handlers, and any route that cannot convert (WebSockets, timers, child processes, native modules, database drivers) is listed with its reason without blocking publish ([`HOST-G015`](./GAP-REGISTER.md)).
 
 Rollback covers both targets ([`DEP-G005`](../../DONE.md)). Static publishes restore an earlier release (`SiteReleasePanel`). The GitHub Actions Worker target is rolled back by re-dispatching its workflow with the `workflow_dispatch` input `ref` set to a previously deployed commit. Only SHAs recorded in `deployment_events` (environment `backend-worker`) are accepted (`POST /api/ide/projects/:projectId/deploys/worker/redeploy`). The deploy-runs panel (`DeployRunsPanel`, fed by `GET /api/ide/projects/:projectId/deploys`) shows the latest site and Worker runs. It shows each running run's live steps and polls every 5 s only while a run is queued or in progress. Repos that enabled deploys before the `ref` input existed must re-run "Enable GitHub deploys" to get the updated workflow. Until then, GitHub answers the dispatch with 422, and the panel asks the user to update the workflow (409 `workflow_outdated`).
 
@@ -107,12 +107,12 @@ arc: run
 source: PRD-31
 dependencies: []
 objective: TLS certificate automation.
-design: Track certificate lifecycle in a provider adapter after domain ownership is verified. Reconcile pending, active, renewal and revoked states.
+design: Track certificate lifecycle in a provider adapter after domain ownership is verified. Reconcile pending, active, renewal and revoked states. Cloudflare for SaaS was declined (user, 2026-12-18, $0 platform), so certificates are issued in the customer's own Cloudflare account by the own-account proxy Worker (HOST-G016); until then custom domains show "coming soon" and record demand.
 acceptance:
   - Serve HTTPS for a test domain after issuance. Verify invalid and revoked domains cannot serve, and renew the test certificate before expiry.
 evidence:
-  - customDomain.test.ts passed 23 mocked cases. The Cloudflare adapter provisions a hostname, refreshes SSL status and handles terminal status. Live issuance and renewal are pending.
-blocker: Operator must supply a dedicated staging domain and confirm Cloudflare for SaaS is enabled with the zone ID and scoped API token in the staging Worker.
+  - None yet. The Cloudflare for SaaS adapter and its tests were removed on 2026-12-18 (HOST-G016); every stored claim was cleared by migrations 1416 / apps 0003.
+blocker: Cloudflare for SaaS declined (user, 2026-12-18, $0 platform). TLS for custom domains waits on the own-account proxy Worker (HOST-G016) and a staging domain in a customer-owned Cloudflare test account.
 ```
 
 ### HOST-06 — Persistent cloud execution
@@ -128,12 +128,12 @@ dependencies:
   - HOST-03
   - WC-13
 objective: Persistent cloud execution.
-design: Schedule immutable application revisions in isolated cloud runtimes and restore declared durable storage from WC-13.
+design: Builderforce never hosts arbitrary server code (user, 2026-12-18, $0 platform; Workers for Platforms declined). Hand-written Express/Hono routes are converted to canvas handlers at publish (HOST-G015) and run on the shared site Worker; routes that cannot convert are listed per route with the reason and never block publish. An app that needs a real long-lived server deploys into the customer's own cloud (PRD 31 W4/W6) and restores declared durable storage from WC-13.
 acceptance:
   - Close the authoring browser and verify HTTP availability. Terminate and restart the runtime, then verify committed state and cross-tenant storage isolation.
 evidence:
   - The existing static site Worker demonstrates a shared frontend, and the W5 persistent execution control plane is pending.
-blocker: Operator must enable a Workers for Platforms dispatch namespace and authorize the Neon project-per-app provisioning credentials for the PRD 31 W5 reference deployment. HOST-03 and WC-13 also gate the reference run.
+blocker: Workers for Platforms declined (user, 2026-12-18, $0 platform). Persistent execution of apps that cannot convert to handlers waits on customer-own-cloud deploy (PRD 31 W4/W6) and the Neon project-per-app decision (PRD 31 D3). HOST-03 and WC-13 also gate the reference run.
 ```
 
 ### HOST-07 — Scale-to-zero lifecycle

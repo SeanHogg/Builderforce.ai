@@ -44,6 +44,7 @@ import { credentialSecret, decryptCredentials } from '../integrations/credential
 import { eachRow, reportedStep } from '../operations/eachRow';
 import { buildOtlpLogsPayload, logsUrl, type AuditLogEvent } from './otelSpans';
 import type { Env } from '../../env';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Which signals an exporter ships. `traces` is the pre-audit default. */
 export type OtelExporterSignals = 'traces' | 'audit' | 'both';
@@ -378,7 +379,7 @@ export async function runOtelAuditSweep(
         // The failure lands on the exporter row (`last_error`, `consecutive_failures`), the same health columns traces use.
         onError: async (row, error) => {
           result.failed += 1;
-          const message = error instanceof Error ? error.message : String(error);
+          const message = errorMessageOf(error);
           await db
             .update(otelExporters)
             .set({

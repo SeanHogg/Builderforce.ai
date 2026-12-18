@@ -47,7 +47,6 @@ const SITE = {
 
 const overview = (patch: Partial<Overview> = {}): Overview => ({
   site: SITE,
-  domain: null,
   collections: [],
   traffic: null,
   ...patch,
@@ -187,17 +186,25 @@ describe('convertToApp', () => {
 });
 
 describe('overview', () => {
-  it('issues the four reads concurrently and tolerates each failing alone', async () => {
+  it('issues the three reads concurrently and tolerates each failing alone', async () => {
     site.fetchSite.mockResolvedValue(SITE);
-    growth.domain.mockRejectedValue(new Error('no domain endpoint'));
     growth.collections.mockRejectedValue(new Error('no site yet'));
     growth.traffic.mockResolvedValue({ days: [], totals: { pageViews: 9, visitors: 3, assetHits: 0, bytesServed: 0 }, approximate: true });
 
     const result = await embeddedAppsApi.overview(42);
     expect(result.site).toEqual(SITE);
-    expect(result.domain).toBeNull();
     expect(result.collections).toEqual([]);
     expect(result.traffic?.totals.visitors).toBe(3);
+  });
+
+  it('regression: no longer reads a custom-domain state — custom domains are coming soon (HOST-G016)', async () => {
+    site.fetchSite.mockResolvedValue(SITE);
+    growth.collections.mockResolvedValue({ collections: [] });
+    growth.traffic.mockResolvedValue(null);
+
+    const result = await embeddedAppsApi.overview(42);
+    expect(growth.domain).not.toHaveBeenCalled();
+    expect(result).not.toHaveProperty('domain');
   });
 
   it('serves a remount from the cache', async () => {
@@ -226,12 +233,9 @@ describe('derivations', () => {
     expect(appAddresses(overview()).primary).toBe('https://sunday-rsvp.builderforce.app');
   });
 
-  /** A hostname whose certificate is still pending is not somewhere to send people. */
-  it('shows a custom domain only once it is genuinely reachable', () => {
-    const pending = { hostname: 'rsvp.example.com', status: 'pending_certificate', live: false } as Overview['domain'];
-    const live = { hostname: 'rsvp.example.com', status: 'active', live: true } as Overview['domain'];
-    expect(appAddresses(overview({ domain: pending })).custom).toBeNull();
-    expect(appAddresses(overview({ domain: live })).custom).toBe('https://rsvp.example.com');
+  /** A hostname that can never get a certificate is not somewhere to send people (HOST-G016). */
+  it('regression: states the one platform address and no custom-domain address', () => {
+    expect(appAddresses(overview())).toEqual({ primary: 'https://sunday-rsvp.builderforce.app' });
   });
 
   it('counts records across every collection and flags the gated ones', () => {

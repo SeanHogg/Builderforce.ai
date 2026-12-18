@@ -8,14 +8,17 @@
  * them against the diagnostic subject, so the compiled agent is grounded in how
  * the organization ACTUALLY works — not generic advice.
  *
- * Retrieval reuses the same zero-dep, Worker-safe `bm25Search` primitive as
- * {@link agentKnowledge}, so there is one ranking implementation, not two.
+ * Ranking goes through the API's one lexical retrieval seam (`retrieveLexical`,
+ * shared with {@link agentKnowledge}), scoped to the caller's tenant twice over: in
+ * the SQL (`scopedToTenant`) and again per row inside the retriever, so a row from
+ * another tenant can never be recalled even if the read is ever widened.
  */
-import { bm25Search, type Bm25Doc } from '@seanhogg/builderforce-memory/retrieval';
-import { and, eq, inArray, desc } from 'drizzle-orm';
+import { eq, inArray, desc } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { knowledgeDocuments } from '../../infrastructure/database/schema';
+import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { knowledgeText } from './documentText';
+import { retrieveLexical } from './lexicalRetriever';
 
 export interface SopRecallHit {
   id: string;
@@ -58,6 +61,7 @@ export async function recallSops(
   const rows = await db
     .select({
       id: knowledgeDocuments.id,
+      tenantId: knowledgeDocuments.tenantId,
       title: knowledgeDocuments.title,
       docType: knowledgeDocuments.docType,
       summary: knowledgeDocuments.summary,
@@ -65,8 +69,9 @@ export async function recallSops(
     })
     .from(knowledgeDocuments)
     .where(
-      and(
-        eq(knowledgeDocuments.tenantId, tenantId),
+      scopedToTenant(
+        knowledgeDocuments,
+        tenantId,
         eq(knowledgeDocuments.status, 'published'),
         inArray(knowledgeDocuments.docType, docTypes as string[]),
       ),
@@ -77,14 +82,18 @@ export async function recallSops(
   if (rows.length === 0) return [];
 
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const docs: Bm25Doc[] = rows.map((r) => ({
-    id: r.id,
-    text: `${r.title}\n${r.summary ?? ''}\n${knowledgeText(r.content ?? '')}`,
-  }));
-  const hits = bm25Search(query, docs).slice(0, topK);
+  const passages = retrieveLexical(
+    query,
+    rows.map((r) => ({
+      id: r.id,
+      tenantId: r.tenantId,
+      text: `${r.title}\n${r.summary ?? ''}\n${knowledgeText(r.content ?? '')}`,
+    })),
+    { topK, scope: { tenantId } },
+  );
 
-  return hits
-    .map((h) => byId.get(h.id))
+  return passages
+    .map((p) => byId.get(p.id))
     .filter((r): r is NonNullable<typeof r> => Boolean(r))
     .map((r) => ({
       id: r.id,

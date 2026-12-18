@@ -71,6 +71,7 @@ import type { IExecutionRepository } from '../../domain/execution/IExecutionRepo
 import { failStrandedDispatch, type StrandedRow } from './failStrandedDispatch';
 import { signalPendingWork } from '../operations/workIndicators';
 import type { Env } from '../../env';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Just the workflow file's basename — the runs endpoint keys on it, exactly as
  *  the dispatch endpoint does. */
@@ -340,7 +341,7 @@ async function listAgentRuns(
     path: repoPath(auth.auth.coords, `/actions/workflows/${WORKFLOW_FILE}/runs?event=workflow_dispatch&per_page=50`),
   }).catch((e: unknown) => ({
     ok: false as const, status: 0, code: 'provider_error' as const,
-    reason: e instanceof Error ? e.message : String(e),
+    reason: errorMessageOf(e),
   }));
 
   if (!res.ok) return { runs: [], error: { code: res.code, reason: res.reason } };

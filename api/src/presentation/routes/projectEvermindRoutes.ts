@@ -78,6 +78,7 @@ import { mlHeadLearnCore, mlHeadReadCore } from './projectEvermindMlHeadCores';
 import { codingEvalFromReports, evermindQualifiesForCoding } from '../../application/llm/evermindCodingGate';
 import { recordProjectEvermindCodingEval } from '../../application/llm/evermindCodingEvalStore';
 import { parseOptionalBody, z, zJsonObject } from './requestBody';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 // ── Request bodies ────────────────────────────────────────────────────────────
 // Every handler type-guards its fields one by one and answers its own sentence for a
@@ -452,7 +453,7 @@ export function createProjectEvermindRoutes(db: Db, door: FrontDoor = tenantDoor
       const verdict = EvermindModelPackage.fromBlob(modelBlob).validate();
       if (!verdict.ok) return c.json({ error: `invalid .evermind artifact: ${verdict.errors.join('; ')}` }, 400);
     } catch (err) {
-      return c.json({ error: `could not parse .evermind artifact: ${err instanceof Error ? err.message : String(err)}` }, 400);
+      return c.json({ error: `could not parse .evermind artifact: ${errorMessageOf(err)}` }, 400);
     }
 
     const head = await seedProjectEvermind(c.env as Env, db, c.env.UPLOADS, {

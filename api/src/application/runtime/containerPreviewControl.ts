@@ -8,6 +8,7 @@ import { executionContainer } from './sandbox/executionContainer';
  */
 import type { Env } from '../../env';
 import { createContainerSandbox } from './sandbox/runSandbox';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Where the container's control routes answer (the DO stub adds the control secret). */
 const CONTAINER_ORIGIN = 'https://agent-container';
@@ -34,7 +35,7 @@ export async function postPreviewControl(
   try {
     return (await res.json()) as PreviewControlReply;
   } catch (error) {
-    return { ok: false, error: `the container answered ${res.status} without a readable body (${error instanceof Error ? error.message : String(error)})` };
+    return { ok: false, error: `the container answered ${res.status} without a readable body (${errorMessageOf(error)})` };
   }
 }
 

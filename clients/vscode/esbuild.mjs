@@ -204,6 +204,12 @@ const graphWorker = harness || integration ? null : { ...options, entryPoints: [
  */
 const vacuumWorker = harness || integration ? null : { ...options, entryPoints: ["src/knowledge/vacuumWorkerEntry.ts"], outfile: "out/knowledgeVacuumWorker.js" };
 /**
+ * The canvas notebook kernel's thread (`src/notebook/notebookKernelThread.ts`, UX-G019): started per cell by
+ * `hostNotebookKernel.ts`, it runs the web's kernel program in a QuickJS isolate. The engine's `.wasm` and the
+ * program are copied beside it by `copyNotebookKernel`. Same options; the bundle must not reach `vscode`.
+ */
+const notebookThread = harness || integration ? null : { ...options, entryPoints: ["src/notebook/notebookKernelThread.ts"], outfile: "out/notebookKernelThread.js" };
+/**
  * The Agent World hook (`src/agentWorld/agentWorldHook.ts`): a tiny Node script Claude Code runs per hook event
  * (`node "<extension>/out/agentWorldHook.js"`, written into `.claude/settings.local.json` by `connectAgentSource.ts`). It runs in
  * the AGENT's process, never the extension host: it appends one JSON line to the workspace's Agent World inbox and exits.
@@ -271,7 +277,22 @@ async function copyBfiWasm() {
   await copyTreeSitterWasm();
   installBundledAnalyzers();
   copyLauncherAssets();
+  copyNotebookKernel();
   await writeManifestSchema();
+}
+
+/**
+ * The canvas notebook's kernel program (UX-G019): the web's own worker file
+ * (`frontend/public/workers/notebook-worker.js`), copied unchanged to `out/notebook-worker.js`
+ * (`out/` ships), plus the QuickJS engine's `.wasm`. The webview cannot start it as a Worker, so the
+ * host runs it in a QuickJS isolate in a worker thread (`src/notebook/hostNotebookKernel.ts`,
+ * `quickjsCell.ts`) — ONE program, never a second copy.
+ */
+function copyNotebookKernel() {
+  fs.mkdirSync("out", { recursive: true });
+  fs.copyFileSync(path.join(repoRoot, "frontend", "public", "workers", "notebook-worker.js"), path.join("out", "notebook-worker.js"));
+  // The QuickJS engine the thread (`notebookThread` above) runs the program in, read by path (`quickjsCell.ts` `loadQuickJS`).
+  fs.copyFileSync(createRequire(import.meta.url).resolve("@jitl/quickjs-wasmfile-release-sync/wasm"), path.join("out", "quickjs-notebook.wasm"));
 }
 
 /**
@@ -489,6 +510,7 @@ if (traceOnlyDir !== undefined) {
   if (l3Worker) await (await esbuild.context(l3Worker)).watch();
   if (graphWorker) await (await esbuild.context(graphWorker)).watch();
   if (vacuumWorker) await (await esbuild.context(vacuumWorker)).watch();
+  if (notebookThread) await (await esbuild.context(notebookThread)).watch();
   if (agentWorldHook) await (await esbuild.context(agentWorldHook)).watch();
   if (traceRecorder) await (await esbuild.context(traceRecorder)).watch();
   console.log("[esbuild] watching…");
@@ -505,13 +527,14 @@ if (traceOnlyDir !== undefined) {
     l3Worker ? esbuild.build(l3Worker) : null,
     graphWorker ? esbuild.build(graphWorker) : null,
     vacuumWorker ? esbuild.build(vacuumWorker) : null,
+    notebookThread ? esbuild.build(notebookThread) : null,
     agentWorldHook ? esbuild.build(agentWorldHook) : null,
     traceRecorder ? esbuild.build(traceRecorder) : null,
   ]);
   if (!harness && !integration) {
     assertBundledRuntimePaths([
       ...hostChunkFiles("out"),
-      ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker", "knowledgeVacuumWorker", "agentWorldHook"].map((n) => `out/${n}.js`),
+      ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker", "knowledgeVacuumWorker", "notebookKernelThread", "agentWorldHook"].map((n) => `out/${n}.js`),
     ]);
   }
 }

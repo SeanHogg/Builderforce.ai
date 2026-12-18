@@ -93,7 +93,13 @@ export const GROWTH_ENTITIES = defineDomainEntities('growth', [
   followUpEnrollments,
   customerJourneys,
   journeyTouchpoints,
-  waitlistEntries,
+  // Restricted (HOST-G016): the same table carries the PLATFORM's `platform:` demand
+  // rows (`marketing/featureInterest.ts`), which no tenant may create, edit, re-key,
+  // delete or browse. Tenant waitlists are read and written only through the
+  // waitlist service (`marketing/waitlist.ts`, `/growth-ops/waitlist/*`), which
+  // excludes the platform namespace; nothing reads this table through the generic
+  // entity surface.
+  entity(waitlistEntries, { restricted: true }),
   referralEntries,
   podcastOutreach,
   adCampaigns,

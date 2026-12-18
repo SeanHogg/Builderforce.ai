@@ -27,6 +27,7 @@ import { SecurityReviewService, UNREADABLE_REVIEW_SUMMARY, type SecurityFinding 
 import { ingestScanFindings } from './vulnerabilityFindings';
 import { endPrScan, ensurePrScan, type PrScanScope } from './prScanStore';
 import type { ChangedFiles } from './prSecurityScan';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** The use-case key the run is attributed to (PRD 08 §10). The model meter key stays `security_review`. */
 export const SECURITY_REVIEW_USE_CASE = 'dev.security_review';
@@ -154,6 +155,6 @@ export async function runPullRequestSecurityReview(
     });
     return { scanId: scan.id, status: 'completed', findings: normalized.length, segmentId, truncated: prompt.truncated };
   } catch (error) {
-    return end('failed', `Security review did not run: ${error instanceof Error ? error.message : String(error)}`);
+    return end('failed', `Security review did not run: ${errorMessageOf(error)}`);
   }
 }

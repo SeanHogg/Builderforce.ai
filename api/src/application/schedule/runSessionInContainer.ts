@@ -16,6 +16,7 @@ import { resolveDueAgentsFor, sessionContainerRunBody, type SessionContainerRunB
 import { issueScheduledRunSession, revokeScheduledRunSession } from './scheduledRunSession';
 import type { SessionRunOutcome, SessionRunRequest } from './scheduledSessionRun';
 import { loadWorkforceRunSpec } from './workforceRunSpec';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Deliver one `/run` body to the session's container and return its reply. */
 export type PostContainerRun = (sessionId: string, body: SessionContainerRunBody) => Promise<Response>;
@@ -24,7 +25,7 @@ export type PostContainerRun = (sessionId: string, body: SessionContainerRunBody
 export async function outcomeOfContainerReply(res: Response): Promise<SessionRunOutcome> {
   // An unreadable reply is a failed run whose record carries why.
   const answer = (await res.json().catch((error: unknown) => ({
-    detail: `session container reply was not JSON (${res.status}): ${error instanceof Error ? error.message : String(error)}`,
+    detail: `session container reply was not JSON (${res.status}): ${errorMessageOf(error)}`,
   }))) as { status?: string; detail?: string } | null;
   if (!res.ok || answer?.status !== 'succeeded') return { status: 'failed', detail: answer?.detail ?? `session container answered ${res.status}` };
   return { status: 'succeeded', ...(answer.detail ? { detail: answer.detail } : {}) };

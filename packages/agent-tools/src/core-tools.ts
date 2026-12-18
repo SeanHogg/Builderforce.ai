@@ -372,7 +372,7 @@ export const editFileTool: ToolDefinition = defineTool({
 export const memoryRecallTool: ToolDefinition = defineTool({
   name: "memory_recall",
   description:
-    "Recall durable facts from cross-run memory that are relevant to a query — decisions, fixes, project conventions, user preferences you (or another run) stored earlier. Call this FIRST when a task touches an area you may have worked before, instead of re-reading large files or history. Returns the most relevant stored entries (key + content); 0 results means nothing relevant is stored yet.",
+    "Recall durable facts from cross-run memory that are relevant to a query — decisions, fixes, project conventions, user preferences you (or another run) stored earlier. Call this FIRST when a task touches an area you may have worked before, instead of re-reading large files or history. Returns the most relevant stored entries (key + content); 0 results means nothing relevant is stored yet. In a project, entries can also include hits from the project's knowledge index: those carry kind: 'knowledge', source (the file or node they come from), revision (the commit they reflect) and stale: true when that code has moved on since it was reviewed (treat a stale entry as a lead, not a fact). The result's knowledge.state says how the index answered: ok, empty, stale (a returned entry is stale) or unavailable (facts only).",
   // The ONE memory tool contract (MEM-G117): the schema is built from the shared table, never written here.
   parameters: memoryJsonSchema("memory_recall", { notes: { limit: "Default 5." } }),
   requires: ["memory"],

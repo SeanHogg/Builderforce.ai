@@ -21,6 +21,7 @@
  */
 
 import type { CreationObjectKind } from '@builderforce/creation-canvas-contract';
+import type { NotebookKernel } from './canvasNotebook';
 
 /** A source range inside a captured file, 1-based to match what editors show. */
 export interface CanvasHostRange {
@@ -87,6 +88,11 @@ export interface CanvasHost {
    * origin instead, fetched on first use.
    */
   wasmBaseUrl?: string;
+  /**
+   * Where notebook cells run, when the page cannot start the web's kernel Worker
+   * (`canvasNotebook.ts`). Absent means the page's own Worker, which is the web.
+   */
+  notebookKernel?: NotebookKernel;
 }
 
 let host: CanvasHost | null = null;

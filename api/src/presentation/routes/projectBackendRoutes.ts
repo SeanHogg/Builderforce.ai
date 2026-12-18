@@ -9,6 +9,9 @@
  *   PUT    /secrets/:name       create or rotate one secret
  *   DELETE /secrets/:name
  *
+ * Server conversion (`/server-conversion`) has its own router:
+ * `projectServerConversionRoutes.ts`.
+ *
  * Every route is tenant-scoped through {@link assertProject}: a project id in a
  * path is user input, and the backend it addresses holds credentials and a public
  * ingress. Reading another tenant's ingress token would be enough to receive
@@ -22,31 +25,28 @@ import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import type { Env, HonoEnv } from '../../env';
 import {
   ensureProjectBackend,
-  findProjectForTenant,
   HOSTING_STRATEGIES,
   ingressUrlFor,
   isBackendStatus,
   loadHandlers,
-  materializeBackend,
   probeWorkerHealth,
   readHandlerDocument,
   recentBackendRequests,
-  removeHandler,
-  saveHandler,
   setBackendStatus,
   BACKEND_STATUSES,
 } from '../../application/backend';
+import { removeProjectHandler, saveProjectHandler } from '../../application/backend/serverConversion/handlerWrites';
 import { isBackendStrategy } from '../../application/backend/hostingStrategy';
-import { BUILTIN_CONNECTORS } from '../../application/connectors/defaults';
+import { regenerateBackend as regenerate, requiredSecretsFor } from '../../application/backend/regenerateBackend';
 import {
   deleteProjectSecret,
   listProjectSecrets,
   setProjectSecret,
 } from '../../application/secrets/projectSecrets';
-import { verifySecretNameFor } from '../../application/backend/webhookVerification';
-import { HOSTING_APEX } from '../../application/ide/siteHosting';
+import { liveSiteHost } from '../../application/ide/siteHosting';
 import { siteForProject } from '../../application/ide/siteTraffic';
 import { parseOptionalBody, z } from './requestBody';
+import { assertProject } from './projectScope';
 
 // Every field is type-guarded by its handler (with its own worded 400), and a handler
 // `document` is parsed by `saveHandler` — so these only refuse a non-object body.
@@ -59,65 +59,6 @@ const SecretBody = z.object({
   value: z.unknown().optional(),
   description: z.unknown().optional(),
 });
-
-/** Resolve + authorise the project in the path. A miss is reported as 404 rather
- *  than 403 — the existence of another tenant's project is itself information. */
-const assertProject = (db: Db, tenantId: number, raw: string) =>
-  findProjectForTenant(db, tenantId, Number(raw));
-
-/**
- * Secret names the project's OWN handlers require, derived from what they
- * actually declare rather than from a stored list. A handler switched from
- * `twilio` to `none` should stop demanding a token immediately, and a list that
- * had to be maintained separately would keep asking for it forever.
- */
-function requiredSecretsFor(handlers: Awaited<ReturnType<typeof loadHandlers>>['specs']): string[] {
-  const names = new Set<string>();
-  for (const h of handlers) {
-    const secret = verifySecretNameFor(h);
-    if (secret) names.add(secret);
-  }
-  return [...names];
-}
-
-/** Connector manifests the handlers reference — needed by the Worker generator. */
-function connectorsFor(handlers: Awaited<ReturnType<typeof loadHandlers>>['specs']) {
-  const keys = new Set<string>();
-  for (const h of handlers) for (const s of h.steps) if (s.kind === 'connector') keys.add(s.connector);
-  return [...keys].map((k) => BUILTIN_CONNECTORS.get(k)).filter((m): m is NonNullable<typeof m> => !!m);
-}
-
-/**
- * Re-run the project's hosting strategy against whatever is in the canvas now.
- *
- * Every write that changes what the backend DOES calls this, so the generated
- * artefacts — the declarative endpoint map, the `github-worker` Worker source —
- * are never a snapshot of an older set of handlers. Editing a handler and having
- * the Worker still ship the previous one is the exact drift the declarative
- * strategy was designed to avoid; the other strategy has to be kept honest by
- * hand, and this is that hand.
- */
-async function regenerate(
-  db: Db,
-  env: Env & { UPLOADS?: R2Bucket },
-  tenantId: number,
-  project: { id: number; name: string },
-) {
-  if (!env.UPLOADS) return null;
-  const { specs } = await loadHandlers(env.UPLOADS, project.id);
-  const secrets = await listProjectSecrets(db, tenantId, project.id);
-  return materializeBackend({
-    db,
-    env,
-    bucket: env.UPLOADS,
-    tenantId,
-    projectId: project.id,
-    projectName: project.name,
-    connectors: connectorsFor(specs),
-    secretNames: secrets.map((s) => s.name),
-    requiredSecretNames: requiredSecretsFor(specs),
-  });
-}
 
 export function createProjectBackendRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -149,7 +90,7 @@ export function createProjectBackendRoutes(db: Db): Hono<HonoEnv> {
     // the one a page on that site can `fetch()` without embedding a token.
     const site = await siteForProject(db, tenantId, project.id);
     const siteBase = site
-      ? `https://${site.customDomain ?? `${site.subdomain}.${HOSTING_APEX}`}/api`
+      ? `https://${liveSiteHost(site)}/api`
       : null;
 
     return c.json({
@@ -252,7 +193,7 @@ export function createProjectBackendRoutes(db: Db): Hono<HonoEnv> {
     if (!env.UPLOADS) return c.json({ error: 'Storage is not configured' }, 503);
 
     const body = await parseOptionalBody(c, HandlerDocumentBody);
-    const saved = await saveHandler(env, env.UPLOADS, project.id, c.req.param('name'), body.document);
+    const saved = await saveProjectHandler({ env, db, bucket: env.UPLOADS, tenantId, projectId: project.id }, c.req.param('name'), body.document);
     if (!saved.ok) return statusResponse(c, { error: saved.reason }, saved.status, { source: 'presentation/routes/projectBackendRoutes.ts', operation: 'saveHandler' });
 
     await regenerate(db, env, tenantId, project);
@@ -266,7 +207,7 @@ export function createProjectBackendRoutes(db: Db): Hono<HonoEnv> {
 
     const env = c.env as Env & { UPLOADS?: R2Bucket };
     if (!env.UPLOADS) return c.json({ error: 'Storage is not configured' }, 503);
-    if (!(await removeHandler(env, env.UPLOADS, project.id, c.req.param('name')))) {
+    if (!(await removeProjectHandler({ env, db, bucket: env.UPLOADS, tenantId, projectId: project.id }, c.req.param('name')))) {
       return c.json({ error: 'Invalid handler name' }, 400);
     }
     await regenerate(db, env, tenantId, project);

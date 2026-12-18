@@ -11,6 +11,7 @@ import {
   marketingCampaigns,
 } from '../../../infrastructure/database/schema';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import { maskDigitRuns, maskEmails } from '../../../infrastructure/security/redactPrivateData';
 import { isPerRecipientCarrierFailure, isOptOutFailure, resolveCampaignSender, TransportError } from '../campaignTransports';
 import { defaultLogoUrl, resolveAssetOrigin } from '../templateLibrary';
 import {
@@ -93,10 +94,7 @@ export const SENDER_FAILURE_STREAK = 15;
  * discriminating part. Lower-cased and whitespace-collapsed.
  */
 export function normalizeFailureMessage(message: string): string {
-  return message
-    .toLowerCase()
-    .replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, '<email>')
-    .replace(/\+?\d[\d\s().-]{5,}\d/g, '<number>')
+  return maskDigitRuns(maskEmails(message.toLowerCase(), '<email>'), '<number>')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 300);

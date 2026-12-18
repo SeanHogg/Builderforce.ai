@@ -126,6 +126,8 @@ export async function dispatchCloudRunForTask(
       // refusal on a different lane is a different fact about the ticket.
       status: tasks.status,
       priority: tasks.priority, projectId: tasks.projectId,
+      // The ticket's write scope (HOST-G015): read here so the dispatcher needs no second query.
+      writePaths: tasks.writePaths,
     })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
@@ -303,9 +305,11 @@ export async function dispatchCloudRunForTask(
 
   // A per-run pinned host (e.g. an approved high-priority on-prem run) overrides
   // the task's assignee for THIS dispatch so host targeting survives the replay.
+  // `writePaths` was selected above, so it is carried as LOADED (null = unscoped) and the
+  // dispatch core never reads the ticket again for it.
   const effectiveTaskRow = (params.agentHostId != null
-    ? { ...taskRow, assignedAgentHostId: params.agentHostId }
-    : taskRow) as ExecutionTaskRow;
+    ? { ...taskRow, assignedAgentHostId: params.agentHostId, writePaths: taskRow.writePaths ?? null }
+    : { ...taskRow, writePaths: taskRow.writePaths ?? null }) as ExecutionTaskRow;
 
   const execution = await runtimeService.submit({
     taskId: params.taskId,

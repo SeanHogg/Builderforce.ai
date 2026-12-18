@@ -118,11 +118,25 @@ export type WriteResult =
   | { ok: true }
   | { ok: false; status: 400 | 422; reason: string };
 
-/** List every file in the project's workspace (path + size). */
+/** Pages one listing may walk: R2 returns at most 1000 keys a page, so this is 50k files. */
+const MAX_LIST_PAGES = 50;
+
+/**
+ * List every file in the project's workspace (path + size). Follows R2's cursor: one
+ * `list()` returns at most 1000 keys, and a workspace past that used to be silently
+ * cut at the 1000th key in key order.
+ */
 export async function listWorkspaceFiles(bucket: R2Bucket, projectId: number): Promise<WorkspaceEntry[]> {
   const prefix = workspacePrefix(projectId);
-  const listed = await bucket.list({ prefix });
-  return (listed.objects ?? []).map((o) => ({ path: o.key.slice(prefix.length), size: o.size, etag: o.etag }));
+  const entries: WorkspaceEntry[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_LIST_PAGES; page++) {
+    const listed = await bucket.list(cursor ? { prefix, cursor } : { prefix });
+    for (const o of listed.objects ?? []) entries.push({ path: o.key.slice(prefix.length), size: o.size, etag: o.etag });
+    cursor = listed.truncated ? listed.cursor : undefined;
+    if (!cursor) break;
+  }
+  return entries;
 }
 
 /**

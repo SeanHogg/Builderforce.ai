@@ -19,8 +19,9 @@ import { isSelfOwnedApproval } from '../../domain/approval/selfOwned';
  * Tenant-agnostic by design: it selects across all tenants in ONE query rather than
  * looping per tenant, then groups in memory for the notification fan-out.
  */
-import { and, eq, lt } from 'drizzle-orm';
+import { eq, lt } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import type { Env } from '../../env';
 import { approvals } from '../../infrastructure/database/schema';
 import { sendSlackNotification } from '../approval/approvalNotifier';
@@ -38,7 +39,9 @@ export async function runApprovalExpirySweep(env: Env, db: Db): Promise<Approval
   const expired = await db
     .select()
     .from(approvals)
-    .where(and(
+    .where(acrossTenants(
+      approvals,
+      'scheduled_sweep',
       eq(approvals.status, 'pending'),
       lt(approvals.expiresAt, now),
     ));
@@ -51,7 +54,9 @@ export async function runApprovalExpirySweep(env: Env, db: Db): Promise<Approval
   await db
     .update(approvals)
     .set({ status: 'expired', updatedAt: now })
-    .where(and(
+    .where(acrossTenants(
+      approvals,
+      'scheduled_sweep',
       eq(approvals.status, 'pending'),
       lt(approvals.expiresAt, now),
     ));

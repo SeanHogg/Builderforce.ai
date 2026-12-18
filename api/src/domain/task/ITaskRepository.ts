@@ -100,4 +100,9 @@ export interface ITaskRepository {
    * concurrent callers will skip locked rows.
    */
   dequeueNextReady(projectIds: ProjectId[]): Promise<Task | null>;
+  /**
+   * Run `work` in a savepoint when this repository is bound to a transaction (so a failed
+   * attempt can be retried inside it), else directly. Absent = run directly.
+   */
+  inSavepoint?<T>(work: () => Promise<T>): Promise<T>;
 }

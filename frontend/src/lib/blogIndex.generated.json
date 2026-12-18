@@ -1,5 +1,20 @@
 [
   {
+    "slug": "publish-your-server-as-handlers",
+    "title": "Publish your app with its server — the API runs as hosted handlers",
+    "date": "2026-12-18",
+    "description": "An app with a hand-written Express or Hono server used to publish as a static site with nothing behind its API calls. Now Builderforce reads the server, turns the routes it can convert into hosted handlers when you apply them in the Publish panel, holds each converted route for your approval and tells you which ones will be public, lists the rest with the reason, and an agent can propose handlers for what is left.",
+    "tags": [
+      "creation-canvas",
+      "app-development",
+      "api",
+      "deployment",
+      "idea-to-real",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "pause-an-agent-and-pick-up-where-it-left-off",
     "title": "Pause an agent, then pick up exactly where it left off",
     "date": "2026-12-16",

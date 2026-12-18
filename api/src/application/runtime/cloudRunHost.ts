@@ -25,7 +25,6 @@ import { resolveRepoRefSha } from '../repos/commitFileToRepo';
 import { ensureAgentRunIdentity, delegateCredential } from '../agentIdentity/agentRunIdentity';
 import { codingFallbackSurface } from '../llm/codingFallbackSurface';
 import { pricesForCall } from '../llm/catalogView';
-import { cloudAgentPlatformToolSchemas } from '../llm/builtinMcpService';
 import { byoVendorIdsFromCredentials, resolveTenantLlmCredentials } from '../llm/tenantProviderKeyService';
 import { strictWhenConnected } from '../llm/fundingOrder';
 import { byoRoutingOptions } from '../llm/tenantProxy';
@@ -46,6 +45,8 @@ import {
 } from './cloudAgent/routing';
 import { turnRole, withModelDirectives } from '@builderforce/agent-run';
 import { composeRunProvider } from './cloudAgent/runProvider';
+import { resolveRunWritePaths, runScopeInputs, scopeRunProvider } from './cloudAgent/runWritePaths';
+import { platformToolSchemasFor } from './cloudAdapterTools';
 import { seedWrittenHashes, type WrittenFileHashes } from './cloudAgent/writtenFileHashes';
 import { heartbeatExecution } from './cloudAgent/runContext';
 import { durableRunCaps } from './cloudAgent/runSurfaceCaps';
@@ -94,6 +95,8 @@ export interface CloudRunHost {
   routing: CloudRouting;
   /** The live set of paths the run has written (the provider and the finish gates share it). */
   writtenPaths: Set<string>;
+  /** HOST-G015: the run holds only the write-scope allowlist (its provider is already cut; its platform tools are cut by the adapter). */
+  writeScoped?: boolean;
   /** The content hash of each written file as the run left it; persisted so run-end facts stay anchored across ticks. */
   writtenHashes: WrittenFileHashes;
   provider: CapabilityProvider;
@@ -162,7 +165,13 @@ export async function openCloudRunHost(
     ...(runModel.sampling ?? {}),
     ...(opts.genParams ?? {}),
   };
-  const surfaceCaps = durableRunCaps(env, tenantId, opts.delegation, repoCtx, !!opts.sandbox);
+  // A write-scoped run (its payload's `writePaths`, or its ticket's `tasks.write_paths`,
+  // whoever dispatched it) gets no sandbox — a shell writes wherever it likes — and holds
+  // only the allowlisted capabilities (`runWritePaths.SCOPED_RUN_CAPABILITIES`).
+  const writePaths = await resolveRunWritePaths(db, tenantId, executionId);
+  const scope = runScopeInputs(writePaths, opts.sandbox);
+  const sandbox = scope.sandbox;
+  const surfaceCaps = scope.capabilities(durableRunCaps(env, tenantId, opts.delegation, repoCtx, !!sandbox));
   const meterExecutionId = meterExecutionIdOf(executionId, opts.delegation);
   const runIdentity = await ensureAgentRunIdentity(db, {
     tenantId, executionId, agentRef: cloudAgentRef, issuedBy: `execution:${executionId}`, capabilities: [...surfaceCaps],
@@ -179,7 +188,7 @@ export async function openCloudRunHost(
     maxFiles: executionLimits.maxFiles, maxRepositories: executionLimits.maxRepositories, maxSpendMillicents: executionLimits.maxSpendMillicents,
   }).from(executionLimits).where(and(eq(executionLimits.tenantId, tenantId), eq(executionLimits.executionId, executionId))).limit(1);
   // The core tools the registry derives from the provider's capabilities, plus the curated platform tools.
-  const cloudTools: ToolSchema[] = [...cloudAgentToolsFor(surfaceCaps), ...cloudAgentPlatformToolSchemas(opts.originatingChatId)];
+  const cloudTools: ToolSchema[] = [...cloudAgentToolsFor(surfaceCaps), ...platformToolSchemasFor(opts.originatingChatId, scope.scoped)];
   const systemPrompt = withModelDirectives(input.systemPrompt, tenantModel?.directives);
 
   // Project Evermind consumer: the ONE Evermind coding-pin decision (`evermindCodingPin.ts`), shared with the on-prem dispatch.
@@ -259,15 +268,19 @@ export async function openCloudRunHost(
   const composed = await composeRunProvider({
     env, db, built, repoCtx,
     run: { tenantId, taskId: taskRow.id, executionId, agentLabel, ...(cloudAgentRef ? { cloudAgentRef } : {}), writtenPaths, writtenHashes },
-    ...(opts.sandbox ? { sandbox: opts.sandbox } : {}),
+    ...(sandbox ? { sandbox } : {}),
     signal: cancel.controller.signal,
     heartbeat: () => heartbeatExecution(db, executionId),
     ...(opts.decorateProvider ? { decorate: opts.decorateProvider } : {}),
   });
-  // Delegation. A child is its OWN durable run — a run with no place in a tree (a rehearsal) gets no spawner.
+  // A write-scoped run holds ONLY the allowlist: file reads and a `repoWrite` that refuses
+  // every write outside its prefixes.
+  const scoped = scopeRunProvider(composed.provider, writePaths);
+  // Delegation. A child is its OWN durable run — a run with no place in a tree (a rehearsal)
+  // gets no spawner, and neither does a write-scoped run (delegating is not on its allowlist).
   const provider: CapabilityProvider = {
-    ...composed.provider,
-    ...(opts.delegation ? {
+    ...scoped,
+    ...(opts.delegation && scope.mayDelegate ? {
       orchestration: buildLiveOrchestration({
         env, db, runtime: opts.delegation.runtime, parent: opts.delegation.parent,
         // Delegating AS one of the workspace's agents — the ONE persona compiler.
@@ -283,7 +296,7 @@ export async function openCloudRunHost(
     host: {
       env, db, refs, taskRow, meterExecutionId,
       systemPrompt, userContent: input.userContent, opts,
-      repoCtx, codeHealthBaseRef, repoMiss, routing, writtenPaths, writtenHashes, provider,
+      repoCtx, codeHealthBaseRef, repoMiss, routing, writtenPaths, writtenHashes, provider, writeScoped: scope.scoped,
       ...(composed.verify ? { verify: composed.verify } : {}),
       cost, declaredLimits, proxy,
       pick: { model: pick.model, strict: pick.strict === true },

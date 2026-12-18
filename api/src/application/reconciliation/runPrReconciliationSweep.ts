@@ -10,6 +10,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { PR_RECONCILIATION_POLICY_VERSION, runPrTicketReconciliation } from './prReconciliationService';
 import { activeGithubCooldown, githubCooldownFor, recordGithubCooldown } from './githubCredentialCooldown';
 import { BATCH_SIZES } from '../operations/batchSizes';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export interface PrReconciliationSweepResult {
   due: number;
@@ -170,7 +171,7 @@ export async function runPrReconciliationSweep(
           const status = (error as { details?: { status?: unknown } }).details?.status;
           const record = await recordGithubCooldown(env, credentialKey, cooldownSeconds, {
             status: typeof status === 'number' ? status : null,
-            reason: error instanceof Error ? error.message : String(error),
+            reason: errorMessageOf(error),
           });
           reportCaughtError(error, {
             source: 'application/reconciliation/runPrReconciliationSweep.ts',

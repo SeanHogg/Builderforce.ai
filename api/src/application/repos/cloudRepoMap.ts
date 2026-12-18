@@ -36,6 +36,7 @@ import { fetchRepoTarball, resolveRepoCommitSha, type RepoReadContext } from './
 import { getOrBuildRepoGraph, repoMapObjectKey } from './repoMapStore';
 import { loadRepoSymbolIndex, type RepoSymbolIndex } from './repoSymbolVectors';
 import { tarballFiles } from './tarballFiles';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 const SOURCE = 'application/repos/cloudRepoMap.ts';
 
@@ -118,7 +119,7 @@ export async function loadCloudRepoGraph(deps: CloudRepoMapDeps): Promise<Loaded
       return await buildRepoGraphFromTarball(tarball.body, deps.limits ?? DEFAULT_REPO_MAP_LIMITS);
     } catch (error) {
       reportCaughtError(error, { source: SOURCE, operation: 'buildRepoGraphFromTarball', context: { key } });
-      buildFailure = `the repository archive could not be read: ${error instanceof Error ? error.message : String(error)}`;
+      buildFailure = `the repository archive could not be read: ${errorMessageOf(error)}`;
       return null;
     }
   });

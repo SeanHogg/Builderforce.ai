@@ -12,6 +12,7 @@
  */
 import { CREATION_UUID_RE as UUID_RE, creationObjectSearchText, uuidKey, validCreationGraph, type GraphConnectionInput, type GraphObjectInput } from './creationGraphWriter';
 import type { CreationObjectKind } from '@builderforce/creation-canvas-contract';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 // Re-exported because they MOVED, not because they changed: `creationListings.ts`,
 // the public `/api/v1` canvas service and this module's own tests import them from
@@ -49,7 +50,7 @@ export function pgFailureDetail(error: unknown): { code: string | null; constrai
   const detail = error && typeof error === 'object'
     ? error as { code?: unknown; constraint?: unknown; message?: unknown }
     : null;
-  const text = [detail?.message, error instanceof Error ? error.message : String(error)]
+  const text = [detail?.message, errorMessageOf(error)]
     .filter((value): value is string => typeof value === 'string')
     .join(' ');
   const named = typeof detail?.constraint === 'string' && detail.constraint

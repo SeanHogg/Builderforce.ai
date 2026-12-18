@@ -11,6 +11,7 @@ import { createChallengeRoutes } from '../presentation/routes/challengeRoutes';
 import { createRealizationMeasureRoutes } from '../presentation/routes/realizationMeasureRoutes';
 import { createRealizationRoutes } from '../presentation/routes/realizationRoutes';
 import { createProjectBackendRoutes } from '../presentation/routes/projectBackendRoutes';
+import { createProjectServerConversionRoutes } from '../presentation/routes/projectServerConversionRoutes';
 import { createGameRoutes } from '../presentation/routes/gameRoutes';
 import { createIdeProjectRoutes } from '../presentation/routes/ideProjectRoutes';
 import { createIdeAiRoutes } from '../presentation/routes/ideAiRoutes';
@@ -52,6 +53,8 @@ export function mountProjectsAndIdeRoutes(
   // Operating a project's server-side half: hosting strategy, live handlers, the
   // per-project secret vault, and the inbound-delivery log.
   app.route('/api/projects',  createProjectBackendRoutes(db));
+  // Converting a hand-written Express/Hono server into those handlers (HOST-G015).
+  app.route('/api/projects',  createProjectServerConversionRoutes(db));
   // Shipping a canvas-authored game to somewhere it can actually be PLAYED: a
   // sandboxed frame, an installable web app on a phone, a real APK or iOS build,
   // or a Roblox place. See application/game/gameTarget.ts.

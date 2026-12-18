@@ -20,6 +20,7 @@
  * domain is taken". Omit it when any conflict on the statement means the same
  * thing (a key-allocation retry does not care which index complained).
  */
+import { errorMessageOf } from '../../domain/shared/errors';
 
 const MAX_CAUSE_DEPTH = 5;
 
@@ -64,7 +65,7 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
   // The driver's own code AND the message text of the whole chain: a wrapped error can
   // carry the detail in either, and missing it means silently rethrowing a
   // conflict the caller knew how to handle.
-  const text = [chainText(error), error instanceof Error ? error.message : String(error)].join(' ');
+  const text = [chainText(error), errorMessageOf(error)].join(' ');
   const pg = pgErrorOf(error);
   const conflict = pg?.code === '23505' || /duplicate key|unique constraint|23505/i.test(text);
   if (!conflict) return false;

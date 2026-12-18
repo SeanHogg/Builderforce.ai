@@ -20,6 +20,7 @@ import { isSandboxCapacityFailure } from './sandboxCapacity';
 import { parseJsonOr } from '../../../domain/shared/json';
 import { reportedFallback } from '../../observability/caughtErrorReporter';
 import { readJsonResponse } from '../../shared/readJsonResponse';
+import { errorMessageOf } from '../../../domain/shared/errors';
 
 /** A list / read / write / delete in the sandbox's clone. */
 export type SandboxFsRequest =
@@ -210,7 +211,7 @@ export function createContainerSandbox(args: {
     return out ?? { ok: false, error: `the run sandbox answered ${res.status}` };
   };
 
-  const failed = (e: unknown): { ok: false; error: string } => ({ ok: false, error: `the run sandbox is unreachable: ${e instanceof Error ? e.message : String(e)}` });
+  const failed = (e: unknown): { ok: false; error: string } => ({ ok: false, error: `the run sandbox is unreachable: ${errorMessageOf(e)}` });
 
   return {
     fs: (req) => call<SandboxFsResult>('/sandbox/fs', { ...req }).catch(failed),
@@ -253,7 +254,7 @@ export async function openRunSandbox(target: SandboxTarget, spec: SandboxOpenSpe
       ...(isSandboxCapacityFailure({ status: res.status, text }) ? { capacity: true as const } : {}),
     };
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
+    const message = errorMessageOf(e);
     return { ok: false, error: message, ...(isSandboxCapacityFailure({ message }) ? { capacity: true as const } : {}) };
   }
 }

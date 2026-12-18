@@ -11,7 +11,7 @@
  */
 import type { Context, Env as HonoBaseEnv } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { InternalError, RequestValidationError, ServiceUnavailableError, StatusError, isClientError, statusOf } from '../../domain/shared/errors';
+import { InternalError, RequestValidationError, ServiceUnavailableError, StatusError, isClientError, statusOf, errorMessageOf } from '../../domain/shared/errors';
 import { reportCaughtError, type CaughtErrorDetails } from '../../application/observability/caughtErrorReporter';
 import { databaseUnavailableCause } from '../../application/shared/databaseAvailability';
 import type { HonoEnv } from '../../env';
@@ -76,7 +76,7 @@ export function errorResponseBody(thrown: unknown, errorId?: string): { status: 
     // An outage is never stored (the reporter skips it), so it has no row for a reference to find.
     return { status, body: errorId && !outage ? referenced(body, errorId) : body };
   }
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessageOf(error);
   const body: ErrorResponseBody = { error: message };
   if (error instanceof StatusError && error.fields) Object.assign(body, error.fields);
   if (error instanceof RequestValidationError) body.issues = error.issues;

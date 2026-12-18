@@ -22,7 +22,7 @@ import { Hono } from 'hono';
 import { authMiddleware } from '../middleware/authMiddleware';
 import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import type { Env, HonoEnv } from '../../env';
-import { findProjectForTenant } from '../../application/backend';
+import { assertProject } from './projectScope';
 import { listProjectSecrets } from '../../application/secrets/projectSecrets';
 import {
   GAME_TARGET_SUMMARIES,
@@ -40,9 +40,6 @@ import { parseOptionalBody, z, type BodyContext } from './requestBody';
 
 /** A generated game is a document, not a payload; well above any real one. */
 const MAX_GAME_BYTES = 400_000;
-
-const assertProject = (db: Db, tenantId: number, raw: string) =>
-  findProjectForTenant(db, tenantId, Number(raw));
 
 /** Every field is optional and checked by the handler that reads it. */
 const GameBodySchema = z.object({

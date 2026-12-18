@@ -18,7 +18,7 @@ import { buildCodeGraph } from '../codeGraph.js';
 import { isCodePath } from '../codePack.js';
 import { knowledgePacks } from '../knowledgePacks.js';
 import { mapYielding } from '../yieldLoop.js';
-import type { HostKnowledgeIndexCore } from './contract.js';
+import type { HostKnowledgeIndexCore, StagedGraph } from './contract.js';
 
 /** Files per graph: headroom under `MAX_NODES_CAP` for the nodes `buildGraph` adds. */
 export const SEED_CHUNK_FILES = Math.floor(MAX_NODES_CAP * 0.75);
@@ -126,7 +126,11 @@ export function buildSeedGraph({ rootId, extracted, partitions }: SeedGraphReque
 
 /**
  * Upserts the code cards for `files` and removes the cards of files no longer present
- * (`previous` is the last seed's ids). Returns this seed's ids, for the next one.
+ * (`previous` is the last seed's ids). Returns this seed's ids, for the next one — the
+ * caller's checkpoint, advanced only when the refresh committed (MEM-09): every chunk's
+ * graph is staged first and the index commits them and the removals as one revision
+ * (`commitGraphs`), so a failure at any chunk rejects with the last complete revision
+ * still the one every read sees.
  */
 export async function seedCodeCards(
     index: HostKnowledgeIndexCore,
@@ -137,6 +141,7 @@ export async function seedCodeCards(
     const extracted = await extractFromSymbolsYielding(rootId, files, opts.partitions, opts.signal);
     if (extracted === null) return new Set(opts.previous ?? []);
     const seen = new Set<string>();
+    const staged: StagedGraph[] = [];
     for (const chunk of chunkByArea(extracted)) {
         if (opts.signal?.aborted) return new Set(opts.previous ?? []);
         const request = { rootId, extracted: chunk, ...(opts.partitions ? { partitions: opts.partitions } : {}) };
@@ -147,9 +152,9 @@ export async function seedCodeCards(
             for (const { ref, key } of ex.keys) keys.set(ref, [...(keys.get(ref) ?? []), key]);
         }
         for (const n of graph.nodes) seen.add(n.ref);
-        await index.upsertGraph(graph, keys);
+        staged.push({ graph, extraKeys: keys });
     }
     const gone = [...(opts.previous ?? [])].filter((id) => !seen.has(id));
-    if (gone.length > 0) index.remove(gone);
+    await index.commitGraphs(staged, gone);
     return seen;
 }

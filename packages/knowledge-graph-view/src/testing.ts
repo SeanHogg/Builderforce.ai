@@ -13,7 +13,8 @@ const src = (root: string, path: string) => `src:${root}::${path}` as const;
 function node(root: string, path: string, extra: Partial<KNode> = {}): KNode {
     return { ref: src(root, path), kind: 'file', label: path, pack: 'docs', importance: 0.5, origin: 'extracted', sourceHash: `h:${path}`, ...extra };
 }
-function edge(from: string, to: string, kind: string, extra: Partial<KEdge> = {}): KEdge {
+/** One edge of a fixture graph (`references` unless the kind is given). */
+export function edge(from: string, to: string, kind = 'references', extra: Partial<KEdge> = {}): KEdge {
     return { from: from as KEdge['from'], to: to as KEdge['to'], kind, weight: 1, origin: 'extracted', ...extra };
 }
 function finding(kind: string, pack: string, nodes: string[], severity: Finding['severity'], params: Finding['params']): Finding {

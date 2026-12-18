@@ -39,6 +39,7 @@ import { fetchRepoEvidence, loadEvidenceBundle, recordPartialEvidence } from '..
 import { loadPriorArtifacts, meterUsage, upsertArtifact, upsertFailedArtifact } from '../../application/repoanalysis/pipeline/analysisArtifacts';
 import { closeTaskAndExecution, finishRun, writeBackRun } from '../../application/repoanalysis/pipeline/analysisWriteBack';
 import { newCursor, type AnalysisHost, type Cursor, type OriginRef, type RetryBody, type StartBody } from '../../application/repoanalysis/pipeline/analysisRunnerTypes';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 const ORIGIN_KEY = 'origin';
 
@@ -150,7 +151,7 @@ export class AnalysisRunnerDO implements DurableObject {
         return;
       }
       // Unexpected failure — fail the run.
-      await this.failRun(cursor, err instanceof Error ? err.message : String(err));
+      await this.failRun(cursor, errorMessageOf(err));
     }
   }
 

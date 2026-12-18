@@ -38,6 +38,7 @@ import {
   flushProjectEvermind,
   type ProjectEvermindRecentEntry,
 } from './projectEvermind';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /**
  * How many learned memories one analysis pass reviews.
@@ -304,7 +305,7 @@ export async function analyzeProjectEvermindKnowledge(
         });
       }
     } catch (err) {
-      warnings.push(err instanceof Error ? err.message : String(err));
+      warnings.push(errorMessageOf(err));
     }
   }
 

@@ -1,5 +1,5 @@
 import type { ProjectDataSnapshots } from "../localFirst/projectDataSnapshots";
-import { bm25Search } from "@seanhogg/builderforce-memory/retrieval";
+import { bm25Search, contentTokens } from "@seanhogg/builderforce-memory/retrieval";
 import type { EntityDestination } from "@builderforce/local-first";
 
 const NAME = "facts";
@@ -103,7 +103,7 @@ export function recallFactSnapshot(snapshot: FactSnapshot, query: string | undef
   }
   const recent = [...facts.values()].reverse();
   if (!query?.trim()) return recent.slice(0, limit);
-  return bm25Search(query, recent.map(({ key, content }) => ({ id: key, text: `${key} ${content}` })))
+  return bm25Search(query, recent.map(({ key, content }) => ({ id: key, text: `${key} ${content}` })), { tokenize: contentTokens })
     .slice(0, limit).map(({ id }) => facts.get(id)!);
 }
 

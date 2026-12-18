@@ -22,8 +22,10 @@ import { adminDirectoryApi } from './adminDirectoryApi';
 import { adminMarketingApi } from './adminMarketingApi';
 import { adminAccessApi } from './adminAccessApi';
 import { adminProofConsoleApi } from './adminProofConsoleApi';
+import { adminFeatureDemandApi } from './adminFeatureDemandApi';
 
 export type * from './adminProofConsoleApi';
+export type * from './adminFeatureDemandApi';
 
 export type * from './adminApiTypes';
 
@@ -149,4 +151,5 @@ export const adminApi = {
   ...adminLlmApi,
   ...adminDirectoryApi,
   ...adminProofConsoleApi,
+  ...adminFeatureDemandApi,
 };

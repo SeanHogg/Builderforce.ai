@@ -19,6 +19,7 @@ import {
 import type { BoardProvider, ChangeSet, NormalizedTicket } from './providers';
 import { HOUR_MS } from '../../domain/shared/time';
 import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 // ---------------------------------------------------------------------------
 // Persistence port (implemented by a Drizzle adapter in the route layer)
@@ -216,7 +217,7 @@ export class SyncEngine {
         status: 'error',
         itemsProcessed: result.processed,
         itemsErrored: result.errored,
-        errorMessage: err instanceof Error ? err.message : String(err),
+        errorMessage: errorMessageOf(err),
         cursorAfter: conn.pollCursor,
         durationMs: this.now().getTime() - start,
       });
@@ -356,7 +357,7 @@ export class SyncEngine {
         result.succeeded += 1;
       } catch (err) {
         const attempts = row.attempts + 1;
-        const message = err instanceof Error ? err.message : String(err);
+        const message = errorMessageOf(err);
         if (attempts >= MAX_OUTBOX_ATTEMPTS) {
           await this.store.markOutboxDead(row.id, message);
           result.dead += 1;

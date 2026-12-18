@@ -42,3 +42,6 @@ export {
     type KnowledgePackEntry, type PackRegistry, type PackRetrievalPort, type PackRetrievalPorts, type RecallingIndex,
 } from './packRetrieval.js';
 export { NEIGHBOUR_SCORE_SHARE, searchRecall, type SearchRecallPorts } from './searchRecall.js';
+export {
+    platformPackRegistry, platformPackRetrieval, selectedPackRegistry, type PlatformPackClient, type PlatformScope,
+} from './platformPacks.js';

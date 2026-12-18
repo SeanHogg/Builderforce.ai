@@ -67,6 +67,8 @@ import {
 import { canonicalModelId } from './modelPool';
 import { tierForModel } from './vendors/registry';
 import type { ChatCompletionRequest, ProxyEnv, ProxyResult } from './proxyTypes';
+import { errorMessageOf } from '../../domain/shared/errors';
+import { contentBlockTexts } from './contentBlockTexts';
 
 /** Cosine at/above which a paraphrase is served. */
 export const SEMANTIC_HIT_THRESHOLD = 0.92;
@@ -140,19 +142,13 @@ async function orMiss<T>(step: string, work: Promise<T>, fallback: T): Promise<T
   try {
     return await work;
   } catch (err) {
-    defaultLog({ event: 'semantic_cache.dependency_failed', step, error: err instanceof Error ? err.message : String(err) });
+    defaultLog({ event: 'semantic_cache.dependency_failed', step, error: errorMessageOf(err) });
     return fallback;
   }
 }
 
 function textOf(content: unknown): string {
-  if (typeof content === 'string') return content;
-  if (Array.isArray(content)) {
-    return content
-      .map((p) => (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : ''))
-      .join(' ');
-  }
-  return '';
+  return contentBlockTexts(content).join(' ');
 }
 
 /** The meaning-matched query (last user message) and the exactly-matched rest. */

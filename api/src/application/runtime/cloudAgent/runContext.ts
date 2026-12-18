@@ -16,6 +16,7 @@ import { findCanonicalBoard } from '../../swimlane/canonicalBoard';
 import { parseCloudAgentRef } from '../cloudDispatch';
 import { getOrSetCached, peekCached, setCached } from '../../../infrastructure/cache/readThroughCache';
 import { executions, tasks } from '../../../infrastructure/database/schema';
+import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { throttledWriteDue } from '../../agentHost/heartbeatThrottle';
 import { resolveCloudAgent } from './agent';
@@ -42,7 +43,7 @@ export async function loadSandboxRunContext(env: Env, db: Db, executionId: numbe
     if (!exec) return null;
     const [task] = await db
       .select({ projectId: tasks.projectId, assignedAgentRef: tasks.assignedAgentRef })
-      .from(tasks).where(eq(tasks.id, exec.taskId)).limit(1);
+      .from(tasks).where(scopedToTenant(tasks, exec.tenantId, eq(tasks.id, exec.taskId))).limit(1);
     if (!task) return null;
     const explicitRef = parseCloudAgentRef(exec.payload ?? undefined);
     const board = await findCanonicalBoard(db, task.projectId, exec.tenantId);
@@ -60,6 +61,7 @@ export async function loadSandboxRunContext(env: Env, db: Db, executionId: numbe
 /** True when the execution has been flipped to CANCELLED from another isolate. */
 export async function isExecutionCancelled(db: Db, executionId: number): Promise<boolean> {
   try {
+    // tenant-scope: credential-keyed — the execution id is the run's own identity, reached only after its HMAC run token verified.
     const [row] = await db.select({ status: executions.status }).from(executions).where(eq(executions.id, executionId)).limit(1);
     return row?.status === 'cancelled';
   } catch (error) {
@@ -109,6 +111,7 @@ export async function heartbeatExecution(db: Db, executionId: number): Promise<v
   if (!throttledWriteDue({ lastWrittenAtMs: lastBeat, throttleMs: HEARTBEAT_MIN_INTERVAL_MS })) return;
   const now = Date.now();
   try {
+    // tenant-scope: credential-keyed — only the run's own executor (its Durable Object / host) beats its own execution id; it writes liveness only.
     const written = await db.update(executions).set({ updatedAt: new Date(now) })
       .where(and(
         eq(executions.id, executionId),

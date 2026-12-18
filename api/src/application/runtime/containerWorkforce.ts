@@ -16,6 +16,7 @@ import {
   type RuntimeToolId,
   type WorkforceRuntimeAnswer,
 } from '@builderforce/creation-canvas-contract';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 type Json = Record<string, unknown>;
 
@@ -53,7 +54,7 @@ function isContainerWorkforceAnswer(value: unknown): value is ContainerWorkforce
 export async function containerWorkforceReply(res: Response): Promise<ContainerWorkforceAnswer | null> {
   if (res.status === 409) return null;
   const reply: unknown = await res.json().catch((error: unknown) => {
-    throw new Error(`reply was not JSON (${res.status}): ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`reply was not JSON (${res.status}): ${errorMessageOf(error)}`);
   });
   if (!res.ok || !isContainerWorkforceAnswer(reply)) {
     const detail = typeof (reply as { detail?: unknown } | null)?.detail === 'string' ? (reply as { detail: string }).detail : `status ${res.status}`;
@@ -94,7 +95,7 @@ export async function runContainerWorkforceTool(
     answer = await host.call(projectId, tool, args);
   } catch (error) {
     // A container that cannot be reached is reported with why, never read as "nothing attached".
-    return { ok: false, target: 'container', code: 'container_unreachable', reason: `The session container did not answer (${error instanceof Error ? error.message : String(error)}).` };
+    return { ok: false, target: 'container', code: 'container_unreachable', reason: `The session container did not answer (${errorMessageOf(error)}).` };
   }
   return answer ? containerWorkforceAnswer(answer, args) : notAttached();
 }

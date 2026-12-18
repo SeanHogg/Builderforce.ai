@@ -12,6 +12,7 @@
  * propagates on the FIRST attempt — retrying a genuine fault only delays the
  * error the caller needs to see.
  */
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export interface RetryTransientOptions {
   /** Total attempts including the first. */
@@ -61,12 +62,12 @@ export async function retryTransient<T>(
 
 /** R2 rejects rapid successive writes to the SAME key with error 10058. */
 export function isR2SameObjectRateLimit(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessageOf(error);
   return message.includes('10058') || /concurrent request rate/i.test(message);
 }
 
 /** Workers KV rejects >1 write/second to the same key with a 429. */
 export function isKvRateLimit(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessageOf(error);
   return message.includes('429') || /too many requests|rate limit/i.test(message);
 }

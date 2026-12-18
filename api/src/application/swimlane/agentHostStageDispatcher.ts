@@ -11,6 +11,8 @@
  */
 import type { DispatchLite } from './coordinatorStore';
 import type { StageDispatcher } from './SwimlaneCoordinator';
+import type { DispatchHostRefusal } from './dispatchWriteScope';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Minimal shape of the AGENT_HOST_RELAY Durable Object namespace we use. */
 export interface AgentHostRelayNamespace {
@@ -19,9 +21,20 @@ export interface AgentHostRelayNamespace {
 }
 
 export class AgentHostStageDispatcher implements StageDispatcher {
-  constructor(private readonly relay: AgentHostRelayNamespace | undefined) {}
+  constructor(
+    private readonly relay: AgentHostRelayNamespace | undefined,
+    /** Refuses a dispatch no host may run (a write-scoped ticket, `dispatchWriteScope.ts`). Absent → none refused. */
+    private readonly refusal?: DispatchHostRefusal,
+  ) {}
+
+  /** Why `d` may not be handed to a host or a pull worker, or null. Asked by the claim door too. */
+  async hostRefusal(d: DispatchLite): Promise<string | null> {
+    return this.refusal ? this.refusal(d) : null;
+  }
 
   async dispatch(d: DispatchLite): Promise<{ accepted: boolean; externalRef?: string; error?: string }> {
+    const refused = await this.hostRefusal(d);
+    if (refused) return { accepted: false, error: refused };
     if (!this.relay) {
       return { accepted: false, error: 'AGENT_HOST_RELAY not bound — no agentHost runtime available for dispatch.' };
     }
@@ -48,7 +61,7 @@ export class AgentHostStageDispatcher implements StageDispatcher {
       }
       return { accepted: true, externalRef: d.id };
     } catch (err) {
-      return { accepted: false, error: err instanceof Error ? err.message : String(err) };
+      return { accepted: false, error: errorMessageOf(err) };
     }
   }
 }

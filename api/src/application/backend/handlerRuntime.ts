@@ -16,7 +16,9 @@
  * retry the message, so the caller hears silence. Far better to record the failed
  * step, bind an empty value to its id, and still return a well-formed reply — a
  * "sorry, something went wrong" heard by the caller beats a dropped call, and the
- * failure is in `project_backend_requests` either way.
+ * failure is in `project_backend_requests` either way. The one exception is a
+ * REFUSED `dataWrite`: the request is answered with the refusal's own status, never
+ * with a success for a record that was not stored (`dataWriteStep.ts`).
  */
 
 import type { ConnectorCallResult } from '../connectors/connectorRuntime';
@@ -24,6 +26,7 @@ import type { HandlerCollectionRead } from '../ide/siteData';
 import type { EntityRead, EntityReadArgs } from './entityRead';
 import { renderTwiml, TWIML_CONTENT_TYPE, type TwimlNode } from './twiml';
 import type { HandlerSpec, HandlerStep } from './handlerSpec';
+import { runDataWriteStep, type WriteCollection } from './dataWriteStep';
 
 /** Hard ceiling on steps actually executed. A spec may declare more; the excess is
  *  reported as skipped rather than run — a webhook has seconds, not minutes. */
@@ -55,6 +58,12 @@ export interface HandlerRuntimeDeps {
    * same degradation an unknown collection already gets.
    */
   readEntities?(args: EntityReadArgs): Promise<EntityRead>;
+  /**
+   * Append one record to the site's own collection (`dataWrite`), already scoped to
+   * the site and bound by the public form endpoint's caps. Optional for the same
+   * reason as {@link readEntities}: a self-hosted export has no site datastore.
+   */
+  writeCollection?: WriteCollection;
 }
 
 /**
@@ -68,6 +77,8 @@ export interface HandlerContext {
   query: Record<string, string>;
   headers: Record<string, string>;
   project: { id: number; name: string; ingressUrl: string };
+  /** Values of the matched route's `:param` segments (`routeMatch.ts`); empty when none. */
+  params?: Record<string, string>;
 }
 
 export interface StepOutcome {
@@ -165,7 +176,7 @@ async function runStep(
   step: HandlerStep,
   scope: Record<string, unknown>,
   deps: HandlerRuntimeDeps,
-): Promise<{ value: unknown; error?: string }> {
+): Promise<{ value: unknown; error?: string; status?: number }> {
   switch (step.kind) {
     case 'set':
       return { value: renderTemplate(step.value, scope) };
@@ -223,6 +234,9 @@ async function runStep(
       });
       return { value: read, ...(read.error ? { error: read.error } : {}) };
     }
+
+    case 'dataWrite':
+      return runDataWriteStep(step, renderValue(step.record, scope), deps.writeCollection);
   }
 }
 
@@ -235,7 +249,7 @@ function buildResponse(spec: HandlerSpec, scope: Record<string, unknown>): Omit<
     }
     case 'json': {
       const body = renderValue(spec.respond.body, scope);
-      return { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(body) };
+      return { status: spec.respond.status ?? 200, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(body) };
     }
     case 'text':
       return {
@@ -267,9 +281,12 @@ export async function executeHandler(
     query: ctx.query,
     headers: ctx.headers,
     project: ctx.project,
+    params: ctx.params ?? {},
     steps,
   };
   const outcomes: StepOutcome[] = [];
+  // A refused `dataWrite` answers with its own status — see `runDataWriteStep`.
+  let refusedWrite: { status: number; error: string } | null = null;
 
   for (const [index, step] of spec.steps.entries()) {
     if (index >= MAX_EXECUTED_STEPS) {
@@ -285,8 +302,9 @@ export async function executeHandler(
 
     const started = Date.now();
     try {
-      const { value, error } = await runStep(step, scope, deps);
+      const { value, error, status } = await runStep(step, scope, deps);
       steps[step.id] = value ?? '';
+      if (error && status !== undefined && !refusedWrite) refusedWrite = { status, error };
       outcomes.push({
         id: step.id,
         kind: step.kind,
@@ -308,5 +326,13 @@ export async function executeHandler(
     }
   }
 
+  if (refusedWrite) {
+    return {
+      status: refusedWrite.status,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ error: refusedWrite.error }),
+      steps: outcomes,
+    };
+  }
   return { ...buildResponse(spec, scope), steps: outcomes };
 }

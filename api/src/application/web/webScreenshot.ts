@@ -50,6 +50,7 @@ import { withPublicHostGuard } from '../../infrastructure/net/fetchPublic';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { bytesToBase64 } from '../../domain/shared/bytes';
 import type { Env } from '../../env';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /**
  * The viewport a capture is taken at.
@@ -300,7 +301,7 @@ export async function captureWebScreenshot(
       'provider',
       controller.signal.aborted
         ? `${target.hostname} did not finish rendering within ${RENDER_TIMEOUT_MS / 1000}s.`
-        : `The page renderer could not be reached: ${error instanceof Error ? error.message : String(error)}`,
+        : `The page renderer could not be reached: ${errorMessageOf(error)}`,
     );
   } finally {
     clearTimeout(timer);

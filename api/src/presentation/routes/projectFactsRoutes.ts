@@ -7,7 +7,8 @@
  * writes the SAME facts.
  *
  *   GET  /facts?query=&limit=  — recall (read-through cached)
- *   POST /facts { key, content, source?, chatId? } — write-through upsert (replace by key)
+ *   POST /facts { key, content, source?, chatId? } — write-through upsert (replace by key);
+ *                               honours `Idempotency-Key` (a replay returns the first result)
  *   DELETE /facts/:key          — retire one fact + its relations (author / admin; agent facts: any writer)
  *   GET  /answer?query=&chatId= — memory-first answer (honours the chat's Memory switch)
  *   POST /answer { question, answer, chatId? } — write a Q&A pair to the cache
@@ -20,6 +21,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { tenantDoor, type FrontDoor } from '../middleware/frontDoor';
 import { personOf } from '../middleware/personOf';
+import { idempotentReplay } from '../middleware/idempotentReplay';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
 import { hostDirectoryHashReader, parseFactFileAnchors, type FactOriginCost } from '../../application/llm/projectFactsStore';
@@ -271,7 +273,10 @@ export function createProjectFactsRoutes(db: Db, door: FrontDoor = tenantDoor): 
   const person = (c: Context) => personOf(c, door);
 
   router.get('/:projectId/facts', (c) => recallCore(c.env as Env, db, t(c), pid(c), c));
-  router.post('/:projectId/facts', (c) => rememberCore(c.env as Env, db, t(c), pid(c), c, person(c)));
+  // A retried / outbox-replayed fact write carries an `Idempotency-Key` (MEM-G124): the
+  // shared replay middleware answers it from the first response, so the write and its
+  // facts-version bump happen once. Bound to the body: one key never means two facts.
+  router.post('/:projectId/facts', idempotentReplay({ bindBody: true }), (c) => rememberCore(c.env as Env, db, t(c), pid(c), c, person(c)));
   router.delete('/:projectId/facts/:key', (c) => forgetCore(c.env as Env, db, t(c), pid(c), c, person(c)));
   // Memory-first: resolve an answer from memory (skip the LLM) / cache a Q&A pair.
   router.get('/:projectId/answer', (c) => resolveAnswerCore(c.env as Env, db, t(c), pid(c), c, person(c)));

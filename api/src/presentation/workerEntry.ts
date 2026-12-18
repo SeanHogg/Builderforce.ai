@@ -9,6 +9,7 @@ import { runInRequestScope } from '../application/shared/requestScope';
 import { reportCaughtError, reportUnhandledError } from '../application/observability/caughtErrorReporter';
 import { ALLOWED_METHODS, ALLOWED_REQUEST_HEADERS, EXPOSED_HEADERS, reportRefusedOrigin, resolveAllowedOrigin } from './middleware/cors';
 import { errorResponseBody } from './middleware/errorResponse';
+import { errorMessageOf } from '../domain/shared/errors';
 
 /** Minimal shape of a Cloudflare Email Routing message — typed locally so the
  *  build doesn't require the email-message types to be installed. */
@@ -123,7 +124,7 @@ export function fatalFetchResponse(err: unknown, request: Request, env: Env, ctx
   }
   const origin = request.headers.get('Origin');
   const allow = resolveAllowedOrigin(origin, env.CORS_ORIGINS, new URL(request.url).pathname);
-  const message = err instanceof Error ? err.message : String(err);
+  const message = errorMessageOf(err);
   const answer = outage ? errorResponseBody(err) : { status: 500, body: { error: message } };
   return new Response(JSON.stringify(answer.body), {
     status: answer.status,

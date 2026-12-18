@@ -17,8 +17,9 @@
  */
 import {
   ModelTransportError, RUN_CANCELLED_REASON, applyWorkEvidence, evaluateRunWork, missingReviewVerdictMessage, runEndTail, tallyVerify, verifyRunWork,
-  type RunOutcome, type RunState, type RunTally, type VerifySandbox,
+  type InRunVerifyOutcome, type RunOutcome, type RunState, type RunTally, type VerifySandbox,
 } from '@builderforce/agent-run';
+import { learnLandedCloudRun, outcomeLearningSeamDeps } from '../runOutcomes/outcomeLearningSeams';
 import type { RunSandbox } from './sandbox/runSandbox';
 import { buildRuntimeService } from '../../buildRuntimeService';
 import { releaseAllForExecution } from '../coordination/leaseService';
@@ -98,7 +99,7 @@ export function verifySandboxOf(sandbox: RunSandbox): VerifySandbox {
   };
 }
 
-async function verifyThenRemember(host: CloudRunHost, state: RunState, output: string, stash: RunStash, cancelled: boolean): Promise<void> {
+async function verifyThenRemember(host: CloudRunHost, state: RunState, output: string, stash: RunStash, cancelled: boolean): Promise<InRunVerifyOutcome | undefined> {
   const { env, db, refs, taskRow } = host;
   const where = { source: 'application/runtime/cloudRunTail.ts', context: { tenantId: refs.tenantId, executionId: refs.executionId } };
   // Only the I/O is best-effort (a sandbox that cannot run, a memory write that fails). The bookkeeping around it is not: a
@@ -107,7 +108,7 @@ async function verifyThenRemember(host: CloudRunHost, state: RunState, output: s
   const codeMap = typeof consolidated?.key === 'string' && typeof consolidated.content === 'string'
     ? { key: consolidated.key, content: consolidated.content }
     : undefined;
-  await runEndTail({
+  return runEndTail({
     verify: () => cancelled ? undefined : verifyRunWork({
       writtenPaths: host.writtenPaths, declaredChecks: !!host.verify, ciVerified: state.finish.ciVerified,
     }, host.verify ? {
@@ -179,11 +180,21 @@ async function land(host: CloudRunHost, state: RunState, output: string, cancell
   // Rehearsal / a sub-agent: nothing may be shipped, closed or summarised onto the real ticket.
   if (opts.suppressFinalize) return { ok: true, output, cancelled, finished: true };
 
-  await verifyThenRemember(host, state, output, stash, cancelled);
+  const verify = await verifyThenRemember(host, state, output, stash, cancelled);
   const fin = await finalizeCloudRun(env, db, {
     tenantId: refs.tenantId, cloudAgentRef: refs.cloudAgentRef, executionId: refs.executionId, taskRow, agentLabel: refs.agentLabel,
     repoCtx: host.repoCtx, repoMiss: host.repoMiss, writtenPaths: host.writtenPaths, finalOutput: output, cancelled, ciVerified: state.finish.ciVerified,
   });
+  // MEM-07: the run is now durably complete. A VERIFIED completion becomes ONE outcome learning (the projection refuses an
+  // unverified or self-reported one, and a re-delivered completion finds its key taken). Best-effort: never the run's result.
+  // A verified completion that learned also queues the task's failures it remediated (MEM-08).
+  if (!cancelled && fin.ok) {
+    await learnLandedCloudRun(outcomeLearningSeamDeps(env, db), {
+      tenantId: refs.tenantId, projectId: refs.projectId, taskId: refs.taskId, taskTitle: taskRow.title, executionId: refs.executionId,
+      summary: output.trim() || `${refs.agentLabel} finished ${taskRow.title}`,
+      ciVerified: state.finish.ciVerified === true, verify, prOpened: fin.prOpened, completedAt: new Date(),
+    });
+  }
   const assignment = cloudAssignedWork(host);
   if (!cancelled && assignment) {
     const evidence = fin.prOpened

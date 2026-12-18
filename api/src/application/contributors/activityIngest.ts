@@ -38,6 +38,7 @@ import {
   projects,
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { splitRepoFullName } from '../repos/repoFullName';
 import { bumpWorkforceMetricsVersion } from '../metrics/workforceMetrics';
 import { bumpTenantActivityVersion } from '../analytics/tenantActivity';
 
@@ -73,13 +74,6 @@ export interface IngestResult {
 }
 
 // ── repo → project / tenant resolution ───────────────────────────────────────
-
-/** Split "owner/repo" → its parts (lower-cased owner for case-insensitive match). */
-function splitRepoFullName(repoFullName: string): { owner: string; repo: string } | null {
-  const slash = repoFullName.indexOf('/');
-  if (slash <= 0 || slash === repoFullName.length - 1) return null;
-  return { owner: repoFullName.slice(0, slash), repo: repoFullName.slice(slash + 1) };
-}
 
 /**
  * The project a connected repo belongs to, within a known tenant. Prefers the

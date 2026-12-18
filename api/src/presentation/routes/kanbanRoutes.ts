@@ -47,6 +47,7 @@ import { buildRuntimeService } from '../../buildRuntimeService';
 import { bulkCreateScope } from '../../application/task/TaskService';
 import { runInRequestScope } from '../../application/shared/requestScope';
 import { parseBody, z } from './requestBody';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 // ── Bodies ───────────────────────────────────────────────────────────────────
 // Role, assignment and template bodies are handed to their services, which own
@@ -588,7 +589,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
       });
       return c.json(result);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessageOf(error);
       const status = /not found|not a tenant member/.test(message) ? 404 : 400;
       return c.json({ error: message }, status);
     }
@@ -601,7 +602,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
       await participantsService.removeParticipant(env(c), c.get('tenantId') as number, Number(c.req.param('taskId')), c.req.param('participantId'));
       return c.json({ ok: true });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessageOf(error);
       return c.json({ error: message }, /not found/.test(message) ? 404 : 409);
     }
   });

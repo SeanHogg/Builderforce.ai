@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.309]
+
+- **Notebook cells run on the canvas inside VS Code.** Cells used to do nothing in the extension. They now run in an isolated QuickJS engine on a separate thread, with no access to your files, network or environment, a time limit, a memory limit, and at most two cells at once.
+
 ## [2026.11.307]
 
 - **Sub-agent owner and depth come from the run itself.** Each sub-agent run records its owner and depth, so Copy diagnostics shows them for runs from any surface, including cloud and on-prem runs, without needing the chat's sub-agent list.

@@ -23,6 +23,7 @@ import drizzleConfig from '../../drizzle.config';
 import { bootstrapDdlStatements, STATEMENT_BREAKPOINT } from '../../scripts/lib/bootstrapDdl.mjs';
 import type { Db } from '../infrastructure/database/connection';
 import { pgliteCompatibleSql } from './pgliteCompatibleSql';
+import { errorMessageOf } from '../domain/shared/errors';
 
 /** The api package root: the directory `drizzle.config.ts`'s relative schema paths are read against. */
 const API_ROOT = fileURLToPath(new URL('../../', import.meta.url).href);
@@ -68,14 +69,14 @@ export async function applyStatements(pg: PGlite, statements: readonly string[])
           await probe.exec(statement);
         } catch (error) {
           throw new Error(
-            `full-schema statement ${index + 1}/${statements.length} failed on PGlite: ${error instanceof Error ? error.message : String(error)}\n${statement.slice(0, 500)}`,
+            `full-schema statement ${index + 1}/${statements.length} failed on PGlite: ${errorMessageOf(error)}\n${statement.slice(0, 500)}`,
           );
         }
       }
     } finally {
       await probe.close();
     }
-    throw new Error(`full-schema apply failed on PGlite, but every statement applies alone: ${batchError instanceof Error ? batchError.message : String(batchError)}`);
+    throw new Error(`full-schema apply failed on PGlite, but every statement applies alone: ${errorMessageOf(batchError)}`);
   }
 }
 

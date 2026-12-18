@@ -78,7 +78,13 @@ describe('resolveSiteForIngest — bfr_ keys', () => {
 describe('resolveSiteForIngest — hosted apps', () => {
   beforeEach(() => {
     mocks.rows = [row({ kind: 'hosted', projectId: 42, apiKeyId: null })];
-    mocks.siteForProject.mockResolvedValue({ siteId: 3, subdomain: 'acme', customDomain: 'shop.acme.com' });
+    mocks.siteForProject.mockResolvedValue({ siteId: 3, subdomain: 'acme', customDomain: 'shop.acme.com', customDomainStatus: 'active' });
+  });
+
+  it('regression: refuses a custom domain that was claimed but never went active (HOST-G016)', async () => {
+    mocks.siteForProject.mockResolvedValue({ siteId: 3, subdomain: 'acme', customDomain: 'shop.acme.com', customDomainStatus: 'pending_certificate' });
+    expect(await resolveSiteForIngest(env, db, `hosted:${SITE_ID}`, 'https://shop.acme.com')).toBeNull();
+    expect(await resolveSiteForIngest(env, db, `hosted:${SITE_ID}`, 'https://acme.builderforce.ai')).toMatchObject({ id: SITE_ID });
   });
 
   it('accepts the app’s own subdomain and its custom domain', async () => {

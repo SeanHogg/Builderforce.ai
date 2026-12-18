@@ -14,6 +14,7 @@
 
 import { ROOT_OUTPUT_HASH_PREFIX } from './codeNodes.js';
 import { moveRoot } from './fileManifest.js';
+import { redactPackCredentials } from './packCredentials.js';
 import {
     canonicalJson,
     compareStr,
@@ -76,9 +77,10 @@ export interface PackFromSnapshotArgs {
 /** A relation's unique key — matches `relKey` in memory's localSnapshotStore exactly. */
 const relKey = (r: Pick<StoredRelation, 'from' | 'to' | 'kind'>) => `${r.from}\u0000${r.to}\u0000${r.kind}`;
 
+/** The ONE pack constructor: every pack a host makes passes here, so its prose is credential-free (`packCredentials.ts`). */
 export function packFromSnapshot(args: PackFromSnapshotArgs): PortableKnowledgePack {
     const now = args.now ?? (() => new Date().toISOString());
-    return {
+    return redactPackCredentials({
         version: 1,
         name: args.name,
         createdAt: now(),
@@ -87,7 +89,7 @@ export function packFromSnapshot(args: PackFromSnapshotArgs): PortableKnowledgeP
         snapshot: args.snapshot,
         cards: args.cards,
         ...(args.provenance ? { provenance: args.provenance } : {}),
-    };
+    });
 }
 
 /** Canonically ordered pack: scopes by rootId, facts by key, relations by triple, cards by id. */

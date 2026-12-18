@@ -29,7 +29,7 @@ import {
   promptLibraryVersions,
   promptLibraryStars,
 } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, getCacheVersion, bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { recordCatalogAdoption } from '../../application/insights/catalogAnalytics';
 import { publicSafeSlug, type PublicSlugTable } from '../../application/shared/publicSafeSlug';
@@ -179,7 +179,7 @@ export function createPromptLibraryRoutes(db: Db): Hono<HonoEnv> {
             updatedAt: promptLibraryEntries.updatedAt,
           })
           .from(promptLibraryEntries)
-          .where(and(...conds))
+          .where(acrossTenants(promptLibraryEntries, 'public_catalogue', ...conds))
           .orderBy(order, desc(promptLibraryEntries.starCount))
           .limit(limit)
           .offset(offset);
@@ -224,7 +224,12 @@ export function createPromptLibraryRoutes(db: Db): Hono<HonoEnv> {
     await db
       .update(promptLibraryEntries)
       .set({ usageCount: sql`${promptLibraryEntries.usageCount} + 1` })
-      .where(eq(promptLibraryEntries.id, entry.id));
+      .where(acrossTenants(
+        promptLibraryEntries,
+        'public_catalogue',
+        eq(promptLibraryEntries.id, entry.id),
+        eq(promptLibraryEntries.visibility, 'public'),
+      ));
 
     // Timestamped "use" event → feeds the prompt adoption time-series.
     await recordCatalogAdoption(db, c.env as Env, {
@@ -411,8 +416,17 @@ export function createPromptLibraryRoutes(db: Db): Hono<HonoEnv> {
 
   // POST /api/prompts/:id/star
   router.post('/:id/star', async (c) => {
+    const tenantId = c.get('tenantId') as number;
     const userId = c.get('userId') as string;
     const id = c.req.param('id');
+    // Only an entry the caller can SEE may be starred: a public one, or one their
+    // own tenant owns. Anything else answers exactly like a missing id.
+    const [visible] = await db
+      .select({ id: promptLibraryEntries.id })
+      .from(promptLibraryEntries)
+      .where(and(eq(promptLibraryEntries.id, id), starVisibleTo(tenantId)))
+      .limit(1);
+    if (!visible) return c.json({ error: 'Prompt not found' }, 404);
     const inserted = await db
       .insert(promptLibraryStars)
       .values({ entryId: id, userId })
@@ -422,13 +436,14 @@ export function createPromptLibraryRoutes(db: Db): Hono<HonoEnv> {
       await db
         .update(promptLibraryEntries)
         .set({ starCount: sql`${promptLibraryEntries.starCount} + 1` })
-        .where(eq(promptLibraryEntries.id, id));
+        .where(and(eq(promptLibraryEntries.id, id), starVisibleTo(tenantId)));
     }
     return c.json({ starred: true });
   });
 
   // DELETE /api/prompts/:id/star
   router.delete('/:id/star', async (c) => {
+    const tenantId = c.get('tenantId') as number;
     const userId = c.get('userId') as string;
     const id = c.req.param('id');
     const removed = await db
@@ -439,7 +454,7 @@ export function createPromptLibraryRoutes(db: Db): Hono<HonoEnv> {
       await db
         .update(promptLibraryEntries)
         .set({ starCount: sql`GREATEST(${promptLibraryEntries.starCount} - 1, 0)` })
-        .where(eq(promptLibraryEntries.id, id));
+        .where(and(eq(promptLibraryEntries.id, id), starVisibleTo(tenantId)));
     }
     return c.json({ starred: false });
   });
@@ -452,6 +467,18 @@ export function createPromptLibraryRoutes(db: Db): Hono<HonoEnv> {
 // ---------------------------------------------------------------------------
 
 const safeJson = (s: string | null): unknown => parseJsonOr<unknown>(s, []);
+
+/**
+ * The entries a caller may star or unstar: public ones, or ones their own tenant
+ * owns. A star counter is a write to the entry row, so it carries the same
+ * visibility rule as reading it.
+ */
+function starVisibleTo(tenantId: number) {
+  return or(
+    eq(promptLibraryEntries.visibility, 'public'),
+    eq(promptLibraryEntries.tenantId, tenantId),
+  );
+}
 
 function safeTags(s: string | null): string[] {
   return parseJsonArray<string>(s);

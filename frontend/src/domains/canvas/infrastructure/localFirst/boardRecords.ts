@@ -12,7 +12,7 @@
  * this device (the viewport and the last server revision are this device's own).
  */
 
-import { canonicalJson, stableEntityId, isLocalId, type LocalRecord } from '@builderforce/local-first';
+import { canonicalJson, omitKeysDeep, stableEntityId, isLocalId, type LocalRecord } from '@builderforce/local-first';
 import { normalizeChatMode, type ChatMode } from '@/lib/brain';
 import { authorOf, type RecordAuthor } from './boardAuthors';
 import { DOCX_RELATIONSHIP_PARAM, withDocxRelationship } from '@/lib/office/docx';
@@ -317,11 +317,7 @@ const MEDIA_LOCATION_KEYS: ReadonlySet<string> = new Set([
  * person edited. A text body (a document's markdown) that embeds `media:<id>` is NOT one of them: two
  * copies that differ only in its rewritten figure URLs still compare as different.
  */
-function withoutMediaUrls(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutMediaUrls);
-  if (value === null || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => !MEDIA_LOCATION_KEYS.has(key)).map(([key, child]) => [key, withoutMediaUrls(child)]));
-}
+const withoutMediaUrls = (value: unknown): unknown => omitKeysDeep(value, (key) => MEDIA_LOCATION_KEYS.has(key));
 
 /**
  * Whether two payloads differ ONLY in where their media lives. The upload queue rewrites

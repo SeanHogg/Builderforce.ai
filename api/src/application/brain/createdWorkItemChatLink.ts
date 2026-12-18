@@ -27,6 +27,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { ChatTicketService } from './ChatTicketService';
 import { chatAccessUserFor, type ChatCaller } from './chatTicketAccess';
 import { ticketKindForTaskType, type ChatLinkOutcome, type LinkType, type TicketKind } from './chatTicketTypes';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 type KindOfRow = (row: Record<string, unknown>) => TicketKind;
 
@@ -121,7 +122,7 @@ export async function linkCreatedWorkItemToChat(
       : { linked: true, chatId, linkType: link.linkType };
   } catch (error) {
     reportCaughtError(error, { source: 'application/brain/createdWorkItemChatLink.ts', operation: 'linkCreatedWorkItemToChat', context: { tenantId: call.tenantId, chatId, tool: call.tool } });
-    chatLink = { linked: false, chatId, reason: error instanceof Error ? error.message : String(error) };
+    chatLink = { linked: false, chatId, reason: errorMessageOf(error) };
   }
   return { ...(result as Record<string, unknown>), chatLink };
 }

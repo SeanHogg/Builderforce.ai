@@ -63,7 +63,11 @@ export { replicatedKnowledgeStore, type ReadThrough, type ReplicaTarget, type Re
 export { GENERATION_CHECK_INTERVAL_MS, emptyReplicaState, pumpReplica, type PumpArgs, type ReplicaClient, type ReplicaFailure, type ReplicaPackStats, type ReplicaState } from './replicaPump.js';
 export { buildPack, DIFF_MAX_FILES, type BuiltPack, type ReplicaSource, type SkippedRow } from './replicaPack.js';
 export { knowledgeComparability, knowledgeMeasuredWith, knowledgeSideMeta, MEASURED_UNKNOWN, PACK_TOOL_PREFIX, type KnowledgeSide } from './measuredWith.js';
-export { hasControlChar, isCleanKey, isCleanText, isWellFormedString } from './packKeyGuard.js';
+export { hasControlChar, isCleanKey, isCleanText, isPackPath, isSafeRelative, isWellFormedString } from './packKeyGuard.js';
+export { PackAdmissionError, assertPackAdmissible, packAdmissionProblems, type PackAdmissionProblem } from './packAdmission.js';
+export { installablePack } from './packInstall.js';
+export { PACK_TRANSIENT_STREAK, packSourcesOf, pushPortablePack, type PackPushArgs } from './packPush.js';
+export { redactPackCredentials } from './packCredentials.js';
 export { planReconcile, type ReconcilePlan } from './replicaReconcile.js';
 export { currentSourcesOf, enqueueFirstSync, enqueueSources, type FirstSyncCounts } from './replicaFirstSync.js';
 export { PACK_ROOT_HOST, folderIdOf, isPackRootId, isWellFormedPackRootId, packRootIdFor, repoIdOfRemote, rootIdFor, rootIdOfSourceRef, rootRelOf, sourcePathOf, splitSourceRef, type RootIdParts } from './rootId.js';

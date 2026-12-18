@@ -110,11 +110,11 @@ export async function dispatchDurableStart(env: Env, executionId: number, body: 
 }
 
 /** Non-terminal PR count for a task — a re-run must not double an open PR. */
-async function countOpenPrs(db: Db, taskId: number): Promise<number> {
+async function countOpenPrs(db: Db, tenantId: number, taskId: number): Promise<number> {
   try {
     const rows = await db.select({ id: pullRequests.id })
       .from(pullRequests)
-      .where(and(eq(pullRequests.taskId, taskId), ne(pullRequests.status, 'merged'), ne(pullRequests.status, 'closed')));
+      .where(scopedToTenant(pullRequests, tenantId, eq(pullRequests.taskId, taskId), ne(pullRequests.status, 'merged'), ne(pullRequests.status, 'closed')));
     return rows.length;
   } catch (error) {
     reportCaughtError(error, { source: "application/runtime/cloudSelfHeal.ts", operation: "countOpenPrs", context: { logMessage: '[cloud-self-heal] open PR lookup failed; refusing unsafe requeue', details: {
@@ -133,7 +133,7 @@ async function countOpenPrs(db: Db, taskId: number): Promise<number> {
  * first guarantees at most one retry even on a mid-dispatch crash.
  */
 export async function selfHealCloudRun(env: Env, db: Db, input: SelfHealInput): Promise<SelfHealOutcome> {
-  const openPrCount = await countOpenPrs(db, input.taskId);
+  const openPrCount = await countOpenPrs(db, input.tenantId, input.taskId);
   if (!isSelfHealEligible({ payload: input.payload, openPrCount, hasCloudRunner: !!env.CLOUD_RUNNER })) return 'ineligible';
 
   const requeuedPayload = markReaperRequeued(input.payload);

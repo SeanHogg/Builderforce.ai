@@ -1,10 +1,10 @@
 /**
  * Domain-ownership proof over DNS-over-HTTPS — the ONE verifier.
  *
- * Three features need to know "does this tenant actually control this domain?":
- * custom-domain hosting (`application/ide/customDomain.ts`), marketing sender
- * identities (`application/marketing/campaignEngine.ts`) and enterprise SSO
- * routing (`application/auth/enterpriseSso.ts`). All three prove it the same
+ * Features that need to know "does this tenant actually control this domain?" —
+ * marketing sender identities (`application/marketing/campaignEngine.ts`) and
+ * enterprise SSO routing (`application/auth/enterpriseSso.ts`); custom-domain
+ * hosting used it too until HOST-G016 retired that flow — all prove it the same
  * way — the tenant publishes a TXT record containing a token we issued — so the
  * resolver, the token format, the record name and the comparison live here once.
  * A second copy would drift into a second security model.

@@ -45,7 +45,7 @@ import { ProjectRepository } from '../../infrastructure/repositories/ProjectRepo
 import { TaskType } from '../../domain/shared/types';
 import { onTaskLandedInLane } from '../swimlane/laneEntryTrigger';
 import { sendRawEmail } from '../../infrastructure/email/EmailService';
-import { HOSTING_APEX } from './siteHosting';
+import { liveSiteHost } from './siteHosting';
 import { taskCreatedHook } from '../task/taskCreationHook';
 
 /** Payload fields checked, in order, for a human-readable summary line. Covers
@@ -174,11 +174,11 @@ export async function notifySiteRecordTicketDone(env: Env, db: Db, tenantId: num
     if (!recipientEmail) return;
 
     const [site] = await apps
-      .select({ subdomain: projectSites.subdomain, customDomain: projectSites.customDomain })
+      .select({ subdomain: projectSites.subdomain, customDomain: projectSites.customDomain, customDomainStatus: projectSites.customDomainStatus })
       .from(projectSites)
       .where(scopedToTenant(projectSites, tenantId, eq(projectSites.id, collection.siteId)))
       .limit(1);
-    const host = site ? (site.customDomain ?? `${site.subdomain}.${HOSTING_APEX}`) : null;
+    const host = site ? liveSiteHost(site) : null;
     const appName = host ?? collection.name;
 
     await sendRawEmail(env as Parameters<typeof sendRawEmail>[0], {

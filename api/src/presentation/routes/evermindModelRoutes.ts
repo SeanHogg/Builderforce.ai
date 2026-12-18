@@ -13,7 +13,7 @@
  * Not cached: publish is a write; test is a generative call keyed on the request
  * body. Model resolution rides the existing cached `resolveTenantModel`.
  */
-import { InternalError } from '../../domain/shared/errors';
+import { InternalError, errorMessageOf } from '../../domain/shared/errors';
 import { Hono } from 'hono';
 import { downloadResponse } from '../../application/export/exportDownload';
 import { EvermindModelPackage } from '@seanhogg/builderforce-memory-engine';
@@ -102,7 +102,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
       if (!verdict.ok) return c.json({ error: `invalid .evermind artifact: ${verdict.errors.join('; ')}` }, 400);
       modality = pkg.manifest.modality ?? 'text';
     } catch (err) {
-      return c.json({ error: `could not parse .evermind artifact: ${err instanceof Error ? err.message : String(err)}` }, 400);
+      return c.json({ error: `could not parse .evermind artifact: ${errorMessageOf(err)}` }, 400);
     }
 
     // Text models need a tokenizer for I/O; media (video/image) models bundle their
@@ -128,7 +128,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
       benchmark = await benchmarkEvermind(c.env.UPLOADS, ref, heldOutCorpus, { topK: 5 });
     } catch (err) {
       await Promise.all([c.env.UPLOADS.delete(`${ref}/model.evermind`), c.env.UPLOADS.delete(`${ref}/tokenizer.json`)]);
-      return c.json({ error: `held-out benchmark failed: ${err instanceof Error ? err.message : String(err)}` }, 422);
+      return c.json({ error: `held-out benchmark failed: ${errorMessageOf(err)}` }, 422);
     }
     const gate = body.qualityGate && typeof body.qualityGate === 'object' ? body.qualityGate as { maxPerplexity?: unknown; minTop1Accuracy?: unknown } : {};
     const maxPerplexity = typeof gate.maxPerplexity === 'number' && Number.isFinite(gate.maxPerplexity) ? gate.maxPerplexity : Number.POSITIVE_INFINITY;
@@ -243,7 +243,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
       const gen = await evermindGenerate(c.env.UPLOADS, ref, messages, genOpts);
       return c.json(buildEvermindCompletion(gen, tm.baseModel));
     } catch (err) {
-      return c.json({ error: 'Evermind generation failed', detail: err instanceof Error ? err.message : String(err) }, 502);
+      return c.json({ error: 'Evermind generation failed', detail: errorMessageOf(err) }, 502);
     }
   });
 
@@ -276,7 +276,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
       });
       return c.json({ model: tm.baseModel, ...media });
     } catch (err) {
-      return c.json({ error: 'Evermind media generation failed', detail: err instanceof Error ? err.message : String(err) }, 502);
+      return c.json({ error: 'Evermind media generation failed', detail: errorMessageOf(err) }, 502);
     }
   });
 
@@ -318,7 +318,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
       );
       return c.json(result);
     } catch (err) {
-      return c.json({ error: 'Evermind benchmark failed', detail: err instanceof Error ? err.message : String(err) }, 502);
+      return c.json({ error: 'Evermind benchmark failed', detail: errorMessageOf(err) }, 502);
     }
   });
 
@@ -380,7 +380,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
         cacheControl: 'private, max-age=3600',
       });
     } catch (err) {
-      return c.json({ error: 'Evermind export failed', detail: err instanceof Error ? err.message : String(err) }, 502);
+      return c.json({ error: 'Evermind export failed', detail: errorMessageOf(err) }, 502);
     }
   });
 

@@ -31,7 +31,8 @@
 import type { Env } from '../../env';
 import { resolveAppBaseUrl } from '../../env';
 import { API_VERSION, deployedCommit } from '../../version';
-import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { getOrSetCachedWhen } from '../../infrastructure/cache/readThroughCache';
+import { errorMessageOf } from '../../domain/shared/errors';
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
 import { githubRequest, repoPath, resolveRepoAuth, type ResolvedRepoAuth } from '../repos/githubClient';
 import { readLatestActionsRun } from '../repos/repoDelivery';
@@ -97,10 +98,6 @@ interface DeployStatus {
 export type Containment = (ctx: BuiltinCtx, asked: string, deployed: string) => Promise<boolean | null>;
 
 const isFailure = (v: object): v is Failure => 'error' in v;
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-/** Carries a Failure out of a cache loader, so it is returned but never cached. */
-class UncachedFailure extends Error {}
 
 function sameCommit(a: string | null, b: string | null): boolean | null {
   if (!a || !b) return null;
@@ -180,7 +177,7 @@ export async function readFrontendDeploy(
     if (!body || typeof body !== 'object') return { error: `${url} did not return a JSON object` };
     return { commit: typeof body.commit === 'string' && body.commit ? body.commit : null, url };
   } catch (e) {
-    return { error: `${url} probe failed: ${errorText(e)}` };
+    return { error: `${url} probe failed: ${errorMessageOf(e)}` };
   }
 }
 
@@ -214,20 +211,22 @@ export async function readLatestRelease(ctx: BuiltinCtx): Promise<ReleaseRun | F
       createdAt: run.created_at ?? null,
     };
   } catch (e) {
-    return { error: `release read failed: ${errorText(e)}` };
+    return { error: `release read failed: ${errorMessageOf(e)}` };
   }
 }
 
 /** {@link readLatestRelease} behind a 30 s cache that holds successes only. */
 export async function readReleaseCached(ctx: BuiltinCtx): Promise<ReleaseRun | Failure> {
   try {
-    return await getOrSetCached<ReleaseRun>(ctx.env, `deploy-status:release:${ctx.tenantId}`, async () => {
-      const release = await readLatestRelease(ctx);
-      if (isFailure(release)) throw new UncachedFailure(release.error);
-      return release;
-    }, { kvTtlSeconds: RELEASE_CACHE_SECONDS, l1TtlMs: RELEASE_CACHE_SECONDS * 1000 });
+    return await getOrSetCachedWhen<ReleaseRun | Failure>(
+      ctx.env,
+      `deploy-status:release:${ctx.tenantId}`,
+      () => readLatestRelease(ctx),
+      (release) => !isFailure(release),
+      { kvTtlSeconds: RELEASE_CACHE_SECONDS, l1TtlMs: RELEASE_CACHE_SECONDS * 1000 },
+    );
   } catch (e) {
-    return { error: e instanceof UncachedFailure ? e.message : `release read failed: ${errorText(e)}` };
+    return { error: `release read failed: ${errorMessageOf(e)}` };
   }
 }
 
@@ -239,25 +238,20 @@ export async function readReleaseCached(ctx: BuiltinCtx): Promise<ReleaseRun | F
  * throw past here is a programming error — that propagates as the tool's error.
  */
 export async function readContainment(ctx: BuiltinCtx, asked: string, deployed: string): Promise<boolean | null> {
-  try {
-    return await getOrSetCached<boolean>(ctx.env, `deploy-status:compare:${ctx.tenantId}:${asked}:${deployed.toLowerCase()}`, async () => {
-      const handle = await platformRepoAuth(ctx).catch((e: unknown) => ({ error: errorText(e) }));
-      if (isFailure(handle)) throw new UncachedFailure(handle.error);
-      const res = await githubRequest<{ status?: string }>({
-        auth: handle.auth,
-        path: repoPath(handle.auth.coords, `/compare/${encodeURIComponent(asked)}...${encodeURIComponent(deployed)}`),
-      });
-      if (!res.ok) throw new UncachedFailure(res.reason);
-      const state = res.data.status;
-      if (state === 'ahead' || state === 'identical') return true;
-      if (state === 'behind' || state === 'diverged') return false;
-      throw new UncachedFailure(`unexpected compare status ${String(state)}`);
-    }, { kvTtlSeconds: COMPARE_CACHE_SECONDS, l1TtlMs: COMPARE_CACHE_SECONDS * 1000 });
-  } catch (e) {
-    // Unknown, by contract: the verdict reads null and the model sees "cannot tell".
-    if (e instanceof UncachedFailure) return null;
-    throw e;
-  }
+  // Unknown (null), by contract: the verdict reads "cannot tell", and is never cached.
+  return getOrSetCachedWhen<boolean | null>(ctx.env, `deploy-status:compare:${ctx.tenantId}:${asked}:${deployed.toLowerCase()}`, async () => {
+    const handle = await platformRepoAuth(ctx).catch((e: unknown) => ({ error: errorMessageOf(e) }));
+    if (isFailure(handle)) return null;
+    const res = await githubRequest<{ status?: string }>({
+      auth: handle.auth,
+      path: repoPath(handle.auth.coords, `/compare/${encodeURIComponent(asked)}...${encodeURIComponent(deployed)}`),
+    });
+    if (!res.ok) return null;
+    const state = res.data.status;
+    if (state === 'ahead' || state === 'identical') return true;
+    if (state === 'behind' || state === 'diverged') return false;
+    return null;
+  }, (verdict) => verdict !== null, { kvTtlSeconds: COMPARE_CACHE_SECONDS, l1TtlMs: COMPARE_CACHE_SECONDS * 1000 });
 }
 
 /** Seams the tool reads through — swapped in tests. */

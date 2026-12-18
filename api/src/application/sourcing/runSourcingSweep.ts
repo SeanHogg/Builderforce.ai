@@ -46,6 +46,7 @@ import { recordActivity, SYSTEM_ACTOR } from '../activity/activityLog';
 import { BATCH_SIZES } from '../operations/batchSizes';
 import { listingSlug, parseJsonFeed, parseRssFeed, type SourcedListing } from './sourcingFeed';
 import { JOB_BOARD_CAPABILITY, JOB_BOARD_RESOURCE, sourceApiKey, type SourceConfig } from './sourcingSources';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** The `catalog_items.kind` every sourced listing carries. */
 export const JOB_LISTING_KIND = 'job_listing';
@@ -110,7 +111,7 @@ export async function syncJobSource(
     // throw away a warm cache every hour for nothing.
     if (result.written > 0) await bumpCacheVersion(env, listingsVersionKey(source.tenantId));
   } catch (error) {
-    result.error = error instanceof Error ? error.message : String(error);
+    result.error = errorMessageOf(error);
     await markFailed(db, source.tenantId, source.id, result.error);
   }
 

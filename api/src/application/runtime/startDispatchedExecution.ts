@@ -15,7 +15,7 @@ import { ensureTaskPrd } from './cloudAgent/prd';
 import { resolveArtifacts } from '../artifact/resolveArtifacts';
 import { notifyExecutionSubscribers } from './executionEvents';
 import {
-  recordCloudToolEvent, resolveCloudAgent, agentAllowsHostExecution,
+  recordCloudToolEvent, resolveCloudAgent,
 } from './cloudAgentEngine';
 import { resolveDefaultCloudAgentRef } from './defaultCloudAgent';
 import { enforceCloudRunCap, type CloudRunCapResult } from './cloudRunLedger';
@@ -26,12 +26,19 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { deliverToPinnedHosts, getDispatchTargets, type DispatchMessage } from './hostDelivery';
 import { admitCloudRun } from './dispatchAdmission';
-import { isHostBoundRun } from './runHostBinding';
+import { hostBypassReason, isHostBoundRun, type HostBypassReason } from './runHostBinding';
+import { dispatchWritePaths } from './cloudAgent/runWritePaths';
 import { storedPayloadOf, type ExecutionTaskRow, type SubmittedExecution } from './submittedExecution';
 import { pinTaskRepoSelection, attributeRunToAgent } from './runAttribution';
 import { cloudStartGuards } from './cloudStartPreflight';
 import { strictPinnedPayload } from './dispatchStrictPin';
 import { kickoffCloudExecutor } from './cloudExecutorKickoff';
+
+/** The route-telemetry `reason` recorded when a pinned host is passed over. */
+const HOST_BYPASS_DETAIL: Record<HostBypassReason, string> = {
+  'cloud-only-agent': 'agent runtime_support=cloud; pinned host ignored',
+  'write-scoped': 'run is write-scoped; pinned host cannot enforce it',
+};
 
 /** The post-submit dispatch core, free of any request context. */
 export async function startDispatchedExecution(
@@ -112,9 +119,14 @@ export async function startDispatchedExecution(
   // draft). A run with no usable host is cloud-bound NOW and is ranked against its peers; a run
   // headed for a pinned host is held to the per-task dedupe only, and is admitted again as a
   // cloud run below if the host does not take it.
-  const hostAllowed = agentAllowsHostExecution(agent.runtimeSupport);
+  // A write-scoped run (HOST-G015: the ticket's `write_paths`, or a payload allowlist) runs
+  // only where the scope is enforced — the cloud — so a pinned host is passed over. Asked
+  // only when a host is pinned; the dispatcher's task row already carries the column.
+  const writeScoped = pinnedHostId != null
+    && (await dispatchWritePaths(db, tenantId, taskRow, dispatched)) !== null;
   // THE routing rule, shared with every caller that must know it before dispatch (`runHostBinding`).
-  const hostBound = isHostBoundRun(pinnedHostId, agent.runtimeSupport);
+  const hostBound = isHostBoundRun(pinnedHostId, agent.runtimeSupport, writeScoped);
+  const bypass = hostBypassReason(pinnedHostId, agent.runtimeSupport, writeScoped);
   const refusedUpFront = await admitCloudRun(env, db, runtimeService, {
     tenantId, taskId: taskRow.id, executionId: execution.id, cloudAgentRef: agent.ref,
     actingUserId: opts?.actingUserId ?? null, cloudBound: !hostBound,
@@ -233,12 +245,14 @@ export async function startDispatchedExecution(
   // engine runs). preferred_runtime (for runtime_support==='both') is resolved on
   // the swimlane path; here a host run still requires an explicit pin, so it cannot
   // route AWAY from a pinned host.
-  if (pinnedHostId != null && !hostAllowed) {
+  if (bypass !== null) {
     await recordCloudToolEvent(db, {
       tenantId, cloudAgentRef: agent.ref, executionId: execution.id,
       toolName: 'runtime.route', category: 'planning',
-      detail: { reason: 'agent runtime_support=cloud; pinned host ignored', pinnedHostId, ranOn: 'cloud' },
-      result: `Agent "${agent.label ?? agent.ref ?? 'cloud agent'}" is cloud-only (runtime_support=cloud); the pinned On-Prem host was not used — running in the cloud.`,
+      detail: { reason: HOST_BYPASS_DETAIL[bypass], pinnedHostId, ranOn: 'cloud' },
+      result: bypass === 'write-scoped'
+        ? 'This run may write only under a fixed folder, which only the cloud enforces; the pinned On-Prem host was not used — running in the cloud.'
+        : `Agent "${agent.label ?? agent.ref ?? 'cloud agent'}" is cloud-only (runtime_support=cloud); the pinned On-Prem host was not used — running in the cloud.`,
     }).catch((error) => reportCaughtError(error, { source: "application/runtime/startDispatchedExecution.ts", operation: "startDispatchedExecution", context: { logMessage: '[runtime-dispatch] route telemetry failed', details: { tenantId, executionId: execution.id, error } } }));
   }
   if (hostBound) await preparePrd();

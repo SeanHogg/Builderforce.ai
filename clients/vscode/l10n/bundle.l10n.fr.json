@@ -2134,5 +2134,11 @@
   "Hide chat agents": "Masquer les agents de la discussion",
   "Show all chats": "Afficher toutes les discussions",
   "This approval is no longer available.": "Cette demande d’approbation n’est plus disponible.",
-  "The command did not finish within {0} seconds.": "La commande ne s’est pas terminée en {0} secondes."
+  "The command did not finish within {0} seconds.": "La commande ne s’est pas terminée en {0} secondes.",
+  "The notebook cell request was not understood.": "La demande de cellule du notebook n’a pas été comprise.",
+  "The notebook kernel could not start: {0}": "Le noyau du notebook n’a pas pu démarrer : {0}",
+  "The notebook kernel stopped before the cell finished.": "Le noyau du notebook s’est arrêté avant la fin de la cellule.",
+  "The cell produced no result.": "La cellule n’a produit aucun résultat.",
+  "Other notebook cells are still running. Try again when they finish.": "D’autres cellules du notebook sont encore en cours d’exécution. Réessayez lorsqu’elles seront terminées.",
+  "The cell's result is too large to show.": "Le résultat de la cellule est trop volumineux pour être affiché."
 }

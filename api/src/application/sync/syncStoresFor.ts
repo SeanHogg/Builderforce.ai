@@ -56,7 +56,7 @@ export function syncReferenceReader(db: Db, env?: Env): SyncReferenceReader {
 export function syncStoresFor(db: Db, env: Env): SyncStores {
   const usage = syncUsageLedger(db, env);
   const steps = syncStepStore(db);
-  const runOutcomes = syncRunOutcomeStore(db);
+  const runOutcomes = syncRunOutcomeStore(db, env);
   // PRD 41 §C14: the run-delta evidence blob goes to R2; the read caches are bumped after commit.
   const runDelta = { evidence: runDeltaEvidenceStore(env), invalidate: (tenantId: number) => bumpRunDeltaReads(env, tenantId) };
   // Studio local-first: the plan check reads `env`; the snapshot of a board an edit moved is

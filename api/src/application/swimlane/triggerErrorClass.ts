@@ -8,6 +8,7 @@
  * Class values MUST stay `[a-z_]+`: the autonomy summary extracts them from the
  * serialised `args` JSON with the SQL pattern `"errorClass":"([a-z_]+)"`.
  */
+import { errorMessageOf } from '../../domain/shared/errors';
 export type TriggerErrorClass = 'cross_request_io' | 'db_transient' | 'refused_client' | 'server_error' | 'unknown';
 
 interface Rule {
@@ -31,6 +32,6 @@ const RULES: readonly Rule[] = [
 ];
 
 export function classifyTriggerError(err: unknown): TriggerErrorClass {
-  const message = err instanceof Error ? err.message : String(err);
+  const message = errorMessageOf(err);
   return RULES.find((rule) => rule.matches(err, message))?.cls ?? 'unknown';
 }

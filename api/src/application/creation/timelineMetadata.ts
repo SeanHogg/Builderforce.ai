@@ -12,6 +12,7 @@
 
 import { sanitizeComposerCommand } from '../composerCommands/composerCommandMark';
 import { CREATION_UUID_RE } from './creationGraphWriter';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export type TimelineRole = 'user' | 'assistant' | 'system';
 
@@ -70,7 +71,7 @@ function boundedJson(value: unknown, cap: number): unknown {
   try {
     text = JSON.stringify(value);
   } catch (error) {
-    return `[unserializable step value: ${error instanceof Error ? error.message : String(error)}]`;
+    return `[unserializable step value: ${errorMessageOf(error)}]`;
   }
   return text.length <= cap ? JSON.parse(text) : `${text.slice(0, cap)}…[${text.length - cap} more chars]`;
 }

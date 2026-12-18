@@ -20,17 +20,20 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import type { RepoSymbolsCapability, SymbolFindResult, SymbolMatch } from "./capabilities.js";
-import { isUnderScopeDir, normalizeScopeDir, isIndexedDirName, WORKSPACE_SKIP_DIRS } from "@builderforce/code/walk";
+import { comparePaths, isUnderScopeDir, normalizeScopeDir, isIndexedDirName, WORKSPACE_SKIP_DIRS } from "@builderforce/code/walk";
 import { isPathInside, toPosixRel } from "./node-path.js";
 import { walkSymbolFiles } from "./symbolWalk.js";
 import { gitIgnoredMatcher, gitIgnoredSubset } from "./node-git-ignore.js";
 import { readSnapshotText, reportIndexFailure, writeSnapshotText, type IndexFailureSink } from "./node-index-layout.js";
-import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "@builderforce/code/parse";
+import { extractSymbols, HeldFiles, isSymbolIndexable, type CodeSymbol, type SymbolKind } from "@builderforce/code/parse";
+import { decodeSymbolSnapshot, encodeSymbolSnapshot, type SymbolFileEntry as FileEntry } from "./node-symbols-snapshot.js";
 import type { WatchPort } from "./watch-port.js";
 import { createTimeBudgetedYield } from "./knowledge/timeBudgetedYield.js";
 
 // The per-export remover (the `unused-export` fix) parses with the tree-sitter grammars (`@builderforce/code/parse/node`).
 export { removeExportFromSource } from "./node-export-remover.js";
+// The snapshot's encode/decode (`node-symbols-snapshot.ts`); its chunk size stays importable from here.
+export { SNAPSHOT_CHUNK } from "./node-symbols-snapshot.js";
 
 /** How a file's definitions are read. `id` is stamped on the snapshot: a snapshot built by
  *  a different extractor is re-parsed, never trusted. */
@@ -67,24 +70,7 @@ export interface SymbolIndexOptions {
   pause?: () => Promise<void>;
 }
 
-interface FileEntry {
-  mtime: number;
-  size: number;
-  symbols: CodeSymbol[];
-}
-
-/** Persisted snapshot: `[relPath, mtime, size, [[name, kindIndex, line, exported01]…]]`. */
-type SnapshotFile = [string, number, number, Array<[string, number, number, 0 | 1]>];
-interface Snapshot {
-  v: 1;
-  /** The {@link SymbolExtractor.id} that parsed it; absent = the regex extractor. */
-  extractor?: string;
-  files: SnapshotFile[];
-}
-
 const PARSE_BATCH = 64;
-/** Snapshot entries decoded or encoded between two looks at the time budget. */
-export const SNAPSHOT_CHUNK = 256;
 
 /** How a query ranks a name: lower is better, null is no match. */
 function nameScore(name: string, query: string, queryLower: string): number | null {
@@ -107,7 +93,7 @@ export interface IndexedFile {
  * (`normalizeScopeDir`; an empty/root scope selects all), in the map's order. Pure — it never stats, walks or
  * parses, so `filesUnder` (fresh) and `indexedFilesUnder` (snapshot-only) differ only in how ready they make the map first.
  */
-export function selectIndexedFilesUnder(files: ReadonlyMap<string, { symbols: CodeSymbol[] }>, scope?: string): IndexedFile[] {
+export function selectIndexedFilesUnder(files: Iterable<readonly [string, { symbols: CodeSymbol[] }]>, scope?: string): IndexedFile[] {
   const dir = normalizeScopeDir(scope);
   const out: IndexedFile[] = [];
   for (const [rel, entry] of files) {
@@ -154,7 +140,8 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
   private readonly onFailure?: IndexFailureSink;
   private readonly pause: () => Promise<void>;
   private lastSaveFailure?: string;
-  private files = new Map<string, FileEntry>();
+  /** Each file's definitions, held by the ONE per-file holder (`HeldFiles`), stamped by the mtime + size they were parsed at. */
+  private readonly files = new HeldFiles<FileEntry, { mtime: number; size: number }>((held, stat) => held.mtime === stat.mtime && held.size === stat.size);
   private readonly markedDirectories = new Set<string>();
   private readonly dirty = new Set<string>();
   private lastFullRefresh = 0;
@@ -274,7 +261,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
       || Number(b.match.exported) - Number(a.match.exported)
       || (KIND_RANK[a.match.kind] ?? 0) - (KIND_RANK[b.match.kind] ?? 0)
       || a.match.path.length - b.match.path.length
-      || a.match.path.localeCompare(b.match.path)
+      || comparePaths(a.match.path, b.match.path)
       || a.match.line - b.match.line);
     return {
       ok: true,
@@ -317,14 +304,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
       isIgnored: await gitIgnoredMatcher(this.root),
     }, this.skipDirs, this.maxFiles, this.markedDirectories);
     this.partial = truncated;
-    const seen = new Set(paths);
-    let changed = false;
-    for (const rel of [...this.files.keys()]) {
-      if (!seen.has(rel)) {
-        this.files.delete(rel);
-        changed = true;
-      }
-    }
+    let changed = this.files.retainOnly(new Set(paths)).length > 0;
     for (let i = 0; i < paths.length; i += PARSE_BATCH) {
       const results = await Promise.all(paths.slice(i, i + PARSE_BATCH).map((rel) => this.update(rel)));
       if (results.some(Boolean)) changed = true;
@@ -353,8 +333,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     if (!stat || !stat.isFile() || stat.size > this.maxFileBytes) {
       return this.files.delete(rel);
     }
-    const existing = this.files.get(rel);
-    if (existing && existing.mtime === stat.mtimeMs && existing.size === stat.size) return false;
+    if (this.files.isCurrent(rel, { mtime: stat.mtimeMs, size: stat.size })) return false;
     const content = await fs.readFile(abs, "utf-8").catch(() => null);
     if (content == null) return this.files.delete(rel);
     // A parse is synchronous (tree-sitter): a batch of them is a block of the host's thread unless each one asks for a turn first.
@@ -373,20 +352,11 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     try {
       const text = await readSnapshotText(this.cachePath, this.legacyCachePaths);
       if (text === undefined) return;
-      const snap = JSON.parse(text) as Snapshot;
-      if (snap?.v !== 1 || !Array.isArray(snap.files)) return;
       // Another extractor's symbols are not this one's: re-parse rather than serve them.
-      if ((snap.extractor ?? REGEX_SYMBOL_EXTRACTOR.id) !== this.extractor.id) return;
-      let decoded = 0;
-      for (const [rel, mtime, size, symbols] of snap.files) {
-        if (++decoded % SNAPSHOT_CHUNK === 0) await this.pause();
-        if (typeof rel !== "string" || this.relative(rel) !== rel || this.skipped(rel) || !isSymbolIndexable(rel)) continue;
-        this.files.set(rel, {
-          mtime,
-          size,
-          symbols: symbols.map(([name, kind, line, exported]) => ({ name, kind: SYMBOL_KINDS[kind] ?? "function", line, exported: exported === 1 })),
-        });
-      }
+      const trusts = (id: string | undefined): boolean => (id ?? REGEX_SYMBOL_EXTRACTOR.id) === this.extractor.id;
+      const keep = (rel: unknown): rel is string =>
+        typeof rel === "string" && this.relative(rel) === rel && !this.skipped(rel) && isSymbolIndexable(rel);
+      for await (const [rel, entry] of decodeSymbolSnapshot(text, trusts, keep, this.pause)) this.files.set(rel, entry);
     } catch {
       /* no snapshot yet, or unreadable — the walk rebuilds it */
     }
@@ -408,14 +378,8 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
   private async saveSnapshot(): Promise<void> {
     if (!this.cachePath) return;
     try {
-      const meta = { v: 1, ...(this.extractor.id !== REGEX_SYMBOL_EXTRACTOR.id ? { extractor: this.extractor.id } : {}) };
-      const rows: string[] = [];
-      for (const [rel, entry] of [...this.files]) {
-        if (rows.length % SNAPSHOT_CHUNK === 0) await this.pause();
-        const row: SnapshotFile = [rel, entry.mtime, entry.size, entry.symbols.map(s => [s.name, SYMBOL_KINDS.indexOf(s.kind), s.line, s.exported ? 1 : 0])];
-        rows.push(JSON.stringify(row));
-      }
-      await writeSnapshotText(this.cachePath, this.legacyCachePaths, JSON.stringify(meta).slice(0, -1) + ',"files":[' + rows.join(",") + "]}");
+      const stamp = this.extractor.id !== REGEX_SYMBOL_EXTRACTOR.id ? this.extractor.id : undefined;
+      await writeSnapshotText(this.cachePath, this.legacyCachePaths, await encodeSymbolSnapshot(this.files, stamp, this.pause));
     } catch (error) {
       // Non-fatal (an unwritable snapshot only costs a re-read on the next start) but never silent:
       // the path and reason are reported, once per distinct reason so a watcher burst does not flood.

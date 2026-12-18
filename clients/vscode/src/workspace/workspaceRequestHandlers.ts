@@ -6,6 +6,7 @@ import { confirmChatDelete } from "../chat/chatDeletion";
 import { detectPendingDiff } from "../git/gitChanges";
 import { setSelectedModel, setSelectedModelPool } from "../models/modelState";
 import { captureFromEditor, openCapturedFile } from "../panels/canvasHostActions";
+import { answerNotebookRun } from "../notebook/notebookRequest";
 import { pickWorkspaceContext } from "../context/contextPicker";
 import { hostAttachmentIngress } from "../host/hostIngress";
 import { hostAttachmentDownload } from "../attachments/hostAttachmentDownload";
@@ -72,6 +73,11 @@ export async function handleRequestMessage(msg: BrainInbound, env: SurfaceHandle
         void vscode.window.showWarningMessage(detail);
         env.respond(msg.id, false, undefined, detail);
       }
+      return true;
+    // A canvas notebook cell (UX-G019): the webview cannot start the web's kernel Worker, so the
+    // SAME program runs here, sandboxed (`notebook/hostNotebookKernel.ts`). Answers a cell result.
+    case "notebook.run":
+      await answer(msg, env, () => answerNotebookRun(ctx.extensionUri.fsPath, msg as unknown as Record<string, unknown>));
       return true;
     // The history list's Delete asks the Sessions tree's modal; the webview deletes.
     case "chat.confirmDelete":

@@ -82,6 +82,8 @@ export const ADMIN_GROUP_META: AdminGroupMeta[] = [
     // Idea to Real proofs (UX-G008): the Wizard-of-Oz queue and the pilot report, signed-in only.
     { id: 'proof-queue', subKey: 'proofQueue', icon: '🧙' },
     { id: 'pilot-report', subKey: 'pilotReport', icon: '🧪' },
+    // Who asked for a platform feature that is not built yet (custom domains first, HOST-G016).
+    { id: 'feature-demand', subKey: 'featureDemand', icon: '✋' },
   ] },
   { id: 'logs', labelKey: 'tab.adminLogs', icon: '📋', subs: [
     { id: '', subKey: 'errors', icon: '🐞' },

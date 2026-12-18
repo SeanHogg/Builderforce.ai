@@ -38,6 +38,7 @@ import type { CloudLoopOpts, CloudLoopResult } from './cloudRunOpts';
 import { toRunState } from './cloudRunState';
 import { isChildDelegation } from './cloudRunDelegation';
 import { cloudAssignedWork } from './cloudWork';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 // The run's policy data lives in its own module (`cloudRunPolicy`); re-exported for the callers that read it from the adapter.
 export { policyOf } from './cloudRunPolicy';
@@ -110,7 +111,7 @@ export async function runCloudAgent(
       save: () => undefined, // the outcome carries the state; the tail hands it to the cursor
       commitMemory: (consolidated) => { stash.consolidated = consolidated; },
       // A platform eviction is not the run's failure: the Durable Object re-arms it from its cursor.
-      isResumable: (err) => isInfrastructureEviction(err instanceof Error ? err.message : String(err)),
+      isResumable: (err) => isInfrastructureEviction(errorMessageOf(err)),
     },
     events: timelineSink(db, refs, () => model.servedModel() ?? host.pick.model),
     human: durableHuman(env, db, refs),
@@ -119,6 +120,7 @@ export async function runCloudAgent(
     extensions: platformTools({
       env, db, tenantId: refs.tenantId, projectId: refs.projectId, meterExecutionId: host.meterExecutionId, executionId: refs.executionId,
       ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}), ...(opts.originatingChatId != null ? { originatingChatId: opts.originatingChatId } : {}),
+      writeScoped: host.writeScoped,
     }),
   };
 

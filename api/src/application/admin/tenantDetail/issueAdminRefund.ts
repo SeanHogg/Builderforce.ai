@@ -17,7 +17,7 @@
  * so an admin refund and a dashboard refund take exactly one path.
  */
 import type { AdminRefundErrorCode, AdminRefundRequest, AdminRefundResult } from '@builderforce/operations-contract';
-import { StatusError } from '../../../domain/shared/errors';
+import { StatusError, errorMessageOf } from '../../../domain/shared/errors';
 import { writeAdminAudit } from '../../../infrastructure/audit/adminAudit';
 import type { Db } from '../../../infrastructure/database/connection';
 import { derivedIdempotencyKey } from '../../../infrastructure/payment/stripeHttp';
@@ -95,7 +95,7 @@ export async function issueAdminRefund(deps: AdminRefundDeps, request: AdminRefu
     });
     return { refundId: refund.refundId, status: refund.status, amountCents: refund.amountCents || amountCents, paymentRef: payment.paymentRef };
   } catch (error) {
-    await deps.audit(REFUND_FAILED_AUDIT, { ...trail, error: error instanceof Error ? error.message : String(error) }, idempotencyKey);
+    await deps.audit(REFUND_FAILED_AUDIT, { ...trail, error: errorMessageOf(error) }, idempotencyKey);
     throw error;
   }
 }

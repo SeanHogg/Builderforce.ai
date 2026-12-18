@@ -16,10 +16,7 @@ import type { ActorIdentity } from '../activity/activityLog';
 import { scheduleItems } from '../planning/scheduleWork';
 import { summarizePlanVerdict, type PlanVerdict } from '../planning/planVerdict';
 import { assigneeKeyOf, type SchedulingContext } from '../planning/schedulingContext';
-import { isUniqueViolation } from '../../infrastructure/database/uniqueViolation';
-
-/** How many times to re-derive a key and retry a persist that lost a key race. */
-const MAX_KEY_ATTEMPTS = 5;
+import { withKeyAllocation as allocateTaskKey } from './taskKeyAllocation';
 
 export interface CreateTaskDto {
   projectId: number;
@@ -51,6 +48,8 @@ export interface CreateTaskDto {
   /** WHICH writer minted it — `qa_finding` | `validation_gap` | `incident` |
    *  `security_audit` | `board_sync` | `epic_child` | `http` | `mcp`. */
   createdVia?: string;
+  /** HOST-G015: the only path prefixes any run of this ticket may write, stored in the creating insert. */
+  writePaths?: readonly string[];
 }
 
 /**
@@ -287,29 +286,9 @@ export class TaskService {
     return task;
   }
 
-  /**
-   * Allocate a collision-free task key and persist, in one place for every key-
-   * minting path (create, move, Epic fan-out). The key sequence is derived from
-   * the project's HIGHEST existing key number — not a row count, which skips the
-   * gaps left by deletes/moves and would collide on the globally-unique key (the
-   * bug that 500'd board moves). `run` receives that base sequence and does the
-   * actual save/update. On the rare insert race (a concurrent writer grabbed the
-   * same number), the base is re-read and bumped so each retry tries a higher,
-   * strictly-increasing number until one is free.
-   */
-  private async withKeyAllocation(
-    projectId: ProjectId,
-    run: (lastKeySeq: number) => Promise<Task>,
-  ): Promise<Task> {
-    for (let attempt = 0; ; attempt++) {
-      const lastKeySeq = (await this.tasks.maxKeySeqByProject(projectId)) + attempt;
-      try {
-        return await run(lastKeySeq);
-      } catch (e) {
-        if (attempt < MAX_KEY_ATTEMPTS - 1 && isUniqueViolation(e)) continue;
-        throw e;
-      }
-    }
+  /** Allocate a collision-free task key and persist (`taskKeyAllocation.ts`). */
+  private withKeyAllocation(projectId: ProjectId, run: (lastKeySeq: number) => Promise<Task>): Promise<Task> {
+    return allocateTaskKey(() => this.tasks.maxKeySeqByProject(projectId), run, (work) => (this.tasks.inSavepoint ? this.tasks.inSavepoint(work) : work()));
   }
 
   async createTask(dto: CreateTaskDto, callerTenantId: number, options?: CreateTaskOptions): Promise<Task> {
@@ -334,6 +313,7 @@ export class TaskService {
         startDate: dto.startDate ? new Date(dto.startDate) : null,
         dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
         persona: dto.persona ?? null,
+        ...(dto.writePaths ? { writePaths: dto.writePaths } : {}),
         projectKey: project.key,
         lastKeySeq,
       })),

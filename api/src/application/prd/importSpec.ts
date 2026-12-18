@@ -26,6 +26,7 @@ import {
   type NormalizedTicket,
 } from '../boardsync/providers';
 import { linkSpecToTask } from './taskPrd';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export const SPEC_IMPORT_PROVIDERS = ['github', 'jira', 'linear'] as const;
 export type SpecImportProvider = (typeof SPEC_IMPORT_PROVIDERS)[number];
@@ -169,7 +170,7 @@ const defaultDeps: ImportSpecDeps = {
 };
 
 function isUniqueViolation(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
+  const msg = errorMessageOf(err);
   return /uq_specs_source|duplicate key|unique constraint|23505/i.test(msg);
 }
 
@@ -266,7 +267,7 @@ export async function importSpecFromBoard(
     if (err instanceof PermanentBoardProviderError && err.code === 'not_found') {
       throw new SpecImportError(err.message, 404);
     }
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorMessageOf(err);
     throw new SpecImportError(`Failed to fetch ticket: ${msg}`, 502);
   }
 

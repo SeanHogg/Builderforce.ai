@@ -23,6 +23,7 @@ import { reportCaughtError } from './caughtErrorReporter';
 import { assertSafeUrl } from '../../infrastructure/net/ssrfGuard';
 import { buildOtlpTracePayload, runIsSampled, tracesUrl, type AgentSpan } from './otelSpans';
 import type { Env } from '../../env';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** An exporter as the settings panel sees it — never carrying the credential. */
 export interface OtelExporterView {
@@ -178,7 +179,7 @@ function safeEndpoint(raw: string): { ok: true; endpoint: string } | { ok: false
     const url = assertSafeUrl(raw, { allowHttp: false });
     return { ok: true, endpoint: url.toString() };
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
+    const message = errorMessageOf(e);
     return { ok: false, error: message.replace(/^URL/, 'endpoint') };
   }
 }
@@ -273,7 +274,7 @@ export async function exportAgentSpans(
           await recordOutcome(db, tenantId, row.id, `collector responded ${res.status}`);
         }
       } catch (error) {
-        await recordOutcome(db, tenantId, row.id, error instanceof Error ? error.message : String(error));
+        await recordOutcome(db, tenantId, row.id, errorMessageOf(error));
       }
     }
   } catch (error) {

@@ -1,43 +1,39 @@
 import {
-  destinationKey, isProjectMemoryFactExpired, PROJECT_MEMORY_FACT_KIND, projectMemoryFactId, writeLocalScopedMemoryFacts,
-  type EntityDestination, type LocalFirstStore, type LocalRecord, type ProjectMemoryFact,
+  destinationKey, readLocalScopedMemoryFact, readLocalScopedMemoryFacts, writeLocalScopedMemoryFacts,
+  type EntityDestination, type LocalFirstStore, type LocalScopedMemoryFact,
 } from "@builderforce/local-first";
 import { stripReasoningScratchpad } from "@builderforce/agent-loop";
 import type { WorkspaceMcpTool } from "@builderforce/workspace-mcp";
 import { advertiseName, normalizeInputSchema } from "@seanhogg/builderforce-mcp";
 import { createMemoryMcpCatalog, type MemoryBackend, type RecallHit } from "@seanhogg/builderforce-memory-mcp";
-import { bm25Search } from "@seanhogg/builderforce-memory/retrieval";
+import { bm25Search, contentTokens } from "@seanhogg/builderforce-memory/retrieval";
 
 type BoundDestination = Extract<EntityDestination, { kind: "bound" }>;
 type MemoryScopeArgs = { projectId?: unknown; tenantId?: unknown; ticketId?: unknown };
 
-function asHit(record: LocalRecord<ProjectMemoryFact> | undefined, scope: string): RecallHit | undefined {
-  if (!record || record.deletedAt || destinationKey(record.destination) !== scope || !record.payload.statement || isProjectMemoryFactExpired(record.payload)) return undefined;
-  return { key: record.payload.key, content: record.payload.statement, timestamp: Date.parse(record.updatedAt) };
-}
+const asHit = (fact: LocalScopedMemoryFact): RecallHit => ({ key: fact.key, content: fact.statement, timestamp: Date.parse(fact.updatedAt) });
 
 /** The journal and device a memory call reads and writes; read at CALL time, so a host may resolve them lazily. */
 type MemoryHome = { readonly store: LocalFirstStore; readonly deviceId: string };
 
 /** The scoped MCP backend uses the durable journal shared with import, offline recall and sync. */
 function scopedMemoryBackend(home: MemoryHome, destination: BoundDestination): MemoryBackend {
-  const scope = destinationKey(destination);
-  const recall = (query: string, topK: number): Promise<RecallHit[]> => home.store.read(async (tx) => {
-    const hits = new Map<string, RecallHit>();
-    await tx.scan<ProjectMemoryFact>(PROJECT_MEMORY_FACT_KIND, (record) => {
-      const hit = asHit(record, scope);
-      if (hit) hits.set(record.id, hit);
-    });
-    return bm25Search(query, Array.from(hits, ([id, hit]) => ({ id, text: `${hit.key} ${hit.content}` })))
+  const recall = async (query: string, topK: number): Promise<RecallHit[]> => {
+    const facts = await readLocalScopedMemoryFacts(home.store, destination);
+    const hits = new Map(facts.map((fact) => [fact.id, asHit(fact)]));
+    return bm25Search(query, facts.map((fact) => ({ id: fact.id, text: `${fact.key} ${fact.statement}` })), { tokenize: contentTokens })
       .slice(0, topK).map(({ id, score }) => ({ ...hits.get(id)!, score }));
-  });
+  };
   const write = (key: string, statement?: string) => writeLocalScopedMemoryFacts(home.store, {
     destination, deviceId: home.deviceId, occurredAt: new Date().toISOString(), changes: [{ key, statement }],
   });
   return {
     recall,
     async recallRanked(query, topK) { return { method: "lexical", hits: await recall(query, topK) }; },
-    get: (key) => home.store.read(async (tx) => asHit(await tx.get<ProjectMemoryFact>(PROJECT_MEMORY_FACT_KIND, projectMemoryFactId(destination, key)), scope)),
+    async get(key) {
+      const fact = await readLocalScopedMemoryFact(home.store, destination, key);
+      return fact && asHit(fact);
+    },
     async recallByTag() { return []; },
     remember: ({ key, content }) => write(key, stripReasoningScratchpad(content)),
     forget: (key) => write(key),

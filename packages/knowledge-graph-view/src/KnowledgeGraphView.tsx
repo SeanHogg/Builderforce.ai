@@ -415,7 +415,7 @@ function KnowledgeGraphSurface({
                     ? createPortal(<><h3>{p.title}</h3>{p.headerActions}{p.children}</>, world.panel) : null : renderPanel}
                 compact={layout.compact} onClose={() => { setTracing(false); kg.select(null); }} onTrace={() => setTracing((v) => !v)} onSelect={select} onChanged={kg.reload} onShow={show}
                 onResolve={surface.resolve}
-                onShowInTower={showInTower}
+                onShowInTower={showInTower} onOpenSource={onOpenSource}
             />
         </SurfaceFrame>
         </ChangesPanelContext.Provider></RetryUploadContext.Provider></RestructureContext.Provider></FlatViewContext.Provider>

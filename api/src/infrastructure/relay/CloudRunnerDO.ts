@@ -44,6 +44,7 @@ import { RunConcludedCheck } from './cloudRunConcluded';
 import { sandboxRunOf, type Cursor, type StartBody } from './cloudRunnerCursor';
 import { runPrepTick, type ExecutionStamp } from './cloudRunnerPrep';
 import { reportFailureAs } from '../../application/observability/reportedFailure';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export class CloudRunnerDO implements DurableObject {
   declare readonly '__DURABLE_OBJECT_BRAND': never;
@@ -311,7 +312,7 @@ export class CloudRunnerDO implements DurableObject {
       }
       await this.cleanup(cursor.executionId);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorMessageOf(err);
 
       // A PLATFORM EVICTION is not a run failure. Cloudflare resets every live
       // Durable Object when a new Worker version is deployed, so an ordinary deploy

@@ -4,6 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { version } = require('./package.json');
 const { exportSpecifier, linkedSourceAliases } = require('./scripts/linkedSourceAliases.cjs');
+// The page hardening rule + the notebook worker's own CSP (SEC-G019). Pure, so its test never loads this file.
+const { securityHeaderRules } = require('./scripts/securityHeaders.cjs');
 
 /** WebContainer dev only (`BF_LINKED_SOURCE=1`): the built workspace packages resolve to `src`, not git-ignored `dist`. */
 const linkedSource = linkedSourceAliases(__dirname);
@@ -292,23 +294,6 @@ class CanonicalPackagePathsPlugin {
 
 // next-intl: points the plugin at the per-request locale/message resolver.
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
-/**
- * Dev-only `connect-src` additions.
- *
- * It was the single literal `http://localhost:8787`, and a local API on any
- * other port was blocked by CSP with no clue in the failure: the request never
- * leaves the page, so the console says "refused to connect" and the feature
- * (guest chat, the diagnostics catalog, anything through the gateway) just does
- * nothing. `wrangler dev` picks a free port when 8787 is taken, and the api,
- * agent-runtime and worker packages each run one — so pinning one number was
- * always going to be wrong for somebody.
- *
- * Any loopback port and scheme, development only. Production keeps `'self'
- * https: wss:` exactly as before, so this loosens nothing that ships.
- */
-const developmentConnectOrigins = process.env.NODE_ENV === 'development'
-  ? ' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*'
-  : '';
 
 const nextConfig = {
   env: {
@@ -602,72 +587,9 @@ const nextConfig = {
           { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
         ],
       },
-      {
-        // Baseline security hardening (L2): clickjacking protection + a pragmatic
-        // CSP. Deliberately EXCLUDES /embed — those routes are framed cross-origin
-        // by host apps (BurnRateOS, the VS Code webview) and set their OWN
-        // `frame-ancestors` CSP in middleware.ts; adding X-Frame-Options:SAMEORIGIN
-        // or frame-ancestors 'self' here would break that framing. /embed keeps the
-        // COOP/COEP rule above but is left out of this one so middleware stays
-        // authoritative for its framing. api/ is excluded as before.
-        source: '/((?!api/|embed).*)',
-        headers: [
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          {
-            // Pragmatic (non-nonce) CSP: strict enough to block frame-based
-            // clickjacking, base-tag hijacking and plugin/object injection, while
-            // permissive enough for what the app genuinely loads —
-            //   • GTM/GA (script + connect + noscript frame)
-            //   • Cloudflare Web Analytics (static.cloudflareinsights.com/beacon.min.js) —
-            //     auto-injected by Cloudflare into responses from the deployed Worker,
-            //     so it is never in our source and must be allowlisted here or every
-            //     page logs a CSP violation. Its RUM POST is covered by `connect-src https:`.
-            //   • WASM + blob workers (onnxruntime-web, Monaco, transformers.js, BuilderForce
-            //     WebContainers' esbuild-wasm and type-check workers)
-            //   • the in-browser app preview — BuilderForce WebContainers' relay and preview
-            //     frames on preview.builderforce.ai, covered by `frame-src https:`
-            //   • WebRTC/relay sockets (wss:) for meetings, execution steering, live rooms
-            //   • cdn.builderforce.ai — the Insights loader/recorder on builderforce.ai
-            //     itself and the replay player bundle + stylesheet (PRD 33 D5, D17)
-            //   • on-device models (PRD 34): weights from huggingface.co (redirected to
-            //     its *.hf.co CDN) and WebLLM's model libraries from
-            //     raw.githubusercontent.com are credential-free CORS fetches covered by
-            //     `connect-src https:` (and admitted by COEP credentialless); WebLLM and
-            //     the WebGPU `bfi` compile them under 'wasm-unsafe-eval'
-            // 'unsafe-inline' is required because the app styles via inline
-            // style={} and injects inline <script> (theme anti-FOUC, GTM loader);
-            // a nonce CSP is impractical across the statically-prerendered shell.
-            key: 'Content-Security-Policy',
-            value: [
-              "default-src 'self'",
-              "base-uri 'self'",
-              "object-src 'none'",
-              "frame-ancestors 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://www.googletagmanager.com https://www.google-analytics.com https://ssl.google-analytics.com https://static.cloudflareinsights.com https://cdn.builderforce.ai",
-              // Fonts are system stacks (`--font-sans` in globals.css) plus
-              // JetBrains Mono self-hosted by `next/font/google`, so 'self' is
-              // the whole font surface — no third-party font origin is loaded.
-              // cdn.builderforce.ai serves the replay player's rrweb stylesheet.
-              "style-src 'self' 'unsafe-inline' https://cdn.builderforce.ai",
-              "font-src 'self' data:",
-              "img-src 'self' data: blob: https:",
-              "media-src 'self' blob: data: https:",
-              "worker-src 'self' blob:",
-              "child-src 'self' blob:",
-              // `https:` is what lets the Creation Canvas frame an arbitrary web
-              // page in a Web page panel — the feature IS "load any page onto the
-              // board", so no allowlist can express it. Each frame is sandboxed
-              // and cross-origin, so it reads nothing of ours; our own
-              // clickjacking protection is `frame-ancestors`, which is unchanged.
-              "frame-src 'self' blob: https: https://www.googletagmanager.com",
-              `connect-src 'self' https: wss:${developmentConnectOrigins}`,
-              "manifest-src 'self'",
-            ].join('; '),
-          },
-        ],
-      },
+      // The page hardening rule (excludes api/, /embed and the notebook worker) and the
+      // notebook worker's own CSP, in that order: scripts/securityHeaders.cjs.
+      ...securityHeaderRules({ isDev: process.env.NODE_ENV === 'development' }),
     ]
   },
 }

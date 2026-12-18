@@ -58,6 +58,7 @@ import { triggerDeferredDispatch } from '../operations/deferredDispatchTrigger';
 import { createExecutionReadMemo } from '../runtime/executionReadMemo';
 import { currentRequestScope } from '../shared/requestScope';
 import { mutationCanTriggerLaneEntry, type LaneEntryInputs } from './laneEntryChange';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export { mutationCanTriggerLaneEntry, type LaneEntryInputs } from './laneEntryChange';
 
@@ -506,7 +507,7 @@ export async function maybeAutoRunOnLaneEntry(
     // "I/O on behalf of a different request") is indistinguishable from "lane not
     // staffed" and leaves no trace at all. That blindness is precisely what hid the
     // original dropped-dispatch bug, so the error gets its own distinct event.
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessageOf(err);
     const stack = err instanceof Error ? err.stack ?? null : null;
     // Recorded so the autonomy summary can group trigger errors by cause (AE-04).
     const errorClass = classifyTriggerError(err);
@@ -570,7 +571,7 @@ export interface LaneEntryChange {
  *    manager state machine) when the caller supplies one;
  *  • a lane the simple executor cannot express — several staffed agents, a success
  *    policy, a lane action, a browser-claimed agent — is driven by the
- *    SwimlaneCoordinator, which a manual drag used to bypass entirely;
+ *    SwimlaneCoordinator — except a WRITE-SCOPED ticket, which goes to the cloud dispatcher below (`dispatchWriteScope.ts`);
  *  • everything else keeps the direct one-agent lane trigger.
  *
  * Every lane-entry caller goes through here, so the two engines cannot diverge by which

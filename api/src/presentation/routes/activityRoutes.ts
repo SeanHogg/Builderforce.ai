@@ -29,7 +29,7 @@ import { TenantRole } from '../../domain/shared/types';
 import { type Db } from '../../infrastructure/database/connection';
 import { requestDb } from '../../application/shared/dbHandle';
 import { listActiveEngagements, type ActiveEngagement } from '../../application/activity/activeEngagements';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import {
   activitySignals,
   freelancerEngagements,
@@ -137,10 +137,13 @@ async function ingestSignals(
 
 /** Recompute a timecard's totals from its entries and persist them. Shared by the
  *  signal resolver AND the manual-entry mutations so the rollup is computed in ONE
- *  place (DRY). amount = billable hours × the card's snapshot rate. */
+ *  place (DRY). amount = billable hours × the card's snapshot rate.
+ *  The card is the WORKER's: every read and write is keyed on the authenticated
+ *  worker (`workerUserId`), the for-hire axis that spans client tenants. */
 async function recomputeTimecard(
   db: Db,
   cardId: string,
+  workerUserId: string,
 ): Promise<{ totalMinutes: number; billableMinutes: number; amountCents: number }> {
   const [sums] = await db
     .select({
@@ -148,11 +151,16 @@ async function recomputeTimecard(
       billable: sql<number>`COALESCE(SUM(${timecardEntries.minutes}) FILTER (WHERE ${timecardEntries.billable}),0)::int`,
     })
     .from(timecardEntries)
-    .where(eq(timecardEntries.timecardId, cardId));
+    .where(acrossTenants(
+      timecardEntries,
+      'subject_own_rows',
+      eq(timecardEntries.timecardId, cardId),
+      eq(timecardEntries.userId, workerUserId),
+    ));
   const [card] = await db
     .select({ rateCents: timecards.rateCents })
     .from(timecards)
-    .where(eq(timecards.id, cardId));
+    .where(acrossTenants(timecards, 'subject_own_rows', eq(timecards.id, cardId), eq(timecards.userId, workerUserId)));
   const total = Number(sums?.total ?? 0);
   const billable = Number(sums?.billable ?? 0);
   const rate = Number(card?.rateCents ?? 0);
@@ -160,7 +168,7 @@ async function recomputeTimecard(
   await db
     .update(timecards)
     .set({ totalMinutes: total, billableMinutes: billable, amountCents: amount, updatedAt: sql`NOW()` })
-    .where(eq(timecards.id, cardId));
+    .where(acrossTenants(timecards, 'subject_own_rows', eq(timecards.id, cardId), eq(timecards.userId, workerUserId)));
   return { totalMinutes: total, billableMinutes: billable, amountCents: amount };
 }
 
@@ -396,7 +404,13 @@ export function createTimecardRoutes(): Hono<HonoEnv> {
     const realCardId = card.id;
 
     // Replace auto entries for this card (idempotent re-resolve).
-    await db.delete(timecardEntries).where(and(eq(timecardEntries.timecardId, realCardId), eq(timecardEntries.source, 'auto')));
+    await db.delete(timecardEntries).where(acrossTenants(
+      timecardEntries,
+      'subject_own_rows',
+      eq(timecardEntries.timecardId, realCardId),
+      eq(timecardEntries.userId, userId),
+      eq(timecardEntries.source, 'auto'),
+    ));
     const entries = [...byDay].flatMap(([day, daySignals]) => {
       const resolved = resolveActiveMinutes(daySignals.map((s): ResolvableSignal => ({ id: s.id, occurredAt: s.occurredAt, durationSeconds: s.durationSeconds, weight: s.weight, kind: s.kind })));
       if (resolved.minutes <= 0) return [];
@@ -416,7 +430,7 @@ export function createTimecardRoutes(): Hono<HonoEnv> {
     // ONE insert for the period rather than one per day.
     if (entries.length) await db.insert(timecardEntries).values(entries);
     // Recompute totals over auto + any manual entries already in the period.
-    const totals = await recomputeTimecard(db, realCardId);
+    const totals = await recomputeTimecard(db, realCardId, userId);
     return c.json({ id: realCardId, ...totals });
   });
 

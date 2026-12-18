@@ -6,11 +6,12 @@
 import type { LensId, ReviewTarget } from '../types';
 import { LOAD_DEFAULTS, type LoadLabels } from './core.load';
 import { REVIEW_RUN_DEFAULTS, type ReviewRunLabels } from './core.review';
+import { EXPLORER_DEFAULTS, type ExplorerLabels } from './core.explorer';
 import { COMMUNITY_FALLBACK_DEFAULT } from '../placement';
 
 export type FindingKindLabels = Record<string, string>;
 
-export interface CoreLabels extends LoadLabels, ReviewRunLabels {
+export interface CoreLabels extends LoadLabels, ReviewRunLabels, ExplorerLabels {
     title: string;
     regionLabel: string;
     errorTitle: string;
@@ -235,6 +236,7 @@ export interface CoreLabels extends LoadLabels, ReviewRunLabels {
 export const CORE_DEFAULTS: CoreLabels = {
 ...LOAD_DEFAULTS,
 ...REVIEW_RUN_DEFAULTS,
+...EXPLORER_DEFAULTS,
 title: 'Knowledge',
 regionLabel: 'Knowledge graph',
 errorTitle: 'The knowledge graph could not load',

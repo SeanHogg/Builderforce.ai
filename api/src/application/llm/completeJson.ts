@@ -31,6 +31,7 @@ import {
   type ProxyResult,
 } from './LlmProxyService';
 import { completeForTenant, type CompleteForTenantOptions } from './tenantProxy';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** The strict `response_format` literal the gateway enforces. */
 interface JsonResponseSchema {
@@ -139,10 +140,6 @@ export function bodyFor(request: CompleteJsonRequest): ChatCompletionRequest {
   };
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** One dispatch through the gateway; the caller reads status + choice. */
 async function dispatchProxy(dispatch: Exclude<JsonDispatch, { kind: 'text' }>, request: CompleteJsonRequest): Promise<ProxyResult> {
   const body = bodyFor(request);
@@ -182,13 +179,13 @@ export async function completeJson<T = unknown>(
       const user = typeof request.user === 'string' ? request.user : JSON.stringify(request.user);
       content = (await dispatch.llm(request.system, user)).trim();
     } catch (error) {
-      return { ok: false, reason: 'gateway', detail: errorText(error) };
+      return { ok: false, reason: 'gateway', detail: errorMessageOf(error) };
     }
   } else {
     try {
       result = await dispatchProxy(dispatch, request);
     } catch (error) {
-      return { ok: false, reason: 'gateway', detail: errorText(error) };
+      return { ok: false, reason: 'gateway', detail: errorMessageOf(error) };
     }
     const status = result.response.status;
     if (status >= 400) {

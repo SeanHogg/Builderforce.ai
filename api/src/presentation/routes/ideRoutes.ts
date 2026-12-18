@@ -87,6 +87,7 @@ import { evaluateTrainingDataset, trainingGateBody } from '../../application/fin
 import { normalizeClassifications, normalizeUsePolicy } from '@builderforce/creation-canvas-contract';
 import { wildcardPath } from '@builderforce/hono-wildcard-path';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 function generateId(): string {
   return crypto.randomUUID();
@@ -1552,7 +1553,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
       });
     } catch (err) {
       status = 'error';
-      errorMessage = err instanceof Error ? err.message : String(err);
+      errorMessage = errorMessageOf(err);
       await db.insert(agentInferenceLogs).values({
         id: logId,
         agentId,
@@ -1632,7 +1633,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
         sample,
       });
     } catch (err) {
-      return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+      return c.json({ ok: false, error: errorMessageOf(err) });
     }
   });
 

@@ -80,6 +80,7 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
     },
 
     async getLink(connectionId: string, externalId: string): Promise<StoredLink | null> {
+      // tenant-scope: parent-verified — keyed by a connection the engine resolved via getConnection; every entry point (tenant-scoped route lookup, HMAC-verified webhook, system sweep) owns that connection
       const [row] = await db
         .select()
         .from(externalTicketLinks)
@@ -104,6 +105,7 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
     },
 
     async listTypeMappings(connectionId: string): Promise<TypeMapping[]> {
+      // tenant-scope: parent-verified — keyed by a connection the engine resolved via getConnection; every entry point (tenant-scoped route lookup, HMAC-verified webhook, system sweep) owns that connection
       const rows = await db
         .select({
           externalType: boardTypeMappings.externalType,
@@ -231,6 +233,7 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
     },
 
     async setLinkTask(linkId: string, taskId: number): Promise<void> {
+      // tenant-scope: parent-verified — linkId is the row getLink/upsertLink just returned for the engine's owned connection
       await db
         .update(externalTicketLinks)
         .set({ taskId, updatedAt: new Date() })
@@ -238,6 +241,7 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
     },
 
     async advanceCursor(connectionId: string, cursor: string | null): Promise<void> {
+      // tenant-scope: parent-verified — the connection was resolved by its caller under its tenant (route), its HMAC secret (webhook) or the system sweep
       await db
         .update(boardConnections)
         .set({ pollCursor: cursor, lastPolledAt: new Date(), updatedAt: new Date() })
@@ -272,6 +276,7 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
       // Resolve each row's target externalId from its link (connection+task) in one
       // join — drainOutbox needs it to address the provider, and a missing link
       // makes the drain dead-letter the row (rather than guessing).
+      // tenant-scope: parent-verified — keyed by a connection the engine resolved via getConnection for its owning caller
       const rows = await db
         .select({
           id: boardSyncOutbox.id,
@@ -308,10 +313,12 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
     },
 
     async markOutboxDone(id: string): Promise<void> {
+      // tenant-scope: parent-verified — id is a row listPendingOutbox returned for the engine's owned connection
       await db.update(boardSyncOutbox).set({ status: 'done' }).where(eq(boardSyncOutbox.id, id));
     },
 
     async markOutboxRetry(id: string, attempts: number, nextAttemptAt: Date, lastError: string): Promise<void> {
+      // tenant-scope: parent-verified — id is a row listPendingOutbox returned for the engine's owned connection
       await db
         .update(boardSyncOutbox)
         .set({ status: 'pending', attempts, nextAttemptAt, lastError })
@@ -319,6 +326,7 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
     },
 
     async markOutboxDead(id: string, lastError: string): Promise<void> {
+      // tenant-scope: parent-verified — id is a row listPendingOutbox returned for the engine's owned connection
       await db.update(boardSyncOutbox).set({ status: 'dead', lastError }).where(eq(boardSyncOutbox.id, id));
     },
   };

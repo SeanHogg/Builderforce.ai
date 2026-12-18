@@ -106,6 +106,36 @@ export async function getOrSetCached<T>(
 
 type CacheOpts = { kvTtlSeconds?: number; l1TtlMs?: number; staleOnUnavailableSeconds?: number };
 
+/** Carries a loaded value past the cache write: thrown and caught ONLY by {@link getOrSetCachedWhen}. */
+class UncachedValue<T> {
+  constructor(readonly value: T) {}
+}
+
+/**
+ * {@link getOrSetCached} that caches a loaded value only when `isCacheable(value)`; any other
+ * value is returned to THIS caller and never written to L1 or KV. For a loader whose answer
+ * can be a failure or a refusal (a 404, an unreadable upstream) that must not outlive the
+ * condition that produced it. A cached hit is returned as-is; a loader that throws still throws.
+ */
+export async function getOrSetCachedWhen<T>(
+  env: CacheEnv,
+  key: string,
+  loader: () => Promise<T>,
+  isCacheable: (value: T) => boolean,
+  opts?: CacheOpts,
+): Promise<T> {
+  try {
+    return await getOrSetCached<T>(env, key, async () => {
+      const value = await loader();
+      if (!isCacheable(value)) throw new UncachedValue(value);
+      return value;
+    }, opts);
+  } catch (error) {
+    if (error instanceof UncachedValue) return error.value as T;
+    throw error;
+  }
+}
+
 /** Translate `staleOnUnavailableSeconds` into the core's `staleOnError` — the ONE
  *  place the "database is refusing" predicate is wired in. */
 function withStaleOnUnavailable(opts: CacheOpts | undefined): CacheTtlOptions | undefined {

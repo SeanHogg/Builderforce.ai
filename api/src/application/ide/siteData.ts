@@ -25,7 +25,7 @@
  * contact in the same request.
  */
 
-import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
@@ -37,6 +37,9 @@ import { raiseTicketForSiteRecord } from './siteTicketBridge';
 import { appsDatabaseOf } from './appsDatabase';
 import { invalidateSiteAudience } from './siteAudienceSummary';
 import { DAY_MS } from '../../domain/shared/time';
+import { normalizeCollectionName } from './collectionName';
+import { collectionUseRefusal, UNKNOWN_COLLECTION, type CollectionOrigin } from './collectionAccess';
+import { handlerRecordPayload } from './handlerRecordPayload';
 
 /** The collection every published site gets for free. */
 export const DEFAULT_COLLECTION = 'signups';
@@ -52,27 +55,8 @@ export const MAX_VALUE_LENGTH = 4_000;
 /** Default per-collection daily write ceiling when the collection sets none. */
 export const DEFAULT_DAILY_WRITE_CAP = 2_000;
 
-/** Collection names are URL segments: lowercase alnum + hyphen, 1–64 chars. */
-const COLLECTION_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
-
-/**
- * Normalize a collection name to its URL form, or null when unusable. Shared by
- * the create path and the public write path so a collection can never be
- * created under a name the router cannot address.
- */
-export function normalizeCollectionName(raw: string): string | null {
-  const slug = String(raw ?? '')
-    .toLowerCase()
-    .trim()
-    .replace(/[\s_]+/g, '-')
-    .replace(/[^a-z0-9-]/g, '')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64)
-    .replace(/-+$/g, '');
-  if (!slug || !COLLECTION_RE.test(slug)) return null;
-  return slug;
-}
+// The name rule lives in `collectionName.ts`; re-exported only for the tracked `siteData.test.ts`.
+export { normalizeCollectionName };
 
 /** Outcome of sanitizing a submitted body. */
 export type PayloadResult =
@@ -135,6 +119,8 @@ export interface SubmitInput {
   tenantId: number;
   collectionName: string;
   body: unknown;
+  /** `handler` only from `backend/siteCollectionWriter.ts`; the public form post is the default (`collectionAccess.ts`). */
+  origin?: CollectionOrigin;
   ipHash?: string | null;
   userAgent?: string | null;
   referrer?: string | null;
@@ -185,14 +171,15 @@ export async function submitSiteRecord(input: SubmitInput): Promise<SubmitResult
       tenantId: siteCollections.tenantId,
       projectId: siteCollections.projectId,
       raisesTickets: siteCollections.raisesTickets,
+      createdByConversion: siteCollections.createdByConversion,
     })
     .from(siteCollections)
     .where(and(eq(siteCollections.siteId, siteId), eq(siteCollections.name, name), eq(siteCollections.tenantId, tenantId)))
     .limit(1);
-  if (!collection) return { ok: false, status: 404, error: 'Unknown collection.' };
-  if (!collection.acceptsPublicWrites) {
-    return { ok: false, status: 404, error: 'Unknown collection.' };
-  }
+  if (!collection || !collection.acceptsPublicWrites) return { ok: false, status: 404, error: UNKNOWN_COLLECTION };
+  // Conversion's collections are written by handlers only (M5); a handler's `srv-` name binds only to one (L6).
+  const refused = collectionUseRefusal(name, collection.createdByConversion, input.origin ?? 'public');
+  if (refused) return { ok: false, status: 404, error: refused };
 
   const sanitized = sanitizeSubmission(input.body);
   if (!sanitized.ok) return { ok: false, status: 400, error: sanitized.error };
@@ -420,7 +407,8 @@ export async function listRecords(
  *  the record's own identity. */
 export interface HandlerRecordView extends Record<string, unknown> {
   id: number;
-  email: string | null;
+  /** Absent for a conversion-owned collection, which reads back payload only (HOST-G015). */
+  email?: string | null;
   createdAt: string;
 }
 
@@ -464,7 +452,7 @@ export async function listSiteRecordsForHandler(args: {
   // site tables live on the apps database
   const apps = appsDatabaseOf(args.db);
   const [collection] = await apps
-    .select({ id: siteCollections.id })
+    .select({ id: siteCollections.id, createdByConversion: siteCollections.createdByConversion })
     .from(siteCollections)
     .where(and(
       eq(siteCollections.tenantId, args.tenantId),
@@ -473,8 +461,13 @@ export async function listSiteRecordsForHandler(args: {
     ))
     .limit(1);
   if (!collection) return { collection: name, count: 0, records: [], error: `No collection named "${name}".` };
+  // A handler binds a `srv-` name only to the collection conversion made (L6, `collectionAccess.ts`).
+  const refused = collectionUseRefusal(name, collection.createdByConversion, 'handler');
+  if (refused) return { collection: name, count: 0, records: [], error: refused };
 
   const limit = Math.min(Math.max(1, Math.trunc(args.limit ?? 20)), HANDLER_READ_MAX);
+  // The ROW says conversion made it, never the `srv-` name (an unowned `srv-` row was refused above).
+  const converted = collection.createdByConversion === true;
   const filters = [eq(siteRecords.collectionId, collection.id), eq(siteRecords.tenantId, args.tenantId)];
   // Parameterised on both sides: the field name is interpolated as a VALUE into
   // the `->>` operator, not concatenated into the statement.
@@ -491,15 +484,15 @@ export async function listSiteRecordsForHandler(args: {
     })
     .from(siteRecords)
     .where(and(...filters))
-    .orderBy(desc(siteRecords.id))
+    // A converted store reads back in insertion order, as the array it replaced
+    // did — so the cap keeps the OLDEST `limit` records — and never with the stored email.
+    .orderBy(converted ? asc(siteRecords.id) : desc(siteRecords.id))
     .limit(limit);
 
   const records: HandlerRecordView[] = rows.map((r) => ({
-    ...(r.payload && typeof r.payload === 'object' && !Array.isArray(r.payload)
-      ? (r.payload as Record<string, unknown>)
-      : {}),
+    ...handlerRecordPayload(r.payload, converted),
     id: r.id,
-    email: r.email,
+    ...(converted ? {} : { email: r.email }),
     createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
   }));
   return { collection: name, count: records.length, records };

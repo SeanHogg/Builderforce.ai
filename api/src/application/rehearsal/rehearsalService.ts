@@ -40,6 +40,7 @@ import { freezeIdeAgentDefinition, type FrozenAgentDefinition } from '../agentId
 import { findTaskPrimarySpec } from '../prd/taskPrd';
 import { asJsonRecord, parseJsonOr } from '../../domain/shared/json';
 import { composeDispatcherLabel } from '../runtime/dispatcherLabel';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export const REHEARSAL_KINDS = ['dry_run', 'replay', 'trial'] as const;
 export type RehearsalKind = (typeof REHEARSAL_KINDS)[number];
@@ -280,7 +281,7 @@ export async function runRehearsal(env: Env, db: Db, input: StartRehearsalInput,
       .set(completedRehearsal(recorder, result, `${gap}${result.output}`))
       .where(scopedToTenant(rehearsals, tenantId, eq(rehearsals.id, rehearsalId)));
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
+    const message = errorMessageOf(e);
     // Land first, then flip the rehearsal row to what the execution LANDED as (it may already be completed).
     const landed = await landExecution(executionPort, executionId, ExecutionStatus.FAILED, { errorMessage: message.slice(0, 2000) })
       .catch(reportedFallback(null, { source: 'application/rehearsal/rehearsalService.ts', operation: 'runRehearsal', context: { logMessage: '[rehearsal] execution failure transition failed', details: { rehearsalId, executionId, tenantId, originalError: message } } }));

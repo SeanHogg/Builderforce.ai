@@ -90,7 +90,7 @@ describe('notifySiteRecordTicketDone', () => {
       [{ collectionId: 3, email: 'visitor@example.com', siteUserId: 7 }],
       [{ siteId: 9, name: 'bug-reports' }],
       [{ email: 'owner-account@example.com' }],
-      [{ subdomain: 'acme', customDomain: 'acme.app' }],
+      [{ subdomain: 'acme', customDomain: 'acme.app', customDomainStatus: 'active' }],
     ]);
     await notifySiteRecordTicketDone(env, db as unknown as Db, 7, 1);
     expect(mail.sendRawEmail).toHaveBeenCalledTimes(1);
@@ -98,6 +98,19 @@ describe('notifySiteRecordTicketDone', () => {
     expect(message).toMatchObject({ to: 'owner-account@example.com' });
     expect(message.html).toContain('acme.app');
     expect(message.html).toContain('Fix the export button');
+  });
+
+  it('regression: names the platform address, not a custom domain that never went active (HOST-G016)', async () => {
+    const db = fakeDb([
+      [{ originSiteRecordId: 42, title: 'Fix the export button' }],
+      [{ collectionId: 3, email: 'visitor@example.com', siteUserId: null }],
+      [{ siteId: 9, name: 'bug-reports' }],
+      [{ subdomain: 'acme', customDomain: 'acme.app', customDomainStatus: 'pending_certificate' }],
+    ]);
+    await notifySiteRecordTicketDone(env, db as unknown as Db, 7, 1);
+    const [, message] = mail.sendRawEmail.mock.calls[0] as [Env, { to: string; subject: string; html: string }];
+    expect(message.html).toContain('acme.builderforce.ai');
+    expect(message.html).not.toContain('acme.app');
   });
 
   it('never throws — a failed lookup is swallowed, not propagated', async () => {

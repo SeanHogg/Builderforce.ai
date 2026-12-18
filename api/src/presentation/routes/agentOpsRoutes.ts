@@ -52,6 +52,7 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
 import { listIdeAgentVersions, releaseIdeAgentVersion } from '../../application/agentIdentity/agentRunIdentity';
 import { nonEmptyStr } from '../../domain/shared/coerce';
 import { parseOptionalBody, z, zJsonObject } from './requestBody';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -195,7 +196,7 @@ export function createAgentOpsRoutes(db: DbHandle) {
         operation: 'POST /pr-reconciliation/runs',
         context: { tenantId: c.get('tenantId'), repoId, mode, approvedPrNumbers },
       });
-      return json({ error: error instanceof Error ? error.message : String(error) }, 400);
+      return json({ error: errorMessageOf(error) }, 400);
     }
   });
 
@@ -264,7 +265,7 @@ export function createAgentOpsRoutes(db: DbHandle) {
       }, buildExecutionRepository(db));
       return json({ id });
     } catch (e) {
-      return json({ error: e instanceof Error ? e.message : String(e) }, 400);
+      return json({ error: errorMessageOf(e) }, 400);
     }
   });
 
@@ -282,7 +283,7 @@ export function createAgentOpsRoutes(db: DbHandle) {
         actorRef: c.get('userId') ?? undefined,
       });
       return json({ ok: true });
-    } catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
+    } catch (error) { return json({ error: errorMessageOf(error) }, 400); }
   });
 
   return router;

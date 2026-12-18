@@ -32,6 +32,7 @@ import { ensureDefaultCollection } from './siteData';
 import { invalidateProjectPublished } from './sitePublished';
 import { choosePublishSubdomain, claimSiteRow } from './siteSubdomainClaim';
 import { ensureProjectBackend } from '../backend';
+import { syncServerConversionOnPublish } from '../backend/serverConversion/publishSync';
 import { recordSiteRelease, type ReleaseSource } from './siteReleases';
 import { SITE_LANDING_KEY, landingPageForProject } from './siteLandingPage';
 import { noteComposerPublish } from '../replay/prescriptionReleaseHooks';
@@ -257,6 +258,10 @@ export async function publishStaticSite(input: PublishInput): Promise<PublishRes
         operation: 'ensureDefaultCollection',
       });
     }
+    // …and a converted server's handlers and collections (HOST-G015): an agent handler whose
+    // route now needs the agent for a new reason goes offline, and the collections the
+    // live handlers use are created — on a first publish there was no site to make them in.
+    await syncServerConversionOnPublish({ env, db, bucket, tenantId, projectId });
   }
 
   // …and a backend row, which is what makes the project's canvas handlers answer

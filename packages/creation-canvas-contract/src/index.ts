@@ -40,6 +40,9 @@ export * from './resume.js';
 // because BOTH callers need it: the tenantless upload route, and the canvas turning a
 // dropped PDF into a résumé in the visitor's own browser. Two copies would give the
 // scorer a bullet the document builder had dropped.
+// The ONE counting fold behind every term-frequency map (the lexicon's token counts, the
+// API's web search index). See countOccurrences.ts.
+export * from './countOccurrences.js';
 export * from './resumeLexicon.js';
 export * from './resumeModel.js';
 export * from './resumeDocument.js';
@@ -127,6 +130,9 @@ export * from './creationLibrary.js';
 // detected once per project + commit, used by Run loop (W1), Provision (W4),
 // Deploy (W6), and Marketplace (W7). See appBlueprint.ts.
 export * from './appBlueprint.js';
+// Server conversion reasons (HOST-G015) — the API's closed vocabulary, translated by the
+// publish panel. See serverConversion.ts.
+export * from './serverConversion.js';
 // An agent defined without code — the canvas form's draft and the ONE mapping to the app
 // manifest's `agents.<id>` declaration that `app_manifest.add_agent` writes (W12).
 export * from './agentDeclarationDraft.js';

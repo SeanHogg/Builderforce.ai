@@ -14,50 +14,34 @@ import { apiRequest } from './apiClient';
 // Custom domain
 // ---------------------------------------------------------------------------
 
-export type CustomDomainStatus = 'unset' | 'pending_dns' | 'pending_certificate' | 'active' | 'failed';
-
-export interface DomainInstructions {
-  txt: { name: string; value: string };
-  cname: { name: string; value: string };
-}
-
-export interface CustomDomainState {
-  hostname: string | null;
-  status: CustomDomainStatus;
-  verifiedAt: string | null;
-  error: string | null;
-  instructions: DomainInstructions | null;
-  live: boolean;
-  apex?: string;
-  /** null while still pending DNS — the check is skipped until then. */
-  cnamePointsAtUs?: boolean | null;
+/**
+ * Custom domains are COMING SOON (HOST-G016: no Cloudflare for SaaS on the $0
+ * platform). Mirrors `api/src/application/ide/customDomainInterest.ts`.
+ */
+export interface CustomDomainComingSoon {
+  status: 'coming_soon';
+  /** True once this person has asked for custom domains. */
+  interested: boolean;
+  registeredAt: string | null;
+  /** Where the site answers meanwhile. */
+  url: string;
 }
 
 const siteBase = (projectId: number | string) => `/api/projects/${projectId}/site`;
 
 export const siteDomainApi = {
-  // A project with no published site answers 404 on both of these READS, and that
-  // is a normal state, not a fault: the Database view and the domain card open on
-  // every project, published or not. Undeclared, each one raised a red error toast
-  // AND filed a support ticket every time the Studio workspace opened — three on
-  // screen at once in the 2026-10-03 report, for a project that simply had not been
-  // published. Declared here so the caller still gets the 404 and renders its own
-  // empty state. The WRITES are not listed: a 404 there is a real failure.
-  get: (projectId: number | string): Promise<CustomDomainState> =>
+  // A project with no published site answers 404 on this READ, and that is a
+  // normal state, not a fault: the domain card opens on every project, published
+  // or not. Undeclared, it raised a red error toast AND filed a support ticket
+  // every time the Studio workspace opened (the 2026-10-03 report). Declared here
+  // so the caller still gets the 404 and renders its own empty state. The WRITE
+  // is not listed: a 404 there is a real failure.
+  get: (projectId: number | string): Promise<CustomDomainComingSoon> =>
     apiRequest(`${siteBase(projectId)}/domain`, { expectedErrors: [404] }),
 
-  claim: (projectId: number | string, hostname: string): Promise<CustomDomainState> =>
-    apiRequest(`${siteBase(projectId)}/domain`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ hostname }),
-    }),
-
-  verify: (projectId: number | string): Promise<CustomDomainState> =>
-    apiRequest(`${siteBase(projectId)}/domain/verify`, { method: 'POST', expectedErrors: [409] }),
-
-  release: (projectId: number | string): Promise<CustomDomainState> =>
-    apiRequest(`${siteBase(projectId)}/domain`, { method: 'DELETE' }),
+  /** "Use your own domain": counted once per person; answers the coming-soon state. */
+  registerInterest: (projectId: number | string): Promise<CustomDomainComingSoon> =>
+    apiRequest(`${siteBase(projectId)}/domain/interest`, { method: 'POST' }),
 };
 
 // ---------------------------------------------------------------------------

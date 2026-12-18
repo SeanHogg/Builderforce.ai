@@ -43,6 +43,7 @@ import {
 import { newBoardOwnerStatements } from './sessionMembers';
 import { creationEventStatement } from './creationEventWriter';
 import { newBoardPreview, previewKeepingFrontier, type BoardCopySource } from './boardFrontier';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 // ONE event insert for every writer: the planners below build it through `creationEventStatement`, and
 // the standalone appenders (cap-guarded) are re-exported so callers import event writes from here.
@@ -81,7 +82,7 @@ export function isCreationEventWriteConflict(error: unknown): boolean {
   const detail = error && typeof error === 'object'
     ? error as { code?: unknown; constraint?: unknown; message?: unknown }
     : null;
-  const text = [detail?.constraint, detail?.message, error instanceof Error ? error.message : String(error)]
+  const text = [detail?.constraint, detail?.message, errorMessageOf(error)]
     .filter((value): value is string => typeof value === 'string')
     .join(' ');
   const isUniqueViolation = detail?.code === '23505' || /duplicate key|unique constraint|23505/i.test(text);

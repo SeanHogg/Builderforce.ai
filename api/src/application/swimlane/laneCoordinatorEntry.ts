@@ -27,6 +27,7 @@ import { invalidateLaneRouting, readLaneRouting } from './laneRouting';
 import { makeSwimlaneCoordinator } from './makeCoordinator';
 import { TicketRunNotFoundError } from './SwimlaneCoordinator';
 import { admitStageEntry, recordStageRefusal } from './laneCoordinatorAdmission';
+import { mustSkipCoordinator } from './dispatchWriteScope';
 import type { TenantTokenVerdict } from './evaluateAutoRun';
 import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 
@@ -78,16 +79,20 @@ export type CoordinatorEntryOutcome =
   /** The lane is expressible by the simple executor (or does not auto-run at all). */
   | 'not_applicable';
 
-/** The ticket's lane RIGHT NOW (one tenant-scoped primary-key read); null when the row is gone or the read fails. */
-async function readLiveLane(db: Db, tenantId: number, taskId: number): Promise<string | null> {
+/**
+ * The ticket's lane RIGHT NOW and its write scope (one tenant-scoped primary-key read); null when the row is gone or
+ * the read fails (reported) — the caller then keeps its own lane, and the dispatch doors still refuse a scoped ticket.
+ */
+async function readLiveTicket(db: Db, tenantId: number, taskId: number): Promise<{ status: string; writePaths: unknown } | null> {
   try {
     const [row] = await db
-      .select({ status: tasks.status })
+      .select({ status: tasks.status, writePaths: tasks.writePaths })
       .from(tasks)
       .where(scopedToTenant(tasks, tenantId, eq(tasks.id, taskId)))
       .limit(1);
-    return row?.status ?? null;
-  } catch {
+    return row ? { status: row.status, writePaths: row.writePaths ?? null } : null;
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/swimlane/laneCoordinatorEntry.ts', operation: 'readLiveTicket', context: { tenantId, taskId } });
     return null;
   }
 }
@@ -117,7 +122,12 @@ export async function tryCoordinatorLaneEntry(
   // THE LANE, live. A caller working from a snapshot (the auto-exec sweep scans hundreds of rows, then enters them one at a
   // time) would otherwise move a ticket that has since advanced BACK to the lane it used to be in. The evaluator re-reads
   // for the same reason; the stage must be entered for the lane the ticket is actually in.
-  const status = (await readLiveLane(db, args.tenantId, args.taskId)) ?? args.status;
+  const live = await readLiveTicket(db, args.tenantId, args.taskId);
+  const status = live?.status ?? args.status;
+  // A WRITE-SCOPED ticket runs only on the cloud run host, which enforces the scope; every stage dispatch runs on an agent
+  // host or a browser worker, which do not. So it never enters a stage: the router hands it to the cloud dispatcher
+  // (`routeLaneEntry` → `maybeAutoRunOnLaneEntry`), whose routing keeps a scoped run off every host (round 7, M7).
+  if (live && mustSkipCoordinator(live.writePaths)) return 'not_applicable';
 
   // The board, its lanes and their staffing come from ONE cached read per project (laneRouting.ts): a sweep routing many
   // tickets of a board reads it once, and the lane / staffing / board writers drop it.

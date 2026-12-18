@@ -123,16 +123,20 @@ export function mergeTenantPolicyGates(tenantGates: readonly PolicyGate[], suppl
   return [...tenantGates, ...supplied.filter((g) => !tenantIds.has(g.id))];
 }
 
+/** The payload key of a run's write-path allowlist (`cloudAgent/runWritePaths`). Only the server stamps it. */
+export const RUN_WRITE_PATHS_KEY = 'writePaths';
+
 /**
- * A client-supplied run payload without `policyGates`. Governance gates are resolved server-side at `submit`; a gate a client
- * writes into the body would otherwise ride under tenant ids, so the routes drop it here (internal callers, such as a sub-agent
- * child inheriting its parent's gates, do not pass through this and are merged by `RuntimeService.withPolicyGates`).
+ * A client-supplied run payload without `policyGates` or `writePaths`. Governance gates are resolved server-side at `submit`; a
+ * gate a client writes into the body would otherwise ride under tenant ids, so the routes drop it here (internal callers, such as
+ * a sub-agent child inheriting its parent's gates, do not pass through this and are merged by `RuntimeService.withPolicyGates`).
+ * A write-path allowlist is the server's too (HOST-G015): it is stamped by the dispatcher or stored on the ticket, never sent.
  */
 export function stripClientPolicyGates(payload: string | undefined): string | undefined {
   if (!payload) return payload;
   let obj: unknown;
   try { obj = JSON.parse(payload); } catch { return payload; }
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !('policyGates' in obj)) return payload;
-  const { policyGates: _dropped, ...rest } = obj as Record<string, unknown>;
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !('policyGates' in obj || RUN_WRITE_PATHS_KEY in obj)) return payload;
+  const { policyGates: _dropped, [RUN_WRITE_PATHS_KEY]: _scope, ...rest } = obj as Record<string, unknown>;
   return JSON.stringify(rest);
 }

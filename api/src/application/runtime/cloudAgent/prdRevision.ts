@@ -9,6 +9,7 @@ import { landPrdChange } from './prdLanding';
 import type { PrdUpdateResult, PrdWriteCapability } from '@builderforce/agent-tools';
 import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
+import { errorMessageOf } from '../../../domain/shared/errors';
 
 /**
  * Per-run PRD write-back: record a user directive (a steer to a running run, or a
@@ -126,7 +127,7 @@ export function buildPrdCapability(
       return await writeTaskPrdRevision(env, db, { ...ctx, mode, content, ...(heading ? { heading } : {}) });
     } catch (error) {
       reportCaughtError(error, { source: 'application/runtime/cloudAgent/prdRevision.ts', operation: 'buildPrdCapability', context: { details: { tenantId: ctx.tenantId, executionId: ctx.executionId, mode, error } } });
-      return { ok: false, mode, error: error instanceof Error ? error.message : String(error) };
+      return { ok: false, mode, error: errorMessageOf(error) };
     }
   };
   return {

@@ -32,6 +32,7 @@ import { acrossTenants, scopedToTenant } from '../../infrastructure/database/ten
 import { hmacHex } from '../../infrastructure/crypto/hmac';
 import { indicatorsBound, signalPendingWork, signalPendingWorkIfDueWithin, type WorkIndicatorEnv } from '../operations/workIndicators';
 import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /**
  * Events an integrator may subscribe to.
@@ -122,7 +123,7 @@ export function webhookRetryDelaySec(attempts: number): number {
 
 /** Extract a short, safe error string for the `last_error` audit column. */
 function errorText(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err);
+  const msg = errorMessageOf(err);
   return msg.slice(0, 1000);
 }
 

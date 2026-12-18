@@ -142,6 +142,11 @@ export function filterByGlobInScope(
   return paths.filter((p) => matchGlobInScope(p, pattern, scopeDir));
 }
 
+/** Code-unit order of two paths (or names): the same in every host and locale, never `localeCompare`. ONE order for every index that sorts paths. */
+export function comparePaths(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 /** THE separator rule: back-slashes become forward slashes and nothing else changes (no trim, no `..`, no case). */
 export function toPosixPath(p: string): string {
   return p.split("\\").join("/");

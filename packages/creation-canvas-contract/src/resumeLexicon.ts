@@ -21,6 +21,7 @@
  * their résumé into the public canvas gets the identical scoring a paying tenant gets,
  * because there is only one implementation and it needs nothing a guest cannot have.
  */
+import { countOccurrences } from './countOccurrences.js';
 
 /** Words that carry no signal when comparing a résumé to a posting. */
 const STOP_WORDS: ReadonlySet<string> = new Set([
@@ -192,9 +193,7 @@ export function tokenSet(text: string): string[] {
 
 /** Occurrence counts per canonical token. */
 export function tokenCounts(text: string): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const token of tokenize(text)) counts.set(token, (counts.get(token) ?? 0) + 1);
-  return counts;
+  return countOccurrences(tokenize(text));
 }
 
 /** True when a canonical token is a recognised skill (not just any noun). */

@@ -11,9 +11,8 @@
  */
 
 import { ANALYSES_IN_ALL, ANALYSES_PER_ROOT, analysisKeep, analysisKeyRoot, createShaCache, workspaceAnalysisKey, type WorkspaceExtracted, type WorkspaceExtractedHooks } from "@builderforce/agent-tools/knowledge";
-import type { CapabilityProvider } from "@builderforce/agent-tools";
 import { repoMapPort } from "@builderforce/code/graph";
-import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
+import { localCapsFor } from "./localCapsCache";
 import { recentCommits } from "@builderforce/agent-tools/node-git-history";
 import { l3CrashGuard, l3GuardIds, L3Quarantined } from "./l3CrashGuard";
 import { takeFreshTicket } from "./l3FreshHold";
@@ -35,14 +34,6 @@ const keepOf = (held: WorkspaceExtracted): boolean | number => analysisKeep(held
  * one root's scopes never evict another's, least recently used first.
  */
 const cache = createShaCache<WorkspaceExtracted>({ max: ANALYSES_IN_ALL, maxPerGroup: ANALYSES_PER_ROOT, groupOf: analysisKeyRoot, keep: keepOf });
-
-/** One local provider per folder, for the cache key's git reads (a fresh one per call would lose its fingerprint memo). */
-const capsOf = new Map<string, CapabilityProvider>();
-const capsFor = (folder: string): CapabilityProvider => {
-  let caps = capsOf.get(folder);
-  if (!caps) capsOf.set(folder, (caps = buildLocalCapabilityProvider(folder)));
-  return caps;
-};
 
 /** The tree's commit, for the crash guard; null when git cannot name it. */
 const headOf = async (folder: string): Promise<string | null> => (await recentCommits(folder, 1).catch(() => []))[0]?.sha ?? null;
@@ -83,7 +74,8 @@ export function sharedAnalysis(job: L3Job, hooks: WorkspaceExtractedHooks = {}):
 async function analyse(job: L3Job, hooks: WorkspaceExtractedHooks): Promise<WorkspaceExtracted> {
   const started = Date.now();
   const key = await workspaceAnalysisKey({
-    caps: capsFor(job.folderPath), rootId: job.rootId, repoGraph: repoMapPort,
+    // One provider per folder (`localCapsCache.ts`): a fresh one per call would lose its git fingerprint memo.
+    caps: localCapsFor(job.folderPath), rootId: job.rootId, repoGraph: repoMapPort,
     ...(job.path ? { path: job.path } : {}), ...(job.partitions ? { partitions: job.partitions } : {}),
     // The plan's own tree identity, when the asker has one: no git read and no tree hash on this thread for ANY root.
     ...(job.treeDigest ? { treeDigest: job.treeDigest } : {}),

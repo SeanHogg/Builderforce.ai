@@ -22,7 +22,7 @@
  *
  * ── WHY IT DOES NOT RE-IMPLEMENT THE GROWTH PANELS ───────────────────────────
  * `components/site/SiteGrowthPanels.tsx` already owns the WRITE surfaces for a
- * published site (claim a domain, create a collection, read submissions). This
+ * published site (ask for a custom domain, create a collection, read submissions). This
  * reads the same endpoints through the same typed clients and states the
  * result — one bounded context, two altitudes, no second copy of the transport.
  */
@@ -63,7 +63,7 @@ export function ProjectAppPanel({ projectId }: ProjectAppPanelProps) {
   if (!overview?.site) return null;
 
   const site = overview.site;
-  const { primary, custom } = appAddresses(overview);
+  const { primary } = appAddresses(overview);
   const published = appIsPublished(overview);
   const data = appDataFacts(overview);
   const people = appPeopleFacts(overview);
@@ -73,13 +73,11 @@ export function ProjectAppPanel({ projectId }: ProjectAppPanelProps) {
       <AppStatement
         title={t('sectionAddress')}
         statement={primary ? t('addressIs') : t('addressPending')}
-        detail={custom ? t('addressAlsoCustom') : undefined}
         badge={published
           ? { label: t('badgeLive'), tone: 'ok' }
           : { label: t('badgeReserved'), tone: 'pending' }}
       >
         <AppAddress url={primary} fallback={site.subdomain} />
-        {custom && <AppAddress url={custom} />}
         {!published && <p className={styles.hint}>{t('addressHeldHint')}</p>}
       </AppStatement>
 

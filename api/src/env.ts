@@ -808,22 +808,6 @@ export interface Env {
   CLOUDFLARE_TURN_KEY_ID?: string;
   CLOUDFLARE_TURN_API_TOKEN?: string;
 
-  /** Cloudflare for SaaS — custom domains on published sites.
-   *
-   *  A tenant's own hostname (`shop.example.com`) lives on a zone we do not
-   *  control, so serving it over HTTPS needs a certificate issued through
-   *  Cloudflare for SaaS custom hostnames. OWNERSHIP verification does not need
-   *  these (it resolves a TXT record over DNS-over-HTTPS); only the certificate
-   *  does. When either is unset the domain flow still runs and still verifies,
-   *  but parks at `pending_certificate` with that reason stated — see
-   *  application/ide/customDomain.ts.
-   *
-   *  `CLOUDFLARE_ZONE_ID` is the builderforce.ai zone id (dashboard → Overview).
-   *  The token needs the `Zone → SSL and Certificates → Edit` permission on that
-   *  zone: wrangler secret put CLOUDFLARE_SAAS_API_TOKEN */
-  CLOUDFLARE_ZONE_ID?: string;
-  CLOUDFLARE_SAAS_API_TOKEN?: string;
-
   /** Salt for the one-way hash of a site visitor's IP (`site_records.ip_hash`,
    *  daily visitor counting). Falls back to JWT_SECRET so the feature works
    *  un-provisioned; set a dedicated value so rotating it cannot invalidate

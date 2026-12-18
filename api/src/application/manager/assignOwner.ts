@@ -12,6 +12,7 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { tasks } from '../../infrastructure/database/schema';
+import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { recommendTopAssignee } from '../metrics/assigneeRecommender';
 import { producerRoleForActionType } from '../kanban/roleCapability';
 import { publishProjectStaffingChangedById } from '../swimlane/boardChangePublisher';
@@ -39,6 +40,8 @@ export async function assignTicketOwner(
   env: Env,
   db: Db,
   args: {
+    /** The tenant the ticket must belong to; the write is refused for any other tenant's row. */
+    tenantId: number;
     projectId: number; taskId: number; actionType: string | null;
     agentOnly?: boolean;
     roleKeyOverride?: string;
@@ -71,7 +74,8 @@ export async function assignTicketOwner(
     }
     if (!label) return NOT_ASSIGNED;
 
-    await db.update(tasks).set(set).where(eq(tasks.id, args.taskId));
+    await db.update(tasks).set(set)
+      .where(scopedToTenant(tasks, args.tenantId, eq(tasks.id, args.taskId), eq(tasks.projectId, args.projectId)));
     await publishProjectStaffingChangedById(env, db, args.projectId);
     return { assigned: true, label, memberKind: pick.memberKind, memberRef: pick.memberRef };
   } catch {

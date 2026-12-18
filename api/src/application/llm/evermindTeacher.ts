@@ -29,6 +29,7 @@ import { tenantMayRunAutonomously } from './tenantTokenAvailability';
 import { resolveTenantLlmCredentials } from './tenantProviderKeyService';
 import { isRoutableModel } from './vendors/registry';
 import type { DeferredLlmRequest } from './batch/batchTypes';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Max chars of task/run text handed to the teacher (bounds prompt/token cost). */
 export const TEACHER_INPUT_MAX_CHARS = 4000;
@@ -158,7 +159,7 @@ export async function generateTeacherExemplar(
     const { content: output } = await readProxyChoice(result);
     return { ok: true, exemplar: { model: result.resolvedModel || model, output } };
   } catch (err) {
-    return { ok: false, reason: 'exception', detail: err instanceof Error ? err.message : String(err) };
+    return { ok: false, reason: 'exception', detail: errorMessageOf(err) };
   }
 }
 

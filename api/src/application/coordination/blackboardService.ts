@@ -23,6 +23,7 @@ import { bumpCacheVersion, getCacheVersion, getOrSetCached } from '../../infrast
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { queryTerms } from '../../domain/shared/queryTerms';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 const NOTES_DEFAULT_LIMIT = 20;
 const NOTES_MAX_LIMIT = 100;
@@ -61,7 +62,7 @@ export async function postNote(env: Env, db: Db, author: NoteAuthor, key: string
     await bumpCacheVersion(env, versionKey(author.tenantId, author.scopeKey));
     return { ok: true, key: k };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: errorMessageOf(e) };
   }
 }
 
@@ -82,7 +83,7 @@ export async function readNotes(
     const ver = await getCacheVersion(env, versionKey(tenantId, scopeKey));
     const rows = await getOrSetCached(
       env,
-      `blackboard:list:${tenantId}:${scopeKey}:${ver}:${limit}:${query}`,
+      `blackboard:list:v2:${tenantId}:${scopeKey}:${ver}:${limit}:${query}`,
       async () => {
         const words = query ? queryTerms(query) : [];
         const matchers = words.flatMap((w) => [ilike(coordinationNotes.content, `%${w}%`), ilike(coordinationNotes.key, `%${w}%`)]);
@@ -113,6 +114,6 @@ export async function readNotes(
       })),
     };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: errorMessageOf(e) };
   }
 }

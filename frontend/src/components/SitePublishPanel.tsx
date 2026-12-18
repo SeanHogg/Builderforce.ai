@@ -16,6 +16,7 @@ import { ProjectAppPanel } from './apps/ProjectAppPanel';
 import { SiteReleasePanel } from './site/SiteReleasePanel';
 import { DeployRunsPanel } from './site/DeployRunsPanel';
 import { PrescriptionPreviewPublish } from './site/PrescriptionPreviewPublish';
+import { ServerConversionNotice } from './ServerConversionNotice';
 import { faultText } from '@/lib/apiClient';
 interface SitePublishPanelProps {
   projectId: number;
@@ -140,6 +141,7 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
         </div>
       </label>
 
+      <ServerConversionNotice projectId={projectId} onPublish={handlePublish} disabled={busy || !loaded || staticDecline !== null} />
       <button
         type="button"
         onClick={handlePublish}

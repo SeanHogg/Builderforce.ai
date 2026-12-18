@@ -20,6 +20,9 @@ export type ExecutionTaskRow = {
   assignedUserId: string | null;
   priority: 'low' | 'medium' | 'high' | 'urgent';
   projectId: number;
+  /** HOST-G015: `tasks.write_paths`, when the loader selected it (the dispatcher does).
+   *  Absent = not loaded; `startDispatchedExecution` then reads it itself. */
+  writePaths?: unknown;
 };
 
 /** Minimal structural shape of a domain Execution returned by RuntimeService. */

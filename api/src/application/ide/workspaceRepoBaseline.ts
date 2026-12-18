@@ -20,6 +20,7 @@
  */
 import { IDE_PREFIX } from '../project/projectTemplate';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** The bucket operations the baseline needs (an R2 bucket satisfies it). */
 export interface BaselineBucket {
@@ -47,14 +48,14 @@ export async function readRepoBaseline(bucket: BaselineBucket, projectId: number
     if (!object) return { state: 'missing' };
     text = await object.text();
   } catch (error) {
-    return { state: 'unreadable', reason: `read failed: ${error instanceof Error ? error.message : String(error)}` };
+    return { state: 'unreadable', reason: `read failed: ${errorMessageOf(error)}` };
   }
   try {
     const paths = (JSON.parse(text) as { paths?: unknown })?.paths;
     if (!Array.isArray(paths)) return { state: 'unreadable', reason: 'corrupt: no paths array' };
     return { state: 'ok', paths: new Set(paths.filter((p): p is string => typeof p === 'string')) };
   } catch (error) {
-    return { state: 'unreadable', reason: `corrupt: ${error instanceof Error ? error.message : String(error)}` };
+    return { state: 'unreadable', reason: `corrupt: ${errorMessageOf(error)}` };
   }
 }
 

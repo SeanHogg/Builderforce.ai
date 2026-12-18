@@ -34,7 +34,7 @@ const SITE = {
 };
 
 const overview = (patch: Record<string, unknown> = {}) => ({
-  site: SITE, domain: null, collections: [], traffic: null, ...patch,
+  site: SITE, collections: [], traffic: null, ...patch,
 });
 
 beforeEach(() => {
@@ -109,13 +109,13 @@ describe('ProjectAppPanel — statements, not settings', () => {
     expect(screen.getByText(/runtimeNothingServed/)).toBeInTheDocument();
   });
 
-  it('shows a custom domain only once it is genuinely reachable', async () => {
-    api.overview.mockResolvedValue(overview({
-      domain: { hostname: 'rsvp.example.com', status: 'pending_certificate', live: false, verifiedAt: null, error: null, instructions: null },
-    }));
+  /** Custom domains are coming soon (HOST-G016): the address section states the platform address only. */
+  it('regression: states no custom-domain address', async () => {
+    api.overview.mockResolvedValue(overview());
     render(<ProjectAppPanel projectId={42} />);
     await screen.findByText(/runtimeStatement/);
-    expect(screen.queryByText('rsvp.example.com')).not.toBeInTheDocument();
+    expect(screen.queryByText(/addressAlsoCustom/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/rsvp\.example\.com/)).not.toBeInTheDocument();
   });
 
   it('says so plainly when nobody has been yet', async () => {

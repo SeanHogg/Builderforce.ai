@@ -17,8 +17,9 @@ import {
 import type { Db } from '../../infrastructure/database/connection';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Env } from '../../env';
+import { learningExpiryOf } from '@builderforce/agent-tools';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { getProjectEvermindHead } from './projectEvermind';
+import { headVersion, insertLearningRun, type LearningProducer } from './evermindLearningQueue';
 import { QA_CACHE_SOURCE } from './projectFactsStore';
 import { writeProjectFactResult } from '../knowledge/writeProjectFact';
 import type { KnowledgeWriteResult } from '../knowledge/writeKnowledge';
@@ -32,6 +33,8 @@ import {
 const BASELINE_CAP = 200;
 const PENDING_CAP = 50;
 const METRIC_CAP = 2000;
+/** The producers whose runs are not text learns (see `evermindLearningQueue.ts`). */
+const FAILURE_PRODUCERS: readonly Exclude<LearningProducer, 'text-learn'>[] = ['incident', 'execution-failure'];
 
 export interface LearningPipelineReport {
   baseline: { headVersion: number; factCount: number; capturedAt: string } | null;
@@ -68,20 +71,6 @@ function asFacts(value: unknown): BaselineFact[] {
     if (typeof key !== 'string' || typeof content !== 'string' || !key || !content) return [];
     return [{ key, content }];
   });
-}
-
-async function headVersion(env: Env, db: Db, tenantId: number, projectId: number): Promise<number> {
-  try {
-    return (await getProjectEvermindHead(env, db, tenantId, projectId)).version ?? 0;
-  } catch (err) {
-    reportCaughtError(err, {
-      source: 'evermind-learning-pipeline',
-      operation: 'read-head',
-      level: 'warning',
-      context: { tenantId, projectId },
-    });
-    return 0;
-  }
 }
 
 export async function captureLearningBaseline(
@@ -129,22 +118,7 @@ export async function recordLearningRun(
   try {
     const version = await headVersion(env, db, tenantId, projectId);
     const candidate = extractCandidate(text, await baselineFacts(db, tenantId, projectId));
-    const [run] = await db.insert(evermindLearningRuns).values({
-      tenantId,
-      projectId,
-      headVersion: version,
-      produced: candidate != null,
-    }).returning({ id: evermindLearningRuns.id });
-    if (!run || !candidate) return;
-    await db.insert(evermindLearningCandidates).values({
-      tenantId,
-      projectId,
-      runId: run.id,
-      statement: candidate.statement,
-      factKey: candidate.factKey,
-      baselineContent: candidate.baselineContent,
-      contradicts: candidate.contradicts,
-    });
+    await insertLearningRun(db, { tenantId, projectId, headVersion: version }, candidate);
   } catch (err) {
     reportCaughtError(err, {
       source: 'evermind-learning-pipeline',
@@ -224,7 +198,11 @@ export async function transferLearningCandidate(
   const release = () => db.update(evermindLearningCandidates).set({ transferredAt: null }).where(candidateRow(false));
   let written: KnowledgeWriteResult;
   try {
-    written = await writeProjectFactResult({ env, db, tenantId, projectId }, { key: row.factKey, content: row.statement, source: 'evermind-pipeline' });
+    // A producer's learning (an incident or execution-failure lesson) lapses under ITS retention policy; a text learn has none.
+    const expiresAt = learningExpiryOf(row.factKey, now);
+    written = await writeProjectFactResult({ env, db, tenantId, projectId }, {
+      key: row.factKey, content: row.statement, source: 'evermind-pipeline', ...(expiresAt ? { expiresAt } : {}),
+    });
   } catch (error) {
     await release();
     throw error;
@@ -249,7 +227,13 @@ export async function learningPipelineReport(
   tenantId: number,
   projectId: number,
 ): Promise<LearningPipelineReport> {
-  const scope = and(eq(evermindLearningRuns.tenantId, tenantId), eq(evermindLearningRuns.projectId, projectId));
+  // The extraction key result is a TEXT-LEARN rate: a producer's run (an incident or execution-failure candidate)
+  // always "produces" and would inflate it. Written as `<>` per producer so it reads the same against any row.
+  const scope = and(
+    eq(evermindLearningRuns.tenantId, tenantId),
+    eq(evermindLearningRuns.projectId, projectId),
+    ...FAILURE_PRODUCERS.map((producer) => ne(evermindLearningRuns.producer, producer)),
+  );
   const candidateScope = and(
     eq(evermindLearningCandidates.tenantId, tenantId),
     eq(evermindLearningCandidates.projectId, projectId),

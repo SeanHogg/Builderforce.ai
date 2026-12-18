@@ -38,6 +38,7 @@ import { bumpCacheVersion, getCacheVersion, getOrSetCached } from '../../infrast
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { recordActivity, SYSTEM_ACTOR } from '../activity/activityLog';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Identity of the run asking for a lease. */
 export interface LeaseHolder {
@@ -224,7 +225,7 @@ export async function acquireLease(
     await invalidateScope(env, holder.tenantId, holder.scopeKey);
     return { ok: true, resource: path, mode, granted: true, expiresAt: expiresAt.toISOString() };
   } catch (e) {
-    return { ok: false, resource: path, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, resource: path, error: errorMessageOf(e) };
   }
 }
 
@@ -248,7 +249,7 @@ export async function releaseLease(env: Env, db: Db, holder: LeaseHolder, resour
     if (released.length > 0) await invalidateScope(env, holder.tenantId, holder.scopeKey);
     return { ok: true, resource: path, released: released.length > 0 };
   } catch (e) {
-    return { ok: false, resource: path, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, resource: path, error: errorMessageOf(e) };
   }
 }
 
@@ -365,6 +366,6 @@ export async function listLeases(
       }));
     return { ok: true, leases };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, error: errorMessageOf(e) };
   }
 }

@@ -44,6 +44,7 @@ import type {
 } from './coordinatorStore';
 import { InvalidTicketTransitionError, RunManifest } from '../../domain/execution/runManifest';
 import { parseJsonArray } from '../../domain/shared/json';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** The lifecycle guard's error is owned by the run manifest (AE-03); re-exported for callers. */
 export { InvalidTicketTransitionError };
@@ -62,6 +63,8 @@ export interface StageHistoryEntry {
  */
 export interface StageDispatcher {
   dispatch(d: DispatchLite): Promise<{ accepted: boolean; externalRef?: string; error?: string }>;
+  /** Why `d` may not be handed to ANY non-cloud executor (a write-scoped ticket), or null; the pull claim asks it too. */
+  hostRefusal?(d: DispatchLite): Promise<string | null>;
 }
 
 /** Outcome of starting a lane's `run_workflow` action. */
@@ -118,15 +121,7 @@ export class NonTerminalDispatchResultError extends Error {
 }
 
 /** Lifecycle states that still occupy a board "slot" for concurrency. */
-const ACTIVE_LIFECYCLES: TicketLifecycle[] = [
-  'queued',
-  'awaiting_gate',
-  'awaiting_workflow',
-  'stage_running',
-  'stage_completed',
-  'advancing',
-  'needs_attention',
-];
+const ACTIVE_LIFECYCLES: TicketLifecycle[] = ['queued', 'awaiting_gate', 'awaiting_workflow', 'stage_running', 'stage_completed', 'advancing', 'needs_attention'];
 
 export class SwimlaneCoordinator {
   constructor(
@@ -508,13 +503,18 @@ export class SwimlaneCoordinator {
 
   /**
    * A pull worker claims the tenant's oldest `pending` dispatch on `runtime`
-   * (the browser lane). Null when there is nothing to claim or another worker won.
+   * (the browser lane). Null when there is nothing to claim, another worker won, or the dispatch
+   * may not leave the cloud (`hostRefusal`): that one is failed and its stage re-evaluated instead.
    */
   async claimPullDispatch(tenantId: number, runtime: string, claimToken: string): Promise<DispatchLite | null> {
     if (!this.store.claimPendingDispatch) {
       throw new Error('This coordinator store cannot serve pull claims (claimPendingDispatch is not implemented).');
     }
-    return this.store.claimPendingDispatch(tenantId, runtime, claimToken);
+    const claimed = await this.store.claimPendingDispatch(tenantId, runtime, claimToken);
+    const refused = claimed ? await this.dispatcher?.hostRefusal?.(claimed) : null;
+    if (!claimed || !refused) return claimed;
+    await this.reportDispatchResult(claimed.id, tenantId, { status: 'failed', error: refused });
+    return null;
   }
 
   /** An executor reports it has started a dispatch it holds. */
@@ -723,7 +723,7 @@ export class SwimlaneCoordinator {
     } catch (err) {
       await this.store.updateDispatch(d.id, {
         status: 'failed',
-        error: err instanceof Error ? err.message : String(err),
+        error: errorMessageOf(err),
         completedAt: true,
       });
     }

@@ -7,7 +7,7 @@ import {
   asTaskId, asProjectId, asAgentHostId,
 } from '../../domain/shared/types';
 import { tasks as tasksTable, ticketParticipants } from '../database/schema';
-import type { Db } from '../database/connection';
+import { inSavepointIfTransaction, type Db } from '../database/connection';
 import { scopedToTenant } from '../database/tenantScope';
 import { escapeLikePattern } from '../database/likePattern';
 import { closedTaskSql, closedTaskStatusSql } from '../database/taskClosedSql';
@@ -73,6 +73,7 @@ const totalOver = sql<number>`count(*) over()`.mapWith(Number);
 
 export class TaskRepository implements ITaskRepository {
   constructor(private readonly db: Db) {}
+  inSavepoint = <T>(work: () => Promise<T>): Promise<T> => inSavepointIfTransaction(this.db, work);
 
   async findAll(projectId?: ProjectId, opts?: TaskListOptions): Promise<Task[]> {
     const notArchived = opts?.includeArchived ? undefined : eq(tasksTable.archived, false);
@@ -195,9 +196,8 @@ export class TaskRepository implements ITaskRepository {
     // Rebuild each key as `${newProjectKey}-${suffix}`, keeping the existing
     // zero-padded numeric suffix intact (regexp strips everything up to the last
     // '-', matching maxKeySeqByProject). Only rows with a purely-numeric suffix
-    // are touched so legacy/odd keys are preserved. `newProjectKey` is globally
-    // unique (enforced in updateProject), so no re-keyed row can collide with an
-    // existing key — the whole project moves prefix in one statement.
+    // are touched so legacy/odd keys are preserved. `newProjectKey` is globally unique
+    // (updateProject), so no re-keyed row collides: the project moves prefix in one statement.
     const isNumericSuffix = sql`regexp_replace(${tasksTable.key}, '^.*-', '') ~ '^[0-9]+$'`;
     const rekeyed = await this.db
       .update(tasksTable)
@@ -234,6 +234,7 @@ export class TaskRepository implements ITaskRepository {
         businessValueSource:   plain.businessValueSource ?? undefined,
         managerRank:           plain.managerRank ?? undefined,
         gapOriginTaskId:       plain.gapOriginTaskId ?? undefined,
+        writePaths:            plain.writePaths ? [...plain.writePaths] : undefined,
         githubIssueNumber: plain.githubIssueNumber ?? undefined,
         githubIssueUrl:    plain.githubIssueUrl ?? undefined,
         githubPrUrl:       plain.githubPrUrl ?? undefined,
@@ -317,12 +318,10 @@ export class TaskRepository implements ITaskRepository {
 
   async dequeueNextReady(projectIds: ProjectId[]): Promise<Task | null> {
     if (projectIds.length === 0) return null;
-    // Atomically claim the next ready task in a SINGLE statement. The Neon HTTP
-    // driver has no transaction support, so the old select-then-update inside a
-    // tx threw "No transactions support in neon-http driver". An UPDATE whose
-    // WHERE targets a `FOR UPDATE SKIP LOCKED` subquery does the select+claim in
-    // one autocommit statement — and is strictly safer than the old tx: concurrent
-    // dequeues skip each other's locked row instead of racing for the same one.
+    // Claim the next ready task in ONE statement (the Neon HTTP driver has no
+    // transactions): an UPDATE targeting a `FOR UPDATE SKIP LOCKED` subquery, so
+    // concurrent dequeues skip each other's locked row. A write-scoped ticket
+    // (`write_paths` set) is never handed out: this feed has no way to enforce its scope.
     const next = this.db
       .select({ id: tasksTable.id })
       .from(tasksTable)
@@ -330,6 +329,7 @@ export class TaskRepository implements ITaskRepository {
         and(
           inArray(tasksTable.projectId, projectIds),
           eq(tasksTable.status, TaskStatus.READY),
+          isNull(tasksTable.writePaths),
         ),
       )
       .orderBy(

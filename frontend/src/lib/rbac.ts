@@ -121,6 +121,17 @@ export const CAPABILITIES = {
   // edit re-files every ticket in it, which is why a viewer must not reach it.
   'board.manageLanes':    'developer',
 
+  // Asking for a custom domain on a published site (HOST-G016: coming soon, and the
+  // ask is counted per person). Mirrors requireRole(DEVELOPER) on
+  // POST /api/projects/:projectId/site/domain/interest — the same editor tier
+  // every other site-management write uses, so a viewer cannot register demand.
+  'site.requestCustomDomain': 'developer',
+
+  // Converting a project's hand-written server into handlers at publish (HOST-G015):
+  // applying the plan writes live handlers and starting the agent spends a cloud run.
+  // Mirrors requireRole(DEVELOPER) on POST …/backend/server-conversion/apply and /agent.
+  'backend.convertServer': 'developer',
+
   // Ceremony cadence — create/edit/delete the recurring standup & planning
   // schedules the cron sweep runs. Mirrors the API's requireRole(MANAGER) on the
   // POST/PATCH/DELETE /api/agile/ceremonies/schedules routes (reads are open).

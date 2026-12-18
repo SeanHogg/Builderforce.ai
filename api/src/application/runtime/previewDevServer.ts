@@ -49,6 +49,7 @@ import { loadProjectSecretValues } from '../secrets/projectSecrets';
 import { tenantHasFeature } from '../tenant/featureEntitlements';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /**
  * The port a preview dev server binds inside the container. 5173 is Vite's own default,
@@ -206,7 +207,7 @@ export async function probePreviewDevServer(env: Env, executionId: number): Prom
     const ok = res.status !== 502 && res.status !== 503;
     return { ok, status: res.status, ...(ok ? {} : { detail: `passthrough answered ${res.status}` }) };
   } catch (e) {
-    return { ok: false, detail: e instanceof Error ? e.message : String(e) };
+    return { ok: false, detail: errorMessageOf(e) };
   }
 }
 

@@ -11,7 +11,7 @@
  * Governance owners (`domain/containment`, `trust/`) are unchanged; this only routes the call through them.
  */
 import type { ToolExtension } from '@builderforce/agent-run';
-import type { CapabilityProvider } from '@builderforce/agent-tools';
+import type { CapabilityProvider, ToolSchema } from '@builderforce/agent-tools';
 import type { Env } from '../../env';
 import { checkFootprintLimits, type RunLimits } from '../../domain/containment/runLimits';
 import { isHumanOrExternalOutputTool } from '../../domain/trust/contentTrust';
@@ -21,6 +21,15 @@ import { inspectOutboundContent } from '../trust/trustService';
 import { ANALYZE_CODEBASE_TOOL, withSavedAnalysis } from './cloudAgent/auditAnalysis';
 import { CLOUD_RUN_TENANT_ROLE } from './cloudAgentTools';
 import { recordCloudToolEvent } from './cloudToolEvents';
+import { errorMessageOf } from '../../domain/shared/errors';
+
+/**
+ * EVERY platform tool a write-scoped run (HOST-G015) may call: the skill library,
+ * read-only — its brief loads a skill. The catalog id `skills.read` is
+ * `skillLibraryToolCatalog.SKILLS_READ_TOOL` (a test pins the two equal); it is spelled
+ * here so this module does not load the skill library's dependency graph.
+ */
+export const SCOPED_RUN_PLATFORM_TOOLS: ReadonlySet<string> = new Set(['skills.read']);
 
 interface PlatformToolsArgs {
   env: Env;
@@ -32,6 +41,20 @@ interface PlatformToolsArgs {
   executionId: number;
   cloudAgentRef?: string;
   originatingChatId?: number;
+  /** A write-scoped run (HOST-G015): offered and dispatched ONLY {@link SCOPED_RUN_PLATFORM_TOOLS}. */
+  writeScoped?: boolean;
+}
+
+/** The catalog id of an advertised platform tool this run may call, or undefined. */
+function allowedPlatformTool(name: string, chat: number | undefined, writeScoped: boolean): string | undefined {
+  const tool = resolveCloudAgentPlatformTool(name, chat);
+  return tool && (!writeScoped || SCOPED_RUN_PLATFORM_TOOLS.has(tool)) ? tool : undefined;
+}
+
+/** The curated platform tool schemas a run is offered — for a write-scoped run, only its allowlist. */
+export function platformToolSchemasFor(chat: number | undefined, writeScoped = false): ToolSchema[] {
+  const all = cloudAgentPlatformToolSchemas(chat);
+  return writeScoped ? all.filter((s) => allowedPlatformTool(s.function.name, chat, true) !== undefined) : all;
 }
 
 const BLOCKED = (reasons: string[], what: string): { ok: false; error: string } =>
@@ -39,18 +62,19 @@ const BLOCKED = (reasons: string[], what: string): { ok: false; error: string } 
 
 export function platformTools(a: PlatformToolsArgs): ToolExtension {
   const chat = a.originatingChatId;
-  const schemas = cloudAgentPlatformToolSchemas(chat);
+  const scoped = a.writeScoped === true;
+  const schemas = platformToolSchemasFor(chat, scoped);
   return {
     schemas: () => schemas,
-    handles: (name) => resolveCloudAgentPlatformTool(name, chat) != null,
+    handles: (name) => allowedPlatformTool(name, chat, scoped) !== undefined,
     // The catalog's own `mutates` flag, so a read-only builtin is neither prompted nor blocked by a mutate-class gate.
     declared: (name) => {
-      const tool = resolveCloudAgentPlatformTool(name, chat);
+      const tool = allowedPlatformTool(name, chat, scoped);
       const mutates = tool ? builtinToolMutates(tool) : undefined;
       return mutates === undefined ? undefined : { mutates };
     },
     async dispatch(name, args) {
-      const tool = resolveCloudAgentPlatformTool(name, chat);
+      const tool = allowedPlatformTool(name, chat, scoped);
       if (!tool) return { data: { ok: false, error: `unknown platform tool '${name}'` }, isError: true };
       if (isHumanOrExternalOutputTool(name)) {
         const inspection = await inspectOutboundContent(a.db, { tenantId: a.tenantId, executionId: a.executionId, seam: 'tool_output', target: name, content: JSON.stringify(args) });
@@ -76,7 +100,7 @@ export function platformTools(a: PlatformToolsArgs): ToolExtension {
         });
         return { data: data && typeof data === 'object' ? (data as Record<string, unknown>) : { ok: true, result: data } };
       } catch (e) {
-        return { data: { ok: false, error: e instanceof Error ? e.message : String(e) }, isError: true };
+        return { data: { ok: false, error: errorMessageOf(e) }, isError: true };
       }
     },
     // `analyze_codebase` (over the sandbox's shell): the full snapshot is saved for the visualizer and the model reads a bounded summary.

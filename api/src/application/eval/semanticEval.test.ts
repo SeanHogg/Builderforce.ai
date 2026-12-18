@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  contentTokens,
+  contentTermSet,
   coverage,
   tokenF1,
   lexicalEval,
@@ -12,7 +12,7 @@ import {
 
 describe('lexical primitives', () => {
   it('contentTokens drops stopwords and 1-char noise, de-duplicates', () => {
-    const t = contentTokens('The quick a I quick FOX!');
+    const t = contentTermSet('The quick a I quick FOX!');
     expect(t.has('quick')).toBe(true);
     expect(t.has('fox')).toBe(true);
     expect(t.has('the')).toBe(false); // stopword

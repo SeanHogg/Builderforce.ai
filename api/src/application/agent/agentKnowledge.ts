@@ -5,16 +5,17 @@
  *
  * Ingest: proprietary documents → chunked (shared `chunkText`) → stored in
  * `agent_knowledge_chunks`. Recall: at inference, the agent's chunks are loaded
- * (read-through cached, invalidated on ingest) and BM25-ranked (shared
- * `bm25Search`) against the user's query; the top-K are assembled into a grounded
- * context block that `buildAgentSystemPrompt`/`buildAgentInference` lower into the
- * system prompt. Both retrieval primitives come from `@seanhogg/builderforce-memory`
- * (the `./retrieval` subpath is zero-dep + Worker-safe), so this never duplicates
- * the chunker/BM25.
+ * (read-through cached, invalidated on ingest) and ranked against the user's query
+ * through the API's one lexical retrieval seam (`retrieveLexical`); the top-K are
+ * assembled into a grounded context block that `buildAgentSystemPrompt`/
+ * `buildAgentInference` lower into the system prompt. The chunker is the package's
+ * `chunkText` (the same one its ingestion pipeline uses), so neither the chunker nor
+ * the ranking is duplicated here.
  */
 import { and, asc, eq, gt, isNull, or } from 'drizzle-orm';
-import { bm25Search, chunkText, type Bm25Doc } from '@seanhogg/builderforce-memory/retrieval';
+import { chunkText } from '@seanhogg/builderforce-memory/retrieval';
 import type { Env } from '../../env';
+import { retrieveLexical } from '../knowledge/lexicalRetriever';
 import { bumpCacheVersion, getCacheVersion, getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { sha256Hex } from '../../domain/shared/hash';
 import type { Db } from '../../infrastructure/database/connection';
@@ -47,16 +48,13 @@ export function normalizeRecallQuery(query: string): string {
  * Pure: pick the top-K most relevant chunks for `query` (Okapi BM25) and assemble
  * the recalled-context block. Returns '' when the query is empty, there are no
  * chunks, or nothing overlaps. Unit-testable without a DB.
+ *
+ * `chunks` is prescoped: it is one agent's set, read by `loadAgentChunks` under
+ * `scopedToTenant(tenantId, agentId)`, so tenant + agent scope is enforced in that SQL.
  */
 export function selectRecallContext(query: string, chunks: KnowledgeChunk[], topK: number = RECALL_TOP_K): string {
-  if (!query.trim() || chunks.length === 0) return '';
-  const docs: Bm25Doc[] = chunks.map((c) => ({ id: c.id, text: c.text }));
-  const hits = bm25Search(query, docs).slice(0, topK);
-  if (hits.length === 0) return '';
-  const byId = new Map(chunks.map((c) => [c.id, c.text]));
-  return hits
-    .map((h) => byId.get(h.id))
-    .filter((t): t is string => Boolean(t))
+  return retrieveLexical(query, chunks, { topK, scope: 'prescoped' })
+    .map((p) => p.text)
     .join('\n\n');
 }
 

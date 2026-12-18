@@ -2,7 +2,7 @@
  * What you get AFTER "publish" — putting it on your domain, and seeing who came.
  * (Its data — tables, sign-ins, server functions — lives in the IDE's Database view.)
  *
- *   <SiteDomainPanel>   put your own domain on it
+ *   <SiteDomainPanel>   your own domain: coming soon, and the ask is counted (HOST-G016)
  *   <SiteTrafficPanel>  whether anyone actually came
  *
  * Each panel decides its OWN visibility: none of them takes a `canShow` prop,
@@ -15,17 +15,16 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { usePolledResource } from '@/hooks/usePolledResource';
-import { DOMAIN_CHECK_POLL } from '@/lib/polling/pollPolicy';
 import {
   siteDomainApi,
   siteTrafficApi,
-  type CustomDomainState,
+  type CustomDomainComingSoon,
   type SiteTrafficSummary,
 } from '@/lib/growthApi';
 import { useFormat } from "@/i18n/useFormat";
-import { ApiRequestError, faultText } from '@/lib/apiClient';
+import { faultText } from '@/lib/apiClient';
 import { StatTile } from '@/components/ui/StatTile';
+import { RoleGate } from '@/components/RoleGate';
 // ---------------------------------------------------------------------------
 // Shared chrome
 // ---------------------------------------------------------------------------
@@ -36,25 +35,6 @@ const card: React.CSSProperties = {
   borderRadius: 'var(--radius-lg)',
   padding: 'clamp(12px, 3vw, 20px)',
   marginTop: 16,
-};
-
-const label: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: 'var(--text-muted)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.04em',
-};
-
-const input: React.CSSProperties = {
-  flex: '1 1 12rem',
-  minWidth: 0,
-  padding: '8px 10px',
-  borderRadius: 'var(--radius-md)',
-  border: '1px solid var(--border)',
-  background: 'var(--surface-2)',
-  color: 'var(--text-primary, var(--bg-elevated))',
-  fontSize: 14,
 };
 
 const button: React.CSSProperties = {
@@ -75,172 +55,95 @@ const primaryButton: React.CSSProperties = {
   color: 'var(--text-on-accent)',
 };
 
-/** A copyable DNS value. Monospace and horizontally scrollable — a TXT token
- *  must never wrap or be truncated, or the user pastes a broken record. */
-function DnsValue({ children }: { children: string }) {
-  return (
-    <code
-      style={{
-        display: 'block',
-        overflowX: 'auto',
-        whiteSpace: 'nowrap',
-        padding: '6px 8px',
-        borderRadius: 'var(--radius-sm)',
-        background: 'var(--surface-2)',
-        color: 'var(--text-primary, var(--bg-elevated))',
-        border: '1px solid var(--border)',
-        fontSize: 12,
-      }}
-    >
-      {children}
-    </code>
-  );
-}
-
-/** Status pill. `tone` drives the colour so the mapping lives in one place. */
-function Pill({ tone, children }: { tone: 'ok' | 'pending' | 'bad'; children: React.ReactNode }) {
-  const palette = {
-    ok: { bg: 'var(--success-bg)', fg: 'var(--success-text)' },
-    pending: { bg: 'var(--warning-bg)', fg: 'var(--warning-text)' },
-    bad: { bg: 'var(--danger-bg)', fg: 'var(--danger-text)' },
-  }[tone];
-  return (
-    <span style={{
-      background: palette.bg, color: palette.fg, borderRadius: 'var(--radius-full)',
-      padding: '2px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
-    }}>
-      {children}
-    </span>
-  );
-}
-
-function toneForDomain(status: CustomDomainState['status']): 'ok' | 'pending' | 'bad' {
-  if (status === 'active') return 'ok';
-  if (status === 'failed') return 'bad';
-  return 'pending';
-}
+const muted: React.CSSProperties = { margin: '6px 0 0', fontSize: 13, color: 'var(--text-muted)' };
 
 // ---------------------------------------------------------------------------
 // Domain
 // ---------------------------------------------------------------------------
 
+/**
+ * Custom domains are COMING SOON (HOST-G016: no Cloudflare for SaaS on the $0
+ * platform, so a platform-hosted domain could never get a certificate).
+ *
+ * "Use your own domain" records that this person wants it — once per person,
+ * server-side, so the operator can count the demand — and the panel answers
+ * with the coming-soon state and the address the site is live on meanwhile.
+ * Someone who already asked sees that state straight away.
+ */
 export function SiteDomainPanel({ projectId }: { projectId: number }) {
   const t = useTranslations('site.domain');
-  const [state, setState] = useState<CustomDomainState | null>(null);
-  const [hostname, setHostname] = useState('');
+  const [state, setState] = useState<CustomDomainComingSoon | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     siteDomainApi.get(projectId)
-      .then((s) => { if (!cancelled) { setState(s); setHostname(s.hostname ?? ''); } })
+      .then((next) => { if (!cancelled) setState(next); })
       .catch(() => { if (!cancelled) setState(null); })
       .finally(() => { if (!cancelled) setLoaded(true); });
     return () => { cancelled = true; };
   }, [projectId]);
 
-  // While the claim waits on DNS or a certificate, re-read: the GET runs the lazy `custom-domains` check.
-  const domainPending = Boolean(state?.hostname) && state?.status !== 'active' && state?.status !== 'failed';
-  usePolledResource(async (signal) => {
-    const next = await siteDomainApi.get(projectId);
-    if (!signal.aborted) setState(next);
-  }, { ...DOMAIN_CHECK_POLL, enabled: domainPending });
-
-  const run = useCallback(async (op: () => Promise<CustomDomainState>) => {
+  const askForDomain = useCallback(async () => {
     setBusy(true);
     setError('');
     try {
-      const next = await op();
-      setState(next);
-      setHostname(next.hostname ?? '');
+      setState(await siteDomainApi.registerInterest(projectId));
     } catch (e) {
-      setError(e instanceof ApiRequestError && e.code === 'domain_claim_changed'
-        ? t('claimChanged')
-        : faultText(e, t('genericError')));
+      setError(faultText(e, t('genericError')));
     } finally {
       setBusy(false);
     }
-  }, [t]);
+  }, [projectId, t]);
 
   // No published site → nothing to put a domain on. The panel hides itself
   // rather than making the Publish tab decide.
   if (!loaded || !state) return null;
 
   return (
-    <section style={card} aria-labelledby="site-domain-heading">
+    <section style={card} aria-labelledby="site-domain-heading" data-testid="site-domain-panel">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
         <h3 id="site-domain-heading" style={{ margin: 0, fontSize: 15, color: 'var(--text-primary, var(--bg-elevated))' }}>
           {t('title')}
         </h3>
-        {state.hostname && <Pill tone={toneForDomain(state.status)}>{t(`status.${state.status}`)}</Pill>}
-      </div>
-      <p style={{ margin: '6px 0 12px', fontSize: 13, color: 'var(--text-muted)' }}>
-        {t('description')}
-      </p>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <input
-          style={input}
-          value={hostname}
-          onChange={(e) => setHostname(e.target.value)}
-          placeholder={t('placeholder')}
-          aria-label={t('inputLabel')}
-          disabled={busy}
-        />
-        <button
-          type="button"
-          style={primaryButton}
-          disabled={busy || !hostname.trim()}
-          onClick={() => run(() => siteDomainApi.claim(projectId, hostname))}
-        >
-          {state.hostname ? t('update') : t('connect')}
-        </button>
-        {state.hostname && (
-          <>
-            <button type="button" style={button} disabled={busy}
-              onClick={() => run(() => siteDomainApi.verify(projectId))}>
-              {t('verify')}
-            </button>
-            <button type="button" style={button} disabled={busy}
-              onClick={() => run(() => siteDomainApi.release(projectId))}>
-              {t('disconnect')}
-            </button>
-          </>
+        {state.interested && (
+          <span style={{
+            border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--accent)',
+            borderRadius: 'var(--radius-full)', padding: '2px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
+          }}>
+            {t('comingSoonBadge')}
+          </span>
         )}
       </div>
 
-      {state.instructions && state.status !== 'active' && (
-        <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-          <div>
-            <div style={label}>{t('txtRecord')}</div>
-            <DnsValue>{`TXT  ${state.instructions.txt.name}  →  ${state.instructions.txt.value}`}</DnsValue>
-          </div>
-          <div>
-            <div style={label}>{t('cnameRecord')}</div>
-            <DnsValue>{`CNAME  ${state.instructions.cname.name}  →  ${state.instructions.cname.value}`}</DnsValue>
-          </div>
+      {state.interested ? (
+        <div role="status" data-testid="site-domain-coming-soon">
+          <p style={{ margin: '8px 0 0', fontSize: 14, fontWeight: 600, color: 'var(--text-primary, var(--bg-elevated))' }}>
+            {t('comingSoonTitle')}
+          </p>
+          <p style={muted}>{t('comingSoonBody')}</p>
+          <p style={muted}>
+            {t('liveAt')}{' '}
+            <a href={state.url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', overflowWrap: 'anywhere' }}>
+              {state.url}
+            </a>
+          </p>
         </div>
+      ) : (
+        <>
+          <p style={{ ...muted, margin: '6px 0 12px' }}>{t('description')}</p>
+          {/* DEVELOPER+, mirroring the route's editor gate: a viewer sees the button
+              disabled with the required role, never a missing feature. */}
+          <RoleGate capability="site.requestCustomDomain">
+            <button type="button" style={primaryButton} disabled={busy} onClick={() => { void askForDomain(); }}>
+              {t('useOwnDomain')}
+            </button>
+          </RoleGate>
+        </>
       )}
 
-      {state.live && state.hostname && (
-        <p style={{ marginTop: 12, fontSize: 13 }}>
-          <a href={`https://${state.hostname}`} target="_blank" rel="noreferrer"
-            style={{ color: 'var(--accent)' }}>
-            {t('visit', { hostname: state.hostname })}
-          </a>
-        </p>
-      )}
-
-      {/* Verified but the CNAME is missing is the single most common "why is it
-          still broken" — say it explicitly rather than leaving them guessing. */}
-      {state.status !== 'unset' && state.cnamePointsAtUs === false && (
-        <p style={{ marginTop: 10, fontSize: 13, color: 'var(--warning-text)' }}>{t('cnameMissing')}</p>
-      )}
-      {state.error && (
-        <p style={{ marginTop: 10, fontSize: 13, color: 'var(--text-muted)' }}>{state.error}</p>
-      )}
       {error && (
         <p role="alert" style={{ marginTop: 10, fontSize: 13, color: 'var(--danger-text)' }}>{error}</p>
       )}

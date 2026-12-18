@@ -1,7 +1,8 @@
 /**
  * `/api/backend-runtime` — the callback surface a SELF-HOSTED backend uses.
  *
- *   GET /projects/:projectId/collections/:name   read a site collection
+ *   GET  /projects/:projectId/collections/:name   read a site collection
+ *   POST /projects/:projectId/collections/:name   append one record (`dataWrite`, HOST-G015)
  *
  * ── WHY THIS EXISTS ─────────────────────────────────────────────────────────
  * A handler's `data` step reads back what the project's own site collected — the
@@ -29,15 +30,27 @@
  */
 
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { HonoEnv } from '../../env';
 import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import { findProjectForTenant } from '../../application/backend';
-import { listSiteRecordsForHandler } from '../../application/ide/siteData';
+import { siteCollectionWriter } from '../../application/backend/siteCollectionWriter';
+import { listSiteRecordsForHandler, MAX_PAYLOAD_BYTES } from '../../application/ide/siteData';
 import { accessOrRefusal } from './llm/access';
 
 /** Same ceiling the in-process runtime applies — a handler runs inside a
  *  webhook's latency budget wherever it happens to be deployed. */
 const MAX_LIMIT = 100;
+
+/** Room for the `{ "record": … }` wrapper around a submission at the submit cap. */
+const RECORD_ENVELOPE_BYTES = 1024;
+const MAX_WRITE_BODY_BYTES = MAX_PAYLOAD_BYTES + RECORD_ENVELOPE_BYTES;
+
+const capWriteBody = bodyLimit({
+  maxSize: MAX_WRITE_BODY_BYTES,
+  onError: (c) => c.json({ error: `Submission is larger than ${MAX_PAYLOAD_BYTES} bytes.`, code: 'payload_too_large' }, 413),
+});
 
 export function createBackendRuntimeRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -67,6 +80,33 @@ export function createBackendRuntimeRoutes(db: Db): Hono<HonoEnv> {
     });
 
     return c.json(read);
+  });
+
+  /**
+   * The WRITE half: a self-hosted handler's `dataWrite` step (HOST-G015). Not a new
+   * write path — the platform's own `dataWrite` port (`siteCollectionWriter`), which is
+   * the public form endpoint's `submitSiteRecord`: the collection must exist and accept
+   * public writes, the payload is size-capped, and the per-collection daily ceiling is
+   * the same counted window. A refusal keeps that endpoint's status. The body is capped
+   * BEFORE it is read (declared `content-length` and the streamed bytes both), at the
+   * form submit's own cap plus the `{ "record": … }` envelope — never parsed whole first.
+   */
+  router.post('/projects/:projectId/collections/:name', capWriteBody, async (c) => {
+    const access = await accessOrRefusal(c);
+    if (access instanceof Response) return access;
+
+    const project = await findProjectForTenant(db, access.tenantId, Number(c.req.param('projectId')));
+    if (!project) return c.json({ error: 'Project not found' }, 404);
+
+    const body = await c.req.json<{ record?: unknown }>().catch(() => null);
+    const record = body?.record;
+    if (typeof record !== 'object' || record === null || Array.isArray(record)) {
+      return c.json({ error: 'Send { "record": { … } }' }, 400);
+    }
+    const write = siteCollectionWriter(c.env, db, access.tenantId, project.id);
+    const result = await write({ collection: c.req.param('name'), record: record as Record<string, unknown> });
+    if (!result.ok) return c.json({ error: result.error ?? 'The write was refused' }, (result.status ?? 502) as ContentfulStatusCode);
+    return c.json({ ok: true, id: result.id ?? null }, 201);
   });
 
   return router;

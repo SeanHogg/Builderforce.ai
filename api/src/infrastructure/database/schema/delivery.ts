@@ -418,6 +418,11 @@ export const tasks = pgTable('tasks', {
   incidentStatus:        varchar('incident_status', { length: 20 }),
   incidentSystem:        varchar('incident_system', { length: 120 }),
   incidentId:            uuid('incident_id'),
+  /** Write-path allowlist (migration 1419, HOST-G015): every run of this ticket may write
+   *  ONLY under these prefixes, whoever dispatches it, and only on a host that enforces it
+   *  (`runtime/cloudAgent/runWritePaths.ts`). Set in the insert that creates a
+   *  server-conversion ticket; null on every ordinary ticket. */
+  writePaths:            jsonb('write_paths').$type<string[]>(),
   createdAt:         timestamp('created_at').notNull().defaultNow(),
   updatedAt:         timestamp('updated_at').notNull().defaultNow(),
 });
@@ -1639,6 +1644,8 @@ export const evermindLearningRuns = pgTable('evermind_learning_runs', {
   projectId:   bigint('project_id', { mode: 'number' }).notNull().references(() => projects.id, { onDelete: 'cascade' }),
   headVersion: integer('head_version').notNull().default(0),
   produced:    boolean('produced').notNull().default(false),
+  /** Who proposed the run's candidate (1420): a text learn, or a failure producer (MEM-08) — the extraction KR counts text learns only. */
+  producer:    varchar('producer', { length: 24 }).$type<'text-learn' | 'incident' | 'execution-failure'>().notNull().default('text-learn'),
   createdAt:   timestamp('created_at').notNull().defaultNow(),
 }, (t) => ({
   byProject: index('idx_evermind_learning_runs_project').on(t.tenantId, t.projectId, t.createdAt),
@@ -1662,6 +1669,9 @@ export const evermindLearningCandidates = pgTable('evermind_learning_candidates'
   benchAfter:       real('bench_after'),
 }, (t) => ({
   byProject: index('idx_evermind_learning_candidates_project').on(t.tenantId, t.projectId, t.status, t.createdAt),
+  /** ONE candidate per producer key, ever (1420) — the prefixes are `LEARNING_PRODUCER_KEY_PREFIXES`. */
+  uqProducerKey: uniqueIndex('uq_evermind_learning_candidates_producer_key').on(t.tenantId, t.projectId, t.factKey)
+    .where(sql`fact_key LIKE 'incident-learning:%' OR fact_key LIKE 'execution-failure:%'`),
 }));
 
 

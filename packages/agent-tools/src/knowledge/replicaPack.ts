@@ -27,7 +27,7 @@ import {
     bucketOf, diffEntries, encodePack, jsonBytesOf, parseRelationLeafKey, rootLeaves, ZERO_DIGEST, fileLeafKey,
     type Pack, type PackExtr,
 } from '@seanhogg/builderforce-memory/knowledge/pack';
-import { isCleanKey, isCleanText } from './packKeyGuard.js';
+import { isCleanKey, isCleanText, isPackPath } from './packKeyGuard.js';
 import { factKey, relationKey, type ReplicaAnalysis } from './replicaQueue.js';
 import { sourcePathIn } from './rootId.js';
 
@@ -35,7 +35,7 @@ import { sourcePathIn } from './rootId.js';
 export interface SkippedRow { key: string; reason: string }
 
 const shown = (s: string): string => JSON.stringify(s.length > 80 ? `${s.slice(0, 80)}…` : s);
-const skip = (what: string, id: string): string => `${what} ${shown(id)} was not synced: its path, key or text holds a control character, NUL or lone surrogate the server refuses`;
+const skip = (what: string, id: string): string => `${what} ${shown(id)} was not synced: its path, key or text holds a control character, NUL or lone surrogate, or a path leaves the root, which the server refuses`;
 
 /** A current source: its ref, content hash, and size in bytes when the host's stat cache knows it. */
 export interface ReplicaSource { ref: string; hash: string; bytes?: number | undefined }
@@ -204,11 +204,11 @@ interface Prepared {
 
 async function prepare(args: BuildArgs, memo: Memo): Promise<Prepared> {
     const { rootId, local, client } = args;
-    // Rows the server would refuse (a control character in a path or key) never enter the pack or its digest.
+    // Rows the server would refuse (a control character in a path or key, a path with a way out of the root) never enter the pack or its digest.
     const refusedFiles: SkippedRow[] = [];
     const sources = args.sources.filter((s) => {
         const path = sourcePathIn(s.ref, rootId);
-        if (isCleanKey(path)) return true;
+        if (isPackPath(path)) return true;
         refusedFiles.push({ key: fileLeafKey(path, s.hash), reason: skip('file', path) });
         return false;
     });
@@ -252,7 +252,7 @@ async function buildOnce(args: BuildArgs, prep: Prepared, memo: Memo, limit: num
     if (final) {
         const [facts, rels] = await (memo.rows ??= Promise.all([local.facts({ rootId }), local.relations({ rootId })]));
         allFacts = facts.filter((f) => {
-            if (isCleanKey(f.key) && isCleanText(f.content) && f.fileAnchors.every((a) => isCleanKey(a.path ?? ''))) return true;
+            if (isCleanKey(f.key) && isCleanText(f.content) && f.fileAnchors.every((a) => isPackPath(a.path ?? ''))) return true;
             refused.push({ key: factKey(f.key), reason: skip('fact', f.key) });
             return false;
         });

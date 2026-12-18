@@ -12,6 +12,7 @@ import { TenantRole } from '../../domain/shared/types';
 import { validateDefinition, yamlToDefinition, type WorkflowDefinition } from '../../domain/workflowGraph';
 import type { Importer, ImportParse } from '../import/importer';
 import { coerceRunTarget, createWorkflowDefinition } from './definitionStore';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 export interface DefinitionImportInput {
   name: string;
@@ -25,7 +26,7 @@ export function parseDefinitionImport(body: Record<string, unknown>): ImportPars
   try {
     definition = yamlToDefinition(yaml);
   } catch (e) {
-    return { ok: false, error: `Could not parse YAML: ${e instanceof Error ? e.message : String(e)}` };
+    return { ok: false, error: `Could not parse YAML: ${errorMessageOf(e)}` };
   }
   const invalid = validateDefinition(definition);
   if (invalid) return { ok: false, error: invalid };

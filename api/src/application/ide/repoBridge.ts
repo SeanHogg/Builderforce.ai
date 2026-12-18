@@ -35,10 +35,12 @@ import {
   repoBranches,
 } from '../../infrastructure/database/schema';
 import { resolveRepoApiTarget } from '../repos/repoApiTarget';
+import { splitRepoFullName } from '../repos/repoFullName';
 import { gitlabHeaders } from '../repos/sources/GitLabRepoSource';
 import { renderDeployWorkflow, DEPLOY_WORKFLOW_PATH } from './deployWorkflow';
 import { readJsonResponse } from '../shared/readJsonResponse';
 import { pathsGoneFromWorkspace, readRepoBaseline, recordImportBaseline, writeRepoBaseline } from './workspaceRepoBaseline';
+import { errorMessageOf } from '../../domain/shared/errors';
 
 /** R2 key prefix for a project's Designer workspace. */
 function workspacePrefix(projectId: number): string {
@@ -381,7 +383,9 @@ async function createBitbucketRepo(
   name: string,
   isPrivate: boolean,
 ): Promise<CreateRepoResult> {
-  const owner = bitbucketOwnerFromName(name);
+  // Bitbucket has no "create under the authenticated user" endpoint the way GitHub does, so the
+  // owner (a workspace or project key) cannot be inferred and must be given as `<owner>/<repo>`.
+  const owner = splitRepoFullName(name);
   if (!owner) {
     return {
       ok: false,
@@ -436,15 +440,6 @@ async function createBitbucketRepo(
   };
 }
 
-/** Split a Bitbucket repo name into `<workspace-or-project-key>/<repo>`. Bitbucket
- *  has no "create under the authenticated user" endpoint the way GitHub does, so the
- *  owner cannot be inferred and must be given. */
-function bitbucketOwnerFromName(name: string): { owner: string; repo: string } | null {
-  const slash = name.indexOf('/');
-  if (slash <= 0 || slash === name.length - 1) return null;
-  return { owner: name.slice(0, slash), repo: name.slice(slash + 1) };
-}
-
 /**
  * GitLab repo (project) creation, under the token owner's personal namespace.
  *
@@ -467,7 +462,7 @@ async function createGitlabRepo(
       body: JSON.stringify({ name, visibility: isPrivate ? 'private' : 'public', initialize_with_readme: true }),
     });
   } catch (error) {
-    return { ok: false, error: `Repo-create request failed (network): ${error instanceof Error ? error.message : String(error)}` };
+    return { ok: false, error: `Repo-create request failed (network): ${errorMessageOf(error)}` };
   }
   if (!res.ok) {
     return { ok: false, error: `GitLab: ${res.status} ${await gitlabErrorMessage(res)}` };
@@ -482,7 +477,7 @@ async function createGitlabRepo(
   try {
     created = await res.json();
   } catch (error) {
-    return { ok: false, error: `GitLab returned an unreadable repo payload: ${error instanceof Error ? error.message : String(error)}` };
+    return { ok: false, error: `GitLab returned an unreadable repo payload: ${errorMessageOf(error)}` };
   }
   const owner = created?.namespace?.full_path
     ?? created?.path_with_namespace?.split('/').slice(0, -1).join('/');
@@ -505,7 +500,7 @@ async function gitlabErrorMessage(res: Response): Promise<string> {
   try {
     text = await res.text();
   } catch (error) {
-    return `(unreadable error body: ${error instanceof Error ? error.message : String(error)})`;
+    return `(unreadable error body: ${errorMessageOf(error)})`;
   }
   let parsed: { message?: unknown; error?: unknown } | null;
   try {

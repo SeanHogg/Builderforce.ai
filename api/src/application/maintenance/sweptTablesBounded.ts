@@ -27,6 +27,7 @@
  */
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { alias, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
+import { LEARNING_PRODUCER_KEY_PREFIXES } from '@builderforce/agent-tools';
 import { acrossTenants, type TenantOwnedTable } from '../../infrastructure/database/tenantScope';
 import { boundedDelete } from './boundedPurge';
 import type { SweptConnection, SweptTable } from './sweptTableTypes';
@@ -95,6 +96,10 @@ export const AUDIT_RETENTION_DAYS = 90;
 export const RUN_OUTCOME_RETENTION_DAYS = 730;
 /** PRD 41 §C14: run deltas, their dimensions and findings are kept 2 years. */
 export const RUN_DELTA_RETENTION_DAYS = 730;
+
+/** A learning candidate queued by a producer other than a text learn (MEM-08): its key is in a producer namespace. */
+const producerKeyMatch = (): SQL =>
+  sql`(${sql.join(LEARNING_PRODUCER_KEY_PREFIXES.map((prefix) => sql`${evermindLearningCandidates.factKey} like ${`${prefix}%`}`), sql` or `)})`;
 
 /** Opens the 1238/0018 DELETE gate for the rest of this statement (SET LOCAL equivalent). */
 const retentionGate = sql`set_config('app.retention', 'on', true) = 'on'`;
@@ -197,9 +202,12 @@ export const BOUNDED_TELEMETRY_TABLES: readonly SweptTable[] = [
     rationale: 'Project insight signal stream; six months covers the trend lines.' }),
   // One row per text-learn (1240). Candidates CASCADE from their run, so a run whose
   // candidate still awaits review is never aged out — a manager's queue is not telemetry.
+  // A PRODUCER's run (an incident or execution-failure candidate, MEM-08) is never aged out
+  // either: its candidate is the replay tombstone — a REJECTED lesson must not re-queue on a
+  // replayed close after 90 days. Keyed on the candidate's key, so it holds before 1420 too.
   entry({ relation: 'evermind_learning_runs', connections: CORE, table: evermindLearningRuns, tenanted: evermindLearningRuns, column: evermindLearningRuns.createdAt, days: 90, reclaimable: false,
-    only: () => sql`not exists (select 1 from ${evermindLearningCandidates} where ${evermindLearningCandidates.runId} = ${evermindLearningRuns.id} and ${evermindLearningCandidates.status} = 'pending')`,
-    rationale: 'Evermind learning-pipeline run ledger (one row per text-learn). 90 days bounds the KR window; runs with a pending candidate are kept so the review queue never loses work.' }),
+    only: () => sql`not exists (select 1 from ${evermindLearningCandidates} where ${evermindLearningCandidates.runId} = ${evermindLearningRuns.id} and (${evermindLearningCandidates.status} = 'pending' or ${producerKeyMatch()}))`,
+    rationale: 'Evermind learning-pipeline run ledger (one row per text-learn). 90 days bounds the KR window; runs with a pending candidate are kept so the review queue never loses work, and incident / execution-failure runs are kept as replay tombstones.' }),
   // ── Run telemetry, dual-resident (writers on the operational endpoint, core residue) ──
   entry({ relation: 'usage_snapshots', connections: OPERATIONAL, table: usageSnapshots, tenanted: usageSnapshots, column: usageSnapshots.ts, days: 90, floor: 14,
     rationale: 'Host usage gauges and per-run token snapshots; billing reads llm_usage_log.' }),

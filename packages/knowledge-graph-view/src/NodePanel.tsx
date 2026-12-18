@@ -19,7 +19,9 @@ import { HiddenPartners } from './surface/HiddenPartners';
 import { placementKeyOf, placementRowText } from './placement';
 import { cssVar } from './scene/themeColors';
 import { button, input, list, muted, primaryButton, quietButton } from './styles';
-import type { FactActions, KnowledgeConfirm, KnowledgeGraphSource } from './types';
+import type { FactActions, KnowledgeConfirm, KnowledgeGraphSource, SourceLocation } from './types';
+import { nodeFacts } from './explorer/nodeQuery';
+import { NodeProvenanceRows } from './explorer/NodeProvenance';
 
 export interface NodePanelProps {
     graph: KnowledgeGraph;
@@ -36,6 +38,8 @@ export interface NodePanelProps {
     onResolve?: ((finding: Finding) => void) | undefined;
     /** Lights an anti-pattern's files in the Tower (the block's Show in Tower). Absent ⇒ it is disabled. */
     onShowInTower?: ((highlight: TowerHighlight, refs: string[]) => void) | undefined;
+    /** Opens the node's source file (the Source row's link). Absent ⇒ the path is plain text. */
+    onOpenSource?: ((location: SourceLocation) => void) | undefined;
 }
 
 function Row({ name, value }: { name: string; value: string }) {
@@ -66,7 +70,7 @@ function KnowledgeList({ title, nodes, labels, onSelect }: { title: string; node
     );
 }
 
-export function NodePanel({ graph, nodeRef, labels, source, confirm, onTrace, onSelect, onChanged, onShow, onResolve, onShowInTower }: NodePanelProps) {
+export function NodePanel({ graph, nodeRef, labels, source, confirm, onTrace, onSelect, onChanged, onShow, onResolve, onShowInTower, onOpenSource }: NodePanelProps) {
     const node = useMemo(() => nodeIndex(graph).get(nodeRef), [graph, nodeRef]);
     const about = useMemo(() => knowledgeAbout(graph, nodeRef), [graph, nodeRef]);
     const [draft, setDraft] = useState('');
@@ -162,6 +166,7 @@ export function NodePanel({ graph, nodeRef, labels, source, confirm, onTrace, on
                     )
                     : <Row name={labels.nodePartition} value={placementRowText(node, graph, labels)} />}
                 <Row name={labels.nodeOrigin} value={labels.origins[node.origin]} />
+                <NodeProvenanceRows facts={nodeFacts(node)} labels={labels} onOpenSource={onOpenSource} />
                 {asset && typeof node.badges?.mediaType === 'string' && <Row name={labels.nodeMediaType} value={node.badges.mediaType} />}
                 {asset && Number.isFinite(Number(node.badges?.size)) && <Row name={labels.nodeSize} value={formatBytes(Number(node.badges?.size))} />}
             </dl>

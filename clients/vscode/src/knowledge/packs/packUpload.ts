@@ -10,7 +10,7 @@
  */
 
 import * as vscode from "vscode";
-import { isWellFormedPackRootId, packRootIdFor, rebasePackRoot, type PortableKnowledgePack } from "@builderforce/agent-tools/knowledge";
+import { installablePack } from "@builderforce/agent-tools/knowledge";
 import { KnowledgeApiError } from "@builderforce/knowledge-client";
 import { loadedPackRegistry } from "./loadedPackRegistry";
 import { readPackFile } from "./packIndexing";
@@ -40,27 +40,15 @@ async function pickPackFile(): Promise<string | undefined> {
   return file?.[0]?.fsPath;
 }
 
-/**
- * The pack as the platform stores it: rebased onto its `pack:` root (collision-resistant: the
- * slug of its name plus a hash of its original root id), with a scope titled like the pack.
- * A pack already on a `pack:` root keeps it, so a pack that was downloaded back re-uploads in place.
- */
-export function packForUpload(pack: PortableKnowledgePack): PortableKnowledgePack {
-  const rootId = isWellFormedPackRootId(pack.rootId) ? pack.rootId : packRootIdFor(pack.name, pack.rootId);
-  const rebased = rebasePackRoot(pack, rootId);
-  const known = rebased.snapshot.scopes.find((s) => s.rootId === rebased.rootId);
-  // The pack's provenance (OD-3) rides its scope; the server keeps it for pack roots only.
-  const scope = { ...(known ?? { packs: [] }), rootId: rebased.rootId, title: rebased.title, ...(pack.provenance ? { provenance: pack.provenance } : {}) };
-  return { ...rebased, snapshot: { ...rebased.snapshot, scopes: [scope, ...rebased.snapshot.scopes.filter((s) => s.rootId !== rebased.rootId)] } };
-}
-
 async function uploadKnowledgePack(context: vscode.ExtensionContext): Promise<void> {
   const linked = linkedProjectClient(context);
   if (!linked) return;
   const file = await pickPackFile();
   if (!file) return;
   try {
-    const pack = packForUpload(await readPackFile(file));
+    // Admitted (version, declared root, safe paths) and rebased onto its `pack:` root BEFORE the old pack is touched:
+    // a refused pack throws here and the uploaded one stays usable.
+    const pack = installablePack(await readPackFile(file));
     const exists = (await linked.client.scopes()).some((s) => s.rootId === pack.rootId);
     if (exists) {
       const replace = vscode.l10n.t("Replace Knowledge Pack");

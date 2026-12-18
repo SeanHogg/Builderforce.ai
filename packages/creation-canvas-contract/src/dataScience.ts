@@ -115,6 +115,24 @@ export type NotebookOutputKind = typeof NOTEBOOK_OUTPUT_KINDS[number];
  */
 export const NOTEBOOK_CELL_TIMEOUT_MS = 5_000;
 
+/**
+ * The notebook kernel's wire protocol — ONE declaration for every kernel (UX-G019).
+ *
+ * The web runs cells in a same-origin Worker (`frontend/public/workers/notebook-worker.js`);
+ * the VS Code webview cannot (a worker URL there is cross-origin, and a `blob:` worker would
+ * need `'unsafe-eval'` on the page), so its kernel runs the SAME program in the extension host.
+ * Both speak this: `{ source, frame }` in, `{ ok, result | error, runtimeMs }` out. `timedOut`
+ * is the kernel saying it stopped the cell at its budget, so the caller words that one way.
+ */
+export interface NotebookKernelRequest {
+  source: string;
+  frame: { columns: string[]; rows: Array<Record<string, unknown>> };
+}
+
+export type NotebookKernelReply =
+  | { ok: true; result?: unknown; runtimeMs: number }
+  | { ok: false; error?: string; runtimeMs: number; timedOut?: boolean };
+
 // ---------------------------------------------------------------------------
 // Model lifecycle
 // ---------------------------------------------------------------------------
