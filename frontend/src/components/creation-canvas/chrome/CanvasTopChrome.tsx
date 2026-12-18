@@ -126,7 +126,9 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
               onShare={worldTools ? shareRun : undefined}
             /> : undefined}
           />}
-          actions={<>{worldToolsSlot}{worldTools ? commandRow : null}{actions}</>}
+          // The prompt's placement control joins the World's ONE row too: the Board now opens in the World's panel, and a prompt
+          // docked into the Brain column has no header of its own, so without it there would be no way to float or close it.
+          actions={<>{worldToolsSlot}{worldTools ? <>{commandRow}{promptControl}</> : null}{actions}</>}
           tools={worldTools ? undefined : <>
             <StageToolbar onWorld={toWorld} collapsed={collapsed} promptControl={promptControl} />
             {commandRow}

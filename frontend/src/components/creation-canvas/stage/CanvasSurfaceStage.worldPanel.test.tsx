@@ -111,7 +111,9 @@ describe('regression: a surface object opens in the World\'s ONE object panel, o
     expect(typeof opened().view?.bodySlot).toBe('function');
     expect(opened().body).toBeNull();
     cleanup();
-    delete probe.seen.world;
+    // Clear every spy's record (as `beforeEach` does) so the second render is read on its own. A literal
+    // `delete probe.seen.world` would narrow `probe.seen.world` to `undefined` for the reads below.
+    for (const key of Object.keys(probe.seen)) delete probe.seen[key];
     renderStage('site', 'graph');
     expect(probe.seen.world?.reading).toBe('room');
     expect(opened().view?.title).toBe('Campaign landing page');

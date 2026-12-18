@@ -38,6 +38,7 @@
  */
 
 import type { CanvasComposerIntentId } from './canvasComposerIntents';
+import { readLocal, writeLocal } from './storage';
 
 export type CanvasSurfaceId = 'chat' | 'graph' | 'ideas' | 'knowledge' | 'scene3d' | 'app' | 'operate' | 'insights' | 'sessions' | 'launch' | 'room' | 'calendar' | 'form' | 'page' | 'play' | 'site' | 'timeline' | 'world' | 'facilitate' | 'model3d';
 
@@ -366,25 +367,16 @@ function restoredOnReload(id: CanvasSurfaceId): boolean {
 }
 
 /** The surface a returning visitor lands on: the remembered World reading, else the World (`CANVAS_LANDING_SURFACE`). */
+// Storage goes through THE localStorage door (`./storage`): an unavailable store reads as `null` (⇒ the World) and a failed
+// write is `false`, and the door reports the failure durably once — no local catch here to swallow or console-log it.
 export function readCanvasSurface(): CanvasSurfaceId {
-  if (typeof window === 'undefined') return CANVAS_LANDING_SURFACE;
-  try {
-    const stored = sanitizeCanvasSurface(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY));
-    return restoredOnReload(stored) ? stored : CANVAS_LANDING_SURFACE;
-  } catch (error) {
-    console.warn('[canvasSurfaces] the remembered surface could not be read; landing on the World:', error);
-    return CANVAS_LANDING_SURFACE;
-  }
+  const stored = sanitizeCanvasSurface(readLocal(CANVAS_SURFACE_STORAGE_KEY));
+  return restoredOnReload(stored) ? stored : CANVAS_LANDING_SURFACE;
 }
 
 export function writeCanvasSurface(id: CanvasSurfaceId): void {
-  if (typeof window === 'undefined') return;
-  try {
-    // Only what a reload restores is written, so leaving a panel or a projection cannot resurrect it — the last World reading
-    // the person chose is what is remembered.
-    if (!restoredOnReload(id)) return;
-    window.localStorage.setItem(CANVAS_SURFACE_STORAGE_KEY, id);
-  } catch (error) {
-    console.warn('[canvasSurfaces] the chosen surface could not be remembered (storage unavailable):', error);
-  }
+  // Only what a reload restores is written, so leaving a panel or a projection cannot resurrect it — the last World reading
+  // the person chose is what is remembered.
+  if (!restoredOnReload(id)) return;
+  writeLocal(CANVAS_SURFACE_STORAGE_KEY, id);
 }

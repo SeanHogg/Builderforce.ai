@@ -852,7 +852,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   });
 
   it('uses the compact composer controls for models, artifacts, and memory', async () => {
-    const { container } = render(<CreationCanvas initialSurface="graph" sessionId="compact-composer-test" persistence="local" />);
+    render(<CreationCanvas initialSurface="graph" sessionId="compact-composer-test" persistence="local" />);
 
     // Model choice lives in the shared `/` control, which also states the armed
     // mode and the model in use. This board is an ANONYMOUS one (persistence="local"):
@@ -869,11 +869,14 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     fireEvent.click(options);
     expect(screen.getByText('Memory')).toBeInTheDocument();
     fireEvent.click(options);
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const add = screen.getByRole('button', { name: 'Add' });
+    fireEvent.click(add);
     expect(screen.getByRole('menuitem', { name: /Upload from computer/ })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Add context/ })).toBeInTheDocument();
 
-    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    // The composer's OWN upload input, beside its Add button: the World drawn behind the Board panel carries file inputs of
+    // its own (Pinpoint), so the first file input in the document is no longer the composer's.
+    const input = add.parentElement?.querySelector<HTMLInputElement>('input[type="file"]') ?? null;
     expect(input).not.toBeNull();
     fireEvent.change(input!, { target: { files: [new File(['image'], 'concept.png', { type: 'image/png' })] } });
     await waitFor(() => expect(screen.getAllByText('concept.png').length).toBeGreaterThan(0));

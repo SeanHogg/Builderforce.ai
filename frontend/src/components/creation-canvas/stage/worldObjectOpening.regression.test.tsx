@@ -51,7 +51,9 @@ function openFromWorld(surface: string) {
   const node = { id: 'obj-1', data: { kind: surface === 'scene3d' ? 'scene' : 'site', title: 'The object' } };
   render(
     <CanvasTestValues
-      boardState={{ surface, surfaceOrigin: 'room', exitSurface: noop, setSurface: noop, setPromptPlacement: noop, surfaceDef: { brainIsSurface: false }, setShareOpen: noop, setPrompt: noop, tSocial: (key: string) => key } as never}
+      // `title` is the canvas's own name (never empty in the product: 'Untitled session' until renamed); the App panel is titled
+      // by its app, else by the canvas, so a harness without one would model a canvas that cannot exist.
+      boardState={{ surface, surfaceOrigin: 'room', title: 'The canvas', exitSurface: noop, setSurface: noop, setPromptPlacement: noop, surfaceDef: { brainIsSurface: false }, setShareOpen: noop, setPrompt: noop, tSocial: (key: string) => key } as never}
       host={{ hostSurfaces: undefined }}
       sessionState={{ setDockPanel: noop }}
       runtime={{ surfaceNode: node, cardsEditable: true, updateNodeData: noop, evermindProjectId: null, sessionApp: { apps: [], selectApp: noop, startNewApp: noop } } as never}

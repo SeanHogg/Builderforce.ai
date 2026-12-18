@@ -355,8 +355,8 @@ graphHint: 'Scroll or pinch to zoom, drag to pan, select a node for its details.
 nodeAria: '{label}, {kind}',
 mapMore: '+{count} more',
 zoomLabel: 'Zoom',
-zoomIn: 'Zoom in',
-zoomOut: 'Zoom out',
+zoomIn: 'Zoom the 3D view in',
+zoomOut: 'Zoom the 3D view out',
 zoomReset: 'Fit to view',
 insightsTitle: 'Insights',
 metrics: {

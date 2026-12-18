@@ -40760,8 +40760,8 @@
     "nodeAria": "{label}，{kind}",
     "mapMore": "另有 {count} 个",
     "zoomLabel": "缩放",
-    "zoomIn": "放大",
-    "zoomOut": "缩小",
+    "zoomIn": "放大 3D 视图",
+    "zoomOut": "缩小 3D 视图",
     "zoomReset": "适应视图",
     "insightsTitle": "洞察",
     "metrics": {

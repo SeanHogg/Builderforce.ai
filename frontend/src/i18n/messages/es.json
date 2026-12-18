@@ -40760,8 +40760,8 @@
     "nodeAria": "{label}, {kind}",
     "mapMore": "+{count} más",
     "zoomLabel": "Zoom",
-    "zoomIn": "Acercar",
-    "zoomOut": "Alejar",
+    "zoomIn": "Acercar la vista 3D",
+    "zoomOut": "Alejar la vista 3D",
     "zoomReset": "Ajustar a la vista",
     "insightsTitle": "Análisis",
     "metrics": {
