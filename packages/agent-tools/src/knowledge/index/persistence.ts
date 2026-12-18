@@ -5,7 +5,9 @@
  * the engine's own serialized bytes.
  *
  *   - read: a missing, unreadable or corrupt file is NO index (a fresh one is built) —
- *     the index is derived data, never the source of truth;
+ *     the index is derived data, never the source of truth. An UNREADABLE file (the read
+ *     failed) is told apart ({@link readStoredIndexOutcome}): it may still hold a good index,
+ *     so the host never writes over it from what it built in its place;
  *   - write: keyed by digest — an unchanged digest writes nothing — and atomic (a temp
  *     file, then a rename), so a crash mid-write leaves the previous index whole.
  */
@@ -46,15 +48,38 @@ export function knowledgeIndexPath(workspaceRoot: string, rootId: string): strin
 
 export type LoadedIndex = ReturnType<typeof loadKnowledgeIndex>;
 
-/** The stored index, bound to `embedder`; undefined when there is none or it does not load. */
-export async function readStoredIndex(files: KnowledgeIndexFiles, path: string, embedder: EmbedderPort | undefined): Promise<LoadedIndex | undefined> {
-    const bytes = await files.read(path).catch(() => undefined);
-    if (!bytes || bytes.byteLength === 0) return undefined;
+/**
+ * What reading the stored index found (G128):
+ *   - `loaded`: the stored index, bound to the embedder;
+ *   - `none`: no file, an empty one, or bytes that do not load — nothing on disk worth keeping, a fresh index may replace it;
+ *   - `unreadable`: the read itself failed (`files.read` rejected: a transient error, a lock). The disk may still hold a good
+ *     index, so whatever is built in its place must never be written over it (`hostIndexStore.ts`).
+ */
+export type StoredIndexRead =
+    | { kind: 'loaded'; index: LoadedIndex }
+    | { kind: 'none' }
+    | { kind: 'unreadable'; error: unknown };
+
+/** Reads and loads the stored index, telling a missing or corrupt file apart from a failed read ({@link StoredIndexRead}). */
+export async function readStoredIndexOutcome(files: KnowledgeIndexFiles, path: string, embedder: EmbedderPort | undefined): Promise<StoredIndexRead> {
+    let bytes: Uint8Array | undefined;
     try {
-        return loadKnowledgeIndex(bytes, embedder);
-    } catch {
-        return undefined;
+        bytes = await files.read(path);
+    } catch (error) {
+        return { kind: 'unreadable', error };
     }
+    if (!bytes || bytes.byteLength === 0) return { kind: 'none' };
+    try {
+        return { kind: 'loaded', index: loadKnowledgeIndex(bytes, embedder) };
+    } catch {
+        return { kind: 'none' };
+    }
+}
+
+/** The stored index, bound to `embedder`; undefined when there is none, it does not load, or it cannot be read. */
+export async function readStoredIndex(files: KnowledgeIndexFiles, path: string, embedder: EmbedderPort | undefined): Promise<LoadedIndex | undefined> {
+    const read = await readStoredIndexOutcome(files, path, embedder);
+    return read.kind === 'loaded' ? read.index : undefined;
 }
 
 /** Write `bytes` to `path` atomically: a sibling temp file, then a rename over it. */

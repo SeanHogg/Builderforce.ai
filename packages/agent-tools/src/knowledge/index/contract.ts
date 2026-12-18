@@ -90,7 +90,7 @@ export interface HostKnowledgeIndexCore extends HostKnowledgeIndex {
 
 /** The host's files: the workspace fs on the editor, the disk on-prem. Paths are absolute. */
 export interface KnowledgeIndexFiles {
-    /** The file's bytes, or undefined when it does not exist. */
+    /** The file's bytes, or undefined when it does not exist. Rejects on any other failure (a lock, a permission error), which the index treats as unreadable, never as absent. */
     read(path: string): Promise<Uint8Array | undefined>;
     write(path: string, bytes: Uint8Array): Promise<void>;
     /** Replaces `to` atomically. */

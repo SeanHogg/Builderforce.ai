@@ -13,7 +13,8 @@
  *      applied. A failure part-way (an engine write, the embedder it calls, the removal) restores the journaled cards, so the
  *      revision before the commit is what every read sees. Only once every engine change has succeeded are the host's
  *      records (signatures, meta, edges) updated — synchronously, so they are never part-written and need no copy of their
- *      own. A batch that stages no card and removes nothing is a no-op: it journals nothing and touches no engine.
+ *      own. A batch that stages no card and removes nothing journals nothing and touches no engine; an edge-only graph in it
+ *      (no node, so no card) still has its edges recorded, as it would beside carded graphs (G128).
  *
  * If the rollback fails too, the engine holds a half revision no read may see: the target {@link CommitTarget.discard}s it
  * (the host drops the live engine and its records, so the next use reloads the last persisted revision), and the error
@@ -25,10 +26,10 @@
  *
  * THE TRADE-OFF (accepted for all-or-nothing): a seed refresh stages EVERY chunk's graph and cards before the commit, so its
  * peak memory holds the whole refresh's cards at once (before MEM-09, one chunk's); the rollback itself costs only the
- * journal (each touched card's prior entry and a copy of its keys, held until the commit ends). And the commit holds the read gate across ALL chunks' engine slices (it still
- * yields between slices, but reads issued meanwhile wait until the whole batch is in), where it was held per chunk before.
- * What the host RETAINS after the commit is unchanged: one record per node, the meta text clamped to META_TEXT_EXCERPT
- * (#6350; `hostIndex.multiChunkProfile.test.ts`).
+ * journal (each touched card's prior entry and a copy of its keys, held until the commit ends). And the commit holds the
+ * read gate across ALL chunks' engine slices (it still yields between slices, but reads issued meanwhile wait until the
+ * whole batch is in), where it was held per chunk before. What the host RETAINS after the commit is unchanged: one record
+ * per node, the meta text clamped to META_TEXT_EXCERPT (#6350; `hostIndex.multiChunkProfile.test.ts`).
  */
 
 import type { IndexDoc, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
@@ -41,7 +42,10 @@ import type { LoadedIndex } from './persistence.js';
 export interface CommitTarget {
     engine(): LoadedIndex;
     readonly records: GraphRecords;
-    /** A failed commit's rollback failed too: the engine holds a half revision. Drop it and its records (nothing may read or persist it). */
+    /**
+     * A failed commit's rollback failed too: the engine holds a half revision. Drop it and its records, synchronously, before
+     * the error leaves the commit (nothing may read or persist it).
+     */
     discard(): void;
 }
 
@@ -94,8 +98,13 @@ export async function commitCards(
     pause: (() => Promise<void>) | undefined,
 ): Promise<number> {
     const touched = [...staged.flatMap((s) => s.cards.map((c) => c.id)), ...removeIds];
-    // Nothing staged and nothing removed: no engine change, nothing to journal or record.
-    if (touched.length === 0) return 0;
+    // No card staged and nothing removed: no engine change, nothing to journal. A graph with no node can still carry edges:
+    // they are recorded exactly as when the same graph is batched with carded ones (below), so a graph's edges never depend
+    // on what it was committed with. No card ⇒ no churn.
+    if (touched.length === 0) {
+        for (const s of staged) recordCards(target.records, s.graph, s.cards, s.signatures);
+        return 0;
+    }
     const engine = target.engine();
     const held = removeIds.filter((id) => engine.has(id));
     const journal = engine.journal(touched);

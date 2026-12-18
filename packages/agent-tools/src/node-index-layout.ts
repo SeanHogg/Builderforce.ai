@@ -61,13 +61,18 @@ export function symbolSnapshotLocation(root: string, rootId?: string): { cachePa
   return { cachePath: symbolSnapshotPath(root, rootId), legacyCachePaths: legacySymbolSnapshotPaths(root) };
 }
 
-/** The disk, as the knowledge index's files (`writeIndexAtomic` and `readStoredIndex` run on it). */
+/**
+ * The disk, as the knowledge index's files (`writeIndexAtomic` and `readStoredIndex` run on it). `read` is undefined only
+ * when the file does not exist (ENOENT); any other failure (a lock, EACCES, a directory) rejects, so the index can tell an
+ * unreadable file from a missing one and never write a stand-in over a good index (`readStoredIndexOutcome`).
+ */
 export const nodeIndexFiles: KnowledgeIndexFiles = {
   async read(file) {
     try {
       return new Uint8Array(await readFile(file));
-    } catch {
-      return undefined;
+    } catch (error) {
+      if (missing(error)) return undefined;
+      throw error;
     }
   },
   write: (file, bytes) => writeFile(file, bytes),

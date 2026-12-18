@@ -2,7 +2,8 @@
  * What the host index records of a graph beside the engine (`hostIndex.ts`): each card's signature (its text hash and keys,
  * to count churn: only a card that really changed counts), each node's hit meta (kind, label, a short text excerpt)
  * and the graph's edges (for one-hop recall expansion). The maps are the host index's own fields; these functions are its
- * graph write and the bookkeeping around it, run inside its exclusive section behind the read gate.
+ * graph write and the bookkeeping around it. {@link recordCards} and {@link forgetRecords} run inside its exclusive section
+ * behind the read gate; {@link recordStoredSignatures} runs during the load, before the host's `ready()` resolves.
  */
 
 import { canonicalIndexKeys, sha256Hex, type CooperativeBudget, type GraphNeighbours, type IndexDoc, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
@@ -105,6 +106,13 @@ export function recordCards(records: GraphRecords, g: KnowledgeGraph, cards: rea
         link(records, e.to, { id: e.from, kind: e.kind, weight });
     }
     return changed;
+}
+
+/** Drops every record (the engine they described was dropped, or is about to be loaded afresh). */
+export function clearRecords(records: GraphRecords): void {
+    records.hashes.clear();
+    records.meta.clear();
+    records.adjacency.clear();
 }
 
 /** Drops every record of the removed cards. */

@@ -9,21 +9,27 @@
 import * as vscode from "vscode";
 import type { KnowledgeIndexFiles } from "@builderforce/agent-tools/knowledge-index";
 import { logLine } from "../../diagnostics/errorReporter";
+import { isFileNotFound } from "../../shared/fileSystemErrors";
 import { messageOf } from "../../shared/messageOf";
 import { configureHostKnowledgeIndex, markKnowledgeFileChanged } from "./hostKnowledgeIndex";
 import { knowledgeRunsAt } from "../visualizerSession";
 
 const uriOf = (path: string): vscode.Uri => vscode.Uri.file(path);
 
-/** The index's files through `vscode.workspace.fs` (bytes; an atomic rename over the old index). */
+/**
+ * The index's files through `vscode.workspace.fs` (bytes; an atomic rename over the old index). `read` answers "no file"
+ * (undefined) ONLY for `FileNotFound`; any other failure (a lock, a permission, an unavailable provider) propagates, so the
+ * host tells an unreadable index from a missing one and never saves the stand-in it serves over the last good file (G128).
+ */
 export function workspaceIndexFiles(): KnowledgeIndexFiles {
   const fs = vscode.workspace.fs;
   return {
     async read(path) {
       try {
         return await fs.readFile(uriOf(path));
-      } catch {
-        return undefined;
+      } catch (error) {
+        if (isFileNotFound(error)) return undefined;
+        throw error;
       }
     },
     write: (path, bytes) => Promise.resolve(fs.writeFile(uriOf(path), bytes)),
