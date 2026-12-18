@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.108",
+    "@seanhogg/builderforce-memory": "^2026.10.110",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67"
   },
   "devDependencies": {

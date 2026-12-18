@@ -660,7 +660,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 
 ### Evermind / SSM `[agents]`
 
-- `MEM-G001` **Run recall returns irrelevant items at high scores (chat #168571: 0.79/0.63 for unrelated tickets).** The ranking cannot be tuned safely without labelled evidence. *Blocker: a relevance eval set.*
 
 - `MEM-G002` **Per-run faithfulness is relevance-only:** `scoreRunOutcome` passes no context to `lexicalEval`.
 - `MEM-G003` **Coding gate (≥90% of frontier) closed.** *Blocker: a trained checkpoint.*
@@ -673,8 +672,14 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `MEM-G010` **builderforce-memory import:** Markdown auto-memory isn't importable. *Blocker: a live MCP stdio host.*
 - `MEM-G011` **Tool turn costs one forward pass per candidate.** Needs a prefix cache.
 - `MEM-G012` **Video/image codebooks untrained.** *Blocker: GPU training.*
-- `MEM-G013` **API doesn't use the enterprise ports;** it imports `bm25Search` directly.
 - `MEM-G014` **External:** transformers.js `model_type`, llama.cpp GGUF, HF push.
+- `MEM-G119` **The recall vector floor (0.3) is unmeasured on the production embedder.** `api/src/application/memory/recallRelevance.ts` `RECALL_RELEVANCE_FLOORS.vector` was set conservatively on the bag-of-words fixture embedder, where it lets unrelated facts through (combined no-answer 0.375 vs lexical 0.75). Fixing it unblocks a tuned combined recall. *Blocker: Bonsai 4B scores for the recallEval fixture — a CI capture job that embeds the fixture with the production embedder.*
+- `MEM-G120` **The L3 worker runs one job per thread, so the held RepoMap is reused across jobs only on the main thread.** `clients/vscode/src/knowledge/l3WorkerJob.ts`. Needs a long-lived per-folder worker or a persisted repo-map index; unblocks incremental RepoMap in production.
+- `MEM-G121` **Web search keeps a second BM25 tokenizer** (`textIndex.ts`) beside the shared `contentTokens`.
+- `MEM-G122` **`RECALL_STOPWORDS` is English-only;** non-English queries keep their function words as required terms, which lowers recall under the coverage floor.
+- `MEM-G123` **The browser has no offline memory write path;** only the IDE journals offline writes (MEM-03 covers browser restart + recall).
+- `MEM-G124` **The IDE `rememberProjectFact` POST carries no idempotency key;** a retried write relies on server-side key dedup.
+- `MEM-G125` **Offline VS Code recall has no relevance floor;** the floor lives in the API (`recallRelevance.ts`), so offline recall still returns irrelevant facts.
 
 ### Agent runtime, desktop and VS Code `[agents]` `[platform]`
 
@@ -885,30 +890,6 @@ Gaps:
 - `INF-G019` **Contract step: drop the `synapse` runtime-id aliases** (normalizer branch, deprecated setting, Chrome old-key read, API accept) one release after push 1.
   - The production API health check on 2026-11-27 returned `e56a790e6`, which predates the migration in `b549e4563`. The deploy was skipped in the main release workflow. The VSIX, embedded Brain package and Synapse publishing jobs now check that the production API includes the migration. [Release workflow](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46043101453)
   - **Accepted rollout risk:** new clients write `bfi-serve`, so shared or synced data (model refs, telemetry, stored engine names) is unreadable by clients one release behind. Ship order is API first (it deploys on push to main, together with the frontend); release the VSIX, Chrome and the npm `brain-embedded` only after the API is live.
-
-### Agent memory consolidation `[agents]`
-
-Source: [platform-duplication-audit.md §4](../specs/tasks/platform-duplication-audit.md) (2026-11-26).
-
-The fact engine, Memory MCP, experience model, `EvermindConsole`, and `memory_*` contract are shared. The stores, ranking, tool names, run ledgers, definition of a skill, and sync still differ.
-
-Gaps:
-
-- `MEM-G101` Implemented in source. Workspace Memory MCP uses the shared device journal. The cloud retains project facts in `project_facts` and tenant and ticket facts in `agent_memory`. The standalone snapshot serves private memory and explicit import.
-- `MEM-G102` Implemented in source. Cloud and local durable facts share weighted fusion and use importance and recency when serving hosted recall.
-- `MEM-G103` **Implemented.** VS Code advertises `memory__recall` and `memory__remember` through the shared `MemoryCapability` tools. Saved calls retain their existing dispatch IDs.
-- `MEM-G104` Implemented in source. One built-in manager handles Markdown, provider-backed transcripts and QMD fallback through the shared Node SQLite adapter. Configured paths and provider settings remain valid. The duplicate binary Markdown index was retired.
-- `MEM-G105` Implemented in source. The Rust wire binding generates from the TypeScript Train Once contract. The release checks the binding and fixture against its pinned memory engine.
-- `MEM-G107` Implemented in source. Train Once uses Procedure in VS Code and on the shared Memory MCP catalog. Saved tool names remain valid.
-- `MEM-G108` Implemented in source. Hosted and guest Brain, VS Code, Canvas, cloud and on-prem runs share their execution references across the records they produce. Train Once retains its persisted replay IDs.
-- `MEM-G109` Implemented in source. VS Code and Memory MCP share lossless fact compaction and archive persistence. Shared agent-run policies build hosted summary requests and govern the runtime flush window. The agent kernel owns run-end working memory and codemaps.
-- `MEM-G110` Implemented in source for explicitly bound project, tenant and ticket facts. Workspace Memory MCP and accepted editor imports share the device outbox. Canonical cloud writers publish revisions, expiry and tombstones for bound facts.
-- `MEM-G111` Implemented in source. Memory MCP uses the canonical per-machine snapshot and imports legacy facts, archives and experience when the canonical files are absent. Older host configurations that pin the legacy path need an installer refresh.
-- `MEM-G112` Implemented. A shared platform registry owns the `team:` and `run-outcome:` namespaces and uses the memory package's existing `codemap:` prefix. Compaction owns the absorbed content marker.
-- `MEM-G113` Implemented in source. The memory audit lists each store and its fingerprint. Learned-memory vectors now carry the current Evermind artifact stamp and can be refreshed through reindex.
-- `MEM-G114` Implemented in source. Studio and the canvas room share the brain scene, stage viewport and camera rig. The room drives that rig through the shared walker interface. The wider stage migration continues in `AE-G059`.
-- `MEM-G115` Implemented in source. Browser RAM management lives under `src/residency`, and the memory audit documents the product terminology.
-- `MEM-G116` Implemented in webcontainers source. Browser memory uses the shared chunker, BM25 scoring, RRF and decay. The code ships with the next webcontainers release.
 
 ### Chat consolidation `[platform]`
 

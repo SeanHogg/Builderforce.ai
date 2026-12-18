@@ -55,7 +55,7 @@ describe('recall with an injected arm source', () => {
     }));
     const armSource: RecallArmSource = { load };
     const { db } = capturingDb([]);
-    const result = await recall(env, db, { tenantId: 3, ticketId: 44 }, 'anything', 2, { armSource, now: () => T0 });
+    const result = await recall(env, db, { tenantId: 3, ticketId: 44 }, 'text', 2, { armSource, now: () => T0 });
 
     expect(load).toHaveBeenCalledTimes(1);
     const input = load.mock.calls[0]?.[0];
@@ -65,7 +65,7 @@ describe('recall with an injected arm source', () => {
     // `high` survives once, at its narrowest (ticket) scope, ahead of `low`.
     expect(result).toEqual({
       ok: true,
-      query: 'anything',
+      query: 'text',
       entries: [
         { key: 'high', content: 'high text', scope: 'ticket', origin: 'agent', expiresAt: null },
         { key: 'low', content: 'low text', scope: 'tenant', origin: 'agent', expiresAt: null },

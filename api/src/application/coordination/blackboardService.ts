@@ -82,7 +82,7 @@ export async function readNotes(
     const ver = await getCacheVersion(env, versionKey(tenantId, scopeKey));
     const rows = await getOrSetCached(
       env,
-      `blackboard:list:${tenantId}:${scopeKey}:${ver}:${limit}:${query}`,
+      `blackboard:list:v2:${tenantId}:${scopeKey}:${ver}:${limit}:${query}`,
       async () => {
         const words = query ? queryTerms(query) : [];
         const matchers = words.flatMap((w) => [ilike(coordinationNotes.content, `%${w}%`), ilike(coordinationNotes.key, `%${w}%`)]);

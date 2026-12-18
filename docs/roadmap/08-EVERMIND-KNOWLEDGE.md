@@ -10,27 +10,6 @@ The knowledge graph supports execution decisions and is not a separate product. 
 
 ## Entries
 
-### MEM-01 — Knowledge recall relevance evaluation
-
-```yaml roadmap
-id: MEM-01
-program: evermind-knowledge
-priority: P0
-status: planned
-arc: make
-source: PRD-38
-dependencies: []
-objective: Knowledge recall relevance evaluation.
-acceptance:
-  - Run a versioned, labeled recall benchmark and report top-k relevance, scope leaks, p95 latency and context tokens for lexical and combined retrieval.
-  - Fail the comparison when an unauthorized source appears. Publish the fixture, metric calculation and baseline revision so the same results can be reproduced.
-evidence:
-  - CI acceptance results
-blocker: null
-```
-
-Evaluate production retrieval ports against a fixed set of questions with reviewed source IDs, scoped distractors and no-answer cases. Keep results attributable to the index and embedding versions.
-
 ### MEM-02 — Integrate knowledge index into `memory_recall`
 
 ```yaml roadmap
@@ -53,28 +32,6 @@ blocker: null
 ```
 
 Resolve scope at the recall boundary. Reuse the canonical knowledge query, combine results with memory, deduplicate by source and enforce the caller's context budget.
-
-### MEM-03 — Offline memory persistence
-
-```yaml roadmap
-id: MEM-03
-program: evermind-knowledge
-priority: P0
-status: in-progress
-arc: make
-source: PRD-38
-dependencies: []
-objective: Offline memory persistence.
-acceptance:
-  - Write a memory fact with the network disabled, restart the IDE or browser, and recall the fact with the same project and owner scope.
-  - On reconnect, retry the same queued write and retain one logical fact. Cover an interrupted write and migration from a prior format.
-evidence:
-  - VS Code memory journal, scope and compaction tests passed within a 36-test run. The cases include idempotent imports, journal reopen and interrupted journal rename.
-  - A network-disabled fact written across browser and IDE restarts still needs an end-to-end reconnect test.
-blocker: null
-```
-
-Use the platform-specific durable Evermind adapter and an idempotent journal keyed by memory ID. Persist scope and version before acknowledging an offline write.
 
 ### MEM-04 — Project and environment knowledge packs
 
@@ -182,50 +139,6 @@ blocker: null
 
 **Design.** Consume closed incident and execution-failure events into a review queue. Publish the approved record to a scoped Evermind index using the incident ID for deduplication.
 
-### MEM-09 — Incremental knowledge extraction
-
-```yaml roadmap
-id: MEM-09
-program: evermind-knowledge
-priority: P1
-status: in-progress
-arc: make
-source: PRD-38
-dependencies: []
-objective: Incremental knowledge extraction.
-acceptance:
-  - Index a reference repo, then edit, rename and delete files. The change refreshes affected rows and removes obsolete rows while unchanged rows keep their previous fingerprint.
-  - A failed incremental refresh leaves the last complete revision queryable. A clean full rebuild produces equivalent results for the same tree.
-evidence:
-  - The agent-tools suite passed 87 of 87 including fingerprint changes, delta retries, tombstones and committed SQLite store behavior.
-  - The host index passed 29 tests, including an edited export, renamed file and deleted file in one refresh. The result matched a clean build by digest and lookup. Mid-refresh failure isolation across multiple chunks still needs verification.
-blocker: null
-```
-
-Drive extraction from path-level deltas and content hashes. Stage per-source changes and advance the index checkpoint only when the batch commits.
-
-### MEM-10 — RepoMap and deterministic code intelligence
-
-```yaml roadmap
-id: MEM-10
-program: evermind-knowledge
-priority: P1
-status: in-progress
-arc: make
-source: PRD-38
-dependencies: []
-objective: RepoMap and deterministic code intelligence.
-acceptance:
-  - Build RepoMap from the same fixture twice and compare symbols, links and ordering independent of file traversal order. Cover duplicate names and ignored paths.
-  - Run lookup after a changed-file update and check exact symbol, path, revision and line evidence from both IDE and browser.
-evidence:
-  - The code package passed 209 of 209 and its typecheck passed after canonicalizing RepoGraphBuilder serialization. A duplicate-symbol fixture builds the same graph from forward and reverse listings.
-  - Browser and IDE lookup parity after an incremental edit remains unverified.
-blocker: null
-```
-
-Use the shared deterministic analyzer to normalize workspace paths, select symbols and build the graph. Have each host provide file access and delegate ranking to the shared code.
-
 ### MEM-11 — Context freshness and contradiction detection
 
 ```yaml roadmap
@@ -246,28 +159,6 @@ blocker: null
 ```
 
 **Design.** Carry source revision, observation and authority in indexed facts. Run deterministic stale and conflict checks at recall and enqueue index refresh against the current source.
-
-### MEM-12 — Incremental transcript summarization
-
-```yaml roadmap
-id: MEM-12
-program: evermind-knowledge
-priority: P1
-status: in-progress
-arc: make
-source: PRD-38
-dependencies: []
-objective: Incremental transcript summarization.
-acceptance:
-  - With a bounded transcript budget, summarize old turns and preserve recent messages, tool-call/result pairs and the user's active objective.
-  - On successive compaction and restart, retain one summary of each covered segment. A failed summary preserves the original transcript and resumes without losing or duplicating turns.
-evidence:
-  - The shared agent-run suite passed 120 of 120 including compaction, transcript packing and failed summary handling.
-  - A real host restart after an interrupted compaction write and cursor reconciliation remains unverified.
-blocker: null
-```
-
-Use shared compaction with a persisted transcript cursor, summary lineage and a bounded recent window. Commit the cursor only after the replacement is durable.
 
 ### MEM-13 — Knowledge portability between environments
 

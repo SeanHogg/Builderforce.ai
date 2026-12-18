@@ -3,6 +3,7 @@ import { createServer as createTcpServer, type Server } from 'node:net';
 import { HTTP_SYNC_PULL_PATH, HTTP_SYNC_PUSH_PATH } from '../httpSyncTransport.js';
 import { SYNC_PROTOCOL_VERSION, type SyncPushBatch } from '../sync.js';
 import type { SyncReceipt } from '../records.js';
+import { createReceiptJournal } from './receiptJournal.js';
 
 const HOST = '127.0.0.1';
 
@@ -59,7 +60,7 @@ export async function startFakeSyncServer(recorderPorts: readonly number[] = [0]
   let platformConnections = 0;
   const requests: Array<{ method: string; path: string }> = [];
   const batches: SyncPushBatch[] = [];
-  const accepted = new Map<string, SyncReceipt>();
+  const journal = createReceiptJournal();
   const mapped = new Map<string, number>();
   let nextId = 1;
   const server = createServer((request, response) => {
@@ -74,15 +75,13 @@ export async function startFakeSyncServer(recorderPorts: readonly number[] = [0]
       void readBatch(request).then((batch) => {
         batches.push(batch);
         const receipts = batch.events.map((event): SyncReceipt => {
-          const previous = accepted.get(event.eventId);
-          if (previous) return { ...previous, status: 'duplicate' };
+          const previous = journal.replay(batch.deviceId, event);
+          if (previous) return previous;
           const key = `${event.entityType}:${event.clientEntityId}`;
           const syncId = mapped.get(key) ?? nextId++;
           mapped.set(key, syncId);
-          const result: SyncReceipt = { eventId: event.eventId, entityType: event.entityType, clientEntityId: event.clientEntityId,
-            status: 'accepted', receivedAt: new Date().toISOString(), syncId, serverId: String(syncId), serverVersion: 1 };
-          accepted.set(result.eventId, result);
-          return result;
+          return journal.record(batch.deviceId, event, { eventId: event.eventId, entityType: event.entityType, clientEntityId: event.clientEntityId,
+            status: 'accepted', receivedAt: new Date().toISOString(), syncId, serverId: String(syncId), serverVersion: 1 });
         });
         reply(response, 200, { receipts });
       }, () => reply(response, 400, { error: 'invalid_batch' }));

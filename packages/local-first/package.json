@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./indexed-db": "./src/indexedDb.ts"
+    "./indexed-db": "./src/indexedDb.ts",
+    "./testing": "./src/testing.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

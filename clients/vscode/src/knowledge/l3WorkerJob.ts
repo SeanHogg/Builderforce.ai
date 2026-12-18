@@ -11,7 +11,7 @@ import { analyseWorkspaceExtracted, graphAcceptsOf, type WorkspaceExtracted, typ
 import type { PartitionRegistry } from "@seanhogg/builderforce-memory/knowledge";
 import type { L3CacheBinding } from "@builderforce/agent-tools";
 import { repoMapPort } from "@builderforce/code/graph";
-import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
+import { localCapsFor } from "./localCapsCache";
 import { indexerL3Binding } from "../runDelta/analyzers/l3Binding";
 import {
   assembleBounded, isOverBudget, postBounded, RESULT_OVER_BUDGET, type PartsReceiver, type TransferLimits, type TransferPart,
@@ -59,7 +59,9 @@ export function writeOnlyBinding<B extends L3CacheBinding>(binding: B): B {
 export function runL3Job(job: L3Job, hooks: WorkspaceExtractedHooks = {}): Promise<WorkspaceExtracted> {
   const l3 = job.l3RootPath ? indexerL3Binding(job.l3RootPath, job.treeDigest) : undefined;
   return analyseWorkspaceExtracted({
-    caps: buildLocalCapabilityProvider(job.folderPath),
+    // The folder's ONE provider (`localCapsCache.ts`): the repo map is held per its read, so a later job in this thread
+    // re-extracts only the changed files.
+    caps: localCapsFor(job.folderPath),
     rootId: job.rootId,
     repoGraph: repoMapPort,
     ...(l3 ? { l3: job.fresh ? writeOnlyBinding(l3) : l3 } : {}),

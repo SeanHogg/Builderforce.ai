@@ -211,7 +211,7 @@ describe('file anchors (5301 req 1)', () => {
     const { db } = makeDb({
       selectRows: () => [
         { key: 'stale-one', content: 'about loop.ts', expiresAt: null, importance: 0.5, fileAnchors: [{ path: 'loop.ts', contentHash: 'old' }] },
-        { key: 'fresh-one', content: 'about other', expiresAt: null, importance: 0.5, fileAnchors: null },
+        { key: 'fresh-one', content: 'about other loop code', expiresAt: null, importance: 0.5, fileAnchors: null },
       ],
     });
     const facts = await recallProjectFacts(env, db as never, 7, 42, {
@@ -370,7 +370,7 @@ describe('vector recall (5301 req 4)', () => {
   it('fails SOFT to keyword when embeddings are unavailable', async () => {
     doubles.ann.mockClear();
     const { db } = makeDb({
-      selectRows: () => [{ key: 'kw', content: 'keyword hit', expiresAt: null, importance: 0.5, fileAnchors: null }],
+      selectRows: () => [{ key: 'kw', content: 'auth keyword hit', expiresAt: null, importance: 0.5, fileAnchors: null }],
     });
     // embedMemoryText throws (the module default) — recall must still answer.
     doubles.embed.mockRejectedValueOnce(new Error('no provider') as never);

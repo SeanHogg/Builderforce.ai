@@ -1,13 +1,13 @@
 /**
- * What the host index records of a graph beside the engine (`hostIndex.ts`): each card's hash (to count churn), each node's
- * hit meta (kind, label, a short text excerpt) and the graph's edges (for one-hop recall expansion). The maps are the host
- * index's own fields; these functions are its graph write and the bookkeeping around it, run inside its exclusive section
- * behind the read gate.
+ * What the host index records of a graph beside the engine (`hostIndex.ts`): each card's signature (its text hash and keys:
+ * to count churn and to tell whether a commit changes the engine), each node's hit meta (kind, label, a short text excerpt)
+ * and the graph's edges (for one-hop recall expansion). The maps are the host index's own fields; these functions are its
+ * graph write and the bookkeeping around it, run inside its exclusive section behind the read gate.
  */
 
-import type { GraphNeighbours, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { canonicalIndexKeys, sha256Hex, type GraphNeighbours, type IndexDoc, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { HitMeta } from './contract.js';
-import { buildCards, upsertBudget, upsertInSlices } from './cooperativeUpsert.js';
+import type { LoadedIndex } from './persistence.js';
 
 /**
  * Characters of a card's text the host retains per node in `meta`. The renderer clips to
@@ -20,6 +20,7 @@ export type Edge = { id: string; kind: string; weight: number };
 
 /** The host index's records of the graph (its own maps, passed by reference). */
 export interface GraphRecords {
+    /** Card id → {@link cardSignature} of what was last written. */
     readonly hashes: Map<string, string>;
     readonly meta: Map<string, HitMeta>;
     readonly adjacency: Map<string, Edge[]>;
@@ -44,25 +45,43 @@ function link(records: GraphRecords, from: string, edge: Edge): void {
 }
 
 /**
- * The graph's cards into `engine`, slice by slice, then what the host records of them. Returns how many cards changed (the
- * churn they add). `pause` is the host's injected yield, if any (`upsertBudget`).
+ * What the engine holds of a card and the digest covers: its text hash, and its keys in the engine's canonical form
+ * (`canonicalIndexKeys`) when it has any — the engine replaces a card's keys even when its text hash is unchanged. A short
+ * hash of the keys, so the record stays small per node (#6350). The same form for a card about to be written
+ * ({@link cardSignature}) and for one the engine already holds ({@link recordStoredSignatures}).
  */
-export async function writeGraph(
-    records: GraphRecords,
-    engine: Parameters<typeof upsertInSlices>[0],
-    g: KnowledgeGraph,
-    extraKeys: ReadonlyMap<string, readonly string[]> | undefined,
-    pause: (() => Promise<void>) | undefined,
-): Promise<number> {
-    const budget = upsertBudget(pause);
-    const cards = await buildCards(g, extraKeys, budget);
-    await upsertInSlices(engine, cards, budget.pause);
-    // Only now that every slice is in: a failure part-way leaves the hashes claiming nothing the engine lacks.
-    let changed = 0;
-    for (const c of cards) {
-        if (records.hashes.get(c.id) !== c.hash) changed++;
-        records.hashes.set(c.id, c.hash!);
+function signatureOf(hash: string, canonicalKeys: readonly string[]): string {
+    return canonicalKeys.length === 0 ? hash : `${hash}#${sha256Hex(canonicalKeys.join('\n')).slice(0, 16)}`;
+}
+
+/** The signature of a card about to be written. */
+export function cardSignature(c: IndexDoc): string {
+    return signatureOf(c.hash!, canonicalIndexKeys(c.keys));
+}
+
+/**
+ * Records the signature of every card `engine` holds (`entry`: its stored hash and canonical keys) — a stored index just
+ * loaded from disk, which this session never wrote — so the first commit after a load compares against what is there.
+ */
+export function recordStoredSignatures(records: GraphRecords, engine: Pick<LoadedIndex, 'ids' | 'entry'>): void {
+    for (const id of engine.ids()) {
+        const stored = engine.entry(id);
+        if (stored) records.hashes.set(id, signatureOf(stored.hash, stored.keys));
     }
+}
+
+/**
+ * What the host records of `g`'s cards, once the engine holds them (`signatures[i]` is {@link cardSignature} of `cards[i]`).
+ * Returns how many cards changed (the churn they add). Synchronous on purpose: the commit (`hostIndexCommit.ts`) calls it
+ * only after every engine write of the batch has succeeded, so a failed commit never leaves the records part-written.
+ */
+export function recordCards(records: GraphRecords, g: KnowledgeGraph, cards: readonly IndexDoc[], signatures: readonly string[]): number {
+    let changed = 0;
+    cards.forEach((c, i) => {
+        const signature = signatures[i]!;
+        if (records.hashes.get(c.id) !== signature) changed++;
+        records.hashes.set(c.id, signature);
+    });
     const textOf = new Map(cards.map((c) => [c.id, c.text] as const));
     for (const n of g.nodes) {
         // The card's full text already lives in the engine (DocEntry.text + the

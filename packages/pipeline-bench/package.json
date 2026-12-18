@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.108"
+    "@seanhogg/builderforce-memory": "^2026.10.110"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

@@ -9,6 +9,7 @@
  * hydrates back without re-reading the repo.
  */
 
+import { comparePaths, toRepoKey } from '../walk/glob.js';
 import { extractFileFacts, type SymbolRow } from './extract.js';
 import { FileGraph, type ImportRow, type SerializedFileGraph } from './graph.js';
 
@@ -65,17 +66,26 @@ export class RepoGraphBuilder {
   private bytes = 0;
   private truncated = false;
 
-  /** Read one file. Returns false when the map does not read its language. */
+  /**
+   * Read one file. Returns false when the map does not read its language. The path is keyed by the
+   * ONE repo-path rule (`toRepoKey`: `/` separators, no leading `./`), so a Windows listing and a
+   * browser one name the same file the same way.
+   */
   addFile(path: string, content: string): boolean {
-    const facts = extractFileFacts(path, content);
-    if (!facts) return false;
+    const key = toRepoKey(path);
+    const facts = extractFileFacts(key, content);
+    return facts ? this.addFacts(key, facts, content.length) : false;
+  }
+
+  /**
+   * One file's already-extracted facts (the incremental `RepoMapIndex` holds them compactly per file);
+   * `bytes` is its text length. Identifiers are taken in the order given, as `FileFacts` iterates them.
+   */
+  addFacts(path: string, facts: { symbols: readonly SymbolRow[]; identifiers: Iterable<string>; imports: Iterable<string> }, bytes: number): true {
     this.paths.push(path);
-    this.bytes += content.length;
+    this.bytes += bytes;
     for (const s of facts.symbols) this.symbols.push({ ...s, path });
-    const ids = new Uint32Array(facts.identifiers.size);
-    let k = 0;
-    for (const ident of facts.identifiers) ids[k++] = this.intern(ident);
-    this.mentions.push(ids);
+    this.mentions.push(Uint32Array.from(facts.identifiers, (ident) => this.intern(ident)));
     for (const term of facts.imports) this.imports.push([path, term]);
     return true;
   }
@@ -124,11 +134,7 @@ export class RepoGraphBuilder {
 
   build(): SerializedRepoGraph {
     // Canonical path order keeps snapshots and rankings stable across host directory listings and archives.
-    const fileOrder = this.paths.map((_, i) => i).sort((a, b) => {
-      const left = this.paths[a]!;
-      const right = this.paths[b]!;
-      return left < right ? -1 : left > right ? 1 : 0;
-    });
+    const fileOrder = this.paths.map((_, i) => i).sort((a, b) => comparePaths(this.paths[a]!, this.paths[b]!));
     const graph = FileGraph.buildGrouped(fileOrder.map((i) => this.paths[i]!), this.refGroups(fileOrder), this.imports);
     const index = new Map(graph.paths().map((p, i) => [p, i] as const));
     const symbols: SerializedSymbol[] = this.symbols.map((s) => [index.get(s.path) ?? 0, s.name, s.line, s.signature, s.nested ? 1 : 0]);

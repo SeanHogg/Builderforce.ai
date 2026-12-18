@@ -14,8 +14,10 @@
  * kept; a run with a failed analyzer, or on a tree git cannot identify (no repository), is
  * kept briefly so the actions that follow do not run the analyzers again.
  *
- * `@builderforce/code/graph` imports this package (`symbols`), so it cannot be imported here:
- * the host hands in {@link RepoGraphPort} (repo-map exports a ready one, `repoMapPort`).
+ * The repo map is not imported here: the host hands in {@link RepoGraphPort} (`@builderforce/code/graph`
+ * exports a ready one, `repoMapPort`), which keeps this Worker-safe knowledge surface free of the map's
+ * dependencies and lets a test count the reads. With the port's `createIndex`, the map is held per
+ * workspace read and scope (`RepoMapIndexes`, a bounded set of scopes): a re-read re-extracts only the files whose revision changed.
  */
 
 import { hashText } from '@seanhogg/builderforce-memory/ingest';
@@ -34,10 +36,39 @@ import { analysisKeep } from './analysisRetention.js';
 import { createShaCache } from './shaCache.js';
 import { fingerprintSha, forgetWorkspaceFingerprints, workspaceFingerprint, type WorkspaceFingerprint } from './workspaceFingerprint.js';
 
-/** What the repo map offers, structurally (`RepoGraphBuilder` + `isMapCandidate`). */
+/** One build of the repo graph, file by file (`RepoGraphBuilder`, or one pass of a `RepoMapIndex`). */
+interface RepoGraphBuild {
+    addFile(path: string, content: string): boolean;
+    build(): SerializedRepoGraphShape;
+    /** A pass that will not build (stopped) is closed with it. */
+    end?(): void;
+}
+
+/** What the repo map offers, structurally (`RepoGraphBuilder` + `isMapCandidate`, and `RepoMapIndex`). */
 export interface RepoGraphPort {
-    create(): { addFile(path: string, content: string): boolean; build(): SerializedRepoGraphShape };
+    create(): RepoGraphBuild;
+    /**
+     * The incremental form (`RepoMapIndexes`): {@link readRepoGraph} keeps one per workspace read; it holds a bounded set of
+     * scope folders, so a re-read re-extracts only files whose revision changed. `pass(scope)` is null while another pass of that
+     * scope is open. Absent ⇒ a fresh build per read.
+     */
+    createIndex?(): { pass(scope: string): (RepoGraphBuild & { end(): void }) | null };
     accepts(path: string, size: number): boolean;
+}
+
+type HeldIndexes = ReturnType<NonNullable<RepoGraphPort['createIndex']>>;
+
+/** The incremental repo maps, per port and then per workspace read (the capability object, never a path string). */
+const graphIndexes = new WeakMap<RepoGraphPort, WeakMap<object, HeldIndexes>>();
+
+/** This read's build: a pass of the workspace's held index for `scope` when the port has one (and no other pass is open), else a fresh builder. */
+function graphBuild(port: RepoGraphPort, read: object, scope: string): RepoGraphBuild {
+    if (!port.createIndex) return port.create();
+    let byRead = graphIndexes.get(port);
+    if (!byRead) graphIndexes.set(port, (byRead = new WeakMap()));
+    let indexes = byRead.get(read);
+    if (!indexes) byRead.set(read, (indexes = port.createIndex()));
+    return indexes.pass(scope) ?? port.create();
 }
 
 /** The bytes of any one file the repo graph reads (the map's own cap). There is no cap on the NUMBER of files. */
@@ -107,6 +138,8 @@ export async function readRepoGraph(
     deps: Pick<WorkspaceAnalysisDeps, 'caps' | 'path' | 'repoGraph' | 'onWarn' | 'onReads'> & {
         progress?: AnalysisProgress;
         onScope?(scope: { files: number; listingTruncated: boolean }): void;
+        /** What the held index is kept per (default `caps.repoRead`): a caller that wraps the read per call names the stable one it wraps. */
+        indexKey?: object;
     },
     signal?: AbortSignal,
 ): Promise<SerializedRepoGraphShape | null> {
@@ -127,24 +160,30 @@ export async function readRepoGraph(
     deps.onScope?.({ files: paths.length, listingTruncated: !!listed.truncated });
     // No file-count cap: files are read in bounded concurrent batches and fed to the builder as they arrive,
     // which keeps only what it parsed (imports, symbols), so memory follows the graph, not the source.
-    const builder = port.create();
     deps.progress?.plan(paths.length);
-    for (let i = 0; i < paths.length; i += READ_BATCH) {
-        if (signal?.aborted) return null;
-        const batch = await Promise.all(paths.slice(i, i + READ_BATCH).map((p) => read.readFile(p).catch(() => undefined)));
-        batch.forEach((file, j) => {
-            const path = rootRel(paths[i + j]!);
-            if (!file?.ok || typeof file.content !== 'string') tally.skip(path, 'unreadable');
-            else if (file.truncated || file.content.length > MAX_GRAPH_FILE_BYTES) tally.skip(path, 'too-large');
-            // The listing is scope-relative to the workspace, exactly as the analyzers' paths are.
-            else if (builder.addFile(paths[i + j]!, file.content)) tally.read(path);
-            else tally.skip(path, 'unsupported');
-        });
-        deps.progress?.filesRead(batch.length, rootRel(paths[i + batch.length - 1]!));
+    // Opened only now, right before the try that closes it: nothing between the two can throw and leave the pass open.
+    const builder = graphBuild(port, deps.indexKey ?? read, prefix);
+    try {
+        for (let i = 0; i < paths.length; i += READ_BATCH) {
+            if (signal?.aborted) return null;
+            const batch = await Promise.all(paths.slice(i, i + READ_BATCH).map((p) => read.readFile(p).catch(() => undefined)));
+            batch.forEach((file, j) => {
+                const path = rootRel(paths[i + j]!);
+                if (!file?.ok || typeof file.content !== 'string') tally.skip(path, 'unreadable');
+                else if (file.truncated || file.content.length > MAX_GRAPH_FILE_BYTES) tally.skip(path, 'too-large');
+                // The listing is scope-relative to the workspace, exactly as the analyzers' paths are.
+                else if (builder.addFile(paths[i + j]!, file.content)) tally.read(path);
+                else tally.skip(path, 'unsupported');
+            });
+            deps.progress?.filesRead(batch.length, rootRel(paths[i + batch.length - 1]!));
+        }
+        // Which system a file is in is the systems record's to say (it detects them once); files the listing never reached it counts as unlisted.
+        deps.onReads?.(tally.result(graphAcceptsOf(port)));
+        return builder.build();
+    } finally {
+        // A pass of the held index that stopped (or threw) before it built is closed, so the next read can use the index.
+        builder.end?.();
     }
-    // Which system a file is in is the systems record's to say (it detects them once); files the listing never reached it counts as unlisted.
-    deps.onReads?.(tally.result(graphAcceptsOf(port)));
-    return builder.build();
 }
 
 /** What the cache holds: the analysis, and how long it is worth holding. */

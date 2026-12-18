@@ -173,8 +173,8 @@ describe('host knowledge index — cooperative upsert (DEFER-G023)', () => {
         await expect(index.upsertFromGraph(g)).rejects.toThrow('engine down');
         expect(internals(index).hashes.size).toBe(0);
         expect(internals(index).churn).toBe(0);
-        // Reads are not held by the failed upsert.
-        expect(await index.size()).toBe(UPSERT_SLICE);
+        // Reads are not held by the failed upsert, and the failed write left the previous revision (atomic commit, MEM-09).
+        expect(await index.size()).toBe(0);
 
         vi.restoreAllMocks();
         await index.upsertFromGraph(g);

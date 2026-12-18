@@ -57,9 +57,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'api/src/application/memory/recallEval/recallEval.test.ts',
-    blob: 'ad18b916758ff9d240e8f2bc0c216dcb0188f120',
-    changed: "BASELINE_PATH passes new URL(...).href (a string) to fileURLToPath instead of the URL object, the pattern provisionBuiltinAgents.test.ts already uses. Nothing else changes.",
-    reason: "Main CI type-check fix: the global (Workers) URL type is not node:url's URL, so the API type-check failed (TS2769) after MEM-01; behaviour and assertions unchanged",
+    blob: '0f9c398603604ab0ea0aff92601fc91b978c6635',
+    changed: "The header comment names the relevance floor and RANKER becomes 'rankMemoryArms+bm25+floor@v2'. The BASELINE_PATH .href fix stays; no assertion changes.",
+    reason: "MEM-G001: the ranker revision is part of the baseline identity, so a new ranker must carry a new name for the committed baseline to stay attributable",
     approvedBy: APPROVED_BY,
   },
   {
@@ -514,9 +514,9 @@ export const APPROVED_PERMANENT = [
   // test-side mistakes. The planning model approved fixing the TEST where the code is right.
   {
     file: 'packages/agent-tools/src/knowledge/index/cooperativeUpsert.test.ts',
-    blob: '0808f951df4da5389c773ea4b2fc97f396cb1046',
-    changed: "In 'a read awaited inside an exclusive section ... completes', the probe digest is compared with the digest read just before flush() (`beforeIdle`) instead of with the digest after it; the case and its other assertions are unchanged.",
-    reason: 'The probe is issued while the idle pass fetches its embedder, BEFORE its gated write (rebind + compaction), so it rightly sees the pre-compaction state; the compaction then changes the digest, so comparing with the post-flush digest could never hold.',
+    blob: '8b9693239982fc5096ddef6f4b5d9f22374c908f',
+    changed: "After the injected upsert failure, size() is expected to be 0 (the previous revision) instead of UPSERT_SLICE; the comment says why.",
+    reason: "MEM-09 acceptance: a failed incremental refresh leaves the last complete revision queryable, so the partial first slice is rolled back rather than left visible",
     approvedBy: APPROVED_BY,
   },
   {
@@ -672,6 +672,27 @@ export const APPROVED_PERMANENT = [
     blob: 'b51aa32f957c51019400518e7bcf308e007ab76b',
     changed: 'The PGlite `users` fixture table gains the `is_suspended boolean` column; every request and assertion is unchanged.',
     reason: 'SEC-G022 (2026-12-18): the live membership read (`resolveTenantMembership`) now selects `users.is_suspended` so a suspended user has no membership; the fixture table must carry the real column the read touches.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/memory/recallArms.test.ts',
+    blob: '7d5b3202d85a0831154768a2cb744c6a4c7fead1',
+    changed: "The injected-source recall test queries 'text' instead of 'anything' (and expects query 'text'). Every assertion is unchanged.",
+    reason: "MEM-G001: recall now drops candidates that share no content term with the query; 'anything' matched none of the fixture rows ('high text', 'low text'), so the test relied on irrelevant rows coming back",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/llm/projectFacts.memory.test.ts',
+    blob: '543c4aa94c1a5b1f64eea704804d31c6f91273e9',
+    changed: "Two fixture rows gain a word their query asks for: 'about other' -> 'about other loop code', 'keyword hit' -> 'auth keyword hit'. Assertions unchanged.",
+    reason: "MEM-G001: project-fact recall applies the relevance floor; the fixtures relied on rows sharing no term with the query being returned",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/eval/semanticEval.test.ts',
+    blob: 'fee71c79c995a2b49a613cba0cc593802f4bb092',
+    changed: "The imported helper is renamed contentTokens -> contentTermSet (import and one call). Same input, same assertions.",
+    reason: "MEM-G001: semanticEval now tokenizes through the memory package's shared contentTokens, so the local set helper was renamed to avoid shadowing it",
     approvedBy: APPROVED_BY,
   },
 ];

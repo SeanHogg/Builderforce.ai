@@ -8,29 +8,29 @@
   "systems": {
     "combined": {
       "versions": {
-        "ranker": "rankMemoryArms+dedupe+cutRecall",
+        "ranker": "rankMemoryArms+bm25+floor@v2",
         "embedder": "fixture-bow-v1",
         "fixture": "v1"
       },
-      "recallAtK": 0.5833,
-      "precisionAtK": 0.1769,
-      "mrr": 0.4295,
-      "ndcgAtK": 0.4593,
-      "noAnswerAccuracy": 0,
-      "meanContextTokens": 137.5588
+      "recallAtK": 0.8077,
+      "precisionAtK": 0.2154,
+      "mrr": 0.859,
+      "ndcgAtK": 0.8209,
+      "noAnswerAccuracy": 0.375,
+      "meanContextTokens": 80.2353
     },
     "lexical": {
       "versions": {
-        "ranker": "rankMemoryArms+dedupe+cutRecall",
+        "ranker": "rankMemoryArms+bm25+floor@v2",
         "embedder": "none",
         "fixture": "v1"
       },
-      "recallAtK": 0.1154,
-      "precisionAtK": 0.0462,
-      "mrr": 0.059,
-      "ndcgAtK": 0.0459,
-      "noAnswerAccuracy": 0,
-      "meanContextTokens": 134.1471
+      "recallAtK": 0.7949,
+      "precisionAtK": 0.2077,
+      "mrr": 0.9038,
+      "ndcgAtK": 0.8579,
+      "noAnswerAccuracy": 0.75,
+      "meanContextTokens": 37.6765
     }
   }
 }

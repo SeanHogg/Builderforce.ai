@@ -1,6 +1,6 @@
 /**
  * MEM-01 — recall relevance, measured. Runs the PRODUCTION `memory_recall` path
- * (`memoryService.recall`: scope chain → cache → arms → rankMemoryArms + dedupe → cutRecall)
+ * (`memoryService.recall`: scope chain → cache → arms → rankMemoryArms (BM25 relevance) + dedupe + relevance floor → cutRecall)
  * over the labeled fixture, with the store reads swapped for {@link inMemoryArmSource}, and
  * gates the result against the committed `baseline.v1.json`. See README.md.
  */
@@ -31,7 +31,7 @@ import fixtureJson from './fixture.v1.json';
 const fixture = fixtureJson as unknown as RecallBenchmarkFixture;
 const K = 5;
 const BASELINE_PATH = fileURLToPath(new URL('./baseline.v1.json', import.meta.url).href);
-const RANKER = 'rankMemoryArms+dedupe+cutRecall';
+const RANKER = 'rankMemoryArms+bm25+floor@v2';
 
 /** No embedding key (the production query vector is null — the fixture embedder stands in)
  *  and every cost lever off, so the cut is the plain top-n and nothing calls a reranker. */

@@ -1,0 +1,121 @@
+/**
+ * MEM-09: the host index's ONE write path (`hostIndexCommit.ts`) as its graph upserts use it — a review's graph write is one
+ * revision, and its cards are staged outside the read gate, so reads are not held while they are built.
+ */
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createKnowledgeIndex, srcRef, toCards, type IndexDoc, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { UPSERT_SLICE } from './cooperativeUpsert.js';
+import { createHostKnowledgeIndex } from './hostIndex.js';
+import { knowledgeIndexPath } from './persistence.js';
+import { seedCodeCards } from './seedCode.js';
+import { manualIdle, memoryFiles, WORKSPACE_FILES } from './testkit.test-util.js';
+
+const ROOT = 'repo';
+const PATH = knowledgeIndexPath('/ws', ROOT);
+
+function graphOf(n: number, from = 0): KnowledgeGraph {
+    const refs = Array.from({ length: n }, (_, i) => srcRef(ROOT, `src/mod${(i + from) % 7}/file${i + from}.ts`));
+    return {
+        scope: { rootId: ROOT, packs: ['code'], digest: 'd' },
+        nodes: refs.map((ref, i) => ({ ref, kind: 'file', label: `file${i + from}.ts`, pack: 'code', importance: 0.5, origin: 'extracted' })),
+        edges: [], findings: [], stats: { sources: n, nodes: n, stale: 0, truncated: false },
+    } as never;
+}
+
+type Engine = { upsert(docs: IndexDoc[]): Promise<void> };
+const engineProto = Object.getPrototypeOf(createKnowledgeIndex()) as Engine;
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
+describe('host knowledge index — one write path (MEM-09)', () => {
+    it('regression: a review\'s graph write failing between slices leaves the previous revision — no row of the first slice, no idle pass asked — and a retry equals a clean build', async () => {
+        const idle = manualIdle();
+        const index = createHostKnowledgeIndex({ rootId: ROOT, path: PATH, files: memoryFiles(), idle, pause: async () => {} });
+        const base = graphOf(20);
+        await index.upsertFromGraph(base);
+        await idle.run();
+        const before = { digest: await index.digest(), size: await index.size(), recall: await index.recall('file3') };
+
+        const big = graphOf(UPSERT_SLICE + 40, 1000);
+        const original = engineProto.upsert;
+        const slices: IndexDoc[][] = [];
+        vi.spyOn(engineProto, 'upsert').mockImplementation(async function (this: Engine, docs: IndexDoc[]) {
+            slices.push(docs);
+            if (slices.length === 2) throw new Error('engine down');
+            return original.call(this, docs);
+        });
+        await expect(index.upsertFromGraph(big)).rejects.toThrow('engine down');
+        vi.restoreAllMocks();
+        // The first slice was in the engine before the second failed.
+        expect(slices[0]).toHaveLength(UPSERT_SLICE);
+        expect(idle.pending()).toBe(false);
+
+        expect(await index.digest()).toBe(before.digest);
+        expect(await index.size()).toBe(before.size);
+        expect(await index.recall('file3')).toEqual(before.recall);
+        for (const doc of slices[0]!.slice(0, 5)) expect((await index.search(doc.id)).map((h) => h.id)).not.toContain(doc.id);
+
+        await index.upsertFromGraph(big);
+        const clean = createKnowledgeIndex();
+        await clean.upsert([...toCards(base), ...toCards(big)]);
+        expect(await index.digest()).toBe(clean.digest());
+        expect(await index.size()).toBe(clean.size());
+    });
+
+    it('regression: after a load from disk, re-seeding the unchanged tree keeps no engine state (no serialize) and leaves the digest as it was', async () => {
+        const files = memoryFiles();
+        const first = createHostKnowledgeIndex({ rootId: ROOT, path: PATH, files, idle: manualIdle() });
+        await seedCodeCards(first, WORKSPACE_FILES);
+        await first.flush();
+
+        // A new session: the stored index is loaded, and this session has written nothing yet.
+        const second = createHostKnowledgeIndex({ rootId: ROOT, path: PATH, files, idle: manualIdle() });
+        const digest = await second.digest();
+        expect(await second.size()).toBeGreaterThan(0);
+        const serialize = vi.spyOn(engineProto as Engine & { serialize(): Uint8Array }, 'serialize');
+        await seedCodeCards(second, WORKSPACE_FILES);
+        expect(serialize).not.toHaveBeenCalled();
+        expect(await second.digest()).toBe(digest);
+
+        // A real change after the load still takes the snapshot: the records are what the engine holds, not empty.
+        await seedCodeCards(second, WORKSPACE_FILES.map((f) => (f.path.endsWith('retryPolicy.ts') ? { ...f, symbols: [...f.symbols, { ...f.symbols[0]!, name: 'jitter' }] } : f)));
+        expect(serialize).toHaveBeenCalledTimes(1);
+    });
+
+    it('regression: a recall issued while a graph upsert is still staging its cards resolves before the commit, on the revision before it', async () => {
+        let armed = false;
+        let parked!: () => void;
+        const isParked = new Promise<void>((resolve) => { parked = resolve; });
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        // The first yield once armed is in the card build (staging asks after every card; the commit only between slices).
+        const index = createHostKnowledgeIndex({
+            rootId: ROOT, path: PATH, files: memoryFiles(), idle: manualIdle(),
+            pause: async () => {
+                if (!armed) return;
+                armed = false;
+                parked();
+                await gate;
+            },
+        });
+        await index.upsertFromGraph(graphOf(20));
+        const before = await index.recall('file3');
+        const upsert = vi.spyOn(engineProto, 'upsert');
+
+        armed = true;
+        const writing = index.upsertGraph(graphOf(30, 100));
+        await isParked;
+        const held = new Promise<'held'>((resolve) => setTimeout(() => resolve('held'), 1_000));
+        expect(await Promise.race([index.recall('file3'), held])).toEqual(before);
+        // Still staging: nothing has reached the engine.
+        expect(upsert).not.toHaveBeenCalled();
+
+        release();
+        await writing;
+        expect(upsert).toHaveBeenCalled();
+        expect(await index.size()).toBe(50);
+    });
+});

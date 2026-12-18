@@ -221,7 +221,7 @@ export async function recall(
     const token = await scopeCacheToken(env, ctx, chain);
     const entries = await getOrSetCached(
       env,
-      `mem:recall:v3:${ctx.tenantId}:${token}:${n}:${query}`,
+      `mem:recall:v4:${ctx.tenantId}:${token}:${n}:${query}`,
       async () => {
         // The semantic arm needs a query vector; without one (no key, or the vendor
         // failed) recall is the lexical arm alone, which is the pre-1134 behaviour.
@@ -234,7 +234,7 @@ export async function recall(
         // something to choose between rather than re-ordering the final N.
         const perArm = n * CANDIDATE_MULTIPLIER;
         const arms = await armSource.load({ tenantId: ctx.tenantId, chain, query, perArm, queryVector });
-        const deduped = rankRecallCandidates({ ...arms, now: deps?.now?.() ?? Date.now() });
+        const deduped = rankRecallCandidates({ ...arms, query, now: deps?.now?.() ?? Date.now() });
         // The cut: `n` as before, or reranked (C6) / adaptively sized (C4) when on.
         // The cache key above holds the REQUESTED `n`, so an adaptive cut never
         // fragments it.

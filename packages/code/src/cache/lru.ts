@@ -23,6 +23,15 @@ export class Lru<T> {
         return value;
     }
 
+    /** Every entry, least recently used first, without marking any used. */
+    oldestFirst(): Array<[string, T]> {
+        return [...this.entries];
+    }
+
+    delete(key: string): boolean {
+        return this.entries.delete(key);
+    }
+
     dropPrefix(prefix: string): void {
         for (const key of [...this.entries.keys()]) if (key.startsWith(prefix)) this.entries.delete(key);
     }

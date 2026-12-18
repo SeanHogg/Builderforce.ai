@@ -20,6 +20,8 @@ export async function workspaceRepoMap(
   const snapshot = await readRepoGraph({
     path: "",
     repoGraph: repoMapPort,
+    // The read below is wrapped per call (its byte budget): the held repo map is kept per the workspace's own read.
+    indexKey: read,
     caps: { ...caps, repoRead: {
       ...read,
       async listFiles(scope, glob, options) {

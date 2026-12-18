@@ -142,6 +142,7 @@
       "@builderforce/write-outbox": ["../packages/write-outbox/src/index.ts"],
       "@builderforce/local-first": ["../packages/local-first/src/index.ts"],
       "@builderforce/local-first/indexed-db": ["../packages/local-first/src/indexedDb.ts"],
+      "@builderforce/local-first/testing": ["../packages/local-first/src/testing.ts"],
       "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
       "@builderforce/model-catalog/premium-cases": ["../packages/model-catalog/src/premium.cases.ts"],
       "@builderforce/provider-connect": ["../packages/provider-connect/src/index.ts"],

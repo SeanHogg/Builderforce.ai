@@ -57,12 +57,24 @@ export interface Recall {
     digest: string;
 }
 
+/** One chunk of a refresh, staged before the commit: its graph and the extra exact keys per card (the code pack's exported symbols). */
+export interface StagedGraph {
+    graph: KnowledgeGraph;
+    extraKeys?: ReadonlyMap<string, readonly string[]>;
+}
+
 export interface HostKnowledgeIndexCore extends HostKnowledgeIndex {
     readonly rootId: string;
     /** `search` plus one hop of graph neighbours (the knowledge graph's edges). */
     recall(q: string, opts?: { k?: number; hops?: 1 | 2 }): Promise<Recall>;
     /** Upsert a graph's cards with extra exact keys per card (the code pack's exported symbols). Unlike `upsertFromGraph`, it never settles a running review's provisional cards. */
     upsertGraph(g: KnowledgeGraph, extraKeys?: ReadonlyMap<string, readonly string[]>): Promise<void>;
+    /**
+     * One refresh as ONE revision (MEM-09): every staged graph's cards and the removal of `removeIds` land together, or none
+     * do — a failure part-way (a card build, an engine write, the embedder) restores the revision before it and rejects, so
+     * reads, the digest and the persisted file never see a half-applied refresh. Like `upsertGraph`, it settles no provisional card.
+     */
+    commitGraphs(batch: readonly StagedGraph[], removeIds?: readonly string[]): Promise<void>;
     /** Forget cards (a deleted file). */
     remove(ids: string[]): void;
     /**
