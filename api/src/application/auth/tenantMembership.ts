@@ -22,7 +22,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { tenantMembers, users } from '../../infrastructure/database/schema';
-import { TenantRole, ROLE_ORDER } from '../../domain/shared/types';
+import { TenantRole, ROLE_ORDER, parseTenantRole } from '../../domain/shared/types';
 import { jwtMembershipHash, resolveKeyCached } from '../../infrastructure/auth/keyResolutionCache';
 import { usageLimitsExemptSql } from '../../infrastructure/database/usageLimitsExemptSql';
 import { isServiceAccount } from '../../domain/tenant/serviceAccount';
@@ -40,12 +40,10 @@ export interface ResolvedMembership {
   isService?: true;
 }
 
-const knownRole = (value: unknown): TenantRole | null =>
-  ROLE_ORDER.includes(value as TenantRole) ? (value as TenantRole) : null;
-
 /**
  * Resolve (tenant, user) membership, cache first. Returns null when the user is not an
- * ACTIVE member. `loadDb` is called only on a miss, so a warm hit opens no client.
+ * ACTIVE member, or is a suspended user (`users.is_suspended`). `loadDb` is called only on a
+ * miss, so a warm hit opens no client.
  */
 export async function resolveTenantMembership(
   env: Env,
@@ -60,6 +58,7 @@ export async function resolveTenantMembership(
         role: tenantMembers.role,
         seatKind: tenantMembers.seatKind,
         isSuperadmin: users.isSuperadmin,
+        isSuspended: users.isSuspended,
         limitsExempt: usageLimitsExemptSql(),
       })
       .from(tenantMembers)
@@ -71,12 +70,15 @@ export async function resolveTenantMembership(
       ))
       .limit(1);
     if (!membership) return { ok: false, reason: 'User is not an active member of this tenant' };
+    // A suspended user has NO membership anywhere: their keys and tokens stop with the suspension
+    // (`setUserSuspended` drops this entry), whatever their member row still says.
+    if (membership.isSuspended === true) return { ok: false, reason: 'User is suspended' };
     return {
       ok: true,
       payload: {
         isSuperadmin: membership.isSuperadmin === true,
         limitsExempt: membership.limitsExempt === true,
-        role: knownRole(membership.role),
+        role: parseTenantRole(membership.role),
         isService: isServiceAccount({ seatKind: membership.seatKind }),
       },
     };
@@ -89,7 +91,7 @@ export async function resolveTenantMembership(
   // The token gate re-reads the acting user fresh anyway, so a stale `false` never walls anyone.
   const limitsExempt = typeof payload.limitsExempt === 'boolean' ? payload.limitsExempt : isSuperadmin;
   // Present only for a service account; an entry cached before `isService` existed reads as a person, as it always was.
-  return { isSuperadmin, limitsExempt, role: knownRole(payload.role), ...(payload.isService === true ? { isService: true as const } : {}) };
+  return { isSuperadmin, limitsExempt, role: parseTenantRole(payload.role), ...(payload.isService === true ? { isService: true as const } : {}) };
 }
 
 /**

@@ -13,6 +13,7 @@
  */
 import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { existsInTenant } from '../../infrastructure/database/tenantQueries';
 import { dashboardWidgets, savedDashboards, savedQueries } from '../../infrastructure/database/schema';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { isMetricKey } from './metricRegistry';
@@ -106,12 +107,7 @@ export async function deleteSavedDashboard(db: Db, tenantId: number, segmentId: 
 
 /** Does this tenant own the dashboard? The gate in front of every widget write and data read. */
 export async function ownsSavedDashboard(db: Db, tenantId: number, dashboardId: number): Promise<boolean> {
-  const [d] = await db
-    .select({ id: savedDashboards.id })
-    .from(savedDashboards)
-    .where(and(eq(savedDashboards.id, dashboardId), eq(savedDashboards.tenantId, tenantId)))
-    .limit(1);
-  return !!d;
+  return existsInTenant(db, savedDashboards, tenantId, eq(savedDashboards.id, dashboardId));
 }
 
 /** One dashboard's widgets, in render order. */

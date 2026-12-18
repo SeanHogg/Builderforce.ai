@@ -19,7 +19,8 @@ import { parseRemoteUrl } from "../git/gitContext";
 import { isCheckout, listCheckouts } from "../workspace/workspaceCheckouts";
 import { resolveRunDefaultRepo } from "./runDefaultRepo";
 import { listProjectRepositories } from "../project/projectRepositories";
-import { buildContextPack, CONTEXT_PACK_DEADLINE_MS } from "../contextPack/buildContextPack";
+import { CONTEXT_PREFETCH_BUDGET_MS } from "@builderforce/agent-tools/prefetch";
+import { buildContextPack } from "../contextPack/buildContextPack";
 import { preSearchOnce, withPreSearch } from "../contextPack/preSearchSource";
 import type { CalibrationMemento } from "../prefetch/vscodePrefetchPort";
 import type { LocalModelsConfig } from "../models/localModels";
@@ -60,13 +61,13 @@ export function editorRunSetupPorts(
       const pack = (async () => {
         // ONE deadline budget for the touched-paths read AND the pack: the pack gets what the read left, never a fresh full deadline.
         const startedAt = Date.now();
-        const touched = chatTouchedPaths ? await boundedTouchedPaths(chatTouchedPaths, chatId, CONTEXT_PACK_DEADLINE_MS, logLine) : undefined;
-        const remainingMs = Math.max(0, CONTEXT_PACK_DEADLINE_MS - (Date.now() - startedAt));
+        const touched = chatTouchedPaths ? await boundedTouchedPaths(chatTouchedPaths, chatId, CONTEXT_PREFETCH_BUDGET_MS, logLine) : undefined;
+        const remainingMs = Math.max(0, CONTEXT_PREFETCH_BUDGET_MS -(Date.now() - startedAt));
         return buildContextPack(secrets, { root, ...packInput, ...(symbols ? { symbols } : {}), ...(touched ? { chatTouchedPaths: touched } : {}) }, remainingMs);
       })();
       return withPreSearch(
         pack,
-        preSearchOnce(root, input.request, CONTEXT_PACK_DEADLINE_MS, symbols ? { symbols } : {}),
+        preSearchOnce(root, input.request, CONTEXT_PREFETCH_BUDGET_MS, symbols ? { symbols } : {}),
       );
     },
     prefetch: editorPrefetchPort(workspaceRoot, globalState, {

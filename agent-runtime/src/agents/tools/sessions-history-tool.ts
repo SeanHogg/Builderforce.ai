@@ -4,7 +4,7 @@ import { callGateway } from "../../gateway/call.js";
 import { capArrayByJsonBytes } from "../../gateway/session-utils.fs.js";
 import { truncateUtf16Safe } from "../../utils.js";
 import type { AgentToolResult, AnyAgentTool } from "./common.js";
-import { jsonResult, readStringParam } from "./common.js";
+import { defineRunnerTool, jsonResult, readStringParam } from "./common.js";
 import {
   createSessionVisibilityGuard,
   createAgentToAgentPolicy,
@@ -251,12 +251,15 @@ export async function runSessionsHistory(
 }
 
 export function createSessionsHistoryTool(opts?: SessionsHistoryDeps): AnyAgentTool {
-  return {
-    label: "Session History",
-    name: "sessions_history",
-    idempotent: true,
-    description: "Fetch message history for a session.",
-    parameters: SessionsHistoryToolSchema,
-    execute: async (_toolCallId, args) => runSessionsHistory(opts, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Session History",
+      name: "sessions_history",
+      idempotent: true,
+      description: "Fetch message history for a session.",
+      parameters: SessionsHistoryToolSchema,
+    },
+    runSessionsHistory,
+    opts,
+  );
 }

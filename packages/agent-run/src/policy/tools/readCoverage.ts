@@ -17,12 +17,13 @@
  *     nothing (`git log`, `ls`, a `for` loop of `git rev-list` change no file), and one that
  *     PRINTED a workspace file (`cat`, `sed -n 'A,Bp'`, `head`, `tail`) is recorded as the
  *     `read_file` it stands for — the same rules the Brain's read guard keeps
- *     (`@builderforce/run-guards` `readOnlyShell.ts` / `shellPrint.ts`).
+ *     (`@builderforce/agent-tools` `readOnlyShell.ts` / `shellPrint.ts`).
  *
  * No `node:*` imports, no DOM.
  */
 
-import { ReadCoverage, canonicalReadArgs, isReadOnlyShellCall, shellPrintAsRead, type CachedRead, type CoveredRead, type ReadCoverageTraits } from "@builderforce/run-guards";
+import { isReadOnlyShellCall } from "@builderforce/agent-tools";
+import { ReadCoverage, canonicalReadArgs, shellPrintAsRead, type CachedRead, type CoveredRead, type ReadCoverageTraits } from "@builderforce/run-guards";
 import { isReadFileResult, sliceReadFile } from "@builderforce/tool-output-policy";
 import type { RunState } from "../../contract.js";
 import type { PolicyContext, PolicyToolCall } from "../hooks.js";

@@ -438,8 +438,8 @@
   "Repository": "代码仓库",
   "Retrospectives": "回顾会议",
   "Review": "审查",
-  "Review my current changes with git_status and git_diff, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.": "使用 git_status 和 git_diff 审查我当前的更改，然后将它们提交到新分支、推送并创建拉取请求。请先与我确认分支名称和 PR 标题。",
-  "Review my open pull requests: use repos.list_pull_requests to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.": "审查我打开的拉取请求：使用 repos.list_pull_requests 列出它们，总结每个 PR 的状态和任何失败的 CI 检查，并标记任何陈旧或被阻塞的项以便我分流。",
+  "Review my current changes with {0} and {1}, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.": "使用 {0} 和 {1} 审查我当前的更改，然后将它们提交到新分支、推送并创建拉取请求。请先与我确认分支名称和 PR 标题。",
+  "Review my open pull requests: use {0} to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.": "审查我打开的拉取请求：使用 {0} 列出它们，总结每个 PR 的状态和任何失败的 CI 检查，并标记任何陈旧或被阻塞的项以便我分流。",
   "Review pull requests": "审查拉取请求",
   "Review request": "审查请求",
   "Review this retrospective with the Brain": "与 Brain 一起复盘此回顾会议",
@@ -488,7 +488,7 @@
   "Shared": "已共享",
   "Show in conversation": "在对话中显示",
   "Show my tasks": "查看我的任务",
-  "Show my unresolved production errors using quality.list_error_groups (most impactful first). For the top one, get its details with quality.get_error_group, then search_code/read_file the culprit and propose a fix.": "使用 quality.list_error_groups 显示我未解决的生产错误（影响最大的优先）。针对最严重的一个，用 quality.get_error_group 获取详情，然后用 search_code/read_file 查看出错代码并提出修复方案。",
+  "Show my unresolved production errors using {0} (most impactful first). For the top one, get its details with {1}, then {2} the culprit and propose a fix.": "使用 {0} 显示我未解决的生产错误（影响最大的优先）。针对最严重的一个，用 {1} 获取详情，然后用 {2} 查看出错代码并提出修复方案。",
   "Show report": "显示报告",
   "Show statuses": "显示状态",
   "Sign In": "登录",
@@ -2133,5 +2133,6 @@
   "Show chat agents": "显示聊天智能体",
   "Hide chat agents": "隐藏聊天智能体",
   "Show all chats": "显示所有聊天",
-  "This approval is no longer available.": "此审批请求已失效。"
+  "This approval is no longer available.": "此审批请求已失效。",
+  "The command did not finish within {0} seconds.": "该命令未在 {0} 秒内完成。"
 }

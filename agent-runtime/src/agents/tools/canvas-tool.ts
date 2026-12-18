@@ -7,7 +7,14 @@ import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { imageMimeFromFormat } from "../../media/mime.js";
 import { resolveImageSanitizationLimits } from "../image-sanitization.js";
 import { optionalStringEnum, stringEnum } from "../schema/typebox.js";
-import { type AgentToolResult, type AnyAgentTool, imageResult, jsonResult, readStringParam } from "./common.js";
+import {
+  type AgentToolResult,
+  type AnyAgentTool,
+  defineRunnerTool,
+  imageResult,
+  jsonResult,
+  readStringParam,
+} from "./common.js";
 import { callGatewayTool, readGatewayCallOptions } from "./gateway.js";
 import { resolveNodeId } from "./nodes-utils.js";
 
@@ -189,12 +196,15 @@ export async function runCanvas(
 }
 
 export function createCanvasTool(options?: CanvasDeps): AnyAgentTool {
-  return {
-    label: "Canvas",
-    name: "canvas",
-    description:
-      "Control node canvases (present/hide/navigate/eval/snapshot/A2UI). Use snapshot to capture the rendered UI.",
-    parameters: CanvasToolSchema,
-    execute: async (_toolCallId, args) => runCanvas(options, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Canvas",
+      name: "canvas",
+      description:
+        "Control node canvases (present/hide/navigate/eval/snapshot/A2UI). Use snapshot to capture the rendered UI.",
+      parameters: CanvasToolSchema,
+    },
+    runCanvas,
+    options,
+  );
 }

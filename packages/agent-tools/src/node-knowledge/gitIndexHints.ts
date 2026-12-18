@@ -14,6 +14,8 @@
  */
 
 import { createHash } from 'node:crypto';
+import { stat as fsStat } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { runGit, type GitRunner } from '../node-git-history.js';
 import { msToNs, type GitHints } from '@seanhogg/builderforce-memory/knowledge';
 
@@ -68,15 +70,49 @@ export function parseDirtyAgainstIndex(out: string): Set<string> {
     return dirty;
 }
 
+export interface GitIndexHintsOptions {
+    timeoutMs?: number;
+    now?: () => number;
+    run?: GitRunner;
+    /** Asked before any git starts: false ⇒ not a work tree, undefined with no process. Omitted ⇒ `rev-parse` decides. */
+    workTreeCheck?: (rootPath: string) => Promise<boolean>;
+}
+
+/**
+ * Whether `rootPath` or a folder above it holds a `.git` entry (a directory, or the `.git` FILE of a linked worktree or a
+ * submodule): git's own discovery, by async stats, no process. A `.git` found does not prove a work tree (`rev-parse` still
+ * decides); none found proves there is none — unless `GIT_DIR` is set, which points git at a repository anywhere, so then
+ * `rev-parse` decides. `stat` and `env` are injectable for tests.
+ */
+export async function gitDirAbove(rootPath: string, stat: (p: string) => Promise<unknown> = (p) => fsStat(p), env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+    if (env.GIT_DIR) return true;
+    for (let dir = resolve(rootPath); ; dir = dirname(dir)) {
+        // Only "no such entry" means absent; any other failure (a folder it may not read) leaves the decision to `rev-parse`.
+        if (await stat(join(dir, '.git')).then(() => true, (err: unknown) => !isAbsent(err))) return true;
+        if (dirname(dir) === dir) return false;
+    }
+}
+
+const isAbsent = (err: unknown): boolean => {
+    const code = (err as { code?: unknown } | null)?.code;
+    return code === 'ENOENT' || code === 'ENOTDIR';
+};
+
+/** THE walk's git hints (every host's directory source): {@link gitIndexHints} behind {@link gitDirAbove}, so a non-git folder starts no git. */
+export const walkGitIndexHints = (rootPath: string): Promise<GitHints | undefined> => gitIndexHints(rootPath, { workTreeCheck: (p) => gitDirAbove(p) });
+
 /**
  * The clean tracked files under `rootPath` with their index blob ids, or undefined when git cannot say. `rev-parse` runs FIRST:
  * outside a work tree (a non-git folder) that one process is all it costs, and no ls-files or status is started (DEFER-G023).
  * Inside one, ls-files and status run concurrently, each started on its own turn by `runGit`'s gate. `run` is injectable for tests.
  */
-export async function gitIndexHints(rootPath: string, opts: { timeoutMs?: number; now?: () => number; run?: GitRunner } = {}): Promise<GitHints | undefined> {
+export async function gitIndexHints(rootPath: string, opts: GitIndexHintsOptions = {}): Promise<GitHints | undefined> {
     const timeoutMs = opts.timeoutMs ?? GIT_HINTS_TIMEOUT_MS;
     const run = opts.run ?? runGit;
     const takenAtNs = msToNs((opts.now ?? Date.now)());
+    // Starting a process is a synchronous fork on the host thread (79 ms on the gated rescan, Release run 50183571650): a folder
+    // with no `.git` anywhere above it cannot be a work tree, so it starts none.
+    if (opts.workTreeCheck && !(await opts.workTreeCheck(rootPath))) return undefined;
     const where = await run(rootPath, ['rev-parse', '--is-inside-work-tree', '--show-prefix'], { timeoutMs });
     if (where.stdout === undefined) return undefined;
     const [inside, prefix = ''] = where.stdout.split(/\r?\n/);

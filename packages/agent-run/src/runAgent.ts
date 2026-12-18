@@ -244,7 +244,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
       try {
         // A run the failure breaker stopped says so: the closing prompt names the streak (`StallStyle.failureSynthesis`).
         // A hold the ledger granted for a SHORTER reply is what the closing turn is capped to (the hold is that reply's worst case).
-        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why, budget, Math.min(SYNTHESIS_MAX_TOKENS, grantedReply(held) ?? SYNTHESIS_MAX_TOKENS));
+        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why, budget, Math.min(SYNTHESIS_MAX_TOKENS, grantedReply(held) ?? SYNTHESIS_MAX_TOKENS), offered);
       } catch (err) {
         // Whatever escaped the synthesis turn settles the run the way any other port exception does: the cause rides only when the
         // surface says it is resumable (`synthesizeFinal` rethrows only those); anything else fails the run terminal.

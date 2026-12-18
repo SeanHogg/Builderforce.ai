@@ -22,6 +22,9 @@ export default [
   ['check:route-exports', 'check-route-exports.mjs'],
   ['check:root-routes', 'check-root-routes.mjs'],
   ['check:wordmark', 'check-wordmark.mjs'],
+  // The localization heuristic, ONE implementation shared with the edit hook (.claude/hooks/localize-guard.mjs).
+  // Baseline: scripts/.hardcoded-strings-baseline.txt, seeded with `node scripts/check-hardcoded-strings.mjs --update`.
+  ['check:hardcoded-strings', 'check-hardcoded-strings.mjs'],
   ['check:root-layout-providers', 'check-root-layout-providers.mjs'],
   ['check:declared-deps', 'check-declared-deps.mjs'],
   ['check:methodology', 'check-methodology.mjs'],
@@ -32,6 +35,8 @@ export default [
   ['check:primitives', 'check-primitive-duplication.mjs'],
   ['check:collect-source-files', '../../scripts/lib/collectSourceFiles.test.mjs'],
   ['check:tsconfig-paths', '../../scripts/lib/tsconfigPaths.test.mjs'],
+  ['check:hardcoded-strings-rule', 'check-hardcoded-strings.test.mjs'],
+  ['check:skip-dirs', '../../scripts/lib/skipDirs.test.mjs'],
   ['check:blog-index', 'publish-blog-content.mjs', '--check'],
   // The marketing release gate (docs/specs/reach.md › Design — Marketing claims review process): the tested-wording
   // ratchet on public copy, and the vendor-fact rule on comparison content.
@@ -47,4 +52,6 @@ export default [
   // cost here is proportional to the diff, and a change touching no component
   // costs nothing. See scripts/check-react-hooks-ratchet.mjs.
   ['check:react-hooks', 'check-react-hooks-ratchet.mjs', '--changed'],
+  // Its baseline merge/prune rules (scripts/lib/reactHooksBaseline.mjs), pinned. Plain node:test.
+  ['check:react-hooks-baseline-rule', 'lib/reactHooksBaseline.test.mjs'],
 ];

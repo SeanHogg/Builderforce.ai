@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { extname, relative, resolve } from 'node:path';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 
 const repo = resolve(import.meta.dirname, '..', '..');
 const roots = ['api/src', 'frontend/src'];
@@ -14,7 +15,7 @@ const forbidden = [
 ];
 
 const filesUnder = (path) =>
-  collectSourceFiles(path, { match: (name) => extensions.has(extname(name)), skipDirs: ['node_modules', 'dist', '.next'] });
+  collectSourceFiles(path, { match: (name) => extensions.has(extname(name)), skipDirs: SKIP_DIRS });
 
 const violations = [];
 for (const root of roots) {

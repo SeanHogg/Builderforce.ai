@@ -12,7 +12,7 @@
  * what has been tried. The ref is what the agent's model policy tracks and what the host's fallback picker compares against.
  */
 
-import { ModelTransportError } from "@builderforce/agent-run";
+import { ModelTransportError, samplingFields } from "@builderforce/agent-run";
 import type { ModelCompletion, ModelRequest, ModelTransport, RunMessage } from "@builderforce/agent-run";
 import { isVolatileTail } from "@seanhogg/builderforce-memory/handoff";
 import { toolWireNameCodec } from "@seanhogg/builderforce-mcp";
@@ -108,6 +108,15 @@ export function replyBound(asked: number, model: Model): number {
   return model.maxTokens > 0 ? Math.min(asked, model.maxTokens) : asked;
 }
 
+/**
+ * The stream options' sampling for a turn: the temperature the model policy decided (the ONE role table, the runner's configured
+ * temperature outranking it through `RunPolicy.sampling`), never the runner's config read here. The channel stream takes no topP.
+ */
+export function channelSampling(request: Pick<ModelRequest, "sampling">): { temperature?: number } {
+  const { temperature } = samplingFields(request.sampling);
+  return temperature !== undefined ? { temperature } : {};
+}
+
 export function channelModelTransport(options: ChannelModelOptions): ModelTransport {
   const { models, streamFn, config, bridge } = options;
   const codec = toolWireNameCodec(options.tools.map(({ name }) => name), options.tools.flatMap(({ name, wireName }) =>
@@ -139,7 +148,7 @@ export function channelModelTransport(options: ChannelModelOptions): ModelTransp
       }) : advertisedTools,
     };
     const apiKey = (config.getApiKey ? await config.getApiKey(model.provider) : undefined) || config.apiKey;
-    const response = await streamFn(model, context, { apiKey, temperature: config.temperature, maxTokens: request.maxTokens !== undefined ? replyBound(request.maxTokens, model) : config.maxTokens, signal });
+    const response = await streamFn(model, context, { apiKey, ...channelSampling(request), maxTokens: request.maxTokens !== undefined ? replyBound(request.maxTokens, model) : config.maxTokens, signal });
     let final: AssistantMessage | undefined;
     for await (const event of response) {
       if (event.type === "done" || event.type === "error") {

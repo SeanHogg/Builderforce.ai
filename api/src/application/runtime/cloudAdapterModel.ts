@@ -13,7 +13,7 @@
  *     model policy routes around (a released pin, the cascade) — the port never decides that.
  */
 import { readOpenAiToolCalls } from '@builderforce/agent-loop';
-import { ModelTransportError, toolsTokensOf, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
+import { ModelTransportError, openAiSamplingFields, toolsTokensOf, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
 import { isModelRole, type AgentExecParams } from '@builderforce/agent-tools';
 import type { ModelFallbackSurface } from '@builderforce/agent-stall';
 import { maxOutputTokensOf } from '@builderforce/model-catalog';
@@ -39,8 +39,8 @@ interface CloudModelPortArgs {
   runRole: string;
   /** The run-start pick: the degraded-model comparison is against this, not the just-locked model. */
   pickedModel: string;
-  /** Caller-configured sampling — outranks the personality-derived temperature. */
-  genParams: { temperature?: number; topP?: number; maxTokens?: number };
+  /** Caller-configured reply cap. Its sampling reaches the turn through the policy (`RunPolicy.sampling` → `request.sampling`). */
+  genParams: { maxTokens?: number };
   execParams?: AgentExecParams;
   /** The A2 / declared-limit containment session; its totals ride the cursor between ticks. */
   cost: CostLoopSession;
@@ -122,7 +122,6 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
       const tools = request.tools && request.tools.length > 0 ? request.tools : undefined;
       const roleName = request.role ?? a.runRole;
       const role = isModelRole(roleName) ? roleName : undefined;
-      const temperature = a.genParams.temperature ?? a.execParams?.temperature;
       // The operator-configured cap outranks the role's (D5); a tool-less synthesis keeps the agent's own bound.
       const cap = a.cost.turnFields(a.genParams.maxTokens);
       const tGen0 = Date.now();
@@ -131,8 +130,8 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
           messages: messages as unknown as ChatMessage[],
           ...(tools ? { tools } : {}),
           ...routingFields(request),
-          ...(temperature != null ? { temperature } : {}),
-          ...(a.genParams.topP != null ? { top_p: a.genParams.topP } : {}),
+          // The turn's sampling is the model policy's (the ONE role table, an operator's configured value outranking it): sent, never decided here.
+          ...openAiSamplingFields(request.sampling),
           ...(cap.max_tokens != null ? cap : !tools && request.maxTokens != null ? { max_tokens: request.maxTokens } : {}),
           // Reasoning levers ride a hard pin only, so they never reach a cascade vendor that would 400 on an unknown key.
           ...(request.strict && request.model

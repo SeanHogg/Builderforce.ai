@@ -3,6 +3,7 @@
  * stall policy's prompt and no tools, so the agent always speaks (`brain/agentReplyLoop.ts`). Split out of `runTurn.ts`, which
  * keeps the ordinary turn and the tool dispatch.
  */
+import type { ToolSchema } from "@builderforce/agent-tools";
 import type { ContextPack, ModelCompletion, RunMessage, RunState } from "./contract.js";
 import { settleBudgetTurn } from "./kernelBudget.js";
 import type { PolicyHooks } from "./policy/index.js";
@@ -14,6 +15,7 @@ import { adoptServedModel, askFields, measureModelRequest } from "./runRequest.j
 import { isResumable } from "./runTurn.js";
 import { tallyTurn, type RunTally } from "./telemetry/runTally.js";
 import { withVolatileTail } from "./turnContext.js";
+import { closingModelContext } from "./turnModel.js";
 import { closingSections } from "./turnExtras.js";
 
 /** The hard cap on the forced synthesis turn's answer — the source's bounded extra call. */
@@ -39,10 +41,13 @@ export async function synthesizeFinal(
   budget?: UsdBudget,
   /** The reply the turn's hold was priced for (the granted one when the ledger clamped it): the request carries exactly this. */
   maxTokens: number = SYNTHESIS_MAX_TOKENS,
+  /** The run's catalog: a run that had tools closes in its own role, a conversation in `chat` (`closingModelContext`). */
+  offered: readonly ToolSchema[] = [],
 ): Promise<string | null> {
   if (input.signal?.aborted) return null;
   if (!closing) return null;
-  const pctx = policyContext(input, state, currentView(transcript, []), state.step, 0);
+  // The closing turn is the run's final report: decided by the ONE final-turn role rule (`turnModel.ts`), never as conversation.
+  const pctx = closingModelContext(policyContext(input, state, currentView(transcript, []), state.step, 0), offered);
 
   const decision = await hooks.model.resolve(pctx);
   // As in `completeTurn`: the policy's pick (absent on purpose after a pin was released),
@@ -60,6 +65,8 @@ export async function synthesizeFinal(
         // A transport records this turn as the run's forced closing one (and what stopped the run), never an ordinary turn.
         ...(why.failureStreak !== undefined ? { forcedFinish: why } : {}),
         ...askFields(fields),
+        // The closing turn's sampling: the decision's, made once for the turn (the role it keeps samples as that role).
+        ...(decision?.sampling ? { sampling: decision.sampling } : {}),
         ...(renderTaskState(state.taskState) ? { progress: renderTaskState(state.taskState) } : {}),
       },
       "model_synthesis",

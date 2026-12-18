@@ -13,6 +13,7 @@ import {
 } from './chatAccess';
 import { loadProjectInTenant } from '../project/projectOwnership';
 import type { Db } from '../../infrastructure/database/connection';
+import { existsInTenant } from '../../infrastructure/database/tenantQueries';
 import { bumpChatStructure } from './chatCacheVersions';
 
 /**
@@ -125,12 +126,7 @@ export async function verifyProjectInTenant(db: Db, projectId: number, tenantId:
  * which a guessed or a device-local number must not (PRD 36, D2).
  */
 export async function chatInTenant(db: Db, tenantId: number, chatId: number): Promise<boolean> {
-  const [chat] = await db
-    .select({ id: brainChats.id })
-    .from(brainChats)
-    .where(and(eq(brainChats.id, chatId), eq(brainChats.tenantId, tenantId)))
-    .limit(1);
-  return !!chat;
+  return existsInTenant(db, brainChats, tenantId, eq(brainChats.id, chatId));
 }
 
 /**
@@ -139,12 +135,7 @@ export async function chatInTenant(db: Db, tenantId: number, chatId: number): Pr
  * caller's: a tenant shares one mapping keyspace across its members (PRD 36.4).
  */
 export async function chatOwnedBy(db: Db, tenantId: number, userId: string, chatId: number): Promise<boolean> {
-  const [chat] = await db
-    .select({ id: brainChats.id })
-    .from(brainChats)
-    .where(and(eq(brainChats.id, chatId), eq(brainChats.tenantId, tenantId), eq(brainChats.userId, userId)))
-    .limit(1);
-  return !!chat;
+  return existsInTenant(db, brainChats, tenantId, eq(brainChats.id, chatId), eq(brainChats.userId, userId));
 }
 
 export async function verifyTeamInTenant(db: Db, teamId: number, tenantId: number) {

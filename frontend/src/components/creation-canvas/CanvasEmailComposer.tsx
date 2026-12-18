@@ -30,12 +30,12 @@ import inspectorStyles from './styles/inspector.module.css';
 import type { CreationNodeData } from './types';
 import {
   mailboxApi,
-  htmlFromText,
   replyAddress,
   resolveMailboxConnection,
   type MailboxConnection,
   type MailboxProviderInfo,
 } from '@/lib/mailboxApi';
+import { htmlFromText } from '@builderforce/creation-canvas-contract';
 import { faultText } from '@/lib/apiClient';
 import { useSendMailboxMessage } from '@/hooks/useSendMailboxMessage';
 /** Recipients as the object stores them (a list) and as the user edits them (a line). */

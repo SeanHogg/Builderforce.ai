@@ -30,6 +30,7 @@ import { isHostBoundRun } from './runHostBinding';
 import { storedPayloadOf, type ExecutionTaskRow, type SubmittedExecution } from './submittedExecution';
 import { pinTaskRepoSelection, attributeRunToAgent } from './runAttribution';
 import { cloudStartGuards } from './cloudStartPreflight';
+import { strictPinnedPayload } from './dispatchStrictPin';
 import { kickoffCloudExecutor } from './cloudExecutorKickoff';
 
 /** The post-submit dispatch core, free of any request context. */
@@ -150,7 +151,14 @@ export async function startDispatchedExecution(
     // also clear the coding-quality gate (≥90% of the frontier baseline on the coding
     // eval, for this exact version) — closed → no pin → today's model selection.
     : await resolveProjectInferenceModel(env as Env, db, tenantId, taskRow.projectId, { purpose: 'coding' });
-  const effectivePayload = withDefaultModel(dispatched, agent.baseModel ?? projectEvermindPin);
+  // Strictness is decided HERE by THE strict-pin decision the cloud run makes (`decideStrictPin`), over the model the cloud run would run on (the caller's pin,
+  // else the agent's base model, else the project's Evermind head, which is strict only when it clears the coding gate): the
+  // on-prem host forwards `modelStrict` and never infers it (D4). A cloud run decides its own pick (`cloudRunHost`).
+  const folded = withDefaultModel(dispatched, agent.baseModel ?? projectEvermindPin);
+  // The project head was resolved through the coding gate just above, so the decision takes that answer rather than asking again.
+  const effectivePayload = hostBound
+    ? await strictPinnedPayload(env as Env, db, tenantId, folded, projectEvermindPin ? { qualifiedEvermindHead: projectEvermindPin } : {})
+    : folded;
 
   // Where the agent asked this run to execute (an On-Prem fall-back to the cloud is always durable).
   const surface = resolveCloudSurface(agent.runtimeSurface, pinnedHostId != null);

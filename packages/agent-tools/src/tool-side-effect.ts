@@ -153,6 +153,51 @@ export function isMutatingTool(name: string, declared?: DeclaredToolEffect): boo
   return classifyTool(name, declared) === "mutate";
 }
 
+/** Catalog tools that write files in the working tree (a subset of the `mutate` class: a file edit invalidates a CI verify). */
+const WORKING_TREE_WRITE_TOOLS: ReadonlySet<string> = new Set(["write_file", "edit_file", "delete_file"]);
+
+/** True when `name` writes files in the working tree (`write_file` / `edit_file` / `delete_file`). */
+export function isWorkingTreeWriteTool(name: string): boolean {
+  return WORKING_TREE_WRITE_TOOLS.has(name);
+}
+
+/** On-prem host tools whose mutation depends on the call's `action`: the actions that WRITE (data, not a switch). */
+const HOST_MUTATING_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  process: new Set(["write", "send_keys", "submit", "paste", "kill"]),
+  message: new Set(["send", "reply", "thread_reply", "threadreply", "edit", "delete", "react", "pin", "unpin"]),
+};
+
+/** `args` keys that make an on-prem `message` call a send even with no (or an unknown) `action`. */
+const HOST_MESSAGE_BODY_KEYS: readonly string[] = ["content", "message"];
+
+/**
+ * Whether ONE call (name + args) writes, for the on-prem catalog and the shared one: the shared catalog answers its own names;
+ * `process`/`message` mutate by `action` (or a message body); `session_status` mutates when it sets a `model`; `nodes` mutates
+ * unless `action` is `list`; `message_*` / `*send*` names mutate; anything else goes through {@link classifyTool} (fail closed).
+ */
+export function isMutatingToolCall(name: string, args?: unknown): boolean {
+  const normalized = name.trim().toLowerCase();
+  const record = args && typeof args === "object" ? (args as Record<string, unknown>) : undefined;
+  const action = normalizeAction(record?.action);
+  const shared = toolSideEffect(normalized);
+  if (shared) return shared === "mutate";
+  const actions = Object.prototype.hasOwnProperty.call(HOST_MUTATING_ACTIONS, normalized) ? HOST_MUTATING_ACTIONS[normalized] : undefined;
+  if (actions) {
+    if (action != null && actions.has(action)) return true;
+    if (normalized === "message") return HOST_MESSAGE_BODY_KEYS.some((k) => typeof record?.[k] === "string");
+    return false;
+  }
+  if (normalized === "session_status") return typeof record?.model === "string" && record.model.trim().length > 0;
+  if (normalized === "nodes") return action == null || action !== "list";
+  // `cron` / `gateway` / `canvas` are action-dispatched: they fall through to the classifier's read-only-action rule.
+  if (HOST_MUTATING_TOOLS.includes(normalized) && !isActionDispatchedHostTool(normalized)) return true;
+  // The `*_actions` family is action-based (read vs write by `action`): checked BEFORE the `message_*` / `*send*` name rule,
+  // so `message_actions {action:"list"}` and `send_foo_actions {action:"list"}` read (the agent-runtime's original order).
+  if (normalized.endsWith("_actions")) return classifyTool(normalized, undefined, record) !== "read";
+  if (normalized.startsWith("message_") || normalized.includes("send")) return true;
+  return classifyTool(normalized, undefined, record) !== "read";
+}
+
 /** True when `name` is an in-run check (static-check / typecheck / test). */
 export function isVerifyTool(name: string): boolean {
   return toolSideEffect(name) === "verify";

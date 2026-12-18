@@ -6118,6 +6118,7 @@
       "template": "Modèle",
       "noTemplate": "Aucun modèle",
       "anonymous": "Anonyme",
+      "periodPlaceholder": "AAAA-MM",
       "create": "Lancer la campagne"
     },
     "campaigns": {
@@ -17388,6 +17389,8 @@
     "sub": {
       "pricing": "Tarifs",
       "emailDeliveries": "Envois d'e-mails",
+      "proofQueue": "File des preuves",
+      "pilotReport": "Rapport du pilote",
       "managedAgentHosts": "AgentHosts gérés",
       "health": "État",
       "outcomes": "Résultats de valeur",
@@ -18759,6 +18762,56 @@
         },
         "noteWarn": "Au-delà de 80 % : le balayage de maintenance nocturne purge désormais toutes les tables de journaux compressibles sur une fenêtre raccourcie et récupère l'espace immédiatement, sans attendre la réécriture hebdomadaire.",
         "noteCritical": "Au-delà de 90 % : toutes les tables de journaux compressibles sont purgées sur leur fenêtre déclarée la plus courte. Les fenêtres de conformité et de facturation ne sont jamais raccourcies."
+      }
+    },
+    "proofQueue": {
+      "title": "File des preuves",
+      "subtitle": "Demandes Magicien d’Oz en attente d’une personne, tous espaces de travail confondus, face au délai promis. Réservé aux opérateurs connectés : elle affiche les adresses e-mail des demandeurs.",
+      "waiting": "En attente",
+      "waitingHint": "demandes dans la file",
+      "overdue": "En retard",
+      "overdueHint": "au-delà de la promesse de {minutes} minutes",
+      "oldest": "Plus ancienne",
+      "oldestHint": "minutes d’attente",
+      "empty": "Rien en attente.",
+      "colWaiting": "Attente",
+      "colWorkspace": "Espace de travail",
+      "colAsk": "Demande",
+      "colUrgency": "Urgence",
+      "colReplyTo": "Répondre à",
+      "minutes": "{count} min",
+      "urgency": {
+        "today": "Aujourd’hui",
+        "this-week": "Cette semaine",
+        "no-rush": "Pas pressé"
+      }
+    },
+    "pilotReport": {
+      "title": "Rapport du pilote",
+      "subtitle": "Ce qu’a dit chaque cohorte pilote, tous espaces de travail confondus. Réservé aux opérateurs connectés : il affiche les noms ou adresses des participants.",
+      "cohort": "Cohorte",
+      "cohortHint": "personnes par pilote",
+      "responses": "Retours reçus",
+      "responsesHint": "réponses parmi les {count} derniers",
+      "veryDisappointed": "Très déçus si cela disparaissait",
+      "veryHint": "la seule question qui prédit quelque chose",
+      "empty": "Aucun retour pour l’instant.",
+      "colWhen": "Quand",
+      "colWorkspace": "Espace de travail",
+      "colWho": "Qui",
+      "colWeek": "Semaine",
+      "colUsed": "Utilisé",
+      "colIfGone": "Si cela disparaissait",
+      "colFriction": "Ce qui a gêné",
+      "used": {
+        "daily": "La plupart des jours",
+        "weekly": "Une ou deux fois",
+        "no": "Pas du tout"
+      },
+      "gone": {
+        "very": "Très déçu",
+        "somewhat": "Plutôt déçu",
+        "not": "Pas déçu"
       }
     },
     "emailDeliveries": {

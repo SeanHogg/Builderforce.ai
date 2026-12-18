@@ -288,7 +288,7 @@ export const STALE_RUN_TASK_MS = 30 * 60_000;
  */
 export async function reapStaleManagerRunTasks(
   db: Db,
-  args: { projectId: number; olderThanMs: number },
+  args: { tenantId: number; projectId: number; olderThanMs: number },
 ): Promise<number> {
   try {
     const now = new Date();
@@ -297,7 +297,7 @@ export async function reapStaleManagerRunTasks(
       description: 'Closed before a newer backlog management pass started; the prior background run did not report completion.',
       lastWorkedAt: now,
       updatedAt: now,
-    }).where(and(eq(tasks.projectId, args.projectId), eq(tasks.source, 'manager'), inArray(tasks.status, OPEN_RUN_TASK_STATUSES), ...(args.olderThanMs > 0
+    }).where(and(eq(tasks.tenantId, args.tenantId), eq(tasks.projectId, args.projectId), eq(tasks.source, 'manager'), inArray(tasks.status, OPEN_RUN_TASK_STATUSES), ...(args.olderThanMs > 0
         ? [sql`${tasks.updatedAt} < ${new Date(now.getTime() - args.olderThanMs)}`]
         : []))).returning({ id: tasks.id });
     return rows.length;
@@ -317,7 +317,7 @@ export async function createManagerRunTask(
     // Manager surface never accumulates multiple active passes. A NEW pass supersedes
     // any older one, so this closes them all regardless of age.
     const now = new Date();
-    await reapStaleManagerRunTasks(db, { projectId, olderThanMs: 0 });
+    await reapStaleManagerRunTasks(db, { tenantId, projectId, olderThanMs: 0 });
 
     const project = await loadProjectInTenant(db, tenantId, projectId, { key: projects.key });
     if (!project) return null;
@@ -873,7 +873,7 @@ export async function runManagerForProject(
   // ran fine every five minutes throughout. Age-bounded so it can never reap the card
   // belonging to the pass running right now.
   summary.staleRunTasksClosed = await reapStaleManagerRunTasks(db, {
-    projectId, olderThanMs: STALE_RUN_TASK_MS,
+    tenantId, projectId, olderThanMs: STALE_RUN_TASK_MS,
   });
 
   // Resolve the designated manager AS an identity — a named cloud agent scores the

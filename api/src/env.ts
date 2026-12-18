@@ -427,16 +427,14 @@ export interface Env {
   /** Tenant owning the tasks selected for isolated sandbox routing. */
   SANDBOX_EGRESS_TASK_TENANT?: string;
 
-  /** Live container-preview ingress (Replit-parity phase 2). When set to `'true'`
-   *  the Worker proxies `preview.builderforce.ai/<token>/*` HTTP + WebSocket traffic
-   *  through {@link AGENT_CONTAINER} to a dev server the run's sandbox started (the
-   *  `/__preview__` passthrough in `container/server.mjs`). When unset,
-   *  only operator-selected executions or tasks may serve traffic. Requires a proxied `preview` DNS record.
-   *  Toggle via `wrangler secret put PREVIEW_INGRESS_ENABLED`. */
-  PREVIEW_INGRESS_ENABLED?: string;
-  /** Optional comma-separated execution IDs for a scoped rollout while global ingress is off. */
+  /** Live container-preview ingress (Replit-parity phase 2) has no deployment-wide switch:
+   *  the Worker proxies `preview.builderforce.ai/<token>/*` HTTP + WebSocket traffic through
+   *  {@link AGENT_CONTAINER} (the `/__preview__` passthrough in `container/server.mjs`) only
+   *  for an execution whose project is PUBLISHED (`application/runtime/previewPublished.ts`).
+   *  These two operator QA allow-lists are an override for unpublished projects.
+   *  Optional comma-separated execution IDs that may serve preview traffic. */
   PREVIEW_INGRESS_EXECUTIONS?: string;
-  /** Optional trusted task IDs whose executions may serve preview traffic. */
+  /** Optional trusted task IDs whose executions may serve preview traffic (QA override). */
   PREVIEW_INGRESS_TASKS?: string;
 
   /** Per-application preview origins (W10 control 1): when `'true'`, the Worker serves the

@@ -65,7 +65,8 @@ export interface GatewayMcpContext {
    * mutating tool that the dispatcher would only refuse. This mirrors the dispatch-time
    * gate ({@link mayRunBuiltinTool}) so a model cannot be lured into a 403 retry loop,
    * and the settle-phase `tickets.from_delta` auto-capture never fires for a role that
-   * cannot mint a ticket. Absent = a machine/agent caller, decided by its run.
+   * cannot mint a ticket. Absent/null = a role-less (machine/agent) caller, which is
+   * advertised read-only tools only (dispatch refuses its mutating calls).
    */
   role?: TenantRole | null;
   /**
@@ -100,15 +101,14 @@ const dbFor = (ctx: GatewayMcpContext): Db => ctx.db ?? buildDatabase(ctx.env);
  *
  * The dispatch-time gate stays the enforcement; this is the advertisement half of the
  * same rule ({@link mayRunBuiltinTool}), so a sub-developer caller's model is never
- * SHOWN a mutating tool it could only fail on. A role-less caller (an API key, a cloud
- * agent) keeps the whole catalog — its authority is the run that launched it, exactly
- * as the gate leaves it to the replayed route.
+ * SHOWN a mutating tool it could only fail on. A role-less caller is offered only the
+ * tools that need no write approval, because dispatch fails CLOSED for a mutating tool
+ * with no role: the list and the dispatch gate agree.
  */
 export function roleFilterBuiltinTools<T extends { tool: string; mutates?: boolean }>(
   role: TenantRole | null | undefined,
   tools: readonly T[],
 ): T[] {
-  if (role == null) return [...tools];
   return tools.filter((t) => mayRunBuiltinTool(t.tool, requiresWriteApproval(t), role));
 }
 
@@ -228,7 +228,8 @@ export function resolveGatewayMcpTool(tools: readonly McpToolEntry[], name: stri
 /** Identity of the caller a tool runs as. Absent for pure machine (API-key) callers. */
 interface GatewayMcpCaller {
   userId?: string | null;
-  role?: TenantRole;
+  /** Required: `null` is an explicit role-less caller (read-only tools only). */
+  role: TenantRole | null;
   /** Raw bearer forwarded so route-replay tools run as the caller. */
   authToken?: string | null;
   executionCtx?: ExecutionContext;
@@ -244,7 +245,7 @@ interface GatewayMcpCaller {
 export async function callGatewayMcpTool(
   ctx: GatewayMcpContext,
   call: { extensionId: string; tool: string; arguments?: unknown },
-  caller: GatewayMcpCaller = {},
+  caller: GatewayMcpCaller,
 ): Promise<unknown> {
   const db = dbFor(ctx);
 

@@ -1,0 +1,169 @@
+# Hard-coded user-facing strings in frontend/src, carried as debt. Shrink-only.
+# Regenerate: node scripts/check-hardcoded-strings.mjs --update
+# A VERDICT DOES NOT BELONG HERE — this file is rewritten wholesale, so a '#' comment
+# explaining an accepted entry does not survive. Argue it in
+# scripts/adjudications/hardcoded-strings.mjs instead, where it is data and is counted separately.
+app/about/page.tsx#jsx-text:Builderforce
+app/agents/NewsletterForm.tsx#placeholder:your@email.com
+app/agents/acknowledgements/page.tsx#jsx-text:GitHub
+app/agents/acknowledgements/page.tsx#jsx-text:OpenClaw
+app/agents/acknowledgements/page.tsx#jsx-text:github.com/openclaw/openclaw
+app/agents/page.tsx#jsx-text:BuilderForce Agents
+app/agents/page.tsx#jsx-text:Builderforce.ai
+app/agents/page.tsx#jsx-text:Discord
+app/agents/page.tsx#jsx-text:GitHub
+app/creation-canvas/page.tsx#aria-label:Example Creation Canvas
+app/creation-canvas/page.tsx#jsx-text:Builderforce Creation Canvas
+app/creation-canvas/page.tsx#jsx-text:From blank canvas to finished outcome
+app/creation-canvas/page.tsx#jsx-text:Product specifications
+app/creation-canvas/page.tsx#jsx-text:What will you create?
+app/creation-canvas/page.tsx#jsx-text:⌘ Campaign workflow
+app/debug/page.tsx#jsx-text:AgentHost
+app/debug/page.tsx#jsx-text:Debug
+app/debug/page.tsx#jsx-text:Loading agentHosts…
+app/legal/accessibility/page.tsx#jsx-text:Accessibility checks are included in release quality assurance across core product journeys.
+app/legal/accessibility/page.tsx#jsx-text:If you encounter a barrier or need content in another format, email
+app/legal/accessibility/page.tsx#jsx-text:We acknowledge reports promptly, prioritize blockers, and provide a reasonable alternative while remediation is underway.
+app/legal/accessibility/page.tsx#title:Feedback and accommodation
+app/legal/accessibility/page.tsx#title:What we test
+app/legal/ai-transparency/page.tsx#jsx-text:Agent identity, activity, tool calls, source context, and approval prompts are displayed in the product. Actions that mutate external or customer state are approval-gated unless an authorized user deliberately enables auto-approval.
+app/legal/ai-transparency/page.tsx#jsx-text:BuilderForce is an agentic platform. Users interact with AI systems that can generate text, code, designs, recommendations, and proposed actions.
+app/legal/ai-transparency/page.tsx#jsx-text:BuilderForce is not intended to make final decisions about employment, housing, credit, education admission, insurance, healthcare, legal services, or access to essential services without qualified human review.
+app/legal/ai-transparency/page.tsx#jsx-text:Contact
+app/legal/ai-transparency/page.tsx#jsx-text:Customers should classify intended uses before deployment.
+app/legal/ai-transparency/page.tsx#jsx-text:Users own their inputs, chats, and ideas as described in the Terms; BuilderForce does not sell them.
+app/legal/ai-transparency/page.tsx#title:Consequential decisions
+app/legal/ai-transparency/page.tsx#title:Control and explanations
+app/legal/ai-transparency/page.tsx#title:How AI is used
+app/legal/cookies/page.tsx#jsx-text:BuilderForce does not sell or share personal information for cross-context behavioral advertising.
+app/legal/cookies/page.tsx#jsx-text:Google Tag Manager is loaded only after affirmative analytics consent. Consent withdrawal prevents future loading; browser storage can be cleared to remove the saved choice.
+app/legal/cookies/page.tsx#jsx-text:Necessary local storage and cookies support the features required to operate and remember your experience.
+app/legal/cookies/page.tsx#jsx-text:When your browser sends Global Privacy Control, BuilderForce treats it as an opt-out and disables optional analytics and marketing choices. You can reopen Cookie preferences in the footer at any time.
+app/legal/cookies/page.tsx#title:Current analytics provider
+app/legal/cookies/page.tsx#title:Default choices
+app/legal/cookies/page.tsx#title:Global Privacy Control
+app/legal/dpa/page.tsx#jsx-text:BuilderForce processes data only on documented instructions to provide, secure, support, and improve the service.
+app/legal/dpa/page.tsx#jsx-text:BuilderForce remains responsible for subprocessor obligations, publishes its list, gives notice of material changes, and uses applicable Standard Contractual Clauses, the UK Addendum, or another lawful transfer mechanism where required.
+app/legal/dpa/page.tsx#jsx-text:Lawful retention and isolated backup-expiry requirements continue to apply.
+app/legal/dpa/page.tsx#jsx-text:The agreement and customer configuration are the documented instructions. Contact
+app/legal/dpa/page.tsx#title:Instructions and execution
+app/legal/dpa/page.tsx#title:Processing commitments
+app/legal/dpa/page.tsx#title:Subprocessors and transfers
+app/legal/privacy-rights/page.tsx#jsx-text:Deleted data may remain in encrypted, access-restricted backups until the documented backup cycle expires and is not restored except for disaster recovery.
+app/legal/privacy-rights/page.tsx#jsx-text:Deletion covers live systems and instructions to relevant processors. Data retained for security, fraud, tax, dispute, or legal duties is restricted.
+app/legal/privacy-rights/page.tsx#jsx-text:Depending on where you live and how BuilderForce handles your information, you may request:
+app/legal/privacy-rights/page.tsx#jsx-text:If we deny or limit a request, reply with
+app/legal/privacy-rights/page.tsx#jsx-text:Privacy Policy
+app/legal/privacy-rights/page.tsx#jsx-text:Send requests to
+app/legal/privacy-rights/page.tsx#title:Appeals
+app/legal/privacy-rights/page.tsx#title:Deletion lifecycle
+app/legal/privacy-rights/page.tsx#title:Your privacy choices
+app/legal/subprocessors/page.tsx#jsx-text:BuilderForce service providers and their data safeguards
+app/legal/subprocessors/page.tsx#jsx-text:Data and safeguards
+app/legal/subprocessors/page.tsx#jsx-text:Exact provider selection and region can vary by customer configuration. A tenant-specific list is available on request.
+app/legal/subprocessors/page.tsx#jsx-text:Provider
+app/legal/subprocessors/page.tsx#jsx-text:Purpose
+app/legal/subprocessors/page.tsx#jsx-text:privacy@builderforce.ai
+app/register/RegisterPageClient.tsx#placeholder:ANNUAL50
+app/register/RegisterPageClient.tsx#placeholder:you@example.com
+app/sales/referral-claim/page.tsx#jsx-text:Retry
+components/AgentAssignmentPanel.tsx#aria-label:Execution scope
+components/AgentAssignmentPanel.tsx#jsx-text:Assign
+components/AgentAssignmentPanel.tsx#jsx-text:Loading…
+components/AgentAssignmentPanel.tsx#jsx-text:Remove
+components/AgentAssignmentPanel.tsx#jsx-text:runs globally
+components/AgentAssignmentPanel.tsx#jsx-text:runs under project
+components/AgentHostDebugContent.tsx#jsx-text:Health
+components/AgentHostDebugContent.tsx#jsx-text:Manual RPC
+components/AgentHostDebugContent.tsx#jsx-text:Result
+components/AgentHostDebugContent.tsx#jsx-text:Snapshots
+components/AgentHostDebugContent.tsx#jsx-text:Status
+components/AllowedOriginsBadge.tsx#title:Any origin can use this key — high-risk; rotate to a specific allowlist if you can
+components/AllowedOriginsBadge.tsx#title:Server-only key — any browser request is rejected at auth time
+components/BuilderSettingsPanel.tsx#aria-label:Close settings
+components/BuilderSettingsPanel.tsx#aria-label:Project settings
+components/ChatMessageBubble.tsx#jsx-text:Thinking…
+components/CronJobsContent.tsx#jsx-text:Loading cron jobs…
+components/CronJobsContent.tsx#jsx-text:Name
+components/CronJobsContent.tsx#jsx-text:Project ID (optional)
+components/CronJobsContent.tsx#jsx-text:Schedule (cron expression)
+components/CronJobsContent.tsx#placeholder:Daily sync
+components/DeleteProjectDialog.tsx#jsx-text:Checking tasks…
+components/DeleteProjectDialog.tsx#jsx-text:Move to
+components/FleetMeshContent.tsx#jsx-text:Remote Dispatch
+components/FleetMeshContent.tsx#jsx-text:Select agentHost…
+components/GovernanceContent.tsx#jsx-text:Governance Rules
+components/GovernanceContent.tsx#jsx-text:Loading…
+components/GovernanceContent.tsx#placeholder:Define governance rules (markdown)…
+components/LanguageSwitcher.tsx#aria-label:Language
+components/MarketingHeader.tsx#jsx-text:Builderforce.ai
+components/MintedTenantApiKeyDisplay.tsx#jsx-text:BUILDERFORCE_API_KEY
+components/MintedTenantApiKeyDisplay.tsx#jsx-text:BUILDERFORCE_BASE_URL
+components/OAuthButtons.tsx#jsx-text:OR
+components/PersonaAssignmentsContent.tsx#jsx-text:Loading…
+components/PersonaAssignmentsContent.tsx#jsx-text:No additional personas to assign
+components/PersonaAssignmentsContent.tsx#placeholder:Search personas…
+components/PersonalitySummary.tsx#jsx-text:= HI ? 'high' : value
+components/ProviderKeysSettings.tsx#jsx-text:OpenRouter
+components/ProviderKeysSettings.tsx#placeholder:sk-or-v1-…
+components/ProviderKeysSettings.tsx#title:OpenRouter
+components/SkillAssignmentsContent.tsx#jsx-text:Loading…
+components/SkillAssignmentsContent.tsx#jsx-text:No additional skills to assign
+components/SkillAssignmentsContent.tsx#placeholder:Search skills…
+components/TenantApiKeyUsageRow.tsx#jsx-text:Idempotency
+components/TenantApiKeyUsageRow.tsx#jsx-text:Loading…
+components/TenantApiKeyUsageRow.tsx#jsx-text:Model
+components/TenantApiKeyUsageRow.tsx#jsx-text:Recent activity
+components/TenantApiKeyUsageRow.tsx#jsx-text:Retries
+components/TenantApiKeyUsageRow.tsx#jsx-text:Stream
+components/TenantApiKeyUsageRow.tsx#jsx-text:Tokens (p / c / total)
+components/TenantApiKeyUsageRow.tsx#jsx-text:When
+components/TenantApiKeyUsageRow.tsx#jsx-text:last 24h
+components/TenantApiKeyUsageRow.tsx#jsx-text:last 30 days
+components/TenantApiKeyUsageRow.tsx#jsx-text:last 7 days
+components/TenantApiKeyUsageRow.tsx#jsx-text:last 90 days
+components/TenantApiKeyUsageRow.tsx#jsx-text:useCase
+components/account/MarketingVisual.tsx#jsx-text:$95/hr
+components/admin/panels/BillingPanel.tsx#placeholder:ANNUAL50
+components/admin/panels/PrivacyPanel.tsx#jsx-text:CCPA
+components/admin/panels/PrivacyPanel.tsx#jsx-text:GDPR
+components/admin/tenantDetail/TenantMembersTab.tsx#jsx-text:: members.error ?
+components/admin/tenantDetail/TenantMembersTab.tsx#jsx-text:: teams.error ?
+components/auth/signIn/SignInDialog.tsx#jsx-text:Builderforce
+components/board/TeamMemberAvatarFilter.tsx#aria-label:Clear selected assignees
+components/board/TeamMemberAvatarFilter.tsx#aria-label:Show all tasks
+components/board/TeamMemberAvatarFilter.tsx#title:Clear selected assignees
+components/board/TeamMemberAvatarFilter.tsx#title:Show all tasks (clear assignee filter)
+components/builder/BuilderAgentPanel.tsx#placeholder:Describe a task for the agent…
+components/ceremony/ScorecardPanel.tsx#jsx-text:Loading scorecard…
+components/ceremony/ScorecardPanel.tsx#jsx-text:No data yet
+components/ceremony/ScorecardPanel.tsx#jsx-text:Specialization
+components/embed/EmbedPrdSurface.tsx#jsx-text:Loading projects…
+components/embed/EmbedPrdSurface.tsx#jsx-text:No projects yet — create one in BuilderForce to manage its PRDs &amp; specs.
+components/embed/EmbedPrdSurface.tsx#jsx-text:Project
+components/embed/EmbedPrdSurface.tsx#jsx-text:Select a project to view its PRDs &amp; specs.
+components/embed/EmbedPrdSurface.tsx#jsx-text:Select a project…
+components/home/MeetCarousel.tsx#jsx-text:Evermind
+components/home/TensionBeat.tsx#jsx-text:Builderforce
+components/insights/SurveysManager.tsx#placeholder:YYYY-MM
+components/insights/devexCharts.tsx#jsx-text:0 : value
+components/insights/finance/FinopsLens.tsx#placeholder:innovation, tech_debt
+components/legal/CompliancePage.tsx#jsx-text:Fix Faster LLC dba BuilderForce.ai ·6513 Basswood Dr., Troy, MI 48098
+components/legal/CompliancePage.tsx#jsx-text:privacy@builderforce.ai
+components/marketing/ProjectManagerVisual.tsx#jsx-text:MA
+components/pm/RiceMatrix.tsx#aria-label:RICE matrix: reach versus impact, bubble size is effort
+components/pm/RiceMatrix.tsx#jsx-text:Impact →
+components/pm/RiceMatrix.tsx#jsx-text:Reach →
+components/pm/RoiDashboard.tsx#title:By project
+components/pm/RoiDashboard.tsx#title:Spend summary
+components/pm/RoiDashboard.tsx#title:Top spend by task
+components/pm/RoiDashboard.tsx#title:Tracked features
+components/skills/WorkspaceSkillAuthor.tsx#placeholder:MIT
+components/spawn/SpawnPlayground.tsx#jsx-text:Spawn
+components/spawn/SpawnShell.tsx#jsx-text:Spawn
+components/tax/TaxProfileForm.tsx#placeholder:US
+components/workforce/AgentOwnerActions.tsx#jsx-text:Edit
+components/workforce/AgentOwnerActions.tsx#jsx-text:Edit price
+components/workforce/AgentOwnerActions.tsx#jsx-text:Publish
+components/workforce/AgentOwnerActions.tsx#jsx-text:Unpublish
+components/workforce/AgentOwnerActions.tsx#title:Delete this draft agent (only available while unpublished and unpurchased)

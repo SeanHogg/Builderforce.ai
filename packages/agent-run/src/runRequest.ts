@@ -40,5 +40,7 @@ export function askFields(ask: Partial<TurnAsk> | undefined): Partial<ModelReque
     ...(ask.toolChoice ? { toolChoice: ask.toolChoice } : {}),
     ...(ask.strict ? { strict: true } : {}),
     ...(ask.excludeModels && ask.excludeModels.length > 0 ? { excludeModels: ask.excludeModels } : {}),
+    // The sampling the model policy decided for the ask's role (D4): the transport sends it as it is.
+    ...(ask.sampling ? { sampling: ask.sampling } : {}),
   };
 }

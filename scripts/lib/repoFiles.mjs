@@ -62,7 +62,8 @@ function isRoutineGitAbsence(error) {
  * @param {{
  *   pathspecs: string[],
  *   walkRoots?: string[],
- *   skipDirs: Iterable<string>,
+ *   skipDirs?: Iterable<string>,
+ *   skip?: (dirName: string, parentPath: string) => boolean,
  *   tolerateVanished?: boolean,
  *   emptyMeansUnknown?: boolean,
  * }} options
@@ -73,12 +74,12 @@ function isRoutineGitAbsence(error) {
  *   something in any real checkout).
  * @returns {string[]}
  */
-export function listRepoFiles(root, { pathspecs, walkRoots = ['.'], skipDirs, tolerateVanished = false, emptyMeansUnknown = false }) {
+export function listRepoFiles(root, { pathspecs, walkRoots = ['.'], skipDirs = [], skip, tolerateVanished = false, emptyMeansUnknown = false }) {
   const listed = gitListed(root, pathspecs);
   return (
     (emptyMeansUnknown && listed?.length === 0 ? undefined : listed) ??
     walkRoots.flatMap((walkRoot) =>
-      collectSourceFiles(resolve(root, walkRoot), { match: ALL, skipDirs, symlinks: 'skip', tolerateVanished }).map((file) =>
+      collectSourceFiles(resolve(root, walkRoot), { match: ALL, skipDirs, skip, symlinks: 'skip', tolerateVanished }).map((file) =>
         relative(root, file).split(sep).join('/'),
       ),
     )

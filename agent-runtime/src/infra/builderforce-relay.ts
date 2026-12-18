@@ -17,8 +17,6 @@ import { evaluateRunWork, recordWorkSnapshot, type RunOutcomeRow } from "@builde
 import { asksForChange } from "@builderforce/agent-stall";
 import {
   type AgentEngine,
-  type PolicyGate,
-  coercePolicyGates,
   SIDE_EFFECT_GATES_WIRE_LEVEL,
   CURRENT_ENGINE_ID,
   resolveEngineById,
@@ -35,6 +33,7 @@ import type { IRelayService } from "../builderforce/relay-service.js";
 import { GatewayClient, type GatewayClientOptions } from "../gateway/client.js";
 import type { EventFrame } from "../gateway/protocol/index.js";
 import { logDebug, logWarn, logRejection } from "../logger.js";
+import { readRelayDispatchPayload } from "./relayDispatchPayload.js";
 import { type OnPremRunSinks } from "../run/onPremAdapter.js";
 import { OnPremAgentEngine } from "../run/onPremEngine.js";
 import { configuredModelWindow } from "../run/onPremModelWindow.js";
@@ -576,6 +575,10 @@ export class BuilderforceRelayService implements IRelayService {
           // A dispatch that pinned no model is routed here, on this host's chain,
           // through the shared router (role `code`); none eligible → engine default.
           model: payload.model ?? (await resolveRelayTaskModel({ prompt })),
+          // Strictness is the server's decision (`payload.modelStrict`, the one strict-pin rule); a routed model is only a seed.
+          ...(payload.model && payload.modelStrict ? { modelStrict: true } : {}),
+          // The operator's sampling is the server's too (`payload.sampling`): forwarded, never read from anywhere else.
+          ...(payload.sampling ? { sampling: payload.sampling } : {}),
           signal: abortController.signal,
           ...(payload.policyGates?.length ? { policy: { gates: payload.policyGates } } : {}),
         });
@@ -1372,20 +1375,7 @@ export class BuilderforceRelayService implements IRelayService {
         // One engine — the current version. Any legacy `engine` on the message is
         // ignored (resolveEngine maps everything to the current runner).
         const engine = typeof msg.engine === "string" ? msg.engine : CURRENT_ENGINE_ID;
-        let model: string | undefined;
-        let policyGates: PolicyGate[] = [];
-        try {
-          const p =
-            typeof msg.payload === "string"
-              ? (JSON.parse(msg.payload) as { model?: unknown; policyGates?: unknown })
-              : null;
-          if (p && typeof p.model === "string" && p.model.trim()) model = p.model.trim();
-          // Governance gates ride the same payload string the cloud surfaces read, so
-          // a self-hosted run enforces the SAME compiled policy (parsed identically).
-          if (p) policyGates = coercePolicyGates(p.policyGates);
-        } catch {
-          // error-logging: payload not JSON; use the engine default model and no gates
-        }
+        const { model, modelStrict, sampling, policyGates } = readRelayDispatchPayload(msg.payload);
 
         // Repo coords (for cloning into the ticket workspace) + executing agent
         // label (for change traceability) are resolved by the API.
@@ -1414,6 +1404,8 @@ export class BuilderforceRelayService implements IRelayService {
           artifacts,
           engine,
           model,
+          ...(modelStrict ? { modelStrict } : {}),
+          ...(sampling ? { sampling } : {}),
           repo,
           agentLabel,
           ...(policyGates.length ? { policyGates } : {}),

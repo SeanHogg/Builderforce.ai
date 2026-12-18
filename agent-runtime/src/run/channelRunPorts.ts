@@ -18,7 +18,7 @@
  * `agent-loop.ts`'s `agentLoop` always returned, so the Agent, the session and the runner are unchanged.
  */
 
-import { RUN_CANCELLED_REASON } from "@builderforce/agent-run";
+import { RUN_CANCELLED_REASON, samplingPolicy } from "@builderforce/agent-run";
 import type { ContextSource, RunEvent, RunMessage, RunPolicy, RunPorts, RunTask, RunOutcome, SteeringSource, SteerInput } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder } from "@builderforce/agent-tools";
 import { randomUUID } from "node:crypto";
@@ -94,6 +94,9 @@ export function policyOf(config: AgentLoopConfig, request: string): RunPolicy {
     pinnedModel: modelRef(config.model),
     ...(config.policyGates ? { policyGates: config.policyGates } : {}),
     extra: {
+      // An operator's configured temperature outranks the shared role table (D4); the persona's applies to chat turns, as on the
+      // cloud; absent both, the table decides per turn.
+      ...samplingPolicy(config.sampling),
       // Cost lever C9 (compaction under a long-context price tier) is read the on-device way: a partial rollout buckets by install.
       levers: onDeviceCostLeverOn("c9_price_tier_budget") ? ["c9_price_tier_budget"] : [],
       // The session owns the folding of a long conversation (a provider's overflow reaches it): the agent only re-packs the context when a

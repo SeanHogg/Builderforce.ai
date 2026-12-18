@@ -11,7 +11,8 @@
     "noEmit": true,
     "paths": {
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],
-      "@builderforce/format-bytes": ["../format-bytes/src/index.ts"]
+      "@builderforce/format-bytes": ["../format-bytes/src/index.ts"],
+      "@builderforce/base64-bytes": ["../base64-bytes/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts"],

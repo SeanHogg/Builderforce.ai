@@ -4,7 +4,7 @@ import { NO_PROGRESS_TURNS, NoProgressTracker } from "./noProgress.js";
 import { READ_ONLY_STREAK_TURNS } from "./readOnlyStreak.js";
 import { MAX_WAIT_TURNS } from "./waitCeiling.js";
 import { EditRevertTracker } from "./editRevert.js";
-import { isReadOnlyShellCall } from "./readOnlyShell.js";
+import { isReadOnlyShellCall } from "@builderforce/agent-tools";
 import { progressTraceStep } from "./progressTrace.js";
 import { isVcsBookkeeping, runsCheck } from "./checkCommand.js";
 

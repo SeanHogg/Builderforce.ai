@@ -168,10 +168,17 @@ async function readMemberships(db: Db, tenantId: number, afterId: number | strin
   }));
 }
 
-/** API key changes on core. */
+/** API key changes on core. Projects only the audit fields: never the key hash, and no dependency on unrelated
+ *  columns (a bare `select()` broke on the expand-only `admin_issued` column, migration 1415). */
 async function readApiKeys(db: Db, tenantId: number, afterId: number | string): Promise<AuditLogEvent[]> {
   const rows = await db
-    .select()
+    .select({
+      id: tenantApiKeys.id,
+      name: tenantApiKeys.name,
+      createdByUserId: tenantApiKeys.createdByUserId,
+      revokedAt: tenantApiKeys.revokedAt,
+      createdAt: tenantApiKeys.createdAt,
+    })
     .from(tenantApiKeys)
     .where(and(eq(tenantApiKeys.tenantId, tenantId), after(tenantApiKeys.id, afterId)))
     .orderBy(tenantApiKeys.id)

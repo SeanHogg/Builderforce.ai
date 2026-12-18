@@ -117,7 +117,8 @@ describe("runOnPremAgent — conformance", () => {
     const writes: string[] = [];
     const result = await runOnPremAgent(
       {
-        ...base(scripted([WRITE_SECRET, { content: "blocked" }]), workspace(writes)),
+        // D4: the planner's first write is re-asked of the coding model, which makes the same write the gate refuses.
+        ...base(scripted([WRITE_SECRET, WRITE_SECRET, { content: "blocked" }]), workspace(writes)),
         policyGates: [{ id: "no-secrets", effect: "block", tool: "write_file", paths: ["secrets/**"], reason: "do not write secrets" }],
       },
       sinks(),

@@ -28,6 +28,7 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { eq, ne, and, desc } from 'drizzle-orm';
 import { brainChats, brainChatMessages } from '../../infrastructure/database/schema';
+import { parseTenantRole } from '../../domain/shared/types';
 import { readTimelineTail } from '../../domain/shared/timelineTail';
 import { explicitModelPreemptsByo } from '../llm/LlmProxyService';
 import { loadCanvasBoardGrounding } from '../creation/canvasBoardGrounding';
@@ -126,8 +127,8 @@ export async function agentReply(
   // The persona's compiled directives are already folded into `resolved.directives`
   // (→ the system prompt), and its compiled temperature drives sampling here — so the
   // agent replies UNDER its personality, tone AND sampling, instead of a flat default.
-  // Falls back to the prior 0.4 when the agent carries no psychometric profile.
-  const replyTemp = resolved?.execParams?.temperature ?? 0.4;
+  // An agent with no psychometric profile sets none: the ONE role table decides (D4).
+  const replyTemp = resolved?.execParams?.temperature;
 
   const authorName = (label: string | null): string => {
     if (!label) return 'BuilderForce';
@@ -157,7 +158,7 @@ export async function agentReply(
   // whatever the column says — driving work IS what those conversations are for.
   const chatMode = resolveChatMode(chat as { origin?: string | null; mode?: string | null });
 
-  const toolset = agentReplyToolset();
+  const toolset = agentReplyToolset(parseTenantRole(opts?.role));
   // The workspace's Agent Skills catalog, as a cloud run is shown it — the addressed
   // agent loads a matching skill through `skills.read`, which its toolset carries.
   const skillCatalog = await skillLibraryCatalog(env, db, tenantId, projectHint).then(renderSkillCatalogBlock).catch((error: unknown) => {

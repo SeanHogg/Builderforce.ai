@@ -100,6 +100,7 @@ import { isRunnerAbortError } from "../abort.js";
 import { appendCacheTtlTimestamp, isCacheTtlEligibleProvider } from "../cache-ttl.js";
 import { buildEmbeddedExtensionPaths } from "../extensions.js";
 import { applyExtraParamsToAgent } from "../extra-params.js";
+import { chatTemperatureOf, runnerSampling } from "../run-sampling.js";
 import {
   logToolSchemasForGoogle,
   sanitizeAntigravityThinkingBlocks,
@@ -335,10 +336,9 @@ export async function runEmbeddedAttempt(
       psychometricParams.reasoningLevel === "on" && (params.reasoningLevel ?? "off") === "off"
         ? "on"
         : (params.reasoningLevel ?? "off");
-    const effectiveStreamParams =
-      psychometricParams.temperature !== undefined
-        ? { temperature: psychometricParams.temperature, ...(params.streamParams ?? {}) }
-        : params.streamParams;
+    // The run's sampling inputs for the ONE role table (D4): see `runnerSampling`.
+    const runSampling = runnerSampling({ cfg: params.config, provider: params.provider, modelId: params.modelId,
+      requestedTemperature: params.streamParams?.temperature, personaTemperature: psychometricParams.temperature });
 
     // Gap 7 — personality USAGE tracking. The cloud engine already emits a
     // `limbic.appraise` timeline event; the embedded runner emitted nothing, so an
@@ -348,9 +348,8 @@ export async function runEmbeddedAttempt(
     // logic above — it only reports it. Best-effort: never fails the run.
     const activePersonas = globalPersonaRegistry.listActive?.() ?? [];
     const personaDirectives = buildAssignedPersonaPrompt();
-    const appliedTemperature = (effectiveStreamParams as { temperature?: number } | undefined)
-      ?.temperature;
-    const appliedTemp = typeof appliedTemperature === "number" ? appliedTemperature : null;
+    // The temperature a chat turn of this run sends (the role table under the run's inputs), not a raw input.
+    const appliedTemp = chatTemperatureOf(runSampling) ?? null;
     const directivesSummary = summarizePersonaDirectives(personaDirectives);
     try {
       emitAgentEvent({
@@ -908,7 +907,8 @@ export async function runEmbeddedAttempt(
         params.config,
         params.provider,
         params.modelId,
-        effectiveStreamParams,
+        params.streamParams,
+        runSampling,
       );
 
       if (cacheTrace) {

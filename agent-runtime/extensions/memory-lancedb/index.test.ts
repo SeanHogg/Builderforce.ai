@@ -275,19 +275,19 @@ describeLive("memory plugin live tests", () => {
     // Check registration
     expect(registeredTools.length).toBe(3);
     expect(registeredTools.map((t) => t.opts?.name)).toContain("memory_recall");
-    expect(registeredTools.map((t) => t.opts?.name)).toContain("memory_store");
+    expect(registeredTools.map((t) => t.opts?.name)).toContain("memory_remember");
     expect(registeredTools.map((t) => t.opts?.name)).toContain("memory_forget");
     expect(registeredClis.length).toBe(1);
     expect(registeredServices.length).toBe(1);
 
     // Get tool functions
-    const storeTool = registeredTools.find((t) => t.opts?.name === "memory_store")?.tool;
+    const storeTool = registeredTools.find((t) => t.opts?.name === "memory_remember")?.tool;
     const recallTool = registeredTools.find((t) => t.opts?.name === "memory_recall")?.tool;
     const forgetTool = registeredTools.find((t) => t.opts?.name === "memory_forget")?.tool;
 
     // Test store
     const storeResult = await storeTool.execute("test-call-1", {
-      text: "The user prefers dark mode for all applications",
+      content: "The user prefers dark mode for all applications",
       importance: 0.8,
       category: "preference",
     });
@@ -307,14 +307,14 @@ describeLive("memory plugin live tests", () => {
 
     // Test duplicate detection
     const duplicateResult = await storeTool.execute("test-call-3", {
-      text: "The user prefers dark mode for all applications",
+      content: "The user prefers dark mode for all applications",
     });
 
     expect(duplicateResult.details?.action).toBe("duplicate");
 
     // Test forget
     const forgetResult = await forgetTool.execute("test-call-4", {
-      memoryId: storedId,
+      key: storedId,
     });
 
     expect(forgetResult.details?.action).toBe("deleted");

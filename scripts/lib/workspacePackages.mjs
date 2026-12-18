@@ -18,7 +18,11 @@ import { globToRegExp } from '../../packages/code/src/walk/glob.ts';
 
 export const WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
-/** Directories a workspace glob never descends into: dependency trees and VCS state. */
+/**
+ * Directories a workspace glob never descends into: dependency trees and VCS state, the same as pnpm's own matching.
+ * NOT the repo's shared SKIP_DIRS: this answers "which projects does pnpm see", and pnpm sees a project under `out/`,
+ * `build/` or `dist/` when the workspace globs name it, so skipping those here would hide a member pnpm installs.
+ */
 const NEVER_WALK = new Set(['node_modules', '.git']);
 
 const toPosix = (path) => path.split(sep).join('/');

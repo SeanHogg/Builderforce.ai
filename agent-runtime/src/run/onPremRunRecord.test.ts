@@ -54,6 +54,8 @@ describe("runOnPremAgent — the run's record", () => {
       toolUse("1", "read_file", { path: `${ROOT}/api/src/run/a.ts` }),
       toolUse("2", "read_file", { path: `${ROOT}/api/src/run/b.ts` }),
       toolUse("3", "edit_file", { path: `${ROOT}/api/src/run/c.ts`, old_string: "x", new_string: "y" }),
+      // D4: the planner's first edit is re-asked of the coding model, which makes it
+      toolUse("3c", "edit_file", { path: `${ROOT}/api/src/run/c.ts`, old_string: "x", new_string: "y" }),
       toolUse("4", "write_file", { path: `${ROOT}/api/src/run/failed.ts`, content: "y" }),
       { content: "done" },
     ];

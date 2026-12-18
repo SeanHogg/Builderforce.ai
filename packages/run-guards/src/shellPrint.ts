@@ -12,7 +12,7 @@
  */
 
 import type { ReadCoverage } from "./readCoverage.js";
-import { isReadOnlyShellCall } from "./readOnlyShell.js";
+import { isReadOnlyShellCall } from "@builderforce/agent-tools";
 import { shellReadAsFileRead, type ShellReadAsFileRead } from "./shellFileRead.js";
 
 /** The command and the printed text of a successful, verbatim shell result; null otherwise. */

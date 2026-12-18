@@ -1,6 +1,8 @@
 import { formatCliCommand } from "../cli/command-format.js";
 import { withProgress } from "../cli/progress.js";
 import { resolveGatewayPort } from "../config/config.js";
+import { resolveNodeService } from "../daemon/node-service.js";
+import { resolveGatewayService } from "../daemon/service.js";
 import { buildGatewayConnectionDetails, callGateway } from "../gateway/call.js";
 import { info } from "../globals.js";
 import { formatTimeAgo } from "../infra/format-time/format-relative.ts";
@@ -22,7 +24,6 @@ import { formatHealthChannelLines, type HealthSummary } from "./health.js";
 import { resolveControlUiLinks } from "./onboard-helpers.js";
 import { statusAllCommand } from "./status-all.js";
 import { formatGatewayAuthUsed } from "./status-all/format.js";
-import { getDaemonStatusSummary, getNodeDaemonStatusSummary } from "./status.daemon.js";
 import {
   formatDuration,
   formatKTokens,
@@ -31,6 +32,7 @@ import {
 } from "./status.format.js";
 import { resolveGatewayProbeAuth } from "./status.gateway-probe.js";
 import { scanStatus } from "./status.scan.js";
+import { formatServiceStatusValue, readServiceStatusSummary } from "./status.service-summary.js";
 import {
   formatUpdateAvailableHint,
   formatUpdateOneLiner,
@@ -137,8 +139,8 @@ export async function statusCommand(
 
   if (opts.json) {
     const [daemon, nodeDaemon] = await Promise.all([
-      getDaemonStatusSummary(),
-      getNodeDaemonStatusSummary(),
+      readServiceStatusSummary(resolveGatewayService()),
+      readServiceStatusSummary(resolveNodeService()),
     ]);
     runtime.log(
       JSON.stringify(
@@ -243,23 +245,11 @@ export async function statusCommand(
   })();
 
   const [daemon, nodeDaemon] = await Promise.all([
-    getDaemonStatusSummary(),
-    getNodeDaemonStatusSummary(),
+    readServiceStatusSummary(resolveGatewayService()),
+    readServiceStatusSummary(resolveNodeService()),
   ]);
-  const daemonValue = (() => {
-    if (daemon.installed === false) {
-      return `${daemon.label} not installed`;
-    }
-    const installedPrefix = daemon.installed === true ? "installed · " : "";
-    return `${daemon.label} ${installedPrefix}${daemon.loadedText}${daemon.runtimeShort ? ` · ${daemon.runtimeShort}` : ""}`;
-  })();
-  const nodeDaemonValue = (() => {
-    if (nodeDaemon.installed === false) {
-      return `${nodeDaemon.label} not installed`;
-    }
-    const installedPrefix = nodeDaemon.installed === true ? "installed · " : "";
-    return `${nodeDaemon.label} ${installedPrefix}${nodeDaemon.loadedText}${nodeDaemon.runtimeShort ? ` · ${nodeDaemon.runtimeShort}` : ""}`;
-  })();
+  const daemonValue = formatServiceStatusValue(daemon);
+  const nodeDaemonValue = formatServiceStatusValue(nodeDaemon);
 
   const defaults = summary.sessions.defaults;
   const defaultCtx = defaults.contextTokens

@@ -483,7 +483,7 @@ describe('requireTenantAccess (bfk_* path)', () => {
     mocks.buildDatabase.mockReset();
   });
 
-  it('resolves a valid bfk_* key to the tenant + effective plan, as an anonymous developer when it has no creator', async () => {
+  it('regression: resolves a valid bfk_* key to the tenant + effective plan, as a read-only viewer when it has no creator', async () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 42, revokedAt: null },
@@ -497,7 +497,8 @@ describe('requireTenantAccess (bfk_* path)', () => {
     expect(access.agentHostId).toBeNull();
     expect(access.agentHostTokenDailyLimit).toBeNull();
     expect(access.userId).toBeNull();
-    expect(access.role).toBe('developer');
+    expect(access.role).toBe('viewer');
+    expect(access.isSuperadmin).toBe(false);
     expect(access.effectivePlan).toBe('pro');
   });
 
@@ -520,7 +521,22 @@ describe('requireTenantAccess (bfk_* path)', () => {
     expect(access.role).toBe('owner');
   });
 
-  it('keeps the developer floor when the creator is no longer an active member (no membership row)', async () => {
+  it('regression: an active creator with an unparseable role runs as viewer, never developer', async () => {
+    mocks.hashSecret.mockResolvedValue('hash_of_bfk_badrole');
+    const db = mockDb({
+      keyRow:        { id: 'kid-badrole', tenantId: 42, revokedAt: null, createdByUserId: 'user-badrole' },
+      membershipRow: { userId: 'user-badrole', role: 'not-a-role', isSuperadmin: false },
+      tenantRow:     { id: 42, plan: 'pro', billingStatus: 'active' },
+    });
+    mocks.buildDatabase.mockReturnValue(db);
+
+    const access = await requireTenantAccess(mockContext('bfk_badrole', db));
+
+    expect(access.userId).toBe('user-badrole');
+    expect(access.role).toBe('viewer');
+  });
+
+  it('regression: refuses a key whose creator is no longer an active member (no membership row), instead of the developer floor', async () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:        { id: 'kid', tenantId: 42, revokedAt: null, createdByUserId: 'user-gone' },
@@ -529,10 +545,7 @@ describe('requireTenantAccess (bfk_* path)', () => {
     });
     mocks.buildDatabase.mockReturnValue(db);
 
-    const access = await requireTenantAccess(mockContext('bfk_abc123', db));
-
-    expect(access.userId).toBeNull();
-    expect(access.role).toBe('developer');
+    await expect(requireTenantAccess(mockContext('bfk_abc123', db))).rejects.toThrow(/no longer an active member/);
   });
 
   describe('x-builderforce-workspace header', () => {

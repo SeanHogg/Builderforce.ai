@@ -5,7 +5,7 @@
  */
 
 import type { PolicyGate, RunKnowledgeLog } from "@builderforce/agent-tools";
-import type { RunRef } from "@builderforce/agent-run";
+import type { RunRef, SamplingOverride } from "@builderforce/agent-run";
 import type { PrefetchPort } from "@builderforce/prefetch";
 import type { AgentMessage } from "../model/agent-types.js";
 import type { Message, Model } from "../model/types.js";
@@ -61,7 +61,11 @@ export interface AgentLoopConfig {
   getFollowUpMessages?: () => AgentMessage[] | Promise<AgentMessage[]>;
   getApiKey?: (provider: string) => Promise<string | undefined> | string | undefined;
   apiKey?: string;
-  temperature?: number;
+  /**
+   * The run's sampling inputs for the ONE role table (D4, `samplingFor`): the operator's temperature outranks the table on every
+   * turn; the persona's applies to the `chat` role only, below it. Absent ⇒ the table decides.
+   */
+  sampling?: SamplingOverride;
   maxTokens?: number;
   /**
    * Compiled governance gates evaluated at tool dispatch (`beforeDispatch`).

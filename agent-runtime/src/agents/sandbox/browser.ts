@@ -42,7 +42,7 @@ async function waitForSandboxCdp(params: { cdpPort: number; timeoutMs: number })
         clearTimeout(t);
       }
     } catch {
-      // error-logging: ignore
+      // error-logging: readiness poll — connection refused/aborted is expected until the CDP endpoint is up; the deadline returns false.
     }
     await new Promise((r) => setTimeout(r, 150));
   }

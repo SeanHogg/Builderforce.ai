@@ -15,7 +15,7 @@ import type { GuardPorts } from '@builderforce/agent-run';
 import { isMutatingPlatformTool } from '../chatWorkLinking';
 import { HAND_OFF_TOOL } from '../planHandoff';
 import { isUnscopedMutation } from '../readCoverage';
-import { isReadOnlyShellCall } from '../readOnlyShell';
+import { isReadOnlyShellCall } from '@builderforce/agent-tools';
 import { isRouterTool } from '../toolRouter';
 import { isDedupableRead, type BrainRunContext } from '../runStore/brainRunContext';
 import { budgeted, progressed } from '../runStore/changeRequest';

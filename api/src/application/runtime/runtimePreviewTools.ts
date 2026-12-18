@@ -8,7 +8,8 @@
  *
  * The gates, in order: the project is the caller's; an ad-hoc `run_verify` command needs
  * developer or above (anyone may run the app's DECLARED verify commands); the plan
- * includes `livePreview`; a named execution's preview belongs to THIS project. Output
+ * includes `livePreview`; the run's project is published (`previewAccess`, which names the
+ * reason when it is not); a named execution's preview belongs to THIS project. Output
  * that came out of the container is scrubbed of the project's secret values.
  *
  * The other executor runs in the user's tab (the browser run target). A server-side
@@ -25,7 +26,9 @@ import {
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { TenantRole } from '../../domain/shared/types';
-import { previewEnabled } from './previewIngress';
+import { previewAccess, previewRefusalMessage, type PreviewAccess } from './previewIngress';
+import { PREVIEW_UNPUBLISHED_MESSAGE } from './previewPublished';
+import { projectPublished } from '../ide/sitePublished';
 import { mintPreviewForExecution } from './previewDevServer';
 import { loadPreviewSession, loadProjectPreviewSession, type PreviewSessionRow } from './previewSessions';
 import { postPreviewControl, runVerifyInSandbox, runWithinBudget, type VerifyRun } from './containerPreviewControl';
@@ -53,6 +56,10 @@ export interface RuntimeToolCaller {
 export interface ContainerRuntimeDeps {
   projectInTenant: typeof projectInTenant;
   hasLivePreview(caller: RuntimeToolCaller): Promise<boolean>;
+  /** The per-execution preview verdict (published project, or operator allow-list). */
+  previewAccess: typeof previewAccess;
+  /** Whether the project is published by the caller's tenant — the reason a project has no preview. */
+  projectPublished(caller: RuntimeToolCaller, projectId: number): Promise<boolean>;
   loadPreviewSession: typeof loadPreviewSession;
   loadProjectPreviewSession: typeof loadProjectPreviewSession;
   mintPreviewForExecution: typeof mintPreviewForExecution;
@@ -72,6 +79,8 @@ export interface ContainerRuntimeDeps {
 const DEFAULT_DEPS: ContainerRuntimeDeps = {
   projectInTenant,
   hasLivePreview: (caller) => tenantHasFeature(caller.env, caller.tenantId, caller.userId ?? null, 'livePreview'),
+  previewAccess,
+  projectPublished: (caller, projectId) => projectPublished(caller.env, caller.db, caller.tenantId, projectId),
   loadPreviewSession,
   loadProjectPreviewSession,
   mintPreviewForExecution,
@@ -248,15 +257,34 @@ export async function runContainerRuntimeTool(
   const candidate = executionId != null
     ? await deps.loadPreviewSession(caller.db, caller.tenantId, executionId)
     : await deps.loadProjectPreviewSession(caller.db, caller.tenantId, projectId);
-  const lease = candidate && await previewEnabled(caller.env, candidate.executionId, { tenantId: caller.tenantId }, caller.db) ? candidate : null;
+  const access = candidate ? await deps.previewAccess(caller.env, candidate.executionId, { tenantId: caller.tenantId }, caller.db) : null;
+  const lease = access?.ok ? candidate : null;
   if (lease && lease.projectId !== projectId) {
     return { ok: false, error: 'That run does not belong to this project.', projectId, executionId };
   }
   if (!lease || GONE.has(lease.status)) {
-    const notAttached = browserRunNotAttached(lease?.detail ?? undefined);
+    const detail = lease?.detail ?? await unpublishedDetail(caller, deps, projectId, candidate, access);
+    const notAttached = browserRunNotAttached(detail);
     return tool === 'runtime.preview_status'
-      ? { ...notAttached, ok: true, live: false, declined: [{ targetId: 'container', code: 'noContainerPreview', ...(lease?.detail ? { detail: lease.detail } : {}) }] }
+      ? { ...notAttached, ok: true, live: false, declined: [{ targetId: 'container', code: 'noContainerPreview', ...(detail ? { detail } : {}) }] }
       : notAttached;
   }
   return containerTool(caller, deps, tool, projectId, lease, args);
+}
+
+/**
+ * The plain-words reason no container holds a preview when that reason is "this project
+ * is not published" — so an agent is told to publish, not left guessing. A run of THIS
+ * project refused as unpublished says so directly; with no run at all, the project's own
+ * published state is asked (a run of an unpublished project never starts a dev server).
+ */
+async function unpublishedDetail(
+  caller: RuntimeToolCaller, deps: ContainerRuntimeDeps, projectId: number,
+  candidate: PreviewSessionRow | null, access: PreviewAccess | null,
+): Promise<string | undefined> {
+  if (candidate && access && !access.ok) {
+    return access.reason === 'unpublished' && candidate.projectId === projectId ? previewRefusalMessage(access) : undefined;
+  }
+  if (candidate) return undefined;
+  return (await deps.projectPublished(caller, projectId)) ? undefined : PREVIEW_UNPUBLISHED_MESSAGE;
 }

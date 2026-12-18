@@ -8,8 +8,9 @@ import { RUNTIME_PREVIEW_TOOLS } from '../llm/runtimeToolCatalog';
 import { CLOUD_AGENT_PLATFORM_TOOLS } from '../llm/cloudAgentToolset';
 import { TenantRole } from '../../domain/shared/types';
 import type { PreviewSessionRow } from './previewSessions';
+import { PREVIEW_UNPUBLISHED_MESSAGE } from './previewPublished';
 
-const developer = { env: { PREVIEW_INGRESS_ENABLED: 'true', AGENT_CONTAINER: {} }, db: {}, tenantId: 3, role: TenantRole.DEVELOPER } as unknown as RuntimeToolCaller;
+const developer = { env: { AGENT_CONTAINER: {} }, db: {}, tenantId: 3, role: TenantRole.DEVELOPER } as unknown as RuntimeToolCaller;
 const viewer = { ...developer, role: TenantRole.VIEWER } as RuntimeToolCaller;
 const LIVE = { available: true as const, url: 'https://preview.builderforce.ai/tok/', expiresInSeconds: 900, executionId: 41, status: 'live' as const };
 const LEASE: PreviewSessionRow = { executionId: 41, projectId: 9, port: 5173, status: 'live', detail: null, lastSeenAt: new Date(0) };
@@ -19,6 +20,9 @@ function deps(overrides: Partial<ContainerRuntimeDeps> = {}): ContainerRuntimeDe
   return {
     projectInTenant: vi.fn(async () => true),
     hasLivePreview: vi.fn(async () => true),
+    // The run's project is published (preview allowed) unless a test says otherwise.
+    previewAccess: vi.fn(async () => ({ ok: true as const })),
+    projectPublished: vi.fn(async () => true),
     loadPreviewSession: vi.fn(async () => LEASE),
     loadProjectPreviewSession: vi.fn(async () => LEASE),
     mintPreviewForExecution: vi.fn(async () => LIVE),
@@ -46,17 +50,50 @@ describe('runtime.* catalog', () => {
 });
 
 describe('runContainerRuntimeTool — gates', () => {
-  it('checks a resolved project lease before accessing data or controls in a scoped rollout', async () => {
-    const d = deps();
-    const caller = { ...developer, env: { ...developer.env, PREVIEW_INGRESS_ENABLED: 'false', PREVIEW_INGRESS_EXECUTIONS: '42' } };
+  it('checks a resolved project lease before accessing data or controls', async () => {
+    const previewAccess = vi.fn(async () => ({ ok: false as const, reason: 'no_execution' as const })) as unknown as ContainerRuntimeDeps['previewAccess'];
+    const d = deps({ previewAccess });
+    const caller = { ...developer };
     for (const tool of RUNTIME_TOOL_IDS) {
       expect(await runContainerRuntimeTool(caller, tool, { projectId: 9 }, d)).toMatchObject({ code: BROWSER_RUN_NOT_ATTACHED });
     }
+    expect(previewAccess).toHaveBeenCalledWith(caller.env, 41, { tenantId: 3 }, caller.db);
     expect(d.previewControl).not.toHaveBeenCalled();
     expect(d.runInSandbox).not.toHaveBeenCalled();
     expect(d.mintPreviewForExecution).not.toHaveBeenCalled();
-    caller.env.PREVIEW_INGRESS_EXECUTIONS = '41';
+    vi.mocked(previewAccess).mockResolvedValue({ ok: true });
     expect(await runContainerRuntimeTool(caller, 'runtime.preview_restart', { projectId: 9 }, d)).toMatchObject({ ok: true });
+  });
+
+  it('tells the agent in plain words that preview waits on publishing, for a refused run of this project', async () => {
+    const previewAccess = vi.fn(async () => ({ ok: false as const, reason: 'unpublished' as const })) as unknown as ContainerRuntimeDeps['previewAccess'];
+    const d = deps({ previewAccess });
+    const out = await runContainerRuntimeTool(developer, 'runtime.preview_url', { projectId: 9 }, d);
+    expect(out).toMatchObject({ ok: false, code: BROWSER_RUN_NOT_ATTACHED });
+    expect(String(out.reason)).toContain(PREVIEW_UNPUBLISHED_MESSAGE);
+    expect(await runContainerRuntimeTool(developer, 'runtime.preview_status', { projectId: 9 }, d))
+      .toMatchObject({ ok: true, live: false, declined: [{ targetId: 'container', code: 'noContainerPreview', detail: PREVIEW_UNPUBLISHED_MESSAGE }] });
+    expect(d.mintPreviewForExecution).not.toHaveBeenCalled();
+    expect(d.previewControl).not.toHaveBeenCalled();
+  });
+
+  it('says the project is unpublished when no run holds a preview because it never could', async () => {
+    const d = deps({ loadProjectPreviewSession: vi.fn(async () => null), projectPublished: vi.fn(async () => false) });
+    const out = await runContainerRuntimeTool(developer, 'runtime.preview_logs', { projectId: 9 }, d);
+    expect(String(out.reason)).toContain(PREVIEW_UNPUBLISHED_MESSAGE);
+    expect(d.projectPublished).toHaveBeenCalledWith(developer, 9);
+    // A published project with no run says nothing about publishing.
+    const published = deps({ loadProjectPreviewSession: vi.fn(async () => null) });
+    expect(String((await runContainerRuntimeTool(developer, 'runtime.preview_logs', { projectId: 9 }, published)).reason))
+      .not.toContain(PREVIEW_UNPUBLISHED_MESSAGE);
+  });
+
+  it("does not blame publishing for another project's refused run", async () => {
+    const previewAccess = vi.fn(async () => ({ ok: false as const, reason: 'unpublished' as const })) as unknown as ContainerRuntimeDeps['previewAccess'];
+    const d = deps({ previewAccess, loadPreviewSession: vi.fn(async () => ({ ...LEASE, projectId: 77 })) });
+    const out = await runContainerRuntimeTool(developer, 'runtime.preview_url', { projectId: 9, executionId: 41 }, d);
+    expect(out).toMatchObject({ ok: false, code: BROWSER_RUN_NOT_ATTACHED });
+    expect(String(out.reason)).not.toContain(PREVIEW_UNPUBLISHED_MESSAGE);
   });
 
   it('refuses a project outside the workspace before reading anything', async () => {
@@ -74,7 +111,7 @@ describe('runContainerRuntimeTool — gates', () => {
   });
 
   it('lets an agent run an ad-hoc command', async () => {
-    const agent = { env: { PREVIEW_INGRESS_ENABLED: 'true', AGENT_CONTAINER: {} }, db: {}, tenantId: 3, isAgent: true } as unknown as RuntimeToolCaller;
+    const agent = { env: { AGENT_CONTAINER: {} }, db: {}, tenantId: 3, isAgent: true } as unknown as RuntimeToolCaller;
     expect(await runContainerRuntimeTool(agent, 'runtime.run_verify', { projectId: 9, command: 'npm test' }, deps())).toMatchObject({ ok: true });
   });
 

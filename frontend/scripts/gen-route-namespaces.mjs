@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS as SHARED_SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -47,7 +48,7 @@ if (!catalogFile.includes(HEADING)) {
 
 /** Namespaces every route reads: chrome (nav/footer), shared buckets, errors. */
 const SHARED = ['common', 'components', 'notFound'];
-const SKIP_DIRS = new Set(['node_modules', '.next', '__tests__', '__mocks__']);
+const SKIP_DIRS = SHARED_SKIP_DIRS.extend('__tests__', '__mocks__');
 const BOUNDARY = /^(page|route|layout|loading|error|not-found|default)\.tsx?$/;
 const RESOLVE_EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mjs'];
 

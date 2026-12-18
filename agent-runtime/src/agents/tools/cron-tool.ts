@@ -8,7 +8,13 @@ import { extractTextFromChatContent } from "../../shared/chat-content.js";
 import { isRecord, truncateUtf16Safe } from "../../utils.js";
 import { resolveSessionAgentId } from "../agent-scope.js";
 import { optionalStringEnum, stringEnum } from "../schema/typebox.js";
-import { type AgentToolResult, type AnyAgentTool, jsonResult, readStringParam } from "./common.js";
+import {
+  type AgentToolResult,
+  type AnyAgentTool,
+  defineRunnerTool,
+  jsonResult,
+  readStringParam,
+} from "./common.js";
 import { callGatewayTool, type GatewayCallOptions } from "./gateway.js";
 import { resolveInternalSessionKey, resolveMainSessionAlias } from "./sessions-helpers.js";
 
@@ -198,10 +204,11 @@ function inferDeliveryFromSessionKey(agentSessionKey?: string): CronDelivery | n
 }
 
 export function createCronTool(opts?: CronToolOptions): AnyAgentTool {
-  return {
-    label: "Cron",
-    name: "cron",
-    description: `Manage Gateway cron jobs (status/list/add/update/remove/run/runs) and send wake events.
+  return defineRunnerTool(
+    {
+      label: "Cron",
+      name: "cron",
+      description: `Manage Gateway cron jobs (status/list/add/update/remove/run/runs) and send wake events.
 
 ACTIONS:
 - status: Check cron scheduler status
@@ -257,9 +264,11 @@ WAKE MODES (for wake action):
 - "now": Wake immediately
 
 Use jobId as the canonical identifier; id is accepted for compatibility. Use contextMessages (0-10) to add previous messages as context to the job text.`,
-    parameters: CronToolSchema,
-    execute: async (_toolCallId, args) => runCron(opts, args as Record<string, unknown>),
-  };
+      parameters: CronToolSchema,
+    },
+    runCron,
+    opts,
+  );
 }
 
 /** Shared implementation — pi wrapper + native ToolDefinition both delegate here (DRY). */

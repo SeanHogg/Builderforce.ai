@@ -22,7 +22,7 @@
  */
 
 import { Hono } from 'hono';
-import { and, asc, desc, eq, ilike, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { authMiddleware } from '../middleware/authMiddleware';
 import {
   promptLibraryEntries,
@@ -32,6 +32,7 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, getCacheVersion, bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { recordCatalogAdoption } from '../../application/insights/catalogAnalytics';
+import { publicSafeSlug, type PublicSlugTable } from '../../application/shared/publicSafeSlug';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { slugify as slugifyBase } from '@builderforce/creation-canvas-contract';
@@ -93,6 +94,14 @@ async function invalidatePromptsPublic(env: Env): Promise<void> {
 function slugify(s: string): string {
   return slugifyBase(s, { maxLength: 80, fallback: 'prompt' });
 }
+
+/** Public prompt slugs are unique among PUBLIC entries; `publicSafeSlug` de-collides. */
+const PROMPT_PUBLIC_SLUGS: PublicSlugTable = {
+  table: promptLibraryEntries,
+  idColumn: promptLibraryEntries.id,
+  slugColumn: promptLibraryEntries.slug,
+  visibilityColumn: promptLibraryEntries.visibility,
+};
 
 /** A slug unique within the tenant (appends -2, -3, … on collision). */
 async function uniqueTenantSlug(db: Db, tenantId: number, base: string): Promise<string> {
@@ -256,7 +265,7 @@ export function createPromptLibraryRoutes(db: Db): Hono<HonoEnv> {
     const visibility = body.visibility ?? 'private';
     let slug = await uniqueTenantSlug(db, tenantId, slugify(body.title));
     // Public slugs are globally unique (enforced by a partial index); de-collide.
-    if (visibility === 'public') slug = await publicSafeSlug(db, slug, null);
+    if (visibility === 'public') slug = await publicSafeSlug(db, PROMPT_PUBLIC_SLUGS, slug, null);
 
     const [entry] = await db
       .insert(promptLibraryEntries)
@@ -334,7 +343,7 @@ export function createPromptLibraryRoutes(db: Db): Hono<HonoEnv> {
       set.visibility = body.visibility;
       // Publishing: guarantee a globally-unique public slug.
       if (body.visibility === 'public') {
-        set.slug = await publicSafeSlug(db, entry.slug, entry.id);
+        set.slug = await publicSafeSlug(db, PROMPT_PUBLIC_SLUGS, entry.slug, entry.id);
       }
     }
 
@@ -469,20 +478,4 @@ function publicView(entry: EntryRow, version: VersionRow | undefined) {
     model: version?.model ?? null,
     updatedAt: entry.updatedAt,
   };
-}
-
-/**
- * Return `base` if no OTHER public entry uses it, else a de-collided variant.
- * `excludeId` lets an entry keep its own slug when re-publishing.
- */
-async function publicSafeSlug(db: Db, base: string, excludeId: string | null): Promise<string> {
-  const conds = [eq(promptLibraryEntries.slug, base), eq(promptLibraryEntries.visibility, 'public')];
-  if (excludeId) conds.push(ne(promptLibraryEntries.id, excludeId));
-  const [clash] = await db
-    .select({ id: promptLibraryEntries.id })
-    .from(promptLibraryEntries)
-    .where(and(...conds));
-  if (!clash) return base;
-  const suffix = (excludeId ?? `${Date.now()}`).replace(/-/g, '').slice(0, 6);
-  return `${base}-${suffix}`;
 }

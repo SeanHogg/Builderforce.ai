@@ -4,7 +4,6 @@
  * it and its option/result types.
  */
 
-import { isPaidPlan } from '@builderforce/spend-contract';
 import type { ActionType } from '@builderforce/learned-routing';
 import {
   qualityEvidence,
@@ -17,18 +16,11 @@ import type { ArcStage } from '@builderforce/workload';
 import { profileWorkload } from '@builderforce/workload';
 import { orderPoolForWorkload } from '@builderforce/model-router';
 import type { EffectivePlan } from '../../domain/tenant/effectivePlan';
-import { vendorForModel } from './vendors';
-import {
-  CODING_DEFAULT_MODEL,
-  byoAutoSeedModels,
-  canonicalModelId,
-  explicitModelPreemptsByo,
-  isDispatchableSeed,
-} from './modelPool';
-import { isEvermindModelId } from './evermindCodingGate';
+import { CODING_DEFAULT_MODEL, byoAutoSeedModels } from './modelPool';
+import { decideStrictPin } from './decideStrictPin';
 import { rankConnectedForRole } from './modelRoles';
 import { registryCatalogView, type PriceBook } from './catalogView';
-import { codingModelsForPlan, isPremiumModelSelection } from './proxyPlanRouting';
+import { codingModelsForPlan } from './proxyPlanRouting';
 import { modelsFittingContext } from './requestFit';
 
 export interface PickCloudModelOptions {
@@ -98,6 +90,9 @@ export interface PickCloudModelOptions {
    * never an error. Operator decision 2026-09-12.
    */
   evermindCoding?: { model: string; qualified: boolean };
+  /** The project Evermind head the run hard-pins whatever the pick (`resolveEvermindCodingPin().pinned`: it cleared the coding
+   *  gate and can call tools) — the first precedence of `decideStrictPin`. */
+  evermindPinned?: string;
   /** What kind of call this is (plan/code/review/verify/explore/chat/utility) — reorders
    *  the BYO soft seed's per-vendor candidates toward that role's objective (see
    *  {@link resolveRoleObjective}) instead of leaving every call on one global
@@ -151,62 +146,27 @@ export function pickCloudModel(
   premiumOverride = false,
   opts?: PickCloudModelOptions,
 ): PickCloudModelResult {
-  // The pin arrives from DURABLE STATE (an agent's `base_model`, a lane default, a
-  // compile-run config) that may predate a vendor version bump, so rewrite it through
-  // the supersession map before ANY gate reads it. Doing it here rather than at each
-  // gate keeps `isKnownModel`, `vendorForModel`, the free-plan BYO check and the pin
-  // this function RETURNS (which is then written onto the execution row) all agreeing
-  // on one id — a stale id would otherwise fail `isKnownModel` and silently drop the
-  // run back to the plan default with no signal that the pin was the problem.
-  const canonical = canonicalModelId(explicitRaw) || undefined;
-  // Evermind coding gate: an `evermind/<ref>` pin serves this (coding) run only when
-  // the caller resolved it as qualified. Otherwise treat the run as unpinned, so it
-  // falls through to the normal coding selection below exactly as a missing pin would.
-  const explicit = isEvermindModelId(canonical)
-    && !(opts?.evermindCoding?.qualified === true && opts.evermindCoding.model === canonical)
-    ? undefined
-    : canonical;
-  // An explicit pin is honored (strict) ONLY when it PREEMPTS the connected-BYO seed
-  // (shared rule — see explicitModelPreemptsByo): nothing connected, or the pin is on
-  // the tenant's OWN account. A non-BYO pin while an account is connected (e.g. a
-  // default agent base model of a Cloudflare Qwen id) does NOT shadow it — the connected flagship
-  // leads instead. Within the honored branch the free-plan gate still applies: a free
-  // tenant may pin ONLY a model their own connected provider serves; paid / premium /
-  // override may pin anything.
-  const explicitIsRegistered = !!explicit && !!opts?.registeredModels?.includes(explicit.trim());
-  const explicitIsByo = !!explicit && (!!opts?.byoVendors?.has(vendorForModel(explicit.trim())) || explicitIsRegistered);
-  if (explicitModelPreemptsByo(explicit, opts?.byoVendors, opts?.registeredModels)) {
-    // A superadmin is folded in alongside the comped override: both mean "this caller
-    // is not the one the paywall exists for". Without it a superadmin on a free plan
-    // with no override and no BYO silently auto-routed to the free coding pool — and
-    // because a cloud run shows no paywall, there was nothing anywhere saying why.
-    const canChooseModel = premiumOverride || opts?.isSuperadmin === true
-      || isPaidPlan(effectivePlan) || explicitIsByo;
-    // A PREMIUM pin (paid OpenRouter model off the plan pool) additionally needs the
-    // card-validated entitlement — a cloud run never passes the route's premium gate,
-    // so it is enforced here or nowhere. Un-entitled → ignore the pin and use the
-    // plan's coding default (same shape as the free-plan gate: a background run
-    // degrades to a model it may use rather than failing).
-    const isPremiumPin = !explicitIsByo && isPremiumModelSelection(explicit, effectivePlan, premiumOverride);
-    const premiumBlocked = isPremiumPin
-      && opts?.premiumEntitled !== true && opts?.isSuperadmin !== true;
-    // `isDispatchableSeed` guards against strict-pinning a typo'd/retired id (which
-    // would 503 with no failover). It reads the catalog through the vendor prefix, so a
-    // connected provider's own route (`direct/qwen/qwen3.8-max`) counts — the bare-index
-    // `isKnownModel` never matched a prefixed id, which silently dropped EVERY direct BYO
-    // pin back to the soft seed. A PREMIUM id is off our curated catalog BY DEFINITION —
-    // it's the paid OpenRouter long tail — so that guard would reject every premium pin
-    // and silently drop the run back to the plan default. An ENTITLED premium pin is
-    // therefore honoured on its own: it came from the OpenRouter-catalog-driven picker,
-    // and dispatch resolves a bare `<org>/<slug>` to the OpenRouter vendor. A REGISTERED
-    // ref (an OpenRouter connection model or a provider's selected model) is honoured
-    // because the tenant put it on their own list.
-    const pinnable = explicitIsRegistered || isDispatchableSeed(explicit as string) || (isPremiumPin && !premiumBlocked);
-    if (canChooseModel && !premiumBlocked && pinnable) {
-      return { model: (explicit as string).trim(), strict: true };
-    }
-  }
+  // THE strict-pin decision (`decideStrictPin`, shared with the on-prem dispatch), else the soft seed: one composition.
+  const strict = decideStrictPin(explicitRaw, {
+    tenant: {
+      effectivePlan,
+      premiumOverride,
+      premiumEntitled: opts?.premiumEntitled === true,
+      isSuperadmin: opts?.isSuperadmin === true,
+      byoVendors: [...(opts?.byoVendors ?? [])],
+      registeredModels: opts?.registeredModels ?? [],
+    },
+    evermind: {
+      ...(opts?.evermindCoding ? { evermindCoding: opts.evermindCoding } : {}),
+      ...(opts?.evermindPinned ? { pinned: opts.evermindPinned } : {}),
+    },
+  });
+  if (strict) return { model: strict, strict: true };
+  return softSeed(effectivePlan, premiumOverride, opts);
+}
 
+/** The soft seed of a run whose explicit pick (if any) is not honoured as a pin. */
+function softSeed(effectivePlan: EffectivePlan, premiumOverride: boolean, opts: PickCloudModelOptions | undefined): PickCloudModelResult {
   // No honored explicit pin: when the tenant has connected their OWN provider(s), lead
   // with the strongest connected frontier flagship as the soft seed so an auto-select
   // cloud run uses the owner's account before the free/paid coding pool.

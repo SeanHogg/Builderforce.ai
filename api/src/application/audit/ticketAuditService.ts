@@ -22,6 +22,7 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
+import { parseJsonArray } from '../../domain/shared/json';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { recordManagerAction } from '../manager/ManagerService';
 import { computeCoverage, verdictSignature, type AuditSignals, type RequirementInput } from './auditRules';
@@ -261,7 +262,7 @@ export class TicketAuditService {
     // set of unmet checks moved). An unchanged verdict is already visible on the
     // ticket + the flagged list — re-recording it every pass buries the feed.
     const previousSignature = previous
-      ? verdictSignature(previous.status, safeParseMissing(previous.missing))
+      ? verdictSignature(previous.status, parseJsonArray<UnmetRequirement>(previous.missing))
       : null;
     const changed = verdictSignature(coverage.status, coverage.missing) !== previousSignature;
     if (coverage.status === 'flagged' && changed) {
@@ -294,7 +295,7 @@ export class TicketAuditService {
       coverage: row.coverage,
       requiredCount: row.requiredCount,
       satisfiedCount: row.satisfiedCount,
-      missing: safeParseMissing(row.missing),
+      missing: parseJsonArray<UnmetRequirement>(row.missing),
     };
   }
 
@@ -317,7 +318,7 @@ export class TicketAuditService {
         .where(and(eq(ticketAudits.tenantId, tenantId), eq(ticketAudits.status, 'flagged')));
       return rows.map((r) => ({
         taskId: r.taskId, title: r.title, status: r.status, projectId: r.projectId,
-        coverage: r.coverage, missing: safeParseMissing(r.missing),
+        coverage: r.coverage, missing: parseJsonArray<UnmetRequirement>(r.missing),
       }));
     });
     return projectId ? all.filter((r) => r.projectId === projectId) : all;
@@ -345,12 +346,12 @@ export class TicketAuditService {
       this.db
         .select({ roleKey: ticketRoleSignoffs.roleKey, verdict: ticketRoleSignoffs.verdict, memberKind: ticketRoleSignoffs.memberKind, memberRef: ticketRoleSignoffs.memberRef, createdAt: ticketRoleSignoffs.createdAt })
         .from(ticketRoleSignoffs)
-        .where(eq(ticketRoleSignoffs.taskId, taskId))
+        .where(and(eq(ticketRoleSignoffs.tenantId, tenantId), eq(ticketRoleSignoffs.taskId, taskId)))
         .orderBy(asc(ticketRoleSignoffs.createdAt)),
       this.db
         .select({ toolId: toolRuns.toolId, result: toolRuns.result, createdAt: toolRuns.createdAt })
         .from(toolRuns)
-        .where(eq(toolRuns.taskId, taskId))
+        .where(and(eq(toolRuns.tenantId, tenantId), eq(toolRuns.taskId, taskId)))
         .orderBy(asc(toolRuns.createdAt)),
       // The task's primary PRD, for the per-role SECTION-AUTHORED evidence. One
       // indexed lookup on a path that already issues two; null (no PRD yet) simply
@@ -446,12 +447,3 @@ export class TicketAuditService {
  *  or above this satisfies; below it, the requirement stays unmet. */
 const DIAGNOSTIC_PASS_THRESHOLD = 3;
 
-function safeParseMissing(raw: string | null): UnmetRequirement[] {
-  if (!raw) return [];
-  try {
-    const p: unknown = JSON.parse(raw);
-    return Array.isArray(p) ? (p as UnmetRequirement[]) : [];
-  } catch {
-    return [];
-  }
-}

@@ -29,12 +29,11 @@ import { cloudAgentPlatformToolSchemas } from '../llm/builtinMcpService';
 import { byoVendorIdsFromCredentials, resolveTenantLlmCredentials } from '../llm/tenantProviderKeyService';
 import { strictWhenConnected } from '../llm/fundingOrder';
 import { byoRoutingOptions } from '../llm/tenantProxy';
-import { resolveEvermindCodingRoute } from '../llm/evermindCodingEvalStore';
-import { modelSupportsTools } from '../llm/vendors';
-import { resolveTenantModel } from '../llm/tenantModelService';
+import { resolveEvermindCodingPin } from '../llm/evermindCodingPin';
 import {
   CODING_BACKSTOP_MODELS, estimateRequestTokens, llmProxyForPlan, pickCloudModel, type LlmProxyService,
 } from '../llm/LlmProxyService';
+import { resolveRunModel } from './strictPinInputs';
 import { buildLiveOrchestration } from './cloudLiveOrchestration';
 import { runProxyOf } from './transportProxy';
 import { resolveAgentPersonaBrief } from '../agent/agentPersonaBrief';
@@ -154,11 +153,13 @@ export async function openCloudRunHost(
   // Tenant "LLM" (migration 0211): a `tenant_model:<slug>` ref expands to its configured base model + system
   // directives so THIS run honours the tenant's model config on every surface. Its sampling params fill what
   // the caller did not set, exactly as the gateway route does.
-  const tenantModel = await resolveTenantModel(env, db, tenantId, input.model);
-  let effectiveModel = tenantModel ? (tenantModel.baseModel ?? undefined) : input.model;
+  // Expanded by the strict-pin decision's input seam (`strictPinInputs`), so the on-prem dispatch decides over the same model.
+  const runModel = await resolveRunModel(env, db, tenantId, input.model);
+  const { tenantModel } = runModel;
+  let effectiveModel = runModel.model;
+  // The tenant model's sampling, read by the same seam a host delivery stamps it from (`strictPinnedPayload`).
   const genParams: { temperature?: number; topP?: number; maxTokens?: number } = {
-    ...(typeof tenantModel?.params.temperature === 'number' ? { temperature: tenantModel.params.temperature } : {}),
-    ...(typeof tenantModel?.params.top_p === 'number' ? { topP: tenantModel.params.top_p as number } : {}),
+    ...(runModel.sampling ?? {}),
     ...(opts.genParams ?? {}),
   };
   const surfaceCaps = durableRunCaps(env, tenantId, opts.delegation, repoCtx, !!opts.sandbox);
@@ -181,21 +182,8 @@ export async function openCloudRunHost(
   const cloudTools: ToolSchema[] = [...cloudAgentToolsFor(surfaceCaps), ...cloudAgentPlatformToolSchemas(opts.originatingChatId)];
   const systemPrompt = tenantModel?.directives ? `${tenantModel.directives}\n\n${input.systemPrompt}` : input.systemPrompt;
 
-  // Project Evermind consumer: a concrete `evermind/<ref>` run model is a direct vendor route that must clear
-  // the coding-quality gate and tool-calling before it may hard-pin; otherwise the normal coding selection runs.
-  const requestedInferenceModel = typeof effectiveModel === 'string' && effectiveModel.startsWith('evermind/') ? effectiveModel : undefined;
-  const evermindCoding = requestedInferenceModel ? await resolveEvermindCodingRoute(env, db, tenantId, requestedInferenceModel) : undefined;
-  const projectInferenceModel = requestedInferenceModel && evermindCoding?.qualified && modelSupportsTools(requestedInferenceModel)
-    ? requestedInferenceModel
-    : undefined;
-  if (requestedInferenceModel && !projectInferenceModel) {
-    console.warn(
-      evermindCoding?.qualified
-        ? `[evermind] refusing to pin ${requestedInferenceModel} for a tool-driven agent run (no tool-calling); selecting from the coding pool instead`
-        : `[evermind] not pinning ${requestedInferenceModel} for a coding run — coding-eval gate closed `
-          + `(${evermindCoding?.gate?.reason ?? 'not a project head'}); selecting from the coding pool instead`,
-    );
-  }
+  // Project Evermind consumer: the ONE Evermind coding-pin decision (`evermindCodingPin.ts`), shared with the on-prem dispatch.
+  const evermind = await resolveEvermindCodingPin(env, db, tenantId, effectiveModel);
 
   // The tenant's plan routing, resolved once and persisted so DO ticks don't re-query the plan.
   const routing = resume?.routing ?? await resolveCloudRouting(env, tenantId);
@@ -220,10 +208,10 @@ export async function openCloudRunHost(
   const requested = requestedModelForRole(env, roleForPin, effectiveModel);
   const runRole = turnRole(opts.delegation?.spec?.role);
   const opening = [{ role: 'system', content: systemPrompt }, { role: 'user', content: input.userContent }];
-  const pick = projectInferenceModel
-    ? { model: projectInferenceModel, strict: true as const }
-    : pickCloudModel(requested, routing.effectivePlan, routing.premiumOverride, {
-      ...(evermindCoding ? { evermindCoding } : {}),
+  // `pickCloudModel` = THE strict-pin decision (`decideStrictPin`, shared with the on-prem dispatch), else the soft seed.
+  const pick = pickCloudModel(requested, routing.effectivePlan, routing.premiumOverride, {
+      ...(evermind.evermindCoding ? { evermindCoding: evermind.evermindCoding } : {}),
+      ...(evermind.pinned ? { evermindPinned: evermind.pinned } : {}),
       actionType: learned.actionType,
       actionStats: learned.actionStats,
       bias: opts.routingBias,

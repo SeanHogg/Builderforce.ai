@@ -21,7 +21,8 @@ import { executionContainer } from './sandbox/executionContainer';
  * which answers 402. This module is only about capacity.
  */
 import { eq, inArray, lt, sql } from 'drizzle-orm';
-import { executions, previewSessions, tasks } from '../../infrastructure/database/schema';
+import { executions, previewSessions } from '../../infrastructure/database/schema';
+import { executionTaskRef } from './sandbox/executionRolloutTask';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { isTerminalExecutionStatus } from './cloudDispatch';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -387,11 +388,5 @@ async function signalWhileLeasesNeedSweep(env: Env, db: Db): Promise<void> {
 
 /** The project a run belongs to — needed to denormalise `project_id` onto the lease. */
 export async function projectIdForExecution(db: Db, tenantId: number, executionId: number): Promise<number | null> {
-  const [row] = await db
-    .select({ projectId: tasks.projectId })
-    .from(executions)
-    .innerJoin(tasks, eq(tasks.id, executions.taskId))
-    .where(scopedToTenant(executions, tenantId, eq(executions.id, executionId)))
-    .limit(1);
-  return row?.projectId ?? null;
+  return (await executionTaskRef(db, executionId, { tenantId }))?.projectId ?? null;
 }

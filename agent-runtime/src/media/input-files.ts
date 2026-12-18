@@ -1,7 +1,7 @@
 import { fetchWithSsrFGuard } from "../infra/net/fetch-guard.js";
 import type { SsrFPolicy } from "../infra/net/ssrf.js";
 import { logWarn } from "../logger.js";
-import { estimateBase64DecodedBytes } from "./base64.js";
+import { base64DecodedLength } from "@builderforce/base64-bytes";
 import { readResponseWithLimit } from "./read-response-with-limit.js";
 
 type CanvasModule = typeof import("@napi-rs/canvas");
@@ -131,7 +131,7 @@ function rejectOversizedBase64Payload(params: {
   maxBytes: number;
   label: "Image" | "File";
 }): void {
-  const estimated = estimateBase64DecodedBytes(params.data);
+  const estimated = base64DecodedLength(params.data);
   if (estimated > params.maxBytes) {
     throw new Error(
       `${params.label} too large: ${estimated} bytes (limit: ${params.maxBytes} bytes)`,

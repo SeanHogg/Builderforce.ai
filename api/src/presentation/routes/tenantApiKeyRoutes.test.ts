@@ -8,9 +8,13 @@ const svc = vi.hoisted(() => ({
   revokeTenantApiKey: vi.fn(),
   updateTenantApiKey: vi.fn(),
   isTenantApiScope: (s: string) => s === 'replay:ingest',
+  ADMIN_ISSUED_KEY_DEFAULT_NAME: 'Admin-issued tenant API key',
+  TENANT_API_KEY_MINTED_EVENT: 'TENANT_API_KEY_MINTED',
 }));
 const gates = vi.hoisted(() => ({ role: 'owner', permissionChecks: [] as string[] }));
+const audit = vi.hoisted(() => ({ auditAdmin: vi.fn(async (..._a: unknown[]) => undefined) }));
 vi.mock('../../application/llm/tenantApiKeyService', () => svc);
+vi.mock('./adminRouteAudit', () => audit);
 // The owner scope's JWT: user u1 in workspace 5.
 vi.mock('../middleware/authMiddleware', () => ({
   authMiddleware: async (c: any, next: any) => { c.set('userId', 'u1'); c.set('tenantId', 5); await next(); },
@@ -84,8 +88,31 @@ describe('tenant API keys — one router, owner and platform-admin scopes', () =
     const res = await adminApp().request('/api/admin/tenants/8/api-keys', { method: 'POST' });
     expect(res.status).toBe(201);
     expect(svc.mintTenantApiKey).toHaveBeenCalledWith('request-db', {
-      tenantId: 8, name: 'Admin-issued tenant API key', createdByUserId: 'admin-1', allowedOrigins: null,
+      tenantId: 8, name: 'Admin-issued tenant API key', createdByUserId: 'admin-1', allowedOrigins: null, adminIssued: true,
     });
+  });
+
+  it('regression: only the admin scope records the admin-console origin; an owner-minted key never carries it', async () => {
+    await adminApp().request('/api/admin/tenants/8/api-keys', { method: 'POST' });
+    await ownerApp().request('/api/tenants/5/api-keys', json('POST', { name: 'Mine' }));
+    const [adminCall, ownerCall] = svc.mintTenantApiKey.mock.calls as unknown as Array<[unknown, { adminIssued?: boolean }]>;
+    expect(adminCall?.[1].adminIssued).toBe(true);
+    expect(ownerCall?.[1]).not.toHaveProperty('adminIssued');
+  });
+
+  it('regression: an admin-console mint writes a TENANT_API_KEY_MINTED audit row; an owner mint writes none', async () => {
+    audit.auditAdmin.mockClear();
+    svc.mintTenantApiKey.mockResolvedValue({ id: 'k9', key: 'bfk_x', name: 'Admin-issued tenant API key', keyPrefix: 'bfk_abcd' });
+    await adminApp().request('/api/admin/tenants/8/api-keys', { method: 'POST' });
+    expect(audit.auditAdmin).toHaveBeenCalledTimes(1);
+    expect(audit.auditAdmin).toHaveBeenCalledWith(expect.anything(), 'TENANT_API_KEY_MINTED', {
+      tenantId: 8,
+      metadata: { keyId: 'k9', keyPrefix: 'bfk_abcd', name: 'Admin-issued tenant API key' },
+    });
+
+    audit.auditAdmin.mockClear();
+    await ownerApp().request('/api/tenants/5/api-keys', json('POST', { name: 'Mine' }));
+    expect(audit.auditAdmin).not.toHaveBeenCalled();
   });
 
   it('admin: rejects a non-numeric tenant id (400)', async () => {

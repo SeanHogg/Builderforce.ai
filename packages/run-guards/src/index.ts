@@ -51,7 +51,6 @@ export {
 } from "./readCoverage.js";
 export { perFileResults, singleReadsOf } from "./multiRead.js";
 export { parseShellFileRead, shellReadAsFileRead, type ShellFileRead, type ShellReadAsFileRead } from "./shellFileRead.js";
-export { isReadOnlyShellCall, isReadOnlyShellCommand } from "./readOnlyShell.js";
 export { isMutatingShellCall, isMutatingShellCommand } from "./mutatingShell.js";
 export { recordShellFileRead, shellPrintAsRead } from "./shellPrint.js";
 export {

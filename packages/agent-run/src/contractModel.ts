@@ -56,6 +56,13 @@ export type RunPart =
   | { type: 'thinking'; thinking: string; signature?: string }
   | { type: 'toolCall'; id: string; name: string; arguments: Record<string, unknown>; signature?: string };
 
+/** How a turn samples: decided by the model policy's ONE table per role (`policy/model/sampling.ts`), sent as it is by every transport. */
+export interface ModelSampling {
+  /** Absent only when an operator asked for nucleus sampling alone (`topP` with no temperature). */
+  temperature?: number;
+  topP?: number;
+}
+
 /** What the agent asks the model for. The transport translates it to its own wire shape. */
 export interface ModelRequest {
   /** The transcript so far. */
@@ -74,6 +81,12 @@ export interface ModelRequest {
   toolChoice?: "auto" | "required";
   /** The model is a hard pin: dispatch ONLY it, no silent swap (additive). */
   strict?: boolean;
+  /**
+   * How this turn samples, as the model policy decided it for the turn's role (additive). Every transport sends it; none decides
+   * its own. A local runtime whose provider picks sampling per model (`providerSampling`) sends no temperature. Absent ⇒ no policy
+   * spoke, and a transport that must sample samples from the same role table (`samplingFor(role)`), never a value of its own.
+   */
+  sampling?: ModelSampling;
   /** Models this turn must not be routed to — the ones the policy already tried and broke (additive). */
   excludeModels?: readonly string[];
   /** Reasoning levers the guards raised for this turn (D1's escalation), merged over the surface's own. */

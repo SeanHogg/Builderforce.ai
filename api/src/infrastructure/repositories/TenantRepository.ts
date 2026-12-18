@@ -14,6 +14,7 @@ import { asSeatKind } from '../../domain/tenant/SeatKind';
 import { tenants as tenantsTable, tenantMembers as membersTable, segments as segmentsTable } from '../database/schema';
 import type { Db } from '../database/connection';
 import { cascadeTenantDelete } from '../../application/shared/siblingCascade';
+import { findOneMapped } from './rowLookup';
 
 export class TenantRepository implements ITenantRepository {
   constructor(private readonly db: Db) {}
@@ -23,31 +24,16 @@ export class TenantRepository implements ITenantRepository {
     return Promise.all(rows.map(r => this.hydrateMembers(r)));
   }
 
-  async findById(id: TenantId): Promise<Tenant | null> {
-    const [row] = await this.db
-      .select()
-      .from(tenantsTable)
-      .where(eq(tenantsTable.id, id))
-      .limit(1);
-    return row ? this.hydrateMembers(row) : null;
+  findById(id: TenantId): Promise<Tenant | null> {
+    return findOneMapped(this.db, tenantsTable, eq(tenantsTable.id, id), (row) => this.hydrateMembers(row));
   }
 
-  async findBySlug(slug: string): Promise<Tenant | null> {
-    const [row] = await this.db
-      .select()
-      .from(tenantsTable)
-      .where(eq(tenantsTable.slug, slug))
-      .limit(1);
-    return row ? this.hydrateMembers(row) : null;
+  findBySlug(slug: string): Promise<Tenant | null> {
+    return findOneMapped(this.db, tenantsTable, eq(tenantsTable.slug, slug), (row) => this.hydrateMembers(row));
   }
 
-  async findByExternalCustomerId(externalCustomerId: string): Promise<Tenant | null> {
-    const [row] = await this.db
-      .select()
-      .from(tenantsTable)
-      .where(eq(tenantsTable.externalCustomerId, externalCustomerId))
-      .limit(1);
-    return row ? this.hydrateMembers(row) : null;
+  findByExternalCustomerId(externalCustomerId: string): Promise<Tenant | null> {
+    return findOneMapped(this.db, tenantsTable, eq(tenantsTable.externalCustomerId, externalCustomerId), (row) => this.hydrateMembers(row));
   }
 
   async findByUserId(userId: string): Promise<Tenant[]> {

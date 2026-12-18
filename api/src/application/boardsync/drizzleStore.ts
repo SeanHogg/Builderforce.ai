@@ -173,7 +173,7 @@ export function createDrizzleStore(db: Db, env?: Env): BoardSyncStore {
             // a manual estimate with null (EMP-4).
             ...(input.storyPoints != null ? { storyPoints: input.storyPoints } : {}),
           })
-          .where(eq(tasks.id, input.existingTaskId));
+          .where(scopedToTenant(tasks, input.tenantId, eq(tasks.id, input.existingTaskId)));
         return input.existingTaskId;
       }
       const key = `${input.provider.toUpperCase()}-${input.externalId}`.slice(0, 100);

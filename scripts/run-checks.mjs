@@ -46,8 +46,8 @@ const LIMIT = Math.max(2, Math.min(8, availableParallelism() - 1));
 /**
  * Heap ceiling for each guard, in MB.
  *
- * Several guards parse the whole source tree with the TypeScript compiler API (the
- * JS compiler, `@typescript/typescript6`), which is memory-hungry over the api tree.
+ * Several guards parse the whole source tree with oxc (`scripts/lib/oxcParse.mjs`) and
+ * hold each file's ESTree in V8's heap while they walk it, which is memory-hungry over the api tree.
  * This ceiling is headroom for them, not a response to an observed failure of theirs
  * (the OOM that motivated it was the JS `tsc`, since replaced by the native TypeScript 7
  * compiler, which runs outside V8's heap and is not run through this runner). A guard

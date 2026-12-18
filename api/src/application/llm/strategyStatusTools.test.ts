@@ -27,6 +27,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { TICKET_STATUS_VALUES } from '@builderforce/agent-loop';
 import { callBuiltinTool, listBuiltinTools } from './builtinMcpService';
+import { TenantRole } from '../../domain/shared/types';
 
 /** Every row a write sent to the database. */
 let written: Array<Record<string, unknown>> = [];
@@ -59,7 +60,7 @@ function makeDb() {
 }
 
 const call = (tool: string, args: Record<string, unknown>) =>
-  callBuiltinTool(makeDb(), { tenantId: 7, tool, arguments: args });
+  callBuiltinTool(makeDb(), { tenantId: 7, tool, arguments: args, role: TenantRole.DEVELOPER });
 
 const DATES = { startDate: '2026-01-01', targetDate: '2026-03-31' };
 const OBJ_DATES = { startDate: '2026-01-01', endDate: '2026-03-31' };
@@ -165,7 +166,7 @@ describe('roadmap tools publish like the REST tracker (afterRoadmapWrite)', () =
 
   /** A call with a Worker env, so the post-write step has a cache to clear. */
   const callWithEnv = (tool: string, args: Record<string, unknown>) =>
-    callBuiltinTool(makeDb(), { tenantId: 7, tool, arguments: args, env: {} as never });
+    callBuiltinTool(makeDb(), { tenantId: 7, tool, arguments: args, env: {} as never, role: TenantRole.DEVELOPER });
   const key = (p: number | 'all') => `tracker:roadmap:t:7:s:seg_default:p:${p}`;
 
   it('regression: roadmap.update moving an item between projects clears BOTH project cache keys', async () => {

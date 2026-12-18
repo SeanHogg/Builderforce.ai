@@ -31,7 +31,9 @@ import { loadProjectTeamMembers } from '../../application/metrics/assigneeRecomm
 import { resolveLiveMemberNames } from '../../application/workforce/liveMemberNames';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { existsInTenant } from '../../infrastructure/database/tenantQueries';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
+import { isActiveTenantMember } from '../../application/tenant/tenantRoles';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { parseBody, z, zNumberLike } from './requestBody';
 
@@ -171,7 +173,7 @@ export function createTeamRoutes(db: Db): Hono<HonoEnv> {
       async () => {
         // Resolve names live so a renamed human/agent shows its current name, not the
         // snapshot taken when they were added to the team (member_name drift).
-        const members = await resolveLiveMemberNames(db, await loadProjectTeamMembers(db, projectId, tenantId));
+        const members = await resolveLiveMemberNames(db, tenantId, await loadProjectTeamMembers(db, projectId, tenantId));
         return {
           scopedToTeams: members.length > 0,
           workforce: members.map((m) => ({ kind: m.memberKind, ref: m.memberRef, name: m.memberName })),
@@ -192,7 +194,7 @@ export function createTeamRoutes(db: Db): Hono<HonoEnv> {
       .where(and(eq(teams.id, id), eq(teams.tenantId, tenantId)));
     if (!team) return c.json({ error: 'Team not found' }, 404);
 
-    const members = await resolveLiveMemberNames(db, await db
+    const members = await resolveLiveMemberNames(db, tenantId, await db
       .select({
         id:         teamMembers.id,
         memberKind: teamMembers.memberKind,
@@ -282,6 +284,11 @@ export function createTeamRoutes(db: Db): Hono<HonoEnv> {
     if (!MEMBER_KINDS.includes(memberKind)) return c.json({ error: 'memberKind must be one of ' + MEMBER_KINDS.join(', ') }, 400);
     if (!memberRef) return c.json({ error: 'memberRef is required' }, 400);
     if (!memberName) return c.json({ error: 'memberName is required' }, 400);
+    // A human member must be an ACTIVE member of THIS workspace: a foreign user id would
+    // otherwise be stored and later resolved to that user's name/email.
+    if (memberKind === 'human' && !(await isActiveTenantMember(db, tenantId, memberRef))) {
+      return c.json({ error: 'memberRef must be an active member of this workspace' }, 400);
+    }
 
     // Re-add of an existing member refreshes the denormalized display name.
     const [member] = await db
@@ -360,9 +367,5 @@ export function createTeamRoutes(db: Db): Hono<HonoEnv> {
 
 /** A team belongs to the caller's tenant — the gate every sub-resource shares. */
 async function ownsTeam(db: Db, teamId: number, tenantId: number): Promise<boolean> {
-  const [team] = await db
-    .select({ id: teams.id })
-    .from(teams)
-    .where(and(eq(teams.id, teamId), eq(teams.tenantId, tenantId)));
-  return !!team;
+  return existsInTenant(db, teams, tenantId, eq(teams.id, teamId));
 }

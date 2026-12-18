@@ -21,13 +21,15 @@ import { knowledgeDbPath, openKnowledgeDb, KNOWLEDGE_BUSY_TIMEOUT_MS } from './n
 import { SqliteKnowledgeDb } from './node-knowledge/sqliteRows.js';
 import { openLocalSqlite } from './node-local-sqlite.js';
 import { sqliteHashCache } from './node-knowledge/statRows.js';
+import type { WalCheckpointRunner } from './node-knowledge/walCheckpoint.js';
 
-export { gitBlobId, gitIndexHints } from './node-knowledge/gitIndexHints.js';
+export { gitBlobId, gitIndexHints, walkGitIndexHints } from './node-knowledge/gitIndexHints.js';
 export { migrateLegacyKnowledge, type MigrationOptions, type MigrationResult } from './node-knowledge/legacyMigration.js';
 export { knowledgeDbPath, KNOWLEDGE_BUSY_TIMEOUT_MS } from './node-knowledge/openKnowledgeDb.js';
 export { PREIMAGE_RETENTION_MS, putPreimages, readPreimages, sweepPreimages, unpinPreimages, type PreimageWrite } from './node-knowledge/preimageRows.js';
 export type { SqliteKnowledgeDb } from './node-knowledge/sqliteRows.js';
-export { VACUUM_FREE_SPACE_FACTOR, vacuumKnowledgeFile, vacuumSpace, type VacuumSpace } from './node-knowledge/vacuumFile.js';
+export { checkpointKnowledgeFile, VACUUM_FREE_SPACE_FACTOR, vacuumKnowledgeFile, vacuumSpace, type VacuumSpace } from './node-knowledge/vacuumFile.js';
+export { WAL_CHECKPOINT_THRESHOLD_BYTES, type WalCheckpointOutcome, type WalCheckpointRunner } from './node-knowledge/walCheckpoint.js';
 export { EXTRACTED_SWEEP_BATCH, manifestHashes, sweepExtracted, type ExtractedSweepOptions, type UnreadableManifestReport } from './node-knowledge/extractedSweep.js';
 export { sqliteFactStore } from './node-knowledge/factStoreRows.js';
 export { memoryCandidateRows, sqliteCandidateRows, type CandidateRowsPort, type StoredCandidates } from './node-knowledge/factCandidateRows.js';
@@ -45,6 +47,8 @@ export interface NodeKnowledgeStore {
     recoveredFrom?: string;
     /** True when the file was written by a newer format: it is read-only here (every write throws `knowledge_index_format_newer`). */
     formatNewer: boolean;
+    /** Waits for the write-ahead log's checkpoint in flight and runs one more (off the host's thread when a runner is set); call before {@link close}. Never rejects. Optional only so hand-built fakes stay valid. */
+    checkpointWal?(): Promise<void>;
     close(): void;
 }
 
@@ -58,10 +62,20 @@ export interface NodeKnowledgeStoreOptions {
     busyTimeoutMs?: number;
     /** Hears of every failure the store recovers from on its own (a failed checkpoint, a failed changed-elsewhere check). */
     onError?(err: unknown): void;
+    /**
+     * Runs the write-ahead log's PASSIVE checkpoint off the host's thread (the editor: its knowledge-file worker). A failed run is
+     * reported and retried at the next threshold of growth; only several failures in a row move it to this connection at idle.
+     * Without a runner (on-prem) it always runs on this connection at the host's next idle turn (`walCheckpoint.ts`).
+     */
+    checkpointRunner?: WalCheckpointRunner;
 }
 
 export function nodeKnowledgeStore(folderDir: string, opts: NodeKnowledgeStoreOptions = {}): NodeKnowledgeStore {
-    const { persistence, buffer, journalMode, recoveredFrom } = openKnowledgeDb(folderDir, opts.busyTimeoutMs ?? KNOWLEDGE_BUSY_TIMEOUT_MS);
+    const { persistence, buffer, journalMode, recoveredFrom, walCheckpoint } = openKnowledgeDb(folderDir, opts.busyTimeoutMs ?? KNOWLEDGE_BUSY_TIMEOUT_MS);
+    if (walCheckpoint) {
+        walCheckpoint.runner = opts.checkpointRunner;
+        if (opts.onError) walCheckpoint.onError = opts.onError;
+    }
     const store = localSnapshotStore(undefined, {
         rows: persistence,
         checkpointMs: KNOWLEDGE_CHECKPOINT_MS,
@@ -71,7 +85,9 @@ export function nodeKnowledgeStore(folderDir: string, opts: NodeKnowledgeStoreOp
     });
     // A manifest write rides with the facts: persist whatever is dirty now (the apply drains the buffer); with nothing dirty it commits alone.
     const manifest = bufferedManifest(buffer, persistence, () => store.batched((flush) => flush()));
-    return { store, manifest, persistence, hashCache: sqliteHashCache(persistence), journalMode, formatNewer: persistence.formatNewer, ...(recoveredFrom ? { recoveredFrom } : {}), close: () => persistence.close() };
+    return { store, manifest, persistence, hashCache: sqliteHashCache(persistence), journalMode, formatNewer: persistence.formatNewer, ...(recoveredFrom ? { recoveredFrom } : {}),
+        checkpointWal: () => walCheckpoint?.flush() ?? Promise.resolve(),
+        close: () => persistence.close() };
 }
 
 /** A folder's knowledge file opened READ-ONLY: the store and manifest a second reader of the file uses. */

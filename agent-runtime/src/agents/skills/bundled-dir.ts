@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveBuilderForceAgentsPackageRootSync } from "../../infra/builderforce-root.js";
+import { logCaughtError } from "../../logger.js";
 
 function looksLikeSkillsDir(dir: string): boolean {
   try {
@@ -42,15 +43,11 @@ export function resolveBundledSkillsDir(
   }
 
   // bun --compile: ship a sibling `skills/` next to the executable.
-  try {
-    const execPath = opts.execPath ?? process.execPath;
-    const execDir = path.dirname(execPath);
-    const sibling = path.join(execDir, "skills");
-    if (fs.existsSync(sibling)) {
-      return sibling;
-    }
-  } catch {
-    // error-logging: ignore
+  // No try/catch: `path.dirname`/`path.join` on a string and `fs.existsSync` never throw.
+  const execPath = opts.execPath ?? process.execPath;
+  const sibling = path.join(path.dirname(execPath), "skills");
+  if (fs.existsSync(sibling)) {
+    return sibling;
   }
 
   // npm/dev: resolve `<packageRoot>/skills` relative to this module.
@@ -82,8 +79,9 @@ export function resolveBundledSkillsDir(
       }
       current = next;
     }
-  } catch {
-    // error-logging: ignore
+  } catch (err) {
+    // A failure here means the bundled skills silently disappear — record why.
+    logCaughtError("agents/skills", err, "warn", "resolve bundled skills dir");
   }
 
   return undefined;

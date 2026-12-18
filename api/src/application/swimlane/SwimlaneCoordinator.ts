@@ -43,6 +43,7 @@ import type {
   TicketRunLite,
 } from './coordinatorStore';
 import { InvalidTicketTransitionError, RunManifest } from '../../domain/execution/runManifest';
+import { parseJsonArray } from '../../domain/shared/json';
 
 /** The lifecycle guard's error is owned by the run manifest (AE-03); re-exported for callers. */
 export { InvalidTicketTransitionError };
@@ -126,26 +127,6 @@ const ACTIVE_LIFECYCLES: TicketLifecycle[] = [
   'advancing',
   'needs_attention',
 ];
-
-function parseHistory(raw: string | null): StageHistoryEntry[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as StageHistoryEntry[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function parseDeps(raw: string | null): string[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as string[]) : [];
-  } catch {
-    return [];
-  }
-}
 
 export class SwimlaneCoordinator {
   constructor(
@@ -752,7 +733,7 @@ export class SwimlaneCoordinator {
     return rows.map((r) => ({
       id: r.id,
       status: r.status as DispatchStatus,
-      dependsOn: parseDeps(r.dependsOn),
+      dependsOn: parseJsonArray<string>(r.dependsOn),
     }));
   }
 
@@ -805,7 +786,8 @@ export class SwimlaneCoordinator {
     RunManifest.of(run).transition(...intermediates, opts.next);
 
     const now = new Date();
-    const history = parseHistory(run.stageHistory);
+    // A copy: parseJsonArray returns an already-parsed (jsonb) array as-is, and the caller's run must not grow.
+    const history = [...parseJsonArray<StageHistoryEntry>(run.stageHistory)];
     history.push({
       swimlaneId: opts.toSwimlaneId,
       workflowId: run.currentWorkflowId ?? null,

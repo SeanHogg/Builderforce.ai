@@ -170,7 +170,7 @@ export async function ensureSessionHeader(params: {
     await fs.stat(file);
     return;
   } catch {
-    // error-logging: create
+    // error-logging: existence probe — a missing session file is the case handled below by creating it with a header.
   }
   await fs.mkdir(path.dirname(file), { recursive: true });
   const sessionVersion = 2;

@@ -8,7 +8,7 @@ import { tenantApiKeyHashIs } from './tenantApiKeyLookup';
 import { scopesOfKeyRow } from './tenantApiKeyService';
 import { coerceStringArrayOrNull } from '../../domain/shared/jsonColumn';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
-import { tenantApiKeys, users } from '../../infrastructure/database/schema';
+import { tenantApiKeys } from '../../infrastructure/database/schema';
 import type { ResolvedKey } from '../../infrastructure/auth/keyResolutionCache';
 
 /**
@@ -29,9 +29,9 @@ export async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { i
       revokedAt:       tenantApiKeys.revokedAt,
       allowedOrigins:  tenantApiKeys.allowedOrigins,
       scopesJson:      tenantApiKeys.scopesJson,
-      // A key minted by a superadmin (e.g. the IDE editor key) inherits the
-      // superadmin's unlimited budget — mirrors the JWT path's users.isSuperadmin.
-      creatorIsSuperadmin: users.isSuperadmin,
+      // No creator superadmin flag is cached here: this entry lives for up to a year, and a
+      // key never carries superadmin authority of its own (security review H1). The gateway
+      // reads the creator's standing LIVE (`keyActor` in gatewayAccess).
       // ── THE KEY ACTS AS ITS CREATOR ─────────────────────────────────────────────
       // A `bfk_*` key is a person's editor credential: the device sign-in mints one for
       // the signed-in member, and `/auth/tenant-api-key-token` already exchanges it for a
@@ -48,6 +48,12 @@ export async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { i
       // Which device-flow app the key was issued to — only an editor key may re-scope to
       // another workspace (see `resolveKeyActingTenant`).
       client: tenantApiKeys.client,
+      // Minted from the admin console: the ONLY key a non-member creator may vouch for (`keyActor`).
+      // Set ONCE, at mint (or by migration 1415's one-time backfill), and never changed — so the
+      // long-lived entry may carry it. It is never back-filled after the deploy window: an admin key
+      // the old Worker minted in that window stays unmarked and is refused (fail-closed); the admin
+      // re-mints it.
+      adminIssued: tenantApiKeys.adminIssued,
       // The API-key policy (default router baseline, monthly budget, per-key rpm) and expiry.
       defaultBaseline: tenantApiKeys.defaultBaseline,
       monthlyBudgetCents: tenantApiKeys.monthlyBudgetCents,
@@ -55,7 +61,6 @@ export async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { i
       expiresAt: tenantApiKeys.expiresAt,
     })
     .from(tenantApiKeys)
-    .leftJoin(users, eq(users.id, tenantApiKeys.createdByUserId))
     .where('keyHash' in lookup ? tenantApiKeyHashIs(lookup.keyHash) : eq(tenantApiKeys.id, lookup.id))
     .limit(1);
   if (!r || r.revokedAt) return { ok: false, reason: 'Invalid or revoked tenant API key' };
@@ -69,9 +74,9 @@ export async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { i
     ok: true,
     payload: {
       id: r.id, tenantId: r.tenantId, allowedOrigins: allowlist, scopes: scopesOfKeyRow(r),
-      isSuperadmin: r.creatorIsSuperadmin === true,
       createdByUserId: r.createdByUserId ?? null,
       client: r.client ?? null,
+      adminIssued: r.adminIssued === true,
       defaultBaseline: r.defaultBaseline ?? null,
       monthlyBudgetCents: r.monthlyBudgetCents ?? null,
       rpm: r.rpm ?? null,

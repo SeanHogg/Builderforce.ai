@@ -42,7 +42,7 @@
 import { callFingerprint, contentHash, pathArgOf } from "./fingerprint.js";
 import { changedPathsOf } from "./callChanges.js";
 import { runsCheck, shellCommandOf } from "./checkCommand.js";
-import { isReadOnlyShellCall } from "./readOnlyShell.js";
+import { isReadOnlyShellCall } from "@builderforce/agent-tools";
 import { WaitCeiling, type WaitCeilingState } from "./waitCeiling.js";
 
 /** Idle turns in a row that count as no progress (no new path, no change the run had not

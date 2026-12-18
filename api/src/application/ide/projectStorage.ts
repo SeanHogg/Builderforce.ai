@@ -19,7 +19,6 @@ import { buildDatabase } from '../../infrastructure/database/connection';
 import { projectSites } from '../../infrastructure/database/schema';
 import type { ProjectStoragePurge } from '../project/ProjectService';
 import { appsDatabaseOf } from './appsDatabase';
-import { invalidateCustomDomain, invalidateSite } from './siteHosting';
 import { workspacePrefix } from './workspaceStore';
 
 /** R2 deletes at most 1000 keys per call, and `list` pages at 1000. */
@@ -58,6 +57,11 @@ export async function deletePrefix(bucket: R2Bucket, prefix: string): Promise<nu
  *
  * Returns null when no bucket is configured, so the caller wires nothing rather
  * than wiring something that silently does nothing.
+ *
+ * Object storage only. The caches keyed on the deleted site — its "published" verdict and its
+ * subdomain / custom-domain lookups — are NOT dropped here: every project delete passes through
+ * `cascadeProjectDelete`, which drops all three after the site rows are gone, whether or not this
+ * purge is wired or its `plan` succeeded.
  */
 export function r2ProjectStoragePurge(env: Env & { UPLOADS?: R2Bucket }): ProjectStoragePurge | null {
   const bucket = env.UPLOADS;
@@ -67,22 +71,11 @@ export function r2ProjectStoragePurge(env: Env & { UPLOADS?: R2Bucket }): Projec
     async plan(projectId) {
       const prefixes = [workspacePrefix(projectId)];
       const [site] = await appsDatabaseOf(buildDatabase(env))
-        .select({
-          r2Prefix: projectSites.r2Prefix,
-          subdomain: projectSites.subdomain,
-          customDomain: projectSites.customDomain,
-        })
+        .select({ r2Prefix: projectSites.r2Prefix })
         .from(projectSites)
         .where(eq(projectSites.projectId, projectId))
         .limit(1);
       if (site?.r2Prefix) prefixes.push(site.r2Prefix);
-
-      // The host→site lookups are cached for ten minutes including the row that
-      // is about to stop existing. Without this the subdomain keeps resolving to
-      // a site whose assets are gone, and every request 404s from R2 instead of
-      // saying the site is not there.
-      if (site?.subdomain) await invalidateSite(env, site.subdomain);
-      if (site?.customDomain) await invalidateCustomDomain(env, site.customDomain);
       return prefixes;
     },
 

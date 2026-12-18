@@ -11,6 +11,6 @@ describe('the cloud run model seam: dropped fields', () => {
       messages: [{ role: 'user', content: 'hi' }], model: 'm', max_tokens: 10,
       tool_choice: 'auto', excludeModels: ['x'], temperature: 0.2, reasoning: { effort: 'low' },
     } as never);
-    expect(asked[0]).toEqual({ messages: [{ role: 'user', content: 'hi' }], model: 'm', maxTokens: 10 });
+    expect(asked[0]).toEqual({ messages: [{ role: 'user', content: 'hi' }], model: 'm', maxTokens: 10, sampling: { temperature: 0.2 } });
   });
 });

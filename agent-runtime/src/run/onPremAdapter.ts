@@ -28,7 +28,7 @@
 
 import { randomUUID } from "node:crypto";
 import { RUN_CANCELLED_REASON, workFinishPorts } from "@builderforce/agent-run";
-import type { ChildModelSeam, ContextSource, EventSink, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
+import type { ChildModelSeam, ContextSource, EventSink, ModelSampling, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder, type CapabilityProvider, type PolicyGate, type RunKnowledgeLog } from "@builderforce/agent-tools";
 import type { QueuedSteer, SteeringChannel } from "../infra/relay-steering.js";
 import { logWarn } from "../logger.js";
@@ -47,6 +47,10 @@ export interface OnPremRunParams {
   work?: RunWorkPort;
   prompt: string;
   model?: string;
+  /** `model` is the dispatcher's explicit pin (asked strictly, no silent gateway swap), not a routed seed. */
+  modelStrict?: boolean;
+  /** The operator's sampling the server decided (a tenant model's stored params): outranks the role table on every turn. */
+  sampling?: ModelSampling;
   /** Working directory the agent operates in (the repo/workspace). */
   cwd: string;
   /** Gateway base (`<host>/llm`); the transport appends `/v1/chat/completions`. */
@@ -115,7 +119,13 @@ export interface OnPremRunResult {
 
 /** The policy DATA of an on-prem ticket run (the shared on-prem base, `onPremRunPorts`). */
 function policyOf(params: OnPremRunParams): RunPolicy {
-  return onPremPolicy({ toolScope: "ticket", request: params.prompt, ...(params.model ? { pinnedModel: params.model } : {}), ...(params.policyGates ? { policyGates: params.policyGates } : {}) });
+  return onPremPolicy({
+    toolScope: "ticket",
+    request: params.prompt,
+    ...(params.model ? { pinnedModel: params.model, ...(params.modelStrict ? { modelStrict: true } : {}) } : {}),
+    ...(params.sampling ? { sampling: params.sampling } : {}),
+    ...(params.policyGates ? { policyGates: params.policyGates } : {}),
+  });
 }
 
 /** A run's outcome as the result the relay reads: each real state is its own state. */

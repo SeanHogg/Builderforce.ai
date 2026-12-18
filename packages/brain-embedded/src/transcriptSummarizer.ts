@@ -7,6 +7,7 @@
  */
 
 import { answerTextOf, stripReasoningTagsFromText, thoughtTextOf } from '@builderforce/agent-loop';
+import { samplingFields, samplingFor } from '@builderforce/agent-run';
 import { summarizeTranscript, type SummaryCompletion } from '@seanhogg/builderforce-memory/working';
 import type { ChatCompletionMessage, StreamChatOptions, StreamChatResult } from './streamChatCompletion';
 import type { OnDeviceTasks } from './onDevice/onDeviceTasks';
@@ -45,6 +46,8 @@ export function streamSummaryCompletion(
       reasoning: { level: 'off' },
       // A utility completion: the device may serve it before the pin (`localFirstApplies`).
       role: UTILITY_ROLE,
+      // Stated, not left to the stream's default, so every seam the call crosses (a bench recording) samples it the same (D4).
+      ...samplingFields(samplingFor(UTILITY_ROLE)),
       signal,
     });
     const text = res.text ?? '';

@@ -13,6 +13,7 @@ import { BuilderForcePanel } from "./panels/builderforcePanel";
 import { openWorkspace } from "./workspace/openWorkspace";
 import { configureWorkspaceSurfaces, notifyChatDeleted, notifyComposerCommands, refreshWorkspaceSurfaces } from "./workspace/workspaceSurface";
 import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND, setLauncherReportSink } from "./composerCommands/host";
+import { runRecordedComposerCommand } from "./composerCommands/recordedLineWiring";
 import { registerChatView } from "./panels/chatView";
 import type { WorldWorkRecord } from "./panels/worldPlaceProtocol";
 import { projectPageChoices } from "./panels/worldPlaceActions";
@@ -462,10 +463,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   context.subscriptions.push(
     composer.onDidChangeHelp(notifyComposerCommands),
     // IDE callers use the same folder, trust and confirmation rules as the chat composer.
-    vscode.commands.registerCommand(RUN_COMPOSER_COMMAND, (line: unknown) => {
-      if (typeof line !== "string") throw new TypeError("A composer command line is required.");
-      return composer.handle(line);
-    }),
+    vscode.commands.registerCommand(RUN_COMPOSER_COMMAND, (line: unknown, chatId?: unknown) =>
+      runRecordedComposerCommand(line, chatId, { host: composer, persistence: localBrainApplication(context).persistence, report: logLine })),
   );
   // BuilderForce in the editor's agent chat area (secondary sidebar), beside Chat /
   // Claude Code / Codex — the same workspace surface as the editor tab.
@@ -621,19 +620,19 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     vscode.commands.registerCommand("builderforce.reviewPullRequests", () =>
       openWorkspace(context, {
         kind: "seed",
-        text: vscode.l10n.t("Review my open pull requests: use repos.list_pull_requests to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage."),
+        text: vscode.l10n.t("Review my open pull requests: use {0} to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.", "repos.list_pull_requests"),
       }),
     ),
     vscode.commands.registerCommand("builderforce.fixErrors", () =>
       openWorkspace(context, {
         kind: "seed",
-        text: vscode.l10n.t("Show my unresolved production errors using quality.list_error_groups (most impactful first). For the top one, get its details with quality.get_error_group, then search_code/read_file the culprit and propose a fix."),
+        text: vscode.l10n.t("Show my unresolved production errors using {0} (most impactful first). For the top one, get its details with {1}, then {2} the culprit and propose a fix.", "quality.list_error_groups", "quality.get_error_group", "search_code/read_file"),
       }),
     ),
     vscode.commands.registerCommand("builderforce.openPullRequest", () =>
       openWorkspace(context, {
         kind: "seed",
-        text: vscode.l10n.t("Review my current changes with git_status and git_diff, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first."),
+        text: vscode.l10n.t("Review my current changes with {0} and {1}, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.", "git_status", "git_diff"),
       }),
     ),
     vscode.commands.registerCommand("builderforce.refreshInsights", () => insights?.refresh()),

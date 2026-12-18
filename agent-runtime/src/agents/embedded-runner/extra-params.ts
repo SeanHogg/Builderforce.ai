@@ -1,6 +1,7 @@
 import type { StreamFn } from "../../builderforce/agent-loop/index.js";
 import { nativeStreamSimple } from "../../builderforce/agent-loop/index.js";
 import type { SimpleStreamOptions } from "../../builderforce/model/types.js";
+import type { SamplingOverride } from "@builderforce/agent-run";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { log } from "./logger.js";
 
@@ -435,22 +436,29 @@ function createZaiToolStreamWrapper(
  * @internal Exported for testing
  */
 export function applyExtraParamsToAgent(
-  agent: { streamFn?: StreamFn },
+  agent: { streamFn?: StreamFn; sampling?: SamplingOverride },
   cfg: BuilderForceAgentsConfig | undefined,
   provider: string,
   modelId: string,
   extraParamsOverride?: Record<string, unknown>,
+  sampling?: SamplingOverride,
 ): void {
+  // The run's sampling inputs (`runnerSampling`), read per turn by the loop's model policy through `Agent.sampling` (D4). Set on
+  // every call, so a session an earlier attempt configured never keeps that attempt's inputs.
+  agent.sampling = sampling;
+  // The persona's temperature stays the stream wrapper's default, below an explicit request, as before.
+  const requested =
+    sampling?.personaTemperature !== undefined
+      ? { temperature: sampling.personaTemperature, ...extraParamsOverride }
+      : extraParamsOverride;
   const extraParams = resolveExtraParams({
     cfg,
     provider,
     modelId,
   });
   const override =
-    extraParamsOverride && Object.keys(extraParamsOverride).length > 0
-      ? Object.fromEntries(
-          Object.entries(extraParamsOverride).filter(([, value]) => value !== undefined),
-        )
+    requested && Object.keys(requested).length > 0
+      ? Object.fromEntries(Object.entries(requested).filter(([, value]) => value !== undefined))
       : undefined;
   const merged = Object.assign({}, extraParams, override);
   const wrappedStreamFn = createStreamFnWithExtraParams(agent.streamFn, merged, provider);

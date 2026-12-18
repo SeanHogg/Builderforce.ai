@@ -112,6 +112,7 @@ import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { daysParam, limitParam } from './queryParams';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
+import { parseJsonArray } from '../../domain/shared/json';
 
 const MAX_EVENT_BATCH = 200;
 
@@ -298,16 +299,6 @@ const RoutingSettingsBody = z.object({
   targetLaneKey: z.string().nullable().optional(),
   maxPerBatch: z.number().optional(),
 });
-
-function parseSteps(raw: string | null): QaStep[] {
-  if (!raw) return [];
-  try {
-    const v = JSON.parse(raw);
-    return Array.isArray(v) ? (v as QaStep[]) : [];
-  } catch {
-    return [];
-  }
-}
 
 /** Key material for encrypting/decrypting credential secrets. Mirrors the
  *  integrations fallback (INTEGRATION_ENCRYPTION_SECRET → JWT_SECRET). */
@@ -499,7 +490,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
       .where(and(...conditions))
       .orderBy(desc(qaFlows.frequency), desc(qaFlows.updatedAt))
       .limit(200);
-    return c.json({ flows: rows.map((f) => ({ ...f, steps: parseSteps(f.steps) })), total: rows.length });
+    return c.json({ flows: rows.map((f) => ({ ...f, steps: parseJsonArray<QaStep>(f.steps) })), total: rows.length });
   });
 
   // ── POST /generate ────────────────────────────────────────────────────────
@@ -534,7 +525,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
       if (!credential) credential = projectCreds[0];
     }
 
-    const steps = parseSteps(flow.steps);
+    const steps = parseJsonArray<QaStep>(flow.steps);
     const gen = await new QaGeneratorService(c.env, c.get('tenantId') as number).generate({
       name: flow.name, slug: flow.slug, description: flow.description, startRoute: flow.startRoute, steps,
       persona: credential ? { label: credential.label, role: credential.role } : (flow.personaRole ? { role: flow.personaRole } : null),
@@ -883,26 +874,6 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
 
   type ExplorationRow = typeof qaExplorations.$inferSelect;
 
-  function parsePlan(raw: string | null): QaStep[] {
-    if (!raw) return [];
-    try {
-      const v = JSON.parse(raw);
-      return Array.isArray(v) ? (v as QaStep[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function parseZones(raw: string | null): QaHeatZone[] {
-    if (!raw) return [];
-    try {
-      const v = JSON.parse(raw);
-      return Array.isArray(v) ? (v as QaHeatZone[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
   /**
    * Auto-route a batch of freshly-captured findings to a fix agent when the
    * project opts in. For each finding at/above the policy's min-severity (capped at
@@ -1074,7 +1045,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
       .where(scopedToTenant(qaFindings, tenantId, eq(qaFindings.explorationId, exploration.id)))
       .orderBy(desc(qaFindings.heat), desc(qaFindings.createdAt)).limit(LIST_ROW_CAP);
     return c.json({
-      exploration: { ...toPublicExploration(exploration), plan: parsePlan(exploration.plan), heatZones: parseZones(exploration.heatZones) },
+      exploration: { ...toPublicExploration(exploration), plan: parseJsonArray<QaStep>(exploration.plan), heatZones: parseJsonArray<QaHeatZone>(exploration.heatZones) },
       findings: findings.map(toPublicFinding),
     });
   });
@@ -1094,7 +1065,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
       exploration: { id: exploration.id, status: exploration.status, projectId: exploration.projectId, heatBudget: exploration.heatBudget },
       target: target ? { id: target.id, name: target.name, baseUrl: target.baseUrl } : null,
       credential,
-      plan: parsePlan(exploration.plan),
+      plan: parseJsonArray<QaStep>(exploration.plan),
     };
   }
 

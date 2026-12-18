@@ -438,8 +438,8 @@
   "Repository": "Repository",
   "Retrospectives": "Retrospectives",
   "Review": "Review",
-  "Review my current changes with git_status and git_diff, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.": "Review my current changes with git_status and git_diff, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.",
-  "Review my open pull requests: use repos.list_pull_requests to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.": "Review my open pull requests: use repos.list_pull_requests to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.",
+  "Review my current changes with {0} and {1}, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.": "Review my current changes with {0} and {1}, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.",
+  "Review my open pull requests: use {0} to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.": "Review my open pull requests: use {0} to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.",
   "Review pull requests": "Review pull requests",
   "Review request": "Review request",
   "Review this retrospective with the Brain": "Review this retrospective with the Brain",
@@ -488,7 +488,7 @@
   "Shared": "Shared",
   "Show in conversation": "Show in conversation",
   "Show my tasks": "Show my tasks",
-  "Show my unresolved production errors using quality.list_error_groups (most impactful first). For the top one, get its details with quality.get_error_group, then search_code/read_file the culprit and propose a fix.": "Show my unresolved production errors using quality.list_error_groups (most impactful first). For the top one, get its details with quality.get_error_group, then search_code/read_file the culprit and propose a fix.",
+  "Show my unresolved production errors using {0} (most impactful first). For the top one, get its details with {1}, then {2} the culprit and propose a fix.": "Show my unresolved production errors using {0} (most impactful first). For the top one, get its details with {1}, then {2} the culprit and propose a fix.",
   "Show report": "Show report",
   "Show statuses": "Show statuses",
   "Sign In": "Sign In",
@@ -2133,5 +2133,6 @@
   "Show chat agents": "Show chat agents",
   "Hide chat agents": "Hide chat agents",
   "Show all chats": "Show all chats",
-  "This approval is no longer available.": "This approval is no longer available."
+  "This approval is no longer available.": "This approval is no longer available.",
+  "The command did not finish within {0} seconds.": "The command did not finish within {0} seconds."
 }

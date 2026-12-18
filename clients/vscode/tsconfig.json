@@ -94,6 +94,7 @@
       "@builderforce/agent-tools/node-git-start-gate": ["../../packages/agent-tools/src/node-git-start-gate.ts"],
       "@builderforce/diagnostics-report": ["../../packages/diagnostics-report/src/index.ts"],
       "@builderforce/format-bytes": ["../../packages/format-bytes/src/index.ts"],
+      "@builderforce/base64-bytes": ["../../packages/base64-bytes/src/index.ts"],
       "@builderforce/secret-redaction": ["../../packages/secret-redaction/src/index.ts"],
       "@builderforce/run-guards": ["../../packages/run-guards/src/index.ts"],
       "@builderforce/run-policy": ["../../packages/run-policy/src/index.ts"],

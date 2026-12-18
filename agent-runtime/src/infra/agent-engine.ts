@@ -20,6 +20,7 @@
  */
 
 import type { PolicyGate } from "@builderforce/agent-tools";
+import type { ModelSampling } from "@builderforce/agent-run";
 
 /** Everything an engine needs to run one dispatched task. Surface-agnostic. */
 export interface EngineDispatch {
@@ -33,6 +34,10 @@ export interface EngineDispatch {
   engine?: string;
   /** Model id from the run payload (forwarded to the engine). */
   model?: string;
+  /** The server decided `model` is the caller's honoured explicit pin (`payload.modelStrict`): asked strictly. */
+  modelStrict?: true;
+  /** The server's operator sampling (`payload.sampling`, a tenant model's stored params): outranks the role table. */
+  sampling?: ModelSampling;
   /** Repo bound to the task's project (cloned into the ticket workspace). */
   repo?: { repoId: string; defaultBranch: string | null };
   /** Human label of the executing agent (for change traceability). */

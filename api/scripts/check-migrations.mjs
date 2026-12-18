@@ -36,6 +36,7 @@ import { resolve, relative, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDrizzleTables } from './lib/drizzleSchema.mjs';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { MIGRATION_TRACKS, SIBLING_TRACKS } from './lib/migrationTracks.mjs';
 import { migrationFiles } from './lib/migrationFiles.mjs';
 
@@ -85,7 +86,7 @@ const staleAllowlist = [...allowlist].filter((p) => !collidingPrefixes.has(p));
 /** The only directories `scripts/migrate.mjs` applies from, repo-root-relative. */
 const SANCTIONED_DIRS = MIGRATION_TRACKS.map((t) => `api/${t.dir}`);
 /** Directories that legitimately hold .sql fixtures/scripts that are NOT migrations. */
-const IGNORED_DIRS = new Set(['node_modules', '.git', '.next', 'dist', '.wrangler', 'build', 'out']);
+const IGNORED_DIRS = SKIP_DIRS;
 /**
  * SQL that is deliberately NOT an api migration. Each entry needs a reason —
  * "it was already there" is how a stray file becomes permanent.

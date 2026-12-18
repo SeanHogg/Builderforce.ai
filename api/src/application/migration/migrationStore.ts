@@ -28,6 +28,7 @@ import {
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { inTransaction, type Db } from '../../infrastructure/database/connection';
 import { cascadeProjectDelete } from '../shared/siblingCascade';
+import { siteHostsOf } from '../ide/siteHosting';
 import type { Env } from '../../env';
 import { bumpTenantProjectCount } from '../tenant/tenantResourceCounts';
 import { hasPendingInvite, invite } from '../kernel/InvitationService';
@@ -310,6 +311,9 @@ export function createMigrationStore(db: Db, env?: Env): MigrationStore {
     },
 
     async rollbackImport(runId, tenantId) {
+      // The tenant's site hosts, read BEFORE the delete: on an unsplit database the FK takes the
+      // site rows with the projects. Over-reading the tenant's other sites only re-reads a lookup.
+      const hosts = await siteHostsOf(db, tenantId);
       const { removed, projectIds } = await inTransaction(db, async (tx) => {
         const removedTasks = await tx.delete(tasks)
           .where(scopedToTenant(tasks, tenantId, eq(tasks.importRunId, runId)))
@@ -334,7 +338,7 @@ export function createMigrationStore(db: Db, env?: Env): MigrationStore {
       });
       // After the commit: the apps database cannot take part in this transaction, and a
       // rollback that failed must not have taken the projects' sites with it.
-      await cascadeProjectDelete(db, projectIds);
+      await cascadeProjectDelete(db, env, tenantId, projectIds, hosts);
       if (projectIds.length) await bumpTenantProjectCount(env, tenantId);
       return removed;
     },

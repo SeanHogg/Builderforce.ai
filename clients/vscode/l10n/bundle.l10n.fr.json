@@ -438,8 +438,8 @@
   "Repository": "Dépôt",
   "Retrospectives": "Rétrospectives",
   "Review": "Examiner",
-  "Review my current changes with git_status and git_diff, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.": "Examine mes modifications actuelles avec git_status et git_diff, puis valide-les sur une nouvelle branche, pousse-les et ouvre une pull request. Confirme d’abord avec moi le nom de la branche et le titre de la PR.",
-  "Review my open pull requests: use repos.list_pull_requests to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.": "Examine mes pull requests ouvertes : utilise repos.list_pull_requests pour les lister, résume l’état de chaque PR et toute vérification CI en échec, et signale ce qui est obsolète ou bloqué pour que je puisse trier.",
+  "Review my current changes with {0} and {1}, then commit them on a new branch, push, and open a pull request. Confirm the branch name and PR title with me first.": "Examine mes modifications actuelles avec {0} et {1}, puis valide-les sur une nouvelle branche, pousse-les et ouvre une pull request. Confirme d’abord avec moi le nom de la branche et le titre de la PR.",
+  "Review my open pull requests: use {0} to list them, summarize each PR's status and any failing CI checks, and flag anything stale or blocked so I can triage.": "Examine mes pull requests ouvertes : utilise {0} pour les lister, résume l’état de chaque PR et toute vérification CI en échec, et signale ce qui est obsolète ou bloqué pour que je puisse trier.",
   "Review pull requests": "Examiner les pull requests",
   "Review request": "Examiner la demande",
   "Review this retrospective with the Brain": "Passer cette rétrospective en revue avec le Brain",
@@ -488,7 +488,7 @@
   "Shared": "Partagées",
   "Show in conversation": "Afficher dans la conversation",
   "Show my tasks": "Afficher mes tâches",
-  "Show my unresolved production errors using quality.list_error_groups (most impactful first). For the top one, get its details with quality.get_error_group, then search_code/read_file the culprit and propose a fix.": "Affiche mes erreurs de production non résolues avec quality.list_error_groups (les plus impactantes d’abord). Pour la principale, obtiens ses détails avec quality.get_error_group, puis utilise search_code/read_file sur le code fautif et propose un correctif.",
+  "Show my unresolved production errors using {0} (most impactful first). For the top one, get its details with {1}, then {2} the culprit and propose a fix.": "Affiche mes erreurs de production non résolues avec {0} (les plus impactantes d’abord). Pour la principale, obtiens ses détails avec {1}, puis utilise {2} sur le code fautif et propose un correctif.",
   "Show report": "Afficher le rapport",
   "Show statuses": "Afficher les statuts",
   "Sign In": "Se connecter",
@@ -2133,5 +2133,6 @@
   "Show chat agents": "Afficher les agents de la discussion",
   "Hide chat agents": "Masquer les agents de la discussion",
   "Show all chats": "Afficher toutes les discussions",
-  "This approval is no longer available.": "Cette demande d’approbation n’est plus disponible."
+  "This approval is no longer available.": "Cette demande d’approbation n’est plus disponible.",
+  "The command did not finish within {0} seconds.": "La commande ne s’est pas terminée en {0} secondes."
 }

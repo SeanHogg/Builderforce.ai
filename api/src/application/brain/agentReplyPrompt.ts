@@ -7,7 +7,9 @@
  */
 
 import { listBuiltinTools, CLOUD_AGENT_PLATFORM_TOOLS, CHAT_SCOPED_AGENT_TOOLS } from '../llm/builtinMcpService';
-import { ASK_USER_TOOL, ASK_USER_TOOL_SPEC } from '@builderforce/agent-loop';
+import { roleFilterBuiltinTools } from '../llm/mcpGateway';
+import type { TenantRole } from '../../domain/shared/types';
+import { ASK_USER_TOOL,ASK_USER_TOOL_SPEC } from '@builderforce/agent-loop';
 import { accountabilityFraming } from './accountabilityFraming';
 import type { ChatMode } from './chatMode';
 
@@ -24,9 +26,11 @@ import type { ChatMode } from './chatMode';
  * them. `nameFor` returns null for a tool that is not advertised on this turn, so a
  * prompt clause referencing it is DROPPED rather than pointing at nothing.
  */
-export function agentReplyToolset() {
+export function agentReplyToolset(role: TenantRole | null | undefined) {
   const agentToolIds = [...CLOUD_AGENT_PLATFORM_TOOLS, ...CHAT_SCOPED_AGENT_TOOLS];
-  const toolEntries = listBuiltinTools().filter((t) => agentToolIds.includes(t.tool));
+  // The ONE advertisement filter (`roleFilterBuiltinTools`): a viewer or role-less reply is
+  // never shown a mutating tool that dispatch would refuse it.
+  const toolEntries = roleFilterBuiltinTools(role, listBuiltinTools().filter((t) => agentToolIds.includes(t.tool)));
   const nameToTool = new Map(toolEntries.map((t) => [t.name, t.tool]));
   const toolToName = new Map(toolEntries.map((t) => [t.tool, t.name]));
   const nameFor = (toolId: string): string | null => toolToName.get(toolId) ?? null;

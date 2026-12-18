@@ -4,7 +4,11 @@ import {
   resolveGatewayPort,
   resolveStateDir,
 } from "../../config/config.js";
-import type { GatewayBindMode, GatewayControlUiConfig } from "../../config/types.js";
+import type {
+  ConfigFileSnapshot,
+  GatewayBindMode,
+  GatewayControlUiConfig,
+} from "../../config/types.js";
 import { readLastGatewayErrorLine } from "../../daemon/diagnostics.js";
 import type { FindExtraGatewayServicesOptions } from "../../daemon/inspect.js";
 import { findExtraGatewayServices } from "../../daemon/inspect.js";
@@ -12,6 +16,7 @@ import type { ServiceConfigAudit } from "../../daemon/service-audit.js";
 import { auditGatewayServiceConfig } from "../../daemon/service-audit.js";
 import { resolveGatewayService } from "../../daemon/service.js";
 import { resolveGatewayBindHost } from "../../gateway/net.js";
+import { formatErrorMessage } from "../../infra/errors.js";
 import {
   formatPortDiagnostics,
   inspectPortUsage,
@@ -105,6 +110,46 @@ function shouldReportPortUsage(status: PortUsageStatus | undefined, rpcOk?: bool
   return true;
 }
 
+type ConfigSnapshotRead =
+  | { snapshot: ConfigFileSnapshot; error?: undefined }
+  | { snapshot?: undefined; error: string };
+
+/** Read a config snapshot for `status`, keeping the failure reason so the output can show it. */
+export async function readConfigSnapshotForStatus(io: {
+  readConfigFileSnapshot: () => Promise<ConfigFileSnapshot>;
+}): Promise<ConfigSnapshotRead> {
+  try {
+    return { snapshot: await io.readConfigFileSnapshot() };
+  } catch (err) {
+    return { error: formatErrorMessage(err) };
+  }
+}
+
+/** A snapshot that could not be read is reported as invalid with an "unavailable (<reason>)" issue. */
+export function summarizeConfigSnapshot(
+  read: ConfigSnapshotRead,
+  fallbackPath: string,
+  controlUi: GatewayControlUiConfig | undefined,
+): ConfigSummary {
+  if (read.error !== undefined) {
+    return {
+      path: fallbackPath,
+      exists: false,
+      valid: false,
+      issues: [{ path: "", message: `unavailable (${read.error})` }],
+      controlUi,
+    };
+  }
+  const { snapshot } = read;
+  return {
+    path: snapshot.path || fallbackPath,
+    exists: snapshot.exists,
+    valid: snapshot.valid,
+    ...(snapshot.issues?.length ? { issues: snapshot.issues } : {}),
+    controlUi,
+  };
+}
+
 export async function gatherDaemonStatus(
   opts: {
     rpc: GatewayRpcOpts;
@@ -142,26 +187,22 @@ export async function gatherDaemonStatus(
   });
 
   const [cliSnapshot, daemonSnapshot] = await Promise.all([
-    cliIO.readConfigFileSnapshot().catch(() => null), // error-logging: failure treated as absent/unavailable
-    daemonIO.readConfigFileSnapshot().catch(() => null), // error-logging: failure treated as absent/unavailable
+    readConfigSnapshotForStatus(cliIO),
+    readConfigSnapshotForStatus(daemonIO),
   ]);
   const cliCfg = cliIO.loadConfig();
   const daemonCfg = daemonIO.loadConfig();
 
-  const cliConfigSummary: ConfigSummary = {
-    path: cliSnapshot?.path ?? cliConfigPath,
-    exists: cliSnapshot?.exists ?? false,
-    valid: cliSnapshot?.valid ?? true,
-    ...(cliSnapshot?.issues?.length ? { issues: cliSnapshot.issues } : {}),
-    controlUi: cliCfg.gateway?.controlUi,
-  };
-  const daemonConfigSummary: ConfigSummary = {
-    path: daemonSnapshot?.path ?? daemonConfigPath,
-    exists: daemonSnapshot?.exists ?? false,
-    valid: daemonSnapshot?.valid ?? true,
-    ...(daemonSnapshot?.issues?.length ? { issues: daemonSnapshot.issues } : {}),
-    controlUi: daemonCfg.gateway?.controlUi,
-  };
+  const cliConfigSummary = summarizeConfigSnapshot(
+    cliSnapshot,
+    cliConfigPath,
+    cliCfg.gateway?.controlUi,
+  );
+  const daemonConfigSummary = summarizeConfigSnapshot(
+    daemonSnapshot,
+    daemonConfigPath,
+    daemonCfg.gateway?.controlUi,
+  );
   const configMismatch = cliConfigSummary.path !== daemonConfigSummary.path;
 
   const portFromArgs = parsePortFromArgs(command?.programArguments);

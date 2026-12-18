@@ -275,8 +275,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'api/src/application/runtime/cloudAdapter.sharedTask.test.ts',
-    blob: 'c2582d26a0d692fd0518dcceca225cccbd768a1b',
-    changed: "The host fixture's `verifyPin: undefined` becomes `reviewPin: undefined`; every expectation is unchanged. Re-approved 2026-11-25 for an append-only case (2a9de14d9): 'attributes the child to its owner even when the durable cursor describes the child itself'; every existing line unchanged. Re-approved 2026-12-03: the cloudLoopControl mock follows the source rename applyPendingSteering → drainSteers; no assertion changed.",
+    blob: '783b293130d521fbdaf94401b20635721b1a4b42',
+    changed: "The host fixture's `verifyPin: undefined` becomes `reviewPin: undefined`; every expectation is unchanged. Re-approved 2026-11-25 for an append-only case (2a9de14d9): 'attributes the child to its owner even when the durable cursor describes the child itself'; every existing line unchanged. Re-approved 2026-12-03: the cloudLoopControl mock follows the source rename applyPendingSteering → drainSteers; no assertion changed. Re-approved 2026-12-17 (db38edb8b): the dispatch-attribution expectation is strengthened to also pin `depth: 1` and `owner: 'Reviewer'`; nothing is weakened.",
     reason: "Intended change (6e6911185, BYO role routing, chat #153027): code review is its own `review` role, so the cloud host's review pin is named for it. A rename only. The appended case pins sub-agent dispatch attribution (parentRunId is the owner's run, not the child's).",
     approvedBy: APPROVED_BY,
   },
@@ -396,16 +396,32 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/knowledge-graph-view/src/viewSpec/agentWorldGaps.test.tsx',
-    blob: 'a5582930caab188b293c71bf2f079144923387e3',
-    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged.",
+    blob: 'd1ecb238d2cb528a9bf7aeb284d7ad23da1f3d05',
+    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged. Re-approved 2026-12-17 (a1d94c521, 1e17271c0): the `graphChrome` fixture gains the now-required `reviewCrew: null` field, and a `review crew (P7.1)` describe is appended (a live review run stands its workers on the Agents tab; a replay draws none). No existing assertion changed.",
     reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
     approvedBy: APPROVED_BY,
   },
+  // Knowledge-file worker jobs (2026-12-18): the WAL checkpoint shares the vacuum worker, so the message names its job.
   {
-    file: 'packages/knowledge-graph-view/src/viewSpec/agentWorldGaps.test.tsx',
-    blob: 'a5582930caab188b293c71bf2f079144923387e3',
-    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged.",
-    reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
+    file: 'clients/vscode/src/knowledge/vacuumWorker.test.ts',
+    blob: '0785c4d7e0063c59cc075e5c7cecfeb935246e19',
+    changed: "The local `fakeWorker` helper moves unchanged into `vacuumWorker.test-util.ts` (shared with `vacuumWorker.checkpoint.test.ts`) and is imported; the posted-message expectation gains `job: \"vacuum\"`. No other assertion changed.",
+    reason: "The knowledge-file worker now runs two jobs (VACUUM and the off-thread WAL checkpoint that keeps the 264 ms auto-checkpoint out of the host's COMMIT), so every message names its job and an unknown job never runs VACUUM.",
+    approvedBy: APPROVED_BY,
+  },
+  // Sub-agent dispatch lineage carries the owner (db38edb8b, 2026-12-17): oracle expectations strengthened, none weakened.
+  {
+    file: 'agent-runtime/src/run/onPremSubagents.openRun.test.ts',
+    blob: '6f5a4a9c146f11cb35e32a6fdaa0ed739a90e6ec',
+    changed: "The on-prem openRun dispatch expectation also pins `depth: 1` and `owner: \"the main agent\"`; `source` and `parentRunId` are unchanged.",
+    reason: "A child's dispatch lineage now carries its depth and owner (`dispatchLineageOf`), so attribution survives on every host. The assertion is strictly stronger.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/subagents/spawnChild.test.ts',
+    blob: 'dd29c996c3ba0001ba42994eae18e76a0ff96f9f',
+    changed: "The openRun lineage expectation gains `owner: \"Ada\"`; the import adds `dispatchLineageOf`; one case is appended pinning that the dispatch lineage is exactly parentRunId, depth and owner.",
+    reason: "A child's dispatch lineage now carries its owner (`dispatchLineageOf`). The changed assertion is strictly stronger and the appended case pins the new contract.",
     approvedBy: APPROVED_BY,
   },
   // Pipeline bench Phase 0 (f2b56c727, 2026-12-16): dead code deleted with the consolidation; the tests follow what remains.
@@ -530,6 +546,34 @@ export const APPROVED_PERMANENT = [
     blob: 'e6f3d00cab8d048e4d5980bab9c69d42d0464ea4',
     changed: 'The three rewritten-budget expectations (lines 18, 22, 26) rename the stage budget key `p95Ms` -> `p50Ms`; the values (15, 19, 250) and every other line are unchanged.',
     reason: 'Replay ms budgets gate on the stage median: with 5 repeats p95 is the max, so one GC/PGlite spike or a cold first repeat breached by 2-6x (run 50084042037); the budget key is renamed to say what it holds.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/presentation/routes/tenantApiKeyRoutes.test.ts',
+    blob: 'fc9e5af00daff37812ec0fef8be46ee58cb1ba3c',
+    changed: "'admin: mints a full-tenant key…' expects `adminIssued: true` in the mint call; the service mock also exports ADMIN_ISSUED_KEY_DEFAULT_NAME and TENANT_API_KEY_MINTED_EVENT, and `./adminRouteAudit` is mocked; two cases added: 'regression: only the admin scope records the admin-console origin; an owner-minted key never carries it' and 'regression: an admin-console mint writes a TENANT_API_KEY_MINTED audit row; an owner mint writes none'. Every other assertion is unchanged.",
+    reason: 'Security review MED-1 + SEC-G022 (2026-12-18): the platform admin route records issuance origin (`tenant_api_keys.admin_issued`, migration 1415) so the gateway vouches for a non-member creator only on an admin-console key, and every admin-console mint is audited.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/infrastructure/auth/keyResolutionCache.bfk.test.ts',
+    blob: '7a3633edc2768c30c58af9a2909cc56c8220bee7',
+    changed: "The three expected bfk cache keys read `auth:bfk:v4:` instead of `auth:bfk:v3:`; one case added: 'regression: does not serve a v3 bfk entry (the one without adminIssued, migration 1415)'.",
+    reason: 'Security review MED-1 (2026-12-18): the bfk payload gained `adminIssued`, so KEY_CACHE_SCHEMA.bfk is bumped to 4 — a v3 entry would read as not admin-issued and kill every working admin-console key for a year.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/shared/siblingCascade.project.test.ts',
+    blob: '5dcccb775017114c4b2578f0fea737a65e577d37',
+    changed: 'Both cascadeProjectDelete calls pass the env (`undefined`), the tenant id (`3`) and the hosts read before the delete (`[]`) as the new second, third and fifth arguments; the asserted statements are unchanged.',
+    reason: "Security review LOW-3 + SEC-G022 (2026-12-18): the cascade is the one place a deleted project's published verdict and its site's host caches are dropped; that needs the project's tenant, the Worker env passed explicitly, and the hosts read before the core delete (on an unsplit database the FK takes the site rows first).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/presentation/routes/previewResourceRoutes.test.ts',
+    blob: 'b51aa32f957c51019400518e7bcf308e007ab76b',
+    changed: 'The PGlite `users` fixture table gains the `is_suspended boolean` column; every request and assertion is unchanged.',
+    reason: 'SEC-G022 (2026-12-18): the live membership read (`resolveTenantMembership`) now selects `users.is_suspended` so a suspended user has no membership; the fixture table must carry the real column the read touches.',
     approvedBy: APPROVED_BY,
   },
 ];
@@ -1230,5 +1274,100 @@ export const APPROVED_THIS_PUSH = [
     reason: "Only the World (user, 2026-12-16): the surface switcher strip is deleted; every surface is an object in the World, opened in the ONE ObjectPanel over the still-visible world, so tests stop driving or asserting the switcher.",
     approvedBy: APPROVED_BY,
   })),
+  // SEC-G017: mayRunBuiltinTool fails closed for a mutating tool with no role.
+  ...[
+    ['api/src/application/llm/builtinToolAuthority.test.ts', 'c47ff0f99af71f00fb121358af297588e58b2394', "The role-less mutating-tool expectation flips from true to false (line 28); two `regression:` cases are appended (mutating + undefined/null role refused, read-only + no role allowed, developer allowed). Security review L4: that case is renamed to 'never gates a read, and refuses a role-less (agent/server) caller every mutating tool' (it described the old behaviour, leaving a role-less caller to its run) and its tasks.create/undefined assertion, a pure duplicate of the regression case below it, becomes projects.create/null."],
+    ['api/src/application/llm/builtinMcpService.test.ts', 'dc530c732ad3b1cca6c3c7531820e44e27be7446', 'Every callBuiltinTool call to a mutating tool (projects.create, tasks.create, tasks.update, tasks.archive_many, chats.link_ticket, attachments.write) gains `role: TenantRole.DEVELOPER`; no expectation changes. Security review L2: `role` is now a required argument (`TenantRole | null`), so every read-only call that omitted it (creative.compose, projects.list, tasks.list, tasks.get, agents.list, registered_agents.list, attachments.read, the unknown-tool call) gains `role: null`; no expectation changes.'],
+    ['api/src/application/llm/builtinToolIds.test.ts', 'a2c45e4b75e5ec1f55820a9d086d0f9678e3f747', 'The tasks.delete, tasks.create and tickets.from_delta calls gain `role: TenantRole.DEVELOPER` (plus the TenantRole import); no expectation changes. Security review L2: the read-only chats.list_tickets call gains `role: null` because `role` is now a required argument; no expectation changes.'],
+    ['api/src/application/llm/builtinMcpService.reportedCatch.test.ts', 'd6bd72515d024b00d30abd69b3eff3f803c8ca90', 'Security review L2: both read-only manager.policy calls gain `role: null` because `role` is now a required callBuiltinTool argument (`TenantRole | null`); no expectation changes.'],
+    ['api/src/application/llm/mcpGateway.role.test.ts', 'c590696a3524177830dcac6c53879d0c20e4731c', "Security review L3: 'leaves a role-less (machine/agent) caller the whole catalog' becomes 'offers a role-less (machine/agent) caller only the read-only tools' (roleFilterBuiltinTools(null|undefined) now drops tools needing write approval, so the list agrees with the dispatch gate); a `regression:` case and the mayRunBuiltinTool import are added. Security review round 2 (L3): the separate null-role branch in roleFilterBuiltinTools is deleted so the list uses the dispatch predicate; one more `regression:` case pins list == dispatch for a role-less caller; existing cases unchanged."],
+    ['api/src/application/llm/builtinMcpService.specsImport.test.ts', '9c8014e306d4618316d5c0bf46387c5e22886d7e', 'Every specs.import call gains `role: TenantRole.DEVELOPER` (plus the TenantRole import); no expectation changes.'],
+    ['api/src/application/llm/strategyStatusTools.test.ts', '5840c501475639c369964df2929f4e2e8e0174df', 'The `call` and `callWithEnv` helpers pass `role: TenantRole.DEVELOPER` (plus the TenantRole import); no expectation changes.'],
+  ].map(([file, blob, changed]) => ({
+    file,
+    blob,
+    changed,
+    reason: 'SEC-G017: the built-in tool gate fails closed; mutating calls now pass the caller\'s role explicitly',
+    approvedBy: APPROVED_BY,
+  })),
+  // Security review round 2 (2026-12-18): fail closed for a role-less caller / a dead key creator.
+  {
+    file: 'api/src/presentation/routes/llmRoutes.test.ts',
+    blob: '3c3c4df849d9f8af636d8d1c3f72ea24255da2b2',
+    changed: "'keeps the developer floor when the creator is no longer an active member (no membership row)' becomes 'regression: refuses a key whose creator is no longer an active member ...': it now expects requireTenantAccess to reject (/no longer an active member/) instead of resolving userId null / role developer. One `regression:` case is added (an active creator with an unparseable role runs as viewer). Re-bound 2026-12-18 (security review H1): 'resolves a valid bfk_* key to the tenant + effective plan, as an anonymous developer when it has no creator' becomes 'regression: ... as a read-only viewer when it has no creator': it expects role 'viewer' (was 'developer') and adds `expect(access.isSuperadmin).toBe(false)`. Every other case is unchanged.",
+    reason: "Security review M2: a bfk_* key whose creator was removed or deactivated must not keep running as the anonymous DEVELOPER floor; an unparseable creator role falls to VIEWER. The old case pinned the superseded floor. H1: a key with no recorded creator (never recorded, or nulled when the creator was deleted — FK on delete set null) runs as read-only VIEWER, never DEVELOPER, and a key never carries superadmin of its own.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/llm/agentAssignmentToolCatalog.test.ts',
+    blob: 'bc670b2a0a935a00cd056e5660d0194a17319bdc',
+    changed: "'leaves a role-less (agent/server) caller to its run, as every builtin tool does' becomes 'regression: a role-less (agent/server) caller fails closed on a configurable scope ...': agent_assignments.assign on the workspace scope without a role now rejects (/manager/) and svc.assign is not called (was: assign called). Every other case is unchanged.",
+    reason: "Security review L2: mayWriteAssignmentScope returned true for an undefined role, contradicting builtinToolAuthority (a role-less caller fails closed). The old case pinned the superseded behaviour.",
+    approvedBy: APPROVED_BY,
+  },
+  // MEM-G117 (2026-12-18): one memory tool contract everywhere. The user decided: no transition aliases, a breaking change.
+  {
+    file: 'agent-runtime/extensions/memory-lancedb/index.test.ts',
+    changed: "The registered tool is `memory_remember` (was `memory_store`) and the live e2e calls use `content` (was `text`) and `key` (was `memoryId`); the registration count, recall, duplicate-detection and forget-then-gone expectations are unchanged. The two prompt-injection fixtures that only quote the old tool name as text are untouched.",
+    reason: "MEM-G117 (user decision 2026-12-18): memory_recall, memory_remember and memory_forget take one parameter contract (@seanhogg/builderforce-memory/tool-contract) in every implementation. memory-lancedb renames memory_store to memory_remember, text to content and memoryId to key, with no aliases; the new regression cases are in memory-contract.test.ts.",
+    approvedBy: APPROVED_BY,
+  },
+  // Review fixes (2026-12-18): one context-pack deadline (CONTEXT_PREFETCH_BUDGET_MS) and a direct chatId argument.
+  ...[
+    ['clients/vscode/src/chat/chatRequestHandler.busy.test.ts', '4eb8a2a7cb9415475191ba019247eb0e162bd7d1', 'The dead `vi.mock("../contextPack/deadline", ...)` line is deleted: that module no longer exists and nothing the handler imports reads it; no case or assertion changes.', 'contextPack/deadline.ts only re-exported CONTEXT_PREFETCH_BUDGET_MS under a second name; the readers use the shared constant, so the mock of the removed module is dead.'],
+    ['clients/vscode/src/run/runSetupPorts.deadline.test.ts', 'd8f3e90ed801b50ff391cec25f644b011f37b7e9', 'The 100 ms deadline override moves from the buildContextPack mock (CONTEXT_PACK_DEADLINE_MS) to a partial mock of @builderforce/agent-tools/prefetch (CONTEXT_PREFETCH_BUDGET_MS); every case and assertion is unchanged.', 'runSetupPorts reads CONTEXT_PREFETCH_BUDGET_MS directly now that the CONTEXT_PACK_DEADLINE_MS alias is deleted, so the test overrides the constant it reads.'],
+    ['clients/vscode/src/run/runSetupPorts.chatTouched.test.ts', 'c285329e11cc9d59509902768c3c2bf8b3ae70b2', 'The 100 ms deadline override moves from the buildContextPack mock (CONTEXT_PACK_DEADLINE_MS) to a partial mock of @builderforce/agent-tools/prefetch (CONTEXT_PREFETCH_BUDGET_MS); every case and assertion is unchanged.', 'runSetupPorts reads CONTEXT_PREFETCH_BUDGET_MS directly now that the CONTEXT_PACK_DEADLINE_MS alias is deleted, so the test overrides the constant it reads.'],
+    ['clients/vscode/src/tools/launchAppTool.test.ts', '2be17724fd14c5a7fa6b05c6cef84bd94396e66f', 'Two `toHaveBeenCalledWith(line)` assertions become `toHaveBeenCalledWith(line, undefined)`: the tool passes its chat id straight through (undefined for a run with no chat) instead of choosing between a one- and a two-argument call.', 'Review finding: the `chatId === undefined ? f(a) : f(a, b)` contortion is removed; the editor command reads an absent chat argument as "no chat given", so behaviour is unchanged.'],
+  ].map(([file, blob, changed, reason]) => ({ file, blob, changed, reason, approvedBy: APPROVED_BY })),
+  // ONE read-only-shell classifier (2026-12-18): packages/agent-tools/src/readOnlyShell.ts is the single copy; the run-guards and
+  // brain-embedded copies are deleted and their tests moved into agent-tools.
+  {
+    file: 'packages/run-guards/src/progressFinish.test.ts',
+    blob: '63af56317f1c0c75db784863d9836af913ac8873',
+    changed: "One import line: `isReadOnlyShellCall` comes from `@builderforce/agent-tools` instead of `./readOnlyShell.js`. Every case and assertion is unchanged.",
+    reason: 'The run-guards copy of readOnlyShell is deleted (one classifier, in agent-tools), so the test imports the function from where it now lives.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/run-guards/src/readOnlyShell.test.ts',
+    changed: 'Deleted with packages/run-guards/src/readOnlyShell.ts; its cases moved unchanged to packages/agent-tools/src/readOnlyShell.test.ts.',
+    reason: 'One read-only-shell classifier: the run-guards copy is gone, its tests now run against the single copy in packages/agent-tools.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/brain-embedded/src/readOnlyShell.test.ts',
+    changed: 'Deleted with packages/brain-embedded/src/readOnlyShell.ts; its cases moved unchanged to packages/agent-tools/src/readOnlyShell.brainEmbedded.test.ts.',
+    reason: 'One read-only-shell classifier: the brain-embedded copy is gone, its tests now run against the single copy in packages/agent-tools.',
+    approvedBy: APPROVED_BY,
+  },
+  // HOST-G007 (user decision 2026-12-18): live container preview is gated per execution on the project being PUBLISHED; the global
+  // PREVIEW_INGRESS_ENABLED flag is retired. The QA allow-lists stay as an override. New cases: previewPublished.test.ts.
+  ...[
+    ['api/src/application/runtime/previewIngress.test.ts', '7c7d4a8de69d91d4e2270a72810feec627686a47', 'The executionRolloutTask mock becomes a partial mock of ./previewPublished (previewExecutionRef / executionProjectPublished). A request with no token expects 400 and a non-token path expects 400 (was a flag-dependent 404); a forged token-shaped link expects 401. The task-selection case asserts previewExecutionRef(env, db, 42, share_token) instead of taskIdForRolloutExecution. New cases: published project proxied, unpublished refused with the plain-words reason, regression that PREVIEW_INGRESS_ENABLED=true opens nothing, inert without the binding.', 'With no global flag, a missing token is malformed on every deployment, and the token is verified before any execution lookup; the execution → task resolution now goes through the cached shared resolver.'],
+    ['api/src/application/runtime/previewDevServer.test.ts', 'b6bfae4ce32f8e615624a8386b2bb0d693ec0d29', 'Adds a partial mock of ./previewPublished. Cases that turned the flag on now publish the project and pass an executionId; the inert case covers no binding, no execution and an unpublished project; the task case stubs the resolver instead of the db chain; unavailable/mint refusals expect detail = PREVIEW_UNPUBLISHED_MESSAGE. New regression: the flag gives an unpublished run no step and the start op names the reason.', 'PREVIEW_INGRESS_ENABLED is retired; the step, the ops and the mint are allowed per execution by the published gate, and an unpublished refusal now says why.'],
+    ['api/src/application/runtime/runtimePreviewTools.test.ts', '8efff55461b37706ce6fbefb8fb6d97e93dcbe2d', 'The callers drop PREVIEW_INGRESS_ENABLED; deps() gains previewAccess (allowed) and projectPublished (true). The scoped-rollout case refuses through the previewAccess dep and asserts its arguments. New cases: an unpublished run of this project, and a project with no run that is unpublished, both tell the agent "Live preview is available once this project is published."; another project\'s refused run does not.', 'The per-execution verdict is injected like the other collaborators, so the gate is tested without a database; agents must be told in plain words that preview waits on publishing.'],
+  ].map(([file, blob, changed, reason]) => ({ file, blob, changed, reason, approvedBy: APPROVED_BY })),
+  // Review fixes (2026-12-18): SEC-G021 retired proof-console handlers, secret masking in scan-codebase, jsonb stageHistory copy.
+  ...[
+    ['api/src/application/backend/ingress.test.ts', '0a21267b96fb65978a63c0ee52a0a0f48866858c', 'The `handlers` mock type gains an optional `retired` list. New cases only: the legacy public `queue` and `pilot-report` handlers answer 410 Gone, and a user handler named queue that is signed or reads no proof collection is still served. Every existing case and assertion is unchanged.', 'SEC-G021: loadHandlers partitions the legacy public proof-console handlers into `retired` and the ingress refuses them, so the mock carries that partition.'],
+    ['scripts/scan-codebase.test.mjs', '80d3947d12944767f562b24f7e7d26485ba887af', 'Adds a planted/creds.ts fixture and five regression cases: a punctuated password, a short secret and a SAST (eval) credential line are masked after their first 4 characters, no snippet carries a planted credential, and a non-credential SAST line keeps its full snippet. Every existing case and assertion is unchanged.', 'Review finding: the 12+-character token mask left `P@ssw0rd!2024xyz` and short secrets readable in findings.json; credential values are now masked whole.'],
+    ['api/src/application/swimlane/SwimlaneCoordinator.singleWriter.test.ts', '7d95f849d47d8f06ad5d4b36af153a285474acf5', 'One new regression case: an already-parsed (jsonb) stageHistory on the caller\'s run keeps its length after expireParkedRun, and the written history still appends park_timeout. Every existing case and assertion is unchanged.', 'Review finding: writeLifecycle pushed onto the array parseJsonArray returns as-is for a jsonb row, mutating the caller\'s run; it now copies first.'],
+  ].map(([file, blob, changed, reason]) => ({ file, blob, changed, reason, approvedBy: APPROVED_BY })),
+  // MEM-G117 review fixes (2026-12-18): the editor's memory tools run the memory contract's pre-flight instead of dropping parameters.
+  {
+    file: 'clients/vscode/src/memory/cognition.test.ts',
+    blob: '2e9e37d48ad7b6f5402f4433d5a4d518abd99444',
+    changed: "'keeps the write project-scoped when the call includes a wider model scope' becomes 'regression: refuses a wider model scope instead of silently writing project-scoped': `scope: \"tenant\"` now expects the `{ ok: false, error: \"memory_remember failed: scope is not supported here: …\" }` envelope and no write (was ok:true and a project-scoped write; `ttl_days: 1` moves to its own case). The wireName, mutating and advertised-keys assertions are unchanged. New `regression:` cases: ttl_days is rejected naming ttlMs; tags / importance / ttlMs are rejected with their reasons; recall_facts rejects topK and k. Every other case is unchanged.",
+    reason: "MEM-G117 review M3 (user decision 2026-12-18: one breaking contract, no silent drops): remember_fact / recall_facts silently dropped renamed and unsupported parameters; they now run the contract's memoryArgsError and return its failure text. The old case pinned the silent drop.",
+    approvedBy: APPROVED_BY,
+  },
+  // Silent-catch fixes (2026-12-18): a catch reports, never swallows.
+  {
+    file: 'agent-runtime/src/discord/monitor.test.ts',
+    blob: '648e4de724f7899bf0b583f3e57abd5aa26747bb',
+    changed: "One new case in 'discord reaction notification modes': 'regression: reports a failed message fetch in own mode instead of silently dropping the reaction' — the message fetch rejects, no system event is enqueued, and logger.warn names the failed fetch. Re-bound 2026-12-18 (listeners split): import-only, DiscordReactionListener is imported from ./monitor/reaction-listeners.js instead of ./monitor/listeners.js. Every existing case and assertion is unchanged.",
+    reason: "The own-mode reaction handler swallowed a failed message fetch (`.catch(() => null)`) and silently dropped the reaction; it now reports the failure through the listener's logger. The reaction listeners moved to their own module when listeners.ts was split under 400 lines.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

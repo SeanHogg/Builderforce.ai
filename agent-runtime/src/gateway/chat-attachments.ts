@@ -1,4 +1,4 @@
-import { estimateBase64DecodedBytes } from "../media/base64.js";
+import { base64DecodedLength } from "@builderforce/base64-bytes";
 import { sniffMimeFromBase64 } from "../media/sniff-mime-from-base64.js";
 
 export type ChatAttachment = {
@@ -80,7 +80,7 @@ function validateAttachmentBase64OrThrow(
   if (!isValidBase64(normalized.base64)) {
     throw new Error(`attachment ${normalized.label}: invalid base64 content`);
   }
-  const sizeBytes = estimateBase64DecodedBytes(normalized.base64);
+  const sizeBytes = base64DecodedLength(normalized.base64);
   if (sizeBytes <= 0 || sizeBytes > opts.maxBytes) {
     throw new Error(
       `attachment ${normalized.label}: exceeds size limit (${sizeBytes} > ${opts.maxBytes} bytes)`,

@@ -25,13 +25,14 @@
  * routers once lived in `application/publicApi` and read Hono contexts there (they
  * now live in `presentation/routes`), and a guard scoped to one layer is a guard a
  * new site walks around by living in another. The scan is an AST walk
- * (borrowing the TypeScript loader from the repo's module-import scanner), so a
+ * (oxc, through the repo's shared `scripts/lib/oxcParse.mjs`), so a
  * `c.req.json` inside a string or comment is not a read.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectModuleSources, isCheckedTsSource, loadTypeScript, toPosix } from '../../scripts/lib/moduleImports.mjs';
+import { collectModuleSources, isCheckedTsSource, toPosix } from '../../scripts/lib/moduleImports.mjs';
+import { loadParser, walk } from '../../scripts/lib/oxcParse.mjs';
 
 const apiRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(apiRoot, '..');
@@ -41,36 +42,25 @@ const baselinePath = join(apiRoot, 'scripts', '.unvalidated-bodies-baseline.json
 /** The primitive itself performs the one raw read every validated site goes through. */
 const EXEMPT = new Set(['src/presentation/routes/requestBody.ts']);
 
-const ts = loadTypeScript(repoRoot);
+const parse = loadParser(repoRoot);
+
+const isNamedMember = (node, name) =>
+  node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' && node.property.name === name;
+
+const isReqJsonCall = (node) => node.type === 'CallExpression' && isNamedMember(node.callee, 'json') && isNamedMember(node.callee.object, 'req');
+
+const isParseBodyCall = (node) => node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'parseBody';
 
 /**
- * @param {import('typescript')} ts
- * @param {import('typescript').SourceFile} sourceFile
+ * @param {import('../../scripts/lib/oxcParse.mjs').ParsedModule} parsed
  * @returns {number[]} 1-indexed lines of each raw read.
  */
-function findRawBodyReads(ts, sourceFile) {
+function findRawBodyReads(parsed) {
   /** @type {number[]} */
   const lines = [];
-
-  const isReqJsonCall = (node) => {
-    if (!ts.isCallExpression(node)) return false;
-    const callee = node.expression;
-    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'json') return false;
-    const target = callee.expression;
-    return ts.isPropertyAccessExpression(target) && target.name.text === 'req';
-  };
-
-  const isParseBodyCall = (node) =>
-    ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'parseBody';
-
-  const visit = (node, insideParseBody) => {
-    const nested = insideParseBody || isParseBodyCall(node);
-    if (!nested && isReqJsonCall(node)) {
-      lines.push(sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1);
-    }
-    ts.forEachChild(node, (child) => visit(child, nested));
-  };
-  visit(sourceFile, false);
+  walk(parsed.program, (node, ancestors) => {
+    if (isReqJsonCall(node) && !ancestors.some(isParseBodyCall)) lines.push(parsed.lineOf(node.start));
+  });
   return lines;
 }
 
@@ -90,8 +80,7 @@ for (const filePath of collectModuleSources(targetDir).filter(isCheckedTsSource)
   const text = readFileSync(filePath, 'utf8');
   scanned += 1;
   if (!text.includes('.json')) continue;
-  const sourceFile = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const lines = findRawBodyReads(ts, sourceFile);
+  const lines = findRawBodyReads(parse(filePath, text));
   if (lines.length === 0) continue;
   counts[relativePath] = lines.length;
   sites[relativePath] = lines;

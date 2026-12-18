@@ -23,7 +23,7 @@ const spec = (over: Partial<HandlerSpec> = {}): HandlerSpec => ({
   ...over,
 });
 
-let handlers: { specs: HandlerSpec[]; errors: Array<{ path: string; reason: string }> };
+let handlers: { specs: HandlerSpec[]; errors: Array<{ path: string; reason: string }>; retired?: HandlerSpec[] };
 
 vi.mock('./index', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./index')>();
@@ -301,6 +301,56 @@ describe('dispatchIngressRequest', () => {
     // A regression here is silent until a customer's messages start 429ing, so
     // the number is pinned rather than left to a future tuning pass.
     expect(INGRESS_RPM).toBe(300);
+  });
+});
+
+describe('regression: retired public proof-console handlers are refused (SEC-G021)', () => {
+  const dispatch = (route: string) =>
+    dispatchIngressRequest({
+      env,
+      db: fakeDb() as never,
+      target,
+      request: new Request(`https://acme.builderforce.ai/api${route}`, { method: 'POST' }),
+      route,
+    });
+
+  const legacy = (name: string, collection: string): HandlerSpec =>
+    spec({
+      name,
+      route: `/${name}`,
+      method: 'ANY',
+      verify: 'none',
+      steps: [{ kind: 'data', id: 'rows', collection }],
+    });
+
+  it.each([
+    ['queue', 'requests'],
+    ['pilot-report', 'pilot-feedback'],
+  ])('answers 410 Gone for the legacy %s handler', async (name, collection) => {
+    // loadHandlers partitions a legacy handler into `retired`; the ingress matches it only to refuse it.
+    handlers = { specs: [], errors: [], retired: [legacy(name, collection)] };
+    const result = await dispatch(`/${name}`);
+    expect(result.matched).toBe(true);
+    if (!result.matched) throw new Error('unreachable');
+    expect(result.response.status).toBe(410);
+    await expect(result.response.json()).resolves.toHaveProperty('error');
+  });
+
+  it('still serves a user handler named queue that is authenticated or reads no proof collection', async () => {
+    handlers = {
+      specs: [
+        spec({ name: 'queue', route: '/queue', verify: 'twilio', steps: [{ kind: 'data', id: 'rows', collection: 'requests' }] }),
+      ],
+      errors: [],
+    };
+    const signed = await dispatch('/queue');
+    if (!signed.matched) throw new Error('unreachable');
+    expect(signed.response.status).not.toBe(410);
+
+    handlers = { specs: [spec({ name: 'queue', route: '/queue', verify: 'none', steps: [] })], errors: [] };
+    const other = await dispatch('/queue');
+    if (!other.matched) throw new Error('unreachable');
+    expect(other.response.status).toBe(200);
   });
 });
 

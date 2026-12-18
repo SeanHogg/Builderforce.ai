@@ -28,6 +28,16 @@ export function escapeHtml(value: string): string {
 }
 
 /**
+ * Plain text as the HTML a mail send takes: escaped FIRST, then newlines become
+ * `<br>` — the order matters, and getting it wrong is an injection rather than a
+ * typo. One copy, so every sender (inbox reply, canvas composer, automation
+ * replies) escapes identically.
+ */
+export function htmlFromText(text: string): string {
+  return escapeHtml(text).replace(/\n/g, '<br>');
+}
+
+/**
  * XML escaping — the same five metacharacters, but `'` becomes `&apos;` (the XML
  * predefined entity) rather than the HTML numeric `&#39;`. TwiML and SOAP both
  * pin that spelling in their contract tests, so it is the one variance kept.

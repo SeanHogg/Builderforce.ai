@@ -11,7 +11,7 @@
  * A load reads the rows and both meta keys in ONE read transaction. A save is a DELTA (changed rows, vanished paths, the meta
  * keys) in ONE write transaction on the store's gate, so a one-file edit writes one row. A file of a newer format is read,
  * never written: the save is a no-op there (the walk still works; it just re-hashes next time). A removed root's rows and
- * keys go with its scope (`SqliteKnowledgeDb.writeChange` calls {@link deleteStatOf}).
+ * keys go with its scope (`changeRows.ts` `writeChangeRows` calls {@link deleteStatOf}).
  */
 
 import type { LocalSqliteDb } from '../node-local-sqlite.js';

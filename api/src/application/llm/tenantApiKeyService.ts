@@ -28,7 +28,7 @@ export {
   type TenantApiKeyRow,
   type ApiKeyPolicyInput,
 } from './tenantApiKeyRecord';
-export { mintTenantApiKey, type MintTenantApiKeyInput } from './mintTenantApiKey';
+export { mintTenantApiKey, ADMIN_ISSUED_KEY_DEFAULT_NAME, TENANT_API_KEY_MINTED_EVENT, type MintTenantApiKeyInput } from './mintTenantApiKey';
 export {
   resolveTenantApiKey,
   touchTenantApiKey,

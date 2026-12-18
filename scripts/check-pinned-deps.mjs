@@ -37,13 +37,14 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listRepoFiles } from './lib/repoFiles.mjs';
+import { SKIP_DIRS } from './lib/skipDirs.mjs';
 import { PINNED_DEPENDENCIES, declaredPins, lockedVersions, statesOverride } from './pinnedDependencies.mjs';
 import { readWorkspaceConfig } from './lib/workspacePackages.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Directories that never hold a project of ours. */
-const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.wrangler', 'coverage', '.turbo', '.builderforce', '.claude']);
+/** Directories that never hold a project of ours: the repo's one shared skip list. */
+const SKIP = SKIP_DIRS;
 
 const LOCKFILES = ['pnpm-lock.yaml', 'package-lock.json'];
 

@@ -22,7 +22,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectModuleSources, isCheckedTsSource, loadTypeScript, toPosix } from './lib/moduleImports.mjs';
+import { collectModuleSources, isCheckedTsSource, toPosix } from './lib/moduleImports.mjs';
+import { loadParser } from './lib/oxcParse.mjs';
 import { findSilentCatches, RULES, RULE_DESCRIPTIONS } from './lib/silentCatchRules.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,7 +77,7 @@ const EXEMPTIONS = {
 
 const isExempt = (rule, relativePath) => EXEMPTIONS[rule]?.includes(relativePath) === true;
 
-const ts = loadTypeScript(repoRoot);
+const parse = loadParser(repoRoot);
 
 /** @type {Record<string, Record<string, number>>} */
 const baseline = existsSync(baselinePath)
@@ -90,6 +91,8 @@ const counts = {};
 /** @type {Record<string, import('./lib/silentCatchRules.mjs').Violation[]>} */
 const found = {};
 let scanned = 0;
+/** Syntax errors oxc recovered from: the tree was still walked, but the file does not compile. Reported, not counted. */
+const recovered = [];
 
 for (const target of TARGETS) {
   const absolute = join(repoRoot, ...target.split('/'));
@@ -102,20 +105,21 @@ for (const target of TARGETS) {
   for (const filePath of collectModuleSources(absolute).filter(isCheckedTsSource)) {
     scanned += 1;
     const relativePath = toPosix(relative(repoRoot, filePath));
-    const sourceFile = ts.createSourceFile(
-      filePath,
-      readFileSync(filePath, 'utf8'),
-      ts.ScriptTarget.Latest,
-      true,
-      filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
-    violations.push(...findSilentCatches(ts, sourceFile, relativePath, isExempt));
+    // An unparseable file throws (oxcParse's parseFailure); a RECOVERED one is walked whole, and its errors are named.
+    const parsed = parse(filePath, readFileSync(filePath, 'utf8'));
+    for (const error of parsed.errors) recovered.push(`${relativePath}:${error.line} ${error.message}`);
+    violations.push(...findSilentCatches(parsed, relativePath, isExempt));
   }
 
   found[target] = violations;
   counts[target] = Object.fromEntries(
     RULES.map((rule) => [rule, violations.filter((v) => v.rule === rule).length]),
   );
+}
+
+if (recovered.length > 0) {
+  console.error(`Silent catch check: ${recovered.length} syntax error(s) parsed with recovery (the type-check owns them):`);
+  for (const entry of recovered) console.error(`  ${entry}`);
 }
 
 if (updating) {

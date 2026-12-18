@@ -8,9 +8,9 @@
  * compile and does not throw — it just returns another tenant's rows. This guard
  * turns that from a review-by-eye invariant into a mechanical one.
  *
- * HOW IT WORKS
+ * HOW IT WORKS (the rules live in `lib/tenantScopeRules.mjs`)
  *
- *   1. Parse `schema.ts` for every `pgTable` whose column block declares
+ *   1. Parse the schema for every `pgTable` whose column block declares
  *      `tenantId:` — that is the set of tenant-owned tables.
  *   2. Walk each source file for Drizzle statement heads (`db.select(`,
  *      `db.update(`, `db.delete(`, `tx.select(`, …) and extract the WHOLE chained
@@ -19,7 +19,16 @@
  *   3. If a statement targets a tenant-owned table (`.from(t)`, `.update(t)`,
  *      `.delete(t)`) and its text mentions neither `scopedToTenant` /
  *      `scopedToSegment` nor any `tenantId` / `tenant_id` reference, it is a
- *      violation.
+ *      violation — unless the table is in GLOBAL_TABLES (a catalogue whose
+ *      `tenantId` means publisher), or the statement carries a declared exception.
+ *
+ * DECLARED EXCEPTIONS (admitted without touching the baseline — the baseline is frozen DEBT):
+ *
+ *   // tenant-scope: <credential-keyed|parent-verified|system-sweep> — <reason>
+ *
+ * on a line the statement spans, or the line directly above it. A pragma with an unknown kind or no
+ * reason is itself a violation. The existing "DELIBERATELY UNSCOPED" comment (inside the statement, or
+ * the doc comment of its function) is recognised the same way.
  *
  * Like the layering guard, this is a RATCHET, not a wall: the ~N statements that
  * violate it today are recorded per-file in `scripts/.tenant-scope-baseline.txt`
@@ -42,6 +51,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { collectSchemaFiles } from './lib/drizzleSchema.mjs';
+import { tenantOwnedTables, violationsIn } from './lib/tenantScopeRules.mjs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,36 +61,6 @@ const schemaDir = resolve(srcDir, 'infrastructure/database/schema');
 const baselineFile = resolve(here, '.tenant-scope-baseline.txt');
 
 const UPDATE = process.argv.includes('--update');
-
-// ---------------------------------------------------------------------------
-// 1 · Which tables are tenant-owned?
-// ---------------------------------------------------------------------------
-
-/** `export const foo = pgTable('foo', {` … up to the matching close. */
-function tenantOwnedTables(schemaText) {
-  const owned = new Set();
-  const decl = /export const (\w+)\s*=\s*pgTable\(/g;
-  let m;
-  while ((m = decl.exec(schemaText)) !== null) {
-    const varName = m[1];
-    // Walk forward from the opening paren, balancing brackets, to find the end
-    // of the pgTable(...) call — that span is the table's definition.
-    let i = schemaText.indexOf('(', m.index + m[0].length - 1);
-    let depth = 0;
-    let end = i;
-    for (; end < schemaText.length; end++) {
-      const ch = schemaText[end];
-      if (ch === '(' || ch === '{' || ch === '[') depth++;
-      else if (ch === ')' || ch === '}' || ch === ']') {
-        depth--;
-        if (depth === 0) break;
-      }
-    }
-    const body = schemaText.slice(i, end);
-    if (/\btenantId\s*:/.test(body)) owned.add(varName);
-  }
-  return owned;
-}
 
 /**
  * Read every schema source. The definitions live in `database/schema/*.ts` (one
@@ -102,209 +82,7 @@ if (TENANT_TABLES.size === 0) {
 }
 
 // ---------------------------------------------------------------------------
-// 2 · Extract whole Drizzle statements
-// ---------------------------------------------------------------------------
-
-/**
- * Blank out COMMENTS, preserving every character position.
- *
- * The scanner below is a bracket counter, and prose is full of the characters it
- * counts. A comma inside a `//` comment mid-chain — `// LEFT join: a mailbox
- * campaign has no sender identity at all, and an inner join …` — terminated the
- * statement BEFORE its `.where()`, so a properly scoped query was reported as
- * unscoped. A `)` in prose does the same thing in the other direction: it can
- * end the statement early and MASK a real violation.
- *
- * Strings are skipped over but NOT blanked: a raw `sql\`… tenant_id = …\`` is a
- * genuine tenant predicate, and blanking it would turn a scoped query into a
- * reported violation. Skipping is still necessary so that a `//` inside a string
- * (`'https://…'`) is not mistaken for the start of a comment.
- *
- * Positions are preserved (comment bodies become spaces, newlines kept) so
- * reported line numbers still point at the real source.
- */
-function blankComments(text) {
-  const out = text.split('');
-  const blank = (from, to) => {
-    for (let i = from; i < to && i < out.length; i++) if (out[i] !== '\n') out[i] = ' ';
-  };
-  let i = 0;
-  while (i < text.length) {
-    const ch = text[i];
-    const next = text[i + 1];
-    if (ch === '/' && next === '/') {
-      const end = text.indexOf('\n', i);
-      const stop = end === -1 ? text.length : end;
-      blank(i, stop);
-      i = stop;
-    } else if (ch === '/' && next === '*') {
-      const end = text.indexOf('*/', i + 2);
-      const stop = end === -1 ? text.length : end + 2;
-      blank(i, stop);
-      i = stop;
-    } else if (ch === "'" || ch === '"' || ch === '`') {
-      let j = i + 1;
-      for (; j < text.length; j++) {
-        if (text[j] === '\\') { j++; continue; }
-        if (text[j] === ch) break;
-        // An unterminated quote is an apostrophe in prose we mis-read, not a
-        // string — stop at the newline rather than skip the rest of the file.
-        if (text[j] === '\n' && ch !== '`') break;
-      }
-      i = j + 1;
-    } else {
-      i++;
-    }
-  }
-  return out.join('');
-}
-
-/** A statement head: `db.select(`, `this.db.update(`, `tx.delete(`, … */
-const STATEMENT_HEAD = /\b(?:db|tx|trx|this\.db)\s*\.\s*(select|selectDistinct|update|delete)\s*\(/g;
-
-/**
- * From `start` (index of the head), return the full chained statement text.
- * Terminates on `;`, or on a closing bracket that unbalances past the start
- * depth, or on a `,`/newline at depth 0 that cannot continue a chain.
- */
-function extractStatement(text, start) {
-  let depth = 0;
-  let i = start;
-  for (; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === '(' || ch === '[' || ch === '{') depth++;
-    else if (ch === ')' || ch === ']' || ch === '}') {
-      depth--;
-      if (depth < 0) break; // ran past the enclosing expression
-    } else if (ch === ';' && depth === 0) break;
-    else if (ch === ',' && depth === 0) break;
-  }
-  return text.slice(start, i);
-}
-
-/**
- * The DRIVING table(s) of a statement — what it selects from, updates or deletes.
- *
- * Joined tables are deliberately NOT counted: when the driving table is
- * tenant-scoped, a join reached through its foreign key is constrained by that
- * scope already, so flagging the join would be noise rather than signal.
- */
-function targetTables(statement) {
-  const targets = new Set();
-  const re = /\.\s*(?:from|update|delete)\s*\(\s*(\w+)/g;
-  let m;
-  while ((m = re.exec(statement)) !== null) targets.add(m[1]);
-  return targets;
-}
-
-/**
- * What counts as "this statement has thought about tenancy".
- *
- * `acrossTenants` is the DECLARED exception: a read with no tenant to filter by —
- * the public marketplace catalogue, a share token, a superadmin surface — which
- * says so in the statement and must still supply an access predicate of its own
- * (see infrastructure/database/tenantScope.ts). It is admitted here rather than
- * through the baseline on purpose: the baseline is frozen DEBT and may only
- * shrink, and filing a deliberate decision there would make the number go up when
- * nothing is owed, then dare the next person to pay it down by breaking a feature.
- *
- * A NAMED SCOPE built on `acrossTenants` counts too. `publicAgentScope` IS an
- * `acrossTenants(ideAgents, 'public_catalogue', …)` call — the one definition of
- * "public" that the listing, the detail read, checkout and the marketplace MCP
- * tools all share. This guard reads one statement at a time and cannot follow the
- * helper, so without naming it here every caller of the shared primitive is
- * reported as an unscoped query — which pushes the next author toward retyping
- * the predicate inline, the exact duplication the primitive exists to prevent.
- */
-const SCOPED = /scopedToTenant|scopedToNullableTenant|scopedToSegment|acrossTenants|publicAgentScope|tenantId|tenant_id/;
-
-/** The text inside every `.where( … )` in `statement`, paren-balanced. */
-function whereArguments(statement) {
-  const out = [];
-  const head = /\.\s*where\s*\(/g;
-  let m;
-  while ((m = head.exec(statement)) !== null) {
-    let depth = 1;
-    let i = head.lastIndex;
-    for (; i < statement.length && depth > 0; i++) {
-      const ch = statement[i];
-      if (ch === '(') depth++;
-      else if (ch === ')') depth--;
-    }
-    out.push(statement.slice(head.lastIndex, i - 1));
-  }
-  return out;
-}
-
-/**
- * Identifiers the `where` predicate is BUILT FROM but which are declared outside
- * the statement, so the tenant predicate is not in the statement text.
- *
- * Two shapes, and they are the same fact written differently:
- *
- *   const conds = [eq(t.tenantId, x)];  … .where(and(...conds))     // spread array
- *   const scope = scopedToTenant(t, x); … .where(and(scope, more))  // hoisted SQL
- *
- * Only the first used to be recognised, so hoisting a predicate — which is what
- * the DRY rule asks for when three statements share one scope — read as unscoped
- * and could only be silenced by re-typing the predicate at all three call sites.
- * Both are admitted on the same terms: the declaration has to carry a tenant
- * predicate of its own (see {@link identCarriesTenant}).
- *
- * Scope is deliberately the `where` arguments and not the whole statement, so a
- * `.set({ … })` payload or a `.from()` alias can never stand in for a predicate.
- */
-function predicateIdentifiers(statement) {
-  const ids = new Set();
-  for (const arg of whereArguments(statement)) {
-    const re = /(?:\.\.\.\s*)?\b([A-Za-z_$][\w$]*)\b/g;
-    let m;
-    while ((m = re.exec(arg)) !== null) ids.add(m[1]);
-  }
-  // `and(...conds)` can also be assembled outside the `where` and passed in whole.
-  const spread = /\.\.\.\s*(\w+)\s*\)/g;
-  let m;
-  while ((m = spread.exec(statement)) !== null) ids.add(m[1]);
-  return ids;
-}
-
-/**
- * Does `ident` ever receive a tenant predicate in this file? Matches the ways a
- * predicate gets built before the query: an initialiser (`const conds =
- * [eq(t.tenantId, …)]`, `const scope = scopedToTenant(t, …)`) and a push
- * (`conds.push(eq(t.tenantId, …))`).
- *
- * The initialiser must MENTION tenancy, which is the whole strictness of this
- * check — an identifier that merely exists proves nothing.
- */
-function identCarriesTenant(text, ident) {
-  const init = new RegExp(`(?:const|let|var)\\s+${ident}\\b[^;]*(?:${SCOPED.source})`, 's');
-  const push = new RegExp(`\\b${ident}\\s*\\.\\s*push\\s*\\([^;]*tenantId`, 's');
-  return init.test(text) || push.test(text);
-}
-
-function violationsIn(source) {
-  const text = blankComments(source);
-  const found = [];
-  STATEMENT_HEAD.lastIndex = 0;
-  let m;
-  while ((m = STATEMENT_HEAD.exec(text)) !== null) {
-    const statement = extractStatement(text, m.index);
-    const targets = [...targetTables(statement)].filter((t) => TENANT_TABLES.has(t));
-    if (targets.length === 0) continue;
-    if (SCOPED.test(statement)) continue;
-    // The predicate may be hoisted just above the query — an array that gets
-    // spread in, or a single `SQL` const shared by several statements.
-    const hoisted = [...predicateIdentifiers(statement)];
-    if (hoisted.some((id) => identCarriesTenant(text, id))) continue;
-    const line = text.slice(0, m.index).split('\n').length;
-    found.push({ line, tables: targets });
-  }
-  return found;
-}
-
-// ---------------------------------------------------------------------------
-// 3 · Walk the tree and ratchet
+// Walk the tree and ratchet
 // ---------------------------------------------------------------------------
 
 const collect = (dir) => collectSourceFiles(dir, { match: /\.ts$/ });
@@ -319,7 +97,7 @@ for (const file of collect(srcDir)) {
   if (file.endsWith('.test.ts')) continue;
   const rel = relative(srcDir, file).split('\\').join('/');
   if (rel === 'infrastructure/database/schema.ts' || rel.startsWith('infrastructure/database/schema/')) continue;
-  const found = violationsIn(readFileSync(file, 'utf8'));
+  const found = violationsIn(readFileSync(file, 'utf8'), TENANT_TABLES);
   if (found.length > 0) {
     current.set(rel, found.length);
     details.set(rel, found);
@@ -370,8 +148,12 @@ if (regressions.length > 0) {
   console.error(`❌  Unscoped tenant queries added (${regressions.length} file(s)):\n`);
   for (const { path, count, allowed } of regressions) {
     console.error(`   ${path}  ${allowed} → ${count}`);
-    for (const { line, tables } of details.get(path) ?? []) {
-      console.error(`      line ${line}: ${tables.join(', ')}`);
+    for (const { line, tables, badPragma } of details.get(path) ?? []) {
+      console.error(
+        badPragma
+          ? `      line ${line}: \`// tenant-scope:\` pragma needs a kind (credential-keyed | parent-verified | system-sweep) and a reason`
+          : `      line ${line}: ${tables.join(', ')}`,
+      );
     }
   }
   console.error(
@@ -381,8 +163,9 @@ if (regressions.length > 0) {
       '\n      import { scopedToTenant } from \'…/infrastructure/database/tenantScope\';' +
       '\n      .where(scopedToTenant(tasks, tenantId, eq(tasks.id, id)))' +
       '\n' +
-      '\n   (Use scopedToSegment for the segmented tier.) The baseline in' +
-      '\n   scripts/.tenant-scope-baseline.txt is frozen debt — it may only shrink.\n',
+      '\n   (Use scopedToSegment for the segmented tier.) A query that cannot be tenant-scoped by' +
+      '\n   construction says so: `// tenant-scope: <credential-keyed|parent-verified|system-sweep> — <reason>`.' +
+      '\n   The baseline in scripts/.tenant-scope-baseline.txt is frozen debt — it may only shrink.\n',
   );
 }
 

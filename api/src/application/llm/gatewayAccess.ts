@@ -21,9 +21,10 @@ import type { Context } from 'hono';
 import type { HonoEnv } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { requestDb } from '../shared/dbHandle';
-import { resolveTenantPlan } from '../tenant/tenantPlanSnapshot';
+import { resolveTenantPlan, type TenantPlanSnapshot } from '../tenant/tenantPlanSnapshot';
 import { originAllowed, touchTenantApiKey } from './tenantApiKeyService';
 import { TenantRole } from '../../domain/shared/types';
+import { effectiveTenantRole, type ResolvedMembership } from '../auth/tenantMembership';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import { loadAgentHostKeyByHash } from '../../infrastructure/auth/agentHostKeyLookup';
 import { resolveKeyCached } from '../../infrastructure/auth/keyResolutionCache';
@@ -33,12 +34,56 @@ import { hashSecret } from '../../infrastructure/auth/HashService';
 import { apiKeyPolicyOf } from '../apiWallet/apiKeyPolicy';
 import { TenantAccessError, type TenantAccess } from './gatewayAccessTypes';
 import { loadTenantApiKeyByHash, keyIsExpired } from './gatewayTenantApiKeyLoader';
-import { resolveMembership, resolveKeyActingTenant } from './gatewayActingWorkspace';
+import { resolveAdminIssuer, resolveMembership, resolveKeyActingTenant } from './gatewayActingWorkspace';
 
 export { TenantAccessError, type TenantAccess } from './gatewayAccessTypes';
 export { keyIsExpired } from './gatewayTenantApiKeyLoader';
 export { WORKSPACE_HEADER, resolveEditorKeySession } from './gatewayActingWorkspace';
 export { resolveBearerTenantId, resolveBearerKeyLimit } from './gatewayBearerPreAuth';
+
+type KeyActor = Pick<TenantAccess, 'userId' | 'role' | 'isSuperadmin' | 'limitsExempt'>;
+
+/**
+ * WHO a `bfk_*` key runs as (security review H1/M2). A key NEVER carries platform superadmin
+ * authority of its own: the only `isSuperadmin` it can report is its member-creator's LIVE flag,
+ * exactly what that person's own JWT reports.
+ *   • creator is an active member of the acting workspace → that member: their id, their
+ *     CURRENT role (an unparseable stored role → VIEWER), their live flags;
+ *   • creator recorded but not a member → only a key MINTED FROM THE ADMIN CONSOLE
+ *     (`adminIssued`: the console mints keys for workspaces the admin does not belong to) whose
+ *     creator is still a live, unsuspended platform superadmin: it runs as an anonymous
+ *     DEVELOPER, NEVER superadmin, with no user id (so no tool re-reads the admin's flag through
+ *     it). Any other key — a removed member's (superadmin or not), or an admin key whose creator
+ *     was demoted or suspended — is dead;
+ *   • no recorded creator (never recorded, or the creator was deleted: the FK is
+ *     `on delete set null`) → read-only VIEWER, so a deleted user's key is not revived as
+ *     an anonymous DEVELOPER.
+ */
+async function keyActor(c: Context<HonoEnv>, createdByUserId: string | null, adminIssued: boolean, creator: ResolvedMembership | null): Promise<KeyActor> {
+  if (creator) {
+    const { isSuperadmin, limitsExempt } = creator;
+    return { userId: createdByUserId, role: creator.role ?? TenantRole.VIEWER, isSuperadmin: isSuperadmin === true, limitsExempt: limitsExempt === true };
+  }
+  if (!createdByUserId) return { userId: null, role: TenantRole.VIEWER, isSuperadmin: false, limitsExempt: false };
+  const issuer = await resolveAdminIssuer(c, { createdByUserId, adminIssued });
+  if (!issuer) throw new Error('API key creator is no longer an active member of this tenant');
+  return { userId: null, role: TenantRole.DEVELOPER, isSuperadmin: false, limitsExempt: issuer.limitsExempt };
+}
+
+/**
+ * The access every Bearer door returns: who the caller is, "no agent host, no tenant key" unless the
+ * door says otherwise, and the acting tenant's plan.
+ */
+async function grant(
+  c: Context<HonoEnv>,
+  who: KeyActor & { tenantId: number } & Partial<Omit<TenantAccess, keyof TenantPlanSnapshot>>,
+): Promise<TenantAccess> {
+  return {
+    agentHostId: null, agentHostTokenDailyLimit: null, tenantApiKeyId: null, tenantApiKeyScopes: null,
+    ...who,
+    ...(await resolveTenantPlan(c.env, who.tenantId)),
+  };
+}
 
 export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAccess> {
   const authHeader = c.req.header('Authorization') ?? '';
@@ -59,18 +104,10 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
     if (!resolved.ok) throw new Error(resolved.reason);
     const agentHost = resolved.payload as { id: number; tenantId: number; tokenDailyLimit: number | null };
 
-    return {
-      userId: null,
-      tenantId: agentHost.tenantId,
-      agentHostId: agentHost.id,
-      agentHostTokenDailyLimit: agentHost.tokenDailyLimit,
-      tenantApiKeyId: null,
-      tenantApiKeyScopes: null,
-      role: TenantRole.DEVELOPER,
-      isSuperadmin: false,
-      limitsExempt: false,
-      ...(await resolveTenantPlan(c.env, agentHost.tenantId)),
-    };
+    return grant(c, {
+      userId: null, tenantId: agentHost.tenantId, agentHostId: agentHost.id, agentHostTokenDailyLimit: agentHost.tokenDailyLimit,
+      role: TenantRole.DEVELOPER, isSuperadmin: false, limitsExempt: false,
+    });
   }
 
   // Tenant API key path (bfk_*): self-service tenant credential issued from
@@ -85,11 +122,11 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
 
     if (!resolved.ok) throw new Error(resolved.reason);
     const {
-      id: keyId, tenantId: keyTenantId, allowedOrigins: allowlist, scopes: keyScopes, isSuperadmin: keyIsSuperadmin,
-      createdByUserId, client: keyClient, defaultBaseline, monthlyBudgetCents, rpm: keyRpm, expiresAt: keyExpiresAt,
+      id: keyId, tenantId: keyTenantId, allowedOrigins: allowlist, scopes: keyScopes,
+      createdByUserId, client: keyClient, adminIssued, defaultBaseline, monthlyBudgetCents, rpm: keyRpm, expiresAt: keyExpiresAt,
     } = resolved.payload as {
-      id: string; tenantId: number; allowedOrigins: string[] | null; scopes?: string[] | null; isSuperadmin?: boolean;
-      createdByUserId?: string | null; client?: string | null;
+      id: string; tenantId: number; allowedOrigins: string[] | null; scopes?: string[] | null;
+      createdByUserId?: string | null; client?: string | null; adminIssued?: boolean;
       defaultBaseline?: string | null; monthlyBudgetCents?: number | null; rpm?: number | null; expiresAt?: string | null;
     };
     // A cached envelope outlives the key's expiry: re-check on every hit.
@@ -115,8 +152,7 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
 
     // The key acts as the member who minted it (see `loadTenantApiKeyByHash`): their id
     // and their CURRENT role in this workspace, from the short-TTL membership resolver.
-    // A key whose creator is gone, or who is no longer an active member, keeps the
-    // anonymous DEVELOPER floor it always had.
+    // Who it runs as when the creator is NOT a member (gone, removed, admin-issued): `keyActor`.
     // With `x-builderforce-workspace` the key acts in that workspace instead, as the same
     // creator under THEIR role there (see `resolveKeyActingTenant`).
     const { tenantId: actingTenantId, membership: creator } =
@@ -124,23 +160,11 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
         tenantId: keyTenantId, createdByUserId, scopes: keyScopes, allowedOrigins: allowlist, client: keyClient,
       });
 
-    return {
-      userId: creator ? createdByUserId ?? null : null,
-      tenantId: actingTenantId,
-      agentHostId: null,
-      agentHostTokenDailyLimit: null,
-      tenantApiKeyId: keyId,
-      tenantApiKeyScopes: keyScopes ?? null,
+    return grant(c, {
+      ...(await keyActor(c, createdByUserId ?? null, adminIssued === true, creator)),
+      tenantId: actingTenantId, tenantApiKeyId: keyId, tenantApiKeyScopes: keyScopes ?? null,
       apiKey: apiKeyPolicyOf({ id: keyId, client: keyClient ?? null, defaultBaseline, monthlyBudgetCents, rpm: keyRpm }),
-      role: creator?.role ?? TenantRole.DEVELOPER,
-      // The creator's LIVE flag wins when their membership is known; the key's cached flag
-      // (stale for up to a year) only backs the no-creator floor, in the key's OWN tenant.
-      isSuperadmin: creator ? creator.isSuperadmin === true : keyIsSuperadmin === true,
-      // Same split for the usage-limit exemption: the creator's live verdict, else the default
-      // rule over the key's cached flag (the key row does not carry the admin override).
-      limitsExempt: creator ? creator.limitsExempt === true : keyIsSuperadmin === true,
-      ...(await resolveTenantPlan(c.env, actingTenantId)),
-    };
+    });
   }
 
   // JWT path: web users and agentHosts that exchanged their API key for a JWT
@@ -166,19 +190,20 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
   // they never spend on a model.
   if (membership?.isService === true) throw new Error('Service accounts cannot use the LLM gateway');
 
-  return {
+  return grant(c, {
     userId: isServiceToken ? null : payload.sub,
     tenantId: payload.tid,
-    agentHostId: null,
-    agentHostTokenDailyLimit: null,
-    tenantApiKeyId: null,
-    tenantApiKeyScopes: null,
-    role: payload.role,
+    // The LOWER of the token's claim and the membership NOW, as authMiddleware does, so a
+    // demotion bites on the next gateway call (service tokens have no membership row).
+    // A member whose stored role does not parse gets the least privilege, VIEWER — not the
+    // token's claim, which is what `effectiveTenantRole` (shared with authMiddleware) keeps.
+    role: membership
+      ? membership.role === null ? TenantRole.VIEWER : effectiveTenantRole(payload.role, membership.role)
+      : payload.role,
     // `users.isSuperadmin` (joined into the membership query above) is the
     // sole source of truth — fresh on every call, instant revocation.
     // Service tokens (agentHost) are never superadmin.
     isSuperadmin: membership?.isSuperadmin === true,
     limitsExempt: membership?.limitsExempt === true,
-    ...(await resolveTenantPlan(c.env, payload.tid)),
-  };
+  });
 }

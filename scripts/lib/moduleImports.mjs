@@ -1,5 +1,5 @@
 /**
- * What a source tree IMPORTS — read from the TypeScript AST.
+ * What a source tree IMPORTS — read from the oxc AST (`./oxcParse.mjs`).
  *
  * A regex cannot answer this question in this repository, which is full of source
  * code INSIDE strings: `packages/ide-templates/src/scaffolds.ts` is a map of file
@@ -25,11 +25,11 @@
  */
 import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { builtinModules, createRequire } from 'node:module';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { builtinModules } from 'node:module';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { collectSourceFiles as walkSourceFiles } from './collectSourceFiles.mjs';
 import { isTestSourceName } from './hashTree.mjs';
+import { lineResolver, loadParser, moduleReaches } from './oxcParse.mjs';
 import { SKIP_DIRS } from './skipDirs.mjs';
 
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
@@ -40,55 +40,11 @@ const BUILTINS = new Set([...builtinModules, ...builtinModules.map((m) => `node:
 const READ_CONCURRENCY = 48;
 
 /**
- * The packages whose `typescript` is the JS compiler API (the TypeScript 6 line,
- * `@typescript/typescript6`). The repository is a set of separately installed packages
- * with no root `node_modules`, so a script at the repo root cannot
- * `import ts from 'typescript'` — it has to borrow the compiler from a package that
- * declares it. Ordered by how likely each is to be installed in a checkout that is
- * running guards at all.
- *
- * Packages with no API consumer (worker, clients/chrome) install the
- * native TypeScript 7 as `typescript`, which ships no `createProgram` /
- * `createSourceFile` — they must never be listed here.
+ * The parser handle every function here takes (`(file, text) => ParsedModule`): oxc, loaded by `./oxcParse.mjs`.
+ * `loadTypeScript` is the name callers (and `sourcePackageReach.test.ts`) used while this was the TypeScript
+ * compiler API, which TypeScript 7 does not have; it is the same function as `loadParser`.
  */
-const TYPESCRIPT_HOSTS = ['frontend', 'api', 'clients/vscode', 'agent-runtime'];
-
-/**
- * Load the TypeScript compiler from whichever package in the repo has one.
- *
- * @param {string} repoRoot
- * @returns {import('typescript')}
- * @throws when no package in the repo has a usable TypeScript compiler API — either
- *   nothing is installed, or a host's `typescript` is TypeScript 7 (no JS API; the
- *   error names those hosts). A guard that cannot read imports has not passed, so
- *   this is never a soft failure.
- */
-export function loadTypeScript(repoRoot) {
-  const tried = [];
-  const withoutApi = [];
-  for (const host of TYPESCRIPT_HOSTS) {
-    const manifest = join(repoRoot, ...host.split('/'), 'package.json');
-    if (!existsSync(manifest)) continue;
-    tried.push(host);
-    try {
-      const ts = createRequire(pathToFileURL(manifest))('typescript');
-      // TypeScript 7's `typescript` entry loads fine but carries no compiler API;
-      // returning it would fail later, far from the cause.
-      if (typeof ts.createSourceFile === 'function') return ts;
-      withoutApi.push(host);
-    } catch {
-      /* try the next host */
-    }
-  }
-  const hint = withoutApi.length
-    ? `'typescript' in ${withoutApi.join(', ')} is TypeScript 7 (no JS API) — alias it to @typescript/typescript6. `
-    : '';
-  throw new Error(
-    `could not load the TypeScript compiler from any of ${tried.join(', ') || '(no candidate package found)'} — ` +
-      hint +
-      'run `pnpm install` in one of them first.',
-  );
-}
+export { loadParser, loadParser as loadTypeScript };
 
 /**
  * Every source file under `dir`, recursively.
@@ -121,21 +77,6 @@ export function toPosix(path) {
   return path.split(sep).join('/');
 }
 
-/** 1-indexed line of an offset, without slicing a copy of the file per import. */
-function countLines(text, offset) {
-  let line = 1;
-  for (let i = 0; i < offset && i < text.length; i += 1) if (text.charCodeAt(i) === 10) line += 1;
-  return line;
-}
-
-/** `.tsx` and `.jsx` need the JSX-aware grammar or every angle bracket misparses. */
-function scriptKindFor(ts, file) {
-  if (file.endsWith('.tsx')) return ts.ScriptKind.TSX;
-  if (file.endsWith('.jsx')) return ts.ScriptKind.JSX;
-  if (/\.[cm]?js$/.test(file)) return ts.ScriptKind.JS;
-  return ts.ScriptKind.TS;
-}
-
 /**
  * Every module specifier the PARSER sees — static imports and re-exports,
  * `import(...)` (expression and type position) and `require(...)`.
@@ -143,7 +84,7 @@ function scriptKindFor(ts, file) {
  * A specifier inside a string or a template literal is not a node of any of these
  * kinds, which is the whole reason this walks the tree instead of scanning tokens.
  *
- * @param {import('typescript')} ts
+ * @param {(file: string, text: string) => import('./oxcParse.mjs').ParsedModule} parser From `loadParser`.
  * @param {string} file
  * @param {string} text
  * Each carries `dynamic` (an `import()` / `require()` call: not an edge of the STATIC graph)
@@ -151,32 +92,9 @@ function scriptKindFor(ts, file) {
  *
  * @returns {{ specifier: string, pos: number, dynamic: boolean, typeOnly: boolean }[]}
  */
-export function parseModuleSpecifiers(ts, file, text) {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, scriptKindFor(ts, file));
-  /** @type {{ specifier: string, pos: number, dynamic: boolean, typeOnly: boolean }[]} */
-  const found = [];
-
-  const take = (node, dynamic = false, typeOnly = false) => {
-    if (node && ts.isStringLiteralLike(node)) found.push({ specifier: node.text, pos: node.pos, dynamic, typeOnly });
-  };
-
-  const visit = (node) => {
-    if (ts.isImportDeclaration(node)) take(node.moduleSpecifier, false, !!node.importClause?.isTypeOnly);
-    else if (ts.isExportDeclaration(node)) take(node.moduleSpecifier, false, !!node.isTypeOnly);
-    else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
-      take(node.moduleReference.expression);
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) take(node.argument.literal, true, true);
-    else if (ts.isCallExpression(node)) {
-      const callee = node.expression;
-      const isDynamicImport = callee.kind === ts.SyntaxKind.ImportKeyword;
-      const isRequire = ts.isIdentifier(callee) && callee.text === 'require';
-      if (isDynamicImport || isRequire) take(node.arguments[0], true);
-    }
-    ts.forEachChild(node, visit);
-  };
-
-  ts.forEachChild(source, visit);
-  return found;
+export function parseModuleSpecifiers(parser, file, text) {
+  const parsed = parser(file, text);
+  return moduleReaches(parsed).map(({ specifier, offset, dynamic, typeOnly }) => ({ specifier, pos: offset, dynamic, typeOnly }));
 }
 
 /** A `.ts` / `.tsx` source a code guard checks: not a declaration (`.d.ts`) and not a test or spec. */
@@ -194,7 +112,7 @@ export function isTestFile(file) {
  * The bare (non-relative, non-builtin) specifiers imported anywhere under `dirs`.
  *
  * @param {object} options
- * @param {import('typescript')} options.ts
+ * @param {(file: string, text: string) => import('./oxcParse.mjs').ParsedModule} options.ts The parser from `loadParser`.
  * @param {string} options.repoRoot
  * @param {string[]} options.dirs Absolute directories (or files) to scan.
  * @param {string | string[]} [options.mustContain] Skip any file whose text contains
@@ -240,6 +158,7 @@ export async function scanBareImports({ ts, repoRoot, dirs, mustContain, onFile 
       const test = isTestFile(file);
       /** @type {ImportSite[]} */
       const sites = [];
+      const lineOf = lineResolver(text);
       for (const { specifier, pos } of parseModuleSpecifiers(ts, file, text)) {
         if (specifier.startsWith('.') || specifier.startsWith('/')) continue;
         if (BUILTINS.has(specifier) || BUILTINS.has(packageRoot(specifier))) continue;
@@ -247,7 +166,7 @@ export async function scanBareImports({ ts, repoRoot, dirs, mustContain, onFile 
           specifier,
           file,
           relative: toPosix(relative(repoRoot, file)),
-          line: countLines(text, pos),
+          line: lineOf(pos),
           isTest: test,
         });
       }
@@ -304,7 +223,7 @@ const PARENT_SPECIFIER = /['"`](\.\.\/[^'"`\n]+)['"`]/g;
  * read finds (a `./` one cannot leave the dir its file is in), and only a file with
  * one that lands outside the project is parsed. Bounded by `limit` reached files.
  *
- * @param {{ ts: import('typescript'), repoRoot: string, limit?: number }} options
+ * @param {{ ts: (file: string, text: string) => import('./oxcParse.mjs').ParsedModule, repoRoot: string, limit?: number }} options
  * @returns {{
  *   scan: (dirs: string[], mustContain?: string | string[]) => Promise<ImportSite[]>,
  *   reachOutside: (dirs: string[], mustContain?: string | string[]) => Promise<string[]>,
@@ -333,6 +252,11 @@ export function createImportScanner({ ts, repoRoot, limit = 2000 }) {
 
   const relativeTargets = (file) => {
     let targets = parsedTargets.get(file);
+    // A non-script entry (a package's exported `./tokens.css`) reaches no module, and is not JavaScript to parse.
+    if (!targets && !SOURCE_FILE.test(file)) {
+      targets = Promise.resolve([]);
+      parsedTargets.set(file, targets);
+    }
     if (!targets) {
       targets = readFile(file, 'utf8').then((text) =>
         parseModuleSpecifiers(ts, file, text)

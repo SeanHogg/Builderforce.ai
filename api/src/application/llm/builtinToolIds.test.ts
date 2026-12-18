@@ -30,6 +30,7 @@ vi.mock('../delta/WorkDeltaService', async (importOriginal) => ({
 
 import { callBuiltinTool } from './builtinMcpService';
 import { idArg, syncIdField, withTicketSyncIds } from './builtinToolIds';
+import { TenantRole } from '../../domain/shared/types';
 
 const db = {} as never;
 const TENANT = 7;
@@ -73,7 +74,7 @@ describe('idArg', () => {
 
 describe('built-in tools: id arguments and result ids', () => {
   it('fails a local (UUID) task id with a clear error instead of a NaN lookup', async () => {
-    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.delete', arguments: { id: UUID } }))
+    await expect(callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.delete', role: TenantRole.DEVELOPER, arguments: { id: UUID } }))
       .rejects.toThrow(/id must be a server id/);
     expect(taskSvc.getTask).not.toHaveBeenCalled();
     expect(taskSvc.deleteTask).not.toHaveBeenCalled();
@@ -82,14 +83,14 @@ describe('built-in tools: id arguments and result ids', () => {
   it('tasks.create returns syncId beside id', async () => {
     taskSvc.listTasks.mockResolvedValue([]);
     taskSvc.createTask.mockResolvedValue({ toPlain: () => ({ id: 51, projectId: 3 }) });
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', arguments: { projectId: '3', title: 'T', assignedUserId: 'c-1' } });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tasks.create', role: TenantRole.DEVELOPER, arguments: { projectId: '3', title: 'T', assignedUserId: 'c-1' } });
     expect(res).toMatchObject({ id: 51, syncId: 51 });
     expect(taskSvc.createTask).toHaveBeenCalledWith(expect.objectContaining({ projectId: 3 }), TENANT);
   });
 
   it('tickets.from_delta returns the ticket syncId', async () => {
     deltas.record.mockResolvedValue({ deltaId: 4, kind: 'fix', taskId: 77, taskKey: 'P-77', deduped: false });
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tickets.from_delta', env: {} as never, arguments: { projectId: 3, summary: 'fixed it' } });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'tickets.from_delta', role: TenantRole.DEVELOPER, env: {} as never, arguments: { projectId: 3, summary: 'fixed it' } });
     expect(res).toMatchObject({ taskId: 77, syncId: 77 });
   });
 
@@ -98,7 +99,7 @@ describe('built-in tools: id arguments and result ids', () => {
       tickets: [{ kind: 'task', ref: '8' }, { kind: 'objective', ref: UUID }],
       total: 2, matched: 2, hasMore: false,
     });
-    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'chats.list_tickets', arguments: { chatId: '5', offset: 0, limit: 10 } });
+    const res = await callBuiltinTool(db, { tenantId: TENANT, tool: 'chats.list_tickets', role: null, arguments: { chatId: '5', offset: 0, limit: 10 } });
     expect(chatTickets.listTicketPageForChat).toHaveBeenCalledWith(TENANT, 5, null, expect.objectContaining({ offset: 0, limit: 10 }));
     expect(res).toEqual({
       tickets: [{ kind: 'task', ref: '8', syncId: 8 }, { kind: 'objective', ref: UUID }],

@@ -18,6 +18,7 @@ import { EvermindModelPackage } from '@seanhogg/builderforce-memory-engine';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { resolveTenantModel, TENANT_MODEL_REF_PREFIX } from './tenantModelService';
+import { isEvermindModelId } from './evermindCodingGate';
 import { assessEvermindCoherence, type ArtifactStore } from './evermindRuntime';
 import {
   provisionDefaultProjectEvermind,
@@ -113,7 +114,7 @@ export async function seedProjectEvermindFromPublished(
 
   // Resolve the published model → its immutable R2 ref (tenant-scoped, so no IDOR).
   const tm = await resolveTenantModel(env, db, tenantId, `${TENANT_MODEL_REF_PREFIX}${clean}`);
-  if (!tm || !tm.baseModel?.startsWith('evermind/')) {
+  if (!tm || !isEvermindModelId(tm.baseModel)) {
     throw new SeedFromPublishedError('not_published', 'no published Evermind model with that slug');
   }
   const ref = tm.baseModel.slice('evermind/'.length);

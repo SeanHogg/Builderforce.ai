@@ -4,7 +4,10 @@ import { Project, ProjectProps } from '../../domain/project/Project';
 import { ProjectId, ProjectStatus, TenantId, asProjectId, asTenantId } from '../../domain/shared/types';
 import { projects as projectsTable } from '../database/schema';
 import type { Db } from '../database/connection';
+import type { Env } from '../../env';
 import { cascadeProjectDelete } from '../../application/shared/siblingCascade';
+import { siteHostsOf } from '../../application/ide/siteHosting';
+import { findOneMapped } from './rowLookup';
 
 /**
  * Concrete Postgres implementation of IProjectRepository.
@@ -13,7 +16,12 @@ import { cascadeProjectDelete } from '../../application/shared/siblingCascade';
  * No business logic lives here – only translation + persistence.
  */
 export class ProjectRepository implements IProjectRepository {
-  constructor(private readonly db: Db) {}
+  /**
+   * `env` reaches the caches a project delete must drop (`cascadeProjectDelete`). Every composition
+   * that can delete a project passes it; a read-only caller may omit it (the drops then reach this
+   * isolate's L1 alone).
+   */
+  constructor(private readonly db: Db, private readonly env?: Env) {}
 
   async findByTenant(tenantId: TenantId): Promise<Project[]> {
     // Exclude rows that exist purely as an ide_project's storage backing (0224) —
@@ -25,31 +33,16 @@ export class ProjectRepository implements IProjectRepository {
     return rows.map(toDomain);
   }
 
-  async findById(id: ProjectId): Promise<Project | null> {
-    const [row] = await this.db
-      .select()
-      .from(projectsTable)
-      .where(eq(projectsTable.id, id))
-      .limit(1);
-    return row ? toDomain(row) : null;
+  findById(id: ProjectId): Promise<Project | null> {
+    return findOneMapped(this.db, projectsTable, eq(projectsTable.id, id), toDomain);
   }
 
-  async findByPublicId(publicId: string): Promise<Project | null> {
-    const [row] = await this.db
-      .select()
-      .from(projectsTable)
-      .where(eq(projectsTable.publicId, publicId))
-      .limit(1);
-    return row ? toDomain(row) : null;
+  findByPublicId(publicId: string): Promise<Project | null> {
+    return findOneMapped(this.db, projectsTable, eq(projectsTable.publicId, publicId), toDomain);
   }
 
-  async findByKey(key: string): Promise<Project | null> {
-    const [row] = await this.db
-      .select()
-      .from(projectsTable)
-      .where(eq(projectsTable.key, key.toUpperCase()))
-      .limit(1);
-    return row ? toDomain(row) : null;
+  findByKey(key: string): Promise<Project | null> {
+    return findOneMapped(this.db, projectsTable, eq(projectsTable.key, key.toUpperCase()), toDomain);
   }
 
   async segmentIdOf(id: ProjectId): Promise<string | null> {
@@ -134,9 +127,16 @@ export class ProjectRepository implements IProjectRepository {
   }
 
   async delete(id: ProjectId): Promise<void> {
-    await this.db.delete(projectsTable).where(eq(projectsTable.id, id));
+    const project = await this.findById(id);
+    if (!project) return;
+    const tenantId = Number(project.tenantId);
+    // Read the site's hosts BEFORE the delete: on an unsplit database the FK takes the site rows with it.
+    const hosts = await siteHostsOf(this.db, tenantId, [Number(id)]);
+    const [deleted] = await this.db.delete(projectsTable)
+      .where(and(eq(projectsTable.id, id), eq(projectsTable.tenantId, tenantId)))
+      .returning({ tenantId: projectsTable.tenantId });
     // Its site (apps database) and run outcomes (telemetry database) are beyond the FK cascade.
-    await cascadeProjectDelete(this.db, [Number(id)]);
+    if (deleted) await cascadeProjectDelete(this.db, this.env, deleted.tenantId, [Number(id)], hosts);
   }
 }
 

@@ -95,7 +95,14 @@ export function emitStreaming(c: RunCell): void {
   }, STREAM_EMIT_MS);
 }
 
-/** Re-derive the cached snapshot and notify subscribers. */
+/**
+ * Re-derive the cached snapshot and notify subscribers.
+ *
+ * The optional keys (`workflow`, `children`, `paused`) are read through `?.`: a cell that predates the field (a cell
+ * built outside `getCell`, such as the gate modules' cell fakes and a host that restores an older cell shape) has no
+ * such member, and a `pushTrace` from a ship / close-out gate must never throw on a key the snapshot only adds when set.
+ * A throw here surfaced as a gate REFUSAL (`shipGatePreflight`'s catch), not as a crash.
+ */
 export function emit(c: RunCell): void {
   if (c.emitTimer) {
     clearTimeout(c.emitTimer);
@@ -112,7 +119,7 @@ export function emit(c: RunCell): void {
     hasTrace: c.trace.length > 0,
     trace: c.trace,
     // Only once a span was measured: a host that mirrors this run elsewhere relays them with the trace (`applyRemoteRun`).
-    ...(c.workflow.length ? { workflow: c.workflow } : {}),
+    ...(c.workflow?.length ? { workflow: c.workflow } : {}),
     activity: c.activity,
     byoUnresolved: c.byoUnresolved,
     providerCap: c.providerCap,
@@ -122,11 +129,11 @@ export function emit(c: RunCell): void {
     // Only while a sent turn's row has not landed yet (a run's start closes it).
     ...(c.pendingTurn ? { pendingTurn: c.pendingTurn } : {}),
     // Only once the run delegated a child (`runChildren.ts`).
-    ...(c.children.length ? { children: c.children } : {}),
+    ...(c.children?.length ? { children: c.children } : {}),
     // Only while the kernel runs the cell in this process (`beginRun`): a Pause control is offered off it (`canHoldRun`).
     ...(c.pausable ? { pausable: true as const } : {}),
     // Only while the run is held at a step boundary (`runPause.ts`): every surface shows "Paused" off it.
-    ...(c.pause.paused ? { paused: true as const, ...(c.pause.pausedAt !== undefined ? { pausedAt: c.pause.pausedAt } : {}) } : {}),
+    ...(c.pause?.paused ? { paused: true as const, ...(c.pause.pausedAt !== undefined ? { pausedAt: c.pause.pausedAt } : {}) } : {}),
   };
   for (const l of c.listeners) l();
   // Cross-chat subscribers (the dropdown / session-list indicators) see every

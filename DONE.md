@@ -1,3 +1,134 @@
+## ✅ RESOLVED 2026-12-18 — SEC-G022 a removed or suspended creator's gateway API key no longer works
+
+- **Admin-issued keys are marked at mint.** Migration `api/migrations/1415_tenant_api_keys_admin_issued.sql` (expand-only) adds `tenant_api_keys.admin_issued` with a one-time conservative backfill, an index on `created_by_user_id`, and a `BEFORE DELETE` trigger on `users` that revokes the deleted user's keys. `mintTenantApiKey` sets the flag from the admin console route; the gateway loader carries it; `resolveAdminIssuer` vouches only for marked keys. A key minted by the old Worker during the deploy window is refused (fail closed) and the admin re-mints it. Rollout checks: [`api/migrations/notes/1415_rollout_queries.sql`](api/migrations/notes/1415_rollout_queries.sql).
+- **Suspension ends membership.** `resolveTenantMembership` reads `users.isSuspended`; a suspended superadmin is not a superadmin. `setUserSuspended` revokes sessions first, then drops every membership entry and the superadmin standing.
+- **Caches.** `adminIssuerCacheKey` is defined once (`superadminFlag.ts`) and dropped on flag, suspension and usage-limit exemption changes. The key cache moved to `bfk` v4; the v3 entry is also deleted on revoke for one release (SEC-G023 removes that).
+- **Published-cache gaps.** `cascadeProjectDelete` is the one place that drops published, subdomain and custom-domain caches, now and again after `LATE_WRITE_RECHECK_MS` (`infrastructure/cache/invalidateAfterDelete.ts`). `ProjectRepository.delete` is tenant-scoped; every caller passes the hosts read before the delete.
+- **Tests.** `gatewayActingWorkspace.adminIssuer`, `gatewayAccess.nonMemberKey`/`.keyActor`/`.role`, `mintTenantApiKey.adminIssued`, `gatewayTenantApiKeyLoader.adminIssued`, `tenantApiKeysAdminIssuedMigration` (PGlite), `tenantMembership.suspended`, `superadminFlag.adminIssuer`, `adminUserManagement.standingCaches`, `ProjectRepository.delete`, `siblingCascade.published`, `invalidateAfterDelete`, `demoSeedService.hostCaches`, `migrationStore.rollbackHostCaches`, `keyResolutionCache.bfk`.
+
+## ✅ RESOLVED 2026-12-18 — HOST-G007 live container preview is served for published projects
+
+- **Decision (user, 2026-12-18).** Not a global switch. The `PREVIEW_INGRESS_ENABLED` flag is retired.
+- **Fix.** `previewIngressConfigured` only checks the container binding. `previewAccess` allows an execution when it or its task is on the operator QA allow-lists (`PREVIEW_INGRESS_EXECUTIONS`/`_TASKS`) or when its project is published (`ide/sitePublished.ts`: active site with `published_at`, same tenant, read through `getOrSetCached`). Publish, release and project delete drop the cached verdict. Refused callers say the project is not published.
+- **Tests.** `previewPublished.test.ts` (published, draft, inactive, cross-tenant, allow-lists, caching, cascade invalidation), retired-flag `regression:` cases in `previewIngress.test.ts` and `previewDevServer.test.ts`.
+
+## ✅ RESOLVED 2026-12-18 — UX-G008 + SEC-G021 proof consoles move into the admin console; old public routes answer 410
+
+- **UX-G008 (user decision: move to admin).** The wizard-of-oz and pilot targets write no public handlers. Admin › Growth gains "Proof queue" and "Pilot report" (`ProofQueuePanel`, `PilotReportPanel`, typed client `adminProofConsoleApi.ts`, all five locales), served by superadmin-gated `GET /api/admin/proof-consoles/{queue,pilot}`. Every read is audited as `PROOF_CONSOLE_VIEWED`.
+- **SEC-G021.** Apps built before the change keep their old handlers, so `loadHandlers` retires the exact legacy shape (`backend/legacyProofConsole.ts`) and ingress answers 410 Gone for it; a user's own `queue` handler is still served. The admin reader only reads collections a realization target built.
+- **Tests.** `adminProofConsoles.test.ts`, `adminRoutesProofConsoles.test.ts`, `proofConsolePanels.test.ts`, `loadHandlers.retired.test.ts`, `ingress.test.ts` (410 + user handler), `adminProofConsoleScope.test.ts`.
+
+## ✅ RESOLVED 2026-12-18 — Deterministic tools review: SEC-G017, SEC-G018, SEC-G020, REL-G022, REL-G024, AE-G108, AE-G109, UX-G017
+
+- **SEC-G017.** `mayRunBuiltinTool` refuses a mutating tool with no role; route replay mints VIEWER; `agentReplyRun` parses the role instead of casting. Tests: `builtinToolAuthority`, `builtinToolContext.failClosed`, `agentReplyPrompt.role`.
+- **SEC-G018.** The cloud `web_fetch` runs through the same `fetchFollowingRedirects` (per-hop `assertSafeUrl`), `htmlToText` and `readCapped` as `web.fetch`; `ssrfGuard` also blocks IPv6 multicast, NAT64 local-use, Teredo, IPv4-embedded forms, trailing root dots and embedded credentials. Tests: `webFetchUnified`, `ssrfGuard.embedded`, `webFetch.readDeadline`.
+- **SEC-G020.** Tenant predicates on the four sites: board sync task update, manager stale-run reap, live member names, ticket audit reads. Tests: one `*.tenantScope.test.ts` per site plus `teamRoutes.memberRef`.
+- **REL-G022.** The duplicate-implementation check runs in `check:ci` (`api/scripts/checks.ci.manifest.mjs`), a `guards (slow)` CI leg with full history, and pre-push against the base ref.
+- **REL-G024.** The localization hook runs `frontend/scripts/check-hardcoded-strings.mjs`, the same guard CI runs with its baseline; the rule has its own test.
+- **AE-G108.** One read-only shell classifier (`agent-tools/readOnlyShell.ts`), one mutating-tool classifier, one `base64DecodedLength` (`packages/base64-bytes`); the copies in run-guards, brain-embedded, agent-runtime and agent-run are deleted.
+- **AE-G109.** `agent-tools/prefetch/contextRows.ts` defines the context rows once with their real surfaces; the editor and on-prem registries derive from it; `memory.answer` is gone.
+- **UX-G017.** `/` commands run from `runComposerCommand` record their chat line first; a parity test checks package.json commands against registrations (`openKnowledgeReview` is the PreFetch chip command, not dead); seed prompts pass tool ids as `{n}` arguments so a translation cannot corrupt them, pinned by `seedPromptToolIds.test.ts`.
+- **Also landed (partial entries stay in the register):** shared `skipDirs` (REL-G023), oxc for every guard but one (REL-G025), tests for `secret-redaction`, `score-math`, `workspace-mcp`, `builderforce-mcp` (REL-G026), and REL-G028's silent-catch precision with its three real defects fixed (`addressedAgentRun` fails closed, `SurveysManager` toasts, freelancer workspace no longer swallows), the tenant-scope pragma and the react-hooks `--prune`.
+
+## ✅ RESOLVED 2026-12-18 — MEM-G118 memory knowledge-store re-put fix upstreamed; the pinned patch is gone
+
+- **Fix.** builderforce-memory 2026.10.107 (`b1e0308`) compares re-put entries by identity before `canonicalJson` in `localSnapshotStore` and `extractRefs.put`, with `regression.extractRePut.test.ts`. Builderforce consumes `^2026.10.107` everywhere; `packages/agent-tools/patches/builderforce-memory-2026.10.105.patch` and its `patchedDependencies` entry are deleted.
+- **Same release train (MEM-G117, parameter contract).** builderforce-memory 2026.10.106 (`8488adb`, `a7e2460`) is a BREAKING release: one memory tool contract (`limit`, `ttlMs`, `scope`; `topK`, `k`, `ttl_days` rejected) enforced by every surface, with old-to-new names in the release notes. Tool-name unification stays open under MEM-G117.
+
+## ✅ RESOLVED 2026-12-18 — Pipeline bench D4: one role/sampling table and a server-decided strict pin on every surface; DEFER-G033 closed
+
+Pipeline-bench step 1 (`docs/specs/pipeline-bench.md` §6.1, divergence D4).
+
+- **One sampling table.** `packages/agent-run/src/policy/model/sampling.ts` `samplingFor(role)` sets the temperature for every role:
+
+  | Roles | Temperature |
+  |---|---|
+  | plan, review, verify | 0 |
+  | code, explore, utility | 0.2 |
+  | chat | 0.3 |
+
+  - A persona's temperature applies to chat turns only.
+  - The operator's value outranks the persona's.
+  - Every transport sends `request.sampling` and never decides its own: gateway, relay, cloud adapter, transportProxy, agentReplyRun, channelModel, the brain-embedded stream, and the on-prem runner (`embedded-runner/run-sampling.ts`).
+- **The server decides the strict pin.**
+  - `decideStrictPin` and `strictPinnedPayload` stamp `modelStrict` and `sampling` on every host delivery: the pinned dispatch, the task broadcast, and the host-failover redispatch. Anything a caller sends in those fields is stripped first.
+  - The Evermind pin is decided first and needs no tenant read.
+  - Tenant facts are read through `getOrSetCached` (60 s in KV, 30 s in the in-process cache).
+- **A tenant model on an unqualified Evermind head now runs the same on-prem as on the cloud (DEFER-G033).**
+  - The server drops the `tenant_model:` ref and stamps the model's `directives`.
+  - The relay carries them to the on-prem runner and its sub-agents. There `withModelDirectives` (in `@builderforce/agent-run`) prepends them, the same helper `cloudRunHost` uses.
+  - A cloud fallback gets the undecided payload, so it expands the tenant model itself.
+  - If a later lookup fails after the base model is already known to be an Evermind head, the server still drops the ref.
+- **`/forward` refuses host dispatch frames.** `task.assign` and `task.broadcast` come from the one `HOST_DISPATCH_FRAME_TYPES` list in `@builderforce/agent-tools`, so a host can no longer inject a strict pin, sampling, directives or policy gates into another host's run.
+- **Planning turns.** A planning turn's first edit is re-asked of the coder (`CODE_CHANGE_TOOLS`), and closing turns keep the run's role.
+- **Guard fixes the push needed.**
+  - **Gateway code-size: 38,889 → about 38,793, against a cap of 38,815.** Duplicates in `application/llm` were consolidated:
+    - the vendor error base class and the media cascade error;
+    - `parseVendorPrefixFrom` (moved to `vendorPrefix.ts`);
+    - `requireBatchOk`, `stripStandardFields` and `finiteNum`;
+    - the provider-credential upsert;
+    - the dead `RUNTIME_AGENTS_TOOLS`, deleted.
+
+    Each consolidation has a unit or regression test.
+  - **Frontend silent catches: 17 → 0 console-only.**
+    - Each now reports through `recordedFailure`.
+    - Workspace-file reports carry no file paths (`workspaceFileFailure.ts`).
+    - The Mamba worker's failure is reported on the main thread.
+    - Failed canvas-surface writes are reported once per key.
+- **Checks.**
+  - `check-tests-unchanged`: PASS. The committed-test edits are bound in `tests-unchanged.approved.mjs`.
+  - Silent-catch baseline: every count went down.
+  - Duplicate check (`--base origin/main`): 393 → 384, touched files 9 → 0.
+- **Measured (replay run 50291313022, green, inside budget, 0 new findings):** sampling findings 0 on all 7 surfaces. The bench compares `helpers.samplingByRole` role by role over shared roles (`06df9de8e`). Four turns-by-role findings closed. Model turns per prompt unchanged. Cassette request hashes drift ("changed" in the report), which does not fail the gate; they refresh on the next record run.
+
+## ✅ RESOLVED 2026-12-18 — Canvas: every World object opens directly, the Board opens in the panel, presenting keeps the Brain, legible header, Dependabot alerts closed
+
+User report (2026-12-17, screenshots of builderforce.ai/create).
+
+- **Objects open directly.** Clicking a World place now opens it straight into the one ObjectPanel (`viewSpec/useWorldSite.ts`). Previously it first showed an "App [Open]" pane that needed a second click. The App opens on its page frame with Run and Publish, and a second click brings the panel forward. VS Code uses the same path through `onPlace`.
+  - `lib/canvasSurfaces.ts` `canvasWorldOpening` is registry data (`worldReading`), and Room opened from Knowledge now turns the World to the Room.
+  - A test walks every surface and object kind and checks each opens as a reading or a non-empty panel.
+- **The Board opens in the panel, over the World.** `stage/BoardPanelFrame.tsx` and `stage/useFollowSlot.ts`, the latter extracted from `useKeepAliveSlot`, lay the single kept-alive React Flow board over the panel frame. It is never mounted a second time and never moved to another parent, so its state survives. In the panel it sits at z-index 8; only in explicit full screen does it go to 10000. That keeps it under the Brain dock, the composer, menus, the picker and dialogs.
+- **Landing.** A fresh or reloaded canvas lands on the World with no panel open (`CANVAS_LANDING_SURFACE = 'room'`). Only World readings are remembered across reloads. The onboarding palette step opens the Board itself.
+- **Presenting keeps the Brain.**
+  - `hooks/brainChatShown.ts`: presenting no longer hides the Brain dock, the composer or the launcher.
+  - Opening the Brain no longer ends the presentation.
+  - Each presentation step opens its object in the panel (`stage/useWorldPresentationPanel.ts`).
+- **Header.** The yellow chip drawn over the title was the selected Idea phase step. The title's shrunken box let the `flex:none` picker trigger overflow under the stepper. The trigger now shrinks and ellipsizes inside its own box, and the project box has a 7rem floor. Phase names stay visible: the band rule that hid them is gone, and an override beats the 1180px hide rule in `phase.module.css`.
+- **World left edge.** The `keepOnStage` `stageX` clamp keeps place plates and the site sign clear of the 28px collapsed drawer strip (`DRAWER_STRIP_PX`).
+- **Security** (Dependabot #1789–#1792):
+  - vite is now 6.4.6, 7.3.8 or 8.3.7 or later, and semver 5.7.3, 6.3.2 or 7.8.6, through `pnpm-workspace.yaml` overrides.
+  - `agent-runtime/ui` vite is now 7.3.8.
+  - `pnpm-lock.yaml` is refreshed, and its overrides block matches the workspace file.
+  - The Angular starter lock and its generated `package.json` overrides were updated together.
+- **Kept:** the Files and Download icons in the panel footer (user decision, 2026-12-18).
+- **Checks.**
+  - `check-tests-unchanged`: PASS, 108 bound approvals.
+  - Duplicate check (`--base 7d5e34499`): 77 → 77, touched files 0 → 0.
+
+## ✅ RESOLVED 2026-12-17 — Canvas: the header is one row again, and no false "someone else is editing" conflict
+
+User report (2026-12-16, screenshots): the Canvas header had grown to three rows, and the user kept seeing "1 edit conflicts with a change from another tab or device" and a Brain card "1 edit needs your decision… Changed on another device or by a collaborator" with nobody else editing.
+
+- **False conflict, root cause.** The board's sync record carries the server-owned `canvasRevision`. Every projection, including the one after the Canvas presence poll every 8 s, re-versioned the board record. The device's next rename or mode switch was sent against a stale base, failed with `base_version_conflict`, and was captured as `same_object_edited`. "Keep mine" did not stop it coming back.
+- **Server fix.** `canvasProjectionPlan.ts` `isRevisionOnlyBoardChange` keeps the version when only `canvasRevision` moved. Title and mode are always compared. Folder and lineage are compared only when the stored record carries them, so a device-pushed `{ title, mode }` record still matches. `canvasSyncProjection.ts` refreshes those records in place with ONE set-based `bulkUpdateById`, guarded on tenant, type, id, version and a monotonic `canvasRevision`, and writes no change row. A real title or mode change still gets a new version, so a stale header edit is still a conflict.
+- **Client fixes.**
+  - `boardServerForm.ts` is the one "is the server's value the one I hold" comparison and the one list of server-owned board fields.
+  - Read-in no longer rewrites the device's own canonical echoes.
+  - `captureBoardConflicts` acknowledges an own echo and re-applies an already-answered "Keep mine". It still asks when the value differs, including mode, and on any delete.
+  - "Keep theirs" now keeps device-only fields such as viewport and role.
+  - `useBoardConflicts` settles with the page's tab id.
+- **Header.** `.header` wrapped because the notice span is `nowrap`. On the World the header is now one row (`data-rows="one"`) from 1100px. Between 1100px and 1600px, phase labels and chips fold to visually-hidden text, and the notice chip is capped with its full text as a tooltip. Below 1100px it wraps without overflow, and the phone bar is unchanged.
+- **Tests.**
+  - `canvasProjectionRevisionOnly.test.ts`
+  - `boardOwnEcho.test.ts`
+  - `useBoardConflicts.pageTab.test.tsx`
+  - `canvasTopChromeNoticeRow.test.tsx`
+
+  Each changed behaviour has a `regression:` case, and no existing assertion was changed.
+- **Duplicate check** (`--base 1e17271c0`): 193 → 193, touched files 0 → 0.
+- **Still unproven:** the header-notice path that fires on a board-commit field conflict was not tied to a specific server-side writer. The echo routes above are fixed, and real-conflict detection is unchanged.
+
 ## ✅ RESOLVED 2026-12-17 — qa-e2e perf harness: the local relay serves `sw.js` again (webcontainers ROADMAP item 30)
 
 The installed runtime's service-worker gate (`serviceWorkerAllowed(url, extraEgress, frameAncestors)`) refuses any `ancestors` origin it is not told to vouch for. The perf harness relay passed only `url`, so every `sw.js` request got 403 and every WebContainer metric was skipped.

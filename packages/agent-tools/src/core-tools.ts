@@ -61,6 +61,29 @@ import { probeFromRepoRead, refuseWriteOverwrite } from "./writeOverwriteGuard.j
 import { writeAllowed } from "./writeScope.js";
 import type { ToolContext } from "./tool.js";
 import { emptyGlobListingNote } from "@builderforce/code/walk";
+// The ONE memory tool contract (MEM-G117): schema, renamed-parameter rejection and failure text.
+import {
+  MEMORY_SCOPES,
+  MEMORY_TTL_MS_PER_DAY,
+  memoryArgsError,
+  memoryFailureText,
+  memoryJsonSchema,
+  type MemoryToolName,
+} from "@seanhogg/builderforce-memory/tool-contract";
+
+/**
+ * A memory tool's failure, in the MCP error shape every memory implementation shares: `isError: true`
+ * with one text block `<tool> failed: <message>`. `data` keeps `{ ok: false, error }` (plus whatever the
+ * capability returned) so callers that read the structured result keep working; `isError` is the flag
+ * to check.
+ */
+function memoryFailure(tool: MemoryToolName, message: string, extra?: object): ToolResult {
+  return {
+    data: { ...(extra as Record<string, unknown> | undefined), ok: false, error: message },
+    isError: true,
+    content: [{ type: "text", text: memoryFailureText(tool, message) }],
+  };
+}
 
 /** Absent writeScope allows the write. A refusal is returned before the file is touched. */
 function refuseWriteScope(path: string, ctx: ToolContext): string | null {
@@ -350,21 +373,17 @@ export const memoryRecallTool: ToolDefinition = defineTool({
   name: "memory_recall",
   description:
     "Recall durable facts from cross-run memory that are relevant to a query — decisions, fixes, project conventions, user preferences you (or another run) stored earlier. Call this FIRST when a task touches an area you may have worked before, instead of re-reading large files or history. Returns the most relevant stored entries (key + content); 0 results means nothing relevant is stored yet.",
-  parameters: {
-    type: "object",
-    properties: {
-      query: { type: "string", description: "What you want to remember about, e.g. a subsystem, decision, or convention." },
-      limit: { type: "number", description: "Max entries to return (default 5)." },
-    },
-    required: ["query"],
-  },
+  // The ONE memory tool contract (MEM-G117): the schema is built from the shared table, never written here.
+  parameters: memoryJsonSchema("memory_recall", { notes: { limit: "Default 5." } }),
   requires: ["memory"],
   async execute(args, ctx): Promise<ToolResult> {
+    const rejected = memoryArgsError("memory_recall", args);
+    if (rejected) return memoryFailure("memory_recall", rejected);
     const query = typeof args.query === "string" ? args.query : "";
-    if (!query.trim()) return { data: { ok: false, error: "query is required" } };
+    if (!query.trim()) return memoryFailure("memory_recall", "query is required");
     const limit = typeof args.limit === "number" && Number.isFinite(args.limit) ? args.limit : undefined;
     const r = (await ctx.caps.memory!.recall(query, limit)) as MemoryRecallResult;
-    return { data: r as unknown as Record<string, unknown> };
+    return r.ok ? { data: r as unknown as Record<string, unknown> } : memoryFailure("memory_recall", r.error ?? "recall failed", r);
   },
 });
 
@@ -372,32 +391,20 @@ export const memoryRememberTool: ToolDefinition = defineTool({
   name: "memory_remember",
   description:
     "Store ONE durable fact in cross-run memory so a future run can recall it instead of re-deriving it — a decision, a non-obvious fix, a project constraint, or a user preference. Keep content to one tight line. Use a stable, descriptive key (e.g. 'release-checklist', 'auth-flow'); reusing a key overwrites it. Do NOT store things the repo/git already records or facts that only matter to the current turn.",
-  parameters: {
-    type: "object",
-    properties: {
-      key: { type: "string", description: "Stable, descriptive identifier for the fact, e.g. 'deploy-command'." },
-      content: { type: "string", description: "The fact, as one concise line." },
-      tags: { type: "array", items: { type: "string" }, description: "Optional tags for grouping/filtering." },
-      importance: { type: "number", description: "0–1; higher surfaces earlier. Default 0.5." },
-      scope: {
-        type: "string",
-        enum: ["tenant", "project", "ticket", "agent"],
-        description:
-          "How widely this fact should be visible. 'agent' = only your own future runs (your private memory); 'ticket' = only this ticket's runs; 'project' (default) = every run on this project; 'tenant' = the whole workspace. Prefer the NARROWEST scope that is still true — a project convention is 'project', not 'tenant'.",
-      },
-      ttl_days: {
-        type: "number",
-        description:
-          "Forget automatically after this many days. Use it for anything time-bound (a release date, a temporary workaround, an in-flight migration). Omit only for facts that stay true indefinitely.",
-      },
+  // This registry can honour every canonical parameter, `scope` included (the surface resolves the owner).
+  parameters: memoryJsonSchema("memory_remember", {
+    notes: {
+      key: "Reusing a key overwrites it, e.g. 'deploy-command'.",
+      ttlMs: "Use it for anything time-bound (a release date, a temporary workaround, an in-flight migration).",
     },
-    required: ["key", "content"],
-  },
+  }),
   requires: ["memory"],
   async execute(args, ctx): Promise<ToolResult> {
+    const rejected = memoryArgsError("memory_remember", args);
+    if (rejected) return memoryFailure("memory_remember", rejected);
     const key = typeof args.key === "string" ? args.key : "";
     const content = typeof args.content === "string" ? args.content : "";
-    if (!key.trim() || !content.trim()) return { data: { ok: false, error: "key and content are required" } };
+    if (!key.trim() || !content.trim()) return memoryFailure("memory_remember", "key and content are required");
     const tags = Array.isArray(args.tags) ? args.tags.filter((t): t is string => typeof t === "string") : undefined;
     const importance =
       typeof args.importance === "number" && Number.isFinite(args.importance) ? args.importance : undefined;
@@ -405,30 +412,27 @@ export const memoryRememberTool: ToolDefinition = defineTool({
     // project/ticket that means from the run, so a scope string can never aim a write
     // at another project.
     const scope = MEMORY_SCOPES.includes(args.scope as MemoryScopeKind) ? (args.scope as MemoryScopeKind) : undefined;
+    // The tool speaks milliseconds (the contract's `ttlMs`); the capability keeps its day count.
     const ttlDays =
-      typeof args.ttl_days === "number" && Number.isFinite(args.ttl_days) && args.ttl_days > 0 ? args.ttl_days : undefined;
+      typeof args.ttlMs === "number" && Number.isFinite(args.ttlMs) && args.ttlMs > 0 ? args.ttlMs / MEMORY_TTL_MS_PER_DAY : undefined;
     const r = (await ctx.caps.memory!.remember(key, content, { tags, importance, scope, ttlDays })) as MemoryRememberResult;
-    return { data: r as unknown as Record<string, unknown> };
+    return r.ok ? { data: r as unknown as Record<string, unknown> } : memoryFailure("memory_remember", r.error ?? "remember failed", r);
   },
 });
-
-const MEMORY_SCOPES: readonly MemoryScopeKind[] = ["tenant", "project", "ticket", "agent"];
 
 export const memoryForgetTool: ToolDefinition = defineTool({
   name: "memory_forget",
   description:
     "Delete one stored fact from cross-run memory by its key. Use when a fact you (or an earlier run) stored has become WRONG — a decision was reversed, a workaround was removed, a convention changed. Correcting a fact is memory_remember with the same key; this is for facts that should no longer exist at all.",
-  parameters: {
-    type: "object",
-    properties: { key: { type: "string", description: "The key of the fact to delete." } },
-    required: ["key"],
-  },
+  parameters: memoryJsonSchema("memory_forget", { notes: { key: "The key of the fact to delete." } }),
   requires: ["memory", "memory.forget"],
   async execute(args, ctx): Promise<ToolResult> {
+    const rejected = memoryArgsError("memory_forget", args);
+    if (rejected) return memoryFailure("memory_forget", rejected);
     const key = typeof args.key === "string" ? args.key : "";
-    if (!key.trim()) return { data: { ok: false, error: "key is required" } };
+    if (!key.trim()) return memoryFailure("memory_forget", "key is required");
     const r = (await ctx.caps.memory!.forget!(key)) as MemoryForgetResult;
-    return { data: r as unknown as Record<string, unknown> };
+    return r.ok ? { data: r as unknown as Record<string, unknown> } : memoryFailure("memory_forget", r.error ?? "forget failed", r);
   },
 });
 

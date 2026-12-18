@@ -75,7 +75,7 @@ export function buildAppServices(env: Env): AppServices {
   const db = buildDatabase(env);
 
   // --- Infrastructure ---
-  const projectRepo = new ProjectRepository(db);
+  const projectRepo = new ProjectRepository(db, env);
   const taskRepo = new TaskRepository(db);
   const tenantRepo = new TenantRepository(db);
   const userRepo = new UserRepository(db);

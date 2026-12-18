@@ -112,11 +112,9 @@ export async function completeTurn(
     state.advertisedSignature = advertisedSet;
     await emit(input.ports.events, { kind: "context.tools", step: ctx.step, advertised: tools.length, catalog: offered.length, toolsTokens: toolsTokensOf(tools), loaded: state.loadedTools ?? [] });
   }
-  // The model policy is asked about the tools this turn will ADVERTISE: a turn with none
-  // is conversation, and asks for the `chat` role.
-  // A3's final turn has no tools but is NOT conversation: it keeps the run's role and model (`PolicyContext.finalTurn`).
-  // The guards' forced-ladder finish ("forced") is the same: the guards made it final, the surface only passed it through.
-  // A surface's own final turn (`TurnMenu.final`) routes as the surface always asked it (a no-tool turn): only its judgement changes.
+  // The model policy is asked about the tools this turn will ADVERTISE: an ordinary turn with none is conversation, and asks for
+  // the `chat` role. A FINAL turn (A3's, the guards' forced finish, a surface's own `TurnMenu.final`) has no tools but is NOT
+  // conversation: it keeps the run's role and model (`PolicyContext.finalTurn`, ONE rule for every source, `turnModel.ts`).
   const mctx = modelContext(pctx, tools, made?.finalBy);
   // Asked ONCE per step: the kernel hooks already did, for the spend hold, and the request carries that same answer.
   const decided = made?.decision ?? await decideModel(hooks, mctx);
@@ -141,6 +139,7 @@ export async function completeTurn(
     ...(decision?.role ? { role: decision.role } : {}),
     ...(decision?.strict ? { strict: true } : {}),
     ...(decision?.excludeModels && decision.excludeModels.length > 0 ? { excludeModels: [...decision.excludeModels] } : {}),
+    ...(decision?.sampling ? { sampling: decision.sampling } : {}),
     ...(fields ?? {}),
   };
   // `extra` rides the request as untagged rows before the volatile tail (the coder's hand-off brief): never in the transcript.
@@ -180,7 +179,7 @@ export async function completeTurn(
       }
       return { failed: `provider failed: ${reason}` };
     }
-    const routed = err instanceof ModelTransportError && err.routable ? routeAround(state, err.status) : null;
+    const routed = err instanceof ModelTransportError && err.routable ? routeAround(state, err.status, input.policy.sampling) : null;
     if (!routed) return { failed: reason };
     await emit(input.ports.events, { kind: "model.cascade", step: ctx.step, from: routed.from, status: err instanceof ModelTransportError ? err.status ?? null : null, released: routed.released });
     asked = routed.retry.model;

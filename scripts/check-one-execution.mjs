@@ -33,7 +33,8 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, posix, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { collectModuleSources, loadTypeScript, toPosix } from './lib/moduleImports.mjs';
+import { collectModuleSources, toPosix } from './lib/moduleImports.mjs';
+import { loadParser, moduleReaches } from './lib/oxcParse.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENFORCE = process.argv.includes('--enforce');
@@ -65,9 +66,9 @@ const ENGINE_RUN_NAME = 'startEngineRun';
  */
 const ENGINE_ALLOWLIST = new Map([]);
 
-// ONE_EXECUTION_ROOT points the scan at a fixture tree (the rule's tests); the compiler always comes from the real repo.
+// ONE_EXECUTION_ROOT points the scan at a fixture tree (the rule's tests); the parser always comes from the real repo.
 const scanRoot = process.env.ONE_EXECUTION_ROOT ? resolve(process.env.ONE_EXECUTION_ROOT) : repoRoot;
-const ts = loadTypeScript(repoRoot);
+const parse = loadParser(repoRoot);
 
 /** Does `specifier`, imported by repo-relative `file`, name the kernel package (by package name, by alias path or by relative walk)? */
 function isKernel(specifier, file) {
@@ -102,50 +103,12 @@ function resolveTarget(specifier, file) {
   return posix.normalize(posix.join(posix.dirname(file), specifier));
 }
 
-/** The names a destructuring pattern takes from a module, or null when the module is not destructured into names. */
-function destructuredNames(node) {
-  // `const { a, b } = await import('x')` / `= require('x')`: the call's parent chain is [await] -> VariableDeclaration.
-  let parent = node.parent;
-  if (parent && ts.isAwaitExpression(parent)) parent = parent.parent;
-  if (parent && ts.isVariableDeclaration(parent) && ts.isObjectBindingPattern(parent.name)) {
-    return parent.name.elements.map((e) => (e.propertyName ?? e.name).getText());
-  }
-  return null;
-}
-
 /**
  * Every module reach in one file: `{ specifier, names }`, where `names` is the list of names taken from the module, or null when the
  * whole module is taken (a namespace import, `export *`, a require or a dynamic import not destructured).
  */
-function moduleReaches(file, text) {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, /\.tsx$/.test(file) ? ts.ScriptKind.TSX : /\.[cm]?js$/.test(file) ? ts.ScriptKind.JS : ts.ScriptKind.TS);
-  const reaches = [];
-  const visit = (node) => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteralLike(node.moduleSpecifier)) {
-      const clause = node.importClause;
-      let names = [];
-      if (clause?.name) names.push('default');
-      const bindings = clause?.namedBindings;
-      if (bindings && ts.isNamespaceImport(bindings)) names = null;
-      else if (bindings && ts.isNamedImports(bindings)) names.push(...bindings.elements.map((e) => (e.propertyName ?? e.name).text));
-      reaches.push({ specifier: node.moduleSpecifier.text, names, typeOnly: clause?.isTypeOnly === true });
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
-      const clause = node.exportClause;
-      const names = clause && ts.isNamedExports(clause) ? clause.elements.map((e) => (e.propertyName ?? e.name).text) : null;
-      reaches.push({ specifier: node.moduleSpecifier.text, names, typeOnly: node.isTypeOnly === true });
-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteralLike(node.moduleReference.expression)) {
-      reaches.push({ specifier: node.moduleReference.expression.text, names: null, typeOnly: node.isTypeOnly === true });
-    } else if (ts.isCallExpression(node)) {
-      const callee = node.expression;
-      const dynamic = callee.kind === ts.SyntaxKind.ImportKeyword;
-      const required = ts.isIdentifier(callee) && callee.text === 'require';
-      const arg = node.arguments[0];
-      if ((dynamic || required) && arg && ts.isStringLiteralLike(arg)) reaches.push({ specifier: arg.text, names: destructuredNames(node), typeOnly: false });
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return reaches;
+function reachesOf(file, text) {
+  return moduleReaches(parse(file, text));
 }
 
 /** Does this reach bring `runAgentLoop` with it? Taken by name, or the whole module. A type-only import brings nothing at run time. */
@@ -168,7 +131,7 @@ for (const root of ROOTS) {
     const text = readFileSync(absolute, 'utf8');
     // Cheap pre-filter: every route to the kernel or the policy names one of these in its specifier or its bindings.
     if (!text.includes('agent-loop') && !text.includes('agent-run') && !text.includes(KERNEL_NAME) && !text.includes(ENGINE_RUN_NAME)) continue;
-    const reaches = moduleReaches(rel, text);
+    const reaches = reachesOf(rel, text);
     if (rel.startsWith(AGENT_RUN)) {
       // Inside the agent, policy imports are its own; only a second kernel driver counts.
       if (rel === THE_DRIVER) continue;

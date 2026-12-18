@@ -12,7 +12,7 @@ import type { LoopDispatchResult, LoopHooks } from "@builderforce/agent-loop";
 import { RUN_CANCELLED_REASON, type ContextPack, type ModelUsage, type RunMessage, type RunState } from "./contract.js";
 import { budgetAfterTurn, budgetBeforeTurn, budgetPrecheck } from "./kernelBudget.js";
 import { prepareTurn } from "./kernelStep.js";
-import { finalSource, isMutationCall, MUTATING_TOOLS, optionsOf, rewriteRow } from "./kernelHelpers.js";
+import { finalSource, isMutationCall, optionsOf, rewriteRow } from "./kernelHelpers.js";
 import type { PolicyContext, PolicyHooks } from "./policy/index.js";
 import { steerSkip, type InterruptWatch } from "./policy/steering/index.js";
 import { steeringTakers } from "./kernelSteering.js";
@@ -28,8 +28,7 @@ import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { settleRequested, toolCallHooks } from "./kernelToolHooks.js";
 import { observeSpecCheck, specValidationRetry } from "./policy/verify/specValidation.js";
 import { bumpMutations, tallyCall, tallyTurn, tallyVerify, type RunTally } from "./telemetry/runTally.js";
-import { isReadOnlyShellCall } from "@builderforce/run-guards";
-import { resolveToolAlias, type ToolSchema } from "@builderforce/agent-tools";
+import { isReadOnlyShellCall, isWorkingTreeWriteTool, resolveToolAlias, type ToolSchema } from "@builderforce/agent-tools";
 import type { TurnInterruption } from "./surface.js";
 import type { RunBlockerReport } from "./policy/guards/forced/blocker.js";
 
@@ -253,7 +252,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
         // classifier trusts, so a cache entry never outlives the mutation that moves the key.
         if (ok && isMutationCall(call.name, call.args)) bumpMutations(tally);
         const canonical = resolveToolAlias(call.name);
-        if (ok && (MUTATING_TOOLS.has(canonical)
+        if (ok && (isWorkingTreeWriteTool(canonical)
           || (canonical === "run_command" && !isReadOnlyShellCall(canonical, call.args)))) {
           state.finish.ciVerified = false;
           delete tally.verify;

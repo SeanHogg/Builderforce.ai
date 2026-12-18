@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs';
 import { resolve, relative, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { SKIP_DIRS as SHARED_SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const repoRoot = resolve(here, '../..');
@@ -38,7 +39,7 @@ const ROOTS = [
 ];
 
 const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.css', '.md', '.sql']);
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'out', 'build', 'coverage', '.next', '.vercel', '.wrangler', '.git']);
+const SKIP_DIRS = SHARED_SKIP_DIRS.extend('.vercel');
 
 /** Every guarded source file under `dir`: links followed, a root this checkout lacks or an entry that vanished mid-walk skipped. */
 const walk = (dir) =>

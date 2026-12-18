@@ -12,12 +12,14 @@
  * the hot path (every asset request resolves it), so it's served through the
  * canonical read-through cache and invalidated on publish via `version_token`.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { projectSites } from '../../infrastructure/database/schema';
-import { acrossTenants } from '../../infrastructure/database/tenantScope';
-import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { chunked } from '../shared/chunked';
+import { getOrSetCached, invalidateCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
+import { invalidateCachedAfterDelete } from '../../infrastructure/cache/invalidateAfterDelete';
 import { appsDatabaseOf } from './appsDatabase';
 import { isAppPreviewLabel } from '../../domain/shared/previewHosts';
 
@@ -70,6 +72,37 @@ export async function publishedSiteRecord(db: Db, tenantId: number, projectId: n
     url: `https://${row.subdomain}.${HOSTING_APEX}`,
     pathUrl: `/api/sites/${row.subdomain}/`,
   };
+}
+
+/** The host names a site is served on: each keys a cached host → site lookup. */
+export interface SiteHosts {
+  subdomain: string | null;
+  customDomain: string | null;
+}
+
+/** The columns {@link SiteHosts} is read from, by a select or a delete's `RETURNING`. */
+export const SITE_HOST_COLUMNS = { subdomain: projectSites.subdomain, customDomain: projectSites.customDomain };
+
+/** Project ids per statement, so an id list never builds an unbounded `IN`. */
+const HOST_READ_CHUNK = 1000;
+
+/**
+ * The hosts a tenant's sites are served on: those of `projectIds`, or of every project of the tenant
+ * when no ids are given (over-reading is harmless to a cache drop). Read BEFORE a project delete:
+ * with the apps database not split out, the core foreign key removes the site rows together with the
+ * project, so nothing is left to read afterwards (`cascadeProjectDelete`).
+ */
+export async function siteHostsOf(db: Db, tenantId: number, projectIds?: readonly number[]): Promise<SiteHosts[]> {
+  const apps = appsDatabaseOf(db);
+  if (!projectIds) {
+    return apps.select(SITE_HOST_COLUMNS).from(projectSites).where(scopedToTenant(projectSites, tenantId));
+  }
+  const hosts: SiteHosts[] = [];
+  for (const ids of chunked(projectIds, HOST_READ_CHUNK)) {
+    hosts.push(...await apps.select(SITE_HOST_COLUMNS).from(projectSites)
+      .where(scopedToTenant(projectSites, tenantId, inArray(projectSites.projectId, ids))));
+  }
+  return hosts;
 }
 
 /**
@@ -282,6 +315,15 @@ export async function invalidateSite(env: Env, subdomain: string): Promise<void>
   await invalidateCached(env, siteCacheKey(subdomain));
 }
 
+/**
+ * {@link invalidateSite} for a site that is GONE (its project was deleted): drop the lookup now and
+ * again `LATE_WRITE_RECHECK_MS` later, so a lookup that read the row before the delete committed
+ * cannot re-cache the vanished site for the whole TTL.
+ */
+export async function invalidateSiteAfterDelete(env: CacheEnv, subdomain: string): Promise<void> {
+  await invalidateCachedAfterDelete(env, siteCacheKey(subdomain));
+}
+
 /** Why a candidate address cannot be used. `ok` means it is free right now. */
 export type SubdomainAvailabilityReason = 'ok' | 'invalid' | 'reserved' | 'taken';
 
@@ -360,6 +402,11 @@ export async function checkSubdomainAvailability(
 /** Drop the cached custom-hostname lookup (call on claim / verify / release). */
 export async function invalidateCustomDomain(env: Env, hostname: string): Promise<void> {
   await invalidateCached(env, customDomainCacheKey(hostname));
+}
+
+/** {@link invalidateCustomDomain} for a site that is GONE: the same now-and-later double drop as {@link invalidateSiteAfterDelete}. */
+export async function invalidateCustomDomainAfterDelete(env: CacheEnv, hostname: string): Promise<void> {
+  await invalidateCachedAfterDelete(env, customDomainCacheKey(hostname));
 }
 
 /**

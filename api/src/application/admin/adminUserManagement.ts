@@ -22,6 +22,11 @@ import { sendTransactionalEmail } from '../email/sendEmail';
 import { invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { invalidateJwtMembershipCache } from '../../infrastructure/auth/keyResolutionCache';
 import { invalidateUsageLimitsExemptFlag } from '../../infrastructure/auth/usageLimitsExemptFlag';
+import {
+  adminIssuerCacheKey,
+  invalidateSuperadminFlag,
+  revokeSuperadminStanding,
+} from '../../infrastructure/auth/superadminFlag';
 import { isUsageLimitsExempt, type UsageLimitsExemptSetting } from '../../domain/tenant/usageLimitsExempt';
 import { tenantLimitsExemptMemberCacheKey } from '../llm/tenantTokenAvailability';
 
@@ -95,7 +100,25 @@ export async function startAdminPasswordReset(
   return { email: user.email, delivery };
 }
 
-/** Suspend or re-activate a user; a suspension also kicks every live session and token. */
+/** The workspaces a user holds a member row in (active or not) — each has a cached membership entry. */
+async function memberTenantIds(db: Db, userId: string): Promise<number[]> {
+  const rows = await db
+    .select({ tenantId: tenantMembers.tenantId })
+    .from(tenantMembers)
+    .where(eq(tenantMembers.userId, userId));
+  return rows.map((r) => r.tenantId);
+}
+
+/**
+ * Suspend or re-activate a user; a suspension also kicks every live session and token. A suspended
+ * user has no membership (`resolveTenantMembership`), is no superadmin (`resolveIsSuperadmin`) and
+ * vouches for no admin-console key (`resolveAdminIssuer`), so every one of those cached verdicts is
+ * dropped here and the change bites on the next request — the keys the user minted stop with them.
+ *
+ * Sessions are revoked FIRST, so a cache drop that fails can never leave the user signed in; every
+ * drop is then attempted (one failure does not skip the rest) and the first failure is rethrown, so
+ * the admin learns the suspension did not fully bite.
+ */
 export async function setUserSuspended(db: Db, env: Env, userId: string, suspended: boolean): Promise<void> {
   await db
     .update(users)
@@ -104,6 +127,15 @@ export async function setUserSuspended(db: Db, env: Env, userId: string, suspend
   // Suspended users are kicked immediately — including at the legacy worker,
   // whose cached verdict the use case drops.
   if (suspended) await revokeSessionTokens(db, env, { userId });
+  // Suspending tightens access: invalidate strictly. Re-activating only loosens.
+  const change = suspended ? 'revoke' : 'grant';
+  const tenantIds = await memberTenantIds(db, userId);
+  const drops = await Promise.allSettled([
+    suspended ? revokeSuperadminStanding(env, userId) : invalidateSuperadminFlag(env, userId),
+    ...tenantIds.map((tenantId) => invalidateJwtMembershipCache(env, tenantId, userId, change)),
+  ]);
+  const failed = drops.find((drop): drop is PromiseRejectedResult => drop.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 /** A user's plan usage-limit standing: the stored override and the effective verdict. */
@@ -134,15 +166,14 @@ export async function setUserUsageLimitsExempt(
   if (!row) return null;
   const limitsExempt = isUsageLimitsExempt({ isSuperadmin: row.isSuperadmin, usageLimitsExempt: exempt });
 
-  const memberships = await db
-    .select({ tenantId: tenantMembers.tenantId })
-    .from(tenantMembers)
-    .where(eq(tenantMembers.userId, userId));
+  const tenantIds = await memberTenantIds(db, userId);
   // Losing the exemption tightens access: invalidate strictly. Gaining it only loosens.
   const change = limitsExempt ? 'grant' : 'revoke';
   await Promise.all([
     invalidateUsageLimitsExemptFlag(env, userId),
-    ...memberships.flatMap(({ tenantId }) => [
+    // The admin-issuer verdict carries this user's `limitsExempt` for their admin-console keys.
+    invalidateCached(env, adminIssuerCacheKey(userId)),
+    ...tenantIds.flatMap((tenantId) => [
       invalidateJwtMembershipCache(env, tenantId, userId, change),
       invalidateCached(env, tenantLimitsExemptMemberCacheKey(tenantId)),
     ]),

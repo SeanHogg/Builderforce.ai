@@ -27,6 +27,7 @@ import { TaskRepository } from '../../infrastructure/repositories/TaskRepository
 import { ProjectRepository } from '../../infrastructure/repositories/ProjectRepository';
 import { SecurityAuditService } from './SecurityAuditService';
 import type { Db } from '../../infrastructure/database/connection';
+import { existsInTenant } from '../../infrastructure/database/tenantQueries';
 import type { Env } from '../../env';
 import { advertisedName } from '../llm/toolNaming';
 import { taskCreatedHook } from '../task/taskCreationHook';
@@ -46,12 +47,7 @@ export async function findTenantSecurityRef(db: Db, tenantId: number): Promise<s
 
 /** True when the tenant already has an audit in flight — don't pile a second on. */
 async function hasRunningAudit(db: Db, tenantId: number): Promise<boolean> {
-  const [row] = await db
-    .select({ id: securityAudits.id })
-    .from(securityAudits)
-    .where(and(eq(securityAudits.tenantId, tenantId), eq(securityAudits.status, 'running')))
-    .limit(1);
-  return !!row;
+  return existsInTenant(db, securityAudits, tenantId, eq(securityAudits.status, 'running'));
 }
 
 /**

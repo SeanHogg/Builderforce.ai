@@ -6104,6 +6104,7 @@
       "template": "模板",
       "noTemplate": "无模板",
       "anonymous": "匿名",
+      "periodPlaceholder": "YYYY-MM（年-月）",
       "create": "发起活动"
     },
     "campaigns": {
@@ -17388,6 +17389,8 @@
     "sub": {
       "pricing": "定价",
       "emailDeliveries": "邮件投递",
+      "proofQueue": "验证队列",
+      "pilotReport": "试点报告",
       "managedAgentHosts": "托管 AgentHost",
       "health": "运行状况",
       "outcomes": "价值成果",
@@ -18759,6 +18762,56 @@
         },
         "noteWarn": "超过 80%：每晚的维护任务现在会以缩短的保留期清理所有可压缩的日志表，并立即回收空间，而不再等待每周的重写。",
         "noteCritical": "超过 90%：所有可压缩的日志表都以其声明的最短保留期清理。合规与计费窗口绝不会被缩短。"
+      }
+    },
+    "proofQueue": {
+      "title": "验证队列",
+      "subtitle": "所有工作区中等待人工处理的“绿野仙踪”请求，以及承诺的响应时限。仅限已登录的运营人员：此处列出请求者的邮箱地址。",
+      "waiting": "等待中",
+      "waitingHint": "个请求在队列中",
+      "overdue": "已超时",
+      "overdueHint": "超过 {minutes} 分钟承诺",
+      "oldest": "最久",
+      "oldestHint": "分钟的等待",
+      "empty": "没有等待中的请求。",
+      "colWaiting": "已等待",
+      "colWorkspace": "工作区",
+      "colAsk": "请求内容",
+      "colUrgency": "紧急程度",
+      "colReplyTo": "回复至",
+      "minutes": "{count} 分钟",
+      "urgency": {
+        "today": "今天",
+        "this-week": "本周",
+        "no-rush": "不急"
+      }
+    },
+    "pilotReport": {
+      "title": "试点报告",
+      "subtitle": "所有工作区中各试点小组的反馈。仅限已登录的运营人员：此处列出参与者的姓名或地址。",
+      "cohort": "试点小组",
+      "cohortHint": "每个试点的人数",
+      "responses": "收到的反馈",
+      "responsesHint": "最近 {count} 条中的回复",
+      "veryDisappointed": "若它消失会非常失望",
+      "veryHint": "唯一能预测结果的问题",
+      "empty": "暂无反馈。",
+      "colWhen": "时间",
+      "colWorkspace": "工作区",
+      "colWho": "参与者",
+      "colWeek": "周",
+      "colUsed": "使用情况",
+      "colIfGone": "如果它消失",
+      "colFriction": "遇到的阻碍",
+      "used": {
+        "daily": "几乎每天",
+        "weekly": "一两次",
+        "no": "完全没用"
+      },
+      "gone": {
+        "very": "非常失望",
+        "somewhat": "有些失望",
+        "not": "不失望"
       }
     },
     "emailDeliveries": {

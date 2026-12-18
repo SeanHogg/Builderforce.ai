@@ -35,7 +35,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDrizzleTables } from './lib/drizzleSchema.mjs';
-import { reportRatchet, BOILERPLATE } from './lib/ratchet.mjs';
+import { reportRatchet, BOILERPLATE } from '../../scripts/lib/ratchet.mjs';
 
 const here = resolve(fileURLToPath(import.meta.url), '..');
 const srcDir = resolve(here, '..', 'src');

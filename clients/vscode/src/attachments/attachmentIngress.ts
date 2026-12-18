@@ -27,6 +27,7 @@
 
 import { MAX_INLINE_TEXT_BYTES } from "@seanhogg/builderforce-brain-embedded";
 import { assetMaxBytes } from "@builderforce/asset-limits";
+import { base64DecodedLength } from "@builderforce/base64-bytes";
 import type { InferenceMode } from "@builderforce/local-first";
 import { inlineMentions, mentionBudget, type MentionBudget } from "@builderforce/tool-output-policy";
 import { ingressBlock, type IngressDeps, type IngressText } from "../context/contextIngress";
@@ -99,11 +100,8 @@ export function decodeBase64(data: string): Uint8Array<ArrayBuffer> {
   return new Uint8Array(Buffer.from(data, "base64"));
 }
 
-/** The byte length `data` (base64) decodes to — known before decoding it. */
-export function decodedLengthOf(data: string): number {
-  const pad = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
-  return Math.max(0, Math.floor((data.length * 3) / 4) - pad);
-}
+/** The byte length `data` (base64) decodes to — known before decoding it (the owner's `base64DecodedLength`). */
+export { base64DecodedLength as decodedLengthOf };
 
 type AttachmentRef = { key: string; name?: string };
 
@@ -174,7 +172,7 @@ export function createAttachmentIngress(ports: AttachmentIngressPorts): Attachme
           const data = str(request.data);
           const file = { name: str(request.name) || "attachment", mime: str(request.mime) || "application/octet-stream" };
           // Refused on the encoded length, before a byte is decoded.
-          ports.admit({ ...file, size: decodedLengthOf(data) });
+          ports.admit({ ...file, size: base64DecodedLength(data) });
           return ports.upload({ ...file, bytes: decodeBase64(data) });
         }
         case "sign": {

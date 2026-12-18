@@ -4,6 +4,7 @@
  */
 import type { Context } from 'hono';
 import { GATEWAY_WORKSPACE_HEADER } from '@builderforce/device-auth';
+import { resolveAdminIssuerStanding } from '../../infrastructure/auth/superadminFlag';
 import type { HonoEnv } from '../../env';
 import { requestDb } from '../shared/dbHandle';
 import { keyMayActInOtherWorkspace } from './tenantApiKeyService';
@@ -23,6 +24,24 @@ import { loadTenantApiKey } from './gatewayTenantApiKeyLoader';
  */
 export function resolveMembership(c: Context<HonoEnv>, tenantId: number, userId: string): Promise<ResolvedMembership | null> {
   return resolveTenantMembership(c.env, () => requestDb(c), tenantId, userId);
+}
+
+/**
+ * Does this key's creator — who is NOT a member of the workspace — still vouch for it? Only
+ * for a key MINTED FROM THE ADMIN CONSOLE (`adminIssued`, `tenant_api_keys.admin_issued`, set by
+ * `createPlatformTenantApiKeyRoutes` for a customer workspace the admin does not belong to), and
+ * only while that creator is a live platform superadmin who has not been suspended. Any other key
+ * of a non-member — a member key whose creator was removed from the workspace, superadmin or not —
+ * gets `null` without a read: removal revokes it. The standing is read LIVE
+ * (`resolveAdminIssuerStanding`, cached in the superadmin flag's window and dropped with it), never
+ * from the key's year-long cached envelope. `null` = the caller refuses the key; otherwise only
+ * the issuer's usage-limit verdict, never an authority signal.
+ */
+export async function resolveAdminIssuer(
+  c: Context<HonoEnv>,
+  key: { createdByUserId: string; adminIssued?: boolean | null },
+): Promise<{ limitsExempt: boolean } | null> {
+  return key.adminIssued === true ? resolveAdminIssuerStanding(c.env, requestDb(c), key.createdByUserId) : null;
 }
 
 /** Request header a `bfk_*` caller sets to act in a workspace other than the key's own. */

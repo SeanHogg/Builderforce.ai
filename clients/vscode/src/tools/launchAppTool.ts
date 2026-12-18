@@ -18,7 +18,7 @@ import type { ComposerOutcome } from "@seanhogg/builderforce-brain-embedded/comp
 import { messageOf } from "../shared/messageOf";
 import { declaredAgentIds, grantsReviewNote } from "@builderforce/agent-workforce";
 import { ADD_AGENT_TEAM_TOOL, LAUNCH_APP_TOOL } from "./agentTeamToolNames";
-import type { ToolDef } from "./fileTools";
+import type { ToolDef, ToolRunOptions } from "./fileTools";
 import { editorWorkspacePort, pickToolFolder } from "./toolFolder";
 import { toolMutating } from "./toolMutating";
 
@@ -33,15 +33,21 @@ const fail = (error: string, extra: Record<string, unknown> = {}): string => JSO
 export interface LaunchAppDeps {
   /** The workspace port; default: the editor's (`vscodeWorkspacePort`). */
   port?: () => Promise<ComposerWorkspacePort> | ComposerWorkspacePort;
-  /** Run one composer line, as typed (`/launch "<path>"`); default: the composer host's IDE command. */
-  runComposerLine?: (line: string) => Promise<ComposerOutcome>;
+  /** Run one composer line, as typed (`/launch "<path>"`), recorded in `chatId` (the run's chat) when given; default: the composer host's IDE command. */
+  runComposerLine?: (line: string, chatId?: number) => Promise<ComposerOutcome>;
   /** Whether a launcher is already running (or starting) for the path; default: the composer host's (`composerLaunchHeld`). */
   launched?: (target: string) => Promise<boolean>;
 }
 
-async function editorRunComposerLine(line: string): Promise<ComposerOutcome> {
+async function editorRunComposerLine(line: string, chatId?: number): Promise<ComposerOutcome> {
   const [vscode, { RUN_COMPOSER_COMMAND }] = await Promise.all([import("vscode"), import("../composerCommands/host")]);
-  return vscode.commands.executeCommand<ComposerOutcome>(RUN_COMPOSER_COMMAND, line);
+  // `chatId` may be undefined: the command's `chatIdArg` reads an absent argument as "no chat given".
+  return vscode.commands.executeCommand<ComposerOutcome>(RUN_COMPOSER_COMMAND, line, chatId);
+}
+
+/** The chat a run belongs to: a chat run's key IS its saved chat id (positive); a child run's key is not a chat (`agentRunKey.ts`). */
+export function chatOfRun(run: ToolRunOptions | undefined): number | undefined {
+  return run?.runKey !== undefined && run.runKey > 0 ? run.runKey : undefined;
 }
 
 async function editorLaunched(target: string): Promise<boolean> {
@@ -89,7 +95,7 @@ export function launchAppToolDef(deps: LaunchAppDeps = {}): ToolDef {
       },
     },
     mutating: toolMutating(LAUNCH_APP_TOOL, { mutates: true }),
-    execute: async (args, root) => {
+    execute: async (args, root, run) => {
       const port = await (deps.port ?? editorWorkspacePort)();
       const folder = pickToolFolder(port, root, args.folder);
       if ("error" in folder) return fail(folder.error);
@@ -109,7 +115,11 @@ export function launchAppToolDef(deps: LaunchAppDeps = {}): ToolDef {
       if (quoted === undefined) return fail(`The folder path cannot be passed to /launch (it has both kinds of quote): ${target.path}`);
       let outcome: ComposerOutcome;
       try {
-        outcome = await (deps.runComposerLine ?? editorRunComposerLine)(`/${LAUNCH_COMMAND_ID} ${quoted}`);
+        // Recorded in the run's own chat: a launch must not create a new chat per call.
+        const chatId = chatOfRun(run);
+        const runLine = deps.runComposerLine ?? editorRunComposerLine;
+        const launchLine = `/${LAUNCH_COMMAND_ID} ${quoted}`;
+        outcome = await runLine(launchLine, chatId);
       } catch (error) {
         return fail(`The launch could not run: ${messageOf(error)}`);
       }

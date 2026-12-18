@@ -26,7 +26,8 @@ import { detectRepetitionLoop } from '@builderforce/agent-loop';
 import { brainRequestError } from './chatError';
 import { describeNetworkError, isConnectFailure, retryOnConnectFailure } from './networkErrorDetail';
 import { readWithIdleWatchdog, StreamIdleError, STREAM_IDLE_MS } from './streamIdleWatchdog';
-import { DEFAULT_MAX_TOKENS, type ReasoningIntent } from './effort';
+import type { ReasoningIntent } from './effort';
+import { streamChatRequestBody } from './streamChatRequestBody';
 import type { LocalFirstAttemptSummary } from './localFirstTraces';
 import { hostOf, type StreamFailureDetail } from './streamFailureDetail';
 import { RepetitionLoopError, StreamInterruptedError, TransportError } from './streamErrors';
@@ -242,7 +243,10 @@ export interface StreamChatOptions {
    * unset, so the body stays byte-identical.
    */
   arcStage?: string;
+  /** The turn's sampling, as the model policy decided it; unset ⇒ the ONE role table's value for {@link StreamChatOptions.role}. */
   temperature?: number;
+  /** Nucleus sampling, sent as `top_p` only when the policy set one (an operator override). */
+  topP?: number;
   maxTokens?: number;
   /**
    * Vendor-neutral reasoning INTENT for this completion. Emitted on the wire as
@@ -499,55 +503,8 @@ async function runStreamChatCompletion(
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const gateway = transport.wire !== 'openai';
-  const body: Record<string, unknown> = {
-    messages: opts.messages,
-    ...(transport.providerSampling ? {} : { temperature: opts.temperature ?? 0.3 }),
-    max_tokens: opts.maxTokens ?? DEFAULT_MAX_TOKENS,
-    stream: true,
-    // Ask the gateway to emit a trailing `usage` chunk (OpenAI stream_options).
-    // Providers that ignore it simply omit usage — the parse below is tolerant.
-    stream_options: { include_usage: true },
-  };
-  // MODEL IS OPTIONAL — omitted means "gateway, choose for me".
-  //
-  // This used to fall back to a hardcoded `openai/gpt-4o-mini`, which is a PAID
-  // OpenRouter model: an unpinned free-plan user was silently pinned to the
-  // premium tier and every turn died on a 402 ("…require a validated card on
-  // file") — a plan they never chose, refusing a model they never picked. With
-  // the key absent the gateway routes the request through the plan's own pool
-  // (free tenants → the free BuilderForce/coder models), which is what an
-  // unpinned chat has always meant on every other surface.
-  const model = opts.model ?? transport.defaultModel;
-  if (model) body.model = model;
-  if (opts.prompt_cache_key) body.prompt_cache_key = opts.prompt_cache_key;
-  if (gateway) {
-    if (model && opts.modelStrict) body.strict = true;
-    if (opts.routingMode) body.routingMode = opts.routingMode;
-    if (opts.excludeModels && opts.excludeModels.length > 0) body.excludeModels = opts.excludeModels;
-    if (opts.role) body.role = opts.role;
-    if (opts.arcStage) body.arcStage = opts.arcStage;
-  }
-  if (opts.tools && opts.tools.length > 0) {
-    body.tools = opts.tools;
-    body.tool_choice = opts.tool_choice ?? 'auto';
-  }
-  // Reasoning intent only when actually asked for: `off`/absent omits the key so
-  // the body is byte-identical to a pre-feature request (and an older gateway that
-  // doesn't know the field never sees it).
-  if (gateway && opts.reasoning && opts.reasoning.level !== 'off') {
-    body.reasoning = { level: opts.reasoning.level };
-  }
-  // Caller provenance for the gateway's audit emit. Same "omit when empty"
-  // discipline as `reasoning`: undefined-valued fields are dropped, and a
-  // metadata object with nothing left in it never reaches the wire — so an
-  // anonymous/unsaved run's body is byte-identical to a pre-feature request.
-  if (gateway && opts.metadata) {
-    const meta = Object.fromEntries(
-      Object.entries(opts.metadata).filter(([, v]) => v !== undefined && v !== null),
-    );
-    if (Object.keys(meta).length > 0) body.metadata = meta;
-  }
+  // The wire body (sampling, the gateway's routing fields, tools, reasoning, provenance): `streamChatRequestBody`.
+  const { body, model } = streamChatRequestBody(opts);
 
   const doFetch = transport.fetch ?? ((input: string, init: RequestInit) => fetch(input, init));
   // THE silence rule covers the wait for response HEADERS too, not only the reads after

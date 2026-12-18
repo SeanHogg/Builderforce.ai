@@ -42,6 +42,18 @@ export default [
   // Its rule's own test runs next to it (plain node:test).
   ['check:run-delta-layers', '../../scripts/check-run-delta-layers.mjs'],
   ['check:run-delta-layers-rule', '../../scripts/lib/runDeltaLayers.test.mjs'],
+  // The shared ratchet (baseline file + adjudications) the api and frontend ratchet guards both import.
+  ['check:ratchet', '../../scripts/lib/ratchet.test.mjs'],
+  // The ONE oxc parse helper every AST guard reads through (an unparseable file throws, never walks as empty) and the
+  // ESTree shapes those guards depend on. Plain node:test.
+  ['check:oxc-parse-rule', '../../scripts/lib/oxcParse.test.mjs'],
+  // The import scanner (scripts/lib/moduleImports.mjs) behind check:source-package-graph, check:run-delta-layers and
+  // check:one-execution. Plain node:test.
+  ['check:module-imports-rule', '../../scripts/lib/moduleImports.test.mjs'],
+  // The repo walkers' shared pieces: the skip list (also run by the frontend's own guards, in the separate
+  // Verify frontend job) and the git-listed file walk check:duplicate-implementations and the publish guards use.
+  ['check:skip-dirs-rule', '../../scripts/lib/skipDirs.test.mjs'],
+  ['check:repo-files-rule', '../../scripts/lib/repoFiles.test.mjs'],
   // Also repo-level: docs/roadmap/ is data. Ids unique and prefixed by program, dependencies real and acyclic, `blocked`
   // names a blocker, the execution order cites real ids, every gap-register line is addressable.
   ['check:roadmap-entries', '../../scripts/check-roadmap-entries.mjs'],
@@ -99,6 +111,8 @@ export default [
   ['check:api-contract-mirror', 'check-api-contract-mirror.mjs'],
   ['check:project-ownership', 'check-project-ownership.mjs'],
   ['check:tenant-scope', 'check-tenant-scope.mjs'],
+  // Its rules' own test (tenant-owned tables, global tables, the violation matcher). Plain node:test.
+  ['check:tenant-scope-rule', 'lib/tenantScopeRules.test.mjs'],
   ['check:execution-landing', 'check-execution-landing.mjs'],
   // tool_audit_events is inserted ONLY through insertToolAudit, which redacts args/result first.
   ['check:tool-audit-writes', 'check-tool-audit-writes.mjs'],
@@ -107,6 +121,9 @@ export default [
   // the shared baseline in scripts/silent-catches.baseline.json. api's chain runs
   // the full sweep; frontend's runs only its own tree for fast local feedback.
   ['check:silent-catches', '../../scripts/check-silent-catches.mjs'],
+  // Its rules' own test: the `error-logging:` marker (a real reason, never a placeholder) and the checked-response
+  // fallbacks. Plain node:test.
+  ['check:silent-catches-rule', '../../scripts/lib/silentCatchRules.test.mjs'],
   // Repo-level (PRD 35 §3.3 / §5.1): guards for the one-agent-one-kernel program.
   // check:one-execution runs ENFORCED, with an empty allowlist: it fails on any import of
   // `runAgentLoop` outside the one agent, on any reach into agent-run's `policy/*`, and on a
@@ -117,6 +134,8 @@ export default [
   // unshallows the clone first, because the originals are read from git history.
   ['check:one-execution', '../../scripts/check-one-execution.mjs', '--enforce'],
   ['check:tests-unchanged', '../../scripts/check-tests-unchanged.mjs'],
+  // check:duplicate-implementations (AE-G090) and check:scan-codebase are SLOW: they live in checks.ci.manifest.mjs
+  // (`npm run check:ci`, the CI `guards (slow)` leg); the pre-push hook runs the duplicate gate itself.
   // The guard's own test: which paths it holds to section 5.1 (scripts/lib/oracleScope.mjs). Plain node:test, run with node.
   ['check:tests-unchanged-scope', '../../scripts/lib/oracleScope.test.mjs'],
   // The publish guard's built-output import scan (scripts/lib/distImports.mjs). Plain node:test.

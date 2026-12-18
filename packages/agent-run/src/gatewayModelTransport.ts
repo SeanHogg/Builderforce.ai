@@ -19,10 +19,14 @@
  * BYO rule — which on-prem traffic is deliberately exempt from (GAP-B2/B4). Every call also
  * carries one `Idempotency-Key`, the same across its retries, which the gateway uses to
  * replay an answer it already produced instead of billing the call twice.
+ *
+ * It sends what the model policy decided and decides nothing itself: the turn's sampling (`request.sampling`, the ONE role
+ * table) and, for a hard pin (`request.strict`), `strict: true`, so the gateway never silently swaps the pinned model.
  */
 
 import { toOpenAiToolCall } from "@builderforce/agent-loop";
 import type { ModelCompletion, ModelRequest, ModelTransport, ModelUsage, RunMessage } from "./contractModel.js";
+import { samplingFields } from "./policy/model/sampling.js";
 import {
   ChatCompletionError,
   chatComplete,
@@ -144,6 +148,9 @@ export function gatewayModelTransport(options: GatewayTransportOptions): ModelTr
         ...(request.model ? { model: request.model } : {}),
         ...(request.tools && request.tools.length > 0 ? { tools: request.tools } : {}),
         ...(request.maxTokens !== undefined ? { maxTokens: request.maxTokens } : {}),
+        ...samplingFields(request.sampling),
+        // A hard pin is sent as one (the gateway's `resolveStrictPin` reads `strict`): it serves that model or fails the turn.
+        ...(request.model && request.strict ? { extra: { strict: true } } : {}),
       };
 
       let result: ChatResult;

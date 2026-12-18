@@ -49,7 +49,8 @@ const parse = (path, text) => parseSync(path, text);
 
 const { values } = parseArgs({
   options: {
-    base: { type: 'string', default: 'HEAD' }, json: { type: 'boolean', default: false }, all: { type: 'boolean', default: false },
+    // `||`, not `??`: CI passes an empty AGENT_RUN_BASE on a manual run. Same base as check-tests-unchanged (CI's push `before` commit).
+    base: { type: 'string', default: process.env.AGENT_RUN_BASE || 'HEAD' }, json: { type: 'boolean', default: false }, all: { type: 'boolean', default: false },
     consolidation: { type: 'boolean', default: false }, task: { type: 'string' },
   },
 });

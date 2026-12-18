@@ -6118,6 +6118,7 @@
       "template": "Plantilla",
       "noTemplate": "Sin plantilla",
       "anonymous": "Anónima",
+      "periodPlaceholder": "AAAA-MM",
       "create": "Lanzar campaña"
     },
     "campaigns": {
@@ -17388,6 +17389,8 @@
     "sub": {
       "pricing": "Precios",
       "emailDeliveries": "Entregas de correo",
+      "proofQueue": "Cola de pruebas",
+      "pilotReport": "Informe del piloto",
       "managedAgentHosts": "AgentHosts gestionados",
       "health": "Estado",
       "outcomes": "Resultados de valor",
@@ -18759,6 +18762,56 @@
         },
         "noteWarn": "Por encima del 80 %: el barrido de mantenimiento nocturno ya purga todas las tablas de registro comprimibles con una ventana más corta y recupera espacio de inmediato en lugar de esperar a la reescritura semanal.",
         "noteCritical": "Por encima del 90 %: todas las tablas de registro comprimibles se purgan con su ventana declarada más corta. Las ventanas de cumplimiento y facturación nunca se acortan."
+      }
+    },
+    "proofQueue": {
+      "title": "Cola de pruebas",
+      "subtitle": "Solicitudes de Mago de Oz que esperan a una persona, en todos los espacios de trabajo, frente al plazo prometido. Solo para operadores con sesión iniciada: muestra los correos de quienes las envían.",
+      "waiting": "En espera",
+      "waitingHint": "solicitudes en la cola",
+      "overdue": "Vencidas",
+      "overdueHint": "fuera de la promesa de {minutes} minutos",
+      "oldest": "Más antigua",
+      "oldestHint": "minutos de espera",
+      "empty": "Nada en espera.",
+      "colWaiting": "Espera",
+      "colWorkspace": "Espacio de trabajo",
+      "colAsk": "Solicitud",
+      "colUrgency": "Urgencia",
+      "colReplyTo": "Responder a",
+      "minutes": "{count} min",
+      "urgency": {
+        "today": "Hoy",
+        "this-week": "Esta semana",
+        "no-rush": "Sin prisa"
+      }
+    },
+    "pilotReport": {
+      "title": "Informe del piloto",
+      "subtitle": "Lo que dijo cada grupo piloto, en todos los espacios de trabajo. Solo para operadores con sesión iniciada: muestra nombres o direcciones de los participantes.",
+      "cohort": "Grupo",
+      "cohortHint": "personas por piloto",
+      "responses": "Comentarios recibidos",
+      "responsesHint": "respuestas entre las últimas {count}",
+      "veryDisappointed": "Muy decepcionados si desapareciera",
+      "veryHint": "la única pregunta que predice algo",
+      "empty": "Aún no hay comentarios.",
+      "colWhen": "Cuándo",
+      "colWorkspace": "Espacio de trabajo",
+      "colWho": "Quién",
+      "colWeek": "Semana",
+      "colUsed": "Lo usó",
+      "colIfGone": "Si desapareciera",
+      "colFriction": "Qué se interpuso",
+      "used": {
+        "daily": "Casi todos los días",
+        "weekly": "Una o dos veces",
+        "no": "Nada"
+      },
+      "gone": {
+        "very": "Muy decepcionado",
+        "somewhat": "Algo decepcionado",
+        "not": "Nada decepcionado"
       }
     },
     "emailDeliveries": {

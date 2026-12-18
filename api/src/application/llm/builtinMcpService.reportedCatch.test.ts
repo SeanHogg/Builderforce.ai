@@ -46,7 +46,7 @@ describe('regression: manager.policy reports a failed best-effort read and keeps
     tokens.getTenantTokenAvailability.mockRejectedValue(new Error('tokens read failed'));
 
     const res = await callBuiltinTool({} as never, {
-      tenantId: 7, tool: 'manager.policy', arguments: { projectId: 3 }, env: {} as never,
+      tenantId: 7, tool: 'manager.policy', role: null, arguments: { projectId: 3 }, env: {} as never,
     }) as { lastRunAt: unknown; directives: unknown[]; autonomy: { tokenBlocked: boolean } };
 
     expect(res.lastRunAt).toBeNull();
@@ -69,7 +69,7 @@ describe('regression: manager.policy reports a failed best-effort read and keeps
     tokens.getTenantTokenAvailability.mockResolvedValue({ hasTokens: false, reason: 'budget', effectivePlan: 'pro' });
 
     const res = await callBuiltinTool({} as never, {
-      tenantId: 7, tool: 'manager.policy', arguments: { projectId: 3 }, env: {} as never,
+      tenantId: 7, tool: 'manager.policy', role: null, arguments: { projectId: 3 }, env: {} as never,
     }) as { lastRunAt: unknown; directives: unknown[]; autonomy: { tokenBlocked: boolean } };
 
     expect(res.lastRunAt).toBe('2026-12-01T00:00:00Z');

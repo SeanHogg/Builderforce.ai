@@ -28,7 +28,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
-import { reportRatchet } from './lib/ratchet.mjs';
+import { reportRatchet } from '../../scripts/lib/ratchet.mjs';
 
 const here = resolve(fileURLToPath(import.meta.url), '..');
 const schemaDir = resolve(here, '..', 'src', 'infrastructure', 'database', 'schema');

@@ -5,7 +5,7 @@ import { resolveSessionFilePath } from "../../config/sessions.js";
 import { callGateway } from "../../gateway/call.js";
 import { resolveAgentIdFromSessionKey } from "../../routing/session-key.js";
 import type { AgentToolResult, AnyAgentTool } from "./common.js";
-import { jsonResult, readStringArrayParam } from "./common.js";
+import { defineRunnerTool, jsonResult, readStringArrayParam } from "./common.js";
 import {
   createSessionVisibilityGuard,
   createAgentToAgentPolicy,
@@ -243,12 +243,15 @@ export async function runSessionsList(
 }
 
 export function createSessionsListTool(opts?: SessionsListDeps): AnyAgentTool {
-  return {
-    label: "Sessions",
-    name: "sessions_list",
-    idempotent: true,
-    description: "List sessions with optional filters and last messages.",
-    parameters: SessionsListToolSchema,
-    execute: async (_toolCallId, args) => runSessionsList(opts, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Sessions",
+      name: "sessions_list",
+      idempotent: true,
+      description: "List sessions with optional filters and last messages.",
+      parameters: SessionsListToolSchema,
+    },
+    runSessionsList,
+    opts,
+  );
 }

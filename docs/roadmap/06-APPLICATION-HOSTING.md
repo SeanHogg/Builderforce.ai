@@ -52,8 +52,8 @@ design: Reuse the signed preview session and wildcard ingress from WC-06. Bind t
 acceptance:
   - Load the reference frontend and backend from a browser preview session. Expired tokens and a second tenant cannot reach HTTP or WebSocket routes.
 evidence:
-  - Live preview client and ingress are implemented behind a deployment flag. The full-stack reference preview has yet to pass on the deployed host.
-blocker: Operator must enable PREVIEW_INGRESS_ENABLED in the staged Worker. WC-06 and SEC-03 must then pass the signed HTTP and WebSocket preview tests.
+  - Live preview client and ingress are implemented. There is no deployment-wide flag. Ingress is allowed per execution when the execution's project is published by its own tenant, meaning a `project_sites` row with `status = 'active'` and a `published_at` (`previewPublished.ts`, cached and invalidated on publish, release restore and project delete). The `PREVIEW_INGRESS_EXECUTIONS` / `PREVIEW_INGRESS_TASKS` QA allow-lists override this for unpublished projects. The full-stack reference preview has yet to pass on the deployed host.
+blocker: WC-06 and SEC-03 must pass the signed HTTP and WebSocket preview tests on the staged Worker against a published reference project, or one on the QA task allow-list (ticket 7056).
 ```
 
 ### HOST-03 — Application registry

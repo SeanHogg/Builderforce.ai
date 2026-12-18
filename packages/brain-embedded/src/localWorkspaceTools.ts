@@ -31,6 +31,7 @@
  * Framework-free (plain Sets and predicates) so it is safe in every bundle.
  */
 
+import { CODE_CHANGE_TOOLS as AGENT_CODE_CHANGE_TOOLS } from '@builderforce/agent-run';
 import { WORKSPACE_CODE_WRITE_TOOLS, WORKSPACE_INSPECTION_TOOLS } from '@builderforce/agent-tools';
 import { REPO_PUBLISH_TOOLS } from '@builderforce/run-guards';
 
@@ -110,13 +111,11 @@ export const LOCAL_WORKSPACE_TOOLS: ReadonlySet<string> = new Set([
  * a site twice, nothing counted it as a code change, so no ticket was opened for it, the
  * change was never verified, and the two tickets the model filed by hand sat at
  * `in_review` (75%) with nothing in the loop that would ever move them.
+ *
+ * The names are the agent's ONE code-change set (`@builderforce/agent-run` `CODE_CHANGE_TOOLS`, which every surface's run policy
+ * names so the planning phase ends on the same calls everywhere); this is that list as a set.
  */
-export const CODE_CHANGE_TOOLS: ReadonlySet<string> = new Set([
-  ...WORKSPACE_CODE_WRITE_TOOLS,
-  'canvas_write_build_file',
-  'canvas_edit_build_file',
-  'canvas_restore_build_file',
-]);
+export const CODE_CHANGE_TOOLS: ReadonlySet<string> = new Set(AGENT_CODE_CHANGE_TOOLS);
 
 /**
  * The tool that reviews a change in the RUNNING preview (`canvas_inspect_preview`,

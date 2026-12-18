@@ -15,6 +15,7 @@ import {
 import { resolveGatewayService } from "../daemon/service.js";
 import { renderSystemdUnavailableHints } from "../daemon/systemd-hints.js";
 import { isSystemdUserServiceAvailable } from "../daemon/systemd.js";
+import { formatErrorMessage } from "../infra/errors.js";
 import { formatPortDiagnostics, inspectPortUsage } from "../infra/ports.js";
 import { isWSL } from "../infra/wsl.js";
 import type { RuntimeEnv } from "../runtime.js";
@@ -105,9 +106,16 @@ export async function maybeRepairGatewayDaemon(params: {
   } catch {
     loaded = false;
   }
+  // A runtime read that fails is a doctor finding in its own right: show it, then carry on
+  // with no runtime (which is treated as "not running" below).
+  const readServiceRuntime = () =>
+    service.readRuntime(process.env).catch((err: unknown) => {
+      note(`Could not read gateway service runtime: ${formatErrorMessage(err)}`, "Gateway");
+      return undefined;
+    });
   let serviceRuntime: Awaited<ReturnType<typeof service.readRuntime>> | undefined;
   if (loaded) {
-    serviceRuntime = await service.readRuntime(process.env).catch(() => undefined); // error-logging: best-effort cleanup/optional lookup
+    serviceRuntime = await readServiceRuntime();
   }
 
   if (process.platform === "darwin" && params.cfg.gateway?.mode !== "remote") {
@@ -129,7 +137,7 @@ export async function maybeRepairGatewayDaemon(params: {
     if (gatewayRepaired) {
       loaded = await service.isLoaded({ env: process.env });
       if (loaded) {
-        serviceRuntime = await service.readRuntime(process.env).catch(() => undefined); // error-logging: best-effort cleanup/optional lookup
+        serviceRuntime = await readServiceRuntime();
       }
     }
   }

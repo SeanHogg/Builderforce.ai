@@ -78,7 +78,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from './lib/collectSourceFiles.mjs';
-import { collectModuleSources, createImportScanner, loadTypeScript, packageRoot, toPosix } from './lib/moduleImports.mjs';
+import { collectModuleSources, createImportScanner, loadParser, packageRoot, toPosix } from './lib/moduleImports.mjs';
 import { stripComments } from './lib/stripComments.mjs';
 import {
   declaredNames,
@@ -97,7 +97,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** @type {{ rule: string, detail: string, remedy: string }[]} */
 const failures = [];
 
-const ts = loadTypeScript(repoRoot);
+const ts = loadParser(repoRoot);
 const scanner = createImportScanner({ ts, repoRoot });
 const graph = await sourcePackageGraph(repoRoot, ts);
 const specifiers = [...graph.bySpecifier.keys()];
@@ -307,7 +307,7 @@ for (const root of sidecarRoots) {
     const names = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name));
     for (const entry of entries) {
       if (entry.isDirectory()) {
-        if (root.recursive && !SKIP_DIRS.has(entry.name)) pending.push(join(current, entry.name));
+        if (root.recursive && !SKIP_DIRS.skips(entry.name, current)) pending.push(join(current, entry.name));
         continue;
       }
       const base = EMITTED.exec(entry.name)?.[1];

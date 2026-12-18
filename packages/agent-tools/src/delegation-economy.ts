@@ -20,6 +20,8 @@
  * Pure (strings and arrays): safe in the Worker, the browser and Node.
  */
 
+import { isReadOnlyShellCommand } from "./readOnlyShell.js";
+
 /** The shell tool both rules guard. */
 export const RUN_COMMAND_TOOL = "run_command";
 
@@ -180,25 +182,6 @@ export function commandLocation(command: string, cwd?: string): CommandLocation 
   return { dir, command: normalizeCommand(c) };
 }
 
-/** Commands that only read (cheap to run twice): never a duplicate of a child's work. */
-const READ_ONLY_HEADS = new Set(["ls", "dir", "cat", "type", "head", "tail", "grep", "egrep", "fgrep", "rg", "find", "pwd", "echo", "wc", "tree", "stat"]);
-const READ_ONLY_GIT = new Set(["status", "diff", "log", "show", "branch", "rev-parse", "remote", "grep", "ls-files", "blame", "describe", "shortlog"]);
-
-/** True for a cheap read-only command (`git status`, `ls`, `cat`, `grep`…), which the duplicate rule never refuses. */
-export function isReadOnlyCommand(normalized: string): boolean {
-  const words = normalized.trim().split(/\s+/);
-  const head = (words[0] ?? "").toLowerCase();
-  if (READ_ONLY_HEADS.has(head)) return true;
-  if (head !== "git") return false;
-  for (let i = 1; i < words.length; i++) {
-    const w = words[i]!;
-    if (w === "-C" || w === "-c") { i++; continue; }
-    if (w.startsWith("-")) continue;
-    return READ_ONLY_GIT.has(w.toLowerCase());
-  }
-  return false;
-}
-
 /** The refusal an owner reads instead of running a command a live child owns. */
 export function duplicateCommandRefusal(handle: string): string {
   return `${handle} is already running this — call wait_agents for its result`;
@@ -214,7 +197,7 @@ const sameWork = (a: CommandLocation, b: CommandLocation): boolean => a.command 
  */
 export function duplicateOfLiveChild(command: string, children: readonly LiveChildWork[], cwd?: string): string | null {
   const wanted = commandLocation(command, cwd);
-  if (!wanted.command || isReadOnlyCommand(wanted.command)) return null;
+  if (!wanted.command || isReadOnlyShellCommand(wanted.command)) return null;
   for (const child of children) {
     const started = child.started.some((s) => sameWork(typeof s === "string" ? commandLocation(s) : commandLocation(s.command, s.cwd), wanted));
     if (started || briefLocations(child.brief).some((b) => sameWork(b, wanted))) return duplicateCommandRefusal(child.handle);

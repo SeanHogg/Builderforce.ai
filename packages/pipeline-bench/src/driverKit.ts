@@ -19,6 +19,7 @@ import { BENCH_LANES, SUMMARY_STREAM_ROLE, type BenchModel, type BenchPrompt, ty
 import { benchWorkdir, type BenchWorkdir } from "./benchWorkdir.js";
 import { isBlockedResult } from "./driverKitResults.js";
 import { errorNameOf, messageOf } from "./errors.js";
+import { askedTemperature } from "./samplingByRole.js";
 
 export type { BenchWorkdir } from "./benchWorkdir.js";
 export { benchRefusal, isBlockedResult } from "./driverKitResults.js";
@@ -121,7 +122,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
   /** Where this run's calls were recorded (`events` wins over the `dispatcher` fallback); unset for `tool`'s read-back. */
   let recording: ToolRecording | undefined;
 
-  const turn = (role: string, ms: number, tokens: { input?: number; output?: number; cacheRead?: number }, error?: unknown): void => {
+  const turn = (role: string, ms: number, tokens: { input?: number; output?: number; cacheRead?: number }, error?: unknown, temperature?: number): void => {
     const errorName = errorNameOf(error);
     modelTurns[role] = (modelTurns[role] ?? 0) + 1;
     modelMs += ms;
@@ -130,6 +131,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
     usage.cacheReadTokens += tokens.cacheRead ?? 0;
     turns.push({
       role, ms,
+      ...(temperature !== undefined ? { temperature } : {}),
       ...(tokens.input !== undefined ? { promptTokens: tokens.input } : {}),
       ...(tokens.output !== undefined ? { outputTokens: tokens.output } : {}),
       ...(tokens.cacheRead !== undefined ? { cacheReadTokens: tokens.cacheRead } : {}),
@@ -149,16 +151,16 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
     return call;
   };
   /** One model call, timed: a call that throws is still a turn (its time and its error), then rethrown to the surface. */
-  const timed = async <T>(role: string, call: () => Promise<T>, tokensOf: (result: T) => { input?: number; output?: number; cacheRead?: number }): Promise<T> => {
+  const timed = async <T>(role: string, call: () => Promise<T>, tokensOf: (result: T) => { input?: number; output?: number; cacheRead?: number }, temperature?: number): Promise<T> => {
     const began = now();
     let result: T;
     try {
       result = await call();
     } catch (error) {
-      turn(role, now() - began, {}, error);
+      turn(role, now() - began, {}, error, temperature);
       throw error;
     }
-    turn(role, now() - began, tokensOf(result));
+    turn(role, now() - began, tokensOf(result), undefined, temperature);
     return result;
   };
 
@@ -166,7 +168,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
     reader,
     stream<S extends StreamLike>(inner: S): S {
       const call = inner as unknown as (o: unknown, h?: unknown) => Promise<{ usage?: StreamUsage; text?: string } | undefined>;
-      const observed = (opts: { role?: string } | undefined, handlers?: { onTextDelta?: (text: string) => void }) =>
+      const observed = (opts: { role?: string; temperature?: number } | undefined, handlers?: { onTextDelta?: (text: string) => void }) =>
         timed(opts?.role ?? DEFAULT_TURN_ROLE, async () => {
           const result = await call(opts, handlers ? {
             ...handlers,
@@ -175,7 +177,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
           // A stream that handed the surface no delta shows its text when the completion ends.
           if (result?.text) firstToken("completion");
           return result;
-        }, (result) => ({ input: result?.usage?.prompt, output: result?.usage?.completion, cacheRead: result?.usage?.cacheRead }));
+        }, (result) => ({ input: result?.usage?.prompt, output: result?.usage?.completion, cacheRead: result?.usage?.cacheRead }), askedTemperature(opts));
       return observed as unknown as S;
     },
     brainStream<S extends StreamLike = BrainStreamLike>(model: Pick<BenchModel, "decorateStream">): S {
@@ -189,9 +191,9 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
           const completion = await inner.complete(request, signal);
           if (completion.content?.trim()) firstToken("completion");
           return completion;
-        }, tokensOf),
+        }, tokensOf, askedTemperature(request)),
         // A summary is a turn too: its error (a pin mismatch) lands in `turns` even when the surface swallows it. No first token.
-        ...(inner.summarize ? { summarize: (request: ModelRequest, signal?: AbortSignal) => timed(request.role ?? SUMMARY_STREAM_ROLE, () => inner.summarize!(request, signal), tokensOf) } : {}),
+        ...(inner.summarize ? { summarize: (request: ModelRequest, signal?: AbortSignal) => timed(request.role ?? SUMMARY_STREAM_ROLE, () => inner.summarize!(request, signal), tokensOf, askedTemperature(request)) } : {}),
       };
     },
     events(inner, lane) {

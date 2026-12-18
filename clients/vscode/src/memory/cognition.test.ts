@@ -47,14 +47,34 @@ describe("remember_fact", () => {
     expect(JSON.parse(out)).toMatchObject({ ok: false, error: expect.stringContaining("unavailable") });
   });
 
-  it("keeps the write project-scoped when the call includes a wider model scope", async () => {
+  it("regression: refuses a wider model scope instead of silently writing project-scoped", async () => {
     const tool = rememberTool(async () => 4242);
     expect(tool.wireName).toBe("memory__remember");
     expect(tool.mutating).toBe(true);
     expect(Object.keys(tool.parameters.properties as object)).toEqual(["key", "content"]);
-    const out = await tool.execute({ key: "k", content: "c", scope: "tenant", ttl_days: 1 }, "/repo");
-    expect(JSON.parse(out)).toMatchObject({ ok: true, key: "k" });
-    expect(mocks.rememberProjectFact).toHaveBeenCalledWith(secrets, 7, "k", "c", { chatId: 4242 });
+    const out = await tool.execute({ key: "k", content: "c", scope: "tenant" }, "/repo");
+    expect(JSON.parse(out)).toEqual({
+      ok: false,
+      error: "memory_remember failed: scope is not supported here: project facts are always scoped to the active project.",
+    });
+    expect(mocks.rememberProjectFact).not.toHaveBeenCalled();
+  });
+
+  it("regression: rejects the renamed ttl_days with the memory contract's text, naming ttlMs", async () => {
+    const out = await rememberTool(async () => 4242).execute({ key: "k", content: "c", ttl_days: 1 }, "/repo");
+    expect(JSON.parse(out)).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/^memory_remember failed: ttl_days was renamed to ttlMs in memory tool contract v2/),
+    });
+    expect(mocks.rememberProjectFact).not.toHaveBeenCalled();
+  });
+
+  it("regression: rejects the canonical parameters project facts cannot honour, naming each", async () => {
+    for (const [name, value] of [["tags", ["t"]], ["importance", 0.9], ["ttlMs", 86_400_000]] as const) {
+      const out = await rememberTool(async () => 4242).execute({ key: "k", content: "c", [name]: value }, "/repo");
+      expect(JSON.parse(out)).toMatchObject({ ok: false, error: expect.stringMatching(new RegExp(`^memory_remember failed: ${name} is not supported here: `)) });
+    }
+    expect(mocks.rememberProjectFact).not.toHaveBeenCalled();
   });
 
   it("refuses to write if resolving the server chat gate throws", async () => {
@@ -76,4 +96,14 @@ it("recalls through the shared tool and keeps the saved empty-query and facts en
   const saved = await recall.execute({ query: "" }, "");
   expect(mocks.recallProjectFacts).toHaveBeenLastCalledWith(secrets, 7, undefined, 5);
   expect(JSON.parse(saved)).toEqual({ ok: true, query: "", total: 1, facts });
+});
+
+it("regression: recall_facts rejects topK and k with the memory contract's text instead of dropping them", async () => {
+  const recall = cognitionToolDefs(secrets, 7).find((tool) => tool.name === "recall_facts")!;
+  mocks.recallProjectFacts.mockClear();
+  for (const old of ["topK", "k"]) {
+    const out = await recall.execute({ query: "notes", [old]: 3 }, "");
+    expect(JSON.parse(out)).toEqual({ ok: false, error: `memory_recall failed: ${old} was renamed to limit in memory tool contract v2.` });
+  }
+  expect(mocks.recallProjectFacts).not.toHaveBeenCalled();
 });

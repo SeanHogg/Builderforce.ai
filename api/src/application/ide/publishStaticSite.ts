@@ -29,6 +29,7 @@ import {
   contentTypeFor,
 } from './siteHosting';
 import { ensureDefaultCollection } from './siteData';
+import { invalidateProjectPublished } from './sitePublished';
 import { choosePublishSubdomain, claimSiteRow } from './siteSubdomainClaim';
 import { ensureProjectBackend } from '../backend';
 import { recordSiteRelease, type ReleaseSource } from './siteReleases';
@@ -207,6 +208,8 @@ export async function publishStaticSite(input: PublishInput): Promise<PublishRes
   }
   const [siteRow] = claim.row;
   await invalidateSite(env, subdomain);
+  // The project is now published: live preview of its runs is allowed from this request on.
+  await invalidateProjectPublished(env, projectId, tenantId);
 
   // If this project previously published under a DIFFERENT subdomain, retire it —
   // the name is now free for someone else, so nothing of ours may remain there.

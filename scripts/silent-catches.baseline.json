@@ -2,35 +2,35 @@
   "api/src": {
     "empty-catch": 0,
     "empty-promise-catch": 0,
-    "literal-promise-catch": 395,
+    "literal-promise-catch": 275,
     "console-only": 0,
     "durable-object-direct-report": 0
   },
   "frontend/src": {
-    "empty-catch": 163,
+    "empty-catch": 139,
     "empty-promise-catch": 70,
-    "literal-promise-catch": 231,
+    "literal-promise-catch": 210,
     "console-only": 15,
     "durable-object-direct-report": 0
   },
   "agent-runtime/src": {
-    "empty-catch": 294,
-    "empty-promise-catch": 45,
-    "literal-promise-catch": 177,
-    "console-only": 41,
+    "empty-catch": 0,
+    "empty-promise-catch": 26,
+    "literal-promise-catch": 151,
+    "console-only": 25,
     "durable-object-direct-report": 0
   },
   "worker/src": {
     "empty-catch": 0,
     "empty-promise-catch": 0,
-    "literal-promise-catch": 1,
+    "literal-promise-catch": 0,
     "console-only": 15,
     "durable-object-direct-report": 0
   },
   "packages/brain-embedded/src": {
     "empty-catch": 16,
     "empty-promise-catch": 5,
-    "literal-promise-catch": 20,
+    "literal-promise-catch": 18,
     "console-only": 0,
     "durable-object-direct-report": 0
   }

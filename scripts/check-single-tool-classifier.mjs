@@ -27,12 +27,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listRepoFiles } from './lib/repoFiles.mjs';
+import { SKIP_DIRS } from './lib/skipDirs.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const root = path.resolve(path.dirname(self), '..');
 const OWNER = 'packages/agent-tools/src/';
 const EXTS = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs']);
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', '.next', '.wrangler', '.turbo', 'coverage', 'out', '.builderforce']);
 
 const isTest = (rel) => /\.test\.[cm]?[jt]sx?$/.test(rel);
 

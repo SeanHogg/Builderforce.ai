@@ -10,6 +10,7 @@
  * size limits hold for a malicious upload exactly as for an honest one.
  */
 
+import { base64DecodedLength } from "@builderforce/base64-bytes";
 import { toPosixPath } from "@builderforce/code/walk";
 import { formatBytes } from "@builderforce/format-bytes";
 import { parseFrontmatter, splitSkillMarkdown, type YamlParse } from "./frontmatter.js";
@@ -83,8 +84,7 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 export function base64ByteLength(b64: string): number {
   const clean = b64.replace(/\s+/g, "");
   if (clean.length % 4 !== 0 || !BASE64.test(clean)) return -1;
-  const pad = clean.endsWith("==") ? 2 : clean.endsWith("=") ? 1 : 0;
-  return (clean.length / 4) * 3 - pad;
+  return base64DecodedLength(clean);
 }
 
 /** Bytes a file occupies once decoded: what the limits are measured in. */

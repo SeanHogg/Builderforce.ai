@@ -42,6 +42,7 @@ import {
   type MaterializeResult,
 } from './hostingStrategy';
 import { HANDLERS_DIR, handlerNameFromPath, parseHandlerSpec, type HandlerSpec } from './handlerSpec';
+import { isLegacyProofConsoleHandler } from './legacyProofConsole';
 import { randomBase64Url } from '../../domain/shared/bytes';
 import { parseJsonOr } from '../../domain/shared/json';
 
@@ -318,9 +319,17 @@ export async function projectDisplayName(db: Db, tenantId: number, projectId: nu
 // ---------------------------------------------------------------------------
 
 export interface LoadedHandlers {
+  /** The handlers this project serves — hosted by the ingress AND exported to a self-hosted backend. */
   specs: HandlerSpec[];
   /** Files that exist but do not parse — surfaced, never silently skipped. */
   errors: Array<{ path: string; reason: string }>;
+  /**
+   * Stored handlers the platform refuses (the retired public proof consoles, SEC-G021). Kept
+   * apart from {@link specs} so neither the ingress nor an export ever serves them; the
+   * ingress still matches against them to answer 410 Gone instead of a bare 404. Optional
+   * because a cache entry written before this field existed has none.
+   */
+  retired?: HandlerSpec[];
 }
 
 /**
@@ -329,12 +338,17 @@ export interface LoadedHandlers {
  * A file that fails to parse is reported rather than dropped. Silently ignoring
  * a broken handler is the worst possible behaviour here: the endpoint 404s, the
  * provider reports a failure, and nothing in the platform says why.
+ *
+ * THE one place the retired proof-console rule ({@link isLegacyProofConsoleHandler}) is
+ * applied: every consumer — the ingress, the hooks listing, materialize/export — reads
+ * through here, so a stored legacy handler can be neither hosted nor exported.
  */
 export async function loadHandlers(bucket: R2Bucket, projectId: number): Promise<LoadedHandlers> {
   const files = await listWorkspaceFiles(bucket, projectId);
   const handlerFiles = files.filter((f) => f.path.startsWith(HANDLERS_DIR) && f.path.endsWith('.json') && f.size > 0);
 
   const specs: HandlerSpec[] = [];
+  const retired: HandlerSpec[] = [];
   const errors: Array<{ path: string; reason: string }> = [];
 
   await Promise.all(
@@ -349,13 +363,14 @@ export async function loadHandlers(bucket: R2Bucket, projectId: number): Promise
         return;
       }
       const result = parseHandlerSpec(parsedJson, handlerNameFromPath(file.path));
-      if (result.ok) specs.push(result.spec);
-      else errors.push({ path: file.path, reason: result.reason });
+      if (!result.ok) errors.push({ path: file.path, reason: result.reason });
+      else if (isLegacyProofConsoleHandler(result.spec)) retired.push(result.spec);
+      else specs.push(result.spec);
     }),
   );
 
   specs.sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : a.name < b.name ? -1 : 1));
-  return { specs, errors };
+  return { specs, errors, retired };
 }
 
 const handlersCacheKey = (projectId: number): string => `project-backend:handlers:${projectId}`;
@@ -380,12 +395,20 @@ export async function loadHandlersCached(
   bucket: R2Bucket,
   projectId: number,
 ): Promise<LoadedHandlers> {
-  return getOrSetCached<LoadedHandlers>(
+  const loaded = await getOrSetCached<LoadedHandlers>(
     env,
     handlersCacheKey(projectId),
     () => loadHandlers(bucket, projectId),
     { kvTtlSeconds: 60, l1TtlMs: 15_000 },
   );
+  if (loaded.retired) return loaded;
+  // An entry cached before `retired` existed was never partitioned: apply the same rule now,
+  // so a stale entry cannot serve a retired handler for the rest of its TTL.
+  return {
+    specs: loaded.specs.filter((spec) => !isLegacyProofConsoleHandler(spec)),
+    errors: loaded.errors,
+    retired: loaded.specs.filter(isLegacyProofConsoleHandler),
+  };
 }
 
 /**

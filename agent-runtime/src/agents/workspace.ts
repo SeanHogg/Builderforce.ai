@@ -414,7 +414,7 @@ async function resolveMemoryBootstrapEntries(
       await fs.access(filePath);
       entries.push({ name, filePath });
     } catch {
-      // error-logging: optional
+      // error-logging: existence probe — each memory file name is optional; an absent one is simply not listed.
     }
   }
   if (entries.length <= 1) {

@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git } from '../../scripts/lib/git.mjs';
 import { baselineText, candidatePaths, compileSignals, countFile, lowerBaselines, readSignals, signalFindings, signalsFileText } from './lib/codeSignals.mjs';
-import { reportRatchet } from './lib/ratchet.mjs';
+import { reportRatchet } from '../../scripts/lib/ratchet.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SIGNALS_PATH = join(REPO, 'scripts', 'code-signals.json');
@@ -74,6 +74,8 @@ process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
 await reportRatchet({
   name: 'check-code-signals',
   baselinePath,
+  // The baseline is a temp file, so `<baseline dir>/adjudications` would be `<tmp>/adjudications`: name the real one.
+  adjudicationsDir: join(dirname(fileURLToPath(import.meta.url)), 'adjudications'),
   findings: signalFindings(held, counts),
   unit: 'code-signal occurrence(s)',
   header: 'Derived from scripts/code-signals.json.',

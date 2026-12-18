@@ -13,7 +13,6 @@ export const prefetchLabels = webviewLabels({
   "prefetch.decision": "PreFetch gate",
   "prefetch.action.symbols.where-defined": "Symbol lookup",
   "prefetch.action.context.pre-search": "Workspace pre-search",
-  "prefetch.action.memory.answer": "Project memory",
   "prefetch.action.diag.typecheck": "Type check",
   "prefetch.action.lint.check": "Lint check",
   "prefetch.action.lint.fix": "Lint auto-fix",

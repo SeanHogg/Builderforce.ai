@@ -10,7 +10,7 @@ import {
 } from "../../utils/message-channel.js";
 import { AGENT_LANE_NESTED } from "../lanes.js";
 import type { AgentToolResult, AnyAgentTool } from "./common.js";
-import { jsonResult, readStringParam } from "./common.js";
+import { defineRunnerTool, jsonResult, readStringParam } from "./common.js";
 import {
   createSessionVisibilityGuard,
   createAgentToAgentPolicy,
@@ -356,12 +356,15 @@ export async function runSessionsSend(
 }
 
 export function createSessionsSendTool(opts?: SessionsSendDeps): AnyAgentTool {
-  return {
-    label: "Session Send",
-    name: "sessions_send",
-    description:
-      "Send a message into another session. Use sessionKey or label to identify the target.",
-    parameters: SessionsSendToolSchema,
-    execute: async (_toolCallId, args) => runSessionsSend(opts, args as Record<string, unknown>),
-  };
+  return defineRunnerTool(
+    {
+      label: "Session Send",
+      name: "sessions_send",
+      description:
+        "Send a message into another session. Use sessionKey or label to identify the target.",
+      parameters: SessionsSendToolSchema,
+    },
+    runSessionsSend,
+    opts,
+  );
 }

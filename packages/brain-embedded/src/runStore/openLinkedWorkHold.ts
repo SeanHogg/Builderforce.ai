@@ -25,7 +25,7 @@
 
 import { liftProseAskUser, parseAskUser } from '@builderforce/agent-loop';
 import { MAX_OPEN_WORK_HOLDS, recordWorkSnapshot, type PolicyContext, type WorkEvidence } from '@builderforce/agent-run';
-import { isReadOnlyShellCall } from '@builderforce/run-guards';
+import { isReadOnlyShellCall } from '@builderforce/agent-tools';
 import { isFailedToolResult, type BrainTraceEvent } from '../brainTriage';
 import { normalizeChatMode } from '../chatMode';
 import { declaresChatTicketListing, isOpenLinkedStatus, linkedTaskRows, type LinkedTaskRow } from '../chatWorkLinking';

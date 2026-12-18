@@ -34,7 +34,7 @@
     "toolRanker": "packages/agent-run/src/policy/tools/selectTools.ts",
     "catalogOrderHash": "packages/agent-run/src/runCatalog.ts",
     "promptCacheStable": "packages/agent-run/src/runCatalog.ts",
-    "samplingByRole": "packages/agent-run/src/policy",
+    "samplingByRole": "packages/agent-run/src/policy/model/sampling.ts",
     "routingSource": "packages/agent-run/src/route",
     "toolSequence": "packages/agent-run/src/kernelToolHooks.ts",
     "modelTurns": "packages/agent-run/src/turnModel.ts",

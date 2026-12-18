@@ -11,6 +11,7 @@ import type { Db } from '../database/connection';
 import { scopedToTenant } from '../database/tenantScope';
 import { escapeLikePattern } from '../database/likePattern';
 import { closedTaskSql, closedTaskStatusSql } from '../database/taskClosedSql';
+import { findOneMapped } from './rowLookup';
 
 /** The light columns a bulk survey/write reads — never the description blob. */
 export type TaskIndexRow = {
@@ -157,13 +158,8 @@ export class TaskRepository implements ITaskRepository {
       .returning({ id: tasksTable.id, projectId: tasksTable.projectId });
   }
 
-  async findById(id: TaskId): Promise<Task | null> {
-    const [row] = await this.db
-      .select()
-      .from(tasksTable)
-      .where(eq(tasksTable.id, id))
-      .limit(1);
-    return row ? toDomain(row) : null;
+  findById(id: TaskId): Promise<Task | null> {
+    return findOneMapped(this.db, tasksTable, eq(tasksTable.id, id), toDomain);
   }
 
   async findByIdsAcrossTenants(ids: TaskId[]): Promise<Task[]> {

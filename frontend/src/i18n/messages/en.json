@@ -6089,6 +6089,7 @@
       "template": "Template",
       "noTemplate": "No template",
       "anonymous": "Anonymous",
+      "periodPlaceholder": "YYYY-MM",
       "create": "Launch campaign"
     },
     "campaigns": {
@@ -17373,6 +17374,8 @@
     "sub": {
       "pricing": "Pricing",
       "emailDeliveries": "Email deliveries",
+      "proofQueue": "Proof queue",
+      "pilotReport": "Pilot report",
       "managedAgentHosts": "Managed AgentHosts",
       "health": "Health",
       "outcomes": "Value outcomes",
@@ -18744,6 +18747,56 @@
         },
         "noteWarn": "Past 80%: the nightly maintenance sweep now purges every compressible log table on a shortened window and reclaims space immediately instead of waiting for the weekly rewrite.",
         "noteCritical": "Past 90%: every compressible log table is being purged at its shortest declared window. Compliance and billing windows are never shortened."
+      }
+    },
+    "proofQueue": {
+      "title": "Proof queue",
+      "subtitle": "Wizard of Oz requests waiting for a person, across every workspace, against the promised answer time. Signed-in operators only: this lists requester email addresses.",
+      "waiting": "Waiting",
+      "waitingHint": "requests in the queue",
+      "overdue": "Overdue",
+      "overdueHint": "past the {minutes}-minute promise",
+      "oldest": "Oldest",
+      "oldestHint": "minutes waiting",
+      "empty": "Nothing waiting.",
+      "colWaiting": "Waiting",
+      "colWorkspace": "Workspace",
+      "colAsk": "Ask",
+      "colUrgency": "Urgency",
+      "colReplyTo": "Reply to",
+      "minutes": "{count}m",
+      "urgency": {
+        "today": "Today",
+        "this-week": "This week",
+        "no-rush": "No rush"
+      }
+    },
+    "pilotReport": {
+      "title": "Pilot report",
+      "subtitle": "What each pilot cohort said, across every workspace. Signed-in operators only: this lists participants’ names or addresses.",
+      "cohort": "Cohort",
+      "cohortHint": "people per pilot",
+      "responses": "Feedback received",
+      "responsesHint": "responses in the latest {count}",
+      "veryDisappointed": "Very disappointed if it went away",
+      "veryHint": "the only question that predicts anything",
+      "empty": "No feedback yet.",
+      "colWhen": "When",
+      "colWorkspace": "Workspace",
+      "colWho": "Who",
+      "colWeek": "Week",
+      "colUsed": "Used it",
+      "colIfGone": "If it went away",
+      "colFriction": "What got in the way",
+      "used": {
+        "daily": "Most days",
+        "weekly": "Once or twice",
+        "no": "Not at all"
+      },
+      "gone": {
+        "very": "Very disappointed",
+        "somewhat": "Somewhat disappointed",
+        "not": "Not disappointed"
       }
     },
     "emailDeliveries": {

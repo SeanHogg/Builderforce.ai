@@ -45,10 +45,12 @@ describe('agent assignment tools', () => {
     expect(svc.assign).toHaveBeenCalledWith(3, expect.objectContaining({ scope: 'project', scopeId: '12' }));
   });
 
-  it('leaves a role-less (agent/server) caller to its run, as every builtin tool does', async () => {
+  it('regression: a role-less (agent/server) caller fails closed on a configurable scope, as every builtin tool does', async () => {
     svc.assign.mockResolvedValue({ id: 'a-1' });
-    await tool('agent_assignments.assign').run(ctx(undefined), { agentKind: 'workforce', agentRef: 'agent-1', scope: 'workspace' });
-    expect(svc.assign).toHaveBeenCalled();
+    await expect(
+      tool('agent_assignments.assign').run(ctx(undefined), { agentKind: 'workforce', agentRef: 'agent-1', scope: 'workspace' }),
+    ).rejects.toThrow(/manager/);
+    expect(svc.assign).not.toHaveBeenCalled();
   });
 
   it('keeps non-configurable scopes open to any member', async () => {

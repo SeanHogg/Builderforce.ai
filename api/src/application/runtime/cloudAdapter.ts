@@ -21,8 +21,8 @@
  * The finish gates, guards, verify and compaction are bound with the couplings this surface has
  * (`cloudAdapterHooks`); what they DO is the agent's.
  */
-import { DEFAULT_READS_BEFORE_NUDGE, asksForSubagents, dispatchLineageOf, openRun, type ContextPack, type RunPolicy, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
-import { isCostLeverOn, type CostLeverId } from '@builderforce/cost-levers';
+import { dispatchLineageOf, openRun, type ContextPack, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
+import { policyOf } from './cloudRunPolicy';
 import type { CloudEngineContext } from './cloudAgentEngine';
 import { parseRunDispatch } from './runDispatch';
 import { cloudModelPort } from './cloudAdapterModel';
@@ -39,12 +39,8 @@ import { toRunState } from './cloudRunState';
 import { isChildDelegation } from './cloudRunDelegation';
 import { cloudAssignedWork } from './cloudWork';
 
-/** The cost levers this surface honours, resolved through the one gate (`@builderforce/cost-levers`) — never by entry point. */
-const RUN_LEVERS: readonly CostLeverId[] = [
-  'a3_progress_detector', 'd7_deterministic_handlers', 'd8_parallel_tool_calls', 'd1_verifier_cascade',
-  'c2_observation_masking', 'c3_task_state', 'c9_price_tier_budget',
-];
-
+// The run's policy data lives in its own module (`cloudRunPolicy`); re-exported for the callers that read it from the adapter.
+export { policyOf } from './cloudRunPolicy';
 
 /** Nothing to pack: the prep inlined the PRD, the ticket and the project's facts into the prompt the task carries. */
 const NO_PACK: ContextPack = { focus: [], facts: [], recall: [] };
@@ -68,35 +64,6 @@ export function taskOf(host: CloudRunHost, rc: CloudEngineContext): RunTask {
       source,
       ...(stamped.approvalId ? { approvalId: stamped.approvalId } : {}),
       ...(opts.delegation?.spec ? dispatchLineageOf({ parentRunId: cloudRunId(opts.delegation.spec.parentExecutionId), depth: opts.delegation.spec.depth, owner: opts.delegation.spec.owner }) : {}),
-    },
-  };
-}
-
-/** The policy data the board compiled, and the run's lever set. Data only — the agent decides what it means. */
-export function policyOf(host: CloudRunHost): RunPolicy {
-  const { opts, env, refs } = host;
-  return {
-    entryPoint: 'cloud',
-    toolScope: 'ticket',
-    role: host.runRole,
-    levers: RUN_LEVERS.filter((id) => isCostLeverOn(env, id, refs.tenantId)),
-    budgets: {},
-    // The run-start pick is a SEED for the model policy (`modelStart.model`), never a pin the agent asks for as-is.
-    inference: 'hybrid',
-    // The declared checks run once after the finish is accepted, as a best-effort note (`cloudRunTail`) — not a gate.
-    verify: 'none',
-    ...(opts.requiredSignoff ? { signoff: opts.requiredSignoff } : {}),
-    approvalGates: opts.policyGates ?? [],
-    // The ticket's OWN words — not the rendered PRD / facts envelope the prompt carries, which can name sub-agents without asking for them.
-    delegation: { requested: asksForSubagents(`${host.taskRow.title}\n${host.taskRow.description ?? ''}`), readsBeforeNudge: DEFAULT_READS_BEFORE_NUDGE },
-    // Nothing left to try ends the run with what it said; whatever it committed still ships.
-    stallExhausted: 'finish',
-    // The project's ship policy (PRD 48 §4.1): descriptive — the prompt states it, the tool gate enforces it.
-    ...(opts.shipPolicy ? { ship: opts.shipPolicy } : {}),
-    modelStart: {
-      model: host.pick.model,
-      strict: host.pick.strict,
-      ...(host.reviewPin ? { phaseModels: { review: host.reviewPin } } : {}),
     },
   };
 }

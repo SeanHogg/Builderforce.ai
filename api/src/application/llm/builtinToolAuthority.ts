@@ -15,8 +15,8 @@
  * edits never pass through here at all: they go through the creation-session routes,
  * which gate on the BOARD role (`application/creation/sessionAccess.ts`).
  *
- * A caller with no role (a cloud agent, a server-side job) is not decided here — its
- * authority is the run that launched it, and a replayed route still gates it.
+ * A caller with no role is NOT trusted: the gate fails closed for mutating tools. A cloud
+ * agent or server-side job passes an explicit role constant (`CLOUD_RUN_TENANT_ROLE`).
  */
 
 import { hasMinRole, TenantRole } from '../../domain/shared/types';
@@ -63,15 +63,19 @@ export class BuiltinToolForbiddenError extends Error {
 /**
  * May a caller holding `role` run `tool`? Read-only tools are always allowed (their
  * rows scope reads to the tenant, and `builtinTaskVisibility` narrows further).
+ *
+ * FAILS CLOSED: a MUTATING tool with a null/undefined role is refused outright (even a
+ * self-scoped one — it has no caller to scope to). A trusted server path with no human
+ * role (a cloud run, a job) must pass an explicit role constant, e.g. `CLOUD_RUN_TENANT_ROLE`.
  */
 export function mayRunBuiltinTool(tool: string, mutates: boolean, role: string | null | undefined): boolean {
   if (!mutates) return true;
-  if (role == null) return true;
+  if (role == null) return false;
   if (hasMinRole(role, TenantRole.DEVELOPER)) return true;
   return SELF_SCOPED_TOOLS.has(tool);
 }
 
 /** Throw {@link BuiltinToolForbiddenError} unless {@link mayRunBuiltinTool} admits the call. */
 export function assertMayRunBuiltinTool(tool: string, mutates: boolean, role: string | null | undefined): void {
-  if (!mayRunBuiltinTool(tool, mutates, role)) throw new BuiltinToolForbiddenError(tool, String(role));
+  if (!mayRunBuiltinTool(tool, mutates, role)) throw new BuiltinToolForbiddenError(tool, role ?? 'none');
 }

@@ -8,7 +8,7 @@
  */
 
 import { gatewayModelTransport, type GatewayTransportOptions } from "@builderforce/agent-run/gateway-transport";
-import type { ModelRequest, ModelTransport, RunMessage } from "@builderforce/agent-run";
+import { samplingOfFields, type ModelRequest, type ModelTransport, type RunMessage } from "@builderforce/agent-run";
 import { readOpenAiToolCalls } from "@builderforce/agent-loop";
 import { EDITOR_GATEWAY_BASE, resolvePlatformBaseUrl } from "@builderforce/device-auth";
 import type { BrainStreamLike, BrainStreamOptions, BrainStreamResult } from "./contract.js";
@@ -55,16 +55,19 @@ export function runMessageOf(row: Record<string, unknown>): RunMessage {
 }
 
 /**
- * The Brain stream request (`messages`, `tools`, `model`, `modelStrict`, `role`, `maxTokens`) as one transport request.
+ * The Brain stream request (`messages`, `tools`, `model`, `modelStrict`, `role`, `maxTokens`, `temperature`, `topP`) as one
+ * transport request.
  *
- * Not carried, and why: image parts (`runMessageOf` keeps a row's text only; the suite attaches no picture), and the Brain's
- * `temperature`: `ModelRequest` has no sampling field and the gateway transport sends none, so a recording through this seam
- * runs at the gateway's default sampling until D4 adds `ModelRequest.sampling` (spec §6.1), which every transport then sends.
- * `modelStrict` becomes `ModelRequest.strict`, which the gateway transport does not put on the wire (Phase 0 leaves production's
- * body alone): the pin is held by record mode's exact-match check (`cassette.ts`), which fails on any other answering model.
+ * The turn's sampling is carried as `ModelRequest.sampling` (D4): every run turn and every summary states its `temperature`
+ * (the ONE role table, `samplingFor`), so a recording samples as production does; a request that set none carries none.
+ * `modelStrict` becomes `ModelRequest.strict`, which the gateway transport sends as `strict: true` for a named model.
+ *
+ * Not carried, and why: image parts (`runMessageOf` keeps a row's text only; the suite attaches no picture).
  */
 export function requestOfStream(opts: BrainStreamOptions): ModelRequest {
-  const wire = opts as BrainStreamOptions & { messages?: Record<string, unknown>[]; tools?: ModelRequest["tools"]; role?: string; maxTokens?: number };
+  const wire = opts as BrainStreamOptions & {
+    messages?: Record<string, unknown>[]; tools?: ModelRequest["tools"]; role?: string; maxTokens?: number; temperature?: number; topP?: number;
+  };
   return {
     messages: (wire.messages ?? []).map(runMessageOf),
     ...(wire.tools?.length ? { tools: wire.tools } : {}),
@@ -72,6 +75,7 @@ export function requestOfStream(opts: BrainStreamOptions): ModelRequest {
     ...(wire.modelStrict ? { strict: true } : {}),
     ...(wire.role ? { role: wire.role } : {}),
     ...(typeof wire.maxTokens === "number" ? { maxTokens: wire.maxTokens } : {}),
+    ...samplingOfFields(wire),
   };
 }
 

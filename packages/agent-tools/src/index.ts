@@ -53,6 +53,7 @@ export * from "./childCapabilities.js";
 export * from "./git-tools.js";
 // THE shell-command reader (segments, tokens, git's subcommand) — run-guards' read-only classifier reads it too.
 export * from "./shell-segments.js";
+export * from "./readOnlyShell.js";
 // "Does this command switch a checkout's branch?" — `run_command` refuses that over pending changes.
 export { detectBranchSwitch, type BranchSwitch } from "./branch-switch.js";
 // THE porcelain reader + pending-changes phrase (run_command's refusal and the on-prem issue workflow's).

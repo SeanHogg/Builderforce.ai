@@ -1,4 +1,5 @@
-import { IN_RUN_VERIFY_SCRIPT_NAMES, isReadOnlyShellCall } from "@builderforce/run-guards";
+import { isReadOnlyShellCall } from "@builderforce/agent-tools";
+import { IN_RUN_VERIFY_SCRIPT_NAMES } from "@builderforce/run-guards";
 import type { VerifyHook } from "../hooks.js";
 import { candidateToolNames } from "../tools/gateToolNames.js";
 

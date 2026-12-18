@@ -48,6 +48,7 @@ vi.mock('../prd/importSpec', () => ({
 }));
 
 import { callBuiltinTool, listBuiltinTools } from './builtinMcpService';
+import { TenantRole } from '../../domain/shared/types';
 
 const db = {} as never;
 const env = { JWT_SECRET: 'test-secret' } as never;
@@ -83,6 +84,7 @@ describe('MCP specs.import', () => {
       tenantId: TENANT,
       tool: 'specs.import',
       env,
+      role: TenantRole.DEVELOPER,
       arguments: { projectId: 11, externalId: '42', provider: 'github' },
     }) as Record<string, unknown>;
     expect(importSpecFromBoard).toHaveBeenCalledWith(db, env, expect.objectContaining({
@@ -108,6 +110,7 @@ describe('MCP specs.import', () => {
       tenantId: TENANT,
       tool: 'specs.import',
       env,
+      role: TenantRole.DEVELOPER,
       arguments: { projectId: 11, externalId: '42' },
     }) as Record<string, unknown>;
     expect(res.created).toBe(false);
@@ -123,6 +126,7 @@ describe('MCP specs.import', () => {
       tenantId: TENANT,
       tool: 'specs.import',
       env,
+      role: TenantRole.DEVELOPER,
       arguments: { projectId: 11, externalId: '42', provider: 'monday' },
     })).rejects.toThrow(/not supported/);
   });
@@ -133,6 +137,7 @@ describe('MCP specs.import', () => {
       tenantId: TENANT,
       tool: 'specs.import',
       env,
+      role: TenantRole.DEVELOPER,
       arguments: { projectId: 11, externalId: '42' },
     })).rejects.toThrow(/board connection/);
   });
@@ -141,6 +146,7 @@ describe('MCP specs.import', () => {
     await expect(callBuiltinTool(db, {
       tenantId: TENANT,
       tool: 'specs.import',
+      role: TenantRole.DEVELOPER,
       arguments: { projectId: 11, externalId: '42' },
     })).rejects.toThrow(/platform environment/);
     expect(importSpecFromBoard).not.toHaveBeenCalled();

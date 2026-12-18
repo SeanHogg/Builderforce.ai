@@ -77,6 +77,8 @@ export class Agent {
   knowledge?: RunKnowledgeLog;
   /** The PreFetch port (see {@link AgentLoopConfig.prefetch}); set by the host per run. */
   prefetch?: PrefetchPort;
+  /** The run's sampling inputs (see {@link AgentLoopConfig.sampling}); set by the host per run. */
+  sampling?: AgentLoopConfig["sampling"];
   private pickFallbackModel?: (tried: readonly string[]) => Model | undefined;
   private onModelFallback?: (from: Model, to: Model, notice: string) => void;
   private policyGates?: readonly PolicyGate[];
@@ -191,6 +193,7 @@ export class Agent {
       ...(this.subagent ? { subagent: true } : {}),
       ...(this.knowledge ? { knowledge: this.knowledge } : {}),
       ...(this.prefetch ? { prefetch: this.prefetch } : {}),
+      ...(this.sampling ? { sampling: this.sampling } : {}),
     };
     const context: AgentContext = {
       systemPrompt: this._state.systemPrompt,

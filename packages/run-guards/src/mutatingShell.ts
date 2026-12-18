@@ -17,9 +17,8 @@
  * is judged (`pnpm test && git commit -am x` writes), and `$( … )` bodies too.
  */
 
-import { commandWords, gitSubcommand, shellTokens, splitShellSegments } from "@builderforce/agent-tools";
+import { commandWords, gitSubcommand, shellTokens, splitShellSegments, substitutions, writesViaRedirect } from "@builderforce/agent-tools";
 import { runsCheck, shellCommandOf } from "./checkCommand.js";
-import { substitutions, writesViaRedirect } from "./readOnlyShell.js";
 
 /** Programs that write or remove files by definition. */
 const FILE_WRITERS = new Set([
