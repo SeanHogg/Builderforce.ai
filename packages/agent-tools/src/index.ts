@@ -9,6 +9,8 @@
 
 export * from "./capabilities.js";
 export * from "./modelRoles.js";
+// THE engineering standards (D8): the registry, and the block a code-capable run's instructions carry (also `./standards` alone).
+export * from "./standards/index.js";
 // Versioned per-agent grants (role, tools, model, resource ceilings), refused when they exceed the parent's.
 export * from "./agentRoleManifest.js";
 // THE shape reader of a write call (path, body, replacements, `edits[]` batches) — run-guards reads it too.

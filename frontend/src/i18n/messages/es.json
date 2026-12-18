@@ -42945,6 +42945,10 @@
       "openRun": "Abrir los cambios de la ejecución del {time}",
       "duplication": "Implementaciones duplicadas {before} → {after} (ámbito tocado {scopeBefore} → {scopeAfter}) · exportaciones sin usar {unusedBefore} → {unusedAfter}",
       "duplicationNotMeasured": "Implementaciones duplicadas: no medidas",
+      "standards": "Estándares: {failing} no cumplidos ({ids})",
+      "standardsFailingAt": "{id} en {at}[[ +{more} más]]",
+      "standardsPassing": "Estándares: todos cumplidos",
+      "standardsNoneFailing": "Estándares: ninguno incumplido ({pending} pendientes de revisión[[, {unmeasured} sin medir]][[, {truncated} sin leer por completo]])",
       "surfaces": {
         "vscode": "En el editor",
         "cloud": "En la nube",

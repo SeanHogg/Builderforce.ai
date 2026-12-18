@@ -44,6 +44,20 @@ export interface RunDeltaHistoryLabels {
     duplication: string;
     /** The run's duplicates measurement did not run. */
     duplicationNotMeasured: string;
+    /** `{failing}`: how many engineering standards failed; `{ids}`: one {@link standardsFailingAt} entry per failing standard. */
+    standards: string;
+    /**
+     * One failing standard: `{id}`, its first failing location `{at}` (`file:line`), and in the OPTIONAL `[[ … ]]` part `{more}`,
+     * how many more unique locations it failed at (the part is dropped when there are none).
+     */
+    standardsFailingAt: string;
+    /** Every applicable engineering standard passed (none failing, none awaiting review). */
+    standardsPassing: string;
+    /**
+     * None failed, but some are undecided: never "all passing". `{pending}`: how many await the reviewer's answer; in OPTIONAL
+     * `[[ … ]]` parts, `{unmeasured}`: how many a rule did not measure, `{truncated}`: how many a cut finding list left open.
+     */
+    standardsNoneFailing: string;
     surfaces: { vscode: string; cloud: string; web: string };
 }
 
@@ -71,6 +85,10 @@ export const DEFAULT_RUN_DELTA_HISTORY_LABELS: RunDeltaHistoryLabels = {
     openRun: 'Open the run delta from {time}',
     duplication: 'Duplicate implementations {before} → {after} (touched scope {scopeBefore} → {scopeAfter}) · unused exports {unusedBefore} → {unusedAfter}',
     duplicationNotMeasured: 'Duplicate implementations: not measured',
+    standards: 'Standards: {failing} failing ({ids})',
+    standardsFailingAt: '{id} at {at}[[ +{more} more]]',
+    standardsPassing: 'Standards: all passing',
+    standardsNoneFailing: 'Standards: none failing ({pending} awaiting review[[, {unmeasured} not measured]][[, {truncated} not fully read]])',
     surfaces: { vscode: 'In the editor', cloud: 'In the cloud', web: 'In the browser' },
 };
 

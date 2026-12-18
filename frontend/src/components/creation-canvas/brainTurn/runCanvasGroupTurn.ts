@@ -5,6 +5,7 @@
  */
 import type { BrainRunSettled, RunWindowSources } from '@seanhogg/builderforce-brain-embedded';
 import { actionsForChildRole, briefOf, routingModeForSelection, stopRun, watchRunStop } from '@seanhogg/builderforce-brain-embedded';
+import { spawnChild, type ChildStartRequest } from '@builderforce/agent-run';
 import { webFlowTurn } from '@/lib/agentFlow/webAgentFlowTurn';
 import { childModelFields, childRunKey, type ChildPick } from './childTurnFields';
 import type { BrainEffort } from '@/lib/brain';
@@ -93,14 +94,16 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   const ensureNotStopped = (): void => { if (stopSignal.aborted) throw new CanvasRunAbortedError(); };
 
   /** One shared turn on the session's key. The model choice is passed exactly as the web chat passes it; a hand-off never re-pins it. */
-  const turn = (part: string, prompt: string, extra: { participant?: { ref: string; name: string; instructions?: string }; author: { kind: 'agent' | 'brain'; ref: string; name: string }; actions: typeof canvasActions; afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void; /** An Agent Flow child: its own run cell and the model fields its role's plan gives it. */ child?: { runKey: string; pick: ChildPick }; agentFlow?: string }): Promise<string> => {
+  const turn = (part: string, prompt: string, extra: { participant?: { ref: string; name: string; instructions?: string }; author: { kind: 'agent' | 'brain'; ref: string; name: string }; actions: typeof canvasActions; afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void; /** An Agent Flow child: its own run cell, the model fields its role's plan gives it and what THE child seam prepared. */ child?: { runKey: string; pick: ChildPick; start: ChildStartRequest }; agentFlow?: string }): Promise<string> => {
     // No turn starts after a Stop, whichever boundary it landed on.
     ensureNotStopped();
     return runCreationCanvasAi({
     prompt,
     runKey: extra.child?.runKey ?? runKey,
     runId: runIdOf(part),
-    ...(extra.child ? { childLineage: { parentRunId: runIdOf(brain.ref), owner: brain.name, depth: 1 } } : {}),
+    // The clone keeps the canvas's own standing (its system block, persona and author); from the seam it takes the lineage and,
+    // for a `code` / `review` role only, the engineering standards block.
+    ...(extra.child ? { childLineage: extra.child.start.lineage, ...(extra.child.start.standards ? { childStandards: extra.child.start.standards } : {}) } : {}),
     canvasSnapshot: turnSnapshot(stage.nodes()),
     persistence,
     canvasActions: extra.actions,
@@ -214,11 +217,18 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
       const onStop = () => stopRun(child.key);
       stopSignal.addEventListener('abort', onStop);
       try {
-        return await turn(`child:${child.n}`, briefOf(child.task, child.context), {
-          author: { kind: 'agent', ref: `child-${child.n}`, name: child.label },
-          // A child whose role does not edit (review, verify, plan, explore) gets only the board's read actions (the shared role rule).
-          actions: actionsForChildRole(child.role, canvasActions),
-          child: { runKey: child.key, pick: child.pick },
+        // THE child seam every surface's clone passes (`spawnChild` → `prepareChildStart`): it validates the start, names the lineage and
+        // decides by role whether the child reads the engineering standards (a `code` / `review` child does).
+        return await spawnChild({
+          parentRunId: runIdOf(brain.ref), entryPoint: 'canvas', depth: 1,
+          owner: brain.name, task: briefOf(child.task, child.context), role: child.role,
+        }, {
+          openRun: (start) => turn(`child:${child.n}`, start.prompt, {
+            author: { kind: 'agent', ref: `child-${child.n}`, name: child.label },
+            // A child whose role does not edit (review, verify, plan, explore) gets only the board's read actions (the shared role rule).
+            actions: actionsForChildRole(child.role, canvasActions),
+            child: { runKey: child.key, pick: child.pick, start },
+          }),
         });
       } finally {
         stopSignal.removeEventListener('abort', onStop);

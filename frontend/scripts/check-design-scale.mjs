@@ -10,7 +10,7 @@
  *     surface written that way is legible in the one the author had open and
  *     wrong in the other. 403 files carried one when this landed, then 341.
  *     **It is zero now**, and the count is no longer the mechanism: every file
- *     that still contains a hex is in `COLOUR_EXEMPT` below with a written
+ *     that still contains a hex is in `COLOUR_EXEMPT` (uiLiterals.mjs) with a written
  *     reason, and anything else fails. A NUMBER lets 341 sit there looking like
  *     progress; a LIST forces the next person to say out loud why their literal
  *     is one of the handful of cases where a token genuinely cannot reach.
@@ -55,6 +55,7 @@ import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { stripComments } from '../../scripts/lib/stripComments.mjs';
+import { blankCharacterReferences, COLOUR_EXEMPT, hasLiteralHex, lockedColourSlots } from '../../packages/run-delta/src/rules/support/uiLiterals.mjs';
 import { printDelta, readTallies, tallyByFile, writeTallies } from './lib/ratchetDelta.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -374,167 +375,16 @@ const COLUMN_WIDTH = /(?:max-width|maxWidth|width)\s*:\s*(?:min\(\s*)?(\d{3,4})p
  */
 const ALLOWED_RADII = new Set(['0', '6px', '8px', '12px', '16px', '9999px', '50%', '100%', 'inherit']);
 
-/**
- * Files a literal colour is CORRECT in, each with a reason.
- *
- * `globals.css` is where both themes are declared, so every literal in the
- * product ultimately lives there — that is the point of it. The board declares
- * its own palette by convention (§2.6 rule 9), and marketing/brand assets carry
- * fixed brand colours that must not flip with the viewer's theme.
- */
-const COLOUR_EXEMPT = [
-  // ---- Where the tokens themselves are declared -------------------------
-  /^app\/globals\.css$/,
-  /^app\/[^/]*\.css$/,
-  /\.test\.(tsx?|css)$/,
-  // §2.6 rule 9: "the board declares its own palette." This file is the board's
-  // `globals.css` — it declares the whole `--canvas-*` family for BOTH themes
-  // (light at the top, dark in the block near the end), for the reason recorded
-  // in its own header: derived from the shell's light tokens, the board, its
-  // cards and its panels collapsed into one flat sheet. Exempt on the same
-  // grounds as `globals.css`: a token has to be declared somewhere, and this is
-  // where the canvas's are.
-  // ...and the per-surface sheets it was split into (`styles/*.module.css`): the
-  // same palette, moved, not new literals.
-  /^components\/creation-canvas\/(CreationCanvas\.module\.css|styles\/[^/]+\.module\.css)$/,
-  // The landing hero is a LIT SCENE in both themes, so it overrides the shell's
-  // ink inside itself. Same grounds as the board: a scope that declares its own
-  // palette has to state values, and an override written as `var()` of the thing
-  // it overrides is a cycle that strips the token from every descendant.
-  /^components\/home\/LandingCanvasHero\.module\.css$/,
-
-  // ---- Documents opened OUTSIDE this app --------------------------------
-  // Nothing here is rendered by our stylesheet, so `var(--x)` resolves to
-  // nothing: a print sheet composed in an isolated iframe, a downloadable
-  // landing page or SCORM package, a data-URL poster, a QR the scanner reads.
-  /^lib\/printDocument\.ts$/,
-  /^lib\/creationDeliverables\.ts$/,
-  /^lib\/courseLms\.ts$/,
-  /^lib\/renderedSvg\.ts$/,
-  /^lib\/gamePoster\.ts$/,
-  /^lib\/creativeGeometry\.ts$/,
-  // An `.excalidraw` scene is opened by Excalidraw, not by us: its element
-  // defaults (`strokeColor`, `viewBackgroundColor`) are values THAT app reads,
-  // and a `var(--x)` written into one resolves to nothing there.
-  /^lib\/diagramExcalidraw\.ts$/,
-  // The SVG READER, on the other side of the same seam: its only hex is
-  // `fill !== '#fff'`, a comparison against SVG's OWN default fill, applied to an
-  // attribute read out of somebody else's exported document to decide whether a
-  // fill is worth carrying onto the vertex. Nothing is painted here, and no theme
-  // has an opinion about what the SVG spec's default is.
-  /^lib\/diagramSvg\.ts$/,
-  // The résumé MINIATURE on the blog's template gallery. It draws the same printed
-  // sheet `canvasResumeRenderer` emits — already exempt on these grounds — at 104px
-  // wide: `--paper` is the document's own variable, and its `#fff` is the paper the
-  // sheet is printed on, which must not flip with the reader's theme.
-  /^components\/blog\/BlogResumeTemplates\.module\.css$/,
-  /^lib\/qrCode\.ts$/,
-  /^components\/builder\/QrCode\.tsx$/,
-  // A résumé is PAPER. This composes the standalone `<!doctype html>` document that
-  // is printed, exported to PDF and served into a third-party embed, so none of our
-  // tokens are declared where it renders — and its page must stay white with black
-  // ink whether or not the person who exported it had dark mode on.
-  /^lib\/canvasResumeRenderer\.ts$/,
-  // The Value-outcomes SALES BRIEF. `renderSalesBriefHtml` composes a standalone
-  // `<!doctype html>` deck that is downloaded, opened in a browser tab of its own and
-  // printed to PDF for a buyer — none of our tokens are declared where it renders, and
-  // a printed slide must stay dark ink on white paper whatever theme exported it.
-  /^lib\/outcomeSalesBriefExport\.ts$/,
-  // The RFP proposal is one of those documents; these two hold its palette and
-  // the iframe it previews in.
-  /^components\/rfp\/RfpContent\.tsx$/,
-  /^app\/projects\/rfp\/\[id\]\/RfpDetailClient\.tsx$/,
-  // The click-to-source overlay, injected as a `<script>` into the USER'S dev-server
-  // document. It draws a selection outline over THEIR app, where none of our tokens
-  // are declared, so `var(--accent)` there resolves to nothing and the outline — the
-  // one thing the feature renders — becomes invisible. Its blue is the overlay's own,
-  // for the same reason `DevicePreview`'s bezel is the phone's.
-  /^lib\/visualEditor\.ts$/,
-
-  // ---- Colour that is not ours to theme ---------------------------------
-  // A consumer that cannot read a variable: `<input type="color">` takes a
-  // literal `#rrggbb` and nothing else, so the pen tray's swatch states the hex
-  // of the default stroke token until the author picks a colour of their own —
-  // which we then persist as THEIR value. One constant, `DRAWING_FALLBACK_HEX`,
-  // declared in `canvasNodeHelpers.ts` since the CreationCanvas split.
-  /^components\/creation-canvas\/canvasNodeHelpers\.ts$/,
-  // The document editor's text-colour swatch, on the same grounds: one named
-  // constant, `TEXT_COLOR_FALLBACK_HEX`, until the author picks a colour of
-  // their own, which is then persisted as theirs.
-  /^components\/creation-canvas\/DocumentEditor\.tsx$/,
-  // Third-party BRAND marks. WhatsApp green is WhatsApp's; it does not flip
-  // because the viewer picked light mode.
-  /^app\/agents\/integrations\/page\.tsx$/,
-  // A deterministic brand cover, drawn as an SVG from the post's slug. Fixed
-  // brand colours, by design — it is an image, not a surface.
-  /^components\/blog\/BlogCover\.tsx$/,
-  // Physical devices: a phone's bezel and its dead screen are the phone's.
-  /^components\/builder\/DevicePreview\.tsx$/,
-  // A 3D SCENE, painted by WebGL. Every hex in here is a `meshStandardMaterial`
-  // colour, an emissive, a sky or a walker — values Three.js reads as numbers
-  // and puts in a shader, where no stylesheet has ever been. `var(--accent)`
-  // handed to a material is not a colour at all: three.js parses it as a failed
-  // colour string and the prop renders black, which is the first class of
-  // mistake this list exists to record (a consumer that never reads our CSS).
-  // The palette a SPACE is authored in is also the author's own data, carried on
-  // each prop — see `PROP_KIND_DEFAULTS` in the contract — so these are its
-  // defaults, not the shell's theme.
-  /^components\/creation-canvas\/world3d\/[^/]+\.tsx$/,
-  // The SAME scene's palette, one file up the import: `ROOM_PALETTES` is the
-  // room's light and dark art direction, and every value in it is handed to a
-  // `meshStandardMaterial`, a `<fog>` or a light in `RoomScene`/`CanvasRoomSurface`
-  // — three.js parses a colour STRING, so `var(--floor)` reaches it as a failed
-  // parse and paints black. It is a `.ts` rather than a `.tsx` only because the
-  // seating maths it sits beside is pure; the exemption is for the same reason as
-  // the entry above, not a second one. Note what is NOT exempt with it: the DOM
-  // chrome around the canvas (`CanvasRoomSurface.module.css`) and the drei `Html`
-  // overlays inside it are real elements, they read real tokens, and they are held
-  // to the same rule as every other surface.
-  /^lib\/canvas\/roomSeating\.ts$/,
-
-  // ---- Colour the AUTHOR picks, persisted as data -----------------------
-  // The value is written into the object and rendered back as-is, and the
-  // control that picks it (`<input type="color">`) accepts only `#rrggbb`.
-  /^domains\/canvas\/domain\/authoredColors\.ts$/,
-  /^components\/canvas\/canvasModel\.ts$/,
-  // The résumé TEMPLATE CATALOG. Every entry's `accent`/`paper`/`ink` is the
-  // document's own palette — persisted onto the résumé, editable by its author, and
-  // rendered into an exported PDF. "Executive taupe" is taupe because the template is
-  // taupe; it does not become something else when the viewer picks dark mode.
-  /^lib\/canvasResume\.ts$/,
-  // The VIDEO RÉSUMÉ template catalog, on exactly the same grounds. Each entry's
-  // four-colour palette is the film's own art direction — persisted onto the
-  // object, editable by its author, and burned into an exported MP4 that plays
-  // in a player which has never heard of our themes.
-  /^lib\/videoResumeTemplates\.ts$/,
-
-  // ---- Consumers that never read a stylesheet ---------------------------
-  // xterm renders to its own canvas from a plain JS theme object.
-  /^components\/Terminal\.tsx$/,
-  // Frames painted into a `<canvas>` 2D context and encoded into the video file.
-  // `context.fillStyle` takes a colour, and `var(--x)` is not one — it paints
-  // nothing and the caption disappears from the export.
-  /^lib\/canvasVideoRender\.ts$/,
-  // `theme-color` is a meta tag the browser chrome reads before any CSS exists.
-  /^app\/layout\.tsx$/,
-  // The two candidate inks of a luminance test — arguments to arithmetic, not
-  // a styling choice.
-  /^lib\/contrastText\.ts$/,
-  // BRAND-COLOUR CAPTURE, on both sides of the same seam. Every hex here is a
-  // colour the AUTHOR picks and we persist — read off their logo's pixels, or
-  // typed into a native `<input type="color">`, which accepts `#rrggbb` and
-  // nothing else. The value is then rendered into a co-branded proposal opened
-  // OUTSIDE this app, where no token of ours resolves. Same reason as the
-  // drawing tray's fallback hex two entries up.
-  /^lib\/brandPalette\.ts$/,
-];
-
-/** A 3-, 4-, 6- or 8-digit hex colour, not part of a longer identifier. */
-const LITERAL_HEX = /(?<![\w&])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g;
-
-/**
- * A colour written as a FUNCTION rather than a hex — `rgba(34,197,94,0.12)`,
- * `hsl(210 90% 60%)` — in a slot that carries ink, ground or edge.
+/*
+ * THE COLOUR DETECTION is shared with the run delta's `hardcoded-colour` rule and
+ * lives in `packages/run-delta/src/rules/support/uiLiterals.mjs` (one
+ * implementation, two consumers), and so does the exemption list, COLOUR_EXEMPT:
+ * `hasLiteralHex` for a 3-, 4-, 6- or 8-digit hex not part of a longer identifier,
+ * ANYWHERE in the file (its default `hex: 'any'` scope — this guard's reading; the
+ * run-delta rule alone asks for the narrower `painting` scope); `lockedColourSlots` for a colour written as a
+ * FUNCTION rather than a hex — `rgba(34,197,94,0.12)`, `hsl(210 90% 60%)` — in a
+ * slot that carries ink, ground or edge (COLOUR_SLOT, below in this note); and
+ * `blankCharacterReferences` for CHARACTER_REFERENCE.
  *
  * The hex ratchet above closed one spelling of one defect. This closes the other
  * spelling of the SAME defect, and it is the one that had been quietly winning:
@@ -558,18 +408,8 @@ const LITERAL_HEX = /(?<![\w&])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8
  *
  * A file that genuinely cannot reach a token goes in COLOUR_EXEMPT with its
  * reason, exactly like the hex ratchet — one list, one review, both spellings.
- */
-const COLOUR_SLOT =
-  /(?<![\w-])(?:color|background|background-color|backgroundColor|borderColor|border-color|border|border-(?:top|right|bottom|left)(?:-color)?|border(?:Top|Right|Bottom|Left)(?:Color)?|fill|stroke)\s*:\s*([^;}\n]*)/g;
-/** The functional colour notations, at the start of their argument list. */
-const COLOUR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?)\(\s*[0-9]/;
-/** A `var(--x, …)` fallback — see the note above. */
-const VAR_FALLBACK = /var\(\s*--[a-zA-Z0-9_-]+\s*,[^)]*\)/g;
-/** A gradient or wash — see the note above. */
-const GRADIENT = /(?:linear|radial|conic)-gradient\([^)]*\)?/g;
-
-/**
- * A NUMERIC CHARACTER REFERENCE, which is not a colour and never was.
+ *
+ * CHARACTER_REFERENCE: a NUMERIC CHARACTER REFERENCE, which is not a colour and never was.
  *
  * Measured 2026-08-15: `lib/diagramMermaid.ts` writes `'#124;'` — Mermaid's own
  * escape for `|`, which it would otherwise read as the end of an edge label —
@@ -585,7 +425,6 @@ const GRADIENT = /(?:linear|radial|conic)-gradient\([^)]*\)?/g;
  * shape is matched here. Deliberately narrow — this guard must never silence a
  * colour, and exempting the whole file would have hidden every future one in it.
  */
-const CHARACTER_REFERENCE = /(['"`])#\d+;\1/g;
 
 /**
  * `border-radius: X` in CSS and `borderRadius: X` in an inline-style object.
@@ -615,7 +454,7 @@ const FONT_SIZE_KEYWORDS = new Set(['inherit', 'unset', 'initial', 'revert', 'sm
  * declare its own palette: a canvas object's label is drawn at a zoom-dependent
  * size in an art surface, not set in the shell's type ramp. The rest are the
  * documents opened OUTSIDE this app and the consumers that never read our CSS —
- * the same list, and the same reasons, as COLOUR_EXEMPT above.
+ * the same list, and the same reasons, as COLOUR_EXEMPT (uiLiterals.mjs).
  */
 const FONT_SIZE_EXEMPT = [
   /^app\/globals\.css$/,
@@ -729,20 +568,17 @@ for (const file of files) {
   // the way deletion can.
   const text = stripComments(raw);
   // Blank character references before looking for colours — see CHARACTER_REFERENCE.
-  const colourText = text.replace(CHARACTER_REFERENCE, ' ');
+  const colourText = blankCharacterReferences(text);
 
   const colourExempt = COLOUR_EXEMPT.some((pattern) => pattern.test(rel));
-  if (!colourExempt && LITERAL_HEX.test(colourText)) {
+  if (!colourExempt && hasLiteralHex(colourText)) {
     hexFiles.push(rel);
   }
-  LITERAL_HEX.lastIndex = 0;
 
   if (!colourExempt) {
-    for (const match of colourText.matchAll(COLOUR_SLOT)) {
-      const value = match[1].replace(VAR_FALLBACK, '').replace(GRADIENT, '');
-      if (!COLOUR_FUNCTION.test(value)) continue;
-      const line = colourText.slice(0, match.index).split('\n').length;
-      lockedColours.push(`${rel}:${line}  ${match[0].trim().slice(0, 90)}`);
+    for (const { index, slot } of lockedColourSlots(colourText)) {
+      const line = colourText.slice(0, index).split('\n').length;
+      lockedColours.push(`${rel}:${line}  ${slot.trim().slice(0, 90)}`);
     }
   }
 
@@ -823,7 +659,7 @@ if (failures.length > 0) {
     console.error('    that never sees our CSS (an xterm canvas, a <meta>), it is written');
     console.error('    into a document opened elsewhere, it is a vendor brand mark, or it');
     console.error('    is a colour the AUTHOR picks and we persist — add the file to');
-    console.error('    COLOUR_EXEMPT above WITH ITS REASON. The list is the review.');
+    console.error('    COLOUR_EXEMPT (uiLiterals.mjs) WITH ITS REASON. The list is the review.');
   }
   if (measured.themeLockedColours > BASELINE.themeLockedColours) {
     printDelta('themeLockedColours', recorded.themeLockedColours, tallies.themeLockedColours);
@@ -840,7 +676,7 @@ if (failures.length > 0) {
     console.error('');
     console.error('    A var() fallback, a gradient and a box-shadow are NOT counted here —');
     console.error('    see COLOUR_SLOT. If a file genuinely cannot reach a token, add it to');
-    console.error('    COLOUR_EXEMPT above WITH ITS REASON, the same list the hex ratchet');
+    console.error('    COLOUR_EXEMPT (uiLiterals.mjs) WITH ITS REASON, the same list the hex ratchet');
     console.error('    reads.');
   }
   if (measured.offScaleRadii > BASELINE.offScaleRadii) {

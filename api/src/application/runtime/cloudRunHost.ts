@@ -43,7 +43,7 @@ import {
   emitModelSelection, hasVendorKeys, refuseCloudRunWithoutByo, requestedModelForRole, requestedReviewModel, resolveCloudRouting,
   resolveLearnedRoutingInputs, cloudRunRoleForModelPin, type CloudRouting,
 } from './cloudAgent/routing';
-import { turnRole, withModelDirectives } from '@builderforce/agent-run';
+import { ownerRunSystemPrompt, turnRole } from '@builderforce/agent-run';
 import { composeRunProvider } from './cloudAgent/runProvider';
 import { resolveRunWritePaths, runScopeInputs, scopeRunProvider } from './cloudAgent/runWritePaths';
 import { platformToolSchemasFor } from './cloudAdapterTools';
@@ -54,7 +54,7 @@ import { cloudAgentToolsFor } from './cloudAgentTools';
 import { startCancelWatcher, type CooperativeCancel } from './cloudLoopControl';
 import { recordCloudToolEvent } from './cloudToolEvents';
 import { buildCloudProvider } from './cloudProvider';
-import { meterExecutionIdOf } from './cloudRunDelegation';
+import { meterExecutionIdOf, ownerCatalogOf } from './cloudRunDelegation';
 import { openCostLoopSession, type CostLoopSession } from './costLoop/costLoopSession';
 import { cloudRoutingExploration } from './costLoop/runLevers';
 import { cloudTierLadder } from './costLoop/cloudTierLadder';
@@ -189,7 +189,10 @@ export async function openCloudRunHost(
   }).from(executionLimits).where(and(eq(executionLimits.tenantId, tenantId), eq(executionLimits.executionId, executionId))).limit(1);
   // The core tools the registry derives from the provider's capabilities, plus the curated platform tools.
   const cloudTools: ToolSchema[] = [...cloudAgentToolsFor(surfaceCaps), ...platformToolSchemasFor(opts.originatingChatId, scope.scoped)];
-  const systemPrompt = withModelDirectives(input.systemPrompt, tenantModel?.directives);
+  // An owner run whose tools, after its policy gates, can change code reads the engineering standards (its repository's own
+  // `.builderforce/standards.md` text when it commits one, read at prep); a child's block was decided by role in
+  // `prepareChildStart` (`ownerCatalogOf` hands it none). The prepared prompt carries no standards (`prepareCloudRun`).
+  const systemPrompt = ownerRunSystemPrompt(input.systemPrompt, tenantModel?.directives, ownerCatalogOf(cloudTools, opts), rc.standardsOverride);
 
   // Project Evermind consumer: the ONE Evermind coding-pin decision (`evermindCodingPin.ts`), shared with the on-prem dispatch.
   const evermind = await resolveEvermindCodingPin(env, db, tenantId, effectiveModel);

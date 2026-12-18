@@ -38,7 +38,7 @@ import {
   type RunDeltaCodeTarget,
   type RunDeltaLabels,
 } from '@builderforce/knowledge-graph-view/delta';
-import { repoDisplayName } from '@builderforce/knowledge-graph-view/delta/history';
+import { repoDisplayName, StandardsLine, type RunDeltaHistoryLabels } from '@builderforce/knowledge-graph-view/delta/history';
 import { onHostMessage, request } from '../../bridge/vscodeBridge';
 import { RunDeltaOpenPanel } from './RunDeltaOpenPanel';
 import { PredictedLine } from './PredictedLine';
@@ -46,7 +46,7 @@ import {
   RUN_DELTA_CARD, RUN_DELTA_GET, RUN_DELTA_OPEN_FILE, cardKey, cardsFromAnswer, isProgress, mergeCards, placeCards, safeRepoPath,
   type RunDeltaCardPayload,
 } from './runDeltaCards';
-import { useRunDeltaLabels } from './useRunDeltaLabels';
+import { useRunDeltaHistoryLabels, useRunDeltaLabels } from './useRunDeltaLabels';
 import { useRunDeltaRelease, type RunDeltaRelease } from './useRunDeltaRelease';
 
 /** Below this width the panel is a bottom sheet (the chat is a narrow sidebar view). */
@@ -69,6 +69,8 @@ export interface RunDeltaFooters {
   placed: ReadonlyMap<number, readonly RunDeltaCardPayload[]>;
   reposPerRun: ReadonlyMap<string, number>;
   labels: RunDeltaLabels;
+  /** The `runDelta.history.*` words: the card's standards line reads them, as the history row does. */
+  historyLabels: RunDeltaHistoryLabels;
   /** Numbers in the reader's locale (the code-size line). */
   formatNumber(value: number): string;
   openDetails(key: string): void;
@@ -121,6 +123,7 @@ function RunDeltaAfter({ messageId }: { messageId: number }) {
             onOpenDetails={() => ctx.openDetails(cardKey(c))}
             held={heldOf(c, ctx.release)}
             predicted={<PredictedLine predicted={c.predicted} labels={ctx.labels} />}
+            standards={<StandardsLine rows={c.standards} labels={ctx.historyLabels} formatNumber={ctx.formatNumber} />}
             onResolve={ctx.onResolve ? () => ctx.onResolve?.(ctx.resolveText(c.delta)) : undefined}
             onCopyDiagnostics={() => ctx.copyDiagnostics(c.delta)}
             codeSize={c.codeSize}
@@ -147,6 +150,7 @@ export function useRunDeltaCards(
   options?: { onResolve?: ((text: string) => void) | undefined },
 ): RunDeltaChat {
   const labels = useRunDeltaLabels();
+  const historyLabels = useRunDeltaHistoryLabels();
   const format = useFormatter();
   const formatNumber = useCallback((value: number) => format.number(value, { maximumFractionDigits: 2 }), [format]);
   const compact = useCompact();
@@ -196,6 +200,7 @@ export function useRunDeltaCards(
       placed,
       reposPerRun,
       labels,
+      historyLabels,
       formatNumber,
       openDetails: (key) => {
         setOpenKey(key);
@@ -210,7 +215,7 @@ export function useRunDeltaCards(
         void copier.copy(text);
       },
     }),
-    [placed, reposPerRun, labels, formatNumber, release, copier, resolve],
+    [placed, reposPerRun, labels, historyLabels, formatNumber, release, copier, resolve],
   );
 
   const found = openKey ? cards.find((c) => cardKey(c) === openKey) : undefined;

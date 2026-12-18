@@ -37,6 +37,14 @@ export const CODE_CHANGE_TOOLS: readonly string[] = [
   "canvas_restore_build_file",
 ];
 
+/**
+ * Whether a run whose catalog holds these tool names can change code itself: any of {@link CODE_CHANGE_TOOLS}. THE one rule every
+ * surface asks — the owner run's standards block (`ownerRunSystemPrompt`) and the Brain's `canChangeCodeHere` read it.
+ */
+export function canChangeCode(toolNames: readonly string[]): boolean {
+  return toolNames.some((name) => CODE_CHANGE_TOOLS.includes(name));
+}
+
 /** What a re-ask is to ask: the coder's turn, and the brief that rides it. */
 export interface CoderReask {
   /** The model, role, phase and strictness the coder's turn asks for. */

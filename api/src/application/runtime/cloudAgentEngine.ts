@@ -90,6 +90,9 @@ export interface CloudEngineContext {
   delegation?: CloudRunDelegation;
   /** The run's ship policy (PRD 48), mapped at prep from the project's settings — see `CloudLoopOpts.shipPolicy`. */
   shipPolicy?: ShipPolicy;
+  /** The bound repository's `.builderforce/standards.md`, read at prep (`prepareCloudRun`): the owner run's standards seam
+   *  (`cloudRunHost` → `ownerRunSystemPrompt`) renders it in place of the registry's text. Absent ⇒ the registry's. */
+  standardsOverride?: string;
 }
 
 /**

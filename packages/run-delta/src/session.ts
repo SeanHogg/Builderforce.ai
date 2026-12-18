@@ -11,8 +11,11 @@ import { compareStr } from './engine/text.js';
 import { duplicationCounts, type DuplicationCounts } from './engine/duplication.js';
 import { filesOf, grewOf, isFresh, sessionPath } from './engine/findingFacts.js';
 import { DUPLICATE_KIND } from './registry/analyzers.js';
+import { unmeasuredRules } from './ruleCoverage.js';
 
 export const SESSION_FINDINGS_LIMIT = 50;
+/** The `limit` that keeps every fresh finding (a standards ledger must see them all, never only the first page). */
+export const ALL_SESSION_FINDINGS = Number.MAX_SAFE_INTEGER;
 
 /** The analyzer-pending codes are the engine's own "still measuring" marker, not a blocker of the session. */
 const PENDING_PREFIX = 'analyzer-pending:';
@@ -50,6 +53,8 @@ export interface SessionDeltaReport {
     analyzers: Array<{ tool: string; status: string; reason?: string }>;
     /** The measured before/after duplicate-implementation, clone and unused-code counts (scope = the session's paths). */
     duplication?: DuplicationCounts;
+    /** The ids among {@link SessionReportOptions.coverage} this delta did not measure (`ruleCoverage.ts`). Absent unless asked. */
+    unmeasured?: string[];
 }
 
 export interface SessionReportOptions {
@@ -61,9 +66,12 @@ export interface SessionReportOptions {
     limit?: number;
     /** What a consolidation task names: a duplicate group named so is reported as a survivor even outside `paths`. */
     named?: readonly string[];
+    /** Rule ids whose coverage the report states (`unmeasured`): a standards ledger asks for its rules. Absent: not stated. */
+    coverage?: readonly string[];
 }
 
-const SEVERITY_RANK: Readonly<Record<Severity, number>> = { error: 0, warn: 1, info: 2 };
+/** Severity, most severe first (lower is more severe): the session's finding order, and the fix prompt's group order. */
+export const SEVERITY_RANK: Readonly<Record<Severity, number>> = { error: 0, warn: 1, info: 2 };
 /** The worst status a tool reported across the dimensions it measures wins. */
 const STATUS_RANK: Readonly<Record<string, number>> = { failed: 0, skipped: 1, pending: 2, ok: 3 };
 
@@ -119,5 +127,6 @@ export function sessionReport(delta: RunDelta, opts: SessionReportOptions = {}):
         blocking: blockingCodes, changedFiles, findings: fresh.slice(0, limit), truncated: fresh.length > limit, counts,
         analyzers: analyzersOf(delta),
         duplication: duplicationCounts(delta, opts.paths, opts.named),
+        ...(opts.coverage ? { unmeasured: unmeasuredRules(delta, opts.coverage) } : {}),
     };
 }

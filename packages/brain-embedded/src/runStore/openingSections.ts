@@ -5,16 +5,18 @@
  *
  *   1. the tenant's governance gates (binding; the same rows the tool seam enforces),
  *   2. the workspace's committed rules (`.builderforce/rules.md`),
- *   3. the host's own prompt (`resolvedSystemPrompt`: a sub-agent's role brief, an audit
+ *   3. the engineering standards, when the run can change code (D8 §2.2; the workspace's `.builderforce/standards.md` text
+ *      replaces the registry's; a sub-agent's block is decided by role instead),
+ *   4. the host's own prompt (`resolvedSystemPrompt`: a sub-agent's role brief, an audit
  *      briefing, the native participant's prompt — empty for the panel's own runs),
- *   4. the IDE persona and the workspace map,
- *   5. the persona overlay, the project, the live editor context, the composer's
+ *   5. the IDE persona and the workspace map,
+ *   6. the persona overlay, the project, the live editor context, the composer's
  *      switches and the limbic block.
  *
  * `prepareBrainRun` then appends what it resolves per run (recall, mode, ship contract …).
  */
 
-import { renderPolicyDirectives, type PolicyGate } from '@builderforce/agent-tools';
+import { renderPolicyDirectives, standardsSection, type PolicyGate } from '@builderforce/agent-tools';
 import { buildComposerDirectives } from '../composerDirectives';
 import { personaOverlay, type BrainPersonaAgent, type BrainPersonaChoice } from '../brainPersona';
 import type { Effort } from '../effort';
@@ -56,6 +58,11 @@ export interface BrainRunOpening {
   gates?: readonly PolicyGate[];
   /** Host: the workspace's `.builderforce/rules.md`. */
   rules?: string;
+  /**
+   * Host: the workspace's `.builderforce/standards.md`, whose text replaces the registry's in the standards block of a run that
+   * can change code, and of its code and review sub-agents (`prepareChildStart`). Absent ⇒ the registry's.
+   */
+  standardsOverride?: string;
   /** Host: who executes and who reviews this Work run (Agent Flow), already rendered as model-facing text. */
   agentFlow?: string;
 }
@@ -75,14 +82,18 @@ function idePersonaSection(o: BrainRunOpening): string {
 }
 
 /**
- * The run's full opening prompt. With no `opening` the host prompt is the whole opening
- * (a web run, or a host that still sends its own text).
+ * The run's full opening prompt. With no `opening` the host prompt is the whole opening, byte for byte (the legacy contract: a
+ * host that still sends its own text) — `changesCode` adds nothing there. A host opts into the assembled opening, and so into the
+ * standards, by sending an `opening` (`{}` at least): VS Code sends its fields, the canvas sends `{}` (`buildCanvasBrainRequest`).
+ * `changesCode`: an owner run whose catalog can change code (`canChangeCodeHere`).
  */
-export function assembleOpening(hostPrompt: string, opening: BrainRunOpening | undefined): string {
+export function assembleOpening(hostPrompt: string, opening: BrainRunOpening | undefined, changesCode = false): string {
   if (!opening) return hostPrompt;
+  const standards = changesCode ? standardsSection(opening.standardsOverride) : '';
   return [
     renderPolicyDirectives(opening.gates),
     renderWorkspaceRules(opening.rules ?? ''),
+    standards,
     hostPrompt,
     idePersonaSection(opening),
     opening.persona ? personaOverlay(opening.persona.choice, opening.persona.agents) ?? '' : '',

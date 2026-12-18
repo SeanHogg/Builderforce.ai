@@ -42016,6 +42016,10 @@
       "openRun": "Open the run delta from {time}",
       "duplication": "Duplicate implementations {before} → {after} (touched scope {scopeBefore} → {scopeAfter}) · unused exports {unusedBefore} → {unusedAfter}",
       "duplicationNotMeasured": "Duplicate implementations: not measured",
+      "standards": "Standards: {failing} failing ({ids})",
+      "standardsFailingAt": "{id} at {at}[[ +{more} more]]",
+      "standardsPassing": "Standards: all passing",
+      "standardsNoneFailing": "Standards: none failing ({pending} awaiting review[[, {unmeasured} not measured]][[, {truncated} not fully read]])",
       "surfaces": {
         "vscode": "In the editor",
         "cloud": "In the cloud",

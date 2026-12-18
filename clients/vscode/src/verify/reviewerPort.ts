@@ -1,5 +1,6 @@
 /* Independent ship review with bounded retries across the run and account models. */
-import { MAX_BLOCKING_REVIEW_ROUNDS, type ReviewVerdict } from "@builderforce/run-guards";
+import { reviewDiffPaths, reviewPrompt, type ReviewStandardVerdict, type ReviewVerdict } from "@builderforce/run-guards";
+import { uiFileChanged } from "@builderforce/run-delta";
 import { deadlineSignal, withinMsOrThrow } from "@builderforce/prefetch";
 import { pricedId } from "@seanhogg/builderforce-local-inference";
 import type { ReviewerPort } from "./types";
@@ -19,6 +20,8 @@ export interface ReviewSubRunResult {
    * trust the reviewer's own resolution list instead of falling back to text matching.
    */
   unresolvedPrior?: readonly number[];
+  /** The reviewer's per-standard rubric answers, only for standards in the rubric it was asked; a fail is already folded into `findings`. */
+  standards?: readonly ReviewStandardVerdict[];
 }
 
 /**
@@ -38,7 +41,8 @@ export interface ReviewerDeps {
   /** Account models in preference order, loaded only when the run's pins are exhausted. */
   getCatalogModels?: () => Promise<readonly string[] | undefined>;
   canReviewModel?: (model: string) => boolean;
-  runReviewSubRun: (input: { model: string; prompt: string; signal: AbortSignal }) => Promise<ReviewAttempt>;
+  /** `uiChanged`: the rubric the prompt asked (`reviewRubric`), so the reply's standards are read against the same list. */
+  runReviewSubRun: (input: { model: string; prompt: string; signal: AbortSignal; uiChanged?: boolean }) => Promise<ReviewAttempt>;
   hashDiff: (diff: string) => string;
   reviewTimeoutMs?: number;
 }
@@ -51,94 +55,11 @@ const ADD_A_MODEL_TEXT =
   "Choose a non-author review model in builderforce.models.review or enable another eligible model in your pool (including BYO).";
 
 /**
- * The review prompt's diff budget: beyond this the reviewer is shown only WHOLE per-file
- * chunks (split on `diff --git`) that fit the budget, then the remaining files by name and
- * a note that the view is partial — a wall-sized change cannot overflow the review
- * sub-run's context, and no single file is ever half-shown. The verdict's `diffHash` is
- * still computed over the FULL diff (`hashDiff(input.diff)`), so the gate's stale-diff
- * check is unaffected — only what the reviewer reads is capped.
+ * Whether the diff touches a UI file: the standards ledger's own `appliesTo: 'ui'` predicate (run-delta `uiFileChanged`, over the UI
+ * path registry), so the rubric omits exactly the standards the ledger marks `n/a`.
  */
-export const REVIEW_DIFF_BUDGET_CHARS = 60_000;
-
-/**
- * Budget the diff for the reviewer's prompt: include whole per-file chunks (split on
- * `diff --git`, separators kept) until the budget runs out, then list the remaining
- * files by name and state the view is partial. Returns the full diff when it fits.
- */
-export function budgetReviewDiff(diff: string, budget = REVIEW_DIFF_BUDGET_CHARS): string {
-  if (diff.length <= budget) return diff;
-  const chunks = diff.split(/(?=^diff --git )/m);
-  const kept: string[] = [];
-  let used = 0;
-  let i = 0;
-  for (; i < chunks.length; i++) {
-    const chunk = chunks[i];
-    if (used + chunk.length > budget && kept.length > 0) break;
-    if (used + chunk.length > budget && kept.length === 0) {
-      // A single chunk bigger than the whole budget: keep it truncated rather than nothing.
-      kept.push(chunk.slice(0, budget));
-      used = budget;
-      i++;
-      break;
-    }
-    kept.push(chunk);
-    used += chunk.length;
-  }
-  const rest = chunks.slice(i);
-  const names = rest.map((c) => /^diff --git a\/(.+?) b\//.exec(c)?.[1] ?? c.split("\n", 1)[0]).filter(Boolean);
-  const omitted =
-    names.length > 0
-      ? `\n… [partial view: ${used} of ${diff.length} chars shown — ${names.length} file(s) omitted entirely: ${names.join(", ")}]`
-      : `\n… [partial view: ${used} of ${diff.length} chars shown]`;
-  return kept.join("") + omitted;
-}
-
-/**
- * The review sub-run's prompt. Blocking and advisory are separate lists so a speculative
- * nit cannot refuse the push. A re-review is handed the previous round's blocking findings
- * and asked to resolve those, not to start blank; at and past the cap it is additionally
- * asked for a structured resolution answer (`unresolved` indices) so the code-side cap can
- * trust which prior blockers it says remain, instead of guessing by text similarity.
- */
-function reviewPrompt(input: {
-  diff: string;
-  evidence: string;
-  priorBlocking?: readonly string[];
-  round?: number;
-}): string {
-  const prior = (input.priorBlocking ?? []).filter((f) => f.trim());
-  const diff = budgetReviewDiff(input.diff);
-  const lines = [
-    "You are reviewing a change before it ships. Review ONLY the diff and the check evidence below — do not trust any narration of what was done.",
-    "",
-    "## Diff",
-    diff,
-    "",
-    "## Evidence",
-    input.evidence,
-    "",
-    'Reply with a JSON object: {"blocking": string[], "advisory": string[]' + (prior.length ? ', "unresolved": number[]' : "") + "}.",
-    "Blocking: a defect that would ship broken behaviour, data loss, a security hole, a failing build or test, or a stated requirement left unmet. Each one names file:line and the failure scenario.",
-    'Advisory: style, speculative "may not", hardening and documentation gaps.',
-    "Report EVERY blocking defect you can see in this ONE pass — the author fixes them together; there is no later round for defects visible now.",
-    "Be EXHAUSTIVE across the WHOLE diff, not just the most severe spot: a single push is the ONLY chance to surface a defect, so stopping after the first one leaves the rest to a later round the author will not get. Sweep every changed file, every hunk, every edge (CRLF, empty input, missing files, flag forms) before you reply.",
-  ];
-  if (prior.length) {
-    lines.push(
-      "",
-      "These blocking findings were raised last round:",
-      ...prior.map((f, i) => `${i + 1}. ${f}`),
-      "For each, say whether the current diff resolves it. Raise a NEW blocking finding only if the change since then introduced it, or it is severe (data loss / security / broken build).",
-      'In "unresolved" list the 1-based numbers of the findings above that are STILL unresolved in this diff (empty array if all are resolved).',
-    );
-  }
-  if ((input.round ?? 1) >= MAX_BLOCKING_REVIEW_ROUNDS) {
-    lines.push(
-      "",
-      "This review is resolution-only: only an unresolved prior blocking finding may block. Anything new is advisory.",
-    );
-  }
-  return lines.join("\n");
+export function changesUi(diff: string): boolean {
+  return uiFileChanged(reviewDiffPaths(diff));
 }
 
 export function createReviewerPort(deps: ReviewerDeps): ReviewerPort {
@@ -156,7 +77,8 @@ export function createReviewerPort(deps: ReviewerDeps): ReviewerPort {
       const authorIds = new Set(authors.map(pricedId));
       const candidates = reviewerCandidates(deps, authorIds);
       const diffHash = deps.hashDiff(input.diff);
-      const prompt = reviewPrompt(input);
+      const uiChanged = changesUi(input.diff);
+      const prompt = reviewPrompt({ ...input, uiChanged });
 
       const failures: string[] = [];
       let attempts = 0;
@@ -165,7 +87,7 @@ export function createReviewerPort(deps: ReviewerDeps): ReviewerPort {
         let attempt: ReviewAttempt;
         try {
           attempt = await withTimeout(
-            (signal) => deps.runReviewSubRun({ model: candidate.model, prompt, signal }),
+            (signal) => deps.runReviewSubRun({ model: candidate.model, prompt, signal, uiChanged }),
             timeoutMs,
           );
         } catch (error) {
@@ -186,6 +108,7 @@ export function createReviewerPort(deps: ReviewerDeps): ReviewerPort {
           findings: attempt.findings,
           ...(attempt.advisories?.length ? { advisories: [...attempt.advisories] } : {}),
           ...(attempt.unresolvedPrior ? { unresolvedPrior: [...attempt.unresolvedPrior] } : {}),
+          ...(attempt.standards?.length ? { standards: [...attempt.standards] } : {}),
         };
         // Auto-switch and retry notes are advisories. In findings they would block the push.
         const notes: string[] = [];

@@ -52,6 +52,7 @@
       "@builderforce/kimi-oauth": ["../../../packages/kimi-oauth/src/index.ts"],
       "@builderforce/learned-routing": ["../../../packages/learned-routing/src/index.ts"],
       "@builderforce/run-context": ["../../../packages/run-context/src/index.ts"],
+      "@builderforce/agent-tools/standards": ["../../../packages/agent-tools/src/standards/index.ts"],
       "@builderforce/write-outbox": ["../../../packages/write-outbox/src/index.ts"],
       // The page-engine bridge protocol (`../src/pageEngineBridgeProtocol.ts`) names
       // the local-runtime ids, and the webview reaches it by a relative import.

@@ -4,7 +4,6 @@
  * assembly to a workspace with no trusted hooks.
  */
 
-import { standardsBlock } from "@builderforce/run-context";
 import * as path from "node:path";
 import { createLocalShell } from "../tools/localShell";
 import { createRunHooks, NO_RUN_HOOKS, type RunDirectives } from "./runHooks";
@@ -17,15 +16,21 @@ export interface WorkspaceDirectivesPorts {
   commandsAllowed(loaded: WorkspaceDirectives): Promise<boolean>;
 }
 
-/** A run's rules + hooks over `root`. */
+/**
+ * A run's rules + hooks over `root`, and the workspace's own standards text (`.builderforce/standards.md`). The standards are NOT
+ * folded into the rules: the opening adds them only to a run that can change code (`assembleOpening`), and a code or review
+ * sub-agent gets them by role (`prepareChildStart`), so no run reads them twice and a chat-only run reads none.
+ */
 export async function workspaceRunDirectives(root: string, scope: "run" | "subagent", ports: WorkspaceDirectivesPorts): Promise<RunDirectives> {
-  const [loaded, override] = await Promise.all([loadWorkspaceDirectives(root), readWorkspaceStandards(root)]);
+  const [loaded, standardsOverride] = await Promise.all([loadWorkspaceDirectives(root), readWorkspaceStandards(root)]);
   ports.reportProblems(root, loaded);
-  const rules = [standardsBlock(override).body, loaded.rules].filter(Boolean).join("\n\n");
-  if (loaded.hooks.length === 0) return { rules, hooks: NO_RUN_HOOKS };
+  const rules = loaded.rules;
+  const standards = standardsOverride ? { standardsOverride } : {};
+  if (loaded.hooks.length === 0) return { rules, hooks: NO_RUN_HOOKS, ...standards };
   const shell = createLocalShell(root);
   return {
     rules,
+    ...standards,
     hooks: createRunHooks({
       hooks: loaded.hooks,
       scope,

@@ -19,7 +19,9 @@
  * `blocking` union (built-ins first, at most {@link MAX_OVERRIDE_ENTRIES}); `matchers` replaces the
  * whole class list (strength classes cannot be merged without reordering them); `cacheable.reads` /
  * `cacheable.readThrough` union per list; `layers` replaces the (empty) default list, each entry validated
- * (`name`, regex `include` / `exclude` gated by {@link unsafeRegex}, `forbid` / `mayImport` string lists).
+ * (`name`, regex `include` / `exclude` gated by {@link unsafeRegex}, `forbid` / `mayImport` string lists);
+ * `kindSwitch`, `presentational` and `ui` union per list field and replace a count ({@link mergedSpec});
+ * `regressionPrefix` replaces.
  */
 
 import type { DeltaRegistries, LayerSpec } from '../contract.js';
@@ -35,7 +37,7 @@ export interface OverrideResult {
 const KNOWN_KEYS: ReadonlySet<string> = new Set([
     'guards', 'capabilities', 'weakCrypto', 'io', 'suppressions', 'matchers', 'blocking',
     'taintSources', 'taintSinks', 'taintSanitizers', 'insecureConfig', 'strideCoverage',
-    'cacheable', 'maxParams', 'layers',
+    'cacheable', 'maxParams', 'layers', 'kindSwitch', 'presentational', 'ui', 'regressionPrefix',
 ]);
 /** Accepted, validated elsewhere (C6.2 benchmarks), not merged into the registries. */
 const RESERVED_KEYS: ReadonlySet<string> = new Set(['benchmarks', 'dynamic']);
@@ -86,6 +88,45 @@ function validLayer(entry: unknown, index: number, dropped: string[]): LayerSpec
         ...(mayImport !== undefined ? { mayImport: mayImport as string[] } : {}),
         ...(why !== undefined ? { why } : {}),
     };
+}
+
+/** How one field of an object-of-lists spec (`kindSwitch`, `presentational`, `ui`) is validated. */
+type FieldKind = 'glob' | 'regex' | 'ident' | 'attr' | 'count';
+type SpecKey = 'kindSwitch' | 'presentational' | 'ui';
+const SPEC_FIELDS: Readonly<Record<SpecKey, Readonly<Record<string, FieldKind>>>> = {
+    kindSwitch: { members: 'ident', minBranches: 'count' },
+    presentational: { include: 'glob', exclude: 'glob', calls: 'regex', imports: 'regex' },
+    ui: { include: 'glob', exclude: 'glob', textAttributes: 'attr', colourExempt: 'regex' },
+};
+const ATTR = /^[A-Za-z][\w-]*$/;
+
+/**
+ * An object-of-lists spec merged over its built-ins: each list field unions (built-ins first, at most
+ * {@link MAX_OVERRIDE_ENTRIES}), a `count` field replaces. A field of the wrong shape is dropped as
+ * `invalid:<key>.<field>`; a repo regex that fails {@link unsafeRegex} as `unsafe-regex:<key>.<reason>`.
+ */
+function mergedSpec<K extends SpecKey>(key: K, base: DeltaRegistries[K], value: unknown, dropped: string[]): DeltaRegistries[K] {
+    if (!isRecord(value)) { dropped.push(`invalid:${key}`); return base; }
+    const fields = SPEC_FIELDS[key];
+    const next: Record<string, unknown> = { ...base };
+    for (const [field, entries] of Object.entries(value)) {
+        const kind = fields[field];
+        if (kind === 'count') {
+            if (typeof entries === 'number' && Number.isSafeInteger(entries) && entries > 1) next[field] = entries;
+            else dropped.push(`invalid:${key}.${field}`);
+            continue;
+        }
+        if (!kind || !isStringList(entries) || entries.length > MAX_OVERRIDE_ENTRIES || !entries.every((e) => e.length <= MAX_ENTRY_LENGTH)
+            || (kind === 'ident' && !entries.every((e) => IDENT.test(e))) || (kind === 'attr' && !entries.every((e) => ATTR.test(e)))) {
+            dropped.push(`invalid:${key}.${field}`);
+            continue;
+        }
+        const valid = kind === 'regex'
+            ? entries.filter((s) => { const why = unsafeRegex(s); if (why) dropped.push(`unsafe-regex:${key}.${why}`); return !why; })
+            : entries;
+        next[field] = union(base[field as keyof DeltaRegistries[K]] as readonly string[], valid);
+    }
+    return next as DeltaRegistries[K];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -139,6 +180,11 @@ export function withOverrides(base: DeltaRegistries, raw: unknown): OverrideResu
         } else if (key === 'layers') {
             if (!Array.isArray(value) || value.length > MAX_OVERRIDE_GROUPS) { dropped.push('invalid:layers'); continue; }
             next.layers = value.flatMap((entry: unknown, i) => validLayer(entry, i, dropped) ?? []);
+        } else if (key === 'kindSwitch' || key === 'presentational' || key === 'ui') {
+            Object.assign(next, { [key]: mergedSpec(key, base[key], value, dropped) });
+        } else if (key === 'regressionPrefix') {
+            if (typeof value === 'string' && value.trim() !== '' && value.length <= 40) next.regressionPrefix = value;
+            else dropped.push('invalid:regressionPrefix');
         } else if (key === 'matchers') {
             if (Array.isArray(value) && value.length > 0 && value.every(isStringList)) next.matchers = value.map((c) => [...c]);
             else dropped.push('invalid:matchers');

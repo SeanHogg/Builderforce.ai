@@ -10,7 +10,8 @@
  * holds no delegation capabilities at all: a dry run must not start real runs.
  */
 
-import { childCapabilities, DELEGATION_CAPABILITIES, type Capability } from '@builderforce/agent-tools';
+import type { OwnerRunCatalog } from '@builderforce/agent-run';
+import { childCapabilities, DELEGATION_CAPABILITIES, type Capability, type PolicyGate, type ToolSchema } from '@builderforce/agent-tools';
 import type { CloudChildSpec } from './cloudChildRuns';
 import type { LiveParentRun } from './cloudLiveOrchestration';
 import type { RuntimeService } from './RuntimeService';
@@ -36,3 +37,15 @@ export const meterExecutionIdOf = (executionId: number, delegation: CloudRunDele
 
 /** Whether this run is a sub-agent (it never finalizes; its root does). */
 export const isChildDelegation = (delegation: CloudRunDelegation | undefined): boolean => !!delegation?.spec;
+
+/**
+ * The catalog the owner-run standards decision reads (`ownerRunSystemPrompt`): the run's tools under the gates its policy binds
+ * (`policyOf` reads the same `policyGates`). A sub-agent has none: its block was decided by role in `prepareChildStart`.
+ */
+export function ownerCatalogOf(
+  tools: readonly ToolSchema[],
+  opts: { delegation?: CloudRunDelegation; policyGates?: readonly PolicyGate[] },
+): OwnerRunCatalog | undefined {
+  if (isChildDelegation(opts.delegation)) return undefined;
+  return { toolNames: tools.map((t) => t.function.name), ...(opts.policyGates ? { gates: opts.policyGates } : {}) };
+}

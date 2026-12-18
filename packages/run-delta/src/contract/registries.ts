@@ -64,6 +64,44 @@ export interface DeltaRegistries {
     strideCoverage: Readonly<Record<string, readonly string[]>>;
     /** Declared architecture layers for `layer-boundary`; regexes test repo-relative POSIX paths without extension. Empty = rule skipped. */
     layers: readonly LayerSpec[];
+    /**
+     * `kind-switch`: the discriminant member names (`kind`, `type`, …) a `switch` or an if/else-if chain on reads
+     * as a hand-rolled registry, and the string-literal branch count that flags one.
+     */
+    kindSwitch: { readonly members: readonly string[]; readonly minBranches: number };
+    /** `presentational-impure`: which files are presentational, and what they must not reach. */
+    presentational: PresentationalSpec;
+    /** `hardcoded-ui-string` / `hardcoded-colour`: which files are UI, and the attributes whose literal a person reads. */
+    ui: UiSpec;
+    /** `regression-test-missing`: the title prefix of a regression test (`regression:`). */
+    regressionPrefix: string;
+}
+
+/**
+ * Presentational units (`presentational-impure`). `include` / `exclude`: case-sensitive globs over the repo-relative
+ * POSIX path (a slash-free glob matches the basename). `calls`: regex sources naming a callee (`useContext`,
+ * `use[A-Z]\w*Store`, `fetch`). `imports`: regex sources tested against an import specifier (an api / client module).
+ */
+export interface PresentationalSpec {
+    readonly include: readonly string[];
+    readonly exclude: readonly string[];
+    readonly calls: readonly string[];
+    readonly imports: readonly string[];
+}
+
+/** UI source files (globs as {@link PresentationalSpec}) and the JSX attributes whose literal value a person reads. */
+export interface UiSpec {
+    readonly include: readonly string[];
+    readonly exclude: readonly string[];
+    readonly textAttributes: readonly string[];
+    /**
+     * `hardcoded-colour` only: regex sources of files a literal colour is CORRECT in (where tokens are declared,
+     * documents opened outside the app, consumers that never read CSS), tested against the repo-relative POSIX path.
+     * Defaults to `COLOUR_EXEMPT` in `rules/support/uiLiterals.mjs` (the list the frontend design-scale guard reads,
+     * reasons included), each anchored entry anchored at `frontend/src/` (`repoColourExempt`); a repo adds its own
+     * repo-path regexes (`^web/src/legacy/`).
+     */
+    readonly colourExempt: readonly string[];
 }
 
 /**

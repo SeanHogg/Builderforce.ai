@@ -62,7 +62,7 @@ export async function runPrepTick(cursor: Cursor, ctx: PrepTickContext): Promise
   // could build and test what it wrote.
   cursor.payload = withRunSandbox(cursor.payload, cursor.sandbox ?? 'none');
   await ctx.patchExecution(cursor, { payload: cursor.payload }, 'alarm', '[cloud-runner] sandbox stamp failed');
-  const { systemPrompt, userContent, execParams, agentPsychometric, shipPolicy } = await prepareCloudRun(
+  const { systemPrompt, userContent, execParams, agentPsychometric, shipPolicy, standardsOverride } = await prepareCloudRun(
     env, db, cursor.executionId,
     { id: cursor.taskId, title: cursor.taskTitle, description: cursor.taskDescription },
     cursor.tenantId, cursor.projectId, cursor.agentLabel, cursor.model, cursor.artifacts, cursor.cloudAgentRef, cursor.payload,
@@ -72,10 +72,12 @@ export async function runPrepTick(cursor: Cursor, ctx: PrepTickContext): Promise
   cursor.userContent = userContent;
   // The project's ship policy, read once here with the prompt that states it, enforced every tick.
   cursor.shipPolicy = shipPolicy;
+  // The repository's own standards text, read with the workspace: the owner seam renders it every tick (`cloudRunHost`).
+  cursor.standardsOverride = standardsOverride;
   // A sub-agent runs the same prompt as its owner with the sub-agent brief in front,
   // and its task as the first turn.
   const child = parseCloudChild(cursor.payload);
-  if (child) Object.assign(cursor, childBrief(child, systemPrompt));
+  if (child) Object.assign(cursor, childBrief(child, systemPrompt, standardsOverride));
   // Persona/agent personality exec levers — persisted so every loop tick applies
   // the same temperature (personality must hold across DO ticks, not just tick 1).
   cursor.execParams = execParams;

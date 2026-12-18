@@ -42945,6 +42945,10 @@
       "openRun": "Lauf-Delta vom {time} öffnen",
       "duplication": "Doppelte Implementierungen {before} → {after} (betroffener Bereich {scopeBefore} → {scopeAfter}) · ungenutzte Exporte {unusedBefore} → {unusedAfter}",
       "duplicationNotMeasured": "Doppelte Implementierungen: nicht gemessen",
+      "standards": "Standards: {failing} nicht erfüllt ({ids})",
+      "standardsFailingAt": "{id} in {at}[[ +{more} weitere]]",
+      "standardsPassing": "Standards: alle erfüllt",
+      "standardsNoneFailing": "Standards: keiner verletzt ({pending} warten auf Review[[, {unmeasured} nicht gemessen]][[, {truncated} nicht vollständig gelesen]])",
       "surfaces": {
         "vscode": "Im Editor",
         "cloud": "In der Cloud",

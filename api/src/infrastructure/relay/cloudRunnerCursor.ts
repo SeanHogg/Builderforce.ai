@@ -48,6 +48,9 @@ export interface Cursor extends StartBody {
   /** The run's ship policy (PRD 48), mapped from the project's settings on the prep tick and
    *  enforced on every loop tick — plain JSON, so it survives cursor persistence. */
   shipPolicy?: ShipPolicy;
+  /** The bound repository's `.builderforce/standards.md`, read on the prep tick (`prepareCloudRun`): the owner run's standards
+   *  seam and its sub-agents' render it in place of the registry's text on every tick. Absent ⇒ the registry's. */
+  standardsOverride?: string;
 }
 
 /** What the run's sandbox host needs to know about the run. */

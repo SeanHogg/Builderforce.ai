@@ -7,6 +7,7 @@
 import { WORKFLOW_STAGES, type WorkflowMetric, type WorkflowOperation, type WorkflowStage } from "@builderforce/agent-run";
 import type { BenchMode, BenchRun, FirstTokenSource, RequestDrift, StageSample } from "./contract.js";
 import { answeredBy, orderedSpans, totalTurns } from "./fingerprint.js";
+import { cellStandardsFails } from "./standardsFails.js";
 import { percentile } from "./stats.js";
 import type { StopOutcome } from "./stopTrigger.js";
 
@@ -54,6 +55,10 @@ export interface CellReport {
   userStopMs?: Distribution;
   /** Turns whose masked request hash changed from the recorded one; turns with no recorded hash. */
   drift: { changed: number; unrecorded: number };
+  /** Informational (D8 §2.5): how many engineering standards failed in any repeat's ledger; absent when no repeat carried one. */
+  standardsFails?: number;
+  /** The ids behind {@link standardsFails}, first-seen order; present exactly when it is. */
+  standardsFailed?: string[];
   errors: string[];
 }
 
@@ -158,6 +163,7 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
       changed: drift.filter((d) => d.recorded !== undefined && d.recorded !== d.hash).length,
       unrecorded: drift.filter((d) => d.recorded === undefined).length,
     },
+    ...cellStandardsFails(runs),
     errors: runs.flatMap((r) => (r.error ? [r.error] : [])),
   };
 }

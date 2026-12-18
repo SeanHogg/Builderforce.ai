@@ -302,9 +302,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'agent-runtime/src/run/onPremAdapter.test.ts',
-    blob: 'fcaff840bec9ac859f5e40573757ce661e243f39',
-    changed: 'The path-scoped block gate case scripts WRITE_SECRET twice: the planner\'s write and the coder\'s answer to the D4 re-ask. Every assertion is unchanged.',
-    reason: 'Intended change (pipeline-bench D4): without the coder\'s turn the re-ask consumed `{ content: "blocked" }` and the gate was never exercised; with it the coder repeats the write and the gate refuses it, so the case tests what it names again.',
+    blob: '3db6332405d2c8c2d979b5a3d6a4ccbf2ed73053',
+    changed: 'Re-bound 2026-12-18 (D8 §2.2): the import line also takes renderStandardsSection and STANDARDS_SECTION_HEADING. The conformance case asserts each on-prem system row holds the standards heading once, then compares the requests with that exact block (renderStandardsSection()) removed from the system row (an emptied system row dropped) against the unchanged direct runAgent requests. The persona case asserts messages[0] is a system row that starts with "You are Ada." and holds the heading once instead of equalling "You are Ada."; the messages[1] user assertion and every other case are unchanged. Earlier approval kept: the path-scoped block gate case scripts WRITE_SECRET twice: the planner\'s write and the coder\'s answer to the D4 re-ask. Every assertion is unchanged.',
+    reason: 'D8 §2.2: an on-prem owner that can change code carries the engineering-standards block; parity compared without it. Earlier: Intended change (pipeline-bench D4): without the coder\'s turn the re-ask consumed `{ content: "blocked" }` and the gate was never exercised; with it the coder repeats the write and the gate refuses it, so the case tests what it names again.',
     approvedBy: APPROVED_BY,
   },
   {

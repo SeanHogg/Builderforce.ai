@@ -7,12 +7,13 @@
  * another repository.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useCallback, useEffect, useState } from 'react';
+import { useFormatter } from 'use-intl';
 import type { RunDeltaSummary } from '@builderforce/run-delta';
 import type { RunDeltaLabels } from '@builderforce/knowledge-graph-view/delta';
-import { RunDeltaHistory, runDeltaHistoryLabels } from '@builderforce/knowledge-graph-view/delta/history';
+import { RunDeltaHistory } from '@builderforce/knowledge-graph-view/delta/history';
 import { request } from '../../bridge/vscodeBridge';
+import { useRunDeltaHistoryLabels } from '../runDelta/useRunDeltaLabels';
 import { HISTORY_LIMIT, RUN_DELTA_HISTORY, historyFromAnswer } from './runDeltaHistory';
 
 export interface RunDeltaHistorySectionProps {
@@ -22,16 +23,8 @@ export interface RunDeltaHistorySectionProps {
 }
 
 export function RunDeltaHistorySection({ repo, labels }: RunDeltaHistorySectionProps) {
-  // A LITERAL namespace, as in `useRunDeltaLabels.ts`: the catalog trimmer ships what it can see.
-  const t = useTranslations('runDelta');
   const format = useFormatter();
-  const historyLabels = useMemo(() => runDeltaHistoryLabels((key) => {
-    try {
-      return t.raw(`history.${key}`);
-    } catch {
-      return undefined;
-    }
-  }), [t]);
+  const historyLabels = useRunDeltaHistoryLabels();
   const formatTime = useCallback((iso: string) => format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' }), [format]);
   const formatNumber = useCallback((value: number) => format.number(value, { maximumFractionDigits: 2 }), [format]);
   const [items, setItems] = useState<RunDeltaSummary[]>([]);

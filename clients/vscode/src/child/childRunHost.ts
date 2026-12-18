@@ -60,6 +60,19 @@ export interface RunSpec extends WebviewRunStart {
   excludeModelsBinding?: boolean;
   /** A turn was served by an excluded model despite the binding: told to the owner's flow state (report + same-model notice). */
   onExcludedModelServed?: (model: string) => void;
+  /**
+   * The workspace's `.builderforce/standards.md` as THIS run's setup read it (its directives): a code or review child it spawns
+   * renders its standards block from it (`prepareChildStart`). Host-only; absent ⇒ the registry's text.
+   */
+  standardsOverride?: string;
+}
+
+/** Record the owner run's workspace standards text on its kept spec, where its children's spawn reads it. */
+export function keepStandardsOverride(specs: Map<number, RunSpec>, key: number, standardsOverride: string | undefined): void {
+  const kept = specs.get(key);
+  if (!kept) return;
+  const { standardsOverride: _previous, ...rest } = kept;
+  specs.set(key, standardsOverride ? { ...rest, standardsOverride } : rest);
 }
 
 export interface ChildRunHostDeps {
@@ -217,6 +230,7 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
           owner: owner.name, task: childHandoffBrief(req, owner.key), role: req.role,
           ...(req.ticket ? { workItemIds: [req.ticket] } : {}),
           persona: req.persona, basePrompt: onLocalAgent ? undefined : base,
+          ...(spec.standardsOverride ? { standardsOverride: spec.standardsOverride } : {}),
         }, {
           openRun: async (child) => {
             if (abort.signal.aborted) return;

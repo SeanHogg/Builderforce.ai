@@ -14,6 +14,7 @@ import { repoDisplayName } from '../repoName';
 import { reasonTag, VerdictMark } from '../VerdictMark';
 import { BandMark } from './BandMark';
 import { duplicationText } from './duplicationText';
+import { standardsText } from './standardsText';
 import { defaultFormatNumber, defaultFormatTime, type DeltaFormatProps } from './formatters';
 import type { RunDeltaHistoryLabels } from './historyLabels';
 import { newestFirst, summaryKey } from './historyModel';
@@ -40,6 +41,7 @@ export function DeltaHistoryList(props: DeltaHistoryListProps) {
                 const key = summaryKey(item);
                 const time = formatTime(item.computedAt);
                 const duplication = duplicationText(historyLabels, item.duplication, formatNumber);
+                const standards = standardsText(historyLabels, item.standards, formatNumber);
                 const body = (
                     <>
                         <span style={{ display: 'grid', gap: 2, flex: '1 1 150px', minWidth: 0 }}>
@@ -59,6 +61,9 @@ export function DeltaHistoryList(props: DeltaHistoryListProps) {
                         )}
                         {duplication && (
                             <span data-duplication style={{ ...TYPE.meta, flex: '1 1 100%', minWidth: 0, overflowWrap: 'anywhere' }}>{duplication}</span>
+                        )}
+                        {standards && (
+                            <span data-standards style={{ ...TYPE.meta, flex: '1 1 100%', minWidth: 0, overflowWrap: 'anywhere' }}>{standards}</span>
                         )}
                     </>
                 );

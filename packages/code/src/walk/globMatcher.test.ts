@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { globMatcher, matchGlob } from "./glob.js";
+import { globMatcher, globMatcherWith, matchGlob } from "./glob.js";
 
 const PATHS = ["README.md", "docs/ROADMAP.md", "src/index.ts", "src/a/b.ts", "src/a/b.test.ts", "api/src/x/relay/A.ts"];
 const PATTERNS = ["ROADMAP.md", "src/**/*.ts", "src/*.ts", "**/*.test.*", "api/src/**/relay/**", "*.md"];
@@ -17,5 +17,12 @@ describe("globMatcher", () => {
     expect(PATHS.filter(md)).toEqual(["README.md", "docs/ROADMAP.md"]);
     const nested = globMatcher("src/**/*.ts");
     expect(PATHS.filter(nested)).toEqual(["src/index.ts", "src/a/b.ts", "src/a/b.test.ts"]);
+  });
+
+  it("regression: a case-sensitive matcher keeps the basename rule and tells `use*` from `User*`", () => {
+    const hook = globMatcherWith("use*.ts*", { caseSensitive: true });
+    expect(hook("src/hooks/useStore.ts")).toBe(true);
+    expect(hook("src/components/UserCard.tsx")).toBe(false);
+    expect(globMatcher("use*.ts*")("src/components/UserCard.tsx")).toBe(true);
   });
 });

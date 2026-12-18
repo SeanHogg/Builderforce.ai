@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { FinishPorts } from '@builderforce/agent-run';
+import { ENGINEERING_STANDARDS } from '@builderforce/agent-tools';
 import {
   ANALYZER_TOOLS, clampFixRounds, createCodeHealthStop, DELTA_CONFIG_PATH, FIX_ROUNDS_SETTING, measuredDirs, DEFAULT_REGISTRIES,
   staticSessionDelta, withOverrides,
@@ -69,6 +70,7 @@ export function cloudCodeHealth({ db, env, run, repoCtx, baseRef }: CloudCodeHea
     // Read after `maxRounds` (the stop awaits it first): a tenant that set a number has a ceiling a consolidation never raises.
     get explicitRounds() { return explicitRounds; },
     root: () => repoCtx.repo,
+    standards: ENGINEERING_STANDARDS,
     measure: async (paths, signal, budgetMs, intent) => {
       const budget = AbortSignal.any([signal, AbortSignal.timeout(budgetMs)]);
       const fetchWithinBudget: typeof fetch = (input, init) => fetch(input, { ...init, signal: budget });

@@ -19,6 +19,7 @@ import {
   digestOf,
   summarizeRunDelta,
   type DeltaFinding,
+  type LedgerStandard,
   type Lineage,
   type RunDelta,
   type RunDeltaSummary,
@@ -118,12 +119,17 @@ function projectRefOf(raw: unknown): string | null {
 /**
  * Validate one synced `run-delta` value. `clamp` is the importer's client-time clamp (a future or unparseable time
  * becomes the server's now), applied to `computedAt` and to the event time it falls back to.
+ *
+ * `standards` is the engineering standards registry the APPLICATION layer hands in (agent-tools' `ENGINEERING_STANDARDS`):
+ * the summary then carries the run's standards ledger, stored with the run. Absent: no ledger (the domain never reads the
+ * registry itself).
  */
 export function readRunDeltaRecord(
   payload: unknown,
   clientEntityId: string,
   occurredAt: unknown,
   clamp: (raw: unknown) => Date,
+  standards?: readonly LedgerStandard[],
 ): Parsed<ImportedRunDelta> {
   if (!isRec(payload)) return { ok: false, detail: 'payload_invalid' };
   const { runId, repoKey } = payload;
@@ -146,7 +152,7 @@ export function readRunDeltaRecord(
   return {
     ok: true,
     value: {
-      summary: summarizeRunDelta(delta, { repoKey, surface, mode, computedAt }),
+      summary: summarizeRunDelta(delta, { repoKey, surface, mode, computedAt, ...(standards ? { standards } : {}) }),
       repository: payload.repository,
       projectRef: projectRefOf(payload.projectId),
       delta,

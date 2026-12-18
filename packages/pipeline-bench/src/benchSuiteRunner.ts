@@ -26,6 +26,7 @@ import type { BenchRecord } from "./report.js";
 import { stopTrigger } from "./stopTrigger.js";
 import { loadSuite, runsOn } from "./suite.js";
 import { vocabularyOf } from "./vocabulary.js";
+import { runStandardsScope } from "./standardsScope.js";
 
 export const BENCH_ENV = {
   out: "PIPELINE_BENCH_OUT",
@@ -94,13 +95,17 @@ export async function runBenchPrompt(
   const controller = new AbortController();
   const trigger = stopTrigger(model, prompt.stop, controller);
   const started = now();
+  // The run's engineering-standards ledger, measured on its workdir when the kit disposes it (informational, never gated).
+  const standards = runStandardsScope();
   let run: BenchRun;
   try {
-    run = await driver.start(prompt, trigger.model, controller.signal);
+    run = await standards.run(() => driver.start(prompt, trigger.model, controller.signal));
   } catch (error) {
     run = failedRun(surface, prompt, error, now() - started);
   }
-  return { run, drift: model.requests(), ...(prompt.stop ? { stop: trigger.outcome() } : {}) };
+  // A plain read of what the run's disposed workdir measured (a failed measurement was reported then): it cannot reject.
+  const ledger = standards.ledger();
+  return { run: ledger ? { ...run, standards: ledger } : run, drift: model.requests(), ...(prompt.stop ? { stop: trigger.outcome() } : {}) };
 }
 
 /** Where run `n` of a prompt on a surface is written. */

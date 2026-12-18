@@ -34,6 +34,8 @@ export interface RunDeltaCardProps {
     held?: Omit<HeldNoticeProps, 'labels'> | undefined;
     /** The Predicted block under the verdict rows (PRD 41 §D11), rendered by the host surface; advisory, never a verdict. */
     predicted?: ReactNode;
+    /** The run's engineering standards ledger line (D8 §2.5, `StandardsLine`), rendered by the host surface. Absent ⇒ no line. */
+    standards?: ReactNode;
     /** Seeds a fix directive for the issues this run found (PRD 41 "Fix with agent"). Absent ⇒ no Resolve button. */
     onResolve?: (() => void) | undefined;
     /** Copies the full delta results as a diagnostic. Absent ⇒ no Copy diagnostics button. */
@@ -46,7 +48,7 @@ export interface RunDeltaCardProps {
 
 const BAND_TONE = { low: cssVar('sev1'), medium: cssVar('sev3'), high: cssVar('sev5') } as const;
 
-export function RunDeltaCard({ delta, labels, repoLabel, onOpenDetails, held, predicted, onResolve, onCopyDiagnostics, codeSize, formatNumber }: RunDeltaCardProps) {
+export function RunDeltaCard({ delta, labels, repoLabel, onOpenDetails, held, predicted, standards, onResolve, onCopyDiagnostics, codeSize, formatNumber }: RunDeltaCardProps) {
     // Collapsed by default: the header (headline + blast radius + actions) is the summary; the
     // per-dimension rows, analyzers and prediction expand on demand.
     const [expanded, setExpanded] = useState(false);
@@ -94,6 +96,7 @@ export function RunDeltaCard({ delta, labels, repoLabel, onOpenDetails, held, pr
                     {codeSizeText(labels, codeSize, formatNumber)}
                 </p>
             )}
+            {standards}
             {held && (held.rules.length > 0 || held.unmeasured) && <HeldNotice {...held} labels={labels} />}
             {expanded && (
                 <>

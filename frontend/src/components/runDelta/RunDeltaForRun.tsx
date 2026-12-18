@@ -19,6 +19,7 @@ import {
   repoDisplayName,
   resolveDirectiveText,
   runDeltaDiagnosticsText,
+  StandardsLine,
   useCopyText,
 } from '@builderforce/knowledge-graph-view';
 import type { Prediction } from '@builderforce/run-delta/predict';
@@ -49,7 +50,7 @@ export interface RunDeltaForRunProps {
 }
 
 export function RunDeltaForRun({ runId, settled, onResolveDelta }: RunDeltaForRunProps) {
-  const { labels } = useRunDeltaLabels();
+  const { labels, historyLabels } = useRunDeltaLabels();
   // The ONE copy behaviour (shared with the knowledge-graph view): clipboard +
   // Copied / Copy-failed feedback for "Copy diagnostics".
   const copier = useCopyText();
@@ -112,6 +113,7 @@ export function RunDeltaForRun({ runId, settled, onResolveDelta }: RunDeltaForRu
             repoLabel={deltas.length > 1 ? repoDisplayName(d.repoKey) : undefined}
             onOpenDetails={() => setOpenRepo(d.repoKey)}
             predicted={<PredictedBlock labels={labels} predicted={(d as { predicted?: Prediction[] }).predicted ?? []} />}
+            standards={<StandardsLine rows={d.standards} labels={historyLabels} />}
             onResolve={onResolveDelta ? handleResolve : undefined}
             onCopyDiagnostics={handleCopy}
           />

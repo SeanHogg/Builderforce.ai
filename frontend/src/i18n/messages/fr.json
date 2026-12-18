@@ -42945,6 +42945,10 @@
       "openRun": "Ouvrir l'écart de l'exécution du {time}",
       "duplication": "Implémentations en double {before} → {after} (périmètre touché {scopeBefore} → {scopeAfter}) · exports inutilisés {unusedBefore} → {unusedAfter}",
       "duplicationNotMeasured": "Implémentations en double : non mesurées",
+      "standards": "Normes : {failing} non respectées ({ids})",
+      "standardsFailingAt": "{id} dans {at}[[ +{more} autres]]",
+      "standardsPassing": "Normes : toutes respectées",
+      "standardsNoneFailing": "Normes : aucune non respectée ({pending} en attente de revue[[, {unmeasured} non mesurées]][[, {truncated} lues en partie]])",
       "surfaces": {
         "vscode": "Dans l'éditeur",
         "cloud": "Dans le cloud",

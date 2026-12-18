@@ -7,9 +7,10 @@
  * owns the DATA and serves an assembled envelope; this package owns its shape, its
  * rendering, and its reconciliation through Evermind Write-Through Cognition.
  *
- * Dependency-free and I/O-free by contract — it is imported by a Cloudflare Worker, a
- * Node CLI and a VS Code extension host, so it may not reach for node builtins, `fetch`,
- * or any package.
+ * I/O-free by contract — it is imported by a Cloudflare Worker, a Node CLI and a VS Code
+ * extension host, so it may not reach for node builtins or `fetch`. Its ONE package import
+ * is `@builderforce/agent-tools/standards`, the engineering standards registry (a pure,
+ * zero-import module), so the standards block renders the one registry, not a copy.
  */
 
 export {
@@ -47,4 +48,4 @@ export type {
     ReconciledBlock,
     ReconciledRunContext,
 } from './reconcile.js';
-export { ENGINEERING_STANDARDS, STANDARDS_PATH, STANDARDS_SUBJECT, standardsBlock } from './standards.js';
+export { STANDARDS_PATH, standardsBlock, withoutStandardsBlock } from './standards.js';

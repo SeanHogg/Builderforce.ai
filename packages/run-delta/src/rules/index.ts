@@ -59,6 +59,12 @@ import { commentedOutCode } from './quality/commentedOutCode.js';
 import { longParameterList } from './quality/longParameterList.js';
 import { layerBoundary } from './quality/layerBoundary.js';
 import { outOfScopeChange } from './quality/outOfScopeChange.js';
+// D8 engineering standards (docs/specs/engineering-standards.md §2.4).
+import { hardcodedColour } from './quality/hardcodedColour.js';
+import { hardcodedUiString } from './quality/hardcodedUiString.js';
+import { kindSwitch } from './quality/kindSwitch.js';
+import { presentationalImpure } from './quality/presentationalImpure.js';
+import { regressionTestMissing } from './quality/regressionTestMissing.js';
 import { hotspotMetric } from './ilities/hotspotMetric.js';
 // PRD 41 WS8: the remaining C5 security rules.
 import { withStride } from '../registry/stride.js';
@@ -90,6 +96,8 @@ export const BUILT_IN_RULES: readonly DeltaRule[] = [
     suppressionAdded, timeoutRaised, snapshotUpdatedWithImpl, assertionEditedWithImpl, catchAllAdded,
     // quality: scope drift (C8.3)
     outOfScopeChange, commentedOutCode, longParameterList, layerBoundary,
+    // quality: engineering standards (D8)
+    kindSwitch, presentationalImpure, hardcodedUiString, hardcodedColour, regressionTestMissing,
     // ilities (C7)
     apiBreaking, apiAdded, ...factFindingRules, godFileGrowth, destructiveDdl, forcePush, rmRf,
     untestedChange, envVarAdded, envVarRemoved, enginesChanged, routeSchemaChanged, a11yViolation,

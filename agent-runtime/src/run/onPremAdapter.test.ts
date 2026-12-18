@@ -17,7 +17,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runAgent } from "@builderforce/agent-run";
 import type { ModelCompletion, ModelRequest, ModelTransport, RunOutcomeRow, RunPolicy } from "@builderforce/agent-run";
-import type { CapabilityProvider } from "@builderforce/agent-tools";
+import { renderStandardsSection, STANDARDS_SECTION_HEADING, type CapabilityProvider } from "@builderforce/agent-tools";
 import { buildRunRowReport } from "./outcomeReporter.js";
 import { createSteeringChannel } from "../infra/relay-steering.js";
 import { runOnPremAgent, type OnPremRunParams } from "./onPremAdapter.js";
@@ -105,7 +105,16 @@ describe("runOnPremAgent — conformance", () => {
       },
     });
 
-    expect(onPremRequests).toEqual(directRequests);
+    // D8 §2.2: the on-prem owner can change code, so its system row carries the standards block once; parity is compared without it.
+    const block = renderStandardsSection();
+    for (const request of onPremRequests) expect(String(request.messages[0]?.content).split(STANDARDS_SECTION_HEADING).length - 1).toBe(1);
+    const withoutStandards = onPremRequests.map((request) => ({
+      ...request,
+      messages: request.messages
+        .map((m) => (m.role === "system" ? { ...m, content: String(m.content).replace(block, "").trim() } : m))
+        .filter((m) => !(m.role === "system" && m.content === "")),
+    }));
+    expect(withoutStandards).toEqual(directRequests);
     if (direct.kind !== "finished") throw new Error(`the direct run did not finish: ${direct.kind}`);
     expect(result).toEqual({ ok: true, text: direct.output });
     const row = (s.onOutcome.mock.calls[0] as [RunOutcomeRow])[0];
@@ -130,7 +139,10 @@ describe("runOnPremAgent — conformance", () => {
   it("delivers the persona in the system row and the task as the first user message", async () => {
     const requests: ModelRequest[] = [];
     await runOnPremAgent({ ...base(scripted([{ content: "ok" }], requests)), appendSystemPrompt: "You are Ada." }, sinks());
-    expect(requests[0]?.messages[0]).toEqual({ role: "system", content: "You are Ada." });
+    const system = requests[0]?.messages[0];
+    expect(system?.role).toBe("system");
+    expect(String(system?.content).startsWith("You are Ada.")).toBe(true);
+    expect(String(system?.content).split(STANDARDS_SECTION_HEADING).length - 1).toBe(1);
     expect(requests[0]?.messages[1]).toEqual({ role: "user", content: PROMPT });
   });
 

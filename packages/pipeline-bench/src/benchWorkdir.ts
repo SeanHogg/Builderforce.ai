@@ -8,6 +8,7 @@
  */
 
 import type { BenchPrompt } from "./contract.js";
+import { messageOf } from "./errors.js";
 
 /**
  * Where the prompt sample lives (`src/suite/`, with its `fixtures/`): located ONCE, here, for the suite runner's loader and the
@@ -36,7 +37,7 @@ export interface BenchWorkdir {
    * timeout is killed, then reported as an error (never as a pass or a fail).
    */
   verify(): Promise<boolean | undefined>;
-  /** Remove the copy. */
+  /** Measure the run's engineering-standards ledger on the copy (into the suite runner's scope, when one is open), then remove it. */
   dispose(): Promise<void>;
 }
 
@@ -87,6 +88,16 @@ export async function benchWorkdir(
         });
       });
     },
-    dispose: () => rm(root, { recursive: true, force: true }),
+    async dispose() {
+      try {
+        // The run's engineering-standards ledger is measured on the copy before it goes (informational; `standardsScope.ts`).
+        await (await import("./standardsScope.js")).recordWorkdirStandards(source, root);
+      } catch (error) {
+        // error-logging: informational measurement; reported here, and the copy is still removed and the run kept.
+        console.error(`[pipeline-bench] the run's engineering-standards ledger could not be loaded: ${messageOf(error)}`);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
   };
 }

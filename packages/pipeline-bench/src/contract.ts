@@ -8,6 +8,7 @@
  */
 
 import type { ModelTransport, RunOutcomeRow, WorkflowMetric, WorkflowOperation, WorkflowStage } from "@builderforce/agent-run";
+import type { StandardsLedgerRow } from "@builderforce/run-delta";
 
 /** One prompt of the sample (`src/suite/*.json`, §5). Acceptance is outcome-based, never byte equality. */
 export interface BenchPrompt {
@@ -193,6 +194,13 @@ export interface BenchRun {
    * `surfaceProfile.json` `recording` (absent there ⇒ `events`), or the run is a `recording` finding; absent here ⇒ not checked.
    */
   recording?: ToolRecording;
+  /**
+   * The run's engineering-standards ledger (D8 §2.5), set by the suite runner, never by a driver: measured by run-delta on the
+   * run's fixture workdir when the kit disposes it (`standardsScope.ts`). Absent when the run opened no workdir (not measured,
+   * never 0 fails), when that measurement failed (reported), and on records written before this field existed. Informational:
+   * reported per cell, never compared, budgeted or gated.
+   */
+  standards?: readonly StandardsLedgerRow[];
   /** The run failed outright; the bench records it as a finding. */
   error?: string;
 }

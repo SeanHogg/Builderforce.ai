@@ -60,6 +60,8 @@ export interface LiveParentRun {
   agentLabel: string;
   payload?: string;
   artifacts?: ResolvedArtifacts;
+  /** The owner repository's `.builderforce/standards.md` (read at prep): a code or review child's standards block renders it. */
+  standardsOverride?: string;
 }
 
 /** Where a run sits in its tree — the depth it spawns at and the run the tree bills to. */
@@ -143,6 +145,7 @@ export function buildLiveOrchestration(deps: LiveOrchestrationDeps): Orchestrati
         parentRunId: String(parent.executionId), entryPoint: 'cloud', depth: tree.depth + 1,
         owner, task: input.task, role: input.role, persona: who.persona,
         ...(input.ticket === String(parent.taskId) ? { workItemIds: [String(parent.taskId)] } : {}),
+        ...(parent.standardsOverride ? { standardsOverride: parent.standardsOverride } : {}),
       }, {
         openRun: async (child) => {
           const preparedSpec = (handle: string): CloudChildSpec => ({

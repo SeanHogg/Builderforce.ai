@@ -13,6 +13,7 @@
 
 import type { BrainRunRequest, BrainStreamFn } from "@seanhogg/builderforce-brain-embedded";
 import { createHash } from "crypto";
+import { readReviewStandards, standardFailsAsBlocking } from "@builderforce/run-guards";
 import { runsOnDevice, servedIdentity } from "@seanhogg/builderforce-local-inference";
 import type { EditorRunSettings } from "../models/stageModels";
 import type { VscodeLike } from "./pathDiagnostics";
@@ -54,7 +55,7 @@ export interface ShipPortsDeps {
  * to `{ failed }`, and `createReviewerPort` retries on the next non-author model so the
  * gate never records a bogus blocking verdict for a transient malfunction.
  */
-export function parseReviewReply(text: string): ReviewSubRunResult | { failed: string } {
+export function parseReviewReply(text: string, rubric: { uiChanged?: boolean } = {}): ReviewSubRunResult | { failed: string } {
   const json = /\{[\s\S]*\}/.exec(text)?.[0];
   try {
     const parsed = JSON.parse(json ?? "") as {
@@ -65,6 +66,7 @@ export function parseReviewReply(text: string): ReviewSubRunResult | { failed: s
       advisories?: unknown;
       unresolved?: unknown;
       unresolvedPrior?: unknown;
+      standards?: unknown;
     };
     const strings = (v: unknown): string[] =>
       Array.isArray(v) ? v.filter((f): f is string => typeof f === "string") : [];
@@ -79,16 +81,28 @@ export function parseReviewReply(text: string): ReviewSubRunResult | { failed: s
     // blocking. Either way the verdict is computed from the blocking list — a model that
     // says "approved" while listing a defect, or "changes_requested" with nothing blocking,
     // does not get to decide.
-    const hasNew = Array.isArray(parsed.blocking) || Array.isArray(parsed.advisory) || Array.isArray(parsed.advisories);
+    // A reply that answers only the standards rubric is a verdict too: its fails must block, never read as a reviewer failure.
+    const hasNew = Array.isArray(parsed.blocking) || Array.isArray(parsed.advisory) || Array.isArray(parsed.advisories) || Array.isArray(parsed.standards);
     const hasLegacy = parsed.verdict === "approved" || parsed.verdict === "changes_requested" || Array.isArray(parsed.findings);
     if (hasNew || hasLegacy) {
-      const blocking = hasNew ? strings(parsed.blocking) : strings(parsed.findings);
-      const advisories = [...strings(parsed.advisory), ...strings(parsed.advisories)];
+      // The standards rubric (engineering-standards §2.3), read against the rubric the prompt asked: a fail is folded into
+      // blocking so the existing review gate holds the run; an answer for a standard outside it (rules-decided, or UI with no
+      // UI file changed) or a malformed entry is reported as an advisory, never dropped.
+      const { standards, ignored } = readReviewStandards(parsed.standards, rubric);
+      // A standards fail that repeats a line the reviewer already wrote in `blocking` is listed once.
+      const written = hasNew ? strings(parsed.blocking) : strings(parsed.findings);
+      const blocking = [...written, ...standardFailsAsBlocking(standards).filter((line) => !written.includes(line))];
+      const advisories = [
+        ...strings(parsed.advisory),
+        ...strings(parsed.advisories),
+        ...ignored.map((reason) => `(reviewer standards entry ignored: ${reason})`),
+      ];
       return {
         verdict: blocking.length > 0 ? "changes_requested" : "approved",
         findings: blocking,
         ...(advisories.length ? { advisories } : {}),
         ...(unresolved ? { unresolvedPrior: unresolved } : {}),
+        ...(standards.length ? { standards } : {}),
       };
     }
   } catch {
@@ -118,9 +132,9 @@ function reviewerDeps(run: ShipPortsRun, deps: ShipPortsDeps): ReviewerDeps {
     availableModels: available,
     getCatalogModels,
     ...(run.localOnly ? { canReviewModel: runsOnDevice } : {}),
-    runReviewSubRun: async ({ model, prompt, signal }) => {
+    runReviewSubRun: async ({ model, prompt, signal, uiChanged }) => {
       const result = await run.stream({ messages: [{ role: "user", content: prompt }], model, modelStrict: true, role: "review", signal });
-      const reply = parseReviewReply(result.text);
+      const reply = parseReviewReply(result.text, { uiChanged });
       if ("failed" in reply) return reply;
       const reviewerModel = servedIdentity(result, model).name;
       return reviewerModel ? { ...reply, reviewerModel } : { failed: "The reviewer response did not identify the serving model." };

@@ -212,6 +212,7 @@
       "@builderforce/kimi-oauth": ["../../../packages/kimi-oauth/src/index.ts"],
       "@builderforce/provider-connect/accounts": ["../../../packages/provider-connect/src/connectedAccounts.ts"],
       "@builderforce/run-context": ["../../../packages/run-context/src/index.ts"],
+      "@builderforce/agent-tools/standards": ["../../../packages/agent-tools/src/standards/index.ts"],
       "@builderforce/local-first": ["../../../packages/local-first/src/index.ts"],
       "@builderforce/local-first/indexed-db": ["../../../packages/local-first/src/indexedDb.ts"],
       // `WorkspaceApp.tsx` reaches the page engines (`src/engines/pageEngines.ts`), and through

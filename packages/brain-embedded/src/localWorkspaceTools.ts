@@ -31,7 +31,7 @@
  * Framework-free (plain Sets and predicates) so it is safe in every bundle.
  */
 
-import { CODE_CHANGE_TOOLS as AGENT_CODE_CHANGE_TOOLS } from '@builderforce/agent-run';
+import { CODE_CHANGE_TOOLS as AGENT_CODE_CHANGE_TOOLS, canChangeCode } from '@builderforce/agent-run';
 import { WORKSPACE_CODE_WRITE_TOOLS, WORKSPACE_INSPECTION_TOOLS } from '@builderforce/agent-tools';
 import { REPO_PUBLISH_TOOLS } from '@builderforce/run-guards';
 
@@ -268,7 +268,7 @@ export function isUnscopedMutationTool(name: string): boolean {
  * can never disagree about what "this session can change code" means.
  */
 export function canChangeCodeHere(toolNames: readonly string[]): boolean {
-  return toolNames.some(isCodeChangeTool);
+  return canChangeCode(toolNames);
 }
 
 /**

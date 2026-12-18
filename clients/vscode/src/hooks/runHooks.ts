@@ -36,6 +36,8 @@ export interface RunHooks {
 export interface RunDirectives {
   rules: string;
   hooks: RunHooks;
+  /** The workspace's `.builderforce/standards.md`, when it commits one: the opening's standards block renders it (`standardsOverride`). */
+  standardsOverride?: string;
   /** Who executes and who reviews this Work run (`agentFlowRuntime/`, brain-embedded), as model-facing text. Absent ⇒ no roles are named. */
   agentFlow?: string;
 }

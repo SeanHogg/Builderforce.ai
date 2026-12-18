@@ -172,8 +172,6 @@ export async function loadGovernanceContext(
 export { loadStrategyContext };
 
 export interface AssembleRunContextParams {
-  /** Bound repository guidance, loaded with the workspace snapshot. */
-  standardsOverride?: string;
   tenantId: number;
   projectId: number;
   taskId?: number;
@@ -263,7 +261,9 @@ export async function assembleRunContext(
     trustTier: 'tenant',
     ...(taskId ? { sourceRef: `ticket ${taskId}` } : {}),
   });
-  push(standardsBlock(params.standardsOverride));
+  // The registry's standards, for a surface that reads only this envelope (the on-prem embedded runner). A surface with its own
+  // standards seam drops the block (`withoutStandardsBlock`) and renders the repository's override there instead.
+  push(standardsBlock());
   push({
     kind: 'governance',
     subject: `governance:${projectId}:${agentRef ?? '-'}`,

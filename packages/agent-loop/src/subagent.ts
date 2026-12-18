@@ -33,6 +33,12 @@ export interface SubagentLiveOwner {
   owner: string;
   /** The delegation's role (`verify`, `code`, `explore`, …) — picks the report's shape. */
   role?: string;
+  /**
+   * The engineering-standards block for a child whose role is held to it (code, review), as the host rendered it
+   * (`@builderforce/agent-tools` `standardsSectionForRole`, called by agent-run's `prepareChildStart`). Appended last.
+   * This package keeps zero dependencies, so it never renders or gates the block itself.
+   */
+  standards?: string;
 }
 
 /**
@@ -287,5 +293,6 @@ export function subagentSystemPrompt(persona: SubagentPersona | undefined, live:
     "Do not spawn additional sub-agents.",
     "Answer with concrete findings: exact file paths, names and line references, and an explicit \"not found\" where that is the honest result.",
     "Never end with a promise to continue; finish the slice, then report.",
+    ...(live.standards ? ["", live.standards] : []),
   ].join("\n");
 }

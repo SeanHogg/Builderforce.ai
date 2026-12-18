@@ -16,7 +16,8 @@
 
 import { createHash } from "node:crypto";
 import { defineRecordIndex, newLocalRecord, scanByIndex, stableEntityId, type EntityDestination, type LocalFirstStore, type LocalFirstTransaction } from "@builderforce/local-first";
-import { normalizeRunDelta, type ComputedRunDeltaCard, type RunDelta } from "@builderforce/run-delta";
+import { ENGINEERING_STANDARDS } from "@builderforce/agent-tools";
+import { normalizeRunDelta, runDeltaStandardsLedger, type ComputedRunDeltaCard, type RunDelta } from "@builderforce/run-delta";
 import { syncedRepositoryIdentity } from "../git/repoIdentity";
 import { changeSetRepoKey, changeSetRunId } from "../run/changeSetRecords";
 import { droppedOverrides } from "./droppedOverrides";
@@ -154,11 +155,24 @@ export function cardRepository(repo: string): string {
 }
 
 /**
+ * Whether a stored delta has the measured shape a summary and a standards ledger read (`dimensions`, `impact.changedFiles`). A
+ * partial or malformed record has not: the history skips it, and its card carries no ledger rather than failing the read.
+ */
+export function isMeasuredDelta(delta: RunDelta | undefined): delta is RunDelta {
+  return Array.isArray(delta?.dimensions) && Array.isArray(delta?.impact?.changedFiles);
+}
+
+/**
  * A stored delta's card: anchored to its run's reply (`at`), with the overrides it ran without (redacted). Its hold state
  * is not the record's: readers add it from the run's execution (`runHoldState.withHold`).
+ *
+ * It carries the run's standards ledger (D8 §2.5 item 2, the live handback), derived from the delta against the CURRENT
+ * registry, as the history derives it (`runDeltaHistory.ts`); no reviewer answer reaches it here, so reviewed standards read
+ * `pending`. A delta without the measured shape ({@link isMeasuredDelta}) has no ledger.
  */
 export const cardOf = (stored: StoredRunDelta): RunDeltaCard => ({
   chatId: stored.value.chatId, runId: stored.value.runId, repo: cardRepository(stored.local.repo), root: stored.local.root, delta: stored.value.delta,
+  ...(isMeasuredDelta(stored.value.delta) ? { standards: runDeltaStandardsLedger(stored.value.delta, ENGINEERING_STANDARDS) } : {}),
   ...cardExtrasOf(stored),
 });
 

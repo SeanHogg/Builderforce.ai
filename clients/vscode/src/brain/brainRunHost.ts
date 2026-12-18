@@ -52,7 +52,7 @@ import { createLlmFailureLogger } from "../models/llmFailureLog";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 import { childControls, ownerFinishHold } from "../child/childRunSpawner";
-import { createChildRunHost, ownerOfRun, type RunSpec } from "../child/childRunHost";
+import { createChildRunHost, keepStandardsOverride, ownerOfRun, type RunSpec } from "../child/childRunHost";
 import { createChildApprovalRelay } from "../child/childApprovalRelay";
 import { createRunWatches } from "../run/runWatches";
 import { appendedIdsOf } from "../run/hostRunLifecycle";
@@ -228,6 +228,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     if (await halted()) return;
     const directives = await measure("host_directives", () => ports.directives?.(p.child ? "subagent" : "run", p.chatMode));
     if (await halted()) return;
+    // What this run's code and review sub-agents render their standards from (`childRunHost` → `prepareChildStart`).
+    keepStandardsOverride(specs, key, directives?.standardsOverride);
     // The workspace as it is NOW, handed to the run as data: `prepareBrainRun` puts it in the prompt.
     const grounding = await measure("host_grounding", () => ports.grounding?.());
     if (await halted()) return;

@@ -1,3 +1,11 @@
+## ✅ RESOLVED 2026-12-18 — D8 engineering standards in the agent pipeline
+
+The prompt, review rubric and run-delta ledger now share 18 standards. Five new warning rules bring the built-in rule count from 68 to 73. Code-capable owners and code/review children receive one standards section. VS Code retains its workspace-map fallback, canvas children retain their persona, and hosts that supply their whole opening retain their wire prompt. The shared UI detectors also preserve the existing frontend guards' matching behavior. Frontend, chrome and workforce bench consumers resolve the standards subpath through their TypeScript configs.
+
+Migration 1421 persists standards and duplication snapshots on insert and revision. Project and run history reads omit NULL snapshots on older records. VS Code and web run cards show the ledger. Each failing row stores up to 20 unique locations and their total. History distinguishes unanswered reviews, skipped measurements and truncated findings in all five catalogs. The reviewer accepts answers only for applicable rubric standards. Fix prompts group findings by standard and severity.
+
+In a one-repeat replay, VS Code `single-edit` failed `tests-added` at `greet.mjs`. VS Code and cloud `greeting` each had zero failing standards. Canvas `greeting` had no workdir and returned no measurement. See the D8 row in `docs/specs/pipeline-bench.md` §6.1 for the measured gates and `MAINT-G073` through `MAINT-G075` for the remaining host limitations.
+
 ## ✅ RESOLVED 2026-12-18 — Every Agent World place is in the 3D world
 
 Open any place by clicking its object in the world. Files, Outline, Environments, Miro, Social and Paid media each have a distinct landmark. Web Canvas and VS Code open places in one object panel, and Room design opens there from Design mode. The left drawer has no Places menu.
