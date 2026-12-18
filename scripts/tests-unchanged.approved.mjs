@@ -56,6 +56,13 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
+    file: 'api/src/application/memory/recallEval/recallEval.test.ts',
+    blob: 'ad18b916758ff9d240e8f2bc0c216dcb0188f120',
+    changed: "BASELINE_PATH passes new URL(...).href (a string) to fileURLToPath instead of the URL object, the pattern provisionBuiltinAgents.test.ts already uses. Nothing else changes.",
+    reason: "Main CI type-check fix: the global (Workers) URL type is not node:url's URL, so the API type-check failed (TS2769) after MEM-01; behaviour and assertions unchanged",
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'packages/brain-embedded/src/run/parity/oracle.test.ts',
     blob: '8c607e3ef233318dc2fcd1e06f5149be9e9abf43',
     changed: "Two path lines only: the repo root climbs one more level (`'../../../../..'`), and the scanned source directory is `packages/brain-embedded/src`. Every case and assertion is unchanged.",

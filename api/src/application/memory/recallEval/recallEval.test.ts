@@ -30,7 +30,7 @@ import fixtureJson from './fixture.v1.json';
 
 const fixture = fixtureJson as unknown as RecallBenchmarkFixture;
 const K = 5;
-const BASELINE_PATH = fileURLToPath(new URL('./baseline.v1.json', import.meta.url));
+const BASELINE_PATH = fileURLToPath(new URL('./baseline.v1.json', import.meta.url).href);
 const RANKER = 'rankMemoryArms+dedupe+cutRecall';
 
 /** No embedding key (the production query vector is null — the fixture embedder stands in)
