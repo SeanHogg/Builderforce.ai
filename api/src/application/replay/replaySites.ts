@@ -30,7 +30,8 @@ import { ForbiddenError } from '../../domain/shared/errors';
 import { isReplaySiteId } from '../../domain/replay/replayScope';
 import { originAllowed, resolveTenantApiKey } from '../llm/tenantApiKeyService';
 import { siteForProject } from '../ide/siteTraffic';
-import { HOSTING_APEX, liveCustomDomain } from '../ide/siteHosting';
+import { HOSTING_APEX } from '../ide/siteHosting';
+import { liveCustomDomain } from '../ide/siteAddress';
 import { siteRecordKey, siteTokenKey, tenantSitesKey } from './replayCacheKeys';
 
 /** The public key prefix of an external site. */

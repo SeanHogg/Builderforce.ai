@@ -43,7 +43,7 @@ import {
 } from '../../application/ide/siteData';
 import { collectionInProject, deleteCollection, deleteRecord } from '../../application/ide/siteDataAdmin';
 import { deleteSiteUser, listSiteUsers, setSiteUserStatus, SITE_USER_STATUSES } from '../../application/ide/siteUsersAdmin';
-import { liveSiteHost } from '../../application/ide/siteHosting';
+import { liveSiteHost } from '../../application/ide/siteAddress';
 import { limitParam } from './queryParams';
 import { parseBody, z } from './requestBody';
 

@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { HOSTING_APEX, liveCustomDomain, liveSiteHost } from './siteHosting';
+import { HOSTING_APEX } from './siteHosting';
+import { liveCustomDomain, liveSiteHost } from './siteAddress';
 
 /**
  * HOST-G016 review: a custom hostname that was claimed but never went `active` is not an address.

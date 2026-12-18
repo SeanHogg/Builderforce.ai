@@ -45,7 +45,7 @@ import { ProjectRepository } from '../../infrastructure/repositories/ProjectRepo
 import { TaskType } from '../../domain/shared/types';
 import { onTaskLandedInLane } from '../swimlane/laneEntryTrigger';
 import { sendRawEmail } from '../../infrastructure/email/EmailService';
-import { liveSiteHost } from './siteHosting';
+import { liveSiteHost } from './siteAddress';
 import { taskCreatedHook } from '../task/taskCreationHook';
 
 /** Payload fields checked, in order, for a human-readable summary line. Covers

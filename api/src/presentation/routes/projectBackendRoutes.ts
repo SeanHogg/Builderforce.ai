@@ -43,7 +43,7 @@ import {
   listProjectSecrets,
   setProjectSecret,
 } from '../../application/secrets/projectSecrets';
-import { liveSiteHost } from '../../application/ide/siteHosting';
+import { liveSiteHost } from '../../application/ide/siteAddress';
 import { siteForProject } from '../../application/ide/siteTraffic';
 import { parseOptionalBody, z } from './requestBody';
 import { assertProject } from './projectScope';

@@ -17,7 +17,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { ActorIdentity } from '../activity/activityLog';
 import { getUserEmails } from '../knowledge/knowledgeNotifier';
 import { getFeatureInterest, registerFeatureInterest, type PlatformFeature } from '../marketing/featureInterest';
-import { liveSiteHost } from './siteHosting';
+import { liveSiteHost } from './siteAddress';
 import { siteForProject } from './siteTraffic';
 
 /** The `featureInterest` key custom-domain demand is counted under. */
