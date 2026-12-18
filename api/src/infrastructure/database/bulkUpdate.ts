@@ -53,9 +53,20 @@ const param = (v: unknown, sqlType: string) =>
  * Mind unique indexes: Postgres checks a non-deferrable unique index row by row inside
  * one UPDATE, so a swap of two keyed values in a single statement can still collide.
  *
- * Resolves to the number of rows the statement updated (0 when the driver does not report it).
+ * A caller that needs how many rows were written uses `bulkUpdateByIdCount` (the one statement builder).
  */
 export async function bulkUpdateById<Id extends string | number>(
+  db: SqlExecutor,
+  spec: BulkUpdateSpec<Id>,
+): Promise<void> {
+  await bulkUpdateByIdCount(db, spec);
+}
+
+/**
+ * `bulkUpdateById`, resolving to the number of rows the statement updated (0 when there was nothing to write, or when the
+ * driver does not report it) — e.g. to tell how many guarded rows were still at their expected version.
+ */
+export async function bulkUpdateByIdCount<Id extends string | number>(
   db: SqlExecutor,
   spec: BulkUpdateSpec<Id>,
 ): Promise<number> {

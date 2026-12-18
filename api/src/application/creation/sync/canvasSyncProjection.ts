@@ -31,7 +31,7 @@ import { and, eq, getTableName, inArray, or, sql } from 'drizzle-orm';
 import { destinationKey, isLocalId, type EntityDestination } from '@builderforce/local-first';
 import type { Db } from '../../../infrastructure/database/connection';
 import { inTransaction } from '../../../infrastructure/database/connection';
-import { bulkUpdateById, type SqlExecutor } from '../../../infrastructure/database/bulkUpdate';
+import { bulkUpdateByIdCount, type SqlExecutor } from '../../../infrastructure/database/bulkUpdate';
 import {
   creationSessionConnections,
   creationSessionFolders,
@@ -95,7 +95,7 @@ async function refreshBoardRevisions(
   refreshes: readonly CanvasProjectionChange[],
   now: Date,
 ): Promise<number> {
-  return bulkUpdateById(tx, {
+  return bulkUpdateByIdCount(tx, {
     table: getTableName(syncRecords),
     idColumn: { name: syncRecords.clientEntityId.name, sqlType: 'uuid' },
     columns: [

@@ -17,7 +17,7 @@ import { createWebSyncDriver } from '@/lib/localFirst/webSyncDriver';
 import { createWebSyncLease } from '@/lib/localFirst/webSyncLease';
 import type { CanvasBoard } from '../../domain/canvasBoard';
 import { captureBoardConflicts, listBoardConflicts, resolveBoardConflict } from './boardConflicts';
-import { createBoard, updateBoardHeader } from './boardCommit';
+import { commitBoardDiff, createBoard, updateBoardHeader } from './boardCommit';
 import { CANVAS_BOARD, CANVAS_OBJECT, type BoardPayload } from './boardRecords';
 import { ingestFromServer, readBoard } from './boardReplica';
 import { openBoardSession } from './boardSession';
@@ -186,6 +186,30 @@ describe('"Keep theirs" on a board takes the server\'s fields only', () => {
     const header = (await db.read((tx) => tx.get<BoardPayload>(CANVAS_BOARD, boardId)))!;
     expect(header.payload).toMatchObject({ title: 'Theirs', mode: 'work', viewport, role: 'owner' });
     expect(await listBoardConflicts(db, boardId)).toEqual([]);
+  });
+});
+
+describe('a later write accepted past a held one is not an own echo', () => {
+  it('regression: the server holds this device\'s value only because its later edit overwrote another writer\'s — still asked', async () => {
+    const { server, db, ctx, boardId, x, sync } = await oneTab();
+    // Another writer retitles the card first: the card's server version moves past the one this device knows.
+    server.collaboratorEdit(boardId, x, { title: 'From a collaborator' });
+    let current = (await readBoard(db, boardId))!.board;
+    for (const title of ['e1', 'e2']) {
+      const next = retitle(current, x, title);
+      await commitBoardDiff(ctx, boardId, current, next);
+      current = next;
+    }
+    await sync.syncNow();
+
+    // e1 is held behind the collaborator's version; e2's base names that version, so the server took it over theirs.
+    const local = (await db.read((tx) => tx.get(CANVAS_OBJECT, x)))!;
+    expect(sameServerValue(CANVAS_OBJECT, local.payload, server.entity(CANVAS_OBJECT, x)!.payload)).toBe(true);
+    // The server's value equals this device's, but the held write was never sent past it: a conflict, not an own echo.
+    expect(await captureBoardConflicts(db, server.snapshot(boardId))).toBe(1);
+    const rows = await listBoardConflicts(db, boardId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(`canvas:${CANVAS_OBJECT}:${x}`);
   });
 });
 

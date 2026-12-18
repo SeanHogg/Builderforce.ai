@@ -88,6 +88,10 @@ async function heldEventsOf(tx: LocalFirstTransaction, local: Pick<LocalRecord, 
   return events;
 }
 
+/** The latest-sequenced of a record's pending events: the write that carries the value this device still has to send. */
+const newestOf = (events: readonly JournalEvent[]): JournalEvent | undefined =>
+  events.reduce<JournalEvent | undefined>((last, event) => (!last || event.localSequence > last.localSequence ? event : last), undefined);
+
 /**
  * Keep this device's value over the server's version `serverVersion`: the server's version becomes the new base, so the
  * re-sent write is the NEXT one, not a second conflict. The caller has acknowledged the held events.
@@ -115,6 +119,8 @@ async function rebaseOntoServer(tx: LocalFirstTransaction, current: LocalRecord,
  *   - ALREADY ANSWERED: the person settled exactly this pair (this device's value against this same server value) by
  *     choosing "Keep mine", and the re-sent write met the same server value again. That decision is
  *     applied again (`rebaseOntoServer`) instead of asking twice. A different value on either side is a new question.
+ * Both hold only while this device's value is still unsent (the record's newest pending write carries it): a later write
+ * accepted past the held one overwrote the other writer's value, and that is always asked.
  */
 export async function captureBoardConflicts(
   store: LocalFirstStore,
@@ -140,18 +146,24 @@ export async function captureBoardConflicts(
       const theirs = remoteRecordOf(remote, local, at);
       known.add(id);
       const mine = localValueOf(local);
+      const pending = await heldEventsOf(tx, local);
       // Both sides live: a held DELETE keeps its last payload, so "same value" would acknowledge (lose) the delete.
       const bothLive = !local.deletedAt && !theirs.deletedAt;
-      if (bothLive && sameServerValue(local.entityType, mine, theirs.payload)) {
-        await tx.acknowledge((await heldEventsOf(tx, local)).map((row) => row.eventId));
+      // This device's value is still UNSENT only when the record's NEWEST pending write carries it. When a later write of
+      // the record was already ACCEPTED past this held one (its base was the other writer's version), the server holds this
+      // device's value only because that later write overwrote the other writer's: the held write is a genuine conflict,
+      // never an own echo, and never a repeat of a settled pair.
+      const unsent = bothLive && sameServerValue(local.entityType, mine, newestOf(pending)?.payload);
+      if (unsent && sameServerValue(local.entityType, mine, theirs.payload)) {
+        await tx.acknowledge(pending.map((row) => row.eventId));
         await tx.putMapping({ destination: local.destination, entityType: local.entityType, clientEntityId: local.id, serverId: local.id, serverVersion: theirs.version });
         continue;
       }
       const answered = settled.get(id);
-      if (answered && bothLive && !answered.local.deletedAt
+      if (answered && unsent && !answered.local.deletedAt
         && sameServerValue(local.entityType, localValueOf(answered.local), mine)
         && sameServerValue(local.entityType, answered.remote.payload, theirs.payload)) {
-        await tx.acknowledge((await heldEventsOf(tx, local)).map((row) => row.eventId));
+        await tx.acknowledge(pending.map((row) => row.eventId));
         await rebaseOntoServer(tx, local, theirs.version, at);
         continue;
       }
