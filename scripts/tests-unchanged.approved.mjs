@@ -275,8 +275,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'api/src/application/runtime/cloudAdapter.sharedTask.test.ts',
-    blob: 'c2582d26a0d692fd0518dcceca225cccbd768a1b',
-    changed: "The host fixture's `verifyPin: undefined` becomes `reviewPin: undefined`; every expectation is unchanged. Re-approved 2026-11-25 for an append-only case (2a9de14d9): 'attributes the child to its owner even when the durable cursor describes the child itself'; every existing line unchanged. Re-approved 2026-12-03: the cloudLoopControl mock follows the source rename applyPendingSteering → drainSteers; no assertion changed.",
+    blob: '783b293130d521fbdaf94401b20635721b1a4b42',
+    changed: "The host fixture's `verifyPin: undefined` becomes `reviewPin: undefined`; every expectation is unchanged. Re-approved 2026-11-25 for an append-only case (2a9de14d9): 'attributes the child to its owner even when the durable cursor describes the child itself'; every existing line unchanged. Re-approved 2026-12-03: the cloudLoopControl mock follows the source rename applyPendingSteering → drainSteers; no assertion changed. Re-approved 2026-12-17 (db38edb8b): the dispatch-attribution expectation is strengthened to also pin `depth: 1` and `owner: 'Reviewer'`; nothing is weakened.",
     reason: "Intended change (6e6911185, BYO role routing, chat #153027): code review is its own `review` role, so the cloud host's review pin is named for it. A rename only. The appended case pins sub-agent dispatch attribution (parentRunId is the owner's run, not the child's).",
     approvedBy: APPROVED_BY,
   },
@@ -396,16 +396,24 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/knowledge-graph-view/src/viewSpec/agentWorldGaps.test.tsx',
-    blob: 'a5582930caab188b293c71bf2f079144923387e3',
-    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged.",
+    blob: 'd1ecb238d2cb528a9bf7aeb284d7ad23da1f3d05',
+    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged. Re-approved 2026-12-17 (a1d94c521, 1e17271c0): the `graphChrome` fixture gains the now-required `reviewCrew: null` field, and a `review crew (P7.1)` describe is appended (a live review run stands its workers on the Agents tab; a replay draws none). No existing assertion changed.",
     reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
     approvedBy: APPROVED_BY,
   },
+  // Sub-agent dispatch lineage carries the owner (db38edb8b, 2026-12-17): oracle expectations strengthened, none weakened.
   {
-    file: 'packages/knowledge-graph-view/src/viewSpec/agentWorldGaps.test.tsx',
-    blob: 'a5582930caab188b293c71bf2f079144923387e3',
-    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged.",
-    reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
+    file: 'agent-runtime/src/run/onPremSubagents.openRun.test.ts',
+    blob: '6f5a4a9c146f11cb35e32a6fdaa0ed739a90e6ec',
+    changed: "The on-prem openRun dispatch expectation also pins `depth: 1` and `owner: \"the main agent\"`; `source` and `parentRunId` are unchanged.",
+    reason: "A child's dispatch lineage now carries its depth and owner (`dispatchLineageOf`), so attribution survives on every host. The assertion is strictly stronger.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/subagents/spawnChild.test.ts',
+    blob: 'dd29c996c3ba0001ba42994eae18e76a0ff96f9f',
+    changed: "The openRun lineage expectation gains `owner: \"Ada\"`; the import adds `dispatchLineageOf`; one case is appended pinning that the dispatch lineage is exactly parentRunId, depth and owner.",
+    reason: "A child's dispatch lineage now carries its owner (`dispatchLineageOf`). The changed assertion is strictly stronger and the appended case pins the new contract.",
     approvedBy: APPROVED_BY,
   },
   // Pipeline bench Phase 0 (f2b56c727, 2026-12-16): dead code deleted with the consolidation; the tests follow what remains.
