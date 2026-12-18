@@ -892,7 +892,8 @@ export const APPROVED_THIS_PUSH = [
   },
   {
     file: 'packages/agent-run/test/tools/roleCap.vsix.test.ts',
-    changed: "The PROMPT_NAMED fixture list names `builtin_docs_search` in place of `builtin_knowledge_search`; every assertion is unchanged.",
+    blob: '2c52086eb8c4f1891654a2d01f89cb88841c9db3',
+    changed: "The PROMPT_NAMED fixture list names `builtin_docs_search` in place of `builtin_knowledge_search`; every assertion is unchanged. Pipeline-bench D2 (2026-12-18): `capRequired: true` is removed from the `selection` literal, because the option was deleted (holding required tools to the limit is the one rule on every surface).",
     reason: "Intended rename: the platform docs search tool is advertised as `builtin_docs_search` (resolves to docs.search); the old `builtin_knowledge_search` name still reaches it through the shared alias tier (api/src/application/llm/builtinMcpService.ts, asserted in builtinMcpService.test.ts). The fixture must name the tool the prompt now names.",
     approvedBy: APPROVED_BY,
   },
@@ -1451,6 +1452,27 @@ export const APPROVED_THIS_PUSH = [
     blob: 'b8f689aee1eb57d7cf7ded990899911fdf5c2620',
     changed: "One assertion in 'consistencyRules over the shipped data files': `comparedHelpers` must contain `catalogOrderStable` instead of `toolRanker`. Every other case and assertion is unchanged.",
     reason: "D2 measurement (replay run 50320777803): comparing the advertised tool SET across surfaces gave 48 findings that only reflect catalogs that differ by surface by design (cloud canvas_* vs vscode git/file tools), so no ranker change could close them. toolRanker / catalogOrderHash are now informational; the compared helper is catalogOrderStable (one tool order across a run's turns keeps the vendor prompt cache warm).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/brain-embedded/src/selectTools.testkit.ts',
+    blob: 'faaf5e85d4260470214b7b73e8dbe3d62ad5af43',
+    changed: "The `rank: relevantTools` override and `capRequired: true` are removed from the options it passes, its import of the deleted `./selectTools` goes, and `SelectToolsOptions<BrainToolSpec>` loses its now-unused generic; the doc comment says the selector runs the one ranker and the one required-tools rule. Every case in the two suites that use this kit is unchanged.",
+    reason: "Pipeline-bench D2: the Brain's ranker moved into agent-run (`policy/tools/toolRanker.ts`) as the ONE ranker, the `rank` seam was deleted, and `capRequired` was deleted (required tools are held to the limit on every surface), so the kit can pass neither.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/tools/roleCap.test.ts',
+    blob: 'ed0e7cdbffb9b1c79a905ceeab2ecb0ea6753fdb',
+    changed: "`capRequired: true` is removed from the `selection` literal in `selectFor`. Every case and assertion is unchanged.",
+    reason: "Pipeline-bench D2: the `capRequired` option was deleted; holding required tools to the limit (catalog order) is now the one rule on every surface, so the property no longer exists.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/tools/toolVocabulary.test.ts',
+    blob: 'e2643dbc6de242be976692482e9ffc1e7df8b916',
+    changed: "Pure move from packages/brain-embedded/src/toolVocabulary.test.ts; only the import line changes, from '@builderforce/agent-run' to '../../src/policy/tools/toolVocabulary.js'. Every case is unchanged.",
+    reason: "Pipeline-bench D2: this suite was the only user of agent-run's public `expandWithSynonyms` / `synonymsFor` export (its production consumer, the Brain ranker, moved into agent-run), so the export is removed and the suite sits beside the module it tests.",
     approvedBy: APPROVED_BY,
   },
   // Silent-catch fixes (2026-12-18): a catch reports, never swallows.

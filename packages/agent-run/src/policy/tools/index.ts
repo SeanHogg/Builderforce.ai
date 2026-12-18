@@ -11,8 +11,9 @@
  *     — `cloudAgentTools.ts` + `runSurfaceCaps.ts`);
  *   • the ONE catalog strategy: a role core set (≤ 20) plus `tool_search`, with the pinned,
  *     required and prompt-named tools kept, and `find_symbol` wherever `repo.symbols` backs
- *     it (`catalog.ts` — `deferredTools.ts`; `selectTools.ts` — `selectTools.ts` lexical
- *     rank + synonyms + pinning; `searchHelpers.ts` — the `tool_search` meta tool);
+ *     it (`catalog.ts` — `deferredTools.ts`; `selectTools.ts` — `selectTools.ts` required +
+ *     pinning over the ONE ranker, `toolRanker.ts` (lexical rank + synonyms); `searchHelpers.ts` —
+ *     the `tool_search` meta tool);
  *   • `toolScope: 'chat-reply'` data (`toolset.ts` — `cloudAgentToolset.ts` `CHAT_SCOPED_AGENT_TOOLS`);
  *   • the policy-gate evaluation (`gates.ts` — the former on-prem `policy-gate-seam.ts`: blocks
  *     refuse at dispatch, an unscoped block withholds the tool, `require-approval` asks once per call);
