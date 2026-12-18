@@ -56,6 +56,13 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
+    file: 'api/src/application/memory/recallEval/recallEval.test.ts',
+    blob: '0f9c398603604ab0ea0aff92601fc91b978c6635',
+    changed: "The header comment names the relevance floor and RANKER becomes 'rankMemoryArms+bm25+floor@v2'. The BASELINE_PATH .href fix stays; no assertion changes.",
+    reason: "MEM-G001: the ranker revision is part of the baseline identity, so a new ranker must carry a new name for the committed baseline to stay attributable",
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'packages/brain-embedded/src/run/parity/oracle.test.ts',
     blob: '8c607e3ef233318dc2fcd1e06f5149be9e9abf43',
     changed: "Two path lines only: the repo root climbs one more level (`'../../../../..'`), and the scanned source directory is `packages/brain-embedded/src`. Every case and assertion is unchanged.",
@@ -507,9 +514,9 @@ export const APPROVED_PERMANENT = [
   // test-side mistakes. The planning model approved fixing the TEST where the code is right.
   {
     file: 'packages/agent-tools/src/knowledge/index/cooperativeUpsert.test.ts',
-    blob: '0808f951df4da5389c773ea4b2fc97f396cb1046',
-    changed: "In 'a read awaited inside an exclusive section ... completes', the probe digest is compared with the digest read just before flush() (`beforeIdle`) instead of with the digest after it; the case and its other assertions are unchanged.",
-    reason: 'The probe is issued while the idle pass fetches its embedder, BEFORE its gated write (rebind + compaction), so it rightly sees the pre-compaction state; the compaction then changes the digest, so comparing with the post-flush digest could never hold.',
+    blob: '8b9693239982fc5096ddef6f4b5d9f22374c908f',
+    changed: "After the injected upsert failure, size() is expected to be 0 (the previous revision) instead of UPSERT_SLICE; the comment says why.",
+    reason: "MEM-09 acceptance: a failed incremental refresh leaves the last complete revision queryable, so the partial first slice is rolled back rather than left visible",
     approvedBy: APPROVED_BY,
   },
   {
@@ -680,6 +687,48 @@ export const APPROVED_PERMANENT = [
     reason: 'HOST-G016 (user decision 2026-12-18): no Cloudflare for SaaS; platform-hosted custom domains retired',
     approvedBy: APPROVED_BY,
   })),
+  {
+    file: 'api/src/application/memory/recallArms.test.ts',
+    blob: '7d5b3202d85a0831154768a2cb744c6a4c7fead1',
+    changed: "The injected-source recall test queries 'text' instead of 'anything' (and expects query 'text'). Every assertion is unchanged.",
+    reason: "MEM-G001: recall now drops candidates that share no content term with the query; 'anything' matched none of the fixture rows ('high text', 'low text'), so the test relied on irrelevant rows coming back",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/llm/projectFacts.memory.test.ts',
+    blob: '543c4aa94c1a5b1f64eea704804d31c6f91273e9',
+    changed: "Two fixture rows gain a word their query asks for: 'about other' -> 'about other loop code', 'keyword hit' -> 'auth keyword hit'. Assertions unchanged.",
+    reason: "MEM-G001: project-fact recall applies the relevance floor; the fixtures relied on rows sharing no term with the query being returned",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/eval/semanticEval.test.ts',
+    blob: 'fee71c79c995a2b49a613cba0cc593802f4bb092',
+    changed: "The imported helper is renamed contentTokens -> contentTermSet (import and one call). Same input, same assertions.",
+    reason: "MEM-G001: semanticEval now tokenizes through the memory package's shared contentTokens, so the local set helper was renamed to avoid shadowing it",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/index/hostIndex.refreshIsolation.test.ts',
+    blob: '02ed4a64552f2fcc19bc6d161abcf7f1c4e145aa',
+    changed: "Two assertions about the renamed export now check the exact tier: the 'old name is gone' check filters hits to tier 'exact' before expecting none, and the 'new name resolves' check expects the top hit to be the file with tier 'exact'.",
+    reason: "MEM-09: the index returns lexical-tier hits for the renamed export's tokens (alpha/fn) from every file in the area; the isolation claim is about exact keys, so the unfiltered empty-result assertion was testing the wrong tier",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/index/hostIndex.commit.test.ts',
+    blob: 'ac69b9c2b8d7f060a333db76bcab31d505d0079d',
+    changed: "The post-load test no longer expects a serialize snapshot on a real change (the commit path journals only the touched ids instead); a new churn test pins that unchanged cards add no churn and one changed card adds one. Merge 2026-12-18: two cases added (stored-index signatures recorded through the injected pause; a commit whose rollback fails too drops the live engine and the next read reloads the persisted revision); no existing assertion changed.",
+    reason: "MEM-09 round 5: the all-or-nothing commit now uses KnowledgeIndex.journal/restore (memory 2026.10.111) rather than serializing the whole index per commit, so 'serialize called once' no longer describes the rollback mechanism",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/index/hostIndexCommit.test.ts',
+    blob: 'fed833d66eab30c84cf41de7556e694e3a94e3ae',
+    changed: "Rewritten around journal/restore: a failed upsert or remove restores the journaled ids, and a rollback failure rethrows the original error with cause. Merge 2026-12-18: journal/restore are required on the shipped engine (memory 2026.10.111's concrete index type), so the 'engine without journal commits forward' case is gone; added cases pin that a rollback failure discards the target (and an undone failure does not), an empty batch touches no engine, and a failure that already has a cause, a frozen Error or a non-Error is wrapped so the rollback's error is never lost.",
+    reason: "MEM-09 round 5: the unit under test replaced its serialize/load snapshot with the memory package's journal/restore undo log",
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate
@@ -912,7 +961,8 @@ export const APPROVED_THIS_PUSH = [
   },
   {
     file: 'packages/agent-run/test/tools/roleCap.vsix.test.ts',
-    changed: "The PROMPT_NAMED fixture list names `builtin_docs_search` in place of `builtin_knowledge_search`; every assertion is unchanged.",
+    blob: '2c52086eb8c4f1891654a2d01f89cb88841c9db3',
+    changed: "The PROMPT_NAMED fixture list names `builtin_docs_search` in place of `builtin_knowledge_search`; every assertion is unchanged. Pipeline-bench D2 (2026-12-18): `capRequired: true` is removed from the `selection` literal, because the option was deleted (holding required tools to the limit is the one rule on every surface).",
     reason: "Intended rename: the platform docs search tool is advertised as `builtin_docs_search` (resolves to docs.search); the old `builtin_knowledge_search` name still reaches it through the shared alias tier (api/src/application/llm/builtinMcpService.ts, asserted in builtinMcpService.test.ts). The fixture must name the tool the prompt now names.",
     approvedBy: APPROVED_BY,
   },
@@ -1463,6 +1513,35 @@ export const APPROVED_THIS_PUSH = [
     blob: '2e9e37d48ad7b6f5402f4433d5a4d518abd99444',
     changed: "'keeps the write project-scoped when the call includes a wider model scope' becomes 'regression: refuses a wider model scope instead of silently writing project-scoped': `scope: \"tenant\"` now expects the `{ ok: false, error: \"memory_remember failed: scope is not supported here: …\" }` envelope and no write (was ok:true and a project-scoped write; `ttl_days: 1` moves to its own case). The wireName, mutating and advertised-keys assertions are unchanged. New `regression:` cases: ttl_days is rejected naming ttlMs; tags / importance / ttlMs are rejected with their reasons; recall_facts rejects topK and k. Every other case is unchanged.",
     reason: "MEM-G117 review M3 (user decision 2026-12-18: one breaking contract, no silent drops): remember_fact / recall_facts silently dropped renamed and unsupported parameters; they now run the contract's memoryArgsError and return its failure text. The old case pinned the silent drop.",
+    approvedBy: APPROVED_BY,
+  },
+  // Pipeline-bench D2 (2026-12-18): the cross-surface tool-set comparison is replaced by catalog-order stability.
+  {
+    file: 'packages/pipeline-bench/src/consistency.test.ts',
+    blob: 'b8f689aee1eb57d7cf7ded990899911fdf5c2620',
+    changed: "One assertion in 'consistencyRules over the shipped data files': `comparedHelpers` must contain `catalogOrderStable` instead of `toolRanker`. Every other case and assertion is unchanged.",
+    reason: "D2 measurement (replay run 50320777803): comparing the advertised tool SET across surfaces gave 48 findings that only reflect catalogs that differ by surface by design (cloud canvas_* vs vscode git/file tools), so no ranker change could close them. toolRanker / catalogOrderHash are now informational; the compared helper is catalogOrderStable (one tool order across a run's turns keeps the vendor prompt cache warm).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/brain-embedded/src/selectTools.testkit.ts',
+    blob: 'faaf5e85d4260470214b7b73e8dbe3d62ad5af43',
+    changed: "The `rank: relevantTools` override and `capRequired: true` are removed from the options it passes, its import of the deleted `./selectTools` goes, and `SelectToolsOptions<BrainToolSpec>` loses its now-unused generic; the doc comment says the selector runs the one ranker and the one required-tools rule. Every case in the two suites that use this kit is unchanged.",
+    reason: "Pipeline-bench D2: the Brain's ranker moved into agent-run (`policy/tools/toolRanker.ts`) as the ONE ranker, the `rank` seam was deleted, and `capRequired` was deleted (required tools are held to the limit on every surface), so the kit can pass neither.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/tools/roleCap.test.ts',
+    blob: 'ed0e7cdbffb9b1c79a905ceeab2ecb0ea6753fdb',
+    changed: "`capRequired: true` is removed from the `selection` literal in `selectFor`. Every case and assertion is unchanged.",
+    reason: "Pipeline-bench D2: the `capRequired` option was deleted; holding required tools to the limit (catalog order) is now the one rule on every surface, so the property no longer exists.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/tools/toolVocabulary.test.ts',
+    blob: 'e2643dbc6de242be976692482e9ffc1e7df8b916',
+    changed: "Pure move from packages/brain-embedded/src/toolVocabulary.test.ts; only the import line changes, from '@builderforce/agent-run' to '../../src/policy/tools/toolVocabulary.js'. Every case is unchanged.",
+    reason: "Pipeline-bench D2: this suite was the only user of agent-run's public `expandWithSynonyms` / `synonymsFor` export (its production consumer, the Brain ranker, moved into agent-run), so the export is removed and the suite sits beside the module it tests.",
     approvedBy: APPROVED_BY,
   },
   // Silent-catch fixes (2026-12-18): a catch reports, never swallows.

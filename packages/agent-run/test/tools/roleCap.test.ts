@@ -38,7 +38,7 @@ function selectFor(role: string | undefined, query: string, opts: { pinned?: str
     verbatimText: true,
     schemas: () => CATALOG,
     // The Brain's selection: the wide limit, the required set held to it, every workspace tool required by default.
-    selection: { query, limit: DEFAULT_TOOL_LIMIT, capRequired: true, required: new Set(opts.required ?? WORKSPACE), pinned: opts.pinned ?? [], ...(role ? { role } : {}) },
+    selection: { query, limit: DEFAULT_TOOL_LIMIT, required: new Set(opts.required ?? WORKSPACE), pinned: opts.pinned ?? [], ...(role ? { role } : {}) },
     execute: async () => ({ data: null }),
   };
   const ctx = policyCtx({ ports: { platform } });

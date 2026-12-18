@@ -19,7 +19,7 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
-**Engineering acceptance on 2026-12-17 is 20.1% (31 of 154 program entries).** Each entry counts once when its acceptance criteria are met. Of the 123 open entries, 53 are in progress, 21 are blocked and 49 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion. The table measures accepted entries. Product-stage coverage and production success rates have their own evidence.
+**Engineering acceptance on 2026-12-18 is 23.4% (36 of 154 program entries).** Each entry counts once when its acceptance criteria are met. Of the 118 open entries, 49 are in progress, 21 are blocked and 48 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion. The table measures accepted entries. Product-stage coverage and production success rates have their own evidence.
 
 Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`. The final column identifies work teams can take on concurrently and the specific prerequisites for integration or acceptance. See the [entry-level dependencies](./docs/roadmap/DEPENDENCIES.md) and [operator actions](./docs/roadmap/OPERATOR-DECISIONS.md).
 
@@ -32,7 +32,7 @@ Capacity groups are the proposed 90-day allocation from the strategy, not existi
 | REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 8 | 6 / 16 | 37.5% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) | **Parallel by task.** Post-deploy QA (REL-03) awaits the BF_QA_* secrets pointing at the owner account (decision 2026-12-18). A green QA job is required for AE-06. Branch protection (REL-10) can proceed independently with an operator. |
 | HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | 0.0% | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) | **Parallel by task.** Gateway and domain work can proceed. Live preview (HOST-02) needs WC-06, SEC-03 and staged ingress. Persistent execution (HOST-06) needs HOST-03 and operator provisioning. Its WC-13 prerequisite is accepted. |
 | AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 2 | 3 / 14 | 21.4% | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) | **Parallel by task.** Provider and cache work can proceed. Task routing (AI-06) consumes AE-22 outcomes. Model evaluation (AI-12) needs AVR-14. For concurrent inference (AI-10), WC-18 is accepted but runtime limit enforcement still needs confirmation. |
-| MEM — Evermind and Knowledge | P1 | Local AI, Evermind and knowledge: 10% (with AI) | 3 | 0 / 14 | 0.0% | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) | **Parallel now.** Recall evaluation (MEM-01) and offline persistence (MEM-03) can proceed alongside the other programs. The recall index integration (MEM-02) follows MEM-01 and supplies AVR-08. |
+| MEM — Evermind and Knowledge | P1 | Local AI, Evermind and knowledge: 10% (with AI) | 1 | 5 / 14 | 35.7% | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) | **Parallel now.** Recall evaluation (MEM-01), offline persistence (MEM-03), incremental extraction (MEM-09), RepoMap (MEM-10) and transcript summarization (MEM-12) are accepted. The recall index integration (MEM-02) is next and supplies AVR-08. |
 | UX — Execution Experience | P1 | Other product capabilities: 3% | 3 | 2 / 11 | 18.2% | [09](./docs/roadmap/09-EXECUTION-EXPERIENCE.md) | **Parallel by task.** Timeline and approval controls can proceed. Coordinate workforce views with AVR-17 and model controls with AI-02 and AI-07. The factory UI (UX-08) needs AVR-10 and AVR-14. |
 | COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 3 | 1 / 10 | 10.0% | [10](./docs/roadmap/10-COMMERCIALIZATION.md) | **Parallel by task.** Checkout verification (COM-01) can proceed with a test tenant. Metering (COM-02) needs AE-11 budget enforcement, then outcome reporting (COM-03) can reconcile spend. |
 
@@ -64,7 +64,7 @@ Operator actions can proceed alongside engineering. [Operator decisions](./docs/
 | 12 | Verify durable execution checkpoints and redispatch | `AE-12` |
 | 13 | Implement portable Brain execution host | `AVR-01`, `AVR-02` |
 | 14 | Implement virtualized agent environments | `AVR-03`, `AVR-04` |
-| 15 | Integrate agent memory and knowledge retrieval | `MEM-01`, `MEM-02` |
+| 15 | Integrate agent memory and knowledge retrieval | `MEM-02` |
 | 16 | Implement persistent hosting and resource metering | `HOST-06`, `COM-02` |
 | 17 | Enable paid execution and tenant upgrades | `COM-01` |
 

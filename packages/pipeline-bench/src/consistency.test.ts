@@ -97,7 +97,7 @@ describe("consistencyRules over the shipped data files", () => {
     const rules = consistencyRules(shippedProfile, shippedOwners);
     for (const surface of ["canvas", "cloud", "on-prem", "rovr", "vscode", "workforce"]) expect(rules.surfaces[surface]).toBeDefined();
     expect(rules.surfaces.vscode!.ownOperations).toContain("surface:host_tool_catalog");
-    expect(rules.comparedHelpers).toContain("toolRanker");
+    expect(rules.comparedHelpers).toContain("catalogOrderStable");
     expect(ownerOf("surface:host_tool_catalog", rules)).toMatch(/^clients\/vscode\//);
   });
 });

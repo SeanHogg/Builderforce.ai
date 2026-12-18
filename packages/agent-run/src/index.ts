@@ -221,9 +221,6 @@ export {
   type TruncateHooks,
 } from "./policy/tools/truncation.js";
 
-// The product-vocabulary classes the per-turn tool selector expands a query through.
-export { expandWithSynonyms, synonymsFor } from "./policy/tools/toolVocabulary.js";
-
 // The delegation gate - the ask for sub-agents, whether the run left it undone, and the nudges.
 export {
   asksForSubagents,

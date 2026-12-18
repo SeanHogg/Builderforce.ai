@@ -21,6 +21,7 @@ import type { Env } from '../../env';
 import { listSpanningRepoWrites, recordBindingPullRequest } from './taskRepoSet';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
+import { createStrictlyIncreasingClock } from '../../domain/shared/strictlyIncreasingClock';
 
 export interface OpenTaskPrInput {
   branch: string;
@@ -56,6 +57,9 @@ export async function claimTaskPrOpen(db: Db, tenantId: number, taskId: number):
   return (await takeTaskPrClaim(db, tenantId, taskId)).claimed;
 }
 
+/** Claim tokens: strictly increasing per isolate, so a release by a dead owner can never match a retaker's claim. */
+const nextPrClaimStamp = createStrictlyIncreasingClock();
+
 /** What a caller learns from taking the claim: when (the owner's token for {@link releaseTaskPrClaim}) and whether it RETOOK a dead one. */
 export interface TakenClaim { claimed: boolean; retook: boolean; at: Date }
 
@@ -66,7 +70,9 @@ export interface TakenClaim { claimed: boolean; retook: boolean; at: Date }
  */
 export async function takeTaskPrClaim(db: Db, tenantId: number, taskId: number): Promise<TakenClaim> {
   // Scoped on tasks.tenant_id (0944): a write this consequential (it decides who opens a PR) states its own scope.
-  const at = new Date();
+  // `at` is the owner's token for releaseTaskPrClaim, so no two takes share one (even in one millisecond). A retake's
+  // token also beats the claim it replaces: that one is older than `at` minus PR_CLAIM_STALE_MS by the retake's predicate.
+  const at = new Date(nextPrClaimStamp());
   const take = async (held: SQL) => (await db
     .update(tasks)
     .set({ prOpeningAt: at })

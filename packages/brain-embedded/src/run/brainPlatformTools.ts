@@ -15,9 +15,8 @@ import { ASK_USER_TOOL, ASK_USER_TOOL_SPEC, type ParsedToolCall, type TurnContex
 import { resolveCallName, toolNameSet, type ToolSchema } from '@builderforce/agent-tools';
 import { DEFAULT_TOOL_LIMIT, isCappedToolRole, roleCappedSelection, type PlatformTools, type PlatformToolResult } from '@builderforce/agent-run';
 import { offersHandOff } from '@builderforce/run-policy';
-import type { BrainToolSpec, ChatCompletionMessage } from '../streamChatCompletion';
+import type { ChatCompletionMessage } from '../streamChatCompletion';
 import { HAND_OFF_TOOL } from '../planHandoff';
-import { relevantTools } from '../selectTools';
 import { isRouterTool } from '../toolRouter';
 import { canChangeCodeHere, localToolsIn, memoryToolsIn, studioToolsIn } from '../localWorkspaceTools';
 import { skillToolsIn } from '../skillLibraryTools';
@@ -169,12 +168,12 @@ export function brainPlatformTools(run: BrainRunContext): BrainPlatform {
       },
       get selection() {
         // The pins (`selectionPins`): the conversation's earlier tools first, then the tools THIS run called - the list only grows at its end.
-        // The ranking stays the Brain's own (`selectTools.ts`), not the shared scorer the cloud and the canvas keep, and the required tools are held to the cap as the Brain's loop always held them.
+        // The ranking is the agent's one ranker (`@builderforce/agent-run` `policy/tools/toolRanker.ts`), as on every surface, and the required tools are held to the cap by the one rule every surface shares.
         // A code or verify turn is capped to what the prompt names, its role's tools and what matches the request (`@builderforce/agent-run`
         // `roleCap.ts`, {@link surfaceRequired}); a Studio keeps its build vocabulary through it. The router rides every trimmed turn (`brainTurnMenu.ts`).
         const required = surfaceRequired(run, named);
         const roleKeep = studioToolsIn(run.catalogToolNames);
-        return { query: run.requestQuery, limit: DEFAULT_TOOL_LIMIT, capRequired: true, role: run.policy.phase, roleKeep, rank: (tools: readonly ToolSchema[], query: string) => relevantTools(tools as unknown as BrainToolSpec[], query) as unknown as ToolSchema[], pinned: selectionPins(run, roleKeep, required), required };
+        return { query: run.requestQuery, limit: DEFAULT_TOOL_LIMIT, role: run.policy.phase, roleKeep, pinned: selectionPins(run, roleKeep, required), required };
       },
       // ONE cap on a result: the Brain's own, applied inside `callRunner` (`trimToolResult`, by LINE, sized to the serving
       // model's window). The agent's per-tool cap would cut the already budgeted text a second time and drop its paging fields.

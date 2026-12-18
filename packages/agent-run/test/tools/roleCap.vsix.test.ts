@@ -43,7 +43,7 @@ function selectFor(query: string, required: readonly string[], role = "code"): s
     closed: true,
     verbatimText: true,
     schemas: () => CATALOG,
-    selection: { query, limit: DEFAULT_TOOL_LIMIT, capRequired: true, required: new Set(required), pinned: [], role },
+    selection: { query, limit: DEFAULT_TOOL_LIMIT, required: new Set(required), pinned: [], role },
     execute: async () => ({ data: null }),
   };
   return (selectPlatformCatalog(policyCtx({ ports: { platform } }), []) ?? []).map((t) => t.function.name);

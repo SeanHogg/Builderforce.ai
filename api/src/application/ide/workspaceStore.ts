@@ -34,6 +34,7 @@ import {
 import { isScaffoldPath } from '@builderforce/ide-templates';
 import { validateWorkspacePath, type PathValidation } from '@builderforce/workspace-path';
 import { IDE_PREFIX } from '../project/projectTemplate';
+import { createStrictlyIncreasingClock } from '../../domain/shared/strictlyIncreasingClock';
 
 // ---------------------------------------------------------------------------
 // Paths
@@ -275,11 +276,7 @@ function parseHistoryKey(key: string, prefix: string): WorkspaceVersion | null {
  * millisecond is the concurrent-write race {@link withSameObjectRetry} already
  * governs, and a coordinated counter would cost a round-trip on every save.
  */
-let lastArchiveAt = 0;
-function nextArchiveStamp(): number {
-  lastArchiveAt = Math.max(Date.now(), lastArchiveAt + 1);
-  return lastArchiveAt;
-}
+const nextArchiveStamp = createStrictlyIncreasingClock();
 
 /**
  * Copy the CURRENT content of `path` into history, then prune.

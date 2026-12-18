@@ -1,3 +1,135 @@
+## ✅ RESOLVED 2026-12-18 — MEM: recall relevance eval + floor, offline memory, atomic incremental extraction, held RepoMap, restart-safe compaction
+
+Program MEM (Evermind and Knowledge), accepted: `MEM-01`, `MEM-03`, `MEM-09`, `MEM-10`, `MEM-12`. Gaps closed: `MEM-G001`, `MEM-G013`, `MEM-G101`–`MEM-G105`, `MEM-G107`–`MEM-G116`. Memory releases: `@seanhogg/builderforce-memory` + `memory-mcp` 2026.10.108, .109, .110 (contract pin fix `79e4d0a`, CI green).
+
+- **MEM-01 recall benchmark (`61760203c`).** `api/src/application/memory/recallEval/`: a versioned, labelled fixture (reviewed source ids, scoped distractors, no-answer cases) runs through the production `memory_recall` arms (`recallArms.ts`). It reports recall@k, P@k, MRR, nDCG, no-answer accuracy, scope leaks (a leak fails the run), p95 latency and context tokens for lexical and combined. `baseline.v1.json` pins the fixture digest and ranker revision.
+- **MEM-G001 relevance floor.** Measured before → after (k=5): combined nDCG 0.4593 → 0.8209, lexical 0.0459 → 0.8579; no-answer 0 → 0.375 combined / 0.75 lexical. `recallRelevance.ts` keeps a candidate only when its BM25 term coverage (min(⌈n/2⌉, 3) content terms) or its vector score (≥ 0.3) clears the floor; a query with no content terms keeps the importance listing, and the run-context block stays an unfloored listing. Cache keys bumped (`mem:recall:v4`, `project_facts:recall:v3`, `blackboard:list:v2`). One tokenizer: memory 2026.10.109 exports `contentTokens` / `RECALL_STOPWORDS` / `foldPlural` from `./retrieval`, used by API recall, project facts, semantic eval, the lexical retriever, SOPs, agent knowledge, the blackboard and the VS Code memory MCP + project-fact snapshot (`api/src/domain/shared/queryTerms.ts`).
+- **MEM-G013.** The API lexical retriever tokenizes with the shared `contentTokens`; scope is required and fails closed.
+- **MEM-03 offline persistence.** `packages/local-first/src/projectMemoryRecall.ts` + `./testing` kit: a fact written with the network off survives an IDE / browser restart, recalls with the same project + owner scope, and one reconnect retry keeps one logical fact (fake fact server + receipt journal in `src/acceptance/`; `offlineMemoryPersistence.test.ts` in VS Code and the frontend, including an interrupted write and a prior-format journal).
+- **MEM-09 incremental extraction.** A host-index refresh stages every chunk's cards and commits them as ONE revision (`hostIndexCommit.ts`): every engine write lands first (rolled back on failure), then removals and records apply synchronously, so a failed refresh leaves the previous revision queryable. Unchanged cards keep their signature (`canonicalIndexKeys`, memory 2026.10.110); churn counts only held ids. Tests: `hostIndexCommit.test.ts`, `hostIndex.refreshIsolation.test.ts`, `hostIndex.commit.test.ts`, `hostIndex.multiChunkProfile.test.ts`, `seedCode.abort.test.ts`.
+- **MEM-10 RepoMap.** `packages/code/src/graph/repoMapIndex.ts` holds a per-scope repo map (≤ 4 scopes, 32 MB source) re-extracting only changed files; traversal-order-independent output (`comparePaths`); the VS Code L3 job, workspace MCP and agent-tools read through the same port. Tests: `repoMapIndex.test.ts`, `readRepoGraph.incremental.test.ts`, `repoMapHostParity.test.ts`, `node-symbols.order.test.ts`, `l3WorkerJob.indexReuse.test.ts`. Follow-up `MEM-G120`.
+- **MEM-12 restart-safe compaction.** `clients/vscode/src/brain/foldRestart.test.ts` (+ `foldRestartTestKit.ts`): an interrupted compaction write followed by a host restart keeps one summary per covered segment and loses or duplicates no turn.
+- **MEM-G101–G116.** Verified in source and closed (shared device journal, weighted fusion, shared memory tools, one built-in manager, Train Once wire binding, shared execution refs, lossless compaction, device outbox, canonical snapshot, namespace registry, store audit, shared stage rig, residency, browser memory on the shared chunker/BM25/RRF — shipped via memory `./knowledge-memory` + `./retrieval` 2026.10.93; webcontainers on ^2026.10.95).
+- **Duplicates** (`check-duplicate-implementations.mjs --base 5419f77e4`): 197 → 197; groups touching this change 0; clones, unused exports and unused files 0 → 0.
+
+Accepted roadmap entries:
+
+### MEM-01 — Knowledge recall relevance evaluation
+
+```yaml roadmap
+id: MEM-01
+program: evermind-knowledge
+priority: P0
+status: done
+arc: make
+source: PRD-38
+dependencies: []
+objective: Knowledge recall relevance evaluation.
+acceptance:
+  - Run a versioned, labeled recall benchmark and report top-k relevance, scope leaks, p95 latency and context tokens for lexical and combined retrieval.
+  - Fail the comparison when an unauthorized source appears. Publish the fixture, metric calculation and baseline revision so the same results can be reproduced.
+evidence:
+  - api/src/application/memory/recallEval/ runs the production memory_recall pipeline over a versioned labeled fixture (reviewed source ids, scoped distractors, no-answer cases) and reports recall@k, P@k, MRR, nDCG, no-answer accuracy, scope leaks (a leak fails the run), p95 latency and context tokens for lexical and combined. baseline.v1.json pins the fixture digest and ranker revision (commit 61760203c; relevance floor 15c46d599).
+  - Baseline k=5 after MEM-G001: combined recall@5 0.8077, P@5 0.2154, MRR 0.859, nDCG@5 0.8209, no-answer 0.375, 80.2 ctx tokens; lexical recall@5 0.7949, P@5 0.2077, MRR 0.9038, nDCG@5 0.8579, no-answer 0.75, 37.7 ctx tokens. Targeted API run 2026-12-18: 372 files passed, 3122 tests passed, 0 failed.
+blocker: null
+```
+
+Evaluate production retrieval ports against a fixed set of questions with reviewed source IDs, scoped distractors and no-answer cases. Keep results attributable to the index and embedding versions.
+
+### MEM-03 — Offline memory persistence
+
+```yaml roadmap
+id: MEM-03
+program: evermind-knowledge
+priority: P0
+status: done
+arc: make
+source: PRD-38
+dependencies: []
+objective: Offline memory persistence.
+acceptance:
+  - Write a memory fact with the network disabled, restart the IDE or browser, and recall the fact with the same project and owner scope.
+  - On reconnect, retry the same queued write and retain one logical fact. Cover an interrupted write and migration from a prior format.
+evidence:
+  - packages/local-first/src/projectMemoryRecall.ts with the ./testing kit (memoryFactServer, receiptJournal): offlineMemoryPersistence.test.ts in VS Code and the frontend write a fact with the network off, restart, recall it with the same project and owner scope, and keep one logical fact after the reconnect retry, including an interrupted write and a prior-format journal (commit 15c46d599).
+blocker: null
+```
+
+Use the platform-specific durable Evermind adapter and an idempotent journal keyed by memory ID. Persist scope and version before acknowledging an offline write.
+
+### MEM-09 — Incremental knowledge extraction
+
+```yaml roadmap
+id: MEM-09
+program: evermind-knowledge
+priority: P1
+status: done
+arc: make
+source: PRD-38
+dependencies: []
+objective: Incremental knowledge extraction.
+acceptance:
+  - Index a reference repo, then edit, rename and delete files. The change refreshes affected rows and removes obsolete rows while unchanged rows keep their previous fingerprint.
+  - A failed incremental refresh leaves the last complete revision queryable. A clean full rebuild produces equivalent results for the same tree.
+evidence:
+  - A host-index refresh stages every chunk and commits one revision (hostIndexCommit.ts); a failed refresh leaves the previous revision queryable and unchanged cards keep their signature (canonicalIndexKeys, memory 2026.10.110). Tests: hostIndexCommit.test.ts, hostIndex.refreshIsolation.test.ts, hostIndex.commit.test.ts, hostIndex.multiChunkProfile.test.ts, seedCode.abort.test.ts (commit 15c46d599).
+blocker: null
+```
+
+Drive extraction from path-level deltas and content hashes. Stage per-source changes and advance the index checkpoint only when the batch commits.
+
+### MEM-10 — RepoMap and deterministic code intelligence
+
+```yaml roadmap
+id: MEM-10
+program: evermind-knowledge
+priority: P1
+status: done
+arc: make
+source: PRD-38
+dependencies: []
+objective: RepoMap and deterministic code intelligence.
+acceptance:
+  - Build RepoMap from the same fixture twice and compare symbols, links and ordering independent of file traversal order. Cover duplicate names and ignored paths.
+  - Run lookup after a changed-file update and check exact symbol, path, revision and line evidence from both IDE and browser.
+evidence:
+  - packages/code/src/graph/repoMapIndex.ts holds a per-scope RepoMap and re-extracts only changed files; output is independent of traversal order (comparePaths). The IDE L3 job, workspace MCP and agent-tools read through the same port. Tests: repoMapIndex.test.ts, readRepoGraph.incremental.test.ts, repoMapHostParity.test.ts, node-symbols.order.test.ts, l3WorkerJob.indexReuse.test.ts (commit 15c46d599). Follow-up MEM-G120.
+blocker: null
+```
+
+Use the shared deterministic analyzer to normalize workspace paths, select symbols and build the graph. Have each host provide file access and delegate ranking to the shared code.
+
+### MEM-12 — Incremental transcript summarization
+
+```yaml roadmap
+id: MEM-12
+program: evermind-knowledge
+priority: P1
+status: done
+arc: make
+source: PRD-38
+dependencies: []
+objective: Incremental transcript summarization.
+acceptance:
+  - With a bounded transcript budget, summarize old turns and preserve recent messages, tool-call/result pairs and the user's active objective.
+  - On successive compaction and restart, retain one summary of each covered segment. A failed summary preserves the original transcript and resumes without losing or duplicating turns.
+evidence:
+  - clients/vscode/src/brain/foldRestart.test.ts (foldRestartTestKit.ts): an interrupted compaction write followed by a host restart keeps one summary per covered segment and loses or duplicates no turn (commit 15c46d599).
+blocker: null
+```
+
+Use shared compaction with a persisted transcript cursor, summary lineage and a bounded recent window. Commit the cursor only after the replacement is durable.
+
+## ✅ RESOLVED 2026-12-18 — Pipeline bench D2: one tool ranker on every surface; PR-open claim tokens never repeat
+
+Pipeline-bench step 2 (`docs/specs/pipeline-bench.md` §6.1, divergence D2).
+
+- **Measured first (`859a13edb`).** The bench compares `helpers.catalogOrderStable`: every tool-carrying turn's advertised order must agree with one total order, across turns and surfaces (`packages/pipeline-bench/src/advertisedTools.ts`). The advertised set, its order hash and its count are reported per surface but not compared, because catalogs differ by surface by design. Before (branch replay 50324958428): 0 findings.
+- **One ranker (`89234d1ca`).** `relevantTools` moved from the Brain into `packages/agent-run/src/policy/tools/toolRanker.ts`; `selectTools` uses it on every surface. The Brain's `selectTools.ts` override, the `rank` option, `scoreTool` and `capRequired` are deleted. Required tools are capped to the limit in catalog order everywhere; the agent-env catalog passes its full length.
+- **After.** Replay 50332291135: inside budget, 0 new findings; `catalogOrderStable` 0 → 0; tool rankers in code 2 → 1; duplicates 73 → 73 and 76 → 76, touched 0. The 11 triaged D2 findings (tool sequence and naming) are model behaviour; replay plays back recorded turns, so they move only when the cassettes are re-recorded (re-measured at D3).
+- **Tests.** `toolRanker.test.ts`, `requiredCap.test.ts`, `envCapabilities.selection.test.ts`, `advertisedTools.test.ts`; `toolVocabulary.test.ts` moved to agent-run (import only).
+- **PR-open claim tokens (`1f82e6770`).** Two claims taken in the same millisecond got the same token, so the stale owner's release also freed the new owner's claim (`prClaim.pglite.test.ts` failed intermittently in Release 50332291285). Tokens now come from `createStrictlyIncreasingClock` (`api/src/domain/shared/strictlyIncreasingClock.ts`), which also replaced the private copies in `ide/workspaceCheckpoints.ts` and `ide/workspaceStore.ts`. Tests: `strictlyIncreasingClock.test.ts`, `prClaim.token.pglite.test.ts` (`regression:`, frozen clock). Release 50344551490 green.
+
 ## ✅ RESOLVED 2026-12-18 — UX-G019 canvas notebook cells run inside the VS Code extension
 
 - **Cause.** The webview cannot start a page worker from a URL (cross-origin `asWebviewUri`), and a `blob:` worker inherits the webview CSP, which deliberately has no `unsafe-eval`. Cells never ran.
@@ -12,6 +144,13 @@
 - **No unverified host leaks.** `liveSiteHost` / `liveCustomDomain` (`siteHosting.ts`) are the one address rule (custom domain only when `active`), used by form endpoints, backend `siteBase`, ticket emails, replay origins and the coming-soon URL.
 - **Tests.** `featureInterest`, `waitlistPlatformNamespace`, `waitlistEntity`, `siteHosting.liveHost`, `siteManageRoutes.customDomain`, `adminRoutesFeatureDemand`, `customDomainRetired.regression`, `SiteDomainPanel`, `FeatureDemandPanel`, plus approved fixture updates in `replaySites`, `siteTicketBridge`, `embeddedApps`, `ProjectAppPanel`.
 - **Still open.** The own-account proxy (HOST-G016) and the column/read-path drop (HOST-G045).
+## ✅ RESOLVED 2026-12-18 — SEC-G019 the main origin's production CSP no longer allows `'unsafe-eval'`
+
+- **Unblocked by the user (2026-12-18).** The live Google Tag Manager container has no Custom JavaScript variables, so nothing on the page needs eval.
+- **Fix.** Notebook cells run in a same-origin worker script, `frontend/public/workers/notebook-worker.js`, loaded by URL. Per CSP3 a URL-loaded worker gets its own response's policy: `default-src 'none'; script-src 'unsafe-eval'`, delivered by `public/_headers` in production and `next.config.js` in dev. The worker keeps its network-less sandbox, and `connect-src 'none'` now also blocks WebTransport. The page rule excludes exactly that file; production `script-src` keeps `'wasm-unsafe-eval'` only (`'unsafe-eval'` remains in `next dev` for HMR). The WebContainers check worker loads from its own `/_next/static` URL with no CSP, and the app runtime's process workers run on the preview origin, so neither needs the page's eval.
+- **Checked live.** Every HTML response, prerendered or not, is served through the Worker with the full page CSP.
+- **Tests.** `cspUnsafeEval.test.ts` (production script-src, worker rule and `_headers` parity, near-miss paths keep the page CSP) and `canvasNotebook.test.ts` (the kernel runs the real worker file; no blob URL).
+- **Follow-up.** `UX-G019`: notebook cells have never run inside the VS Code webview.
 
 ## ✅ RESOLVED 2026-12-18 — SEC-G022 a removed or suspended creator's gateway API key no longer works
 

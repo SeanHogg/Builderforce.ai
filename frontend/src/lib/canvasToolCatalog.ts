@@ -13,7 +13,7 @@ import { localRuntimeToolRouter, webPlatformWireToolName } from '@/lib/runTarget
 
 /**
  * The canvas's tool CATALOG, as data (PRD 51): the board's `canvas_*` actions, the tenant's MCP entries and the guest packs.
- * Which of them the model is shown each turn is the shared selector's (`selectToolsForTurn`, the Brain ranker, the default tool
+ * Which of them the model is shown each turn is the shared selector's (`selectToolsForTurn`, the one tool ranker, the default tool
  * limit); this only says what exists on this board right now.
  */
 export interface CanvasToolCatalog {

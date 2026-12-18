@@ -10,7 +10,7 @@
  *
  * Tool names: a model's function names allow no dots, so `env.fs.read` is advertised as `env_fs_read` ({@link envToolName}).
  */
-import { DEFAULT_TOOL_LIMIT, type CapabilityProvider, type PlatformToolResult, type PlatformTools } from "@builderforce/agent-run";
+import { type CapabilityProvider, type PlatformToolResult, type PlatformTools } from "@builderforce/agent-run";
 import type { Capability, ToolSchema } from "@builderforce/agent-tools";
 // The SDK-free barrel only: this module is in the browser bundle (the launcher's agents plugin), which must not carry the
 // MCP SDK or zod. The tool-output policy an MCP result passes through is applied here directly (`protectToolOutput`).
@@ -98,8 +98,9 @@ export function createEnvCapabilities(deps: EnvCapabilitiesDeps): EnvCapabilitie
 
   const platform: PlatformTools = {
     schemas: () => schemas,
-    // Every allowlisted environment tool is required: the allowlist IS the menu (with `brief`, which names them for the selector).
-    selection: { query: "", limit: DEFAULT_TOOL_LIMIT, required: new Set(schemas.map((schema) => schema.function.name)) },
+    // The allowlist IS the menu: the limit is the whole allowlist, so the selector never trims it (as the channel runner's tools,
+    // `agent-runtime/src/run/channelTools.ts`), and each tool is also required, so a capped role keeps it.
+    selection: { query: "", limit: Math.max(1, schemas.length), required: new Set(schemas.map((schema) => schema.function.name)) },
     declared: (name) => {
       const key = envToolKeyOf(name);
       const descriptor = key ? descriptors.get(key) : undefined;

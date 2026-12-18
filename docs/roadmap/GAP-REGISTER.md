@@ -661,7 +661,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 
 ### Evermind / SSM `[agents]`
 
-- `MEM-G001` **Run recall returns irrelevant items at high scores (chat #168571: 0.79/0.63 for unrelated tickets).** The ranking cannot be tuned safely without labelled evidence. *Blocker: a relevance eval set.*
 
 - `MEM-G002` **Per-run faithfulness is relevance-only:** `scoreRunOutcome` passes no context to `lexicalEval`.
 - `MEM-G003` **Coding gate (≥90% of frontier) closed.** *Blocker: a trained checkpoint.*
@@ -674,8 +673,68 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `MEM-G010` **builderforce-memory import:** Markdown auto-memory isn't importable. *Blocker: a live MCP stdio host.*
 - `MEM-G011` **Tool turn costs one forward pass per candidate.** Needs a prefix cache.
 - `MEM-G012` **Video/image codebooks untrained.** *Blocker: GPU training.*
-- `MEM-G013` **API doesn't use the enterprise ports;** it imports `bm25Search` directly.
 - `MEM-G014` **External:** transformers.js `model_type`, llama.cpp GGUF, HF push.
+- `MEM-G119` **The recall vector floor (0.3) is unmeasured on the production embedder.** `api/src/application/memory/recallRelevance.ts` `RECALL_RELEVANCE_FLOORS.vector` was set conservatively on the bag-of-words fixture embedder, where it lets unrelated facts through (combined no-answer 0.375 vs lexical 0.75). Fixing it unblocks a tuned combined recall. *Blocker: Bonsai 4B scores for the recallEval fixture — a CI capture job that embeds the fixture with the production embedder.*
+- `MEM-G120` **The L3 worker runs one job per thread, so the held RepoMap is reused across jobs only on the main thread.** `clients/vscode/src/knowledge/l3WorkerJob.ts`. Needs a long-lived per-folder worker or a persisted repo-map index; unblocks incremental RepoMap in production.
+- `MEM-G121` **Web search keeps a second BM25 tokenizer** (`textIndex.ts`) beside the shared `contentTokens`.
+- `MEM-G122` **`RECALL_STOPWORDS` is English-only;** non-English queries keep their function words as required terms, which lowers recall under the coverage floor.
+- `MEM-G123` **The browser has no offline memory write path;** only the IDE journals offline writes (MEM-03 covers browser restart + recall).
+- `MEM-G124` **The IDE `rememberProjectFact` POST carries no idempotency key;** a retried write relies on server-side key dedup.
+- `MEM-G125` **Offline VS Code recall has no relevance floor;** the floor lives in the API (`recallRelevance.ts`), so offline recall still returns irrelevant facts.
+- `MEM-G126` **MEM-02 knowledge arm in `memory_recall`: Opus review findings open (code uncommitted).**
+  - **Cost:** every recall, including a cache hit, runs the arm's `open()`, which does a DB repo and credential lookup plus a provider head-sha call. Hits must cost one KV read: cache the opened plan by (tenant, project, knowledge version).
+  - **Freshness:**
+    - A failed `search()` is cached as `unavailable` under the healthy key. Fix with one `getOrSetCachedWhen` in `readThroughCache.ts`, migrating the four private copies in `brain/chatCacheVersions.ts` and `llm/deployStatusToolCatalog.ts`.
+    - Graph `fact` nodes can serve lapsed facts for up to 24h.
+    - The knowledge version is missing from the recall key.
+  - **Correctness:**
+    - `dedupeBySource` drops a fact for a knowledge hit about the same file.
+    - On a miss, every root reads the full graph and runs `toCards`; this needs a ref→text map per digest. Roots are not merged best-first, and `Promise.all` lets one root fail the whole arm.
+  - **Smaller items:**
+    - stale and revision labels are wrong;
+    - the `memory_recall` description does not mention knowledge entries;
+    - the `termFrequencies`/`tokenCounts` duplicate group;
+    - `errorMessageOf` copies across `api/src`;
+    - a lone 0x97 byte in `domain/shared/errors.ts`.
+  - **Unblocks:** MEM-02 acceptance, and closing MEM-G121 and MEM-G124, whose code ships with it.
+- `MEM-G127` **MEM-07/08 learning from verified outcomes and incidents: Opus review findings open (code uncommitted).**
+  - **Lost or repeated lessons:**
+    - A post-mortem published before resolution queues nothing (a regression).
+    - The replay guard dies after the 90-day `evermind_learning_runs` sweep, so a rejected candidate can re-queue.
+    - Find-then-insert can double-queue. This needs a partial unique index on `evermind_learning_candidates` (expand migration).
+  - **Redaction gaps:** bare hostnames, unseparated E.164 numbers and compressed IPv6 get through. Extract one shared private-data redactor with `marketing/campaign/send.ts`. MEM-07 summaries and `check:` lines also need it.
+  - **Metrics:** incident runs inflate `learningPipelineReport`; this needs a `producer` column.
+  - **Coverage:**
+    - MEM-07 projects cloud completions only (the synced-outcome import is missing).
+    - Approved incident learnings never expire.
+    - MEM-07 is keyed on the execution, not the logical run.
+    - Execution failures are not queued. MEM-08's Design requires it; the plan is to queue resolved failures after a verified completion of the same task.
+  - **Unblocks:** MEM-07 and MEM-08 acceptance.
+- `MEM-G128` **MEM-09 host index commit, round-6 follow-ups** (round 5 shipped in 5cbbbf2ba).
+  - The optional `journal?.`/`restore?.` calls are dead code that weakens atomicity, and the same applies to the `lister` fallback in `hostIndex.ts`.
+  - Regression tests are missing for the read-gate `nextTurn` wait and for `recordStoredSignatures` pacing.
+  - A rollback failure can lose its error and leaves a half-written engine that a later idle pass persists.
+  - Several doc comments are inaccurate.
+  - Files: `packages/agent-tools/src/knowledge/index/{hostIndexCommit,hostIndex,readGate,hostIndexGraph}.ts`.
+- `MEM-G129` **MEM-04/13 project, environment and portable knowledge packs: reviewed and green, uncommitted, five findings open.**
+  - Review state (2026-12-18, Opus): tests pass (agent-tools 187/187, api 175/175, knowledge-browser 119/119, vscode packs 40 passed + 1 skipped), and no duplicate group touches these files.
+  - Already fixed in the tree:
+    - `installablePack` now redacts credentials;
+    - `packCredentials` masks home-directory paths;
+    - the shared `knowledgePackPlatform.mocks.test-util.ts`;
+    - a host-path fixture.
+  - Commit the tree, then fix:
+    - **(High)** The BFKP SCOPE section has no provenance slot, so `reviewedBy`/`judgeModel` never reach the platform; only `uploadedBy` is recorded. Fix: a PROV section in builderforce-memory `pack/sections`, released, and the server storing it. The install test (`projectKnowledgePacks.install.test.ts:~56`) carries a comment naming this gap.
+    - **(Medium)** A replace is delete-then-push (`clients/vscode/src/knowledge/packs/packUpload.ts:~69`): a push failure after the delete leaves no pack. Fix: a server-side atomic replace, i.e. accept a full generation-0 pack onto an existing root in one transaction in `applyKnowledgePack`.
+    - **(Low)** `knowledgePackCommands.ts:~135`, "Load Knowledge Pack", skips `assertPackAdmissible`.
+    - **(Low)** `packAdmission.ts:~40` `fileOf` splits at `#`, so `x#/../../y` is judged as `x`. Harmless today, but check the full path.
+    - **(Low)** Re-export shims to delete: `clients/vscode/src/knowledge/safePath.ts` (4 importers to migrate to agent-tools) and the `PACK_TRANSIENT_STREAK` re-export in `packs/packPush.ts`.
+- `MEM-G130` **MEM-14 knowledge-graph explorer: coded, unreviewed, never run (uncommitted).**
+  - In `packages/knowledge-graph-view/src/explorer/*`: one node query drives both the list and the graph, plus a roving-focus list, a source and revision inspector, and missing and withheld nodes that cannot be inspected. 20 `knowledgeGraph.explorer*` keys are added in five locales.
+  - Needs its first test run and a review.
+  - The `explorerFixture.ts` / `surface/transit/testFixtures.ts` duplicate group must be merged.
+  - Check that the frontend and VS Code hosts pass the translated labels; otherwise the view shows English defaults.
+  - Unblocks MEM-14 acceptance.
 
 ### Agent runtime, desktop and VS Code `[agents]` `[platform]`
 
@@ -886,30 +945,6 @@ Gaps:
 - `INF-G019` **Contract step: drop the `synapse` runtime-id aliases** (normalizer branch, deprecated setting, Chrome old-key read, API accept) one release after push 1.
   - The production API health check on 2026-11-27 returned `e56a790e6`, which predates the migration in `b549e4563`. The deploy was skipped in the main release workflow. The VSIX, embedded Brain package and Synapse publishing jobs now check that the production API includes the migration. [Release workflow](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46043101453)
   - **Accepted rollout risk:** new clients write `bfi-serve`, so shared or synced data (model refs, telemetry, stored engine names) is unreadable by clients one release behind. Ship order is API first (it deploys on push to main, together with the frontend); release the VSIX, Chrome and the npm `brain-embedded` only after the API is live.
-
-### Agent memory consolidation `[agents]`
-
-Source: [platform-duplication-audit.md §4](../specs/tasks/platform-duplication-audit.md) (2026-11-26).
-
-The fact engine, Memory MCP, experience model, `EvermindConsole`, and `memory_*` contract are shared. The stores, ranking, tool names, run ledgers, definition of a skill, and sync still differ.
-
-Gaps:
-
-- `MEM-G101` Implemented in source. Workspace Memory MCP uses the shared device journal. The cloud retains project facts in `project_facts` and tenant and ticket facts in `agent_memory`. The standalone snapshot serves private memory and explicit import.
-- `MEM-G102` Implemented in source. Cloud and local durable facts share weighted fusion and use importance and recency when serving hosted recall.
-- `MEM-G103` **Implemented.** VS Code advertises `memory__recall` and `memory__remember` through the shared `MemoryCapability` tools. Saved calls retain their existing dispatch IDs.
-- `MEM-G104` Implemented in source. One built-in manager handles Markdown, provider-backed transcripts and QMD fallback through the shared Node SQLite adapter. Configured paths and provider settings remain valid. The duplicate binary Markdown index was retired.
-- `MEM-G105` Implemented in source. The Rust wire binding generates from the TypeScript Train Once contract. The release checks the binding and fixture against its pinned memory engine.
-- `MEM-G107` Implemented in source. Train Once uses Procedure in VS Code and on the shared Memory MCP catalog. Saved tool names remain valid.
-- `MEM-G108` Implemented in source. Hosted and guest Brain, VS Code, Canvas, cloud and on-prem runs share their execution references across the records they produce. Train Once retains its persisted replay IDs.
-- `MEM-G109` Implemented in source. VS Code and Memory MCP share lossless fact compaction and archive persistence. Shared agent-run policies build hosted summary requests and govern the runtime flush window. The agent kernel owns run-end working memory and codemaps.
-- `MEM-G110` Implemented in source for explicitly bound project, tenant and ticket facts. Workspace Memory MCP and accepted editor imports share the device outbox. Canonical cloud writers publish revisions, expiry and tombstones for bound facts.
-- `MEM-G111` Implemented in source. Memory MCP uses the canonical per-machine snapshot and imports legacy facts, archives and experience when the canonical files are absent. Older host configurations that pin the legacy path need an installer refresh.
-- `MEM-G112` Implemented. A shared platform registry owns the `team:` and `run-outcome:` namespaces and uses the memory package's existing `codemap:` prefix. Compaction owns the absorbed content marker.
-- `MEM-G113` Implemented in source. The memory audit lists each store and its fingerprint. Learned-memory vectors now carry the current Evermind artifact stamp and can be refreshed through reindex.
-- `MEM-G114` Implemented in source. Studio and the canvas room share the brain scene, stage viewport and camera rig. The room drives that rig through the shared walker interface. The wider stage migration continues in `AE-G059`.
-- `MEM-G115` Implemented in source. Browser RAM management lives under `src/residency`, and the memory audit documents the product terminology.
-- `MEM-G116` Implemented in webcontainers source. Browser memory uses the shared chunker, BM25 scoring, RRF and decay. The code ships with the next webcontainers release.
 
 ### Chat consolidation `[platform]`
 

@@ -18,6 +18,7 @@ import {
   listWorkspaceHistory,
   restoreWorkspaceVersion,
 } from './workspaceStore';
+import { createStrictlyIncreasingClock } from '../../domain/shared/strictlyIncreasingClock';
 
 /** Why a version exists; the UI words it. */
 export type CheckpointKind = 'baseline' | 'auto' | 'manual' | 'beforeRestore';
@@ -51,12 +52,8 @@ const MAX_NAME = 80;
 
 const prefix = (projectId: number) => `ide/checkpoints/projects/${projectId}/`;
 
-let lastStamp = 0;
 /** Strictly increasing within an isolate, so two versions in one millisecond do not collide. */
-function nextStamp(): number {
-  lastStamp = Math.max(Date.now(), lastStamp + 1);
-  return lastStamp;
-}
+const nextStamp = createStrictlyIncreasingClock();
 
 export async function createCheckpoint(
   bucket: R2Bucket,

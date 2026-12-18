@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { expandWithSynonyms, synonymsFor } from '@builderforce/agent-run';
+import { expandWithSynonyms, synonymsFor } from '../../src/policy/tools/toolVocabulary.js';
 
 describe('synonymsFor', () => {
   it('relates the product word to the catalog word', () => {

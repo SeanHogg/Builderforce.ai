@@ -91,14 +91,6 @@ export interface PlatformSelection {
    */
   pinned?: Iterable<string>;
   /**
-   * The surface's own relevance order over its catalog (additive): from the candidates, the ones that match the query, best first.
-   * Absent ⇒ the shared scorer (`policy/tools/selectTools`), which the cloud and the canvas keep. The structure around it - required
-   * tools first, the catalog-order backfill, the pins appended - is the shared one either way.
-   */
-  rank?(candidates: readonly ToolSchema[], query: string): readonly ToolSchema[];
-  /** Hold {@link required} to {@link limit} too, in catalog order (additive; the Brain's rule). Absent ⇒ a required tool is never dropped. */
-  capRequired?: boolean;
-  /**
    * The role this turn asks for (additive; the run policy's phase). A `code` or `verify` turn is CAPPED (`policy/tools/roleCap.ts`):
    * the role's tool set plus {@link roleKeep} plus the tools that match the request, never the catalog-order backfill. {@link required}
    * always survives the cap - a tool the prompt names is advertised whatever the role. Absent, or any other role ⇒ the selection above stands.
