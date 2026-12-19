@@ -15,6 +15,7 @@
       "@seanhogg/builderforce-mcp": ["../../packages/builderforce-mcp/src/index.ts"],
       "@builderforce/agent-tools": ["../../packages/agent-tools/src/index.ts"],
       "@builderforce/agent-tools/documents": ["../../packages/agent-tools/src/documents.ts"],
+      "@builderforce/agent-tools/standards": ["../../packages/agent-tools/src/standards/index.ts"],
       "@builderforce/agent-tools/knowledge": ["../../packages/agent-tools/src/knowledge/index.ts"],
       "@builderforce/code/walk": ["../../packages/code/src/walk/index.ts"],
       "@builderforce/knowledge-browser": ["../../packages/knowledge-browser/src/index.ts"],

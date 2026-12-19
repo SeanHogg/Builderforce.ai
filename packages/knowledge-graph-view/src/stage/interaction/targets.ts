@@ -12,7 +12,8 @@ import type { LayerAgent } from '@builderforce/agent-world/stage';
 import type { AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import type { ActivityLayout } from '../agents/AgentLayer';
 import type { Placement } from '../types';
-import { agentKey, kindOfPlace, readHandleTag, type Target } from './affordances';
+import { agentKey, readHandleTag, type Target } from './affordances';
+import { kindOfPlace } from '../world/placeRegistry';
 
 /** A figure's box: this many crowd units wide and tall. */
 const AGENT_HALF = 0.6, AGENT_TALL = 2.2;
@@ -101,7 +102,7 @@ export function tagTargets(root: Object3D, places: readonly AgentWorldRow[]): Ta
         box.setFromObject(o);
         if (box.isEmpty()) return;
         const row = rows.get(tag.key);
-        const kind = row ? kindOfPlace(row) ?? tag.kind : tag.kind;
+        const kind = row ? kindOfPlace(row) : tag.kind;
         out.push({ key: tag.key, kind, name: tag.name || row?.title || tag.key, source: row ? 'place' : 'tag', ref: tag.key, slot: -1, tag,
             min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z],
             radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 * RING_GROW });

@@ -13,6 +13,8 @@
  * the rubric drifted from the product; score falling alone means the model got worse.
  */
 
+import { coerceStringArray } from '../../domain/shared/jsonColumn';
+export { coerceStringArray as parseExpectations };
 import { and, desc, eq, gte } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { agentBenchmarkCases, agentBenchmarkResults } from '../../infrastructure/database/schema';
@@ -46,16 +48,6 @@ export interface BenchmarkAttempt {
 /** Coverage and score a case must both clear to count as a pass. */
 export const BENCHMARK_PASS_FLOOR = 0.6;
 
-/** Parse the stored JSON expectations, tolerating a malformed row. */
-export function parseExpectations(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 /**
  * Fraction of a case's expectations present in the answer, case-insensitively. A
@@ -82,7 +74,7 @@ export async function listCases(db: Db, tenantId: number, enabledOnly = false): 
     slug: row.slug,
     name: row.name,
     prompt: row.prompt,
-    expectations: parseExpectations(row.expectations),
+    expectations: coerceStringArray(row.expectations),
     category: row.category,
     projectId: row.projectId,
     enabled: row.enabled,

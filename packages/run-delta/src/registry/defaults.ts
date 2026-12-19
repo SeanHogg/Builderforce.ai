@@ -5,6 +5,7 @@
  */
 
 import type { DeltaRegistries } from '../contract.js';
+import { COLOUR_EXEMPT, repoColourExempt, UI_TEXT_ATTRIBUTES } from '../rules/support/uiLiterals.mjs';
 
 /**
  * The C8.2 test-integrity rules. Any ERROR finding of one makes quality `worse` and the headline
@@ -108,6 +109,28 @@ export const DEFAULT_REGISTRIES: DeltaRegistries = {
     cacheable: { reads: [], readThrough: ['getOrSetCached'] },
     // `layer-boundary`: a repo declares its layers in `.builderforce/delta.json`; none by default (rule skipped).
     layers: [],
+    // `kind-switch`: a switch / if-chain over one of these members with this many string-literal branches is a
+    // hand-rolled registry (the variants belong in ONE registry, one entry and one file each).
+    kindSwitch: { members: ['kind', 'type', 'variant', 'mode', 'surface', 'provider'], minBranches: 3 },
+    // `presentational-impure`: a presentational unit reads no context, store or network. Globs are case-sensitive
+    // (`use*.ts*` is a hook file, `UserCard.tsx` is not); `calls` name a callee, `imports` match a specifier.
+    presentational: {
+        include: ['**/components/**/*.tsx'],
+        exclude: ['*Container*', '*Layer*', '*Provider*', '*.hook*', 'use*.ts*'],
+        calls: [String.raw`useContext`, String.raw`use[A-Z][\w$]*Store`, String.raw`fetch`],
+        imports: [String.raw`(?:^|/)api(?:/|$)`, String.raw`(?:^|/)(?:api-?)?[cC]lients?(?:/|$)`, String.raw`(?:^|/)api[A-Z]\w*$`],
+    },
+    // `hardcoded-ui-string` (JSX/TSX only) and `hardcoded-colour`: UI source. The string rule's exemptions (i18n,
+    // tests, declarations, brand and code tokens) are the shared detection's own (`rules/support/uiLiterals.mjs`).
+    ui: {
+        include: ['**/*.tsx', '**/*.jsx', '**/*.css', '**/*.scss', 'frontend/src/**/*.ts', '**/components/**/*.ts', '**/webview/**/*.ts'],
+        exclude: ['**/i18n/**', '*.d.ts', '*.stories.*'],
+        textAttributes: [...UI_TEXT_ATTRIBUTES, 'label'],
+        // The design-scale guard's own exemption list, reasons and all (one list, two readers), as repo paths under the
+        // frontend's `src/` — never the same file name under another package's or tenant's `src/`.
+        colourExempt: COLOUR_EXEMPT.map(repoColourExempt),
+    },
+    regressionPrefix: 'regression:',
     // C5.2 taint-lite, as entry forms (rules/support/entryForms.ts). `process.env` is deliberately not a
     // source: an operator-set value reaching `fetch` is configuration, and env reads are `capability-added`.
     taintSources: {

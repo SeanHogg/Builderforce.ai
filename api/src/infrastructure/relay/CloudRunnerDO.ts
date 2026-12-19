@@ -243,6 +243,7 @@ export class CloudRunnerDO implements DurableObject {
         ...(requiredSignoff ? { requiredSignoff } : {}),
         ...(cursor.execParams ? { execParams: cursor.execParams } : {}),
         ...(cursor.shipPolicy ? { shipPolicy: cursor.shipPolicy } : {}),
+        ...(cursor.standardsOverride ? { standardsOverride: cursor.standardsOverride } : {}),
         // The board's dispatch provenance (source, the approval that unlocked the run) rides the payload (PRD 35 §6.9).
         ...(cursor.payload ? { dispatchPayload: cursor.payload } : {}),
         surface: {

@@ -1,18 +1,13 @@
 import * as vscode from "vscode";
+import { worldPlaceLabels } from "./projectPageLabels";
 import { openWorkspace } from "../workspace/openWorkspace";
 
-import type { ProjectPageView } from "./worldPlaceProtocol";
+import { PROJECT_PAGE_VIEWS, type ProjectPageView } from "./worldPlaceProtocol";
 
 /** Human labels for the "Open Page…" picker, localized via vscode.l10n. */
 export function projectPageChoices(): { view: ProjectPageView; label: string }[] {
-  const t = vscode.l10n.t;
-  return [
-    { view: "backlog", label: t("Backlog") },
-    { view: "prd", label: t("PRDs & Specs") },
-    { view: "roadmap", label: t("Roadmap") },
-    { view: "retros", label: t("Retrospectives") },
-    { view: "poker", label: t("Planning Poker") },
-  ];
+  const labels = worldPlaceLabels();
+  return PROJECT_PAGE_VIEWS.map(view => ({ view, label: labels[view + ".title"]! }));
 }
 
 export interface ProjectPlaceAction {

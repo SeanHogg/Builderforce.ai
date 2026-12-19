@@ -2,6 +2,7 @@ import { fixTurnPrompt } from './fixPrompt.js';
 import { UNMEASURED_LINE } from './fixPromptConsolidation.js';
 import { consolidationIntent, type ConsolidationIntent } from './intent/consolidationIntent.js';
 import type { SessionDeltaReport } from './session.js';
+import type { LedgerStandard } from './standardsLedger.js';
 
 interface CodeHealthStopInput {
   probe?: boolean;
@@ -43,6 +44,8 @@ export interface CodeHealthStopDeps {
   onError(error: unknown): void;
   /** The hook's ceiling for one measurement; default {@link DEFAULT_MEASURE_BUDGET_MS}. */
   budgetMs?: number;
+  /** The engineering standards registry (agent-tools' `ENGINEERING_STANDARDS`): the fix prompt lists findings under the standard they fail. */
+  standards?: readonly LedgerStandard[];
 }
 
 /** The setting's raw value as a whole round count in 0..MAX_FIX_ROUNDS (anything else: the default, MAX_FIX_ROUNDS). */
@@ -77,7 +80,7 @@ export function createCodeHealthStop(deps: CodeHealthStopDeps): CodeHealthStopHo
       });
       const report = await Promise.race([deps.measure(input.touchedFiles, controller.signal, Math.max(1, ceiling - MEASURE_FALLBACK_HEADROOM_MS), intent), timeout]);
       const unmeasured = intent.consolidation && report.duplication?.measured !== true;
-      const prompt = fixTurnPrompt(report, used + 1, max, intent, { unmeasuredReported });
+      const prompt = fixTurnPrompt(report, used + 1, max, intent, { unmeasuredReported, standards: deps.standards });
       if (prompt && unmeasured) unmeasuredReported = true;
       if (prompt && input.roundsSpent === undefined) spent += 1;
       // Never certify clean while duplication is unmeasured: the next stop measures again.

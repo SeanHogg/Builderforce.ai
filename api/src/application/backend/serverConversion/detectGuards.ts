@@ -11,6 +11,7 @@
  * (round 7, L3; `guardClosure`).
  */
 
+import { clipText } from '@builderforce/spend-contract';
 import { textOf, unwrap, type AstNode } from './ast';
 import { joinPath } from './detectHelpers';
 import type { Binding, FileFacts } from './detectFacts';
@@ -34,10 +35,6 @@ export interface PlacedGuard {
 
 /** A label never runs past this many characters. */
 const LABEL_MAX = 80;
-const shorten = (text: string): string => {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > LABEL_MAX ? `${flat.slice(0, LABEL_MAX - 1)}…` : flat;
-};
 
 /**
  * The source of a registration `call` whose guard arguments are `args`: the call's text,
@@ -57,7 +54,7 @@ export function guardSourceOf(
   return {
     text: [textOf(source, call), ...args.map((a) => localText(a) ?? '')].join('\n'),
     files: args.flatMap((a) => { const f = importedFile(unwrap(a)); return f ? [f] : []; }),
-    label: labelArgs.flatMap((a) => { const n = unwrap(a); return n ? [shorten(textOf(source, n))] : []; }).join(', '),
+    label: labelArgs.flatMap((a) => { const n = unwrap(a); return n ? [clipText(textOf(source, n), LABEL_MAX)] : []; }).join(', '),
     ...(args.some((a) => unread(unwrap(a))) ? { opaque: true as const } : {}),
   };
 }

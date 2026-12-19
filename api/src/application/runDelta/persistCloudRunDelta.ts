@@ -26,6 +26,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { inTransaction } from '../../infrastructure/database/connection';
 import { syncChanges, syncRecords } from '../../infrastructure/database/schema/sync';
 import type { RunDelta } from '@builderforce/run-delta';
+import { ENGINEERING_STANDARDS } from '@builderforce/agent-tools';
 import type { Env } from '../../env';
 import { cloudRunId } from '../../domain/execution/cloudRunId';
 import { repositoryIdentityOf } from '../../domain/runOutcomes/repositoryIdentity';
@@ -89,7 +90,7 @@ export async function persistCloudRunDelta(db: Db, args: PersistCloudRunDeltaArg
     surface: 'cloud',
     computedAt: now.toISOString(),
   };
-  const parsed = readRunDeltaRecord(payload, recordId, now.toISOString(), () => now);
+  const parsed = readRunDeltaRecord(payload, recordId, now.toISOString(), () => now, ENGINEERING_STANDARDS);
   if (!parsed.ok) return null;
   const imported: ImportedRunDelta = parsed.value;
   const projectId = repoCtx.projectId;

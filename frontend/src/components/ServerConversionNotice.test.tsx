@@ -182,13 +182,14 @@ describe('ServerConversionNotice', () => {
   });
 
   it('regression: re-reads the plan while the agent works, so its proposals appear without a reload', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     render(<ServerConversionNotice projectId={7} onPublish={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'ide.publish.server.convertWithAgent' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('ide.publish.server.agentStarted');
+    const convert = await screen.findByRole('button', { name: 'ide.publish.server.convertWithAgent' });
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(convert); });
+    expect(screen.getByRole('status')).toHaveTextContent('ide.publish.server.agentStarted');
     const before = vi.mocked(serverConversionApi.view).mock.calls.length;
-    await act(async () => { vi.advanceTimersByTime(AGENT_POLL_MS); });
-    await waitFor(() => expect(vi.mocked(serverConversionApi.view).mock.calls.length).toBeGreaterThan(before));
+    await act(async () => { await vi.advanceTimersByTimeAsync(AGENT_POLL_MS); });
+    expect(serverConversionApi.view).toHaveBeenCalledTimes(before + 1);
   });
 
   it('regression: a repo-backed refusal is shown translated, from the shared reason code', async () => {

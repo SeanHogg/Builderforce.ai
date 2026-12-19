@@ -5,6 +5,7 @@
  */
 
 import * as vscode from "vscode";
+import { ENGINEERING_STANDARDS } from "@builderforce/agent-tools";
 import type { CodeHealthStopHook } from "@builderforce/run-delta";
 import { hostLog } from "../host/hostLog";
 import { runBaselineRepoOf } from "../run/runBaselines";
@@ -30,5 +31,6 @@ export function codeHealthStopFor(root: string | undefined, runId: string | unde
       });
     },
     onError: (error) => hostLog(`[run delta] fix turn measurement: ${messageOf(error)}`),
+    standards: ENGINEERING_STANDARDS,
   });
 }

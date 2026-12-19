@@ -41,9 +41,9 @@ function useWorldProjects(projectId: number | undefined): readonly AgentWorldPro
     let live = true;
     request<AgentWorldProjectsReply>(AGENT_WORLD_PROJECTS)
       .then((reply) => { if (live) setProjects(reply.projects); })
-      .catch(() => {
+      .catch((error) => {
         if (live) setProjects([]);
-        console.warn('[agent world] the projects could not be listed');
+        console.warn('[agent world] the projects could not be listed', error);
       });
     return () => { live = false; };
   }, [projectId]);
@@ -108,10 +108,6 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   const world = view.world;
   const { lines: events, history, base, baseAt } = useHubLog();
   const projects = useWorldProjects(init.project?.id);
-  // A selected canvas object opens in object mode; Close puts it down.
-  const objectView = destinations.object
-    ? { title: destinations.object.title, running: false, body: destinations.object.body, onClose: destinations.closeObject }
-    : undefined;
   // The workforce meter: the day's running total against its cap (`budget.updated`); no cap ⇒ no meter.
   const budget: WorldBudget | undefined = useMemo(() => worldBudgetMeter({ spentMc: world.spentMc, capMc: world.capMc, budgetCap: world.budgetCap }), [world.spentMc, world.capMc, world.budgetCap]);
   // The host checks the sha and builds the GitHub URL from the workspace remote (`visualizationPanel.ts`).
@@ -201,11 +197,11 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
         destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
       places={destinations.places} onPlace={destinations.onPlace}
       {...(projects && { projects })} onProject={onProject} onLibrary={onLibrary} onConnect={onConnect} onPause={onPause} canPause={canPause} onGo={onGo} rewind={rewind}
-      {...(destinations.board && { board: destinations.board })} {...(objectView && { objectView })}
+      {...(destinations.board && { board: destinations.board })} {...(destinations.objectView && { objectView: destinations.objectView })}
       events={events} onOpenOnGithub={openOnGithub} {...(budget && { budget })} {...(changes?.repos[0]?.branch && { branch: changes.repos[0].branch })}
       tabPanels={{ ...(chatRecord ? { chats: destinations.details } : {}),
         ...(destinations.work?.kind === 'task' || destinations.work?.kind === 'local' ? { selected: destinations.details } : {}),
-        places: destinations.placesBody, reviews: destinations.audit && <article><h3>{destinations.audit.current.source.scope}</h3><p>{destinations.audit.current.source.commit}</p>{destinations.audit.current.tools.map(tool => <p key={tool.name}>{tool.name} {tool.version} · {tool.status}{tool.error && <span> · {tool.error}</span>}</p>)}</article>,
+        reviews: destinations.audit && <article><h3>{destinations.audit.current.source.scope}</h3><p>{destinations.audit.current.source.commit}</p>{destinations.audit.current.tools.map(tool => <p key={tool.name}>{tool.name} {tool.version} · {tool.status}{tool.error && <span> · {tool.error}</span>}</p>)}</article>,
         changes: <ChangeTree focus={destinations.change} graph={visible} labels={labels} hasEverWritten={hasWritten} /> }} />
   </section>;
 }

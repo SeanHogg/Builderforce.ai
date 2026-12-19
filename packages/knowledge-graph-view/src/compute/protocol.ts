@@ -73,7 +73,7 @@ export interface AntiPatternGroupRaw extends Omit<AntiPatternGroup, 'findings'> 
 /** `whole`: the focus is the graph itself (the very same arrays), so nothing else is sent. */
 export interface FocusRaw { whole: boolean; nodes: Uint32Array; edges: Uint32Array }
 
-export interface SurfaceRaw { stations: StationModel; lines: LinesModel }
+export interface SurfaceRaw { stations: StationModel; lines: LinesModel; withheld?: string[] }
 export interface MatrixRaw { partitions: string[]; cells: Map<string, PartitionCell> }
 /** The transit layout as it crosses the wire: every field the view reads, with positions and bandIndex flattened to arrays (no Map crosses the wire). */
 export interface TransitLayoutRaw {

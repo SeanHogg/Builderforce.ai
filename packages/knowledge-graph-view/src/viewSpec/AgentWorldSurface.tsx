@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@builderforce/design-system/react';
-import { ACTIONS, AFFORD, kindOfPlace } from '../stage/interaction/affordances';
+import { ACTIONS, AFFORD } from '../stage/interaction/affordances';
+import { kindOfPlace } from '../stage/world/placeRegistry';
 import '../stage/interaction/interaction.css';
 import { WorkspaceSiteContext } from '../stage/world/hq/siteContext';
 import { ConstructionSiteContext } from '../stage/world/construction/constructionSite';
@@ -16,11 +17,13 @@ import { StageRegistryContext, useStageRegistry } from '../stage/stageRegistry';
 import { panelShareOf } from '../stage/interaction/frameBeside';
 import { replayCommits, WorldGraphContext, type GraphChrome, type RigChrome, type SceneChrome } from './worldGraph';
 import type { AgentWorldSurfaceProps, ReplaySelection, SiteSignState } from './agentWorldTypes';
-import { isPlaceTab, placeGroupOf } from './agentWorldTypes';
+import { PLACE_COPY } from './placeTitle';
+import { isPlaceTab } from './agentWorldTypes';
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
 import { CONNECT_HOSTS } from './connectHosts';
 import { CONSOLIDATION_ROWS } from './consolidationMap';
 import { FullViews, type FullViewContext } from './FullViews';
+import { WorldSidePanel } from './WorldSidePanel';
 import { LeftDrawer } from './LeftDrawer';
 import { ObjectPanel } from './ObjectPanel';
 import { SelectedPane } from './SelectedPane';
@@ -44,9 +47,12 @@ import { MAX_IMAGE_BYTES } from '../surface/usePinpoint';
 import './agentWorldSurface.css';
 import './worldHud.css';
 
-/** Where each default stage flies (mockup §13): the Board, the code city, then the yards and kiosks the host draws. */
-const DEFAULT_STAGE_TARGETS: Readonly<Record<(typeof DEFAULT_STAGES)[number]['id'], string>> = {
-    idea: 'panel:board', make: 'ptab:places', run: 'place:OPS', measure: 'place:INSIGHTS', reach: 'place:LAUNCH',
+/**
+ * Where each default stage flies (mockup §13), the first target here that can take it: the Board, the App kiosk (else the code
+ * city's own tabs, where the editor's Make is), then the yards and kiosks the host draws. Every one is an object in the world.
+ */
+const DEFAULT_STAGE_TARGETS: Readonly<Record<(typeof DEFAULT_STAGES)[number]['id'], readonly string[]>> = {
+    idea: ['panel:board'], make: ['place:APP', 'ptab:tests'], run: ['place:OPS'], measure: ['place:INSIGHTS'], reach: ['place:LAUNCH'],
 };
 
 /** The header and HUD menus What's where's `pop:` targets open (mockup ids). */
@@ -60,14 +66,14 @@ export function AgentWorldSurface({
     initialTab = 'needsYou', initiallyOpen = true, widePanel, stageLabels, onTab, focusTab, interactive = true,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
-    budget, branch, events, editorTree, objectView, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
+    budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
     header = 'shell',
 }: AgentWorldSurfaceProps) {
     // A host with its own page header: no header row here, and the tools go into the host's mount.
     const hostTools = header === 'shell' ? undefined : header.tools;
     const copy = useMemo(() => ({ ...AGENT_WORLD_COPY_EN, ...copyProp }), [copyProp]);
     const shell = useShellState({ initialTab, initiallyOpen, focusTab, selectedId: selected?.id, onTab });
-    const { open, setOpen, tab, setTab, choose, pickedPlace, setPickedPlace, hostPlace, setHostPlace, placeTab, setPlaceTab, pickPlaceTab, fullView, openFull, closeFull } = shell;
+    const { open, tab, setTab, choose, pickedPlace, setPickedPlace, placeTab, setPlaceTab, fullView, openFull, closeFull, setMode } = shell;
     const siteSelection = places.find(row => row.id === pickedPlace);
     const drawerSelection = siteSelection ?? people?.find(row => row.id === pickedPlace) ?? selected;
     const [replay, setReplay] = useState<ReplaySelection>(replayProp ?? { mode: 'live' });
@@ -86,10 +92,17 @@ export function AgentWorldSurface({
     const stageCode = !!scene?.code && !tabPanels?.editor;
     const hasEditor = Boolean(tabPanels?.editor || editorTree || stageCode);
     useEffect(() => { if (tab === 'editor' && !hasEditor) setTab('needsYou'); }, [tab, hasEditor, setTab]);
-    // An object opened while the drawer is shut opens it (object mode lives in the drawer).
+    const [placePanel, setPlacePanel] = useState<HTMLDivElement | null>(null);
+    const localPlace = shell.mode === 'design' ? 'room' : placeTab;
+    const closePlace = () => {
+        setPlaceTab(null);
+        if (shell.mode === 'design') setMode('look');
+    };
+    const objectView = localPlace ? {
+        title: copy[PLACE_COPY[localPlace]], chromeless: true, running: false, onClose: closePlace,
+        body: placePanels?.[localPlace] ?? (localPlace === 'room' ? <p>{copy.modeDesignHint}</p> : <div ref={setPlacePanel} data-world-graph-panel="" />),
+    } : hostObject;
     const hasObject = objectView != null;
-    useEffect(() => { if (hasObject) setOpen(true); }, [hasObject, setOpen]);
-
     const [query, setQuery] = useState('');
     const [graph, publish] = useState<GraphChrome | null>(null);
     const [rig, publishRig] = useState<RigChrome | null>(null);
@@ -112,8 +125,9 @@ export function AgentWorldSurface({
         const root = surface.current;
         return panelShareOf(root?.querySelector<HTMLElement>('.aw-drawer')?.offsetWidth ?? 0, root?.querySelector<HTMLElement>('.aw-stage')?.clientWidth ?? 0);
     }, []);
-    const graphShell = useMemo(() => ({ copy, tab, open: tabVisible, placeTab, panel, views, hud: hudSlot, elevator, editor: editorMount, choose, place: pickPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign, panelShare }),
-        [copy, tab, tabVisible, placeTab, panel, views, hudSlot, elevator, editorMount, choose, pickPlaceTab, replay, panelShare]);
+    const graphReview = !localPlace && hostObject?.graphReview === true;
+    const graphShell = useMemo(() => ({ copy, tab: graphReview ? 'reviews' as const : localPlace ? 'object' as const : tab, open: tabVisible || !!localPlace || graphReview, placeTab: localPlace, panel: localPlace || graphReview ? placePanel : panel, views, hud: hudSlot, elevator, editor: editorMount, choose, place: setPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign, panelShare }),
+        [copy, tab, graphReview, tabVisible, localPlace, placePanel, panel, views, hudSlot, elevator, editorMount, choose, setPlaceTab, replay, panelShare]);
     const watchdog = useStageWatchdog({ hasStage: stage != null, published: graph != null });
     const effectiveSite: SiteSignState = graph?.site ?? site ?? watchdog;
     // A published stage that is loading keeps the world visible (a run is live); only an unpublished stage is veiled while loading.
@@ -154,26 +168,26 @@ export function AgentWorldSurface({
     const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
         surface.current?.querySelector<T>(selector) ?? hostTools?.querySelector<T>(selector) ?? null;
     useWorldKeys(interactive, {
-        find, coachOpen: !!graph && coachOpen, closeCoach, fullView: !!fullView, closeFull, drawerOpen: open, closeDrawer: shell.toggleDrawer,
-        walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), focus: workforce.focus, toggleDrawer: shell.toggleDrawer, showSelected: () => choose('selected'),
+        find, coachOpen: !!graph && coachOpen, closeCoach, fullView: !!fullView, closeFull, drawerOpen: open || hasObject, closeDrawer: objectView?.onClose ?? shell.toggleDrawer,
+        walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), focus: workforce.focus, toggleDrawer: objectView?.onClose ?? shell.toggleDrawer, showSelected: () => choose('selected'),
     });
 
     const hostRoster = live ? tabPanels?.agents : undefined;
     const hostChats = live ? tabPanels?.chats : undefined;
     const openShellPlace = (id: string) => {
-        setHostPlace(!isPlaceTab(id));
-        if (isPlaceTab(id)) setPlaceTab(id);
-        choose('places');
+        if (id === 'room') setMode('design');
+        else if (shell.mode === 'design') setMode('look');
+        setPlaceTab(id !== 'room' && isPlaceTab(id) ? id : null);
         onPlace?.(id);
     };
     const pickSitePlace = (id: string) => {
         setPickedPlace(id);
         choose('selected');
     };
-    const focusPanel = useCallback(() => { setOpen(true); choose('selected'); }, [setOpen, choose]);
+    const focusPanel = useCallback(() => { surface.current?.querySelector<HTMLButtonElement>('[data-testid="agent-world-object-close"]')?.focus(); }, []);
     // The world's places, their run state and the host's ONE place-action source (the object panel's Play / Publish).
     const { site: worldSite, openPlace } = useWorldSite({ places, openPlace: openShellPlace, pickPlace: pickSitePlace, picked: pickedPlace,
-        objectView, canOpen: !!onPlace, focusPanel, room });
+        objectView: localPlace ? undefined : hostObject, canOpen: !!onPlace, focusPanel, room });
     const search = (value: string) => { setQuery(value); graph?.search(value); onSearch?.(value); };
     const changeReplay = useCallback((next: ReplaySelection) => {
         setReplay(next);
@@ -195,7 +209,8 @@ export function AgentWorldSurface({
         const pop = surface.current?.querySelector<HTMLElement>('.aw-srcpop');
         if (pop?.hidden) surface.current?.querySelector<HTMLButtonElement>('.aw-source__more')?.click();
     };
-    const go: GoContext = { choose, openPlace, openFull, focusSearch, graph, rig, scene, openSource, openMenu, pickStage: id => pickStage(id), more: onMore, host: onGo, hasPlace: id => !!onPlace && places.some(p => p.id === id), hasEditor, hasBoard: board != null };
+    const go: GoContext = { choose, openPlace, openFull, focusSearch, graph, rig, scene, openSource, openMenu, pickStage: id => pickStage(id), more: onMore, host: onGo, hasPlace: id => !!onPlace && places.some(p => p.id === id),
+        landmarkPlace: landmark => (onPlace ? places.find(p => p.landmark === landmark)?.id : undefined), hasEditor, hasBoard: board != null };
     // Pinpoint without a host picker: the stage reads the screenshot; too large a file is refused here, with a reason.
     const pinpoint = () => {
         if (onPinpoint) return onPinpoint();
@@ -209,21 +224,22 @@ export function AgentWorldSurface({
     };
     const pickStage = (id: string) => {
         if (onStage) return onStage(id);
-        const target = DEFAULT_STAGE_TARGETS[id as keyof typeof DEFAULT_STAGE_TARGETS];
-        if (!target || !goTo(target, go)) notWired(stages?.find(s => s.id === id)?.title ?? id);
+        const targets = Object.hasOwn(DEFAULT_STAGE_TARGETS, id) ? DEFAULT_STAGE_TARGETS[id as keyof typeof DEFAULT_STAGE_TARGETS] : [];
+        if (!targets.some(target => goTo(target, go))) notWired(stages?.find(s => s.id === id)?.title ?? id);
     };
     const needsCount = worldState ? activityState?.asks.length ?? 0 : asks.length;
     const hostLine = [graph && hud?.breadcrumb, hud?.question, hud?.colourBy, hud?.height].filter(Boolean).join(' · ');
     const fullCtx: FullViewContext = { copy, board, connectHosts, onConnect, consolidation, onGo: target => { if (goTo(target, go)) closeFull(); else notWired(target); } };
-    const override = objectView ? <ObjectPanel copy={copy} view={objectView} /> : fullView ? <FullViews view={fullView} ctx={fullCtx} onBack={closeFull} /> : undefined;
-    const placeGroup = placeGroupOf(placeTab);
+    const panelObject = graphReview && objectView ? {
+        ...objectView, body: <>{objectView.body}<div ref={setPlacePanel} data-world-graph-panel="" /></>,
+    } : objectView;
+    const override = fullView ? <FullViews view={fullView} ctx={fullCtx} onBack={closeFull} /> : undefined;
     const stageCard = graph && !drawerSelection && !tabPanels?.selected;
-    // A host's opened object is object mode, drawn by the ONE ObjectPanel (`objectView`, the drawer's override above).
     const selectedPane = (
         <SelectedPane key={drawerSelection?.id ?? 'none'} copy={copy} events={events} initial={tabPanels?.selected || (drawerSelection && !siteSelection) ? 'agent' : 'object'}
             agent={tabPanels?.selected ?? (drawerSelection && !siteSelection ? <p className="aw-rows"><span>{drawerSelection.title}</span>{drawerSelection.detail ? <small> {drawerSelection.detail}</small> : null}</p> : undefined)}
             object={siteSelection ? <span className="aw-actbar__name">
-                <Icon name={AFFORD[kindOfPlace(siteSelection) ?? 'door'].icon} size={13} /><span>{siteSelection.title}</span>
+                <Icon name={AFFORD[kindOfPlace(siteSelection)].icon} size={13} /><span>{siteSelection.title}</span>
                 <button className="aw-btn aw-actbar__chip" type="button" data-act="open" onClick={() => openPlace(siteSelection.id)}>
                     <Icon name={ACTIONS.open.icon} size={13} /><span>{copy[ACTIONS.open.label]}</span></button></span>
                 : stageCard ? <div ref={setPanel} data-world-graph-panel="" /> : undefined} />
@@ -238,7 +254,7 @@ export function AgentWorldSurface({
 
     return (
         <ToastContext.Provider value={toast.api}>
-        <section ref={surface} className="aw-shell" data-testid="agent-world-surface" aria-label={copy.aria} data-open={open || undefined}>
+        <section ref={surface} className="aw-shell" data-testid="agent-world-surface" aria-label={copy.aria} data-open={open || hasObject || undefined}>
             {header === 'shell' ? <WorldHeader {...headerTools} siteName={siteName} projects={projects} onProject={onProject}
                 onLibrary={(action, label) => (onLibrary ? onLibrary(action) : notWired(label))} />
                 : hostTools ? createPortal(<div className="aw-header-tools" role="group" aria-label={copy.headerTools} data-testid="agent-world-header-tools">
@@ -256,35 +272,27 @@ export function AgentWorldSurface({
                 {workforce.overlay}
                 {signAnchor ? createPortal(siteSign, signAnchor) : siteSign}
                 <WorldHud copy={copy} scene={graph ? scene : null} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} needsCount={needsCount} onNeeds={() => choose('needsYou')}
-                    notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.tabPlaces); } : undefined}
+                    notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.views); } : undefined}
                     live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus} />
                 {graph?.noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
                 {graph || (stage != null && !lotShown) ? <WorldNavRail copy={copy} rig={rig} flat={graph?.flat} onFlat={graph?.setFlat} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} /> : null}
                 {graph ? <div ref={setElevator} className="hud aw-elevator" data-testid="agent-world-elevator" /> : null}
                 {graph && coachOpen ? <WorldCoach copy={copy} onClose={closeCoach} /> : null}
                 {toast.node}
-                <LeftDrawer
-                    copy={copy}
-                    open={open}
-                    tab={tab}
-                    wide={!!override || tab === 'selected' && (widePanel || selected != null)}
-                    onToggle={shell.toggleDrawer}
-                    onClose={shell.toggleDrawer}
-                    onTab={choose}
-                    selected={drawerSelection}
-                    needsCount={needsCount}
-                    placeGroup={placeGroup}
-                    override={override}
-                    panels={{ ...tabPanels, selected: selectedPane, editor, ...workforce.panels, places: hostPlace ? tabPanels?.places : undefined,
-                        chats: hostChats && workforce.panels.chats ? <>{hostChats}{workforce.panels.chats}</> : hostChats ?? workforce.panels.chats,
-                        agents: hostRoster && workforce.panels.agents ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
-                    placeTab={placeTab}
-                    onPlaceTab={pickPlaceTab}
-                    onPlace={openPlace}
-                    placePanel={tab === 'places' && !hostPlace ? placePanels?.[placeTab] : undefined}
-                    graphMount={graph && (tab === 'reviews' || tab === 'changes' && graph.hasChanges || tab === 'places' && placeGroup !== 'app' && !placePanels?.[placeTab] && !(hostPlace && tabPanels?.places)) ? setPanel : undefined}
-                    rows={{ needsYou: worldState ? [] : asks, chats, agents: crewState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, places, editor: [] }}
-                />
+                <WorldSidePanel copy={copy} open={open || hasObject} wide={hasObject || !!override || tab === 'selected' && !!(widePanel || selected)}
+                    onToggle={shell.toggleDrawer}>
+                    {panelObject ? <div className="aw-drawer__panel"><ObjectPanel copy={copy} view={panelObject} /></div> : <LeftDrawer
+                        copy={copy} tab={tab} onClose={shell.toggleDrawer} onTab={choose}
+                        selected={drawerSelection}
+                        needsCount={needsCount}
+                        override={override}
+                        panels={{ ...tabPanels, selected: selectedPane, editor, ...workforce.panels,
+                            chats: hostChats && workforce.panels.chats ? <>{hostChats}{workforce.panels.chats}</> : hostChats ?? workforce.panels.chats,
+                            agents: hostRoster && workforce.panels.agents ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
+                        graphMount={graph && (tab === 'reviews' || tab === 'changes' && graph.hasChanges) ? setPanel : undefined}
+                        rows={{ needsYou: worldState ? [] : asks, chats, agents: crewState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, editor: [] }}
+                    />}
+                </WorldSidePanel>
             </div>
             </WorldModeContext.Provider>
             <WorldTimeline activity={worldState?.files} waits={worldState?.asks} pauses={worldState?.pauses} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}

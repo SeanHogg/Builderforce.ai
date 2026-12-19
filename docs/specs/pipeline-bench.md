@@ -272,8 +272,9 @@ Program start reading (vs `afcba263d`, whole repo): measured packages **489 → 
 | 8 | **D5** injectable `random` | 0% | Ready (Phase 0 baseline landed 2026-12-17) | Routing-source findings across repeats → **0** | 1 repeat-path finding (vscode stop-midrun) | — | — |
 | 9 | Static gate rules 5–7 | 0% | Blocked: needs D1 | `check-one-execution` green, allowlists empty | — | — | — |
 | 10 | **D7** one Stop settle rule | 0% | Found by the Phase 0 baseline (2026-12-17) | stop-midrun `accepted` findings on cloud and workforce → **0**; stop ms unchanged | 4 D7 findings (cloud and workforce stop-midrun: accepted, path) | — | — |
+| 11 | **D8** engineering standards | 100% | Implemented, reviewed and published on main. Each standard is decided by rules, review, or both. | Built-in rules, standards with a deciding mechanism, per-cell `standardsFails` | 68 built-in rules, 0 mapped standards, no bench field | 73 built-in rules, 18 mapped standards. Replay with one run per cell returned VS Code `single-edit` 1 (`tests-added`), VS Code and cloud `greeting` 0, and canvas `greeting` — (no workdir). | 387 → 387, touched 0 → 0 |
 
-**Gate:** no fix (steps 1–10) starts until Phase 0 is **100%** (met 2026-12-17): bench and drivers reviewed and pushed, the bench run on every surface, and `baseline.json` plus `pipeline-bench-baseline.md` committed with real numbers. Investigation notes are not progress. **Fixes overall: 20% (2 of 10: D4 and D2 done 2026-12-18).**
+**Gate:** no fix starts until Phase 0 is **100%** (met 2026-12-17): bench and drivers reviewed and pushed, the bench run on every surface, and `baseline.json` plus `pipeline-bench-baseline.md` committed with real numbers. Investigation notes are not progress. **Fixes overall: 27% (3 of 11 pushed, D4, D2 and D8).**
 
 #### Divergences
 

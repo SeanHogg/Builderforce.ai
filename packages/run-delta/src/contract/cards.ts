@@ -1,3 +1,4 @@
+import type { StandardsLedgerRow } from '../standardsLedger.js';
 import type { RunDelta } from './result.js';
 
 /**
@@ -102,6 +103,11 @@ export interface ComputedRunDeltaCard extends RunDeltaCardBase {
     overrides?: RunDeltaOverrides;
     /** The tree's size before and after a work run; absent for a chat run, or when it was not measured. */
     codeSize?: RunDeltaCodeSize;
+    /**
+     * The engineering standards' PASS/FAIL ledger of this delta (`runDeltaStandardsLedger`, D8 §2.5 item 2): the run's handback,
+     * shown on the card the run reports with. Absent from a host that does not compute it.
+     */
+    standards?: StandardsLedgerRow[];
 }
 
 /**

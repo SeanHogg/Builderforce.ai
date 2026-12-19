@@ -15,8 +15,9 @@ import styles from './environments.module.css';
  * of this workspace (Running / Stopped); selecting one opens its Services / Topology / Logs / Builds. The container:
  * it owns which environment and tab are open, the parts draw.
  */
-export function EnvironmentsPanel({ open = true, onClose, registry = environmentRegistry, onAskBrain }: {
+export function EnvironmentsPanel({ open = true, inPlace = false, onClose, registry = environmentRegistry, onAskBrain }: {
   open?: boolean;
+  inPlace?: boolean;
   onClose: () => void;
   registry?: EnvironmentRegistry;
   /** Start a Brain turn with this prompt (the canvas's turn door); a failed service offers "Fix with the Brain" when set. */
@@ -49,6 +50,7 @@ export function EnvironmentsPanel({ open = true, onClose, registry = environment
 
   return (
     <SlideOutPanel
+      inPlace={inPlace}
       open={open}
       onClose={onClose}
       crumb={t('crumb')}

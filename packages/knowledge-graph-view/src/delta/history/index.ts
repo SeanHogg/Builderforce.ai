@@ -15,3 +15,4 @@ export {
     DEFAULT_RUN_DELTA_HISTORY_LABELS, RUN_DELTA_HISTORY_NAMESPACE, runDeltaHistoryLabels, type RunDeltaHistoryLabels,
 } from './historyLabels';
 export { repoDisplayName } from '../repoName';
+export { StandardsLine, type StandardsLineProps } from './StandardsLine';

@@ -26,7 +26,8 @@ import { WalkerFigure } from './WalkerFigure';
 import { agentKey } from '../interaction/affordances';
 import { figureWalkers } from './figureMotion';
 import { StageBusContext } from '../anchor/stageBus';
-import { gateAnchor, useLandmarkAnchors } from '../world/landmarks';
+import { gateAnchor } from '../world/landmarks';
+import { usePlaceAnchors } from '../world/placeAnchors';
 import { composeInstance, finishInstances, writeInstance } from '../world/instanceMatrix';
 
 /** The ring's inner and outer radius and its height above the ground (M:1735-1736), body units. */
@@ -108,7 +109,7 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
     /** Each shown agent's base colour and ring colour, in `layout.shown` order. */
     const tones = useRef<{ base: Color; ring: Color }[]>([]);
     // The city gate a review's crew walks in through (world level only).
-    const anchors = useLandmarkAnchors();
+    const anchors = usePlaceAnchors();
     const gate = useMemo(() => crewGate(layout.worldLevel, anchors), [anchors, layout.worldLevel]);
 
     useEffect(() => { body.castShadow = shadows; body.receiveShadow = shadows; invalidate(); }, [body, shadows, invalidate]);

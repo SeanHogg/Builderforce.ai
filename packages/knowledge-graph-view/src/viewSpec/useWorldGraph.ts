@@ -116,21 +116,24 @@ export function useWorldGraph(input: Input) {
         replaying.current = !!commit;
     }, [selection, history, compare.open, compare.pickCommit]);
 
-    const requested = !shell?.open ? null : shell.tab === 'reviews' ? 'run' : shell.tab === 'changes' && hasChanges ? 'changes' :
-        shell.tab === 'places' ? placePanelIds[shell.placeTab] ?? null : null;
+    const requested = !shell?.open ? null : shell.placeTab ? placePanelIds[shell.placeTab] ?? null :
+        shell.tab === 'reviews' ? 'run' : shell.tab === 'changes' && hasChanges ? 'changes' : null;
     useEffect(() => {
         if (choose && current.current.panel !== requested) current.current.setPanel(requested);
     }, [requested, choose]);
     const place = shell?.place;
+    const previousPanel = useRef(panel);
     useEffect(() => {
-        if (!choose || !panel) return;
+        if (panel === previousPanel.current) return;
+        previousPanel.current = panel;
+        if (!choose || !panel || panel === requested) return;
         if (panel === 'run') choose('reviews');
         else if (panel === 'changes') choose('changes');
         else {
             const id = Object.entries(placePanelIds).find(([, value]) => value === panel)?.[0] as PlaceTab | undefined;
-            if (id) { place?.(id); choose('places'); }
+            if (id) place?.(id);
         }
-    }, [panel, choose, place]);
+    }, [panel, choose, place, requested]);
     useEffect(() => { if (kg.selected) choose?.('selected'); }, [kg.selected, choose]);
     return shell;
 }

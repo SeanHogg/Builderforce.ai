@@ -27,7 +27,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { RUN_CANCELLED_REASON, withModelDirectives, workFinishPorts } from "@builderforce/agent-run";
+import { RUN_CANCELLED_REASON, offeredSchemas, ownerRunSystemPrompt, workFinishPorts } from "@builderforce/agent-run";
 import type { ChildModelSeam, ContextSource, EventSink, ModelSampling, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder, type CapabilityProvider, type PolicyGate, type RunKnowledgeLog } from "@builderforce/agent-tools";
 import type { QueuedSteer, SteeringChannel } from "../infra/relay-steering.js";
@@ -175,8 +175,6 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
   // ONE id for this run: the owner's row carries it as its `runId`, and every sub-agent it spawns
   // names it as its `parentRunId`, so a child's row points at a row that exists.
   const runId = params.executionId !== undefined ? String(params.executionId) : randomUUID();
-  // The run's system prompt: the tenant model's directives ahead of the assigned block (the ONE rule the cloud run applies).
-  const persona = withModelDirectives(params.appendSystemPrompt ?? "", params.directives).trim();
 
   let result: OnPremRunResult;
   try {
@@ -226,6 +224,10 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
       ...(steering ? { steering: steering.source } : {}),
       context: params.context ?? EMPTY_PACK,
     };
+    // The run's system prompt: the tenant model's directives ahead of the assigned block, then the engineering standards when the
+    // tools this run is offered, after its policy gates, can change code (the ONE owner-run seam the cloud run applies).
+    const offered = { toolNames: offeredSchemas(ports).map((schema) => schema.function.name), gates: policy.approvalGates };
+    const persona = ownerRunSystemPrompt(params.appendSystemPrompt ?? "", params.directives, offered).trim();
     const outcome = await openOnPremRun({
       task: {
         runId,

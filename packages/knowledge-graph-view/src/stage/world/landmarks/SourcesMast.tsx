@@ -5,12 +5,19 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import type { Mesh, MeshStandardMaterial } from 'three';
-import { sourcesLit, useIdleLoop } from './idleLoop';
+import { useIdleLoop } from '../idleLoop';
 import { Part } from './parts';
 import type { LandmarkProps } from './types';
 
 /** The light's glow when lit and when dim. */
 export const SOURCES_GLOW = { lit: 1, dim: 0.08 } as const;
+/** The light's blink rate while read (the design's, M:3626). */
+const BLINK_RATE = 10;
+
+/** The sources light is on: an agent reads there and the blink is in its lit half. Without motion it stays on while read. */
+export function sourcesLit(now: number, busy: boolean, motion: boolean): boolean {
+    return busy && (!motion || Math.sin(now * BLINK_RATE) > 0);
+}
 
 function glow(light: Mesh | null, lit: boolean) {
     if (light) (light.material as MeshStandardMaterial).emissiveIntensity = lit ? SOURCES_GLOW.lit : SOURCES_GLOW.dim;

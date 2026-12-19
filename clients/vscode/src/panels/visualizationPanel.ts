@@ -19,7 +19,7 @@ import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
 import { surfaceError } from "../diagnostics/errorReporter";
-import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
+import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, isProjectPlace, type ProjectPlace, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
 import {
   AGENT_WORLD_CONNECT, AGENT_WORLD_CONNECT_IDS, AGENT_WORLD_GO, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS,
   AGENT_WORLD_REPLAY_REQUEST, AGENT_WORLD_SELECT_PROJECT, AGENT_WORLD_LIBRARY_ACTIONS, worldGoPlace, type AgentWorldLibraryAction, type AgentWorldProjectsReply,
@@ -224,7 +224,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       return;
     }
     if (msg.type === WORLD_PLACE_FRAME) {
-      if (msg.kind === "board" || msg.kind === "health") await this.openProjectPlace(msg.kind);
+      if (isProjectPlace(msg.kind)) await this.openProjectPlace(msg.kind);
       return;
     }
     if (msg.type === WORLD_BOARD_REQUEST) {
@@ -263,9 +263,11 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   }
 
   /** The selected project's board or health: in this panel when it shows a project, else through the command that picks one. */
-  private async openProjectPlace(kind: "board" | "health"): Promise<void> {
+  private async openProjectPlace(kind: ProjectPlace): Promise<void> {
     if (this.place && "project" in this.place) this.showPlace({ kind, project: this.place.project });
-    else await vscode.commands.executeCommand(kind === "board" ? "builderforce.openBoard" : "builderforce.openProject360");
+    else if (kind === "board" || kind === "health") {
+      await vscode.commands.executeCommand(kind === "board" ? "builderforce.openBoard" : "builderforce.openProject360");
+    } else await vscode.commands.executeCommand("builderforce.openPage", kind);
   }
 
   /** The projects the switcher may show, ids as the shell's strings. */

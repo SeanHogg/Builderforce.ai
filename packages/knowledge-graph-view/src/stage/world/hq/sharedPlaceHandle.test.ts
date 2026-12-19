@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { AFFORD, readHandleTag } from '../../interaction/affordances';
-import { boardRows, hqRows, sharedPlaceHandle } from './hqLayout';
+import { sharedPlaceHandle } from '../placeHandle';
+import { rowsIn } from '../placeRegistry';
 
 const places: AgentWorldRow[] = [
     { id: 'canvas:chat', title: 'Chat', landmark: 'hq' },
@@ -13,13 +14,13 @@ const places: AgentWorldRow[] = [
 
 describe('one world object standing for several places', () => {
     it('finds the HQ and board rows in the host order', () => {
-        expect(hqRows(places).map((r) => r.id)).toEqual(['canvas:chat', 'canvas:room']);
-        expect(boardRows(places).map((r) => r.id)).toEqual(['canvas:graph', 'canvas:ideas']);
+        expect(rowsIn(places, 'hq').map((r) => r.id)).toEqual(['canvas:chat', 'canvas:room']);
+        expect(rowsIn(places, 'board').map((r) => r.id)).toEqual(['canvas:graph', 'canvas:ideas']);
     });
 
     it('is keyed by the first, named for all, and offers an Open for each other one', () => {
         const placeAction = vi.fn();
-        const tag = readHandleTag(sharedPlaceHandle(hqRows(places), { placeAction, run: { 'canvas:room': 'running' } }))!;
+        const tag = readHandleTag(sharedPlaceHandle(rowsIn(places, 'hq'), { placeAction, run: { 'canvas:room': 'running' } }))!;
         expect(tag.key).toBe('canvas:chat');
         expect(tag.name).toBe('Chat · Room design');
         expect(tag.alsoOpens).toEqual([{ id: 'canvas:room', name: 'Room design' }]);

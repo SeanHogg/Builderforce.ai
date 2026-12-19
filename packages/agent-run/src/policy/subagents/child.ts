@@ -17,6 +17,7 @@
 import {
   childCapabilities,
   clipChildOutput,
+  standardsSectionForRole,
   type CapabilityProvider,
   type SubagentRequest,
   type SubagentResult,
@@ -33,6 +34,11 @@ export interface SpawnChildRequest extends ChildLineage {
   persona?: SubagentPersona;
   basePrompt?: string;
   workItemIds?: readonly string[];
+  /**
+   * The owner repository's `.builderforce/standards.md`, when it commits one: a code or review child's standards block renders it
+   * in place of the registry's text (`standardsSectionForRole`), as its owner's does. Absent ⇒ the registry's.
+   */
+  standardsOverride?: string;
 }
 
 /** Who spawned a sub-agent and how deep it sits: the same three fields on every surface. */
@@ -46,6 +52,11 @@ export function dispatchLineageOf(lineage: ChildLineage): ChildLineage {
 export interface ChildStartRequest {
   prompt: string;
   systemPrompt: string;
+  /**
+   * The engineering standards block `systemPrompt` carries, on its own: present only for a `code` / `review` child
+   * (`standardsSectionForRole`). A host whose clone keeps its OWN standing instructions (the canvas) adds just this.
+   */
+  standards?: string;
   entryPoint: EntryPoint;
   lineage: ChildLineage;
   workItemIds: readonly string[];
@@ -66,10 +77,13 @@ export function validateChildStart(request: Pick<SpawnChildRequest, "entryPoint"
 /** Prepare without starting: durable hosts can persist these inputs for their later tick. */
 export function prepareChildStart(request: SpawnChildRequest): ChildStartRequest {
   validateChildStart(request);
-  const standing = subagentSystemPrompt(request.persona, { owner: request.owner, role: request.role });
+  // The engineering standards ride a code or review child's standing instructions: this is THE sub-agent seam every surface's child passes.
+  const standards = standardsSectionForRole(request.role, request.standardsOverride);
+  const standing = subagentSystemPrompt(request.persona, { owner: request.owner, role: request.role, ...(standards ? { standards } : {}) });
   return {
     prompt: request.task,
     systemPrompt: request.basePrompt ? `${standing}\n\n${request.basePrompt}` : standing,
+    ...(standards ? { standards } : {}),
     entryPoint: request.entryPoint,
     lineage: dispatchLineageOf(request),
     workItemIds: [...(request.workItemIds ?? [])],

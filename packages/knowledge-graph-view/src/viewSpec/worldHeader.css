@@ -14,14 +14,23 @@
 .aw-header-tools { position:relative; display:flex; align-items:center; gap:6px; min-width:0; color:var(--bf-text); font-size:13px; }
 .aw-header-tools summary { list-style:none; cursor:pointer; }
 .aw-header-tools summary::-webkit-details-marker { display:none; }
-/* Open over the stage so the other toolbar buttons stay put. */
-.aw-header-tools .aw-header__search.aw-field {
+.aw-header-tools .aw-header__search.aw-field { flex:0 1 12rem; }
+
+/* A host's compact top bar opens the search from its magnifier over the stage, so the other toolbar buttons stay put. */
+.aw-header-tools .aw-header__search--pop.aw-field {
   position:absolute; inset-block-start:calc(100% + 6px); inset-inline-start:0;
   width:min(18rem, 80vw); z-index:2; background:var(--bf-surface); border-radius:6px;
 }
 
-/* When tools wrap, anchor the field to the canvas header instead of a row edge. */
+/* When tools wrap, anchor the popover to the canvas header instead of a row edge. */
 @container (max-width:1099px) {
-  .aw-header-tools:has(.aw-header__search) { position:static; }
-  .aw-header-tools .aw-header__search.aw-field { inset-inline:0; margin-inline:auto; max-width:100%; }
+  .aw-header-tools:has(.aw-header__search--pop) { position:static; }
+  .aw-header-tools .aw-header__search--pop.aw-field { inset-inline:0; margin-inline:auto; max-width:100%; }
+}
+
+/* Narrow screens: the search stays (it is how a place opens without the 3D world) and shrinks to the room left, down to
+   two controls wide (the magnifier and Pinpoint); its hits never run wider than the screen. */
+@media (max-width:760px) {
+  .aw-header__search.aw-field, .aw-header-tools .aw-header__search.aw-field { flex:1 1 7rem; min-width:calc(var(--bf-ctl-size) * 2); }
+  .aw-header__search.aw-field .aw-search-results:not(:empty) { min-width:min(12rem, calc(100vw - 16px)); }
 }

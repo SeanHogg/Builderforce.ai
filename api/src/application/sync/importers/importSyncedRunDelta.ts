@@ -17,6 +17,7 @@
  * The read caches are bumped only after commit.
  */
 
+import { ENGINEERING_STANDARDS } from '@builderforce/agent-tools';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import { readRunDeltaRecord } from '../../../domain/runDelta/runDeltaRecord';
 import { pgErrorOf } from '../../../infrastructure/database/uniqueViolation';
@@ -62,7 +63,7 @@ export async function importSyncedRunDelta(
     return conflict(mapping, 'entity_already_imported');
   }
 
-  const parsed = readRunDeltaRecord(event.payload, event.clientEntityId, event.occurredAt, (raw) => clampedClientTime(raw, ctx.now));
+  const parsed = readRunDeltaRecord(event.payload, event.clientEntityId, event.occurredAt, (raw) => clampedClientTime(raw, ctx.now), ENGINEERING_STANDARDS);
   if (!parsed.ok) return parsed.retry ? pending(parsed.detail) : rejected(parsed.detail);
   const imported = parsed.value;
   // A project the caller cannot use is dropped, not fatal: the delta is still the run's, readable by run id.
@@ -107,7 +108,7 @@ async function reviseRunDelta(
   const gate = mutateGate(event, ctx, mapping);
   if (gate) return gate;
   if (mapping.payloadHash === event.payloadHash) return appliedExisting(mapping, event.payload);
-  const parsed = readRunDeltaRecord(event.payload, event.clientEntityId, event.occurredAt, (raw) => clampedClientTime(raw, ctx.now));
+  const parsed = readRunDeltaRecord(event.payload, event.clientEntityId, event.occurredAt, (raw) => clampedClientTime(raw, ctx.now), ENGINEERING_STANDARDS);
   if (!parsed.ok) return parsed.retry ? pending(parsed.detail) : rejected(parsed.detail);
   const imported = parsed.value;
   const tenantId = ctx.auth.tenantId;

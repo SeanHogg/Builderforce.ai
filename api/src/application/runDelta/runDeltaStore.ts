@@ -5,7 +5,9 @@
  */
 
 import { and, desc, eq, inArray, lt, or, type SQL } from 'drizzle-orm';
-import type { DimensionId, HeadlineModel, RunDeltaSummary, RunDeltaSurface, Verdict } from '@builderforce/run-delta';
+import type {
+  DimensionId, DuplicationCounts, HeadlineModel, RunDeltaSummary, RunDeltaSurface, StandardsLedgerRow, Verdict,
+} from '@builderforce/run-delta';
 import type { Db, Tx } from '../../infrastructure/database/connection';
 import { runDeltaDimensions, runDeltaFindings, runDeltas } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -32,11 +34,13 @@ export function runDeltaWriter(outer: Tx): RunDeltaWriter {
   };
 }
 
-/** The (tenant, run, repo key) row moved to the revision's digest; its dimension and finding rows replaced. */
-async function reviseDelta(tx: Tx, tenantId: number, projectId: number | null, imported: ImportedRunDelta): Promise<{ status: 'revised' } | { status: 'missing' }> {
+/**
+ * The columns derived from the delta's summary: what an insert writes beside the row's key, and what a revision rewrites. The
+ * standards ledger and duplication counts are derived snapshots (1421); absent ⇒ NULL, which the reads leave absent.
+ */
+function derivedColumns(imported: ImportedRunDelta) {
   const s = imported.summary;
-  const [row] = await tx.update(runDeltas).set({
-    ...(projectId !== null ? { projectId } : {}),
+  return {
     surface: s.surface,
     mode: s.mode,
     deltaVersion: imported.deltaVersion,
@@ -46,7 +50,18 @@ async function reviseDelta(tx: Tx, tenantId: number, projectId: number | null, i
     blastBand: s.blastRadius.band,
     summary: s.summary,
     blocking: s.blocking,
+    standards: s.standards ?? null,
+    duplication: s.duplication ?? null,
     computedAt: new Date(s.computedAt),
+  };
+}
+
+/** The (tenant, run, repo key) row moved to the revision's digest; its dimension and finding rows replaced. */
+async function reviseDelta(tx: Tx, tenantId: number, projectId: number | null, imported: ImportedRunDelta): Promise<{ status: 'revised' } | { status: 'missing' }> {
+  const s = imported.summary;
+  const [row] = await tx.update(runDeltas).set({
+    ...(projectId !== null ? { projectId } : {}),
+    ...derivedColumns(imported),
   }).where(scopedToTenant(runDeltas, tenantId, eq(runDeltas.runId, s.runId), eq(runDeltas.repoKey, s.repoKey))).returning({ id: runDeltas.id });
   if (!row) return { status: 'missing' };
   await tx.delete(runDeltaFindings).where(scopedToTenant(runDeltaFindings, tenantId, eq(runDeltaFindings.runDeltaId, row.id)));
@@ -71,16 +86,7 @@ async function insertDelta(tx: Tx, tenantId: number, projectId: number | null, i
     runId: s.runId,
     repoKey: s.repoKey,
     repository: imported.repository,
-    surface: s.surface,
-    mode: s.mode,
-    deltaVersion: imported.deltaVersion,
-    digest: s.digest,
-    headline: s.headline,
-    blastScore: s.blastRadius.score,
-    blastBand: s.blastRadius.band,
-    summary: s.summary,
-    blocking: s.blocking,
-    computedAt: new Date(s.computedAt),
+    ...derivedColumns(imported),
   }).onConflictDoNothing({ target: [runDeltas.tenantId, runDeltas.runId, runDeltas.repoKey] }).returning({ id: runDeltas.id });
   if (!row) {
     const [stored] = await tx.select({ digest: runDeltas.digest }).from(runDeltas)
@@ -109,6 +115,8 @@ const SUMMARY_COLUMNS = {
   blastBand: runDeltas.blastBand,
   blocking: runDeltas.blocking,
   digest: runDeltas.digest,
+  standards: runDeltas.standards,
+  duplication: runDeltas.duplication,
 };
 
 interface SummaryRow {
@@ -124,6 +132,9 @@ interface SummaryRow {
   blastBand: string;
   blocking: string[];
   digest: string;
+  /** NULL on a row imported before 1421 (or with nothing to store): the summary leaves the field absent. */
+  standards: unknown;
+  duplication: unknown;
 }
 
 /** A delta row with its dimension rows folded into the summary contract. */
@@ -161,6 +172,8 @@ async function summariesOf(db: Db, tenantId: number, rows: SummaryRow[]): Promis
       blastRadius: { score: r.blastScore, band: r.blastBand as 'low' | 'medium' | 'high' },
       blocking: [...r.blocking],
       digest: r.digest,
+      ...(r.duplication != null ? { duplication: r.duplication as DuplicationCounts } : {}),
+      ...(r.standards != null ? { standards: r.standards as StandardsLedgerRow[] } : {}),
     };
   });
 }

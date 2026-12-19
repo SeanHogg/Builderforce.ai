@@ -1,7 +1,8 @@
 import { CanvasDockContent } from './CanvasDockContent';
 import { CanvasTalktrackPanel } from '../CanvasTalktrackPanel';
 import { CanvasGamePanel, CanvasPublishPanel, CanvasReleasesPanel } from '../canvasLazyPanels';
-import { useCanvasFocusSlice, useCanvasSurfaceSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasFocusSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useWorldOnStage } from './useWorldOnStage';
 import { useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
@@ -10,7 +11,8 @@ import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
  *  record, publish and release panels — in the order they have always been mounted. Reads everything it needs. */
 export function CanvasSidePanels() {
   const { sessionId, notify, canEdit } = useCanvasSessionFacts();
-  const { surface } = useCanvasSurfaceSlice();
+  // While the World is the stage, an open dock is drawn in its ONE object panel (`useDockPanelView`), never beside it too.
+  const worldOnStage = useWorldOnStage();
   const { selectedNode } = useCanvasSelection();
   const { title } = useCanvasViewSlice();
   const { gameShipFocus, setGameShipFocus, talktrackOpen, setTalktrackOpen, publishFocus, setPublishFocus, releaseFocus, setReleaseFocus } = useCanvasFocusSlice();
@@ -18,7 +20,7 @@ export function CanvasSidePanels() {
   const intake = useCanvasActionGroup('intake');
   const { gamePanelTarget } = useCanvasActionGroup('publishing');
   return <>
-        {surface !== 'knowledge' && <CanvasDockContent />}
+        {!worldOnStage && <CanvasDockContent />}
         {gameShipFocus && gamePanelTarget && <CanvasGamePanel
           open
           onClose={() => setGameShipFocus(null)}

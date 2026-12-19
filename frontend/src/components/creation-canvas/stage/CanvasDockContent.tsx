@@ -11,7 +11,7 @@ import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 
 /** The same six board tools mount in the World drawer or beside the flat board. */
-export function CanvasDockContent() {
+export function CanvasDockContent({ inPlace = false }: { inPlace?: boolean }) {
   const { boardPath } = useCanvasSessionFacts();
   const { connectedAccountGate } = useCanvasSessionControls();
   const { nodes, edges } = useCanvasGraph();
@@ -49,7 +49,7 @@ export function CanvasDockContent() {
           onClose={closeDockPanel}
         />}
         {dockPanel === 'ads' && <CanvasAdsPanel onClose={closeDockPanel} />}
-        {dockPanel === 'environments' && <EnvironmentsPanel onClose={closeDockPanel} onAskBrain={phase?.askBrain} />}
+        {dockPanel === 'environments' && <EnvironmentsPanel inPlace={inPlace} onClose={closeDockPanel} onAskBrain={phase?.askBrain} />}
         {dockPanel === 'outline' && <CanvasOutlinePanel
           nodes={nodes}
           edges={edges}

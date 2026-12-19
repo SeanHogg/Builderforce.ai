@@ -248,6 +248,8 @@ export async function runRehearsal(env: Env, db: Db, input: StartRehearsalInput,
       execParams: prep.execParams,
       // The same ship policy a live run on this project would follow (PRD 48).
       shipPolicy: prep.shipPolicy,
+      // The repository's standards text, rendered by the owner seam exactly as the live run's would be.
+      ...(prep.standardsOverride ? { standardsOverride: prep.standardsOverride } : {}),
       surface: {
         kind: 'rehearsal',
         maxSteps: REHEARSAL_MAX_STEPS,

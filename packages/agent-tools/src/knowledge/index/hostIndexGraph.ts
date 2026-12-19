@@ -108,6 +108,13 @@ export function recordCards(records: GraphRecords, g: KnowledgeGraph, cards: rea
     return changed;
 }
 
+/** Drops every record (the engine they described was dropped, or is about to be loaded afresh). */
+export function clearRecords(records: GraphRecords): void {
+    records.hashes.clear();
+    records.meta.clear();
+    records.adjacency.clear();
+}
+
 /** Drops every record of the removed cards. */
 export function forgetRecords(records: GraphRecords, ids: readonly string[]): void {
     for (const id of ids) {

@@ -7,11 +7,10 @@
  * store the model reads back. The four key results are computed from this
  * ledger. They stay at zero until real runs, reviews and bench pairs exist.
  */
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import {
   evermindLearningBaselines,
   evermindLearningCandidates,
-  evermindLearningRuns,
   projectFacts,
 } from '../../infrastructure/database/schema/delivery';
 import type { Db } from '../../infrastructure/database/connection';
@@ -19,7 +18,9 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Env } from '../../env';
 import { learningExpiryOf } from '@builderforce/agent-tools';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { headVersion, insertLearningRun, type LearningProducer } from './evermindLearningQueue';
+import { headVersion } from './evermindLearningQueue';
+import { insertLearningRun, readLearningReportRows } from '../../infrastructure/database/learningCandidateRepository';
+export { reviewLearningCandidate } from '../../infrastructure/database/learningCandidateRepository';
 import { QA_CACHE_SOURCE } from './projectFactsStore';
 import { writeProjectFactResult } from '../knowledge/writeProjectFact';
 import type { KnowledgeWriteResult } from '../knowledge/writeKnowledge';
@@ -31,11 +32,6 @@ import {
 } from './learningPipeline';
 
 const BASELINE_CAP = 200;
-const PENDING_CAP = 50;
-const METRIC_CAP = 2000;
-/** The producers whose runs are not text learns (see `evermindLearningQueue.ts`). */
-const FAILURE_PRODUCERS: readonly Exclude<LearningProducer, 'text-learn'>[] = ['incident', 'execution-failure'];
-
 export interface LearningPipelineReport {
   baseline: { headVersion: number; factCount: number; capturedAt: string } | null;
   pending: Array<{
@@ -128,35 +124,6 @@ export async function recordLearningRun(
   }
 }
 
-export async function reviewLearningCandidate(
-  db: Db,
-  tenantId: number,
-  projectId: number,
-  candidateId: number,
-  verdict: 'approved' | 'rejected',
-  reviewerId: string | null,
-): Promise<{ id: number; status: string } | null> {
-  const [row] = await db.select({ id: evermindLearningCandidates.id, status: evermindLearningCandidates.status })
-    .from(evermindLearningCandidates)
-    .where(and(
-      eq(evermindLearningCandidates.id, candidateId),
-      eq(evermindLearningCandidates.tenantId, tenantId),
-      eq(evermindLearningCandidates.projectId, projectId),
-    ))
-    .limit(1);
-  if (!row) return null;
-  if (row.status !== 'pending') return row;
-  const [updated] = await db.update(evermindLearningCandidates).set({
-    status: verdict,
-    reviewedAt: new Date(),
-    reviewedBy: reviewerId,
-  }).where(scopedToTenant(evermindLearningCandidates, tenantId, eq(evermindLearningCandidates.id, row.id))).returning({
-    id: evermindLearningCandidates.id,
-    status: evermindLearningCandidates.status,
-  });
-  return updated ?? row;
-}
-
 export async function transferLearningCandidate(
   env: Env,
   db: Db,
@@ -227,55 +194,7 @@ export async function learningPipelineReport(
   tenantId: number,
   projectId: number,
 ): Promise<LearningPipelineReport> {
-  // The extraction key result is a TEXT-LEARN rate: a producer's run (an incident or execution-failure candidate)
-  // always "produces" and would inflate it. Written as `<>` per producer so it reads the same against any row.
-  const scope = and(
-    eq(evermindLearningRuns.tenantId, tenantId),
-    eq(evermindLearningRuns.projectId, projectId),
-    ...FAILURE_PRODUCERS.map((producer) => ne(evermindLearningRuns.producer, producer)),
-  );
-  const candidateScope = and(
-    eq(evermindLearningCandidates.tenantId, tenantId),
-    eq(evermindLearningCandidates.projectId, projectId),
-  );
-  const [baseline] = await db.select({
-    headVersion: evermindLearningBaselines.headVersion,
-    factCount: evermindLearningBaselines.factCount,
-    capturedAt: evermindLearningBaselines.capturedAt,
-  }).from(evermindLearningBaselines).where(and(
-    eq(evermindLearningBaselines.tenantId, tenantId),
-    eq(evermindLearningBaselines.projectId, projectId),
-  )).limit(1);
-  const [runAgg] = await db.select({
-    runs: sql<number>`count(*)::int`,
-    produced: sql<number>`count(*) filter (where ${evermindLearningRuns.produced})::int`,
-  }).from(evermindLearningRuns).where(scope);
-  const [candidateAgg] = await db.select({
-    candidates: sql<number>`count(*)::int`,
-    contradictions: sql<number>`count(*) filter (where ${evermindLearningCandidates.contradicts})::int`,
-  }).from(evermindLearningCandidates).where(candidateScope);
-  const reviews = await db.select({
-    createdAt: evermindLearningCandidates.createdAt,
-    reviewedAt: evermindLearningCandidates.reviewedAt,
-    benchBefore: evermindLearningCandidates.benchBefore,
-    benchAfter: evermindLearningCandidates.benchAfter,
-    transferredAt: evermindLearningCandidates.transferredAt,
-  }).from(evermindLearningCandidates)
-    .where(and(candidateScope, sql`${evermindLearningCandidates.reviewedAt} is not null`))
-    .orderBy(desc(evermindLearningCandidates.reviewedAt))
-    .limit(METRIC_CAP);
-  const pending = await db.select({
-    id: evermindLearningCandidates.id,
-    statement: evermindLearningCandidates.statement,
-    factKey: evermindLearningCandidates.factKey,
-    contradicts: evermindLearningCandidates.contradicts,
-    baselineContent: evermindLearningCandidates.baselineContent,
-    createdAt: evermindLearningCandidates.createdAt,
-  }).from(evermindLearningCandidates)
-    .where(and(candidateScope, eq(evermindLearningCandidates.status, 'pending')))
-    .orderBy(desc(evermindLearningCandidates.createdAt))
-    .limit(PENDING_CAP);
-
+  const { baseline, runAgg, candidateAgg, reviews, pending } = await readLearningReportRows(db, tenantId, projectId);
   const runs = Number(runAgg?.runs ?? 0);
   const produced = Number(runAgg?.produced ?? 0);
   // Review timing and transfer uplift come from the reviewed rows. Run totals

@@ -3,8 +3,8 @@
  *
  * - The site sign's gate anchor (`aw-sign-anchor`): published through `WorldGraph.publishSiteSign`, so the shell portals its
  *   ONE `SiteSign` into it; null on unmount puts the sign back in the stage's corner. Far away it is one line (`data-far`).
- * - Each landmark's `PlacePlate` (its rows' buttons) pinned at the landmark's label anchor (WP-C1's `landmarkAnchors`); the
- *   site sign stands on the city gate's.
+ * - Each place's `PlacePlate` (its rows' buttons) pinned at its label anchor (`PlaceAnchor.label`): every landmark, the HQ
+ *   room, the board's pad and each kiosk (`usePlaceAnchors`). The site sign stands on the city gate's.
  * - Each website lot's `LotSign`, kept on the stage and off the other signs (`keepOnStage`); on a phone only when close,
  *   its files / agents line only when closer (`data-near`). Its folders' storey labels when close.
  * - A running lot's `RunningBadge` where its sign is too far to read.
@@ -13,7 +13,7 @@
  * canvas with a click-through layer; `SignsOverlay` is the plain DOM part.
  */
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type CSSProperties } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Html } from '@react-three/drei';
 import type { LayerAgent } from '@builderforce/agent-world/stage';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
@@ -25,7 +25,8 @@ import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorld
 import type { WorldLayerProps } from '../worldLayers';
 import { DRAWER_STRIP_PX, keepOnStage, nearness, PHONE_STAGE_PX, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
-import { busyAnchorIds, gateAnchor, landmarkAnchors, type LandmarkAnchor } from '../landmarks';
+import { gateAnchor } from '../landmarks';
+import { placeAnchors, useBusyPlaceIds, usePlaceAnchors, type PlaceAnchor } from '../placeAnchors';
 import { PlacePlate } from './PlacePlate';
 import { LotSign, StoreyLabel } from './LotSign';
 import { RunningBadge } from './RunningBadge';
@@ -36,6 +37,10 @@ import '../worldOverlays.css';
 export interface SignsOverlayProps {
     bus: StageBus;
     places: readonly AgentWorldRow[];
+    /** Every place object's anchor (`usePlaceAnchors`): one plate each. Absent ⇒ the places' anchors (`placeAnchors`). */
+    anchors?: readonly PlaceAnchor[];
+    /** The anchors an agent on the stage is at (`useBusyPlaceIds`, the ONE busy source); absent ⇒ none. */
+    busy?: ReadonlySet<string>;
     /** The lots' run map and folder trees; absent ⇒ every lot is stopped, its files unknown. */
     lots?: LotState;
     copy: AgentWorldCopy;
@@ -51,14 +56,16 @@ export interface SignsOverlayProps {
 
 const pointOf = ([x, y, z]: readonly [number, number, number]): WorldPoint => ({ x, y, z });
 /** The site sign's spot: the city gate's plate anchor, or (no gate place) where the gate stands in the design. */
-const gatePoint = (anchors: readonly LandmarkAnchor[]): WorldPoint => pointOf(gateAnchor(anchors).label);
+const gatePoint = (anchors: readonly PlaceAnchor[]): WorldPoint => pointOf(gateAnchor(anchors).label);
 /** Every sign keeps clear of the World drawer's collapsed strip over the stage's left edge (`DRAWER_STRIP_PX`). */
 const CLEAR_DRAWER: KeepOptions = { left: DRAWER_STRIP_PX };
 /** Storey labels show from this near (mockup rig.r < 62), in `nearness` px. */
 const STOREY_NEAR = 18;
+const NOT_BUSY: ReadonlySet<string> = new Set();
 
-/** The signs' DOM: the gate anchor, then a sign, storey labels and a badge per website lot, placed on every stage frame. */
-export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace, runPlace, openId, focusPanel, publishSiteSign }: SignsOverlayProps) {
+/** The signs' DOM: the gate anchor, a plate per place, then a sign, storey labels and a badge per website lot, placed every stage frame. */
+export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lots: state, copy, agents, openPlace, runPlace, openId, focusPanel, publishSiteSign }: SignsOverlayProps) {
+    const anchors = useMemo(() => given ?? placeAnchors(places), [given, places]);
     const panel = { ...(openId ? { openId } : {}), ...(focusPanel ? { onFocus: focusPanel } : {}) };
     const root = useRef<HTMLDivElement>(null);
     const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
@@ -68,8 +75,6 @@ export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace
         return () => publishSiteSign(null);
     }, [publishSiteSign, anchor]);
     const lots = useMemo(() => lotAnchors(places, state), [places, state]);
-    const landmarks = useMemo(() => landmarkAnchors(places), [places]);
-    const busy = useMemo(() => busyAnchorIds(landmarks, agents), [landmarks, agents]);
     // The signs' sizes, measured only when they can have changed (see `signFrame`), and their DOM, found once per commit.
     const [sizes] = useState(() => new SignSizes());
     // A sign that changed size is re-measured on a frame it asks for (the stage draws on demand).
@@ -91,13 +96,13 @@ export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace
         const near = nearness(projector.pxPerWorld), placed: PlacedSign[] = [], writes: SignWrite[] = [];
         // The read pass: every placement reads its sign's size from the cache (a measure only when stale), writing nothing.
         if (anchor) {
-            const at = keepOnStage(project(gatePoint(landmarks)), sizes.get(anchor), projector.width, placed, { ...CLEAR_DRAWER, bottom: projector.height });
+            const at = keepOnStage(project(gatePoint(anchors)), sizes.get(anchor), projector.width, placed, { ...CLEAR_DRAWER, bottom: projector.height });
             writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: near < ZOOM_BANDS.far } });
         }
-        for (const landmark of landmarks) {
-            const plate = found.plates.get(landmark.id);
+        for (const place of anchors) {
+            const plate = found.plates.get(place.id);
             if (!plate) continue;
-            const at = keepOnStage(project(pointOf(landmark.label)), sizes.get(plate), projector.width, placed, CLEAR_DRAWER);
+            const at = keepOnStage(project(pointOf(place.label)), sizes.get(plate), projector.width, placed, CLEAR_DRAWER);
             writes.push({ el: plate, hidden: !at, at });
         }
         const readable = near >= (projector.width < PHONE_STAGE_PX ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
@@ -122,11 +127,11 @@ export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace
         }
         // The write pass: after every read of the frame. A sign it resized (shown again, a flag flipped) is re-placed next frame.
         if (applySignWrites(writes, sizes)) bus.invalidate();
-    }, [bus, anchor, lots, landmarks, sizes]);
+    }, [bus, anchor, lots, anchors, sizes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     return <div ref={root} className="aw-world-signs">
         <div ref={setAnchor} className="aw-sign-anchor" data-testid="agent-world-sign-anchor" />
-        {landmarks.map(landmark => <PlacePlate key={landmark.id} anchor={landmark} busy={busy.has(landmark.id)} copy={copy} {...panel} {...(openPlace ? { onOpen: openPlace } : {})} />)}
+        {anchors.map(place => <PlacePlate key={place.id} anchor={place} busy={busy.has(place.id)} copy={copy} {...panel} {...(openPlace ? { onOpen: openPlace } : {})} />)}
         {lots.map(({ row, folders }) => {
             const run = state?.run?.[row.id], files = lotFiles(state ?? {}, row.id);
             return <div key={row.id} className="aw-lot">
@@ -158,14 +163,15 @@ const NONE: readonly never[] = [];
 /** The layer `WorldScene` mounts at the world level (see `worldLayers.ts`). */
 export function WorldSigns(_props: WorldLayerProps) {
     const bus = useContext(StageBusContext);
-    // The site context's run map and folder trees (WP-C2) are read where the context carries them.
-    const site = useContext(WorkspaceSiteContext) as (NonNullable<ContextType<typeof WorkspaceSiteContext>> & LotState) | null;
+    const site = useContext(WorkspaceSiteContext);
+    const anchors = usePlaceAnchors();
+    const busy = useBusyPlaceIds(anchors);
     const graph = useContext(WorldGraphContext);
     const activity = useContext(WorldActivityContext);
     const lots = useMemo<LotState>(() => ({ ...(site?.run ? { run: site.run } : {}), ...(site?.folders ? { folders: site.folders } : {}) }), [site?.run, site?.folders]);
     if (!bus) return null;
     return <Html fullscreen calculatePosition={fillCanvas} style={CLICK_THROUGH} zIndexRange={[2, 0]}>
-        <SignsOverlay bus={bus} places={site?.places ?? NONE} lots={lots} copy={graph?.copy ?? activity?.copy ?? AGENT_WORLD_COPY_EN}
+        <SignsOverlay bus={bus} places={site?.places ?? NONE} anchors={anchors} busy={busy} lots={lots} copy={graph?.copy ?? activity?.copy ?? AGENT_WORLD_COPY_EN}
             agents={activity?.agents ?? NONE} {...(site ? siteSignPorts(site) : {})} {...(graph ? { publishSiteSign: graph.publishSiteSign } : {})} />
     </Html>;
 }

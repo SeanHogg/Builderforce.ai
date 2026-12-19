@@ -13,7 +13,8 @@
  *      applied. A failure part-way (an engine write, the embedder it calls, the removal) restores the journaled cards, so the
  *      revision before the commit is what every read sees. Only once every engine change has succeeded are the host's
  *      records (signatures, meta, edges) updated — synchronously, so they are never part-written and need no copy of their
- *      own. A batch that stages no card and removes nothing is a no-op: it journals nothing and touches no engine.
+ *      own. A batch that stages no card and removes nothing journals nothing and touches no engine; an edge-only graph in it
+ *      (no node, so no card) still has its edges recorded, as it would beside carded graphs (G128).
  *
  * If the rollback fails too, the engine holds a half revision no read may see: the target {@link CommitTarget.discard}s it
  * (the host drops the live engine and its records, so the next use reloads the last persisted revision), and the error
@@ -97,8 +98,13 @@ export async function commitCards(
     pause: (() => Promise<void>) | undefined,
 ): Promise<number> {
     const touched = [...staged.flatMap((s) => s.cards.map((c) => c.id)), ...removeIds];
-    // Nothing staged and nothing removed: no engine change, nothing to journal or record.
-    if (touched.length === 0) return 0;
+    // No card staged and nothing removed: no engine change, nothing to journal. A graph with no node can still carry edges:
+    // they are recorded exactly as when the same graph is batched with carded ones (below), so a graph's edges never depend
+    // on what it was committed with. No card ⇒ no churn.
+    if (touched.length === 0) {
+        for (const s of staged) recordCards(target.records, s.graph, s.cards, s.signatures);
+        return 0;
+    }
     const engine = target.engine();
     const held = removeIds.filter((id) => engine.has(id));
     const journal = engine.journal(touched);

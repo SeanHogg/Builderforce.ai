@@ -6,6 +6,7 @@
  */
 
 import { useWorldMaterial } from './worldMaterial';
+import { useShapeGeometry, type Shape } from './worldShapes';
 import { U } from '../../compute/tasks/placement/levelGeometry';
 
 /** The ground's edge, mockup units. */
@@ -15,12 +16,14 @@ export const GROUND_DROP = 0.02;
 /** Drawn first: before the backdrop planes (-1). */
 export const GROUND_RENDER_ORDER = -2;
 const GROUND_SURFACE = { roughness: 1 } as const;
+/** The ground's plane, world units. */
+const GROUND_PLANE: Shape = ['plane', GROUND_SIZE * U, GROUND_SIZE * U];
 
 export function WorldGround({ color }: { color: string }) {
+    const geometry = useShapeGeometry(GROUND_PLANE);
     const material = useWorldMaterial(color, GROUND_SURFACE);
     return (
-        <mesh name="world-ground" material={material} rotation-x={-Math.PI / 2} position-y={-GROUND_DROP * U} renderOrder={GROUND_RENDER_ORDER} receiveShadow>
-            <planeGeometry args={[GROUND_SIZE * U, GROUND_SIZE * U]} />
-        </mesh>
+        <mesh name="world-ground" geometry={geometry} material={material} rotation-x={-Math.PI / 2} position-y={-GROUND_DROP * U}
+            renderOrder={GROUND_RENDER_ORDER} receiveShadow />
     );
 }

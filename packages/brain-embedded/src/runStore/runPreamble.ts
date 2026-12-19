@@ -42,6 +42,7 @@ import { decideRoute, routeMetadata } from './runRoute';
 import { PendingCalls } from './pendingCalls';
 import { conversationPinnedTools } from './conversationPins';
 import { assembleOpening } from './openingSections';
+import { canChangeCodeHere } from '../localWorkspaceTools';
 import { advertisedTools, resolveCatalog } from './runPreambleCatalog';
 import { foldRunDirectives } from './runPreambleDirectives';
 
@@ -139,7 +140,9 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     });
   }
   // The opening prompt, built ONCE from the request's data (`openingSections.ts`); everything below only appends per-run blocks.
-  let systemPrompt = assembleOpening(resolvedSystemPrompt, req.opening);
+  // A top-level run that can change code opens with the engineering standards; a sub-agent's block is decided by its role.
+  const ownerChangesCode = !req.lineage && !req.childLineage && canChangeCodeHere(catalogToolNames);
+  let systemPrompt = assembleOpening(resolvedSystemPrompt, req.opening, ownerChangesCode);
   // The per-turn parts the lever folds into the system prompt instead (`stablePrefix` off): still THIS turn's text (`promptTools.turn`).
   const turnPartsInPrompt: string[] = [];
   const intoPrompt = (part: string): void => {

@@ -63,6 +63,13 @@ export const runDeltas = pgTable('run_deltas', {
   summary:      jsonb('summary').notNull(),
   /** `RunDelta.blocking` codes, sorted. */
   blocking:     jsonb('blocking').$type<string[]>().notNull().default([]),
+  /**
+   * The engineering standards' PASS/FAIL ledger (`RunDeltaSummary.standards`), a derived snapshot taken at import (1421). NULL:
+   * imported before 1421, or no standards handed in.
+   */
+  standards:    jsonb('standards'),
+  /** The duplicate/clone/unused-code counts (`RunDeltaSummary.duplication`), a derived snapshot (1421). NULL: none measured, or before 1421. */
+  duplication:  jsonb('duplication'),
   computedAt:   timestamp('computed_at', { withTimezone: true }).notNull(),
   createdAt:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

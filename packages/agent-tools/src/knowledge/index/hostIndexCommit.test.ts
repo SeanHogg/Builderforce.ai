@@ -19,8 +19,8 @@ function graphOf(paths: string[]): KnowledgeGraph {
 
 const emptyRecords = (): GraphRecords => ({ hashes: new Map(), meta: new Map(), adjacency: new Map() });
 
-function targetOver(engine: LoadedIndex): CommitTarget & { live: LoadedIndex; discard: ReturnType<typeof vi.fn> } {
-    return { live: engine, records: emptyRecords(), engine: () => engine, discard: vi.fn() };
+function targetOver(engine: LoadedIndex): CommitTarget & { live: LoadedIndex; discard: ReturnType<typeof vi.fn<() => void>> } {
+    return { live: engine, records: emptyRecords(), engine: () => engine, discard: vi.fn<() => void>() };
 }
 
 async function commit(t: CommitTarget, batch: StagedGraph[], removeIds: string[] = [], pause = none): Promise<number> {
@@ -159,6 +159,32 @@ describe('stageCards / commitCards', () => {
         expect(await commit(t, [{ graph: graphOf([]) }])).toBe(0);
         expect(journal).not.toHaveBeenCalled();
         expect(upsert).not.toHaveBeenCalled();
+    });
+
+    it('regression: an edge-only graph (no node, so no card) journals and writes nothing but records its edges exactly as when batched with a carded graph', async () => {
+        const a = srcRef(ROOT, 'src/a/one.ts');
+        const b = srcRef(ROOT, 'src/b/two.ts');
+        const edgeOnly: KnowledgeGraph = { ...graphOf([]), edges: [{ from: a, to: b, kind: 'imports', weight: 1, origin: 'extracted' }] } as never;
+
+        const alone = targetOver(createKnowledgeIndex());
+        await commit(alone, [{ graph: graphOf(['src/a/one.ts', 'src/b/two.ts']) }]);
+        const digest = alone.live.digest();
+        const hashes = [...alone.records.hashes];
+        const journal = vi.spyOn(alone.live, 'journal');
+        const upsert = vi.spyOn(alone.live, 'upsert');
+        expect(await commit(alone, [{ graph: edgeOnly }])).toBe(0);
+        expect(journal).not.toHaveBeenCalled();
+        expect(upsert).not.toHaveBeenCalled();
+        expect(alone.live.digest()).toBe(digest);
+        expect([...alone.records.hashes]).toEqual(hashes);
+        expect(alone.records.adjacency.get(a)).toEqual([{ id: b, kind: 'imports', weight: 1 }]);
+        expect(alone.records.adjacency.get(b)).toEqual([{ id: a, kind: 'imports', weight: 1 }]);
+
+        const batched = targetOver(createKnowledgeIndex());
+        await commit(batched, [{ graph: graphOf(['src/a/one.ts', 'src/b/two.ts']) }]);
+        expect(await commit(batched, [{ graph: graphOf(['src/c/three.ts']) }, { graph: edgeOnly }])).toBe(1);
+        expect(batched.records.adjacency.get(a)).toEqual(alone.records.adjacency.get(a));
+        expect(batched.records.adjacency.get(b)).toEqual(alone.records.adjacency.get(b));
     });
 
     it('regression: a batch that only changes a card\'s keys is undone too: a failure after the engine took the new keys restores the old ones', async () => {

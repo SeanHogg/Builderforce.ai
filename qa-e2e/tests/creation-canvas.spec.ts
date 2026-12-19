@@ -49,14 +49,14 @@ test('signed-in user can create and reopen a durable Canvas Session', async ({ p
 });
 
 /**
- * There is ONLY the World: every surface (Board, Preview, Insights…) is a place in it, opened from the
- * World's Places list — there is no surface tab strip to click.
+ * There is ONLY the World: every surface (Board, Preview, Insights…) is an object in it, opened by clicking
+ * it — there is no surface tab strip and no Places list. The test reaches it the other way the world offers:
+ * its header search, whose hit opens the same place.
  */
 async function openPlace(page: Page, name: string) {
-  const chevron = page.getByTestId('agent-world-chevron');
-  if (await chevron.isVisible()) await chevron.click();
-  await page.getByTestId('agent-world-tab-places').click();
-  await page.getByTestId('agent-world-drawer').getByRole('button', { name, exact: true }).last().click();
+  const tools = page.getByTestId('agent-world-header-tools').or(page.getByTestId('agent-world-header')).first();
+  await tools.locator('input[type="search"]').fill(name);
+  await tools.locator('.aw-search-results').getByRole('button', { name, exact: true }).last().click();
 }
 
 test('the QA objects are in the object picker and land on the board', async ({ page }) => {

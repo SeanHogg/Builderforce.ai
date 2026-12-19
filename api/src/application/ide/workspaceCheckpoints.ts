@@ -12,6 +12,7 @@
  * time, a few changed paths, a name) rides in the object's custom metadata, so
  * listing versions is one R2 list call with no per-version reads.
  */
+import { coerceStringArray } from '../../domain/shared/jsonColumn';
 import {
   deleteWorkspaceFile,
   listWorkspaceFiles,
@@ -100,7 +101,7 @@ export async function listCheckpoints(bucket: R2Bucket, projectId: number): Prom
         id,
         kind,
         ...(meta.name ? { name: meta.name } : {}),
-        changed: parseChanged(meta.changed),
+        changed: coerceStringArray(meta.changed),
         fileCount: Number(meta.fileCount) || 0,
       }];
     })
@@ -140,15 +141,6 @@ export async function restoreCheckpoint(bucket: R2Bucket, projectId: number, id:
   return outcome;
 }
 
-function parseChanged(raw: string | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const value: unknown = JSON.parse(raw);
-    return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 async function pruneCheckpoints(bucket: R2Bucket, projectId: number): Promise<void> {
   const listed = await bucket.list({ prefix: prefix(projectId) });

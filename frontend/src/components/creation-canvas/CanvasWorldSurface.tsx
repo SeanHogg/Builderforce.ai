@@ -52,17 +52,15 @@ export interface CanvasWorldSurfaceProps {
   places?: AgentWorldSurfaceProps['places'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
   prompt?: ReactNode;
-  placeContent?: ReactNode;
 }
 
-const OBJECT_TAB = { tab: 'selected' as const, nonce: 0 };
 const LIVE_REPLAY = { mode: 'live' } as const;
 
 // With no project the stage shows its own "no project" note and never publishes a graph, so the shell must not wait for one.
 const NO_PROJECT_SITE = { status: 'ready' } as const;
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
@@ -88,7 +86,6 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const focus = focusFromViewSpec(agentId ? { ...knowledgeView, agents: { focus: agentId } } : knowledgeView);
   // ONE header: the page's top bar is it, so the shell's own row stands down and its tools go into the bar.
   const header = useWorldHeaderHost();
-  const hasObject = objectView !== undefined;
   // The shell draws no project menu under the top bar: its Sites go to the bar's ONE picker, which also answers `pop:proj`.
   const sitesSink = useWorldProjectSitesSink();
   const openProjectMenu = useOpenWorldProjectMenu();
@@ -114,15 +111,14 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       stageLabels={stageLabels}
       listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
       header={header}
-      widePanel={hasObject}
       {...(objectView && { objectView })}
       {...(room && { room })}
-      tabPanels={{ agents: workforce.controls, places: placeContent }}
+      tabPanels={{ agents: workforce.controls }}
       chats={focus.chats}
       agents={focus.agents}
       replay={focus.replay ?? LIVE_REPLAY}
       initialTab={focus.initialTab}
-      focusTab={hasObject ? OBJECT_TAB : stationTab}
+      focusTab={stationTab}
       interactive={interactive}
       onGo={onGo}
       {...(budget && { budget })}

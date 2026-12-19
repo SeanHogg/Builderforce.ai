@@ -20,6 +20,7 @@
     "./documents": "./src/documents.ts",
     "./knowledge-index": "./src/knowledge-index.ts",
     "./prefetch": "./src/prefetch/index.ts",
+    "./standards": "./src/standards/index.ts",
     "./a2a": "./src/a2a.ts",
     "./a2a/sse": "./src/a2a/sse.ts",
     "./node-path": "./src/node-path.ts",

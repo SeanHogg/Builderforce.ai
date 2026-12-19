@@ -160,6 +160,7 @@
       "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"],
       "@builderforce/agent-tools": ["../packages/agent-tools/src/index.ts"],
       "@builderforce/agent-tools/documents": ["../packages/agent-tools/src/documents.ts"],
+      "@builderforce/agent-tools/standards": ["../packages/agent-tools/src/standards/index.ts"],
       "@builderforce/knowledge-client": ["../packages/knowledge-client/src/index.ts"],
       "@builderforce/knowledge-client/settledThrottle": ["../packages/knowledge-client/src/settledThrottle.ts"]
     },

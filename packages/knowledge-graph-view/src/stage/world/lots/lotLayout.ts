@@ -8,7 +8,7 @@ import { siteColour, type SiteTone, type WorldColors } from '../../../scene/them
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import type { LotFolder, PlaceRun, WorkspaceSiteValue } from '../hq/siteContext';
-import { classifyPlaces } from '../hq/hqLayout';
+import { rowsIn } from '../placeRegistry';
 
 export const LOT = {
     /** The first lot's centre and the step to the next (the design's shop-site at (27, −29), docs-site 14 along). */
@@ -129,7 +129,7 @@ const world = (x: number, y: number, z: number): WorldPoint => ({ x: x * U, y: y
  * on. Stable: a lot's anchors depend only on its index among the sites and its folder tree.
  */
 export function lotAnchors(places: readonly AgentWorldRow[], state: LotState = {}): LotAnchor[] {
-    return classifyPlaces(places).lots.map((row, index) => {
+    return rowsIn(places, 'lot').map((row, index) => {
         const known = state.folders?.[row.id];
         const shape = lotShape(index, known);
         const top = Math.max(...shape.buildings.map((building) => building.roof.at[1]));

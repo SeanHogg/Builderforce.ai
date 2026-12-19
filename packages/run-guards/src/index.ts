@@ -148,9 +148,6 @@ export {
 export {
   DEFAULT_EVIDENCE_POLICY,
   fileIsUnchecked,
-  MAX_BLOCKING_REVIEW_ROUNDS,
-  applyReviewRoundCap,
-  findingMatchesPrior,
   outgoingGate,
   reviewGate,
   shellPublishHint,
@@ -159,8 +156,11 @@ export {
   type GateVerdict,
   type NewSourceTestCoverage,
   type OutgoingFile,
-  type ReviewVerdict,
 } from "./evidence/gates.js";
+// The independent review (OD-1): its verdict + round cap, its ONE prompt (with the standards rubric), and the rubric answers.
+export { MAX_BLOCKING_REVIEW_ROUNDS, applyReviewRoundCap, findingMatchesPrior, type ReviewVerdict } from "./evidence/reviewVerdict.js";
+export { REVIEW_DIFF_BUDGET_CHARS, budgetReviewDiff, reviewDiffPaths, reviewPrompt } from "./evidence/reviewPrompt.js";
+export { readReviewStandards, standardFailsAsBlocking, type ReviewStandardVerdict } from "./evidence/reviewStandards.js";
 export { gitCommandPattern } from "./evidence/gitCommandPattern.js";
 export { isDeclarationOnlySource } from "./evidence/declarationOnly.js";
 // THE placeholder table + matcher: the Brain's write guard and the cloud's finish scan both call it.

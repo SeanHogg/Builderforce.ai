@@ -9,7 +9,7 @@ import { UPSERT_SLICE } from './cooperativeUpsert.js';
 import { createHostKnowledgeIndex } from './hostIndex.js';
 import { knowledgeIndexPath } from './persistence.js';
 import { seedCodeCards } from './seedCode.js';
-import { manualIdle, memoryFiles, WORKSPACE_FILES } from './testkit.test-util.js';
+import { failCommitAndRollback, manualIdle, memoryFiles, WORKSPACE_FILES } from './testkit.test-util.js';
 
 const ROOT = 'repo';
 const PATH = knowledgeIndexPath('/ws', ROOT);
@@ -145,6 +145,29 @@ describe('host knowledge index — one write path (MEM-09)', () => {
         expect(pause).toHaveBeenCalledTimes(25);
     });
 
+    it('regression: an edge-only graph committed alone links its nodes for recall expansion without writing a card or moving the digest', async () => {
+        const index = createHostKnowledgeIndex({ rootId: ROOT, idle: manualIdle() });
+        const a = srcRef(ROOT, 'a.ts');
+        const b = srcRef(ROOT, 'b.ts');
+        const scope = { rootId: ROOT, packs: ['code'], digest: 'd' };
+        await index.upsertGraph({
+            scope, edges: [], findings: [], stats: { sources: 2, nodes: 2, stale: 0, truncated: false },
+            nodes: [a, b].map((ref) => ({ ref, kind: 'file', label: ref.slice(ref.lastIndexOf(':') + 1), pack: 'code', importance: 0.5, origin: 'extracted' })),
+        } as never);
+        expect((await index.recall('a.ts', { k: 1 })).hits.map((h) => [h.id, !!h.expanded])).toEqual([[a, false]]);
+        const digest = await index.digest();
+        const upsert = vi.spyOn(engineProto, 'upsert');
+
+        await index.upsertGraph({
+            scope, nodes: [], findings: [], stats: { sources: 0, nodes: 0, stale: 0, truncated: false },
+            edges: [{ from: a, to: b, kind: 'references', weight: 1, origin: 'extracted' }],
+        } as never);
+        expect(upsert).not.toHaveBeenCalled();
+        expect(await index.digest()).toBe(digest);
+        expect(await index.size()).toBe(2);
+        expect((await index.recall('a.ts', { k: 1 })).hits.map((h) => [h.id, !!h.expanded])).toEqual([[a, false], [b, true]]);
+    });
+
     it('regression: a commit whose rollback fails too drops the live engine; the next read reloads the persisted revision and nothing of the half write is saved', async () => {
         const files = memoryFiles();
         const idle = manualIdle();
@@ -155,14 +178,7 @@ describe('host knowledge index — one write path (MEM-09)', () => {
         const writes = files.writes.length;
         const reads = files.reads.length;
 
-        const original = engineProto.upsert;
-        vi.spyOn(engineProto, 'upsert').mockImplementation(async function (this: Engine, docs: IndexDoc[]) {
-            await original.call(this, docs);
-            throw new Error('engine down');
-        });
-        vi.spyOn(engineProto as Engine & { restore(j: unknown): void }, 'restore').mockImplementation(() => {
-            throw new Error('restore failed');
-        });
+        failCommitAndRollback();
         const failure = await index.upsertGraph(graphOf(10, 500)).catch((e: unknown) => e);
         vi.restoreAllMocks();
         expect((failure as Error).message).toBe('engine down');

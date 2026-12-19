@@ -1,6 +1,6 @@
 /**
  * The construction scenery's boxes of differing sizes (every street, every ghost): the landmark parts' instancing
- * (`useShapeGeometry`, `useInstances` from `landmarks/parts`) on ONE unit box, each copy scaled to its size. Parts of one
+ * (`useInstances` from `landmarks/parts`) on the world's ONE unit box (`worldShapes`), each copy scaled to its size. Parts of one
  * size use the landmarks' `Repeat` directly. Sizes and centres are mockup units; the world's lit material in a token colour;
  * the geometry, instances and material are freed on unmount.
  */
@@ -10,12 +10,11 @@ import { type MeshStandardMaterialParameters } from 'three';
 import { useThree } from '@react-three/fiber';
 import { useWorldMaterial } from '../worldMaterial';
 import { composeInstance, finishInstances } from '../instanceMatrix';
-import { useInstances, useShapeGeometry, type PartShadow, type Shape } from '../landmarks/parts';
+import { useInstances, type PartShadow } from '../landmarks/parts';
+import { UNIT_BOX, useShapeGeometry } from '../worldShapes';
 
 /** A box: centre, size and a turn about y (radians). */
 export interface Box { x: number; y: number; z: number; w: number; h: number; d: number; turn?: number }
-
-const UNIT_BOX: Shape = ['box', 1, 1, 1];
 
 /** The instance matrices of `boxes`, 16 floats each (exported for the tests). */
 export function boxMatrices(boxes: readonly Box[], out = new Float32Array(boxes.length * 16)): Float32Array {

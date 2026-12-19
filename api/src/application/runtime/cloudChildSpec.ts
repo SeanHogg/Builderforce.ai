@@ -78,11 +78,16 @@ export function withCloudChildHandle(admittedPayload: string | null, handle: str
   return JSON.stringify({ ...parseJsonObject(admittedPayload), executor: 'durable', [SPEC_KEY]: { ...spec, handle } });
 }
 
-/** The child's prompt and first turn — the sub-agent brief in front of its owner's prompt. */
-export function childBrief(spec: CloudChildSpec, basePrompt: string): { systemPrompt: string; userContent: string } {
+/**
+ * The child's prompt and first turn — the sub-agent brief in front of its owner's prompt. `standardsOverride`: the owner
+ * repository's `.builderforce/standards.md`, which a code or review child's standards block renders (a spawn-time standing prompt
+ * already carries it).
+ */
+export function childBrief(spec: CloudChildSpec, basePrompt: string, standardsOverride?: string): { systemPrompt: string; userContent: string } {
   const standing = spec.standingPrompt ?? prepareChildStart({
     parentRunId: String(spec.parentExecutionId), entryPoint: spec.entryPoint ?? 'cloud',
     depth: spec.depth, owner: spec.owner, task: spec.task, role: spec.role, persona: spec.persona,
+    ...(standardsOverride ? { standardsOverride } : {}),
   }).systemPrompt;
   return { systemPrompt: `${standing}\n\n${basePrompt}`, userContent: spec.task };
 }

@@ -677,7 +677,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `MEM-G119` **The recall vector floor (0.3) is unmeasured on the production embedder.** `api/src/application/memory/recallRelevance.ts` `RECALL_RELEVANCE_FLOORS.vector` was set conservatively on the bag-of-words fixture embedder, where it lets unrelated facts through (combined no-answer 0.375 vs lexical 0.75). Fixing it unblocks a tuned combined recall. *Blocker: Bonsai 4B scores for the recallEval fixture — a CI capture job that embeds the fixture with the production embedder.*
 - `MEM-G120` **The L3 worker runs one job per thread, so the held RepoMap is reused across jobs only on the main thread.** `clients/vscode/src/knowledge/l3WorkerJob.ts`. Needs a long-lived per-folder worker or a persisted repo-map index; unblocks incremental RepoMap in production.
 - `MEM-G121` **Web search keeps a second BM25 tokenizer** (`textIndex.ts`) beside the shared `contentTokens`.
-- `MEM-G122` **`RECALL_STOPWORDS` is English-only;** non-English queries keep their function words as required terms, which lowers recall under the coverage floor.
 - `MEM-G123` **The browser has no offline memory write path;** only the IDE journals offline writes (MEM-03 covers browser restart + recall).
 - `MEM-G124` **The IDE `rememberProjectFact` POST carries no idempotency key;** a retried write relies on server-side key dedup.
 - `MEM-G125` **Offline VS Code recall has no relevance floor;** the floor lives in the API (`recallRelevance.ts`), so offline recall still returns irrelevant facts.
@@ -710,12 +709,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
     - MEM-07 is keyed on the execution, not the logical run.
     - Execution failures are not queued. MEM-08's Design requires it; the plan is to queue resolved failures after a verified completion of the same task.
   - **Unblocks:** MEM-07 and MEM-08 acceptance.
-- `MEM-G128` **MEM-09 host index commit, round-6 follow-ups** (round 5 shipped in 5cbbbf2ba).
-  - The optional `journal?.`/`restore?.` calls are dead code that weakens atomicity, and the same applies to the `lister` fallback in `hostIndex.ts`.
-  - Regression tests are missing for the read-gate `nextTurn` wait and for `recordStoredSignatures` pacing.
-  - A rollback failure can lose its error and leaves a half-written engine that a later idle pass persists.
-  - Several doc comments are inaccurate.
-  - Files: `packages/agent-tools/src/knowledge/index/{hostIndexCommit,hostIndex,readGate,hostIndexGraph}.ts`.
 - `MEM-G129` **MEM-04/13 project, environment and portable knowledge packs: reviewed and green, uncommitted, five findings open.**
   - Review state (2026-12-18, Opus): tests pass (agent-tools 187/187, api 175/175, knowledge-browser 119/119, vscode packs 40 passed + 1 skipped), and no duplicate group touches these files.
   - Already fixed in the tree:
@@ -1082,6 +1075,14 @@ Details, paths and order: `docs/specs/tasks/platform-duplication-audit.md` §8. 
   - Extract the shared hold/release shape of `apiWalletGate.ts` and `creditGate.ts` into one pre-dispatch gate primitive.
 
   Then lower each scope with `--update`.
+- `MAINT-G073` **[D8] The stored standards ledger never carries the reviewer's answers, so its `review` standards always read `pending`.** `summarizeRunDelta` takes `review` (`RunDeltaSummaryMeta.review`), but no host has a `ReviewVerdict` where it stores the delta ([engineering-standards.md §2.5](../../docs/specs/engineering-standards.md#25-the-ledger-before-handback)):
+  - VS Code: the verdict lives only in the Brain run's context (`packages/brain-embedded/src/runStore/shipReviewGate.ts:115`, `run.c.shipReviewRounds`); the delta is stored after the run by the host (`clients/vscode/src/runDelta/finalizeRunDelta.ts:272`, `storeRunDelta`), whose `RunDeltaRecordValue` (`runDeltaRecords.ts:28`) has no verdict field, and the history derives the ledger without one (`runDeltaHistory.ts` `summaryOf`, memoized per record version and registry).
+  - Sync import (web history): the synced `run-delta` payload carries no verdict (`importSyncedRunDelta.ts:66`, `:111`).
+  - Cloud: no cloud run produces a run-guards `ReviewVerdict`, and `persistCloudRunDelta` has no caller (the AE "built but unwired" entry above).
+
+  The history says "none failing (N awaiting review)", never "all passing", so nothing is misreported. Fixing it unblocks a ledger whose `review` rows are decided. *Blocker: a decision on where the verdict is stored with the run — a new field on the synced `run-delta` record (schema version 1, read by VS Code, the sync importer and the cloud mirror) or a revision written after the ship review.*
+- `MAINT-G074` **[D8] The on-prem relay ticket run ignores the cloned repository's `.builderforce/standards.md`.** `runOnPremAgent` (`agent-runtime/src/run/onPremAdapter.ts`) calls `ownerRunSystemPrompt` with no override, so a code-capable on-prem ticket run reads the registry's standards. The cloud (`prepareCloudRun`) and VS Code (`workspaceRunDirectives`) both hand the repository's file in, and before D8 this path read no standards at all, so nothing regressed. The fix: one shared Node reader, with the realpath containment check that `clients/vscode/src/hooks/workspaceDirectives.ts` `readWorkspaceStandards` holds today (the VS Code host migrates to it); `runOnPremAgent` reads `params.cwd` with it, and `onPremSubagents.ts` passes it to `spawnChild`. Fixing it unblocks one standards text per repository on every surface. *Blocker: a decision on whether a relay ticket clone, an arbitrary repository the host clones unattended, may supply repository-tier prompt text to an on-prem run.* Re-checked on 2026-12-18: the on-prem run has no existing trusted repo/workspace boundary (`OnPremRunParams` carries only `cwd`), so the override stays unimplemented rather than adding one.
+- `MAINT-G075` **[D8] A cloud run hands back no standards ledger.** VS Code (`runDeltaRecords.ts` `cardOf`) and the web run card (`RunDeltaForRun`, the stored `run_deltas.standards`) show the ledger at handback. The cloud has no run-level `RunDelta` when it finishes. Its only measurement is the code-health stop's per-stop session report (`api/src/application/runtime/cloudCodeHealth.ts`, wired through `cloudAdapterHooks.ts:116`), which drives the fix loop and is not kept. `persistCloudRunDelta` (`api/src/application/runDelta/persistCloudRunDelta.ts`) would store one, but no cloud finish path calls it (the AE "built but unwired" entry above). Building a ledger from the last stop report would show a partial measurement as the run's result, so nothing is shown. The review answers are missing as well (`MAINT-G073`); spec §2.5 "Verdict availability" allows that, since a missing verdict reads `pending`. Fixing it unblocks the ledger on the cloud run's card. *Blocker: the cloud finish path must produce and persist a run-level delta (call `persistCloudRunDelta` with a before/after `RunDelta`), which is the C14 wiring.*
 
 ### Identity `[identity]`
 

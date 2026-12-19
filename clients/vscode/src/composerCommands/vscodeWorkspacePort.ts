@@ -9,10 +9,9 @@ import * as vscode from "vscode";
 import { type ShowManifest, MANIFEST_FILE, TargetExistsError, WriteRefusedError, type ComposerWorkspacePort, type WorkspaceFolderRef } from "@builderforce/composer-commands";
 import { realPathOrSelf } from "./realPath";
 import { isMissingPath, refusedWrites } from "./writeContainmentFs";
+import { isFileNotFound, isFileSystemError } from "../shared/fileSystemErrors";
 
 const refOf = (folder: vscode.WorkspaceFolder): WorkspaceFolderRef => ({ name: folder.name, path: folder.uri.fsPath });
-
-const isMissing = (error: unknown): boolean => error instanceof vscode.FileSystemError && error.code === "FileNotFound";
 
 export function vscodeWorkspacePort(): ComposerWorkspacePort {
   const fs = vscode.workspace.fs;
@@ -29,7 +28,7 @@ export function vscodeWorkspacePort(): ComposerWorkspacePort {
       try {
         return (await fs.readDirectory(vscode.Uri.file(dir))).map(([name]) => name);
       } catch (error) {
-        if (isMissing(error)) return [];
+        if (isFileNotFound(error)) return [];
         throw error;
       }
     },
@@ -58,7 +57,7 @@ export function vscodeWorkspacePort(): ComposerWorkspacePort {
       try {
         return new TextDecoder().decode(await fs.readFile(vscode.Uri.file(file)));
       } catch (error) {
-        if (isMissing(error)) return undefined;
+        if (isFileNotFound(error)) return undefined;
         throw error;
       }
     },
@@ -77,7 +76,7 @@ export function vscodeWorkspacePort(): ComposerWorkspacePort {
       try {
         await fs.rename(vscode.Uri.file(from), vscode.Uri.file(to), { overwrite: false });
       } catch (error) {
-        if (error instanceof vscode.FileSystemError && error.code === "FileExists") throw new TargetExistsError(to);
+        if (isFileSystemError(error, "FileExists")) throw new TargetExistsError(to);
         throw error;
       }
     },

@@ -29,17 +29,17 @@ const HONO_SERVER = (mount: string, imports: string[]): SourceFile => ({
     'const app = new Hono();', "app.use('*', requireAuth);", mount, 'export default app;',
   ].join('\n'),
 });
-const TODOS: SourceFile = {
+const todos = (route = '/todos'): SourceFile => ({
   path: 'routes/todos.ts',
-  source: ["import { Hono } from 'hono';", 'const todos = new Hono();', "todos.get('/todos', (c) => c.json([]));", 'export default todos;'].join('\n'),
-};
+  source: ["import { Hono } from 'hono';", 'const todos = new Hono();', `todos.get('${route}', (c) => c.json([]));`, 'export default todos;'].join('\n'),
+});
 
 describe('H1 — a sub-app is folded in under its parent, or never trusted', () => {
   it('regression: a barrel `export { default as todos } from` resolves — the sub-app keeps its parent\'s guard', async () => {
     const routes = await outcomes([
       HONO_SERVER("app.route('/api', todos);", ["import { todos } from './routes';"]),
       { path: 'routes/index.ts', source: "export { default as todos } from './todos';" },
-      TODOS,
+      todos(),
     ]);
     expect(routes['GET /api/todos']).toMatchObject(MIDDLEWARE);
     expect(routes['GET /todos']).toBeUndefined();
@@ -49,9 +49,9 @@ describe('H1 — a sub-app is folded in under its parent, or never trusted', () 
     const routes = await outcomes([
       HONO_SERVER("app.route('/', routes.todos);", ["import * as routes from './routes';"]),
       { path: 'routes/index.ts', source: "export { default as todos } from './todos';" },
-      TODOS,
+      todos('/api/todos'),
     ]);
-    expect(routes['GET /todos']).toMatchObject(MIDDLEWARE);
+    expect(routes['GET /api/todos']).toMatchObject(MIDDLEWARE);
   });
 
   it('regression: a CommonJS `module.exports = { todos }` sub-app resolves through `require` and keeps the guard', async () => {
@@ -75,10 +75,10 @@ describe('H1 — a sub-app is folded in under its parent, or never trusted', () 
   it('regression: a sub-app whose mount cannot be resolved is never a trusted root — its routes go to the agent, its mount is opaque', async () => {
     const routes = await outcomes([
       HONO_SERVER("const mod = await import('./routes/todos');\napp.route('/', mod.default);", []),
-      TODOS,
+      todos('/api/todos'),
     ]);
-    // Without its parent's `requireAuth`, GET /todos must not become a public rule.
-    expect(routes['GET /todos']).toMatchObject(MIDDLEWARE);
+    // Without its parent's `requireAuth`, GET /api/todos must not become a public rule.
+    expect(routes['GET /api/todos']).toMatchObject(MIDDLEWARE);
     expect(routes['ANY (routes from app.route …)']).toEqual({ status: 'unsupported', reason: 'opaque-entry' });
   });
 
@@ -87,11 +87,11 @@ describe('H1 — a sub-app is folded in under its parent, or never trusted', () 
       path: 'server.ts',
       source: [
         "import { Hono } from 'hono';", 'const app = new Hono();', 'const admin = new Hono();',
-        "app.get('/api/health', (c) => c.json({ ok: true }));", "admin.get('/admin/stats', (c) => c.json({ n: 1 }));", 'export default app;',
+        "app.get('/api/health', (c) => c.json({ ok: true }));", "admin.get('/api/admin/stats', (c) => c.json({ n: 1 }));", 'export default app;',
       ].join('\n'),
     }]);
     expect(routes['GET /api/health']).toMatchObject({ status: 'rule' });
-    expect(routes['GET /admin/stats']).toMatchObject(MIDDLEWARE);
+    expect(routes['GET /api/admin/stats']).toMatchObject(MIDDLEWARE);
   });
 });
 
@@ -125,12 +125,12 @@ describe('M2 — the registration order is the mount order', () => {
         "import express from 'express';", 'const app = express();',
         'const byId = express.Router();', "byId.get('/:id', (req, res) => res.json({ id: req.params.id }));",
         'const fixed = express.Router();', "fixed.get('/new', (req, res) => res.json({ fresh: true }));",
-        "app.use('/x', fixed);", "app.use('/x', byId);", 'app.listen(3000);',
+        "app.use('/api/x', fixed);", "app.use('/api/x', byId);", 'app.listen(3000);',
       ].join('\n'),
     }]);
-    // `fixed` is mounted first, so /x/new answers as the matcher would: both convert.
-    expect(plan['GET /x/new']).toBe('rule');
-    expect(plan['GET /x/:id']).toBe('rule');
+    // `fixed` is mounted first, so /api/x/new answers as the matcher would: both convert.
+    expect(plan['GET /api/x/new']).toBe('rule');
+    expect(plan['GET /api/x/:id']).toBe('rule');
   });
 
   it('each route carries its order: root, then the mount argument, then the route call', async () => {
@@ -151,15 +151,15 @@ describe('L2 — a verb guards only the paths its own pattern matches', () => {
     expect(routes['GET /api/todos']).toMatchObject({ status: 'rule' });
   });
 
-  it('a verb guard still covers what its pattern matches: /todos/:id → /todos/import, app.all(/api/me) → GET /api/me', async () => {
+  it('a verb guard still covers what its pattern matches: /api/todos/:id → /api/todos/import, app.all(/api/me) → GET /api/me', async () => {
     const routes = await express([
-      "app.get('/todos/:id', requireAuth);", "app.post('/todos/import', (req, res) => res.json({ ok: true }));",
+      "app.get('/api/todos/:id', requireAuth);", "app.post('/api/todos/import', (req, res) => res.json({ ok: true }));",
       "app.all('/api/me', requireAuth);", "app.get('/api/me', (req, res) => res.json({ ok: true }));",
-      "app.get('/todos/import/x', (req, res) => res.json({ ok: true }));",
+      "app.get('/api/todos/import/x', (req, res) => res.json({ ok: true }));",
     ]);
-    expect(routes['POST /todos/import']).toMatchObject(MIDDLEWARE);
+    expect(routes['POST /api/todos/import']).toMatchObject(MIDDLEWARE);
     expect(routes['GET /api/me']).toMatchObject(MIDDLEWARE);
-    expect(routes['GET /todos/import/x']).toMatchObject({ status: 'rule' });
+    expect(routes['GET /api/todos/import/x']).toMatchObject({ status: 'rule' });
   });
 
   it('matches case-insensitively through the real matcher; a wildcard keeps the prefix test', () => {
@@ -178,14 +178,14 @@ describe('L3 — a guard from a file detection did not read', () => {
     source: [
       "import express from 'express';", "import { requireAuth } from './hooks/auth';", 'const app = express();',
       "app.use('/api/me', requireAuth);", "app.get('/api/me', (req, res) => res.json({ ok: true }));",
-      "app.get('/health', (req, res) => res.json({ ok: true }));", 'app.listen(1);',
+      "app.get('/api/health', (req, res) => res.json({ ok: true }));", 'app.listen(1);',
     ].join('\n'),
   }];
 
   it('regression: routes behind it are opaque-entry — no hash could mark an approved handler stale', async () => {
     const routes = await outcomes(files, new Set(['hooks/auth.ts']));
     expect(routes['GET /api/me']).toEqual({ status: 'unsupported', reason: 'opaque-entry' });
-    expect(routes['GET /health']).toMatchObject({ status: 'rule' });
+    expect(routes['GET /api/health']).toMatchObject({ status: 'rule' });
   });
 
   it('a guard file that is not in the workspace at all stays an ordinary guard', async () => {

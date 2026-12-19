@@ -94,10 +94,16 @@ export function matchGlob(pathPosix: string, pattern: string): boolean {
 
 /**
  * {@link matchGlob} compiled once: the predicate to run over many paths (a scan of every tracked file), where
- * recompiling the pattern per path would dominate the cost. Same semantics, including the basename rule.
+ * recompiling the pattern per path would dominate the cost. Same semantics, including the basename rule. One
+ * parameter, so `patterns.map(globMatcher)` stays safe; {@link globMatcherWith} takes compile options.
  */
 export function globMatcher(pattern: string): (pathPosix: string) => boolean {
-  const re = globToRegExp(pattern);
+  return globMatcherWith(pattern, {});
+}
+
+/** {@link globMatcher} with {@link globToRegExp} options (a case-sensitive matcher tells `use*.ts` from `User.ts`). */
+export function globMatcherWith(pattern: string, options: GlobToRegExpOptions): (pathPosix: string) => boolean {
+  const re = globToRegExp(pattern, options);
   if (!pattern.includes("/")) return (pathPosix) => re.test(pathPosix.slice(pathPosix.lastIndexOf("/") + 1));
   return (pathPosix) => re.test(pathPosix);
 }

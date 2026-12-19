@@ -523,7 +523,7 @@ export function createTimecardRoutes(): Hono<HonoEnv> {
       description: b.description ?? null,
       timecardId: id,
     });
-    const totals = await recomputeTimecard(db, id);
+    const totals = await recomputeTimecard(db, id, userId);
     return c.json({ ok: true, ...totals }, 201);
   });
 
@@ -552,7 +552,7 @@ export function createTimecardRoutes(): Hono<HonoEnv> {
       .where(and(eq(timecardEntries.id, entryId), eq(timecardEntries.timecardId, id)))
       .returning({ id: timecardEntries.id });
     if (rows.length === 0) return c.json({ error: 'Entry not found' }, 404);
-    const totals = await recomputeTimecard(db, id);
+    const totals = await recomputeTimecard(db, id, userId);
     return c.json({ ok: true, ...totals });
   });
 
@@ -568,7 +568,7 @@ export function createTimecardRoutes(): Hono<HonoEnv> {
       .where(and(eq(timecards.id, id), eq(timecards.userId, userId), eq(timecards.status, 'draft')));
     if (!card) return c.json({ error: 'Not found or not draft' }, 404);
     await db.delete(timecardEntries).where(and(eq(timecardEntries.id, entryId), eq(timecardEntries.timecardId, id)));
-    const totals = await recomputeTimecard(db, id);
+    const totals = await recomputeTimecard(db, id, userId);
     return c.json({ ok: true, ...totals });
   });
 

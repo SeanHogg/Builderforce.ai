@@ -11,7 +11,7 @@
  */
 
 import type { IconName } from '@builderforce/design-system/react';
-import type { AgentWorldCopy, AgentWorldRow } from '../../viewSpec/agentWorldTypes';
+import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import type { AgentPausePort } from '../../viewSpec/worldActivity';
 
 export const INTERACT_KINDS = [
@@ -200,15 +200,4 @@ export function actionIcon(id: ActionId, t: Target, ports: ActionPorts): IconNam
 /** The primary verb's label (the badge's text, the tooltip's line). */
 export function verbLabel(t: Target, ports: ActionPorts, copy: AgentWorldCopy): string {
     return actionLabel(AFFORD[t.kind].verb, t, ports, copy);
-}
-
-/** The kind of a shell place row; null for a row that is no object in the world (a dock tab). */
-export function kindOfPlace(row: AgentWorldRow): InteractKind | null {
-    if (row.id.startsWith('dock:')) return null;
-    if (row.landmark === 'site') return 'site';
-    if (row.landmark === 'game') return 'game';
-    if (row.landmark === 'model' || row.landmark === 'scene' || row.landmark === 'world3d') return 'creation';
-    if (row.landmark === 'card') return 'card';
-    if (row.id === 'APP' || row.landmark === 'app') return 'app';
-    return row.id.startsWith('object:') ? 'kiosk' : 'door';
 }

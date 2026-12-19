@@ -6,7 +6,8 @@
 
 import { useMemo } from 'react';
 import type { ThemeColors } from '../../../scene/themeColors';
-import { Repeat, type Shape } from '../landmarks/parts';
+import { Repeat } from '../landmarks/parts';
+import type { Shape } from '../worldShapes';
 import type { Triple } from '../landmarks/landmarkSites';
 import type { SiteBuilding } from './constructionModel';
 import { rectSegments } from './dashed';

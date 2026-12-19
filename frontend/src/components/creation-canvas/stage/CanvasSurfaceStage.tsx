@@ -31,6 +31,7 @@ import { lastUserSaid } from './worldPeople';
 import { useObjectRename } from './useObjectRename';
 import { useObjectView } from './useObjectView';
 import { useSurfacePanelView } from './useSurfacePanelView';
+import { useWorldOnStage } from './useWorldOnStage';
 
 const NO_SLOT = () => undefined;
 
@@ -49,6 +50,7 @@ interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit
  */
 export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLElement | null) => void } = {}) {
   const onScreen = useBoardOnScreen();
+  const worldOnStage = useWorldOnStage();
   const { sessionId } = useCanvasSessionFacts();
   const { hostSurfaces } = useCanvasHost();
   const { connectedAccountGate } = useCanvasSessionControls();
@@ -221,7 +223,8 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const boardFrame = inPanel && surface === DEFAULT_CANVAS_SURFACE ? objectSlot : undefined;
   const panelBody = inPanel && !boardFrame ? surfaces[surface] ?? null : null;
   const panelView = useSurfacePanelView({ surface, body: panelBody, bodySlot: boardFrame, object: surfaceNode?.data, onRename: renameSurfaceObject, onClose: exitToBoard });
-  if (!onScreen || !worldReading || hostSurfaces?.[surface]) return routed;
+  // `!worldReading` only narrows the `reading` prop: `worldOnStage` already implies a reading.
+  if (!onScreen || !worldOnStage || !worldReading) return routed;
   return <BoardAgentWorld
       reading={worldReading}
       objectView={objectView ?? panelView}

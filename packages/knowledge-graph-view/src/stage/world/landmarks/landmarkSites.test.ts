@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LANDMARK_KINDS, LANDMARK_SITES, PER_ROW_STEP, busyAnchorIds, isLandmarkKind, landmarkAnchors } from './landmarkSites';
+import { LANDMARK_KINDS, LANDMARK_SITES, PER_ROW_STEP, isLandmarkKind, landmarkAnchors } from './landmarkSites';
+import { busyAnchorIds } from '../placeAnchors';
 
 describe('landmark anchors', () => {
     it('stands one shared landmark per place kind, at its design home, with a plate anchor above it', () => {

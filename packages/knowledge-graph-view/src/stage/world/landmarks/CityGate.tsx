@@ -1,17 +1,17 @@
 /**
  * The city gate (the design's `buildGate`, M:2715-2726): the road in from the plaza, two posts, the yellow beam and the
- * red barrier arm. The gate faces the plaza. The arm follows the site state the shell provides round the stage
- * (`useSiteState`, the shell's `effectiveSite`): it is down while the host waits to be asked to load (idle) and while the
- * load has failed, raised otherwise (M:2520-2524, M:2844), easing between the two as the design's does.
+ * red barrier arm. The gate faces the plaza along its `road`'s facing, and the road runs its length back to the plaza's
+ * centre (the layer computes it from the anchor, `gateRoad`). The arm follows the site state the layer passes (`siteStatus`, the shell's `effectiveSite.status`): it
+ * is down while the host waits to be asked to load (idle) and while the load has failed, raised otherwise (M:2520-2524,
+ * M:2844), easing between the two as the design's does.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
 import type { SiteStatus } from '../../../viewSpec/agentWorldTypes';
-import { useSiteState } from '../construction/constructionSite';
-import { useIdleLoop } from './idleLoop';
+import { useIdleLoop } from '../idleLoop';
 import { Part, Repeat } from './parts';
-import { LANDMARK_SITES, type Triple } from './landmarkSites';
+import type { LandmarkRoad, Triple } from './landmarkSites';
 import type { LandmarkProps } from './types';
 
 const POSTS: Triple[] = [[-3, 2.1, 0], [3, 2.1, 0]];
@@ -35,13 +35,12 @@ export function stepArm(angle: number, target: number, dt: number): number {
     return Math.abs(target - next) < ARM_EPSILON ? target : next;
 }
 
-const [HOME_X, HOME_Z] = LANDMARK_SITES.gate.home;
-/** The road runs from the plaza's centre to the gate (mockup units), and the gate turns to face along it. */
-const ROAD = Math.hypot(HOME_X, HOME_Z);
-const FACING = Math.atan2(HOME_X, HOME_Z);
+/** No road (a gate with no plaza to face): no length, no turn. */
+const NO_ROAD: LandmarkRoad = { length: 0, facing: 0 };
 
-export function CityGate({ tones: t, motion }: LandmarkProps) {
-    const target = gateArmAngle(useSiteState()?.status);
+export function CityGate({ tones: t, motion, road: way = NO_ROAD, siteStatus }: LandmarkProps) {
+    const target = gateArmAngle(siteStatus);
+    const { length: road, facing } = way;
     const arm = useRef<Group>(null);
     const [moving, setMoving] = useState(false);
     // A new rest angle: snap there without motion, else ease there on the stage's frames.
@@ -58,8 +57,8 @@ export function CityGate({ tones: t, motion }: LandmarkProps) {
         if (group.rotation.z === target) setMoving(false);
     } : null);
     useEffect(() => { if (!motion) setMoving(false); }, [motion]);
-    return <group rotation={[0, FACING, 0]}>
-        <Part shape={['box', 2, 0.05, ROAD]} color={t.road} at={[0, 0.03, -ROAD / 2]} shadow="receive" />
+    return <group rotation={[0, facing, 0]}>
+        <Part shape={['box', 2, 0.05, road]} color={t.road} at={[0, 0.03, -road / 2]} shadow="receive" />
         <Repeat shape={['box', 0.6, 4.2, 0.6]} color={t.trim} at={POSTS} />
         <Part shape={['box', 6.8, 0.5, 0.7]} color={t.yellow} at={[0, 4.4, 0]} />
         <group ref={arm} position={[-2.6, 1.1, 0.5]} rotation={[0, 0, GATE_ARM_RAISED]}>

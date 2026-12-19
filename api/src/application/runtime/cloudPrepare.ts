@@ -22,7 +22,7 @@ import { notifyExecutionSubscribers } from './executionEvents';
 import { coercePsychProfile, lowerAgentSpec, manifestAgentSpec, type AgentExecParams } from '@builderforce/agent-tools';
 import { shipDirective, type ShipPolicy } from '@builderforce/run-guards';
 import { cloudRunShipPolicy } from './mergeGrants';
-import { renderRunContext, summarizeBlocks, type RunContextBlock } from '@builderforce/run-context';
+import { renderRunContext, summarizeBlocks, withoutStandardsBlock, type RunContextBlock } from '@builderforce/run-context';
 import { RUN_CONTEXT_ORDER } from './runContextSource';
 import { buildRunContext } from './runContextService';
 import { parseRemediation, parseFollowUp, parseRoleInstruction } from './cloudDispatch';
@@ -107,7 +107,15 @@ export async function prepareCloudRun(
      * run. Live runs omit this and freeze the current row at the run boundary. */
     agentDefinitionSnapshot?: Record<string, unknown>;
   },
-): Promise<{ systemPrompt: string; userContent: string; execParams: AgentExecParams; agentPsychometric: string | null; shipPolicy: ShipPolicy }> {
+): Promise<{
+  systemPrompt: string; userContent: string; execParams: AgentExecParams; agentPsychometric: string | null; shipPolicy: ShipPolicy;
+  /**
+   * The bound repository's `.builderforce/standards.md`, when it commits one: the owner run's standards seam
+   * (`ownerRunSystemPrompt`, gated on whether its tools can change code) and its sub-agents' (`prepareChildStart`) render it in
+   * place of the registry's text. `systemPrompt` itself never carries the standards, so no run reads them twice.
+   */
+  standardsOverride?: string;
+}> {
   const tPrep0 = Date.now();
   // The capability set this run's surface advertises. Resolved ONCE: the identity it
   // issues and the prompt it builds have to agree about which tools exist, and a
@@ -353,10 +361,11 @@ export async function prepareCloudRun(
     task: taskRow,
     prd,
     extraBlocks: surfaceBlocks,
-    standardsOverride: workspace.standardsOverride,
     elideUnchanged: false,
   });
-  const { systemPrompt, userContent } = renderRunContext(runContext.envelope);
+  // The engineering standards are the owner run's seam's (`cloudRunHost` → `ownerRunSystemPrompt`), not the envelope's.
+  const envelope = withoutStandardsBlock(runContext.envelope);
+  const { systemPrompt, userContent } = renderRunContext(envelope);
 
   // Recorded HERE rather than before the assembly so the Observability timeline names the
   // blocks this run actually received — the question "was the agent even told the rules?"
@@ -372,13 +381,16 @@ export async function prepareCloudRun(
       fileCount: workspace.fileCount,
       priorFiles: priorChanges.length,
     },
-    result: `${summarizeBlocks(runContext.envelope.blocks)}`
+    result: `${summarizeBlocks(envelope.blocks)}`
       + ` · ${repoLabel ? `workspace ${repoLabel} (${fileCountLabel(workspace)} file(s))` : `no repo bound${workspace.reason ? ` (${workspace.reason})` : ''}`}`
       + ` · ${priorChanges.length ? `${priorChanges.length} prior file(s) on branch` : 'clean branch'}`,
     durationMs: Date.now() - tPrep0,
   });
 
-  return { systemPrompt, userContent, execParams: capabilities.execParams, agentPsychometric, shipPolicy };
+  return {
+    systemPrompt, userContent, execParams: capabilities.execParams, agentPsychometric, shipPolicy,
+    ...(workspace.standardsOverride ? { standardsOverride: workspace.standardsOverride } : {}),
+  };
 }
 
 /**

@@ -4,9 +4,10 @@ import { AGENT_WORLD_COPY_EN } from '../../viewSpec/agentWorldCopy';
 import type { Placement } from '../types';
 import type { ActivityLayout } from '../agents/AgentLayer';
 import {
-    ACTIONS, ACTION_IDS, AFFORD, INTERACT_KINDS, actionLabel, agentKey, barActions, handleTag, kindOfPlace, readHandleTag, routeOf, verbLabel,
+    ACTIONS, ACTION_IDS, AFFORD, INTERACT_KINDS, actionLabel, agentKey, barActions, handleTag, readHandleTag, routeOf, verbLabel,
     type ActionPorts,
 } from './affordances';
+import { kindOfPlace } from '../world/placeRegistry';
 import { clampBar, fitHandles, modesFor, FAR_PX, NEAR_PX } from './handleLayout';
 import { fitRim, rimTarget } from './HoverRim';
 import { placeRing, pulseOpacity, ringTarget } from './SelectionRing';
@@ -65,7 +66,7 @@ describe('the affordance tables', () => {
         expect(kindOfPlace({ id: 'object:c', title: 'Card', landmark: 'card' })).toBe('card');
         expect(kindOfPlace({ id: 'object:t', title: 'Terminal' })).toBe('kiosk');
         expect(kindOfPlace({ id: 'HQ', title: 'HQ' })).toBe('door');
-        expect(kindOfPlace({ id: 'dock:x', title: 'Dock' })).toBeNull();
+        expect(kindOfPlace({ id: 'dock:files', title: 'Files', landmark: 'files' })).toBe('door');
         expect(readHandleTag(handleTag({ key: 'k', kind: 'elevator', name: 'Lift' }))?.kind).toBe('elevator');
         expect(readHandleTag({ awHandle: { key: 'k', kind: 'nope', name: '' } })).toBeNull();
         expect(agentKey('a1')).toBe('agent:a1');

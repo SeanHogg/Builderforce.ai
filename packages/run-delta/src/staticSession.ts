@@ -32,6 +32,10 @@ interface StaticOptions {
     analyzerTools?: readonly string[];
     /** What a consolidation task names (`ConsolidationIntent.named`): a duplicate group named so is reported even outside the touched files. */
     named?: readonly string[];
+    /** The most findings the report keeps (`sessionReport`'s `limit`). Absent: `SESSION_FINDINGS_LIMIT`. */
+    limit?: number;
+    /** Rule ids whose coverage the report states (`sessionReport`'s `coverage`): the standards ledger's rules. */
+    coverage?: readonly string[];
 }
 
 function sideText(path: string, value: string | null): SideText | undefined {
@@ -76,7 +80,8 @@ async function report(files: readonly FileSides[], options: StaticOptions): Prom
     );
     options.signal?.throwIfAborted();
     // With an analyzer port the delta spans whole trees, so the session's scope is the files this run touched.
-    return sessionReport(delta, options.analyze ? { paths: files.map((f) => f.path), ...(options.named ? { named: options.named } : {}) } : {});
+    const page = { ...(options.limit !== undefined ? { limit: options.limit } : {}), ...(options.coverage ? { coverage: options.coverage } : {}) };
+    return sessionReport(delta, options.analyze ? { paths: files.map((f) => f.path), ...(options.named ? { named: options.named } : {}), ...page } : page);
 }
 
 interface StaticSides {

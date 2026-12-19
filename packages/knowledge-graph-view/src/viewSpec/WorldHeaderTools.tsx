@@ -52,11 +52,13 @@ export function WorldHeaderTools({ copy, graph, stages, onStage, places, query, 
                 summary={<><Icon name="layer-guides" size={16} /><span className="lbl hx-1500">{copy.views}</span> <span aria-hidden="true">▾</span></>}>
                 {() => <div ref={setViews} className="aw-views__body" />}
             </PopMenu> : null}
-            {compact && <button type="button" ref={trigger} className="aw-btn aw-iconbtn hx-760" title={copy.search}
+            {compact && <button type="button" ref={trigger} className="aw-btn aw-iconbtn" title={copy.search}
                 aria-label={copy.search} aria-expanded={open} onClick={() => open ? setOpen(false) : expand()}>
                 <Icon name="search" size={16} />
             </button>}
-            {(!compact || open) && <div className="aw-field aw-header__search hsearch hx-760"
+            {/* Never hidden at any width: with no Places menu the search is how a phone without WebGL opens a place. In a
+                host's compact top bar it opens from the magnifier as a popover over the stage. */}
+            {(!compact || open) && <label className={`aw-field aw-header__search hsearch${compact ? ' aw-header__search--pop' : ''}`}
                 onBlur={event => {
                     if (compact && event.relatedTarget !== trigger.current && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
                 }}
@@ -73,7 +75,7 @@ export function WorldHeaderTools({ copy, graph, stages, onStage, places, query, 
                 <button type="button" className="aw-pinpoint" data-testid="agent-world-pinpoint" aria-label={copy.pinpoint} title={copy.pinpoint} onClick={onPinpoint}><Icon name="camera" size={15} /></button>
                 {needle && <span className="aw-search-results">{places.filter(row => row.title.toLocaleLowerCase().includes(needle)).map(row =>
                     <button key={row.id} type="button" onClick={() => { onQuery(''); setOpen(false); onPickPlace(row.id); }}>{row.title}</button>)}</span>}
-            </div>}
+            </label>}
             <PopMenu className="aw-more" testId="agent-world-more" label={copy.more} summaryClassName="aw-btn aw-iconbtn"
                 summary={<Icon name="more-horizontal" size={16} />}>
                 {close => <>

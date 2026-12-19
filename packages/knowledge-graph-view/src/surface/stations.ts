@@ -10,6 +10,7 @@
  * is not set up shows that state. It never shows invented numbers").
  */
 
+import { rememberWithheld } from '../explorer/nodeQuery';
 import { COCHANGE_HIDDEN_BADGE, fileRefOf as memoryFileRefOf, type Finding, type KnowledgeGraph, type KNode, type NodeRef } from '@seanhogg/builderforce-memory/knowledge';
 import { nodeIndex, pathOf } from '../graphModel';
 import { cmp } from '../order';
@@ -281,13 +282,26 @@ export function buildStations(graph: KnowledgeGraph, opts: StationOptions = {}):
     // Refs that are not files still belong somewhere: an area is its own station; a claim or fact stands where the file it is about does.
     const elsewhere = new Map<string, string>();
     for (const n of graph.nodes) if (n.kind === 'area' && groupIds.has(n.ref)) elsewhere.set(n.ref, n.ref);
-    for (const e of graph.edges) {
-        if (e.kind !== 'about' && e.kind !== 'mentions') continue;
-        for (const [judged, source] of [[e.from, e.to], [e.to, e.from]] as const) {
+    // Both station membership and judged knowledge use the two orientations of these same edges.
+    const facts = new Map<string, Set<string>>(), claims = new Map<string, Set<string>>();
+    const withheld = new Set<string>();
+    for (const edge of graph.edges) {
+        const { from, to, kind } = edge;
+        if (!index.has(from)) withheld.add(from);
+        if (!index.has(to)) withheld.add(to);
+        if (kind !== 'about' && kind !== 'mentions') continue;
+        for (const [judged, source] of [[from, to], [to, from]] as const) {
             const station = lookup(source);
-            if (station && !lookup(judged) && !elsewhere.has(judged)) elsewhere.set(judged, station);
+            if (!station) continue;
+            if (!lookup(judged) && !elsewhere.has(judged)) elsewhere.set(judged, station);
+
+            const node = index.get(judged);
+            if (!node || node.origin === 'extracted') continue;
+            const into = node.kind === 'claim' ? claims : facts;
+            (into.get(station) ?? into.set(station, new Set()).get(station)!).add(judged);
         }
     }
+    rememberWithheld(graph, withheld);
     const lookupAny = (ref: string) => lookup(ref) ?? elsewhere.get(ref);
 
     // Findings → the stations they touch, weighted by severity. A system-wide finding (it touches more than a
@@ -301,19 +315,6 @@ export function buildStations(graph: KnowledgeGraph, opts: StationOptions = {}):
         for (const s of touched) {
             score.set(s, (score.get(s) ?? 0) + SEVERITY_WEIGHT[f.severity]);
             (found.get(s) ?? found.set(s, []).get(s)!).push(f.id);
-        }
-    }
-
-    // Judged knowledge about files.
-    const facts = new Map<string, Set<string>>(), claims = new Map<string, Set<string>>();
-    for (const e of graph.edges) {
-        if (e.kind !== 'about' && e.kind !== 'mentions') continue;
-        for (const [judged, source] of [[e.from, e.to], [e.to, e.from]] as const) {
-            const node = index.get(judged);
-            const station = lookup(source);
-            if (!node || node.origin === 'extracted' || !station) continue;
-            const into = node.kind === 'claim' ? claims : facts;
-            (into.get(station) ?? into.set(station, new Set()).get(station)!).add(judged);
         }
     }
 

@@ -106,8 +106,8 @@ export function CanvasOutlinePanel({
   return (
     <aside className={styles.canvasOutline} aria-label={t('canvasOutline')}>
       <header>
-        <strong>{t('canvasOutline')}</strong>
-        <button type="button" aria-label={t('closeCanvasOutline')} title={t('closeCanvasOutline')} onClick={onClose}>×</button>
+        <strong data-surface-chrome="">{t('canvasOutline')}</strong>
+        <button type="button" aria-label={t('closeCanvasOutline')} title={t('closeCanvasOutline')} onClick={onClose} data-surface-chrome="">×</button>
       </header>
       {nodes.length > 0 && <CanvasPanelFilters
         search={search}

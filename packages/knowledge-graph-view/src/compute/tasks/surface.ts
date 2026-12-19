@@ -1,5 +1,6 @@
 /** The surface model (stations, then the lines drawn over them) and a pinned path through the stations. */
 
+import { withheldRefs } from '../../explorer/nodeQuery';
 import { buildLines } from '../../surface/lines';
 import { pathOfStations } from '../../surface/path';
 import { buildStations } from '../../surface/stations';
@@ -10,7 +11,8 @@ import { once, type Handler } from './handler';
 export const surface: Handler<'surface'> = (store, { graph, changed, repoConfigName, communityFallback }) => once(() => {
     const g = store.graph(graph);
     const stations = buildStations(g, { changed: new Set(changed), ...(repoConfigName ? { repoConfigName } : {}), ...(communityFallback ? { communityFallback } : {}) });
-    return { stations, lines: buildLines(g, stations) };
+    const withheld = withheldRefs(g);
+    return { stations, lines: buildLines(g, stations), ...(withheld.size > 0 && { withheld: [...withheld] }) };
 });
 
 /** The transit map's layout and routes, off the main thread: a pure function of the worker-built stations and lines. */

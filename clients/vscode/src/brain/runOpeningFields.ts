@@ -20,12 +20,20 @@ export function runOpeningFields(
   },
 ) {
   const { defs, gates, directives, grounding } = parts;
-  // `agentFlow` is the host's alone: a panel-supplied one is DROPPED even when the host has none (chat mode, a sub-agent),
-  // so a webview can never name the run's roles.
-  const { agentFlow: _panelAgentFlow, ...panelOpening } = p.opening ?? {};
+  // The host's directive keys are the host's alone: a panel-supplied one is DROPPED even when the host has none (chat mode, a
+  // sub-agent, a workspace with no rules or standards file), so a webview can never name the run's roles, rules or standards.
+  // `grounding` is NOT one of them: the panel's workspace map stays the fallback while the host's scan has not landed yet, and
+  // the host's own map replaces it whenever there is one.
+  const { agentFlow: _panelAgentFlow, rules: _panelRules, standardsOverride: _panelStandards, ...panelOpening } = p.opening ?? {};
   return {
     resolvedSystemPrompt: p.systemPrompt,
-    opening: { ...panelOpening, gates, ...(directives?.rules ? { rules: directives.rules } : {}), ...(directives?.agentFlow ? { agentFlow: directives.agentFlow } : {}), ...(grounding ? { grounding } : {}) },
+    opening: {
+      ...panelOpening, gates,
+      ...(directives?.rules ? { rules: directives.rules } : {}),
+      ...(directives?.standardsOverride ? { standardsOverride: directives.standardsOverride } : {}),
+      ...(directives?.agentFlow ? { agentFlow: directives.agentFlow } : {}),
+      ...(grounding ? { grounding } : {}),
+    },
     tools: nativeToolSpecs(defs),
     // Local-domain substitutions keep their local names even when they started from a relay entry.
     wireToolNames: defs.flatMap(({ name, remote, wireName }) =>

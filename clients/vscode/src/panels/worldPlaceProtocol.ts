@@ -2,8 +2,12 @@ import type { CodeAnalysisComparison } from "@builderforce/agent-tools";
 
 export const WORLD_PLACE_FRAME = "agentWorld.place";
 export const WORLD_BOARD_REQUEST = "agentWorld.board";
-export type ProjectPageView = "backlog" | "prd" | "roadmap" | "retros" | "poker";
+export const PROJECT_PAGE_VIEWS = ["backlog", "prd", "roadmap", "retros", "poker"] as const;
+export type ProjectPageView = typeof PROJECT_PAGE_VIEWS[number];
 export type ProjectPlace = "board" | "health" | ProjectPageView;
+export function isProjectPlace(value: unknown): value is ProjectPlace {
+  return value === "board" || value === "health" || PROJECT_PAGE_VIEWS.some(page => page === value);
+}
 export type WorldWorkRecord =
   | { kind: "task"; task: { id: number; key?: string; title: string; description?: string | null; status?: string; taskType?: string } }
   | { kind: "chat"; id: number; chat: { title: string; projectId: number | null; ownerId?: string | null }; runKey?: number }

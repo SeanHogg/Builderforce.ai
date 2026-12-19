@@ -24,6 +24,9 @@ const firstToken = (c: CellReport): string => (c.firstTokenBySource
   ? c.firstTokenBySource.map((clock) => (clock.source ? `${ms(clock.ms)} (${clock.source})` : ms(clock.ms))).join(" · ")
   : ms(c.firstTokenMs));
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
+/** Failed engineering standards (informational): the count and the ids, `0` when none failed, `—` when no ledger was stored. */
+const standards = (c: CellReport): string => (c.standardsFails === undefined ? "—"
+  : c.standardsFails ? `${c.standardsFails} (${(c.standardsFailed ?? []).join(", ")})` : "0");
 
 function summaryRow(c: CellReport): (string | number)[] {
   const w = c.waste;
@@ -31,7 +34,7 @@ function summaryRow(c: CellReport): (string | number)[] {
     c.promptId, c.surface, c.repeats, ms(c.endToEndMs), ms(c.overheadMs), firstToken(c), ms(c.modelTurns),
     c.answeredWithoutModel ? "yes" : "no", ms(c.promptTokensPerTurn), pct(c.cacheReadShare), ms(c.toolCalls),
     `${w.reReads}/${w.retries}/${w.abortedTurns}/${w.compactions}/${w.fallbacks}/${w.guardBlocks}`,
-    ms(c.userStopMs), `${c.drift.changed} changed, ${c.drift.unrecorded} unrecorded`,
+    ms(c.userStopMs), `${c.drift.changed} changed, ${c.drift.unrecorded} unrecorded`, standards(c),
   ];
 }
 
@@ -58,10 +61,10 @@ export function renderMarkdown(report: BenchReport, findings: readonly Consisten
   const parts = [
     `# Pipeline bench (${report.mode})`,
     "",
-    "Distributions are p50 / p95. Waste = re-reads/retries/aborted turns/compactions/fallbacks/guard blocks.",
+    "Distributions are p50 / p95. Waste = re-reads/retries/aborted turns/compactions/fallbacks/guard blocks. Standards fails = engineering standards failed in any repeat's ledger (informational, never gated).",
     "",
     markdownTable(
-      ["prompt", "surface", "n", "end to end ms", "overhead ms", "first token ms", "model turns", "no model", "prompt tokens/turn", "cache read", "tool calls", "waste", "stop ms", "request drift"],
+      ["prompt", "surface", "n", "end to end ms", "overhead ms", "first token ms", "model turns", "no model", "prompt tokens/turn", "cache read", "tool calls", "waste", "stop ms", "request drift", "standards fails"],
       report.cells.map(summaryRow),
     ),
     "",

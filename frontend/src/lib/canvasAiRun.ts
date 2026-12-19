@@ -27,6 +27,11 @@ export type CanvasAiOptions = {
   runKey: RunKey;
   runId?: RunRef;
   childLineage?: ChildLineage;
+  /**
+   * A `code` / `review` clone child's engineering standards block, as THE child seam decided it (`spawnChild` → `prepareChildStart`
+   * `standards`). Opens the run's system block; the clone's own standing (the block) is unchanged. Absent for every other turn.
+   */
+  childStandards?: string;
   canvasSnapshot: string;
   persistence: 'local' | 'server';
   canvasActions: BrainAction[];

@@ -169,6 +169,7 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
   // while the project has one, a default export is not taken for "served".
   const unresolved = unresolvedMount || facts.some((f) => f.unresolved);
   const imported = new Set(facts.flatMap((f) => [...[...f.imports.values()].map((i) => i.file), ...[...f.reexports.values()].map((r) => r.file), ...f.reexportAll]));
+  const unresolved = facts.some(f => f.unresolved);
   const served = new Set(facts.flatMap((f) => [
     ...[...f.served].map((k) => global(f, k)),
     !unresolved && f.exportedDefault !== null && !imported.has(f.file.path) ? global(f, f.exportedDefault) : null,

@@ -556,7 +556,7 @@ export async function createManagerCoachingTask(
 
     if (args.autoAssignAgent) {
       await assignTicketOwner(env, db, {
-        projectId, taskId, actionType: 'code', agentOnly: true, roleKeyOverride: 'developer',
+        tenantId, projectId, taskId, actionType: 'code', agentOnly: true, roleKeyOverride: 'developer',
       });
     }
 
@@ -1213,7 +1213,7 @@ export async function runManagerForProject(
         // Role-aware pick + persist — the ONE implementation shared with the stall
         // triage stage, whose `unassigned` remedy is exactly this (see assignOwner.ts).
         const pick = await assignTicketOwner(env, db, {
-          projectId, taskId: t.id, actionType: t.actionType,
+          tenantId, projectId, taskId: t.id, actionType: t.actionType,
         });
         if (!pick.assigned) continue;
         summary.assigned += 1;
@@ -1319,7 +1319,7 @@ export async function runManagerForProject(
 
           if (!current.assignedAgentRef && current.assignedAgentHostId == null) {
             await assignTicketOwner(env, db, {
-              projectId, taskId, actionType: current.actionType,
+              tenantId, projectId, taskId, actionType: current.actionType,
               agentOnly: true, roleKeyOverride: 'developer',
             });
           }
@@ -1452,7 +1452,7 @@ export async function runManagerForProject(
         let ownerAssigned: string | null = null;
         if (!alreadyOwned) {
           const owner = await assignTicketOwner(env, db, {
-            projectId, taskId: t.id, actionType: t.actionType,
+            tenantId, projectId, taskId: t.id, actionType: t.actionType,
           });
           if (owner.assigned) {
             ownerAssigned = owner.label;

@@ -28,15 +28,15 @@ describe('path helpers', () => {
 });
 
 describe('detectServer — middleware registered through a verb (review round 2, 4a)', () => {
-  it('regression: app.all(\'/api/*\', requireAuth) sends a sibling /api/x to the agent', async () => {
+  it('regression: app.all(\'/api/private/*\', requireAuth) sends a sibling /api/private/x to the agent', async () => {
     const routes = await outcomesOf([
       ...EXPRESS,
-      "app.all('/api/*', requireAuth);",
-      "app.get('/api/x', (req, res) => res.json({ ok: true }));",
-      "app.get('/health', (req, res) => res.json({ ok: true }));",
+      "app.all('/api/private/*', requireAuth);",
+      "app.get('/api/private/x', (req, res) => res.json({ ok: true }));",
+      "app.get('/api/health', (req, res) => res.json({ ok: true }));",
     ]);
-    expect(routes['GET /api/x']).toMatchObject(MIDDLEWARE);
-    expect(routes['GET /health']).toMatchObject({ status: 'rule' });
+    expect(routes['GET /api/private/x']).toMatchObject(MIDDLEWARE);
+    expect(routes['GET /api/health']).toMatchObject({ status: 'rule' });
   });
 
   it('regression: a SPA fallback app.get(\'*\') after /api/x leaves /api/x converting as a rule', async () => {
@@ -73,29 +73,29 @@ describe('detectServer — middleware registered through a verb (review round 2,
     const routes = await outcomesOf([
       ...EXPRESS,
       'function gate(req, res, next) { if (!req.user) return res.sendStatus(401); next(); }',
-      "app.get('/api', gate);",
-      "app.post('/api', (req, res) => res.json({ ok: true }));",
-      "app.get('/api/me', (req, res) => res.json({ ok: true }));",
-      "app.get('/open', (req, res) => res.json({ ok: true }));",
+      "app.get('/api/private', gate);",
+      "app.post('/api/private', (req, res) => res.json({ ok: true }));",
+      "app.get('/api/private/me', (req, res) => res.json({ ok: true }));",
+      "app.get('/api/open', (req, res) => res.json({ ok: true }));",
     ]);
-    expect(routes['POST /api']).toMatchObject(MIDDLEWARE);
-    expect(routes['GET /api/me']).toMatchObject({ status: 'rule' });
-    expect(routes['GET /open']).toMatchObject({ status: 'rule' });
+    expect(routes['POST /api/private']).toMatchObject(MIDDLEWARE);
+    expect(routes['GET /api/private/me']).toMatchObject({ status: 'rule' });
+    expect(routes['GET /api/open']).toMatchObject({ status: 'rule' });
   });
 
   it('regression: a Hono handler with (c, next) guards its own path; a `use` on the subtree still guards it', async () => {
     const routes = await outcomesOf([
       ...HONO,
-      "app.get('/admin', async (c, next) => { await next(); });",
-      "app.get('/admin/stats', (c) => c.json({ n: 1 }));",
-      "app.use('/reports/*', async (c, next) => { await next(); });",
-      "app.get('/reports/today', (c) => c.json({ n: 1 }));",
-      "app.get('/ping', (c) => c.json({ ok: true }));",
+      "app.get('/api/admin', async (c, next) => { await next(); });",
+      "app.get('/api/admin/stats', (c) => c.json({ n: 1 }));",
+      "app.use('/api/reports/*', async (c, next) => { await next(); });",
+      "app.get('/api/reports/today', (c) => c.json({ n: 1 }));",
+      "app.get('/api/ping', (c) => c.json({ ok: true }));",
       'export default app;',
     ]);
-    expect(routes['GET /admin/stats']).toMatchObject({ status: 'rule' });
-    expect(routes['GET /reports/today']).toMatchObject(MIDDLEWARE);
-    expect(routes['GET /ping']).toMatchObject({ status: 'rule' });
+    expect(routes['GET /api/admin/stats']).toMatchObject({ status: 'rule' });
+    expect(routes['GET /api/reports/today']).toMatchObject(MIDDLEWARE);
+    expect(routes['GET /api/ping']).toMatchObject({ status: 'rule' });
   });
 });
 
@@ -145,10 +145,10 @@ describe('detectServer — harmless middleware must come from its package (4c)',
       "import { logger } from 'hono/logger';",
       ...HONO.slice(1),
       "app.use('*', logger());",
-      "app.get('/ping', (c) => c.json({ ok: true }));",
+      "app.get('/api/ping', (c) => c.json({ ok: true }));",
       'export default app;',
     ]);
-    expect(hono['GET /ping']).toMatchObject({ status: 'rule' });
+    expect(hono['GET /api/ping']).toMatchObject({ status: 'rule' });
   });
 
   it('regression: a harmless NAME imported from the project\'s own file is a guard', async () => {

@@ -21,7 +21,7 @@ function streamed(chunks: number, size: number, headers: Record<string, string> 
       controller.enqueue(new Uint8Array(size).fill(97));
     },
     cancel() { pulled.cancelled = true; },
-  });
+  }, { highWaterMark: 0 }); // Count consumer reads without the stream prefetching a chunk.
   const request = new Request('https://acme.builderforce.ai/api/x', { method: 'POST', body, headers, duplex: 'half' } as RequestInit);
   return { request, pulled };
 }

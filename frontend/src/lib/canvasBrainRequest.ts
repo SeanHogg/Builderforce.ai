@@ -59,6 +59,8 @@ export interface CanvasBrainRequestInput {
   onExcludedModelServed?: (model: string) => void;
   /** The Agent Flow directive of a Work turn, appended to the system block. */
   agentFlow?: string;
+  /** A `code` / `review` clone child's engineering standards block from THE child seam (`prepareChildStart`), ahead of the system block. */
+  childStandards?: string;
   arcStage?: CanvasPhase;
   /** The shared, persisted run shaping (Balanced, thinking off by default). */
   effort: BrainEffort;
@@ -118,7 +120,11 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     // The run's uniform outcome row (PRD 35 section 8.2) goes to the one write-back door, ambient and skipped on a guest board.
     reportRunRecord: reportWebRunOutcome,
     ...(input.runId ? { runId: input.runId } : {}),
-    resolvedSystemPrompt: input.agentFlow ? `${canvasSystemBlock(input)}\n\n${input.agentFlow}` : canvasSystemBlock(input),
+    // A code / review clone child's standards open its prompt, then the canvas's own block (and a Work turn's Agent Flow) as before.
+    resolvedSystemPrompt: [input.childStandards, canvasSystemBlock(input), input.agentFlow].filter(Boolean).join('\n\n'),
+    // The canvas opts into the assembled opening (`assembleOpening`) with no fields of its own: an owner turn whose catalog can
+    // change code (the build tools) then opens with the engineering standards; a clone child stays role-gated (`childLineage`).
+    opening: {},
     // Where each round trip runs is the config's: the Brain's own stream (so an unpinned, tool-free turn may be served on the
     // browser's model first). The failover policy and the model hand-off are the stream's and the run's, never re-pinned here.
     stream: withArcStage(input.stream ?? resolveBrainStream(config), input.arcStage),

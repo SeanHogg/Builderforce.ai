@@ -2,13 +2,17 @@
  * The kiosks' live screens (M:1626-1654), painted on a 640 × 440 canvas: the App (its page in a device frame, veiled while
  * it is stopped or starting), Insights (a bar per agent's changes, the last one in the accent), the Terminal (the running
  * agents' commands, a blinking cursor while one runs) and a plain door sign for any other place. Pure painters over a 2D
- * context, with their inputs derived by the pure helpers below; colours are resolved theme tokens, never literals.
+ * context, with their inputs derived by the pure helpers below; colours are resolved theme tokens, never literals. Which
+ * painter and which crowd feed a screen uses is DATA (`SCREEN_PAINTERS`, `SCREEN_FEEDS`), keyed by its `ScreenKind`.
  */
 
 import type { LayerAgent } from '@builderforce/agent-world/stage';
 import type { ThemeColors } from '../../../scene/themeTokens';
 import { fitText, type Paint2D } from '../board/canvasTexture';
 import type { PlaceRun } from '../hq/siteContext';
+import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
+import type { ScreenKind } from '../placeRegistry';
+import { screenKind } from './kioskLayout';
 
 export const SCREEN_TEXTURE = { width: 640, height: 440 } as const;
 
@@ -137,4 +141,55 @@ export function drawDoor(ctx: Paint2D, w: number, h: number, title: string, deta
         ctx.font = `26px ${FONT}`;
         ctx.fillText(fitText(ctx, detail, w - PAD * 2), PAD, 200);
     }
+}
+
+/** Everything one kiosk's screen paints: its kind, the App's words, and what it reads of the crowd (the Terminal's lines, the Insights bars). */
+export interface ScreenInput extends AppScreen {
+    kind: ScreenKind;
+    lines: readonly string[];
+    bars: readonly number[];
+}
+
+/** What a screen reads of the crowd. */
+export type ScreenFeed = Pick<ScreenInput, 'lines' | 'bars'>;
+
+const NO_FEED: ScreenFeed = { lines: [], bars: [] };
+
+/** What a screen reads of an agent. */
+export type ScreenAgent = Pick<LayerAgent, 'name' | 'role' | 'work' | 'focus' | 'edits'>;
+
+/** Each screen kind's crowd feed: only the Terminal lists commands and only Insights charts changes. */
+export const SCREEN_FEEDS: Readonly<Record<ScreenKind, (agents: readonly ScreenAgent[]) => ScreenFeed>> = {
+    app: () => NO_FEED,
+    insights: (agents) => ({ lines: [], bars: insightBars(agents) }),
+    terminal: (agents) => ({ lines: terminalLines(agents), bars: [] }),
+    door: () => NO_FEED,
+};
+
+/** Paints one screen; `cursor` is the Terminal's blink, lit or not. */
+export type ScreenPainter = (ctx: Paint2D, w: number, h: number, screen: ScreenInput, cursor: boolean, t: ScreenTones) => void;
+
+/** Each screen kind's painter. */
+export const SCREEN_PAINTERS: Readonly<Record<ScreenKind, ScreenPainter>> = {
+    app: (ctx, w, h, screen, _cursor, t) => drawApp(ctx, w, h, screen, t),
+    insights: (ctx, w, h, screen, _cursor, t) => drawInsights(ctx, w, h, screen.title, screen.bars, t),
+    terminal: (ctx, w, h, screen, cursor, t) => drawTerminal(ctx, w, h, screen.lines, cursor, t),
+    door: (ctx, w, h, screen, _cursor, t) => drawDoor(ctx, w, h, screen.title, screen.detail, t),
+};
+
+/** One place row's screen: its kind from the place registry (`screenKind`), its words and its kind's crowd feed. */
+export function screenInput(
+    row: Pick<AgentWorldRow, 'id' | 'landmark' | 'title' | 'detail'>,
+    run: PlaceRun | undefined,
+    agents: readonly ScreenAgent[],
+    words: AppScreen['words'],
+): ScreenInput {
+    const kind = screenKind(row);
+    return { kind, title: row.title, ...(row.detail ? { detail: row.detail } : {}), run, words, ...SCREEN_FEEDS[kind](agents) };
+}
+
+/** The canvas texture's key: a screen repaints only when something it paints changes. */
+export function screenKey(screen: ScreenInput, cursor: boolean, t: ScreenTones): string {
+    return [screen.kind, screen.title, screen.detail ?? '', screen.run ?? '', screen.lines.join('\n'), String(cursor), screen.bars.join(','),
+        Object.values(t).join('|'), Object.values(screen.words).join('|')].join('¦');
 }
