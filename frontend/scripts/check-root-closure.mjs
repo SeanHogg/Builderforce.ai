@@ -45,6 +45,10 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +1 file (2026-12-19, board header tools in the app TopBar) — `components/shell/BoardHeaderSlot.ts`
+ *     (3 lines, imports only `react`'s `createContext`). `AppShell` provides it so the board/World header
+ *     tools portal into the TopBar instead of drawing a second header row. A context the always-mounted
+ *     shell provides cannot be `next/dynamic`-loaded, so the edge is load-bearing and the weight is nil.
  *   ±0 files (2026-12-15, /studio folded into the canvas) — `lib/studio/studioHost.ts` RENAMED to
  *     `lib/canvas/canvasHost.ts` (the one `CANVAS_ROUTE` constant and the canvas's addresses). Same
  *     module, same leaf import (`@builderforce/local-first`); `canvasLens.ts` now imports it for the

@@ -129,6 +129,7 @@
     "components/releaseNotes/ProductUpdatesTrigger.module.css",
     "components/releaseNotes/ProductUpdatesTrigger.tsx",
     "components/releaseNotes/ReleaseNoteParts.tsx",
+    "components/shell/BoardHeaderSlot.ts",
     "components/shell/DestinationIndex.tsx",
     "components/shell/ShellIndex.tsx",
     "components/shell/ShellPanel.tsx",
