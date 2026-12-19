@@ -172,7 +172,7 @@ function memoryText(e: ProjectEvermindRecentEntry): string {
 
 /** At most `max` characters of flattened text, then an ellipsis — the shared `clipText`, which never clips a text that fits. */
 function excerpt(s: string, max = DISPLAY_EXCERPT_CHARS): string {
-  return clipText(s, max, 'content');
+  return clipText(s, max + 1);
 }
 
 /**
