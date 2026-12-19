@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { BoardHeaderSlot } from './shell/BoardHeaderSlot';
 import { usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Sidebar from './Sidebar';
@@ -89,6 +91,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // Read once: the rail (and the top bar's button that opens it), the phone's bottom nav
   // and the team footer each follow their own flag.
   const lensChrome = lensChromeForRoute(pathname ?? '');
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
+  const mergeHeader = isAuthenticated && lensChrome?.topChrome && lensChrome.shellSidebar;
   const lensHidesSidebar = lensChrome != null && !lensChrome.shellSidebar;
   // A workbench destination is a PANEL, whether or not a board happens to be on
   // the stage yet. Gating this on `stageActive` is what made the same route
@@ -150,6 +154,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         // sidebar under this attribute, keeping the header row; the sidebar stays MOUNTED
         // so switching back to the canvas lens does not rebuild it.
         {...(lensHidesSidebar ? { 'data-shell-chrome': 'lens' } : {})}
+        data-board-header={mergeHeader && headerSlot ? 'merged' : undefined}
         style={{ position: 'relative' }}
       >
         {/* One header per visitor, not one per shell.
@@ -164,7 +169,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             workspace in. Both render in the same grid area — see `.shell > .mh`.
             The marketing header owns its own mobile drawer, so the Sidebar's is
             handed over with it rather than left racing a second one open. */}
-        {isAuthenticated ? <TopBar onMenuClick={lensHidesSidebar ? undefined : openNav} /> : <MarketingHeader />}
+        {isAuthenticated ? <TopBar boardSlot={mergeHeader ? headerSlot : null} onMenuClick={lensHidesSidebar ? undefined : openNav} /> : <MarketingHeader />}
         <Sidebar
           collapsed={navCollapsed}
           onToggleCollapsed={toggleNav}
@@ -187,7 +192,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               // bridge has a board, would remount the panel and every page
               // inside it.
               <div className="stage-split" data-panel={panelHosted ? 'open' : 'closed'}>
-                <CanvasStage />
+                <BoardHeaderSlot.Provider value={mergeHeader ? setHeaderSlot : null}>
+                  <CanvasStage />
+                </BoardHeaderSlot.Provider>
                 {panelHosted ? (
                   <ShellPanel>
                     {page}

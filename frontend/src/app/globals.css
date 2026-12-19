@@ -1079,6 +1079,14 @@ html[data-theme='light'] .nebula {
   z-index: 1;
 }
 
+@media (min-width: 768px) {
+  .shell[data-board-header='merged'] {
+    --shell-topbar-height: 45px;
+    grid-template-areas: "topbar content" "nav content";
+  }
+  .shell[data-board-header='merged'] > .topbar { padding-inline-end: 0; gap: 0; }
+}
+
 .shell.nav-collapsed {
   grid-template-columns: var(--shell-nav-width-collapsed) minmax(0, 1fr);
 }

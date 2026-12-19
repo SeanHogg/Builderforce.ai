@@ -14,4 +14,14 @@
 .aw-header-tools { position:relative; display:flex; align-items:center; gap:6px; min-width:0; color:var(--bf-text); font-size:13px; }
 .aw-header-tools summary { list-style:none; cursor:pointer; }
 .aw-header-tools summary::-webkit-details-marker { display:none; }
-.aw-header-tools .aw-header__search.aw-field { flex:0 1 12rem; }
+/* Open over the stage so the other toolbar buttons stay put. */
+.aw-header-tools .aw-header__search.aw-field {
+  position:absolute; inset-block-start:calc(100% + 6px); inset-inline-start:0;
+  width:min(18rem, 80vw); z-index:2; background:var(--bf-surface); border-radius:6px;
+}
+
+/* When tools wrap, anchor the field to the canvas header instead of a row edge. */
+@container (max-width:1099px) {
+  .aw-header-tools:has(.aw-header__search) { position:static; }
+  .aw-header-tools .aw-header__search.aw-field { inset-inline:0; margin-inline:auto; max-width:100%; }
+}

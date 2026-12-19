@@ -42,6 +42,7 @@ export interface ExecutionFailureLearningDeps {
 
 /** The production read: the task's failures since its previous completion, tenant-scoped. */
 export const failuresRemediatedIn = (db: Db): ExecutionFailureLearningDeps['failuresRemediatedBy'] =>
+  async (tenantId, taskId, verifiedExecutionId) => {
     const ofTask = (...conds: Array<SQL | undefined>) =>
       scopedToTenant(executions, tenantId, eq(executions.taskId, taskId), lt(executions.id, verifiedExecutionId), liveExecution(), ...conds);
     const [previous] = await db.select({ id: executions.id }).from(executions)

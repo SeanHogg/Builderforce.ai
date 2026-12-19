@@ -74,7 +74,7 @@ export function AgentWorldSurface({
     const toast = useToast();
     const [coachOpen, setCoachOpen] = useState(false);
     const closeCoach = () => { setCoachOpen(false); remember(SHELL_KEYS.coachSeen, '1', 'local'); };
-    const searchRef = useRef<HTMLInputElement>(null);
+    const searchRef = useRef<{ focus(): void }>(null);
     const surface = useRef<HTMLElement>(null);
     const pinpointInput = useRef<HTMLInputElement>(null);
     // The timeline's scrub cursor (ms); undefined at the live head.
@@ -242,7 +242,7 @@ export function AgentWorldSurface({
             {header === 'shell' ? <WorldHeader {...headerTools} siteName={siteName} projects={projects} onProject={onProject}
                 onLibrary={(action, label) => (onLibrary ? onLibrary(action) : notWired(label))} />
                 : hostTools ? createPortal(<div className="aw-header-tools" role="group" aria-label={copy.headerTools} data-testid="agent-world-header-tools">
-                    <WorldHeaderTools {...headerTools} /></div>, hostTools) : null}
+                    <WorldHeaderTools {...headerTools} compact /></div>, hostTools) : null}
             <input ref={pinpointInput} type="file" accept={PINPOINT_TYPES} hidden data-testid="agent-world-pinpoint-file"
                 onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
             <WorldModeContext.Provider value={shell.modeValue}>

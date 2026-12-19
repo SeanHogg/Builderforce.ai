@@ -47,7 +47,16 @@ describe('regression: one header on the web Canvas', () => {
         expect(screen.queryByTestId('agent-world-project')).toBeNull();
         const group = within(tools).getByTestId('agent-world-header-tools');
         expect(group.getAttribute('aria-label')).toBe(copy.headerTools);
-        expect(within(group).getByRole('searchbox')).toBeTruthy();
+        expect(within(group).queryByRole('searchbox')).toBeNull();
+        const trigger = within(group).getByRole('button', { name: copy.search });
+        fireEvent.click(trigger);
+        const input = within(group).getByRole('searchbox');
+        expect(document.activeElement).toBe(input);
+        fireEvent.change(input, { target: { value: 'room' } });
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(within(group).queryByRole('searchbox')).toBeNull();
+        expect(document.activeElement).toBe(trigger);
+        fireEvent.click(trigger);
         expect(within(group).getByTestId('agent-world-pinpoint')).toBeTruthy();
         expect(within(group).getByTestId('agent-world-more')).toBeTruthy();
         // Nothing of the header is left inside the shell itself.
@@ -69,6 +78,7 @@ describe('regression: one header on the web Canvas', () => {
         const tools = hostHeader();
         const onPinpoint = vi.fn();
         render(<AgentWorldSurface header={{ tools }} onPinpoint={onPinpoint} />);
+        fireEvent.click(within(tools).getByRole('button', { name: copy.search }));
         fireEvent.click(within(tools).getByTestId('agent-world-pinpoint'));
         expect(onPinpoint).toHaveBeenCalledTimes(1);
     });

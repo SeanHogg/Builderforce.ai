@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
+import { BoardHeaderSlot } from '@/components/shell/BoardHeaderSlot';
+import { useContext, type ReactNode } from 'react';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasPhoneAppBar } from '../CanvasPhoneAppBar';
 import { CanvasSessionPill } from '../CanvasSessionPill';
@@ -51,6 +53,9 @@ export interface CanvasTopChromeProps {
 
 /** Desktop and phone each mount their own controls and measure the space they occupy. */
 export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title, setSurface, collapsed, roster, share, inviteMenu, boardMenu, onExitToLibrary, notice, health, actions, workspaceSwitcher, commands, secondaryActions, showProjectActions, sessionId, promptControl }: CanvasTopChromeProps) {
+  // Cached boards stay mounted. Only the visible board can receive shell controls.
+  const headerSlot = useContext(BoardHeaderSlot);
+  const mountHeader = useBoardOnScreen() ? headerSlot : null;
   const phaseValue = useCanvasPhase();
   // The Room says it in its scene (its sign station); everywhere else the chrome does.
   const pathInChrome = !useCanvasSurfaceDefinition().phasePathInScene;
@@ -63,7 +68,7 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
   const toWorld = () => setSurface('room');
   // The commands (people, undo / redo, views, full screen): their own row under the header, but while the World is on screen
   // they join the header's actions so the World gets ONE header row, as in the mockup (its own tools sit there too).
-  const commandRow = <>{secondaryActions}{commands}</>;
+  const commandRow = <>{secondaryActions}{mountHeader && <div className={headerStyles.account} ref={mountHeader} />}{commands}</>;
   const shareRun = share.available !== false && !share.disabled ? share.run : undefined;
   // The World's project menu on a phone: the desktop header (and its picker) is not mounted there, so this is still the ONE picker.
   const phoneProjectMenu = phoneViewport && worldTools && sessionId ? <ProjectSwitcher

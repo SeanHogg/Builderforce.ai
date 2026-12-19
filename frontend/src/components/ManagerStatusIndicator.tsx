@@ -40,6 +40,7 @@ export function ManagerStatusIndicator() {
   return (
     <Link
       href="/projects?tab=manager"
+      className="manager-status"
       title={label}
       aria-label={`${t('ariaLabel')} — ${label}`}
       style={{

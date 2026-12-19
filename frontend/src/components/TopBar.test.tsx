@@ -63,6 +63,18 @@ describe('the top bar', () => {
     expect(screen.getByTestId('manager')).toBeInTheDocument();
   });
 
+  it('moves workspace controls into the mounted desktop toolbar and restores them when it closes', () => {
+    state.pathname = '/create/board';
+    const slot = document.createElement('div');
+    const view = render(<TopBar boardSlot={slot} />);
+    expect(slot.querySelector('[data-testid="manager"]')).toBeTruthy();
+    expect(screen.queryByTestId('manager')).toBeNull();
+    expect(screen.getByRole('link', { name: 'topbar.brandAlt' })).toBeInTheDocument();
+    view.rerender(<TopBar />);
+    expect(screen.getByTestId('manager')).toBeInTheDocument();
+    expect(slot.childElementCount).toBe(0);
+  });
+
   it('regression: on a phone the brand opens the drawer instead of navigating', () => {
     state.phone = true;
     const onMenuClick = vi.fn();

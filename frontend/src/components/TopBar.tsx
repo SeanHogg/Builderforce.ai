@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/Select';
 
@@ -54,7 +55,7 @@ const PHONE_QUERY = '(max-width: 767px)';
  * search trigger (the rail's Search row; Ctrl/Cmd+K is the palette's own) and the
  * account menu (the avatar row at the bottom of the rail).
  */
-export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
+export default function TopBar({ onMenuClick, boardSlot }: { onMenuClick?: () => void; boardSlot?: HTMLElement | null }) {
   const t = useTranslations('topbar');
   const tc = useTranslations('common');
   const pathname = usePathname() || '';
@@ -63,6 +64,61 @@ export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
   const { previewRole, startPreview, exitPreview } = useRolePreview();
   const { emulation } = useEmulation();
   const { show: showOnboarding } = useOnboardingPrompt();
+
+  const actions = (
+    <>
+      {previewRole && !boardSlot && (
+        <span className="topbar-preview-info">
+          <span aria-hidden="true"><Icon source="👁" size="1em" /></span>
+          {t('previewingAs', { role: previewRole })}
+        </span>
+      )}
+
+      {/* Saved + Share + Publish — self-gating: nothing renders without an active board. */}
+      {!isStageRoute(pathname ?? '') && <CanvasTopBarActions />}
+
+      {/* New-account setup progress — self-gates to nothing once onboarding is
+          complete/dismissed or for non-owner members. */}
+      {isAuthenticated && showOnboarding && <OnboardingProgressPill />}
+
+      {/* Role preview — superadmin only, not during emulation */}
+      {isAuthenticated && user?.isSuperadmin && !emulation && (
+        <div className="topbar-role-preview">
+          {previewRole ? (
+            <>
+              <span className="topbar-role-preview__badge">
+                {t('previewBadge', { role: previewRole })}
+              </span>
+              <button
+                type="button"
+                className="topbar-role-preview__exit"
+                onClick={exitPreview}
+                title={t('exitPreview')}
+              >
+                ✕
+              </button>
+            </>
+          ) : (
+            <Select
+              className="topbar-role-preview__select"
+              value=""
+              onChange={(e) => { if (e.target.value) startPreview(e.target.value as PreviewRole); }}
+              title={t('previewSelectTitle')}
+            >
+              <option value="">{t('previewPlaceholder')}</option>
+              {PREVIEW_ROLES.map((r) => (
+                <option key={r} value={r}>{tc('tenantRoleLabel', { role: r })}</option>
+              ))}
+            </Select>
+          )}
+        </div>
+      )}
+
+      {/* Attention is workspace-scoped, so a person-level login alone is not
+          sufficient while onboarding or before a workspace is selected. */}
+      {hasTenant && <ManagerStatusIndicator />}
+    </>
+  );
 
   return (
     <header className={`topbar${previewRole ? ' topbar--role-preview' : ''}`}>
@@ -98,56 +154,7 @@ export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
       )}
 
       <div className="topbar-right">
-        {previewRole && (
-          <span className="topbar-preview-info">
-            <span aria-hidden="true"><Icon source="👁" size="1em" /></span>
-            {t('previewingAs', { role: previewRole })}
-          </span>
-        )}
-
-        {/* Saved + Share + Publish — self-gating: nothing renders without an active board. */}
-        {!isStageRoute(pathname ?? '') && <CanvasTopBarActions />}
-
-        {/* New-account setup progress — self-gates to nothing once onboarding is
-            complete/dismissed or for non-owner members. */}
-        {isAuthenticated && showOnboarding && <OnboardingProgressPill />}
-
-        {/* Role preview — superadmin only, not during emulation */}
-        {isAuthenticated && user?.isSuperadmin && !emulation && (
-          <div className="topbar-role-preview">
-            {previewRole ? (
-              <>
-                <span className="topbar-role-preview__badge">
-                  {t('previewBadge', { role: previewRole })}
-                </span>
-                <button
-                  type="button"
-                  className="topbar-role-preview__exit"
-                  onClick={exitPreview}
-                  title={t('exitPreview')}
-                >
-                  ✕
-                </button>
-              </>
-            ) : (
-              <Select
-                className="topbar-role-preview__select"
-                value=""
-                onChange={(e) => { if (e.target.value) startPreview(e.target.value as PreviewRole); }}
-                title={t('previewSelectTitle')}
-              >
-                <option value="">{t('previewPlaceholder')}</option>
-                {PREVIEW_ROLES.map((r) => (
-                  <option key={r} value={r}>{tc('tenantRoleLabel', { role: r })}</option>
-                ))}
-              </Select>
-            )}
-          </div>
-        )}
-
-        {/* Attention is workspace-scoped, so a person-level login alone is not
-            sufficient while onboarding or before a workspace is selected. */}
-        {hasTenant && <ManagerStatusIndicator />}
+        {boardSlot ? createPortal(actions, boardSlot) : actions}
 
         {/* The surfaces the account menu's rows open (it lives in the rail). They
             are mounted by the SHELL rather than by the rows, because an open
