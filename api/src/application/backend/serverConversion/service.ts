@@ -38,8 +38,8 @@ import { classifyRoute, type ConnectorTarget } from './classify';
 import { collectionsUsedBy, ensureConversionCollections, takenConversionCollections } from './collections';
 import { readServerHandlerDocuments } from './serverHandlerDocs';
 import { detectServer } from './detect';
-import { documentHash, ruleApprovalHash } from './documentHash';
-import { dedupeRoutes, downgradeTakenCollections, registrationOrderConflicts } from './planChecks';
+import { ruleApprovalHash } from './documentHash';
+import { ambiguousCollections, dedupeRoutes, downgradeTakenCollections, registrationOrderConflicts } from './planChecks';
 import { PATH_CONFIG_FILES, readPathAliases, readSources, serverCandidates, serverSources, unreadCodePaths } from './sources';
 import { validateProposal, validateRuleRoute } from './validateProposal';
 import {
@@ -49,11 +49,10 @@ import {
   type ClassifiedRoute,
   type ConversionApproval,
   type ConversionPlan,
-  type ServerInventory,
 } from './types';
 
 /** Bumped whenever what the cached detection holds changes shape or meaning. */
-const PLAN_VERSION = 'v6'; // v6: path aliases, served-only trust, guards listed per route, terminal routes (round 7)
+const PLAN_VERSION = 'v7'; // v7: unresolved mounts, guard dependencies and chained registration order
 
 /**
  * The cache key's version: the plan shape AND the classifier that filled it, so a
@@ -104,7 +103,7 @@ export async function planServerConversion(scope: ConversionScope): Promise<Conv
     candidates.map((f) => [f.path, f.etag ?? f.size]), connectors.map((c) => c.key), unread, configs.map((f) => [f.path, f.etag ?? f.size]),
   ]));
 
-  const cached = await getOrSetCached<{ plan: { inventory: ServerInventory; routes: ClassifiedRoute[] } | null }>(
+  const cached = await getOrSetCached<{ plan: Omit<ConversionPlan, 'planHash'> | null }>(
     env,
     `server-conversion:${PLAN_CACHE_VERSION}:${projectId}:${key}`,
     async () => {
@@ -113,14 +112,20 @@ export async function planServerConversion(scope: ConversionScope): Promise<Conv
       const detected = files.length > 0 ? await detectServer(files, scope.parse ?? oxcParse, { listed: new Set(unread), aliases }) : null;
       if (!detected) return { plan: null };
       const routes = await Promise.all(detected.routes.map((r) => validateRuleRoute(classifyRoute(r, connectors))));
-      return { plan: { inventory: detected.inventory, routes: registrationOrderConflicts(dedupeRoutes(routes)) } };
+      const ambiguous = ambiguousCollections(detected.routes);
+      const checked = registrationOrderConflicts(dedupeRoutes(routes));
+      return { plan: {
+        inventory: detected.inventory,
+        routes: downgradeTakenCollections(checked, ambiguous, 'multiple-stores'),
+        ambiguousCollections: [...ambiguous].sort(),
+      } };
     },
     { kvTtlSeconds: 24 * 3600, l1TtlMs: 60_000 },
   );
   if (!cached.plan) return null;
   const routes = downgradeTakenCollections(cached.plan.routes, await takenCollections(scope, cached.plan.routes));
-  const planHash = await sha256Hex(JSON.stringify(routes.map((r) => [r.method, r.path, r.bodyHash, r.outcome])));
-  return { inventory: cached.plan.inventory, routes, planHash };
+  const planHash = await sha256Hex(JSON.stringify([cached.plan.ambiguousCollections, routes.map((r) => [r.method, r.path, r.bodyHash, r.outcome])]));
+  return { ...cached.plan, routes, planHash };
 }
 
 /** The production handler store: the canvas, through the same functions the authoring API uses. */
@@ -153,9 +158,12 @@ export async function checkedProposals(scope: ConversionScope, plan: ConversionP
     const raw = parseJsonOr<unknown>((await readWorkspaceFile(scope.bucket, scope.projectId, path)) ?? '', null);
     const verdict = await validateProposal(raw, route);
     if (!verdict.ok) { out.push({ name, ok: false, reason: verdict.reason }); continue; }
-    const clash = collectionsUsedBy([verdict.document]).find((c) => taken.has(c.name));
+    const collections = collectionsUsedBy([verdict.document]);
+    const ambiguous = collections.find((c) => plan.ambiguousCollections?.includes(c.name));
+    if (ambiguous) { out.push({ name, ok: false, reason: `${ambiguous.name} would combine separate in-memory stores` }); continue; }
+    const clash = collections.find((c) => taken.has(c.name));
     if (clash) { out.push({ name, ok: false, reason: `${clash.name} is a collection conversion did not create; a proposal may not use it` }); continue; }
-    out.push({ name, route, ok: true, document: verdict.document, hash: await documentHash(verdict.document) });
+    out.push({ name, route, ok: true, document: verdict.document, hash: await ruleApprovalHash(verdict.document, CLASSIFIER_VERSION) });
   }
   return out;
 }

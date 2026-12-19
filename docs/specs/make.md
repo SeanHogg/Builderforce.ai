@@ -2702,13 +2702,13 @@ Binding (2026-09-26): (1) hired.video still ports; (2) **paid tenants may choose
 
 End state (user, 2026-12-18, $0 platform): **Builderforce never hosts arbitrary server code.** No Workers for Platforms (D1 declined), no Cloudflare for SaaS (D4 declined).
 
-- **Server code becomes canvas handlers at publish (HOST-G015).** A hand-written Express or Hono entry is detected with oxc (through the `ParseProgram` port) and each route is classified:
-  - **rule**: converted deterministically into a declarative handler (`handlers/srv-*.json`, carrying a `source {file, line, bodyHash, by, docHash, classifier}` block). A stored handler that no longer hashes to its `docHash` was edited by a person and is never touched again. A rule handler that **reads** stored records is written only after a person approves its JSON;
-  - **needs agent**: the `server-to-handlers` skill proposes a handler in `.builderforce/conversion/proposed/` (the only path the run may write, enforced by the run host), validated by a contract run before a human approves it. Any route behind middleware (`requireAuth`, a validator) is in this group, never a rule. One conversion run per project at a time;
-  - **unsupported**: listed per route, with the reason, as "not running on the hosted site". This list never blocks publish. The reason vocabulary is shared with the panel through `@builderforce/creation-canvas-contract`.
-- Approvals carry the hash of the exact document shown; apply refuses (409) when the source or an approved document changed since.
-- A converted in-memory store lives in its own `srv-<name>` collection, created by apply (or by the first publish), never in a collection the site already had. Reads of it return payload, id and createdAt (no email), oldest first.
-- The handler vocabulary covers the conversions: `:param` routes (`backend/routeMatch.ts`, embedded verbatim in the self-hosted engine), a json `status`, and an append-only `dataWrite` step (`backend/dataWriteStep.ts`). `dataWrite` writes only to the site's **own** collection, through the same public-collection submit path, caps and daily limiter; a refused write answers with its own status (400/404/429). A self-hosted engine writes through `POST /api/backend-runtime/projects/:id/collections/:name`.
+- **Server conversion in Publish (HOST-G015).** The panel uses the oxc parser to classify routes reachable from Express and Hono entry points. Every converted route, including a static reply, needs a person's approval. The panel shows the original checks and flags handlers that will be public.
+  - **Rule conversion** produces a declarative `handlers/srv-*.json` document. Apply records its source location, hashes and classifier version. A manual edit transfers control of the handler to its author.
+  - **Agent proposals** cover middleware and other routes the rules cannot safely convert. One cloud run per project can write under `.builderforce/conversion/proposed/` only. The platform checks each proposal against a sample request before review.
+  - **Unsupported routes** appear with an explanation and leave the rest of the site publishable. The API and panel share reason codes through `@builderforce/creation-canvas-contract`.
+- Apply checks the source plan, document hash and classifier version. A mismatch returns 409 and requires renewed review. Apply and Publish remove unsafe conversion-owned handlers when a route disappears, becomes unsupported or needs new protection.
+- Each converted store uses a dedicated `srv-<name>` collection. Conversion refuses ambiguous bindings. Handler reads return the oldest records first and remove email fields at every depth. Public form submissions cannot write to these collections.
+- Hosted and self-hosted handlers share `:param` matching, JSON status codes and append-only `dataWrite`. The handler write path enforces form size and daily limits. Self-hosted handlers use `POST /api/backend-runtime/projects/:id/collections/:name`.
   - Code: `api/src/application/backend/serverConversion/*`.
   - Routes: `GET|POST /projects/:id/backend/server-conversion[/apply|/agent]` (`projectServerConversionRoutes.ts`; writes need DEVELOPER).
   - UI: `frontend/src/components/ServerConversionNotice.tsx`, inside the publish panel.
@@ -3637,7 +3637,7 @@ Tools are grouped as catalog data. Register `runtime.agents.*` from its own cata
 | 1e | W10 phases 0–3 (bypass fixtures, identity + port ownership, mandatory shield start, ingress, internal network + gateway auth) in the webcontainers repo, then phase 4 (egress CSP, quotas, VFS boundaries). Free-tier browser runs (D7) are not marketed as protected until phase 4's exit holds. | None. It is code. |
 | 2 | W3 + W4 Cloudflare + Neon, W6 against the customer's account | A test Cloudflare account + Neon key |
 | 3 | W7 project listings + `external` + mobile (EAS) | Stripe secrets for *paid* listings only |
-| 4 | W5 hosted (WfP + Neon per app) | D1, D3, D4 |
+| 4 | W5 approved hosted handlers (complete), per-app Neon provisioning (pending) | D3 |
 | 5 | W3/W4 GCP, Azure, AWS | Test accounts per cloud |
 | 1f | W11 phases 1–8 (manifest → init → kits → diagnostics → jobs → Redis → storage/mail/scale → Lua), in the webcontainers repo and Builderforce packages | None. It is code. |
 | 2b | W11 phase 9 (`DeploymentTarget` = W4) | Same as phase 2: a test Cloudflare account |

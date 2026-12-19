@@ -26,21 +26,29 @@ export interface ReviewItem {
   document: Record<string, unknown>;
   /** Set when this REPLACES a live handler: the translated reason it needs approving again. */
   update?: string;
-  /**
-   * A rule route's guards, as detection found them in front of it (short source text).
-   * Empty: none — the route is public once live, and it says so. Absent (an agent proposal,
-   * or an older API): nothing is claimed either way.
-   */
+  /** Guards in the original source. Older APIs may omit this list. */
   guards?: readonly string[];
 }
 
-/** What guards a route, or the warning that nothing does. */
-function GuardsLine({ guards }: { guards: readonly string[] }) {
+/** Source middleware and the generated handler's verification can differ. */
+function GuardsLine({ item }: { item: ReviewItem }) {
   const t = useTranslations('ide');
-  if (guards.length === 0) {
-    return <div role="note" style={{ ...reviewSmallStyle, color: 'var(--error)' }} data-testid="server-conversion-unguarded">{t('publish.server.unguarded')}</div>;
-  }
-  return <div style={reviewSmallStyle} data-testid="server-conversion-guards">{t('publish.server.guardedBy', { guards: guards.join(', ') })}</div>;
+  const { guards, document: { verify } } = item;
+  const verified = typeof verify === 'string' && verify !== 'none';
+  const isPublic = verify === 'none' || (!verified && guards?.length === 0);
+  return (
+    <>
+      {guards && guards.length > 0 && (
+        <div style={reviewSmallStyle} data-testid="server-conversion-guards">{t('publish.server.guardedBy', { guards: guards.join(', ') })}</div>
+      )}
+      {isPublic && (
+        <div role="note" style={{ ...reviewSmallStyle, color: 'var(--error)' }} data-testid="server-conversion-unguarded">
+          {guards?.length ? t('publish.server.publicHandler') : t('publish.server.unguarded')}
+        </div>
+      )}
+      {verified && <div style={reviewSmallStyle}>{t('publish.server.handlerVerification', { verify })}</div>}
+    </>
+  );
 }
 
 interface ConversionReviewProps {
@@ -64,7 +72,7 @@ export function ConversionReview({ title, note, items, approved, onToggle, disab
         <div key={item.name} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           <code style={{ overflowWrap: 'anywhere' }}>{`${item.method} ${item.path}`}</code>
           {item.update ? <div style={reviewSmallStyle} data-testid="server-conversion-update">{item.update}</div> : null}
-          {item.guards ? <GuardsLine guards={item.guards} /> : null}
+          <GuardsLine item={item} />
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <figure style={{ margin: 0, flex: '1 1 260px', minWidth: 0 }}>
               <figcaption style={reviewSmallStyle}>{t('publish.server.proposalSource')}</figcaption>

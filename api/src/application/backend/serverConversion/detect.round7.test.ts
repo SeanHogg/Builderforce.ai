@@ -34,7 +34,7 @@ const MIDDLEWARE = { status: 'needsAgent', reason: 'middleware' };
 const RULE = { status: 'rule' };
 const OPAQUE = { status: 'unsupported', reason: 'opaque-entry' };
 const CONFLICT = { status: 'unsupported', reason: 'route-conflict' };
-const HONO = ["import { Hono } from 'hono';", "import { requireAuth } from './auth';", 'const app = new Hono();'];
+const HONO = ["import { Hono } from 'hono';", "import { requireAuth } from 'auth';", 'const app = new Hono();'];
 const EXPRESS = ["import express from 'express';", "import { requireAuth } from './auth';", 'const app = express();'];
 
 describe('H1 — Hono on, options and head guard what their own pattern matches', () => {
@@ -103,6 +103,14 @@ describe('H2 — an export default root is not trusted while anything is unresol
   it('regression: an unresolved `@/` alias import sends every route of an export-default root to the agent', async () => {
     const routes = await one(SERVER(["import { db } from '@/lib/db';"]));
     expect(routes['GET /api/health']).toMatchObject(MIDDLEWARE);
+  });
+
+  it('regression: missing relative imports and unresolved use children block fallback trust', async () => {
+    for (const line of ["import './unknown';", "app.use('/api/sub', missing);"]) {
+      const routes = await one(SERVER([], line + ' export default app;'));
+      expect(routes['GET /api/health']).toMatchObject(MIDDLEWARE);
+      if (line.startsWith('app.use')) expect(Object.keys(routes).some(k => k.includes('routes from app.use'))).toBe(true);
+    }
   });
 
   it('a tsconfig `paths` alias that resolves leaves the root trusted', async () => {
@@ -310,6 +318,26 @@ describe('L3 — a guard\'s own imports are hashed, transitively and capped', ()
 
   it('regression: a guard that imports a file detection did not read is opaque-entry', async () => {
     const routes = await outcomes(files('return !!req.user;', [], "import { secret } from './keys';\n"), { listed: new Set(['keys.ts']) });
+    expect(routes['GET /api/me']).toEqual(OPAQUE);
+    expect(routes['GET /api/health']).toMatchObject(RULE);
+  });
+
+  it('regression: a local guard calling an imported helper hashes that dependency too', async () => {
+    const withGuard = (body: string) => hashes([
+      { path: 'server.ts', source: [
+        "import express from 'express'; import { verify } from './token'; const app = express();",
+        "app.use((req, res, next) => verify(req) && next());",
+        "app.get('/api/me', (req, res) => res.json({})); app.listen(1);",
+      ].join('\n') },
+      { path: 'token.ts', source: 'export const verify = req => ' + body },
+    ]);
+    expect(await withGuard('req.user')).not.toEqual(await withGuard('true'));
+  });
+
+  it('regression: the guard source cap counts UTF-8 bytes across files', async () => {
+    const routes = await outcomes(files('return true;', [
+      { path: 'large.ts', source: '// ' + '\u754c'.repeat(50000) },
+    ], "import './large'; // " + '\u754c'.repeat(50000) + '\n'));
     expect(routes['GET /api/me']).toEqual(OPAQUE);
     expect(routes['GET /api/health']).toMatchObject(RULE);
   });

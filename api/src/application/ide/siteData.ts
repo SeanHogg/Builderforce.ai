@@ -490,7 +490,7 @@ export async function listSiteRecordsForHandler(args: {
     .limit(limit);
 
   const records: HandlerRecordView[] = rows.map((r) => ({
-    ...handlerRecordPayload(r.payload, converted),
+    ...handlerRecordPayload(r.payload, converted, MAX_VALUE_LENGTH),
     id: r.id,
     ...(converted ? {} : { email: r.email }),
     createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),

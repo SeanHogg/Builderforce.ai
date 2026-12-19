@@ -12,7 +12,7 @@
  */
 
 import { clipText } from '@builderforce/spend-contract';
-import { textOf, unwrap, type AstNode } from './ast';
+import { textOf, unwrap, walk, type AstNode } from './ast';
 import { joinPath } from './detectHelpers';
 import type { Binding, FileFacts } from './detectFacts';
 
@@ -38,24 +38,50 @@ const LABEL_MAX = 80;
 
 /**
  * The source of a registration `call` whose guard arguments are `args`: the call's text,
- * each argument's local definition (`localText`), and the files the imported ones come from.
+ * each argument's local definition (`localDefinition`), and the files the imported ones come from.
  */
 export function guardSourceOf(
   source: string,
   call: AstNode,
   args: readonly unknown[],
-  localText: (arg: unknown) => string | null,
+  localDefinition: (arg: unknown) => AstNode | null,
   importedFile: (arg: unknown) => string | null,
   /** An argument imported from a workspace file detection did not read. */
   unread: (arg: unknown) => boolean = () => false,
-  /** The arguments that ARE the guard, for its label — a verb's final handler is hashed, never named a guard. */
   labelArgs: readonly unknown[] = args,
 ): GuardSource {
+  const definitions: string[] = [];
+  const files = new Set<string>();
+  const seen = new Set<AstNode>();
+  const pending: Array<{ root: AstNode; depth: number }> = [];
+  let opaque = false;
+  let bytes = 0;
+  const enqueue = (root: AstNode | null, depth: number) => {
+    if (!root || seen.has(root) || opaque) return;
+    seen.add(root);
+    const text = textOf(source, root);
+    bytes += new TextEncoder().encode(text).byteLength;
+    if (depth > MAX_GUARD_IMPORT_DEPTH || bytes > MAX_GUARD_BYTES) { opaque = true; return; }
+    definitions.push(text);
+    pending.push({ root, depth });
+  };
+  for (const arg of args) enqueue(localDefinition(arg) ?? unwrap(arg), 0);
+  // Breadth first: cycles stop at the visited definition, and the shortest path sets depth.
+  for (const { root, depth } of pending) {
+    if (opaque) break;
+    walk(root, (node) => {
+      if (opaque || (node.type !== 'Identifier' && node.type !== 'CallExpression')) return;
+      if (node.type === 'Identifier') enqueue(localDefinition(node), depth + 1);
+      const file = importedFile(node);
+      if (file) files.add(file);
+      if (unread(node)) opaque = true;
+    });
+  }
   return {
-    text: [textOf(source, call), ...args.map((a) => localText(a) ?? '')].join('\n'),
-    files: args.flatMap((a) => { const f = importedFile(unwrap(a)); return f ? [f] : []; }),
+    text: [textOf(source, call), ...definitions].join('\n'),
+    files: [...files],
     label: labelArgs.flatMap((a) => { const n = unwrap(a); return n ? [clipText(textOf(source, n), LABEL_MAX)] : []; }).join(', '),
-    ...(args.some((a) => unread(unwrap(a))) ? { opaque: true as const } : {}),
+    ...(opaque ? { opaque: true as const } : {}),
   };
 }
 
@@ -89,7 +115,7 @@ export function guardClosure(sources: readonly GuardSource[], byFile: ReadonlyMa
       if (seen.has(path)) continue;
       seen.add(path);
       const facts = byFile.get(path);
-      bytes += facts?.file.source.length ?? 0;
+      bytes += new TextEncoder().encode(facts?.file.source).byteLength;
       if (!facts || bytes > MAX_GUARD_BYTES || facts.outside.size > 0 || facts.unresolved) { opaque = true; break; }
       next.push(...importedFiles(facts));
     }

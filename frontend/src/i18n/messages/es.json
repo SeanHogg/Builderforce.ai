@@ -1681,11 +1681,7 @@
       "server": {
         "title": "Código de servidor detectado",
         "entry": "{file} · {framework}",
-        "framework": {
-          "express": "Servidor Express",
-          "hono": "Servidor Hono",
-          "opaque": "Servidor personalizado"
-        },
+        "framework": { "express": "Servidor Express", "hono": "Servidor Hono", "opaque": "Servidor personalizado" },
         "explainer": "Builderforce aloja tu sitio, no código de servidor. Las rutas de este servidor se convierten en handlers que se ejecutan en el sitio alojado; nada de esto te impide publicar.",
         "countAuto": "{count, plural, one {# ruta se convierte automáticamente} other {# rutas se convierten automáticamente}}",
         "countAgent": "{count, plural, one {# ruta necesita ayuda del agente} other {# rutas necesitan ayuda del agente}}",
@@ -1720,7 +1716,9 @@
         "readsNote": "Ninguna ruta convertida se publica hasta que la apruebes. Revisa cada handler: puede publicar los registros que ha recopilado tu sitio, guardar registros nuevos de los visitantes o llamar a un servicio con la cuenta conectada de tu espacio de trabajo. Cada ruta muestra las comprobaciones de inicio de sesión que se encontraron delante de ella en tu servidor.",
         "needsApproval": "necesita tu aprobación",
         "unguarded": "No se detectó autenticación para esta ruta. Una vez publicada, será pública.",
-        "guardedBy": "Comprobaciones encontradas delante de esta ruta: {guards}",
+        "guardedBy": "Comprobaciones en el código del servidor original: {guards}",
+        "publicHandler": "El controlador convertido no aplica estas comprobaciones. Una vez publicado, será público.",
+        "handlerVerification": "El controlador convertido verifica las solicitudes mediante {verify}.",
         "approvalUpdate": {
           "changed": "Actualización del handler activo: el código del servidor cambió, así que el handler generado también.",
           "classifier": "Actualización del handler activo: las reglas de conversión cambiaron; vuelve a aprobar el handler regenerado."

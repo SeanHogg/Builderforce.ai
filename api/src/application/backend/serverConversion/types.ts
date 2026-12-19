@@ -97,7 +97,8 @@ export interface HandlerSourceBlock {
  */
 // 3: a dataWrite route needs approval (round 6).
 // 4: EVERY rule route needs approval, static respond-only included; a find-by-email goes to the agent (round 7).
-export const CLASSIFIER_VERSION = 4;
+// 5: unresolved mounts, chained calls and transitive guard dependencies.
+export const CLASSIFIER_VERSION = 5;
 
 export type ConversionOutcome =
   | {
@@ -140,6 +141,8 @@ export interface ClassifiedRoute extends InventoryRoute {
 export interface ConversionPlan {
   inventory: ServerInventory;
   routes: ClassifiedRoute[];
+  /** Normalized names that would combine distinct source stores. */
+  ambiguousCollections?: string[];
   /** Identifies this exact plan; `apply` refuses a plan that has changed since it was shown. */
   planHash: string;
 }

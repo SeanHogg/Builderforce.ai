@@ -1667,11 +1667,7 @@
       "server": {
         "title": "检测到服务器代码",
         "entry": "{file} · {framework}",
-        "framework": {
-          "express": "Express 服务器",
-          "hono": "Hono 服务器",
-          "opaque": "自定义服务器"
-        },
+        "framework": { "express": "Express 服务器", "hono": "Hono 服务器", "opaque": "自定义服务器" },
         "explainer": "Builderforce 托管的是你的网站，而不是服务器代码。此服务器中的路由会被转换为在托管网站上运行的处理器；这些都不会阻止你发布。",
         "countAuto": "{count, plural, other {# 个路由会自动转换}}",
         "countAgent": "{count, plural, other {# 个路由需要智能体帮助}}",
@@ -1706,7 +1702,9 @@
         "readsNote": "任何已转换的路由在你批准之前都不会上线。请检查每个处理器：它可能会公开你的网站收集到的记录、保存访客提交的新记录，或使用工作区已连接的账户调用服务。每条路由都会显示在你的服务器上位于它前面的登录检查。",
         "needsApproval": "需要你的批准",
         "unguarded": "未检测到此路由的身份验证。上线后它将是公开的。",
-        "guardedBy": "在此路由前发现的检查：{guards}",
+        "guardedBy": "原服务器代码中的检查：{guards}",
+        "publicHandler": "转换后的处理程序不会执行这些检查。上线后，任何人都可以访问此路由。",
+        "handlerVerification": "转换后的处理程序使用 {verify} 验证请求。",
         "approvalUpdate": {
           "changed": "更新已上线的处理器：服务器代码已更改，因此生成的处理器也随之改变。",
           "classifier": "更新已上线的处理器：转换规则已更改，请重新批准重新生成的处理器。"

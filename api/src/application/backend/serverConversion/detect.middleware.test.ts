@@ -10,7 +10,7 @@ const outcomesOf = async (lines: string[]) => {
   const detected = await detectServer([{ path: 'server.ts', source: lines.join('\n') }], parse);
   return Object.fromEntries((detected?.routes ?? []).map((r) => [`${r.method} ${r.path}`, classifyRoute(r, []).outcome]));
 };
-const EXPRESS = ["import express from 'express';", "import { requireAuth } from './auth';", 'const app = express();'];
+const EXPRESS = ["import express from 'express';", "import { requireAuth } from './auth';", 'const app = express();', 'app.listen(1);'];
 const HONO = ["import { Hono } from 'hono';", 'const app = new Hono();'];
 const MIDDLEWARE = { status: 'needsAgent', reason: 'middleware' };
 

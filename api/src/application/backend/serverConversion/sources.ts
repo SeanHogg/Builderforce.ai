@@ -105,6 +105,11 @@ export function serverSources(files: readonly SourceFile[], aliases: readonly Pa
   const known = new Set(byPath.keys());
   const keep = new Set<string>();
   const queue = files.filter((f) => SERVER_HINT_RE.test(f.source)).map((f) => f.path);
+  // A separate entry point can import, mount or serve a default-exported app.
+  // Inspect its imports even when it doesn't import the framework directly.
+  if (queue.length) for (const f of files) {
+    if (/\b(?:import|require|export\s+(?:\*|\{)[^;]*?\bfrom)\b/.test(f.source)) queue.push(f.path);
+  }
   while (queue.length > 0) {
     const path = queue.pop()!;
     if (keep.has(path)) continue;

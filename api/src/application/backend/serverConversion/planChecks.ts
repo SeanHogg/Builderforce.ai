@@ -19,31 +19,35 @@
 
 import { matchHandler, routeShape } from '../routeMatch';
 import { collectionsUsedBy } from './collections';
+import { conversionCollectionName } from '../../ide/collectionName';
+import type { DetectedRoute } from './detectResult';
+import { isPathPattern } from './detectHelpers';
 import { handlerRouteFor } from './naming';
 import type { ClassifiedRoute } from './types';
 
 /**
  * The FIRST REGISTERED route keeps the handler; every later route that would share it is a
  * conflict. Round 7, M2: routes arrive sorted by path (`detectResult.inventoryOf`), so "first"
- * is the registration order (`registeredFirst`: mount order, else same-file line), and only
- * where that is unknown the input order — never the alphabetical first.
+ * is the registration order. A route must precede every competitor to win. Comparing
+ * each collision directly avoids treating unknown order as a sortable tie.
  */
 export function dedupeRoutes(routes: readonly ClassifiedRoute[]): ClassifiedRoute[] {
-  const names = new Set<string>();
-  const shapes = new Set<string>();
+  const groups = new Map<string, number[]>();
   const refused = new Set<number>();
-  const byRegistration = routes.map((_, i) => i).sort((i, j) => registeredFirst(routes[i]!, routes[j]!) || i - j);
-  for (const i of byRegistration) {
-    const route = routes[i]!;
+  for (const [i, route] of routes.entries()) {
     const outcome = route.outcome;
     if (outcome.status === 'unsupported') continue;
-    const shape = `${route.method} ${routeShape(handlerRouteFor(route.path) ?? route.path)}`;
-    if (names.has(outcome.handlerName) || shapes.has(shape)) {
-      refused.add(i);
-      continue;
+    const shape = routeShape(handlerRouteFor(route.path) ?? route.path);
+    for (const key of ['name:' + outcome.handlerName, route.method + ':' + shape]) {
+      const group = groups.get(key) ?? [];
+      for (const j of group) {
+        const order = registeredFirst(route, routes[j]!);
+        if (order >= 0) refused.add(i);
+        if (order <= 0) refused.add(j);
+      }
+      group.push(i);
+      groups.set(key, group);
     }
-    names.add(outcome.handlerName);
-    shapes.add(shape);
   }
   return routes.map((route, i) => (refused.has(i) ? { ...route, outcome: { status: 'unsupported', reason: 'route-conflict' } } : route));
 }
@@ -66,9 +70,6 @@ function overlapPath(a: string, b: string): string | null {
   return `/${out.join('/')}`;
 }
 
-/** A segment that matches the rest of the path: a wildcard or a pattern (`*`, `(.*)`, `:x?`, `:x+`). */
-const isWildSegment = (segment: string): boolean => /[*()?+]/.test(segment);
-
 /**
  * True when a request to `path` can reach the terminal route at `terminal` — server paths,
  * full. A wildcard segment covers everything under the literal prefix before it (`/*`
@@ -81,10 +82,11 @@ export function terminalCovers(terminal: string, path: string): boolean {
   const sp = path.split('/').filter(Boolean);
   for (let i = 0; i < st.length; i++) {
     const t = st[i]!;
-    if (isWildSegment(t)) return true;
+    if (isPathPattern(t)) return true;
     const p = sp[i];
     if (p === undefined) return false;
-    if (!t.startsWith(':') && !p.startsWith(':') && t.toLowerCase() !== p.toLowerCase()) return false;
+    // Express can embed parameters in a segment (item-:id). Treat that whole segment as variable.
+    if (!t.includes(':') && !p.includes(':') && t.toLowerCase() !== p.toLowerCase()) return false;
   }
   return st.length === sp.length;
 }
@@ -150,13 +152,33 @@ export function registrationOrderConflicts(routes: readonly ClassifiedRoute[]): 
   return routes.map((route) => (refused.has(route) ? { ...route, outcome: { status: 'unsupported', reason: 'route-conflict' } } : route));
 }
 
-/** Rule routes that would use a `srv-` collection someone else made go to the agent instead. */
-export function downgradeTakenCollections(routes: readonly ClassifiedRoute[], taken: ReadonlySet<string>): ClassifiedRoute[] {
+/** Two module-local arrays must never silently share storage, even after name normalization. */
+export function ambiguousCollections(routes: readonly DetectedRoute[]): Set<string> {
+  const seen = new Set<string>();
+  const ambiguous = new Set<string>();
+  const visited = new Set<string>();
+  for (const { file, stores } of routes) {
+    if (visited.has(file)) continue;
+    visited.add(file);
+    for (const store of stores) {
+      const name = conversionCollectionName(store);
+      if (!name) continue;
+      if (seen.has(name)) ambiguous.add(name);
+      seen.add(name);
+    }
+  }
+  return ambiguous;
+}
+
+/** A rule cannot use another owner's collection or merge distinct in-memory stores. */
+export function downgradeTakenCollections(
+  routes: readonly ClassifiedRoute[], taken: ReadonlySet<string>, reason: 'collection-taken' | 'multiple-stores' = 'collection-taken',
+): ClassifiedRoute[] {
   if (taken.size === 0) return [...routes];
   return routes.map((route) => {
     const outcome = route.outcome;
     if (outcome.status !== 'rule') return route;
     if (!collectionsUsedBy([outcome.document]).some((c) => taken.has(c.name))) return route;
-    return { ...route, outcome: { status: 'needsAgent', reason: 'collection-taken', handlerName: outcome.handlerName, sample: outcome.sample } };
+    return { ...route, outcome: { status: 'needsAgent', reason, handlerName: outcome.handlerName, sample: outcome.sample } };
   });
 }

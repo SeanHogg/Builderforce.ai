@@ -1681,11 +1681,7 @@
       "server": {
         "title": "Code serveur détecté",
         "entry": "{file} · {framework}",
-        "framework": {
-          "express": "Serveur Express",
-          "hono": "Serveur Hono",
-          "opaque": "Serveur personnalisé"
-        },
+        "framework": { "express": "Serveur Express", "hono": "Serveur Hono", "opaque": "Serveur personnalisé" },
         "explainer": "Builderforce héberge votre site, pas du code serveur. Les routes de ce serveur sont converties en handlers qui s’exécutent sur le site hébergé ; rien ici ne vous empêche de publier.",
         "countAuto": "{count, plural, one {# route est convertie automatiquement} other {# routes sont converties automatiquement}}",
         "countAgent": "{count, plural, one {# route a besoin de l’aide de l’agent} other {# routes ont besoin de l’aide de l’agent}}",
@@ -1720,7 +1716,9 @@
         "readsNote": "Aucune route convertie n’est mise en ligne avant que vous l’approuviez. Vérifiez chaque handler : il peut publier les enregistrements collectés par votre site, enregistrer de nouveaux enregistrements des visiteurs ou appeler un service avec le compte connecté de votre espace de travail. Chaque route indique les vérifications de connexion trouvées devant elle sur votre serveur.",
         "needsApproval": "attend votre approbation",
         "unguarded": "Aucune authentification n’a été détectée pour cette route. Une fois en ligne, elle est publique.",
-        "guardedBy": "Vérifications trouvées devant cette route : {guards}",
+        "guardedBy": "Contrôles dans le code du serveur d’origine : {guards}",
+        "publicHandler": "Le gestionnaire converti n’applique pas ces contrôles. Une fois en ligne, il est public.",
+        "handlerVerification": "Le gestionnaire converti vérifie les requêtes à l’aide de {verify}.",
         "approvalUpdate": {
           "changed": "Mise à jour du handler actif : le code du serveur a changé, et donc le handler généré aussi.",
           "classifier": "Mise à jour du handler actif : les règles de conversion ont changé ; approuvez à nouveau le handler régénéré."

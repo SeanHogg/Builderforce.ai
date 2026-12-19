@@ -1667,11 +1667,7 @@
       "server": {
         "title": "Server code detected",
         "entry": "{file} · {framework}",
-        "framework": {
-          "express": "Express server",
-          "hono": "Hono server",
-          "opaque": "Custom server"
-        },
+        "framework": { "express": "Express server", "hono": "Hono server", "opaque": "Custom server" },
         "explainer": "Builderforce hosts your site, not server code. Routes in this server are converted into handlers that run on the hosted site; nothing here stops you publishing.",
         "countAuto": "{count, plural, one {# route converts automatically} other {# routes convert automatically}}",
         "countAgent": "{count, plural, one {# route needs agent help} other {# routes need agent help}}",
@@ -1706,7 +1702,9 @@
         "readsNote": "No converted route goes live until you approve it. Review each handler: it may publish the records your site has collected, save new records from visitors, or call a service with your workspace’s connected account. Each route shows the sign-in checks found in front of it on your server.",
         "needsApproval": "needs your approval",
         "unguarded": "No authentication was detected for this route. Once live it is public.",
-        "guardedBy": "Checks found in front of this route: {guards}",
+        "guardedBy": "Checks in the original server code: {guards}",
+        "publicHandler": "The converted handler does not enforce these checks. Once live it is public.",
+        "handlerVerification": "The converted handler verifies requests using {verify}.",
         "approvalUpdate": {
           "changed": "Update to the live handler: the server code changed, so its generated handler did too.",
           "classifier": "Update to the live handler: the conversion rules changed, so approve the regenerated handler again."

@@ -52,7 +52,7 @@
  */
 
 import type { ParseProgram } from '@builderforce/run-delta';
-import { isNode } from './ast';
+import { isNode, type AstNode } from './ast';
 import { guardApplies, joinPath, registrationAt, type PathAlias, type SourceFile } from './detectHelpers';
 import { detected, opaqueRoute, type Binding, type FileFacts } from './detectFacts';
 import { analyzeFile } from './detectFile';
@@ -77,10 +77,16 @@ export interface DetectOptions {
 export async function detectServer(files: readonly SourceFile[], parse: ParseProgram, options: DetectOptions = {}): Promise<DetectResult | null> {
   const scope = { known: new Set(files.map((f) => f.path)), listed: options.listed ?? new Set<string>(), aliases: options.aliases ?? [] };
   const facts: FileFacts[] = [];
+  // Framework-specific registrations on imported instances need the resolved export graph.
+  const deferred = new Map<FileFacts, { program: AstNode; keys: Set<string> }>();
   for (const file of files) {
     const parsed = await parse(file.path, file.source);
     const program = isNode(parsed.program) ? parsed.program : null;
-    if (program) facts.push(analyzeFile(file, program, scope));
+    if (!program) continue;
+    const keys = new Set<string>();
+    const f = analyzeFile(file, program, scope, (key) => { keys.add(key); return undefined; });
+    facts.push(f);
+    if (keys.size) deferred.set(f, { program, keys });
   }
   const byFile = new Map(facts.map((f) => [f.file.path, f]));
 
@@ -124,6 +130,20 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
 
   const bindings = new Map<string, Binding & { file: FileFacts }>();
   for (const f of facts) for (const [key, b] of f.bindings) bindings.set(`${f.file.path}#${key}`, { ...b, file: f });
+  for (const [f, { program, keys }] of deferred) {
+    const kind = (key: string) => bindings.get(global(f, key) ?? '')?.kind;
+    if ([...keys].some(kind)) Object.assign(f, analyzeFile(f.file, program, scope, kind));
+  }
+  const registrations = new Map<string, Array<{ file: FileFacts; route: FileFacts['routes'][number] }>>();
+  for (const file of facts) {
+    for (const route of file.routes) {
+      const key = global(file, route.key);
+      if (!key) continue;
+      const list = registrations.get(key) ?? [];
+      list.push({ file, route });
+      registrations.set(key, list);
+    }
+  }
   const children = new Map<string, Array<{ prefix: string; child: string; at: readonly [string, number] | null }>>();
   const guards = new Map<string, Array<{ prefix: string; source: GuardSource; exact?: boolean }>>();
   const addGuard = (key: string | null, guard: { prefix: string; source: GuardSource; exact?: boolean }) => {
@@ -169,7 +189,6 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
   // while the project has one, a default export is not taken for "served".
   const unresolved = unresolvedMount || facts.some((f) => f.unresolved);
   const imported = new Set(facts.flatMap((f) => [...[...f.imports.values()].map((i) => i.file), ...[...f.reexports.values()].map((r) => r.file), ...f.reexportAll]));
-  const unresolved = facts.some(f => f.unresolved);
   const served = new Set(facts.flatMap((f) => [
     ...[...f.served].map((k) => global(f, k)),
     !unresolved && f.exportedDefault !== null && !imported.has(f.file.path) ? global(f, f.exportedDefault) : null,
@@ -187,9 +206,7 @@ export async function detectServer(files: readonly SourceFile[], parse: ParsePro
     const binding = bindings.get(key)!;
     const base = joinPath(prefix, binding.basePath);
     const here = [...guarded, ...guardsUnder(key, prefix, ancestors)];
-    const f = binding.file;
-    for (const r of f.routes) {
-      if (global(f, r.key) !== key) continue;
+    for (const { file: f, route: r } of registrations.get(key) ?? []) {
       const full = r.path === null ? '(dynamic)' : joinPath(base, r.path);
       const applied = here.filter((g) => guardApplies(full, g.path, g.exact)).map((g) => g.source);
       const all = [...(r.guards ? [r.guards] : []), ...applied];

@@ -116,7 +116,7 @@ describe('detectServer — opaque servers and blockers', () => {
 });
 
 describe('detectServer — middleware, mounts and entry (review round 1)', () => {
-  const EXPRESS = ["import express from 'express';", "import { requireAuth } from './auth';", 'const app = express();'];
+  const EXPRESS = ["import express from 'express';", "import { requireAuth } from './auth';", 'const app = express();', 'app.listen(1);'];
   const outcomes = async (lines: string[]) => {
     const detected = await detectServer([{ path: 'server.ts', source: [...EXPRESS, ...lines].join('\n') }], parse);
     return Object.fromEntries((detected?.routes ?? []).map((r) => [`${r.method} ${r.path}`, classifyRoute(r, []).outcome]));

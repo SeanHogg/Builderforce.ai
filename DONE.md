@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-19 — HOST-G015 / DEP-G002 — Publish Express and Hono routes as hosted handlers
+
+The [Publish panel](frontend/src/components/ServerConversionReview.tsx) shows the source checks and warns when a converted handler will be public. Every route, including static replies, needs human approval bound to the plan, handler and classifier version. [Publish](api/src/application/backend/serverConversion/publishSync.ts) takes unsafe handlers offline. Agent runs can write only proposals. Unsupported routes show a reason without blocking the site. Dedicated `srv-` collections reject public form writes and redact email fields on handler reads. [Publishing guide](frontend/src/content/blog/publish-your-server-as-handlers.md)
+
+## ✅ RESOLVED 2026-12-18 — HOST-G016 (part) — Custom domains show “coming soon” and count demand
+
+Migrations 1416 and apps 0003 clear custom-domain claims after the Cloudflare for SaaS flow was retired. [Site addresses](api/src/application/ide/siteAddress.ts) use the platform subdomain unless a custom domain is active. Developers can register interest once per person. Admin › Growth › Feature demand counts requests under the reserved `platform:custom-domain` key. Tenant waitlists exclude platform entries. The own-account proxy remains in HOST-G016 and the column removal in HOST-G045.
 ## ✅ RESOLVED 2026-12-18 — D8 engineering standards in the agent pipeline
 
 The prompt, review rubric and run-delta ledger now share 18 standards. Five new warning rules bring the built-in rule count from 68 to 73. Code-capable owners and code/review children receive one standards section. VS Code retains its workspace-map fallback, canvas children retain their persona, and hosts that supply their whole opening retain their wire prompt. The shared UI detectors also preserve the existing frontend guards' matching behavior. Frontend, chrome and workforce bench consumers resolve the standards subpath through their TypeScript configs.
@@ -151,13 +158,6 @@ Pipeline-bench step 2 (`docs/specs/pipeline-bench.md` §6.1, divergence D2).
 - **Security.** A first version on `node:vm` was rejected in review: a crafted cell reached `process` and `child_process` through `Error.prepareStackTrace`. QuickJS has no host bindings; 60 hostile probe cells (stack-trace, caller walks, constructor chains, module imports, regex and sort loops, memory bombs, engine aborts) stayed contained.
 - **Tests.** `quickjsCell.test.ts` (including the original escape payload), `hostNotebookKernel.test.ts`, `canvasNotebookKernel.test.ts`. VSIX 2026.11.309.
 
-## ✅ RESOLVED 2026-12-18 — HOST-G016 (part) custom domains show "coming soon" and count demand; the Cloudflare for SaaS path is retired
-
-- **Decision (user, 2026-12-18, $0 platform).** No Cloudflare for SaaS. The claim/verify flow parked forever at `pending_certificate`; it is gone (`ide/customDomain.ts`, the `custom-domains` operation, `CLOUDFLARE_SAAS_API_TOKEN`/`CLOUDFLARE_ZONE_ID` env). Migrations `1416_clear_custom_domain_claims.sql` / apps `0003` clear every stored claim.
-- **Coming soon + demand.** `GET /:projectId/site/domain` returns the coming-soon state with the live `<sub>.builderforce.ai` address; `POST …/domain/interest` (Developer+, `RoleGate` disables it below) records the ask once per person through the waitlist primitive under the reserved `platform:custom-domain` key. Tenant waitlist routes reject and hide `platform:` keys, and the generic entity surface no longer exposes `waitlist_entries`. Superadmins see the counts under Admin › Growth › Feature demand (`/api/admin/feature-demand`, audited, cached).
-- **No unverified host leaks.** `liveSiteHost` / `liveCustomDomain` (`siteHosting.ts`) are the one address rule (custom domain only when `active`), used by form endpoints, backend `siteBase`, ticket emails, replay origins and the coming-soon URL.
-- **Tests.** `featureInterest`, `waitlistPlatformNamespace`, `waitlistEntity`, `siteHosting.liveHost`, `siteManageRoutes.customDomain`, `adminRoutesFeatureDemand`, `customDomainRetired.regression`, `SiteDomainPanel`, `FeatureDemandPanel`, plus approved fixture updates in `replaySites`, `siteTicketBridge`, `embeddedApps`, `ProjectAppPanel`.
-- **Still open.** The own-account proxy (HOST-G016) and the column/read-path drop (HOST-G045).
 ## ✅ RESOLVED 2026-12-18 — SEC-G019 the main origin's production CSP no longer allows `'unsafe-eval'`
 
 - **Unblocked by the user (2026-12-18).** The live Google Tag Manager container has no Custom JavaScript variables, so nothing on the page needs eval.

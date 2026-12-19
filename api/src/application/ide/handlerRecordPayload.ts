@@ -18,8 +18,23 @@ import { omitKeysDeep } from '@builderforce/local-first';
  */
 export const isEmailKey = (key: string): boolean => key.toLowerCase().replace(/[^a-z0-9]/g, '').includes('email');
 
-/** The payload as a plain object (a non-object payload reads as `{}`), with every email-named key removed when `stripEmail`. */
-export function handlerRecordPayload(payload: unknown, stripEmail: boolean): Record<string, unknown> {
+/** The form sanitizer stores nested fields as JSON text. Keep that wire format on reads. */
+function redactStoredField(value: unknown, fieldLimit: number): unknown {
+  if (typeof value !== 'string' || !(value.startsWith('{') || value.startsWith('['))) return value;
+  try {
+    const decoded: unknown = JSON.parse(value);
+    return JSON.stringify(omitKeysDeep(decoded, isEmailKey));
+  } catch (error) {
+    // An object cut off at the storage limit can still contain a complete address.
+    // Short text that merely starts with a bracket is an ordinary form value.
+    return error instanceof SyntaxError && value.length < fieldLimit ? value : null;
+  }
+}
+
+/** Remove email fields from both structured payloads and previously serialized form values. */
+export function handlerRecordPayload(payload: unknown, stripEmail: boolean, fieldLimit = Infinity): Record<string, unknown> {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return {};
-  return (stripEmail ? omitKeysDeep(payload, isEmailKey) : { ...(payload as Record<string, unknown>) }) as Record<string, unknown>;
+  if (!stripEmail) return { ...payload };
+  const clean = omitKeysDeep(payload, isEmailKey) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(clean).map(([key, value]) => [key, redactStoredField(value, fieldLimit)]));
 }

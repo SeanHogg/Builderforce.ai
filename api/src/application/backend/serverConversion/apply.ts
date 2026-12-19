@@ -92,8 +92,37 @@ export function agentHandlerFate(current: HandlerSourceBlock, route: ClassifiedR
   const reason = route.outcome.status === 'needsAgent' ? route.outcome.reason : null;
   const moved = current.bodyHash !== route.bodyHash;
   // A handler stamped before reasons were recorded has `reason` undefined: only a guard takes it offline.
-  if (moved && (reason === 'middleware' || (current.reason !== undefined && current.reason !== reason))) return 'offline';
+  if (current.reason !== undefined && current.reason !== reason) return 'offline';
+  if (reason === 'middleware' && (moved || current.reason === undefined)) return 'offline';
   return !moved || current.stale ? 'keep' : 'stale';
+}
+
+/**
+ * The removal pass shared by Apply and publish. Unsupported routes have no live name,
+ * just like routes that disappeared. Only Apply can supply an approved replacement.
+ */
+export async function removeUnsafeHandlers(
+  store: ConversionHandlerStore,
+  ours: ReadonlyMap<string, HandlerSourceBlock>,
+  routes: readonly ClassifiedRoute[],
+  accepted: readonly AcceptedProposal[] = [],
+): Promise<string[]> {
+  const live = new Map<string, ClassifiedRoute>();
+  for (const route of routes) {
+    if (route.outcome.status !== 'unsupported') live.set(route.outcome.handlerName, route);
+  }
+  const removed: string[] = [];
+  for (const [name, current] of ours) {
+    if (!name.startsWith(SERVER_HANDLER_PREFIX)) continue;
+    const route = live.get(name);
+    if (route) {
+      if (route.outcome.status === 'rule' || accepted.some((p) => p.name === name)) continue;
+      if (current.by === 'agent' && agentHandlerFate(current, route) !== 'offline') continue;
+    }
+    await store.remove(name);
+    removed.push(name);
+  }
+  return removed;
 }
 
 /** The document as conversion writes it: its content, plus a source block that records its hash. */
@@ -121,8 +150,8 @@ export async function applyPlan(
 ): Promise<ApplyResult> {
   const result: ApplyResult = { written: [], removed: [], flaggedStale: [], unchanged: [], awaitingApproval: [], conflicts: [] };
   const existing = await store.readServerHandlers();
-  const owned = new Set<string>();
   const ours = await conversionOwned(existing);
+  result.removed = await removeUnsafeHandlers(store, ours, plan.routes, accepted);
 
   const write = async (name: string, document: Record<string, unknown>, bucket: string[]) => {
     const saved = await store.save(name, document);
@@ -140,7 +169,6 @@ export async function applyPlan(
     const outcome = route.outcome;
     if (outcome.status === 'unsupported') continue;
     const name = outcome.handlerName;
-    owned.add(name);
     if (personOwned(name)) continue;
     const current = ours.get(name);
     const proposal = accepted.find((p) => p.name === name);
@@ -156,24 +184,12 @@ export async function applyPlan(
       else await write(name, next, result.written);
       continue;
     }
-    // needsAgent: an agent's handler is kept, flagged stale or taken offline ({@link agentHandlerFate}).
+    // The removal pass already took unsafe handlers offline. Only Apply marks stale ones.
     if (current?.by === 'agent') {
       const fate = agentHandlerFate(current, route);
-      if (fate === 'offline') {
-        await store.remove(name);
-        result.removed.push(name);
-      } else if (fate === 'keep') result.unchanged.push(name);
-      else await write(name, { ...existing.get(name)!, source: { ...current, stale: true } }, result.flaggedStale);
-    } else if (current?.by === 'rule') {
-      await store.remove(name);
-      result.removed.push(name);
+      if (fate === 'keep') result.unchanged.push(name);
+      if (fate === 'stale') await write(name, { ...existing.get(name)!, source: { ...current, stale: true } }, result.flaggedStale);
     }
-  }
-
-  for (const name of existing.keys()) {
-    if (owned.has(name) || !name.startsWith(SERVER_HANDLER_PREFIX) || !ours.has(name)) continue;
-    await store.remove(name);
-    result.removed.push(name);
   }
   return result;
 }

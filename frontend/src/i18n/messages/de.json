@@ -1681,11 +1681,7 @@
       "server": {
         "title": "Servercode erkannt",
         "entry": "{file} · {framework}",
-        "framework": {
-          "express": "Express-Server",
-          "hono": "Hono-Server",
-          "opaque": "Eigener Server"
-        },
+        "framework": { "express": "Express-Server", "hono": "Hono-Server", "opaque": "Eigener Server" },
         "explainer": "Builderforce hostet Ihre Website, nicht Servercode. Die Routen dieses Servers werden in Handler umgewandelt, die auf der gehosteten Website laufen; nichts davon hindert Sie am Veröffentlichen.",
         "countAuto": "{count, plural, one {# Route wird automatisch umgewandelt} other {# Routen werden automatisch umgewandelt}}",
         "countAgent": "{count, plural, one {# Route braucht die Hilfe eines Agenten} other {# Routen brauchen die Hilfe eines Agenten}}",
@@ -1720,7 +1716,9 @@
         "readsNote": "Keine umgewandelte Route geht live, bevor Sie sie freigeben. Prüfen Sie jeden Handler: Er kann die Datensätze veröffentlichen, die Ihre Website gesammelt hat, neue Datensätze von Besuchern speichern oder einen Dienst mit dem verbundenen Konto Ihres Workspace aufrufen. Zu jeder Route sehen Sie die Anmeldeprüfungen, die auf Ihrem Server davor gefunden wurden.",
         "needsApproval": "benötigt Ihre Freigabe",
         "unguarded": "Für diese Route wurde keine Authentifizierung erkannt. Sobald sie live ist, ist sie öffentlich.",
-        "guardedBy": "Vor dieser Route gefundene Prüfungen: {guards}",
+        "guardedBy": "Prüfungen im ursprünglichen Servercode: {guards}",
+        "publicHandler": "Der konvertierte Handler führt diese Prüfungen nicht durch. Sobald er live ist, ist er öffentlich.",
+        "handlerVerification": "Der konvertierte Handler prüft Anfragen mit {verify}.",
         "approvalUpdate": {
           "changed": "Aktualisierung des aktiven Handlers: Der Servercode hat sich geändert, daher auch der daraus erzeugte Handler.",
           "classifier": "Aktualisierung des aktiven Handlers: Die Umwandlungsregeln haben sich geändert. Geben Sie den neu erzeugten Handler erneut frei."

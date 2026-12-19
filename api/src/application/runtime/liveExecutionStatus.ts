@@ -10,7 +10,7 @@
 import { asc, eq, inArray, type SQL } from 'drizzle-orm';
 import { ExecutionStatus } from '../../domain/shared/types';
 import type { Db, Tx } from '../../infrastructure/database/connection';
-import { executions } from '../../infrastructure/database/schema';
+import { executions, type tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { liveExecution } from '../rehearsal/executionMode';
 
@@ -40,7 +40,7 @@ export function findLiveExecution(rows: ReadonlyArray<{ id: number; status: stri
  * (`liveExecution()`: not a rehearsal, not a sub-agent child, which is a slice of its parent's
  * run). Every task-scoped live-run read composes this one, so dedupe, merge and sweeps agree.
  */
-export function liveRunOfTask(tenantId: number, taskId: number): SQL {
+export function liveRunOfTask(tenantId: number, taskId: number | typeof tasks.id): SQL {
   return scopedToTenant(
     executions, tenantId,
     eq(executions.taskId, taskId),

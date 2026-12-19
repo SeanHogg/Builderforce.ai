@@ -5,9 +5,10 @@
 
 import { sha256Hex } from '../../../domain/shared/hash';
 import type { HandlerMethod } from '../handlerSpec';
-import { lineOf, textOf, type AstNode } from './ast';
+import { argsOf, lineOf, textOf, type AstNode } from './ast';
 import type { GuardSource } from './detectGuards';
-import { isPathPattern, type SourceFile } from './detectHelpers';
+import { handlerRouteFor } from './naming';
+import { isPathPattern, isVerb, registrationPaths, verbMethod, type SourceFile } from './detectHelpers';
 import type { DetectedRoute } from './detectResult';
 import type { BlockerKind, RegistrationOrder, ServerBlocker } from './types';
 
@@ -29,7 +30,7 @@ export interface FileFacts {
    */
   routes: Array<{
     key: string; method: HandlerMethod; call: AstNode; path: string | null; handler: AstNode | null;
-    middleware: boolean; guards: GuardSource | null; terminal: boolean;
+    middleware: boolean; guards: GuardSource | null; terminal: boolean; opaqueOn?: true;
   }>;
   /**
    * `source`: what the child runs if it turns out to be middleware, not a router.
@@ -82,6 +83,25 @@ export interface FileFacts {
   opaque: AstNode | null;
 }
 
+/** Hono on() cannot convert by rule, but a terminal callback still wins in registration order. */
+export function recordTerminalOn(facts: FileFacts, key: string, call: AstNode): boolean {
+  const [verbs, paths] = argsOf(call);
+  const methods = new Set<HandlerMethod>();
+  for (const verb of registrationPaths(verbs)) {
+    const method = verb?.toLowerCase();
+    if (!method || method === '*' || method === 'any') methods.add('ANY');
+    else if (isVerb(method)) methods.add(verbMethod(method));
+  }
+  const targets = registrationPaths(paths);
+  if (!methods.size || targets.includes(null)) return false;
+  for (const path of new Set(targets)) {
+    for (const method of methods) {
+      facts.routes.push({ key, method, call, path, handler: null, middleware: false, guards: null, terminal: true, opaqueOn: true });
+    }
+  }
+  return true;
+}
+
 export interface DetectedAs {
   middleware: boolean;
   /** The source of every guard in front of the route (`detectGuards.guardClosure`). */
@@ -101,8 +121,14 @@ export async function detected(
   full: string,
   { middleware, guardText = '', guardLabels = [], order, unreadableGuard = false }: DetectedAs,
 ): Promise<DetectedRoute> {
-  const pathIssue = r.path === null ? 'dynamic-path' : isPathPattern(r.path) ? 'path-pattern' : unreadableGuard ? 'opaque-entry' : null;
+  // Outside the API a literal on() has no ordering effect. Keep its single opaque label.
+  if (r.opaqueOn && !isPathPattern(full) && !full.includes(':') && handlerRouteFor(full) === null) {
+    return opaqueRoute(f, r.call, '(app.on \u2026)');
+  }
+  const pathIssue = r.opaqueOn ? 'opaque-entry' : r.path === null ? 'dynamic-path' : isPathPattern(full) ? 'path-pattern' : unreadableGuard ? 'opaque-entry' : null;
   const fnText = r.handler ? textOf(f.file.source, r.handler) : textOf(f.file.source, r.call);
+  const separateHandler = r.handler && (r.handler.start < r.call.start || r.handler.end > r.call.end);
+  const guardedSource = [textOf(f.file.source, r.call), separateHandler ? fnText : '', guardText].filter(Boolean).join('\n');
   return {
     method: r.method,
     path: full,
@@ -111,7 +137,7 @@ export async function detected(
     line: lineOf(f.file.source, r.call.start),
     // Middleware is part of what the route does: a changed guard — its registration OR the
     // function it runs, here or in the file it is imported from — is a changed route (L7).
-    bodyHash: await sha256Hex(middleware ? `${textOf(f.file.source, r.call)}${guardText ? `\n${guardText}` : ''}` : fnText),
+    bodyHash: await sha256Hex(middleware ? guardedSource : fnText),
     framework,
     handler: r.handler,
     call: r.call,

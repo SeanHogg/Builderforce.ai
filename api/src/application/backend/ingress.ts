@@ -32,7 +32,8 @@
  * see. But once a handler is MATCHED and VERIFIED, a step failing inside it
  * returns the handler's normal reply anyway (see handlerRuntime's failure
  * posture). A 500 to Twilio mid-call drops the call and mid-message triggers a
- * retry storm; a degraded but well-formed reply does not.
+ * retry storm; a degraded but well-formed reply does not. Failed collection
+ * writes are the exception and return an error status.
  */
 
 import type { Env } from '../../env';
@@ -41,7 +42,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { checkSlidingWindow } from '../ratelimit/slidingWindow';
 import { loadProjectSecretValues, redactSecretValues } from '../secrets/projectSecrets';
 import { loadHandlersCached, projectDisplayName, recordBackendRequest, type RequestVerdict } from './index';
-import { executeHandler } from './handlerRuntime';
+import { BODYLESS_STATUSES, executeHandler } from './handlerRuntime';
 import { allowedCorsOrigin, type HandlerSpec } from './handlerSpec';
 import { normaliseIngressRoute, resolveIngressHandler } from './ingressRoute';
 import { readableHeaders, readBody } from './ingressRequestInput';
@@ -291,7 +292,7 @@ export async function dispatchIngressRequest(args: {
     );
     return {
       matched: true,
-      response: new Response(execution.body, {
+      response: new Response(BODYLESS_STATUSES.includes(execution.status) ? null : execution.body, {
         status: execution.status,
         headers: { ...execution.headers, ...cors },
       }),

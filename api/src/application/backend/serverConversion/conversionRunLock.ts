@@ -5,10 +5,9 @@
  * double the spend for one result. A conversion ticket is the one created with the
  * proposals write scope (`tasks.write_paths`, set in its creating insert —
  * {@link CONVERSION_WRITE_PATHS}), so the lock is a query, not a record kept beside
- * the ticket: a new run is refused while such a ticket is still open (not Done, not
- * archived) AND either has a live run or was created moments ago (its run is still
- * being started). An older open ticket with no live run is a stale lock: its run ended
- * without closing it. A ticket whose run could not be started is archived by the caller.
+ * the ticket. Any live execution holds the lock, even if its ticket was closed or
+ * archived, or an older ticket was restarted. A recently created open ticket also
+ * holds the lock while its execution starts. A ticket whose run could not be started is archived by the caller.
  *
  * The check and the create are ONE step ({@link claimConversionTask}, round 5 L1): they
  * run in a transaction holding a per-project advisory lock, so two launches at once
@@ -18,41 +17,40 @@
  * dispatches it, reads it from the ticket row (`runtime/cloudAgent/runWritePaths.ts`).
  */
 
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { inTransaction, type Db } from '../../../infrastructure/database/connection';
-import { tasks } from '../../../infrastructure/database/schema';
+import { executions, tasks } from '../../../infrastructure/database/schema';
 import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
 import { NON_TERMINAL_TASK_STATUSES } from '../../../domain/shared/types';
-import { taskHasLiveRun } from '../../runtime/liveExecutionStatus';
+import { liveRunOfTask } from '../../runtime/liveExecutionStatus';
 import { PROPOSALS_DIR } from './types';
 
 /** The write scope a conversion ticket is created with — and what marks it as one. */
 export const CONVERSION_WRITE_PATHS: readonly string[] = [PROPOSALS_DIR];
 
-/** How many open conversion tickets are checked for a live run (more than one open is already a leftover). */
-const OPEN_SCAN = 5;
-
 /** How long a new ticket holds the lock before its run must be live: the dispatch that follows its creation. */
 const START_GRACE_MS = 5 * 60_000;
 
-/** The open conversion ticket of the project that still holds the lock, or null. */
+/** Apply the limit only after checking every conversion ticket for live work or startup grace. */
 async function openConversionTask(db: Db, tenantId: number, projectId: number): Promise<number | null> {
-  const rows = await db
-    .select({ id: tasks.id, createdAt: tasks.createdAt })
+  const live = sql`exists (select 1 from ${executions} where ${liveRunOfTask(tenantId, tasks.id)})`;
+  const starting = and(
+    eq(tasks.archived, false),
+    inArray(tasks.status, NON_TERMINAL_TASK_STATUSES),
+    gt(tasks.createdAt, new Date(Date.now() - START_GRACE_MS)),
+  );
+  const [holder] = await db
+    .select({ id: tasks.id })
     .from(tasks)
     .where(scopedToTenant(
       tasks, tenantId,
-      eq(tasks.projectId, projectId), eq(tasks.archived, false), inArray(tasks.status, NON_TERMINAL_TASK_STATUSES),
+      eq(tasks.projectId, projectId),
       sql`${tasks.writePaths} @> ${JSON.stringify(CONVERSION_WRITE_PATHS)}::jsonb`,
+      or(live, starting),
     ))
     .orderBy(desc(tasks.id))
-    .limit(OPEN_SCAN);
-  for (const { id, createdAt } of rows) {
-    if (createdAt instanceof Date && Date.now() - createdAt.getTime() < START_GRACE_MS) return id;
-    // An older open ticket with nothing running holds no lock: its run ended (or never started).
-    if (await taskHasLiveRun(db, tenantId, id)) return id;
-  }
-  return null;
+    .limit(1);
+  return holder?.id ?? null;
 }
 
 export type ConversionClaim = { ok: true; taskId: number } | { ok: false; open: number };

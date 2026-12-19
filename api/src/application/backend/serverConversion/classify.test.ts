@@ -128,7 +128,7 @@ describe('approval (round 7: every rule route)', () => {
     expect(health.outcome).toMatchObject({ status: 'rule' });
     const outcome = health.outcome as { document: Record<string, unknown> };
     expect(outcome.document.steps).toEqual([]);
-    expect(outcome.document.source).toMatchObject({ classifier: 4 });
+    expect(outcome.document.source).toMatchObject({ classifier: 5 });
 
     // ...and the first apply, with no approval, writes nothing live.
     const saved: string[] = [];

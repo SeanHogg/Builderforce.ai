@@ -84,8 +84,8 @@ export function isHarmlessMiddleware(raw: unknown, packages: ReadonlyMap<string,
   return from.imported === 'default' ? HARMLESS_DEFAULT_EXPORTS.has(from.specifier) : HARMLESS_MIDDLEWARE.has(from.imported);
 }
 
-/** A route path with a wildcard or pattern in it (`*`, `/api/*`, `/:id?`, `(\\d+)`). */
-export const isPathPattern = (path: string): boolean => /[*?()[\]{}+]/.test(path);
+/** An unsupported path with a wildcard, embedded parameter or other pattern in it (`*`, `/api/*`, `/:id?`, `(\\d+)`). */
+export const isPathPattern = (path: string): boolean => /[*?()[\]{}+]|[^/]:/.test(path);
 
 /**
  * The literal part of a path before its first pattern segment — a wildcard or a
@@ -177,11 +177,6 @@ export type ModuleTarget =
   /** A workspace file detection did not read: what it runs cannot be hashed (L3). */
   | { kind: 'unread'; path: string }
   | { kind: 'package' }
-  /**
-   * A relative path naming no workspace file. It names its target exactly, so it can never
-   * be a file detection read — it cannot hide who imports a served root.
-   */
-  | { kind: 'missing' }
   /** An alias, `#` import or absolute path whose target is not known: it may be ANY file (H2). */
   | { kind: 'unresolved' };
 
@@ -199,7 +194,6 @@ export function resolveModule(from: string, specifier: string | null, scope: Mod
   if (read) return { kind: 'file', path: read };
   const unread = resolveSpecifier(from, specifier, scope.listed, scope.aliases);
   if (unread) return { kind: 'unread', path: unread };
-  if (specifier.startsWith('.')) return { kind: 'missing' };
   // A catch-all `"*"` alias does not make every package name an alias.
   const aliased = scope.aliases.some((a) => a.prefix !== '' && (a.exact ? specifier === a.prefix : specifier.startsWith(a.prefix)));
   return !aliased && isBarePackage(specifier) ? { kind: 'package' } : { kind: 'unresolved' };
@@ -307,7 +301,7 @@ export function guardApplies(route: string, guard: string, exact = false): boole
 
 /** Literal segments and `:param`s the matcher reads — no wildcard, regex or odd parameter name. */
 const readablePattern = (path: string): boolean =>
-  !isPathPattern(path) && path.split('/').every((s) => !s.startsWith(':') || /^:[a-z_][a-z0-9_]{0,31}$/i.test(s));
+  !isPathPattern(path) && path.split('/').every((s) => !s.includes(':') || /^:[a-z_][a-z0-9_]{0,31}$/i.test(s));
 
 /** Some request matches both (lower-cased) patterns: probe with each segment's literal side, `x` where both are params. */
 function patternsOverlap(a: string, b: string): boolean {

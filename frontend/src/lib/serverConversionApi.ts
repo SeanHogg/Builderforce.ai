@@ -35,6 +35,8 @@ export interface ConversionRoute {
 }
 
 export interface ConversionProposal {
+  /** Detected guards. An empty list means public once live. Older APIs omit this. */
+  guards?: string[];
   name: string;
   method: string;
   path: string;

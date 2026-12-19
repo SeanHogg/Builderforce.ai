@@ -62,6 +62,9 @@ function readStore(it: Interp, name: string): string {
   return '{{steps.rows.records}}';
 }
 
+/** Property names must fit one handler template segment. Ingress header keys all contain hyphens. */
+const templateSegment = (key: string): boolean => /^\w+$/.test(key);
+
 /** A request read, by framework, as a template; null when `path` is not one. */
 function requestTemplate(it: Interp, path: string[]): string | null {
   if (!it.req || path[0] !== it.req) return null;
@@ -69,19 +72,18 @@ function requestTemplate(it: Interp, path: string[]): string | null {
   if (area === 'body') return rest.length ? `{{body.${rest.join('.')}}}` : '{{body}}';
   if (area === 'params') return rest.length === 1 ? `{{params.${rest[0]!.toLowerCase()}}}` : rest.length ? null : '{{params}}';
   if (area === 'query' && rest.length === 1) return `{{query.${rest[0]}}}`;
-  if (area === 'headers' && rest.length === 1) return `{{headers.${rest[0]!.toLowerCase()}}}`;
   return null;
 }
 
-/** Hono's `c.req.param('id')`, `c.req.query('q')`, `c.req.header('x')`, `await c.req.json()`. */
+/** Hono request fields supported by the handler template grammar. */
 function honoRequestCall(it: Interp, call: AstNode): string | null {
   const path = memberPath(calleeOf(call));
   if (!it.ctx || !path || path.length !== 3 || path[0] !== it.ctx || path[1] !== 'req') return null;
   const arg = stringValue(argsOf(call)[0]);
+  if (arg !== null && !templateSegment(arg)) return needs('computation');
   switch (path[2]) {
-    case 'param': return arg === null ? '{{params}}' : `{{params.${arg.toLowerCase()}}}`;
+    case 'param': return argsOf(call).length === 0 ? '{{params}}' : arg === null ? null : `{{params.${arg.toLowerCase()}}}`;
     case 'query': return arg === null ? null : `{{query.${arg}}}`;
-    case 'header': return arg === null ? null : `{{headers.${arg.toLowerCase()}}}`;
     case 'json': case 'parseBody': return '{{body}}';
     default: return null;
   }
@@ -161,6 +163,7 @@ function convert(it: Interp, raw: unknown): unknown {
     }
     case 'MemberExpression': {
       const path = memberPath(node) ?? needs('computation');
+      if (!path.slice(1).every(templateSegment)) return needs('computation');
       const fromRequest = requestTemplate(it, path);
       if (fromRequest) return fromRequest;
       const head = it.aliases.get(path[0]!);
@@ -180,7 +183,12 @@ function convert(it: Interp, raw: unknown): unknown {
 function respondWith(value: unknown, status: number | undefined): Record<string, unknown> {
   if (isPlainObject(value)) return { kind: 'json', body: value, ...(status && status !== 200 ? { status } : {}) };
   if (status && status !== 200) return needs('unsupported-response');
-  if (isWholeTemplate(value)) return { kind: 'text', contentType: JSON_TYPE, text: value };
+  if (isWholeTemplate(value)) {
+    // Text templates emit strings without JSON quoting. Only pass through whole
+    // request objects, connector results, record lists and individual records.
+    if (!/^\{\{(?:body|steps\.\w+(?:\.records(?:\[0\])?)?)\}\}$/.test(value)) return needs('unsupported-response');
+    return { kind: 'text', contentType: JSON_TYPE, text: value };
+  }
   if (hasTemplate(value)) return needs('unsupported-response');
   return { kind: 'text', contentType: JSON_TYPE, text: JSON.stringify(value) };
 }

@@ -31,6 +31,8 @@ import { runDataWriteStep, type WriteCollection } from './dataWriteStep';
 /** Hard ceiling on steps actually executed. A spec may declare more; the excess is
  *  reported as skipped rather than run — a webhook has seconds, not minutes. */
 export const MAX_EXECUTED_STEPS = 12;
+/** Fetch rejects even an empty string as the body of these final responses. */
+export const BODYLESS_STATUSES: readonly number[] = [204, 205, 304];
 
 export interface HandlerRuntimeDeps {
   /** One model turn. Returns the reply text (empty string on a soft failure). */
@@ -313,6 +315,10 @@ export async function executeHandler(
         ...(error ? { error } : {}),
       });
     } catch (e) {
+      // A thrown write cannot report success. Keep database errors out of both the
+      // response and the step summaries that ingress records.
+      const error = step.kind === 'dataWrite' ? 'Collection write failed' : e instanceof Error ? e.message : 'Step failed';
+      if (step.kind === 'dataWrite' && !refusedWrite) refusedWrite = { status: 500, error };
       // A thrown step binds empty and the handler continues — see the failure
       // posture note at the top of this file.
       steps[step.id] = '';
@@ -321,7 +327,7 @@ export async function executeHandler(
         kind: step.kind,
         ok: false,
         durationMs: Date.now() - started,
-        error: e instanceof Error ? e.message : 'Step failed',
+        error,
       });
     }
   }

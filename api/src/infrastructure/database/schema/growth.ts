@@ -79,7 +79,7 @@ export const projectSites = pgTable('project_sites', {
    *  flow is gone and a custom domain is "coming soon" (demand is counted in
    *  `featureInterest.ts`). Migrations 1416 / apps 0003 cleared every row back to
    *  `unset`; the columns stay until a contract migration drops them. Readers go
-   *  through `liveCustomDomain` / `liveSiteHost` (`application/ide/siteHosting.ts`),
+   *  through `liveCustomDomain` / `liveSiteHost` (`application/ide/siteAddress.ts`),
    *  which only ever honour an `active` domain. Former lifecycle (0412):
    *  `unset → pending_dns → pending_certificate → active`, or `failed`. */
   customDomain:            varchar('custom_domain', { length: 255 }),

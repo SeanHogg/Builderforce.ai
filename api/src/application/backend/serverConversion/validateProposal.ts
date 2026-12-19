@@ -20,7 +20,8 @@
 import { executeHandler, type HandlerRuntimeDeps } from '../handlerRuntime';
 import { parseHandlerSpec, type HandlerSpec } from '../handlerSpec';
 import { matchRoute } from '../routeMatch';
-import { CONVERSION_COLLECTION_PREFIX, isConversionCollection } from '../../ide/collectionName';
+import { CONVERSION_COLLECTION_PREFIX, isConversionCollection, normalizeCollectionName } from '../../ide/collectionName';
+import { isEmailKey } from '../../ide/handlerRecordPayload';
 import { isConvertedStepKind } from './convertedSteps';
 import { handlerRouteFor } from './naming';
 import type { ClassifiedRoute, SampleRequest } from './types';
@@ -48,7 +49,7 @@ async function contractFailure(spec: HandlerSpec, sample: SampleRequest): Promis
       { body: sample.body, query: sample.query, headers: {}, project: { id: 0, name: 'contract', ingressUrl: '' }, params },
       CONTRACT_STUBS,
     );
-    const failed = run.steps.find((s) => !s.ok && !s.skipped);
+    const failed = run.steps.find((s) => !s.ok);
     if (failed) return `Step ${failed.id} failed: ${failed.error ?? 'unknown error'}`;
     if (run.status >= 500) return `The handler answered ${run.status}`;
     return null;
@@ -87,7 +88,11 @@ export function outOfScopeStep(spec: HandlerSpec): string | null {
         ? `Step ${step.id} reads workspace domain data (an entity step), which a converted route may not`
         : `Step ${step.id} is a ${kind} step, which a converted route may not use`;
     }
-    if ((step.kind === 'data' || step.kind === 'dataWrite') && !isConversionCollection(step.collection)) {
+    if (step.kind === 'data' && step.matchField && (isEmailKey(step.matchField) || step.matchField.includes('{{'))) {
+      return `Step ${step.id} must match a literal field that is visible in the converted collection`;
+    }
+    if ((step.kind === 'data' || step.kind === 'dataWrite') &&
+      (!isConversionCollection(step.collection) || normalizeCollectionName(step.collection) !== step.collection)) {
       return `Step ${step.id} uses the collection ${step.collection}; a converted route may use only ${CONVERSION_COLLECTION_PREFIX}… collections`;
     }
   }

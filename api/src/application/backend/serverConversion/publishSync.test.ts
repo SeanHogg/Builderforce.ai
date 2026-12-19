@@ -13,7 +13,7 @@ vi.mock('../../observability/caughtErrorReporter', () => ({ reportCaughtError: h
 
 import { agentHandlerFate, applyPlan, type ConversionHandlerStore } from './apply';
 import { documentHash } from './documentHash';
-import { syncServerConversionOnPublish, takeOutdatedAgentHandlersOffline } from './publishSync';
+import { syncServerConversionOnPublish, takeUnsafeHandlersOffline } from './publishSync';
 import type { ClassifiedRoute, HandlerSourceBlock, NeedsAgentReason } from './types';
 
 const sample = { method: 'GET', path: '/todos', query: {}, body: {} };
@@ -51,7 +51,7 @@ describe('agentHandlerFate — the ONE agent-handler offline rule', () => {
   const current = (over: Partial<HandlerSourceBlock> = {}): HandlerSourceBlock => ({ file: 'server.ts', line: 3, bodyHash: 'h1', by: 'agent', reason: 'computation', ...over });
 
   it('keeps a handler whose route did not move', () => {
-    expect(agentHandlerFate(current(), needsAgent('srv-x', 'h1', 'middleware'))).toBe('keep');
+    expect(agentHandlerFate(current(), needsAgent('srv-x', 'h1', 'computation'))).toBe('keep');
   });
   it('flags a moved handler stale once, then keeps it', () => {
     expect(agentHandlerFate(current(), needsAgent('srv-x', 'h2', 'computation'))).toBe('stale');
@@ -80,7 +80,7 @@ describe('publish — agent handlers (round 7, M6)', () => {
   it('regression: publish and Apply agree — both take the same handler offline', async () => {
     const existing = { 'srv-get-report': await agentDoc('srv-get-report', { bodyHash: 'h1', reason: 'computation' }) };
     const routes = [needsAgent('srv-get-report', 'h2', 'middleware')];
-    const onPublish = await takeOutdatedAgentHandlersOffline(store(existing), async () => routes);
+    const onPublish = await takeUnsafeHandlersOffline(store(existing), async () => routes);
     const onApply = await applyPlan({ routes }, store(existing));
     expect(onPublish).toEqual(['srv-get-report']);
     expect(onApply.removed).toEqual(onPublish);
@@ -88,14 +88,14 @@ describe('publish — agent handlers (round 7, M6)', () => {
 
   it('a publish never writes a handler: one whose body only moved stays as it is (Apply flags it stale)', async () => {
     const s = store({ 'srv-get-report': await agentDoc('srv-get-report', { bodyHash: 'h1', reason: 'computation' }) });
-    await expect(takeOutdatedAgentHandlersOffline(s, async () => [needsAgent('srv-get-report', 'h2', 'computation')])).resolves.toEqual([]);
+    await expect(takeUnsafeHandlersOffline(s, async () => [needsAgent('srv-get-report', 'h2', 'computation')])).resolves.toEqual([]);
     expect(s.remove).not.toHaveBeenCalled();
     expect(s.save).not.toHaveBeenCalled();
   });
 
-  it('does not run detection when conversion has no agent handler', async () => {
+  it('does not run detection when conversion owns no handlers', async () => {
     const routes = vi.fn(async () => []);
-    await expect(takeOutdatedAgentHandlersOffline(store({}), routes)).resolves.toEqual([]);
+    await expect(takeUnsafeHandlersOffline(store({}), routes)).resolves.toEqual([]);
     expect(routes).not.toHaveBeenCalled();
   });
 
@@ -104,7 +104,7 @@ describe('publish — agent handlers (round 7, M6)', () => {
     const failure = new Error('detection failed');
     h.plan.mockRejectedValue(failure);
     await expect(syncServerConversionOnPublish(scope)).resolves.toBeUndefined();
-    expect(h.reported).toHaveBeenCalledWith(failure, expect.objectContaining({ operation: 'takeOutdatedAgentHandlersOffline' }));
+    expect(h.reported).toHaveBeenCalledWith(failure, expect.objectContaining({ operation: 'takeUnsafeHandlersOffline' }));
     expect(h.ensureQuietly).toHaveBeenCalledWith(scope);
   });
 });

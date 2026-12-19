@@ -15,7 +15,7 @@ const detect = (files: SourceFile[]) => detectServer(files, parse);
 const outcomes = async (files: SourceFile[]) =>
   Object.fromEntries(((await detect(files))?.routes ?? []).map((r) => [`${r.method} ${r.path}`, classifyRoute(r, []).outcome]));
 const one = (lines: string[]) => outcomes([{ path: 'server.ts', source: lines.join('\n') }]);
-const EXPRESS = ["import express from 'express';", "import { requireAuth } from './auth';", 'const app = express();'];
+const EXPRESS = ["import express from 'express';", "import { requireAuth } from './auth';", 'const app = express();', 'app.listen(1);'];
 const MIDDLEWARE = { status: 'needsAgent', reason: 'middleware' };
 
 describe('H1 — a :param segment is a pattern', () => {

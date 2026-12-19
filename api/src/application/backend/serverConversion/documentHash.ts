@@ -19,8 +19,8 @@ export async function documentHash(document: Record<string, unknown>): Promise<s
 }
 
 /**
- * What a person approves for a RULE handler that needs approval: its document AND the
- * classifier version that generated it. An approval given under an older rule set
+ * What a person approves for a rule handler or an agent proposal: its document AND the
+ * classifier version used for its route. An approval given under an older rule set
  * therefore no longer matches once `CLASSIFIER_VERSION` moves — the route is shown again
  * and re-approved, never re-written on a stale approval.
  */

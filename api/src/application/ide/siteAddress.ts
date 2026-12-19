@@ -6,7 +6,7 @@
 import { HOSTING_APEX } from './siteHosting';
 
 /** The custom-domain columns an address builder needs. */
-export interface SiteAddressFields {
+interface SiteAddressFields {
   subdomain: string;
   customDomain: string | null;
   customDomainStatus: string | null;

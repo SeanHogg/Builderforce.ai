@@ -66,11 +66,11 @@ describe('dedupeRoutes — first REGISTERED keeps the handler (M2)', () => {
     expect(out[1]!.outcome).toMatchObject({ status: 'needsAgent', handlerName: 'srv-slug' });
   });
 
-  it('falls back to input order where the registration order is unknown (different files)', () => {
+  it('refuses both routes where the registration order is unknown (different files)', () => {
     const a = { ...agentRoute('GET', '/api/items/:id', 7, 'srv-id'), file: 'a.ts' };
     const b = { ...agentRoute('GET', '/api/items/:slug', 3, 'srv-slug'), file: 'b.ts' };
     const out = dedupeRoutes([a, b]);
-    expect(out[0]!.outcome.status).toBe('needsAgent');
+    expect(out[0]!.outcome).toEqual({ status: 'unsupported', reason: 'route-conflict' });
     expect(out[1]!.outcome).toEqual({ status: 'unsupported', reason: 'route-conflict' });
   });
 

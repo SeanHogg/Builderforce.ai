@@ -20,14 +20,14 @@
  * opaque-entry (round 6, L3).
  */
 
-import { argsOf, calleeOf, identifierName, isNode, lineOf, memberPath, memberProperty, stringValue, textOf, unwrap, walk, type AstNode } from './ast';
+import { argsOf, calleeOf, identifierName, isNode, lineOf, memberPath, memberProperty, stringValue, unwrap, walk, type AstNode } from './ast';
 import {
   blockerFor, fetchTarget, hasFetch, HOSTING_CALLS, isFunctionNode, isHarmlessMiddleware, isRequireOf, isVerb, OPAQUE_REGISTRATIONS,
   registrationPaths, resolveModule, rootIdentifier, takesNext, usePrefix, verbMethod,
   type ModuleScope, type PackageImport, type SourceFile,
 } from './detectHelpers';
 import { noteExport } from './detectExports';
-import type { FileFacts } from './detectFacts';
+import { recordTerminalOn, type Binding, type FileFacts } from './detectFacts';
 import { guardSourceOf, type GuardSource } from './detectGuards';
 
 /**
@@ -35,7 +35,7 @@ import { guardSourceOf, type GuardSource } from './detectGuards';
  * an import that resolves only there is a file detection did not read. `scope.aliases`:
  * the project's path aliases.
  */
-export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleScope): FileFacts {
+export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleScope, importedKind: (key: string) => Binding['kind'] | undefined): FileFacts {
   const facts: FileFacts = {
     file, bindings: new Map(), aliases: new Map(), routes: [], mounts: [], guards: [], passedOut: [], served: new Set(),
     exportedDefault: null, exports: new Map(), functionExports: new Set(), reexports: new Map(), reexportAll: [], imports: new Map(),
@@ -63,6 +63,8 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
   const resolve = (specifier: string | null) => {
     const target = resolveModule(file.path, specifier, scope);
     if (target.kind === 'unresolved') facts.unresolved = true;
+    if (target.kind === 'unread') facts.outside.add('@unread:' + target.path);
+    if (target.kind === 'file') facts.imports.set('@file:' + target.path, { file: target.path, name: '*' });
     return target;
   };
   const resolvedFile = (specifier: string | null): string | null => {
@@ -87,8 +89,6 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
         if (whole || imported === '*') namespaces.add(local);
       } else if (target.kind === 'unread') facts.outside.add(local);
     }
-    // Even a side-effect import of a file detection did not read runs code no hash covers (L3).
-    if (target.kind === 'unread') facts.outside.add(`@unread:${target.path}`);
   };
 
   // Pass 1: module-level declarations, imports and exports.
@@ -196,7 +196,7 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
       return key;
     }
     // Express and Hono verbs return the app, so a chain stays on its binding.
-    return isVerb(prop) || prop === 'use' || prop === 'route' ? parent : null;
+    return isVerb(prop) || OPAQUE_REGISTRATIONS.has(prop) || prop === 'use' || prop === 'route' ? parent : null;
   };
 
   /** An identifier argument stands for its `const` initializer, when the file has one. */
@@ -211,10 +211,10 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
   };
   /** What guard arguments of `call` run: local definitions by text, imported ones by file (L7), unread ones opaque (L3). */
   const guardSource = (call: AstNode, args: readonly unknown[], labelArgs: readonly unknown[] = args): GuardSource => guardSourceOf(file.source, call, args,
-    (a) => { const def = localFunction(a) ?? constInits.get(identifierName(unwrap(a)) ?? ''); return def ? textOf(file.source, def) : null; },
-    (a) => facts.imports.get(identifierName(a) ?? '')?.file ??
+    (a) => localFunction(a) ?? constInits.get(identifierName(a) ?? '') ?? null,
+    (a) => facts.imports.get(rootIdentifier(a) ?? '')?.file ??
       (isNode(a) && a.type === 'CallExpression' && identifierName(calleeOf(a)) === 'require' ? resolvedFile(stringValue(argsOf(a)[0])) : null),
-    (a) => facts.outside.has(identifierName(a) ?? ''),
+    (a) => facts.outside.has(rootIdentifier(a) ?? ''),
     labelArgs);
   /** A route argument that can hand the request on: a local function taking `next`. */
   const passesOn = (arg: unknown, hono: boolean): boolean => takesNext(localFunction(arg), hono);
@@ -275,18 +275,19 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
     const prop = memberProperty(callee);
     const key = bindingOf(callee.object);
     if (!key || !prop) return;
-    const hono = facts.bindings.get(key)?.kind === 'hono';
+    const kind = facts.bindings.get(key)?.kind ?? importedKind(key);
+    const hono = kind === 'hono';
     if (prop === 'listen') facts.served.add(key);
     if (isVerb(prop)) {
       const first = stringValue(args[0]);
-      const onRoute = facts.bindings.get(key)?.kind === 'express-route';
+      const onRoute = kind === 'express-route';
       if (args.length < 1 || (first !== null && args.length < 2)) return; // `app.get('env')` reads a setting
       if (first === null && !onRoute && args.length < 2) return;
       const handlerArgs = first !== null ? args.slice(1) : onRoute ? args : args.slice(1);
       const last = unwrap(handlerArgs[handlerArgs.length - 1]);
-      const handler = last && isFunctionNode(last) ? last : functions.get(identifierName(last) ?? '') ?? null;
+      const handler = localFunction(last);
       const middleware = handlerArgs.slice(0, -1).some((a) => isGuard(a));
-      const routePath = first ?? (onRoute ? '' : null);
+      const paths = onRoute && first === null ? [''] : registrationPaths(args[0]);
       const guards = middleware ? guardSource(node, handlerArgs.slice(0, -1)) : null;
       // A verb call is middleware — whatever the method of the route behind it — when one
       // of its functions takes `next` (`app.get('/x', (req, res, next) => …)`), or when one
@@ -299,10 +300,11 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
       // functions hands the request on (`app.get('*', (req, res) => res.sendFile(index))`)
       // guards nothing and is TERMINAL: it answers every request it matches (round 7, M1).
       const passing = handingOn(handlerArgs, hono);
-      const terminal = passing.length === 0 && localFunction(last) !== null;
-      facts.routes.push({ key, method: verbMethod(prop), call: node, path: routePath, handler, middleware, guards, terminal });
-      if (passing.length > 0) {
-        facts.guards.push({ key, prefix: routePath ?? '', source: guardSource(node, handlerArgs, passing), ...(routePath !== null ? { exact: true } : {}) });
+      const terminal = passing.length === 0 && handler !== null;
+      const source = passing.length ? guardSource(node, handlerArgs, passing) : null;
+      for (const path of new Set(paths)) {
+        facts.routes.push({ key, method: verbMethod(prop), call: node, path, handler, middleware, guards, terminal });
+        if (source) facts.guards.push({ key, prefix: path ?? '', source, ...(path !== null ? { exact: true } : {}) });
       }
       return;
     }
@@ -311,13 +313,15 @@ export function analyzeFile(file: SourceFile, program: AstNode, scope: ModuleSco
       const fns = args.slice(prop === 'on' ? 2 : 1);
       // L4: only harmless middleware (`app.options('*', cors())`) changes nothing a handler answers.
       if (prop !== 'param' && fns.every((a) => !isGuard(a))) return;
+      const passing = handingOn(fns, hono);
+      if (prop === 'on' && !passing.length && localFunction(fns.at(-1)) && recordTerminalOn(facts, key, node)) return;
       facts.passedOut.push({ key, call: node, label: `(app.${prop} …)` });
       // `app.param('id', fn)` runs before every route with that parameter.
       if (prop === 'param') facts.guards.push({ key, prefix: '', source: guardSource(node, fns) });
       // H1: like a verb, a function here that may hand the request on guards what its own
       // pattern matches — each path of Hono's `on(methods, path | paths, …)`, whatever the methods.
-      else if (handingOn(fns, hono).length > 0) {
-        const source = guardSource(node, fns, handingOn(fns, hono));
+      else if (passing.length > 0) {
+        const source = guardSource(node, fns, passing);
         for (const p of registrationPaths(prop === 'on' ? args[1] : args[0])) {
           facts.guards.push({ key, prefix: p ?? '', source, ...(p !== null ? { exact: true } : {}) });
         }

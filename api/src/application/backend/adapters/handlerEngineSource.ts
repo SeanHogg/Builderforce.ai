@@ -33,8 +33,8 @@
  * their account, their credentials, and nothing of ours in their repo.
  */
 
-import type { ConnectorManifest } from '../../connectors/connectorManifest';
-import { authFieldsFor } from '../../connectors/connectorManifest';
+import { authFieldsFor, type ConnectorManifest } from '../../connectors/connectorManifest';
+import { BODYLESS_STATUSES } from '../handlerRuntime';
 import {
   STRIPE_TIMESTAMP_TOLERANCE_SECONDS,
   verifySecretNameFor,
@@ -669,7 +669,6 @@ export async function handleRequest(request, env) {
       console.error(\`step \${step.id} threw\`, e);
     }
   }
-
   if (refusedWrite) return Response.json({ error: refusedWrite.error }, { status: refusedWrite.status, headers: cors });
   const respond = handler.respond;
   if (respond.kind === 'twiml') {
@@ -678,6 +677,7 @@ export async function handleRequest(request, env) {
     });
   }
   if (respond.kind === 'json') {
+    if (${JSON.stringify(BODYLESS_STATUSES)}.includes(respond.status)) return new Response(null, { status: respond.status, headers: cors });
     return Response.json(renderValue(respond.body, scope), { status: respond.status ?? 200, headers: cors });
   }
   if (respond.kind === 'text') {

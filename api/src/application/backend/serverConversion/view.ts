@@ -8,7 +8,7 @@
 import { loadHandlers } from '../index';
 import { routeShape } from '../routeMatch';
 import type { RuleApprovalReason } from '@builderforce/creation-canvas-contract';
-import { conversionOwned, ruleRewriteReason } from './apply';
+import { agentHandlerFate, conversionOwned, ruleRewriteReason } from './apply';
 import { documentHash, ruleApprovalHash } from './documentHash';
 import { handlerRouteFor } from './naming';
 import { canvasStore, checkedProposals, planServerConversion, type ConversionScope } from './service';
@@ -37,7 +37,7 @@ export interface ServerConversionView {
    * the panel says so beside the approval.
    */
   ruleApprovalGuards: Record<string, string[]>;
-  proposals: Array<{ name: string; method: string; path: string; snippet: string; document: Record<string, unknown>; hash: string }>;
+  proposals: Array<{ name: string; method: string; path: string; snippet: string; guards: string[]; document: Record<string, unknown>; hash: string }>;
   rejectedProposals: Array<{ name: string; reason: string }>;
   /** A person's own handler already answers this route's shape; conversion will not replace it. */
   conflicts: Array<{ method: string; path: string; handler: string }>;
@@ -64,7 +64,10 @@ export async function serverConversionView(scope: ConversionScope): Promise<Serv
     if (outcome.status === 'unsupported') continue;
     const source = existing.get(outcome.handlerName)?.source as Partial<HandlerSourceBlock> | undefined;
     if (source?.by === 'rule' || source?.by === 'agent') {
-      live[outcome.handlerName] = { by: source.by, stale: source.bodyHash !== route.bodyHash || source.stale === true };
+      const current = ours.get(outcome.handlerName);
+      const retiring = current && outcome.status === 'needsAgent' &&
+        (current.by === 'rule' || agentHandlerFate(current, route) === 'offline');
+      live[outcome.handlerName] = { by: source.by, stale: source.bodyHash !== route.bodyHash || source.stale === true || !!retiring };
     }
     // Listed exactly when apply would wait on it: a rule route, not a person's file, and
     // what is stored is not current — new, changed, or made by an older classifier.
@@ -97,7 +100,7 @@ export async function serverConversionView(scope: ConversionScope): Promise<Serv
     ruleApprovalReasons,
     ruleApprovalGuards,
     proposals: checked.flatMap((p) => (p.ok
-      ? [{ name: p.name, method: p.route.method, path: p.route.path, snippet: p.route.snippet, document: p.document, hash: p.hash }]
+      ? [{ name: p.name, method: p.route.method, path: p.route.path, snippet: p.route.snippet, guards: [...(p.route.guards ?? [])], document: p.document, hash: p.hash }]
       : [])),
     rejectedProposals: checked.flatMap((p) => (p.ok ? [] : [{ name: p.name, reason: p.reason }])),
     conflicts,

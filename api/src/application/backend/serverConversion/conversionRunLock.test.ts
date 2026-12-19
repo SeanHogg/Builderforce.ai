@@ -13,7 +13,6 @@ const h = vi.hoisted(() => ({
   queue: Promise.resolve() as Promise<unknown>,
 }));
 
-vi.mock('../../runtime/liveExecutionStatus', () => ({ taskHasLiveRun: vi.fn(async (_db: unknown, _t: number, id: number) => h.live.has(id)) }));
 vi.mock('../../../infrastructure/database/connection', () => ({
   inTransaction: (db: unknown, work: (tx: unknown) => Promise<unknown>) => {
     const run = h.queue.then(() => work(db));
@@ -32,7 +31,8 @@ const db = {
       from: () => chain,
       where: (w: unknown) => { h.where.push(w); return chain; },
       orderBy: () => chain,
-      limit: async () => [...h.rows],
+      // Filtering now happens inside the single SQL query. PGlite covers its predicates.
+      limit: async (n: number) => h.rows.filter(row => h.live.has(row.id) || row.createdAt > OLD).slice(0, n),
     };
     return chain;
   },
