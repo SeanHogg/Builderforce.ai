@@ -40,7 +40,6 @@ import {
   type ProjectEvermindRecentEntry,
 } from './projectEvermind';
 import { errorMessageOf } from '../../domain/shared/errors';
-import { clipText } from '@builderforce/spend-contract';
 
 /**
  * How many learned memories one analysis pass reviews.

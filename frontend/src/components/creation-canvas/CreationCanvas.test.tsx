@@ -256,17 +256,14 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(shell().style.getPropertyValue('--brain-dock-left')).toBe('0px');
   });
 
-  /**
-   * THERE IS ONLY THE WORLD: every surface (Board, Chat, Ideas, App…) is an object in it, opened by clicking it — there is
-   * no surface switcher and no Places list. jsdom draws no 3D, so the place is reached the other way the world offers: its
-   * header search, whose hit opens the same place. An open object panel (the Board's included) is closed first.
-   */
+  // jsdom draws no 3D. Close the current object and use the compact World search to open a place.
   const openPlace = async (name: string) => {
     await screen.findByTestId('agent-world-drawer');
     const close = screen.queryByTestId('agent-world-object-close');
     if (close) fireEvent.click(close);
     const tools = screen.queryByTestId('agent-world-header-tools') ?? screen.getByTestId('agent-world-surface');
-    fireEvent.change(tools.querySelector('input[type="search"]')!, { target: { value: name } });
+    fireEvent.click(within(tools).getByRole('button', { name: 'Search' }));
+    fireEvent.change(within(tools).getByRole('searchbox'), { target: { value: name } });
     fireEvent.click(within(tools.querySelector<HTMLElement>('.aw-search-results')!).getAllByRole('button', { name }).at(-1)!);
   };
 

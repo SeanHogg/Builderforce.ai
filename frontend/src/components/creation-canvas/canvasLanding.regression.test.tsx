@@ -51,7 +51,8 @@ describe('where a canvas lands', () => {
     await expectWorldWithNoPanel();
     // No Places list: the Board is reached through the world (in jsdom, which draws no 3D, its header search).
     const tools = screen.queryByTestId('agent-world-header-tools') ?? screen.getByTestId('agent-world-surface');
-    fireEvent.change(tools.querySelector('input[type="search"]')!, { target: { value: 'Board' } });
+    fireEvent.click(within(tools).getByRole('button', { name: 'Search' }));
+    fireEvent.change(within(tools).getByRole('searchbox'), { target: { value: 'Board' } });
     fireEvent.click(within(tools.querySelector<HTMLElement>('.aw-search-results')!).getAllByRole('button', { name: 'Board' }).at(-1)!);
 
     expect(await screen.findByTestId('agent-world-object')).toBeInTheDocument();
