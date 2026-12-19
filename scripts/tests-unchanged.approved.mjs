@@ -736,6 +736,13 @@ export const APPROVED_PERMANENT = [
     reason: "The shipped engine requires ids() and the fallback no longer exists.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'api/src/application/runtime/cloudSideTree.test.ts',
+    blob: '7869890c45e4a164285161f889e232c905cea7fb',
+    changed: "Prefixes the companion fixture test with regression:, adds a negative control without the prefix, and warms the WASM parser once in suite setup.",
+    reason: "Preserves the duplicate-policy assertion, verifies that missing regression coverage independently triggers a fix, and excludes one-time WASM compilation from per-test timeouts.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

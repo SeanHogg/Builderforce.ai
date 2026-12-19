@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RepoReadContext } from '../repos/readRepoContents';
 
 /** A fake tarball: the body carries the files of one side. A file may declare a size and be read at that size (the size cap). */
@@ -64,6 +64,8 @@ const SLUGIFY = [
   '}',
   '',
 ].join('\n');
+/** A companion test of `a.ts` titled `title`. */
+const slugTest = (title: string) => `import { slugify } from './a';\nit('${title}', () => { expect(slugify('A b')).toBe('a-b'); });\n`;
 
 const { parseSync } = await import('oxc-parser');
 // The native parser (the Worker binds oxc's wasm build; both are oxc-parser 0.161.0).
@@ -193,6 +195,14 @@ function health(executionId: number) {
 }
 
 describe('cloudCodeHealth - the one duplicates measurement', () => {
+  // The Worker's parse port compiles oxc's ~61 MiB wasm module once, on first use (`oxcParse.ts`), and `cloudCodeHealth` pulls
+  // in the standards and rule registries. Pay both once here so each test's own timeout measures the stop, not a cold start
+  // (12s+ on a slow host, which timed out whichever test ran first).
+  beforeAll(async () => {
+    const [{ oxcParse }] = await Promise.all([import('./oxcParse'), import('./cloudCodeHealth')]);
+    await oxcParse('warm.ts', 'export {};\n');
+  }, 120_000);
+
   it('regression: cloud run with a surviving duplicate in the touched package reports it in the fix turn', async () => {
     hoisted.trees.base = { 'pkg/package.json': '{}', 'pkg/src/a.ts': SLUGIFY };
     hoisted.trees.branch = { 'pkg/package.json': '{}', 'pkg/src/a.ts': SLUGIFY, 'pkg/src/b.ts': SLUGIFY };
@@ -218,12 +228,23 @@ describe('cloudCodeHealth - the one duplicates measurement', () => {
   });
 
   it('regression: the same persisting survivor on a NON-consolidation run is not asked to be fixed', async () => {
-    // a.ts comes with its companion test, so the built-in `untested-change` rule has nothing to say: only the duplicates measurement is under test.
-    const aTest = "import { slugify } from './a';\nit('slugs', () => { expect(slugify('A b')).toBe('a-b'); });\n";
+    // a.ts comes with a companion `regression:` test, so neither `untested-change` nor `regression-test-missing` (standard
+    // `tests-added`) has anything to say: only the duplicates measurement is under test.
     hoisted.trees.base = { 'pkg/package.json': '{}', 'pkg/src/a.ts': SLUGIFY, 'pkg/src/b.ts': SLUGIFY };
-    hoisted.trees.branch = { 'pkg/package.json': '{}', 'pkg/src/a.ts': `${SLUGIFY}export const VERSION = 1;\n`, 'pkg/src/a.test.ts': aTest, 'pkg/src/b.ts': SLUGIFY };
+    hoisted.trees.branch = { 'pkg/package.json': '{}', 'pkg/src/a.ts': `${SLUGIFY}export const VERSION = 1;\n`, 'pkg/src/a.test.ts': slugTest('regression: slugs'), 'pkg/src/b.ts': SLUGIFY };
     const stop = await health(4);
     expect(await stop({ codeChanged: true, touchedFiles: ['pkg/src/a.ts', 'pkg/src/a.test.ts'], roundsSpent: 0, task: 'Bump the version' })).toBeNull();
+  });
+
+  it('regression: a behaviour change whose changed test carries no `regression:` title gets the tests-added fix turn', async () => {
+    // The cloud stop enforces ENGINEERING_STANDARDS: the same run as above, but its companion test is not a regression test.
+    hoisted.trees.base = { 'pkg/package.json': '{}', 'pkg/src/a.ts': SLUGIFY };
+    hoisted.trees.branch = { 'pkg/package.json': '{}', 'pkg/src/a.ts': `${SLUGIFY}export const VERSION = 1;\n`, 'pkg/src/a.test.ts': slugTest('slugs') };
+    const stop = await health(5);
+    const prompt = await stop({ codeChanged: true, touchedFiles: ['pkg/src/a.ts', 'pkg/src/a.test.ts'], roundsSpent: 0, task: 'Bump the version' });
+    expect(prompt).toContain('tests-added FAIL:');
+    expect(prompt).toContain('regression-test-missing');
+    expect(prompt).toContain('pkg/src/a.ts');
   });
 
   it('a clean run (no copy added) has nothing to fix', async () => {
