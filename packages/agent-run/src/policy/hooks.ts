@@ -291,6 +291,8 @@ export interface MemoryHook {
 
 /** WS2e — the context pack's recall. */
 export interface ContextHook {
+  /** Composed by openRun for fresh runs, after recall and before model preflight. */
+  openingAnswer?: typeof import("./context/openingAnswer.js").openingAnswer;
   /**
    * The recall lines the run should carry, queried with the prompt and the focus terms.
    * Runs once, before turn 1; `ctx.ports.context.pack` answers the pack already built.

@@ -254,6 +254,8 @@ export interface SteeringSource {
 
 /** The context pack, built once before turn 1 with NO model call (§6.10). */
 export interface ContextSource {
+  /** Recall already rendered by the host. Never add these lines to the prompt twice. */
+  recalledTexts?: readonly string[];
   pack(task: RunTask): Promise<ContextPack> | ContextPack;
   /**
    * Sections the surface adds to EVERY turn's volatile tail, rebuilt per request and never

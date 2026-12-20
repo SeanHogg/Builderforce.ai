@@ -88,7 +88,14 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
   const outcome = await openRun({
     task: { ...brainRunTask(binding), runId: c.runId, persona: run.systemPrompt, transcript },
     policy: brainRunPolicy(binding),
-    ports: { ...ports, model: withoutUncallableTurns(ports.model, req) },
+    ports: {
+      ...ports,
+      context: {
+        ...ports.context,
+        ...(run.memoryReplay && run.recalled?.seeded ? { recalledTexts: run.recalled.items.map(item => item.text) } : {}),
+      },
+      model: withoutUncallableTurns(ports.model, req),
+    },
     // The run's route, decided ONCE in the preamble (`runStore/runRoute.ts`): handed over as decided, so `openRun` folds it and never routes again.
     route: { input: run.route.input, decided: decidedRoute(run.route) },
     surface: {
