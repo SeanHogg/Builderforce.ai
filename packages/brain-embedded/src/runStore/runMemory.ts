@@ -45,18 +45,22 @@ export async function recallForRun(
   c: RunCell,
   convo: ChatCompletionMessage[],
   evermind: EvermindRunHooks | undefined,
-  hint?: string,
-  timeoutMs = PREFLIGHT_PROBE_MS,
+  hint: Promise<string | undefined>,
+  remaining: () => number,
 ): Promise<RunRecall> {
-  let recalled: EvermindRecallResult | null = null;
-  if (!evermind?.recall) return { recalled, block: null, blockTokens: 0 };
-  const query = recallQuery(latestUserText(convo), hint);
-  if (!query) return { recalled, block: null, blockTokens: 0 };
-  try {
-    recalled = await bounded(timeoutMs, evermind.recall(query));
-  } catch {
-    recalled = null;
-  }
+  const bare = latestUserText(convo);
+  if (!evermind?.recall || !bare || c.abort?.signal.aborted) return { recalled: null, block: null, blockTokens: 0 };
+  const read = async (query: string): Promise<EvermindRecallResult | null> => {
+    try { return await bounded(remaining(), evermind.recall(query)); }
+    catch { return null; }
+  };
+  // The bare read is a fallback, never a second block or a second trace.
+  const initial = read(bare);
+  const widened = recallQuery(bare, await hint);
+  const focused = widened !== bare && remaining() > 1 && !c.abort?.signal.aborted
+    ? await read(widened) : null;
+  const recalled = focused ?? await initial;
+  const query = focused ? widened : bare;
   if (recalled?.seeded && recalled.items.length > 0) {
     const block = formatEvermindMemoryBlock(recalled.items);
     if (block) {
@@ -96,9 +100,8 @@ export async function recallForRun(
  *
  * The PreFetch gate's DETERMINISTIC answers (`prefetchGate.ts`, e.g. "where is X
  * defined?" from the symbol index) are asked first, by the preamble, outside the memory
- * gates — this runs only when the gate did not settle the turn.
- *
- * Returns true when memory answered — the run is over.
+ * gates. A speculative cache probe cannot claim a saving before the gate settles.
+ * Only the winning answer is adopted by the preamble.
  */
 export async function lookupMemoryAnswer(
   c: RunCell,
@@ -106,6 +109,7 @@ export async function lookupMemoryAnswer(
   allTools: BrainToolSpec[] | undefined,
   memoryReplay: boolean,
   timeoutMs = PREFLIGHT_PROBE_MS,
+  probe = false,
 ): Promise<{ query: string; answer: MemoryFirstAnswer } | null> {
   const { evermind, model } = req;
   const convo = c.transcript;
@@ -121,6 +125,7 @@ export async function lookupMemoryAnswer(
   try {
     memAnswer = await bounded(timeoutMs, evermind.answer(query, {
       toolsAvailable: !!allTools && allTools.length > 0,
+      ...(probe ? { probe: true } : {}),
       // What this turn would have run on — the saving a hit records is priced at it.
       model: model || c.lastServedModel || undefined,
     }));

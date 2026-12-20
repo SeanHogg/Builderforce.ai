@@ -24,7 +24,6 @@ export interface ServedRead {
 }
 
 export interface HostRunContext {
-  recallHint?: string;
   turnContext?: string;
   servedReads: readonly ServedRead[];
 }
@@ -46,21 +45,20 @@ async function hostPart<T>(c: RunCell, part: string, read: (() => Promise<T | un
   }
 }
 
-/** Await every host part at once. `recall` false ⇒ no recall hint is asked for. */
-export async function gatherHostRunContext(c: RunCell, req: BrainRunRequest, recall: boolean): Promise<HostRunContext> {
-  const [recallHint, turnContext, servedReads] = await Promise.all([
-    recall ? hostPart(c, 'recall hint', req.recallHint) : Promise.resolve(undefined),
+/** A ready hint can widen recall while the remaining host parts are still in flight. */
+export function gatherHostRunContext(c: RunCell, req: BrainRunRequest, recall: boolean) {
+  const hint = recall ? hostPart(c, 'recall hint', req.recallHint) : Promise.resolve(undefined);
+  const context = Promise.all([
     hostPart(c, 'task context', req.turnContext),
     hostPart(c, 'served reads', req.servedReads),
     // The model preflight (E7): an account that cannot serve this run is shown on the
     // banner BEFORE the first turn, not after it.
     applyModelPreflight(c, req.modelPreflight, req.model),
-  ]);
-  return {
-    ...(recallHint ? { recallHint } : {}),
+  ]).then(([turnContext, servedReads]): HostRunContext => ({
     ...(turnContext?.trim() ? { turnContext } : {}),
     servedReads: servedReads ?? [],
-  };
+  }));
+  return { hint, context };
 }
 
 /**

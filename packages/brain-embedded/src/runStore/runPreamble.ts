@@ -125,12 +125,21 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   const remaining = budget(PREFLIGHT_PROBE_MS);
   const memoryReplay = memoryReplayable(latestUserText(convo), { followUp: isFollowUpTurn(convo) });
   const gatePending = answerDeterministically(chatId, c, req, req.runId ?? metadata.guestTurnId, runKey);
-  const memoryAnswer = gatePending.then((gate) => gate.answered || remaining() <= 1
-    ? null : lookupMemoryAnswer(c, req, allTools, memoryReplay, remaining()));
-  const hostAndRecall = gatherHostRunContext(c, req, !!evermind?.recall).then(async (host) => ({
-    host, recall: await recallForRun(c, convo, evermind, host.recallHint, remaining()),
-  }));
-  const [{ host, recall }, memoryCandidate] = await Promise.all([hostAndRecall, memoryAnswer]);
+  // Only cache-only reads can safely race a gate. Without tools an answer may
+  // run an opt-in SSM, so wait for the verdict before asking it to generate.
+  const lookup = (probe = false) => lookupMemoryAnswer(c, req, allTools, memoryReplay, remaining(), probe);
+  const probe = req.prefetch && allTools?.length ? lookup(true) : undefined;
+  const memoryAnswer = gatePending.then(async gate => {
+    if (gate.answered || remaining() <= 1 || c.abort?.signal.aborted) return null;
+    // A miss needs no second read. Confirm a hit normally so the server records
+    // the saving only for memory that actually replaces a model call.
+    if (probe && !await probe) return null;
+    return remaining() > 1 ? lookup() : null;
+  });
+  const { hint, context } = gatherHostRunContext(c, req, !!evermind?.recall);
+  const [host, recall, memoryCandidate, gate] = await Promise.all([
+    context, recallForRun(c, convo, evermind, hint, remaining), memoryAnswer, gatePending,
+  ]);
   const { recalled, block: recallBlock, blockTokens: recallBlockTokens } = recall;
   if (evermind?.recall || evermind?.answer || req.modelPreflight || req.turnContext || req.servedReads) {
     pushTrace(c, {
@@ -164,7 +173,6 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   // The PreFetch gate first (`prefetchGate.ts`): a deterministic ANSWER ends the run here;
   // PREFETCH output joins the volatile tail below. Computed from the workspace NOW, so it
   // is not held to the memory replay gate.
-  const gate = await gatePending;
   // Answered without the kernel: the execution path names who answered (`answeredSpan.ts`).
   if (gate.answered) {
     recordAnsweredSpan(c, scope, 'prefetch', preflightStarted);
