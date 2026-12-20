@@ -42,6 +42,7 @@ import type { BrainRunRequest, FailoverSettings, HostModelStreamInput, RunOutcom
 
 /** The shared stream's per-call failover policy (PRD 51 D3) — the seam `createHostModelStream` asks. */
 export type HostFailoverPolicy = NonNullable<HostModelStreamInput["failoverPolicy"]>;
+import type { RunIdentity } from "./runIdentity";
 import type { PlatformChatIdentity } from "../platform/platformTools";
 import type { EffectiveModelChoice as ModelChoice } from "../models/modelState";
 
@@ -142,7 +143,7 @@ export interface BrainRunHostPorts {
    * and its client id. `serverChatId: null` = unbound: no chat id leaves the machine.
    * Omitted ⇒ the run's chat id is itself a server chat.
    */
-  chatIdentity?(chatId: number): Promise<{ serverChatId: number | null; clientChatId?: string }>;
+  chatIdentity?(chatId: number): Promise<RunIdentity>;
   /**
    * PRD 36: an upper bound (ms) on how long a run awaits the identity bind before it
    * degrades to the UNBOUND identity (local path). A slow/unreachable identity endpoint

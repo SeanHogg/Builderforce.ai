@@ -34,6 +34,7 @@ import { RUN_GROUNDING_BUDGET_MS, stableGroundingWithin } from "../memory/ground
 import { createBrainRunHost } from "./brainRunHost";
 import type { BrainRunHostPorts } from "./brainRunHostContract";
 import { hostRunPorts } from "./brainRunHostBasePorts";
+import { localRunIdentity } from "./runIdentity";
 import { runToolCatalog } from "./runToolCatalog";
 
 /** Signed out: no account to bind a chat into, so every chat stays local. */
@@ -104,10 +105,7 @@ export const vscodeBenchDriver: BenchDriver = {
       // Signed out: no tenant, so no governance gates (the span is still measured).
       policyGates: async () => [],
       grounding: () => stableGroundingWithin(root, RUN_GROUNDING_BUDGET_MS, { late: "nothing" }),
-      chatIdentity: async (at) => {
-        const [serverChatId, clientChatId] = await Promise.all([identity.bind(at), identity.clientIdFor(at)]);
-        return { serverChatId: serverChatId ?? null, ...(clientChatId ? { clientChatId } : {}) };
-      },
+      chatIdentity: (at) => localRunIdentity(identity, at),
     });
     let failed: string | undefined;
     const offFailed = host.attach({ post: (frame) => { if (frame.type === "run.failed" && frame.chatId === chatId) failed = frame.error; } });

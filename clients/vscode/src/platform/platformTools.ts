@@ -79,7 +79,12 @@ export function liveChatIdentity(
 ): PlatformChatIdentity {
   const localId = Number(identity.localChatId);
   if (!Number.isSafeInteger(localId) || localId <= 0) return identity;
-  return { ...identity, serverChatIdNow: () => chats.serverIdFor(localId) };
+  return {
+    localChatId: identity.localChatId,
+    get serverChatId() { return identity.serverChatId; },
+    get clientChatId() { return identity.clientChatId; },
+    serverChatIdNow: async () => (await chats.serverIdFor(localId)) ?? identity.serverChatIdNow?.(),
+  };
 }
 
 /**

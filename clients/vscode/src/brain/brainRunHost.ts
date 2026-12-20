@@ -43,7 +43,7 @@ import {
 import { newBrainRunRef } from "@builderforce/agent-run";
 import { runSpawnIndexes } from "./hostEventSeam";
 import { hostFinishHooks, hostRunRequest } from "./hostRunRequest";
-import { bindHostRunTools } from "./hostRunTools";
+import { hostSetup } from "./hostSetup";
 import { createAutoApproveState } from "../agents/autoApproveState";
 import { createHostAutoApprove } from "./hostAutoApprove";
 import { createChildRuns } from "../child/childRuns";
@@ -61,8 +61,6 @@ import { startRunRepo } from "../run/runSetup";
 import { createRunSteer } from "../run/runSteer";
 import { createTurnQueue } from "../run/runTurnQueue";
 import { anchoredAsk, askedText } from "../run/runAsked";
-import { setupRunModel } from "./runModelSetup";
-import { bindIdentityWithin, CHAT_IDENTITY_TIMEOUT_MS } from "./runIdentity";
 import { createRunNotes } from "./runNotes";
 import { hostWorkflow } from "../run/hostWorkflow";
 import { KERNEL_EXECUTOR } from "../run/runExecutor";
@@ -210,13 +208,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // What the context pack, recall and repo resolution read: a bare "implement" anchored to the real earlier ask.
     const contextAsk = anchoredAsk(p);
     const projectId = p.projectId ?? undefined;
-    // E3: the run's default checkout, resolved ONCE and in parallel with the setup below;
-    // a tool call waits for it (the port bounds itself), a failure means "none".
-    const repo = startRunRepo(ports, { ...(projectId != null ? { projectId } : {}), ...(contextAsk ? { request: contextAsk } : {}) });
     // Each setup step is timed into the run's own cell, so the execution path shows where a slow start went (`hostWorkflow.ts`).
     const measure = hostWorkflow(key, { ...(runId ? { runId } : {}), executor: KERNEL_EXECUTOR, ...brainDispatchLineage(p.child?.lineage) });
-    // A Stop pressed DURING the setup ends it after the step in flight: no further setup step (a catalog build, a model probe)
-    // runs, and the loop never starts. Checked after EACH step, not once at the end (`settled` drops what waits).
     const halted = async (): Promise<boolean> => {
       if (!steering.stopped(key)) return false;
       approvals.forget(key);
@@ -226,38 +219,21 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // Governance FIRST: an unreadable policy throws here and the run never starts.
     const gates = (await measure("host_policy_gates", () => ports.policyGates?.(projectId))) ?? [];
     if (await halted()) return;
-    const directives = await measure("host_directives", () => ports.directives?.(p.child ? "subagent" : "run", p.chatMode));
-    if (await halted()) return;
-    // What this run's code and review sub-agents render their standards from (`childRunHost` → `prepareChildStart`).
-    keepStandardsOverride(specs, key, directives?.standardsOverride);
-    // The workspace as it is NOW, handed to the run as data: `prepareBrainRun` puts it in the prompt.
-    const grounding = await measure("host_grounding", () => ports.grounding?.());
-    if (await halted()) return;
-
-    // The run's chat OFF this machine (PRD 36) — bound now when signed in, bounded by
-    // `CHAT_IDENTITY_TIMEOUT_MS`: a slow/unreachable identity endpoint degrades the run
-    // to the UNBOUND identity (local path) instead of holding it. Without the port the
-    // chat id is itself a server chat (and is what the server calls name).
-    const identity = await measure("host_identity_bind", () => bindIdentityWithin(
-      ports.chatIdentity ? () => ports.chatIdentity!(chatId) : undefined,
-      ports.chatIdentityTimeoutMs ?? CHAT_IDENTITY_TIMEOUT_MS,
-    ));
-    if (await halted()) return;
-    // THIS run's sub-agents — and, for a sub-agent, its own (the pointer nests). Read at
-    // call time: the run's abort controller is created by `startRun`, after this catalog.
+    // E3: the run's default checkout, resolved ONCE and in parallel with the setup below;
+    // a tool call waits for it (the port bounds itself), a failure means "none".
+    const repo = startRunRepo(ports, { ...(projectId != null ? { projectId } : {}), ...(contextAsk ? { request: contextAsk } : {}) });
     const children = childControls(childHost, ownerOfRun(p, OWNER_NAME, runId));
-    // The run's tool surface: its catalog, the gated runner and the confirm predicate (`hostRunTools.ts`).
-    const tools = await measure("host_tool_catalog",
-      () => bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals }),
-      ({ defs, cacheHit }) => ({ tools: defs.length, ...(cacheHit === undefined ? {} : { cacheHit }) }),
-    );
-    if (await halted()) return;
-    // A sub-agent's ONE spawn index, taken lazily (a child stopped earlier in its setup takes none) and read by both its model
-    // lane and its event lane (`hostEventSeam.ts`).
     const spawnIndex = spawnIndexOf(p);
-    // The run's model choice, transport and failover policy (`runModelSetup.ts`).
-    const model = await measure("host_model_setup", () => setupRunModel(ports, p, key, chatId, projectId, broadcast, spawnIndex));
-    if (await halted()) return;
+    const setup = await hostSetup(ports, p, {
+      key, chatId, projectId, root, gates, repo, children, autoOn, broadcast, approvals,
+      measure, spawnIndex, stopped: () => steering.stopped(key),
+    }).catch(error => {
+      approvals.forget(key);
+      throw error;
+    });
+    if (await halted() || !setup) return;
+    const { directives, grounding, identity, tools, model } = setup;
+    keepStandardsOverride(specs, key, directives?.standardsOverride);
     // The stop hooks and code health, bound BEFORE the last Stop check (`hostRunRequest.ts`).
     const finish = hostFinishHooks(ports, p, root, runId, directives);
     try {

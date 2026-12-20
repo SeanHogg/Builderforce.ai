@@ -54,6 +54,7 @@ import { installRunRecovery } from "../run/installRunRecovery";
 import { createHostRunLifecycle } from "../run/hostRunLifecycle";
 import { routeDomainToolsLocal } from "./brainRunHostDomainTools";
 import { notifySameModelReview } from "../agents/agentFlowRunPorts";
+import { localRunIdentity } from "./runIdentity";
 import { liveChatIdentity } from "../platform/platformTools";
 import { changeTouches } from "@builderforce/local-first";
 import type { LocalModelsConfig } from "../models/localModels";
@@ -163,16 +164,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     },
     // PRD 36: the panel's chats are LOCAL — their ids never leave the machine. A run binds
     // its chat on sign-in (title + project only) and names the bound server chat, or none.
-    chatIdentity: async (chatId) => {
-      const [serverChatId, clientChatId] = await Promise.all([
-        local.identity.bind(chatId).catch((error: unknown) => {
-          hostLog(`[chat identity] bind failed for local chat ${chatId}: ${String(error)}`);
-          return undefined;
-        }),
-        local.identity.clientIdFor(chatId),
-      ]);
-      return { serverChatId: serverChatId ?? null, ...(clientChatId ? { clientChatId } : {}) };
-    },
+    chatIdentity: (chatId) => localRunIdentity(local.identity, chatId),
     // Stage models, pipeline routing and the USD cap — read per run (`editorRunSettings.ts`).
     runSettings: (projectId) => editorRunSettings(secrets, projectId),
     // The chat's usage ledger on this device: every call, the outcome, an avoided call.

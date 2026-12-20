@@ -73,11 +73,11 @@
   },
   "owners": {
     "surface:host_policy_gates": "clients/vscode/src/brain/brainRunHost.ts",
-    "surface:host_directives": "clients/vscode/src/brain/brainRunHost.ts",
-    "surface:host_grounding": "clients/vscode/src/brain/brainRunHost.ts",
-    "surface:host_identity_bind": "clients/vscode/src/brain/brainRunHost.ts",
-    "surface:host_tool_catalog": "clients/vscode/src/brain/brainRunHost.ts",
-    "surface:host_model_setup": "clients/vscode/src/brain/brainRunHost.ts",
+    "surface:host_directives": "clients/vscode/src/brain/hostSetup.ts",
+    "surface:host_grounding": "clients/vscode/src/brain/hostSetup.ts",
+    "surface:host_identity_bind": "clients/vscode/src/brain/hostSetup.ts",
+    "surface:host_tool_catalog": "clients/vscode/src/brain/hostSetup.ts",
+    "surface:host_model_setup": "clients/vscode/src/brain/hostSetup.ts",
     "start:host_journal": "clients/vscode/src/brain/brainRunHostPorts.ts",
     "start:host_change_set": "clients/vscode/src/brain/brainRunHostPorts.ts",
     "finish:user_stop": "clients/vscode/src/run/stopLatency.ts"

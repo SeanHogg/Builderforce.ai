@@ -28,7 +28,7 @@ export interface HostRunToolsInput {
   gates: Gates;
   directives: Directives;
   repo: ReturnType<typeof startRunRepo>;
-  identity: { serverChatId: number | null; clientChatId?: string } | undefined;
+  identity: Parameters<typeof toolCatalogOpts>[1];
   children: ReturnType<typeof childControls>;
   /** The person's Auto switch for this run's chat tree, read at CALL time: a switch flipped mid-run takes effect on the next call. */
   autoOn: () => boolean;
@@ -42,7 +42,7 @@ export async function bindHostRunTools(ports: BrainRunHostPorts, p: RunSpec, inp
   // (`p.evermind`) gates the memory TOOLS as well as the loop's recall: "off" = no project memory read or written.
   let cacheHit: number | undefined;
   const defs = await ports.tools(projectId, children, () => runAbortSignal(key), {
-    ...toolCatalogOpts(p, chatId, identity),
+    ...toolCatalogOpts(p, identity),
     onCatalogCache: (hit) => { cacheHit = Number(hit); },
   });
   broadcast({ type: "run.tools", chatId: key, count: defs.length });
