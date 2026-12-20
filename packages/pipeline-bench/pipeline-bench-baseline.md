@@ -1046,3 +1046,26 @@ The controlled VS Code host test measured 150 → 60 ms through request assembly
 | stop-midrun | 1 → 1 | 7 → 10 |
 
 [Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50660944242) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50661828753) each covered 34 cells × 5 repeats. Both had 71 known findings, zero new findings and zero budget breaches. The Brain surface timer starts after host setup. The sum of per-prompt end-to-end p95s rose on all seven surfaces, including the six unchanged ones. The replay does not establish an end-to-end speedup. The duplicate gate against `51ea4f492` measured 5 → 5 groups and 0 → 0 in touched files. Budgets were unchanged.
+
+## P3 overlapped preflight (2026-12-20)
+
+The same fake clock with a 200 ms gate miss and a 150 ms cache miss measured 350 → 200 ms to the first stream call. A timely hint can cause a second recall. A speculative cache hit requires confirmation for accounting.
+
+| Surface and prompt | Surface p95 ms before → after | Opening p95 ms before → after | End-to-end p95 ms before → after |
+|---|---:|---:|---:|
+| Canvas greeting | 23 → 23 | 0 → 0 | 182 → 186 |
+| Canvas memory-recall | 3 → 2 | 0 → 0 | 23 → 23 |
+| Canvas plan-only | 1 → 1 | 0 → 0 | 51 → 43 |
+| Rovr greeting | 21 → 22 | 0 → 1 | 84 → 85 |
+| Rovr memory-recall | 1 → 2 | 0 → 0 | 6 → 6 |
+| Rovr plan-only | 1 → 1 | 0 → 0 | 8 → 8 |
+| VSCode greeting | 22 → 23 | 0 → 0 | 140 → 162 |
+| VSCode memory-recall | 2 → 2 | 0 → 0 | 29 → 34 |
+| VSCode multi-edit-test | 2 → 1 | 0 → 0 | 194 → 201 |
+| VSCode plan-only | 1 → 1 | 0 → 0 | 37 → 41 |
+| VSCode read-only | 1 → 1 | 0 → 0 | 14 → 13 |
+| VSCode single-edit | 1 → 1 | 0 → 0 | 101 → 107 |
+| VSCode spawn-child | 1 → 1 | 1 → 0 | 58 → 58 |
+| VSCode stop-midrun | 1 → 1 | 0 → 0 | 9 → 9 |
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50662818226) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50663348510) each covered 34 cells × 5 repeats. Both had 71 known findings, zero new findings and zero breaches. All 14 cells above still called the model. Replay establishes no consistent latency gain. Live gate latency remains unmeasured. The duplicate gate against `5215bbcf1` measured 0 → 0 groups overall and 0 → 0 in touched files. Budgets were unchanged.
