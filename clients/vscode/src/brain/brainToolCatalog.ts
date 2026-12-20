@@ -40,6 +40,7 @@ export async function brainToolCatalog(
    *  `remember_fact`, so the run neither reads nor writes project memory. Default on. */
   opts: {
     memory?: boolean;
+    onCatalogCache?: (hit: boolean) => void;
     chatIdentity?: PlatformChatIdentity;
     /** The model the owner run was started on (`RunSpec.model`): a signed-out Auto Flow role on a local model uses it. */
     ownerModel?: string;
@@ -50,7 +51,9 @@ export async function brainToolCatalog(
   } = {},
 ): Promise<ToolDef[]> {
   const identity = opts.chatIdentity;
+  let platformCacheHit: boolean | undefined = false;
   return runToolCatalog({
+    onCatalogCache: opts.onCatalogCache,
     root,
     projectId,
     ...(children ? { children } : {}),
@@ -71,11 +74,12 @@ export async function brainToolCatalog(
       platformTools: await readOrDegrade<ToolDef[]>(
         "platform tool catalog",
         // The run's Stop also cancels any platform execution the run dispatched (`cloudExecutionStop.ts`).
-        () => listPlatformTools(secrets, opts.chatIdentity, signal),
+        () => listPlatformTools(secrets, identity, signal, (hit) => { platformCacheHit = hit; }),
         START_READ_BUDGET_MS,
         [],
         "the run gets the local tools only",
       ),
+      ...(platformCacheHit === undefined ? {} : { platformCacheHit }),
       // The ticket branch review needs both halves: the project's tickets AND a checkout to compare their branches in.
       projectWorkspaceTools: projectId != null ? [ticketBranchReviewToolDef(secrets, projectId)] : [],
     }),

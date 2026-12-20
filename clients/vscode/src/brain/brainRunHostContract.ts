@@ -78,7 +78,7 @@ export interface BrainRunHostPorts {
    * `children` is THIS run's handle on its sub-agents and `signal` its Stop — built here
    * (not by the port) because only the run knows who it is: its key, its chat, its depth.
    */
-  tools(projectId: number | undefined, children: ChildControls, signal: () => AbortSignal | undefined, opts: { memory: boolean; audit?: { auditId: string; runId: string }; chatIdentity?: PlatformChatIdentity; ownerModel?: string }): Promise<readonly ToolDef[]>;
+  tools(projectId: number | undefined, children: ChildControls, signal: () => AbortSignal | undefined, opts: { memory: boolean; onCatalogCache?: (hit: boolean) => void; audit?: { auditId: string; runId: string }; chatIdentity?: PlatformChatIdentity; ownerModel?: string }): Promise<readonly ToolDef[]>;
   /** Workspace root the local tools resolve against; '' when no folder is open. */
   workspaceRoot(): string;
   /**

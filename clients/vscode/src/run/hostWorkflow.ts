@@ -11,11 +11,11 @@ import { WORKFLOW_OPERATIONS, measureWorkflow, type WorkflowOperation, type Work
 import { runWorkflowSink } from "@seanhogg/builderforce-brain-embedded";
 import { HOST_ENTRY_POINT } from "./runExecutor";
 
-export type HostMeasure = <T>(operation: WorkflowOperation, action: () => Promise<T> | T) => Promise<T>;
+export type HostMeasure = <T>(operation: WorkflowOperation, action: () => Promise<T> | T, counters?: (value: T) => Record<string, number>) => Promise<T>;
 
 /** A measurer of one run's host steps, on run key `key`. The scope names the run (and its executor / parent when known). */
 export function hostWorkflow(key: number, scope: Omit<WorkflowScope, "operation" | "step" | "entryPoint">): HostMeasure {
   const sink = runWorkflowSink(key);
-  return (operation, action) =>
-    measureWorkflow(sink, { ...scope, entryPoint: HOST_ENTRY_POINT, step: 0, operation }, WORKFLOW_OPERATIONS[operation], action);
+  return (operation, action, counters) =>
+    measureWorkflow(sink, { ...scope, entryPoint: HOST_ENTRY_POINT, step: 0, operation }, WORKFLOW_OPERATIONS[operation], action, undefined, undefined, counters);
 }

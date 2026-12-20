@@ -28,6 +28,8 @@ export interface AccountToolGroups {
   cognitionTools: ToolDef[];
   /** The shared server-side platform catalog (projects, tasks, OKRs, specs, …). */
   platformTools: ToolDef[];
+  /** Absent when signed out. A failed or timed-out read counts as a miss. */
+  platformCacheHit?: boolean;
   /** Workspace tools that also need the project (the ticket branch review). */
   projectWorkspaceTools: ToolDef[];
 }
@@ -45,9 +47,14 @@ export interface RunToolCatalogInput {
   localAgents?: () => Promise<readonly LocalAgentOption[]>;
   /** The person's Agent Flow for this run. Omitted ⇒ every ready agent may be named. */
   agentFlow?: () => Promise<AgentFlowRun | undefined>;
+  onCatalogCache?: ((hit: boolean) => void) | undefined;
   /** The account-bound groups, read while the local agents are detected. */
   accountTools(): Promise<AccountToolGroups>;
 }
+
+// Only these inputs are fixed for the lifetime of the extension build. Recheck
+// capabilities each turn and bind project, child and account tools afterwards.
+let workspaceBase: readonly ToolDef[] | undefined;
 
 export async function runToolCatalog(input: RunToolCatalogInput): Promise<ToolDef[]> {
   const { root, projectId, children, signal } = input;
@@ -56,18 +63,20 @@ export async function runToolCatalog(input: RunToolCatalogInput): Promise<ToolDe
   const localAgentsRead = root && children && input.localAgents
     ? readOrDegrade<readonly LocalAgentOption[]>("local agents", input.localAgents, START_READ_BUDGET_MS, [], "delegation names workspace agents only")
     : Promise.resolve<readonly LocalAgentOption[]>([]);
-  const { cognitionTools, platformTools, projectWorkspaceTools } = await input.accountTools();
+  const { cognitionTools, platformTools, projectWorkspaceTools, platformCacheHit } = await input.accountTools();
   // `read_compressed` stays only while Builderforce Desktop has its compressor — a run
   // never sees a tool whose only backing is a service that is not running. `semantic_search`
   // and `repo_map` always stay: without Desktop they are served from the workspace's own
   // local index (`localSemantic.ts`, `resolveLocalSemantic`). `local_research` stays only
   // while a model on this machine can answer it.
+  const localHit = workspaceBase !== undefined;
   const localTools = root
     ? await withLocalResearch(await desktopBackedTools(
-        [...TOOL_DEFS, addAgentTeamToolDef(), launchAppToolDef(), ...projectWorkspaceTools],
+        workspaceBase ??= [...TOOL_DEFS, addAgentTeamToolDef(), launchAppToolDef()],
         { localRepoMap: true, localSemanticSearch: true },
       ))
     : [];
+  if (root || platformCacheHit !== undefined) input.onCatalogCache?.((!root || localHit) && platformCacheHit !== false);
   // Delegation needs a workspace AND a host that can run the child. Spawning stops at the
   // depth cap, but the collect / redirect / stop verbs stay while children may be live.
   const everyAgent = await localAgentsRead;
@@ -95,7 +104,7 @@ export async function runToolCatalog(input: RunToolCatalogInput): Promise<ToolDe
       ]
     : [];
   // The owner's `run_command` refuses what a live child of its own already owns (chat #60338).
-  return withChildCommandGuard([...localTools, ...cognitionTools, ...platformTools, ...delegation], children);
+  return withChildCommandGuard([...localTools, ...(root ? projectWorkspaceTools : []), ...cognitionTools, ...platformTools, ...delegation], children);
 }
 
 /** The read-only platform tool that answers "who is this agent, and what are they for?". */

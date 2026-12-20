@@ -1000,3 +1000,30 @@ Distributions are p50 / p95. Waste = re-reads/retries/aborted turns/compactions/
 - error: cancelled
 - error: cancelled
 - error: cancelled
+
+## P2 tool catalog cache (2026-12-20)
+
+Windows replay, five repeats per prompt. The Phase 0 column includes cold starts because those spans had no cache counter. The local control used the VS Code sources at `d3eb460ca` with the same cassettes and linked builds as P2. The cache-read column is the recorded model token share, rounded to whole percentages as in Phase 0.
+
+| VS Code prompt | Phase 0 catalog p95 ms | Local control p95 ms | P2 all p95 ms | P2 hit p95 ms | Hits / runs | Cache read before → after |
+|---|---:|---:|---:|---:|---:|---:|
+| greeting | 2 | 4 | 5 | 1 | 4 / 5 | 85% → 85% |
+| memory-recall | 1 | 1 | 1 | 1 | 5 / 5 | 49% → 49% |
+| multi-edit-test | 1 | 1 | 1 | 1 | 5 / 5 | 81% → 81% |
+| plan-only | 0 | 1 | 1 | 1 | 5 / 5 | 99% → 99% |
+| read-only | 0 | 1 | 1 | 1 | 5 / 5 | 50% → 50% |
+| single-edit | 0 | 1 | 1 | 1 | 5 / 5 | 83% → 83% |
+| spawn-child | 0 | 1 | 1 | 1 | 5 / 5 | 79% → 79% |
+| stop-midrun | 1 | 1 | 2 | 2 | 5 / 5 | 100% → 100% |
+
+All 39 warm builds met the 10 ms target. The signed-out driver exercises the local base only. The one cold build took 5 ms. The timing resolution and variation do not establish a speedup. The relay tests cover connection changes, grant changes and per-run binding.
+
+| Check | Before | After |
+|---|---:|---:|
+| Duplicate groups in measured packages | 5 | 5 |
+| Duplicate groups in touched files | 0 | 0 |
+| VS Code budget breaches | 12 | 12 |
+
+Both local runs exceeded the same dispatch and kernel p50 budgets on greeting, memory-recall, multi-edit-test, plan-only, single-edit and spawn-child. For example, multi-edit-test dispatch measured 3,453 → 2,329 ms against 118 ms. The catalog stayed within budget. The committed budgets remain unchanged.
+
+The full replay completed 170 runs across 34 cells and seven surfaces. All suites ran, with 71 known consistency findings and zero new findings. The gate failed on 29 timing budgets across VS Code (12), cloud (12) and on-prem (5). All were dispatch, kernel or model_request timings. Only VS Code was replayed separately at the starting commit.

@@ -192,6 +192,7 @@ async function registerFlow(secrets: vscode.SecretStorage): Promise<bfApi.BfMcpE
 async function offerConnect(secrets: vscode.SecretStorage, server: bfApi.BfMcpExtension): Promise<void> {
   const authUrl = await bfApi.beginMcpOAuthConnect(secrets, server.id);
   if (!authUrl) {
+    clearPlatformToolsCache();
     // 409 = the server answered an unauthenticated probe, so there is nothing to consent to.
     void vscode.window.showInformationMessage(
       vscode.l10n.t("BuilderForce: “{0}” needs no authorization — its tools are ready.", server.name),
@@ -222,6 +223,7 @@ export async function manageMcpServers(
     localMcpPicks(),
     vscode.commands.getCommands(true),
   ]);
+  if (remote.ok) clearPlatformToolsCache(remote.servers);
   const picks: McpServerPick[] = [...local];
   const hasNativeManager = commands.includes(NATIVE_MCP_LIST);
   if (hasNativeManager) {

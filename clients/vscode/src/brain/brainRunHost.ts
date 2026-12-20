@@ -247,7 +247,10 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // call time: the run's abort controller is created by `startRun`, after this catalog.
     const children = childControls(childHost, ownerOfRun(p, OWNER_NAME, runId));
     // The run's tool surface: its catalog, the gated runner and the confirm predicate (`hostRunTools.ts`).
-    const tools = await measure("host_tool_catalog", () => bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals }));
+    const tools = await measure("host_tool_catalog",
+      () => bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals }),
+      ({ defs, cacheHit }) => ({ tools: defs.length, ...(cacheHit === undefined ? {} : { cacheHit }) }),
+    );
     if (await halted()) return;
     // A sub-agent's ONE spawn index, taken lazily (a child stopped earlier in its setup takes none) and read by both its model
     // lane and its event lane (`hostEventSeam.ts`).

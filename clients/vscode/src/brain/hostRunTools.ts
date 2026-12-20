@@ -40,7 +40,11 @@ export async function bindHostRunTools(ports: BrainRunHostPorts, p: RunSpec, inp
   const { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals } = input;
   // A sub-agent is a clone of its owner: the same catalog, the SAME chat identity. The chat's Memory switch
   // (`p.evermind`) gates the memory TOOLS as well as the loop's recall: "off" = no project memory read or written.
-  const defs = await ports.tools(projectId, children, () => runAbortSignal(key), toolCatalogOpts(p, chatId, identity));
+  let cacheHit: number | undefined;
+  const defs = await ports.tools(projectId, children, () => runAbortSignal(key), {
+    ...toolCatalogOpts(p, chatId, identity),
+    onCatalogCache: (hit) => { cacheHit = Number(hit); },
+  });
   broadcast({ type: "run.tools", chatId: key, count: defs.length });
   const runTool = createHostRunTool({
     ports,
@@ -69,5 +73,5 @@ export async function bindHostRunTools(ports: BrainRunHostPorts, p: RunSpec, inp
   approvals.describeWith(key, (name, args, evidence) => approvalRequestFor(defs, gates, name, args, evidence, { on: autoOn(), ...(ports.labels.pausedEvenInAuto ? { reason: ports.labels.pausedEvenInAuto } : {}) }));
   // The tools that claim something when their call is REQUESTED (a spawn's writer, before its approval card) hear it here.
   const requestPorts = toolRequestPorts((name) => toolNamed(defs, name), (name, error) => noteChildFailure(key, "run.tool_request_hook_failed", new Error(`${name}: ${messageOf(error)}`)));
-  return { defs, runTool, needsConfirm, ...requestPorts };
+  return { cacheHit, defs, runTool, needsConfirm, ...requestPorts };
 }

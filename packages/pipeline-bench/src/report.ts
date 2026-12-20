@@ -49,6 +49,8 @@ export interface CellReport {
   promptTokensPerTurn: Distribution;
   promptBytesPerTurn?: Distribution;
   cacheReadShare: number;
+  /** Completed catalog builds only. Untagged hosts contribute neither hits nor misses. */
+  catalogCache?: { hits: number; misses: number; hitMs?: Distribution; missMs?: Distribution };
   toolCalls: Distribution;
   /** Per run, the max over repeats (a waste event in any repeat is reported). */
   waste: WasteCounters;
@@ -130,6 +132,22 @@ function firstTokenClocks(runs: readonly BenchRun[]): FirstTokenClock[] {
   return [...bySource].map(([source, values]) => ({ ...(source ? { source } : {}), ms: dist(values) }));
 }
 
+function catalogCache(runs: readonly BenchRun[]): Pick<CellReport, "catalogCache"> {
+  const hits: number[] = [];
+  const misses: number[] = [];
+  for (const run of runs) for (const span of run.workflow) {
+    if (span.operation !== "host_tool_catalog" || span.status !== "completed" || span.durationMs === undefined) continue;
+    if (span.counters?.cacheHit === 1) hits.push(span.durationMs);
+    if (span.counters?.cacheHit === 0) misses.push(span.durationMs);
+  }
+  if (!hits.length && !misses.length) return {};
+  return { catalogCache: {
+    hits: hits.length, misses: misses.length,
+    ...(hits.length ? { hitMs: dist(hits) } : {}),
+    ...(misses.length ? { missMs: dist(misses) } : {}),
+  } };
+}
+
 /** One (prompt, surface)'s report over its repeats. */
 export function cellReport(records: readonly BenchRecord[]): CellReport {
   const runs = records.map((r) => r.run);
@@ -146,6 +164,7 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     surface: first.surface,
     repeats: runs.length,
     stages: stageSamples(runs),
+    ...catalogCache(runs),
     endToEndMs: dist(runs.map((r) => r.endToEndMs)),
     overheadMs: dist(runs.map((r) => Math.max(0, r.endToEndMs - (r.modelMs ?? 0)))),
     ...(clocks.length === 1 ? { firstTokenMs: clocks[0]!.ms } : {}),

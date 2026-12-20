@@ -50,7 +50,7 @@
       "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"],
       "@builderforce/workload": ["../workload/src/index.ts"],
       "@seanhogg/builderforce-memory/*": [
-        "./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts",
+        "./node_modules/@seanhogg/builderforce-memory/dist/*/index",
         "../../../builderforce-memory/packages/memory/dist/*/index.d.ts",
         "../../../../../../builderforce-memory/packages/memory/dist/*/index.d.ts"
       ]

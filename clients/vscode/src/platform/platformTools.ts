@@ -1,5 +1,6 @@
 import { createMcpRelay, createMcpCatalogCache, PLATFORM_EXTENSION_ID, relayDispatchCatalog, requiresWriteApproval, type RelayToolEntry as McpToolEntry } from "@seanhogg/builderforce-mcp";
 import type * as vscode from "vscode";
+import type { BfMcpExtension } from "../bfApi/mcpExtensions";
 import { getApiKey, getBaseUrl } from "../gateway/gateway";
 import { GATEWAY_WORKSPACE_HEADER, gatewayAuthHeaders, gatewayWorkspaceHeaders, observeGatewayResponse } from "../auth/gatewayAuth";
 import type { ToolDef } from "../tools/fileTools";
@@ -37,10 +38,10 @@ function stringifyResult(result: unknown): string {
 // The advertised catalog is stable; cache it briefly so the chat doesn't refetch
 // the tool list on every message. Keyed by base URL (busted on sign-out/URL change
 // via clearPlatformToolsCache); short TTL covers a freshly-deployed catalog.
-// The RAW entries are cached, not the adapted ToolDefs: each call adapts with the
+// The filtered dispatch entries are cached, not the adapted ToolDefs: each call adapts with the
 // identity it is given, so two chats inside one TTL cannot inherit each other's
 // `chatId` translation through a shared `execute` closure.
-const catalogCache = createMcpCatalogCache<McpToolEntry[]>();
+const catalogCache = createMcpCatalogCache<ReturnType<typeof relayDispatchCatalog>>();
 
 /**
  * The chat identity a platform-tool call's `chatId` arguments are translated through
@@ -133,8 +134,19 @@ export function vsixServesPlatformTool(entry: Pick<McpToolEntry, "extensionId" |
   return entry.extensionId !== PLATFORM_EXTENSION_ID || !VSIX_UNSERVED_PLATFORM_TOOL_PREFIXES.some((prefix) => entry.tool.startsWith(prefix));
 }
 
-/** Drop the cached catalog (call on sign-out / workspace change). */
-export function clearPlatformToolsCache(): void {
+// The server picker already reads this snapshot. Reuse it without an extra
+// gateway call per turn. Changes made elsewhere are bounded by the relay TTL.
+let connectionRevision: string | undefined;
+
+/** Unconditional on sign-out, registration or workspace change. With a snapshot,
+ * invalidate only when the observed connections or their tool grants change. */
+export function clearPlatformToolsCache(servers?: readonly BfMcpExtension[]): void {
+  const revision = servers && JSON.stringify([...servers].sort((a, b) => a.id.localeCompare(b.id)).map(server => [
+    server.id, server.name, server.serverUrl, server.enabled, server.authKind, server.hasSecret,
+    server.oauthConnectedAt, server.allowedTools?.slice().sort(),
+  ]));
+  if (revision !== undefined && revision === connectionRevision) return;
+  connectionRevision = revision;
   catalogCache.clear();
 }
 
@@ -153,24 +165,31 @@ export async function listPlatformTools(
   identity?: PlatformChatIdentity,
   /** The run's Stop, read when a call returns: an execution the run dispatched is cancelled with it (`cloudExecutionStop.ts`). */
   stopSignal?: () => AbortSignal | undefined,
+  onCache?: (hit: boolean | undefined) => void,
 ): Promise<ToolDef[]> {
   const key = await getApiKey(secrets);
   if (!key) {
-    catalogCache.clear();
+    clearPlatformToolsCache();
+    onCache?.(undefined);
     return [];
   }
   const url = getBaseUrl();
   const catalogKey = JSON.stringify([url, gatewayWorkspaceHeaders()[GATEWAY_WORKSPACE_HEADER], key]);
-  let entries: McpToolEntry[];
+  let entries: ReturnType<typeof relayDispatchCatalog>;
+  let hit = true;
   try {
-    entries = await catalogCache.get(catalogKey, () => platformRelay(url, key).list());
+    entries = await catalogCache.get(catalogKey, async () => {
+      hit = false;
+      return relayDispatchCatalog((await platformRelay(url, key).list()).filter(vsixServesPlatformTool));
+    });
   } catch (error) {
     // Reported, never silent: the run goes on with the local tools only, and the log says why.
     hostLog(`[platform tools] catalog unavailable (${readFailureKind(error)}: ${messageOf(error)}); the run gets the local tools only.`);
     return [];
   }
 
-  return relayDispatchCatalog(entries.filter(vsixServesPlatformTool)).map((entry): ToolDef => {
+  onCache?.(hit);
+  return entries.map((entry): ToolDef => {
     const { wireName } = entry;
     return {
       name: entry.name,

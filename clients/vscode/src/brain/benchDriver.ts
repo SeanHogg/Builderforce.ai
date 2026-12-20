@@ -88,6 +88,7 @@ export const vscodeBenchDriver: BenchDriver = {
           projectId,
           children,
           signal: toolSignal,
+          onCatalogCache: opts.onCatalogCache,
           ...(opts.ownerModel ? { ownerModel: opts.ownerModel } : {}),
           // Signed out: no cognition, platform or project tools.
           accountTools: async () => ({ cognitionTools: [], platformTools: [], projectWorkspaceTools: [] }),
