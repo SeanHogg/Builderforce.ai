@@ -1029,3 +1029,20 @@ Both local runs exceeded the same dispatch and kernel p50 budgets on greeting, m
 The full replay completed 170 runs across 34 cells and seven surfaces. All suites ran, with 71 known consistency findings and zero new findings. The gate failed on 29 timing budgets across VS Code (12), cloud (12) and on-prem (5). All were dispatch, kernel or model_request timings. Only VS Code was replayed separately at the starting commit.
 
 [CI replay 50660351431](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50660351431) passed on the P2 commit with all 34 cells, 170 runs, 71 known findings, zero new findings and zero budget breaches. The signed-out VS Code driver recorded 39 hits with per-prompt hit p95 of 0–1 ms and one 2 ms miss. The overall catalog p95 range stayed at 0–2 ms and recorded cache-read shares matched [the previous main replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50448978705). No budget was relaxed.
+
+## P1 concurrent host setup (2026-12-20)
+
+The controlled VS Code host test measured 150 → 60 ms through request assembly. Both versions used the same fake clock with 10 ms for policy, 15 for directives, 25 for grounding, 45 for identity, 35 for tools and 20 for model setup. The catalog starts after directives, so the longest branch takes 50 ms. A separate test covers the deferred first server mapping.
+
+| VS Code prompt | Surface p95 ms before → after | End-to-end p95 ms before → after |
+|---|---:|---:|
+| greeting | 18 → 24 | 119 → 156 |
+| memory-recall | 1 → 2 | 23 → 36 |
+| multi-edit-test | 1 → 1 | 147 → 217 |
+| plan-only | 1 → 1 | 28 → 46 |
+| read-only | 1 → 1 | 14 → 15 |
+| single-edit | 1 → 1 | 80 → 124 |
+| spawn-child | 1 → 1 | 44 → 61 |
+| stop-midrun | 1 → 1 | 7 → 10 |
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50660944242) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50661828753) each covered 34 cells × 5 repeats. Both had 71 known findings, zero new findings and zero budget breaches. The Brain surface timer starts after host setup. The sum of per-prompt end-to-end p95s rose on all seven surfaces, including the six unchanged ones. The replay does not establish an end-to-end speedup. The duplicate gate against `51ea4f492` measured 5 → 5 groups and 0 → 0 in touched files. Budgets were unchanged.
