@@ -1,4 +1,4 @@
-[Current status and metrics](#delegation-and-checkpoint-parity) cover all 34 cells across seven surfaces. The Phase 0 report below is historical.
+[Current status and metrics](#shared-checkpoints) cover all 34 cells across seven surfaces. The Phase 0 report below is historical.
 
 # Pipeline bench — Phase 0 baseline (2026-12-17)
 
@@ -1356,3 +1356,28 @@ Clear cells have no consistency findings. The two hash columns count individual 
 The child regression ceiling fell from 10 to 8 turns and from 26,873 to 22,679 prompt tokens per turn. Both surfaces measured 18,142.875 tokens per turn at p95. Browser worker greeting and planning p95 measured 36 and 40 ms against Canvas at 50 and 76 ms. Platform preflight on planning took 3 ms against 1 ms.
 
 The cloud host reuses the agent's opening decision to avoid optional classification and ranking. It still enforces tenant credentials and the model pin. The regression test checks that a model-bound read resolves ranking exactly once across durable ticks. Both type checks and 22 focused tests passed. The consolidation scan found zero touched groups and zero clones.
+
+## Shared checkpoints
+
+The [previous main run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50897579623) and [checkpoint validation](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50899959511) used the same 34 cells, five repeats, cassettes and budgets. All 170 executions completed without a driver error. The older baseline rejected three changed path signatures. They remain explicit failures in the new baseline.
+
+| Metric | df2998e6e | e3ffdc432 |
+|---|---:|---:|
+| Cloud path findings | 4 | 0 |
+| Other path findings | 3 | 3 |
+| Cells with matching paths | 27/34 | 31/34 |
+| Cells meeting prompt targets | 22/34 | 22/34 |
+| Cells clear of all findings | 20/34 | 22/34 |
+| Consistency findings | 19 | 15 |
+| Budget breaches | 3 | 0 |
+| Cloud setup p50 range, ms | 8 to 17 | 6 to 12 |
+| VS Code child kernel p50, ms | 63 | 50 |
+| Changed / missing request hashes | 115 / 275 | 115 / 275 |
+| Duplicate groups in measured packages | 100 | 100 |
+| Touched groups / clones | 0 / 0 | 0 / 0 |
+
+Each host now runs one kernel step per checkpoint. An in-process host consumes the next step immediately with the same spend ledger. The Durable Object resumes from JSON on the next tick. The three browser hosts lack repository access. After five failed calls they invoke final synthesis while the four repository-capable hosts checkpoint and continue. This changes which group is the majority in the path comparison. The three changed signatures belong to Canvas, Rovr and the browser worker. Each is also one of the seven failed planning cells.
+
+The regression tests compare inline and JSON-resumed stage order, state saves, single routing and grading, and verified completion without another model call. The shared state carries a pending verified result and retry counters. The duration samples vary across runners. The earlier validation already had zero breaches, so these timing changes do not establish a speedup caused by checkpointing.
+
+The 12 failed targets are seven planning cells (4 turns against 2), three single edits (6 against 4) and two child runs (8 against 6). Tool naming, sequence, role counts and repeat path findings remain zero. Worker end-to-end p95 measured 28 ms for greeting and 31 ms for planning against Canvas at 40 and 58 ms. The next evidence needed is a fresh reference recording and live run under the pinned model. Paid jobs remain paused.
