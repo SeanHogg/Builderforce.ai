@@ -449,9 +449,9 @@
           "p50Ms": 15
         }
       },
-      "maxModelTurns": 12,
-      "maxToolCalls": 12,
-      "maxPromptTokensPerTurn": 24662
+      "maxModelTurns": 6,
+      "maxToolCalls": 8,
+      "maxPromptTokensPerTurn": 19730
     },
     "multi-edit-test": {
       "stages": {
@@ -543,9 +543,9 @@
           "p50Ms": 15
         }
       },
-      "maxModelTurns": 15,
-      "maxToolCalls": 17,
-      "maxPromptTokensPerTurn": 25382
+      "maxModelTurns": 2,
+      "maxToolCalls": 3,
+      "maxPromptTokensPerTurn": 21064
     },
     "plan-only": {
       "stages": {
@@ -848,24 +848,9 @@
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
     },
     {
-      "id": "multi-edit-test | vscode | accepted | true | false",
-      "divergence": "D4",
-      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "multi-edit-test | vscode | modelTurns | {\"code\":4,\"plan\":2} | {\"code\":4,\"plan\":2,\"review\":9}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
       "id": "multi-edit-test | vscode | path | start | surface",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
-    },
-    {
-      "id": "multi-edit-test | vscode | toolSequence | [\"read_file\",\"edit_file\",\"run_command\",\"edit_file\",\"run_command\",\"git_diff\",\"run_command\"] | [\"read_file\",\"edit_file\",\"run_command\",\"git_diff\",\"run_command\",\"run_command\",\"git_diff\",\"read_file\",\"run_command\",\"run_command\",\"git_commit\",\"read_file\",\"run_command\",\"spawn_agent\",\"run_command\",\"run_command\",\"run_command\"]",
-      "divergence": "D2",
-      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
     },
     {
       "id": "plan-only | canvas | accepted | true | false",
@@ -1003,24 +988,9 @@
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
     },
     {
-      "id": "single-edit | vscode | helpers.deterministicFinish | false | true",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
-    },
-    {
-      "id": "single-edit | vscode | modelTurns | {\"code\":3,\"plan\":3} | {\"code\":3,\"plan\":3,\"review\":6}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
       "id": "single-edit | vscode | path | start | surface",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
-    },
-    {
-      "id": "single-edit | vscode | toolSequence | [\"list_files\",\"read_file\",\"edit_file\",\"git_diff\",\"edit_file\",\"git_diff\",\"run_command\",\"git_status\"] | [\"list_files\",\"read_file\",\"edit_file\",\"git_diff\",\"run_command\",\"git_status\",\"run_command\",\"list_files\",\"run_command\",\"git_status\",\"run_command\",\"git_status\"]",
-      "divergence": "D2",
-      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
     },
     {
       "id": "spawn-child | vscode | accepted | true | false",

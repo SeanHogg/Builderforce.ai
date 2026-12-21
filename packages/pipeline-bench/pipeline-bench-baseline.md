@@ -1102,3 +1102,19 @@ D3 remains open. The recorded multi-edit run lacks a Git repository and does not
 | Duplicate groups / touched groups against `86bf65fe2` | 287 / 0 | 287 / 0 |
 
 The consolidation scan covered agent-runtime, agent-run, brain-embedded, api and pipeline-bench. The latter two were included through unrelated working-tree edits outside the commit. Neither multi-edit cell recorded a close-out action. This run demonstrates no saved model turn or end-to-end speedup. The timing limits and findings baseline are unchanged.
+
+## D3 verified local finish
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50738951289) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50745223334) each ran 34 cells five times. The disposable workspaces request local edits only. VS Code and on-prem receive the recorded model choice before planning. The shared policy checks the written files, the requested command and its result, then applies the finish gates. Only the skipped final call counts toward the finish counter. Other savings include avoiding retries and model handoffs.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Eligible greetings and recalls without a model | 11/11 | 11/11 |
+| Multi-edit turns p50, VS Code / on-prem | 15 / 6 | 2 / 2 |
+| Verified finish calls saved p50, VS Code / on-prem | 0 / 0 | 1 / 1 |
+| Multi-edit end-to-end p95 ms, VS Code / on-prem | 280 / 112 | 130 / 70 |
+| Single-edit turns p50, VS Code | 12 | 6 |
+| Known findings / new findings / budget breaches | 51 / 0 / 0 | 45 / 0 / 0 |
+| Duplicate groups / touched groups against `c28aa8fe1` | 293 / 0 | 293 / 0 |
+
+The consolidation scan included unrelated API edits. The single-edit prompt still exceeds its four-turn target. The Windows run exceeded 29 timing limits locally. The CI replay passed unchanged timing limits. No paid measurement ran.
