@@ -254,6 +254,11 @@ export interface SteeringSource {
 
 /** The context pack, built once before turn 1 with NO model call (§6.10). */
 export interface ContextSource {
+  /** The host supplies the gate and approval UI. Explicit false disables the opening shortcuts for model-only sessions. */
+  prefetch?: false | ((request: string, hooks: {
+    signal?: AbortSignal;
+    adopt(candidate: { result: { text: string } }): Promise<boolean>;
+  }) => Promise<{ tail: readonly string[] } | null>);
   /** Recall already rendered by the host. Never add these lines to the prompt twice. */
   recalledTexts?: readonly string[];
   pack(task: RunTask): Promise<ContextPack> | ContextPack;
@@ -364,6 +369,8 @@ export interface ContextPack {
   recall: string[];                                  // Evermind recall, queried with prompt + focus-file terms
   /** A deterministic answer found before any model call (a PreFetch tool reply): the run settles on it, and no model is asked. */
   answer?: string;
+  /** Stored on the pack so a resumed tick never repeats a gate action. */
+  prefetch?: { answer?: string; tail: readonly string[] };
 }
 
 // ── The outcome ───────────────────────────────────────────────────────────────

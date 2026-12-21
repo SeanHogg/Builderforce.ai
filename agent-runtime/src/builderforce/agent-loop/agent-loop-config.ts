@@ -79,6 +79,6 @@ export interface AgentLoopConfig {
    * ⇒ the loop keeps its own for the brief.
    */
   knowledge?: RunKnowledgeLog;
-  /** The deterministic-first PreFetch port (`prefetch-preamble.ts`); omitted ⇒ no gate. */
+  /** The deterministic-first PreFetch port (bound by `channelRunPorts.ts`); omitted ⇒ no gate. */
   prefetch?: PrefetchPort;
 }

@@ -292,6 +292,7 @@ export interface MemoryHook {
 /** WS2e — the context pack's recall. */
 export interface ContextHook {
   /** Composed by openRun for fresh runs, after recall and before model preflight. */
+  prefetch?: typeof import("./context/openingAnswer.js").prefetchContext;
   openingAnswer?: typeof import("./context/openingAnswer.js").openingAnswer;
   /**
    * The recall lines the run should carry, queried with the prompt and the focus terms.

@@ -24,7 +24,7 @@ import { RunKnowledgeRecorder } from "@builderforce/agent-tools";
 import { randomUUID } from "node:crypto";
 import type { AgentLoopConfig } from "../builderforce/agent-loop/agent-loop-config.js";
 import type { EventStream } from "../builderforce/agent-loop/event-stream.js";
-import { promptText, runPrefetchPreamble, type PrefetchPreamble } from "../builderforce/agent-loop/prefetch-preamble.js";
+import { runGate } from "@builderforce/prefetch";
 import { modelRef } from "../builderforce/agent-loop/stall-recovery.js";
 import type { StreamFn } from "../builderforce/agent-loop/stream.js";
 import type { AgentContext, AgentEvent, AgentMessage } from "../builderforce/model/agent-types.js";
@@ -119,16 +119,17 @@ function steeringOf(config: AgentLoopConfig): SteeringSource {
   };
 }
 
-/** The context port: the PreFetch gate before turn 1, and the sections every request's tail carries. */
-function contextOf(config: AgentLoopConfig, prompts: readonly AgentMessage[], signal: AbortSignal | undefined, knowledge: RunKnowledgeRecorder): ContextSource {
-  let gate: PrefetchPreamble = { tail: [], pass: null };
+/** Bind the channel's gate executors, confirmation UI and per-turn knowledge ledger. */
+function contextOf(config: AgentLoopConfig, knowledge: RunKnowledgeRecorder): ContextSource {
+  const port = config.prefetch;
   return {
-    pack: async () => {
-      gate = await runPrefetchPreamble(config.prefetch, prompts, signal);
-      return { focus: [], facts: [], recall: [], ...(gate.answer !== undefined ? { answer: gate.answer } : {}) };
-    },
-    // What this run has read, searched and changed (the host's record), restated in front of each request, then the PREFETCH facts.
-    turnSections: () => [(config.knowledge ?? knowledge).brief(), ...gate.tail].filter((s): s is string => typeof s === "string" && s.length > 0),
+    pack: () => ({ focus: [], facts: [], recall: [] }),
+    // Channel sessions without a gate (including sandboxed sessions) require model delivery.
+    prefetch: port ? (request, hooks) => runGate(request, port, {
+      ...hooks,
+      ...(port.confirm ? { confirm: port.confirm.bind(port) } : {}),
+    }) : false,
+    turnSections: () => [(config.knowledge ?? knowledge).brief()].filter((s): s is string => !!s),
   };
 }
 
@@ -154,7 +155,8 @@ export function bindChannelRun(input: ChannelRunInput) {
     finish: () => bridge.finish(),
     prepare() {
       bridge.start(prompts);
-      const request = promptText(prompts);
+      const newest = prompts.findLast(message => message.role === "user");
+      const request = textOf((newest as { content?: unknown } | undefined)?.content, "\n");
       const knowledge = new RunKnowledgeRecorder();
       // What the run wrote to the person, and which governance gates refused its calls: an exhausted run with no reply says why.
       let replied = false;
@@ -194,7 +196,7 @@ export function bindChannelRun(input: ChannelRunInput) {
         steering: steeringOf(config),
         // A call refused earlier in the SAME run (an earlier attempt of it) is refused at once, not put to the approver again.
         ...(config.governance ? { refusals: config.governance } : {}),
-        context: contextOf(config, prompts, signal, knowledge),
+        context: contextOf(config, knowledge),
         platform: channelTools({ tools, bridge, knowledge: config.knowledge ?? knowledge, query: request, window: (ref) => resolveContextWindowTokens(models.resolve(ref)) }),
       };
       // Preserve session history. Shared opening assembly renders governance and the current system prompt.

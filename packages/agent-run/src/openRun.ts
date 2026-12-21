@@ -13,7 +13,7 @@ import { ALL_ENTRY_POINTS } from "@builderforce/learned-routing";
 import { RUN_CANCELLED_REASON, type RunOutcome, type RunPolicy, type RunTask } from "./contract.js";
 import { createCompactionHook, type CompactionHookOptions } from "./policy/compaction/index.js";
 import { contextHook } from "./policy/context/index.js";
-import { openingAnswer } from "./policy/context/openingAnswer.js";
+import { openingAnswer, prefetchContext } from "./policy/context/openingAnswer.js";
 import { createFinishHook, type FinishPorts } from "./policy/finish/index.js";
 import { createGuardsHook, type GuardPorts } from "./policy/guards/index.js";
 import { withShipGate, type PublishGatePort } from "./policy/guards/shipGate.js";
@@ -96,7 +96,7 @@ function withCloseOut(finish: FinishHook, closeOut: CloseOutPort, ran: { value: 
 
 /** The ONE module set a surface's ports compose into. */
 function composeModules(surface: SurfacePorts, ran: { value: boolean }): Partial<PolicyModules> {
-  const modules: Partial<PolicyModules> = { context: { ...contextHook, openingAnswer } };
+  const modules: Partial<PolicyModules> = { context: { ...contextHook, openingAnswer, prefetch: prefetchContext } };
   if (surface.finish || surface.closeOut) {
     const finish = createFinishHook(surface.finish);
     modules.finish = surface.closeOut ? withCloseOut(finish, surface.closeOut, ran) : finish;

@@ -11,7 +11,7 @@ import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import { completionBlockedAdvisory } from '../completionGuard';
 import { verificationOf } from '../run/brainCloseOut';
 import type { BrainRunContext } from './brainRunContext';
-import { finishConditionMet } from './deterministicFinish';
+import { finishConditionMet } from '@builderforce/agent-run';
 import { nowIso, pushTrace } from './runCells';
 import { settleView } from './runBackstops';
 import { outgoingUpToDate, policyOf, repoArgOf, verifyPaths, wroteThisRun, type Refusal } from './shipEvidence';

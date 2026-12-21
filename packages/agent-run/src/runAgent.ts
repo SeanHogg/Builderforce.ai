@@ -120,7 +120,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     // A deterministic answer found before any model call (a PreFetch tool reply) settles the run: no model is asked.
     const reply = pack.answer
       ? { text: pack.answer, source: "context_pack" as const }
-      : hooks.context.openingAnswer?.(task, pack, ports.context.recalledTexts);
+      : ports.context.prefetch !== false && hooks.context.openingAnswer?.(task, pack, ports.context.recalledTexts);
     if (reply && !input.signal?.aborted && !state.work?.length && !state.specValidation) {
       const { text: answer, source } = reply;
       appendRows(input, transcript, { role: "assistant", content: answer });

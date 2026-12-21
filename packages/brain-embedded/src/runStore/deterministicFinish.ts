@@ -21,7 +21,7 @@
  * the tool runner's own failures.
  */
 
-import type { CloseOutMode, PolicyContext } from '@builderforce/agent-run';
+import { closeOutDecision, finishConditionMet, type CloseOutMode, type PolicyContext } from '@builderforce/agent-run';
 import { canListChatTickets, linkedTicketsToComplete, linkedTicketsReviewedComplete, linkedTicketsToAdvanceFor } from '../chatWorkLinking';
 import { recordCodeChangeTicket, retitleShippedDeltaTicket, settleView, updateLinkedTickets, updateRunLocalTickets } from './runBackstops';
 import { recordShipReview, verificationOf, type CloseOutInput } from '../run/brainCloseOut';
@@ -38,15 +38,7 @@ import { runReviewGate } from './shipReviewGate';
 import { approvedReviewFor } from './shipReviews';
 import { shippedChangeReviewed, shippedReviewHeld } from './shippedReview';
 
-/**
- * Whether the run's finish condition is met — the gate that stops an empty-ask continuation.
- * True only when the run SHIPPED, its change is verified, no placeholder is outstanding, AND it
- * has a linked ticket to close. Once this holds, an empty ask must NOT auto-continue the run:
- * there is no bookkeeping left that needs a model turn.
- */
-export function finishConditionMet(input: { shipped: boolean; verified: boolean; openPlaceholders: number; hasTicket: boolean }): boolean {
-  return input.shipped && input.verified && input.openPlaceholders === 0 && input.hasTicket;
-}
+export { finishConditionMet };
 
 export interface DeterministicFinishResult {
   finished: boolean;
@@ -73,7 +65,6 @@ export async function deterministicFinish(
   // The finish gate: ONLY the review and the move to done wait on it. The settle's ticket upkeep
   // (step 0's attach/mint and the in_progress advance), the hold notes and the preview close run
   // on every settle, gate or not.
-  const finishing = finishConditionMet(input);
   // The tool runner is read from the CLOSE-OUT INPUT's req (the run's request), not the caller's
   // run context — the deterministic close-out is dispatched over the same `req.runTool` the model
   // would have reached, and tests drive it through a fake runner carried on the input.
@@ -85,8 +76,8 @@ export async function deterministicFinish(
   // The ONE review rule both done-gates share (`shippedChangeReviewed`): a shipped, verified change with no independent review of
   // the diff that shipped is HELD, not closed. `finished` still reports `finishing` (below), so the continuation suppressor does
   // not re-wake the model for a review loop; only the move to done waits on the review.
-  const reviewHeld = finishing && shipped && shippedReviewHeld(run, { outgoingDiffHash: input.reviewedDiffHash });
-  const mayClose = finishing && !reviewHeld;
+  const { finishing, reviewHeld, mayClose } = closeOutDecision(input, () =>
+    shippedReviewHeld(run, { outgoingDiffHash: input.reviewedDiffHash }));
 
   // 0. The ticket itself was opened on the run's first edit; this pass ATTACHES whatever was
   // touched afterwards to the same ticket — and still mints one in the case the opening call

@@ -49,10 +49,10 @@ function imageBlock(part: RunPart): ImageContent | undefined {
 }
 
 /** The text of a content value (a string, or blocks). */
-export function textOf(content: unknown): string {
+export function textOf(content: unknown, separator = ""): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
-  return content.map((b: { type?: string; text?: string }) => (b.type === "text" ? b.text ?? "" : "")).join("");
+  return content.map((b: { type?: string; text?: string }) => (b.type === "text" ? b.text ?? "" : "")).join(separator);
 }
 
 /** The parts a tool result's content blocks become. */

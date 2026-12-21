@@ -36,6 +36,9 @@ export async function buildContextPack(input: RunAgentInput, hooks: PolicyHooks,
   } catch {
     pack = EMPTY_PACK;
   }
+  if (hooks.context.prefetch && input.ports.context.prefetch && !state.work?.length && !state.specValidation) {
+    pack = await hooks.context.prefetch(input.task, pack, input.ports.context, input.signal);
+  }
   const built = pack;
   const once: RunAgentInput = { ...input, ports: { ...input.ports, context: { pack: () => built } } };
   let recalled: readonly string[] | void = undefined;
@@ -90,7 +93,7 @@ export function turnContextBlock(pack: ContextPack, brief: string | null, sectio
   for (const fact of pack.facts) lines.push(`## ${fact.key}`, fact.content);
   if (pack.recall.length > 0) lines.push("## recall", ...pack.recall);
   if (brief && brief.trim()) lines.push("## brief", brief.trim());
-  for (const section of sections) if (section.trim()) lines.push(section.trim());
+  for (const section of [...sections, ...(pack.prefetch?.tail ?? [])]) if (section.trim()) lines.push(section.trim());
   if (lines.length === 0) return null;
   return lines.join("\n");
 }

@@ -1,13 +1,43 @@
-import type { ContextPack, RunTask } from "../../contract.js";
+import type { ContextPack, ContextSource, RunTask } from "../../contract.js";
+
+/** A text-only classifier must not silently discard an attached file or an inline image. */
+function hasMedia(task: RunTask): boolean {
+  return !!task.attachments?.length || !!task.transcript?.some(row =>
+    row.role === "user" && row.parts?.some(part => part.type !== "text"));
+}
+
+/** Run once when the context pack is built. Only a confirmed adoption can settle a request. */
+export async function prefetchContext(task: RunTask, pack: ContextPack, source: ContextSource, signal?: AbortSignal): Promise<ContextPack> {
+  const request = (task.request ?? task.prompt).trim();
+  if (!source.prefetch || !request || pack.answer || pack.prefetch || signal?.aborted || hasMedia(task)) return pack;
+  let answer: string | undefined;
+  try {
+    const pass = await source.prefetch(request, {
+      ...(signal ? { signal } : {}),
+      async adopt({ result }) {
+        if (signal?.aborted || !result.text.trim() || answer !== undefined) return false;
+        answer = result.text;
+        return true;
+      },
+    });
+    if (pass && !signal?.aborted) {
+      return { ...pack, prefetch: answer ? { answer, tail: [] } : { tail: pass.tail } };
+    }
+  } catch {
+    // A failed optional gate leaves the host pack intact.
+  }
+  return pack;
+}
 
 type OpeningAnswer = { text: string; source: "prefetch" | "memory" };
 
 /** Only a standalone greeting or an unambiguous recorded decision can end a fresh conversation. */
 export function openingAnswer(task: RunTask, pack: ContextPack, memories: readonly string[] = []): OpeningAnswer | undefined {
-  if (task.attachments?.length || task.assignedWork?.length || task.dispatch.parentRunId !== undefined ||
+  if (pack.prefetch?.answer) return { text: pack.prefetch.answer, source: "prefetch" };
+  if (hasMedia(task) || task.assignedWork?.length || task.dispatch.parentRunId !== undefined ||
       task.dispatch.source === "subagent" || task.transcript?.some(row => row.role === "assistant" || row.role === "tool")) return;
   const users = task.transcript?.filter(row => row.role === "user") ?? [];
-  if (users.length > 1 || users.some(row => typeof row.content !== "string")) return;
+  if (users.length > 1) return;
   const request = (task.request ?? task.prompt).trim();
   const greeting = /^(hi|hello|hola|bonjour|hallo|olá|你好|こんにちは)[!.]?$/iu.exec(request);
   if (greeting) {
