@@ -225,12 +225,21 @@ export async function openCloudRunHost(
 
   const refs: CloudRunRefs = { tenantId, projectId, taskId: taskRow.id, executionId, ...(cloudAgentRef ? { cloudAgentRef } : {}), agentLabel };
   const task = taskOf({ refs, taskRow, opts, systemPrompt, userContent: input.userContent }, rc);
-  // Skip optional classification and ranking when the agent can answer locally.
-  // openRun still owns settlement, including cancellation and policy checks.
-  const learned = resume || openingAnswer(task, NO_PACK) ? { actionType: 'other' as ActionType, actionStats: undefined } : await resolveLearnedRoutingInputs(env, db, { tenantId, projectId, taskRow });
   const roleForPin = cloudRunRoleForModelPin({ spawnRole: opts.delegation?.spec?.role, deliveryRole: opts.requiredSignoff?.roleKey });
   const requested = requestedModelForRole(env, roleForPin, effectiveModel);
   const runRole = turnRole(opts.delegation?.spec?.role);
+  // All three reads depend on admission, none depends on the selected model.
+  const [learned, prices, cost] = await Promise.all([
+    resume || openingAnswer(task, NO_PACK)
+      ? { actionType: 'other' as ActionType, actionStats: undefined }
+      : resolveLearnedRoutingInputs(env, db, { tenantId, projectId, taskRow }),
+    pricesForCall(env, runRole, opts.arcStage),
+    openCostLoopSession({
+      env, db, tenantId, executionId, taskId: taskRow.id, meterExecutionId, plan: routing.effectivePlan, role: runRole,
+      ...(resume ? { resume } : {}),
+      record: (toolName, category, detail, result) => recordCloudToolEvent(db, { tenantId, cloudAgentRef, executionId, toolName, category, detail, result }),
+    }),
+  ]);
   const opening = [{ role: 'system', content: systemPrompt }, { role: 'user', content: input.userContent }];
   const promptTokens = estimateRequestTokens(opening as never, cloudTools);
   // `pickCloudModel` = THE strict-pin decision (`decideStrictPin`, shared with the on-prem dispatch), else the soft seed.
@@ -242,7 +251,7 @@ export async function openCloudRunHost(
       bias: opts.routingBias,
       role: runRole,
       arcStage: opts.arcStage,
-      prices: await pricesForCall(env, runRole, opts.arcStage), explore: cloudRoutingExploration(env, tenantId),
+      prices, explore: cloudRoutingExploration(env, tenantId),
       estimatedTokens: promptTokens,
       byoVendors: byoVendorIdsFromCredentials(loopCreds),
       byoVendorPriority: loopCreds.vendorPriority,
@@ -259,12 +268,6 @@ export async function openCloudRunHost(
   if (!resume) {
     await emitModelSelection(db, { tenantId, cloudAgentRef, executionId, requested, pick, plan: routing.effectivePlan, premium: routing.premiumOverride, actionType: learned.actionType });
   }
-
-  const cost = await openCostLoopSession({
-    env, db, tenantId, executionId, taskId: taskRow.id, meterExecutionId, plan: routing.effectivePlan, role: runRole,
-    ...(resume ? { resume } : {}),
-    record: (toolName, category, detail, result) => recordCloudToolEvent(db, { tenantId, cloudAgentRef, executionId, toolName, category, detail, result }),
-  });
 
   // Hard cancel: a background watcher aborts the in-flight gateway fetch the instant it sees CANCELLED.
   completed?.('host_model_setup');

@@ -31,7 +31,7 @@ interface Cached {
 
 const cache = new Map<string, Cached>();
 
-const folderScope = (root: string): BuilderforceScope[] => [{ root, rel: "", kind: "folder" }];
+export const folderScope = (root: string): BuilderforceScope => ({ root, rel: "", kind: "folder" });
 
 /** One `stat` per directory the walk read; a vanished directory has a token of its own. */
 async function tokenOf(dirs: readonly string[]): Promise<string> {
@@ -41,17 +41,17 @@ async function tokenOf(dirs: readonly string[]): Promise<string> {
 
 export async function builderforceScopes(openRoot: string): Promise<BuilderforceScope[]> {
   if (!openRoot) return [];
-  if (await isCheckout(openRoot)) {
-    cache.delete(openRoot);
-    return folderScope(openRoot);
-  }
   const hit = cache.get(openRoot);
-  if (hit && hit.token === (await tokenOf(hit.visited))) return hit.scopes;
+  // The marker and the version token are independent. A checkout always wins.
+  const [checkout, token] = await Promise.all([isCheckout(openRoot), hit && tokenOf(hit.visited)]);
+  if (checkout) {
+    cache.delete(openRoot);
+    return [folderScope(openRoot)];
+  }
+  if (hit && hit.token === token) return hit.scopes;
 
   const { checkouts, visited } = await walkCheckouts(openRoot, SCOPE_DEPTH);
-  const scopes: BuilderforceScope[] = checkouts.length === 0
-    ? folderScope(openRoot)
-    : [...folderScope(openRoot), ...checkouts.sort().map((rel): BuilderforceScope => ({ root: path.join(openRoot, ...rel.split("/")), rel, kind: "checkout" }))];
+  const scopes: BuilderforceScope[] = [folderScope(openRoot), ...checkouts.sort().map((rel): BuilderforceScope => ({ root: path.join(openRoot, ...rel.split("/")), rel, kind: "checkout" }))];
   cache.set(openRoot, { token: await tokenOf(visited), visited, scopes });
   return scopes;
 }

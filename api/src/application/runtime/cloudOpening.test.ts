@@ -25,3 +25,23 @@ it('regression: only model-bound cloud tasks need learned routing on the first t
     rank.mockRestore();
   }
 }, 180_000);
+
+it('regression: cost initialization starts before learned routing finishes', async () => {
+  const sessions = await import('./costLoop/costLoopSession');
+  const cost = vi.spyOn(sessions, 'openCostLoopSession');
+  const resolve = routing.resolveLearnedRoutingInputs;
+  let concurrent = false;
+  const rank = vi.spyOn(routing, 'resolveLearnedRoutingInputs').mockImplementation(async (...args) => {
+    const result = await resolve(...args);
+    concurrent = cost.mock.calls.length > 0;
+    return result;
+  });
+  try {
+    const run = await cloudBenchDriver(benchDatabase).start(BENCH_READ_ONLY_PROMPT, scriptedBenchModel(), new AbortController().signal);
+    expect(run.error).toBeUndefined();
+    expect(concurrent).toBe(true);
+  } finally {
+    rank.mockRestore();
+    cost.mockRestore();
+  }
+}, 180_000);

@@ -53,3 +53,10 @@ describe("builderforceScopes", () => {
     expect(next.map((s) => s.rel)).toEqual(["", "one", "two"]);
   });
 });
+
+it("regression: adding a checkout marker takes precedence over cached nested scopes", async () => {
+  await repo("nested");
+  expect(await builderforceScopes(root)).toHaveLength(2);
+  await fs.writeFile(path.join(root, ".git"), "gitdir: ../some-worktree");
+  expect(await builderforceScopes(root)).toEqual([{ root, rel: "", kind: "folder" }]);
+});

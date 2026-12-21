@@ -11,7 +11,7 @@ import { STANDARDS_PATH } from "@builderforce/run-context";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { DIRECTIVES_DIR, HOOKS_FILE, RULES_FILE, commandsDigest, parseHooksFile, type WorkspaceHook } from "./hookConfig";
-import { builderforceScopes, type BuilderforceScope } from "../workspace/builderforceScopes";
+import { builderforceScopes, folderScope, type BuilderforceScope } from "../workspace/builderforceScopes";
 
 export interface WorkspaceDirectives {
   hooks: WorkspaceHook[];
@@ -115,8 +115,13 @@ function aggregate(parts: readonly ScopeDirectives[]): WorkspaceDirectives {
  */
 export async function loadWorkspaceDirectives(openRoot: string): Promise<WorkspaceDirectives> {
   if (!openRoot) return NO_DIRECTIVES;
-  const scopes = await builderforceScopes(openRoot);
-  const parts = await Promise.all(scopes.map(readScope));
+  // The open folder is always first. Read it during discovery, retaining
+  // deterministic folder-before-checkout ordering for rules and hook digests.
+  const [folder, children] = await Promise.all([
+    readScope(folderScope(openRoot)),
+    builderforceScopes(openRoot).then(scopes => Promise.all(scopes.slice(1).map(readScope))),
+  ]);
+  const parts = [folder, ...children];
   if (parts.length === 1) {
     // Today's result, byte for byte: bare rules text, unprefixed problems, an unscoped digest.
     const only = parts[0]!;
