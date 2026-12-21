@@ -1023,11 +1023,6 @@
       "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
     },
     {
-      "id": "stop-midrun | cloud | accepted | true | false",
-      "divergence": "D7",
-      "note": "a Stop settles as a failed run (error cancelled) instead of stopped — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
       "id": "stop-midrun | cloud | path | kernel:model_request | settle",
       "divergence": "D7",
       "note": "a Stop settles as a failed run (error cancelled) instead of stopped — path diverges at packages/agent-loop/src"
@@ -1036,11 +1031,6 @@
       "id": "stop-midrun | vscode | path | start | surface",
       "divergence": "D7",
       "note": "a Stop settles as a failed run (error cancelled) instead of stopped — path diverges at packages/agent-run/src/openRun.ts"
-    },
-    {
-      "id": "stop-midrun | workforce | accepted | true | false",
-      "divergence": "D7",
-      "note": "a Stop settles as a failed run (error cancelled) instead of stopped — accepted diverges at packages/agent-run/src/runSettle.ts"
     },
     {
       "id": "stop-midrun | workforce | toolNaming | list_files | env_fs_list",

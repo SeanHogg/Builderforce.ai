@@ -1170,3 +1170,18 @@ The two superseded test expectations now require the shared trace and event reco
 | Duplicate groups / touched against `cd7873fbe` | 172 / 0 | 172 / 0 |
 
 Seven static tests, 51 Brain tests and 12 cloud tests passed. No budget changed.
+
+## D7 confirmed cancellation
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50755129407) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50756541401) each ran 34 cells five times. The kernel normalizes an interrupted call under an aborted signal. Cloud checks durable cancellation if an abort beats its poll. A provider abort by itself remains an error. The workforce event and driver use the same verdict.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Cloud / workforce Stop acceptance findings | 1 / 1 | 0 / 0 |
+| Stop prompt model calls per surface | 2 | 2 |
+| Cloud / workforce whole prompt p95 ms | 93 / 4 | 125 / 5 |
+| VS Code Stop press to settle p50 / p95 ms | 0 / 2 | 0 / 3 |
+| Known / new / breaches | 45 / 0 / 0 | 43 / 0 / 0 |
+| Duplicate groups / touched against `971f0908f` | 101 / 0 | 101 / 0 |
+
+The two Windows cloud breaches were on the initial model request and kernel. The CI limits held. Cloud and workforce had no user_stop span in either report, so whole prompt duration cannot establish Stop latency. The cloud tick path and workforce tool spelling still differ. The live and recording runs remain paused.

@@ -271,7 +271,7 @@ Program start reading (vs `afcba263d`, whole repo): measured packages **489 → 
 | 7 | **D1** browser worker onto the shared path | 100% | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d1-browser-worker) measured all 34 parity cells. | Worker fingerprint = canvas fingerprint (**0 findings**), worker stage p95 ≤ canvas | Worker outside parity, greeting 1 call, planning 4 | No fingerprint differences with Canvas. Greeting 0 calls, planning 4 on both. Worker p95 25 / 28 ms vs Canvas 38 / 58 ms. Three stage exceptions of 1 ms. | 172 → 172, touched 0 → 0 |
 | 8 | **D5** injectable `random` | 100% | [CI replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d5-routing-and-stop-order) | Routing-source findings across repeats → **0** | 1 repeat-path finding (vscode stop-midrun) | 0 repeat paths and 0 repeat route findings, 45 known overall | 107 → 107, touched 0 → 0 |
 | 9 | Static gate rules 5–7 | 100% | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#static-rules-5-7) and seven fixture tests passed | `check-one-execution` green, allowlists empty | Four tool-carrying calls outside registered transports | Zero violations in enforced mode, including worker and both extension roots | 172 → 172, touched 0 → 0 |
-| 10 | **D7** one Stop settle rule | 0% | Found by the Phase 0 baseline (2026-12-17) | stop-midrun `accepted` findings on cloud and workforce → **0**; stop ms unchanged | 4 D7 findings (cloud and workforce stop-midrun: accepted, path) | — | — |
+| 10 | **D7** one Stop settle rule | 100% | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d7-confirmed-cancellation) | stop-midrun `accepted` findings on cloud and workforce → **0**, stop ms unchanged | Both reported an error | Zero Stop acceptance findings. Direct latency missing on cloud and workforce. | 101 → 101, touched 0 → 0 |
 | 11 | **D8** engineering standards | 100% | Implemented, reviewed and published on main. Each standard is decided by rules, review, or both. | Built-in rules, standards with a deciding mechanism, per-cell `standardsFails` | 68 built-in rules, 0 mapped standards, no bench field | 73 built-in rules, 18 mapped standards. Replay with one run per cell returned VS Code `single-edit` 1 (`tests-added`), VS Code and cloud `greeting` 0, and canvas `greeting` — (no workdir). | 387 → 387, touched 0 → 0 |
 
 **Gate:** no fix starts until Phase 0 is **100%** (met 2026-12-17): bench and drivers reviewed and pushed, the bench run on every surface, and `baseline.json` plus `pipeline-bench-baseline.md` committed with real numbers. Investigation notes are not progress. **Fixes overall: 55% (6 of 11 pushed, D4, D2, P2, P1, P3 and D8).**
@@ -356,7 +356,7 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
 ### URL
 
 The canvas lives at `/create` (`/create/<sessionId>`, `/create/build/<id>`, `CreationSessionClient lens="canvas"`).
-**Decision pending: keep `/create` (default) or rename the URL to `/canvas`.** Either way, /studio disappears.
+The existing implementation keeps `/create`. Middleware and offline navigation redirect retired `/studio` URLs through the legacy route mapping. The redirect, middleware, lens and service worker suites passed 63 tests.
 
 ### Studio-only capability moved into the canvas library (`app/create/CanvasLibraryClient.tsx`)
 
