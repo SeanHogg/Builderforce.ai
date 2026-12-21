@@ -1118,3 +1118,18 @@ The consolidation scan covered agent-runtime, agent-run, brain-embedded, api and
 | Duplicate groups / touched groups against `c28aa8fe1` | 293 / 0 | 293 / 0 |
 
 The consolidation scan included unrelated API edits. The single-edit prompt still exceeds its four-turn target. The Windows run exceeded 29 timing limits locally. The CI replay passed unchanged timing limits. No paid measurement ran.
+
+## D1 browser worker
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50745223334) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50747920140) measured five runs per cell. The production worker supplies the shared Brain with its role, task, authenticated stream and tab tools. The suite reads the shared trace and event stream. Legacy callers can still read dispatcher measurements from the same execution.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Parity cells | 32 | 34 |
+| Worker greeting / planning calls | 1 / 4 | 0 / 4 |
+| Worker greeting / planning p95 ms | 4 / 4 | 25 / 28 |
+| Worker planning kernel / dispatch p95 ms | — | 23 / 4 |
+| Known findings / untriaged / breaches | 45 / 0 / 0 | 46 / 0 / 0 |
+| Duplicate groups / touched against `01513a779` | 172 / 0 | 172 / 0 |
+
+The shared run adds overhead over the former loop. Canvas p95 measured 38 / 58 ms, with planning kernel / dispatch at 52 / 5 ms. Worker planning governance, platform preflight and memory consolidation were each 1 ms slower. Worker and Canvas fingerprints agree. Both miss the two-turn planning target. Rechecking the pre-migration worker records found the same four-turn miss, now included as a D4 finding. The greeting turn and prompt-token limits are zero across all seven surfaces. Timing limits are unchanged.
