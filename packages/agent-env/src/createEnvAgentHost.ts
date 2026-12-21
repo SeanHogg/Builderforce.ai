@@ -13,6 +13,7 @@
  * file's front matter (`parseAgentFrontMatter`), overlaid by the declaration's and, on a connected host, the registered agent it
  * names (`personality` port); then the instructions body, the host's context and the line naming its tools.
  */
+import { isOnDeviceCostLeverOn } from "@builderforce/cost-levers";
 import {
   CODE_CHANGE_TOOLS,
   firstTurnReplyTokens,
@@ -203,7 +204,7 @@ export function agentPolicy(agent: EnvAgentDeclaration, gates: RunPolicy["approv
     entryPoint: ENV_AGENT_ENTRY_POINT,
     toolScope: "subagent",
     role: agent.role,
-    levers: [],
+    levers: isOnDeviceCostLeverOn((globalThis as { process?: { env?: unknown } }).process?.env, "d8_parallel_tool_calls", null) ? ["d8_parallel_tool_calls"] : [],
     budgets: { ...agent.budget },
     // The ONE code-change set (D4): a planning run's first edit moves it to `code`, the same rule as every other surface.
     codeChangeTools: CODE_CHANGE_TOOLS,

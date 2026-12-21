@@ -11,6 +11,7 @@
 import { CODE_CHANGE_TOOLS, DEFAULT_READS_BEFORE_NUDGE, asksForSubagents, openRun, samplingPolicy } from "@builderforce/agent-run";
 import type { ContextSource, ModelSampling, OpenRunInput, RunOutcome, RunPolicy, RunStore } from "@builderforce/agent-run";
 import type { PolicyGate } from "@builderforce/agent-tools";
+import { onDeviceCostLeverOn } from "../infra/cost-levers.js";
 import { logWarn } from "../logger.js";
 
 /** The host's context pack when it builds none. */
@@ -74,7 +75,7 @@ export function onPremPolicy(input: OnPremPolicyInput): RunPolicy {
     entryPoint: "on-prem",
     toolScope: input.toolScope,
     role: "code",
-    levers: [],
+    levers: onDeviceCostLeverOn("d8_parallel_tool_calls") ? ["d8_parallel_tool_calls"] : [],
     budgets: {},
     // The ONE code-change set (D4): a planning run's first edit moves it to `code` here exactly as on every other surface.
     codeChangeTools: CODE_CHANGE_TOOLS,
