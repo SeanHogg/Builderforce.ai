@@ -1,8 +1,8 @@
 # Pipeline Bench: one fast, consistent agent pipeline on every surface
 
-All 11 implementation steps have landed (100% delivery). Section 10 remains open. The [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50907190638) covers 34 prompt and surface combinations, 170 executions across seven surfaces. The [current main replay](https://github.com/SeanHogg/Builderforce.ai/actions/workflows/pipeline-bench.yml?query=branch%3Amain) enforces the checked-in baseline. Paid recording and live measurement are paused. The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
+All 11 implementation steps have landed (100% delivery). Section 10 remains open. The [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) covers 34 prompt and surface combinations, 170 executions across seven surfaces. The [current main replay](https://github.com/SeanHogg/Builderforce.ai/actions/workflows/pipeline-bench.yml?query=branch%3Amain) enforces the checked-in baseline. Paid recording and live measurement are paused. The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
 
-| Measured result | Initial replay | f1ee1f873 | Verification |
+| Measured result | Earlier replay | f1ee1f873 | Main at e40773749 |
 |---|---:|---:|---:|
 | Tool naming differences | 4 | 0 | 0 |
 | Tool sequence differences | 3 | 1 | 0 |
@@ -14,9 +14,38 @@ All 11 implementation steps have landed (100% delivery). Section 10 remains open
 
 **Path parity is 31/34 (91.2%). Prompt acceptance is 22/34 (64.7%).** Three cells fail both checks. All 34 cells are free of tool naming, sequence, role count and repeat path findings. [Shared workspace reads](../../packages/pipeline-bench/pipeline-bench-baseline.md#concurrent-workspace-reads) measured zero timing breaches. The two earlier [setup replays](../../packages/pipeline-bench/pipeline-bench-baseline.md#setup-latency-after-checkpointing) found four and zero timing breaches on identical code. Timing remains variable. The newly exposed on-prem child cost remains a failure. See the [before and after measurements](../../packages/pipeline-bench/pipeline-bench-baseline.md#shared-checkpoints) for the runs, regression checks and open criteria.
 
+## Before and after consolidation
+
+**The same code can take different branches.** All seven hosts use `openRun`, one kernel and one tool catalog. The main replay found **three path differences**, all on `plan-only`. The diagram follows that prompt to the first point where the paths differ. Each host shows **end-to-end p50 / p95 in milliseconds**, earlier → main, across five repeats per replay.
+
+```mermaid
+flowchart TB
+  P["Planning · 7 hosts<br/>Earlier → main<br/>p50/p95 in ms"]
+  P --> K["Shared kernel on main<br/>5 calls per host"]
+  K --> G{"Five consecutive<br/>tool failures?"}
+  G -->|No · 4 hosts| C["settle · save checkpoint<br/>Ordinary next request"]
+  G -->|Yes · 3 hosts| S["kernel:model_synthesis<br/>Ask for a final answer without tools"]
+  C --> R["VS Code · 32/64 → 24/46<br/>Cloud · 219/407 → 184/271<br/>On-prem · 23/53 → 16/38<br/>Workforce · 9/32 → 12/40"]
+  S --> D["Worker · 11/38 → 9/30<br/>Canvas · 45/75 → 33/57<br/>Rovr · 9/35 → 8/27"]
+  R --> T["7 missed targets<br/>4 model turns each · limit 2"]
+  D --> T
+  classDef reference fill:#e6f5f0,stroke:#197562,color:#103e35
+  classDef differs fill:#fff1dc,stroke:#a86716,color:#482905
+  classDef failed fill:#fde8e8,stroke:#b33b3b,color:#601919
+  class C,R reference
+  class S,D differs
+  class T failed
+```
+
+**What changed.** The browser worker's standalone loop, workforce-specific tool names and VS Code's batch dispatcher gave way to shared implementations. The worker, VS Code, Canvas and Rovr enter through Brain's `startRun`. Cloud, on-prem and workforce adapters call `openRun` directly. Each host now checkpoints after a continuing kernel step. The old worker `toolLoop` import only re-exports the entry and message helpers.
+
+**Why the split remains.** The three browser hosts lack repository access. Their fifth failed call triggers the shared failure guard. The synthesis operation alone measured **0/0 ms** on the browser worker, **3/3 ms** on Canvas and **1/1 ms** on Rovr. All three also exceeded the turn limit. Across the matrix, the 12 failed targets comprise seven planning, three single-edit and two child-run cells. Counting the three path findings again would overstate the number of affected cells.
+
+**Comparison window.** The [earlier replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254) already included the worker migration. The [main replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) used the same 34 cells and five repeats. Matching paths rose from 16 to 31 cells. The branches above describe main only. Workforce previously attempted three planning calls and now attempts five.
+
 ## 1. Goal
 
-Every surface takes the **same optimized path**: VSIX, Rovr (Chrome), /canvas, cloud agent, on-prem and workforce.
+Every surface takes the **same optimized path**: VSIX, Rovr (Chrome), /canvas, cloud agent, on-prem, workforce and the browser worker.
 That path has the same stages and the same optimized shared functions, and it is measured and budgeted.
 
 The goal is **performance and consistency**. Byte-identical model output is not a goal.
@@ -35,57 +64,93 @@ One shared command, `pnpm --dir packages/pipeline-bench bench`, does four things
 This extends the codemap in [docs/design/one-agent-one-kernel.html](../design/one-agent-one-kernel.html) (PRD 35: many entry
 points → ONE agent `packages/agent-run` → ONE kernel `packages/agent-loop`).
 
-That codemap shows **who owns what**. This section shows **the order a run executes in**, and it is the contract the bench
-checks. Every step is a `workflow.stage.<id>` span from `packages/agent-run/src/telemetry/workflowMetrics.ts`. A surface that
-skips a step, reorders one, or runs its own copy of one fails the consistency check (§6).
+This diagram follows the main branches through the shared kernel. The numbers refer to the [per-step contract](#per-step-contract). The arrows show execution order. In particular, `runAgent` builds the opening before it can settle a local answer. Labels show **main replay p50 / p95 in ms** for each named span. The table below compares both runs and breaks down nested operations.
 
 ```mermaid
 flowchart TD
-  IN["Prompt from VSIX · Rovr · /canvas · cloud · on-prem · workforce"] --> S
-
-  subgraph S["1 surface: host setup + Brain preamble"]
-    direction TB
-    S1["host_policy_gates"] --> S2["host_directives"] --> S3["host_grounding"]
-    S1 -.P1 concurrent.- S4["host_identity_bind"]
-    S1 -.P1 concurrent.- S5["host_tool_catalog (P2 cached)"]
-    S1 -.P1 concurrent.- S6["host_model_setup"]
-    S3 --> R["2 route: quick / full"]
-    S4 --> R
-    S5 --> R
-    S6 --> R
-    R --> PF{"3 prefetch gate"}
-    PF -- "ANSWER" --> A1["answered_prefetch"]
-    PF -- "LLM / PREFETCH" --> MEM{"4 memory answer"}
-    MEM -- "hit" --> A2["answered_memory"]
-  end
-
-  MEM -- "miss" --> ST["5 start: runId · journal · change set"]
-  ST --> CO["6 compose: policy modules"]
-  CO --> WK["7 work: ticket ledger"]
-  WK --> OP["8 opening: opening rows + context_pack"]
-  OP --> K
-
-  subgraph K["9 kernel: packages/agent-loop (repeat per turn)"]
-    direction TB
-    MR["model_request"] --> D{"tool calls?"}
-    D -- "yes" --> DS["10 dispatch: governance_check · guard_check · platform_preflight · run tool"]
-    DS --> SP{"spawn_agents?"}
-    SP -- "yes" --> CH["11 spawn: child runs re-enter at 5"]
-    SP -- "no" --> MR
-    CH --> MR
-    D -- "no: wants to finish" --> LG["12 ledger: open work?"]
-    LG -- "open" --> MR
-  end
-
-  LG -- "clear" --> FI["13 finish: close_out (deterministic finish)"]
-  FI --> SE["14 settle: store_save · memory_consolidate · memory_commit · host_settle"]
-  SE --> GR["15 grade: outcome row"]
-  GR --> OUT["16 outcome: answer to the person"]
-  A1 --> OUT
-  A2 --> OUT
-
-  STOP(["user_stop: from ANY step"]) -.-> SE
+  H["1 · Host setup spans<br/>surface 1 / 3 ms"] --> R["2 · Route 0 / 2 ms"]
+  R --> S["5 · Start 0 / 0 ms"] --> C["6 · Compose 0 / 0 ms"]
+  C --> W["7 · Load work 0 / 0 ms"] --> O["8 · Opening 0 / 0 ms<br/>Context pack 0 / 9 ms"]
+  O --> Q{"Local answer?"}
+  Q -->|Yes| P["3 · Prefetch 0 / 2 ms<br/>4 · Memory 0 / 1 ms"]
+  Q -->|No| K["9 · Kernel 19 / 115 ms<br/>Model requests 4 / 57 ms"]
+  C -->|Resumed| K
+  K -->|Tool calls| D["10 · Dispatch 3 / 36 ms"]
+  D -->|Delegate| B["11 · Spawn 5 / 10 ms"]
+  B --> N
+  D --> N{"Step result"}
+  N -->|Continue| Y["14 · Yield and save<br/>Store save 0 / 1 ms"]
+  Y -->|Next step| S
+  N -->|Failure limit| X["9 · Final synthesis 1 / 4 ms"]
+  K -->|Proposed answer| L["12 · Ledger 0 / 1 ms"]
+  L -->|Open work| Y
+  L -->|Clear| F["13 · Finish 0 / 1 ms"]
+  P --> E
+  X --> E
+  F --> E["14 · Settle 0 / 2 ms"]
+  E --> G["15 · Grade 0 / 1 ms"] --> A["16 · Outcome 0 / 9 ms"]
+  U["Stop at any step<br/>Cloud 6 / 7 ms"] -.-> E
+  classDef differs fill:#fff1dc,stroke:#a86716,color:#482905
+  classDef normal fill:#e6f5f0,stroke:#197562,color:#103e35
+  class X differs
+  class Y normal
 ```
+
+### Measured time per step
+
+Each row pools the [earlier](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254) and [main](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) samples separately. The bench sums repeated spans of the same name within each execution. The table uses the nearest-rank median and 95th percentile of those totals. **n** counts executions that emitted the span, out of 170. A zero is a recorded millisecond value. A dash means the report had no separate sample.
+
+| Step | Span | Earlier n | Earlier p50 / p95 (ms) | Main n | Main p50 / p95 (ms) |
+|---|---|---:|---:|---:|---:|
+| 1 | `surface` | 105 | 1 / 3 | 170 | 1 / 3 |
+| 1a | `host_policy_gates` | 40 | 0 / 0 | 70 | 0 / 2 |
+| 1b | `host_directives` | 40 | 1 / 2 | 40 | 1 / 9 |
+| 1c | `host_grounding` | 40 | 1 / 1 | 70 | 1 / 1 |
+| 1d | `host_identity_bind` | 40 | 0 / 1 | 70 | 1 / 4 |
+| 1e | `host_tool_catalog` | 40 | 0 / 1 | 70 | 0 / 1 |
+| 1f | `host_model_setup` | 40 | 0 / 1 | 70 | 0 / 14 |
+| 2 | `route` | 170 | 0 / 2 | 170 | 0 / 2 |
+| 3 | `answered_prefetch` | 35 | 1 / 3 | 35 | 0 / 2 |
+| 4 | `answered_memory` | 25 | 0 / 1 | 25 | 0 / 1 |
+| 5 | `start` | 170 | 0 / 0 | 170 | 0 / 0 |
+| 5 | `host_journal` | — | — | — | — |
+| 5 | `host_change_set` | — | — | — | — |
+| 6 | `compose` | 170 | 0 / 0 | 170 | 0 / 0 |
+| 7 | `work` | 170 | 0 / 0 | 170 | 0 / 0 |
+| 8 | `opening` | 170 | 0 / 0 | 170 | 0 / 0 |
+| 8 | `context_pack` | 170 | 0 / 8 | 170 | 0 / 9 |
+| 9 | `kernel` | 110 | 22 / 137 | 110 | 19 / 115 |
+| 9 | `model_request` | 110 | 6 / 63 | 110 | 4 / 57 |
+| 9 | `model_synthesis` | 25 | 1 / 4 | 30 | 1 / 4 |
+| 10 | `dispatch` | 110 | 1 / 45 | 110 | 3 / 36 |
+| 10 | `governance_check` | 110 | 0 / 1 | 110 | 0 / 1 |
+| 10 | `guard_check` | — | — | — | — |
+| 10 | `platform_preflight` | 45 | 0 / 2 | 110 | 1 / 5 |
+| 11 | `spawn` | 10 | 0 / 5 | 10 | 5 / 10 |
+| 12 | `ledger` | 55 | 0 / 1 | 50 | 0 / 1 |
+| 13 | `finish` | 65 | 0 / 1 | 60 | 0 / 1 |
+| 13 | `close_out` | 10 | 0 / 4 | 10 | 0 / 3 |
+| 14 | `settle` | 170 | 0 / 2 | 170 | 0 / 2 |
+| 14 | `store_save` | 170 | 0 / 1 | 170 | 0 / 1 |
+| 14 | `memory_consolidate` | 170 | 0 / 1 | 170 | 0 / 1 |
+| 14 | `memory_commit` | — | — | — | — |
+| 14 | `host_settle` | 80 | 0 / 1 | 170 | 0 / 1 |
+| 15 | `grade` | 170 | 0 / 1 | 170 | 0 / 1 |
+| 16 | `outcome` | 140 | 0 / 0 | 170 | 0 / 9 |
+| ✕ | `user_stop` | 5 | 1 / 2 | 5 | 0 / 2 |
+
+**Reading the timings.** Replay uses recorded model replies. Nested spans, concurrent children and host operations overlap, so adding the rows would double-count time. Steps 3 and 4 time settlement of a local answer. They do not isolate lookup latency. Step 14 includes yields and terminal settlement. Step 16 measures the outcome callback. The planning diagram above uses the separate end-to-end clock.
+
+**Coverage changed.** The `surface` row measures only spans without an operation label. It excludes separately named setup operations. For example, model setup grew from 40 to 70 samples when cloud began reporting this operation. The change in p95 therefore mixes timing and coverage. CI enforces each cell's own budget, including per-turn and per-call normalization where configured.
+
+**Stop latency.** The `user_stop` span covers five executions. The report also times Stop through settlement on hosts without that span. Each row uses five repeats of `stop-midrun`.
+
+| Host | Earlier p50 / p95 (ms) | Main p50 / p95 (ms) |
+|---|---:|---:|
+| cloud | 8 / 9 | 6 / 7 |
+| on-prem | 0 / 1 | 0 / 1 |
+| vscode | 1 / 2 | 0 / 2 |
+| workforce | 1 / 2 | 1 / 2 |
 
 ### Per-step contract
 

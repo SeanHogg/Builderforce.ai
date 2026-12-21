@@ -31,6 +31,7 @@ import { resolveUsageDatabase } from '../llm/usageLedger';
 
 /** One labeled trace row as read from the ledger join (before text extraction). */
 export interface LabeledTrace {
+  runId?: string;
   traceId: string;
   requestBody: string | null;
   responseBody: string | null;
@@ -44,6 +45,8 @@ export interface LabeledTrace {
 }
 
 export interface SftRecord {
+  /** Group traces by execution before splitting training and evaluation data. */
+  runId?: string;
   prompt: string;
   completion: string;
   meta: { model: string; actionType: string; score: number };
@@ -186,7 +189,7 @@ export function toSftRecords(rows: LabeledTrace[], filter: DatasetFilter = {}): 
     const prompt = extractPrompt(row.requestBody);
     const completion = extractCompletion(row.responseBody);
     if (!prompt || !completion) continue;
-    out.push({ prompt, completion, meta: { model: row.model, actionType: row.actionType, score: row.score } });
+    out.push({ prompt, completion, runId: row.runId, meta: { model: row.model, actionType: row.actionType, score: row.score } });
   }
   return out;
 }
@@ -302,8 +305,8 @@ async function readLabeledTraces(
   return traces.flatMap((t) => {
     const outcome = t.executionId == null ? undefined : outcomeByExecution.get(t.executionId);
     if (!outcome) return [];
-    const { executionId: _executionId, ...label } = outcome;
-    return [{ traceId: t.traceId, requestBody: t.requestBody, responseBody: t.responseBody, ...label }];
+    const { executionId, ...label } = outcome;
+    return [{ runId: String(executionId), traceId: t.traceId, requestBody: t.requestBody, responseBody: t.responseBody, ...label }];
   }) as LabeledTrace[];
 }
 
@@ -312,7 +315,7 @@ export async function buildSftDataset(env: Env, db: Db, tenantId: number, filter
   const minScore = filter.minScore ?? 0.7;
   const limit = clampLimit(filter.limit, 500);
   const ver = await getCacheVersion(env, outcomesVersionKey(tenantId));
-  const key = `dataset:sft:${tenantId}:${filter.actionType ?? '*'}:${minScore}:${filter.requireMerged ? 'm' : ''}${filter.requireCiGreen ? 'c' : ''}:${limit}:${ver}`;
+  const key = `dataset:sft:v2:${tenantId}:${filter.actionType ?? '*'}:${minScore}:${filter.requireMerged ? 'm' : ''}${filter.requireCiGreen ? 'c' : ''}:${limit}:${ver}`;
   return getOrSetCached(env, key, async () => {
     const rows = await readLabeledTraces(db, resolveUsageDatabase(env, db), tenantId, { actionType: filter.actionType, minScore, limit });
     return toSftRecords(rows, filter);

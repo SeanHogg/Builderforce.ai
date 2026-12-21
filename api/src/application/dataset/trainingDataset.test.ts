@@ -80,7 +80,7 @@ describe('isPositiveExample', () => {
 describe('toSftRecords', () => {
   it('keeps positives, dedupes by traceId, drops empty text', () => {
     const rows = [
-      trace({ traceId: 'a' }),
+      trace({ traceId: 'a', runId: 'run-42' }),
       trace({ traceId: 'a' }), // dup
       trace({ traceId: 'b', score: 0.2 }), // filtered out
       trace({ traceId: 'c', responseBody: '' }), // empty completion
@@ -88,6 +88,7 @@ describe('toSftRecords', () => {
     const recs = toSftRecords(rows);
     expect(recs).toHaveLength(1);
     expect(recs[0]!.meta.model).toBe('evermind/base');
+    expect(JSON.parse(toJsonl(recs)).runId).toBe('run-42');
     expect(recs[0]!.completion).toBe('did X');
   });
 });
