@@ -13,23 +13,22 @@
  *     model policy routes around (a released pin, the cascade) — the port never decides that.
  */
 import { readOpenAiToolCalls } from '@builderforce/agent-loop';
-import { ModelTransportError, openAiSamplingFields, toolsTokensOf, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
+import { ModelTransportError, toolsTokensOf, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
 import { isModelRole, type AgentExecParams } from '@builderforce/agent-tools';
 import type { ModelFallbackSurface } from '@builderforce/agent-stall';
 import { maxOutputTokensOf } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { cloudRunId } from '../../domain/execution/cloudRunId';
-import type { ChatMessage, LlmProxyService } from '../llm/LlmProxyService';
-import { reasoningParamsForModel } from '../llm/reasoningCapability';
+import type { LlmProxyService } from '../llm/LlmProxyService';
+import { completeCloudTurn } from './cloudAgent/cloudLlmTurn/request';
 import { catalogEntry } from '../llm/vendors/registry';
 import { recordCloudLlmTurn } from './cloudAgent/cloudLlmTurn';
 import type { CloudRouting } from './cloudAgent/routing';
-import { cloudReasoningExecParams } from './costLoop/runLevers';
 import type { CostLoopSession } from './costLoop/costLoopSession';
 import type { RunLimits } from '../../domain/containment/runLimits';
 
-interface CloudModelPortArgs {
+export interface CloudModelPortArgs {
   env: Env;
   db: Db;
   proxy: LlmProxyService;
@@ -64,16 +63,6 @@ export function toGatewayMessage(m: RunMessage): Record<string, unknown> {
   }
   if (m.role === 'tool') return { role: 'tool', tool_call_id: m.toolCallId, content: m.content };
   return { role: m.role, content: m.content };
-}
-
-/** The fields the gateway routes by, from the request the model policy built. */
-function routingFields(request: ModelRequest): Record<string, unknown> {
-  return {
-    ...(request.role ? { role: request.role } : {}),
-    ...(request.tools && request.tools.length > 0 ? { tool_choice: request.toolChoice ?? 'auto' } : {}),
-    ...(request.model ? { model: request.model, ...(request.strict ? { modelStrict: true } : {}) } : {}),
-    ...(request.excludeModels && request.excludeModels.length > 0 ? { excludeModels: request.excludeModels } : {}),
-  };
 }
 
 /** The transport, plus what answered the latest turn (the guards' cascade record reads it). */
@@ -122,30 +111,8 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
       const tools = request.tools && request.tools.length > 0 ? request.tools : undefined;
       const roleName = request.role ?? a.runRole;
       const role = isModelRole(roleName) ? roleName : undefined;
-      // The operator-configured cap outranks the role's (D5); a tool-less synthesis keeps the agent's own bound.
-      const cap = a.cost.turnFields(a.genParams.maxTokens);
       const tGen0 = Date.now();
-      const result = await a.proxy.complete(
-        {
-          messages: messages as unknown as ChatMessage[],
-          ...(tools ? { tools } : {}),
-          ...routingFields(request),
-          // The turn's sampling is the model policy's (the ONE role table, an operator's configured value outranking it): sent, never decided here.
-          ...openAiSamplingFields(request.sampling),
-          ...(cap.max_tokens != null ? cap : !tools && request.maxTokens != null ? { max_tokens: request.maxTokens } : {}),
-          // Reasoning levers ride a hard pin only, so they never reach a cascade vendor that would 400 on an unknown key.
-          ...(request.strict && request.model
-            ? reasoningParamsForModel(request.model, cloudReasoningExecParams(a.env, run.tenantId, { ...a.execParams, ...request.reasoning } as AgentExecParams, roleName), {
-                isFirstTurn: !request.messages.some((m) => m.role === 'assistant'),
-              }) ?? {}
-            : {}),
-          useCase: 'task_execution',
-          prompt_cache_key: runId,
-        } as never,
-        undefined,
-        undefined,
-        signal,
-      );
+      const result = await completeCloudTurn(a, request, messages, roleName, runId, signal);
       // Shared post-`complete` processing (metering + `llm.complete`/degraded/agent.message telemetry) — the one place a cloud turn is metered.
       const record = async (): Promise<Awaited<ReturnType<typeof recordCloudLlmTurn>>> => {
         await a.cost.recordTurn(result);

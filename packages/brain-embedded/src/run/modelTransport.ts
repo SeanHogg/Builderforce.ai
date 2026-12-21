@@ -23,6 +23,7 @@
 import { replayTextOf } from '@builderforce/agent-loop';
 import { isVolatileContent, volatileTail } from '@seanhogg/builderforce-memory/handoff';
 import { samplingFields, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
+import { streamWithCatalog } from '../streamChatCompletion';
 import type { ChatCompletionMessage, CompletionMetadata, StreamChatOptions, StreamChatResult, StreamHandlers } from '../streamChatCompletion';
 import { turnInterruption } from '../finishReason';
 import { withImages } from './runMessages';
@@ -171,13 +172,13 @@ export function brainModelTransport(deps: BrainModelTransportDeps): ModelTranspo
         const wire = withTail(req.messages.map(wireRowOf), tail);
         const messages = session.fit ? await session.fit(wire, req.model) : wire;
         const maxTokens = session.maxTokens;
-        const ask = () => stream(
+        const ask = () => streamWithCatalog(stream,
           {
             ...call,
             ...session.call,
             messages,
             ...(session.metadata ? { metadata: session.metadata() } : {}),
-            ...(tools ? { tools, tool_choice: session.toolChoice ?? req.toolChoice ?? ('auto' as const) } : {}),
+            ...(tools ? { tool_choice: session.toolChoice ?? req.toolChoice ?? ('auto' as const) } : {}),
             ...(req.model ? { model: req.model } : {}),
             ...(req.strict !== undefined ? { modelStrict: req.strict } : {}),
             ...(req.role ? { role: req.role } : {}),
@@ -187,7 +188,7 @@ export function brainModelTransport(deps: BrainModelTransportDeps): ModelTranspo
             ...(maxTokens !== undefined ? { maxTokens } : {}),
             ...(signal ? { signal } : {}),
           },
-          session.handlers,
+          tools, session.handlers,
         );
         return session.around ? session.around(ask) : ask();
       };

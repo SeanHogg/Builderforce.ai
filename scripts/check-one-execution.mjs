@@ -20,7 +20,7 @@
  * `RunAgentInput` or any other type is fine. Under `--enforce` (the manifest's mode) it fails.
  *
  * A third rule closes the surface door (PRD 51): a surface has ONE driver, `startRun` (brain-embedded), which composes the ports and calls
- * `openRun` itself. So a NON-test file under `frontend/src` may not import the VALUE `openRun` from `@builderforce/agent-run` nor
+ * `openRun` itself. So a NON-test file under a web, Chrome or VS Code webview root may not import the VALUE `openRun` from `@builderforce/agent-run` nor
  * `startEngineRun` from brain-embedded (by name, namespace, dynamic import, `require()` or a relative walk) - a second driver is a second
  * ledger, budget, activity publisher and diagnostics. `startEngineRun` stays only for engines that are not the agent; those files are named
  * in ENGINE_ALLOWLIST with the reason. A stale allowlist entry fails too.
@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, posix, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { collectModuleSources, toPosix } from './lib/moduleImports.mjs';
+import { toolModelCalls } from './lib/toolModelCalls.mjs';
 import { loadParser, moduleReaches } from './lib/oxcParse.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,7 +42,7 @@ const ENFORCE = process.argv.includes('--enforce');
 
 // Every project whose source could host a second loop or reach into the agent's policy.
 const ROOTS = [
-  'packages', 'api/src', 'api/container', 'api/scripts',
+  'packages', 'worker/src', 'api/src', 'api/container', 'api/scripts',
   'agent-runtime/src', 'agent-runtime/extensions', 'agent-runtime/packages', 'agent-runtime/ui',
   'clients/vscode/src', 'clients/vscode/webview/src', 'clients/vscode/harness', 'clients/chrome/src', 'frontend/src',
 ];
@@ -56,7 +57,7 @@ const FRONT_DOOR_NAME = 'runAgent';
 /** Kernel importers allowed outside the one agent: none. */
 const BASELINE = [];
 
-const SURFACE_ROOT = 'frontend/src/';
+const SURFACE_ROOTS = ['frontend/src/', 'clients/chrome/src/', 'clients/vscode/webview/src/'];
 const OPEN_RUN_NAME = 'openRun';
 const ENGINE_RUN_NAME = 'startEngineRun';
 
@@ -103,14 +104,6 @@ function resolveTarget(specifier, file) {
   return posix.normalize(posix.join(posix.dirname(file), specifier));
 }
 
-/**
- * Every module reach in one file: `{ specifier, names }`, where `names` is the list of names taken from the module, or null when the
- * whole module is taken (a namespace import, `export *`, a require or a dynamic import not destructured).
- */
-function reachesOf(file, text) {
-  return moduleReaches(parse(file, text));
-}
-
 /** Does this reach bring `runAgentLoop` with it? Taken by name, or the whole module. A type-only import brings nothing at run time. */
 const bringsKernel = (reach) => !reach.typeOnly && (reach.names === null || reach.names.includes(KERNEL_NAME));
 
@@ -122,7 +115,8 @@ const bringsValue = (reach, name) => !reach.typeOnly && (reach.names === null ||
 
 /** @type {{ file: string; kind: 'kernel-loop' | 'inner-loop' | 'policy' | 'run-agent' | 'surface-driver'; specifier: string }[]} */
 const findings = [];
-/** Frontend files that import `startEngineRun` (allowlisted or not), so a stale ENGINE_ALLOWLIST entry is found. */
+const toolCalls = [];
+/** Surface files that import `startEngineRun` (allowlisted or not), so a stale ENGINE_ALLOWLIST entry is found. */
 const engineImporters = new Set();
 for (const root of ROOTS) {
   for (const absolute of collectModuleSources(resolve(scanRoot, root))) {
@@ -130,8 +124,11 @@ for (const root of ROOTS) {
     if (TEST_FILE.test(rel)) continue;
     const text = readFileSync(absolute, 'utf8');
     // Cheap pre-filter: every route to the kernel or the policy names one of these in its specifier or its bindings.
-    if (!text.includes('agent-loop') && !text.includes('agent-run') && !text.includes(KERNEL_NAME) && !text.includes(ENGINE_RUN_NAME)) continue;
-    const reaches = reachesOf(rel, text);
+    const checkTools = text.includes('tools');
+    if (!checkTools && !text.includes('brain-embedded') && !text.includes('agent-loop') && !text.includes('agent-run') && !text.includes(KERNEL_NAME) && !text.includes(ENGINE_RUN_NAME)) continue;
+    const parsed = parse(rel, text);
+    if (checkTools) toolCalls.push(...toolModelCalls(rel, parsed));
+    const reaches = moduleReaches(parsed);
     if (rel.startsWith(AGENT_RUN)) {
       // Inside the agent, policy imports are its own; only a second kernel driver counts.
       if (rel === THE_DRIVER) continue;
@@ -139,7 +136,7 @@ for (const root of ROOTS) {
       continue;
     }
     if (OWN.some((own) => rel.startsWith(own))) continue;
-    if (rel.startsWith(SURFACE_ROOT)) {
+    if (SURFACE_ROOTS.some(root => rel.startsWith(root))) {
       for (const reach of reaches) {
         const opensRun = isAgentRunEntry(reach.specifier, rel) && bringsValue(reach, OPEN_RUN_NAME);
         const startsEngine = isBrainEmbedded(reach.specifier, rel) && bringsValue(reach, ENGINE_RUN_NAME);
@@ -180,7 +177,7 @@ if (runAgentImporters.length > 0) {
   for (const file of runAgentImporters) console.log(`    + ${file}`);
 }
 if (surfaceDrivers.length > 0) {
-  console.log(`  Frontend files that import openRun or startEngineRun (${surfaceDrivers.length}) - a surface calls startRun (brain-embedded), never a driver of its own:`);
+  console.log(`  Surface files that import openRun or startEngineRun (${surfaceDrivers.length}) - a surface calls startRun (brain-embedded), never a driver of its own:`);
   for (const file of surfaceDrivers) console.log(`    + ${file}`);
 }
 if (staleEngineEntries.length > 0) {
@@ -195,9 +192,10 @@ console.log('  §3.3: the one execution path is runAgent (packages/agent-run/src
 
 const kernelViolations = ENFORCE ? loopImporters.length : extra.length;
 const frontDoorViolations = ENFORCE ? runAgentImporters.length : 0;
-const violations = kernelViolations + frontDoorViolations + policyImporters.length + innerImporters.length + gone.length + surfaceDrivers.length + staleEngineEntries.length;
+for (const {file, line, label} of toolCalls) console.log(`  + ${file}:${line} ${label} passes tools outside a registered model transport`);
+const violations = toolCalls.length + kernelViolations + frontDoorViolations + policyImporters.length + innerImporters.length + gone.length + surfaceDrivers.length + staleEngineEntries.length;
 if (violations > 0) {
-  console.log(`  FAIL ${violations} problem(s): ${kernelViolations} kernel, ${frontDoorViolations} runAgent importer(s) (call openRun), ${policyImporters.length} policy reach-in, ${innerImporters.length} second driver in agent-run, ${surfaceDrivers.length} frontend driver(s) (call startRun), ${staleEngineEntries.length} stale engine allowlist entr${staleEngineEntries.length === 1 ? 'y' : 'ies'}, ${gone.length} stale baseline entr${gone.length === 1 ? 'y' : 'ies'}.`);
+  console.log(`  FAIL ${violations} problem(s): ${toolCalls.length} unregistered tool calls, ${kernelViolations} kernel, ${frontDoorViolations} runAgent importer(s) (call openRun), ${policyImporters.length} policy reach-in, ${innerImporters.length} second driver in agent-run, ${surfaceDrivers.length} surface driver(s) (call startRun), ${staleEngineEntries.length} stale engine allowlist entr${staleEngineEntries.length === 1 ? 'y' : 'ies'}, ${gone.length} stale baseline entr${gone.length === 1 ? 'y' : 'ies'}.`);
   process.exit(1);
 }
 console.log(`  PASS No importer outside the baseline (${loopImporters.length} of ${BASELINE.length} baseline file(s) remain).`);

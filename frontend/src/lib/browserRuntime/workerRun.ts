@@ -47,7 +47,12 @@ export async function runWithTools(
     const closing = count++ >= MAX_TOOL_ROUNDS;
     if (closing) messages.push({ role: 'user', content: 'Answer now with what you have found; no more tools.' });
     if (request.stream) {
-      return request.stream({ ...opts, messages: messages as typeof opts.messages, tools: closing ? undefined : opts.tools }, handlers);
+      const next = { ...opts, messages: messages as typeof opts.messages };
+      if (closing) {
+        delete next.tools;
+        delete next.tool_choice;
+      }
+      return request.stream(next, handlers);
     }
     if (!turn) throw new Error('No browser model transport');
     const reply = await timed('kernel', () => turn({

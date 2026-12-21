@@ -828,3 +828,14 @@ function assemble(acc: Map<number, { id: string; name: string; args: string }>):
     .map(([, v]) => ({ id: v.id, name: v.name, args: v.args }))
     .filter((c) => c.name.length > 0);
 }
+
+/** The single Brain boundary for attaching the advertised catalog to a model request.
+ * A translated catalog replaces the policy names without changing tool choice. */
+export function streamWithCatalog(
+  stream: import('./runStore/runTypes').BrainStreamFn,
+  options: Omit<StreamChatOptions, 'transport'>,
+  tools: BrainToolSpec[] | undefined,
+  handlers?: StreamHandlers,
+): Promise<StreamChatResult> {
+  return stream(tools ? { ...options, tools } : options, handlers);
+}

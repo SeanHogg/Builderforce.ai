@@ -1,3 +1,4 @@
+import { streamWithCatalog } from '../streamChatCompletion';
 import { toolWireNameCodec } from '@seanhogg/builderforce-mcp';
 import type { BrainRunRequest, BrainStreamFn } from '../runStore/runTypes';
 import { TOOL_ROUTER_DESCRIBE, TOOL_ROUTER_FIND, TOOL_ROUTER_INVOKE } from '../toolRouter';
@@ -31,12 +32,12 @@ export function modelToolNames(req: Pick<BrainRunRequest, 'stream' | 'tools' | '
 
   const wired: BrainStreamFn = async (options, handlers) => {
     const onToolCallDelta = handlers?.onToolCallDelta;
-    const result = await stream({
+    const catalog = options.tools?.map((tool) => {
+      const name = toWire(tool.function.name);
+      return name === tool.function.name ? tool : { ...tool, function: { ...tool.function, name } };
+    });
+    const result = await streamWithCatalog(stream, {
       ...options,
-      ...(options.tools ? { tools: options.tools.map((tool) => {
-        const name = toWire(tool.function.name);
-        return name === tool.function.name ? tool : { ...tool, function: { ...tool.function, name } };
-      }) } : {}),
       messages: options.messages.map((message) => {
         const content = message.role === 'system' && typeof message.content === 'string'
           ? mapPrompt(message.content)
@@ -55,7 +56,7 @@ export function modelToolNames(req: Pick<BrainRunRequest, 'stream' | 'tools' | '
           ...(calls ? { tool_calls: calls } : {}),
         };
       }),
-    }, onToolCallDelta ? {
+    }, catalog, onToolCallDelta ? {
       ...handlers,
       onToolCallDelta: (index, delta) => onToolCallDelta(index, delta.name
         ? { ...delta, name: fromWire(delta.name) } : delta),
