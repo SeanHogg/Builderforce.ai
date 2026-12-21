@@ -10,7 +10,8 @@
  *   4. calls `runAgent`.
  */
 import { ALL_ENTRY_POINTS } from "@builderforce/learned-routing";
-import { RUN_CANCELLED_REASON, type RunOutcome, type RunPolicy, type RunTask } from "./contract.js";
+import type { RunOutcome, RunPolicy, RunTask } from "./contract.js";
+import { isRunCancelled } from "./runSettle.js";
 import { createCompactionHook, type CompactionHookOptions } from "./policy/compaction/index.js";
 import { contextHook } from "./policy/context/index.js";
 import { openingAnswer, prefetchContext } from "./policy/context/openingAnswer.js";
@@ -192,7 +193,7 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
   const outcome = await runAgent(run);
   // A run that settled without passing the finish gate (failed, paused on a question, stopped by the breaker) still gets the
   // always-on upkeep, once, in `settled` mode. A user Stop never had a close-out, and a yield resumes later (it has not settled).
-  const stoppedByUser = outcome.kind === "failed" && outcome.reason === RUN_CANCELLED_REASON;
+  const stoppedByUser = isRunCancelled(outcome);
   const settledUnfinished = outcome.kind === "paused" || (outcome.kind === "failed" && !stoppedByUser);
   if (surface.closeOut && settledUnfinished && !closeOutRan.value) {
     closeOutRan.value = true;

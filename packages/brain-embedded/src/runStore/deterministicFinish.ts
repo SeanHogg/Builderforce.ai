@@ -314,6 +314,9 @@ async function finishCloseOut(run: BrainRunContext, mode: CloseOutMode): Promise
  * finish gate decides, so the actions complete before the run settles. It NEVER refuses a finish: `openRun` reports a throw
  * as the `finish.close_out_error` step and the finish goes on (the one trace - nothing here catches).
  */
-export function closeOutPort(run: BrainRunContext): (ctx: PolicyContext, mode: CloseOutMode) => Promise<void> {
+export function closeOutPort(run: BrainRunContext): ((ctx: PolicyContext, mode: CloseOutMode) => Promise<void>) | undefined {
+  // These dependencies are fixed at binding. Change evidence and Stop are dynamic
+  // and still checked at execution, just before any ticket action.
+  if (run.req.projectId == null || !run.req.runTool) return undefined;
   return (_ctx, mode) => finishCloseOut(run, mode);
 }
