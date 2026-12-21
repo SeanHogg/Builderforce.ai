@@ -202,7 +202,7 @@ export function parseWorkstreams(raw: unknown): Workstream[] | string {
 export const spawnAgentsTool: ToolDefinition = withDelegationNote(defineTool({
   name: SPAWN_AGENTS_TOOL,
   description:
-    `Run SEVERAL independent workstreams side by side — up to ${MAX_WORKSTREAMS} child agents at once, each in its own context, each reporting back to the chat. ` +
+    `Run SEVERAL independent workstreams in one call — up to ${MAX_WORKSTREAMS} child agents, each in its own context, each reporting back to the chat. ` +
     "Use it when the request splits into slices that do not depend on each other: a PRD's workstreams, one change per package or feature. " +
     "Each child is a clone of you with every tool you hold, and carries its slice out end to end. Give slices that do not touch the same files, so they do not overwrite each other; once their reports are in, check the combined result and report per workstream. " +
     "File one ticket per workstream first and pass its id as `ticket`. Every `task` must stand alone: what to change, where, and how to know it is done; name each workstream's `role`. " +
@@ -233,27 +233,37 @@ export const spawnAgentsTool: ToolDefinition = withDelegationNote(defineTool({
     required: ["workstreams"],
   },
   requires: ["orchestrate.fanout"],
-  // The CLOUD form: each child is one `orchestrate` spawn — its own durable run. The
+  // Each child is one spawn. Blocking hosts may need exclusive use of the workspace. The
   // editor starts its children as runs in its own process (`subagentFanOutTool.ts`) on
   // the same schema and parser.
   async execute(args, ctx): Promise<ToolResult> {
     const parsed = parseWorkstreams(args.workstreams);
     if (typeof parsed === "string") return { data: { ok: false, error: parsed } };
     const outputChars = Math.floor(FANOUT_OUTPUT_CHARS / parsed.length);
-    const results = await Promise.all(parsed.map((w) => ctx.caps.orchestration!.spawn({
+    const host = ctx.caps.orchestration!;
+    const start = (w: Workstream) => host.spawn({
       label: w.label,
       task: briefWithHandoff(w.task, ownerHandoffBlock({ ...(w.context ? { context: w.context } : {}) })),
       role: w.role,
       outputChars,
       ...(w.ticket ? { ticket: w.ticket } : {}),
       ...(w.asAgent ? { asAgent: w.asAgent } : {}),
-    }).then((r) => ({ label: w.label, ...r }))));
-    // The children have only STARTED — the parent verifies once their reports are in.
+    }).then((r) => ({ label: w.label, ...r }));
+    const results = [];
+    if (host.serialWorkstreams) {
+      for (const stream of parsed) {
+        ctx.signal?.throwIfAborted();
+        results.push(await start(stream));
+      }
+    } else {
+      results.push(...await Promise.all(parsed.map(start)));
+    }
     return {
       data: {
         ok: results.every((r) => r.ok),
         workstreams: results,
-        next: LIVE_FANOUT_NEXT,
+        next: ctx.caps.capabilities.has("orchestrate.live") ? LIVE_FANOUT_NEXT
+          : "Review each report, resolve open issues, then check the combined result. Report per workstream and ticket.",
       },
     };
   },

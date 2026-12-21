@@ -35,7 +35,7 @@ export async function buildOnPremProvider(options: OnPremProviderOptions): Promi
     ...(options.scope ? { scope: options.scope } : {}),
   });
   const memory = await buildNodeMemory();
-  const added: Capability[] = ["shell", ...(memory ? (["memory"] as const) : []), ...(options.spawn ? (["orchestrate"] as const) : [])];
+  const added: Capability[] = ["shell", ...(memory ? (["memory"] as const) : []), ...(options.spawn ? (["orchestrate", "orchestrate.fanout"] as const) : [])];
   return {
     ...disk,
     capabilities: new Set<Capability>([...disk.capabilities, ...added]),
@@ -44,6 +44,6 @@ export async function buildOnPremProvider(options: OnPremProviderOptions): Promi
       ...(options.defaultRepo ? { defaultRepo: options.defaultRepo } : {}),
     }),
     ...(memory ? { memory } : {}),
-    ...(options.spawn ? { orchestration: { spawn: options.spawn } } : {}),
+    ...(options.spawn ? { orchestration: { spawn: options.spawn, serialWorkstreams: true } } : {}),
   };
 }

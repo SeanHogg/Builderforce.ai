@@ -84,6 +84,8 @@ export async function runAgentLoop<M>(args: LoopRunArgs<M>): Promise<LoopResult>
   const stepCap = (): number => budget.stepCap ?? Number.POSITIVE_INFINITY;
   const failureStreakCap = budget.failureStreakCap ?? DEFAULT_TOOL_FAILURE_STREAK;
   ctx.step = startStep;
+  const streak = args.initialFailureStreak ?? 0;
+  if (Number.isSafeInteger(streak) && streak > 0) ctx.failureStreak = streak;
   ctx.output = args.initialOutput ?? "";
 
   let ok = true;

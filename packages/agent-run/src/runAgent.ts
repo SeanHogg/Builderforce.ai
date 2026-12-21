@@ -180,6 +180,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
         ...(isReadOnly ? { isReadOnly } : {}),
       },
       hooks: kernelHooks(run),
+      ...(state.failureStreak ? { initialFailureStreak: state.failureStreak } : {}),
       budget: { startStep: state.step, ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}), ...(policy.budgets.steps !== undefined ? { stepCap: policy.budgets.steps } : {}) },
       ...(signal ? { signal } : {}),
       ...(input.pause ? { pause: input.pause } : {}),
@@ -204,6 +205,8 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
   else budget?.release();
   run.turnOpen = false;
   state.step = loopResult.step;
+  if (loopResult.failureStreak) state.failureStreak = loopResult.failureStreak;
+  else delete state.failureStreak;
   state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };
 

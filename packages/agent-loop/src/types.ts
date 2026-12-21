@@ -235,6 +235,8 @@ export interface LoopRunArgs<M> {
   pause?: PauseGate;
   /** Output to start from when resuming (the run's last recorded output). */
   initialOutput?: string;
+  /** Consecutive failed dispatches carried across a step boundary. */
+  initialFailureStreak?: number;
 }
 
 export interface LoopResult {

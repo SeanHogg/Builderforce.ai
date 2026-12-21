@@ -139,10 +139,9 @@ export type Capability =
    *  not answer that the same way), which is why this is a capability and not a
    *  tool everyone gets. */
   | "orchestrate"
-  /** Run SEVERAL sub-agents side by side (`spawn_agents`) on the `orchestrate` backing.
-   *  Its own capability because "can run a child" does not imply "can run four at
-   *  once in one tree": that also needs scoped writers and serialized commits, which a
-   *  surface backs or does not. The editor runs its own fan-out outside the registry. */
+  /** Accept a batch of independent children. A shared writable checkout must
+   *  serialize blocking children. Concurrent writers need isolated scopes and
+   *  serialized commits. */
   | "orchestrate.fanout"
   /** The surface runs its children IN THE BACKGROUND: `spawn` returns a handle at once,
    *  the parent keeps working, and it can wait for, redirect and stop its children
@@ -385,6 +384,8 @@ export interface SkillListResult {
  * and recursion is impossible by construction rather than by a counter.
  */
 export interface OrchestrationCapability {
+  /** A blocking host with one writable tree must finish a child before starting the next. */
+  readonly serialWorkstreams?: boolean;
   spawn(input: SubagentRequest): Promise<SubagentResult>;
   /** Present when children run in the background (capability `orchestrate.live`). */
   live?: LiveChildControls;
