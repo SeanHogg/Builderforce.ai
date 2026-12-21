@@ -731,9 +731,9 @@
           "p50Ms": 15
         }
       },
-      "maxModelTurns": 10,
+      "maxModelTurns": 8,
       "maxToolCalls": 6,
-      "maxPromptTokensPerTurn": 26873
+      "maxPromptTokensPerTurn": 22679
     },
     "stop-midrun": {
       "stages": {
@@ -903,19 +903,14 @@
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
     },
     {
+      "id": "spawn-child | on-prem | accepted | true | false",
+      "divergence": "D4",
+      "note": "Both child reads now execute. Four owner and four child turns exceed the original six-turn target."
+    },
+    {
       "id": "spawn-child | vscode | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "spawn-child | vscode | modelTurns | {\"plan\":4} | {\"code\":4,\"plan\":4}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
-      "id": "spawn-child | vscode | toolSequence | [\"list_files\",\"list_files\",\"spawn_agents\",\"wait_agents\"] | [\"list_files\",\"list_files\",\"spawn_agents\",\"wait_agents\",\"child:0/read_file\",\"child:1/read_file\"]",
-      "divergence": "D2",
-      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
     },
     {
       "id": "stop-midrun | cloud | path | kernel:model_request | settle",

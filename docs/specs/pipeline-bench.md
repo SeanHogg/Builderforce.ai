@@ -1,6 +1,18 @@
 # Pipeline Bench: one fast, consistent agent pipeline on every surface
 
-All 11 implementation steps have landed. Section 10 remains open. The [five-repeat replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50872214266) measured 34 parity cells with 20 findings and no budget breaches. Four path comparisons were reclassified after review. All seven surfaces use the same tool names. Paid recording and live measurement are paused. See the [remaining work](../../packages/pipeline-bench/pipeline-bench-baseline.md#remaining-work-after-the-11-steps). The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
+All 11 implementation steps have landed (100% delivery). Section 10 remains open. The [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50896183063) covers 34 prompt and surface combinations, 170 executions across seven surfaces. The [current main replay](https://github.com/SeanHogg/Builderforce.ai/actions/workflows/pipeline-bench.yml?query=branch%3Amain) enforces the checked-in baseline. Paid recording and live measurement are paused. The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
+
+| Measured result | Initial replay | Previous main | Verification |
+|---|---:|---:|---:|
+| Tool naming differences | 4 | 0 | 0 |
+| Tool sequence differences | 3 | 1 | 0 |
+| Role turn count differences | 3 | 1 | 0 |
+| Path differences | 18 | 7 | 7 |
+| Failed prompt targets | 12 | 11 | 12 |
+| Total findings | 40 | 20 | 19 |
+| Cells with no consistency findings | 11/34 | 21/34 | 20/34 (58.8%) |
+
+**Path parity is 27/34 (79.4%). Prompt acceptance is 22/34 (64.7%).** Five cells fail both checks. All 34 cells are free of tool naming, sequence, role count and repeat path findings. Verification found zero performance budget breaches. The newly exposed on-prem child cost remains a failure. See the [before and after measurements](../../packages/pipeline-bench/pipeline-bench-baseline.md#delegation-and-checkpoint-parity) for the runs, regression checks and open criteria.
 
 ## 1. Goal
 
@@ -158,7 +170,7 @@ packages/pipeline-bench/
 Each surface exports one `BenchDriver` (`{ surface, start(prompt, transport, signal) → BenchRun }`) built on its real
 entry. The registry is a DATA file, `src/benchTargets.json`: one row per surface naming the package dir whose OWN vitest loads the driver and the one-line suite file (`defineBenchSuite`) it filters to. The CLI spawns each row; there is no branch per surface. Adding a surface is a row there plus its suite file.
 
-Seven surfaces run the suite. The browser agent worker is `parity: false`: it is measured and reported as the D1 before-baseline, and is not held to the consistency check until D1 ports it onto `openRun`. Each prompt names the surfaces it runs on (`surfaces` in `src/suite/*.json`); a surface is left out only for a capability it does not have, never to hide a path divergence.
+All seven surfaces participate in parity checks, including the browser agent worker through the shared Brain entry. Each prompt names the surfaces it runs on (`surfaces` in `src/suite/*.json`); a surface is left out only for a capability it does not have, never to hide a path divergence.
 
 | Surface | Driver file | Real entry it drives | Vocabulary | Prompts it does not run, and why |
 |---|---|---|---|---|
@@ -226,7 +238,7 @@ Acceptance is **outcome-based**: tools used, required final text, a verify scrip
 
 The fingerprint of one run is:
 
-- the **ordered stage/operation path** (from workflow spans, with timings stripped);
+- the **ordered stage/operation path** from workflow spans, with timings stripped. Preserve the order within the owner and each child. Compare the complete set of child paths using the same canonical lane numbering as tool calls. Each child keeps the same host-operation rules as its owner. A missing child or shared stage is a finding.
 - **helpers engaged**: prefetch verdict, memory-answer verdict, deterministic finish, tool-ranker id, advertised tool count and catalog-order hash, prompt-cache key stability across turns, sampling profile per role, routing decision source;
 - the **tool-call sequence** (names + ordinal), per lane (§4 driver kit rules). The run's own lane is compared in order. Its sub-agents' lanes are compared as a multiset: children spawned in parallel are numbered in whatever order a surface starts them, so their per-lane sequences are sorted canonically and renumbered `child:0…` before comparison, and a `child:0`/`child:1` swap is not a finding. Known blind spot: the per-lane comparison does not see whether the owner waits for its child before its next call, because calls of different lanes are never ordered against each other;
 - **model turns per role**;
@@ -240,7 +252,7 @@ The fingerprint of one run is:
 
 ### 6.1 Known divergences to close in this program
 
-The [D2 catalog replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d2-shared-environment-catalog) removed all four tool naming findings. Every shipped surface now uses the same catalog names and canonical vocabulary. The remaining tool sequence difference is child execution on the on-prem host.
+The [D2 catalog replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d2-shared-environment-catalog) removed all four tool naming findings. Every shipped surface now uses the same catalog names and canonical vocabulary. The on-prem host now executes both children. Tool sequence and turn count differences are zero.
 
 #### Progress and metrics (live tracker; updated after every step)
 
@@ -269,8 +281,8 @@ Program start reading (vs `afcba263d`, whole repo): measured packages **489 → 
 | 3 | **P2** tool-catalog cache | 100% | [Full CI replay passed](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50660351431) (2026-12-20). | `host_tool_catalog` p95 on a hit ≤ **10 ms** (target); cache-read share ≥ before | host_tool_catalog p95 0–2 ms in replay (vscode; the only surface that emits it) | CI 39/40 hits, hit p95 0–1 ms per prompt, cold 2 ms. Cache-read share unchanged. [Replay comparison](../../packages/pipeline-bench/pipeline-bench-baseline.md#p2-tool-catalog-cache-2026-12-20) | 5 → 5, touched 0 → 0 |
 | 4 | **P1** concurrent host setup | 100% | [Full CI replay passed](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50661828753) (2026-12-20). | `surface` stage p95 ≈ gates + max(branch), down from the sum; identity bind off the critical path; end-to-end ms lower | surface stage p95 (sum): vscode 3–25 ms, rovr ≤23 ms, canvas ≤17 ms; cloud, on-prem have no surface stage | Controlled setup 150 → 60 ms. VSIX surface p95 1–24 ms. End-to-end improvement unproven. [Comparison](../../packages/pipeline-bench/pipeline-bench-baseline.md#p1-concurrent-host-setup-2026-12-20) | 5 → 5, touched 0 → 0 |
 | 5 | **P3** overlapped preflight | 100% | [Full CI replay passed](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50663348510) (2026-12-20). | `surface` + `opening` p95 lower by up to ~1.5 s on a gate miss; decisions unchanged (same verdicts) | surface + opening p95: vscode ≤26 ms, cloud opening 4–7 ms (replay; live gate misses not yet measured) | Controlled miss 350 → 200 ms, same replay verdicts. [Comparison](../../packages/pipeline-bench/pipeline-bench-baseline.md#p3-overlapped-preflight-2026-12-20) | 0 → 0, touched 0 → 0 |
-| 6 | **D3** deterministic-first on every surface | 100% | Shared opening answers, on-prem prefetch adoption and the [close-out decision](../../packages/pipeline-bench/pipeline-bench-baseline.md#d3-shared-prefetch-and-close-out-decision) landed. [Verified local finish](../../packages/pipeline-bench/pipeline-bench-baseline.md#d3-verified-local-finish) measured in CI. | `greeting` / `memory-recall` answered with **0 model turns** on cloud, on-prem and workforce; `finish` model turns avoided > 0 on `multi-edit-test` | greeting / memory-recall answered with 0 model turns on 0 of 6 surfaces; model turns p50 greeting 7 (canvas, cloud, on-prem, rovr, vscode), 1 (workforce); memory-recall 2 / 1; 38 D3 findings | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d3-opening-answers) closed 18 D3 and 2 D2 findings. Zero turns in all 11 eligible parity cells. On-prem has no memory cell. Multi-edit p50 15 → 2 VS Code and 6 → 2 on-prem. One final call avoided per run on both. No deterministic-finish helper differences remain. | Opening 0 → 0, consolidation 287 → 287, finish 293 → 293, touched 0 → 0 |
-| 7 | **D1** browser worker onto the shared path | 100% | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d1-browser-worker) measured all 34 parity cells. | Worker fingerprint = canvas fingerprint (**0 findings**), worker stage p95 ≤ canvas | Worker outside parity, greeting 1 call, planning 4 | No fingerprint differences with Canvas. Greeting 0 calls, planning 4 on both. [Worker replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50862958334) p95 27 / 29 ms vs Canvas 41 / 58 ms. Four stage exceptions of 1 ms. The shared no-progress guard still applies within the 16-round ceiling. | 172 → 172, touched 0 → 0 |
+| 6 | **D3** deterministic-first on every surface | 100% | Shared opening answers, on-prem prefetch adoption and the [close-out decision](../../packages/pipeline-bench/pipeline-bench-baseline.md#d3-shared-prefetch-and-close-out-decision) landed. [Verified local finish](../../packages/pipeline-bench/pipeline-bench-baseline.md#d3-verified-local-finish) measured in CI. | `greeting` / `memory-recall` answered with **0 model turns** on cloud, on-prem and workforce; `finish` model turns avoided > 0 on `multi-edit-test` | greeting / memory-recall answered with 0 model turns on 0 of 6 surfaces; model turns p50 greeting 7 (canvas, cloud, on-prem, rovr, vscode), 1 (workforce); memory-recall 2 / 1; 38 D3 findings | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d3-opening-answers) closed 18 D3 and 2 D2 findings. Zero turns in all 11 eligible parity cells. On-prem has no memory cell. Multi-edit p50 15 → 2 VS Code and 6 → 2 on-prem. One final call avoided per run on both. No deterministic-finish helper differences remain. [Shared intake and dispatch](../../packages/pipeline-bench/pipeline-bench-baseline.md#d3-follow-up-on-2026-12-21) reduced path findings from 17 to 7. | Opening 0 → 0, consolidation 287 → 287, finish 293 → 293, touched 0 → 0 |
+| 7 | **D1** browser worker onto the shared path | 100% | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d1-browser-worker) measured all 34 parity cells. | Worker fingerprint = canvas fingerprint (**0 findings**), worker stage p95 ≤ canvas | Worker outside parity, greeting 1 call, planning 4 | No fingerprint differences with Canvas. Greeting 0 calls, planning 4 on both. [Main replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50873745340) p95 27 / 31 ms vs Canvas 39 / 57 ms. Some individual stage p95s exceeded Canvas by 1 ms. The shared no-progress guard still applies within the 16-round ceiling. | 172 → 172, touched 0 → 0 |
 | 8 | **D5** injectable `random` | 100% | [CI replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d5-routing-and-stop-order) | Routing-source findings across repeats → **0** | 1 repeat-path finding (vscode stop-midrun) | 0 repeat paths and 0 repeat route findings, 45 known overall | 107 → 107, touched 0 → 0 |
 | 9 | Static gate rules 5–7 | 100% | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#static-rules-5-7) and seven fixture tests passed | `check-one-execution` green, allowlists empty | Four tool-carrying calls outside registered transports | Zero violations in enforced mode, including worker and both extension roots | 172 → 172, touched 0 → 0 |
 | 10 | **D7** one Stop settle rule | 100% | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d7-confirmed-cancellation) | stop-midrun `accepted` findings on cloud and workforce → **0**, stop ms unchanged | Both reported an error | Zero Stop acceptance findings. Follow-up p95 Stop latency 7 ms cloud and 2 ms workforce. No pre-change timer on either host. | 101 → 101, touched 0 → 0 |
@@ -280,25 +292,22 @@ Program start reading (vs `afcba263d`, whole repo): measured packages **489 → 
 
 #### Divergences
 
-| # | Divergence | Fix |
+The percentages above track delivery. The table below tracks observable behavior. A passing ratchet can still have open parity findings.
+
+| ID | Original divergence | Shared implementation and current evidence |
 |---|---|---|
-| D1 | Browser agent worker runs its own tool loop and prompt (`frontend/src/lib/browserRuntime/toolLoop.ts`, `runner.ts:159`, `transport.ts:67,83`) | Port it onto `startRun`/`openRun` with a worker driver. Delete `toolLoop.ts` and the bespoke prompt. |
-| D2 | Tool ranking differs: the Brain uses `relevantTools` (`brain-embedded/src/selectTools.ts:65`); canvas and cloud use the default scorer | Move the one ranker into `packages/agent-run/src/policy/tools/selectTools.ts` as the default. Delete the override. |
-| D3 | Deterministic-first layers run only in the Brain preamble (`prefetchGate.ts`, `runMemory.ts lookupMemoryAnswer`, `deterministicFinish.ts`). Cloud, on-prem and workforce lack them; on-prem has its own prefetch preamble | Lift them into shared `openRun` surface modules in agent-run behind ports, so every caller gets them. Delete the on-prem copy. The Brain keeps only its port implementations. |
-| D4 | Sampling is scattered: Brain 0.3 hard-coded (`streamChatCompletion.ts:505`), on-prem `config.temperature`, gateway built-ins vary | One sampling table per role (`plan`/`review` 0, `code` 0.2, `chat` 0.3) in agent-run policy. `ModelRequest.sampling` carries it, and every transport sends it. `providerSampling` local runtimes are still exempt. Pin: send `strict` with a pinned model on the gateway transport (on-prem today silently falls back). It ships here as a measured fix with before → after numbers, not in Phase 0. |
-| D5 | Exploration uses unseeded `Math.random` (`proxySeed.ts:108`, `learner.ts:45`, `localSuccessRouter.ts:205,234`, `difficulty-router/head.ts:192`) | Inject a `random` port. Production behaviour is unchanged; the bench pins it so routing is consistent across runs. |
-| D6 | Stage sinks differ, and the workforce host records into `events.workflow` only | All drivers read spans through one `WorkflowSink` reader. No per-surface parsing. |
-| D7 | A Stop settles differently: cloud and workforce report a stopped run as failed with error "cancelled". The kernel settles a Stop as `failed` with `reason: RUN_CANCELLED_REASON` (`packages/agent-run/src/runAgent.ts:210,237`, through `runSettle.ts:49`); cloud maps it at `api/src/application/runtime/cloudRunTail.ts:233` and its path ends at settle before the expected kernel `model_request`; the workforce host's `settled()` hands that failed outcome on, and `packages/agent-workforce/src/benchDriver.ts:80-86` reports `outcome.reason` as the run's error. The VSIX settles it as stopped/cancelled, not an error | One settle rule in agent-run runSettle: a run whose Stop fired settles as stopped (outcome cancelled, no error) on every surface; the workforce and cloud hosts report it through it. |
+| D1 | Browser worker owned a loop and prompt | The worker enters through `startRun` and `openRun`. Its fingerprint matches Canvas. Individual timing exceptions remain in the tracker. |
+| D2 | Surface-specific tool selection and names | `agent-run/src/policy/tools/toolRanker.ts` supplies the scorer to `selectToolsForTurn`. All seven profiles use canonical names. `agent-tools` owns the tool definitions. Environment adapters bind capabilities and enforce grants. Four naming findings fell to zero. |
+| D3 | Opening answers and finish checks depended on the host | `openRun` composes shared opening answers, prefetch and finish policies. All 12 eligible greeting and recall cells use zero model turns. Seven path differences remain. Four involve cloud checkpoints, and three involve browser planning after repository tools fail. |
+| D4 | Sampling and pin handling varied | The shared role policy supplies sampling to model requests and the gateway receives strict pins. No reported sampling or pinned routing differences. Operator overrides and local provider sampling retain their documented scope. |
+| D5 | Unseeded exploration changed decisions | Production uses the random source and replay injects a stable source. One repeat path finding fell to zero. |
+| D6 | Drivers parsed spans separately | Drivers use `createWorkflowReader` for sink, trace and audit data. The reader compares stages in order within each owner and child run. Five VS Code trials produced 15 distinct run IDs with zero reuse. |
+| D7 | Cloud and workforce classified Stop as a failure | Both use `isRunCancelled`. Stop acceptance failures fell from two to zero. The cloud checkpoint path is tracked under D3. |
+| D8 | Engineering standards lacked executable coverage | The standards registry maps 18 standards to checks or review. Built-in rules increased from 68 to 73. |
 
-**D2 design notes (investigated 2026-12-15):**
-- `relevantTools` (`brain-embedded/src/selectTools.ts:65`) depends only on `rankLexically`/`lexicalStems` (agent-tools) and `expandWithSynonyms` (agent-run). It can move into `packages/agent-run/src/policy/tools/`, for example as `toolRanker.ts`, and become the default in place of `scoreTool`.
-- The override is injected at `brain-embedded/src/run/brainPlatformTools.ts:177` (`rank`, with `capRequired: true`) and applied at `agent-run/src/policy/tools/platform.ts:42`. Remove `rank` from `SelectToolsOptions` and `surface.ts`, delete the Brain file, and update `selectTools.testkit.ts` and `packages/agent-run/docs/retention-ledger.md:101`.
-- Keep the catalog-order restore and the `backfill:false` rule.
-- **Check first:** the default-scorer tests (`agent-run/test/tools/selectTools{,.pins}.test.ts`, `workCore.test.ts`) may assert the old scorer's order. They must run unchanged, so compare both rankers on those fixtures before switching.
+A single entry and catalog do not give a host authority to access a repository, sandbox or credential. A missing capability must remain visible. The same operation must have the same definition and name wherever it is available.
 
-**§6.2 sequencing:** rule 6 flags D1 until D1 is ported, so rule 6 lands after D1 (step 9 in §9).
-
-### 6.2 Static gate: `scripts/check-one-execution.mjs` grows
+### 6.2 Static gate in `scripts/check-one-execution.mjs`
 
 - **Rule 5** (no surface imports `openRun`/`startEngineRun`) now also covers `clients/chrome/src` and `clients/vscode/webview/src`.
 - **New rule 6:** a model call that passes `tools` is allowed only in registered transports (`streamChatCompletion`, `gatewayModelTransport`, `channelModel`, `relayModelTransport`, `cloudLlmTurn`, `localFirstTransport`). This catches hand-written loops like D1.

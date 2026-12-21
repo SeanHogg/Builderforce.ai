@@ -1,3 +1,5 @@
+[Current status and metrics](#delegation-and-checkpoint-parity) cover all 34 cells across seven surfaces. The Phase 0 report below is historical.
+
 # Pipeline bench — Phase 0 baseline (2026-12-17)
 
 Replay of every surface over the committed cassettes (pipeline-bench run 50080372798, 5 repeats per prompt), recorded live from the VSIX reference surface and the workforce on `claude-haiku-5-5` (runs 50074449890, 50079799071). Budgets in `baseline.json` are each stage's worst p95 + 25%, at least +15 ms; the 74 consistency findings below are triaged there to the divergence that closes them (D2 11, D3 38, D4 20, D5 1, D7 4). Replay times are in-process (no network); live timings come from `mode=live`.
@@ -1213,15 +1215,19 @@ The two Windows cloud breaches were on the initial model request and kernel. The
 
 ## Remaining work after the 11 steps
 
+See the [latest measurement](#delegation-and-checkpoint-parity) for current counts. The following table describes the earlier f1ee1f873 checkpoint.
+
 The replay gate allows listed findings. Section 10 requires zero. The first live report is also outstanding. No cassette was replaced during the offline implementation.
 
 | Finding | Count | Evidence and follow-up |
 |---|---:|---|
-| Stage path | 18 | Brain routes before start. Other hosts route after composition. Durable cloud ticks also settle and restart between requests. Compare ownership and resume semantics before changing the order. |
-| Acceptance | 12 | Planning exceeds two calls on all seven hosts. Single edit takes six calls against a target of four on three hosts. Workforce read-only takes three against two. VS Code child work takes eight to ten against six. |
-| Tool naming | 4 | The workforce recording uses `env_fs_list` and `env_fs_read`. Coordinate a vocabulary migration with a replacement recording. |
-| Tool sequence | 3 | Workforce planning and read-only, plus VS Code child work, use different calls. |
-| Turns by role | 3 | The same three cells differ on role counts. Remeasure with fresh recordings when authorized. |
+| Stage path | 7 | Cloud checkpoints on four prompts. Five unavailable repository calls trigger synthesis on the three browser hosts during planning. |
+| Acceptance | 11 | Planning takes four turns against two on all seven hosts. Single edit takes six against four on three hosts. VS Code child work exceeds six. |
+| Tool naming | 0 | All seven surfaces use the shared names. |
+| Tool sequence | 1 | The on-prem runner lacks the two child reads on the VS Code trace. |
+| Turns by role | 1 | Those two children account for four code turns. |
+
+The [main run at f1ee1f873](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50873745340) confirmed these counts across 170 runs with no new findings or breaches.
 
 The benchmark continues to check the original prompt targets. Replaying fixed model responses measures host behavior, but cannot establish how a live model would change its answers. The live performance targets for setup and preflight also need live observations.
 
@@ -1278,3 +1284,75 @@ The [first run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/5086893
 Four changed comparisons failed the initial findings gate. Earlier traces already showed cloud saving a durable tick after dispatch and on-prem and workforce making an ordinary fourth planning request. The previous surface/start mismatch masked those three planning differences. For single-edit the reference changed sides as on-prem and VS Code aligned, leaving cloud as the outlier. The baseline keeps all four comparisons under D3. No shared operation, prompt target, recording or timing limit changed to clear the gate.
 
 Seven paths remain open. Four involve cloud checkpoints for cancellation and steering. Three involve planning synthesis versus an ordinary request. The other 13 findings cover eleven prompt acceptance failures and two child execution differences in turns and tool sequence. Paid recording and the first live run remain paused.
+
+## Delegation and checkpoint parity
+
+Measured on 2026-12-21. Each CI replay ran 34 cells five times. The [initial replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254), [previous main](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50873745340) and [isolated replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50893724706) used the same prompt targets. The intermediate [child execution](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50887242322) and [child traces](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50892116063) runs exposed incomplete and accumulated measurements respectively.
+
+| Finding | Initial | Previous main | Isolated replay |
+|---|---:|---:|---:|
+| Tool names | 4 | 0 | 0 |
+| Tool sequence | 3 | 1 | 0 |
+| Turns per role | 3 | 1 | 0 |
+| Stage path | 18 | 7 | 7 |
+| Prompt acceptance | 12 | 11 | 12 |
+| Total | 40 | 20 | 19 |
+| Cells clear of all findings | 11/34 | 21/34 | 20/34 |
+
+### What changed
+
+- On-prem now executes both children through the shared batch tool. They run serially to keep one writer in the workspace. The host returns reports immediately after the batch. The recorded follow-up `wait_agents` is still unavailable on this blocking host. Matching call names alone does not establish that each call succeeded.
+- The shared `agent-tools` module parses both individual and batch requests, validates the whole batch and schedules the starts. Host ports resolve identities, scope grants and start the children. The VS Code adapter no longer owns a second batch dispatcher.
+- VS Code and on-prem both measure child setup, policy, tools and delivery. Before isolation, the second editor repeat read five run IDs including two from the first repeat. Each of five local repeats now reads three distinct IDs, with zero reuse across 15 IDs. Metrics include every child. Order is compared within each lane so scheduling cannot conceal a missing stage.
+- A saved and resumed loop used to forget consecutive tool failures. The regression test now trips the same guard on failure five as uninterrupted execution. A successful tool clears the saved streak.
+- Cloud routing uses one grouped outcome scan per scope for action and role statistics, down from two. Ratings still use their own query. Database tests verify scoped totals and exclusions.
+
+| Measure | Before | After |
+|---|---:|---:|
+| On-prem child reads / total tool calls | 0 / 4 | 2 / 6 |
+| On-prem planning / child model turns | 4 / 0 | 4 / 4 |
+| VS Code child prompt p95 model turns | 10 | 8 |
+| Cloud model setup p50 range, ms | 15 to 18 | 12 to 16 |
+| VS Code child prompt p50 directives / dispatch / kernel, ms | 40 / 63 / 123 | 13 / 30 / 52 |
+| Duplicate groups against f1ee1f873, touched | 301, 0 | 301, 0 |
+| Duplicate groups against 7c95abd17, touched | 108, 0 | 108, 0 |
+| Duplicate groups against 7d8ac6658, touched | 101, 0 | 101, 0 |
+
+Duplicate counts are scoped to measured packages at each step. Each consolidation check found zero touched groups and zero copy-paste clones. The cloud comparison uses the child execution run as its starting point. The editor timing comparison uses the child traces run. The latter measures a correction to accumulated spans and cannot establish an equivalent speedup for a single user.
+
+### Open acceptance criteria
+
+The on-prem child prompt previously passed by counting only owner turns. Executing the children exposes the same eight-turn cost as VS Code against a six-turn target. This is an additional acceptance failure. The recorded planning sequence takes four turns against two across seven surfaces. Single edit takes six against four on three surfaces. No target was raised.
+
+The cloud checkpoint is still visible on planning, read, edit and Stop. The Durable Object saves after each step, then reopens with cancellation, steering and credential checks. On planning, five replayed repository calls fail on Canvas, Rovr and the browser worker, which lack repository authority. The shared failure guard selects synthesis there. VS Code, on-prem and workforce continue with an ordinary request. These differences remain in the measured paths.
+
+The first live benchmark and fresh recordings remain paused. The zero-finding acceptance criterion remains open.
+
+### Cloud opening and full verification
+
+[Verification at b2716e182](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50896183063) ran five repeats per cell. All 170 executions completed without a driver error. The replay had 0 timing or cost breaches and 19 consistency findings. It failed the previous baseline because the on-prem child prompt now includes real child turns. The updated inventory removes two resolved differences and records that single failure explicitly. The original six-turn target stays in effect.
+
+| Surface | Clear cells | Path findings | Acceptance failures | Changed hashes | Missing hashes |
+|---|---:|---:|---:|---:|---:|
+| browser-worker | 1/2 | 0 | 1 | 0 | 20 |
+| canvas | 2/3 | 0 | 1 | 0 | 20 |
+| cloud | 2/6 | 4 | 2 | 0 | 65 |
+| on-prem | 4/7 | 1 | 3 | 0 | 115 |
+| rovr | 2/3 | 0 | 1 | 0 | 20 |
+| vscode | 5/8 | 1 | 3 | 115 | 0 |
+| workforce | 4/5 | 1 | 1 | 0 | 35 |
+| Total | 20/34 | 7 | 12 | 115 | 275 |
+
+Clear cells have no consistency findings. The two hash columns count individual replay requests across all five repeats. Previous main had 119 changed hashes and 255 missing reference hashes. Missing hashes do not prove request equality. Recording remains paused.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Cloud greeting setup p50, ms | 16 | 7 |
+| Cloud setup p50 range, ms | 12 to 16 | 7 to 15 |
+| Optional ranking calls on a fresh local greeting | 1 | 0 |
+| Greeting and recall cells with zero model calls | 12/12 | 12/12 |
+| Duplicate groups against 1d57d0355, touched | 100, 0 | 100, 0 |
+
+The child regression ceiling fell from 10 to 8 turns and from 26,873 to 22,679 prompt tokens per turn. Both surfaces measured 18,142.875 tokens per turn at p95. Browser worker greeting and planning p95 measured 36 and 40 ms against Canvas at 50 and 76 ms. Platform preflight on planning took 3 ms against 1 ms.
+
+The cloud host reuses the agent's opening decision to avoid optional classification and ranking. It still enforces tenant credentials and the model pin. The regression test checks that a model-bound read resolves ranking exactly once across durable ticks. Both type checks and 22 focused tests passed. The consolidation scan found zero touched groups and zero clones.
