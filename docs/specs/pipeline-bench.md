@@ -1,6 +1,6 @@
 # Pipeline Bench: one fast, consistent agent pipeline on every surface
 
-All 11 implementation steps have landed. Section 10 remains open. The [five-repeat replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254) measured 34 parity cells with 40 known findings, no new findings and no budget breaches. Paid recording and live measurement are paused. See the [remaining work](../../packages/pipeline-bench/pipeline-bench-baseline.md#remaining-work-after-the-11-steps). The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
+All 11 implementation steps have landed. Section 10 remains open. The [five-repeat replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50872214266) measured 34 parity cells with 20 findings and no budget breaches. Four path comparisons were reclassified after review. All seven surfaces use the same tool names. Paid recording and live measurement are paused. See the [remaining work](../../packages/pipeline-bench/pipeline-bench-baseline.md#remaining-work-after-the-11-steps). The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
 
 ## 1. Goal
 
@@ -276,7 +276,7 @@ Program start reading (vs `afcba263d`, whole repo): measured packages **489 → 
 | 10 | **D7** one Stop settle rule | 100% | [Replay](../../packages/pipeline-bench/pipeline-bench-baseline.md#d7-confirmed-cancellation) | stop-midrun `accepted` findings on cloud and workforce → **0**, stop ms unchanged | Both reported an error | Zero Stop acceptance findings. Follow-up p95 Stop latency 7 ms cloud and 2 ms workforce. No pre-change timer on either host. | 101 → 101, touched 0 → 0 |
 | 11 | **D8** engineering standards | 100% | Implemented, reviewed and published on main. Each standard is decided by rules, review, or both. | Built-in rules, standards with a deciding mechanism, per-cell `standardsFails` | 68 built-in rules, 0 mapped standards, no bench field | 73 built-in rules, 18 mapped standards. Replay with one run per cell returned VS Code `single-edit` 1 (`tests-added`), VS Code and cloud `greeting` 0, and canvas `greeting` — (no workdir). | 387 → 387, touched 0 → 0 |
 
-**Gate:** no fix starts until Phase 0 is **100%** (met 2026-12-17): bench and drivers reviewed and pushed, the bench run on every surface, and `baseline.json` plus `pipeline-bench-baseline.md` committed with real numbers. Investigation notes are not progress. **Fixes overall: 55% (6 of 11 pushed, D4, D2, P2, P1, P3 and D8).**
+**Gate:** no fix starts until Phase 0 is **100%** (met 2026-12-17): bench and drivers reviewed and pushed, the bench run on every surface, and `baseline.json` plus `pipeline-bench-baseline.md` committed with real numbers. Investigation notes are not progress. **All 11 implementation steps have landed. Section 10 acceptance remains open.**
 
 #### Divergences
 

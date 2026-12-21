@@ -1256,3 +1256,25 @@ Fingerprint parity holds. Worker greeting context pack and planning route, settl
 The initial gate failed on one reversed D3 path comparison. Holding the original cloud, VS Code and on-prem records fixed and replacing only workforce reproduced it. Cloud still checkpoints after dispatch. Workforce now matches on-prem, so the reference moved from the cloud path to the direct second request. The two previous read-only path findings against on-prem and workforce become one against cloud. No shared stage was excluded. Read-only limits tightened from 3 to 2 turns, 2 to 1 tool call and 21608 to 17286 prompt tokens per turn.
 
 The remaining tool sequence difference concerns child execution. The VS Code run dispatches both child reads. The on-prem runner supports individual blocking children and lacks concurrent writer isolation for fan-out.
+
+### D3 follow-up on 2026-12-21
+
+The [before run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50867636809) and [validation run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50872214266) cover 34 cells at five repeats. Fresh runs admit the route before composition. Cloud measures outcome mapping, and the hosts report setup and settlement. The shared preflight now measures catalog and native dispatch together. Workforce and on-prem honor the same rollout for concurrent independent reads.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Findings / budget breaches | 30 / 0 | 20 / 0 |
+| Shared path findings | 17 | 7 |
+| Tool naming findings | 0 | 0 |
+| Greeting p95 turns on cloud, on-prem and workforce | 0 | 0 |
+| Recall p95 turns on cloud and workforce | 0 | 0 |
+| Cloud greeting / recall / planning p95 ms | 132 / 53 / 324 | 106 / 44 / 288 |
+| On-prem greeting / planning / child p95 ms | 30 / 63 / 9 | 23 / 41 / 10 |
+| Workforce greeting / recall / planning p95 ms | 30 / 5 / 53 | 23 / 6 / 39 |
+| Duplicate groups / touched against 64028ec57 | 287 / 0 | 287 / 0 |
+
+The [first run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50868930626) exposed six cloud setup breaches. After overlapping independent reads, the [instrumented run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50870856486) still exceeded the 15 ms model setup limit. Validation measured 13 to 15 ms for that operation. The sums of cloud setup component medians were 23, 22, 20, 21, 21 and 19 ms for greeting, recall, planning, read, edit and stop respectively. These sums include the residual adapter time and are not wall-clock medians. Runner variation remains a risk. Worker greeting and planning p95 were 28 and 31 ms against Canvas at 40 and 56 ms. Individual stage timings still cross by 1 ms.
+
+Four changed comparisons failed the initial findings gate. Earlier traces already showed cloud saving a durable tick after dispatch and on-prem and workforce making an ordinary fourth planning request. The previous surface/start mismatch masked those three planning differences. For single-edit the reference changed sides as on-prem and VS Code aligned, leaving cloud as the outlier. The baseline keeps all four comparisons under D3. No shared operation, prompt target, recording or timing limit changed to clear the gate.
+
+Seven paths remain open. Four involve cloud checkpoints for cancellation and steering. Three involve planning synthesis versus an ordinary request. The other 13 findings cover eleven prompt acceptance failures and two child execution differences in turns and tool sequence. Paid recording and the first live run remain paused.
