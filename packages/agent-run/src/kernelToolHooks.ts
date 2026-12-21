@@ -195,21 +195,22 @@ export function toolCallHooks(run: KernelRun, shared: ToolHookShared): Pick<Loop
       // A meta tool (tool_search, update_task_state) is the policy's own answer — still a CALL: tallied, traced, observed.
       const meta = hooks.tools.meta?.(pctx, pcall);
       if (meta) return { result: { data: meta.data } };
-      // Read coverage: a read whose lines were already served is answered without the disk.
-      const covered = hooks.tools.beforeDispatch?.(pctx, pcall);
-      if (covered) {
-        const stub: LoopDispatchResult = { data: covered.data };
-        stubs.add(stub);
-        // The run asked for what it already holds: the cache answered, and a run that does little else is circling.
-        run.cache.served(ctx.step);
-        return { result: stub };
-      }
-      // The surface's own say over the call (`PlatformTools.preflight`): here, where the loop does not race it against the person's Stop.
+      // One preflight resolves deferred tools and read coverage, then consults the owning host.
+      // A covered read is still the original stub so it bypasses dispatch and tool accounting.
       const platform = ports.platform;
-      if (platform?.preflight && ownsCall(ports, call.name)) {
-        const pre = await measureWorkflow(ports.events, { ...scope, operation: 'platform_preflight' }, 'dispatch',
-          () => platform.preflight!({ id: call.id, name: call.name, args: call.args, arguments: call.raw.arguments, malformed: call.malformed }, { step: ctx.step }),
-          (result) => result && 'result' in result && result.result.isError ? 'blocked' : 'completed', input.signal);
+      const native = platform?.preflight && ownsCall(ports, call.name) ? platform : undefined;
+      if (hooks.tools.beforeDispatch || native) {
+        const pre = await measureWorkflow(ports.events, { ...scope, operation: 'platform_preflight' }, 'dispatch', async () => {
+          const covered = hooks.tools.beforeDispatch?.(pctx, pcall);
+          if (covered) return { covered };
+          return native?.preflight?.({ id: call.id, name: call.name, args: call.args, arguments: call.raw.arguments, malformed: call.malformed }, { step: ctx.step });
+        }, (result) => result && 'result' in result && result.result.isError ? 'blocked' : 'completed', input.signal);
+        if (pre && "covered" in pre) {
+          const stub: LoopDispatchResult = { data: pre.covered.data };
+          stubs.add(stub);
+          run.cache.served(ctx.step);
+          return { result: stub };
+        }
         if (pre && "result" in pre) return { result: { data: pre.result.data, ...(pre.result.isError ? { isError: true } : {}) } };
         if (pre && "rewrite" in pre) {
           const { name, args } = pre.rewrite;
