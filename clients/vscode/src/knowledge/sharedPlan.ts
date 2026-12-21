@@ -6,8 +6,7 @@
 
 import type { FsDirectorySource } from "@builderforce/agent-tools/knowledge";
 import type { PlanDetail } from "@seanhogg/builderforce-memory/knowledge";
-
-const inFlight = new Map<string, Promise<PlanDetail>>();
+import { singleFlight } from "../shared/singleFlight";
 
 type SkippedFolders = ReturnType<FsDirectorySource["skippedFolders"]>;
 /** The folders the latest walk of each root left out. A joiner's own source never walked, so it reads the walker's (`walkSkippedFolders`). */
@@ -29,12 +28,4 @@ export function walkSkippedFolders(rootId: string, own: () => SkippedFolders): S
 }
 
 /** `walk` for `rootId`, unless one is already running for it: then that run's promise (the first caller's walk, with its state). */
-export function singleFlightPlan(rootId: string, walk: () => Promise<PlanDetail>): Promise<PlanDetail> {
-  const held = inFlight.get(rootId);
-  if (held) return held;
-  const run: Promise<PlanDetail> = (async () => walk())().finally(() => {
-    if (inFlight.get(rootId) === run) inFlight.delete(rootId);
-  });
-  inFlight.set(rootId, run);
-  return run;
-}
+export const singleFlightPlan = singleFlight<PlanDetail>();

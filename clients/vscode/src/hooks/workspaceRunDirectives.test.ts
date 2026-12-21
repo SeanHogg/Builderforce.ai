@@ -38,3 +38,20 @@ describe("workspaceRunDirectives", () => {
     expect(typeof directives.rules).toBe("string");
   });
 });
+
+it("regression: siblings share the disk read but authorize hooks independently and reread on the next run", async () => {
+  const root = workspace("First");
+  writeFileSync(join(root, ".builderforce", "hooks.json"), JSON.stringify({ hooks: [{ on: "preTool", command: "npm test" }] }));
+  const reads = new Set<unknown>();
+  const decisions: boolean[] = [];
+  const run = (trusted: boolean) => workspaceRunDirectives(root, "subagent", {
+    reportProblems: (_, loaded) => { reads.add(loaded); },
+    commandsAllowed: async () => { decisions.push(trusted); return trusted; },
+  });
+  await Promise.all([run(false), run(true)]);
+  expect(reads.size).toBe(1);
+  expect(decisions).toEqual([false, true]);
+  writeFileSync(join(root, ".builderforce", "rules.md"), "Updated rules");
+  expect((await run(false)).rules).toBe("Updated rules");
+  expect(reads.size).toBe(2);
+});

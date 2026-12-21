@@ -5,9 +5,13 @@
  */
 
 import * as path from "node:path";
+import { singleFlight } from "../shared/singleFlight";
 import { createLocalShell } from "../tools/localShell";
 import { createRunHooks, NO_RUN_HOOKS, type RunDirectives } from "./runHooks";
 import { loadWorkspaceDirectives, readWorkspaceStandards, type WorkspaceDirectives } from "./workspaceDirectives";
+
+// A sibling can join the disk read, never the decision to trust commands.
+const readWorkspace = singleFlight<[WorkspaceDirectives, string | undefined]>();
 
 export interface WorkspaceDirectivesPorts {
   /** Tell the person what was skipped in the directives (the editor: once per problem set). */
@@ -22,7 +26,8 @@ export interface WorkspaceDirectivesPorts {
  * sub-agent gets them by role (`prepareChildStart`), so no run reads them twice and a chat-only run reads none.
  */
 export async function workspaceRunDirectives(root: string, scope: "run" | "subagent", ports: WorkspaceDirectivesPorts): Promise<RunDirectives> {
-  const [loaded, standardsOverride] = await Promise.all([loadWorkspaceDirectives(root), readWorkspaceStandards(root)]);
+  const [loaded, standardsOverride] = await readWorkspace(root, () =>
+    Promise.all([loadWorkspaceDirectives(root), readWorkspaceStandards(root)]));
   ports.reportProblems(root, loaded);
   const rules = loaded.rules;
   const standards = standardsOverride ? { standardsOverride } : {};
