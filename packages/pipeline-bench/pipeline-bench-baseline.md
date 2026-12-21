@@ -1397,3 +1397,18 @@ The [main replay at f83879456](https://github.com/SeanHogg/Builderforce.ai/actio
 | Touched groups / clones | 0 / 0 | 0 / 0 | 0 / 0 |
 
 Cloud starts the price lookup, cost session and learned routing together after admission. VS Code reads the folder directives during discovery and checks the checkout marker alongside the cached directory versions. A new marker takes precedence. The API and editor passed both type checks and 45 focused tests. Runner load varies, so a single comparison cannot establish the size of a repeatable speedup.
+
+### Concurrent workspace reads
+
+The [previous main replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50905728166) and [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50907190638) each measured 34 cells. Both found 3 path differences and 12 unmet targets. All 15 remain visible in the baseline. No finding or timing allowance changed.
+
+| Measure | 48f6705f7 | c2afeac16 |
+|---|---:|---:|
+| VS Code child directives p50, ms | 17 | 9 |
+| VS Code child kernel p50, ms | 75 | 54 |
+| VS Code child dispatch p50, ms | 46 | 24 |
+| Budget breaches | 2 | 0 |
+| Duplicate groups in measured packages | 101 | 101 |
+| Touched groups / clones | 0 / 0 | 0 / 0 |
+
+VS Code 2026.11.319 shares an outstanding read of the same workspace across siblings and drops it on completion or error. Sibling hook authorization stays separate. The same helper serves indexing in an independent map. The regression checks one shared result, two trust decisions and a fresh read after edits. All 32 focused tests and the editor type check passed. Timing depends on runner load.
