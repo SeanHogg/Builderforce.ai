@@ -61,11 +61,14 @@ export interface ConsistencyFinding {
  */
 export const VOLATILE_VALUE_FIELDS: ReadonlySet<string> = new Set(["repeatPath"]);
 
+/** The same registered operation is used at every depth. */
+const operationKey = (step: string): string => step.replace(/^child:\d+\//, "");
+
 /** The path with the surface's own (allowed) operations removed, consecutive repeats collapsed again. */
 export function comparablePath(fp: Fingerprint, profile: ConsistencyRules): string[] {
   const own = new Set(profile.surfaces[fp.surface]?.ownOperations ?? []);
   const out: string[] = [];
-  for (const step of fp.path) if (!own.has(step) && out[out.length - 1] !== step) out.push(step);
+  for (const step of fp.path) if (!own.has(operationKey(step)) && out[out.length - 1] !== step) out.push(step);
   return out;
 }
 
@@ -80,6 +83,7 @@ export function majority(values: readonly string[]): string | undefined {
 
 /** The owner of a step or field: a surface-own step's owner, else the shared owner of `stage:operation`, then of its `stage`. */
 export function ownerOf(key: string, profile: ConsistencyRules): string {
+  key = operationKey(key);
   const stage = key.split(":")[0]!;
   return profile.surfaceOwners[key] ?? profile.owners[key] ?? profile.owners[stage] ?? "unregistered owner";
 }

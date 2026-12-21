@@ -7,7 +7,7 @@
  * skipped by `avg` / the weighted mean and counted out of `costN`.
  */
 
-import { and, eq, getTableName, gte, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, getTableName, gte, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { setCached } from '../../infrastructure/cache/readThroughCache';
@@ -165,16 +165,22 @@ export async function reconcileRoutingTable(env: Env, db: Db, scope: RoutingScop
     // A row the live fold declined (a Creation Canvas run, a run the person stopped, a tenant-quota
     // failure) is telemetry only: no reconcile may re-admit it, or a rebuild would undo that.
     const teaches = teachesRouting;
-    const [rows, ratingRows, roleRows] = await Promise.all([
+    const [rows, ratingRows] = await Promise.all([
       outcomesDb
-        .select({ actionType: runModelOutcomes.actionType, ...outcomeAggregate })
+        .select({
+          actionType: runModelOutcomes.actionType, role: runModelOutcomes.role,
+          // GROUPING distinguishes a missing role in the data from the action subtotal.
+          byAction: sql<boolean>`grouping(${runModelOutcomes.role}) = 1`,
+          ...outcomeAggregate,
+        })
         .from(runModelOutcomes)
         .where(
           scope.kind === 'project' ? and(eq(runModelOutcomes.projectId, scope.id), gte(runModelOutcomes.createdAt, start), teaches)
           : scope.kind === 'tenant' ? scopedToTenant(runModelOutcomes, scope.id, and(gte(runModelOutcomes.createdAt, start), teaches))
           : acrossTenants(runModelOutcomes, 'platform_aggregate', and(gte(runModelOutcomes.createdAt, start), teaches)),
         )
-        .groupBy(runModelOutcomes.actionType, runModelOutcomes.resolvedModel),
+        .groupBy(runModelOutcomes.resolvedModel,
+          sql`grouping sets ((${runModelOutcomes.actionType}), (${runModelOutcomes.role}))`),
       db
         .select({
           actionType: llmActionRatings.actionType,
@@ -191,22 +197,13 @@ export async function reconcileRoutingTable(env: Env, db: Db, scope: RoutingScop
         .groupBy(llmActionRatings.actionType, llmActionRatings.resolvedModel)
         // A dead rating table must not cost the router its outcome ranking.
         .catch(reportedFallback([] as Array<{ actionType: string; model: string; up: number; down: number }>, { source: 'application/llm/routingReconcile.ts', operation: 'reconcileRoutingTable.ratings' })),
-      // The same outcomes by the ROLE their model played — a third grain, and only the
-      // rows that recorded one (1169); an unknown role is not evidence about any role.
-      outcomesDb
-        .select({ role: runModelOutcomes.role, ...outcomeAggregate })
-        .from(runModelOutcomes)
-        .where(
-          scope.kind === 'project' ? and(eq(runModelOutcomes.projectId, scope.id), gte(runModelOutcomes.createdAt, start), isNotNull(runModelOutcomes.role), teaches)
-          : scope.kind === 'tenant' ? scopedToTenant(runModelOutcomes, scope.id, and(gte(runModelOutcomes.createdAt, start), isNotNull(runModelOutcomes.role), teaches))
-          : acrossTenants(runModelOutcomes, 'platform_aggregate', and(gte(runModelOutcomes.createdAt, start), isNotNull(runModelOutcomes.role), teaches)),
-        )
-        .groupBy(runModelOutcomes.role, runModelOutcomes.resolvedModel),
     ]);
 
     const byAction: RoutingTable['byAction'] = {};
+    const byRole: NonNullable<RoutingTable['byRole']> = {};
     for (const r of rows) {
-      assignOutcomeAggregate(statIn(byAction, normalizeActionType(r.actionType), r.model), r, nowMs);
+      if (r.byAction) assignOutcomeAggregate(statIn(byAction, normalizeActionType(r.actionType), r.model), r, nowMs);
+      else if (isModelRole(r.role)) assignOutcomeAggregate(statIn(byRole, r.role, r.model), r, nowMs);
     }
     // A model rated by humans but never scored by a cloud run gets a stat row with
     // `n: 0` — which is correct and load-bearing: for chat and canvas work there IS
@@ -216,10 +213,6 @@ export async function reconcileRoutingTable(env: Env, db: Db, scope: RoutingScop
       const stat = statIn(byAction, normalizeActionType(r.actionType), r.model);
       stat.ratedUp = Number(r.up) || 0;
       stat.ratedDown = Number(r.down) || 0;
-    }
-    const byRole: NonNullable<RoutingTable['byRole']> = {};
-    for (const r of roleRows) {
-      if (isModelRole(r.role)) assignOutcomeAggregate(statIn(byRole, r.role, r.model), r, nowMs);
     }
     for (const action of Object.keys(byAction) as ActionType[]) {
       byAction[action] = sortStats(byAction[action]!);

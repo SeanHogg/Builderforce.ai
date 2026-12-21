@@ -8,7 +8,7 @@
  * tool catalog and delivery rungs — stays in the adapter that owns it. Nothing here decides how the run behaves.
  */
 
-import { CODE_CHANGE_TOOLS, DEFAULT_READS_BEFORE_NUDGE, asksForSubagents, openRun, samplingPolicy } from "@builderforce/agent-run";
+import { CODE_CHANGE_TOOLS, DEFAULT_READS_BEFORE_NUDGE, asksForSubagents, measureWorkflowSync, openRun, recordWorkflowSpan, workflowScope, samplingPolicy } from "@builderforce/agent-run";
 import type { ContextSource, ModelSampling, OpenRunInput, RunOutcome, RunPolicy, RunStore } from "@builderforce/agent-run";
 import type { PolicyGate } from "@builderforce/agent-tools";
 import { onDeviceCostLeverOn } from "../infra/cost-levers.js";
@@ -24,6 +24,15 @@ export function openOnPremRun(input: OpenRunInput): Promise<RunOutcome> {
     policy: { ...input.policy, entryPoint: "on-prem" },
     surface: { ...input.surface, verify: { observeNativeChecks: true, ...input.surface?.verify } },
   });
+}
+
+/** Measure the same preparation and delivery boundaries for owners and their children. */
+export async function deliverOnPremRun<T>(input: OpenRunInput, setupAt: number, deliver: (outcome: RunOutcome) => T): Promise<T> {
+  const scope = workflowScope(input);
+  recordWorkflowSpan(input.ports.events, scope, "surface", setupAt);
+  const outcome = await openOnPremRun(input);
+  return measureWorkflowSync(input.ports.events, { ...scope, step: outcome.state.step, operation: "host_settle" },
+    "settle", () => deliver(outcome));
 }
 
 /** Drive a session binding and close its presentation stream after the shared outcome is delivered. */

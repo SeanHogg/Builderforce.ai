@@ -27,7 +27,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { measureWorkflowSync, recordWorkflowSpan, RUN_CANCELLED_REASON, offeredSchemas, ownerRunSystemPrompt, workFinishPorts } from "@builderforce/agent-run";
+import { RUN_CANCELLED_REASON, offeredSchemas, ownerRunSystemPrompt, workFinishPorts } from "@builderforce/agent-run";
 import type { ChildModelSeam, ContextSource, EventSink, ModelSampling, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder, type CapabilityProvider, type PolicyGate, type RunKnowledgeLog } from "@builderforce/agent-tools";
 import type { QueuedSteer, SteeringChannel } from "../infra/relay-steering.js";
@@ -35,7 +35,7 @@ import { logWarn } from "../logger.js";
 import { gatewayModelTransport } from "@builderforce/agent-run/gateway-transport";
 import { onPremHuman } from "./onPremHuman.js";
 import { acknowledgedSteering, observedModel, relayEventSink, type OnPremRunSinks } from "./onPremEvents.js";
-import { EMPTY_PACK, inMemoryStore, onPremPolicy, openOnPremRun } from "./onPremRunPorts.js";
+import { EMPTY_PACK, inMemoryStore, onPremPolicy, deliverOnPremRun } from "./onPremRunPorts.js";
 import { buildOnPremProvider } from "./onPremProvider.js";
 import { childRunner } from "./onPremSubagents.js";
 
@@ -232,9 +232,7 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
     // tools this run is offered, after its policy gates, can change code (the ONE owner-run seam the cloud run applies).
     const offered = { toolNames: offeredSchemas(ports).map((schema) => schema.function.name), gates: policy.approvalGates };
     const persona = ownerRunSystemPrompt(params.appendSystemPrompt ?? "", params.directives, offered).trim();
-    const scope = { runId, entryPoint: policy.entryPoint, step: 0 };
-    recordWorkflowSpan(events, scope, "surface", setupAt);
-    const outcome = await openOnPremRun({
+    result = await deliverOnPremRun({
       task: {
         runId,
         prompt: params.prompt,
@@ -248,10 +246,8 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
       ports,
       ...(params.maxSteps !== undefined ? { maxSteps: params.maxSteps } : {}),
       ...(signal ? { signal } : {}),
-    });
-    // Settled: before anything else can await, so no steer slips between the run's last
-    // drain and the channel closing.
-    result = measureWorkflowSync(events, { ...scope, step: outcome.state.step, operation: "host_settle" }, "settle", () => {
+    }, setupAt, (outcome) => {
+      // Close before anything else can await so no steer slips past the last drain.
       settleSteering();
       if (settled) params.onRunRecord?.(RunKnowledgeRecorder.restore(settled.memory));
       return resultOf(outcome);

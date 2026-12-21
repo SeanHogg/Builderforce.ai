@@ -25,12 +25,16 @@ export function orderedSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric
 
 /** `stage` or `stage:operation` per span, timings stripped; a step repeated back to back (one per kernel turn) counts once. */
 export function stagePath(metrics: readonly WorkflowMetric[]): string[] {
-  const path: string[] = [];
-  for (const m of orderedSpans(metrics)) {
-    const step = m.operation ? `${m.stage}:${m.operation}` : m.stage;
-    if (path[path.length - 1] !== step) path.push(step);
-  }
-  return path;
+  // Concurrent children can interleave differently on each run. Keep every lane
+  // and its own ordering, using the same canonical numbering as tool calls.
+  const last = new Map<string, string>();
+  return laneSequence(orderedSpans(metrics).flatMap((m, ordinal) => {
+    const name = m.operation ? `${m.stage}:${m.operation}` : m.stage;
+    const lane = (m.depth || m.parentRunId) && m.runId ? m.runId : "";
+    if (last.get(lane) === name) return [];
+    last.set(lane, name);
+    return [{ ordinal, name, ...(lane ? { lane } : {}) }];
+  }));
 }
 
 /** Who answered: the prefetch gate, the memory answer, or the kernel. */

@@ -21,7 +21,7 @@ import { sameChildModel, childPolicy, childProvider, childResult, childWorkPort,
 import type { ChildModelSeam, ContextSource, EventSink, HumanChannel, ModelTransport, RunPolicy } from "@builderforce/agent-run";
 import type { CapabilityProvider, SubagentRequest, SubagentResult } from "@builderforce/agent-tools";
 import { observedModel, relayEventSink, type OnPremRunSinks } from "./onPremEvents.js";
-import { EMPTY_PACK, inMemoryStore, openOnPremRun } from "./onPremRunPorts.js";
+import { EMPTY_PACK, inMemoryStore, deliverOnPremRun } from "./onPremRunPorts.js";
 
 /** What a child inherits from the run that spawns it. */
 export interface ChildRunContext {
@@ -58,11 +58,12 @@ export function childRunner(owner: ChildRunContext): (request: SubagentRequest) 
   // The ONE spawn index of the next child: its model (`childModel`) and its event seam both read the index taken here.
   let spawned = 0;
   return async (request) => {
+    const setupAt = Date.now();
     const own = owner.sinks.forChild?.(request.label);
     // A child with no observer of its own reports nothing live — it never borrows the owner's.
     const sinks: OnPremRunSinks = own ?? { onAssistantText: () => undefined, onToolUse: () => undefined, onResult: () => undefined };
     const work = childWorkPort(owner.work, request.ticket);
-    const outcome = await spawnChild({
+    return spawnChild({
       parentRunId: owner.parentRunId, entryPoint: owner.policy.entryPoint, depth: 1,
       owner: "the main agent", task: request.task, role: request.role, basePrompt: owner.basePrompt,
       ...(work ? { workItemIds: work.assigned.map((item) => item.id) } : {}),
@@ -71,7 +72,7 @@ export function childRunner(owner: ChildRunContext): (request: SubagentRequest) 
       openRun: (child) => {
         const spawnIndex = spawned++;
         const relayed = relayEventSink(sinks, () => "");
-        return openOnPremRun({
+        return deliverOnPremRun({
           // Its own id: the row it writes is reported under it, and names the owner's as its parent.
           task: {
             runId: randomUUID(), prompt: child.prompt, persona: withModelDirectives(child.systemPrompt, owner.directives),
@@ -91,9 +92,8 @@ export function childRunner(owner: ChildRunContext): (request: SubagentRequest) 
             context: owner.context ?? EMPTY_PACK,
           },
           ...(owner.signal ? { signal: owner.signal } : {}),
-        });
+        }, setupAt, (outcome) => childResult(outcome, request));
       },
     });
-    return childResult(outcome, request);
   };
 }

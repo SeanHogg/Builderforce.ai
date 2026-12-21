@@ -109,7 +109,13 @@ export const vscodeBenchDriver: BenchDriver = {
       chatIdentity: (at) => localRunIdentity(identity, at),
     });
     let failed: string | undefined;
-    const offFailed = host.attach({ post: (frame) => { if (frame.type === "run.failed" && frame.chatId === chatId) failed = frame.error; } });
+    const runs = new Set([chatId]);
+    const offFailed = host.attach({ post: (frame) => {
+      if (frame.type === "run.failed" && frame.chatId === chatId) failed = frame.error;
+      if (frame.type === "run.children" && frame.chatId === chatId) {
+        for (const child of frame.children) runs.add(child.key);
+      }
+    } });
     return {
       stop: () => host.stop(chatId),
       async run() {
@@ -120,7 +126,7 @@ export const vscodeBenchDriver: BenchDriver = {
         });
         return { outcomeText: answer(), ...(failed !== undefined ? { error: failed } : {}) };
       },
-      readSpans: () => { recorder.reader.readTrace(getRunWorkflow(chatId)); },
+      readSpans: () => { for (const key of runs) recorder.reader.readTrace(getRunWorkflow(key)); },
       dispose: () => { offFailed(); host.dispose(); },
     };
   }, { workdir: true, prepare: ({ prompt: seeded }) => benchMemoryRecall(seeded) }),

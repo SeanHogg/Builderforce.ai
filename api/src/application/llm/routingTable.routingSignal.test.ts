@@ -9,10 +9,11 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 
 const wheres: SQL[] = [];
+const groups: SQL[] = [];
 
 vi.mock('../shared/runTelemetryDatabase', () => ({
   runTelemetryDatabase: () => ({
-    select: () => ({ from: () => ({ where: (w: SQL) => { wheres.push(w); return { groupBy: async () => [] }; } }) }),
+    select: () => ({ from: () => ({ where: (w: SQL) => { wheres.push(w); return { groupBy: async (_model: unknown, grouping: SQL) => { groups.push(grouping); return []; } }; } }) }),
   }),
 }));
 vi.mock('../../infrastructure/cache/readThroughCache', async (importOriginal) => ({
@@ -29,11 +30,15 @@ describe('reconcileRoutingTable — routing_signal', () => {
   for (const scope of [{ kind: 'project', id: 5 }, { kind: 'tenant', id: 7 }, { kind: 'global' }] as const) {
     it(`excludes non-signal rows from both outcome grains at ${scope.kind} scope`, async () => {
       wheres.length = 0;
+      groups.length = 0;
 
       await reconcileRoutingTable({} as never, coreDb as never, scope);
 
-      // The per-action grain and the per-role grain.
-      expect(wheres).toHaveLength(2);
+      // Both grains share the same filtered input.
+      expect(wheres).toHaveLength(1);
+      expect(groups).toHaveLength(1);
+      const grouping = new PgDialect().sqlToQuery(groups[0]!).sql;
+      expect(grouping).toContain('grouping sets (("run_model_outcomes"."action_type"), ("run_model_outcomes"."role"))');
       for (const w of wheres) {
         const { sql, params } = new PgDialect().sqlToQuery(w);
         expect(sql).toContain('"routing_signal" = $');
