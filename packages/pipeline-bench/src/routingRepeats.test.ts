@@ -35,5 +35,7 @@ it("regression: interleaved children keep their own route order", () => {
   const handoff = { ...child, route: "pin/c" };
   const routes = (...turns: typeof owner[]) => fingerprint(benchPrompt(), benchRun({ turns })).routes;
   expect(routes(owner, child, handoff)).toEqual(routes(child, owner, handoff));
+  expect(routes(owner, child, handoff)).toEqual(routes(child, owner, child, handoff));
+  expect(routes(owner, child, handoff)).not.toEqual(routes(owner, child, handoff, child));
   expect(routes(owner, child, handoff)).not.toEqual(routes(owner, handoff, child));
 });

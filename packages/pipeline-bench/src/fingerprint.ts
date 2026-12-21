@@ -120,6 +120,18 @@ export function laneSequence(calls: readonly BenchToolCall[]): string[] {
   ];
 }
 
+/** Compare changes of route within each lane. Retrying on the same model costs
+ * another turn (reported and gated separately) but makes no routing transition. */
+function routeSequence(turns: NonNullable<BenchRun["turns"]>): string[] {
+  const last = new Map<string | undefined, string>();
+  return laneSequence(turns.flatMap((turn, ordinal) => {
+    const name = [turn.role, turn.route].join("/");
+    if (last.get(turn.lane) === name) return [];
+    last.set(turn.lane, name);
+    return [{ ordinal, lane: turn.lane, name }];
+  }));
+}
+
 /** The run's fingerprint, read in canonical tool names (`toolNames`) before acceptance and consistency. */
 export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: StopOutcome, toolNames?: ToolNames): Fingerprint {
   const run = canonicalRun(surfaceRun, toolNames);
@@ -140,7 +152,7 @@ export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: St
     surface: run.surface,
     promptId: prompt.id,
     path: stagePath(run.workflow),
-    ...(run.turns?.some(turn => turn.route) ? { routes: laneSequence(run.turns.map((turn, ordinal) => ({ ordinal, lane: turn.lane, name: [turn.role, turn.route].join("/") }))) } : {}),
+    ...(run.turns?.some(turn => turn.route) ? { routes: routeSequence(run.turns) } : {}),
     helpers,
     toolSequence: laneSequence(run.toolCalls),
     modelTurns: { ...run.modelTurns },
