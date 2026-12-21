@@ -185,6 +185,8 @@ export interface BenchRun {
   helpers?: Partial<Fingerprint["helpers"]>;
   /** Prompt submitted → answer visible, and → first visible token (ms). */
   endToEndMs: number;
+  /** Bench signal to driver settlement, excluding span read-back, verification and cleanup. */
+  stopToSettleMs?: number;
   firstTokenMs?: number;
   /** How `firstTokenMs` was stamped ({@link FirstTokenSource}). */
   firstTokenSource?: FirstTokenSource;

@@ -159,7 +159,12 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
   const saved = runs.map(run => orderedSpans(run.workflow.filter(m => m.status === "completed" && m.operation === "close_out"))
     .reduce((n, m) => n + (m.counters?.modelTurnsAvoided ?? 0), 0));
   const promptBytes = runs.flatMap((r) => (r.turns ?? []).flatMap((t) => (t.promptBytes !== undefined ? [t.promptBytes] : [])));
-  const stops = runs.flatMap((r) => r.workflow.filter((m) => m.operation === "user_stop" && m.durationMs !== undefined).map((m) => m.durationMs!));
+  const stops = runs.flatMap(run => {
+    // Prefer the host's tree-aware clock. Count at most one sample per run.
+    const host = run.workflow.find(m => m.operation === "user_stop" && m.durationMs !== undefined);
+    const ms = host?.durationMs ?? run.stopToSettleMs;
+    return ms === undefined ? [] : [ms];
+  });
   const input = runs.reduce((sum, r) => sum + r.usage.inputTokens, 0);
   const cacheRead = runs.reduce((sum, r) => sum + r.usage.cacheReadTokens, 0);
   const drift = records.flatMap((r) => r.drift);

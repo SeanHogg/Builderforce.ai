@@ -117,6 +117,7 @@ export interface BenchRecorder {
   tool(name: string, blocked?: boolean): void;
   /** The run is over: the clock stops now (the span read-back and the verify that follow are never timed). */
   stopClock(): void;
+  noteStop(): void;
   /** The run's record: its answer, its outcome row and any failure. */
   finish(end: { outcomeText: string; outcomeRow?: RunOutcomeRow; error?: unknown }): BenchRun;
 }
@@ -126,6 +127,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
   const reader = createWorkflowReader();
   const startedAt = now();
   let endedAt: number | undefined;
+  let stoppedAt: number | undefined;
   const toolCalls: BenchToolCall[] = [];
   const turns: BenchTurn[] = [];
   const modelTurns: Record<string, number> = {};
@@ -238,6 +240,9 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
     tool(name, blocked) {
       record(name, blocked === true);
     },
+    noteStop() {
+      if (endedAt === undefined) stoppedAt ??= now();
+    },
     stopClock() {
       endedAt ??= now();
     },
@@ -255,6 +260,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
         ...(outcomeRow ? { outcomeRow } : {}),
         ...(recording ? { recording } : {}),
         endToEndMs: Math.max(0, end - startedAt),
+        ...(stoppedAt !== undefined ? { stopToSettleMs: Math.max(0, end - stoppedAt) } : {}),
         ...(firstTokenAt !== undefined ? { firstTokenMs: Math.max(0, firstTokenAt - startedAt), firstTokenSource } : {}),
         modelMs,
         ...(error !== undefined ? { error: messageOf(error) } : {}),
@@ -376,9 +382,9 @@ export async function runBenchDriver<P = undefined>(
     try {
       drive = await open({ recorder, workdir, prepared });
       const opened = drive;
-      stop = () => opened.stop();
+      stop = () => { recorder.noteStop(); opened.stop(); };
       signal.addEventListener("abort", stop, { once: true });
-      if (signal.aborted) opened.stop();
+      if (signal.aborted) stop();
       end = await opened.run();
     } catch (error) {
       end = { outcomeText: "", error };
