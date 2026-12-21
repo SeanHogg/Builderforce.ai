@@ -38,6 +38,23 @@ describe('runWithTools', () => {
       ? { toolCalls: [{ id: 'c', name: 'runtime_preview_status', arguments: '{}' }] }
       : { content: 'final' }));
     expect(await runWithTools(turn, host(), 'm', 'p')).toBe('final');
+    expect(turn).toHaveBeenCalledTimes(13);
+    expect(turn.mock.calls.at(-1)![0].tools).toBeUndefined();
+  });
+
+  it('regression: permits sixteen distinct tool rounds before the final answer', async () => {
+    const h = host();
+    h.schemas = () => [{ type: 'function', function: { name: 'read_file', description: 'read', parameters: {} } }];
+    let count = 0;
+    h.execute.mockImplementation(async () => ({ ok: true, content: String(count) }));
+    const turn = vi.fn(async (call: ModelTurnCall): Promise<ModelTurn> => {
+      if (!call.tools) return { content: 'done' };
+      const path = 'src/file' + ++count + '.ts';
+      return { toolCalls: [{ id: String(count), name: 'read_file', arguments: JSON.stringify({ path }) }] };
+    });
+    expect(await runWithTools(turn, h, 'm', 'p')).toBe('done');
+    expect(MAX_TOOL_ROUNDS).toBe(16);
+    expect(h.execute).toHaveBeenCalledTimes(MAX_TOOL_ROUNDS);
     expect(turn).toHaveBeenCalledTimes(MAX_TOOL_ROUNDS + 1);
   });
 

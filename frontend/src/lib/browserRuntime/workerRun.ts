@@ -43,8 +43,9 @@ export async function runWithTools(
     ...(stage === 'kernel' ? { operation: 'model_request' as const } : {}),
   }, stage, fn);
   const stream: BrainStreamFn = async (opts, handlers) => {
-    const messages = wireMessages(opts.messages, shots);
     const closing = count++ >= MAX_TOOL_ROUNDS;
+    if (request.stream && !closing && shots.size === 0) return request.stream(opts, handlers);
+    const messages = wireMessages(opts.messages, shots);
     if (closing) messages.push({ role: 'user', content: 'Answer now with what you have found; no more tools.' });
     if (request.stream) {
       const next = { ...opts, messages: messages as typeof opts.messages };
@@ -52,7 +53,8 @@ export async function runWithTools(
         delete next.tools;
         delete next.tool_choice;
       }
-      return request.stream(next, handlers);
+      const response = await request.stream(next, handlers);
+      return closing ? { ...response, toolCalls: [], finishReason: 'stop' } : response;
     }
     if (!turn) throw new Error('No browser model transport');
     const reply = await timed('kernel', () => turn({

@@ -53,7 +53,7 @@ export interface BrowserToolHost {
 }
 
 /** Tool rounds before the model is asked to answer with what it has — a runaway guard. */
-export const MAX_TOOL_ROUNDS = 10;
+export const MAX_TOOL_ROUNDS = 16;
 
 /**
  * How a captured image is introduced. It rides in a `user` message (tool messages carry
