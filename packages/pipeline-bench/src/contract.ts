@@ -94,7 +94,7 @@ export const SUMMARY_STREAM_ROLE = "utility";
  */
 export interface BenchModel {
   readonly mode: BenchMode;
-  /** The model every turn asks for in record/live mode; record mode holds it by an exact match on the answering model (spec §4 Modes). */
+  /** The model recorded in replay, or the model every turn asks for in record/live mode; record mode holds it by an exact match on the answering model (spec §4 Modes). */
   readonly pin?: string;
   /** The lane this model answers on (`main` for the run the driver was handed). */
   readonly lane: string;

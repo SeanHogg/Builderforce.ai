@@ -45,6 +45,8 @@ export type { OnPremRunSinks } from "./onPremEvents.js";
 export interface OnPremRunParams {
   /** Assigned by the authenticated host before the run opens. */
   work?: RunWorkPort;
+  /** The local workspace's standing policy, when supplied by the owner. */
+  shipPolicy?: RunPolicy["ship"];
   prompt: string;
   model?: string;
   /** `model` is the dispatcher's explicit pin (asked strictly, no silent gateway swap), not a routed seed. */
@@ -124,6 +126,7 @@ function policyOf(params: OnPremRunParams): RunPolicy {
   return onPremPolicy({
     toolScope: "ticket",
     request: params.prompt,
+    ...(params.shipPolicy ? { extra: { ship: params.shipPolicy } } : {}),
     ...(params.model ? { pinnedModel: params.model, ...(params.modelStrict ? { modelStrict: true } : {}) } : {}),
     ...(params.sampling ? { sampling: params.sampling } : {}),
     ...(params.policyGates ? { policyGates: params.policyGates } : {}),

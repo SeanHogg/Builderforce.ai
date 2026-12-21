@@ -17,7 +17,7 @@
  */
 
 import { BENCH_LANES, type BenchDriver } from "@builderforce/pipeline-bench/contract";
-import { benchRefusal, runBenchDriver, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
+import { FIXTURE_SHIP_POLICY, benchRefusal, runBenchDriver, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
 import type { ShellCapability } from "@builderforce/agent-tools";
 import type { RunOutcomeRow } from "@builderforce/agent-run";
 import type { ToolAuditEvent } from "../infra/builderforce-relay-outboxes.js";
@@ -60,6 +60,8 @@ export const onPremBench: BenchDriver = {
         const result = await runOnPremAgent({
           prompt: prompt.prompt,
           cwd: workdir!.root,
+          shipPolicy: FIXTURE_SHIP_POLICY,
+          ...(model.pin ? { model: model.pin, modelStrict: true } : {}),
           // Unused: the bench's transport replaces the gateway one.
           anthropicBaseUrl: "http://bench.invalid/llm",
           gatewayAuthKey: "bench",

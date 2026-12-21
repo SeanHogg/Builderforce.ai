@@ -44,6 +44,8 @@ export interface CellReport {
   /** First-token p50/p95 per clock (`stream` delta or `completion` end), in first-seen order; a group with no source is unlabelled. */
   firstTokenBySource?: FirstTokenClock[];
   modelTurns: Distribution;
+  /** Observed skipped final calls on a verified close-out. A close-out attempt alone is insufficient. */
+  finishTurnsAvoided?: Distribution;
   turnsByRole: Record<string, number>;
   answeredWithoutModel: boolean;
   promptTokensPerTurn: Distribution;
@@ -154,6 +156,8 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
   const first = runs[0]!;
   const turns = runs.map((r) => totalTurns(r.modelTurns));
   const clocks = firstTokenClocks(runs);
+  const saved = runs.map(run => orderedSpans(run.workflow.filter(m => m.status === "completed" && m.operation === "close_out"))
+    .reduce((n, m) => n + (m.counters?.modelTurnsAvoided ?? 0), 0));
   const promptBytes = runs.flatMap((r) => (r.turns ?? []).flatMap((t) => (t.promptBytes !== undefined ? [t.promptBytes] : [])));
   const stops = runs.flatMap((r) => r.workflow.filter((m) => m.operation === "user_stop" && m.durationMs !== undefined).map((m) => m.durationMs!));
   const input = runs.reduce((sum, r) => sum + r.usage.inputTokens, 0);
@@ -170,6 +174,7 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     ...(clocks.length === 1 ? { firstTokenMs: clocks[0]!.ms } : {}),
     ...(clocks.some((c) => c.source) ? { firstTokenBySource: clocks } : {}),
     modelTurns: dist(turns),
+    ...(saved.some(Boolean) ? { finishTurnsAvoided: dist(saved) } : {}),
     turnsByRole: { ...first.modelTurns },
     answeredWithoutModel: runs.every((r) => answeredBy(r) !== "kernel"),
     promptTokensPerTurn: dist(runs.map((r, i) => (turns[i]! > 0 ? r.usage.inputTokens / turns[i]! : 0))),

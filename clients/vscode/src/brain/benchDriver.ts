@@ -26,7 +26,7 @@
 import { createLocalChatIdentity, getRunWorkflow, type BrainStreamFn, type ChatBindingPort } from "@seanhogg/builderforce-brain-embedded";
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
 import { BENCH_LANES, type BenchDriver, type BenchModel } from "@builderforce/pipeline-bench/contract";
-import { benchMemoryRecall, benchRefusal, captureAnswer, nextBenchKey, runBenchDriver, type BenchRecorder, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
+import { FIXTURE_SHIP_POLICY, benchMemoryRecall, benchRefusal, captureAnswer, nextBenchKey, runBenchDriver, type BenchRecorder, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
 import { transientRunPersistence } from "../native/nativeRunStream";
 import type { ToolDef } from "../tools/fileTools";
 import { workspaceRunDirectives } from "../hooks/workspaceRunDirectives";
@@ -104,6 +104,7 @@ export const vscodeBenchDriver: BenchDriver = {
       }),
       // Signed out: no tenant, so no governance gates (the span is still measured).
       policyGates: async () => [],
+      runSettings: async () => ({ shipPolicy: FIXTURE_SHIP_POLICY }),
       grounding: () => stableGroundingWithin(root, RUN_GROUNDING_BUDGET_MS, { late: "nothing" }),
       chatIdentity: (at) => localRunIdentity(identity, at),
     });
@@ -113,6 +114,7 @@ export const vscodeBenchDriver: BenchDriver = {
       stop: () => host.stop(chatId),
       async run() {
         await host.start({
+          ...(model.pin ? { model: model.pin, modelStrict: true } : {}),
           chatId, systemPrompt: "You are the BuilderForce IDE agent.", userTurn: prompt.prompt, autoApprove: true,
           ...(memory ? { projectId: BENCH_PROJECT_ID, evermind: true } : { evermind: false }),
         });

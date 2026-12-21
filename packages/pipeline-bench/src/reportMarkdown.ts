@@ -80,6 +80,7 @@ export function renderMarkdown(report: BenchReport, findings: readonly Consisten
   ];
   for (const c of report.cells) {
     parts.push("", `## ${c.promptId} · ${c.surface}`, "", stageTable(c));
+    if (c.finishTurnsAvoided) parts.push("", `Model turns avoided at finish (p50 / p95) · ${ms(c.finishTurnsAvoided)}`);
     const cache = c.catalogCache;
     if (cache) parts.push("", `Tool catalog p50 / p95 ms · ${cache.hits} hits (${ms(cache.hitMs)}) · ${cache.misses} misses (${ms(cache.missMs)})`);
     if (c.errors.length) parts.push("", ...c.errors.map((e) => `- error: ${e}`));

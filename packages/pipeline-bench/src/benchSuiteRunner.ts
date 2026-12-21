@@ -20,7 +20,7 @@ import { BENCH_SUITE_URL } from "./benchWorkdir.js";
 import { createBenchModel } from "./cassette.js";
 import { fileCassetteStore, type CassetteStore } from "./cassetteStore.js";
 import type { SurfaceProfile } from "./consistency.js";
-import type { BenchDriver, BenchMode, BenchPrompt, BenchRun } from "./contract.js";
+import { BENCH_LANES, CANONICAL_VOCABULARY, type BenchDriver, type BenchMode, type BenchPrompt, type BenchRun } from "./contract.js";
 import { messageOf } from "./errors.js";
 import type { BenchRecord } from "./report.js";
 import { stopTrigger } from "./stopTrigger.js";
@@ -91,7 +91,12 @@ export async function runBenchPrompt(
   surface: string, driver: BenchDriver, prompt: BenchPrompt, settings: Pick<BenchSuiteEnv, "mode" | "pin"> & { vocabulary?: string }, store: CassetteStore,
   now: () => number = Date.now,
 ): Promise<BenchRecord> {
-  const model = createBenchModel({ mode: settings.mode, promptId: prompt.id, surface, store, ...(settings.pin ? { pin: settings.pin } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) });
+  // Replay the same model choice that recorded the lane. A transport-only pin leaves
+  // the planner unaware that its coding model is already serving the request.
+  const pin = settings.mode === "replay"
+    ? store.read(prompt.id, settings.vocabulary ?? CANONICAL_VOCABULARY, BENCH_LANES.main, "0")?.response.model ?? settings.pin
+    : settings.pin;
+  const model = createBenchModel({ mode: settings.mode, promptId: prompt.id, surface, store, ...(pin ? { pin } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) });
   const controller = new AbortController();
   const trigger = stopTrigger(model, prompt.stop, controller);
   const started = now();

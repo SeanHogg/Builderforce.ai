@@ -80,7 +80,7 @@ function missingChecks(state: RunState): readonly Check[] {
   }));
 }
 
-function resultRecord(value: unknown): Record<string, unknown> {
+export function resultRecord(value: unknown): Record<string, unknown> {
   if (typeof value === "string") {
     try { value = JSON.parse(value) as unknown; } catch { return {}; }
   }

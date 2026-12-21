@@ -14,6 +14,9 @@
  * the workdir loads `node:*` lazily, only when a driver asks for one.
  */
 
+/** Disposable fixture workspaces have no repository, remote or authority to publish. */
+export const FIXTURE_SHIP_POLICY = Object.freeze({ mode: "leave_uncommitted", merge: "never", review: "none", source: "default" } as const);
+
 import { CONFORMANCE_PROMPT, CONFORMANCE_TOOL, createWorkflowReader, tapEvents, type EventSink, type ModelCompletion, type ModelRequest, type ModelTransport, type RunOutcomeRow, type WorkflowReader } from "@builderforce/agent-run";
 import { BENCH_LANES, SUMMARY_STREAM_ROLE, type BenchModel, type BenchPrompt, type BenchRun, type BenchToolCall, type BenchTurn, type BrainStreamLike, type FirstTokenSource, type ToolRecording } from "./contract.js";
 import { benchWorkdir, type BenchWorkdir } from "./benchWorkdir.js";

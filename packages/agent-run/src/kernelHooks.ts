@@ -6,6 +6,8 @@
  * on `RunPolicy.entryPoint`.
  */
 
+import { verifiedEditReply } from "./policy/finish/verifiedEdit.js";
+import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
 import { nextRetry } from "./runRetry.js";
 import type { LoopDispatchResult, LoopHooks } from "@builderforce/agent-loop";
 
@@ -94,6 +96,8 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
   const held = new WeakSet<LoopDispatchResult>();
   /** When each call started, so a call's duration is MEASURED, not inferred from the events around it. */
   const starts = new Map<string, number>();
+  // One candidate for the immediately following turn. Every subsequent dispatch invalidates it.
+  let verifiedReply: string | undefined;
 
   const { takeSteers, takeJoined, lateSteerNote, takeFollowUps, flushFinishDirections } = steeringTakers(run, contextAt);
 
@@ -104,7 +108,26 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       await settleRequested(run, ctx.step);
       // Steering is drained BEFORE the model is asked, so a message typed mid-run reaches
       // the next call rather than the one after it.
-      if ((await takeSteers(ctx)) === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
+      const steering = await takeSteers(ctx);
+      if (steering === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
+      const summary = verifiedReply;
+      verifiedReply = undefined;
+      if (summary && steering === "none" && !input.signal?.aborted) {
+        const pctx = contextAt(ctx.step, ctx.stepInCall);
+        pctx.content = summary;
+        const accepted = await measureWorkflow(ports.events, { ...workflowScope(input, ctx.step), operation: "close_out" }, "finish", async () => {
+          if (await hooks.finish.liveChildren?.(pctx) || hooks.finish.settleBlock(pctx) || hooks.subagents.backstop(pctx)) return false;
+          if (await verifyBlock(pctx) || await hooks.finish.gate(pctx)) return false;
+          if (await hooks.guards.finish?.(pctx, { block: null })) return false;
+          if (await takeFollowUps(ctx) || await takeSteers(ctx) !== "none") return false;
+          return !input.signal?.aborted && !run.watch.hasInterrupt();
+        }, ok => ok ? "completed" : "blocked", input.signal, ok => ({ modelTurnsAvoided: Number(ok) }));
+        if (run.stopped || input.signal?.aborted) return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
+        if (accepted) {
+          append({ role: "assistant", content: summary });
+          return { action: "stop", ok: true, output: summary, finished: true };
+        }
+      }
       // A run that is already over its cap, or whose shared ledger is stopped, is contained BEFORE the step does any work that costs
       // (tool selection, compaction - which can call the summarizer - the memory brief); the sized hold is placed after them.
       const stopped = await budgetPrecheck(run, ctx);
@@ -235,6 +258,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
     },
 
     afterDispatch: async (call, result, message, ctx) => {
+      verifiedReply = undefined;
       const stub = stubs.has(result) || held.has(result);
       // What the call was, for the no-progress count: a surface's cached or conversational answer is not a run of the host.
       const kind = callKinds.get(result);
@@ -281,6 +305,9 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
         // call on the surface's own tools acted on its board, not on this work.
         if (!ownsCall(ports, call.name)) await hooks.memory.observe?.(pctx, pcall, result.data, result.isError);
         rememberChange(state, call, ok, result.data);
+        if (!kind && ok && call.name === "run_command") {
+          verifiedReply = verifiedEditReply(pctx, pcall, result.data, message.meta?.details);
+        }
       }
       // A call the run parked on an approver ends the turn's dispatching: nothing after it may run while the run waits on a
       // person (the retry after the answer re-asks for them).
