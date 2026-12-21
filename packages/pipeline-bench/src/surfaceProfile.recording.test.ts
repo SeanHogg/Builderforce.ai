@@ -1,6 +1,6 @@
 /**
  * The shipped profile's `recording` declarations match what each surface's driver stamps through the kit (pipeline-bench §4):
- * the event-stream surfaces `events`, the browser worker's dispatcher fallback `dispatcher` (declared, never the default), and
+ * the event-stream surfaces `events`, the browser worker's shared stream `events` (declared, never the default), and
  * the cloud's audit-row read-back `auditRows`, which the kit leaves unstamped and the check therefore skips.
  */
 import { describe, expect, it } from "vitest";
@@ -23,27 +23,27 @@ function runOf(surface: string, how: "events" | "dispatcher" | "readBack"): Benc
 }
 
 describe("the shipped profile's recording declarations", () => {
-  it("regression: every surface declares its recording explicitly, the browser worker `dispatcher` and the cloud `auditRows`", () => {
+  it("regression: every surface declares its recording explicitly, the browser worker `events` and the cloud `auditRows`", () => {
     const declared = Object.fromEntries(Object.entries(shippedProfile.surfaces).map(([surface, row]) => [surface, row.recording]));
     expect(declared).toEqual({
       vscode: "events", rovr: "events", canvas: "events", "on-prem": "events", workforce: "events",
-      cloud: "auditRows", "browser-worker": "dispatcher",
+      cloud: "auditRows", "browser-worker": "events",
     });
   });
 
   it("regression: what each driver stamps raises no recording finding against the shipped profile; the unstamped cloud is skipped", () => {
     const runs = [
       ...["vscode", "rovr", "canvas", "on-prem", "workforce"].map((surface) => runOf(surface, "events")),
-      runOf("browser-worker", "dispatcher"),
+      runOf("browser-worker", "events"),
       runOf("cloud", "readBack"),
     ];
     expect(runs.find((run) => run.surface === "cloud")).not.toHaveProperty("recording");
     expect(recordingFindings(runs, shippedProfile)).toEqual([]);
   });
 
-  it("regression: a browser-worker run stamped `events` would be a finding, so its row never relies on the default", () => {
-    expect(recordingFindings([runOf("browser-worker", "events")], shippedProfile)).toEqual([
-      expect.objectContaining({ surface: "browser-worker", field: "recording", expected: "dispatcher", actual: "events" }),
+  it("regression: a browser-worker run stamped `dispatcher` would be a finding, so its row never relies on the default", () => {
+    expect(recordingFindings([runOf("browser-worker", "dispatcher")], shippedProfile)).toEqual([
+      expect.objectContaining({ surface: "browser-worker", field: "recording", expected: "events", actual: "dispatcher" }),
     ]);
   });
 });

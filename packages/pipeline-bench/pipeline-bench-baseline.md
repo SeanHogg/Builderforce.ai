@@ -1121,7 +1121,7 @@ The consolidation scan included unrelated API edits. The single-edit prompt stil
 
 ## D1 browser worker
 
-[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50745223334) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50747920140) measured five runs per cell. The production worker supplies the shared Brain with its role, task, authenticated stream and tab tools. The suite reads the shared trace and event stream. Legacy callers can still read dispatcher measurements from the same execution.
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50745223334) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50747920140) measured five runs per cell. The production worker supplies the shared Brain with its role, task, authenticated stream and tab tools. The suite reads the shared trace and event stream. The initial migration retained the Phase 0 dispatcher view until its assertions were updated.
 
 | Measure | Before | After |
 |---|---:|---:|
@@ -1147,3 +1147,13 @@ The shared run adds overhead over the former loop. Canvas p95 measured 38 / 58 m
 | Duplicate groups / touched against `1603a9bec` | 107 / 0 | 107 / 0 |
 
 Stop now opens at the press. The host and bundled Brain share one span sequence for timestamp ties. A separate ten-repeat Stop replay passed. Routing comparisons retain role, selection mode and requested model changes in each lane, using the same child ordering as tool sequences. An eight-run local child replay alternated between eight and ten calls on identical routes. Those calls remain in the turn metrics and budgets.
+
+## D1 recording assertions
+
+The two superseded test expectations now require the shared trace and event recording. The dispatcher view and its profile override were removed. A five-repeat local replay of the worker and Canvas passed with no new findings or breaches.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Worker greeting / planning turns | 0 / 4 | 0 / 4 |
+| Canvas greeting / planning turns | 0 / 4 | 0 / 4 |
+| Duplicate groups / touched against `83798b88d` | 172 / 0 | 172 / 0 |

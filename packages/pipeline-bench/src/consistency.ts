@@ -15,7 +15,7 @@ import type { BenchRun, Fingerprint, ToolRecording } from "./contract.js";
  * and the file owning each own step.
  */
 export interface SurfaceProfile {
-  surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string>; vocabulary?: string; recording?: ToolRecording; sharedRecording?: ToolRecording }>;
+  surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string>; vocabulary?: string; recording?: ToolRecording }>;
   owners: Record<string, string>;
   /** Vocabulary → the one surface that records that vocabulary's cassettes; the vocabulary's other surfaces replay them (`vocabulary.ts`). */
   reference?: Record<string, string>;
@@ -38,11 +38,7 @@ export interface ConsistencyRules {
 }
 
 export function consistencyRules(profile: SurfaceProfile, stepOwners: StepOwners): ConsistencyRules {
-  // Retain the original declaration for callers reading Phase 0 dispatcher traces.
-  // Current suites always validate the shared driver's recording point, even on an empty trace.
-  const surfaces = Object.fromEntries(Object.entries(profile.surfaces).map(([name, row]) =>
-    [name, row.sharedRecording ? { ...row, recording: row.sharedRecording } : row]));
-  return { surfaces, surfaceOwners: profile.owners, comparedHelpers: stepOwners.comparedHelpers, owners: stepOwners.owners };
+  return { surfaces: profile.surfaces, surfaceOwners: profile.owners, comparedHelpers: stepOwners.comparedHelpers, owners: stepOwners.owners };
 }
 
 export interface ConsistencyFinding {
