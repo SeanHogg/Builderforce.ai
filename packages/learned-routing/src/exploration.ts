@@ -26,6 +26,14 @@ export const DEFAULT_COLD_EXPLORATION_SHARE = 0.05;
 /** A uniform [0, 1) random source. `Math.random` in production; seeded in tests. */
 export type RandomSource = () => number;
 
+/** A host can supply an async-context port across separately bundled copies of the router.
+ * Read on each draw, including on a learner cached before a run began. */
+export const ROUTING_RANDOM_PORT = Symbol.for('builderforce.routing.random');
+export function routingRandom(): number {
+  const scope = (globalThis as { [ROUTING_RANDOM_PORT]?: { getStore(): RandomSource | undefined } })[ROUTING_RANDOM_PORT];
+  return (scope?.getStore() ?? Math.random)();
+}
+
 /**
  * Exploration settings for one ranking call. Passed only when the caller has decided
  * exploration is allowed for THIS request — the D3 lever is on, and the request is not

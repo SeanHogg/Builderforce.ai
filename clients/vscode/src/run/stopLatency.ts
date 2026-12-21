@@ -6,7 +6,7 @@
  * No `vscode` import: tested directly (`stopLatency.test.ts`).
  */
 
-import { recordWorkflowSpan, type WorkflowScope, type WorkflowSink } from "@builderforce/agent-run";
+import { beginWorkflowStage, type WorkflowScope, type WorkflowSink } from "@builderforce/agent-run";
 import { HOST_ENTRY_POINT } from "./runExecutor";
 
 /** Past this, a Stop that has not settled is a leak, and the span says so. */
@@ -32,8 +32,7 @@ export interface StopLatency {
 }
 
 interface Watch {
-  startedAt: number;
-  runId?: string;
+  close: ReturnType<typeof beginWorkflowStage>;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -47,8 +46,7 @@ export function createStopLatency(ports: StopLatencyPorts): StopLatency {
     if (!w) return;
     clearTimeout(w.timer);
     watching.delete(key);
-    const scope: WorkflowScope = { ...(w.runId ? { runId: w.runId } : {}), entryPoint: HOST_ENTRY_POINT, step: 0, operation: "user_stop" };
-    recordWorkflowSpan(ports.sink(key), scope, "finish", w.startedAt, status, now);
+    w.close(status);
   };
   return {
     noteRun: (key, runId) => void runIds.set(key, runId),
@@ -56,7 +54,8 @@ export function createStopLatency(ports: StopLatencyPorts): StopLatency {
       if (watching.has(key) || !ports.busy(key)) return;
       const runId = runIds.get(key);
       const timer = setTimeout(() => record(key, "failed"), ports.limitMs ?? STOP_SETTLE_LIMIT_MS);
-      watching.set(key, { startedAt: now(), ...(runId ? { runId } : {}), timer });
+      const scope: WorkflowScope = { ...(runId ? { runId } : {}), entryPoint: HOST_ENTRY_POINT, step: 0, operation: "user_stop" };
+      watching.set(key, { close: beginWorkflowStage(ports.sink(key), scope, "finish", now), timer });
     },
     changed() {
       for (const key of [...watching.keys()]) if (!ports.busy(key)) record(key, "completed");

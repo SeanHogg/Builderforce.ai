@@ -16,6 +16,7 @@ import type { ProxyFunding } from './proxyFunding';
 import type { ProxyDispatcher } from './proxyDispatcher';
 
 export interface ProxyConfig {
+  readonly random?: () => number;
   readonly env: ProxyEnv;
   /** The tenant this proxy serves — buckets per-tenant cost-lever rollouts. Null for an
    *  internal, tenant-less proxy (a lever then applies only at a 100% rollout). */

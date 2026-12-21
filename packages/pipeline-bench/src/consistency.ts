@@ -173,6 +173,8 @@ export function repeatPathFindings(repeats: readonly Fingerprint[], profile: Con
   const [first, ...rest] = repeats;
   if (!first) return [];
   for (const [i, fp] of rest.entries()) {
+    const route = firstDivergence(first.routes ?? [], fp.routes ?? []);
+    if (route) return [{ surface: fp.surface, prompt: fp.promptId, field: "repeatRoute", expected: route.expected, actual: route.actual, divergesAt: ownerOf("routingSource", profile), detail: `repeat ${i + 1}` }];
     const at = firstDivergence(first.path, fp.path);
     if (!at) continue;
     const step = at.expected !== "(end)" ? at.expected : at.actual;

@@ -16,6 +16,7 @@
  * fingerprint.ts (workload signatures) · stats.ts (running means).
  */
 
+import { routingRandom } from '@builderforce/learned-routing';
 import { now as clockNow } from '../clock';
 import { copyDeltas, createChangeLedger } from './ledger';
 import { banditPick, candidatePool, exploit, explore, revertCheck, type StrategyPick } from './selection';
@@ -42,7 +43,7 @@ export function createLearner(config: LearnerConfig = {}): Learner {
   const table = new Map<string, Map<string, RunningStat>>();
   const incumbentOf = new Map<string, string>();
   const ledger = createChangeLedger(config.historyLimit ?? DEFAULT_HISTORY_LIMIT);
-  const rng = config.rng ?? Math.random;
+  const rng = config.rng ?? routingRandom;
   const now = config.now ?? clockNow;
   const clock = config.clock ?? (() => Date.now());
   const epsilon = config.epsilon ?? DEFAULT_EPSILON;

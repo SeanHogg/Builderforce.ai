@@ -131,6 +131,8 @@ export interface BenchToolCall {
 
 /** One model turn, for the per-turn metrics (§7). `ms`/`ttftMs` are measured in live mode only. */
 export interface BenchTurn {
+  /** Host decision before transport decoration, for repeat comparisons. */
+  route?: string;
   role: string;
   promptTokens?: number;
   outputTokens?: number;
@@ -247,6 +249,7 @@ export interface Fingerprint {
     samplingByRole?: Record<string, number | number[]>;
     routingSource?: string;
   };
+  routes?: string[];
   toolSequence: string[];
   modelTurns: Record<string, number>;
   accepted: boolean;

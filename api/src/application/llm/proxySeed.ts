@@ -11,7 +11,7 @@
  *      owner-served vendor capped at `OWNER_SERVED_VENDOR_ATTEMPT_CAP` models.
  */
 
-import type { ActionModelRankStat, RoutingExploration } from '@builderforce/learned-routing';
+import { routingRandom, type ActionModelRankStat, type RoutingExploration } from '@builderforce/learned-routing';
 import { isCostLeverOn } from '@builderforce/cost-levers';
 import { orderPoolForWorkload } from '@builderforce/model-router';
 import { profileWorkload } from '@builderforce/workload';
@@ -109,7 +109,7 @@ export async function composeCompletionSeed(
     && !funding.byoStrict
     && !resolveStrictPin(body as { model?: unknown; modelStrict?: unknown; strict?: unknown })
     && !callerLeads
-    ? { rng: Math.random, nowMs: Date.now() }
+    ? { rng: cfg.random ?? routingRandom, nowMs: Date.now() }
     : undefined;
   // 1) Pool composition is already TTFT-ordered (Cerebras → Ollama → NVIDIA
   //    → OpenRouter) because `autoRoutableModelsByTier` walks the registry's MODULES

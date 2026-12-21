@@ -13,6 +13,9 @@
  * `PIPELINE_BENCH_MODEL` (the pinned model for record/live).
  */
 
+import { createRng } from "@seanhogg/builderforce-memory/stats";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { ROUTING_RANDOM_PORT, type RandomSource } from "@builderforce/learned-routing";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,6 +46,10 @@ const RUN_TIMEOUT_MS = 300_000;
 
 export const SUITE_DIR = fileURLToPath(BENCH_SUITE_URL.href);
 export const CASSETTE_DIR = fileURLToPath(new URL("../cassettes", import.meta.url).href);
+// Pin exploration only in a bench run. Tool ids, timers and concurrent application
+// work keep their own randomness. Bundled and source routers share this async context.
+const host = globalThis as { [ROUTING_RANDOM_PORT]?: AsyncLocalStorage<RandomSource> };
+const routing = host[ROUTING_RANDOM_PORT] ??= new AsyncLocalStorage<RandomSource>();
 const SURFACE_PROFILE_FILE = fileURLToPath(new URL("./surfaceProfile.json", import.meta.url).href);
 
 export interface BenchSuiteEnv {
@@ -104,7 +111,7 @@ export async function runBenchPrompt(
   const standards = runStandardsScope();
   let run: BenchRun;
   try {
-    run = await standards.run(() => driver.start(prompt, trigger.model, controller.signal));
+    run = await routing.run(createRng(42), () => standards.run(() => driver.start(prompt, trigger.model, controller.signal)));
   } catch (error) {
     run = failedRun(surface, prompt, error, now() - started);
   }

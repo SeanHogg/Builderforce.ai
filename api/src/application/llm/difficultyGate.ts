@@ -19,6 +19,7 @@
  * The model, policy and prediction are `@builderforce/difficulty-router`'s; training is
  * `difficultyTraining.ts`.
  */
+import { routingRandom } from '@builderforce/learned-routing';
 import { isCostLeverOn } from '@builderforce/cost-levers';
 import {
   DIFFICULTY_HEAD_VERSION,
@@ -105,7 +106,7 @@ export async function shouldSkipWeakAttempt(
   try {
     // The thresholds: the caller's, else the deployment's env, else the shipped policy.
     return skipWeakAttempt(await difficultyHeadFor(env, tenantId), f, {
-      ...(opts.random ? { random: opts.random } : {}),
+      random: opts.random ?? routingRandom,
       policy: opts.policy ?? difficultyPolicyFromEnv(env),
     });
   } catch (error) {

@@ -87,7 +87,13 @@ export function workflowAuditRow(metric: WorkflowMetric): { toolName: string; ca
   if (metric.status === 'running') return null;
   return { toolName: workflowEventLabel(metric), category: WORKFLOW_AUDIT_CATEGORY, detail: metric, ...(metric.durationMs !== undefined ? { durationMs: metric.durationMs } : {}) };
 }
-let sequence = 0;
+// A host can load the source package alongside the bundled Brain. Both emit into
+// the same trace and must assign same-millisecond spans one order and unique ids.
+const sequenceKey = Symbol.for('builderforce.workflow.sequence');
+const clock = globalThis as { [sequenceKey]?: number };
+function nextSequence(): number {
+  return clock[sequenceKey] = (clock[sequenceKey] ?? 0) + 1;
+}
 
 /** Telemetry is best effort and never changes execution, including a rejecting async sink. */
 function report(sink: WorkflowSink | undefined, metric: WorkflowMetric): void {
@@ -98,7 +104,7 @@ export function beginWorkflowStage(sink: WorkflowSink | undefined, scope: Workfl
   if (!sink?.workflow) return (_status?: Exclude<WorkflowStatus, 'running'>, _counters?: Record<string, number>): void => {};
   const startedAt = now();
   const { executor: _executor, parentRunId: _parent, owner: _owner, depth: _depth, ...rest } = scope;
-  const metric: WorkflowMetric = { schemaVersion: 1, id: `${startedAt}:${++sequence}`, ...rest, ...identifiersOf(scope), stage, status: 'running', startedAt };
+  const metric: WorkflowMetric = { schemaVersion: 1, id: `${startedAt}:${nextSequence()}`, ...rest, ...identifiersOf(scope), stage, status: 'running', startedAt };
   report(sink, metric);
   let ended = false;
   return (status: Exclude<WorkflowStatus, 'running'> = 'completed', counters?: Record<string, number>): void => {

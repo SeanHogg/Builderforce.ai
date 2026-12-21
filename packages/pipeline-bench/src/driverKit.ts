@@ -26,9 +26,14 @@ import { askedTemperature } from "./samplingByRole.js";
 import { advertisedToolNames } from "./advertisedTools.js";
 
 /** What a turn's request asked with, as the turn records it: its temperature (D4) and its advertised tool names, in order (D2). */
-type AskedOf = Pick<BenchTurn, "temperature" | "tools">;
-const askedOf = (request: { temperature?: unknown; sampling?: { temperature?: unknown }; tools?: unknown } | undefined): AskedOf =>
-  ({ temperature: askedTemperature(request), tools: advertisedToolNames(request) });
+type AskedOf = Pick<BenchTurn, "route" | "temperature" | "tools">;
+const askedOf = (request: { model?: unknown; strict?: boolean; modelStrict?: boolean; routingMode?: unknown; temperature?: unknown; sampling?: { temperature?: unknown }; tools?: unknown } | undefined): AskedOf =>
+  ({
+    route: request?.model || request?.routingMode || request?.strict || request?.modelStrict
+      ? [request.strict || request.modelStrict ? "pin" : request.routingMode ?? "auto", request.model ?? ""].join("/")
+      : undefined,
+    temperature: askedTemperature(request), tools: advertisedToolNames(request),
+  });
 
 export type { BenchWorkdir } from "./benchWorkdir.js";
 export { benchRefusal, isBlockedResult } from "./driverKitResults.js";
@@ -140,6 +145,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
     usage.cacheReadTokens += tokens.cacheRead ?? 0;
     turns.push({
       role, ms,
+      ...(asked.route ? { route: asked.route } : {}),
       ...(asked.temperature !== undefined ? { temperature: asked.temperature } : {}),
       ...(asked.tools !== undefined ? { tools: asked.tools } : {}),
       ...(tokens.input !== undefined ? { promptTokens: tokens.input } : {}),

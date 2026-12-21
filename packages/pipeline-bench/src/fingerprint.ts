@@ -140,6 +140,7 @@ export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: St
     surface: run.surface,
     promptId: prompt.id,
     path: stagePath(run.workflow),
+    ...(run.turns?.some(turn => turn.route) ? { routes: run.turns.map(turn => [turn.role, turn.route].join("/")) } : {}),
     helpers,
     toolSequence: laneSequence(run.toolCalls),
     modelTurns: { ...run.modelTurns },

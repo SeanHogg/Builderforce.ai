@@ -55,6 +55,7 @@ export {
 } from './rankModels.js';
 
 export {
+  ROUTING_RANDOM_PORT, routingRandom,
   DEFAULT_COLD_EXPLORATION_SHARE,
   posteriorEvidence,
   sampleQuality,

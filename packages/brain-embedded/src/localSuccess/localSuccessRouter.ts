@@ -15,6 +15,7 @@
  * fitted head beats a coin on its held-out tail, every turn tries local.
  */
 
+import { routingRandom } from '@builderforce/learned-routing';
 import {
   InMemoryMlModels,
   LOCAL_SUCCESS_FEATURES,
@@ -202,7 +203,7 @@ function priorRate(outcomes: readonly StoredLocalSuccessOutcome[], ref: string):
 }
 
 export function createLocalSuccessRouter(store: LocalSuccessStore, opts: LocalSuccessRouterOptions = {}): LocalSuccessRouter {
-  const random = opts.random ?? Math.random;
+  const random = opts.random ?? routingRandom;
   const now = opts.now ?? Date.now;
   let snapshot: LocalSuccessSnapshot = { v: 1, outcomes: [] };
   let models: InMemoryMlModels | null = null;
