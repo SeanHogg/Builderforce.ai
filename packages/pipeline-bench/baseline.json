@@ -173,9 +173,9 @@
           "p50Ms": 15
         }
       },
-      "maxModelTurns": 7,
-      "maxToolCalls": 4,
-      "maxPromptTokensPerTurn": 26690
+      "maxModelTurns": 1,
+      "maxToolCalls": 0,
+      "maxPromptTokensPerTurn": 20658
     },
     "memory-recall": {
       "stages": {
@@ -264,9 +264,9 @@
           "p50Ms": 15
         }
       },
-      "maxModelTurns": 2,
-      "maxToolCalls": 2,
-      "maxPromptTokensPerTurn": 20500
+      "maxModelTurns": 0,
+      "maxToolCalls": 0,
+      "maxPromptTokensPerTurn": 0
     },
     "read-only": {
       "stages": {
@@ -823,34 +823,9 @@
   },
   "knownFindings": [
     {
-      "id": "greeting | canvas | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "greeting | cloud | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "greeting | cloud | helpers.deterministicFinish | true | false",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
-    },
-    {
       "id": "greeting | cloud | path | surface | start",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
-    },
-    {
-      "id": "greeting | on-prem | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "greeting | on-prem | helpers.deterministicFinish | true | false",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
     },
     {
       "id": "greeting | on-prem | path | surface | start",
@@ -858,54 +833,9 @@
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
     },
     {
-      "id": "greeting | rovr | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "greeting | vscode | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "greeting | workforce | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "greeting | workforce | helpers.deterministicFinish | true | false",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
-    },
-    {
-      "id": "greeting | workforce | modelTurns | {\"plan\":7} | {\"plan\":1}",
-      "divergence": "D3",
-      "note": "model turns where a deterministic answer is expected — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
       "id": "greeting | workforce | path | surface | start",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
-    },
-    {
-      "id": "greeting | workforce | toolSequence | [\"git_status\",\"list_files\",\"read_file\",\"list_files\"] | []",
-      "divergence": "D2",
-      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
-    },
-    {
-      "id": "memory-recall | canvas | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "memory-recall | cloud | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "memory-recall | cloud | helpers.deterministicFinish | true | false",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
     },
     {
       "id": "memory-recall | cloud | path | surface | start",
@@ -913,39 +843,9 @@
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
     },
     {
-      "id": "memory-recall | rovr | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "memory-recall | vscode | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "memory-recall | workforce | accepted | true | false",
-      "divergence": "D3",
-      "note": "not answered without a model (prefetch / memory answer missing on this surface) — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "memory-recall | workforce | helpers.deterministicFinish | true | false",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
-    },
-    {
-      "id": "memory-recall | workforce | modelTurns | {\"code\":2} | {\"code\":1}",
-      "divergence": "D3",
-      "note": "model turns where a deterministic answer is expected — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
       "id": "memory-recall | workforce | path | surface | start",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
-    },
-    {
-      "id": "memory-recall | workforce | toolSequence | [\"search_code\",\"search_code\"] | []",
-      "divergence": "D2",
-      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
     },
     {
       "id": "multi-edit-test | vscode | accepted | true | false",

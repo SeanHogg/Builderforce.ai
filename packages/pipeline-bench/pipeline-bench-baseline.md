@@ -1069,3 +1069,21 @@ The same fake clock with a 200 ms gate miss and a 150 ms cache miss measured 350
 | VSCode stop-midrun | 1 → 1 | 0 → 0 | 9 → 9 |
 
 [Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50662818226) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50663348510) each covered 34 cells × 5 repeats. Both had 71 known findings, zero new findings and zero breaches. All 14 cells above still called the model. Replay establishes no consistent latency gain. Live gate latency remains unmeasured. The duplicate gate against `5215bbcf1` measured 0 → 0 groups overall and 0 → 0 in touched files. Budgets were unchanged.
+
+## D3 opening answers
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50663348510) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50665137427) cover 34 cells × 5 repeats. The shared opening rule handles standalone greetings and exact matches to explicit decision records. Ordinary notes, conflicting decisions and follow-ups fall through.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Greeting without a model, parity surfaces | 0/6 | 6/6 |
+| Memory recall without a model, eligible parity surfaces | 0/5 | 5/5 |
+| Browser worker greeting, model turns p50 | 1 | 1 |
+| Multi-edit model turns p50, VS Code / on-prem | 15 / 6 | 15 / 6 |
+| Known findings | 71 | 51 |
+| New findings / timing breaches | 0 / 0 | 0 / 0 |
+| Duplicate groups / touched groups against `db594cdbf` | 0 / 0 | 0 / 0 |
+
+The baseline drops 18 D3 and 2 D2 findings and tightens turn, tool and prompt token limits to the observed maxima for these two prompts. Timing budgets are unchanged. The browser worker is tracked under D1. The suite excludes on-prem from memory recall.
+
+D3 remains open. The recorded multi-edit run lacks a Git repository and does not demonstrate a verified shipment with a linked ticket. The close-out span alone cannot establish a saved turn. Host gate consolidation, deterministic finish and fresh recordings remain outstanding.
