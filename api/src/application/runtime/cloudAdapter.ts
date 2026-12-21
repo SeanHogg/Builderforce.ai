@@ -21,7 +21,7 @@
  * The finish gates, guards, verify and compaction are bound with the couplings this surface has
  * (`cloudAdapterHooks`); what they DO is the agent's.
  */
-import { dispatchLineageOf, openRun, type ContextPack, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
+import { dispatchLineageOf, openRun, recordWorkflowSpan, workflowScope, type ContextPack, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
 import { policyOf } from './cloudRunPolicy';
 import type { CloudEngineContext } from './cloudAgentEngine';
 import { parseRunDispatch } from './runDispatch';
@@ -81,6 +81,7 @@ export async function runCloudAgent(
   input: { model: string | undefined; systemPrompt: string; userContent: string },
   opts: CloudLoopOpts,
 ): Promise<CloudLoopResult> {
+  const setupAt = Date.now();
   const opened = await openCloudRunHost(rc, input, opts);
   // A run the platform halted, or whose connected accounts none resolved, never started: it lands failed with the refusal as its
   // error, and the terminal transition records its (count-less) outcome row.
@@ -126,9 +127,12 @@ export async function runCloudAgent(
 
   try {
     const task = taskOf(host, rc);
+    const policy = policyOf(host);
+    const scope = workflowScope({ task, policy });
+    if (!resume) recordWorkflowSpan(ports.events, scope, 'surface', setupAt);
     const outcome = await openRun({
       task,
-      policy: policyOf(host),
+      policy,
       ports,
       ...(resume ? { resume } : {}),
       ...(opts.maxSteps !== undefined ? { maxSteps: opts.maxSteps } : {}),
@@ -150,7 +154,7 @@ export async function runCloudAgent(
         ...(host.reviewPin ? { phaseModels: { review: host.reviewPin } } : {}),
       },
     });
-    return await settleCloudRun(host, outcome, stash, model);
+    return await settleCloudRun(host, outcome, stash, model, { events: ports.events, scope: { ...scope, step: outcome.state.step } });
   } catch (error) {
     // A thrown port is terminal for this invocation: hand the leases back now, otherwise peers stay
     // blocked until the TTL although this run can no longer use them. The original failure is preserved.

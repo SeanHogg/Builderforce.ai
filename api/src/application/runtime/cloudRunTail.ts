@@ -16,7 +16,7 @@
  *     eviction handling re-arms the run instead of failing it.
  */
 import {
-  ModelTransportError, isRunCancelled, applyWorkEvidence, evaluateRunWork, missingReviewVerdictMessage, runEndTail, tallyVerify, verifyRunWork,
+  measureWorkflow, type EventSink, type WorkflowScope, ModelTransportError, isRunCancelled, applyWorkEvidence, evaluateRunWork, missingReviewVerdictMessage, runEndTail, tallyVerify, verifyRunWork,
   type InRunVerifyOutcome, type RunOutcome, type RunState, type RunTally, type VerifySandbox,
 } from '@builderforce/agent-run';
 import { learnLandedCloudRun, outcomeLearningSeamDeps } from '../runOutcomes/outcomeLearningSeams';
@@ -212,8 +212,19 @@ async function land(host: CloudRunHost, state: RunState, output: string, cancell
  * step budget all differ from what the agent settled on. A run that goes on (paused, a durable tick that yielded) carries none; an
  * exception the Durable Object re-arms throws before it gets here.
  */
-export async function settleCloudRun(host: CloudRunHost, outcome: RunOutcome, stash: RunStash, model: CloudModelPort): Promise<CloudLoopResult> {
-  const result = await mapOutcome(host, outcome, stash, model);
+export async function settleCloudRun(
+  host: CloudRunHost, outcome: RunOutcome, stash: RunStash, model: CloudModelPort,
+  workflow?: { events: EventSink; scope: WorkflowScope },
+): Promise<CloudLoopResult> {
+  // A durable yield hands back a cursor. Only the terminal tick maps and delivers a final result.
+  const terminal = outcome.kind === 'finished' || outcome.kind === 'failed';
+  const map = () => mapOutcome(host, outcome, stash, model);
+  const result = terminal && workflow ? await measureWorkflow(workflow.events, workflow.scope, 'outcome', map) : await map();
+  const deliver = () => attachTerminalTally(host, outcome, result);
+  return terminal && workflow ? measureWorkflow(workflow.events, { ...workflow.scope, operation: 'host_settle' }, 'settle', deliver) : deliver();
+}
+
+async function attachTerminalTally(host: CloudRunHost, outcome: RunOutcome, result: CloudLoopResult): Promise<CloudLoopResult> {
   // A steered stop's tally already rode `RuntimeService.cancel` (it IS that run's terminal transition): only a result the caller
   // lands itself carries it, so there is exactly one path from the tally to the outcome row.
   if (!result.finished || result.cancelled || !outcome.state.telemetry) return result;

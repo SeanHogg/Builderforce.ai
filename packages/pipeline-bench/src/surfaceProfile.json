@@ -50,9 +50,7 @@
       "recording": "events"
     },
     "workforce": {
-      "ownOperations": [
-        "surface"
-      ],
+      "ownOperations": [],
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",

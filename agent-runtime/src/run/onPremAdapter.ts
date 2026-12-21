@@ -27,7 +27,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { RUN_CANCELLED_REASON, offeredSchemas, ownerRunSystemPrompt, workFinishPorts } from "@builderforce/agent-run";
+import { measureWorkflowSync, recordWorkflowSpan, RUN_CANCELLED_REASON, offeredSchemas, ownerRunSystemPrompt, workFinishPorts } from "@builderforce/agent-run";
 import type { ChildModelSeam, ContextSource, EventSink, ModelSampling, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder, type CapabilityProvider, type PolicyGate, type RunKnowledgeLog } from "@builderforce/agent-tools";
 import type { QueuedSteer, SteeringChannel } from "../infra/relay-steering.js";
@@ -158,6 +158,7 @@ function resultOf(outcome: RunOutcome): OnPremRunResult {
  * crashes is reported through the sinks and the result, like every outcome.
  */
 export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSinks): Promise<OnPremRunResult> {
+  const setupAt = Date.now();
   const signal = params.abortController?.signal;
   const steering = params.steering ? acknowledgedSteering(params.steering) : undefined;
   let settled: RunState | undefined;
@@ -231,6 +232,8 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
     // tools this run is offered, after its policy gates, can change code (the ONE owner-run seam the cloud run applies).
     const offered = { toolNames: offeredSchemas(ports).map((schema) => schema.function.name), gates: policy.approvalGates };
     const persona = ownerRunSystemPrompt(params.appendSystemPrompt ?? "", params.directives, offered).trim();
+    const scope = { runId, entryPoint: policy.entryPoint, step: 0 };
+    recordWorkflowSpan(events, scope, "surface", setupAt);
     const outcome = await openOnPremRun({
       task: {
         runId,
@@ -248,9 +251,11 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
     });
     // Settled: before anything else can await, so no steer slips between the run's last
     // drain and the channel closing.
-    settleSteering();
-    if (settled) params.onRunRecord?.(RunKnowledgeRecorder.restore(settled.memory));
-    result = resultOf(outcome);
+    result = measureWorkflowSync(events, { ...scope, step: outcome.state.step, operation: "host_settle" }, "settle", () => {
+      settleSteering();
+      if (settled) params.onRunRecord?.(RunKnowledgeRecorder.restore(settled.memory));
+      return resultOf(outcome);
+    });
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     logWarn(`[on-prem] run failed: ${reason}`);

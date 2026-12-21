@@ -147,13 +147,11 @@ export function routedPolicy(policy: RunPolicy, route: RouteInput, decision: Rou
 
 /** Open one run through the one entry. See the file header. */
 export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
-  measureWorkflowSync(input.ports.events, workflowScope(input), 'start', () => {
-    if (!input.policy?.entryPoint) throw new Error("openRun: policy.entryPoint is required");
-    if (!ALL_ENTRY_POINTS.includes(input.policy.entryPoint)) throw new Error("openRun: policy.entryPoint must be registered");
-    if (!input.ports.capabilities && !input.ports.platform?.closed) {
-      throw new Error("openRun: a registry provider or a closed native catalog is required");
-    }
-  });
+  if (!input.policy?.entryPoint) throw new Error("openRun: policy.entryPoint is required");
+  if (!ALL_ENTRY_POINTS.includes(input.policy.entryPoint)) throw new Error("openRun: policy.entryPoint must be registered");
+  if (!input.ports.capabilities && !input.ports.platform?.closed) {
+    throw new Error("openRun: a registry provider or a closed native catalog is required");
+  }
   const { surface = {}, route: requested, ...rest } = input;
   const route = requested && "decided" in requested ? requested : {
     request: rest.task.request ?? rest.task.prompt,
@@ -161,15 +159,21 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
     ...requested,
     routing: requested?.routing ?? defaultPipelineRouting(),
   };
+  // Hosts that size a run up front already measured its route. Resume never scores a second time.
+  const admitted = rest.resume?.pipeline !== undefined;
+  const scope = workflowScope(input);
+  const decision = admitted ? undefined : "decided" in route ? route.decided
+    : measureWorkflowSync(rest.ports.events, scope, "route", () => routeRun(route), r => ({
+        quick: Number(r.pipeline?.route === "quick"), full: Number(r.pipeline?.route === "full"),
+      }));
+  const policy = measureWorkflowSync(rest.ports.events, scope, "start", (): RunPolicy => {
+    if (decision) return routedPolicy(rest.policy, "decided" in route ? route.input : route, decision, rest.task.dispatch);
+    return rest.resume?.pipeline?.route === "quick" ? { ...rest.policy, skipVerifyStage: true } : rest.policy;
+  });
   const closeOutRan = { value: false };
-  let run: RunAgentInput = { ...rest, modules: measureWorkflowSync(rest.ports.events, workflowScope(input), 'compose', () => composeModules(surface, closeOutRan)) };
-  if (run.resume?.pipeline !== undefined) {
-    if (run.resume.pipeline?.route === "quick") run = { ...run, policy: { ...run.policy, skipVerifyStage: true } };
-  } else {
-    const input: RouteInput = "decided" in route ? route.input : route;
-    // A supplied decision was measured where it was made; intake is not a second route decision.
-    const decision: RouteDecision = "decided" in route ? route.decided : measureWorkflowSync(run.ports.events, workflowScope(run), 'route', () => routeRun(route), (r) => ({ quick: Number(r.pipeline?.route === 'quick'), full: Number(r.pipeline?.route === 'full') }));
-    run = { ...run, policy: routedPolicy(run.policy, input, decision, run.task.dispatch) };
+  const modules = measureWorkflowSync(rest.ports.events, scope, "compose", () => composeModules(surface, closeOutRan));
+  let run: RunAgentInput = { ...rest, policy, modules };
+  if (decision) {
     // The route is traced once per run, right after `run.started`; a resumed tick is not a start.
     const { pipeline } = decision;
     run.pipeline = pipeline ? { route: pipeline.route, score: pipeline.score } : null;

@@ -19,6 +19,7 @@ import {
   firstTurnSize,
   isRunCancelled,
   openRun,
+  measureWorkflowSync,
   recordWorkflowSpan,
   type TurnSize,
   type CapabilityProvider,
@@ -311,7 +312,8 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
             })
         : undefined;
       // The setup above as one closed `surface` span on the run's own workflow sink, as it hands off to `openRun` (no await).
-      recordWorkflowSpan(events, { runId, entryPoint: ENV_AGENT_ENTRY_POINT, step: 0 }, "surface", setupAt);
+      const scope = { runId, entryPoint: ENV_AGENT_ENTRY_POINT, step: 0 };
+      recordWorkflowSpan(events, scope, "surface", setupAt);
       const outcome = openRun({
         task: { runId, prompt: input.task, agentName: agent.id, persona: envAgentPersona(agent, brief, resolved).systemPrompt, dispatch: { source: "manual" } },
         policy: agentPolicy(agent, deps.gates?.(agent) ?? []),
@@ -321,7 +323,8 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
       runs.set(runId, { abort, steering, channel, outcome });
       // The stream ends on the outcome or the failure; the failure itself is the caller's through `settled`, never dropped.
       void outcome.then(
-        (settled) => publish(HOST_EVENT.settled, isRunCancelled(settled) ? { kind: "cancelled" } : settled.kind === "finished" ? { kind: settled.kind, output: settled.output } : { kind: settled.kind, ...("reason" in settled ? { reason: settled.reason } : {}) }),
+        (settled) => measureWorkflowSync(events, { ...scope, step: settled.state.step, operation: "host_settle" }, "settle", () =>
+          publish(HOST_EVENT.settled, isRunCancelled(settled) ? { kind: "cancelled" } : settled.kind === "finished" ? { kind: settled.kind, output: settled.output } : { kind: settled.kind, ...("reason" in settled ? { reason: settled.reason } : {}) })),
         (error: unknown) => publish(HOST_EVENT.failed, { error: error instanceof Error ? error.message : String(error) }),
       ).finally(() => channel.close());
       return { runId };
