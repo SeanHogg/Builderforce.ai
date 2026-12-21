@@ -1157,3 +1157,16 @@ The two superseded test expectations now require the shared trace and event reco
 | Worker greeting / planning turns | 0 / 4 | 0 / 4 |
 | Canvas greeting / planning turns | 0 / 4 | 0 / 4 |
 | Duplicate groups / touched against `83798b88d` | 172 / 0 | 172 / 0 |
+
+## Static rules 5–7
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50753044551) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50755129407) covered 34 cells × 5. The guard now scans worker sources, enforces the surface rule in both extension clients and checks model requests carrying tools against six registered transport paths. The cloud request moved into `cloudLlmTurn/request.ts`. The Brain attaches tool catalogs in `streamChatCompletion.ts`. The guard checks syntax, including local aliases and conditional spreads. It cannot resolve arbitrary runtime-generated requests.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Unregistered tool-carrying model calls under the new check | 4 | 0 |
+| Allowlist entries | 0 | 0 |
+| Known / new / breaches | 45 / 0 / 0 | 45 / 0 / 0 |
+| Duplicate groups / touched against `cd7873fbe` | 172 / 0 | 172 / 0 |
+
+Seven static tests, 51 Brain tests and 12 cloud tests passed. No budget changed.
