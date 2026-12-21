@@ -14,6 +14,7 @@
  * redirect and stop it.
  */
 
+import { trivialDelegationRefusal } from "./delegation-economy.js";
 import { defineTool, type ToolDefinition, type ToolResult } from "./tool.js";
 import type { SubagentResult } from "./capabilities.js";
 import { MISSING_ROLE_ERROR, MODEL_ROLES, MODEL_ROLE_DESCRIPTIONS, requiredDelegationRole, type ModelRole } from "./modelRoles.js";
@@ -120,22 +121,7 @@ export const spawnAgentTool: ToolDefinition = withDelegationNote(defineTool({
   },
   requires: ["orchestrate"],
   async execute(args, ctx): Promise<ToolResult> {
-    const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-    const label = str(args.label);
-    const task = str(args.task);
-    if (!task) return { data: { ok: false, error: "task is required — the child sees none of your conversation" } };
-    const role = requiredDelegationRole(args.role);
-    if (!role) return { data: { ok: false, error: MISSING_ROLE_ERROR } };
-    // An empty `as_agent` is an anonymous delegation, not a request for an agent
-    // named "" — so it is dropped rather than sent for the surface to fail to resolve.
-    const asAgent = str(args.as_agent);
-    const r = (await ctx.caps.orchestration!.spawn({
-      label: label || task.slice(0, 60),
-      // The cloud surface keeps no owner run record here: the hand-off is the owner's `context`.
-      task: briefWithHandoff(task, ownerHandoffBlock({ context: str(args.context) })),
-      role,
-      ...(asAgent ? { asAgent } : {}),
-    })) as SubagentResult;
+    const r = await executeSpawnAgent(args, stream => ctx.caps.orchestration!.spawn(spawnRequest(stream)));
     return { data: r as unknown as Record<string, unknown>, ...(r.ok ? {} : { isError: true }) };
   },
 }));
@@ -171,32 +157,96 @@ export interface Workstream {
   asAgent: string;
 }
 
+/** Timeline label for a requested child, including a refused brief. */
+export function delegationLabel(args: Record<string, unknown>): string {
+  return (typeof args.label === "string" && args.label.trim()) ||
+    (typeof args.task === "string" ? args.task.trim().slice(0, 60) : "");
+}
+
+function parseStream(w: Record<string, unknown>, index?: number): Workstream | string {
+  const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+  const task = str(w.task);
+  if (!task) return index === undefined ? "task is required — the child sees none of your conversation"
+    : `workstream ${index + 1} has no task — each child sees none of your conversation`;
+  const role = requiredDelegationRole(w.role);
+  if (!role) return index === undefined ? MISSING_ROLE_ERROR : `workstream ${index + 1}: ${MISSING_ROLE_ERROR}`;
+  const ticket = index === undefined ? "" : str(w.ticket);
+  const context = str(w.context);
+  return { label: delegationLabel(w), task, role, asAgent: str(w.as_agent),
+    ...(ticket ? { ticket } : {}), ...(context ? { context } : {}) };
+}
+
+function spawnRequest(w: Workstream) {
+  return {
+    label: w.label, role: w.role,
+    task: briefWithHandoff(w.task, ownerHandoffBlock({ ...(w.context ? { context: w.context } : {}) })),
+    ...(w.ticket ? { ticket: w.ticket } : {}),
+    ...(w.asAgent ? { asAgent: w.asAgent } : {}),
+  };
+}
+
+/** The single-child entry uses the same brief validation on every host. */
+export async function executeSpawnAgent(args: Record<string, unknown>, start: (stream: Workstream) => Promise<SubagentResult>): Promise<SubagentResult> {
+  const stream = parseStream(args);
+  if (typeof stream === "string") return { ok: false, error: stream };
+  const reason = trivialDelegationRefusal(stream.task);
+  return reason ? { ok: false, error: reason } : start(stream);
+}
+
 /** Validate the workstreams. A string is the corrective the parent's model is handed. */
 export function parseWorkstreams(raw: unknown): Workstream[] | string {
   if (!Array.isArray(raw) || raw.length === 0) return "workstreams is required — one entry per independent slice";
   if (raw.length > MAX_WORKSTREAMS) {
     return `at most ${MAX_WORKSTREAMS} workstreams per call — run the rest in a second call once these are back`;
   }
-  const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
   const out: Workstream[] = [];
   for (const [i, item] of raw.entries()) {
-    const w = (item ?? {}) as Record<string, unknown>;
-    const task = str(w.task);
-    if (!task) return `workstream ${i + 1} has no task — each child sees none of your conversation`;
-    const role = requiredDelegationRole(w.role);
-    if (!role) return `workstream ${i + 1}: ${MISSING_ROLE_ERROR}`;
-    const ticket = str(w.ticket);
-    const context = str(w.context);
-    out.push({
-      label: str(w.label) || task.slice(0, 60),
-      task,
-      ...(ticket ? { ticket } : {}),
-      role,
-      ...(context ? { context } : {}),
-      asAgent: str(w.as_agent),
-    });
+    const stream = parseStream(item ?? {}, i);
+    if (typeof stream === "string") return stream;
+    out.push(stream);
   }
   return out;
+}
+
+type StartWorkstream = () => SubagentResult | Promise<SubagentResult>;
+
+/** One batch policy. Hosts resolve their own identities and supply only a deferred start.
+ * Validate the entire batch before any child can touch its workspace. */
+export async function executeWorkstreams(raw: unknown, host: {
+  live: boolean;
+  serial?: boolean;
+  signal?: AbortSignal;
+  prepare(stream: Workstream, outputChars: number): Promise<StartWorkstream | string>;
+}): Promise<ToolResult> {
+  const parsed = parseWorkstreams(raw);
+  if (typeof parsed === "string") return { data: { ok: false, error: parsed } };
+  const refusal = (w: Workstream, reason: string) => ({ data: { ok: false, error: `workstream '${w.label}': ${reason}` } });
+  for (const stream of parsed) {
+    const reason = trivialDelegationRefusal(stream.task);
+    if (reason) return refusal(stream, reason);
+  }
+  host.signal?.throwIfAborted();
+  const outputChars = Math.floor(FANOUT_OUTPUT_CHARS / parsed.length);
+  const prepared = await Promise.all(parsed.map(w => host.prepare(w, outputChars)));
+  const starts: StartWorkstream[] = [];
+  for (const [index, start] of prepared.entries()) {
+    const stream = parsed[index]!;
+    if (typeof start === "string") return refusal(stream, start);
+    starts.push(async () => {
+      host.signal?.throwIfAborted();
+      return { label: stream.label, ...(stream.ticket ? { ticket: stream.ticket } : {}), ...await start() };
+    });
+  }
+  const results: SubagentResult[] = [];
+  if (host.serial) {
+    for (const start of starts) results.push(await start());
+  } else {
+    results.push(...await Promise.all(starts.map(start => start())));
+  }
+  const ok = results.every(r => r.ok);
+  return { data: host.live
+    ? { ok, running: results.some(r => r.ok), agents: results, next: LIVE_FANOUT_NEXT }
+    : { ok, workstreams: results, next: "Review each report, resolve open issues, then check the combined result. Report per workstream and ticket." } };
 }
 
 export const spawnAgentsTool: ToolDefinition = withDelegationNote(defineTool({
@@ -233,39 +283,14 @@ export const spawnAgentsTool: ToolDefinition = withDelegationNote(defineTool({
     required: ["workstreams"],
   },
   requires: ["orchestrate.fanout"],
-  // Each child is one spawn. Blocking hosts may need exclusive use of the workspace. The
-  // editor starts its children as runs in its own process (`subagentFanOutTool.ts`) on
-  // the same schema and parser.
-  async execute(args, ctx): Promise<ToolResult> {
-    const parsed = parseWorkstreams(args.workstreams);
-    if (typeof parsed === "string") return { data: { ok: false, error: parsed } };
-    const outputChars = Math.floor(FANOUT_OUTPUT_CHARS / parsed.length);
+  execute(args, ctx) {
     const host = ctx.caps.orchestration!;
-    const start = (w: Workstream) => host.spawn({
-      label: w.label,
-      task: briefWithHandoff(w.task, ownerHandoffBlock({ ...(w.context ? { context: w.context } : {}) })),
-      role: w.role,
-      outputChars,
-      ...(w.ticket ? { ticket: w.ticket } : {}),
-      ...(w.asAgent ? { asAgent: w.asAgent } : {}),
-    }).then((r) => ({ label: w.label, ...r }));
-    const results = [];
-    if (host.serialWorkstreams) {
-      for (const stream of parsed) {
-        ctx.signal?.throwIfAborted();
-        results.push(await start(stream));
-      }
-    } else {
-      results.push(...await Promise.all(parsed.map(start)));
-    }
-    return {
-      data: {
-        ok: results.every((r) => r.ok),
-        workstreams: results,
-        next: ctx.caps.capabilities.has("orchestrate.live") ? LIVE_FANOUT_NEXT
-          : "Review each report, resolve open issues, then check the combined result. Report per workstream and ticket.",
-      },
-    };
+    return executeWorkstreams(args.workstreams, {
+      live: ctx.caps.capabilities.has("orchestrate.live"),
+      serial: host.serialWorkstreams,
+      signal: ctx.signal,
+      prepare: async (w, outputChars) => () => host.spawn({ ...spawnRequest(w), outputChars }),
+    });
   },
 }));
 

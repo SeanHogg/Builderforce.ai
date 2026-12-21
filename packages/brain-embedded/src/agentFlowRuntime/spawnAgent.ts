@@ -4,7 +4,7 @@
  * it is started (`handOff`): the extension starts a run beside this one and answers at once, the web runs the child in the tab and
  * answers with its report.
  */
-import { isMutatingTool, MISSING_ROLE_ERROR, requiredDelegationRole, trivialDelegationRefusal, type ModelRole } from '@builderforce/agent-tools';
+import { isMutatingTool, delegationLabel, executeSpawnAgent, type ModelRole } from '@builderforce/agent-tools';
 import { BUILDERFORCE_FLOW_AGENT_ID } from '../agentFlow';
 import type { LocalAgentOption } from '../localAgents';
 import type { FlowHandOffPort } from './flowPorts';
@@ -31,22 +31,15 @@ export interface SpawnAgentPorts {
   handOff: FlowHandOffPort;
 }
 
-const str = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-
-/** Run one `spawn_agent` call; the answer is the JSON the model reads as the tool result. */
+/** Resolve host identity only after the shared tool has accepted the brief. */
 export async function runSpawnAgent(args: Record<string, unknown>, ports: SpawnAgentPorts): Promise<string> {
-  const task = str(args.task);
-  const label = str(args.label) || task.slice(0, 60);
-  if (!task) return JSON.stringify({ ok: false, error: 'task is required — the child sees none of your conversation' });
-  // A brief that is only a few shell commands is not a delegation: the owner runs them.
-  const trivial = trivialDelegationRefusal(task);
-  if (trivial) return JSON.stringify({ ok: false, label, error: trivial });
-  // No silent `code` default: the role routes the child's model.
-  const role = requiredDelegationRole(args.role);
-  if (!role) return JSON.stringify({ ok: false, label, error: MISSING_ROLE_ERROR });
-  const who = await ports.resolve(str(args.as_agent), role);
-  if (!who.ok) return JSON.stringify({ ok: false, label, error: who.error });
-  const context = str(args.context);
-  const started = await ports.handOff.spawn({ label, task, role, ...(context ? { context } : {}), as: who.as });
-  return JSON.stringify({ ...started, ...(who.note ? { staffing: who.note } : {}) });
+  const result = await executeSpawnAgent(args, async ({ asAgent, label, task, role, context }) => {
+    const who = await ports.resolve(asAgent, role);
+    if (!who.ok) return { ok: false, label, error: who.error };
+    const started = await ports.handOff.spawn({ label, task, role, ...(context ? { context } : {}), as: who.as });
+    return { ...started, ...(who.note ? { staffing: who.note } : {}) };
+  });
+  // The timeline identifies refused children too, even if no handle was created.
+  const label = result.ok ? '' : delegationLabel(args);
+  return JSON.stringify(label ? { label, ...result } : result);
 }

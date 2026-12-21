@@ -12,11 +12,9 @@
  */
 
 import {
-  LIVE_FANOUT_NEXT,
-  parseWorkstreams,
+  executeWorkstreams,
   schemaForCapabilities,
   spawnAgentsTool,
-  trivialDelegationRefusal,
 } from "@builderforce/agent-tools";
 import type { ToolDef } from "../tools/fileTools";
 import { toolMutating } from "../tools/toolMutating";
@@ -35,43 +33,23 @@ export function subagentFanOutToolDef(deps: SubagentToolDeps & Required<Pick<Sub
     // Classified by the shared catalog (mutate), as `spawn_agent` is.
     mutating: toolMutating(schema.name),
     execute: async (args) => {
-      const parsed = parseWorkstreams(args.workstreams);
-      if (typeof parsed === "string") return JSON.stringify({ ok: false, error: parsed });
-      // A workstream that is only a few shell commands is not a delegation — refused before
-      // any child starts, as a persona refusal is.
-      for (const w of parsed) {
-        const trivial = trivialDelegationRefusal(w.task);
-        if (trivial) return JSON.stringify({ ok: false, error: `workstream '${w.label}': ${trivial}` });
-      }
-      // Every persona resolves before any child starts: a refusal found halfway through
-      // would leave some slices started and the rest not.
-      // `parseWorkstreams` refused any workstream without a role (chat #273).
-      const roles = parsed.map((w) => w.role);
-      const people = await Promise.all(parsed.map((w, i) => resolveChildPersona(deps, w.asAgent, roles[i]!, w.ticket)));
-      const refused = people.findIndex((p) => !p.ok);
-      if (refused >= 0) {
-        const who = people[refused] as { ok: false; error: string };
-        return JSON.stringify({ ok: false, error: `workstream '${parsed[refused]!.label}': ${who.error}` });
-      }
-
-      const agents = parsed.map((w, i) => {
-        const who = people[i] as Extract<(typeof people)[number], { ok: true }>;
-        const started = deps.children.spawn({
-          label: w.label,
-          task: w.task,
-          role: roles[i]!,
-          ...(w.context ? { context: w.context } : {}),
-          ...(w.ticket ? { ticket: w.ticket } : {}),
-          ...childRequestOf(who),
-        });
-        return { ...started, ...(w.ticket ? { ticket: w.ticket } : {}), ...(who.note ? { staffing: who.note } : {}) };
+      const result = await executeWorkstreams(args.workstreams, {
+        live: EDITOR_DELEGATION_CAPS.has("orchestrate.live"),
+        async prepare(w) {
+          const who = await resolveChildPersona(deps, w.asAgent, w.role, w.ticket);
+          if (!who.ok) return who.error;
+          return () => ({
+            ...deps.children.spawn({
+              label: w.label, task: w.task, role: w.role,
+              ...(w.context ? { context: w.context } : {}),
+              ...(w.ticket ? { ticket: w.ticket } : {}),
+              ...childRequestOf(who),
+            }),
+            ...(who.note ? { staffing: who.note } : {}),
+          });
+        },
       });
-      return JSON.stringify({
-        ok: agents.every((a) => a.ok),
-        running: true,
-        agents,
-        next: LIVE_FANOUT_NEXT,
-      });
+      return JSON.stringify(result.data);
     },
   };
 }
