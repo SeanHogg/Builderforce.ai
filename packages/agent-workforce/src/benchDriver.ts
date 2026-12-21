@@ -52,7 +52,7 @@ export function reportCancel(cancel: Promise<unknown>, report: (error: string) =
 
 export const workforceBenchDriver: BenchDriver = {
   surface: "workforce",
-  start: (prompt, model, signal) => runBenchDriver("workforce", prompt, signal, ({ recorder, workdir, prepared: { knowledge, recallLines, memoryErrors } }) => {
+  start: (prompt, model, signal) => runBenchDriver<Awaited<ReturnType<typeof seededMemory>>>("workforce", prompt, signal, ({ recorder, workdir, prepared: { knowledge, recallLines, memoryErrors } }) => {
     const environment = benchEnvironment(workdir!);
     let saved: RunState | undefined;
     const host = createEnvAgentHost({

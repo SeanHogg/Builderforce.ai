@@ -2,9 +2,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { writeRecord } from "./benchSuiteRunner.js";
 import { main } from "./cli.js";
-import { cloudOnlyMatrix, goodRun, ports, REPO, writeCloudMatrix } from "./cli.test-util.js";
+import { cloudOnlyMatrix, ports, REPO, writeCloudMatrix } from "./cli.test-util.js";
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -22,12 +21,12 @@ describe("main — record mode per vocabulary", () => {
     expect(logged.join("\n")).toMatch(/refusing to record[\s\S]*read-only \(canonical vocabulary\): recorded from the reference surface vscode alone; deselect cloud, which replays it/);
   });
 
-  it("regression: recording the workforce alone replaces only the workforce vocabulary's cassette", async () => {
+  it("regression: workforce alone cannot replace the shared reference recording", async () => {
     const out = tempOut();
-    const { p, staged } = ports(out, () => writeRecord(out, "workforce", "read-only", 0, { run: { ...goodRun("workforce"), promptId: "read-only" }, drift: [] }));
-    await main(["--mode", "record", "--model", "m", "--surface", "workforce", "--prompt", "read-only", "--out", out], p);
-    expect(staged[0]!.promoted).toEqual(["read-only/workforce"]);
-    expect(staged[0]!.discarded).toBe(true);
+    const { p, staged, runs } = ports(out, () => {});
+    expect(await main(["--mode", "record", "--model", "m", "--surface", "workforce", "--prompt", "read-only", "--out", out], p)).toBe(1);
+    expect(runs).toEqual([]);
+    expect(staged).toHaveLength(0);
   });
 });
 

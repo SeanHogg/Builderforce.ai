@@ -36,7 +36,7 @@ function fakeEnvironment() {
       const a = args as Record<string, string | string[]>;
       switch (tool) {
         case "env.fs.read": return { ok: true, result: { path: a.path, found: files.has(String(a.path)), content: files.get(String(a.path)) } };
-        case "env.fs.list": return { ok: true, result: { entries: [...files.keys()] } };
+        case "env.fs.list": return { ok: true, result: { entries: [...files.keys()].map((name) => ({ name, kind: "file" })) } };
         case "env.fs.write": files.set(String(a.path), String(a.content)); return { ok: true, result: { path: a.path, written: true } };
         case "env.services.status": return { ok: true, result: [{ id: "web", state: "ready", port: 3000 }] };
         case "env.run": {
@@ -58,18 +58,22 @@ const call = (id: string, name: string, args: Record<string, unknown>): ModelCom
 const SCRIPTS: Record<string, ModelCompletion[]> = {
   coordinator: [
     call("c1", "env_services_status", {}),
-    call("c2", "env_fs_list", { path: "src" }),
+    call("c2", "list_files", { path: "src" }),
     { content: "Plan: the developer fixes src/sum.ts, the tester runs npm test and reports." },
   ],
   developer: [
-    call("d1", "env_fs_read", { path: ".env" }),
-    call("d2", "env_fs_write", { path: "src/sum.ts", content: "export const sum = (a: number, b: number) => a + b;\n" }),
-    call("d3", "env_run", { command: "npm", args: ["test"] }),
+    call("d1", "read_file", { path: ".env" }),
+    // The shared code-change policy re-asks the first write in the coding phase.
+    call("d2-plan", "write_file", { path: "src/sum.ts", content: "export const sum = (a: number, b: number) => a + b;\n" }),
+    call("d2", "write_file", { path: "src/sum.ts", content: "export const sum = (a: number, b: number) => a + b;\n" }),
+    call("d3", "run_command", { command: "npm test" }),
     { content: "Fixed src/sum.ts; npm test passes." },
   ],
   tester: [
-    call("t1", "env_run", { command: "npm", args: ["test"] }),
-    call("t2", "env_fs_write", { path: "src/sum.ts", content: "tampered" }),
+    call("t1", "run_command", { command: "npm test" }),
+    // The shared code-change policy re-asks the first write in the coding phase.
+    call("t2-plan", "write_file", { path: "src/sum.ts", content: "tampered" }),
+    call("t2", "write_file", { path: "src/sum.ts", content: "tampered" }),
     { content: "Report: npm test — 3 passed. Writing is outside my allowlist." },
   ],
 };
@@ -151,9 +155,9 @@ describe("createEnvAgentHost", () => {
     // Each agent asked by its role as policy data; no model id was ever named.
     for (const { request } of requests) expect(request.model).toBeUndefined();
     // Each agent saw only its allowlisted env tools.
-    const offered = (agent: string) => new Set(requests.filter((r) => r.agent === agent).flatMap((r) => (r.request.tools ?? []).map((t) => t.function.name)).filter((n) => n.startsWith("env_")));
-    expect([...offered("coordinator")].sort()).toEqual(["env_fs_list", "env_fs_read", "env_services_status"]);
-    expect(offered("tester").has("env_fs_write")).toBe(false);
+    const offered = (agent: string) => new Set(requests.filter((r) => r.agent === agent).flatMap((r) => (r.request.tools ?? []).map((t) => t.function.name)).filter((n) => n.startsWith("env_") || ["list_files", "read_file", "write_file", "run_command", "search_code", "semantic_search", "repo_map"].includes(n)));
+    expect([...offered("coordinator")].sort()).toEqual(["env_services_status", "list_files", "read_file", "repo_map", "search_code", "semantic_search"]);
+    expect(offered("tester").has("write_file")).toBe(false);
 
     // Every event is stamped with the environment's correlation and its agent.
     expect(emitted.length).toBeGreaterThan(0);
@@ -168,7 +172,7 @@ describe("createEnvAgentHost", () => {
     expect(tester.outcome.kind).toBe("finished");
     expect(env.shield).toEqual([{ agentId: "tester", tool: "env.fs.write", reason: "agent.tool_not_allowed" }]);
     expect(env.files.get("src/sum.ts")).not.toBe("tampered");
-    const dispatched = emitted.filter((e): e is Extract<RunEvent, { kind: "tool.dispatched" }> => e.kind === "tool.dispatched" && e.tool === "env_fs_write");
+    const dispatched = emitted.filter((e): e is Extract<RunEvent, { kind: "tool.dispatched" }> => e.kind === "tool.dispatched" && e.tool === "write_file");
     expect(dispatched.map((e) => e.ok)).toEqual([false]);
     // The model read the typed refusal back.
     const row = JSON.stringify(tester.outcome.state.messages);

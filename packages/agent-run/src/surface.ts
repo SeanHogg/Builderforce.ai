@@ -109,6 +109,8 @@ export interface PlatformTools {
    * registry does not, and the registry's catalog strategy applies.
    */
   closed?: boolean;
+  /** Bind a shared catalog tool to a host that requires a per-call identity for its capabilities. */
+  binds?(name: string): boolean;
   /** This closed catalog enforces the same gates after resolving native aliases and paths. */
   governanceAfterRewrite?: true;
   /** The tools the surface can run right now. Read every turn: a rung may withdraw some. */

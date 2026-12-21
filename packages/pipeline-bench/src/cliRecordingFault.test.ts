@@ -57,19 +57,19 @@ describe("main — record mode and the Stop", () => {
     const out = mkdtempSync(join(tmpdir(), "bench-cli-fault-"));
     dirs.push(out);
     const logged: string[] = [];
-    const { p, staged } = ports(out, () => writeRecord(out, "workforce", promptId, 0, { ...rec, run: { ...goodRun("workforce"), ...rec.run, surface: "workforce", promptId } }), 0, { log: (line) => logged.push(line) });
-    await main(["--mode", "record", "--model", "m", "--surface", "workforce", "--prompt", promptId, "--out", out], p);
+    const { p, staged } = ports(out, () => writeRecord(out, "vscode", promptId, 0, { ...rec, run: { ...goodRun("vscode"), ...rec.run, surface: "vscode", promptId } }), 0, { log: (line) => logged.push(line) });
+    await main(["--mode", "record", "--model", "m", "--surface", "vscode", "--prompt", promptId, "--out", out], p);
     return { promoted: staged[0]!.promoted, log: logged.join("\n") };
   };
 
   it("regression: a stopped run of the stop prompt, whose last turn was the Stop's abort, is promoted", async () => {
     const { promoted } = await recordWorkforce("stop-midrun", record([{ role: "chat" }, { role: "chat", error: "Aborted" }], true));
-    expect(promoted).toEqual(["stop-midrun/workforce"]);
+    expect(promoted).toEqual(["stop-midrun/canonical"]);
   });
 
   it("regression: a swallowed turn error on a prompt without stop is not promoted, and is logged", async () => {
     const { promoted, log } = await recordWorkforce("read-only", record([{ role: "chat" }, { role: "chat", error: PIN_MISMATCH }]));
     expect(promoted).toEqual([]);
-    expect(log).toMatch(/read-only \(workforce vocabulary\) not re-recorded: workforce \(pipeline-bench: recording is pinned/);
+    expect(log).toMatch(/read-only \(canonical vocabulary\) not re-recorded: vscode \(pipeline-bench: recording is pinned/);
   });
 });

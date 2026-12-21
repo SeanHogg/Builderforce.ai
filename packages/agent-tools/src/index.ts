@@ -35,6 +35,7 @@ export * from "./hostDispatchFrame.js";
 export { PATCH_MARKERS, gatePathCandidates, parsePatchHeader, patchHeaderPaths, type PatchHeaderKind } from "./gatePaths.js";
 export * from "./policyGateCallKey.js";
 export * from "./core-tools.js";
+export { createRepoCapabilities } from "./workspace.js";
 export { commandStatusTool, commandStopTool } from "./shell-tools.js";
 export { shellFailure, shellFailureError } from "./shell-job-types.js";
 export { requiresExecApproval, workspaceCommandNeedsConfirmation, workspaceCommandRefusal, type ExecAsk, type ExecSecurity } from "./workspaceCommandPolicy.js";

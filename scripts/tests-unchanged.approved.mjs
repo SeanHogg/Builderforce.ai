@@ -549,8 +549,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/pipeline-bench/src/cliGuards.test.ts',
-    blob: '10befe70aab6b91058cd5f044d5764a79904334a',
-    changed: "In 'a selection covering only some surfaces of a vocabulary is refused…', the refusal-line regex expects `read-only (canonical vocabulary): recorded from the reference surface vscode alone; deselect cloud, which replays it` instead of `selected cloud, not vscode, on-prem`; the exit code, nothing-staged and no-suite-run assertions are unchanged.",
+    blob: 'bc11d8b86fb35a2f45aff39b2f3a57c44d87197b',
+    changed: "User-approved D2 migration (2026-12-21). Workforce may no longer replace the shared recording. Check refusal, no suite execution and no staging. In 'a selection covering only some surfaces of a vocabulary is refused…', the refusal-line regex expects `read-only (canonical vocabulary): recorded from the reference surface vscode alone; deselect cloud, which replays it` instead of `selected cloud, not vscode, on-prem`; the exit code, nothing-staged and no-suite-run assertions are unchanged.",
     reason: 'Reference-surface recording (pipeline-bench §4): canonical cassettes are recorded from vscode alone, so a canonical selection with other surfaces is refused by design.',
     approvedBy: APPROVED_BY,
   },
@@ -577,8 +577,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/pipeline-bench/src/cassetteStore.test.ts',
-    blob: '7e0f3bb28a70d5f74d0fb9290e3a9d6b95966760',
-    changed: "'the committed read-only cassette' case asserts the live recording's shape (contiguous turns, one pinned model, final answer, canonical tool names, call ids) instead of equality with the hand-written seed script.",
+    blob: '4f90672564d376342b504715591e51ecb2052511',
+    changed: "User-approved D2 migration (2026-12-21). Validate canonical recorded names against the core registry even with zero renames. 'the committed read-only cassette' case asserts the live recording's shape (contiguous turns, one pinned model, final answer, canonical tool names, call ids) instead of equality with the hand-written seed script.",
     reason: 'Phase 0 (2026-12-17) replaced the seed cassette with a live VSIX recording on the pinned model (ddabccbbf); the seed equality no longer holds by design.',
     approvedBy: APPROVED_BY,
   },
@@ -1531,9 +1531,9 @@ export const APPROVED_THIS_PUSH = [
   // Pipeline-bench D2 (2026-12-18): the cross-surface tool-set comparison is replaced by catalog-order stability.
   {
     file: 'packages/pipeline-bench/src/consistency.test.ts',
-    blob: 'b8f689aee1eb57d7cf7ded990899911fdf5c2620',
-    changed: "One assertion in 'consistencyRules over the shipped data files': `comparedHelpers` must contain `catalogOrderStable` instead of `toolRanker`. Every other case and assertion is unchanged.",
-    reason: "D2 measurement (replay run 50320777803): comparing the advertised tool SET across surfaces gave 48 findings that only reflect catalogs that differ by surface by design (cloud canvas_* vs vscode git/file tools), so no ranker change could close them. toolRanker / catalogOrderHash are now informational; the compared helper is catalogOrderStable (one tool order across a run's turns keeps the vendor prompt cache warm).",
+    blob: '1c638fe702517a52b457a4174eb108931c8912f7',
+    changed: "One assertion in 'consistencyRules over the shipped data files': `comparedHelpers` must contain `catalogOrderStable` instead of `toolRanker`. The shipped profile must now have zero tool renames across every surface. Synthetic rename detection still runs.",
+    reason: "User approved migration of obsolete workforce naming expectations on 2026-12-21. D2 measurement (replay run 50320777803): comparing the advertised tool SET across surfaces gave 48 findings that only reflect catalogs that differ by surface by design (cloud canvas_* vs vscode git/file tools), so no ranker change could close them. toolRanker / catalogOrderHash are now informational; the compared helper is catalogOrderStable (one tool order across a run's turns keeps the vendor prompt cache warm).",
     approvedBy: APPROVED_BY,
   },
   {

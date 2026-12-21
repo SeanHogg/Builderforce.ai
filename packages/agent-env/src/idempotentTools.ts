@@ -11,6 +11,7 @@
  * The gate sits at `PlatformTools.execute`, the one dispatch seam that is handed the call id and the step
  * (`idempotentPlatformTools`). A `CapabilityProvider` service method is handed neither, so it cannot carry a key.
  */
+import { environmentTools } from "./environmentCatalog.js";
 import type { HumanChannel, PlatformToolResult, PlatformTools } from "@builderforce/agent-run";
 
 // ── The key (structurally the webcontainers core contract `agents/contract.ts`) ──────────────────────────────────────────
@@ -39,11 +40,11 @@ export const ENV_TOOL_MUTATES: Readonly<Record<string, boolean>> = {
 export const isEnvToolKey = (tool: string): boolean => Object.prototype.hasOwnProperty.call(ENV_TOOL_MUTATES, tool);
 
 /** The function name an `env.*` tool is advertised under: a model's function names allow no dots. */
-export const envToolName = (key: string): string => key.replace(/\./g, "_");
+export const envToolName = (key: string): string => environmentTools.get(key)?.name ?? key.replace(/\./g, "_");
 
 const ENV_KEY_BY_NAME: ReadonlyMap<string, string> = new Map(Object.keys(ENV_TOOL_MUTATES).map((key) => [envToolName(key), key]));
 
-/** The `env.*` key an advertised function name (`env_fs_read`) or the key itself stands for, or undefined for any other tool. */
+/** The `env.*` key an advertised function name (`read_file`) or the key itself stands for, or undefined for any other tool. */
 export const envToolKeyOf = (tool: string): string | undefined => (isEnvToolKey(tool) ? tool : ENV_KEY_BY_NAME.get(tool));
 
 // ── The ledger port ──────────────────────────────────────────────────────────────────────────────────────────────────

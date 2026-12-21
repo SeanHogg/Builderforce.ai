@@ -8,36 +8,21 @@
  * call carries its {@link IdempotencyKey} (run id, step, tool-call id) — the seam `idempotentPlatformTools` gates. Only allowlisted
  * tools are advertised; a call to any other `env.*` tool still reaches the port, which refuses it (typed) and tells the Shield.
  *
- * Tool names: a model's function names allow no dots, so `env.fs.read` is advertised as `env_fs_read` ({@link envToolName}).
+ * Environment keys are private port identifiers. Shared tools use the core definition and handler.
  */
 import { type CapabilityProvider, type PlatformToolResult, type PlatformTools } from "@builderforce/agent-run";
 import type { Capability, ToolSchema } from "@builderforce/agent-tools";
 // The SDK-free barrel only: this module is in the browser bundle (the launcher's agents plugin), which must not carry the
 // MCP SDK or zod. The tool-output policy an MCP result passes through is applied here directly (`protectToolOutput`).
 import { normalizeInputSchema, protectToolOutput, requiresWriteApproval, safeToolError, toOpenAI, type McpToolEntry } from "@seanhogg/builderforce-mcp";
+import { environmentTools, environmentSearch, executeEnvironmentTool } from "./environmentCatalog.js";
 import { ENV_TOOL_KEYS, type EnvironmentToolPort } from "./envContract.js";
 import { ENV_TOOL_MUTATES, envToolKeyOf, envToolName, type IdempotencyKey } from "./idempotentTools.js";
 
 export { envToolKeyOf, envToolName };
 
-const pathProperty = { type: "string", description: "Project-relative path (no leading slash, no `..`)." };
-
-/** What each `env.*` tool tells the model, and its arguments (the port validates them again). */
+/** Only environment-specific operations need a local schema. */
 const ENV_TOOL_SPECS: Readonly<Record<string, Omit<ToolSchema["function"], "name">>> = {
-  "env.fs.read": { description: "Read a project file.", parameters: { type: "object", properties: { path: pathProperty }, required: ["path"] } },
-  "env.fs.write": {
-    description: "Write a whole project file (created or replaced).",
-    parameters: { type: "object", properties: { path: pathProperty, content: { type: "string" } }, required: ["path", "content"] },
-  },
-  "env.fs.list": { description: "List a project directory.", parameters: { type: "object", properties: { path: pathProperty } } },
-  "env.run": {
-    description: "Run a command in the environment (e.g. `npm test`) and return its exit code and output.",
-    parameters: {
-      type: "object",
-      properties: { command: { type: "string" }, args: { type: "array", items: { type: "string" } }, cwd: pathProperty },
-      required: ["command"],
-    },
-  },
   "env.preview.fetch": {
     description: "GET a path from one of this environment's own services, by service id.",
     parameters: { type: "object", properties: { service: { type: "string" }, path: { type: "string", description: "Path and query, e.g. `/api/health`." } }, required: ["service"] },
@@ -46,7 +31,7 @@ const ENV_TOOL_SPECS: Readonly<Record<string, Omit<ToolSchema["function"], "name
 };
 
 const descriptors = new Map<string, McpToolEntry>(ENV_TOOL_KEYS.map((key) => {
-  const { description, parameters } = ENV_TOOL_SPECS[key]!;
+  const { description, parameters } = environmentTools.get(key)?.schema.function ?? ENV_TOOL_SPECS[key]!;
   return [key, {
     name: envToolName(key),
     description,
@@ -92,22 +77,33 @@ function toolResult(outcome: Awaited<ReturnType<EnvironmentToolPort["call"]>>): 
 
 export function createEnvCapabilities(deps: EnvCapabilitiesDeps): EnvCapabilities {
   const allowed = new Set(deps.allowlist);
-  const advertised = [...descriptors].filter(([key]) => allowed.has(key)).map(([, tool]) => tool);
-  const schemas = advertised.map(toOpenAI);
+  const schemas = [...descriptors].filter(([key]) => allowed.has(key))
+    .map(([key, descriptor]) => environmentTools.get(key)?.schema ?? toOpenAI(descriptor));
+  const search = new Map((allowed.has("env.fs.list") && allowed.has("env.fs.read") ? environmentSearch : []).map(tool => [tool.name, tool]));
+  for (const tool of search.values()) schemas.push(tool.schema);
   const granted = new Set<Capability>([...(deps.catalog?.capabilities ?? [])].filter((capability) => allowed.has(capability)));
 
   const platform: PlatformTools = {
     schemas: () => schemas,
+    binds: (name) => {
+      if (search.has(name)) return true;
+      const key = envToolKeyOf(name);
+      if (!key) return false;
+      // A catalog-only grant continues to use its own service. A withheld call with no grant goes to the Shield.
+      return allowed.has(key) || !environmentTools.get(key)?.requires.every(capability => granted.has(capability));
+    },
     // The allowlist IS the menu: the limit is the whole allowlist, so the selector never trims it (as the channel runner's tools,
     // `agent-runtime/src/run/channelTools.ts`), and each tool is also required, so a capped role keeps it.
     selection: { query: "", limit: Math.max(1, schemas.length), required: new Set(schemas.map((schema) => schema.function.name)) },
     declared: (name) => {
+      if (search.has(name)) return { mutates: false };
       const key = envToolKeyOf(name);
       const descriptor = key ? descriptors.get(key) : undefined;
       return descriptor ? { mutates: requiresWriteApproval(descriptor) } : undefined;
     },
     async execute(name, args, env) {
-      const key = envToolKeyOf(name);
+      const searching = search.get(name);
+      const key = searching ? "env.fs.read" : envToolKeyOf(name);
       const descriptor = key ? descriptors.get(key) : undefined;
       if (!key || !descriptor) return { data: { ok: false, error: `\`${name}\` is not a tool of this environment.` }, isError: true };
       const idempotencyKey: IdempotencyKey | undefined = env.callId === undefined ? undefined : { runId: deps.runId, step: env.step, toolCallId: env.callId };
@@ -118,13 +114,17 @@ export function createEnvCapabilities(deps: EnvCapabilitiesDeps): EnvCapabilitie
         timer = setTimeout(() => reject(new ToolTimeout(`Request timed out after ${ENV_TOOL_TIMEOUT_MS} ms.`)), ENV_TOOL_TIMEOUT_MS);
       });
       try {
-        const result = toolResult(await Promise.race([deps.port.call(key, args, idempotencyKey), timeout]));
+        const definition = searching ?? environmentTools.get(key);
+        const dispatch = definition && allowed.has(key)
+          ? executeEnvironmentTool(definition, args, deps.port, idempotencyKey, allowed, env.signal)
+          : deps.port.call(key, args, idempotencyKey).then(toolResult);
+        const result = await Promise.race([dispatch, timeout]);
         // The policy sees the PAYLOAD, not an envelope: a result over the cap is shaped into a smaller payload the model can read,
         // where wrapping it first lost the data entirely (a truncated envelope has no `data` to unwrap).
-        return { data: protectToolOutput(descriptor.name, result.data), ...(result.isError ? { isError: true } : {}) };
+        return { data: protectToolOutput(name, result.data), ...(result.isError ? { isError: true } : {}) };
       } catch (error) {
         if (error instanceof ToolTimeout) throw error;
-        return { data: [{ type: "text", text: safeToolError(descriptor.name, error instanceof Error ? error.message : "Tool call failed") }], isError: true };
+        return { data: [{ type: "text", text: safeToolError(name, error instanceof Error ? error.message : "Tool call failed") }], isError: true };
       } finally {
         clearTimeout(timer);
       }

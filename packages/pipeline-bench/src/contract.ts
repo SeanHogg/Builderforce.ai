@@ -64,8 +64,7 @@ export type BenchMode = "replay" | "record" | "live";
 
 /**
  * The tool vocabulary a surface's model turns are recorded in (`surfaceProfile.json` `vocabulary`). A recorded answer names
- * tools, so a surface whose tools are named differently (the workforce's `env_fs_*`) reads and records its OWN turns: a shared
- * answer would hand it tools it does not have, and the bench would measure an error path. Every other surface is `canonical`.
+ * tools. Every shipped surface shares the canonical recording. Older recordings retain their vocabulary on disk.
  */
 export const CANONICAL_VOCABULARY = "canonical";
 

@@ -5,9 +5,9 @@ import { BENCH_MEMORY_PROMPT, BENCH_READ_ONLY_PROMPT, benchRefusal } from "@buil
 import type { BenchModel, BenchPrompt } from "@builderforce/pipeline-bench/contract";
 import { reportCancel, workforceBenchDriver } from "./benchDriver.js";
 
-/** The read-only prompt as the workforce answers it: its own list tool (`env.fs.list`, advertised as `env_fs_list`), then prose. */
+/** The read-only prompt as the workforce answers it: its own list tool (`env.fs.list`, advertised as `list_files`), then prose. */
 const listThenAnswer = () => scriptedBenchModel([
-  { content: "", toolCalls: [{ id: "c1", name: "env_fs_list", arguments: "{}" }] },
+  { content: "", toolCalls: [{ id: "c1", name: "list_files", arguments: "{}" }] },
   { content: CONFORMANCE_ANSWER },
 ]);
 
@@ -26,7 +26,7 @@ describe("the workforce bench driver", () => {
     expect(run.workflow.map((m) => m.stage)).toContain("surface");
     expect(run.toolCalls).toHaveLength(1);
     // The name the model is offered and calls (`toolName`: dots become underscores) — what surfaceProfile.json's `toolNames` maps.
-    expect(run.toolCalls[0]!.name).toBe("env_fs_list");
+    expect(run.toolCalls[0]!.name).toBe("list_files");
     expect(run.toolCalls[0]!.blocked).toBeUndefined();
     expect(Object.values(run.modelTurns).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(2);
   });
@@ -42,18 +42,18 @@ describe("the workforce bench driver", () => {
     const prompt: BenchPrompt = { ...BENCH_READ_ONLY_PROMPT, id: "single-edit", fixture: "edit", accept: { verify: "node verify.mjs" } };
     const asked: ModelRequest[] = [];
     const model = recordingModel(scriptedBenchModel([
-      { content: "", toolCalls: [{ id: "c1", name: "env_run", arguments: JSON.stringify({ command: "node", args: ["greet.mjs"] }) }] },
-      { content: "", toolCalls: [{ id: "c2", name: "env_run", arguments: JSON.stringify({ command: "node", args: ["verify.mjs"] }) }] },
+      { content: "", toolCalls: [{ id: "c1", name: "run_command", arguments: JSON.stringify({ command: "node greet.mjs" }) }] },
+      { content: "", toolCalls: [{ id: "c2", name: "run_command", arguments: JSON.stringify({ command: "node verify.mjs" }) }] },
       { content: "done" },
     ]), asked);
     const run = await workforceBenchDriver.start(prompt, model, new AbortController().signal);
     // The last request carries both calls' results, in order.
     const toolRows = (asked.at(-1)?.messages ?? []).filter((message) => message.role === "tool").map((message) => message.content);
     expect(toolRows).toHaveLength(2);
-    // An env.run row is the port's JSON result (`{ exitCode, output, truncated }`): the refusal is its `output`, unescaped.
-    const refused = JSON.parse(toolRows[0] ?? "") as { exitCode: number; output: string };
+    // An env.run row is a shared command result with the refusal in stdout.
+    const refused = JSON.parse(toolRows[0] ?? "") as { exitCode: number; stdout: string };
     expect(refused.exitCode).toBe(126);
-    expect(refused.output).toContain(benchRefusal("node greet.mjs"));
+    expect(refused.stdout).toContain(benchRefusal("node greet.mjs"));
     expect(toolRows[1]).not.toContain("only the prompt's verify command");
     // greet.mjs was never edited, so the prompt's verify fails.
     expect(run.verified).toBe(false);
@@ -62,13 +62,13 @@ describe("the workforce bench driver", () => {
   it("regression: the refused env.run is recorded blocked, after its gating; the verify run is not", async () => {
     const prompt: BenchPrompt = { ...BENCH_READ_ONLY_PROMPT, id: "single-edit", fixture: "edit", accept: { verify: "node verify.mjs" } };
     const run = await workforceBenchDriver.start(prompt, scriptedBenchModel([
-      { content: "", toolCalls: [{ id: "c1", name: "env_run", arguments: JSON.stringify({ command: "node", args: ["greet.mjs"] }) }] },
-      { content: "", toolCalls: [{ id: "c2", name: "env_run", arguments: JSON.stringify({ command: "node", args: ["verify.mjs"] }) }] },
+      { content: "", toolCalls: [{ id: "c1", name: "run_command", arguments: JSON.stringify({ command: "node greet.mjs" }) }] },
+      { content: "", toolCalls: [{ id: "c2", name: "run_command", arguments: JSON.stringify({ command: "node verify.mjs" }) }] },
       { content: "done" },
     ]), new AbortController().signal);
     expect(run.toolCalls).toEqual([
-      { ordinal: 0, name: "env_run", blocked: true },
-      { ordinal: 1, name: "env_run" },
+      { ordinal: 0, name: "run_command", blocked: true },
+      { ordinal: 1, name: "run_command" },
     ]);
   });
 });

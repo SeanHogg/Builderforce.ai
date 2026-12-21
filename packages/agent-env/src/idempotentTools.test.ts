@@ -119,7 +119,7 @@ describe("batching per step", () => {
   });
 });
 
-describe("unsafe-to-replay → the human port", () => {
+describe("unsafe-to-replay â†’ the human port", () => {
   const external = catalogToolEffects({ "stripe.charge": { mutates: true }, "github.create_issue": { mutates: true, idempotency: true } });
 
   async function pendingCharge() {
@@ -180,8 +180,8 @@ describe("unsafe-to-replay → the human port", () => {
 describe("catalogToolEffects", () => {
   it("classifies an env tool by its advertised function name as well as its key", () => {
     const effects = catalogToolEffects();
-    expect(effects.effect("env_fs_read")).toEqual({ mutates: false, idempotent: true });
-    expect(effects.effect("env_run")).toEqual({ mutates: true, idempotent: true });
+    expect(effects.effect("read_file")).toEqual({ mutates: false, idempotent: true });
+    expect(effects.effect("run_command")).toEqual({ mutates: true, idempotent: true });
     expect(effects.effect("env.fs.write")).toEqual({ mutates: true, idempotent: true });
     expect(effects.effect("unknown_tool")).toEqual({ mutates: true, idempotent: false });
   });

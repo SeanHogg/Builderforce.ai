@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { buildCoreToolRegistry } from "@builderforce/agent-tools";
 import { CASSETTE_DIR } from "./benchSuiteRunner.js";
 import { renamedTools, type SurfaceProfile } from "./consistency.js";
 import { CANONICAL_VOCABULARY } from "./contract.js";
@@ -57,9 +58,9 @@ describe("the committed read-only cassette", () => {
     expect(models.size).toBe(1);
     expect([...models][0]).toEqual(expect.any(String));
     expect(turns.at(-1)!.response.toolCalls).toEqual([]);
-    // Canonical names are the ones surfaceProfile.json maps from; a surface's own renamed name is never canonical.
+    // The shared registry defines canonical names even when no surface renames a tool.
     const renamed = Object.keys(surfaceProfile.surfaces).flatMap((surface) => renamedTools(surface, surfaceProfile));
-    const canonical = new Set(renamed.map(([name]) => name));
+    const canonical = buildCoreToolRegistry();
     const own = new Set(renamed.map(([, name]) => name));
     for (const [i, t] of turns.entries()) {
       for (const call of t.response.toolCalls) {

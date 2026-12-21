@@ -33,10 +33,10 @@ describe("vocabularyOf", () => {
     expect(vocabularyOf("browser-worker", profile)).toBe(CANONICAL_VOCABULARY);
   });
 
-  it("regression: the shipped profile gives the workforce its own vocabulary and every other surface the canonical one", () => {
+  it("regression: every shipped surface replays the canonical vocabulary", () => {
     const surfaces = Object.keys(shippedProfile.surfaces);
     expect(Object.fromEntries(surfaces.map((s) => [s, vocabularyOf(s, shippedProfile)]))).toEqual({
-      vscode: "canonical", rovr: "canonical", canvas: "canonical", cloud: "canonical", "on-prem": "canonical", workforce: "workforce", "browser-worker": "canonical",
+      vscode: "canonical", rovr: "canonical", canvas: "canonical", cloud: "canonical", "on-prem": "canonical", workforce: "canonical", "browser-worker": "canonical",
     });
   });
 });

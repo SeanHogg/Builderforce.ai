@@ -126,9 +126,9 @@ describe("tool naming", () => {
     expect(toolNamingFindings(fp("workforce", { toolSequence: ["read_file"] }), named)).toEqual([]);
   });
 
-  it("ships the workforce env.* names as its renamings", () => {
+  it("regression: no shipped surface renames a catalog tool", () => {
     const rules = consistencyRules(shippedProfile, shippedOwners);
-    expect(rules.surfaces.workforce?.toolNames?.list_files).toBe("env_fs_list");
+    for (const surface of Object.values(rules.surfaces)) expect(surface.toolNames).toEqual({});
     expect(ownerOf("toolNaming", rules)).toBe("packages/agent-run/src/runCatalog.ts");
   });
 });

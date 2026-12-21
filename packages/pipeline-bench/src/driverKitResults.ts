@@ -55,7 +55,7 @@ export function isBenchRefusal(result: unknown): boolean {
   }
   const fields = fieldsOf(result);
   return fields !== undefined && failed(fields)
-    && [fields.error, fields.output].some((text) => typeof text === "string" && text.includes(BENCH_REFUSAL_LEAD));
+    && [fields.error, fields.output, fields.stdout].some((text) => typeof text === "string" && text.includes(BENCH_REFUSAL_LEAD));
 }
 
 /**
@@ -72,7 +72,7 @@ export function isBlockedResult(result: unknown): boolean {
   if (isBenchRefusal(result)) return true;
   const fields = fieldsOf(result);
   if (fields?.ok !== false) return false;
-  if (typeof fields.gate === "string") return true;
+  if (typeof fields.gate === "string" || fields.code === "outside_root") return true;
   const code = fieldsOf(fields.refusal)?.code;
   return typeof code === "string" && code !== "timeout";
 }

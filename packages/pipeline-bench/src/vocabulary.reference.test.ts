@@ -58,7 +58,7 @@ describe("recordingPlan with a reference surface", () => {
     expect(recordingPlan(noVscode, known, ["cloud"], profile).partial).toEqual(["cloud-only (canonical vocabulary): selected cloud, not on-prem"]);
   });
 
-  it("regression: the shipped profile records the canonical vocabulary from the VSIX and the workforce with no reference", () => {
+  it("regression: the shipped profile records the canonical vocabulary from the VSIX for all surfaces", () => {
     expect((shippedProfileJson as SurfaceProfile).reference).toEqual({ canonical: "vscode" });
   });
 

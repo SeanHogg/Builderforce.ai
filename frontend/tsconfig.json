@@ -89,6 +89,7 @@
       "@builderforce/code/duplicates": ["../packages/code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../packages/code/src/cache/index.ts"],
       "@builderforce/code/hash": ["../packages/code/src/hash/fnv.ts"],
+      "@builderforce/code/graph": ["../packages/code/src/graph/index.ts"],
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       "@builderforce/agent-tools/knowledge": ["../packages/agent-tools/src/knowledge/index.ts"],
       "@builderforce/agent-tools/gateway-error": ["../packages/agent-tools/src/knowledge/gatewayError.ts"],
