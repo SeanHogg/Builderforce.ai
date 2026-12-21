@@ -124,7 +124,7 @@ describe("a steer that misses the running run is not lost (PRD 35 E10)", () => {
     const chatId = freshChatId();
     const gateway = fakeGateway([{ text: "ok" }]);
     const host = createBrainRunHost(ports(gateway));
-    await host.start({ chatId, systemPrompt: "sys", userTurn: "hi", autoApprove: true, evermind: false });
+    await host.start({ chatId, systemPrompt: "sys", userTurn: "Explain this project", autoApprove: true, evermind: false });
     host.steer(chatId, "stop");
     await new Promise((r) => setTimeout(r, 50));
     expect(gateway.requests).toHaveLength(1);

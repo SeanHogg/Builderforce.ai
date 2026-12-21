@@ -757,7 +757,7 @@ describe('live run activity (the animated in-flight indicator)', () => {
         return { text: 'Hello', toolCalls: [], finishReason: 'stop' };
       },
       persistence,
-      userTurn: 'hi',
+      userTurn: 'Explain this project',
     });
     expect(sawWriting).toBe(true);
   });

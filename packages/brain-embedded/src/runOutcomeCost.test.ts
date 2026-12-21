@@ -35,7 +35,7 @@ describe('the run\'s model trace carries the marker', () => {
     await startRun(key, {
     entryPoint: 'vscode',
       resolvedSystemPrompt: 'sys',
-      userTurn: 'hi',
+      userTurn: 'Explain this project',
       stream: async () => ({ text: 'ok', toolCalls: [], finishReason: 'stop', ...result }) as never,
       persistence: { sendMessages: async (chatId, rows) => rows.map((row) => ({ id: (id += 1), chatId, createdAt: '', metadata: null, seq: id, ...row })) as never },
     });

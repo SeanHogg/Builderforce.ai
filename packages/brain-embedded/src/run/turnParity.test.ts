@@ -25,7 +25,7 @@ describe('T1 max_tokens is the Effort ceiling on the wire', () => {
   });
 
   it('keeps the Effort ceiling on a turn with no tools', async () => {
-    const run = await runOn(9102, () => ({ userTurn: 'hello', maxTokens: 2048, stream: script([answer('Hi.')]) }));
+    const run = await runOn(9102, () => ({ userTurn: 'Explain this project', maxTokens: 2048, stream: script([answer('Hi.')]) }));
     expect(run.asked.map((o) => o.maxTokens)).toEqual([2048]);
   });
 });

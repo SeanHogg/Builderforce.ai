@@ -175,7 +175,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'gateway-error',
     what: 'The completion request fails outright — the error must reach the user, not be swallowed',
-    prompt: 'Hello.',
+    prompt: 'Explain this project.',
     script: [{ throws: new Error('HTTP 402: this model requires a validated card on file') }],
   },
   {

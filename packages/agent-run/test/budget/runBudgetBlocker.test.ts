@@ -60,3 +60,20 @@ describe("the kernel USD cap (AE-11)", () => {
     expect(outcome.kind).toBe("finished");
   });
 });
+
+it("regression: budget notices survive JSON checkpoints and remain independent for another run", () => {
+  const meter = localSpendMeter();
+  const cap = 10;
+  meter.add(0.85 * cap * ONE_USD_MC);
+  const notices = {};
+  const first = usdBudget(cap, meter, notices)!;
+  expect(first.beforeTurn()?.kind).toBe("warn");
+  expect(first.afterTurn(undefined)).toBe(true);
+  const resumed = usdBudget(cap, meter, JSON.parse(JSON.stringify(notices)))!;
+  expect(resumed.beforeTurn()).toBeUndefined();
+  expect(resumed.afterTurn(undefined)).toBe(false);
+  expect(meter.unpricedCalls()).toBe(2);
+  const sibling = usdBudget(cap, meter)!;
+  expect(sibling.beforeTurn()?.kind).toBe("warn");
+  expect(sibling.afterTurn(undefined)).toBe(true);
+});

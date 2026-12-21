@@ -69,7 +69,7 @@ describe('PRD 36 — a local chat id never leaves the machine', () => {
 
   it('a host that names no server chat keeps its own id — its chats are server chats', async () => {
     const { calls, stream, persistence } = capture();
-    await startRun(77, { entryPoint: 'vscode', resolvedSystemPrompt: 'sys', stream, persistence, userTurn: 'hi', chatMode: 'work' });
+    await startRun(77, { entryPoint: 'vscode', resolvedSystemPrompt: 'sys', stream, persistence, userTurn: 'Explain this project', chatMode: 'work' });
     expect(calls[0]?.metadata?.chatId).toBe(77);
     expect(calls[0]?.prompt_cache_key).toBe('brain:77');
   });

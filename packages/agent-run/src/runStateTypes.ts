@@ -117,6 +117,9 @@ export interface RunState {
   messages: unknown[]; step: number;
   /** Pending verified result is consumed after checking steering at the next step. */
   verifiedReply?: string;
+  /** A provider retry must replay the forced menu without advancing the ladder twice. */
+  retryForced?: import("./policy/guards/forced/types.js").ForcedTurnResult;
+  budgetNotices?: { warned?: boolean; unpricedSaid?: boolean };
   continuation?: Pick<import("./runContext.js").TurnFacts, "retries" | "finalTruncations" | "finalContinue">;
   failureStreak?: number;          // consecutive failed tools, absent on older checkpoints or after success
   guards: LoopGuardState;          // progress, cascade, finishDue, checksNote — WS1 names this type; the guards (`policy/guards`) snapshot into it

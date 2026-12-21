@@ -39,7 +39,7 @@ describe('the browser agent worker bench driver (shared execution)', () => {
     expect(run.recording).toBe('events');
     const steps = run.workflow.map(m => m.operation ? `${m.stage}:${m.operation}` : m.stage);
     expect(steps.filter(step => ['start', 'opening', 'kernel:model_request', 'dispatch', 'settle:host_settle'].includes(step))).toEqual([
-      'start', 'opening', 'kernel:model_request', 'dispatch', 'kernel:model_request', 'settle:host_settle',
+      'start', 'opening', 'kernel:model_request', 'dispatch', 'start', 'kernel:model_request', 'settle:host_settle',
     ]);
   });
 

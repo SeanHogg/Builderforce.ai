@@ -12,7 +12,8 @@ import { BrainProvider, type BrainConfig, type BrainPersistenceAdapter } from '.
 
 // BrainProvider builds its `stream` from this module fn, so mocking it here
 // lets us drive the agent loop deterministically through the injection seam.
-vi.mock('./streamChatCompletion', () => ({
+vi.mock('./streamChatCompletion', async original => ({
+  ...await original<typeof import('./streamChatCompletion')>(),
   streamChatCompletion: vi.fn(),
 }));
 
@@ -171,7 +172,7 @@ describe('useBrainConversation agent loop (injected transport + persistence)', (
     );
     rerender({ chatId: 1 });
 
-    await act(async () => { await hook.current.send('hi'); });
+    await act(async () => { await hook.current.send('Explain this project'); });
 
     expect(mockStream).toHaveBeenCalledTimes(1);
     // user + the durable `llm` turn step + assistant persisted. Each LLM turn
@@ -183,7 +184,7 @@ describe('useBrainConversation agent loop (injected transport + persistence)', (
     expect(stepRows().filter((s) => s.startsWith('llm:'))).toHaveLength(1);
     expect(persistence.sendMessages).toHaveBeenCalledTimes(2);
     await waitFor(() => {
-      expect(hook.current.messages.map((m) => m.content)).toEqual(['hi', 'hello there']);
+      expect(hook.current.messages.map((m) => m.content)).toEqual(['Explain this project', 'hello there']);
     });
   });
 
@@ -198,7 +199,7 @@ describe('useBrainConversation agent loop (injected transport + persistence)', (
       { wrapper },
     );
 
-    await act(async () => { await hook.current.send('hi'); });
+    await act(async () => { await hook.current.send('Explain this project'); });
     await waitFor(() => expect(hook.current.error).toBeTruthy());
 
     let retried = false;
@@ -209,7 +210,7 @@ describe('useBrainConversation agent loop (injected transport + persistence)', (
     expect(mockStream).toHaveBeenCalledTimes(2);
     // ONE user row, ever: the re-send answers the turn already on record.
     expect(rowsOfRole('user')).toHaveLength(1);
-    expect(hook.current.messages.filter((m) => m.role === 'user').map((m) => m.content)).toEqual(['hi']);
+    expect(hook.current.messages.filter((m) => m.role === 'user').map((m) => m.content)).toEqual(['Explain this project']);
     expect(hook.current.error).toBeFalsy();
     // Answered now: nothing left to retry.
     let again = true;
@@ -228,7 +229,7 @@ describe('useBrainConversation agent loop (injected transport + persistence)', (
       () => useBrainConversation({ entryPoint: 'vscode', chatId: 7, toolSpecs: [], runTool: vi.fn(), prepareRun }),
       { wrapper },
     );
-    await act(async () => { await hook.current.send('hi'); });
+    await act(async () => { await hook.current.send('Explain this project'); });
     expect(prepared).toEqual([7]);
     const opts = mockStream.mock.calls[0]![0] as { messages: Array<{ role: string; content: unknown }>; tools?: Array<{ function: { name: string } }> };
     expect(String(opts.messages[0]!.content)).toContain('You are Rovr, acting for chat 7.');
@@ -248,7 +249,7 @@ describe('useBrainConversation agent loop (injected transport + persistence)', (
       () => useBrainConversation({ entryPoint: 'vscode', chatId: 8, toolSpecs: [], runTool: vi.fn(), prepareRun }),
       { wrapper },
     );
-    await act(async () => { await hook.current.send('hi'); });
+    await act(async () => { await hook.current.send('Explain this project'); });
     expect(hook.current.error).toBe('The working tab is gone.');
     expect(mockStream).not.toHaveBeenCalled();
     expect(rowsOfRole('user')).toHaveLength(1);
@@ -507,7 +508,7 @@ describe('useBrainConversation agent loop (injected transport + persistence)', (
       { wrapper },
     );
 
-    await act(async () => { await hook.current.send('hi'); });
+    await act(async () => { await hook.current.send('Explain this project'); });
 
     await waitFor(() => expect(hook.current.byoUnresolved).toEqual(['anthropic']));
   });
@@ -558,8 +559,8 @@ describe('useBrainConversation agent loop (injected transport + persistence)', (
       { wrapper },
     );
 
-    await act(async () => { await hook.current.send('hi'); });
-    await waitFor(() => expect(hook.current.messages.map((m) => m.content)).toEqual(['hi', 'a plain answer on a non-project or unseeded chat']));
+    await act(async () => { await hook.current.send('Explain this project'); });
+    await waitFor(() => expect(hook.current.messages.map((m) => m.content)).toEqual(['Explain this project', 'a plain answer on a non-project or unseeded chat']));
     expect(hook.current.trace.some((e) => e.category === 'learn')).toBe(false);
   });
 

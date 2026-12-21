@@ -17,7 +17,7 @@
 
 import { millicentsToUsdString, runBudgetWarnDue, unknownTurnEstimateMc, usdToMillicents, type RunBudgetCaps } from "@builderforce/spend-contract";
 import { evaluateRunBudget, runBudgetBlocker, type RunBlocker } from "@builderforce/run-guards";
-import type { ModelUsage, SpendMeter, SpendReservation, TurnSize } from "../../contract.js";
+import type { ModelUsage, RunState, SpendMeter, SpendReservation, TurnSize } from "../../contract.js";
 
 const usd = (millicents: number): string => `$${millicentsToUsdString(millicents)}`;
 
@@ -117,12 +117,10 @@ export interface UsdBudget {
  * The budget for a run, or undefined when it has no cap. A child is held to the tighter of its own cap and its owner's.
  * The tighter cap is read from the meter before EVERY turn (a live view of a shared ledger), never once at start.
  */
-export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBudget | undefined {
+export function usdBudget(usdCap: number | undefined, meter: SpendMeter, notices: NonNullable<RunState["budgetNotices"]> = {}): UsdBudget | undefined {
   const own = runBudgetCapMillicents(usdCap);
   if (own == null) return undefined;
   // Each run of the tree is told once - each is a model that must converge.
-  let warned = false;
-  let unpricedSaid = false;
   /** What the run has spent against the tighter of its own cap and the ledger's, read live. */
   const position = () => {
     const inherited = meter.capMc?.();
@@ -173,8 +171,8 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
       // The ledger held a SHORTER reply than the turn asked: the request carries exactly that `max_tokens`.
       const granted = held?.maxOutputTokens;
       // `warn: false` is a call that is not a turn (the compaction summary): the one warning is left for the turn that can act on it.
-      if (warn && !warned && runBudgetWarnDue(caps, usage)) {
-        warned = true;
+      if (warn && !notices.warned && runBudgetWarnDue(caps, usage)) {
+        notices.warned = true;
         return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, ...(granted !== undefined ? { maxOutputTokens: granted } : {}) };
       }
       return granted !== undefined ? { kind: "clamp", maxOutputTokens: granted } : undefined;
@@ -182,8 +180,8 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
     afterTurn(usage) {
       const priced = usage?.pricedMc;
       meter.add(priced, usage);
-      if (priced !== undefined || unpricedSaid) return false;
-      unpricedSaid = true;
+      if (priced !== undefined || notices.unpricedSaid) return false;
+      notices.unpricedSaid = true;
       return true;
     },
     release() {

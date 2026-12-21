@@ -8,7 +8,10 @@ import { BrainProvider, type BrainConfig, type BrainPersistenceAdapter } from '.
 import type { BrainMessage } from './types';
 import { STRING_KEY_CHAT_ID } from './runLineage';
 
-vi.mock('./streamChatCompletion', () => ({ streamChatCompletion: vi.fn() }));
+vi.mock('./streamChatCompletion', async original => ({
+  ...await original<typeof import('./streamChatCompletion')>(),
+  streamChatCompletion: vi.fn(),
+}));
 
 const KEY = 'canvas:session-1';
 let seq = 0;
@@ -95,7 +98,7 @@ describe('regression: useBrainConversation accepts a string RunKey (the Canvas s
       () => useBrainConversation({ entryPoint: 'canvas', chatId: KEY, onActivity, onFirstUserTurn }),
       { wrapper },
     );
-    await act(async () => { await hook.current.send('hi'); });
+    await act(async () => { await hook.current.send('Explain this project'); });
     expect(mockStream).toHaveBeenCalledTimes(1);
     // The person's turn is saved under the session key; the RUN's own rows go through `savedChatOf` (a string key has no server chat: STRING_KEY_CHAT_ID, which the host's port ignores).
     const keys = vi.mocked(persistence.sendMessages).mock.calls.map(([key]) => key);

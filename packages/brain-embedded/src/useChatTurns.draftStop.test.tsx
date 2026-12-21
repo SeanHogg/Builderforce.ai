@@ -13,7 +13,10 @@ import { streamChatCompletion } from './streamChatCompletion';
 import { BrainProvider, type BrainConfig, type BrainPersistenceAdapter } from './config';
 import { deferred, texts } from './test/draftHost';
 
-vi.mock('./streamChatCompletion', () => ({ streamChatCompletion: vi.fn() }));
+vi.mock('./streamChatCompletion', async original => ({
+  ...await original<typeof import('./streamChatCompletion')>(),
+  streamChatCompletion: vi.fn(),
+}));
 
 let seq = 0;
 const persistence = {

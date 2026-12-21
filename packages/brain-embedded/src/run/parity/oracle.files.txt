@@ -49,6 +49,7 @@ packages/brain-embedded/src/runStore/forcedBriefTail.test.ts
 packages/brain-embedded/src/runStore/hostRunContext.test.ts
 packages/brain-embedded/src/runStore/modelPreflightPlan.test.ts
 packages/brain-embedded/src/runStore/modelSignals.test.ts
+packages/brain-embedded/src/runStore/overlap.test.ts
 packages/brain-embedded/src/runStore/postEditDiagnostics.test.ts
 packages/brain-embedded/src/runStore/postEditStructure.test.ts
 packages/brain-embedded/src/runStore/serverChat.test.ts

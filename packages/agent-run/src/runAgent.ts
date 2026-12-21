@@ -135,7 +135,9 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
     if (seeded) state.model = seeded;
   }
 
-  const budget = usdBudget(policy.budgets.usd, ports.spend ?? localSpendMeter());
+  const notices = state.budgetNotices ?? {};
+  const budget = usdBudget(policy.budgets.usd, ports.spend ?? localSpendMeter(), notices);
+  if (budget) state.budgetNotices = notices;
   const run: KernelRun = {
     input,
     state,
@@ -205,6 +207,8 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   else budget?.release();
   run.turnOpen = false;
   state.step = loopResult.step;
+  if (run.selection?.retried && run.selection.forced) state.retryForced = run.selection.forced;
+  else delete state.retryForced;
   const { retries, finalTruncations, finalContinue } = run.facts;
   if (retries || finalTruncations || finalContinue) state.continuation = { retries, finalTruncations, finalContinue };
   else delete state.continuation;

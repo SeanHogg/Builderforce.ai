@@ -50,7 +50,7 @@ function offlinePorts(script: GatewayScript, over: Partial<BrainRunHostPorts> = 
 
 let nextChatId = 9100;
 const startTurn = (host: ReturnType<typeof createBrainRunHost>, chatId: number, over: Record<string, unknown> = {}) =>
-  host.start({ chatId, systemPrompt: "s", userTurn: "hello", autoApprove: true, evermind: false, ...over });
+  host.start({ chatId, systemPrompt: "s", userTurn: "Explain this project", autoApprove: true, evermind: false, ...over });
 
 beforeEach(() => {
   resetBrainRunStore();

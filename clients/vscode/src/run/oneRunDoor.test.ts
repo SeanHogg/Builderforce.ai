@@ -60,7 +60,7 @@ describe("one door into the run", () => {
     const text: string[] = [];
     const ran = await runViaHost({
       host: { ...host, start: door.start, stop: door.stop },
-      spec: { chatId: 7301, systemPrompt: "You are the IDE agent.", userTurn: "hello", autoApprove: true, evermind: false, wakeable: false },
+      spec: { chatId: 7301, systemPrompt: "You are the IDE agent.", userTurn: "Explain this project", autoApprove: true, evermind: false, wakeable: false },
       saveUserTurn: async () => undefined,
       approve: async () => true,
       events: { onText: (d) => void text.push(d), onToolStart: () => undefined, onToolResult: () => undefined, onError: () => undefined },

@@ -94,7 +94,7 @@ describe("run host code-health route", () => {
       directives: async () => ({ rules: "", hooks: { ...noopHooks, onStop: workspace } }),
       codeHealth: () => stop,
     } as never);
-    await host.start(spec(7303), "run-ch-4");
+    await host.start(spec(7303, { userTurn: "Explain this project" }), "run-ch-4");
     expect(order).toContain("workspace");
     expect(order).toContain("codeHealth");
     expect(order.indexOf("workspace")).toBeLessThan(order.indexOf("codeHealth"));

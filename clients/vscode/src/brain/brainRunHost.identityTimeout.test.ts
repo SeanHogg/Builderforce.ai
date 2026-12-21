@@ -81,7 +81,7 @@ describe("the identity bind a run awaits before turn 1", () => {
       evermind: () => undefined,
       labels: { blockedByPolicy: (reason) => reason },
     });
-    const started = host.start({ chatId, systemPrompt: "s", userTurn: "hello", autoApprove: true, evermind: false });
+    const started = host.start({ chatId, systemPrompt: "s", userTurn: "Explain this project", autoApprove: true, evermind: false });
     try {
       await entered.promise;
       expect(getRunSnapshot(chatId).running).toBe(true);
@@ -158,7 +158,7 @@ describe("the identity bind a run awaits before turn 1", () => {
         chatIdentityTimeoutMs: 50,
         chatIdentity: async () => new Promise(() => undefined),
       } as never);
-      const settled = host.start({ chatId: 7204, systemPrompt: "s", userTurn: "hi", autoApprove: true, evermind: false });
+      const settled = host.start({ chatId: 7204, systemPrompt: "s", userTurn: "Explain this project", autoApprove: true, evermind: false });
       await vi.advanceTimersByTimeAsync(60);
 
       await settled;
