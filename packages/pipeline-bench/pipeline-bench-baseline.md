@@ -1381,3 +1381,19 @@ Each host now runs one kernel step per checkpoint. An in-process host consumes t
 The regression tests compare inline and JSON-resumed stage order, state saves, single routing and grading, and verified completion without another model call. The shared state carries a pending verified result and retry counters. The duration samples vary across runners. The earlier validation already had zero breaches, so these timing changes do not establish a speedup caused by checkpointing.
 
 The 12 failed targets are seven planning cells (4 turns against 2), three single edits (6 against 4) and two child runs (8 against 6). Tool naming, sequence, role counts and repeat path findings remain zero. Worker end-to-end p95 measured 28 ms for greeting and 31 ms for planning against Canvas at 40 and 58 ms. The next evidence needed is a fresh reference recording and live run under the pinned model. Paid jobs remain paused.
+
+### Setup latency after checkpointing
+
+The [main replay at f83879456](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50901285784) reproduced the same 15 findings and three timing breaches. The [first replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50903234177) and [repeat verification at bb37e56b1](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50903967259) used the same 170 executions, target limits and recordings. All three measured 31/34 paths matching, 22/34 cells clear, zero new findings and zero errors.
+
+| Measure | Before | First | Repeat |
+|---|---:|---:|---:|
+| Performance budget breaches | 3 | 4 | 0 |
+| Cloud recall model setup p50, ms | 16 | 17 | 13 |
+| Cloud planning model setup p50, ms | 16 | 16 | 14 |
+| VS Code child directives p50, ms | 16 | 16 | 13 |
+| VS Code child kernel p50, ms | 67 | 66 | 50 |
+| Duplicate groups across measured packages | 101 | 101 | 101 |
+| Touched groups / clones | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Cloud starts the price lookup, cost session and learned routing together after admission. VS Code reads the folder directives during discovery and checks the checkout marker alongside the cached directory versions. A new marker takes precedence. The API and editor passed both type checks and 45 focused tests. Runner load varies, so a single comparison cannot establish the size of a repeatable speedup.

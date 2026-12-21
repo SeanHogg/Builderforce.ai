@@ -1,6 +1,6 @@
 # Pipeline Bench: one fast, consistent agent pipeline on every surface
 
-All 11 implementation steps have landed (100% delivery). Section 10 remains open. The [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50899959511) covers 34 prompt and surface combinations, 170 executions across seven surfaces. The [current main replay](https://github.com/SeanHogg/Builderforce.ai/actions/workflows/pipeline-bench.yml?query=branch%3Amain) enforces the checked-in baseline. Paid recording and live measurement are paused. The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
+All 11 implementation steps have landed (100% delivery). Section 10 remains open. The [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50903967259) covers 34 prompt and surface combinations, 170 executions across seven surfaces. The [current main replay](https://github.com/SeanHogg/Builderforce.ai/actions/workflows/pipeline-bench.yml?query=branch%3Amain) enforces the checked-in baseline. Paid recording and live measurement are paused. The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
 
 | Measured result | Initial replay | f1ee1f873 | Verification |
 |---|---:|---:|---:|
@@ -12,7 +12,7 @@ All 11 implementation steps have landed (100% delivery). Section 10 remains open
 | Total findings | 40 | 20 | 15 |
 | Cells with no consistency findings | 11/34 | 21/34 | 22/34 (64.7%) |
 
-**Path parity is 31/34 (91.2%). Prompt acceptance is 22/34 (64.7%).** Three cells fail both checks. All 34 cells are free of tool naming, sequence, role count and repeat path findings. Verification found zero performance budget breaches. The newly exposed on-prem child cost remains a failure. See the [before and after measurements](../../packages/pipeline-bench/pipeline-bench-baseline.md#shared-checkpoints) for the runs, regression checks and open criteria.
+**Path parity is 31/34 (91.2%). Prompt acceptance is 22/34 (64.7%).** Three cells fail both checks. All 34 cells are free of tool naming, sequence, role count and repeat path findings. The two [setup replays](../../packages/pipeline-bench/pipeline-bench-baseline.md#setup-latency-after-checkpointing) found four and zero timing breaches on identical code. Timing remains variable. The newly exposed on-prem child cost remains a failure. See the [before and after measurements](../../packages/pipeline-bench/pipeline-bench-baseline.md#shared-checkpoints) for the runs, regression checks and open criteria.
 
 ## 1. Goal
 
