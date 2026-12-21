@@ -1185,3 +1185,16 @@ Seven static tests, 51 Brain tests and 12 cloud tests passed. No budget changed.
 | Duplicate groups / touched against `971f0908f` | 101 / 0 | 101 / 0 |
 
 The two Windows cloud breaches were on the initial model request and kernel. The CI limits held. Cloud and workforce had no user_stop span in either report, so whole prompt duration cannot establish Stop latency. The cloud tick path and workforce tool spelling still differ. The live and recording runs remain paused.
+
+## Stop timing on all four hosts
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50756541401) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50758082889) each ran all 34 cells five times. The driver times the Stop signal through settlement, excluding read-back and cleanup. The report prefers a native user_stop span when available. Timing alone never satisfies the Stop acceptance rule.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Cloud Stop p50 / p95 ms | — | 6 / 7 |
+| Workforce Stop p50 / p95 ms | — | 1 / 2 |
+| On-prem Stop p50 / p95 ms | — | 0 / 1 |
+| VS Code native Stop p50 / p95 ms | 0 / 3 | 1 / 2 |
+| Known / new / breaches | 43 / 0 / 0 | 43 / 0 / 0 |
+| Duplicate groups / touched against `6afb7afbf` | 96 / 0 | 96 / 0 |
