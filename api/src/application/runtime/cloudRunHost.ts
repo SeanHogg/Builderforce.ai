@@ -117,6 +117,7 @@ export interface CloudRunHost {
   cancel: CooperativeCancel;
 }
 
+type HostSetupOperation = 'host_policy_gates' | 'host_identity_bind' | 'host_model_setup' | 'host_tool_catalog' | 'host_grounding';
 type OpenedCloudRun = { host: CloudRunHost } | { stopped: CloudLoopResult };
 
 /**
@@ -128,6 +129,7 @@ export async function openCloudRunHost(
   rc: CloudEngineContext,
   input: { model: string | undefined; systemPrompt: string; userContent: string },
   opts: CloudLoopOpts,
+  completed?: (operation: HostSetupOperation) => void,
 ): Promise<OpenedCloudRun> {
   const { env, db, executionId, tenantId, taskRow, cloudAgentRef, agentLabel, projectId } = rc;
   if (env.AGENT_EXECUTION_ENABLED?.trim().toLowerCase() === 'false') {
@@ -157,7 +159,11 @@ export async function openCloudRunHost(
   // directives so THIS run honours the tenant's model config on every surface. Its sampling params fill what
   // the caller did not set, exactly as the gateway route does.
   // Expanded by the strict-pin decision's input seam (`strictPinInputs`), so the on-prem dispatch decides over the same model.
-  const runModel = await resolveRunModel(env, db, tenantId, input.model);
+  // Independent lookups. Issuing credentials still waits for the resolved write scope.
+  const [runModel, writePaths] = await Promise.all([
+    resolveRunModel(env, db, tenantId, input.model),
+    resolveRunWritePaths(db, tenantId, executionId),
+  ]);
   const { tenantModel } = runModel;
   let effectiveModel = runModel.model;
   // The tenant model's sampling, read by the same seam a host delivery stamps it from (`strictPinnedPayload`).
@@ -168,11 +174,11 @@ export async function openCloudRunHost(
   // A write-scoped run (its payload's `writePaths`, or its ticket's `tasks.write_paths`,
   // whoever dispatched it) gets no sandbox — a shell writes wherever it likes — and holds
   // only the allowlisted capabilities (`runWritePaths.SCOPED_RUN_CAPABILITIES`).
-  const writePaths = await resolveRunWritePaths(db, tenantId, executionId);
   const scope = runScopeInputs(writePaths, opts.sandbox);
   const sandbox = scope.sandbox;
   const surfaceCaps = scope.capabilities(durableRunCaps(env, tenantId, opts.delegation, repoCtx, !!sandbox));
   const meterExecutionId = meterExecutionIdOf(executionId, opts.delegation);
+  completed?.('host_policy_gates');
   const runIdentity = await ensureAgentRunIdentity(db, {
     tenantId, executionId, agentRef: cloudAgentRef, issuedBy: `execution:${executionId}`, capabilities: [...surfaceCaps],
   });
@@ -187,6 +193,7 @@ export async function openCloudRunHost(
   const [declaredLimits] = await db.select({
     maxFiles: executionLimits.maxFiles, maxRepositories: executionLimits.maxRepositories, maxSpendMillicents: executionLimits.maxSpendMillicents,
   }).from(executionLimits).where(and(eq(executionLimits.tenantId, tenantId), eq(executionLimits.executionId, executionId))).limit(1);
+  completed?.('host_identity_bind');
   // The core tools the registry derives from the provider's capabilities, plus the curated platform tools.
   const cloudTools: ToolSchema[] = [...cloudAgentToolsFor(surfaceCaps), ...platformToolSchemasFor(opts.originatingChatId, scope.scoped)];
   // An owner run whose tools, after its policy gates, can change code reads the engineering standards (its repository's own
@@ -195,13 +202,13 @@ export async function openCloudRunHost(
   const systemPrompt = ownerRunSystemPrompt(input.systemPrompt, tenantModel?.directives, ownerCatalogOf(cloudTools, opts), rc.standardsOverride);
 
   // Project Evermind consumer: the ONE Evermind coding-pin decision (`evermindCodingPin.ts`), shared with the on-prem dispatch.
-  const evermind = await resolveEvermindCodingPin(env, db, tenantId, effectiveModel);
+  // Reuse admitted routing across ticks. Resolve credentials afresh for rotation and check BYO before creating the proxy.
+  const [evermind, routing, loopCreds] = await Promise.all([
+    resolveEvermindCodingPin(env, db, tenantId, effectiveModel),
+    resume?.routing ?? resolveCloudRouting(env, tenantId),
+    resolveTenantLlmCredentials(env, tenantId),
+  ]);
 
-  // The tenant's plan routing, resolved once and persisted so DO ticks don't re-query the plan.
-  const routing = resume?.routing ?? await resolveCloudRouting(env, tenantId);
-  // A connected subscription powers direct-vendor turns; BYO api-keys override the operator keys for their
-  // vendors. Re-resolved fresh each tick so a rotated token stays valid.
-  const loopCreds = await resolveTenantLlmCredentials(env, tenantId);
   // Fail-closed BYO (GAP-B4): a workspace that CONNECTED providers declared "run on my account".
   const byoBlocked = await refuseCloudRunWithoutByo(db, { tenantId, cloudAgentRef, executionId }, loopCreds);
   if (byoBlocked) return { stopped: { ok: false, output: byoBlocked.message, cancelled: false, finished: true } };
@@ -254,11 +261,13 @@ export async function openCloudRunHost(
   });
 
   // Hard cancel: a background watcher aborts the in-flight gateway fetch the instant it sees CANCELLED.
+  completed?.('host_model_setup');
   const cancel = startCancelWatcher(rc.isCancelled);
   const blueprint = await getLatestBlueprint(env, projectId).catch((error) => {
     reportCaughtError(error, { source: 'application/runtime/cloudRunHost.ts', operation: 'getLatestBlueprint', context: { logMessage: '[cloud-run] failed to load blueprint', projectId } });
     return null;
   });
+  completed?.('host_grounding');
   const built = buildCloudProvider({
     env, db, tenantId, projectId, executionId, taskRow, agentLabel, cloudAgentRef, repoCtx, repoMiss, writtenPaths, writtenHashes,
     capabilities: surfaceCaps,
@@ -295,6 +304,7 @@ export async function openCloudRunHost(
 
   const refs: CloudRunRefs = { tenantId, projectId, taskId: taskRow.id, executionId, ...(cloudAgentRef ? { cloudAgentRef } : {}), agentLabel };
   const promptTokens = estimateRequestTokens(opening as never, cloudTools);
+  completed?.('host_tool_catalog');
   return {
     host: {
       env, db, refs, taskRow, meterExecutionId,

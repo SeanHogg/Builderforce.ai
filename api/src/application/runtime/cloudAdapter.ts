@@ -21,7 +21,7 @@
  * The finish gates, guards, verify and compaction are bound with the couplings this surface has
  * (`cloudAdapterHooks`); what they DO is the agent's.
  */
-import { dispatchLineageOf, openRun, recordWorkflowSpan, workflowScope, type ContextPack, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
+import { dispatchLineageOf, openRun, recordWorkflowSpan, workflowScope, type WorkflowOperation, type ContextPack, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
 import { policyOf } from './cloudRunPolicy';
 import type { CloudEngineContext } from './cloudAgentEngine';
 import { parseRunDispatch } from './runDispatch';
@@ -81,8 +81,14 @@ export async function runCloudAgent(
   input: { model: string | undefined; systemPrompt: string; userContent: string },
   opts: CloudLoopOpts,
 ): Promise<CloudLoopResult> {
-  const setupAt = Date.now();
-  const opened = await openCloudRunHost(rc, input, opts);
+  // The timeline sink needs the host's resolved identity. Keep the original wall times until it is bound.
+  const setup: Array<{ operation: WorkflowOperation; start: number; end: number }> = [];
+  let setupAt = Date.now();
+  const opened = await openCloudRunHost(rc, input, opts, opts.resume ? undefined : operation => {
+    const end = Date.now();
+    setup.push({ operation, start: setupAt, end });
+    setupAt = end;
+  });
   // A run the platform halted, or whose connected accounts none resolved, never started: it lands failed with the refusal as its
   // error, and the terminal transition records its (count-less) outcome row.
   if ('stopped' in opened) return opened.stopped;
@@ -129,7 +135,12 @@ export async function runCloudAgent(
     const task = taskOf(host, rc);
     const policy = policyOf(host);
     const scope = workflowScope({ task, policy });
-    if (!resume) recordWorkflowSpan(ports.events, scope, 'surface', setupAt);
+    if (!resume) {
+      for (const { operation, start, end } of setup) {
+        recordWorkflowSpan(ports.events, { ...scope, operation }, 'surface', start, 'completed', () => end);
+      }
+      recordWorkflowSpan(ports.events, scope, 'surface', setupAt);
+    }
     const outcome = await openRun({
       task,
       policy,

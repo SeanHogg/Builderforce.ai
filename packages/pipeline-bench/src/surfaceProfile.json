@@ -36,7 +36,13 @@
       "recording": "events"
     },
     "cloud": {
-      "ownOperations": [],
+      "ownOperations": [
+        "surface:host_policy_gates",
+        "surface:host_identity_bind",
+        "surface:host_model_setup",
+        "surface:host_grounding",
+        "surface:host_tool_catalog"
+      ],
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",
