@@ -1087,3 +1087,18 @@ The same fake clock with a 200 ms gate miss and a 150 ms cache miss measured 350
 The baseline drops 18 D3 and 2 D2 findings and tightens turn, tool and prompt token limits to the observed maxima for these two prompts. Timing budgets are unchanged. The browser worker is tracked under D1. The suite excludes on-prem from memory recall.
 
 D3 remains open. The recorded multi-edit run lacks a Git repository and does not demonstrate a verified shipment with a linked ticket. The close-out span alone cannot establish a saved turn. Host gate consolidation, deterministic finish and fresh recordings remain outstanding.
+
+## D3 shared prefetch and close-out decision
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50736032871) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50738951289) each covered 34 cells × 5 repeats. The on-prem channel supplies its executors and confirmation UI. The shared opening adopts the answer and stores prefetched facts in the context pack. A channel with no configured gate retains model delivery. The shared finish policy checks shipment, verification, placeholders and ticket evidence. Pending review prevents closure.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Greeting and memory without a model, eligible parity cells | 11/11 | 11/11 |
+| Multi-edit turns p50, VS Code / on-prem | 15 / 6 | 15 / 6 |
+| Multi-edit finish p95 ms, VS Code / on-prem | 1 / 0 | 0 / 1 |
+| Multi-edit end-to-end p95 ms, VS Code / on-prem | 210 / 95 | 280 / 112 |
+| Known findings / new findings / budget breaches | 51 / 0 / 0 | 51 / 0 / 0 |
+| Duplicate groups / touched groups against `86bf65fe2` | 287 / 0 | 287 / 0 |
+
+The consolidation scan covered agent-runtime, agent-run, brain-embedded, api and pipeline-bench. The latter two were included through unrelated working-tree edits outside the commit. Neither multi-edit cell recorded a close-out action. This run demonstrates no saved model turn or end-to-end speedup. The timing limits and findings baseline are unchanged.
