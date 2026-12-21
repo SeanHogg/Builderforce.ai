@@ -893,11 +893,6 @@
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
     },
     {
-      "id": "plan-only | vscode | helpers.deterministicFinish | false | true",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
-    },
-    {
       "id": "plan-only | vscode | path | kernel:model_synthesis | kernel:model_request",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-loop/src"
@@ -936,11 +931,6 @@
       "id": "read-only | on-prem | path | settle | kernel:model_request",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "read-only | vscode | helpers.deterministicFinish | false | true",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
     },
     {
       "id": "read-only | vscode | path | start | surface",
@@ -1001,11 +991,6 @@
       "id": "spawn-child | vscode | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "spawn-child | vscode | helpers.deterministicFinish | false | true",
-      "divergence": "D3",
-      "note": "deterministic finish runs only in the Brain preamble — helpers.deterministicFinish diverges at packages/brain-embedded/src/runStore/deterministicFinish.ts"
     },
     {
       "id": "spawn-child | vscode | modelTurns | {\"plan\":4} | {\"code\":4,\"plan\":4}",

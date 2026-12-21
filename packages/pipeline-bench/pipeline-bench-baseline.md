@@ -1198,3 +1198,29 @@ The two Windows cloud breaches were on the initial model request and kernel. The
 | VS Code native Stop p50 / p95 ms | 0 / 3 | 1 / 2 |
 | Known / new / breaches | 43 / 0 / 0 | 43 / 0 / 0 |
 | Duplicate groups / touched against `6afb7afbf` | 96 / 0 | 96 / 0 |
+
+## Ticket close-out eligibility
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50758082889) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254) each ran 34 cells five times. A Brain without a project or tool executor no longer binds a ticket handler that could only return. A project with both dependencies still checks for edits and cancellation at execution.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Deterministic finish helper differences | 3 | 0 |
+| Multi-edit model calls p50, VS Code / on-prem | 2 / 2 | 2 / 2 |
+| Multi-edit finish calls avoided p50, VS Code / on-prem | 1 / 1 | 1 / 1 |
+| Known / new / breaches | 43 / 0 / 0 | 40 / 0 / 0 |
+| Duplicate groups / touched against `a74364ea4` | 100 / 0 | 100 / 0 |
+
+## Remaining work after the 11 steps
+
+The replay gate allows listed findings. Section 10 requires zero. The first live report is also outstanding. No cassette was replaced during the offline implementation.
+
+| Finding | Count | Evidence and follow-up |
+|---|---:|---|
+| Stage path | 18 | Brain routes before start. Other hosts route after composition. Durable cloud ticks also settle and restart between requests. Compare ownership and resume semantics before changing the order. |
+| Acceptance | 12 | Planning exceeds two calls on all seven hosts. Single edit takes six calls against a target of four on three hosts. Workforce read-only takes three against two. VS Code child work takes eight to ten against six. |
+| Tool naming | 4 | The workforce recording uses `env_fs_list` and `env_fs_read`. Coordinate a vocabulary migration with a replacement recording. |
+| Tool sequence | 3 | Workforce planning and read-only, plus VS Code child work, use different calls. |
+| Turns by role | 3 | The same three cells differ on role counts. Remeasure with fresh recordings when authorized. |
+
+The benchmark continues to check the original prompt targets. Replaying fixed model responses measures host behavior, but cannot establish how a live model would change its answers. The live performance targets for setup and preflight also need live observations.
