@@ -21,14 +21,14 @@
  * The finish gates, guards, verify and compaction are bound with the couplings this surface has
  * (`cloudAdapterHooks`); what they DO is the agent's.
  */
-import { dispatchLineageOf, openRun, recordWorkflowSpan, workflowScope, type WorkflowOperation, type ContextPack, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
+import { openRun, recordWorkflowSpan, workflowScope, type WorkflowOperation, type RunPorts, type RunState } from '@builderforce/agent-run';
+import { NO_PACK, taskOf } from './cloudTask';
+export { taskOf } from './cloudTask';
 import { policyOf } from './cloudRunPolicy';
 import type { CloudEngineContext } from './cloudAgentEngine';
-import { parseRunDispatch } from './runDispatch';
 import { cloudModelPort } from './cloudAdapterModel';
 import { cloudSurfacePorts } from './cloudAdapterHooks';
 import { isInfrastructureEviction } from './orphanReasons';
-import { cloudRunId } from '../../domain/execution/cloudRunId';
 import { trustedLegacyApprovals } from './cloudLegacyApprovals';
 import { durableHuman, pendingSteering, timelineSink } from './cloudAdapterPorts';
 import { containProvider, platformTools } from './cloudAdapterTools';
@@ -36,38 +36,10 @@ import { releaseLeases, settleCloudRun, type RunStash } from './cloudRunTail';
 import { openCloudRunHost, type CloudRunHost } from './cloudRunHost';
 import type { CloudLoopOpts, CloudLoopResult } from './cloudRunOpts';
 import { toRunState } from './cloudRunState';
-import { isChildDelegation } from './cloudRunDelegation';
-import { cloudAssignedWork } from './cloudWork';
 import { errorMessageOf } from '../../domain/shared/errors';
 
 // The run's policy data lives in its own module (`cloudRunPolicy`); re-exported for the callers that read it from the adapter.
 export { policyOf } from './cloudRunPolicy';
-
-/** Nothing to pack: the prep inlined the PRD, the ticket and the project's facts into the prompt the task carries. */
-const NO_PACK: ContextPack = { focus: [], facts: [], recall: [] };
-
-/** The task: the ticket's prompt, who is asking, and the board's dispatch provenance (§6.9). */
-export function taskOf(host: CloudRunHost, rc: CloudEngineContext): RunTask {
-  const { opts } = host;
-  const stamped = parseRunDispatch(rc.dispatchPayload);
-  const child = isChildDelegation(opts.delegation);
-  const work = cloudAssignedWork(host);
-  const source = child ? 'subagent' : stamped.source ?? (opts.originatingChatId != null ? 'chat' : opts.requiredSignoff ? 'lane-entry' : 'manual');
-  return {
-    prompt: host.userContent,
-    runId: cloudRunId(host.refs.executionId),
-    persona: host.systemPrompt,
-    ticketId: host.taskRow.id,
-    ...(work ? { assignedWork: [work] } : {}),
-    projectId: host.refs.projectId,
-    ...(opts.originatingChatId != null ? { chatId: opts.originatingChatId } : {}),
-    dispatch: {
-      source,
-      ...(stamped.approvalId ? { approvalId: stamped.approvalId } : {}),
-      ...(opts.delegation?.spec ? dispatchLineageOf({ parentRunId: cloudRunId(opts.delegation.spec.parentExecutionId), depth: opts.delegation.spec.depth, owner: opts.delegation.spec.owner }) : {}),
-    },
-  };
-}
 
 /**
  * Run one cloud run through the one agent.
@@ -132,7 +104,7 @@ export async function runCloudAgent(
   };
 
   try {
-    const task = taskOf(host, rc);
+    const task = host.task ?? taskOf(host, rc);
     const policy = policyOf(host);
     const scope = workflowScope({ task, policy });
     if (!resume) {

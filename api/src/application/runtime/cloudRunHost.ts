@@ -43,7 +43,8 @@ import {
   emitModelSelection, hasVendorKeys, refuseCloudRunWithoutByo, requestedModelForRole, requestedReviewModel, resolveCloudRouting,
   resolveLearnedRoutingInputs, cloudRunRoleForModelPin, type CloudRouting,
 } from './cloudAgent/routing';
-import { ownerRunSystemPrompt, turnRole } from '@builderforce/agent-run';
+import { NO_PACK, taskOf } from './cloudTask';
+import { openingAnswer, type RunTask, ownerRunSystemPrompt, turnRole } from '@builderforce/agent-run';
 import { composeRunProvider } from './cloudAgent/runProvider';
 import { resolveRunWritePaths, runScopeInputs, scopeRunProvider } from './cloudAgent/runWritePaths';
 import { platformToolSchemasFor } from './cloudAdapterTools';
@@ -83,6 +84,7 @@ export interface CloudRunHost {
   env: Env;
   db: Db;
   refs: CloudRunRefs;
+  task?: RunTask;
   taskRow: { id: number; title: string; description: string | null };
   /** Where this run's tokens bill — a child's are its parent's. */
   meterExecutionId: number;
@@ -221,12 +223,16 @@ export async function openCloudRunHost(
     ...strictWhenConnected(loopCreds.configuredProviders.length > 0),
   }));
 
-  // Learned Model Routing (PRD 13): on the FIRST tick resolve the task's action type + the empirically-best models for it.
-  const learned = resume ? { actionType: 'other' as ActionType, actionStats: undefined } : await resolveLearnedRoutingInputs(env, db, { tenantId, projectId, taskRow });
+  const refs: CloudRunRefs = { tenantId, projectId, taskId: taskRow.id, executionId, ...(cloudAgentRef ? { cloudAgentRef } : {}), agentLabel };
+  const task = taskOf({ refs, taskRow, opts, systemPrompt, userContent: input.userContent }, rc);
+  // Skip optional classification and ranking when the agent can answer locally.
+  // openRun still owns settlement, including cancellation and policy checks.
+  const learned = resume || openingAnswer(task, NO_PACK) ? { actionType: 'other' as ActionType, actionStats: undefined } : await resolveLearnedRoutingInputs(env, db, { tenantId, projectId, taskRow });
   const roleForPin = cloudRunRoleForModelPin({ spawnRole: opts.delegation?.spec?.role, deliveryRole: opts.requiredSignoff?.roleKey });
   const requested = requestedModelForRole(env, roleForPin, effectiveModel);
   const runRole = turnRole(opts.delegation?.spec?.role);
   const opening = [{ role: 'system', content: systemPrompt }, { role: 'user', content: input.userContent }];
+  const promptTokens = estimateRequestTokens(opening as never, cloudTools);
   // `pickCloudModel` = THE strict-pin decision (`decideStrictPin`, shared with the on-prem dispatch), else the soft seed.
   const pick = pickCloudModel(requested, routing.effectivePlan, routing.premiumOverride, {
       ...(evermind.evermindCoding ? { evermindCoding: evermind.evermindCoding } : {}),
@@ -237,7 +243,7 @@ export async function openCloudRunHost(
       role: runRole,
       arcStage: opts.arcStage,
       prices: await pricesForCall(env, runRole, opts.arcStage), explore: cloudRoutingExploration(env, tenantId),
-      estimatedTokens: estimateRequestTokens(opening as never, cloudTools),
+      estimatedTokens: promptTokens,
       byoVendors: byoVendorIdsFromCredentials(loopCreds),
       byoVendorPriority: loopCreds.vendorPriority,
       byoAlertedVendors: loopCreds.alertedVendors ?? [],
@@ -302,12 +308,10 @@ export async function openCloudRunHost(
     } : {}),
   };
 
-  const refs: CloudRunRefs = { tenantId, projectId, taskId: taskRow.id, executionId, ...(cloudAgentRef ? { cloudAgentRef } : {}), agentLabel };
-  const promptTokens = estimateRequestTokens(opening as never, cloudTools);
   completed?.('host_tool_catalog');
   return {
     host: {
-      env, db, refs, taskRow, meterExecutionId,
+      env, db, refs, task, taskRow, meterExecutionId,
       systemPrompt, userContent: input.userContent, opts,
       repoCtx, codeHealthBaseRef, repoMiss, routing, writtenPaths, writtenHashes, provider, writeScoped: scope.scoped,
       ...(composed.verify ? { verify: composed.verify } : {}),

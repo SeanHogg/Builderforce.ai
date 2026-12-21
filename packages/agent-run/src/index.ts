@@ -279,3 +279,5 @@ export {
   MIN_STREAK_TURNS,
   type ServedStreakState,
 } from "./policy/tools/cacheServedStreak.js";
+
+export { openingAnswer } from "./policy/context/openingAnswer.js";
