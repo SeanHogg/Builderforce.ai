@@ -42,7 +42,7 @@ export const isEnvToolKey = (tool: string): boolean => Object.prototype.hasOwnPr
 /** The function name an `env.*` tool is advertised under: a model's function names allow no dots. */
 export const envToolName = (key: string): string => environmentTools.get(key)?.name ?? key.replace(/\./g, "_");
 
-const ENV_KEY_BY_NAME: ReadonlyMap<string, string> = new Map(Object.keys(ENV_TOOL_MUTATES).map((key) => [envToolName(key), key]));
+export const ENV_KEY_BY_NAME: ReadonlyMap<string, string> = new Map(Object.keys(ENV_TOOL_MUTATES).map((key) => [envToolName(key), key]));
 
 /** The `env.*` key an advertised function name (`read_file`) or the key itself stands for, or undefined for any other tool. */
 export const envToolKeyOf = (tool: string): string | undefined => (isEnvToolKey(tool) ? tool : ENV_KEY_BY_NAME.get(tool));

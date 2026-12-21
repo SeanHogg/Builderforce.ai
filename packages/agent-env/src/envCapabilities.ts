@@ -17,7 +17,7 @@ import type { Capability, ToolSchema } from "@builderforce/agent-tools";
 import { normalizeInputSchema, protectToolOutput, requiresWriteApproval, safeToolError, toOpenAI, type McpToolEntry } from "@seanhogg/builderforce-mcp";
 import { environmentTools, environmentSearch, executeEnvironmentTool } from "./environmentCatalog.js";
 import { ENV_TOOL_KEYS, type EnvironmentToolPort } from "./envContract.js";
-import { ENV_TOOL_MUTATES, envToolKeyOf, envToolName, type IdempotencyKey } from "./idempotentTools.js";
+import { ENV_KEY_BY_NAME, ENV_TOOL_MUTATES, envToolKeyOf, envToolName, type IdempotencyKey } from "./idempotentTools.js";
 
 export { envToolKeyOf, envToolName };
 
@@ -87,7 +87,7 @@ export function createEnvCapabilities(deps: EnvCapabilitiesDeps): EnvCapabilitie
     schemas: () => schemas,
     binds: (name) => {
       if (search.has(name)) return true;
-      const key = envToolKeyOf(name);
+      const key = ENV_KEY_BY_NAME.get(name);
       if (!key) return false;
       // A catalog-only grant continues to use its own service. A withheld call with no grant goes to the Shield.
       return allowed.has(key) || !environmentTools.get(key)?.requires.every(capability => granted.has(capability));
@@ -97,13 +97,13 @@ export function createEnvCapabilities(deps: EnvCapabilitiesDeps): EnvCapabilitie
     selection: { query: "", limit: Math.max(1, schemas.length), required: new Set(schemas.map((schema) => schema.function.name)) },
     declared: (name) => {
       if (search.has(name)) return { mutates: false };
-      const key = envToolKeyOf(name);
+      const key = ENV_KEY_BY_NAME.get(name);
       const descriptor = key ? descriptors.get(key) : undefined;
       return descriptor ? { mutates: requiresWriteApproval(descriptor) } : undefined;
     },
     async execute(name, args, env) {
       const searching = search.get(name);
-      const key = searching ? "env.fs.read" : envToolKeyOf(name);
+      const key = searching ? "env.fs.read" : ENV_KEY_BY_NAME.get(name);
       const descriptor = key ? descriptors.get(key) : undefined;
       if (!key || !descriptor) return { data: { ok: false, error: `\`${name}\` is not a tool of this environment.` }, isError: true };
       const idempotencyKey: IdempotencyKey | undefined = env.callId === undefined ? undefined : { runId: deps.runId, step: env.step, toolCallId: env.callId };

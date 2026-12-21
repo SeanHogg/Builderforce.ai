@@ -79,3 +79,18 @@ it("regression: the shared catalog operates through the agent port and requires 
     expect(JSON.stringify(result.data)).toContain("sum");
   }
 });
+
+it("regression: private keys and retired spellings cannot dispatch as additional tools", async () => {
+  const calls: string[] = [];
+  const { platform } = capabilities(async key => {
+    calls.push(key);
+    return { ok: true, result: { found: true, content: "hello" } };
+  });
+  for (const name of ["env.fs.read", "env_fs_read", "env.fs.list", "env_fs_list", "env.run", "env_run", "env.fs.write", "env_fs_write"]) {
+    expect(platform.declared?.(name)).toBeUndefined();
+    expect((await platform.execute(name, { path: "sum.ts" }, ENV)).isError).toBe(true);
+  }
+  expect(calls).toEqual([]);
+  expect((await platform.execute("read_file", { path: "sum.ts" }, ENV)).isError).toBeUndefined();
+  expect(calls).toEqual(["env.fs.read"]);
+});

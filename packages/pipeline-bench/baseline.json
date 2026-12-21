@@ -355,9 +355,9 @@
           "p50Ms": 15
         }
       },
-      "maxModelTurns": 3,
-      "maxToolCalls": 2,
-      "maxPromptTokensPerTurn": 21608
+      "maxModelTurns": 2,
+      "maxToolCalls": 1,
+      "maxPromptTokensPerTurn": 17286
     },
     "single-edit": {
       "stages": {
@@ -903,64 +903,19 @@
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
     },
     {
-      "id": "plan-only | workforce | modelTurns | {\"plan\":4} | {\"plan\":3}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
       "id": "plan-only | workforce | path | surface | start",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
     },
     {
-      "id": "plan-only | workforce | toolNaming | list_files | env_fs_list",
-      "divergence": "D2",
-      "note": "surface tool names differ from the one catalog — toolNaming diverges at packages/agent-run/src/runCatalog.ts"
-    },
-    {
-      "id": "plan-only | workforce | toolNaming | read_file | env_fs_read",
-      "divergence": "D2",
-      "note": "surface tool names differ from the one catalog — toolNaming diverges at packages/agent-run/src/runCatalog.ts"
-    },
-    {
-      "id": "plan-only | workforce | toolSequence | [\"semantic_search\",\"repo_map\",\"search_code\",\"list_files\",\"read_file\"] | [\"list_files\",\"read_file\",\"read_file\"]",
-      "divergence": "D2",
-      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
-    },
-    {
-      "id": "read-only | on-prem | path | settle | kernel:model_request",
+      "id": "read-only | cloud | path | kernel:model_request | settle",
       "divergence": "D3",
-      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/runSettle.ts"
+      "note": "D3 durable cloud checkpoint between requests. The same path split reversed after workforce joined on-prem in replay 50866201738."
     },
     {
       "id": "read-only | vscode | path | start | surface",
       "divergence": "D3",
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
-    },
-    {
-      "id": "read-only | workforce | accepted | true | false",
-      "divergence": "D4",
-      "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "read-only | workforce | modelTurns | {\"code\":2} | {\"code\":3}",
-      "divergence": "D4",
-      "note": "turns by role differ (one role and sampling table) — modelTurns diverges at packages/agent-run/src/turnModel.ts"
-    },
-    {
-      "id": "read-only | workforce | path | settle | kernel:model_request",
-      "divergence": "D3",
-      "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "read-only | workforce | toolNaming | list_files | env_fs_list",
-      "divergence": "D2",
-      "note": "surface tool names differ from the one catalog — toolNaming diverges at packages/agent-run/src/runCatalog.ts"
-    },
-    {
-      "id": "read-only | workforce | toolSequence | [\"list_files\"] | [\"list_files\",\"list_files\"]",
-      "divergence": "D2",
-      "note": "advertised tool set/order differs (one ranker + catalog) — toolSequence diverges at packages/agent-run/src/kernelToolHooks.ts"
     },
     {
       "id": "single-edit | cloud | accepted | true | false",
@@ -1016,11 +971,6 @@
       "id": "stop-midrun | vscode | path | start | surface",
       "divergence": "D7",
       "note": "a Stop settles as a failed run (error cancelled) instead of stopped — path diverges at packages/agent-run/src/openRun.ts"
-    },
-    {
-      "id": "stop-midrun | workforce | toolNaming | list_files | env_fs_list",
-      "divergence": "D2",
-      "note": "surface tool names differ from the one catalog — toolNaming diverges at packages/agent-run/src/runCatalog.ts"
     }
   ]
 }

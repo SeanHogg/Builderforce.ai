@@ -1238,3 +1238,21 @@ The benchmark continues to check the original prompt targets. Replaying fixed mo
 | Duplicate groups / touched | 172 / 0 | 172 / 0 |
 
 Fingerprint parity holds. Worker greeting context pack and planning route, settle and grade each measured 1 ms versus 0 on Canvas. The strict per-stage timing target remains open. No budget changed.
+
+## D2 shared environment catalog
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50862958334) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50866201738) cover 34 cells with five repeats. All surfaces replay the same canonical recordings. The workforce binds the shared tool definitions to its existing environment port, including permission checks and per-call identity. No cassette changed.
+
+| Measure | Before | After |
+|---|---:|---:|
+| Tool naming findings | 4 | 0 |
+| Tool sequence / role count findings | 3 / 3 | 1 / 1 |
+| Workforce read-only turns / tools | 3 / 2 | 2 / 1 |
+| Workforce read-only p95 ms | 8 | 7 |
+| Workforce planning turns / tools | 3 / 3 | 4 / 5 |
+| Findings / budget breaches | 40 / 0 | 30 / 0 |
+| Duplicate groups / touched against a581d99b6 | 106 / 0 | 106 / 0 |
+
+The initial gate failed on one reversed D3 path comparison. Holding the original cloud, VS Code and on-prem records fixed and replacing only workforce reproduced it. Cloud still checkpoints after dispatch. Workforce now matches on-prem, so the reference moved from the cloud path to the direct second request. The two previous read-only path findings against on-prem and workforce become one against cloud. No shared stage was excluded. Read-only limits tightened from 3 to 2 turns, 2 to 1 tool call and 21608 to 17286 prompt tokens per turn.
+
+The remaining tool sequence difference concerns child execution. The VS Code run dispatches both child reads. The on-prem runner supports individual blocking children and lacks concurrent writer isolation for fan-out.
