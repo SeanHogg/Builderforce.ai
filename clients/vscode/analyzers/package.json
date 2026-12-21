@@ -5,9 +5,9 @@
   "description": "The code-pack analyzers the VSIX ships (PRD 41 A3). esbuild.mjs installs these into out/analyzers/ at build time and bundles the in-house import graph beside them as import-graph.mjs (it imports the oxc packages pinned here); src/diagnostics/bundledAnalyzers.ts resolves their entry scripts. Versions are pinned HERE and in packages/agent-tools/src/analyzerPins.ts (BUNDLED_NPM_PINS); a test keeps the two equal.",
   "dependencies": {
     "jscpd": "4.0.5",
-    "knip": "6.52.0",
-    "oxc-parser": "0.161.0",
-    "oxc-resolver": "11.24.2",
+    "knip": "6.56.2",
+    "oxc-parser": "0.163.0",
+    "oxc-resolver": "11.25.0",
     "typescript": "6.0.2"
   },
   "overrides": {
