@@ -26,7 +26,7 @@ import { askedTemperature } from "./samplingByRole.js";
 import { advertisedToolNames } from "./advertisedTools.js";
 
 /** What a turn's request asked with, as the turn records it: its temperature (D4) and its advertised tool names, in order (D2). */
-type AskedOf = Pick<BenchTurn, "route" | "temperature" | "tools">;
+type AskedOf = Pick<BenchTurn, "lane" | "route" | "temperature" | "tools">;
 const askedOf = (request: { model?: unknown; strict?: boolean; modelStrict?: boolean; routingMode?: unknown; temperature?: unknown; sampling?: { temperature?: unknown }; tools?: unknown } | undefined): AskedOf =>
   ({
     route: request?.model || request?.routingMode || request?.strict || request?.modelStrict
@@ -86,9 +86,9 @@ export interface BenchRecorder {
   /** The ONE span reader: pass it as the surface's workflow sink, or feed it what the surface persisted. */
   readonly reader: WorkflowReader;
   /** A Brain stream, observed: each call is one model turn of the role it asks as (default {@link DEFAULT_TURN_ROLE}). */
-  stream<S extends StreamLike>(inner: S): S;
+  stream<S extends StreamLike>(inner: S, lane?: string): S;
   /** The bench model's Brain stream (`model.decorateStream()`), observed, typed as the surface's own stream (`BrainStreamFn`). */
-  brainStream<S extends StreamLike = BrainStreamLike>(model: Pick<BenchModel, "decorateStream">): S;
+  brainStream<S extends StreamLike = BrainStreamLike>(model: Pick<BenchModel, "decorateStream"> & { lane?: string }): S;
   /** An agent-run transport, observed: each `complete` a turn of `request.role` (default `chat`), each `summarize` of `utility`. */
   transport(inner: ModelTransport): ModelTransport;
   /**
@@ -145,6 +145,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
     usage.cacheReadTokens += tokens.cacheRead ?? 0;
     turns.push({
       role, ms,
+      ...(asked.lane && asked.lane !== BENCH_LANES.main ? { lane: asked.lane } : {}),
       ...(asked.route ? { route: asked.route } : {}),
       ...(asked.temperature !== undefined ? { temperature: asked.temperature } : {}),
       ...(asked.tools !== undefined ? { tools: asked.tools } : {}),
@@ -182,7 +183,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
 
   const recorder: BenchRecorder = {
     reader,
-    stream<S extends StreamLike>(inner: S): S {
+    stream<S extends StreamLike>(inner: S, lane?: string): S {
       const call = inner as unknown as (o: unknown, h?: unknown) => Promise<{ usage?: StreamUsage; text?: string } | undefined>;
       const observed = (opts: { role?: string; temperature?: number; tools?: unknown } | undefined, handlers?: { onTextDelta?: (text: string) => void }) =>
         timed(opts?.role ?? DEFAULT_TURN_ROLE, async () => {
@@ -193,11 +194,11 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
           // A stream that handed the surface no delta shows its text when the completion ends.
           if (result?.text) firstToken("completion");
           return result;
-        }, (result) => ({ input: result?.usage?.prompt, output: result?.usage?.completion, cacheRead: result?.usage?.cacheRead }), askedOf(opts));
+        }, (result) => ({ input: result?.usage?.prompt, output: result?.usage?.completion, cacheRead: result?.usage?.cacheRead }), { ...askedOf(opts), lane });
       return observed as unknown as S;
     },
-    brainStream<S extends StreamLike = BrainStreamLike>(model: Pick<BenchModel, "decorateStream">): S {
-      return recorder.stream(model.decorateStream() as unknown as S);
+    brainStream<S extends StreamLike = BrainStreamLike>(model: Pick<BenchModel, "decorateStream"> & { lane?: string }): S {
+      return recorder.stream(model.decorateStream() as unknown as S, model.lane);
     },
     transport(inner) {
       const tokensOf = (completion: ModelCompletion) => ({ input: completion.usage?.inputTokens, output: completion.usage?.outputTokens, cacheRead: completion.usage?.cacheReadTokens });

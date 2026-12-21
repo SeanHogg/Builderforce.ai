@@ -28,3 +28,12 @@ it("regression: equal paths still expose different model routes across repeats",
   expect(repeatPathFindings([fp("auto/a"), fp("auto/a")], rules)).toEqual([]);
   expect(repeatPathFindings([fp("auto/a"), fp("pin/b")], rules)).toMatchObject([{ field: "repeatRoute", detail: "repeat 1" }]);
 });
+
+it("regression: interleaved children keep their own route order", () => {
+  const owner = { role: "plan", route: "pin/a" };
+  const child = { lane: "child:0", role: "code", route: "pin/b" };
+  const handoff = { ...child, route: "pin/c" };
+  const routes = (...turns: typeof owner[]) => fingerprint(benchPrompt(), benchRun({ turns })).routes;
+  expect(routes(owner, child, handoff)).toEqual(routes(child, owner, handoff));
+  expect(routes(owner, child, handoff)).not.toEqual(routes(owner, handoff, child));
+});

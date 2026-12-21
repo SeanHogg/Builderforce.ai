@@ -131,6 +131,7 @@ export interface BenchToolCall {
 
 /** One model turn, for the per-turn metrics (§7). `ms`/`ttftMs` are measured in live mode only. */
 export interface BenchTurn {
+  lane?: string;
   /** Host decision before transport decoration, for repeat comparisons. */
   route?: string;
   role: string;
