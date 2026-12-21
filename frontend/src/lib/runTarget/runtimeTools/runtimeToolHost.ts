@@ -4,7 +4,7 @@
  * the target the app runs on (`executeRuntimeTool`).
  */
 import { RUNTIME_TOOLS, runtimeToolFunctionName, runtimeToolOfFunctionName } from '@builderforce/creation-canvas-contract';
-import type { BrowserToolHost, ToolSchema } from '@/lib/browserRuntime/toolLoop';
+import type { BrowserToolHost, ToolSchema } from '@/lib/browserRuntime/workerMessages';
 import { DEFAULT_ROUTES, executeRuntimeTool, type RuntimeToolRoutes } from './runtimeToolRouter';
 
 export function createRuntimeToolHost(routes: RuntimeToolRoutes = DEFAULT_ROUTES): BrowserToolHost {

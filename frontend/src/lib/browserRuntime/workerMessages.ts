@@ -1,18 +1,4 @@
-/**
- * The browser agent's TOOL loop — a model turn, the tools it called run here in the
- * tab, their results back, until the model answers in prose. It is what lets a browser
- * dispatch call the tools that only this tab can answer (the `runtime.*` tools of a
- * browser run) instead of reasoning blind.
- *
- * Pure orchestration over an injected turn function and tool host, so it is testable
- * without a gateway or a runtime. A screenshot result is handed back as an IMAGE (an
- * `image_url` part), not a megabyte of base64 in the tool's text.
- *
- * Each model turn and each tool call is timed as a workflow span (`kernel`·`model_request`, `dispatch`) when the caller hands a
- * sink: measurement only (the pipeline bench's before-baseline for D1); without one the loop runs exactly as it did.
- */
-import { measureWorkflow, type WorkflowScope, type WorkflowSink } from '@builderforce/agent-run/workflow-metrics';
-import { parseToolArgs } from '@builderforce/agent-loop/parse-tool-call';
+import type { WorkflowScope, WorkflowSink } from '@builderforce/agent-run/workflow-metrics';
 
 /** The telemetry label the browser worker's spans carry. A label, never a switch. */
 export const BROWSER_WORKER_ENTRY = 'browser-worker';
@@ -41,7 +27,7 @@ export interface ModelTurn {
 }
 
 export interface ChatMessage {
-  role: 'user' | 'assistant' | 'tool';
+  role: 'system' | 'user' | 'assistant' | 'tool';
   content: unknown;
   tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
   tool_call_id?: string;
@@ -50,6 +36,11 @@ export interface ChatMessage {
 export interface ModelTurnCall {
   model: string;
   messages: ChatMessage[];
+  temperature?: number;
+  topP?: number;
+  strict?: boolean;
+  maxTokens?: number;
+  signal?: AbortSignal;
   /** Absent on the closing turn, which must answer in prose. */
   tools?: ToolSchema[];
 }
@@ -62,7 +53,7 @@ export interface BrowserToolHost {
 }
 
 /** Tool rounds before the model is asked to answer with what it has — a runaway guard. */
-export const MAX_TOOL_ROUNDS = 16;
+export const MAX_TOOL_ROUNDS = 10;
 
 /**
  * How a captured image is introduced. It rides in a `user` message (tool messages carry
@@ -107,39 +98,4 @@ export function keepLatestImage(messages: ChatMessage[]): void {
 export function isToolsUnsupported(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return /tool[s_ ]?(call(s|ing)?|_choice|use)?[^.]{0,40}(not supported|unsupported|does not support|is not available)|does not support (function|tool)/i.test(message);
-}
-
-export async function runWithTools(
-  turn: (call: ModelTurnCall) => Promise<ModelTurn>,
-  host: BrowserToolHost,
-  model: string,
-  prompt: string,
-  measure?: WorkflowMeasure,
-): Promise<string> {
-  const timedTurn = (call: ModelTurnCall, step: number): Promise<ModelTurn> =>
-    measureWorkflow(measure?.sink, { ...measure?.scope, entryPoint: measure?.scope.entryPoint ?? BROWSER_WORKER_ENTRY, step, operation: 'model_request' }, 'kernel', () => turn(call));
-  const messages: ChatMessage[] = [{ role: 'user', content: prompt }];
-  const tools = host.schemas();
-  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const reply = await timedTurn({ model, messages, tools }, round);
-    const calls = reply.toolCalls ?? [];
-    if (calls.length === 0) return reply.content ?? '';
-    messages.push({
-      role: 'assistant',
-      content: reply.content ?? null,
-      tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } })),
-    });
-    for (const call of calls) {
-      let result: unknown;
-      try {
-        result = await measureWorkflow(measure?.sink, { ...measure?.scope, entryPoint: measure?.scope.entryPoint ?? BROWSER_WORKER_ENTRY, step: round }, 'dispatch', () => host.execute(call.name, parseToolArgs(call.arguments).args));
-      } catch (error) {
-        result = { ok: false, error: error instanceof Error ? error.message : String(error) };
-      }
-      messages.push(...toolResultMessages(call, result));
-    }
-    keepLatestImage(messages);
-  }
-  const closing = await timedTurn({ model, messages: [...messages, { role: 'user', content: 'Answer now with what you have found; no more tools.' }] }, MAX_TOOL_ROUNDS);
-  return closing.content ?? '';
 }

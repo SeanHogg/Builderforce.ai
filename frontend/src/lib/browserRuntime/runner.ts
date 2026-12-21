@@ -11,7 +11,8 @@
  */
 import { defaultModelFor } from '@builderforce/model-catalog';
 import { measureWorkflow, type WorkflowSink } from '@builderforce/agent-run/workflow-metrics';
-import { BROWSER_WORKER_ENTRY, isToolsUnsupported,runWithTools, type BrowserToolHost, type ModelTurn, type ModelTurnCall, type WorkflowMeasure } from './toolLoop';
+import { BROWSER_WORKER_ENTRY, isToolsUnsupported, type BrowserToolHost, type ModelTurn, type ModelTurnCall, type WorkflowMeasure } from './workerMessages';
+import { runWithTools, type WorkerPorts } from './workerRun';
 
 export interface ClaimedDispatch {
   dispatchId: string;
@@ -32,7 +33,7 @@ export interface CodeResult {
   error?: string;
 }
 
-export interface RunHandlers {
+export interface RunHandlers extends WorkerPorts {
   /** Executes the in-browser coding flow for a repo-targeted dispatch. */
   code?: (dispatch: ClaimedDispatch) => Promise<CodeResult>;
   /**
@@ -57,6 +58,7 @@ export interface BrowserRuntimeTransport {
   claim(): Promise<ClaimedDispatch | null>;
   /** Run one model completion through the gateway with the agent's own model. */
   callModel(call: ModelCall): Promise<string>;
+  stream?: WorkerPorts['stream'];
   /** One model turn that may call tools — what the tool loop drives. Optional: a transport without it runs prose-only. */
   callModelTurn?(call: ModelTurnCall): Promise<ModelTurn>;
   /** Report the terminal result; the server advances the ticket from here. */
@@ -118,10 +120,10 @@ export async function runOnce(
   }
 
   const model = (dispatch.model ?? '').trim() || DEFAULT_BROWSER_MODEL;
-  const prompt = buildPrompt(dispatch);
+  const prompt = taskText(dispatch);
 
   try {
-    const output = await reason(transport, handlers.tools, model, prompt, measure);
+    const output = await reason(transport, handlers, model, prompt, dispatch, measure);
     await reportReasoning({ status: 'completed', output });
     return 'completed';
   } catch (err) {
@@ -137,13 +139,17 @@ export async function runOnce(
  * The reasoning step: a tool loop when there are tools and the transport speaks tool
  * calls, else (or when the model turns tools down) one prose completion.
  */
-async function reason(transport: BrowserRuntimeTransport, tools: BrowserToolHost | undefined, model: string, prompt: string, measure?: WorkflowMeasure): Promise<string> {
+async function reason(transport: BrowserRuntimeTransport, handlers: RunHandlers, model: string, prompt: string, dispatch: ClaimedDispatch, measure?: WorkflowMeasure): Promise<string> {
   // A prose completion is one model turn too: timed as such when the run is measured.
   const prose = (): Promise<string> =>
     measureWorkflow(measure?.sink, { ...measure?.scope, entryPoint: BROWSER_WORKER_ENTRY, step: 0, operation: 'model_request' }, 'kernel', () => transport.callModel({ model, prompt }));
-  if (!tools || !transport.callModelTurn) return prose();
+  const { tools } = handlers;
+  const stream = handlers.stream ?? transport.stream;
+  if (!tools || (!stream && !transport.callModelTurn)) return prose();
   try {
-    return await runWithTools((call) => transport.callModelTurn!(call), tools, model, prompt, measure);
+    return await runWithTools(transport.callModelTurn?.bind(transport), tools, model, prompt, measure, {
+      ...handlers, stream, role: dispatch.role, strict: !!dispatch.model?.trim(), runKey: `browser-worker:${dispatch.dispatchId}`,
+    });
   } catch (error) {
     if (!isToolsUnsupported(error)) throw error;
     return prose();
@@ -169,9 +175,11 @@ export async function runLoop(
   return outcomes;
 }
 
-/** Compose the agent's task prompt from the dispatch. */
+function taskText(dispatch: ClaimedDispatch): string {
+  return dispatch.input?.trim() || 'No task description was provided.';
+}
+
+/** Display label retained for dispatch consumers. The run receives the role and task separately. */
 export function buildPrompt(dispatch: ClaimedDispatch): string {
-  const header = `You are the "${dispatch.role}" agent. Complete the following task and return your result.`;
-  const body = (dispatch.input ?? '').trim() || 'No task description was provided.';
-  return `${header}\n\n${body}`;
+  return [dispatch.role, taskText(dispatch)].join('\n');
 }

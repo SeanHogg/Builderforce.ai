@@ -11,7 +11,7 @@
  */
 import { apiRequest } from '../apiClient';
 import type { BrowserRuntimeTransport, ClaimedDispatch, ModelCall } from './runner';
-import type { ModelTurn, ModelTurnCall, ToolCall } from './toolLoop';
+import type { ToolCall } from './workerMessages';
 
 type RequestFn = <T>(path: string, opts?: { method?: string; body?: string; headers?: Record<string, string> }) => Promise<T>;
 
@@ -79,14 +79,14 @@ export function createBrowserAgentTransport(deps: { request?: RequestFn } = {}):
       return content;
     },
 
-    async callModelTurn(call: ModelTurnCall): Promise<ModelTurn> {
-      const res = await request<ChatCompletionResponse>('/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: call.model, messages: call.messages, ...(call.tools ? { tools: call.tools } : {}) }),
-      });
-      return { content: res.choices?.[0]?.message?.content ?? null, toolCalls: toolCallsOf(res) };
-    },
+    // Use the same authenticated gateway stream as other web runs. The injected
+    // HTTP client is for isolated queue clients and must never open a real stream.
+    ...(!deps.request ? { stream: async (options, handlers) => {
+      const [{ resolveBrainStream }, { brainConfig }] = await Promise.all([
+        import('@seanhogg/builderforce-brain-embedded'), import('@/lib/brain/runtime'),
+      ]);
+      return resolveBrainStream(brainConfig)(options, handlers);
+    } } : {}),
 
     async report(dispatchId, result): Promise<void> {
       await request(`/api/agent-runtime/${encodeURIComponent(dispatchId)}/result`, {

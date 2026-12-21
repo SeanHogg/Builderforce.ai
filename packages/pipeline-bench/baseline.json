@@ -853,6 +853,11 @@
       "note": "run path differs at the shared surface preamble (deterministic-first layers) — path diverges at packages/agent-run/src/openRun.ts"
     },
     {
+      "id": "plan-only | browser-worker | accepted | true | false",
+      "divergence": "D4",
+      "note": "Newly included parity cell. Four recorded turns exceed the two-turn target both before and after D1."
+    },
+    {
       "id": "plan-only | canvas | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
