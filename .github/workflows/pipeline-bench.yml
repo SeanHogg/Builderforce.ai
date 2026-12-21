@@ -100,6 +100,7 @@ jobs:
           ignore-scripts: 'true'
           filters: >-
             packages/code packages/agent-tools packages/agent-run packages/tool-output-policy
+            packages/pipeline-bench packages/learned-routing
             api agent-runtime frontend clients/chrome clients/vscode
 
       # The Brain packages the VS Code, Rovr and canvas drivers link (restore-only: this job never saves the Brain cache),
