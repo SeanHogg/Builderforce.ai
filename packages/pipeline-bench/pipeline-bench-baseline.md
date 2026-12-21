@@ -1133,3 +1133,17 @@ The consolidation scan included unrelated API edits. The single-edit prompt stil
 | Duplicate groups / touched against `01513a779` | 172 / 0 | 172 / 0 |
 
 The shared run adds overhead over the former loop. Canvas p95 measured 38 / 58 ms, with planning kernel / dispatch at 52 / 5 ms. Worker planning governance, platform preflight and memory consolidation were each 1 ms slower. Worker and Canvas fingerprints agree. Both miss the two-turn planning target. Rechecking the pre-migration worker records found the same four-turn miss, now included as a D4 finding. The greeting turn and prompt-token limits are zero across all seven surfaces. Timing limits are unchanged.
+
+## D5 routing and Stop order
+
+[Before](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50747920140) and [after](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50753044551) each measured 34 cells five times. Each prompt starts the routing generator at seed 42. Production draws still use Math.random by default. Explicit learner, difficulty and local routing overrides take precedence. The proxy also accepts a random source. Replay cannot measure a remote gateway's exploration decisions.
+
+| Measure | Before | After |
+|---|---:|---:|
+| VS Code Stop repeat-path findings | 1 | 0 |
+| Repeat route findings | unmeasured | 0 |
+| VS Code stop-midrun end-to-end p50 / p95 ms | 6 / 13 | 5 / 8 |
+| Known / new / breaches | 46 / 0 / 0 | 45 / 0 / 0 |
+| Duplicate groups / touched against `1603a9bec` | 107 / 0 | 107 / 0 |
+
+Stop now opens at the press. The host and bundled Brain share one span sequence for timestamp ties. A separate ten-repeat Stop replay passed. Routing comparisons retain role, selection mode and requested model changes in each lane, using the same child ordering as tool sequences. An eight-run local child replay alternated between eight and ten calls on identical routes. Those calls remain in the turn metrics and budgets.

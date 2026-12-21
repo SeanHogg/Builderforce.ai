@@ -1038,11 +1038,6 @@
       "note": "a Stop settles as a failed run (error cancelled) instead of stopped — path diverges at packages/agent-run/src/openRun.ts"
     },
     {
-      "id": "stop-midrun | vscode | repeatPath",
-      "divergence": "D5",
-      "note": "repeat path differs across repeats (seeded random, D5) — repeatPath diverges at packages/agent-run/src/kernelToolHooks.ts"
-    },
-    {
       "id": "stop-midrun | workforce | accepted | true | false",
       "divergence": "D7",
       "note": "a Stop settles as a failed run (error cancelled) instead of stopped — accepted diverges at packages/agent-run/src/runSettle.ts"
