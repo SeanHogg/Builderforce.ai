@@ -1224,3 +1224,17 @@ The replay gate allows listed findings. Section 10 requires zero. The first live
 | Turns by role | 3 | The same three cells differ on role counts. Remeasure with fresh recordings when authorized. |
 
 The benchmark continues to check the original prompt targets. Replaying fixed model responses measures host behavior, but cannot establish how a live model would change its answers. The live performance targets for setup and preflight also need live observations.
+
+## D1 productive rounds and worker transport
+
+[Five repeats](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50862958334) compared with [main](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50760379993). A productive run can use all 16 rounds. Repeated status calls still trigger the shared no-progress guard. Text-only requests pass directly through to the shared stream.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Productive worker tool rounds allowed | 10 | 16 |
+| Worker greeting / planning p95 ms | 28 / 30 | 27 / 29 |
+| Canvas greeting / planning p95 ms | 40 / 54 | 41 / 58 |
+| Known findings / new findings / breaches | 40 / 0 / 0 | 40 / 0 / 0 |
+| Duplicate groups / touched | 172 / 0 | 172 / 0 |
+
+Fingerprint parity holds. Worker greeting context pack and planning route, settle and grade each measured 1 ms versus 0 on Canvas. The strict per-stage timing target remains open. No budget changed.
