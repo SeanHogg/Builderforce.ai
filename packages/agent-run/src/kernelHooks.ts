@@ -96,8 +96,6 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
   const held = new WeakSet<LoopDispatchResult>();
   /** When each call started, so a call's duration is MEASURED, not inferred from the events around it. */
   const starts = new Map<string, number>();
-  // One candidate for the immediately following turn. Every subsequent dispatch invalidates it.
-  let verifiedReply: string | undefined;
 
   const { takeSteers, takeJoined, lateSteerNote, takeFollowUps, flushFinishDirections } = steeringTakers(run, contextAt);
 
@@ -110,8 +108,8 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       // the next call rather than the one after it.
       const steering = await takeSteers(ctx);
       if (steering === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
-      const summary = verifiedReply;
-      verifiedReply = undefined;
+      const summary = state.verifiedReply;
+      delete state.verifiedReply;
       if (summary && steering === "none" && !input.signal?.aborted) {
         const pctx = contextAt(ctx.step, ctx.stepInCall);
         pctx.content = summary;
@@ -258,7 +256,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
     },
 
     afterDispatch: async (call, result, message, ctx) => {
-      verifiedReply = undefined;
+      delete state.verifiedReply;
       const stub = stubs.has(result) || held.has(result);
       // What the call was, for the no-progress count: a surface's cached or conversational answer is not a run of the host.
       const kind = callKinds.get(result);
@@ -306,7 +304,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
         if (!ownsCall(ports, call.name)) await hooks.memory.observe?.(pctx, pcall, result.data, result.isError);
         rememberChange(state, call, ok, result.data);
         if (!kind && ok && call.name === "run_command") {
-          verifiedReply = verifiedEditReply(pctx, pcall, result.data, message.meta?.details);
+          state.verifiedReply = verifiedEditReply(pctx, pcall, result.data, message.meta?.details);
         }
       }
       // A call the run parked on an approver ends the turn's dispatching: nothing after it may run while the run waits on a

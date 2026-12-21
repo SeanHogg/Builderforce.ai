@@ -115,6 +115,9 @@ export interface RunState {
   workObservations?: Record<string, import("./workPlan.js").WorkLedgerItem[]>;
   workHolds?: number;
   messages: unknown[]; step: number;
+  /** Pending verified result is consumed after checking steering at the next step. */
+  verifiedReply?: string;
+  continuation?: Pick<import("./runContext.js").TurnFacts, "retries" | "finalTruncations" | "finalContinue">;
   failureStreak?: number;          // consecutive failed tools, absent on older checkpoints or after success
   guards: LoopGuardState;          // progress, cascade, finishDue, checksNote — WS1 names this type; the guards (`policy/guards`) snapshot into it
   finish: FinishGateState;         // placeholder / CI-pending / no-deliverable counters, signoff recorded — reuse cloudAgent/finishGates.ts:55, do not redefine

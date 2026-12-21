@@ -74,7 +74,7 @@ export type { RunAgentInput } from "./runContext.js";
  * the capability gate is enforced at call time, not just at advertisement), and
  * asks each policy hook at the point the PRD names (`kernelHooks.ts`).
  */
-export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
+export async function runAgent(input: RunAgentInput, checkpointSteps?: number): Promise<RunOutcome> {
   const { task, policy, ports, signal } = input;
   const hooks = workflowHooks(composePolicyHooks(input.modules), input);
   const state = input.resume ? resumeState(input.resume, policy) : freshState(policy);
@@ -145,13 +145,13 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
     pack,
     tally,
     watch: portInterruptWatch(ports.steering),
-    // Mirrors the loop's own bounds (`stepCap` and `maxSteps` below): the next step runs only inside both.
+    // A checkpoint yields control to the host, but does not spend the remaining retry budget.
     hasStepAfter: (at) => at.step + 1 < (policy.budgets.steps ?? Number.POSITIVE_INFINITY)
-      && at.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY),
+      && (checkpointSteps !== undefined || at.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY)),
     turnContent: "",
     stopped: false,
     turnOpen: false,
-    facts: { refused: false },
+    facts: { ...state.continuation, refused: false },
     cache: input.cacheStreak ?? new CacheServedStreak(state.reads.servedStreak),
     ...(budget ? { budget } : {}),
   };
@@ -181,7 +181,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
       },
       hooks: kernelHooks(run),
       ...(state.failureStreak ? { initialFailureStreak: state.failureStreak } : {}),
-      budget: { startStep: state.step, ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}), ...(policy.budgets.steps !== undefined ? { stepCap: policy.budgets.steps } : {}) },
+      budget: { startStep: state.step, maxSteps: Math.min(input.maxSteps ?? Infinity, checkpointSteps ?? Infinity), ...(policy.budgets.steps !== undefined ? { stepCap: policy.budgets.steps } : {}) },
       ...(signal ? { signal } : {}),
       ...(input.pause ? { pause: input.pause } : {}),
     });
@@ -205,6 +205,9 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
   else budget?.release();
   run.turnOpen = false;
   state.step = loopResult.step;
+  const { retries, finalTruncations, finalContinue } = run.facts;
+  if (retries || finalTruncations || finalContinue) state.continuation = { retries, finalTruncations, finalContinue };
+  else delete state.continuation;
   if (loopResult.failureStreak) state.failureStreak = loopResult.failureStreak;
   else delete state.failureStreak;
   state.messages = transcript;

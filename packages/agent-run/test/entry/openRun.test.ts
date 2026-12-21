@@ -398,3 +398,44 @@ describe("routedPolicy", () => {
     expect(routedPolicy({ ...TEST_POLICY, modelStart: { plain: true } }, full, routeRun(full)).skipVerifyStage).toBeUndefined();
   });
 });
+
+it("regression: inline and JSON-resumed runs checkpoint the same turns, route once and grade once", async () => {
+  async function run(durable: boolean) {
+    const { ports } = harness([call("w", "write_file", { path: "a.ts", content: "ok" }), { content: "Saved a.ts." }]);
+    const path: string[] = [];
+    const saves: number[] = [];
+    ports.events.workflow = m => { if (m.status !== "running") path.push(m.operation ?? m.stage); };
+    ports.store.save = state => { saves.push(state.step); };
+    const input = { task: TEST_TASK, policy: TEST_POLICY, ports };
+    const first = await openRun({ ...input, ...(durable ? { maxSteps: 1 } : {}) });
+    expect(first.kind).toBe(durable ? "yielded" : "finished");
+    const end = first.kind === "yielded"
+      ? await openRun({ ...input, resume: JSON.parse(JSON.stringify(first.state)), maxSteps: 1 })
+      : first;
+    expect(end.kind).toBe("finished");
+    // A terminal text answer ends at the current index. Only a tool step advances it.
+    expect(saves).toEqual([1, 1]);
+    expect(path.filter(stage => stage === "route")).toHaveLength(1);
+    expect(path.filter(stage => stage === "grade")).toHaveLength(1);
+    return path;
+  }
+  expect(await run(false)).toEqual(await run(true));
+});
+
+it("regression: a verified edit survives the JSON checkpoint and settles without another model call", async () => {
+  const { ports } = harness([
+    call("w", "write_file", { path: "a.ts", content: "ok" }),
+    call("check", "run_command", { command: "npm test" }),
+  ]);
+  const complete = vi.spyOn(ports.model, "complete");
+  ports.platform!.schemas = () => schemas(["write_file", "run_command"]);
+  ports.platform!.execute = async () => ({ data: { ok: true, exitCode: 0 } });
+  const policy = { ...TEST_POLICY, ship: { mode: "leave_uncommitted", source: "project_settings", merge: "never", review: "none" } as const };
+  const input = { task: { ...TEST_TASK, prompt: "Fix a.ts, then run npm test." }, policy, ports };
+  const tick = await openRun({ ...input, maxSteps: 2 });
+  expect(tick.kind).toBe("yielded");
+  expect(tick.state.verifiedReply).toContain("npm test");
+  const outcome = await openRun({ ...input, resume: JSON.parse(JSON.stringify(tick.state)) });
+  expect(outcome).toMatchObject({ kind: "finished", output: expect.stringContaining("npm test") });
+  expect(complete).toHaveBeenCalledTimes(2);
+});

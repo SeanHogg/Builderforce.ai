@@ -24,6 +24,7 @@ import { createModelHook, type RecordedModelPreflight } from "./policy/model/ind
 import { createVerifyHook, type VerifyPorts } from "./policy/verify/index.js";
 import { defaultPipelineRouting, routeRun, type RouteDecision, type RouteInput } from "./route/routeRun.js";
 import { currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
+import { localSpendMeter } from "./policy/budget/usd.js";
 import { runAgent } from "./runAgent.js";
 import { tapEvents } from "./tapEvents.js";
 import { measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
@@ -152,6 +153,22 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
   if (!input.ports.capabilities && !input.ports.platform?.closed) {
     throw new Error("openRun: a registry provider or a closed native catalog is required");
   }
+  // A durable host returns after one checkpoint. An in-process host consumes
+  // the same checkpoints immediately, keeping the spend ledger for the call.
+  const ports = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
+  let resume = input.resume;
+  let remaining = input.maxSteps ?? Infinity;
+  for (;;) {
+    const tick = await openStep({ ...input, ports, resume, maxSteps: remaining });
+    if (tick.kind !== "yielded") return tick;
+    const advanced = tick.state.step - (resume?.step ?? 0);
+    if (advanced <= 0 || advanced >= remaining) return tick;
+    remaining -= advanced;
+    resume = tick.state;
+  }
+}
+
+async function openStep(input: OpenRunInput): Promise<RunOutcome> {
   const { surface = {}, route: requested, ...rest } = input;
   const route = requested && "decided" in requested ? requested : {
     request: rest.task.request ?? rest.task.prompt,
@@ -194,7 +211,7 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
       };
     }
   }
-  const outcome = await runAgent(run);
+  const outcome = await runAgent(run, 1);
   // A run that settled without passing the finish gate (failed, paused on a question, stopped by the breaker) still gets the
   // always-on upkeep, once, in `settled` mode. A user Stop never had a close-out, and a yield resumes later (it has not settled).
   const stoppedByUser = isRunCancelled(outcome);
