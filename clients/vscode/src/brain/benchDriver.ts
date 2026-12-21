@@ -23,7 +23,7 @@
  * state), and the Agent Flow (the person's saved flow lives in the extension's state).
  */
 
-import { createLocalChatIdentity, getRunWorkflow, type BrainStreamFn, type ChatBindingPort } from "@seanhogg/builderforce-brain-embedded";
+import { createLocalChatIdentity, dropRun, getRunWorkflow, type BrainStreamFn, type ChatBindingPort } from "@seanhogg/builderforce-brain-embedded";
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
 import { BENCH_LANES, type BenchDriver, type BenchModel } from "@builderforce/pipeline-bench/contract";
 import { FIXTURE_SHIP_POLICY, benchMemoryRecall, benchRefusal, captureAnswer, nextBenchKey, runBenchDriver, type BenchRecorder, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
@@ -127,7 +127,11 @@ export const vscodeBenchDriver: BenchDriver = {
         return { outcomeText: answer(), ...(failed !== undefined ? { error: failed } : {}) };
       },
       readSpans: () => { for (const key of runs) recorder.reader.readTrace(getRunWorkflow(key)); },
-      dispose: () => { offFailed(); host.dispose(); },
+      dispose: () => {
+        offFailed();
+        host.dispose();
+        for (const key of runs) dropRun(key);
+      },
     };
   }, { workdir: true, prepare: ({ prompt: seeded }) => benchMemoryRecall(seeded) }),
 };

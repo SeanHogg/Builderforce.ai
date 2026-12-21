@@ -106,12 +106,14 @@ export interface ChildRuns {
   interrupt(ownerKey: number): boolean;
 }
 
+// Brain cells are process-wide. Registries can coexist or be recreated in the
+// same process, so only display handles may restart with a new registry.
+let nextChildKey = -2_000_000_000;
+
 export function createChildRuns(): ChildRuns {
   const records = new Map<number, ChildRecord>();
   const counters = new Map<number, number>();
   const waiters = new Set<Waiter>();
-  // Below every real chat id and every unlinked native run id, and unique for the session.
-  let nextKey = -2_000_000_000;
 
   const live = (pred: (r: ChildRecord) => boolean) => [...records.values()].filter((r) => r.state === "running" && pred(r));
 
@@ -125,7 +127,7 @@ export function createChildRuns(): ChildRuns {
       counters.set(input.rootChatId, n);
       const { ticket, role, ...rest } = input;
       const lineage: RunLineage = { ...rest, handle: subAgentHandle(n) };
-      const key = nextKey--;
+      const key = nextChildKey--;
       records.set(key, { key, lineage, ...(ticket ? { ticket } : {}), ...(role ? { role } : {}), state: "running" });
       return { key, lineage };
     },
