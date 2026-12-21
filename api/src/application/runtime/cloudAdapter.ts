@@ -91,7 +91,7 @@ export async function runCloudAgent(
   const resume: RunState | undefined = toRunState(opts.resume, await trustedLegacyApprovals(db, refs.tenantId, refs.executionId, opts.resume));
   const stash: RunStash = {};
   const model = cloudModelPort({
-    env, db, proxy: host.proxy, routing: host.routing,
+    env, db, proxy: host.proxy, routing: host.routing, checkCancelled: () => cancel.check(),
     run: { tenantId: refs.tenantId, projectId: refs.projectId, taskId: refs.taskId, executionId: refs.executionId, meterExecutionId: host.meterExecutionId, ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}) },
     runRole: host.runRole, pickedModel: host.pick.model, genParams: host.genParams,
     ...(opts.execParams ? { execParams: opts.execParams } : {}),

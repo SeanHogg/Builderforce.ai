@@ -16,7 +16,7 @@
  *     eviction handling re-arms the run instead of failing it.
  */
 import {
-  ModelTransportError, RUN_CANCELLED_REASON, applyWorkEvidence, evaluateRunWork, missingReviewVerdictMessage, runEndTail, tallyVerify, verifyRunWork,
+  ModelTransportError, isRunCancelled, applyWorkEvidence, evaluateRunWork, missingReviewVerdictMessage, runEndTail, tallyVerify, verifyRunWork,
   type InRunVerifyOutcome, type RunOutcome, type RunState, type RunTally, type VerifySandbox,
 } from '@builderforce/agent-run';
 import { learnLandedCloudRun, outcomeLearningSeamDeps } from '../runOutcomes/outcomeLearningSeams';
@@ -241,7 +241,7 @@ async function mapOutcome(host: CloudRunHost, outcome: RunOutcome, stash: RunSta
       // Not a model-transport failure: a platform eviction (or any thrown port) is not the run's failure. Re-thrown so
       // the Durable Object re-arms an eviction exactly as before; the adapter hands the leases back first.
       if (outcome.cause !== undefined && !(outcome.cause instanceof ModelTransportError)) throw outcome.cause;
-      if (outcome.reason === RUN_CANCELLED_REASON) {
+      if (isRunCancelled(outcome)) {
         await cancelOnSteeredStop(host, outcome.state.telemetry);
         return land(host, outcome.state, '', true, stash);
       }

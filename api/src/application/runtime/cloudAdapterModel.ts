@@ -32,6 +32,8 @@ export interface CloudModelPortArgs {
   env: Env;
   db: Db;
   proxy: LlmProxyService;
+  /** Read the durable Stop state when an interrupted call beats the background poll. */
+  checkCancelled?: () => Promise<boolean>;
   run: { tenantId: number; projectId: number; taskId: number; executionId: number; meterExecutionId: number; cloudAgentRef?: string };
   routing: CloudRouting;
   /** The role the parent loop is billed as when a request names none. */
@@ -112,7 +114,12 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
       const roleName = request.role ?? a.runRole;
       const role = isModelRole(roleName) ? roleName : undefined;
       const tGen0 = Date.now();
-      const result = await completeCloudTurn(a, request, messages, roleName, runId, signal);
+      const result = await completeCloudTurn(a, request, messages, roleName, runId, signal).catch(async (error: unknown) => {
+        // The watcher aborts the run signal only on an authoritative Stop. A provider
+        // abort alone must still reach the caller as an error.
+        if (!signal?.aborted && error instanceof Error && error.name === 'AbortError') await a.checkCancelled?.();
+        throw error;
+      });
       // Shared post-`complete` processing (metering + `llm.complete`/degraded/agent.message telemetry) — the one place a cloud turn is metered.
       const record = async (): Promise<Awaited<ReturnType<typeof recordCloudLlmTurn>>> => {
         await a.cost.recordTurn(result);

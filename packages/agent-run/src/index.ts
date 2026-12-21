@@ -33,6 +33,7 @@ export { tapEvents, type EventTap } from "./tapEvents.js";
 export { READS_BEFORE_DELEGATION_NUDGE as DEFAULT_READS_BEFORE_NUDGE } from "@builderforce/run-guards";
 
 // The one agent. `RunAgentInput` is the single entry point.
+export { isRunCancelled } from "./runSettle.js";
 export { runAgent, type RunAgentInput } from "./runAgent.js";
 
 // THE one entry into the runtime: surfaces hand ports + a RouteInput, never a module set (`check:one-execution`).

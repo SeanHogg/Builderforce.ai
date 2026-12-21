@@ -13,6 +13,12 @@ import { tallyVerify } from "./telemetry/runTally.js";
 import { measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
 import { missingSpecEvidence, specUnverifiedReason, unverifiedSpecCheckCount } from "./policy/verify/specValidation.js";
 
+/** The kernel retains its resumable outcome contract. Hosts expose a confirmed
+ * Stop separately from a failed request, including a provider-side abort. */
+export function isRunCancelled(result: RunOutcome): boolean {
+  return result.kind === "failed" && result.reason === RUN_CANCELLED_REASON && result.cause === undefined;
+}
+
 /** What a terminal outcome carries beyond the state. */
 interface SettleExtra {
   output?: string;
@@ -46,7 +52,12 @@ export async function settle(
   kind: RunOutcome["kind"],
   extra: SettleExtra,
 ): Promise<RunOutcome> {
-  return measureWorkflow(input.ports.events, workflowScope(input, state.step), 'settle', () => settleCore(input, hooks, state, transcript, kind, extra), (result) => result.kind === 'failed' ? result.reason === RUN_CANCELLED_REASON ? 'cancelled' : 'failed' : result.kind === 'paused' ? 'blocked' : 'completed');
+  // A transport can reject while Stop is interrupting the call. Normalize before
+  // writing the outcome row and closing the trace. Preserve resumable exceptions.
+  if (kind === "failed" && input.signal?.aborted && extra.cause === undefined && !extra.blocker) {
+    extra = { ...extra, reason: RUN_CANCELLED_REASON };
+  }
+  return measureWorkflow(input.ports.events, workflowScope(input, state.step), 'settle', () => settleCore(input, hooks, state, transcript, kind, extra), (result) => result.kind === 'failed' ? isRunCancelled(result) ? 'cancelled' : 'failed' : result.kind === 'paused' ? 'blocked' : 'completed');
 }
 
 async function settleCore(input: RunAgentInput, hooks: PolicyHooks, state: RunState, transcript: RunMessage[], kind: RunOutcome['kind'], extra: SettleExtra): Promise<RunOutcome> {

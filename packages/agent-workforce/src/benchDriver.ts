@@ -17,7 +17,7 @@
  */
 
 import { createEnvAgentHost, type EnvAgentDeclaration } from "@builderforce/agent-env";
-import type { RunState } from "@builderforce/agent-run";
+import { isRunCancelled, type RunState } from "@builderforce/agent-run";
 import type { BenchDriver, BenchPrompt } from "@builderforce/pipeline-bench/contract";
 import { messageOf, runBenchDriver } from "@builderforce/pipeline-bench/driver-kit";
 import { createEnvironmentToolPort } from "@seanhogg/builderforce-webcontainers/agents";
@@ -79,7 +79,7 @@ export const workforceBenchDriver: BenchDriver = {
         if (stopped) stop();
         const outcome = await host.settled(runId);
         const failures = [
-          ...(outcome.kind === "failed" ? [outcome.reason] : []),
+          ...(outcome.kind === "failed" && !isRunCancelled(outcome) ? [outcome.reason] : []),
           ...(memoryErrors.length ? [`memory: ${memoryErrors.join("; ")}`] : []),
           ...(cancelError !== undefined ? [cancelError] : []),
         ];

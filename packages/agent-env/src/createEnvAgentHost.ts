@@ -17,6 +17,7 @@ import {
   CODE_CHANGE_TOOLS,
   firstTurnReplyTokens,
   firstTurnSize,
+  isRunCancelled,
   openRun,
   recordWorkflowSpan,
   type TurnSize,
@@ -320,7 +321,7 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
       runs.set(runId, { abort, steering, channel, outcome });
       // The stream ends on the outcome or the failure; the failure itself is the caller's through `settled`, never dropped.
       void outcome.then(
-        (settled) => publish(HOST_EVENT.settled, settled.kind === "finished" ? { kind: settled.kind, output: settled.output } : { kind: settled.kind, ...("reason" in settled ? { reason: settled.reason } : {}) }),
+        (settled) => publish(HOST_EVENT.settled, isRunCancelled(settled) ? { kind: "cancelled" } : settled.kind === "finished" ? { kind: settled.kind, output: settled.output } : { kind: settled.kind, ...("reason" in settled ? { reason: settled.reason } : {}) }),
         (error: unknown) => publish(HOST_EVENT.failed, { error: error instanceof Error ? error.message : String(error) }),
       ).finally(() => channel.close());
       return { runId };
