@@ -9,6 +9,7 @@
  * so this is unit-testable with a fake — and so the same transport works in a
  * in-browser runtime or a plain tab.
  */
+import { resolveBrainStream } from '@seanhogg/builderforce-brain-embedded';
 import { apiRequest } from '../apiClient';
 import type { BrowserRuntimeTransport, ClaimedDispatch, ModelCall } from './runner';
 import type { ToolCall } from './workerMessages';
@@ -82,9 +83,7 @@ export function createBrowserAgentTransport(deps: { request?: RequestFn } = {}):
     // Use the same authenticated gateway stream as other web runs. The injected
     // HTTP client is for isolated queue clients and must never open a real stream.
     ...(!deps.request ? { stream: async (options, handlers) => {
-      const [{ resolveBrainStream }, { brainConfig }] = await Promise.all([
-        import('@seanhogg/builderforce-brain-embedded'), import('@/lib/brain/runtime'),
-      ]);
+      const { brainConfig } = await import('@/lib/brain/runtime');
       return resolveBrainStream(brainConfig)(options, handlers);
     } } : {}),
 
