@@ -141,25 +141,24 @@ export function snippetToText(raw: unknown, maxChars = 400): string | undefined 
   return flat ? flat.slice(0, maxChars) : undefined;
 }
 
-/** Tavily: `{ results: [{ title, url, content }] }`. */
+function vendorRows(json: unknown, title: 'title' | 'name', snippet: 'content' | 'text'): SearchRow[] {
+  return toSearchRows((json as { results?: unknown } | null)?.results, row => ({
+    title: row[title] ?? row.title,
+    url: row.url,
+    snippet: snippet === 'text' ? row.text ?? row.summary : row.content,
+  }));
+}
+
 export function parseTavilyResults(json: unknown): SearchRow[] {
-  return toSearchRows((json as { results?: unknown } | null)?.results,
-    (row) => ({ title: row.title, url: row.url, snippet: row.content }));
+  return vendorRows(json, 'title', 'content');
 }
 
-/** Exa: `{ results: [{ title, url, text }] }`. `text` is present only when the request
- *  asked for contents, which this adapter does. */
 export function parseExaResults(json: unknown): SearchRow[] {
-  return toSearchRows((json as { results?: unknown } | null)?.results,
-    (row) => ({ title: row.title, url: row.url, snippet: row.text ?? row.summary }));
+  return vendorRows(json, 'title', 'text');
 }
 
-/** Linkup: `{ results: [{ type, name, url, content }] }` — note `name`, not `title`.
- *  Non-text rows (images) carry no readable snippet and are left to the url/snippet
- *  rules to keep or drop on their own merits. */
 export function parseLinkupResults(json: unknown): SearchRow[] {
-  return toSearchRows((json as { results?: unknown } | null)?.results,
-    (row) => ({ title: row.name ?? row.title, url: row.url, snippet: row.content }));
+  return vendorRows(json, 'name', 'content');
 }
 
 /** SearXNG: `{ results: [{ title, url, content }] }` (the JSON format its `search` endpoint returns when

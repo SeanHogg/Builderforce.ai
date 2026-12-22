@@ -1,3 +1,4 @@
+import { parseJsonRecord } from '@builderforce/agent-tools';
 import type { BrainMessage, BrainRunPersistence } from '@seanhogg/builderforce-brain-embedded';
 import type { CreationTimelineMessage } from '@/lib/builderforceApi';
 
@@ -31,11 +32,6 @@ export interface CanvasTurnPersistenceDeps {
   onReply?: (text: string) => void;
 }
 
-function parseMetadata(raw: string | null | undefined): Record<string, unknown> {
-  if (!raw) return {};
-  try { const parsed = JSON.parse(raw) as unknown; return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {}; } catch { return {}; }
-}
-
 /** The persistence port a canvas turn hands `startRun`. */
 export function canvasTurnPersistence(deps: CanvasTurnPersistenceDeps): BrainRunPersistence {
   let rows = 0;
@@ -46,7 +42,7 @@ export function canvasTurnPersistence(deps: CanvasTurnPersistenceDeps): BrainRun
       for (const row of batch) {
         rows += 1;
         seq += 1;
-        const metadata = parseMetadata(row.metadata);
+        const metadata = parseJsonRecord(row.metadata);
         const key = row.eventKey ?? `${deps.rowKey}:${row.role}:${rows}`;
         if (row.role === 'tool') {
           const label = typeof metadata.label === 'string' ? metadata.label : 'step';

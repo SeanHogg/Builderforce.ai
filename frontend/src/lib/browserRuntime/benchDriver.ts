@@ -2,13 +2,13 @@
 import { getRunWorkflow, stopRun, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
 import type { ModelTransport } from '@builderforce/agent-run';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
-import { nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { nextBenchKey, prepareBrowserWorkspace, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
 import { createRuntimeToolHost } from '@/lib/runTarget/runtimeTools/runtimeToolHost';
 import { runOnce, type BrowserRuntimeTransport } from './runner';
 
 export const browserWorkerBenchDriver: BenchDriver = {
   surface: 'browser-worker',
-  start: (prompt, model, signal) => runBenchDriver('browser-worker', prompt, signal, ({ recorder }) => {
+  start: (prompt, model, signal) => runBenchDriver('browser-worker', prompt, signal, ({ recorder, prepared: { workspaceFiles } }) => {
     const id = `bench${nextBenchKey()}`;
     const key = `browser-worker:${id}`;
     const bench: ModelTransport = recorder.transport(model.decorateTransport());
@@ -29,7 +29,7 @@ export const browserWorkerBenchDriver: BenchDriver = {
       stop: () => stopRun(key),
       async run() {
         await runOnce(transport, {
-          tools, stream: recorder.brainStream<BrainStreamFn>(model),
+          tools, workspaceFiles, stream: recorder.brainStream<BrainStreamFn>(model),
           readWorkflow: runKey => recorder.reader.readTrace(getRunWorkflow(runKey)),
           decorateEvents: events => recorder.events(events),
         });
@@ -39,5 +39,5 @@ export const browserWorkerBenchDriver: BenchDriver = {
         };
       },
     };
-  }),
+  }, { prepare: prepareBrowserWorkspace, workdir: true }),
 };

@@ -1,6 +1,30 @@
 # Pipeline Bench: one fast, consistent agent pipeline on every surface
 
-All 11 implementation steps have landed. Section 10 remains open. [Main at 056fd5abb](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50972203119) passed the timing gate on its second attempt. Cloud planning setup measured 16 then 12 ms (15 ms budget) and VS Code child kernel time measured 73 then 51 ms (62 ms budget). The 15 consistency findings persisted across both attempts.
+## Verification on 2026-12-22
+
+**Section 10 remains open.** All eleven implementation steps landed. The acceptance criteria below still require a clean replay and the first live report. Paid recording and live runs are paused.
+
+[Release at 18ea46241](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50984245377) passed. [Offline replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50984245200) had 15 known consistency findings. Cloud planning and single-edit setup each took 16 ms against 15 ms. VS Code child kernel time took 70 ms against 62 ms. [Hosted QA](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50988313672) improved from 4 to 40 passes out of 69 cases, with 28 failures and one skip.
+
+The new replay adapter reads the bundled price book. The earlier isolated run logged 195 catalog errors. Twelve local cloud trials after the change logged zero. Default Haiku and Sonnet selections follow the shared release list. Explicit model pins are preserved. Browser hosts mount a per-run read-only fixture through the production tool registry. A focused Canvas planning replay went from five model turns and a missing recording to four turns with a recorded answer. The acceptance limit is two.
+
+### Deterministic verification
+
+Run `node scripts/verify-codebase.mjs` at the repository root. The command writes per-check logs, elapsed times and exit codes to a temporary directory. The whole-tree scan uses one process to preserve cross-directory matches. Inspect `coverage.json`, `summary.md` and `findings.json` together. A completed scan may contain findings.
+
+| Area | Evidence and limits |
+|---|---|
+| Security | Code Shield SAST and secret rules, Run Delta security checks and local HTTP route and middleware tests. Deployed DAST remains unmeasured. |
+| ISO/IEC 25010 | The registry maps security, performance and seven other characteristics. Coverage is rule-specific. An all-added tree cannot measure regressions requiring a previous version. |
+| SOLID, design and enterprise patterns | Layering, dependency direction, domain boundaries, database access, shared workspace and single execution guards cover specific architectural constraints. Substitutability and overall pattern suitability still require review. |
+| DRY and anti-patterns | Whole-tree exact and near duplicates plus the change gate and code signal checks. Review candidates for generated mirrors and separate contracts before deleting code. |
+| Performance and best practices | Static performance rules, code metrics, API and frontend guards. Replay separately measures elapsed times. |
+
+The API passed 78/78 guards, frontend 36/36, local HTTP and scanner suites 61/61 and Run Delta 537/537. Regression tests distinguish logical assignment from floating promises and zero-width assertions from nested consuming repetition. The stricter override gate is preserved. The initial partitioned scan found 398 duplicate candidates. The first cross-directory scan found 444. These scopes differ and cannot establish a trend.
+
+### Earlier measurements
+
+ [Main at 056fd5abb](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50972203119) passed the timing gate on its second attempt. Cloud planning setup measured 16 then 12 ms (15 ms budget) and VS Code child kernel time measured 73 then 51 ms (62 ms budget). The 15 consistency findings persisted across both attempts.
 
 | Recorded workload | Cells | Measured model turns | Limit | End-to-end median across hosts, min to max |
 |---|---:|---:|---:|---:|

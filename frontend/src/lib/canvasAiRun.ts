@@ -81,6 +81,7 @@ export type CanvasAiOptions = {
   afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void | Promise<void>;
   /** The model port, replaced ONLY by the pipeline bench's driver (`components/creation-canvas/bench/benchDriver.ts`). Absent ⇒ the config's stream. */
   stream?: BrainStreamFn;
+  workspaceFiles?: ReadonlyMap<string, string>;
   /** The run's event-sink seam (`BrainRunRequest.decorateEvents`), set ONLY by the pipeline bench's driver. Absent ⇒ the run's sink as it is. */
   decorateEvents?: (events: EventSink) => EventSink;
 };

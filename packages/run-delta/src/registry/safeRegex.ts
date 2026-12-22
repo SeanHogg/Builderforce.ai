@@ -34,7 +34,7 @@ function quantifierAt(src: string, i: number): { unbounded: boolean; length: num
 export function unsafeRegex(src: string): UnsafeReason | undefined {
     if (src.length > MAX_OVERRIDE_REGEX_LENGTH) return 'too-long';
     try { new RegExp(src); } catch { return 'invalid'; }
-    return regexHazards(src).first ?? (adjacentQuantifiers(src) ? 'adjacent-quantifier' : undefined);
+    return regexHazards(src, '', true).first ?? (adjacentQuantifiers(src) ? 'adjacent-quantifier' : undefined);
 }
 
 /**
@@ -183,7 +183,7 @@ function nestedAmbiguous(src: string, group: Frame, close: number, flags: string
     return intersects(firstChars(firstAtom(atoms[last]!.text), flags), starts);
 }
 
-export function regexHazards(src: string, flags = ''): RegexHazards {
+export function regexHazards(src: string, flags = '', strictGate = false): RegexHazards {
     const out: RegexHazards = { nestedQuantifier: false, nestedAmbiguous: false, overlappingAlternation: false };
     const note = (h: NonNullable<RegexHazards['first']>) => { out.first ??= h; };
     const stack: Frame[] = [{ unbounded: false, alternation: false, start: -1, bars: [] }];
@@ -213,7 +213,10 @@ export function regexHazards(src: string, flags = ''): RegexHazards {
                 if (alternativesOverlap(src, group, i, flags)) out.overlappingAlternation = true;
             }
             const parent = stack[stack.length - 1]!;
-            parent.unbounded ||= group.unbounded || q.unbounded;
+            // Assertions consume no characters at the outer repetition boundary.
+            // Inspect their own hazards above. Keep the override gate's stricter structural rule.
+            const assertion = /^\(\?<?[=!]/.test(src.slice(group.start, group.start + 4));
+            parent.unbounded ||= q.unbounded || (group.unbounded && (strictGate || !assertion));
             i += q.length;
             continue;
         }

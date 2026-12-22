@@ -245,7 +245,7 @@ export function requestsCanvasMutation(prompt: string): boolean {
   // so the no-tool-call recovery never armed for the one request shape the canvas most
   // obviously exists to serve, and a prose apology counted as a completed turn
   // (measured 2026-08-12, ui 2026.7.213).
-  const verb = '(?:create|build|design|redesign|improve|make|add|insert|update|change|edit|revise|replace|remove|delete|use|set|turn|convert|arrange|align|move|resize|connect|apply|implement|write|draft|generate|research|compare|show|provide|run|launch|start|plan|organi[sz]e|schedule|send'
+  const verb = '(?:create|build|design|redesign|improve|make|add|insert|update|change|edit|revise|replace|remove|delete|use|set|turn|convert|arrange|align|move|resize|connect|apply|implement|write|draft|generate|research|compare|show|provide|run|launch|start|plan(?!\\s+how\\b)|organi[sz]e|schedule|send'
     + '|draw|sketch|illustrate|render|paint|visuali[sz]e|mock\\s?up|diagram|chart|graph|map)';
   // A request is routinely phrased as a WANT rather than an order — "I want to connect
   // my email and run a marketing campaign" is an instruction, not small talk, and the

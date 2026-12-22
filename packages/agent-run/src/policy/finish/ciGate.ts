@@ -29,6 +29,7 @@ export interface CommitCiVerdict {
   sha: string;
   count: number;
   failed: string[];
+  summary?: string;
   url?: string | null;
 }
 
@@ -48,7 +49,7 @@ function shortSha(sha: string): string {
   return sha ? sha.slice(0, 7) : "HEAD";
 }
 
-function formatSummary(status: CommitCiStatus, sha: string, count: number, failed: string[]): string {
+export function formatSummary(status: CommitCiStatus, sha: string, count: number, failed: string[]): string {
   const short = shortSha(sha);
   if (status === "none") return `No CI checks on ${short} yet.`;
   if (status === "success") return `CI green on ${short} (${count} check(s)).`;
@@ -72,7 +73,7 @@ export function ciFinishDecision(ci: CommitCiVerdict, state: CiFinishState): CiF
     const url = ci.url ? `\n${ci.url}` : "";
     return {
       block:
-        `Cannot finish — CI failed on ${shortSha(ci.sha)} (${ci.count} check(s)). ${formatSummary(ci.status, ci.sha, ci.count, ci.failed)}${failed}${url}\n`
+        `Cannot finish — CI failed on ${shortSha(ci.sha)} (${ci.count} check(s)). ${ci.summary ?? formatSummary(ci.status, ci.sha, ci.count, ci.failed)}${failed}${url}\n`
         + "Fix the failures with write_file, then call run_checks and finish again. "
         + "Do not claim tests passed until run_checks reports CI success.",
       ciVerified: false,
@@ -83,7 +84,7 @@ export function ciFinishDecision(ci: CommitCiVerdict, state: CiFinishState): CiF
   if (ci.status === "pending" && state.pendingBlocks < MAX_CI_PENDING_FINISH_BLOCKS) {
     return {
       block:
-        `Cannot finish — CI is still running on ${shortSha(ci.sha)} (${ci.count} check(s)). ${formatSummary(ci.status, ci.sha, ci.count, [])}\n`
+        `Cannot finish — CI is still running on ${shortSha(ci.sha)} (${ci.count} check(s)). ${ci.summary ?? formatSummary(ci.status, ci.sha, ci.count, [])}\n`
         + "Call run_checks again shortly; do not claim tests passed until it reports success. "
         + "This executor has no shell — branch CI is the in-run build/type-check/test.",
       ciVerified: false,

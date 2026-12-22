@@ -35,6 +35,7 @@ export * from "./hostDispatchFrame.js";
 export { PATCH_MARKERS, gatePathCandidates, parsePatchHeader, patchHeaderPaths, type PatchHeaderKind } from "./gatePaths.js";
 export * from "./policyGateCallKey.js";
 export * from "./core-tools.js";
+export { memoryWorkspaceFs } from "./memoryWorkspaceFs.js";
 export { createRepoCapabilities } from "./workspace.js";
 export { commandStatusTool, commandStopTool } from "./shell-tools.js";
 export { shellFailure, shellFailureError } from "./shell-job-types.js";
@@ -113,3 +114,5 @@ export * from "./specs/specOpenItems.js";
 export * from "./specs/ticketCoverage.js";
 // THE HTML/XML entity decoder (the document extractor's, shared with the agent runtime's web_fetch).
 export { decodeEntities } from "./htmlEntities.js";
+
+export { parseJsonRecord } from "./jsonRecord.js";

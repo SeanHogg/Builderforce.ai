@@ -7,6 +7,7 @@ import { BROWSER_WORKER_ENTRY, keepLatestImage, MAX_TOOL_ROUNDS, toolResultMessa
 export interface WorkerPorts {
   stream?: BrainStreamFn;
   readWorkflow?: (key: string) => void;
+  workspaceFiles?: BrainRunRequest['workspaceFiles'];
   decorateEvents?: BrainRunRequest['decorateEvents'];
 }
 
@@ -69,6 +70,7 @@ export async function runWithTools(
       entryPoint: 'web', opening: {}, resolvedSystemPrompt: request.role ?? '', userTurn: prompt,
       model, modelStrict: request.strict === true, serverChatId: null,
       stream, tools: host.schemas(),
+      ...(request.workspaceFiles ? { workspaceFiles: request.workspaceFiles } : {}),
       ...(request.decorateEvents ? { decorateEvents: request.decorateEvents } : {}),
       persistence: { sendMessages: async () => [] },
       onToolDispatching: call => { dispatchId = call.id; },

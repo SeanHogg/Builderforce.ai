@@ -16,7 +16,7 @@ import { chainEnd, glued, statementStart, startsStatement, topLevelArgs } from '
 
 /** Statements that are not a bare promise expression. */
 const NOT_EXPRESSION = /(?:await|return|yield|void|const|let|var|throw|export|import|if|for|while|switch|case|default|else|do|try|catch|finally|function|class|async|new|delete|typeof|type|interface|enum|declare|abstract|private|public|protected|static|readonly|get|set|module|namespace)\b/y;
-const ASSIGNMENT = /^[\w$.[\]\s]*[^=!<>]=(?![=>])/;
+const ASSIGNMENT = /^[\w$.[\]\s]*(?:\?\?|&&|\|\||[^=!<>])=(?![=>])/;
 /** `key: value` — an object property (or a label), never `a ? b : c` at statement start. */
 const PROPERTY = /^(?:[\w$]+|'[^']*'|"[^"]*"|\[[^\]]*\])\s*:(?!:)/;
 
@@ -78,7 +78,7 @@ function hitsOf(view: TextView): Hit[] {
 
 export const floatingPromise: DeltaRule = {
     id: 'floating-promise',
-    version: 2,
+    version: 3,
     dimension: 'ilities.reliability',
     reads: ['content'],
     derive(input) {

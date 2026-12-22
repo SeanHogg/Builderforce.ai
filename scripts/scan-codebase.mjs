@@ -237,6 +237,7 @@ async function scanAll() {
 }
 
 if (values.all) await scanAll();
+mkdirSync(OUT, { recursive: true });
 
 const findings = [];
 const analyzerStatus = []; // { analyzer, status, detail }
@@ -322,7 +323,7 @@ async function runRunDelta() {
   const empty = { manifestGeneration: '', merkleRoot: '', findings: [], imports: new Map(), badges: new Map(), meta: {} };
   const delta = await computeRunDelta(
     { runId: 'scan-codebase', mode: 'interactive', files: changed },
-    { ...registry, rules, metrics: [], analyzers: registry.analyzers.filter((row) => row.tool === ANALYZER_TOOLS.duplicates) },
+    { ...registry, rules, metrics: registry.metrics.filter(metric => metric.reads.every(input => input === "content")), analyzers: registry.analyzers.filter((row) => row.tool === ANALYZER_TOOLS.duplicates) },
     {
       texts: async (side) => (side === 'after' ? sideTexts : new Map()),
       facts: async () => empty,
@@ -332,6 +333,15 @@ async function runRunDelta() {
     },
   );
   const ruleStatus = new Map();
+  // Record actual measurement status, including rules that produced no findings.
+  writeFileSync(join(OUT, 'coverage.json'), JSON.stringify({
+    dimensions: delta.dimensions.map(({ id, verdict, reasons, findings, metrics }) => ({
+      id, verdict, reasons, findings: findings.length, metrics,
+      rules: rules.filter(r => r.dimension === id).map(r => r.id),
+    })),
+    requiresStructure: registry.metrics.filter(metric => metric.reads.includes('structure')).map(metric => metric.id),
+    additionalAnalyzers: registry.analyzers.filter(row => row.tool !== ANALYZER_TOOLS.duplicates).map(row => row.tool),
+  }, null, 2));
   for (const dim of delta.dimensions) {
     for (const m of dim.measuredBy ?? []) ruleStatus.set(m.tool ?? m.id ?? JSON.stringify(m), m);
     for (const f of dim.findings) {
@@ -383,7 +393,6 @@ for (const rule of ['god-module', 'io-in-loop', 'cycle', 'clone', 'stale', 'part
 }
 
 // ---- output ---------------------------------------------------------------------------------------------------------------
-mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, 'findings.json'), JSON.stringify(findings, null, 1));
 
 const seconds = ((Date.now() - started) / 1000).toFixed(1);

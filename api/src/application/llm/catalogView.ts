@@ -26,6 +26,7 @@ import {
   ladderRankOf,
   priceBookFromPrices,
   resolveModelTier,
+  snapshotPriceBook,
   tieredPriceOf,
   type CatalogView,
   type PriceBook,
@@ -42,10 +43,8 @@ import { tierForModel, vendorForModel, vendorRunsOnDevice } from './vendors';
 export {
   EMPTY_PRICE_BOOK,
   catalogPriceId,
-  directCatalogId,
   listPriceOf,
   priceForUsage,
-  tieredPriceOf,
   type PriceBook,
 } from '@builderforce/model-catalog';
 
@@ -65,6 +64,7 @@ export function priceBookFrom(catalog: readonly CatalogModel[]): PriceBook {
 
 /** The current price book. Never throws: an unreachable catalog is an empty book. */
 export async function loadPriceBook(env: Env): Promise<PriceBook> {
+  if (env.MODEL_PRICE_SOURCE === 'snapshot') return snapshotPriceBook();
   const catalog = await getCatalogCached(env);
   return catalog.length > 0 ? priceBookFrom(catalog) : EMPTY_PRICE_BOOK;
 }

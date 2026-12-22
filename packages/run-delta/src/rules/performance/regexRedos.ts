@@ -59,7 +59,7 @@ const files = (p: string): boolean => isJsPath(p) && !isTestPath(p);
 
 export const regexRedos: DeltaRule = {
     id: 'regex-redos',
-    version: 2,
+    version: 3,
     dimension: 'performance',
     reads: ['content'],
     derive(input) {

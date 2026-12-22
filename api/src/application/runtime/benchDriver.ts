@@ -227,7 +227,8 @@ export function cloudBenchDriver(database: () => Promise<CloudBenchDatabase>, op
           decorateProvider: fixtureRepository(workdir!.root),
         };
         const rc: CloudEngineContext = {
-          env, db, executionId: run.executionId, taskRow: run.taskRow, tenantId: run.tenantId, projectId: run.projectId,
+          env: model.mode === 'replay' ? { ...env, MODEL_PRICE_SOURCE: 'snapshot' } : env,
+          db, executionId: run.executionId, taskRow: run.taskRow, tenantId: run.tenantId, projectId: run.projectId,
           agentLabel: 'Bench', isCancelled: async () => signal.aborted, surface,
         };
         let resume: unknown;

@@ -23,6 +23,7 @@
  * documents that most need a PDF are co-branded documents, not plain text.
  */
 
+import { latin1Bytes } from '@builderforce/agent-tools/documents';
 import { richFontPdfFamily, type RichAlign } from '@builderforce/creation-canvas-contract';
 import type { PdfTheme } from '@builderforce/document-contract';
 import { parseMarkdownBlocks, parseInlineRuns, type MdBlock, type MdRun } from './markdownBlocks';
@@ -445,12 +446,6 @@ class PdfLayout {
 
 // ── assembly ─────────────────────────────────────────────────────────────────
 
-function latin1Bytes(s: string): Uint8Array {
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) & 0xff;
-  return out;
-}
-
 function footerOps(theme: ResolvedTheme, footer: string | undefined, page: number, total: number): string {
   const y = 34;
   const slot = slotFor(false, false, theme.family);
@@ -503,7 +498,7 @@ export function renderPdf(spec: PdfDocumentSpec): Uint8Array {
   pages.forEach((ops, i) => {
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W.toFixed(2)} ${PAGE_H.toFixed(2)}] /Resources ${resources} /Contents ${PAGE_BASE + i * 2 + 1} 0 R >>`);
     const stream = [...ops, footerOps(theme, spec.footer, i + 1, total)].join('\n');
-    objects.push(`<< /Length ${latin1Bytes(stream).length} >>\nstream\n${stream}\nendstream`);
+    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   });
 
   let body = '%PDF-1.4\n%âãÏÓ\n';

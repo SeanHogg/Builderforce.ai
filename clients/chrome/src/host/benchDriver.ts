@@ -16,15 +16,15 @@
  *
  * Still the bench's, and why: Chrome itself (the tab port answers "no tabs": the bench has no browser), and the signed-in parts
  * (platform MCP actions, the knowledge prefetch, the `/` Work options, run-outcome reporting): the bench runs signed out, as a
- * device kept local does. Rovr has no file tools, so the suite's file prompts do not run here (`surfaces`).
+ * device kept local does. Attached fixtures use the shared read-only tools. The suite still excludes file edits here.
  */
 
 import {
   bindConversationContinuation, buildConversationRequest, getRunSnapshot, getRunWorkflow, launchConversationRun, releaseContinuation, stopRun,
-  type BrainRunPersistence, type BrainStreamFn,
+  type BrainStreamFn,
 } from '@seanhogg/builderforce-brain-embedded';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
-import { benchMemoryRecall, captureAnswer, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { prepareBrowserWorkspace, captureAnswer, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
 import { createLocalFirstPersistence } from '../persistence/localFirstPersistence';
 import { createRovrBrainPersistence } from '../persistence/rovrBrainPersistence';
 import { createMemoryRecords, type LocalTask } from '../store/records';
@@ -45,9 +45,9 @@ const NO_TABS: TabPort = {
 
 export const rovrBenchDriver: BenchDriver = {
   surface: 'rovr',
-  start: (prompt, model, signal) => runBenchDriver('rovr', prompt, signal, ({ recorder, prepared: memory }) => {
+  start: (prompt, model, signal) => runBenchDriver('rovr', prompt, signal, ({ recorder, prepared: { memory, workspaceFiles } }) => {
     const records = createMemoryRecords();
-    const { persistence, answer } = captureAnswer<BrainRunPersistence>(createRovrBrainPersistence(records, createLocalFirstPersistence(records, { enqueue: () => undefined })));
+    const { persistence, answer } = captureAnswer(createRovrBrainPersistence(records, createLocalFirstPersistence(records, { enqueue: () => undefined })));
     const working = createWorkingTab();
     const cache = createElementCache();
     const host = createRovrRunHost({
@@ -71,7 +71,7 @@ export const rovrBenchDriver: BenchDriver = {
     // Rovr's own run preparation, with the request's event seam bound: the calls are recorded off the run's own event stream,
     // each blocked from its own result (`BrainRunRequest.decorateEvents`; Rovr itself leaves it unset). ONE stream, no lane: Rovr
     // hands no spawn index to its run preparation, so any sub-agent call is recorded on `main` with the run's own calls.
-    const prepareRun = async (chatId: number) => ({ ...(await host.prepareRun(chatId)), decorateEvents: recorder.events });
+    const prepareRun = async (chatId: number) => ({ ...(await host.prepareRun(chatId)), workspaceFiles, decorateEvents: recorder.events });
     const chatId = nextBenchKey();
     let continuation: ReturnType<typeof bindConversationContinuation>;
     return {
@@ -104,5 +104,5 @@ export const rovrBenchDriver: BenchDriver = {
       readSpans: () => { recorder.reader.readTrace(getRunWorkflow(chatId)); },
       dispose: () => { if (continuation) releaseContinuation(chatId, continuation); },
     };
-  }, { prepare: ({ prompt: seeded }) => benchMemoryRecall(seeded) }),
+  }, { prepare: prepareBrowserWorkspace, workdir: true }),
 };

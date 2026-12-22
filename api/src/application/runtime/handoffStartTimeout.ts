@@ -1,3 +1,4 @@
+import { parseJsonRecord } from '@builderforce/agent-tools';
 /**
  * MK-09-D2 — a CloudRunner handoff that was recorded and never ticked.
  *
@@ -10,18 +11,8 @@ export const HANDOFF_START_TIMEOUT_MS = 2 * 60_000;
 export const DROPPED_HANDOFF_REASON =
   'CloudRunner handoff was recorded but the first tick never arrived within the start-timeout.';
 
-function readObject(payload: string | null | undefined): Record<string, unknown> {
-  if (!payload) return {};
-  try {
-    const parsed = JSON.parse(payload) as unknown;
-    return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {};
-  } catch {
-    return {};
-  }
-}
-
 function stamp(payload: string | null | undefined, key: string, iso: string): string {
-  const obj = readObject(payload);
+  const obj = parseJsonRecord(payload);
   obj[key] = iso;
   return JSON.stringify(obj);
 }
@@ -35,7 +26,7 @@ export function withFirstTick(payload: string | null | undefined, atIso: string)
 }
 
 export function hasFirstTick(payload: string | null | undefined): boolean {
-  return typeof readObject(payload).firstTickAt === 'string';
+  return typeof parseJsonRecord(payload).firstTickAt === 'string';
 }
 
 function isoMs(value: unknown): number | null {
@@ -59,7 +50,7 @@ export function droppedHandoff(args: {
   timeoutMs?: number;
 }): { fail: true; reason: string } | { fail: false } {
   if (TERMINAL.has(args.status)) return { fail: false };
-  const recorded = isoMs(readObject(args.payload).handoffRecordedAt);
+  const recorded = isoMs(parseJsonRecord(args.payload).handoffRecordedAt);
   if (recorded == null) return { fail: false };
   if (hasFirstTick(args.payload)) return { fail: false };
   if (args.updatedAtMs != null && args.updatedAtMs > recorded + 5_000) return { fail: false };

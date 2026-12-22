@@ -72,6 +72,8 @@ export interface Env {
   /** OpenRouter API key — drives builderforceLLM (Free plan) and IDE chat. Required for /api/ai/chat.
    *  Set via `wrangler secret put OPENROUTER_API_KEY` (or api/.env + `npm run secrets:from-env`). */
   OPENROUTER_API_KEY?: string;
+  /** Disconnected hosts can price locally from the bundled catalog. Live pricing is the default. */
+  MODEL_PRICE_SOURCE?: 'snapshot' | 'live';
   /** OpenRouter API key for builderforceLLMPro / builderforceLLMTeams (paid models).
    *  Set via `wrangler secret put OPENROUTER_API_KEY_PRO`. Falls back to OPENROUTER_API_KEY when unset. */
   OPENROUTER_API_KEY_PRO?: string;

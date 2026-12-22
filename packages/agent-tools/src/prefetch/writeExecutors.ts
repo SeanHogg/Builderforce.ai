@@ -21,31 +21,22 @@ function ran(actionId: string, title: string, r: ToolRun, data?: Record<string, 
     return { actionId, text: fenced(`${title}${r.ok ? '' : ' — finished with problems'}`, r.out || '(no output)'), data: { ok: r.ok, ...data } };
 }
 
-/** The linter's own fix mode over the focus files (else the workspace). */
-export function lintFix(host: PrefetchExecHost): PrefetchRunner {
+function applyToFocus(host: PrefetchExecHost, kind: 'linter' | 'formatter'): PrefetchRunner {
     return {
         async run(_request, signal) {
-            const tool = toolOf(host, 'linter');
+            const tool = toolOf(host, kind);
             if (!tool) return undefined;
-            const files = focusArgs(host, (p) => (tool.id === 'ruff' ? PY.test(p) : JS_TS.test(p)));
+            const extension = tool.id === 'ruff' || tool.id === 'black' ? PY : JS_TS;
+            const files = focusArgs(host, (path) => extension.test(path));
             const scope = files.length ? files.join(' ') : '.';
-            const args = tool.id === 'eslint' ? `--fix ${scope}` : tool.id === 'ruff' ? `check --fix ${scope}` : `lint --write ${scope}`;
-            const r = await runTool(host, tool, args, signal);
-            return r && ran('lint.fix', `${tool.id}: applied the automatic fixes`, r, { tool: tool.id });
-        },
-    };
-}
-
-export function formatApply(host: PrefetchExecHost): PrefetchRunner {
-    return {
-        async run(_request, signal) {
-            const tool = toolOf(host, 'formatter');
-            if (!tool) return undefined;
-            const files = focusArgs(host, (p) => (tool.id === 'black' ? PY.test(p) : JS_TS.test(p)));
-            const scope = files.length ? files.join(' ') : '.';
-            const args = tool.id === 'prettier' ? `--write ${scope}` : tool.id === 'biome' ? `format --write ${scope}` : scope;
-            const r = await runTool(host, tool, args, signal);
-            return r && ran('format.apply', `${tool.id}: formatted ${files.length ? `${files.length} file(s)` : 'the workspace'}`, r, { tool: tool.id });
+            const lint = kind === 'linter';
+            const flags = lint
+                ? tool.id === 'eslint' ? '--fix' : tool.id === 'ruff' ? 'check --fix' : 'lint --write'
+                : tool.id === 'prettier' ? '--write' : tool.id === 'biome' ? 'format --write' : '';
+            const result = await runTool(host, tool, flags ? `${flags} ${scope}` : scope, signal);
+            if (!result) return undefined;
+            const summary = lint ? 'applied the automatic fixes' : `formatted ${files.length ? `${files.length} file(s)` : 'the workspace'}`;
+            return ran(lint ? 'lint.fix' : 'format.apply', `${tool.id}: ${summary}`, result, { tool: tool.id });
         },
     };
 }
@@ -155,8 +146,8 @@ export function codemodPattern(host: PrefetchExecHost): PrefetchRunner {
 /** The write executors, by action id. */
 export function writeExecutors(host: PrefetchExecHost): Record<string, PrefetchRunner> {
     return {
-        'lint.fix': lintFix(host),
-        'format.apply': formatApply(host),
+        'lint.fix': applyToFocus(host, 'linter'),
+        'format.apply': applyToFocus(host, 'formatter'),
         'scaffold.plop': scaffoldPlop(host),
         'scaffold.hygen': scaffoldHygen(host),
         'scaffold.template': scaffoldTemplate(host),

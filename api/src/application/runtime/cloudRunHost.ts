@@ -69,7 +69,7 @@ import type { CloudRunRefs } from './cloudAdapterPorts';
 
 /** Capture the source tree at first repository access. Best-effort on the provider read, but
  * never fabricates a ref: absence remains explicit in rehearsal reports. */
-export async function stampExecutionSourceRef(db: Db, tenantId: number, executionId: number, repoCtx: TicketRepoContext): Promise<string | null> {
+async function stampExecutionSourceRef(db: Db, tenantId: number, executionId: number, repoCtx: TicketRepoContext): Promise<string | null> {
   const sourceSha = await resolveRepoRefSha(repoCtx, repoCtx.branch) ?? await resolveRepoRefSha(repoCtx, repoCtx.base);
   if (!sourceSha) return null;
   const [run] = await db.select({ payload: executions.payload }).from(executions).where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId))).limit(1);

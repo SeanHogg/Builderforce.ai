@@ -11,14 +11,14 @@
  * Still the bench's, and why: the canvas's server-bound lists (builds, founder ops, equity, hiring, data room, documents, legal,
  * signatures, sell motion, prompt library, app actions) are left out, as they are bound to a signed-in project's API; the board's
  * UI edges (dock panel, account gate prompts, the social feed reader, diagram conversion) are inert, as nobody is looking at a
- * board here. The canvas has no file tools, so the suite's file prompts do not run here (`surfaces`).
+ * board here. Attached fixtures use the shared read-only tools. The suite still excludes file edits here.
  */
 
 import { getRunWorkflow, stopRun, type BrainAction, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
 import { canvasToolRequiresAccount } from '@builderforce/creation-canvas-contract';
 import type { Edge } from '@xyflow/react';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
-import { benchMemoryRecall, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { prepareBrowserWorkspace, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
 import { CanvasRunAbortedError } from '@/lib/canvasAiErrors';
 import { canvasInlineActions } from '@/components/creation-canvas/actions';
 import { createCanvasActionContext, type CanvasActionLive, type CanvasActionStable } from '@/components/creation-canvas/actions/context';
@@ -78,7 +78,7 @@ function guestBoardActions(sessionId: string): BrainAction[] {
 
 export const canvasBenchDriver: BenchDriver = {
   surface: 'canvas',
-  start: (prompt, model, signal) => runBenchDriver<ReturnType<typeof benchMemoryRecall>>('canvas', prompt, signal, ({ recorder, prepared: memory }) => {
+  start: (prompt, model, signal) => runBenchDriver('canvas', prompt, signal, ({ recorder, prepared: { memory, workspaceFiles } }) => {
     const key = nextBenchKey();
     const runKey = `canvas:bench:${-key}`;
     const canvasActions: BrainAction[] = guestBoardActions(`bench${key}`);
@@ -92,7 +92,7 @@ export const canvasBenchDriver: BenchDriver = {
               runKey,
               canvasSnapshot: '',
               persistence: 'local',
-              canvasActions,
+              canvasActions, workspaceFiles,
               notices: NOTICE_KEYS,
               effort: 'balanced',
               thinking: false,
@@ -112,5 +112,5 @@ export const canvasBenchDriver: BenchDriver = {
       },
       readSpans: () => { recorder.reader.readTrace(getRunWorkflow(runKey)); },
     };
-  }, { prepare: ({ prompt: seeded }) => benchMemoryRecall(seeded) }),
+  }, { prepare: prepareBrowserWorkspace, workdir: true }),
 };

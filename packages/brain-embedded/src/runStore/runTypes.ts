@@ -148,6 +148,8 @@ export interface BrainRunRequest {
    * so there is ONE record per run; omitted, the loop keeps one for the per-turn ledger.
    */
   knowledge?: RunKnowledgeLog;
+  /** An explicit, read-only attachment. No ambient host file or network access. */
+  workspaceFiles?: ReadonlyMap<string, string>;
   tools?: BrainToolSpec[];
   /** Stable catalog names with a different model-facing wire spelling. */
   wireToolNames?: readonly { name: string; wireName: string }[];

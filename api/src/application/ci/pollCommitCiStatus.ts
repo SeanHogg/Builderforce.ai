@@ -18,24 +18,13 @@ import { resolveRepoRefSha } from '../repos/commitFileToRepo';
 import { collapseBitbucketBuildStates, resolveRepoApiTarget } from '../repos/repoApiTarget';
 import { readJsonResponse } from '../shared/readJsonResponse';
 
-export type CommitCiStatus = 'success' | 'failure' | 'pending' | 'none';
+import { formatCiSummary as formatSummary, type CommitCiStatus, type CommitCiVerdict as Verdict } from '@builderforce/agent-run';
+export { ciFinishDecision, MAX_CI_PENDING_FINISH_BLOCKS, MAX_CI_FAILURE_FINISH_BLOCKS,
+  type CiFinishDecision, type CiFinishState, type CommitCiStatus } from '@builderforce/agent-run';
 
-export interface CommitCiVerdict {
-  status: CommitCiStatus;
-  sha: string;
-  count: number;
-  /** One-line, safe to put in a tool result or finish-block. */
+export interface CommitCiVerdict extends Verdict {
   summary: string;
-  url?: string | null;
-  failed: string[];
 }
-
-/** Cap on finish attempts blocked because branch CI is still running. Durable
- *  ticks are one LLM call each, so waiting forever would burn the run. */
-export const MAX_CI_PENDING_FINISH_BLOCKS = 2;
-/** Cap on finish attempts blocked because branch CI is red. Automerge-on-green
- *  and the webhook auto-fix loop remain the backstop after we relent. */
-export const MAX_CI_FAILURE_FINISH_BLOCKS = 3;
 
 const NONE: Omit<CommitCiVerdict, 'sha' | 'summary'> = { status: 'none', count: 0, failed: [] };
 
@@ -52,10 +41,6 @@ function headersFor(flavor: string, token: string): Record<string, string> {
     Accept: 'application/json',
     'User-Agent': 'BuilderForce-CI/1.0',
   };
-}
-
-function shortSha(sha: string): string {
-  return sha ? sha.slice(0, 7) : 'HEAD';
 }
 
 function rank(status: CommitCiStatus): number {
@@ -82,14 +67,6 @@ function mergeParts(sha: string, parts: Array<{ status: CommitCiStatus; count: n
     url,
     summary: formatSummary(status, sha, count, failed),
   };
-}
-
-function formatSummary(status: CommitCiStatus, sha: string, count: number, failed: string[]): string {
-  const short = shortSha(sha);
-  if (status === 'none') return `No CI checks on ${short} yet.`;
-  if (status === 'success') return `CI green on ${short} (${count} check(s)).`;
-  if (status === 'pending') return `CI pending on ${short} (${count} check(s)).`;
-  return `CI failed on ${short} (${count} check(s))${failed.length ? `: ${failed.join(', ')}` : ''}.`;
 }
 
 type PartialResult = { status: CommitCiStatus; count: number; failed: string[]; url?: string | null };
@@ -210,53 +187,4 @@ export async function pollBranchCi(
   } catch {
     return { ...NONE, sha: '', summary: 'CI poll failed.' };
   }
-}
-
-export interface CiFinishState {
-  pendingBlocks: number;
-  failureBlocks: number;
-}
-
-export interface CiFinishDecision {
-  block: string | null;
-  ciVerified: boolean;
-  pendingBlocks: number;
-  failureBlocks: number;
-}
-
-/**
- * Pure finish-gate for branch CI. Failure and pending block up to a cap so a
- * repo with no checks, a flaky pipeline, or a PR-only workflow cannot deadlock
- * the run; automerge-on-green still waits after we relent.
- */
-export function ciFinishDecision(ci: CommitCiVerdict, state: CiFinishState): CiFinishDecision {
-  const keep = { pendingBlocks: state.pendingBlocks, failureBlocks: state.failureBlocks };
-  if (ci.status === 'success') {
-    return { block: null, ciVerified: true, ...keep };
-  }
-  if (ci.status === 'failure' && state.failureBlocks < MAX_CI_FAILURE_FINISH_BLOCKS) {
-    const failed = ci.failed.length ? `\nFailed: ${ci.failed.join(', ')}` : '';
-    const url = ci.url ? `\n${ci.url}` : '';
-    return {
-      block:
-        `Cannot finish — CI failed on ${shortSha(ci.sha)} (${ci.count} check(s)). ${ci.summary}${failed}${url}\n`
-        + 'Fix the failures with write_file, then call run_checks and finish again. '
-        + 'Do not claim tests passed until run_checks reports CI success.',
-      ciVerified: false,
-      pendingBlocks: state.pendingBlocks,
-      failureBlocks: state.failureBlocks + 1,
-    };
-  }
-  if (ci.status === 'pending' && state.pendingBlocks < MAX_CI_PENDING_FINISH_BLOCKS) {
-    return {
-      block:
-        `Cannot finish — CI is still running on ${shortSha(ci.sha)} (${ci.count} check(s)). ${ci.summary}\n`
-        + 'Call run_checks again shortly; do not claim tests passed until it reports success. '
-        + 'This executor has no shell — branch CI is the in-run build/type-check/test.',
-      ciVerified: false,
-      pendingBlocks: state.pendingBlocks + 1,
-      failureBlocks: state.failureBlocks,
-    };
-  }
-  return { block: null, ciVerified: false, ...keep };
 }

@@ -7,5 +7,6 @@ export {
     DOCUMENT_READ_TIMEOUT_MS, documentDoc, DOCX_MEDIA_TYPE, EXTRACTABLE_DOCUMENT_MEDIA_TYPES, extractDocumentText, PDF_MEDIA_TYPE,
     readDocument, withDocumentText, zipEntryNames,
 } from './knowledge/documents/index.js';
+export { latin1Bytes } from './gzipText.js';
 export type { DocumentRead } from './knowledge/documents/index.js';
 export { withFsDocumentText } from './knowledge/documents/withFsDocumentText.js';

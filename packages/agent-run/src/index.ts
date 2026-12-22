@@ -81,6 +81,8 @@ export {
 // The ENGINE ports an adapter binds a module with (`composePolicyHooks({ finish: createFinishHook(ports) })`):
 // the module stays the policy's; the adapter only hands it the couplings its surface has.
 export { replacementAntiPatternNote } from "./policy/guards/postEdit.js";
+export { ciFinishDecision, formatSummary as formatCiSummary, MAX_CI_PENDING_FINISH_BLOCKS, MAX_CI_FAILURE_FINISH_BLOCKS,
+  type CiFinishDecision, type CiFinishState, type CommitCiStatus, type CommitCiVerdict } from "./policy/finish/ciGate.js";
 export { closeOutDecision, finishConditionMet, type CloseOutEvidence } from "./policy/finish/closeOut.js";
 export { createFinishHook, workFinishPorts, type CodeHealthPort, type CodeHealthStopInput, type FinishPorts } from "./policy/finish/index.js";
 export { createGuardsHook, FINISH_RECORD_BRIEF, FINISH_RECORD_TURNS, PROGRESS_FORCED_LABEL, type GuardPorts, type ProgressBinding, type ProgressFacts, type ProgressTurnOptions } from "./policy/guards/index.js";

@@ -9,6 +9,7 @@
  * linear time); nesting stops at {@link MAX_DEPTH}; it never throws. Pure: no I/O, no dependency.
  */
 
+import { splitTop } from './splitTop.js';
 import { isSafeKey, own, record, setKey } from './safeRecord.js';
 
 export type TomlValue = string | number | boolean | TomlValue[] | TomlTable;
@@ -58,22 +59,6 @@ function stripComment(line: string): string {
         else if (c === '#') return line.slice(0, i);
     }
     return line;
-}
-
-/** Splits at top-level `sep` (outside strings and brackets). */
-function splitTop(body: string, sep: string): string[] {
-    const parts: string[] = [];
-    let depth = 0, quote = '', start = 0;
-    for (let i = 0; i < body.length; i += 1) {
-        const c = body[i]!;
-        if (quote) { if (c === '\\' && quote === '"') i += 1; else if (c === quote) quote = ''; continue; }
-        if (c === '"' || c === "'") quote = c;
-        else if (c === '[' || c === '{') depth += 1;
-        else if (c === ']' || c === '}') depth -= 1;
-        else if (c === sep && depth === 0) { parts.push(body.slice(start, i)); start = i + 1; }
-    }
-    parts.push(body.slice(start));
-    return parts.map((p) => p.trim()).filter((p) => p !== '');
 }
 
 /** A dotted key's segments, quotes removed (one scan: a `.` inside quotes is part of the segment). */

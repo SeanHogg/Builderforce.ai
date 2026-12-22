@@ -4,6 +4,7 @@
  * backstops, report its coder's outcome, and hand its last step rows to the server.
  */
 
+import { withAttachedWorkspace } from './attachedWorkspace';
 import { batchStepPersistence, stepDurabilityFor } from '../stepOutbox';
 import { getRunDriver } from '../runDriver';
 import { chatErrorAction } from '../chatError';
@@ -96,7 +97,7 @@ export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?:
   // so the door hears one outcome per run, carrying the entry point (`req.entryPoint`) the host declared.
   let agentRow: RunOutcomeRow | undefined;
   const holdRunRow = (row: RunOutcomeRow): void => { agentRow = row; };
-  const req: BrainRunRequest = { ...request, lineage, persistence: runPersistence };
+  const req = withAttachedWorkspace({ ...request, lineage, persistence: runPersistence });
   beginRun(c, chatId, request.runId);
   c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
   // What the chat re-runs with when direction arrives after the run ended: the run's wiring, not the

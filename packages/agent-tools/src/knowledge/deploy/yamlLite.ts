@@ -10,6 +10,7 @@
  * a document it cannot finish gives what it read so far. Pure: no I/O, no dependency.
  */
 
+import { splitTop } from './splitTop.js';
 import { record, setKey } from './safeRecord.js';
 
 export type YamlValue = string | number | boolean | null | YamlValue[] | { [key: string]: YamlValue };
@@ -60,31 +61,15 @@ function splitKey(text: string): { key: string; rest: string } | undefined {
     return undefined;
 }
 
-/** Splits flow content at its top-level commas. */
-function splitFlow(body: string): string[] {
-    const parts: string[] = [];
-    let depth = 0, quote = '', start = 0;
-    for (let i = 0; i < body.length; i += 1) {
-        const c = body[i]!;
-        if (quote) { if (c === quote) quote = ''; continue; }
-        if (c === '"' || c === "'") quote = c;
-        else if (c === '[' || c === '{') depth += 1;
-        else if (c === ']' || c === '}') depth -= 1;
-        else if (c === ',' && depth === 0) { parts.push(body.slice(start, i)); start = i + 1; }
-    }
-    parts.push(body.slice(start));
-    return parts.map((p) => p.trim()).filter((p) => p !== '');
-}
-
 /** One inline value: a scalar or a flow collection. */
 function parseScalar(raw: string, depth: number): YamlValue {
     const text = raw.replace(/^&\S+\s*/, '').trim();
     if (text === '' || text === '~' || text === 'null' || text.startsWith('*')) return null;
     if (depth > MAX_DEPTH) return null;
-    if (text.startsWith('[') && text.endsWith(']')) return splitFlow(text.slice(1, -1)).map((p) => parseScalar(p, depth + 1));
+    if (text.startsWith('[') && text.endsWith(']')) return splitTop(text.slice(1, -1), ',').map((p) => parseScalar(p, depth + 1));
     if (text.startsWith('{') && text.endsWith('}')) {
         const out = record<YamlValue>();
-        for (const part of splitFlow(text.slice(1, -1))) {
+        for (const part of splitTop(text.slice(1, -1), ',')) {
             const colon = part.indexOf(':');
             const kv = splitKey(part) ?? (colon > 0 ? { key: part.slice(0, colon).trim().replace(/^["']|["']$/g, ''), rest: part.slice(colon + 1).trim() } : undefined);
             if (kv) setKey(out, kv.key, parseScalar(kv.rest, depth + 1));

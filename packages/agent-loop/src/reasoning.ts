@@ -408,6 +408,14 @@ function stitchSplitSentence(segments: ReasoningSegment[]): ReasoningSegment[] {
   return out;
 }
 
+function segmentText(content: string, kind: ReasoningSegment['kind']): string {
+  return splitReasoningSegments(content)
+    .filter((s) => s.kind === kind)
+    .map((s) => s.content)
+    .join("\n\n")
+    .trim();
+}
+
 /**
  * The reply WITHOUT its reasoning — every `answer` segment joined back together.
  *
@@ -418,11 +426,7 @@ function stitchSplitSentence(segments: ReasoningSegment[]): ReasoningSegment[] {
  * replay on a real reply hand back the answer alone, never the scaffolding around it.
  */
 export function answerTextOf(content: string): string {
-  return splitReasoningSegments(content)
-    .filter((s) => s.kind === "answer")
-    .map((s) => s.content)
-    .join("\n\n")
-    .trim();
+  return segmentText(content, "answer");
 }
 
 /**
@@ -436,11 +440,7 @@ export function answerTextOf(content: string): string {
  * Returns '' when the turn carried no reasoning at all.
  */
 export function thoughtTextOf(content: string): string {
-  return splitReasoningSegments(content)
-    .filter((s) => s.kind === "thought")
-    .map((s) => s.content)
-    .join("\n\n")
-    .trim();
+  return segmentText(content, "thought");
 }
 
 /**

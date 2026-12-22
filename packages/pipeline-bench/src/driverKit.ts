@@ -343,6 +343,21 @@ export interface BenchPrepareContext {
   workdir: BenchWorkdir | undefined;
 }
 
+// Mount a local fixture copy through the browser's read-only attachment port.
+export async function prepareBrowserWorkspace({ prompt, workdir }: BenchPrepareContext) {
+  if (!workdir) throw new Error('A browser attachment requires a fixture workspace');
+  const { readFile, readdir } = await import('node:fs/promises');
+  const { join, relative, sep } = await import('node:path');
+  const workspaceFiles = new Map<string, string>();
+  for (const entry of await readdir(workdir.root, { recursive: true, withFileTypes: true })) {
+    if (entry.isSymbolicLink()) throw new Error('Unexpected link in attached workspace');
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    workspaceFiles.set(relative(workdir.root, path).split(sep).join('/'), await readFile(path, 'utf8'));
+  }
+  return { workspaceFiles, memory: benchMemoryRecall(prompt) };
+}
+
 export interface BenchDriverOptions<P> {
   /**
    * Set-up that is not part of the run, done BEFORE the clock starts: a database built for the bench, and the prompt's `memory`

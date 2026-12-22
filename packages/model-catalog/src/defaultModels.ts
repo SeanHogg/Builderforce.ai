@@ -11,13 +11,15 @@
  * route and the OpenRouter catalog accept. Pure and I/O-free.
  */
 
+import { ANTHROPIC_RELEASES } from './anthropic.js';
+
 export const DEFAULT_MODELS = {
   /** A browser-runtime agent whose assignment did not pin a model: small, fast, cheap. */
-  browserAgent: 'anthropic/claude-3-haiku',
+  browserAgent: `anthropic/claude-haiku-${ANTHROPIC_RELEASES.haiku[0]}`,
   /** A plain `llmChat` call that names no model: a cheap general-purpose chat model. */
   chat: 'openai/gpt-4o-mini',
   /** The admin "write me a Claude Code prompt" button: strong instruction-following. */
-  adminPromptWriter: 'anthropic/claude-3.7-sonnet',
+  adminPromptWriter: `anthropic/claude-sonnet-${ANTHROPIC_RELEASES.sonnet[0]}`,
 } as const;
 
 export type DefaultModelRole = keyof typeof DEFAULT_MODELS;
