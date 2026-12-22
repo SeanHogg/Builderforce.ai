@@ -56,6 +56,7 @@ import { SEMANTIC_TOOLS } from "./semantic-tools.js";
 import { localResearchTool } from "./local-research-tool.js";
 import { DOSSIER_TOOLS } from "./knowledge/dossier/tools.js";
 import { analyzeCodebaseTool } from './codeAnalysisTool.js';
+import { evaluateImprovementTool } from "./evaluateImprovementTool.js";
 import { measureCodeSizeTool } from './measureCodeSizeTool.js';
 import { probeFromRepoRead, refuseWriteOverwrite } from "./writeOverwriteGuard.js";
 import { writeAllowed } from "./writeScope.js";
@@ -738,6 +739,7 @@ export const CORE_TOOLS: readonly ToolDefinition[] = [
   ...SHELL_JOB_TOOLS,
   analyzeCodebaseTool,
   measureCodeSizeTool,
+  evaluateImprovementTool,
   ...GIT_TOOLS,
   webFetchTool,
   webSearchTool,

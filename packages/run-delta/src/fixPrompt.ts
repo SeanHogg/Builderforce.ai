@@ -6,8 +6,9 @@
  * "registry-as-data FAIL:" above the `kind-switch` finding that failed it. A finding no standard names is listed after them.
  */
 
+import { evaluateImprovement } from '@builderforce/code/measure';
 import { duplicationSummaryLine } from './engine/duplication.js';
-import { consolidationSection, consolidationWork, hasConsolidationWork, honestyLines } from './fixPromptConsolidation.js';
+import { consolidationSection, consolidationWork, honestyLines } from './fixPromptConsolidation.js';
 import { groupInOrder } from './groupInOrder.js';
 import type { ConsolidationIntent } from './intent/consolidationIntent.js';
 import { SEVERITY_RANK, type SessionDeltaReport, type SessionFinding } from './session.js';
@@ -95,8 +96,17 @@ export function fixTurnPrompt(
 ): string | null {
     const items = actionableFindings(report);
     const work = consolidationWork(report, intent, opts.unmeasuredReported);
-    const consolidating = hasConsolidationWork(work);
-    if (items.length === 0 && !consolidating) return null;
+    // Only host measurements control repairs. Agent-supplied comparisons never authorize a turn.
+    const metrics = [{ name: 'newActionable', before: 0, after: items.length, target: 0 }];
+    const d = report.duplication;
+    if (work && d?.measured) {
+        metrics.push({ name: 'duplicateGroups', before: d.scopeBefore.groups, after: d.scopeAfter.groups, target: 0 });
+    }
+    const decision = evaluateImprovement(metrics, Math.max(0, maxRounds - round + 1));
+    if (decision.next === 'exhausted') return null;
+    // Explicitly named copies may lie outside the measured file scope.
+    const consolidating = work && (work.unmeasured || work.survivors.length > 0 || d?.scopeAfter.groups);
+    if (decision.next === 'accept' && !consolidating) return null;
     const out: string[] = consolidating ? [...consolidationSection(work, round, maxRounds)] : [];
     if (items.length > 0) {
         const listed = items.slice(0, FIX_PROMPT_MAX_LINES);

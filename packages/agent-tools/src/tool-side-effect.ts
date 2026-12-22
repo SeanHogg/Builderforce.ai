@@ -51,6 +51,7 @@ export const TOOL_SIDE_EFFECT = {
   // Shells out to the analyzers and writes their artifacts under
   // .builderforce/code-analysis/, so it is a working-tree write, not a read.
   analyze_codebase: "mutate",
+  evaluate_improvement: "read",
   // Deterministic line counts over the tracked files; reads only.
   measure_code_size: "read",
   write_file: "mutate",

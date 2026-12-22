@@ -14,8 +14,6 @@ const SURVIVOR_LINES_MAX = 20;
 export interface ConsolidationWork {
     /** The copies still in the touched scope, the ones the task names first. */
     survivors: DuplicationSurvivor[];
-    /** The scope's duplicate count did not go down although it started above zero. */
-    stalled: boolean;
     /** The duplicates analyzer did not run, so nothing can be claimed either way. */
     unmeasured: boolean;
 }
@@ -35,21 +33,16 @@ export function consolidationWork(
 ): ConsolidationWork | null {
     if (!intent?.consolidation) return null;
     const d = report.duplication;
-    if (!d) return { survivors: [], stalled: false, unmeasured: !unmeasuredReported };
+    if (!d) return { survivors: [], unmeasured: !unmeasuredReported };
     const named = new Set(intent.named.map(sessionPath));
     const survivors = [...d.survivors].sort((a, b) => Number(names(b, named)) - Number(names(a, named)));
     return {
         survivors,
-        stalled: d.measured && d.scopeBefore.groups > 0 && d.scopeAfter.groups >= d.scopeBefore.groups,
         unmeasured: !d.measured && !unmeasuredReported,
     };
 }
 
 const survivorLine = (s: DuplicationSurvivor): string => `- ${s.match} match${s.name ? ` "${s.name}"` : ''}: ${s.members.join(', ')}`;
-
-/** Whether the work still needs a fix turn: copies survive, the count stalled, or the run has yet to be told duplication could not be measured. */
-export const hasConsolidationWork = (work: ConsolidationWork | null): work is ConsolidationWork =>
-    work !== null && (work.survivors.length > 0 || work.stalled || work.unmeasured);
 
 export function consolidationSection(work: ConsolidationWork, round: number, maxRounds: number): string[] {
     if (work.survivors.length === 0) return [`This task is a consolidation (fix round ${round} of ${maxRounds}).`];
