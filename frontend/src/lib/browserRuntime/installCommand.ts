@@ -4,8 +4,8 @@
  * A dependency-free leaf, so a caller does not load the shell to ask.
  */
 
-/** `npm install`, `pnpm add zod`, `yarn ci`… — a line that STARTS with a package install. */
-const INSTALL_COMMAND = /^\s*(?:npm|pnpm|yarn)\s+(?:install|i|ci|add)(?:\s|$)/;
+/** `npm install`, `pnpm add zod`, `yarn ci`… — a line that STARTS with a package install (`npm ci;` counts too). */
+const INSTALL_COMMAND = /^\s*(?:npm|pnpm|yarn)\s+(?:install|i|ci|add)(?=[\s;&|]|$)/;
 
 /** Shell operators that chain or pipe a second command onto the line. */
 const CHAINED = /&&|\|\||[;|]/;
