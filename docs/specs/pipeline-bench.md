@@ -4,11 +4,15 @@
 
 **Section 10 remains open.** All eleven implementation steps landed. The acceptance criteria below still require a clean replay and the first live report. Paid recording and live runs are paused.
 
+[Release at 4d7ef0031](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996745057) and [Run Delta reproducibility](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996745050) passed. **[Replay at 4d7ef0031](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) passed the CI gate.** All 170 executions ran, with 34/34 matching paths, no new findings, no timing breaches and 22/34 accepted cells. The baseline now rejects recurrence of the three closed path differences. Timing limits and prompt criteria are unchanged. Cloud setup for planning, read-only and single edit measured 13 ms each against 15 ms. VS Code child kernel time was 57 ms against 62 ms. No causal speedup can be inferred from one green replay.
+
 [Replay at d14b0a4f4](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50994570358) ran 170 executions. All 34 cells matched paths and tool sequences. Twelve cells missed turn limits. Three cloud model setup medians were 16 ms against 15 ms (planning, read-only and single edit). VS Code child kernel time was 70 ms against 62 ms. No suites failed. The timing gate failed.
 
 [Release at 18ea46241](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50984245377) passed. [Offline replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50984245200) had 15 known consistency findings. Cloud planning and single-edit setup each took 16 ms against 15 ms. VS Code child kernel time took 70 ms against 62 ms. [Hosted QA](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50988313672) improved from 4 to 40 passes out of 69 cases, with 28 failures and one skip.
 
 The new replay adapter reads the bundled price book. The earlier isolated run logged 195 catalog errors. Twelve local cloud trials after the change logged zero. Default Haiku and Sonnet selections follow the shared release list. Explicit model pins are preserved. Browser hosts mount a per-run read-only fixture through the production tool registry. A focused Canvas planning replay went from five model turns and a missing recording to four turns with a recorded answer. The acceptance limit is two.
+
+The separate workforce Playwright suite passed both cases with a local rebuild of the WebContainers launcher. The published 2026.11.71 launcher still passes an unbound browser listener to its manifest watcher. The local build passes the window as the event target. The packaged VSIX test now resolves its network helper from the ES module URL. These local results do not establish a green hosted QA run.
 
 ### Deterministic verification
 
@@ -27,6 +31,15 @@ The API passed 78/78 guards, frontend 36/36, local HTTP and scanner suites 61/61
 The subsequent whole-tree scan completed in 335.8 seconds over 27,071 sources. It reported 24,158 candidates including 469 Code Shield results. Across the two unpartitioned scans, duplicate groups fell from 444 to 441, floating promises from 177 to 168 and regex warnings and notices from 85 to 84. File counts differed by seven. The consolidation gate against 18ea46241 measured 186 to 178 duplicate groups across its package scope and **8 to 0 in touched files**. These counts have different denominators.
 
 Functional suitability was unmeasured in the all-added scan. It requires a real change set to check test coverage. The import graph recorded 34 runtime and 104 type cycles. Knip reported 4,580 issue records for triage. The separate full-tree jscpd invocation produced no usable report. No deployed DAST, indexed knowledge pass, OSV, Gitleaks, Semgrep or CodeQL result is claimed here.
+
+At 4d7ef0031 all seven audit groups completed. The full scan returned 24,155 candidates over 27,108 sources in 134 seconds. The working-tree scan ran against a clean HEAD. A separate run against 18ea46241 compared 46 files and reported 81 new findings (14 errors, 49 warnings, 18 informational), 11 resolved and 66 persisting. Two performance tests missed their limits during concurrent builds. An isolated rerun passed 537/537 with unchanged thresholds.
+
+| Error signal | Count | Review |
+|---|---:|---|
+| CI finish API | 7 | The cloud module now exports the shared gate, counters and types. Summary text remains part of the cloud verdict. |
+| Catalog and helper exports | 5 | Two unused catalog re-exports, the private SHA helper export and two formatter/linter wrappers were removed. Direct consumers outside this repository could be affected. |
+| Canvas options | 1 | The optional workspace attachment extends the options type. Existing callers can omit it. |
+| Deleted test | 1 | The model-default test was renamed and updated to available models. All three role assertions remain and offline pricing has a separate test. |
 
 ### Review and correction
 
@@ -89,14 +102,14 @@ flowchart TB
 
 **Comparison window.** The [earlier replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254) already included the worker migration. The [main replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) used the same 34 cells and five repeats. Matching paths rose from 16 to 31 cells. The branches above describe main only. Workforce previously attempted three planning calls and now attempts five.
 
-**After the fix** all seven hosts followed the same planning path. Read access is restricted to the supplied fixture. End-to-end values are p50/p95 in milliseconds. A shared path does not imply equal latency.
+**After the fix at 4d7ef0031** all seven hosts followed the same planning path. Read access is restricted to the supplied fixture. End-to-end values are p50/p95 in milliseconds. A shared path does not imply equal latency.
 
 ```mermaid
 flowchart TB
   A["Planning on 7 hosts"] --> B["Shared kernel and registry<br/>5 calls per host"]
   B --> C["Ordinary settlement<br/>0 extra synthesis calls"]
-  C --> D["VS Code 40/81 · Cloud 201/282<br/>On-prem 24/57 · Workforce 19/59"]
-  C --> E["Worker 17/64 · Canvas 56/129<br/>Rovr 14/52"]
+  C --> D["VS Code 31/69 · Cloud 156/223<br/>On-prem 21/44 · Workforce 14/45"]
+  C --> E["Worker 12/48 · Canvas 47/95<br/>Rovr 11/42"]
   D --> F["4 turns on each host · limit 2"]
   E --> F
 ```
@@ -156,46 +169,46 @@ flowchart TD
 
 ### Measured time per step
 
-Each row pools the [earlier](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254), [previous](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) and [d14b0a4f4](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50994570358) samples separately. The bench sums repeated spans of the same name within each execution. The table uses the nearest-rank median and 95th percentile of those totals. **n** counts executions that emitted the span, out of 170. A zero is a recorded millisecond value. A dash means the report had no separate sample.
+Each row pools the [earlier](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254), [previous](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320), [d14b0a4f4](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50994570358) and [4d7ef0031](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50996744988) samples separately. The bench sums repeated spans of the same name within each execution. The table uses the nearest-rank median and 95th percentile of those totals. **n** counts executions that emitted the span, out of 170. A zero is a recorded millisecond value. A dash means the report had no separate sample.
 
-| Step | Span | Earlier n | Earlier p50 / p95 (ms) | Previous n | Previous p50 / p95 (ms) | d14b0a4f4 n | d14b0a4f4 p50 / p95 (ms) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| 1 | `surface` | 105 | 1 / 3 | 170 | 1 / 3 | 170 | 1 / 4 |
-| 1a | `host_policy_gates` | 40 | 0 / 0 | 70 | 0 / 2 | 70 | 0 / 3 |
-| 1b | `host_directives` | 40 | 1 / 2 | 40 | 1 / 9 | 40 | 1 / 11 |
-| 1c | `host_grounding` | 40 | 1 / 1 | 70 | 1 / 1 | 70 | 1 / 2 |
-| 1d | `host_identity_bind` | 40 | 0 / 1 | 70 | 1 / 4 | 70 | 1 / 6 |
-| 1e | `host_tool_catalog` | 40 | 0 / 1 | 70 | 0 / 1 | 70 | 0 / 1 |
-| 1f | `host_model_setup` | 40 | 0 / 1 | 70 | 0 / 14 | 70 | 1 / 20 |
-| 2 | `route` | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 |
-| 3 | `answered_prefetch` | 35 | 1 / 3 | 35 | 0 / 2 | 35 | 1 / 3 |
-| 4 | `answered_memory` | 25 | 0 / 1 | 25 | 0 / 1 | 25 | 1 / 1 |
-| 5 | `start` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
-| 5 | `host_journal` | — | — | — | — | 0 | n/a |
-| 5 | `host_change_set` | — | — | — | — | 0 | n/a |
-| 6 | `compose` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 1 |
-| 7 | `work` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
-| 8 | `opening` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
-| 8 | `context_pack` | 170 | 0 / 8 | 170 | 0 / 9 | 170 | 0 / 12 |
-| 9 | `kernel` | 110 | 22 / 137 | 110 | 19 / 115 | 110 | 22 / 113 |
-| 9 | `model_request` | 110 | 6 / 63 | 110 | 4 / 57 | 110 | 6 / 32 |
-| 9 | `model_synthesis` | 25 | 1 / 4 | 30 | 1 / 4 | 15 | 1 / 6 |
-| 10 | `dispatch` | 110 | 1 / 45 | 110 | 3 / 36 | 110 | 4 / 55 |
-| 10 | `governance_check` | 110 | 0 / 1 | 110 | 0 / 1 | 110 | 0 / 1 |
-| 10 | `guard_check` | — | — | — | — | 0 | n/a |
-| 10 | `platform_preflight` | 45 | 0 / 2 | 110 | 1 / 5 | 110 | 1 / 8 |
-| 11 | `spawn` | 10 | 0 / 5 | 10 | 5 / 10 | 10 | 6 / 12 |
-| 12 | `ledger` | 55 | 0 / 1 | 50 | 0 / 1 | 65 | 0 / 1 |
-| 13 | `finish` | 65 | 0 / 1 | 60 | 0 / 1 | 75 | 0 / 1 |
-| 13 | `close_out` | 10 | 0 / 4 | 10 | 0 / 3 | 10 | 0 / 4 |
-| 14 | `settle` | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 |
-| 14 | `store_save` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
-| 14 | `memory_consolidate` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
-| 14 | `memory_commit` | — | — | — | — | 0 | n/a |
-| 14 | `host_settle` | 80 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
-| 15 | `grade` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
-| 16 | `outcome` | 140 | 0 / 0 | 170 | 0 / 9 | 170 | 0 / 10 |
-| ✕ | `user_stop` | 5 | 1 / 2 | 5 | 0 / 2 | 5 | 0 / 3 |
+| Step | Span | Earlier n | Earlier p50 / p95 (ms) | Previous n | Previous p50 / p95 (ms) | d14b0a4f4 n | d14b0a4f4 p50 / p95 (ms) | 4d7ef0031 n | 4d7ef0031 p50 / p95 (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `surface` | 105 | 1 / 3 | 170 | 1 / 3 | 170 | 1 / 4 | 170 | 1 / 3 |
+| 1a | `host_policy_gates` | 40 | 0 / 0 | 70 | 0 / 2 | 70 | 0 / 3 | 70 | 0 / 2 |
+| 1b | `host_directives` | 40 | 1 / 2 | 40 | 1 / 9 | 40 | 1 / 11 | 40 | 1 / 8 |
+| 1c | `host_grounding` | 40 | 1 / 1 | 70 | 1 / 1 | 70 | 1 / 2 | 70 | 1 / 2 |
+| 1d | `host_identity_bind` | 40 | 0 / 1 | 70 | 1 / 4 | 70 | 1 / 6 | 70 | 1 / 4 |
+| 1e | `host_tool_catalog` | 40 | 0 / 1 | 70 | 0 / 1 | 70 | 0 / 1 | 70 | 0 / 1 |
+| 1f | `host_model_setup` | 40 | 0 / 1 | 70 | 0 / 14 | 70 | 1 / 20 | 70 | 0 / 17 |
+| 2 | `route` | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 |
+| 3 | `answered_prefetch` | 35 | 1 / 3 | 35 | 0 / 2 | 35 | 1 / 3 | 35 | 0 / 2 |
+| 4 | `answered_memory` | 25 | 0 / 1 | 25 | 0 / 1 | 25 | 1 / 1 | 25 | 0 / 1 |
+| 5 | `start` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
+| 5 | `host_journal` | — | — | — | — | 0 | n/a | 0 | n/a |
+| 5 | `host_change_set` | — | — | — | — | 0 | n/a | 0 | n/a |
+| 6 | `compose` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 1 | 170 | 0 / 0 |
+| 7 | `work` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
+| 8 | `opening` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
+| 8 | `context_pack` | 170 | 0 / 8 | 170 | 0 / 9 | 170 | 0 / 12 | 170 | 0 / 9 |
+| 9 | `kernel` | 110 | 22 / 137 | 110 | 19 / 115 | 110 | 22 / 113 | 110 | 19 / 90 |
+| 9 | `model_request` | 110 | 6 / 63 | 110 | 4 / 57 | 110 | 6 / 32 | 110 | 4 / 28 |
+| 9 | `model_synthesis` | 25 | 1 / 4 | 30 | 1 / 4 | 15 | 1 / 6 | 15 | 1 / 4 |
+| 10 | `dispatch` | 110 | 1 / 45 | 110 | 3 / 36 | 110 | 4 / 55 | 110 | 4 / 47 |
+| 10 | `governance_check` | 110 | 0 / 1 | 110 | 0 / 1 | 110 | 0 / 1 | 110 | 0 / 1 |
+| 10 | `guard_check` | — | — | — | — | 0 | n/a | 0 | n/a |
+| 10 | `platform_preflight` | 45 | 0 / 2 | 110 | 1 / 5 | 110 | 1 / 8 | 110 | 1 / 6 |
+| 11 | `spawn` | 10 | 0 / 5 | 10 | 5 / 10 | 10 | 6 / 12 | 10 | 5 / 11 |
+| 12 | `ledger` | 55 | 0 / 1 | 50 | 0 / 1 | 65 | 0 / 1 | 65 | 0 / 1 |
+| 13 | `finish` | 65 | 0 / 1 | 60 | 0 / 1 | 75 | 0 / 1 | 75 | 0 / 1 |
+| 13 | `close_out` | 10 | 0 / 4 | 10 | 0 / 3 | 10 | 0 / 4 | 10 | 0 / 3 |
+| 14 | `settle` | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 |
+| 14 | `store_save` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
+| 14 | `memory_consolidate` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
+| 14 | `memory_commit` | — | — | — | — | 0 | n/a | 0 | n/a |
+| 14 | `host_settle` | 80 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
+| 15 | `grade` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
+| 16 | `outcome` | 140 | 0 / 0 | 170 | 0 / 9 | 170 | 0 / 10 | 170 | 0 / 8 |
+| ✕ | `user_stop` | 5 | 1 / 2 | 5 | 0 / 2 | 5 | 0 / 3 | 5 | 0 / 2 |
 
 **Reading the timings.** Replay uses recorded model replies. Nested spans, concurrent children and host operations overlap, so adding the rows would double-count time. Steps 3 and 4 time settlement of a local answer. They do not isolate lookup latency. Step 14 includes yields and terminal settlement. Step 16 measures the outcome callback. The planning diagram above uses the separate end-to-end clock.
 

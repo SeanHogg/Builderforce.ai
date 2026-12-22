@@ -31,6 +31,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Hosts that must receive zero requests for the A6 gate to pass. */
 export const PLATFORM_AND_NPM_HOSTS: readonly string[] = [
@@ -240,7 +241,7 @@ function tryLinuxNamespace(
       'set -e',
       'ip link set lo up',
       `mount --bind ${shQuote(hostsPath)} /etc/hosts`,
-      `node ${shQuote(path.join(__dirname, 'ns-listen.mjs'))} ${shQuote(nsLog)} &`,
+      `node ${shQuote(fileURLToPath(new URL('./ns-listen.mjs', import.meta.url)))} ${shQuote(nsLog)} &`,
       'exec "$@"',
       '',
     ].join('\n'),

@@ -14,7 +14,7 @@
  * Needs a webcontainers build with launcher page plugins: point BFWC_LAUNCHER_MODULE at its
  * `dist/launcher/server/index.js` until that release is what `frontend/` installs; skipped otherwise.
  */
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Locator } from '@playwright/test';
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -93,7 +93,7 @@ async function writeProject(directory: string, options: { researchTriggers?: unk
   await build({
     stdin: { resolveDir: root, contents: `
       export { composeKit } from './packages/ide-templates/src/kits/index.ts';
-      export { WORLD_CSS } from './packages/agent-world/src/styles.ts';
+      export { WORKFORCE_CONTROL_CSS as WORLD_CSS } from '@builderforce/agent-world';
     ` },
     tsconfig: join(root, 'frontend/tsconfig.json'), outfile: kitModule, bundle: true, platform: 'node', format: 'esm',
   });
@@ -122,6 +122,12 @@ async function writeProject(directory: string, options: { researchTriggers?: unk
   return projectDir;
 }
 
+async function acceptGrants(world: Locator) {
+  await world.getByRole('textbox', { name: 'What should the team accomplish?' }).fill('Find a market opportunity in the sample sources and propose actions.', { timeout: 120_000 });
+  await world.getByRole('button', { name: 'Review permissions and budget' }).click();
+  await world.getByRole('button', { name: 'Accept and activate' }).click();
+}
+
 test('launches the Growth Workforce into the Agent World, gates its actions, and recovers it after a reload', async ({ page, directory }, info) => {
   const launcher = await import(launcherModule);
   // A missing prerequisite fails the run with its fix: a skipped acceptance run reads as a passed one.
@@ -142,13 +148,14 @@ test('launches the Growth Workforce into the Agent World, gates its actions, and
     // The manifest asks for the world first (`world.preview: agents`): its tab is open, not the application's.
     await expect(page.getByRole('tab', { name: 'Agents' })).toHaveAttribute('aria-selected', 'true', { timeout: 120_000 });
     const world = page.locator('.bfw');
-    await expect(world.locator('g.bfw-agent')).toHaveCount(5);
-    await expect(world.locator('.bfw-room-label')).toHaveText(['Headquarters', 'Research', 'Growth', 'Knowledge']);
+    const agents = world.getByRole('table', { name: 'Agents' }).locator('tbody tr');
+    await expect(agents).toHaveCount(5);
+    await expect(agents.locator('td:nth-child(3)')).toHaveText(['Headquarters', 'Research', 'Growth', 'Growth', 'Knowledge']);
 
     // Nothing runs, and nothing is spent, until a person accepts what the workforce asks for (AVR-16) and starts it.
     expect(asked).toEqual([]);
-    await world.getByRole('button', { name: 'Accept and activate' }).click();
-    await world.getByRole('button', { name: 'Start the workforce' }).click();
+    await acceptGrants(world);
+    await world.getByRole('button', { name: 'Send brief to manager' }).click();
 
     // Supervised: both external actions wait for a person.
     const approve = world.locator('.bfw-approval .bfw-approve');
@@ -173,7 +180,7 @@ test('launches the Growth Workforce into the Agent World, gates its actions, and
     const before = asked.length;
     await page.reload();
     // The review is asked for again on every launch; the checkpoint is recovered once it is accepted.
-    await page.locator('.bfw').getByRole('button', { name: 'Accept and activate' }).click({ timeout: 120_000 });
+    await acceptGrants(page.locator('.bfw'));
     await expect(page.locator('.bfw-feed')).toContainText('Recovered from a checkpoint; 0 tasks resumed', { timeout: 120_000 });
     await expect(page.locator('.bfw-tallies')).toHaveText('2 knowledge records · 2 simulated actions');
     expect(asked.length).toBe(before);
@@ -200,7 +207,7 @@ test('fires an agent\'s cron trigger through the launch\'s scheduler once the pe
     await page.goto(instance.url);
     const world = page.locator('.bfw');
     // Nothing runs before the grants are accepted; the workforce is never started by hand.
-    await world.getByRole('button', { name: 'Accept and activate' }).click({ timeout: 120_000 });
+    await acceptGrants(world);
     await expect.poll(() => asked, { timeout: 70_000 }).toContain('ai:research');
     await expect(world.locator('.bfw-feed')).toContainText('research finished', { timeout: 60_000 });
   } finally {
