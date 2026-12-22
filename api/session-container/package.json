@@ -13,7 +13,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@seanhogg/builderforce-webcontainers": "2026.11.71",
+    "@seanhogg/builderforce-webcontainers": "2026.11.72",
     "playwright": "1.58.2"
   }
 }
