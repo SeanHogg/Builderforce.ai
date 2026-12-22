@@ -31,7 +31,7 @@ describe("world placement mockup regression", () => {
       expect(placed.fitCamera.distance).toBe(58);
       expect(placed.fitCamera.target).toEqual([0, 0, -1]);
       expect(placed.palette.colors).toEqual(WORLD_COLOR_TOKENS);
-      expect(placed.palette.hemisphereIntensity).toBe(theme === "dark" ? 1.2 : 1.3);
+      expect(placed.palette.hemisphereIntensity).toBe(theme === "dark" ? 1.45 : 1.3);
       expect(placed.palette.sunIntensity).toBe(theme === "dark" ? 1.7 : 1.9);
 
       const elevator = worldElevator(building("orders"), { viewport: { width, height: 900 } });

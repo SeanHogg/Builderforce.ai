@@ -106,7 +106,6 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, onOp
             projectId={store.id}
             onTerminalReady={ws.logs.onTerminalReady}
             onTerminalInput={ws.handleTerminalInput}
-            onOutputReady={ws.logs.onOutputReady}
             summary={<RunStatusItem phase={runner.phase} />}
             trailing={statusExtra}
             tools={modalityDef.showChecks ? (

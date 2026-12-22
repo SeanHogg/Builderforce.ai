@@ -64,7 +64,11 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
       loadManifestFiles,
       loadFiles: () => readStoreFiles(store, path => !isGeneratedPath(path)),
     }, { requested: true, targets: [RUN_TARGETS.browser] });
-    if (!result.ok) return { ok: false as const, code: result.declined[0]?.code ?? 'runtimeUnavailable', declined: result.declined };
+    if (!result.ok) {
+      const [first] = result.declined;
+      // The decline's own words (what threw, which service) travel with its code: the surface words the code and shows them.
+      return { ok: false as const, code: first?.code ?? 'runtimeUnavailable', ...(first?.detail ? { detail: first.detail } : {}), declined: result.declined };
+    }
     if (requested !== generation) {
       await result.session.stop();
       return { ok: false as const, code: 'superseded' as const };

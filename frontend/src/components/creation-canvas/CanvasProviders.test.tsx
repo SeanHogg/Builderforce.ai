@@ -52,7 +52,7 @@ function CanvasUnderTest({ evaluate, reveal }: CanvasProps) {
   return (
     <CanvasProviders
       surface={'graph' as never} runner={vi.fn() as never} boardBridge={{} as never} spacePresence={{} as never}
-      diagnostics={(() => ({})) as never} openBrainDock={reveal} startCanvasTurn={startCanvasTurn}
+      diagnostics={{ buildDiagnostics: () => '', copyDiagnostics: async () => undefined }} openBrainDock={reveal} startCanvasTurn={startCanvasTurn}
     >
       <DockedButtons />
     </CanvasProviders>

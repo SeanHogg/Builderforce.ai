@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
-import { createServiceFailureTracker, failureWithOutput, serviceOutputTail } from './serviceFailures';
+import { createServiceFailureTracker, failureWithOutput, recordServiceFailures } from './serviceFailures';
+import { declinedRunFailure, declinedRunHandling } from './previewFailure';
 import { runDeclaresAgents, runStopped } from '@/lib/workforce/tabWorkforces';
 import { usePreviewGate } from './usePreviewGate';
 import { useWorkspaceMount } from './useWorkspaceMount';
@@ -48,8 +49,8 @@ export interface WorkspaceRunArgs {
   setFiles: Dispatch<SetStateAction<FileEntry[]>>;
   fileContents: Record<string, string>;
   setFileContents: Dispatch<SetStateAction<Record<string, string>>>;
+  /** The terminal's narration: run, checks and the publish build share its one scrollback. */
   log: RunLog;
-  publishLog: RunLog;
 }
 
 /**
@@ -60,9 +61,10 @@ export interface WorkspaceRunArgs {
  * say what is happening instead of asking the person to press a button — the
  * run itself is started by `useAutoRun`, not by a Run control.
  */
-export function useWorkspaceRun({ store, modality, files, setFiles, fileContents, setFileContents, log, publishLog }: WorkspaceRunArgs) {
+export function useWorkspaceRun({ store, modality, files, setFiles, fileContents, setFileContents, log }: WorkspaceRunArgs) {
   const t = useTranslations('ide');
   const tc = useTranslations('common');
+  const tReason = useTranslations('livePreview.reason');
   const toast = useToast();
   const { mountFiles, runCommandAndWait, writeFile: writeRuntimeFile, startShell, startDevServer } = useProjectRuntime(String(store.id));
   const { start: startInstantPreview, write: writeInstantPreview } = useInstantPreview(String(store.id));
@@ -81,19 +83,14 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       const services = session?.services() ?? [];
       // A failed service is why the preview stopped: it goes to Problems (and so the stopped card and
       // Fix with Brain) and to the terminal, which the stopped card points at.
-      // Each failure carries the service's last output lines (npm's own error), read from its log first.
-      for (const reported of tracker.report(session, services)) {
-        const output = session ? serviceOutputTail(session.logs(reported.serviceId)) : Promise.resolve([]);
-        void output.then((lines) => {
-          // A run started (Problems cleared) while the log was read: this failure is not the new run's.
-          if (!tracker.isCurrent(reported)) return;
-          recordBuildFailure(store.id, failureWithOutput(reported.failure, lines));
-          if (reported.reason) logRef.current.error('serviceFailed', { service: reported.serviceId, message: reported.reason });
-          else logRef.current.error('serviceFailedNoReason', { service: reported.serviceId });
-          // The tool's own words, verbatim (not translated), under the failure line.
-          if (lines.length) logRef.current.raw(lines.map((line) => `  ${line}\r\n`).join(''));
-        });
-      }
+      // Each failure carries the service's last output lines (npm's own error); recorded causes first, in report order.
+      void recordServiceFailures(tracker, session, services, (reported, lines) => {
+        recordBuildFailure(store.id, failureWithOutput(reported.failure, lines));
+        if (reported.reason) logRef.current.error('serviceFailed', { service: reported.serviceId, message: reported.reason });
+        else logRef.current.error('serviceFailedNoReason', { service: reported.serviceId });
+        // The tool's own words, verbatim (not translated), under the failure line.
+        if (lines.length) logRef.current.raw(lines.map((line) => `  ${line}\r\n`).join(''));
+      });
       const running = !!session && !runStopped(session);
       const preview = running ? applicationPreviewOf(services) : null;
       setPreviewUrl(preview?.url);
@@ -169,7 +166,22 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
           manifestStarted = true;
           return;
         }
-        if (result.code !== 'noBlueprint') throw new Error(result.code);
+        const handling = declinedRunHandling(result.code);
+        // A newer run replaced this one: nothing to record, and the phase is the newer run's (not "failed").
+        if (handling === 'ignore') {
+          manifestStarted = true;
+          return;
+        }
+        if (handling === 'record') {
+          // A decline is recorded as itself — its code (the card words it) and its own words — never as an Error whose
+          // message is the bare code, which the stopped card then showed verbatim ("runtimeUnavailable").
+          const detail = 'detail' in result ? result.detail : undefined;
+          const failure = declinedRunFailure(result.code, detail);
+          recordBuildFailure(store.id, failure);
+          // The terminal: the code in the person's language, then the runtime's own words (verbatim, like all tool output).
+          log.error('errorPrefix', { message: detail ? `${tReason(result.code)} ${failure.message}` : tReason(result.code) });
+          return;
+        }
       }
 
       log.step('stepPreparing');
@@ -270,7 +282,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       setStep(null);
       if (!manifestStarted) setPhase(live ? 'live' : 'failed');
     }
-  }, [application, serviceFailures, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, store.id]);
+  }, [application, serviceFailures, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, tReason, store.id]);
 
   /**
    * Build the project for publishing, in the browser: its files in, a static
@@ -279,22 +291,23 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
    * works at `<sub>.builderforce.ai/` and under the `/api/sites/<sub>/` path.
    */
   const publishBuild = useCallback(async (): Promise<Array<{ path: string; data: Uint8Array }>> => {
-    sendWorkspaceCommand(store.id, { type: 'showPanel', panel: 'output' });
-    publishLog.bannerInline('buildingForPublish');
+    // The publish build narrates into the ONE terminal, after the run's own lines — no separate Output pane.
+    sendWorkspaceCommand(store.id, { type: 'showPanel', panel: 'terminal' });
+    log.bannerInline('buildingForPublish');
 
-    const mount = await assembleMountContents(publishLog);
+    const mount = await assembleMountContents(log);
     if (!mount) throw new Error(t('runLog.invalidPackageJsonFix'));
 
     // `npm run build` is the COMMAND this stands for — shown verbatim.
-    publishLog.raw('\x1b[36mnpm run build…\x1b[0m\r\n');
+    log.raw('\x1b[36mnpm run build…\x1b[0m\r\n');
     const assets = await buildSite(mount);
     if (assets.length === 0) {
       throw new Error(t('runLog.noDistOutput'));
     }
-    publishLog.blank();
-    publishLog.ok('capturedFiles', { count: assets.length });
+    log.blank();
+    log.ok('capturedFiles', { count: assets.length });
     return assets;
-  }, [assembleMountContents, publishLog, t, store.id]);
+  }, [assembleMountContents, log, t, store.id]);
 
   /**
    * Check the project the way its own toolchain would: type-check and build

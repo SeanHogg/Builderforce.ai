@@ -16,7 +16,7 @@ export function GlobePlinth({ tones: t, motion }: LandmarkProps) {
         if (globe.current) globe.current.rotation.y += dt * GLOBE_SPIN;
     } : null);
     return <>
-        <Plinth color={t.trim} />
+        <Plinth color={t.plinth} />
         <Part meshRef={globe} shape={['ico', 0.9, 1]} color={t.green} at={[0, 2.1, 0]} surface={GLOBE_FACETS} />
     </>;
 }

@@ -901,7 +901,7 @@ The `/pricing` page, its JSON-LD offers and the Spawn price grid read prices fro
 | Admin i18n + `adminApi.ts:86,94,1092,1111`, `TenantPaidOverflowCapEditor`, `TenantPremiumCapEditor`, image-credit override | "free $0.50/day", "$10/day", "Daily image credits" | **Deleted** with the overflow, premium cap and image override (§7.3). |
 | API strings `costForecastRoutes.ts:114,116`, `tenantTokenAvailability.ts:313-319` | "Upgrade to Pro for a 1M token/day limit" | Replaced by the 402 upgrade-or-pack codes (§7.1). |
 | **Email** `spawnParentEmail.ts:42,62` + 4 locales | "{{Tokens}} tokens", "packs from $10" | Credits wording. |
-| **Design file** `.design/Main.dc.html:446-472` (and its copy in `builderforce-founder-site.html`) | "$29 /month", "$20 /seat/month" | New prices. |
+| **Design file** `.builderforce/design/founder-site/Main.dc.html:446-472` (and its copy in `builderforce-founder-site.html`) | "$29 /month", "$20 /seat/month" | New prices. |
 | `register/page.tsx:10`, `en.json:7477` | "14-day Pro trial" | Kept; the trial uses the new Pro allowance. |
 | Code comments: `env.ts:595-599`, `StripeProvider.ts:18-22`, `payment/index.ts:13-16`, `schema/agents.ts:121`, `managedAgentHostRoutes.ts:4`, `spawnMembership.ts:2`, `PlanLimits.ts:213,251` | old dollar amounts and run counts | Remove the amounts (a comment must not restate a price). |
 | `PricingPageClient.tsx:386` | seat slider `max={50}`, minimum from the contract | No change; the 3-seat minimum comes from the pricing document. |

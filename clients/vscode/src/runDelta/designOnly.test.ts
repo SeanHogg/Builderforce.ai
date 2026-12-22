@@ -7,6 +7,18 @@ describe("isDesignArtefact", () => {
     expect(isDesignArtefact(".design/nested/card.html")).toBe(true);
   });
 
+  it("regression: accepts a file under the canonical .builderforce/design/ directory", () => {
+    expect(isDesignArtefact(".builderforce/design/agent-world.html")).toBe(true);
+    expect(isDesignArtefact(".builderforce/design/founder-site/home.html")).toBe(true);
+    expect(isDesignOnlyChangeSet([{ path: ".builderforce/design/agent-world.html" }])).toBe(true);
+  });
+
+  it("regression: rejects .builderforce/ files outside the design directory", () => {
+    expect(isDesignArtefact(".builderforce/designs/x.ts")).toBe(false);
+    expect(isDesignArtefact(".builderforce/manifest.json")).toBe(false);
+    expect(isDesignArtefact("src/.builderforce/design/x.html")).toBe(false); // not top-level
+  });
+
   it("accepts a *.dc.html file anywhere (design-canonical HTML)", () => {
     expect(isDesignArtefact("mockups/hero.dc.html")).toBe(true);
     expect(isDesignArtefact("src/components/hero.dc.html")).toBe(true);

@@ -3,7 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
 import { Icon } from '@/components/ui/Icon';
-import { clearBuildFailures, type BuildFailure } from '@/lib/buildDiagnostics';
+import { CopyButton } from '@/components/CopyButton';
+import { clearBuildFailures, formatBuildFailure, type BuildFailure } from '@/lib/buildDiagnostics';
 import { useFormat } from '@/i18n/useFormat';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 import { useFixWithBrain } from './useFixWithBrain';
@@ -54,9 +55,13 @@ export function ProblemsPanel({ projectId, failures }: { projectId: WorkspaceId;
                 )}
               </summary>
               {(failure.command || failure.at || failure.detail) && (
-                <pre style={{ margin: 0, padding: '6px 10px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 'var(--font-size-small)', color: 'var(--text-secondary)', borderTop: '1px solid var(--border-subtle)' }}>
-                  {[failure.command, failure.at, failure.detail].filter(Boolean).join('\n')}
-                </pre>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, padding: '4px 6px 4px 0', borderTop: '1px solid var(--border-subtle)' }}>
+                  <pre style={{ flex: 1, minWidth: 0, margin: 0, padding: '2px 10px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 'var(--font-size-small)', color: 'var(--text-secondary)' }}>
+                    {[failure.command, failure.at, failure.detail].filter(Boolean).join('\n')}
+                  </pre>
+                  {/* The row as the agent reads it — the same text the tab's Copy uses. */}
+                  <CopyButton compact ariaLabel={t('copyProblem')} getText={() => formatBuildFailure(failure)} />
+                </div>
               )}
             </details>
           </li>

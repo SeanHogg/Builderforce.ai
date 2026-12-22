@@ -47,7 +47,7 @@ export function Knowledge({ tones: t, motion }: LandmarkProps) {
         placeInstances(orbs, rest.map((_, i) => orbAt(now, i)));
     } : null);
     return <>
-        <Part shape={['cyl', 1.3, 1.5, 0.9]} color={t.trim} at={[0, 0.45, 0]} />
+        <Part shape={['cyl', 1.3, 1.5, 0.9]} color={t.plinth} at={[0, 0.45, 0]} />
         <Part meshRef={brain} shape={['knot', 0.75, 0.24, 96, 12]} color={t.blue} at={[0, KNOWLEDGE_IDLE.brainY, 0]}
             surface={{ ...BRAIN_SURFACE, emissive: t.blue }} />
         <primitive object={orbs} castShadow />

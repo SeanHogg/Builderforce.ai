@@ -47,6 +47,9 @@ export { describeStreamFailure, type StreamFailureDetail } from './streamFailure
 export { providerFailureEvent } from './providerFailure';
 export type { ProviderFailureEvent } from './providerFailure';
 export { providerFailureTrace, transportRetryTrace } from './runPolicyTraces';
+// THE chunk-load / stale-asset predicate: the triage's "client build out of date" cause and the
+// web app's crash recovery read this one definition.
+export { isChunkLoadError, isChunkLoadErrorMessage } from '@builderforce/diagnostics-report';
 // The reason behind Node's opaque `fetch failed` / `terminated`, read off the `cause` chain.
 export { describeNetworkError, isConnectFailure, retryOnConnectFailure, CONNECT_RETRY_DELAYS_MS } from './networkErrorDetail';
 export type { ConnectRetryOptions } from './networkErrorDetail';

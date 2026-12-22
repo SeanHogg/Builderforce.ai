@@ -29,6 +29,7 @@ import { useBrainChats, useBrainConversation, isStepMessage, getBrainCapability,
 import { mintGuestSession, getGuestUsage } from '@/lib/guestChatApi';
 import { onGuestLimit, type GuestLimitRefusal } from '@/lib/guestLimit';
 import { useGuestRoom } from '@/lib/useGuestRoom';
+import { useChunkLoadRecovery } from '@/hooks/useChunkLoadRecovery';
 import {
   createGuestRoom, leaveGuestRoom, appendGuestRoomMessages, refreshGuestCredentials,
   getActiveGuestRoom, getGuestDisplayName, setGuestDisplayName, type GuestRoomState,
@@ -109,6 +110,9 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     },
     onActivity: (id) => { if (!inRoom) void chats.touch(id); },
   });
+
+  // A guest turn that failed on a stale deploy chunk only reaches the error banner: hand it to the guarded chunk recovery.
+  useChunkLoadRecovery(conv.error);
 
   const reloadMessages = conv.reloadMessages;
   const room = useGuestRoom(roomCode, { name: displayName }, { onTranscriptChanged: reloadMessages });

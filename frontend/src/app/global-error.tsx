@@ -42,10 +42,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
 
 function ChunkRecovery({ error }: { error: Error }) {
   // Decided once, before the effect writes the loop-guard stamp (which would flip it to "failed").
-  const [recovering] = useState(() => !chunkRecoveryAlreadyAttempted());
+  const [recovering] = useState(() => !chunkRecoveryAlreadyAttempted(error));
   useEffect(() => {
     reportRenderCrash(error, { boundary: 'global-error' });
-    void recoverFromChunkError();
+    void recoverFromChunkError(false, error);
   }, [error]);
   return <ChunkErrorFallback recovering={recovering} />;
 }

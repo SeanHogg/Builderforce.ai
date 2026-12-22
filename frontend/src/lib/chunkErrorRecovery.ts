@@ -26,35 +26,30 @@
  * within the window we stop auto-reloading and surface a manual retry instead.
  */
 
+import { isChunkLoadError } from '@builderforce/diagnostics-report';
 import { readSession, writeSession } from './storage';
 import { recordedFailure, reportRenderCrash } from './reportError';
+import { APP_BUILD_ID, APP_VERSION } from './buildVersion';
 
 const RELOAD_AT_KEY = 'bf-chunk-reload-at';
+/**
+ * Per-incident guard: `bf-chunk-reload:<chunk URL | build>` is written BEFORE the one auto-reload for that incident, so
+ * the same missing chunk (or, with no URL, the same build) can never reload the tab twice in a session — however much
+ * time passes. A second hit shows the "new version" notice instead ({@link onNewVersionNotice}).
+ */
+const RELOAD_GUARD_PREFIX = 'bf-chunk-reload:';
 /** How long a just-happened auto-reload suppresses another one (loop guard). */
 const RELOAD_WINDOW_MS = 30_000;
 /** How long the cache/SW purge may run before the reload happens regardless. */
 const PURGE_TIMEOUT_MS = 3000;
 
-/** True when `err` is a webpack/Turbopack chunk-load / stale-asset failure. */
-export function isChunkLoadError(err: unknown): boolean {
-  if (!err) return false;
-  const name = (err as { name?: string }).name;
-  if (name === 'ChunkLoadError') return true;
-  const message = String((err as { message?: string }).message ?? err);
-  return (
-    /Loading chunk [\w-]+ failed/i.test(message) ||
-    /Failed to load chunk\b/i.test(message) ||
-    /Loading CSS chunk/i.test(message) ||
-    /ChunkLoadError/i.test(message) ||
-    // `NN.undefined.js` / a hashed chunk that 404'd — the stale-runtime signature.
-    /\.undefined\.js/i.test(message) ||
-    /importScripts|Failed to fetch dynamically imported module/i.test(message) ||
-    // Turbopack: the loaded module graph references a module the current build
-    // no longer emits (file deleted/moved while the page was open).
-    /module factory is not available/i.test(message) ||
-    /deleted in an HMR update/i.test(message)
-  );
-}
+/**
+ * True when `err` is a webpack/Turbopack chunk-load / stale-asset failure. THE predicate lives in
+ * `@builderforce/diagnostics-report` (source-only, so this boundary pulls in nothing heavy), where the
+ * Brain triage's "CLIENT BUILD OUT OF DATE" cause reads it too — the crash recovery and the
+ * diagnostics report can never disagree about what a stale build looks like.
+ */
+export { isChunkLoadError };
 
 /**
  * True when an auto-recovery reload already fired within the loop-guard window.
@@ -62,9 +57,11 @@ export function isChunkLoadError(err: unknown): boolean {
  * (show manual retry) without needing to clear a flag on success — the window
  * naturally lapses, so a genuinely-new chunk error minutes later still heals.
  */
-export function chunkRecoveryAlreadyAttempted(): boolean {
+export function chunkRecoveryAlreadyAttempted(err?: unknown): boolean {
   const at = Number(readSession(RELOAD_AT_KEY));
-  return at > 0 && Date.now() - at < RELOAD_WINDOW_MS;
+  if (at > 0 && Date.now() - at < RELOAD_WINDOW_MS) return true;
+  // Given the error: its incident's one auto-reload is spent too, however long ago (see RELOAD_GUARD_PREFIX).
+  return err !== undefined && readSession(RELOAD_GUARD_PREFIX + chunkErrorKey(err)) !== null;
 }
 
 /** Purge the SW caches + registrations so the next load fetches fresh JS. */
@@ -87,19 +84,108 @@ async function purgeStaleAssets(): Promise<void> {
   }
 }
 
+/** A chunk URL in a bundler's message: `https://…/_next/static/chunks/53615.90a1a127762d241f.js`, or a bare `/_next/static/…` path. */
+const CHUNK_URL = /(?:https?:\/\/[^\s()'"]+|\/_next\/static\/[^\s()'"]+)\.(?:m?js|css)\b/i;
+
 /**
- * Recover from a chunk-load error: purge stale caches/SW, then hard-reload onto
- * the current build. No-ops if a reload already fired inside the loop-guard
- * window, unless `force` (a user explicitly clicking "Reload").
+ * What identifies one chunk-load incident, for the reload guard: the failing chunk's URL when the message names one,
+ * else this build (`build:<id|version>`) — so the guard holds for the incident, never for "any chunk error ever".
  */
-export async function recoverFromChunkError(force = false): Promise<void> {
-  if (typeof window === 'undefined') return;
-  if (!force && chunkRecoveryAlreadyAttempted()) return;
+export function chunkErrorKey(err: unknown): string {
+  const message = err == null ? '' : String((err as { message?: string }).message ?? err);
+  const url = CHUNK_URL.exec(message)?.[0];
+  return url ?? `build:${APP_BUILD_ID ?? APP_VERSION}`;
+}
+
+type NoticeListener = () => void;
+const noticeListeners = new Set<NoticeListener>();
+let noticeRaised = false;
+/** Set from just before the purge until `location.reload()` is called (see {@link recoverFromChunkError}). */
+let reloadInFlight = false;
+
+/** Announce "a new version is available — reload to continue": the root notice ({@link ChunkErrorRecovery}) shows it. */
+function raiseNewVersionNotice(): void {
+  noticeRaised = true;
+  noticeListeners.forEach((listener) => listener());
+}
+
+/** Subscribe to the new-version notice; told at once when it was already raised. Returns the unsubscribe. */
+export function onNewVersionNotice(listener: NoticeListener): () => void {
+  noticeListeners.add(listener);
+  if (noticeRaised) listener();
+  return () => { noticeListeners.delete(listener); };
+}
+
+const reloadHolds = new Set<() => boolean>();
+
+/**
+ * Hold the AUTOMATIC reload while `unsaved()` answers true (a board whose latest edit is not yet saved, a save in
+ * flight): the recovery raises the "new version" notice instead, so the person reloads when their work is safe. Their own
+ * Reload click is never held. Returns the release.
+ */
+export function holdChunkReloadWhile(unsaved: () => boolean): () => void {
+  reloadHolds.add(unsaved);
+  return () => { reloadHolds.delete(unsaved); };
+}
+
+/** True when some surface has work a reload would lose. A hold that throws holds (losing work is the worse mistake). */
+function reloadHeld(): boolean {
+  for (const unsaved of reloadHolds) {
+    try {
+      if (unsaved()) return true;
+    } catch (error) {
+      recordedFailure('Checking for unsaved work before a chunk-recovery reload', undefined)(error);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** What a recovery did: reloaded the tab, raised the notice instead, or did nothing (no window). */
+export type ChunkRecoveryOutcome = 'reloading' | 'notice' | 'none';
+
+/**
+ * Recover from a chunk-load error: purge stale caches/SW, then hard-reload onto the current build — ONCE per incident.
+ * The incident's guard (`bf-chunk-reload:<chunk URL | build>`, sessionStorage) is written BEFORE the reload, so it can
+ * never loop: when that guard is already spent, a reload fired inside the time window, or the guard cannot be written
+ * (no sessionStorage), it raises the non-blocking "new version available" notice instead. `force` (a person clicking
+ * "Reload") always reloads. Nothing else is persisted.
+ */
+export async function recoverFromChunkError(force = false, error?: unknown): Promise<ChunkRecoveryOutcome> {
+  if (typeof window === 'undefined') return 'none';
+  // A reload is already on its way (the purge is running): a second failing chunk of the same stale build is part of
+  // the same reload, not a reason to raise the notice over the page that is about to go.
+  if (reloadInFlight) return 'reloading';
+  if (!force) {
+    const guard = RELOAD_GUARD_PREFIX + chunkErrorKey(error);
+    // Unsaved work is checked BEFORE the guard is written, so a held reload does not spend the incident's one reload.
+    if (reloadHeld() || chunkRecoveryAlreadyAttempted(error ?? null) || !writeSession(guard, String(Date.now()))) {
+      raiseNewVersionNotice();
+      return 'notice';
+    }
+  }
   writeSession(RELOAD_AT_KEY, String(Date.now()));
-  // The purge is best effort: a stalled Cache Storage (the very thing that can cause
-  // the chunk failure) must never keep the page from reloading.
-  await withinBound(purgeStaleAssets(), PURGE_TIMEOUT_MS);
-  window.location.reload();
+  reloadInFlight = true;
+  try {
+    // The purge is best effort: a stalled Cache Storage (the very thing that can cause
+    // the chunk failure) must never keep the page from reloading.
+    await withinBound(purgeStaleAssets(), PURGE_TIMEOUT_MS);
+    window.location.reload();
+  } finally {
+    // Held across the purge (the window in which sibling chunk errors arrive); the navigation itself takes over after.
+    reloadInFlight = false;
+  }
+  return 'reloading';
+}
+
+/**
+ * For a catch that swallows its error (a Brain turn's failure path, which never reaches the window listeners): when it
+ * is a chunk-load failure, start the guarded recovery and answer true. The caller still records the failure as it does.
+ */
+export function recoverIfChunkLoadError(error: unknown): boolean {
+  if (!isChunkLoadError(error)) return false;
+  void recoverFromChunkError(false, error);
+  return true;
 }
 
 /** Resolves when `work` settles or after `ms`, whichever comes first. */
@@ -126,7 +212,7 @@ export function reportAndRecoverFromChunkCrash(
 ): boolean {
   if (!isChunkLoadError(error)) return false;
   reportRenderCrash(error, { boundary, componentStack: componentStack ?? null });
-  void recoverFromChunkError();
+  void recoverFromChunkError(false, error);
   return true;
 }
 
@@ -139,10 +225,10 @@ export function reportAndRecoverFromChunkCrash(
 export function installChunkErrorRecovery(): () => void {
   if (typeof window === 'undefined') return () => {};
   const onRejection = (e: PromiseRejectionEvent) => {
-    if (isChunkLoadError(e.reason)) void recoverFromChunkError();
+    recoverIfChunkLoadError(e.reason);
   };
   const onError = (e: ErrorEvent) => {
-    if (isChunkLoadError(e.error ?? e.message)) void recoverFromChunkError();
+    recoverIfChunkLoadError(e.error ?? e.message);
   };
   window.addEventListener('unhandledrejection', onRejection);
   window.addEventListener('error', onError);

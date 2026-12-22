@@ -82,27 +82,29 @@
   /* Roles that match a `--bf-*` role are mapped onto it, so the stage flips with the app. */
   --stage-text: var(--bf-text);
   --stage-muted: var(--bf-text-muted);
+  /* Follows the brand border (`--bf-border`) in both themes; the mockup's own --stage-border is a fixed #4a5768. */
   --stage-border: var(--bf-border);
   /* The World's own values for the five roles a host may repaint (the web board does, for its model and room
      viewports). `--stage-world-*` is never overridden, so a world nested in such a host restores its palette from it. */
-  --stage-world-bg: #0d1014;
-  --stage-world-grid: #1a2029;
+  --stage-world-bg: #161b22;
+  --stage-world-grid: #232a34;
   --stage-world-grid-section: var(--bf-border-strong);
-  --stage-world-envelope: #34404f;
+  --stage-world-envelope: #445166;
   --stage-world-accent: var(--bf-accent);
   --stage-bg: var(--stage-world-bg);
   --stage-accent: var(--stage-world-accent);
   --stage-grid: var(--stage-world-grid);
   --stage-grid-section: var(--stage-world-grid-section);
   --stage-envelope: var(--stage-world-envelope);
-  --stage-ground: #10141a;
-  /* The band of ground just around the raised plaza: the mockup's dark navy ring, a step between ground and plaza. */
-  --stage-ground-ring: #141a23;
-  --stage-district: #1b222c;
-  --stage-road: #1c232d;
-  --stage-plaza: #1e2733;
-  --stage-wall: #3a4656;
-  --stage-fog: #0d1014;
+  --stage-ground: #1b2129;
+  /* The band of ground just around the raised plaza, a step between ground and plaza. No mockup counterpart: it is ours,
+     and sits between --stage-ground and --stage-plaza in each theme. */
+  --stage-ground-ring: #212833;
+  --stage-district: #252d38;
+  --stage-road: #2a323e;
+  --stage-plaza: #2c3542;
+  --stage-wall: #4a5668;
+  --stage-fog: #161b22;
   /* The sky: the scene background behind the fog, and the hemisphere light's sky and ground colours. */
   --stage-sky: var(--stage-bg);
   --stage-light-sky: #ffffff;
@@ -139,9 +141,30 @@
   /* The Agent World's two tones with no `--bf-*` role: a recovering agent, and the desk it sits at. */
   --stage-recovering: #a371f7;
   --stage-desk: #8a6a45;
+  /* The places' built materials (the mockup's fixed place greys, M:2690-2712, M:1582, M:2466-2473): the SAME in both
+     themes, as the mockup's are, so a landmark reads as a built thing on the dark ground and on the light one. They are
+     never the ground/plaza/wall roles: mapping a post onto `--stage-wall` sank it into the dark ground and turned it to
+     paper in light. */
+  --stage-place-trim: #59636f;
+  --stage-place-slate: #3d4654;
+  --stage-place-dark: #1f2937;
+  --stage-place-cabinet: #2b3138;
+  --stage-place-body: #6b7686;
+  --stage-place-plinth: #666666;
+  --stage-place-steel: #8b95a3;
+  --stage-place-tank: #7f8fa6;
+  --stage-place-pale: #cfd8e3;
+  --stage-place-white: #f2f4f7;
+  --stage-place-post: #555555;
+  /* A kiosk's paper screen (the mockup's Insights page, M:1632-1636): a white page in both themes. */
+  --stage-paper: #ffffff;
+  --stage-paper-ink: #1b1f24;
+  --stage-paper-rule: #d8dde3;
+  --stage-paper-bar: #9db8ea;
+  --stage-paper-accent: #1f5fd6;
   /* The room's palette (dark). WebGL cannot read a `var()`, so `readTokenColors` resolves these. */
   --stage-room-sky: #141821;
-  --stage-room-floor: #2a3340;
+  --stage-room-floor: #343e4c;
   --stage-room-wall: #232a37;
   --stage-room-table: #39424f;
   --stage-room-panel: #2b3340;

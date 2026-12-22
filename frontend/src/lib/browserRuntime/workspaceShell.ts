@@ -38,6 +38,7 @@ import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { bootSharedPreviewRuntime, onProjectFilesReplacing, onWorkspaceRevoked, replaceProjectFiles, trackWorkspaceProcess, type RuntimeProcess } from './previewRuntime';
 import { hasInstalledPackages, installSnapshotKey, restoreInstalledPackages, saveInstalledPackages } from './installSnapshots';
 import { collectTail, MAX_SAVED_FILE_CHARS, saveBack, type WorkspaceShellResult } from './workspaceShellOutput';
+import { isInstallCommand } from './installCommand';
 
 export { DEFAULT_COMMAND_TIMEOUT_MS, MAX_COMMAND_OUTPUT_CHARS };
 
@@ -66,12 +67,7 @@ export interface WorkspaceShellDeps {
 /** The shell's exit status for a command it could not find (`bfsh: command not found`). */
 const COMMAND_NOT_FOUND = 127;
 
-/** `npm install`, `pnpm add zod`, `yarn ci`… — a line that STARTS with a package install. */
-const INSTALL_COMMAND = /^\s*(?:npm|pnpm|yarn)\s+(?:install|i|ci|add)(?:\s|$)/;
-
-export function isInstallCommand(command: string): boolean {
-  return INSTALL_COMMAND.test(command);
-}
+export { isInstallCommand };
 
 /** The runtime's manifest pair as the store now holds it: a lockfile `saveBack` refused is not there. */
 function manifestFiles(runtime: PreviewRuntime, unsaved: ReadonlyArray<{ path: string }> = []): Record<string, string | undefined> {

@@ -168,6 +168,8 @@ export interface BrainDiagnostics {
   unresolvedAppFailures: number;
   /** The LATEST run's last completion failed and was not recovered (`providerFailureCause.ts`); null when it did not. */
   providerFailure: ProviderFailureFinding | null;
+  /** The LATEST run failed on a stale client build's chunk load — its error message (`clientBuildStaleCause.ts`); null/absent when it did not. */
+  clientBuildStale?: string | null;
   /** Best-effort verdict — the header a triager reads first. Ordering: `brainVerdict.ts`. */
   likelyCause: LikelyCause;
   outcome?: 'stopped' | 'unanswered-question' | 'answered';

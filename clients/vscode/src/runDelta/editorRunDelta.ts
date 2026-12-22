@@ -85,7 +85,7 @@ const log = (what: string, error: unknown): void =>
   hostLog(`[run delta] ${what}: ${messageOf(error)}`);
 
 /**
- * Whether EVERY committed change set of a finalized run is design-only (`.design/` / `*.dc.html`): reads each
+ * Whether EVERY committed change set of a finalized run is design-only (`.design/` / `.builderforce/design/` / `*.dc.html`): reads each
  * change-set record's files from the store (`closed.committed` carries only `{ id, root }`). A committed set whose
  * record is missing, or that has zero files, makes the run NOT design-only (fail-closed).
  */
@@ -217,7 +217,7 @@ export function editorRunDelta(args: {
     onFinalized({ writes, chatMode, ...run }) {
       return (closed) => {
         const written = writes?.();
-        // §12.5 exemption: a run whose change set is ONLY design artefacts (`.design/`, `*.dc.html` mockups) is
+        // §12.5 exemption: a run whose change set is ONLY design artefacts (`.design/`, `.builderforce/design/`, `*.dc.html` mockups) is
         // told not to change code, so it is never held at the finalize gate. The gate's clock starts SYNCHRONOUSLY
         // with `hold.begin(...)` (`runHoldGate.ts`), so design-only is detected first and the clock starts in the
         // same microtask either way — no extra finalization time is measured against the delta. The delta still

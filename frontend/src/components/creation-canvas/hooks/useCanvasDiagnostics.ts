@@ -4,6 +4,7 @@ import { canvasDiagnosticsSection } from '@/lib/canvasDiagnosticsSection';
 import { composeCanvasReport } from '@/lib/canvasReportCompose';
 import { buildEvidenceLabelsFrom } from '@/lib/canvasBuildEvidenceSection';
 import { readCanvasBuildEvidence } from '@/lib/canvasBuildEvidence';
+import { readAllConsoleEntries } from '@/lib/previewConsole';
 import { captureDiagnosticsContext } from '@/lib/diagnosticsCapture';
 import { APP_VERSION, fetchApiVersion } from '@/lib/appVersions';
 import { getStoredTenant, getStoredUser } from '@/lib/auth';
@@ -21,7 +22,7 @@ import {
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasRefsSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import { useSessionMetricsSlice, useSessionPanelsSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
+import { useSessionMetricsSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasRoom } from '../canvasRuntimeContext';
 import { useTranslations } from 'next-intl';
 
@@ -37,7 +38,6 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
   const { t, toast } = useCanvasI18nSlice();
   const { thinking } = useCanvasTurnSlice();
   const { title } = useCanvasViewSlice();
-  const { setHistoryOpen, setDiagnosticsOpen } = useSessionPanelsSlice();
   const { setOutcomeMetricsOpen, setOutcomeMetrics, setOutcomeMetricsLoading, setOutcomeMetricsError } = useSessionMetricsSlice();
   const { proposedChanges, sessionMode } = useSessionProposalsSlice();
   // The build-evidence block's words: `raw`, so the `{count}`-style placeholders reach the builder to fill.
@@ -95,6 +95,8 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
       scopedObjectCount: scopedNodes.length,
       buildEvidence: readCanvasBuildEvidence(),
       buildEvidenceLabels: buildEvidenceLabelsFrom((key) => String(evidenceText.raw(key))),
+      // What the running app printed — the bottom panel's Console tab — so the one report carries it too.
+      previewConsole: readAllConsoleEntries(),
     });
     return composeCanvasReport({
       chat: chatDiagnosticsSection(diagnostics),
@@ -118,21 +120,19 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
   }, [sessionId]);
 
   /**
-   * The diagnostics control does the whole job in one click: the report is on the
-   * clipboard (ready to paste into a bug report) before the panel finishes opening,
-   * so nobody has to find a second "Copy" button to report what they are looking at.
+   * "Copy diagnostics" in the Brain panel's ••• menu: the ONE report on the clipboard in
+   * one click, ready to paste into a bug report — the action the VS Code chat offers in
+   * its composer's options menu. The canvas composer has no options menu, so on the canvas
+   * the panel menu is its only home. (It used to also open a "Canvas diagnostics" popover
+   * from the session bar, a second diagnostics that is gone.)
    *
    * Assembling the report is a real operation — it reads the board, the transcript and
    * the build stamp — so it can fail, and a failure used to be swallowed whole: the
    * rejection escaped into `void`, no toast was raised, and the click looked like a
-   * button that was never wired up. The one control people reach for when something is
-   * already wrong is the last one allowed to fail silently, so a throw is reported as
-   * itself and the panel stays open with the state that is on screen.
+   * control that was never wired up. The one control people reach for when something is
+   * already wrong is the last one allowed to fail silently, so a throw is reported as itself.
    */
-  const openDiagnostics = useCallback(async () => {
-    setDiagnosticsOpen(true);
-    setHistoryOpen(false);
-    setOutcomeMetricsOpen(false);
+  const copyDiagnostics = useCallback(async () => {
     let report: string;
     try {
       report = await buildDiagnostics();
@@ -142,7 +142,7 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
     }
     if (await copyTextToClipboard(report)) toast.success(t('diagnosticsCopied'));
     else toast.error(t('diagnosticsCopyFailed'));
-  }, [buildDiagnostics, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetricsOpen, t, toast]);
+  }, [buildDiagnostics, t, toast]);
 
   const openOutcomeMetrics = useCallback(() => {
     setOutcomeMetricsOpen(true);
@@ -154,5 +154,5 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
       .catch((error) => setOutcomeMetricsError(faultMessage(error, t('noticeOutcomeMetricsFailed'))))
       .finally(() => setOutcomeMetricsLoading(false));
   }, [persistence, sessionId, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t]);
-  return { openOutcomeMetrics, openDiagnostics, buildDiagnostics, buildProofJourneyDiagnostics };
+  return { openOutcomeMetrics, copyDiagnostics, buildDiagnostics, buildProofJourneyDiagnostics };
 }

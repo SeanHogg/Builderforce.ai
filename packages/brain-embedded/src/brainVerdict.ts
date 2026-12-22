@@ -63,6 +63,7 @@ export const LARGE_LOSSY_RESULT_BYTES = 20_000;
 export type LikelyCause =
   | 'run-in-progress'
   | 'workspace-parked'
+  | 'client-build-stale'
   | 'memory-answered'
   | 'provider-failure'
   | 'spec-validation-incomplete'
@@ -91,6 +92,11 @@ export interface VerdictSignals {
    * signal below describes it. Outranks every cause but a run still in flight.
    */
   workspaceParked?: boolean;
+  /**
+   * The latest run failed on a stale client build's chunk load (`clientBuildStaleCause.ts`): the request never
+   * reached a model, so it outranks `provider-failure`, whose remedy (another model) cannot help.
+   */
+  clientBuildStale?: boolean;
   outcome?: 'stopped' | 'unanswered-question' | 'answered';
   findingKinds?: readonly RunFindingKind[];
   memoryOnlyRun: boolean;
@@ -115,6 +121,7 @@ export interface VerdictSignals {
 const VERDICT_RULES: ReadonlyArray<readonly [LikelyCause, (signals: VerdictSignals) => boolean]> = [
   ['run-in-progress', (s) => s.running],
   ['workspace-parked', (s) => s.workspaceParked === true],
+  ['client-build-stale', (s) => s.clientBuildStale === true],
   ['stopped', (s) => s.outcome === 'stopped'],
   ['memory-answered', (s) => s.memoryOnlyRun],
   ['provider-failure', (s) => s.providerFailure],

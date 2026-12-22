@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { CanvasProviders } from '../CanvasProviders';
 import { CanvasTours } from '../chrome/CanvasTours';
 import { WorldHeaderToolsProvider } from '../chrome/worldHeaderTools';
@@ -18,9 +18,11 @@ export function CanvasShellRegion({ children }: { children: ReactNode }) {
   const files = useCanvasActionGroup('files');
   const interaction = useCanvasActionGroup('interaction');
   const turns = useCanvasActionGroup('turns');
-  const diagnostics = useCanvasActionGroup('diagnostics');
+  const { buildDiagnostics, copyDiagnostics } = useCanvasActionGroup('diagnostics');
+  // ONE identity while the two callbacks hold still, so the report's readers are not re-rendered with the group's other fields.
+  const diagnostics = useMemo(() => ({ buildDiagnostics, copyDiagnostics }), [buildDiagnostics, copyDiagnostics]);
   return (
-    <CanvasProviders surface={surface} runner={files.runCardActOnObject} boardBridge={brain.boardBridge} spacePresence={brain.spacePresence} diagnostics={diagnostics.buildDiagnostics} openBrainDock={interaction.openBrainDock} startCanvasTurn={turns.startCanvasTurn}>
+    <CanvasProviders surface={surface} runner={files.runCardActOnObject} boardBridge={brain.boardBridge} spacePresence={brain.spacePresence} diagnostics={diagnostics} openBrainDock={interaction.openBrainDock} startCanvasTurn={turns.startCanvasTurn}>
       <CanvasShell>
         <WorldHeaderToolsProvider>{children}</WorldHeaderToolsProvider>
         {lensDef.tours && <CanvasTours />}

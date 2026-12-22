@@ -54,6 +54,16 @@ export interface BuildFailure {
   detail?: string;
   /** Source location for a runtime error, when the browser gave one. */
   at?: string;
+  /**
+   * The run's decline code (`RunDeclineCode`), when the failure is a run that could not start at all. The preview words
+   * it (`livePreview.reason.<code>`); `message` stays the runtime's own words, for the agent.
+   */
+  code?: string;
+  /**
+   * Which step failed, when the producer knows it structurally: `install` = installing the project's packages (a
+   * manifest's install step, or a service waiting on one). Absent = judged from `command` (`previewFailureKind`).
+   */
+  stage?: 'install';
   /** Epoch ms of the FIRST occurrence in this run of repeats. */
   firstSeen: number;
   /** Epoch ms of the most recent occurrence. */
@@ -239,8 +249,13 @@ export function formatBuildFailure(failure: BuildFailure): string {
   return `[${head}] ${failure.message}${location}${detail}`;
 }
 
+/** Several failures as one report — what the agent reads and what the Problems tab's Copy puts on the clipboard. */
+export function formatBuildFailureList(list: readonly BuildFailure[]): string {
+  return list.map(formatBuildFailure).join('\n\n---\n\n');
+}
+
 function formatList(list: BuildFailure[]): { count: number; report: string | null } {
-  return { count: list.length, report: list.length ? list.map(formatBuildFailure).join('\n\n---\n\n') : null };
+  return { count: list.length, report: list.length ? formatBuildFailureList(list) : null };
 }
 
 export function formatBuildFailures(storageProjectId: WorkspaceId): BuildFailureReport {

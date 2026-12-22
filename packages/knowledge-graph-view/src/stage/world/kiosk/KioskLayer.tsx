@@ -18,6 +18,7 @@ import { placeActions, type WorkspaceSiteValue } from '../hq/siteContext';
 import { kioskSlots } from './kioskLayout';
 import { screenInput, screenTones } from './screens';
 import { Kiosk, useKioskParts } from './Kiosk';
+import { kioskTones } from '../landmarks/landmarkTones';
 
 /** A kiosk's interaction tag: its place handle, running only where its kind's bar has a Run chip, with the site's Run / Publish. */
 export function kioskTag(row: AgentWorldRow, site: Pick<WorkspaceSiteValue, 'run' | 'placeAction'>): ReturnType<typeof placeHandle> {
@@ -28,10 +29,11 @@ export function kioskTag(row: AgentWorldRow, site: Pick<WorkspaceSiteValue, 'run
 
 const NO_ROWS: readonly AgentWorldRow[] = [];
 
-export function KioskLayer({ colors, reducedMotion }: WorldLayerProps) {
+export function KioskLayer({ colors, world, reducedMotion }: WorldLayerProps) {
     const layer = usePlaceLayer();
-    const parts = useKioskParts(colors);
-    const tones = useMemo(() => screenTones(colors), [colors]);
+    const body = useMemo(() => kioskTones(colors, world), [colors, world]);
+    const parts = useKioskParts(body);
+    const tones = useMemo(() => screenTones(colors, world), [colors, world]);
     const rows = layer?.places.kiosks ?? NO_ROWS;
     const slots = useMemo(() => kioskSlots(rows.length), [rows.length]);
     if (!layer) return null;

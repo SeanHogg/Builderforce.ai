@@ -1,7 +1,7 @@
 /**
  * Design-only change-set detection: whether a run's committed files are ALL design artefacts (PRD 41 §12.5
- * exemption). A design artefact is a high-fidelity mockup / design deliverable, not code: a file under the
- * top-level `.design/` directory, or any `*.dc.html` (design-canonical HTML) file. Such a run is told not to
+ * exemption). A design artefact is a high-fidelity mockup / design deliverable, not code: a file under a
+ * top-level design directory (`.design/` or `.builderforce/design/`), or any `*.dc.html` (design-canonical HTML) file. Such a run is told not to
  * change code, so its run delta can carry no blocking code rules — holding it at the finalize gate (fail-closed
  * `run_delta_unmeasured`) is a false hold. The delta still computes and posts its card; only the HOLD is skipped.
  *
@@ -15,16 +15,19 @@ export interface DesignCandidateFile {
   path: string;
 }
 
-/** `.design/` is a literal top-level design directory (repo-relative POSIX). */
-const DESIGN_DIR = ".design/";
+/**
+ * Literal top-level design directories (repo-relative POSIX). `.builderforce/design/` is the canonical home
+ * (this repo's mockups moved there from `.design/`); `.design/` stays because user projects still use it.
+ */
+const DESIGN_DIRS: readonly string[] = [".design/", ".builderforce/design/"];
 
 /**
- * True when `path` is a design artefact: under the top-level `.design/` directory, or a `*.dc.html`
- * (design-canonical HTML) file. The `.dc.html` suffix match is case-insensitive; the `.design/` directory is
- * a literal, case-sensitive top-level segment.
+ * True when `path` is a design artefact: under a top-level design directory (`.design/` or
+ * `.builderforce/design/`), or a `*.dc.html` (design-canonical HTML) file. The `.dc.html` suffix match is
+ * case-insensitive; the design directories are literal, case-sensitive top-level prefixes.
  */
 export function isDesignArtefact(path: string): boolean {
-  return path.startsWith(DESIGN_DIR) || path.toLowerCase().endsWith(".dc.html");
+  return DESIGN_DIRS.some((dir) => path.startsWith(dir)) || path.toLowerCase().endsWith(".dc.html");
 }
 
 /**

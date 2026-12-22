@@ -41,6 +41,7 @@ import { useCanvasSurfaceState } from './hooks/useCanvasSurfaceState';
 import { useCanvasTranslators } from './hooks/useCanvasTranslators';
 import { useCanvasTurnGate } from './hooks/useCanvasTurnGate';
 import { useCanvasTurnRefs } from './hooks/useCanvasTurnRefs';
+import { useHoldReloadWhileUnsaved } from './hooks/useHoldReloadWhileUnsaved';
 import { useLatestRef } from './hooks/useLatestRef';
 
 /**
@@ -81,12 +82,17 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
   const revealObjectRef = useRef<(objectId: string) => void>(() => undefined);
   const { composerDockRef, topChromeSpaceRef } = useCanvasChromeBands({ boardRef: flowWrapRef, shellRef });
   const { inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef } = useCanvasTurnRefs();
+  const lastSavedGraphRef = useRef('');
+  const currentGraphRef = useRef('');
+  const saveInFlightRef = useRef(false);
+  // A stale-chunk reload never takes the board's unsaved work with it (the notice instead).
+  useHoldReloadWhileUnsaved({ currentGraphRef, lastSavedGraphRef, saveInFlightRef });
   return {
     revision: { revision },
     refs: {
       shellRef, hydratedRef, revisionRef, commitRevision, revealObjectRef, composerDockRef, topChromeSpaceRef,
       inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef,
-      lastSavedGraphRef: useRef(''), sessionOpenCorrelationRef: useRef(crypto.randomUUID()), currentGraphRef: useRef(''), saveInFlightRef: useRef(false),
+      lastSavedGraphRef, sessionOpenCorrelationRef: useRef(crypto.randomUUID()), currentGraphRef, saveInFlightRef,
       activePresenceInitializedRef: useRef(false), activeMemberIdsRef: useRef<Set<string>>(new Set()), viewportRef: useRef({ x: 0, y: 0, zoom: 1 }),
       cursorRef: useRef<{ x: number; y: number } | null>(null),
       /** The live socket, when it is open — the channel pointer frames go out on. */

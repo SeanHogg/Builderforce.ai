@@ -34,10 +34,12 @@ export interface CopyButtonProps {
    * their container (the Brain header). The accessible name carries the feedback.
    */
   bare?: boolean;
+  /** Nothing to copy (an empty list, a pane not loaded yet): the button is inert, so it never claims "Copied" for nothing. */
+  disabled?: boolean;
 }
 
 export function CopyButton({
-  getText, label, ariaLabel, compact = false, feedbackMs = 2000, bare = false,
+  getText, label, ariaLabel, compact = false, feedbackMs = 2000, bare = false, disabled = false,
 }: CopyButtonProps) {
   const t = useTranslations('common');
   // The write, the feedback state and the unmount-safe reset all live in the shared hook.
@@ -50,7 +52,7 @@ export function CopyButton({
   if (bare) {
     const name = state === 'idle' ? (ariaLabel ?? text) : text;
     return (
-      <button type="button" onClick={onCopy} aria-label={name} title={name} data-copy-state={state}>
+      <button type="button" onClick={onCopy} disabled={disabled} aria-label={name} title={name} data-copy-state={state}>
         <span aria-hidden="true"><Icon name={icon} size={14} /></span>
       </button>
     );
@@ -62,9 +64,11 @@ export function CopyButton({
     <button
       type="button"
       onClick={onCopy}
+      disabled={disabled}
       aria-label={ariaLabel ?? text}
       title={ariaLabel ?? text}
       style={{
+        opacity: disabled ? 0.5 : 1,
         display: 'inline-flex', alignItems: 'center', gap: 6,
         fontSize: 'var(--font-size-small)', fontWeight: 600,
         // 32px min keeps the target tappable on a phone without bloating a dense header.
@@ -73,7 +77,7 @@ export function CopyButton({
         border: `1px solid ${state === 'idle' ? 'var(--border-subtle)' : tone}`,
         background: 'var(--bg-base)',
         color: tone,
-        cursor: 'pointer',
+        cursor: disabled ? 'not-allowed' : 'pointer',
         whiteSpace: 'nowrap',
       }}
     >

@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { MeshBasicMaterial, type BufferGeometry, type MeshStandardMaterial } from 'three';
-import type { ThemeColors } from '../../../scene/themeTokens';
+import type { KioskTones } from '../landmarks/landmarkTones';
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
 import { useIdleLoop } from '../idleLoop';
 import { UNIT_BOX, useShapeGeometry, type Shape } from '../worldShapes';
@@ -27,12 +27,15 @@ export interface KioskParts {
     post: MeshStandardMaterial;
 }
 
-/** The kiosks' shared parts, disposed with the component that asks for them. */
-export function useKioskParts(colors: Pick<ThemeColors, 'worldWall' | 'towerSide'>): KioskParts {
+/**
+ * The kiosks' shared parts, disposed with the component that asks for them. The body and post colours are the layer's
+ * (`kioskTones`: the design's `kiosk` role, the building envelope, on its grey post).
+ */
+export function useKioskParts(tones: KioskTones): KioskParts {
     const box = useShapeGeometry(UNIT_BOX);
     const screen = useShapeGeometry(SCREEN_PLANE);
-    const body = useWorldMaterial(colors.worldWall);
-    const post = useWorldMaterial(colors.towerSide);
+    const body = useWorldMaterial(tones.body);
+    const post = useWorldMaterial(tones.post);
     return useMemo(() => ({ box, screen, body, post }), [box, screen, body, post]);
 }
 

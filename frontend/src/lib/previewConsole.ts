@@ -89,6 +89,11 @@ export function readConsoleEntries(workspaceId: WorkspaceId): ConsoleEntry[] {
   return (entries.get(workspaceId) ?? []).map((entry) => ({ ...entry }));
 }
 
+/** Every workspace's console this tab holds, oldest first per workspace (copies) — what the one diagnostics report reads. */
+export function readAllConsoleEntries(): Array<{ workspaceId: string; entries: ConsoleEntry[] }> {
+  return [...entries.keys()].map((workspaceId) => ({ workspaceId: String(workspaceId), entries: readConsoleEntries(workspaceId) }));
+}
+
 /** Drop a workspace's console. Called when a run starts, as `clearBuildFailures` is. */
 export function clearConsoleEntries(workspaceId: WorkspaceId): void {
   if (!entries.has(workspaceId)) return;

@@ -19,8 +19,8 @@ import { useEffect, useState } from 'react';
  */
 
 /** Known toast ids with their stacking priority (lower = closer to the edge). */
-export type AppToastId = 'update' | 'install' | 'resume';
-const PRIORITY: Record<AppToastId, number> = { update: 0, resume: 1, install: 2 };
+export type AppToastId = 'update' | 'newVersion' | 'install' | 'resume';
+const PRIORITY: Record<AppToastId, number> = { update: 0, newVersion: 1, resume: 2, install: 3 };
 
 const active = new Set<AppToastId>();
 const listeners = new Set<() => void>();

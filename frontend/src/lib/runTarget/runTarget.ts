@@ -14,6 +14,7 @@ import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import type { BrowserWorkforceSession } from '@builderforce/agent-workforce/browser';
 import type { WorkforceHostServices, WorkforceRuntime } from '@seanhogg/builderforce-webcontainers/agents';
 import type { ManifestListener } from './manifestWatch';
+import type { ServiceSnapshot } from '@seanhogg/builderforce-webcontainers/app';
 import type { EnvironmentView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 
 /** The run targets' ids — the ONE list `RunTargetId` and `isRunTargetId` both read. */
@@ -65,6 +66,23 @@ export type RunDeclineCode =
   /** A newer run started before this one finished starting. */
   | 'superseded';
 
+/**
+ * Every {@link RunDeclineCode}, as data: the ONE list a surface checks a code against before it words it
+ * (`livePreview.reason.<code>`). `satisfies` + the exhaustiveness check below keep it equal to the union.
+ */
+export const RUN_DECLINE_CODES = [
+  'noBlueprint', 'blueprintUnavailable', 'serviceDeclined', 'databaseDeclined', 'invalidSpec', 'noFiles',
+  'noContainerPreview', 'runtimeUnavailable', 'superseded',
+] as const satisfies readonly RunDeclineCode[];
+type MissingDeclineCode = Exclude<RunDeclineCode, (typeof RUN_DECLINE_CODES)[number]>;
+const everyDeclineCodeListed: [MissingDeclineCode] extends [never] ? true : false = true;
+void everyDeclineCodeListed;
+
+/** True when `code` is a run decline the UI words (`livePreview.reason.<code>`). */
+export function isRunDeclineCode(code: unknown): code is RunDeclineCode {
+  return typeof code === 'string' && (RUN_DECLINE_CODES as readonly string[]).includes(code);
+}
+
 export type Acceptance = { ok: true } | ({ ok: false } & RunDecline);
 
 export type RunServiceState = 'starting' | 'live' | 'failed' | 'stopped';
@@ -90,7 +108,17 @@ export interface RunService {
   url?: string;
   /** The last failure, until the service is live again. */
   error?: string;
+  /**
+   * Where that failure happened, as the runtime reports it (`ServiceError.phase`): `dependency` means a service it
+   * depends on failed first, so this one is fallout, not the cause. Absent with no failure, or when the runtime gave none.
+   */
+  failedPhase?: RunServiceFailurePhase;
+  /** The service is a one-off package install (`npm install`, `pnpm i`…): its failure is an install failure, not a build. */
+  installStep?: true;
 }
+
+/** Where a service failed: the runtime's own `ServiceError.phase`, less `stopped` (not a failure) — derived, so it cannot drift. */
+export type RunServiceFailurePhase = Exclude<NonNullable<ServiceSnapshot['error']>['phase'], 'stopped'>;
 
 export interface RunLogLine {
   serviceId: string;

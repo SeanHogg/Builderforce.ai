@@ -21,12 +21,18 @@ import { PHONE_RUNTIMES } from './blueprintToApplicationSpec';
 import type { RunLogLine, RunService, TargetRunSession } from './runTarget';
 import { recordedFailure } from '@/lib/reportError';
 import { SERVICE_STATE } from './serviceStateMap';
+import { isInstallOnlyCommand } from '@/lib/browserRuntime/installCommand';
 
 /** The marker a failed layout leaves, so it is not recomputed (and recorded) on every runtime event. */
 const NO_LAYOUT = Symbol('no topology layout');
 
-export function toRunService(snapshot: ServiceSnapshot, exposed = true): RunService {
+/**
+ * `command` is the service's command from the application spec, when known: a package install there marks the service as
+ * the run's install step, so the preview words its failure as an install failure (`installStep`).
+ */
+export function toRunService(snapshot: ServiceSnapshot, exposed = true, command?: string): RunService {
   const previewable = exposed && snapshot.type === 'application' && snapshot.port !== undefined;
+  const failedPhase = snapshot.error && snapshot.error.phase !== 'stopped' ? snapshot.error.phase : undefined;
   return {
     id: snapshot.id,
     label: snapshot.id,
@@ -39,6 +45,8 @@ export function toRunService(snapshot: ServiceSnapshot, exposed = true): RunServ
     ...(snapshot.preview ? { preview: true } : {}),
     ...(previewable && snapshot.url ? { url: snapshot.url } : {}),
     ...(snapshot.error ? { error: snapshot.error.message } : {}),
+    ...(failedPhase ? { failedPhase } : {}),
+    ...(command && isInstallOnlyCommand(command) ? { installStep: true as const } : {}),
   };
 }
 
@@ -106,7 +114,8 @@ export function browserRunSession(
       };
     },
     services: () => app.listServices().map((snapshot) => {
-      const service = toRunService(snapshot, exposed(snapshot.id));
+      const command = identity?.spec.services.find((spec) => spec.id === snapshot.id)?.command;
+      const service = toRunService(snapshot, exposed(snapshot.id), command);
       return disposal ? { id: service.id, label: service.label, previewable: service.previewable, formFactor: service.formFactor, state: 'stopped' } : service;
     }),
     url: (serviceId) => (disposal || !exposed(serviceId) ? undefined : app.getUrl(serviceId)),

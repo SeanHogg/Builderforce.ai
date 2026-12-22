@@ -133,6 +133,25 @@ export const WORLD_TOKENS = {
     buildingBody: ['--stage-building-body', '--bf-surface'],
     roof: ['--stage-roof', '--bf-accent'],
     worldFocus: ['--stage-focus', '--bf-accent'],
+    // The places' built materials (posts, roofs, plinths, steel, a rocket's white): the mockup's fixed greys, the same in
+    // both themes. A landmark paints with these, never with the ground / plaza / wall roles (`landmarkTones`).
+    placeTrim: ['--stage-place-trim', '--bf-text-muted'],
+    placeSlate: ['--stage-place-slate', '--bf-border-strong'],
+    placeDark: ['--stage-place-dark', '--bf-surface-2'],
+    placeCabinet: ['--stage-place-cabinet', '--bf-surface-2'],
+    placeBody: ['--stage-place-body', '--bf-text-muted'],
+    placePlinth: ['--stage-place-plinth', '--bf-text-muted'],
+    placeSteel: ['--stage-place-steel', '--bf-text-secondary'],
+    placeTank: ['--stage-place-tank', '--bf-text-secondary'],
+    placePale: ['--stage-place-pale', '--bf-text-secondary'],
+    placeWhite: ['--stage-place-white', '--bf-on-accent'],
+    placePost: ['--stage-place-post', '--bf-text-muted'],
+    // A kiosk's paper screen (the Insights page): white in both themes.
+    paper: ['--stage-paper', '--bf-on-accent'],
+    paperInk: ['--stage-paper-ink', '--bf-text'],
+    paperRule: ['--stage-paper-rule', '--bf-border'],
+    paperBar: ['--stage-paper-bar', '--bf-accent-soft'],
+    paperAccent: ['--stage-paper-accent', '--bf-accent'],
     // The ORDERED per-site and per-agent sets. Index them with `siteColour` / `agentColour` below, never by name.
     site1: ['--stage-site-1', '--bf-accent'],
     site2: ['--stage-site-2', '--bf-accent'],

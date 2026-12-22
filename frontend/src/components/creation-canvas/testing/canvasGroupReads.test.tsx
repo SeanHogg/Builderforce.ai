@@ -65,11 +65,11 @@ describe('what used to be carried is read from the published providers', () => {
           closeActionMenus, shareOpen: false, setShareOpen: vi.fn(), liveRoom: null, presentMode: false, setPresentMode: vi.fn(), talktrackOpen: false, setTalktrackOpen: vi.fn(),
           releaseFocus: null, drawingMode: false, setDrawing: vi.fn(), title: 'Board',
         } as never}
-        sessionState={{ fullscreen: false, outcomeMetricsOpen: false, diagnosticsOpen: false, timeline: [] }}
+        sessionState={{ fullscreen: false, outcomeMetricsOpen: false, timeline: [] }}
         runtime={{ toggleFullscreen: vi.fn() }}
         actions={{
           editing: { undo, redo: vi.fn() }, turns: { startCanvasTurn: vi.fn() }, publishing: { openReleasesPanel: vi.fn(), runWorkflow: vi.fn() },
-          diagnostics: { openOutcomeMetrics: vi.fn(), openDiagnostics: vi.fn() }, brain: { rosterMembers: [], seatedAgents: [] },
+          diagnostics: { openOutcomeMetrics: vi.fn() }, brain: { rosterMembers: [], seatedAgents: [] },
           files: { walkthroughRef: { current: null }, walkthroughStops: [] }, intake: { boardProjectId: null },
         } as never}
       ><CanvasHandlersProvider>{children}</CanvasHandlersProvider></CanvasTestValues>

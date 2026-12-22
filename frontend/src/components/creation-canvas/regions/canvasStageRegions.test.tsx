@@ -39,7 +39,7 @@ vi.mock('../stage/CanvasSidePanels', () => ({ CanvasSidePanels: () => <div data-
 vi.mock('../stage/CanvasWorkspaceOverlays', () => ({ CanvasWorkspaceOverlays: () => null }));
 vi.mock('../stage/CanvasHistoryPanel', () => ({ CanvasHistoryPanel: () => null }));
 vi.mock('../stage/CanvasOutcomeMetricsPanel', () => ({ CanvasOutcomeMetricsPanel: () => null }));
-vi.mock('../stage/CanvasSessionPanels', () => ({ CanvasConversationPanel: () => null, CanvasDiagnosticsPanel: () => null }));
+vi.mock('../stage/CanvasSessionPanels', () => ({ CanvasConversationPanel: () => null }));
 vi.mock('../stage/CanvasReviewPanels', () => ({ CanvasChangeSetPanel: () => <div data-testid="changeset" />, CanvasMergePanel: () => null }));
 // The dock takes no props: its mock reads the chat placement from context, as the real dock does.
 vi.mock('../stage/CanvasBrainDockHost', async () => {

@@ -8,6 +8,7 @@ export {
   windowRows,
   type CollapsedRun,
 } from './primitives';
+export { isChunkLoadError, isChunkLoadErrorMessage } from './chunkLoadError';
 export { REPORT_BUDGET_CHARS, fitJson, jsonAppendix, withoutPath, type FitJsonOptions } from './jsonAppendix';
 export {
   diagnosticsReport,

@@ -1,6 +1,6 @@
 // No `'use client'`: imported only by client components, so it is already on the client side of the boundary.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui';
 import { clearConsoleEntries, matchesConsoleFilter, type ConsoleEntry, type ConsoleFilter, type ConsoleLevel } from '@/lib/previewConsole';
@@ -24,10 +24,17 @@ const STICK_SLACK_PX = 16;
  * The preview's console: what the running app logged, newest last — the same record
  * the agent reads with `canvas_read_preview_console`. Follows new output unless the
  * person has scrolled up to read something.
+ *
+ * The filter is the host's (`filter` / `onFilterChange`) so the bottom panel's Copy copies
+ * exactly the entries shown here.
  */
-export function ConsolePanel({ projectId, entries }: { projectId: WorkspaceId; entries: ConsoleEntry[] }) {
+export function ConsolePanel({ projectId, entries, filter, onFilterChange: setFilter }: {
+  projectId: WorkspaceId;
+  entries: ConsoleEntry[];
+  filter: ConsoleFilter;
+  onFilterChange: (filter: ConsoleFilter) => void;
+}) {
   const t = useTranslations('builderPanels');
-  const [filter, setFilter] = useState<ConsoleFilter>('all');
   const listRef = useRef<HTMLOListElement | null>(null);
   const stickRef = useRef(true);
   const shown = entries.filter((entry) => matchesConsoleFilter(entry.level, filter));

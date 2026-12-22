@@ -79,7 +79,8 @@ export {
   parseByoUnresolved,
 } from './brainProvenance';
 export type { ByoUnresolvedEntry } from './brainProvenance';
-export { ROLE_GATE_REMEDIATION, computeBrainDiagnostics, parseRoleGateRefusal } from './brainDiagnosticsCompute';
+export { computeBrainDiagnostics } from './brainDiagnosticsCompute';
+export { ROLE_GATE_REMEDIATION, parseRoleGateRefusal } from './roleGateRefusal';
 export type { BrainDiagnostics, BrainDiagnosticsContext } from './brainDiagnosticsTypes';
 
 /**

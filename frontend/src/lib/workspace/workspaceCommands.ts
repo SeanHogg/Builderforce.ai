@@ -15,14 +15,15 @@ export type WorkspaceCommand =
   | { type: 'openTab'; tab: RightTab }
   /** The settings slide-out: source control, GitHub, deploy. */
   | { type: 'openSettings' }
-  /** Bring a bottom-panel tab forward (a publish shows its output). */
+  /** Bring a bottom-panel tab forward (a publish shows the terminal it narrates into). */
   | { type: 'showPanel'; panel: BottomPanelTab }
   /** Open a bottom-panel tab, or close the panel when that tab is already showing. */
   | { type: 'togglePanel'; panel: BottomPanelTab }
   /** Open a file in the Code view (a chat's "files changed" card). */
   | { type: 'openFile'; path: string };
 
-export type BottomPanelTab = 'terminal' | 'output' | 'problems' | 'console';
+/** One terminal (run, checks, publish build and the shell share its scrollback), then Problems and Console. */
+export type BottomPanelTab = 'terminal' | 'problems' | 'console';
 
 const EVENT = 'bf:workspace-command';
 const bus = typeof EventTarget === 'undefined' ? null : new EventTarget();

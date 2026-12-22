@@ -159,8 +159,8 @@ const openBoardMenu = () => {
 
 
 /**
- * The Brain header keeps Context, Copy diagnostics and Close; every display and placement
- * setting is a named row in its "More Brain options" menu. Opens that menu and returns the
+ * The Brain header keeps Context, its menu and Close; every display and placement setting —
+ * and Copy diagnostics — is a named row in its "More Brain options" menu. Opens that menu and returns the
  * row. The FIRST menu trigger is the docked panel's — the Brain Object's own header, when
  * one is on the board, comes later in document order.
  */
@@ -1655,15 +1655,22 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
   });
 
-  it('exposes one-paste Canvas and Session chat diagnostics', () => {
+  it('regression: ONE diagnostics — the Brain chat menu copies it and the session bar has no separate Canvas diagnostics', () => {
     render(<CreationCanvas initialSurface="graph" sessionId="diagnostics-test" persistence="local" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Canvas diagnostics' }));
-    expect(screen.getByLabelText('Canvas diagnostics')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy Canvas diagnostics' })).toBeInTheDocument();
+    // The bar's "Canvas diagnostics" popover was a second diagnostics beside the chat's: gone.
+    expect(screen.queryByRole('button', { name: 'Open Canvas diagnostics' })).toBeNull();
+    expect(screen.queryByLabelText('Canvas diagnostics')).toBeNull();
+    // The Brain panel's ••• menu carries it — the ONE control on the canvas named "Copy diagnostics".
+    expect(brainMenuItem('Copy diagnostics')).toBeInTheDocument();
+    expect([...screen.queryAllByRole('menuitem', { name: 'Copy diagnostics' }), ...screen.queryAllByRole('button', { name: 'Copy diagnostics' })]).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'More Brain options' })[0]!);
+    // regression: the conversation panel no longer carries a second copy of the same report.
     fireEvent.click(screen.getByRole('button', { name: 'More session actions' }));
     fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
-    expect(screen.getByRole('button', { name: 'Copy Session chat diagnostics' })).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Session conversation' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy Session chat diagnostics' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy diagnostics' })).toBeNull();
   });
 
   it('opens and closes the accessible outline from the canvas command rail', () => {
@@ -1686,37 +1693,41 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.queryByRole('complementary', { name: 'Accessible canvas outline' })).not.toBeInTheDocument();
   });
 
-  it('copies the diagnostics report and opens the panel from one icon-only control', async () => {
+  it('regression: Copy diagnostics in the Brain chat menu puts the ONE report, with its Canvas section, on the clipboard', async () => {
     const writeText = vi.fn(async (_text: string) => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<CreationCanvas initialSurface="graph" sessionId="diagnostics-copy-test" persistence="local" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Canvas diagnostics' }));
+    fireEvent.click(brainMenuItem('Copy diagnostics'));
 
-    expect(screen.getByLabelText('Canvas diagnostics')).toBeInTheDocument();
     await waitFor(() => expect(writeText).toHaveBeenCalled());
-    // ONE report (PRD 51): the shared chat diagnostics, then the canvas surface section.
+    // ONE report (PRD 51): the shared chat diagnostics, the Brain triage, then the canvas
+    // surface section with the build, preview-gate and preview-console evidence.
     const report = String(writeText.mock.calls[0]![0]);
     expect(report).toContain('## Chat diagnostics');
     expect(report).toContain('- Surface: Canvas');
+    expect(report).toContain('=== BuilderForce Brain Triage ===');
     expect(report).toMatch(/=== Canvas surface — .* ===/);
     expect(report).toMatch(/^sessionId: \S+/m);
     expect(report).toMatch(/^persistence: local$/m);
+    // The facts the removed Canvas diagnostics popover showed are lines of this report.
+    expect(report).toMatch(/^revision: \d+$/m);
+    expect(report).toMatch(/^realtimeState: \S+/m);
+    expect(report).toMatch(/^role: \S+/m);
+    expect(report).toContain('-- Preview console (errors & warnings, newest last) --');
     expect(toasts.success).toHaveBeenCalledWith('Diagnostics copied to your clipboard');
   });
 
   it('says so when the diagnostics report cannot be assembled, instead of failing silently', async () => {
-    // The rejection used to escape into `void openDiagnostics()`: no report, no toast,
-    // no console — indistinguishable from a button that was never wired up.
+    // The rejection used to escape into `void`: no report, no toast,
+    // no console — indistinguishable from a control that was never wired up.
     const writeText = vi.fn(async (_text: string) => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     capture.failWith = 'board read exploded';
     render(<CreationCanvas initialSurface="graph" sessionId="diagnostics-failure-test" persistence="local" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open Canvas diagnostics' }));
+    fireEvent.click(brainMenuItem('Copy diagnostics'));
 
-    // The panel still opens: the state on screen is itself half the diagnosis.
-    expect(screen.getByLabelText('Canvas diagnostics')).toBeInTheDocument();
     await waitFor(() => expect(toasts.error).toHaveBeenCalled());
     expect(String(toasts.error.mock.calls[0]![0])).toContain('board read exploded');
     expect(writeText).not.toHaveBeenCalled();

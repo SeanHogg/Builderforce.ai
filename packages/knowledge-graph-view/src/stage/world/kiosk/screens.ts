@@ -7,7 +7,7 @@
  */
 
 import type { LayerAgent } from '@builderforce/agent-world/stage';
-import type { ThemeColors } from '../../../scene/themeTokens';
+import type { ThemeColors, WorldColors } from '../../../scene/themeTokens';
 import { fitText, type Paint2D } from '../board/canvasTexture';
 import type { PlaceRun } from '../hq/siteContext';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
@@ -34,10 +34,33 @@ export interface ScreenTones {
     ok: string;
     scrim: string;
     onScrim: string;
+    /** The paper page (Insights, M:1632-1636): its face, ink, rule, bars and the last bar's accent. */
+    paperFace: string;
+    paperInk: string;
+    paperRule: string;
+    paperBar: string;
+    paperAccent: string;
 }
 
-export function screenTones(c: Pick<ThemeColors, 'bg' | 'panel2' | 'text' | 'muted' | 'border' | 'accent' | 'accentSoft' | 'diffAdded' | 'scrim'>): ScreenTones {
-    return { face: c.bg, bar: c.panel2, ink: c.text, muted: c.muted, rule: c.border, accent: c.accent, accentSoft: c.accentSoft, ok: c.diffAdded, scrim: c.scrim, onScrim: c.bg };
+/** The paper page's tones (the world's `--stage-paper*`: a white page in both themes). */
+export type ScreenPaper = Pick<WorldColors, 'paper' | 'paperInk' | 'paperRule' | 'paperBar' | 'paperAccent'>;
+
+/**
+ * The screens' tones: the app's own for the App, Terminal and door screens; the paper page's for Insights. Without a paper
+ * reading (the world tones not read yet) the page takes the screen's own face, ink, rule and accents.
+ */
+export function screenTones(
+    c: Pick<ThemeColors, 'bg' | 'panel2' | 'text' | 'muted' | 'border' | 'accent' | 'accentSoft' | 'diffAdded' | 'scrim'>,
+    paper?: ScreenPaper | null,
+): ScreenTones {
+    return {
+        face: c.bg, bar: c.panel2, ink: c.text, muted: c.muted, rule: c.border, accent: c.accent, accentSoft: c.accentSoft, ok: c.diffAdded, scrim: c.scrim, onScrim: c.bg,
+        paperFace: paper?.paper ?? c.bg,
+        paperInk: paper?.paperInk ?? c.text,
+        paperRule: paper?.paperRule ?? c.border,
+        paperBar: paper?.paperBar ?? c.accentSoft,
+        paperAccent: paper?.paperAccent ?? c.accent,
+    };
 }
 
 /** The App screen's words: the place's title and the copy for its run states. */
@@ -90,18 +113,18 @@ export function insightBars(agents: readonly Pick<LayerAgent, 'edits'>[]): numbe
 }
 
 export function drawInsights(ctx: Paint2D, w: number, h: number, title: string, bars: readonly number[], t: ScreenTones): void {
-    ctx.fillStyle = t.face;
+    ctx.fillStyle = t.paperFace;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = t.ink;
+    ctx.fillStyle = t.paperInk;
     ctx.font = `700 30px ${FONT}`;
     ctx.fillText(fitText(ctx, title, w - PAD * 2), PAD, 52);
-    ctx.fillStyle = t.rule;
+    ctx.fillStyle = t.paperRule;
     ctx.fillRect(PAD, 400, w - PAD * 2, 2);
     const top = Math.max(1, ...bars);
     const step = (w - PAD * 2) / BARS;
     bars.forEach((value, i) => {
         const height = (value / top) * 280;
-        ctx.fillStyle = i === bars.length - 1 ? t.accent : t.accentSoft;
+        ctx.fillStyle = i === bars.length - 1 ? t.paperAccent : t.paperBar;
         ctx.fillRect(PAD + 6 + i * step, 400 - height, step - 28, height);
     });
 }

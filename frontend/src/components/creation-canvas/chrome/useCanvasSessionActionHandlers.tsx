@@ -12,7 +12,7 @@ import { createRequiredContext } from '../canvasSliceContext';
 import { readDrawingPreferences } from '../drawingPreferences';
 import { useCanvasStandupAction } from '../useCanvasStandupAction';
 import { useCanvasSessionControls, useCanvasSessionFacts } from './canvasSessionContext';
-import { useSessionDisplaySlice, useSessionMetricsSlice, useSessionPanelsSlice, useSessionTimelineSlice } from './canvasSessionSlices';
+import { useSessionDisplaySlice, useSessionMetricsSlice, useSessionTimelineSlice } from './canvasSessionSlices';
 
 /**
  * What each session action DOES. The registry owns the rest — the glyph, the name, the
@@ -39,13 +39,12 @@ function useCanvasSessionActionHandlers(): Record<CanvasSessionActionId, CanvasS
   const { title } = useCanvasViewSlice();
   const { fullscreen } = useSessionDisplaySlice();
   const { outcomeMetricsOpen } = useSessionMetricsSlice();
-  const { diagnosticsOpen } = useSessionPanelsSlice();
   const { timeline } = useSessionTimelineSlice();
   const { toggleFullscreen } = useCanvasComposerRuntime();
   const { undo, redo } = useCanvasActionGroup('editing');
   const { startCanvasTurn } = useCanvasActionGroup('turns');
   const { openReleasesPanel, runWorkflow } = useCanvasActionGroup('publishing');
-  const { openOutcomeMetrics, openDiagnostics } = useCanvasActionGroup('diagnostics');
+  const { openOutcomeMetrics } = useCanvasActionGroup('diagnostics');
   const { rosterMembers, seatedAgents } = useCanvasActionGroup('brain');
   const { walkthroughRef, walkthroughStops } = useCanvasActionGroup('files');
   const { boardProjectId } = useCanvasActionGroup('intake');
@@ -66,7 +65,6 @@ function useCanvasSessionActionHandlers(): Record<CanvasSessionActionId, CanvasS
       undo: act(undo),
       redo: act(redo),
       outcomes: act(openOutcomeMetrics, outcomeMetricsOpen),
-      diagnostics: act(() => void openDiagnostics(), diagnosticsOpen),
       // WITHDRAWN, NOT DISABLED, on a board too small to get lost in. A guide to
       // three cards is a control whose only honest answer is "you can see them" —
       // the same reasoning the call uses once its dock has taken over. The
@@ -139,7 +137,7 @@ function useCanvasSessionActionHandlers(): Record<CanvasSessionActionId, CanvasS
         available: persistence !== 'local',
       },
     };
-  }, [closeActionMenus, diagnosticsOpen, drawingMode, fullscreen, hasAccount, liveRoom, openDiagnostics, openOutcomeMetrics, openReleasesPanel, outcomeMetricsOpen, persistence, presentMode, redo, releaseOpen, requireAccount, router, runWorkflow, sessionId, setDrawing, setPresentMode, setShareOpen, setTalktrackOpen, shareOpen, standupAction, t, talktrackOpen, timeline, title, toggleFullscreen, undo, walkthroughRef, walkthroughStopCount]);
+  }, [closeActionMenus, drawingMode, fullscreen, hasAccount, liveRoom, openOutcomeMetrics, openReleasesPanel, outcomeMetricsOpen, persistence, presentMode, redo, releaseOpen, requireAccount, router, runWorkflow, sessionId, setDrawing, setPresentMode, setShareOpen, setTalktrackOpen, shareOpen, standupAction, t, talktrackOpen, timeline, title, toggleFullscreen, undo, walkthroughRef, walkthroughStopCount]);
   // The one the GLOBAL top bar presses (Share) — published while THIS board is the one
   // on screen, so a kept board behind another route never owns the bar.
   const onScreen = useBoardOnScreen();

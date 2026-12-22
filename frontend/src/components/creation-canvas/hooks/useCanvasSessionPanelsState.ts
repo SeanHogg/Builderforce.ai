@@ -19,13 +19,12 @@ export function useCanvasSessionPanelsState() {
   const [localCheckpoints, setLocalCheckpoints] = useState<LocalCheckpointSummary[]>([]);
   const [checkpointName, setCheckpointName] = useState('');
   const [conversationOpen, setConversationOpen] = useState(false);
-  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [outcomeMetricsOpen, setOutcomeMetricsOpen] = useState(false);
   const [outcomeMetrics, setOutcomeMetrics] = useState<CreationOutcomeMetrics | null>(null);
   const [outcomeMetricsLoading, setOutcomeMetricsLoading] = useState(false);
   const [outcomeMetricsError, setOutcomeMetricsError] = useState<string | null>(null);
   return {
-    panels: { historyOpen, setHistoryOpen, history, setHistory, localCheckpoints, setLocalCheckpoints, checkpointName, setCheckpointName, conversationOpen, setConversationOpen, diagnosticsOpen, setDiagnosticsOpen },
+    panels: { historyOpen, setHistoryOpen, history, setHistory, localCheckpoints, setLocalCheckpoints, checkpointName, setCheckpointName, conversationOpen, setConversationOpen },
     metrics: { outcomeMetricsOpen, setOutcomeMetricsOpen, outcomeMetrics, setOutcomeMetrics, outcomeMetricsLoading, setOutcomeMetricsLoading, outcomeMetricsError, setOutcomeMetricsError },
   };
 }

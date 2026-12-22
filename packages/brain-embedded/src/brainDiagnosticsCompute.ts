@@ -19,6 +19,8 @@ import { splitRuns } from './runSlices';
 import { detectRunFindings } from './runFindings/detectRunFindings';
 import { READ_FILE_TOOL } from './toolResultBudget';
 import { providerFailureInTrace } from './providerFailureCause';
+import { clientBuildStaleInTrace } from './clientBuildStaleCause';
+import { ROLE_GATE_REMEDIATION, parseRoleGateRefusal } from './roleGateRefusal';
 import {
   CONTEXT_PROMPT_PEAK,
   LARGE_LOSSY_RESULT_BYTES,
@@ -44,31 +46,6 @@ import {
   streamRetriesInTrace,
   unresolvedAppFailuresInTrace,
 } from './brainTraceReaders';
-
-/**
- * The remediation for a role-gate refusal, stated once here so the report and every
- * surface agree on the advice.
- */
-export const ROLE_GATE_REMEDIATION =
-  'Re-select the workspace or ask a manager to raise your role.';
-
-/**
- * Parse a `BuiltinToolForbiddenError` message — the API's role gate for mutating
- * built-in tools throws exactly one shape
- * (`'tasks.create' changes workspace data and requires at least the 'developer' role (caller has 'contributor')`
- * — `api/.../builtinToolAuthority.ts`), but nothing about it was STRUCTURED, so a run
- * that died on a role gate read as an unexplained refusal. Returns both roles, or nulls
- * for any other message — a parser that guesses on unrelated text manufactures causes.
- */
-export function parseRoleGateRefusal(message: string | null | undefined): {
-  requiredRole: string | null;
-  callerRole: string | null;
-} {
-  const m = typeof message === 'string'
-    ? message.match(/requires at least the '([^']+)' role \(caller has '([^']+)'\)/)
-    : null;
-  return { requiredRole: m?.[1] ?? null, callerRole: m?.[2] ?? null };
-}
 
 /** How many failing steps the report names before it stops listing them. */
 const MAX_REPORTED_ERRORS = 5;
@@ -298,6 +275,8 @@ export function computeBrainDiagnostics(
   const running = ctx.running === true;
   // The latest run ENDED on the provider (a failed completion it did not recover from) — never read as a tool-exposure fault.
   const providerFailure = running ? null : providerFailureInTrace(events, messages);
+  // …unless what failed was the browser's own stale build (a chunk 404 after a deploy): then no model was reached.
+  const clientBuildStale = running ? null : clientBuildStaleInTrace(events, messages);
   const latest = splitRuns(events, messages).at(-1)!;
   const validation = latest.events.filter((event) => event.label === 'run.spec_validation').at(-1)?.args;
   const specValidation = validation as Partial<NonNullable<BrainDiagnostics['specValidation']>> | undefined;
@@ -312,6 +291,7 @@ export function computeBrainDiagnostics(
   const likelyCause = decideLikelyCause({
     running,
     workspaceParked: ctx.workspaceParked === true,
+    clientBuildStale: clientBuildStale !== null,
     specValidationIncomplete: specValidation?.incomplete === true,
     specValidationFailed: (specValidation?.failed ?? 0) > 0,
     memoryOnlyRun,
@@ -394,6 +374,7 @@ export function computeBrainDiagnostics(
     memoryUsage,
     unresolvedAppFailures,
     providerFailure,
+    clientBuildStale,
     likelyCause,
   };
 }

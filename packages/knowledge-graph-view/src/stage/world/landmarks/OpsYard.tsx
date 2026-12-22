@@ -24,7 +24,7 @@ function DashedOutline({ color }: { color: string }) {
 export function OpsYard({ tones: t }: LandmarkProps) {
     return <>
         <Part shape={['box', 7, 0.08, 5]} color={t.pad} at={[0, 0.04, 0]} shadow="receive" />
-        <Repeat shape={['box', 0.9, 2.1, 0.9]} color={t.dark} at={CABINETS} />
+        <Repeat shape={['box', 0.9, 2.1, 0.9]} color={t.cabinet} at={CABINETS} />
         <Repeat shape={['box', 0.7, 0.08, 0.05]} color={t.green} at={LIGHTS} surface={{ emissive: t.green, emissiveIntensity: 0.8 }} />
         <DashedOutline color={t.border} />
     </>;

@@ -81,7 +81,7 @@ export function useCanvasSessionActions() {
   const { surfaceDef, setSurface } = useCanvasSurfaceSlice();
   const { frameFocus } = useCanvasFocusSlice();
   const { setPresentMode } = useCanvasLiveSlice();
-  const { setHistoryOpen, setDiagnosticsOpen } = useSessionPanelsSlice();
+  const { setHistoryOpen } = useSessionPanelsSlice();
   const { setOutcomeMetricsOpen } = useSessionMetricsSlice();
   const { proposedChanges, setProposedChanges, setAcceptedProposalIds, setAutoApplyPending } = useSessionProposalsSlice();
   useBrainObjectMirror();
@@ -195,12 +195,12 @@ export function useCanvasSessionActions() {
   // remount every Object on the board on every streamed word.
   const canvasNodeTypes = useMemo<NodeTypes>(() => ({
     creation: (props) => <CreationNode {...props} canRun={canRun} onRun={runWorkflowFromNode} onExport={exportFromNode} onOpenBuiltinAgent={openBuiltinAgentSurfaceFromNode} onOpenPanel={openNodePanel} onInsertFrom={openInsertPicker} onOpenSurface={(nodeId, surface) => setSurface(surface, nodeId)} onOpenFrame={openFrame} onRevealObject={files.revealObject} {...(cardsEditable ? { onEditData: updateNodeData, onMoveDeal: moveDealFromNode, onDeleteNode: deleteNodeFromCard } : {})} onOpenDetails={(nodeId, focus) => {
-      setDiagnosticsOpen(false); setHistoryOpen(false); setOutcomeMetricsOpen(false);
+      setHistoryOpen(false); setOutcomeMetricsOpen(false);
       // Asking for a specific section (knowledge, test, evaluation, delivery) is asking
       // for the WIDE panel directly — the short one has no such section to scroll to.
       setSelectedId(nodeId); setSelectedIds([nodeId]); openNodeInspector(nodeId, focus || null);
     }} />,
-  }), [canRun, cardsEditable, deleteNodeFromCard, exportFromNode, files.revealObject, moveDealFromNode, openBuiltinAgentSurfaceFromNode, openFrame, openInsertPicker, openNodeInspector, openNodePanel, runWorkflowFromNode, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetricsOpen, setSelectedId, setSelectedIds, setSurface, updateNodeData]);
+  }), [canRun, cardsEditable, deleteNodeFromCard, exportFromNode, files.revealObject, moveDealFromNode, openBuiltinAgentSurfaceFromNode, openFrame, openInsertPicker, openNodeInspector, openNodePanel, runWorkflowFromNode, setHistoryOpen, setOutcomeMetricsOpen, setSelectedId, setSelectedIds, setSurface, updateNodeData]);
   /**
    * An object in the 3D space is drawn by the component that draws it on the board —
    * a website shows its page, an agent its latest response — so the two readings of

@@ -110,15 +110,11 @@ describe('canvas session action registry', () => {
     expect(on('chat')).not.toContain('outcomes');
     expect(on('app')).not.toContain('outcomes');
 
-    // What survives everywhere is what means the same thing everywhere — and
-    // DIAGNOSTICS IS ONE OF THEM. It reports the session: versions, timings, the action
-    // log, the Brain trace and every failed call. All of that exists on a conversation
-    // with no objects and on a running app that has hidden the board, and those are
-    // exactly the surfaces where something has gone wrong and the report is wanted.
-    // Scoping it to `showsObjects` took the failure report away from two of the four
-    // places a failure is most likely to be looked for; this is the regression guard.
+    // regression: there is NO bar diagnostics on any surface. It was a second diagnostics
+    // ("Canvas diagnostics") beside the ONE report the Brain chat's ••• menu copies — which
+    // is drawn on every surface the Brain panel is, so nothing lost its failure report.
     for (const surface of CANVAS_SURFACES) {
-      expect(on(surface.id)).toContain('diagnostics');
+      expect(on(surface.id) as readonly string[]).not.toContain('diagnostics');
     }
     for (const surface of ['chat', 'graph', 'room', 'app'] as const) {
       expect(on(surface)).toEqual(expect.arrayContaining(['undo', 'redo', 'fullscreen', 'share', 'publish']));

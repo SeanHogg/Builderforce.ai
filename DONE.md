@@ -1,3 +1,14 @@
+## ✅ RESOLVED 2026-12-22 — Canvas launch, terminal, diagnostics and World fixes
+
+- **Angular apps launch again.** The code scanner's `behavior.credential-file` rule matched the JavaScript spread `...npmrc` in `@angular/cli`, so the package scored 65 and was quarantined. A lookbehind keeps a spread or property access from counting as a file path. Split-path reads such as `join(home, '.ssh', 'id_rsa')` are now caught. Over the 174-package `@angular/cli@19.2.27` tree, the files reaching quarantine went from 1 to 0.
+- **One terminal you can copy from.** The Output tab is folded into Terminal, so run, checks, publish and shell share one scrollback. Ctrl/Cmd+C copies a selection; on macOS Ctrl+C is always the interrupt. Ctrl+Shift+C copies, paste works, and a Copy button copies the open tab. Copy is disabled when the tab is empty and is icon-only on narrow screens.
+- **One diagnostics.** "Copy diagnostics" is back in the Brain chat's ⋯ menu on every canvas placement. It copies the single report: chat, Brain triage and canvas surface, now including preview console errors. The separate Canvas diagnostics popover, the duplicate composer and Conversation-panel buttons are removed. Triage reports a stale-build `ChunkLoadError` as "CLIENT BUILD OUT OF DATE", and only when it is the run's terminal failure. One chunk-load predicate lives in `@builderforce/diagnostics-report`.
+- **Stale deploys recover.** A chunk-load failure on the Canvas, in the docked chat or in the guest chat triggers one guarded reload, or a "new version" notice if the board has unsaved work.
+- **The "preview stopped" card speaks plainly.** It no longer shows the raw `runtimeUnavailable` code. Install, runtime and build failures get their own headline and the real first failure line. A superseded run is not recorded as a failure.
+- **The World is lighter and closer to the mockup.** The dark stage palette is lifted one step and the dark sky light goes from 1.2 to 1.45, in both `tokens.css` and `.builderforce/design/agent-world.src.html`. Landmarks, kiosks, the tank and the Insights screen use the mockup's own greys and paper colours through new `--stage-place-*` and `--stage-paper*` tokens.
+- **Design files consolidated.** `.design/` moved to `.builderforce/design/founder-site/`, and the design-only run-delta exemption covers `.builderforce/design/`.
+- Duplicate check against `89c5d4e47`: 182 → 182 in the measured packages, with 0 → 0 touching changed files and 0 → 0 clones. VSIX 2026.11.321.
+
 ## Shared agent pipeline and Web workspace
 
 Completed implementation through 2026-12-22. [Current measurements and outstanding acceptance](docs/specs/pipeline-bench.md) remain in the live specification. [PRD 50](docs/specs/make.md#remaining-acceptance-work) tracks the remaining client capture.

@@ -1,6 +1,6 @@
 /**
  * The world's light and air (the design's M:1538-1541 and M:1714, M:2830): a hemisphere light, ONE shadow-casting sun at
- * the design's position, and the scene fog in `--stage-fog`. Intensities come from `worldPalette(theme)` (dark 1.2 / 1.7,
+ * the design's position, and the scene fog in `--stage-fog`. Intensities come from `worldPalette(theme)` (dark 1.45 / 1.7,
  * light 1.3 / 1.9); colours from the world tokens. The custom-shader surfaces read the same sun (`lighting.ts`) and the
  * same fog (its fog chunks), so the lit landmarks and the code marks agree.
  */

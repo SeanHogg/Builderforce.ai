@@ -46,7 +46,7 @@ export function worldPalette(theme: WorldThemeName): WorldPalette {
   return {
     theme,
     colors: WORLD_COLOR_TOKENS,
-    hemisphereIntensity: theme === "dark" ? 1.2 : 1.3,
+    hemisphereIntensity: theme === "dark" ? 1.45 : 1.3,
     sunIntensity: theme === "dark" ? 1.7 : 1.9,
   };
 }

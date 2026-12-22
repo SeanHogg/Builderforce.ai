@@ -55,7 +55,7 @@ export class ChunkErrorBoundary extends Component<Props, State> {
     // Already reloaded once inside the guard window and still broken → manual.
     return (
       <ChunkErrorFallback
-        recovering={!chunkRecoveryAlreadyAttempted()}
+        recovering={!chunkRecoveryAlreadyAttempted(error)}
         compact={this.props.compact}
       />
     );

@@ -31,7 +31,7 @@ export const BOARD_STATE_GROUPS = {
 } as const;
 
 export const SESSION_GROUPS = {
-  panels: ['historyOpen', 'setHistoryOpen', 'history', 'setHistory', 'localCheckpoints', 'setLocalCheckpoints', 'checkpointName', 'setCheckpointName', 'conversationOpen', 'setConversationOpen', 'diagnosticsOpen', 'setDiagnosticsOpen'],
+  panels: ['historyOpen', 'setHistoryOpen', 'history', 'setHistory', 'localCheckpoints', 'setLocalCheckpoints', 'checkpointName', 'setCheckpointName', 'conversationOpen', 'setConversationOpen'],
   metrics: ['outcomeMetricsOpen', 'setOutcomeMetricsOpen', 'outcomeMetrics', 'setOutcomeMetrics', 'outcomeMetricsLoading', 'setOutcomeMetricsLoading', 'outcomeMetricsError', 'setOutcomeMetricsError'],
   dock: ['dockPanel', 'setDockPanel', 'outlineHighlightIds', 'setOutlineHighlightIds', 'toggleDockPanel', 'closeDockPanel', 'brainDock', 'setBrainDock'],
   timeline: ['timeline', 'setTimeline', 'setTimelineOnScreen', 'presentStep', 'setPresentStep'],

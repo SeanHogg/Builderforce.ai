@@ -1,7 +1,6 @@
 // No 'use client' directive: rendered only by `CreationCanvas`, which already declares
 // the boundary — the same reason `CanvasCommandBar` and `CanvasSessionActions` each
 // state at the top of themselves.
-import { useCanvasDiagnosticsBuilder } from './canvasDiagnosticsContext';
 import { useEffect, useMemo, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRunPause } from '@seanhogg/builderforce-brain-embedded';
@@ -58,7 +57,10 @@ import styles from './styles/composer.module.css';
 export type CanvasComposerInputProps = Omit<ChatInputProps,
   | 'onSubmit' | 'placeholder' | 'submitLabel' | 'rows' | 'submitOnEnter' | 'showVoice' | 'className'
   | 'contextControls' | 'starters' | 'suggestions' | 'memoryUnavailableReason' | 'account' | 'accountSettingsHref'
-  | 'effortMinAnswerTokens'>;
+  | 'effortMinAnswerTokens'
+  // The canvas copies its ONE diagnostics report from the Brain panel's ••• menu (`BrainSurfaceMenu`), never from the
+  // composer: a second "Copy diagnostics" here would be the two-doors problem again.
+  | 'getDiagnostics'>;
 
 /**
  * What the composer reads from the canvas's own contexts rather than taking as props (AE-G089): the surface on screen (its verbs and
@@ -90,7 +92,6 @@ export interface CanvasComposerProps {
 }
 
 export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAgents, hostRef, brainDockDrawn, input }: CanvasComposerProps) {
-  const buildDiagnostics = useCanvasDiagnosticsBuilder();
   const t = useTranslations('creationCanvas');
   const { persistence, sessionId } = useCanvasSessionFacts();
   const { surface, surfaceDef, promptPlacement, setPromptPlacement } = useCanvasSurfaceSlice();
@@ -213,7 +214,6 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           <CanvasActionsTrigger open={actionsOpen} onToggle={toggleActionsSheet} />
           <ChatInput
             {...input}
-            getDiagnostics={buildDiagnostics ?? input.getDiagnostics}
             {...(pause ? { pause } : {})}
             className={styles.composer}
             onSubmit={commands.submit}

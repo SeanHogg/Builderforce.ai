@@ -2,6 +2,7 @@ import { capText, line, windowRows } from '@builderforce/diagnostics-report';
 import { journalGaps, summarizeTimings, type CanvasAction } from './canvasActionJournal';
 import type { CanvasBuildEvidence } from './canvasBuildEvidence';
 import { canvasBuildEvidenceLines, type BuildEvidenceLabels } from './canvasBuildEvidenceSection';
+import { previewConsoleLines, type PreviewConsoleWorkspace } from './previewConsoleSection';
 import {
   canvasDeliverableLines,
   canvasObjectKindSummary,
@@ -49,6 +50,8 @@ export interface CanvasDiagnosticsSectionInput {
   buildEvidence?: CanvasBuildEvidence;
   /** The words of the build-evidence block, read from the catalog by the caller; absent ⇒ English. */
   buildEvidenceLabels?: BuildEvidenceLabels;
+  /** The running app's console errors and warnings, per workspace (`previewConsole`). */
+  previewConsole?: readonly PreviewConsoleWorkspace[];
 }
 
 const ACTION_HEAD = 6;
@@ -114,6 +117,8 @@ export function canvasDiagnosticsSection(input: CanvasDiagnosticsSectionInput): 
       : ['  (none recorded)']),
     '',
     ...canvasBuildEvidenceLines(input.buildEvidence, input.buildEvidenceLabels),
+    '',
+    ...previewConsoleLines(input.previewConsole),
     '',
     '-- Canvas Brain --',
     line('scope', input.brain.scope),

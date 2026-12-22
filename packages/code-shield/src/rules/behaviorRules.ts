@@ -67,7 +67,12 @@ export const BEHAVIOR_RULES: readonly Rule[] = [
   {
     id: 'behavior.credential-file', category: 'credential-access', severity: 'HIGH', weight: 25, attack: 'T1552.001', scope: 'line',
     title: 'Reads a credential file (ssh key, cloud credentials, npm / git token)',
-    pattern: /\.ssh\/id_[a-z0-9]+|\.aws\/credentials|\.npmrc\b|\.git-credentials/,
+    // The lookbehind keeps the leading dot a path dot: a spread `...npmrc` or a property `config.npmrc` is an
+    // identifier, not a file path (@angular/cli's `npmrc = { ...npmrc, ... }` was quarantined by `\.npmrc\b`).
+    // The split forms are the same files built from path segments: `join(home, '.ssh', 'id_rsa')` (a quoted `.ssh` segment
+    // then, within 40 characters, a quoted `id_<algorithm>` key segment) and `join(h, '.aws', 'credentials')` (the two
+    // segments adjacent). Kept tight: a lone `'.ssh'`, `'.ssh', 'known_hosts'` or `'.aws', 'config'` is not a credential read.
+    pattern: /(?<![.\w$])(?:\.ssh\/id_[a-z0-9]+|\.aws\/credentials|\.npmrc\b|\.git-credentials)|['"`]\.ssh['"`]\s*,[^\n]{0,40}?['"`]id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?['"`]|['"`]\.aws['"`]\s*,\s*['"`]credentials['"`]/,
     remediation: 'Do not read credential files from code; use the platform secret store.',
   },
   {

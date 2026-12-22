@@ -17,6 +17,7 @@ import {
 } from './webComposerCommandText';
 import { webLocText, webManifestText, webScanText, type WebManifestText, type WebScanText } from './webWorkspaceCommandText';
 import type { LocText } from '@builderforce/composer-commands';
+import { isRunDeclineCode } from '@/lib/runTarget/runTarget';
 
 /** The `composerCommands` namespace as a key-erased translator; stable while the language is. */
 export function useComposerTranslate(): ComposerTranslate {
@@ -48,12 +49,6 @@ export function useWebComposerRegistryCopy(): { reasons: WebComposerReasons; cho
   return useMemo(() => ({ reasons: webComposerReasons(t), choices: webComposerChoiceLabels(t) }), [t]);
 }
 
-/** Run declines the preview words (`livePreview.reason.<code>`); any other code is said through its detail. */
-const PREVIEW_DECLINES: ReadonlySet<string> = new Set([
-  'noBlueprint', 'serviceDeclined', 'databaseDeclined', 'invalidSpec', 'noFiles', 'noContainerPreview', 'blueprintUnavailable',
-  'runtimeUnavailable', 'superseded',
-]);
-
 /** The web `/launch`'s wording, in the person's language. */
 export function useWebLaunchText(): WebLaunchText {
   const t = useComposerTranslate();
@@ -66,6 +61,7 @@ export function useWebLaunchText(): WebLaunchText {
     tab: tWorkforce('tab'),
     noModel: tWorkforce('noModel'),
     grantsDeclined: tWorld('grants.declined'),
-    previewDecline: (code) => (PREVIEW_DECLINES.has(code) ? tReason(code as never) : undefined),
+    // Run declines the preview words (`livePreview.reason.<code>`); any other code is said through its detail.
+    previewDecline: (code) => (isRunDeclineCode(code) ? tReason(code) : undefined),
   }), [t, tWorld, tWorkforce, tReason]);
 }

@@ -36,9 +36,9 @@ const AGENTS = [1, 2, 3, 4, 5, 6, 7].map((n) => `--stage-agent-${n}`);
 
 describe('the World palette', () => {
   it('takes the mockup world background, room floor and focus in each theme', () => {
-    expect(DARK.get('--stage-world-bg')).toBe('#0d1014');
+    expect(DARK.get('--stage-world-bg')).toBe('#161b22');
     expect(LIGHT.get('--stage-world-bg')).toBe('#eef1f5');
-    expect(DARK.get('--stage-room-floor')).toBe('#2a3340');
+    expect(DARK.get('--stage-room-floor')).toBe('#343e4c');
     expect(LIGHT.get('--stage-room-floor')).toBe('#e9edf2');
     expect(DARK.get('--stage-focus')).toBe('#8fd3ff');
     expect(LIGHT.get('--stage-focus')).toBe('#0a58ca');

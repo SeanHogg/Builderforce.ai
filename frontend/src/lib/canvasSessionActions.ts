@@ -49,7 +49,6 @@ export type CanvasSessionActionId =
   | 'run'
   | 'present'
   | 'outcomes'
-  | 'diagnostics'
   | 'walkthrough'
   | 'call'
   | 'standup'
@@ -211,20 +210,12 @@ export const CANVAS_SESSION_ACTIONS: readonly CanvasSessionActionDef[] = [
   // them.
   { id: 'outcomes', cluster: 'measure', order: 30, chrome: 'icon', state: 'expanded', labelKey: 'viewOutcomeMetrics', titleKey: 'outcomeMetricsTitle', needs: 'objects' },
   //
-  // DIAGNOSTICS NEEDS NOTHING, and getting that wrong is why this comment is long.
-  //
-  // It was briefly given `needs: 'objects'` on the reasoning that it reports on the
-  // board. It does not. Read what it actually emits: environment and versions, session
-  // state, realtime and persistence, timings, the full action log, the Brain tool trace
-  // with every failed call, and the raw payload. Every one of those exists on a
-  // conversation with no objects and on a running app that has hidden the board — and
-  // those are precisely the surfaces where something has gone wrong and the operator
-  // needs the report. Scoping it to `showsObjects` took the failure report away from two
-  // of the four places a failure is most likely to be looked for.
-  //
-  // So it is unconditional, deliberately, and the test asserts that it survives on every
-  // surface the registry declares.
-  { id: 'diagnostics', cluster: 'measure', order: 31, chrome: 'icon', state: 'expanded', labelKey: 'openDiagnostics' },
+  // THERE IS NO DIAGNOSTICS ACTION HERE. It was a second door ("Canvas diagnostics", a
+  // popover of six rows and its own Copy button) onto the ONE report the Brain panel's
+  // ••• menu copies (the VS Code chat copies the same shared report from its composer's
+  // options menu; the canvas composer has no options menu, so the panel menu is its home).
+  // Two doors read as two diagnostics, so the bar's went and the panel menu is the one
+  // place (`BrainSurfaceMenu`), on every surface the Brain panel is drawn on.
   //
   // SHOW ME WHAT I WAS GIVEN.
   //

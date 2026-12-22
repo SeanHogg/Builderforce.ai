@@ -65,7 +65,7 @@ export function EnvironmentStages({ tones: t, busy }: LandmarkProps) {
         {STAGES.map((s) => (
             <Part key={s.name} shape={['box', PLATFORM_SIDE, s.height, PLATFORM_SIDE]} color={t.trim} at={[s.x, s.height / 2, 0]} />
         ))}
-        <Repeat shape={['box', SERVER.width, SERVER.height, SERVER.depth]} color={t.dark} at={SERVERS} />
+        <Repeat shape={['box', SERVER.width, SERVER.height, SERVER.depth]} color={t.cabinet} at={SERVERS} />
         {STAGES.map((s, i) => (
             <Part key={s.name} shape={['box', 0.55, 0.1, 0.05]} color={t[s.light]} at={LIGHTS[i]}
                 surface={{ emissive: t[s.light], emissiveIntensity: glow }} shadow="none" />

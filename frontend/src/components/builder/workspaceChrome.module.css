@@ -592,6 +592,39 @@ button.statusItem:hover {
   color: var(--error-text);
 }
 
+/* The bottom panel's icon-only Copy (narrow widths): the bare CopyButton gets its target size here. */
+.panelCopyIcon > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.panelCopyIcon > button:hover:not(:disabled) {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.panelCopyIcon > button[data-copy-state='copied'] {
+  color: var(--success-text);
+}
+
+.panelCopyIcon > button[data-copy-state='error'] {
+  color: var(--error-text);
+}
+
+.panelCopyIcon > button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .menu {
   min-width: 220px;
   padding: 5px;

@@ -6,10 +6,10 @@
 <title>Agent World: the BuilderForce canvas as one 3D world (design + hi-fi mockup v2)</title>
 <style>
 :root[data-theme="dark"] {
-  --stage-bg:#0d1014; --bf-surface:#161a20; --bf-surface-2:#1d222a; --bf-text:#e6e9ee; --bf-text-muted:#8b95a3; --bf-border:#2a313a;
+  --stage-bg:#161b22; --bf-surface:#161a20; --bf-surface-2:#1d222a; --bf-text:#e6e9ee; --bf-text-muted:#8b95a3; --bf-border:#2a313a;
   --bf-accent:#4c8dff; --bf-on-accent:#fff; --bf-success:#3fb950; --bf-warning:#d29922; --bf-danger:#f85149;
-  --stage-ground:#10141a; --stage-district:#1b222c; --stage-envelope:#34404f; --stage-grid:#1a2029; --stage-border:#4a5768; --stage-road:#1c232d; --stage-plaza:#1e2733;
-  --stage-room-floor:#2a3340; --stage-wall:#3a4656; --stage-fog:#0d1014; --stage-add-bg:rgba(63,185,80,.15); --stage-del-bg:rgba(248,81,73,.13);
+  --stage-ground:#1b2129; --stage-district:#252d38; --stage-envelope:#445166; --stage-grid:#232a34; --stage-border:#4a5768; --stage-road:#2a323e; --stage-plaza:#2c3542;
+  --stage-room-floor:#343e4c; --stage-wall:#4a5668; --stage-fog:#161b22; --stage-add-bg:rgba(63,185,80,.15); --stage-del-bg:rgba(248,81,73,.13);
   --stage-shadow:0 8px 28px rgba(0,0,0,.45); --stage-glass:rgba(22,26,32,.88); --stage-focus:#8fd3ff;
 }
 :root[data-theme="light"] {
@@ -1523,7 +1523,7 @@ function initGL() {
   stageEl.prepend(renderer.domElement);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
-  hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 1.2); scene.add(hemi);
+  hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 1.45); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(22, 40, 18); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 120 });
   scene.add(sun);
@@ -1705,7 +1705,7 @@ function applyTheme() {
   worldGroup.traverse((o) => { if (o.isMesh && roles[o.userData.role]) o.material.color = col(roles[o.userData.role]); if (o.isMesh && o.material?.userData?.role === 'wall') o.material.color = col('--stage-wall'); if (o.isMesh && o.userData.role === 'kiosk') o.material.color = col('--stage-envelope'); });
   for (const b of buildings.values()) b.floors.forEach((f) => { f.mat.color = col('--stage-envelope'); f.edges.material.color = col('--stage-border'); f.line.material.color = col('--stage-grid'); });
   const dark = document.documentElement.dataset.theme === 'dark';
-  hemi.intensity = dark ? 1.2 : 1.3; sun.intensity = dark ? 1.7 : 1.9;
+  hemi.intensity = dark ? 1.45 : 1.3; sun.intensity = dark ? 1.7 : 1.9;
   refreshTheme(); retintSite(); retintHandles();
 }
 

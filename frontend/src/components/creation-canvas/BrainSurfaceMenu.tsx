@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { usePhoneViewport } from '@/lib/usePhoneViewport';
 import styles from './styles/brain.module.css';
 import { useCanvasSurfaceDefinition } from './canvasSurfaceContext';
+import { useCanvasDiagnosticsReport } from './canvasDiagnosticsContext';
 import type { BrainSurfaceActionsProps } from './BrainSurfaceActions';
 
 /** The props the menu reads — the surface's own, minus the ones the header keeps. */
@@ -21,7 +22,18 @@ export type BrainSurfaceMenuProps = Omit<BrainSurfaceActionsProps, 'onClose'>;
  * These used to be six glyph buttons in the header (`⋮⋮ ▣ ⇤ ⇥ ⤢` and the float-prompt
  * arrow) beside copy and close: seven unlabelled icons before the first message. They are
  * placement and display settings, used rarely, so they are rows in one menu where each
- * says what it does. The header keeps only Context, Copy diagnostics and Close.
+ * says what it does. The header keeps only Context, this menu and Close.
+ *
+ * COPY DIAGNOSTICS is a row here too — the ONE diagnostics report (chat diagnostics,
+ * Brain triage, the Canvas surface with its build, preview-gate and console evidence) and
+ * the canvas's ONLY control for it. The VS Code chat and the other web chats keep the same
+ * action in their composer's options menu; the canvas composer has no options menu a
+ * person reaches for, so on the canvas it lives in this panel menu instead (and the
+ * composer is deliberately not handed the report — see `CanvasComposerInputProps`). It
+ * was a header glyph, then went missing with it, which left the chat with no way to copy
+ * its report; the session bar's "Canvas diagnostics" popover and the conversation panel's
+ * copy that stood in for it are gone. Offered wherever a canvas publishes its report
+ * (`useCanvasDiagnosticsReport`).
  *
  * It decides for itself which rows apply, as the header always did: edge side and width
  * are meaningless for the Brain Object (its own handles size it), moving into the Brain
@@ -34,6 +46,8 @@ export function BrainSurfaceMenu({
   side, size, onSideChange, onSizeChange, onUndockPrompt,
 }: BrainSurfaceMenuProps) {
   const t = useTranslations('creationCanvas');
+  const tCommon = useTranslations('common');
+  const diagnostics = useCanvasDiagnosticsReport();
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
   const boardAvailable = useCanvasSurfaceDefinition().showsBoard;
@@ -85,6 +99,10 @@ export function BrainSurfaceMenu({
             {row('right', 'chevron-right', t('dockBrainRight'), () => onSideChange!('right'), side === 'right')}
           </>}
           {edge && row('size', expanded ? 'collapse-horizontal' : 'expand-horizontal', expanded ? t('slimBrain') : t('expandBrain'), () => onSizeChange!(expanded ? 'slim' : 'expanded'))}
+          {diagnostics && <>
+            <div className={styles.brainMenuSep} role="separator" />
+            {row('diagnostics', 'copy', tCommon('copyDiagnostics'), () => void diagnostics.copyDiagnostics())}
+          </>}
         </div>
       </AnchoredPopover>
     </>

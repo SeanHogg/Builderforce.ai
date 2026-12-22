@@ -19,7 +19,7 @@ describe('the world light rig', () => {
     it('takes the theme intensities from worldPalette', () => {
         const lights = createWorldLights();
         applyWorldLights(lights, COLORS, 'dark', 2048);
-        expect(lights.hemisphere.intensity).toBe(1.2);
+        expect(lights.hemisphere.intensity).toBe(1.45);
         expect(lights.sun.intensity).toBe(1.7);
         applyWorldLights(lights, COLORS, 'light', 2048);
         expect(lights.hemisphere.intensity).toBe(1.3);

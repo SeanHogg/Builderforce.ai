@@ -52,7 +52,6 @@ const ACTION_ICON: Record<CanvasSessionActionId, IconName> = {
   run: 'run',
   present: 'present',
   outcomes: 'outcome-metrics',
-  diagnostics: 'diagnostics',
   walkthrough: 'walkthrough',
   call: 'start-call',
   standup: 'standup',

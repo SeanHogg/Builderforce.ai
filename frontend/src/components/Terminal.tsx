@@ -2,16 +2,21 @@ import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { observeResizeOnAnimationFrame } from '../lib/observeResize';
+import { copyTextToClipboard } from '../lib/useCopyToClipboard';
+import { isMacPlatform, readTerminalBuffer, terminalKeyAction, type NavigatorPlatformLike } from './terminalClipboard';
 
 interface TerminalProps {
   /** The terminal is ready to write to; what it returns (a detach) runs when the terminal is disposed. */
   onReady?: (write: (data: string) => void) => void | (() => void);
   onInput?: (data: string) => void;
-  /** An output pane (build and publish logs): no banner, no prompt, no typing. */
-  readOnly?: boolean;
+  /**
+   * Receives a reader for the whole buffer (scrollback included) as plain text, once the
+   * terminal has loaded — the panel's Copy action. Reads `''` after the terminal is disposed.
+   */
+  onBufferReader?: (read: () => string) => void;
 }
 
-export function Terminal({ onReady, onInput, readOnly = false }: TerminalProps) {
+export function Terminal({ onReady, onInput, onBufferReader }: TerminalProps) {
   const t = useTranslations('ide');
   const containerRef = useRef<HTMLDivElement>(null);
   // Read through a ref so the mount effect (which must run once) never has to
@@ -46,8 +51,7 @@ export function Terminal({ onReady, onInput, readOnly = false }: TerminalProps) 
         },
         fontSize: 13,
         fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-        cursorBlink: !readOnly,
-        disableStdin: readOnly,
+        cursorBlink: true,
         convertEol: true,
       });
 
@@ -73,16 +77,34 @@ export function Terminal({ onReady, onInput, readOnly = false }: TerminalProps) 
 
       terminalRef.current = term;
 
-      if (!readOnly) {
-        term.writeln(`\x1b[32m${tRef.current('runLog.terminalBanner')}\x1b[0m`);
-        term.writeln(tRef.current('runLog.terminalReady'));
-        term.write('\r\n$ ');
+      term.writeln(`\x1b[32m${tRef.current('runLog.terminalBanner')}\x1b[0m`);
+      term.writeln(tRef.current('runLog.terminalReady'));
+      term.write('\r\n$ ');
 
-        term.onData((data) => {
-          term!.write(data);
-          onInput?.(data);
-        });
-      }
+      term.onData((data) => {
+        term!.write(data);
+        onInput?.(data);
+      });
+
+      // Windows/Linux: Ctrl+C copies a selection (the interrupt only without one), Ctrl+Shift+C
+      // copies, Ctrl+V pastes. macOS: Cmd+C / Cmd+V, and Ctrl+C is always the interrupt. Paste
+      // goes through the browser's paste event. Returning false keeps xterm from also sending
+      // the key (or, for a swallowed keypress/keyup, its letter) to the shell.
+      const isMac = isMacPlatform(navigator as NavigatorPlatformLike);
+      term.attachCustomKeyEventHandler((event) => {
+        const action = terminalKeyAction(event, { hasSelection: term!.hasSelection(), isMac });
+        if (action === 'pass') return true;
+        if (action === 'copy') {
+          event.preventDefault();
+          const selection = term!.getSelection();
+          if (selection) void copyTextToClipboard(selection);
+          term!.clearSelection();
+        }
+        return false;
+      });
+
+      let readable = true;
+      onBufferReader?.(() => (readable && term ? readTerminalBuffer(term.buffer.active) : ''));
 
       const detach = onReady?.((data: string) => {
         term!.write(data);
@@ -103,6 +125,7 @@ export function Terminal({ onReady, onInput, readOnly = false }: TerminalProps) 
       window.addEventListener('resize', onWindowResize);
 
       return () => {
+        readable = false;
         disconnectResize();
         window.removeEventListener('resize', onWindowResize);
         if (resizeTimer) clearTimeout(resizeTimer);

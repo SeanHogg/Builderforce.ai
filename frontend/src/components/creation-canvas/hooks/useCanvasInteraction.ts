@@ -33,7 +33,7 @@ export function useCanvasInteraction() {
   const { openNodeInspector, openNodePanel, setInspectorFocus } = useCanvasPanelsSlice();
   const { hydratedRef, viewportRef } = useCanvasRefsSlice();
   const { setBrainDock } = useSessionDockSlice();
-  const { setDiagnosticsOpen, setHistoryOpen } = useSessionPanelsSlice();
+  const { setHistoryOpen } = useSessionPanelsSlice();
   const { setOutcomeMetricsOpen } = useSessionMetricsSlice();
   // What a primary drag on empty board does, and how forgiving the board is about a
   // pointer that wanders. `panAndSelectConflict` is the invariant `canvasInteractionProps`
@@ -110,7 +110,7 @@ export function useCanvasInteraction() {
   useEffect(() => { if (guestLimit) openBrainDock(); }, [guestLimit, openBrainDock]);
 
   const onNodeClick: NodeMouseHandler<CreationFlowNode> = useCallback((event, node) => {
-    setDiagnosticsOpen(false); setHistoryOpen(false); setOutcomeMetricsOpen(false);
+    setHistoryOpen(false); setOutcomeMetricsOpen(false);
     setInspectorFocus(null); setSelectedId(node.id); if (!node.selected) setSelectedIds([node.id]);
     if (node.data.kind === 'chat') openBrainDock();
     // Selecting a card opens the panel ANCHORED to it, SHORT. Everything else about the
@@ -125,7 +125,7 @@ export function useCanvasInteraction() {
     if (node.data.kind !== 'chat' && event.currentTarget instanceof Element) {
       openNodePanel(node.id, 'config', event.currentTarget.getBoundingClientRect());
     }
-  }, [openBrainDock, openNodeInspector, openNodePanel, setDiagnosticsOpen, setHistoryOpen, setInspectorFocus, setOutcomeMetricsOpen, setSelectedId, setSelectedIds]);
+  }, [openBrainDock, openNodeInspector, openNodePanel, setHistoryOpen, setInspectorFocus, setOutcomeMetricsOpen, setSelectedId, setSelectedIds]);
   /**
    * Node changes, plus the annotations that have to come along.
    *

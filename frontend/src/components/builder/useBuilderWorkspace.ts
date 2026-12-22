@@ -130,7 +130,7 @@ export function useBuilderWorkspace({ store, name, modality: requestedModality, 
   const logs = useWorkspaceLogs();
   const runner = useWorkspaceRun({
     store, modality, files, setFiles, fileContents, setFileContents,
-    log: logs.log, publishLog: logs.publishLog,
+    log: logs.log,
   });
   useAutoRun({ enabled: livePreview && autoRun, files, phase: runner.phase, run: runner.run });
   const edit = usePointAndEdit({ store, appName: name, previewUrl: runner.previewUrl });

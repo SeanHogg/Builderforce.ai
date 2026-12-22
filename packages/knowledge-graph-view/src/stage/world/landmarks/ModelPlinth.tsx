@@ -29,7 +29,7 @@ export function ModelPlinth({ tones: t, motion }: LandmarkProps) {
         drone.current.position.y = droneHeight(now);
     } : null);
     return <>
-        <Plinth color={t.trim} />
+        <Plinth color={t.plinth} />
         <group ref={drone} position={[0, DRONE_IDLE.droneY, 0]}>
             <Part shape={['box', 1, 0.3, 1]} color={t.yellow} />
             <Repeat shape={['box', 0.7, 0.06, 0.12]} color={t.dark} at={ARMS} yaw={ARM_YAW} />

@@ -8,6 +8,7 @@ import { useDockedBrain } from '@/lib/brain/dockedBrain';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { useBuildFailures } from './useBuildFailures';
 import { useFixWithBrain } from './useFixWithBrain';
+import { isRetryableDecline, previewFailureDecline, previewFailureKind, previewFailureLine } from './previewFailure';
 import type { RunStep } from './useWorkspaceRun';
 import styles from './workspaceChrome.module.css';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
@@ -77,23 +78,33 @@ function StoppedStatus({ blocked, projectId, onRetry, onOpenVersions }: {
   onOpenVersions?: () => void;
 }) {
   const t = useTranslations('ide.workspace');
+  const tReason = useTranslations('livePreview.reason');
   const fixWithBrain = useFixWithBrain();
   // The run's FIRST failure: failures are cleared when a run starts, so the first
   // one recorded since is the cause and anything after it is usually fallout.
   const failure = useBuildFailures(projectId)[0];
   const showTerminal = () => sendWorkspaceCommand(projectId, { type: 'showPanel', panel: 'terminal' });
   const fix = fixWithBrain && failure ? () => fixWithBrain(failure) : null;
+  // An install that failed or a runtime that could not start is not "a recent change broke the build": each says what it is.
+  const kind = failure ? previewFailureKind(failure) : 'build';
+  const decline = failure ? previewFailureDecline(failure) : undefined;
+  // A decline is worded (never its bare code); the runtime's own words, when it gave any, go under it.
+  const primary = decline ? tReason(decline) : failure ? previewFailureLine(failure) : null;
+  const secondary = decline ? (failure?.detail ? failure.message : undefined) : failure?.at;
+  const title = blocked ? 'blockedTitle' : kind === 'install' ? 'installFailedTitle' : kind === 'runtime' ? 'runtimeFailedTitle' : 'failedTitle';
+  // "Try again" only where a retry can cure it (the runtime or the blueprint read failed); any other decline is said by
+  // its worded reason alone (no files, a declined service… a retry changes nothing).
+  const hint = blocked ? 'blockedHint'
+    : kind === 'install' ? 'installFailedHint'
+    : kind === 'runtime' ? (isRetryableDecline(decline) ? 'runtimeFailedHint' : null)
+    : fix ? 'failedHintFix' : 'failedHint';
 
   return (
-    <StatusCard
-      icon={<StatusGlyph name="warning" tone="error" />}
-      title={t(blocked ? 'blockedTitle' : 'failedTitle')}
-      hint={t(blocked ? 'blockedHint' : fix ? 'failedHintFix' : 'failedHint')}
-    >
-      {failure && (
+    <StatusCard icon={<StatusGlyph name="warning" tone="error" />} title={t(title)} hint={hint ? t(hint) : undefined}>
+      {failure && primary && (
         <div className={styles.failureBox}>
-          <span>{failure.message}</span>
-          {failure.at && <span style={{ color: 'var(--text-secondary)' }}>{failure.at}</span>}
+          <span>{primary}</span>
+          {secondary && <span style={{ color: 'var(--text-secondary)' }}>{secondary}</span>}
         </div>
       )}
       <div style={{ width: '100%', display: 'grid', gap: 8 }}>
@@ -140,7 +151,8 @@ function EmptyStatus() {
 function StatusCard({ icon, title, hint, live, dashed, children }: {
   icon: ReactNode;
   title: string;
-  hint: string;
+  /** Absent: the card's content says it all (a worded decline). */
+  hint?: string;
   live?: boolean;
   dashed?: boolean;
   children?: ReactNode;
@@ -159,7 +171,7 @@ function StatusCard({ icon, title, hint, live, dashed, children }: {
         {icon}
         <div style={{ display: 'grid', gap: 4 }}>
           <strong style={{ fontSize: 'var(--font-size-card-title)', color: 'var(--text-primary)' }}>{title}</strong>
-          <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{hint}</span>
+          {hint && <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{hint}</span>}
         </div>
         {children}
       </div>

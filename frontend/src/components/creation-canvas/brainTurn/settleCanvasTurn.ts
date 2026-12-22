@@ -3,6 +3,7 @@ import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { isCanvasRunAborted } from '@/lib/canvasAiErrors';
+import { recoverIfChunkLoadError } from '@/lib/chunkErrorRecovery';
 import { canvasChangesCanAutoApply, type ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import { associateBrainWithArtifacts } from '@/domains/canvas/domain/canvasBoard';
 import type { CanvasJournal } from '@/lib/canvasActionJournal';
@@ -111,6 +112,8 @@ export function reportTurnSetupFailure(deps: Pick<CanvasTurnSettleContext, 'desc
   deps.journalRef?.current.record({ kind: 'turn', label: 'brain.turn', at: new Date().toISOString(), ok: false, detail });
   deps.setActiveAgentIds(new Set());
   deps.setNotice(detail);
+  // A chunk of an earlier deploy (a long-open tab): this catch swallows it, so it reaches the one guarded reload from here.
+  recoverIfChunkLoadError(error);
 }
 
 /** The turn threw: close it as stopped, or record the failure where the user and diagnostics see it. */
@@ -136,5 +139,11 @@ export function settleCanvasTurnFailure(ctx: CanvasTurnSettleContext, error: unk
   else appendTimeline('system', detail, { scope: resolvedScopeMode, objectIds: [...scopedNodeIds], error: true }, `${requestMessageId}:error`);
   setActiveAgentIds(new Set());
   setNotice(detail);
-  if (persistence === 'server') void creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: 'failed', actorType: 'brain', durationMs: performance.now() - promptStartedAt, metadata: executiveUseCase ? { useCaseId: executiveUseCase.id, contractSatisfied: false } : undefined }).catch((outcomeError) => reportOutcomeFailure(ctx.journalRef, outcomeError));
+  const outcomeWritten = persistence === 'server'
+    ? creationSessionsApi.recordOutcome(sessionId, { correlationId: requestMessageId, action: 'prompt.evaluate', phase: 'failed', actorType: 'brain', durationMs: performance.now() - promptStartedAt, metadata: executiveUseCase ? { useCaseId: executiveUseCase.id, contractSatisfied: false } : undefined }).catch((outcomeError) => reportOutcomeFailure(ctx.journalRef, outcomeError))
+    : Promise.resolve();
+  // `ChunkLoadError: Loading chunk 53615 failed` — the turn lazily loaded a chunk the last deploy removed. Only once the
+  // failure's outcome write has settled (a reload must not cut it off): the ONE guarded reload, which an unsaved board
+  // holds back (`holdChunkReloadWhile`) — then, or once the reload is spent, the "new version" notice instead.
+  void outcomeWritten.finally(() => recoverIfChunkLoadError(error));
 }
