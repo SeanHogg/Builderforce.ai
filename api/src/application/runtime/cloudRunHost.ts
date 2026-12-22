@@ -10,6 +10,7 @@
  * tenant is a fact about the surface — while the hand-off that follows the pick is the
  * agent's (`policy/model`).
  */
+import { catalogTokenEstimator } from '../llm/requestFit';
 import { and, eq } from 'drizzle-orm';
 import type { ModelFallbackSurface } from '@builderforce/agent-stall';
 import type { ToolSchema, CapabilityProvider } from '@builderforce/agent-tools';
@@ -30,7 +31,7 @@ import { strictWhenConnected } from '../llm/fundingOrder';
 import { byoRoutingOptions } from '../llm/tenantProxy';
 import { resolveEvermindCodingPin } from '../llm/evermindCodingPin';
 import {
-  CODING_BACKSTOP_MODELS, estimateRequestTokens, llmProxyForPlan, pickCloudModel, type LlmProxyService,
+  CODING_BACKSTOP_MODELS, llmProxyForPlan, pickCloudModel, type LlmProxyService,
 } from '../llm/LlmProxyService';
 import { resolveRunModel } from './strictPinInputs';
 import { buildLiveOrchestration } from './cloudLiveOrchestration';
@@ -243,7 +244,9 @@ export async function openCloudRunHost(
     }),
   ]);
   const opening = [{ role: 'system', content: systemPrompt }, { role: 'user', content: input.userContent }];
-  const promptTokens = estimateRequestTokens(opening as never, cloudTools);
+  const byoVendors = byoVendorIdsFromCredentials(loopCreds);
+  const estimate = catalogTokenEstimator(cloudTools);
+  const promptTokens = estimate(opening);
   // `pickCloudModel` = THE strict-pin decision (`decideStrictPin`, shared with the on-prem dispatch), else the soft seed.
   const pick = pickCloudModel(requested, routing.effectivePlan, routing.premiumOverride, {
       ...(evermind.evermindCoding ? { evermindCoding: evermind.evermindCoding } : {}),
@@ -255,7 +258,7 @@ export async function openCloudRunHost(
       arcStage: opts.arcStage,
       prices, explore: cloudRoutingExploration(env, tenantId),
       estimatedTokens: promptTokens,
-      byoVendors: byoVendorIdsFromCredentials(loopCreds),
+      byoVendors,
       byoVendorPriority: loopCreds.vendorPriority,
       byoAlertedVendors: loopCreds.alertedVendors ?? [],
       isSuperadmin: routing.isSuperadmin,
@@ -264,7 +267,6 @@ export async function openCloudRunHost(
       byoSelectedModels: loopCreds.byoSelectedModels,
       premiumEntitled: routing.premiumEntitled,
     });
-  const byoVendors = byoVendorIdsFromCredentials(loopCreds);
   const ladder = cloudTierLadder(byoVendors, routing.effectivePlan, routing.premiumOverride, loopCreds.configuredProviders.length > 0);
   // Make the model choice legible on the timeline — once, at run start. Best-effort.
   if (!resume) {
@@ -327,7 +329,7 @@ export async function openCloudRunHost(
       reviewPin: requestedReviewModel(env),
       fallbackSurface: codingFallbackSurface(byoVendors, routing.effectivePlan, routing.premiumOverride),
       ladder,
-      features: (turnIndex, messages) => ({ actionType: learned.actionType, role: runRole, promptTokens: messages && messages.length > 0 ? estimateRequestTokens(messages as never, cloudTools) : promptTokens, toolCount: cloudTools.length, turnIndex }),
+      features: (turnIndex, messages) => ({ actionType: learned.actionType, role: runRole, promptTokens: messages && messages.length > 0 ? estimate(messages) : promptTokens, toolCount: cloudTools.length, turnIndex }),
       genParams, cancel,
     },
   };

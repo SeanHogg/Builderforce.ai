@@ -361,12 +361,11 @@ export async function resolveCloudRouting(
     // its preferred model, not die. The budget bypass is the submitter's plan usage-limit
     // EXEMPTION (`domain/tenant/usageLimitsExempt`), not their superadmin authority.
     const unmetered = isUnmeteredAccess({ limitsExempt, tenantUsageOverride: r.tenantUsageOverride });
-    const funded = unmetered || creditPolicy({
+    const premiumEntitled = premium.entitled && (unmetered || creditPolicy({
       plan: r.effectivePlan,
       balance: await creditBalance(buildDatabase(env), env, tenantId),
       unmetered,
-    }).paidModelsAllowed;
-    const premiumEntitled = premium.entitled && funded;
+    }).paidModelsAllowed);
     return { effectivePlan: r.effectivePlan, premiumOverride: r.premiumOverride, premiumEntitled, isSuperadmin };
   } catch (error) {
     reportCaughtError(error, { source: "application/runtime/cloudAgentEngine.ts", operation: "resolveCloudRouting", context: { logMessage: '[cloud-routing] tenant plan resolution failed; using free routing', details: { tenantId, error } } });

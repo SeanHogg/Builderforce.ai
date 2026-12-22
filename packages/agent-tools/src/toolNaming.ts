@@ -48,11 +48,11 @@ export function advertisedToolName(id: string): string {
  */
 export function resolveAdvertisedToolName(
   requested: string,
-  knownNames: Iterable<string> | ReadonlySet<string>,
+  knownNames: Iterable<string> | ReadonlySet<string> | Map<string, unknown>,
 ): string | null {
   const name = requested.trim();
   if (!name) return null;
-  const known: ReadonlySet<string> = knownNames instanceof Set ? knownNames : new Set(knownNames);
+  const known = knownNames instanceof Set || knownNames instanceof Map ? knownNames : new Set(knownNames);
   if (known.has(name)) return name;
   if (name.includes(NAMESPACE_SEPARATOR)) return null;
   const flat = name.replace(NON_IDENT, "_").replace(/^_+|_+$/g, "");

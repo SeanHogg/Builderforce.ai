@@ -291,7 +291,7 @@ export function resolveCloudAgentPlatformTool(advertised: string, originatingCha
     _cloudAgentPlatformNameMap = new Map(CLOUD_AGENT_PLATFORM_TOOLS.map((t) => [advertisedName(t), t]));
   }
   // A renamed tool's old advertised name (`builtin_knowledge_search`) still reaches it — the shared alias tier.
-  const known = resolveAdvertisedToolName(advertised, _cloudAgentPlatformNameMap.keys());
+  const known = resolveAdvertisedToolName(advertised, _cloudAgentPlatformNameMap);
   return known === null ? undefined : _cloudAgentPlatformNameMap.get(known);
 }
 
@@ -304,10 +304,11 @@ export function builtinToolMutates(tool: string): boolean | undefined {
   return CATALOG.find((t) => t.tool === tool)?.mutates;
 }
 
+const byAdvertised = new Map(CATALOG.map((t) => [advertisedName(t.tool), t]));
+
 /** A catalog entry reached by a renamed tool's OLD id (`knowledge.search` → `docs.search`), via the shared alias tier. */
 function findRenamedCatalogEntry(tool: string): (typeof CATALOG)[number] | undefined {
-  const byAdvertised = new Map(CATALOG.map((t) => [advertisedName(t.tool), t]));
-  const known = resolveAdvertisedToolName(tool, byAdvertised.keys());
+  const known = resolveAdvertisedToolName(tool, byAdvertised);
   return known === null ? undefined : byAdvertised.get(known);
 }
 

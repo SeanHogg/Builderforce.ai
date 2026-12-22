@@ -54,8 +54,28 @@ export function fundedFloorHintDemoted(callerModel: string | undefined, isPro: b
  * check. Pure + unit-testable.
  */
 export function estimateRequestTokens(messages: unknown, tools?: unknown): number {
-  const chars = JSON.stringify(messages ?? '').length + (tools != null ? JSON.stringify(tools).length : 0);
-  return estimateTokensFromChars(chars);
+  return requestTokens(messages, tools != null ? JSON.stringify(tools).length : 0);
+}
+
+function requestTokens(messages: unknown, toolChars: number): number {
+  return estimateTokensFromChars(JSON.stringify(messages ?? '').length + toolChars);
+}
+
+// Only immutable registry schemas share sizes. Dynamic descriptions produce new objects.
+const schemaChars = new WeakMap<object, number>();
+
+/** Bind the admitted catalog once for opening selection and every subsequent turn. */
+export function catalogTokenEstimator(schemas: readonly object[]) {
+  let chars = 2 + Math.max(0, schemas.length - 1); // JSON brackets and commas
+  for (const schema of schemas) {
+    let size = schemaChars.get(schema);
+    if (size === undefined) {
+      size = JSON.stringify(schema).length;
+      schemaChars.set(schema, size);
+    }
+    chars += size;
+  }
+  return (messages: unknown) => requestTokens(messages, chars);
 }
 
 /**

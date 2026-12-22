@@ -37,31 +37,23 @@ const NAME_SYNONYM_HIT = 7;
  *  and a synonym hit are worth the same here. */
 const DESCRIPTION_HIT = LEXICAL_WEIGHTS.description;
 
-/**
- * The product-vocabulary expansion of a field: the words a USER would say for the catalog
- * words in `text`, minus the field's own stems, so a term the user typed verbatim scores on
- * the field itself and never twice. Equivalence classes are symmetric, so expanding the
- * catalog side matches exactly the queries that expanding the query side would.
- */
-function synonymText(text: string): string {
-  return [...expandWithSynonyms(lexicalStems(text))].join(" ");
-}
+// Reuse unchanged schema fields across turns. Each query still ranks its own granted catalog.
+const indexed = new WeakMap<ToolSchemaLike, { name: string; description: string; fields: LexicalField[] }>();
 
-/**
- * The weighted fields one tool is scored on. The NAME is weighted far above the
- * description: `builtin_tasks_list` matching "tasks" is a much stronger signal than the
- * word appearing somewhere in prose. The synonym fields carry the product vocabulary.
- */
 function toolFields(tool: ToolSchemaLike): LexicalField[] {
   const name = tool.function?.name ?? "";
   if (!name) return [];
   const description = tool.function?.description ?? "";
-  return [
-    { text: name, weight: NAME_HIT },
-    { text: synonymText(name), weight: NAME_SYNONYM_HIT },
-    { text: description, weight: DESCRIPTION_HIT },
-    { text: synonymText(description), weight: DESCRIPTION_HIT },
-  ];
+  const previous = indexed.get(tool);
+  if (previous?.name === name && previous.description === description) return previous.fields;
+  const fields: LexicalField[] = [];
+  for (const [text, weight, synonymWeight] of [[name, NAME_HIT, NAME_SYNONYM_HIT], [description, DESCRIPTION_HIT, DESCRIPTION_HIT]] as const) {
+    const stems = lexicalStems(text);
+    const synonyms = [...expandWithSynonyms(stems)].join(" ");
+    fields.push({ text, stems, weight }, { text: synonyms, stems: lexicalStems(synonyms), weight: synonymWeight });
+  }
+  indexed.set(tool, { name, description, fields });
+  return fields;
 }
 
 /**

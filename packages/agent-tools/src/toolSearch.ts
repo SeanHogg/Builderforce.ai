@@ -45,6 +45,8 @@ export function lexicalStems(text: string): Set<string> {
 /** One scored field of a candidate: its text and what a matching stem is worth. */
 export interface LexicalField {
   text: string;
+  /** Reuse the catalog index when the caller already tokenized this field. */
+  stems?: ReadonlySet<string>;
   weight: number;
 }
 
@@ -55,7 +57,7 @@ export const LEXICAL_WEIGHTS = { name: 10, description: 1, body: 0.25 } as const
 export function lexicalScore(queryStems: ReadonlySet<string>, fields: readonly LexicalField[]): number {
   let score = 0;
   for (const field of fields) {
-    for (const s of lexicalStems(field.text)) if (queryStems.has(s)) score += field.weight;
+    for (const s of field.stems ?? lexicalStems(field.text)) if (queryStems.has(s)) score += field.weight;
   }
   return score;
 }

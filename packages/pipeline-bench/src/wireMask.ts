@@ -38,7 +38,10 @@ export function normaliser(): <T>(value: T) => T {
     if (n === undefined) { n = ids.size + 1; ids.set(raw, n); }
     return `<id:${n}>`;
   };
-  const text = (s: string): string => s.replace(UUID, idOf).replace(EPOCH_RUN_CLOCK, "$1<epoch>").replace(FALLBACK_ID, idOf).replace(ISO_INSTANT, "<iso>");
+  // Every volatile token contains a hyphen or an ide: prefix. Preserve replacement order for ID numbering.
+  const text = (s: string): string => s.includes("-") || s.includes("ide:")
+    ? s.replace(UUID, idOf).replace(EPOCH_RUN_CLOCK, "$1<epoch>").replace(FALLBACK_ID, idOf).replace(ISO_INSTANT, "<iso>")
+    : s;
   const walk = (v: unknown, key?: string): unknown => {
     if (typeof v === "string") return key && INSTANT_KEYS.has(key) ? "<iso>" : text(v);
     if (typeof v === "number") return key && DURATION_KEYS.has(key) ? "<ms>" : v;
