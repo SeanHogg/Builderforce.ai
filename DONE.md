@@ -10,6 +10,19 @@ Completed implementation through 2026-12-22. [Current measurements and outstandi
 - VSIX unified gated starts, child lineage, cancellation and workflow diagnostics. The [editor capture comparison](https://github.com/SeanHogg/Builderforce.ai/blob/6c91e9b11/docs/specs/one-execution-path.md) and [November harness results](https://github.com/SeanHogg/Builderforce.ai/blob/6c91e9b11/docs/specs/make.md) preserve the before state.
 - Runtime consolidation at `a3e2fc1d2` removed 83 net lines. [Replay at 937a7f98c](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51097466124) passed the existing gate, with 34 matching cells and 12 known turn-limit failures. WebContainers [release 2026.11.72](https://github.com/SeanHogg/builderforce-webcontainers/actions/runs/51092538729) restored the browser listener binding. Both local Chromium workforce tests passed using the published build.
 
+## ✅ RESOLVED 2026-12-22 — AI-15 Phase 1 — Native CPU SIMD kernels in bfi
+
+builderforce-inference `8721e94`. The CPU engine selects one kernel table per process: AVX2+FMA, NEON, wasm SIMD128 or scalar, with `BFI_SIMD=scalar` to force scalar. Q4_K, Q5_K and Q6_K have fused dot products, so the engine no longer allocates a dequantization buffer per row. The rayon pool uses `BFI_THREADS`, then `RAYON_NUM_THREADS`, then physical cores, capped at the CPUs available to the process. `bfi bench-kernel` v2 times every served type on the CPU backend. The browser build's numerics are unchanged, and a CI job on aarch64 runs the NEON tests.
+
+On Qwen3-0.6B Q4_K_M end to end, on a loaded Ryzen 7 7735HS:
+
+| Benchmark | Before (tok/s) | After (tok/s) |
+|---|---|---|
+| pp512 | 3.8–4.3 | 16.7–17.4 |
+| tg128 | 1.7–1.8 | 7.7–9.5 |
+
+Per-kernel decode speedups were 14× for Q1_0, 6.3× for Q8_0, 4.8× for Q4_K and 5.8× for Q6_K. Greedy tokens matched on all 20 prompts. Outputs match the old engine within float tolerance, not bit for bit. The bfi-core, bfi-gguf, bfi, bfi-models, bfi-runtime and bfi-prefix tests pass, and clippy is clean. The measurements are in `docs/bench/cpu-baseline-2026-12-22.txt` and `docs/bench/cpu-kernels-2026-12-22.md` in that repo. The llama.cpp comparison and Phase 2 remain open in [AI-15](docs/roadmap/07-LOCAL-AI-RUNTIME.md).
+
 ## ✅ RESOLVED 2026-12-19 — HOST-G015 / DEP-G002 — Publish Express and Hono routes as hosted handlers
 
 The [Publish panel](frontend/src/components/ServerConversionReview.tsx) shows the source checks and warns when a converted handler will be public. Every route, including static replies, needs human approval bound to the plan, handler and classifier version. [Publish](api/src/application/backend/serverConversion/publishSync.ts) takes unsafe handlers offline. Agent runs can write only proposals. Unsupported routes show a reason without blocking the site. Dedicated `srv-` collections reject public form writes and redact email fields on handler reads. [Publishing guide](frontend/src/content/blog/publish-your-server-as-handlers.md)

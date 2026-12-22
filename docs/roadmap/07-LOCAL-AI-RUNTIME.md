@@ -245,3 +245,26 @@ evidence:
   - CI acceptance results
 blocker: null
 ```
+
+### AI-15 — Native CPU kernels (ik_llama.cpp techniques ported into bfi)
+
+```yaml roadmap
+id: AI-15
+program: local-ai-runtime
+priority: P1
+status: in-progress
+arc: run
+source: user-2026-12-22
+dependencies: []
+objective: Make bfi's native CPU decode and prefill competitive with ik_llama.cpp by porting its techniques (not its code) into builderforce-inference.
+acceptance:
+  - A side-by-side benchmark against upstream llama.cpp (official AVX2 build) and ik_llama.cpp on the same GGUF files, threads and quiet machine (pp512/tg128 for Qwen3-0.6B Q4_K_M, a Q8_0 and a Bonsai Q1_0) is committed to builderforce-inference/docs/bench/ with versions and commands. It sets the parity target for the items below.
+  - Phase 2. Q8_K activation quantization with integer dot products, a multi-token prefill tile kernel that reuses each weight row across tokens, run-time row-interleaved repacking of Q4_K/Q8_0 at load, AVX2/NEON Q5_K, PQ2_0 and PTQ1_0 kernels, mlock of mapped weights, and fused CPU attention with a quantized KV cache. Each item is kept only if the bench improves.
+  - The physical-core thread default is re-measured on a quiet machine; prefill regressed 20–50% versus logical threads in the loaded Phase 1 run.
+  - The NEON kernels pass the CI aarch64 job (ubuntu-24.04-arm), which has not yet run.
+evidence:
+  - Phase 1 shipped in builderforce-inference 8721e94 (see DONE.md). Qwen3-0.6B Q4_K_M end to end on a loaded Ryzen 7 7735HS went from pp512 3.8–4.3 to 16.7–17.4 tok/s and tg128 from 1.7–1.8 to 7.7–9.5 tok/s, with 20/20 identical greedy tokens.
+blocker: null
+```
+
+**Design.** Kernels are selected once per process into a table of function pointers per SIMD level (data, not branches). The scalar code stays the reference that every SIMD path is tested against. Speed claims are reported only as measured bench-kernel before → after numbers.
