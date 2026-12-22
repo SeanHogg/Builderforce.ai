@@ -1,3 +1,15 @@
+## Shared agent pipeline and Web workspace
+
+Completed implementation through 2026-12-22. [Current measurements and outstanding acceptance](docs/specs/pipeline-bench.md) remain in the live specification. [PRD 50](docs/specs/make.md#remaining-acceptance-work) tracks the remaining client capture.
+
+- D1 through D3 moved the browser worker, tool ranking, opening answers and finish checks onto the shared runtime. Four tool naming findings and three planning path differences fell to zero.
+- D4 through D6 centralized sampling and workflow reading and made replay exploration reproducible. D7 standardized Stop settlement. D8 mapped 18 engineering standards to executable checks or explicit review.
+- P1 through P3 overlapped independent setup work, reused eligible catalog inputs and overlapped preflight. The execution guard covers the worker and client adapters. The eleven changes and instrumentation baseline are recorded in the [original tracker](https://github.com/SeanHogg/Builderforce.ai/blob/6c91e9b11/docs/specs/pipeline-bench.md) and [benchmark history](packages/pipeline-bench/pipeline-bench-baseline.md).
+- Studio creation moved into the Web Canvas library. Legacy routes redirect to `/create`, including the project and session destinations. Redirect, middleware, lens and service worker suites passed 63 tests.
+- Web Canvas local storage, the sync journal, guest binding, offline shell, media queue and template cache shipped. The November review recorded 203 focused frontend tests and 141 API tests passing. [Browser and offline acceptance](docs/specs/make.md#web-canvas-local-first) remains open.
+- VSIX unified gated starts, child lineage, cancellation and workflow diagnostics. The [editor capture comparison](https://github.com/SeanHogg/Builderforce.ai/blob/6c91e9b11/docs/specs/one-execution-path.md) and [November harness results](https://github.com/SeanHogg/Builderforce.ai/blob/6c91e9b11/docs/specs/make.md) preserve the before state.
+- Runtime consolidation at `a3e2fc1d2` removed 83 net lines. [Replay at 937a7f98c](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51097466124) passed the existing gate, with 34 matching cells and 12 known turn-limit failures. WebContainers [release 2026.11.72](https://github.com/SeanHogg/builderforce-webcontainers/actions/runs/51092538729) restored the browser listener binding. Both local Chromium workforce tests passed using the published build.
+
 ## ✅ RESOLVED 2026-12-19 — HOST-G015 / DEP-G002 — Publish Express and Hono routes as hosted handlers
 
 The [Publish panel](frontend/src/components/ServerConversionReview.tsx) shows the source checks and warns when a converted handler will be public. Every route, including static replies, needs human approval bound to the plan, handler and classifier version. [Publish](api/src/application/backend/serverConversion/publishSync.ts) takes unsafe handlers offline. Agent runs can write only proposals. Unsupported routes show a reason without blocking the site. Dedicated `srv-` collections reject public form writes and redact email fields on handler reads. [Publishing guide](frontend/src/content/blog/publish-your-server-as-handlers.md)

@@ -3,8 +3,9 @@
  * Pure — no clock, no I/O — so both the web report and the VS Code transcript compute the identical block.
  */
 import { classifyRequest, hasExplicitQuestionIntent } from '@builderforce/agent-stall';
-import { workflowDiagnostics } from './workflowDiagnostics';
-import { executionPathOf } from './executionPath';
+import { summarizeAttempts, workflowAttempts } from '@builderforce/agent-run';
+import { workflowMetricsIn } from './workflowDiagnostics';
+import { executionPathFromAttempts } from './executionPath';
 import { turnInterruption } from './finishReason';
 import type { StreamFailureDetail } from './streamFailureDetail';
 import type { BrainMessage } from './types';
@@ -340,10 +341,11 @@ export function computeBrainDiagnostics(
     }),
   });
 
-  const executionPath = executionPathOf(events);
+  const attempts = workflowAttempts(workflowMetricsIn(events));
+  const executionPath = executionPathFromAttempts(attempts);
   return {
     ...(outcome ? { outcome } : {}),
-    workflow: workflowDiagnostics(events),
+    workflow: summarizeAttempts(attempts),
     ...(executionPath ? { executionPath } : {}),
     findingKinds,
     turns: llm.length,

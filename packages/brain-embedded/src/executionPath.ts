@@ -9,7 +9,7 @@
  * Technical protocol ids (stages, operations, executors) stay verbatim, like `workflow.metrics`.
  */
 
-import type { WorkflowMetric, WorkflowOperation, WorkflowStage, WorkflowStatus } from '@builderforce/agent-run';
+import { workflowAttempts, type WorkflowMetric, type WorkflowOperation, type WorkflowStage, type WorkflowStatus } from '@builderforce/agent-run';
 import type { BrainTraceEvent } from './brainTraceEvent';
 import { workflowMetricsIn } from './workflowDiagnostics';
 
@@ -60,17 +60,6 @@ export interface ExecutionPathReport {
 
 const STATUS_RANK: Record<Exclude<WorkflowStatus, 'completed'>, number> = { failed: 4, cancelled: 3, blocked: 2, running: 1 };
 
-/** Each attempt once (a span's start and end are two metrics with one id): the finished copy wins. */
-function attemptsOf(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
-  const attempts = new Map<string, WorkflowMetric>();
-  for (const metric of metrics) {
-    const key = `${metric.runId ?? ''}:${metric.entryPoint}:${metric.id}`;
-    const prior = attempts.get(key);
-    if (!prior || prior.status === 'running') attempts.set(key, metric);
-  }
-  return [...attempts.values()];
-}
-
 function hopsOf(spans: readonly WorkflowMetric[]): ExecutionPathHop[] {
   const hops = new Map<string, ExecutionPathHop>();
   for (const span of spans) {
@@ -110,10 +99,16 @@ function runOf(runId: string, spans: WorkflowMetric[]): ExecutionPathRun {
 
 /** The execution path of every run the events measured, or null when they hold no span. */
 export function executionPathOf(events: readonly BrainTraceEvent[]): ExecutionPathReport | null {
+  return executionPathFromAttempts(workflowAttempts(workflowMetricsIn(events)));
+}
+
+export function executionPathFromAttempts(attempts: readonly WorkflowMetric[]): ExecutionPathReport | null {
   const byRun = new Map<string, WorkflowMetric[]>();
-  for (const span of attemptsOf(workflowMetricsIn(events))) {
+  for (const span of attempts) {
     const runId = span.runId ?? '';
-    byRun.set(runId, [...(byRun.get(runId) ?? []), span]);
+    const spans = byRun.get(runId);
+    if (spans) spans.push(span);
+    else byRun.set(runId, [span]);
   }
   const runs = [...byRun].map(([runId, spans]) => runOf(runId, spans)).sort((a, b) => a.startedAt - b.startedAt);
   const byId = new Map(runs.map((run) => [run.runId, run]));

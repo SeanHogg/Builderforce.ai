@@ -19,7 +19,7 @@ const names = (tools: ReadonlyArray<{ function?: { name?: string } }>): string[]
 describe('CLOUD_SURFACE_CAPS → durable/Worker toolset', () => {
   it('advertises exactly the provider-backed tools (no shell)', () => {
     expect(names(CLOUD_AGENT_TOOLS)).toEqual([
-      'ask_human', 'claim_resource', 'delete_file', 'edit_file', 'finish', 'list_files',
+      'ask_human', 'claim_resource', 'delete_file', 'edit_file', 'evaluate_improvement', 'finish', 'list_files',
       'memory_forget', 'memory_recall', 'memory_remember', 'message_agent', 'read_file', 'release_resource',
       'run_checks', 'search_code', 'skill_list', 'skill_propose', 'spawn_agent', 'spawn_agents', 'stop_agent', 'update_prd',
       'wait_agents', 'web_fetch', 'web_search', 'workspace_note', 'workspace_read', 'write_file',

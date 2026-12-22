@@ -8,7 +8,7 @@ export type WorkflowStatus = 'running' | 'completed' | 'failed' | 'blocked' | 'c
 export const WORKFLOW_OPERATIONS = {
   model_request: 'kernel', model_synthesis: 'kernel', context_pack: 'opening', governance_check: 'dispatch',
   guard_check: 'dispatch', platform_preflight: 'dispatch', approval_wait: 'dispatch', human_wait: 'dispatch',
-  store_save: 'settle', memory_consolidate: 'settle', memory_commit: 'settle', host_settle: 'settle', close_out: 'finish',
+  store_save: 'settle', memory_consolidate: 'settle', memory_commit: 'settle', host_settle: 'settle', close_out: 'finish', code_health: 'finish',
   // The host's per-run setup, before the run opens (`brainRunHost.runTurn`): each step is timed so the path shows where a slow start went.
   host_policy_gates: 'surface', host_directives: 'surface', host_grounding: 'surface', host_identity_bind: 'surface',
   host_tool_catalog: 'surface', host_model_setup: 'surface',
@@ -165,6 +165,9 @@ export interface WorkflowStageSummary {
   /** Null means unmeasured. Sum/max cover observed finished attempts, excluding gaps. */
   totalMs: number | null;
   maxMs: number | null;
+  timedAttempts?: number;
+  p50Ms?: number;
+  p95Ms?: number;
   latestCounters?: Record<string, number>;
   operations?: (Omit<WorkflowStageSummary, 'stage' | 'operations'> & { operation: WorkflowOperation })[];
 }
@@ -195,28 +198,49 @@ export function workflowMetricOf(value: unknown): WorkflowMetric | null {
     ...(m.status !== 'running' ? { endedAt: m.endedAt, durationMs: m.durationMs } : {}), ...(counters ? { counters } : {}) };
 }
 
-/** Deduplicate live + durable copies and count each start/finish pair once, even when delivered out of order. */
+/** The `p`-th percentile (0..100) of `values` by nearest rank; 0 for no samples. Non-finite samples are ignored. */
+export function percentile(values: readonly number[], p: number): number {
+  return nearestRank(values.filter(Number.isFinite).sort((a, b) => a - b), p);
+}
+
+function nearestRank(sorted: readonly number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  const clamped = Math.min(100, Math.max(0, p));
+  return sorted[Math.max(0, Math.ceil((clamped / 100) * sorted.length) - 1)]!;
+}
+
 export function summarizeWorkflow(metrics: readonly WorkflowMetric[]): WorkflowSummary {
+  return summarizeAttempts(workflowAttempts(metrics));
+}
+
+/** Deduplicate live + durable copies and count each start/finish pair once, even when delivered out of order. */
+export function workflowAttempts(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
   const attempts = new Map<string, WorkflowMetric>();
   for (const metric of metrics) {
     const key = `${metric.runId ?? ''}:${metric.entryPoint}:${metric.id}`;
     const prior = attempts.get(key);
     if (!prior || prior.status === 'running') attempts.set(key, metric);
   }
+  return [...attempts.values()];
+}
+
+/** The execution path and timing summary consume the same validated, deduplicated attempts. */
+export function summarizeAttempts(metrics: readonly WorkflowMetric[]): WorkflowSummary {
   const summarize = (observed: WorkflowMetric[]): Omit<WorkflowStageSummary, 'stage' | 'operations'> => {
-    const durations = observed.flatMap((m) => m.durationMs === undefined ? [] : [m.durationMs]);
+    const durations = observed.flatMap((m) => m.durationMs === undefined ? [] : [m.durationMs]).sort((a, b) => a - b);
     const count = (status: WorkflowStatus) => observed.filter((m) => m.status === status).length;
     const latest = observed.reduce<WorkflowMetric | undefined>((a, b) => !a || b.startedAt >= a.startedAt ? b : a, undefined);
     return {
       status: !observed.length ? 'not_observed' : count('running') ? 'incomplete' : latest!.status,
       attempts: observed.length, completed: count('completed'), failed: count('failed'), blocked: count('blocked'), cancelled: count('cancelled'), running: count('running'),
       totalMs: durations.length ? durations.reduce((sum, ms) => sum + ms, 0) : null,
-      maxMs: durations.length ? Math.max(...durations) : null,
+      maxMs: durations.at(-1) ?? null,
+      ...(durations.length ? { timedAttempts: durations.length, p50Ms: nearestRank(durations, 50), p95Ms: nearestRank(durations, 95) } : {}),
       ...(latest?.counters ? { latestCounters: latest.counters } : {}),
     };
   };
   const stages = WORKFLOW_STAGES.map((stage): WorkflowStageSummary => {
-    const observed = [...attempts.values()].filter((m) => m.stage === stage);
+    const observed = metrics.filter((m) => m.stage === stage);
     const primary = summarize(observed.filter((m) => !m.operation));
     const operations = [...new Set(observed.flatMap((m) => m.operation ? [m.operation] : []))]
       .map((operation) => ({ operation, ...summarize(observed.filter((m) => m.operation === operation)) }));

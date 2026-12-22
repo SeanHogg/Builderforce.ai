@@ -2,6 +2,8 @@
 
 The five stages describe what a customer can accomplish. Platform defines contracts shared across the stages. Use the stage files for the product requirements and standing designs, the [roadmap](../../ROADMAP.md) for engineering acceptance counts, and [DONE.md](../../DONE.md) for completed work and evidence.
 
+The [shared agent pipeline](pipeline-bench.md) covers Web (including Canvas), Rovr and VSIX, the seven execution hosts, replay metrics and the deterministic improvement tool.
+
 | Domain | File | Holds |
 |---|---|---|
 | 💡 Idea | [idea.md](./idea.md) | Ideas, sessions, briefs, creation-canvas sessions, experiments, surveys |

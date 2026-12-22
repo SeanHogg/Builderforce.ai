@@ -20,7 +20,7 @@
 - [PRD 41 — Offline understanding and the run delta](#prd-41--offline-understanding-and-the-run-delta)
 - [Design — Local-first closure: G03, G21 + G23, G27](#design--local-first-closure-g03-g21--g23-g27)
 - [Design — Web, Rovr, and VSIX local-first architecture and batch sync review](#design--web-rovr-and-vsix-local-first-architecture-and-batch-sync-review)
-- [Design — Studio local-first](#design--studio-local-first)
+- [Web Canvas local-first](#design--studio-local-first)
 - [Design — Deterministic knowledge index (LEANN-style)](#design--deterministic-knowledge-index-leann-style)
 - [Design — Deterministic-first PreFetch](#design--deterministic-first-prefetch)
 - [PRD 38 — The knowledge graph (any directory; code and docs first)](#prd-38--the-knowledge-graph-any-directory-code-and-docs-first)
@@ -34,9 +34,7 @@
 
 ## PRD 50 — One-pipeline validation and diagnostic gaps
 
-> Completed on 2026-11-23. Editor, on-prem, and durable cloud use the shared execution entry and policy. Hosts supply their authorized catalogs and actual verification evidence. The runtime harnesses cover editor wake recovery, on-prem continuation and settlement, and durable cloud resume and settlement. See the [pipeline map](#design--agent-pipeline-map) and [DONE.md](../../DONE.md).
-> This slice stops at the kernel. `runAgent` (`packages/agent-run/src/runAgent.ts:67`) calling `runAgentLoop` (`packages/agent-loop/src/loop.ts`) stays. Nothing inside that call is redesigned here.
-> The original design below describes the first slice above `runAgent`. The follow-up records the completed workflow.
+Web, Rovr and VSIX use the [shared agent pipeline](pipeline-bench.md). This section defines the client evidence needed for acceptance.
 
 ### Executable acceptance checks
 
@@ -70,147 +68,18 @@ Shared full-routing defaults, persisted resume decisions and `openingRows` gover
 
 *How to produce the evidence:* on a current build, ask the agent for a task that needs one sub-agent, wait until the sub-agent has settled and the run has finished, then click **Copy diagnostics** and paste the whole output. The supplied chat #300 diagnostic remains evidence for its installed build. The implementation and regression coverage for MK-50-PERSIST, MK-50-TRACE, MK-50-DIAG and MK-50-SELFVAL are recorded in [DONE.md](../../DONE.md).
 
-### Supplied VSIX run: what it establishes
-
-- Seven model turns, 16 tool calls and zero recorded tool errors; four tool results were trimmed, with a 44,951-token prompt peak. There was one successful edit and no dispatch. Local execution is legitimate; zero cloud runs is not a pipeline defect.
-- `builtin_chats_diagnostics` returned an empty stored-capture list. That means no captures were returned, not that no failure or pressure occurred. The transcript ran searches and an outline, but no test, typecheck or execution guard before claiming all six contracts passed. Importing `spawnChild` does not validate ports-only policy ownership, and removing `runNativeBrain` does not establish participant host behavior.
-- The warning predicts a premium entitlement rejection/fallback even though provenance says `servedBy: own`, all seven turns used the selected local model, and no provider failure/failover was recorded. `packages/brain-embedded/src/chatDiagnostics.ts` emits that warning from configured funding and plan entitlement without considering observed own-account provenance. Correct the conclusion; this report does not establish a gateway entitlement failure.
-- The healthy verdict says “no context pressure” while `contextPressureOnly` is true and the next paragraph reports trimming. `brainDiagnosticsText.ts` supplies the unconditional healthy sentence. Trimming alone is not evidence of a broken run, but the two statements must agree.
-- `staffingSummary.ts:sessionShippedInTrace` counts successful edits as well as commits/pushes. Therefore `sessionShipped: 1` is evidence of local work, not delivery. The supplied transcript contains no explicit `git_commit` or `git_push` call and no commit/push receipt. The earlier MK-45-SHIP sentence overstated the evidence. *(Journal, 2026-11-24: the supplied transcript stopped at step 5. Step 6 did commit, as `7bdcdfb8f` / rewritten `82dcf2bd6`, and nothing was pushed. See MK-45-SHIP.)*
-- Step 4's self-review `git_diff` returned `(no output)` for a file it had just edited. The agent spent step 5 re-checking through `run_command`. Root cause: with an explicit `repo`, `runInRepoScope` (`packages/agent-tools/src/git-repo-scope.ts`) passed the workspace-relative path `Builderforce.ai/docs/specs/make.md` to `git diff` unchanged, with the repo as cwd. That pathspec matches nothing, so git exits 0 with empty output. `git_history` had the same defect, and `git_diff` also omitted staged changes. Fixed in this pass (see DONE.md, 2026-11-24).
-- Ticket creation returned task #7050 and a chat link, while the report's ticket list and execution-history snapshot show zero linked runnable tickets. Reconcile snapshot timing/local-to-server identity before diagnosing lost linkage; the report alone does not establish the cause. Likewise, seven model turns alongside zero loaded run steps is an observability discrepancy, not proof that no run occurred.
-
-### Prior local validation (2026-11-23)
-
-Commands use existing installs only; no package installation or assertion changes. This review changes documentation only.
-
-| Check | Result on this checkout |
-| --- | --- |
-| `packages/agent-run`: `pnpm exec vitest run` | **97 files / 859 tests pass.** |
-| `packages/agent-run`: `pnpm exec tsc --noEmit -p tsconfig.json` | **Pass.** |
-| `brain-embedded`: `pnpm exec tsc --noEmit -p tsconfig.json` | **Pass.** Earlier missing-dependency blockers did not reproduce. |
-| Brain: crossAdapterConformance, run/runPrepared.door, runStore/openingSections, diagnosticsVersions (`--maxWorkers=1 --pool=threads`) | **4 files / 39 tests pass.** Initial fork startup timed out before assertions; the thread rerun completed. |
-| Brain: chatDiagnosticsReport and triageReport.regression (`--maxWorkers=1 --pool=threads`) | **2 files / 25 tests pass.** Existing coverage does not close the contradictory report cases above. |
-| VSIX: participantRun, brainRunHost.entryPoint, hostStartGate, childRunSpawner | **37 pass / 1 fail.** Participant `#file` persistence assertion fails at line 296; isolated single-thread rerun: 21 pass / same 1 fail. |
-| VSIX: `pnpm exec tsc --noEmit -p tsconfig.json` | **Fail.** `participantRun.test.ts:254` implicit-any `spec`; line 327 missing required `BrainRunRequest.entryPoint`. The earlier missing-vscode-types blocker did not reproduce. |
-| On-prem: conformance/crossAdapter and onPremSubagents.openRun | **3 pass / 2 fail.** Both conformance traces contain an additional `run.routed`; child suite passes. Both failures also reproduce in an isolated single-thread rerun. |
-| API: cloudChildSpec and cloudChildRuns | **2 files / 9 tests pass.** Earlier Neon load blocker did not reproduce for these files. This is not a full cloud-host validation. |
-| `node scripts/check-one-execution.mjs --enforce` | **Pass.** Import guard only; does not prove arbitrary port callback ownership. |
-| `node scripts/check-source-package-graph.mjs` | **Pass.** 48 packages, 50 edges, 32 tsconfig projects. |
-| `git diff --check` | **Pass.** |
-
-Focused suites above were run with `pnpm exec vitest run` and the named test paths in their respective package directories. Passing shared tests and source guards support the architecture; the reproducible host failures prevent an all-green PRD 50 verdict. No live deployment, editor UI, authenticated cloud lifecycle or push was exercised by this review.
-
-### Full workflow follow-up (current status)
-
-The entry slice has been extended. openRun and the Brain preamble share routing defaults. The persisted run state carries the decision across durable ticks. Full routing is the default. Existing editor settings and explicit host configuration can opt into auto routing. Shared opening assembly renders governing instructions ahead of history. Brain and channel use that opening rather than assembling separate transcript prefixes.
-
-planWork and evaluateRun support host-scoped assignments. The shared runtime keeps IDs and criteria in run state, presents them on turns, checks evidence in a batch on finish, and reports work counts. Brain records ticket and spec evidence. Cloud and relay bind assignments at opening, cloud owners reconcile durable child evidence, and PR confirmation supplies review evidence. Unresolved work stays out of successful routing samples.
-
-The follow-up fixes early VSIX admission before shared validation, cloud admission stamps overwritten by the rebuilt child payload, Brain calling removed progress and retry hooks, a missing Brain failure-synthesis marker, and prose finishes skipping close-out. The detailed current status lives in the pipeline map. Historical slice text below describes the initial contract.
-
-Children carry scoped assignments on all three hosts. The shared steering path takes queued follow-ups after finish-tool results. Brain defers native approval until the editor resolves the tool and workspace path, and it records the driver's sole closing synthesis. On-prem sessions, tickets, and children share an execution entry. Native catalogs supply the tools they can dispatch, and shared settlement records checks that actually ran. Hosts retain their own storage, approval presentation, and worktree lifecycle.
-
-Explicit questions use the ask-only classifier and take the quick route unless the ask requests the full pipeline. The shared guard carries their answer budget across ticks. Brain applies the classification to shipping policy and uses the latest run outcome and findings for diagnostics. The [pipeline map](#design--agent-pipeline-map) records the preflight and execution details.
-
-The shared history policy uses Memory 2026.10.84 to fold growing narration restatements while retaining new evidence. Brain's repeated-narration finding uses the same fold.
-
-### Independent re-validation (2026-11-24, checkout `82dcf2bd6`)
-
-The source was re-read claim by claim without relying on PRD 50's status table, and the named suites were re-run. Results:
-
-| PRD 50 claim | Result | Evidence |
-| --- | --- | --- |
-| §2.1 required `entryPoint`, no `'web'` default | **Holds** | `runStore/runTypes.ts:441` is required; `run/runPrepared.ts:40` passes `req.entryPoint`; `openRun.ts:145–146` rejects a missing or unregistered label. Zero `?? 'web'` / `\|\| 'web'` in brain-embedded, clients/vscode and agent-run sources. The test-harness default in `test/brainRunHarness.ts:50` is test-only. `cloudChildSpec.ts:82` keeps `?? 'cloud'` only so older stored child payloads still parse, and it can resolve only to the cloud label. |
-| §2.2 participant through panel host | **Holds** | `participantRun.ts:41` `runViaHost` → `:81` `host.start`; the host stamps `entryPoint: "vscode"` (`brainRunHost.ts:321`). `nativeBrainRun.ts` is gone; no `runBrainLoop` / `runAgent` call in clients/vscode/src. |
-| §2.3 ports, not hook bodies | **Holds** | `SurfacePorts` (`openRun.ts:31–47`) takes `CompactionHookOptions` and `RecordedModelPreflight` data; only `composeModules` builds hooks. No production `modules:` / `cloudPolicyModules` outside agent-run. |
-| §2.4 shared `spawnChild` | **Holds** | `policy/subagents/child.ts:30/64/82`; validation `:52–60`. Callers: `childRunHost.ts:143`, `cloudLiveOrchestration.ts:138`, `cloudChildSpec.ts:81` (skipped when a persisted `standingPrompt` exists), `onPremSubagents.ts:53` (`depth: 1` is correct, since `childProvider` strips `orchestration`), `subagent-spawn.ts:160`. |
-| Four `spawnSubagentDirect` callers | **Holds** | `sessions-spawn-tool.ts:53`, `commands-subagents.ts:668`, `local-agent-transport.ts:126`, `local-adapter.ts:60`. |
-| Single prompt and depth sources | **Holds** | `agent-loop/src/subagent.ts:29` / `:173` only; `buildSubagentSystemPrompt` survives only as a test alias. |
-| Kernel untouched (`runAgent` sole `runAgentLoop` importer) | **Holds** | `runAgent.ts:38`, called at `:135`. |
-| §7 "no deletion of `channelAdapter`, `useChatSystemPrompt`" | **Superseded** | `useChatSystemPrompt.ts` was deleted in `c56ce694e`, and `channelAdapter.ts` was renamed to `channelRunPorts.ts` (its test keeps the old name). Both came from later slices; §7 now carries a note. |
-| Suites | **Same as above** | agent-run 11 files / 86 pass; Brain 3 files / 15 pass; VSIX 27/28 (the `participantRun.test.ts:296` persistence assertion, MK-50-PERSIST); on-prem 10/12 (two extra `run.routed` traces, MK-50-TRACE); `check-one-execution --enforce` and the source-package graph pass. |
-
-**Fixed on the prior 2026-11-24 checkout (DONE.md):** MK-50-PERSIST, MK-50-TRACE, and the canvas, web-reply and cloud conformance tests that used the wrong golden trace. A re-run gave agent-tools 93/93, API 27/27, VSIX 41/41, on-prem 12/12, agent-run 58/58, Brain 6/6, and canvas 1/1.
-
-**Prior diagnostic re-check (2026-11-24, chat #300).** The stored-capture tool returned three VSIX snapshots (ids 200–202), each marked healthy and stopped running. That reading preceded the diagnostic tool update and did not expose pressure details. The prior checkout passed 867 shared tests and the Brain production-entry check.
-
-### Acceptance and diagnostic changes (2026-11-24)
-
-- **MK-50-SELFVAL.** A validation request records observed command exits after authorized dispatch. PRD 50 declares its executable checks at the top of the spec. The runtime matches commands and working directories, carries pending jobs over durable ticks, and records missing requirements or failed exits in the terminal outcome. The agent gets the evidence alongside its instructions to map each claim to a check.
-- **MK-50-DIAG.** The stored-capture tool returns snapshot timing, context pressure, model provenance, and a distinct empty-capture result. The report distinguishes observed provider behavior from plan eligibility, local work from confirmed delivery, and loaded history and ticket data from recorded trace evidence. Capture schema v3 separates work calls from base-branch delivery evidence.
-
-| Local check | Result |
-| --- | --- |
-| Shared agent runtime | 98 files, 871 tests passed. |
-| Brain entry, conformance, opening, triage and diagnostic report | 5 files, 42 tests passed. |
-| Brain reporting, loaded trace and delivery evidence | 6 files, 177 tests passed. |
-| VSIX participant and host gates | 4 files, 41 tests passed. |
-| On-prem ticket and channel conformance, child admission and settlement | 4 files, 9 tests passed. |
-| Cloud adapter and child runs, diagnostic capture tool | 4 files, 15 tests passed. |
-| Shared runtime, Brain and VSIX typechecks | Passed. |
-| Full API typecheck | Blocked in the app manifest catalog and its test by missing `@seanhogg/builderforce-webcontainers-core/manifest` types. The focused API suite passed. |
-| Repository guards and locale catalog test | Execution, source-package graph and tenant-scope guards passed. The frontend locale catalog test passed 110 tests. |
-
-### Validation run (2026-11-24, chat #300, checkout `5eb3411d6`)
-
-All seven PRD 50 executable acceptance checks were executed on the current tree, not read from the status table:
-
-| PRD 50 check | Result (observed exit) |
-| --- | --- |
-| `node scripts/check-one-execution.mjs --enforce` (root) | **Pass** — 0 non-baseline importers of `runAgentLoop`; the one execution path is `runAgent`. |
-| `node scripts/check-source-package-graph.mjs` (root) | **Pass** — 48 source-only packages, 50 edges, 32 tsconfig projects. |
-| `pnpm exec vitest run` (packages/agent-run) | **98 files / 871 tests pass.** |
-| Brain acceptance suites: crossAdapterConformance, runPrepared.door, openingSections, triageReport.regression, chatDiagnosticsReport | **5 files / 42 tests pass.** |
-| Brain diagnostic suites: chatDiagnostics (52), gatherChatDiagnostics (10), triageReport.regression (17), runPrepared.door (2) | **81 tests pass.** |
-| VSIX: participantRun, brainRunHost.entryPoint, hostStartGate, childRunSpawner | **4 files / 41 tests pass.** |
-| agent-runtime: crossAdapter, onPremSubagents.openRun, channelAdapter, channelOutcome | **4 files / 9 tests pass.** |
-| api: chatDiagnosticsToolCatalog, cloudChildSpec, cloudChildRuns, cloudAdapter.sharedTask | **4 files / 15 tests pass.** |
-| `tsc --noEmit` (agent-run, brain-embedded) | **Both pass.** |
-
-Every PRD 50 §2 contract and §7 acceptance criterion now has an executed check on this checkout; no claim in this section rests on a name search. This run is the MK-50-SELFVAL method applied to itself.
-
-**Own-agent diagnostic check (this run).** `builtin_chats_diagnostics(chatId 300)` returns five stored captures (ids 198–202): two `run-in-progress` (198, 199) and three `healthy` (200–202), all surface VS Code (VSIX), newest at 04:02:21 — none for the current run yet, since captures are written at run end. The tool now returns distinct empty / in-progress / healthy results, so the MK-50-DIAG fix is observable in its output shape; the list view still truncates capture bodies, so per-capture `contextPressureOnly` agreement with the healthy sentence remains unverified from this surface.
-
----
+The [completed milestones and earlier harness results](../../DONE.md#shared-agent-pipeline-and-web-workspace) are archived.
 
 ## Status — Agent runtime and pipeline unification
 
-Reviewed 2026-12-17. PRD 50’s 90% is an estimate pending live evidence. Overall % is the plain average of the six displayed percentages. Regression gate: `pipeline-bench --mode replay --runs 5`, run 2026-12-17. Result below.
+[Pipeline Bench](pipeline-bench.md) owns the host matrix, measured timings and acceptance status. The [agent virtualization roadmap](../roadmap/03-AGENT-VIRTUALIZATION.md) owns the Agent World and local catalog work.
 
-| # | Workstream | Source | Status | % |
-|---|---|---|---|---|
-| 1 | PRD 35 — One agent, one kernel | [specs index](./README.md), [design](../design/one-agent-one-kernel.html), [DONE.md](../../DONE.md) | Shipped | 100 |
-| 2 | PRD 50 — One pipeline above the kernel | [PRD 50](#prd-50--one-pipeline-validation-and-diagnostic-gaps), [pipeline map](#design--agent-pipeline-map) | Shipped 2026-11-23; acceptance now built into Copy diagnostics (`pipeline.acceptance`); sub-agent lineage (owner, depth) now recorded on the run's own spans on every surface. Awaiting one pasted Web or VSIX capture with `accepted: true` (`AE-G001`, [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md)) | 90 |
-| 3 | `AE-G076` — policy copies beside `openRun` | [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md) | In flight. Of the 10 named items checked in the code, 5 are gone¹ | 50 |
-| 4 | AVR convergence phases A–F | [AVR status table](../roadmap/03-AGENT-VIRTUALIZATION.md#agent-world-operating-model-and-decisions-operator-2026-12-09) | A, B, C, E, F shipped; D partial² | 92 |
-| 5 | Agent World P0–P8 (`AE-G082`) | [AVR-17](../roadmap/03-AGENT-VIRTUALIZATION.md#avr-17--3d-workforce-visualization), [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md) | P0–P5 shipped; P6–P8 open | 67 |
-| 6 | AVR-19 — One local-agent catalog for the VSIX and the agent runtime | [AVR-19](../roadmap/03-AGENT-VIRTUALIZATION.md#avr-19--one-local-agent-catalog-for-the-vsix-and-the-agent-runtime) | Implemented 2026-12-17. Runtime tests passed (`cli-backends.test.ts` 10/10). Regression gate **not run**: the bench crashed on startup (exit 1, see below), so no replay results exist. Full VSIX validation and CI acceptance pending. | 75 |
-| | **Overall** | | | **≈79** |
-
-¹ Checked 2026-12-17. Gone: `agents/claude-cli-runner.ts`, the cloud `MAX_PLACEHOLDER_FINISH_BLOCKS` copy (only the shared `packages/agent-run` constant remains), stale cloud comments referring to the old name `runCloudToolLoop`, the latency-guard copy (`packages/model-router/src/latencyGuard.ts` re-exports `@builderforce/run-policy`), and the silent catch in `api/src/application/runtime/cloudLiveOrchestration.ts` (every catch returns or reports the error). Still present: `tool-result-context-guard.ts`, `continuation-policy.ts`, `infra/local-agent-transport.ts`, `transport/local-adapter.ts` and the Brain `windowFit/*` packer. The other `AE-G076` items were not checked one by one.
-
-² Phase D counts as 50%: chat delivery shipped, but One Play and `@agent` steering are unverified.
-
-**Regression check (2026-12-17)**
-
-Gate: `pnpm --dir packages/pipeline-bench bench --mode replay --runs 5`, full matrix, no `--update-baseline` ([rule](../../.agents/rules/pipeline-regression-check.md)). Baseline: [pipeline-bench-baseline.md](../../packages/pipeline-bench/pipeline-bench-baseline.md).
-
-| surface | prompt | e2e p95 baseline → now | turns | tool calls | tokens/turn | verdict |
-|---|---|---|---|---|---|---|
-| all 7 (vscode, rovr, canvas, browser-worker, cloud, on-prem, workforce) | all | — | — | — | — | not verified: the gate did not run |
-
-Totals: exit 1. New findings, breaches and failed suites are unknown because `bench-report.json` was never written. All 7 surfaces were not run. Cause: the bench crashed at startup in `packages/workload/src/tokens.ts:12`: `The requested module '@seanhogg/builderforce-memory/tokens' does not provide an export named 'estimateTokens'` (pnpm also warned `node_modules missing`). The REL-16 startup-size test (`clients/vscode`, `activationStartupBudget.test.ts`) also did not run (exit 1): vitest global setup reported `stale linked dist: @seanhogg/builderforce-brain-embedded, @seanhogg/builderforce-studio, @seanhogg/builderforce-brain-ui`. The AVR-19 runtime test (`agent-runtime`, `cli-backends.test.ts`) passed 10/10 (exit 0). After the `pipeline.acceptance` change (same day) the gate was run again: exit 1, the same startup crash, so it is still not verified. That change's focused tests passed (brain-embedded 52/52, frontend 2/2, VSIX webview 13/13), and `tsc --noEmit` reported 0 errors for brain-embedded and agent-run. After the VSIX child-join fix (`subagentRunIdsOf`, same day) the gate was run again: exit 1, the same startup crash, so it is still not verified. The brain-embedded focused tests passed (38/38) and its `tsc --noEmit` exited 0; the VSIX webview and frontend typechecks each reported one error, `subagentRunIdsOf` missing from the stale linked brain-embedded dist. After `pnpm --dir packages/brain-embedded build` (exit 0) both typechecks exited 0 with no errors.
-
-The AE-G001 review replay also exited 1 on 2026-12-17. Node 26.13.1 failed during `tsx` startup with `uv_os_get_passwd ENOMEM`. All seven surfaces above remain **not verified**. No stage p50 or p95 measurements, budget comparisons, findings or breach counts were available.
-
-**Remaining to 100%**
+**Outstanding evidence and adjacent work**
 
 - `AE-G001`: paste one Copy diagnostics capture from a current Web or VSIX build whose `pipeline.acceptance` shows `accepted: true`. **Awaiting one pasted capture.**
 - Phase D: verify One Play and `@agent` steering. **Blocked on operator live runs.**
 - AVR-19: complete VSIX validation and capture CI acceptance results.
 - Run the regression gate after every pipeline batch (`.agents/rules/pipeline-regression-check.md`).
-- Regression gate environment: refresh the workspace install and `@seanhogg/builderforce-memory` so `estimateTokens` resolves, then run the full replay gate. AVR-19 returns to 90 only on exit 0 with no new findings, breaches or suites that failed.
 - REL-16 test environment: run `node scripts/ensure-linked-builds.mjs clients/vscode`, then `activationStartupBudget.test.ts`.
 - `AE-G076`: remove the remaining on-prem, subagent, cloud and Brain policy copies. Next batch: port `tool-result-context-guard.ts` and `continuation-policy.ts` into `packages/agent-run`.
 - `AE-G082`: World P6–P8. Next batch: P6.1.
@@ -219,61 +88,7 @@ The AE-G001 review replay also exited 1 on 2026-12-17. Node 26.13.1 failed durin
 
 ## Design — Agent pipeline map
 
-Implementation and runtime harnesses verified on 2026-11-23. [PRD 50](#prd-50--one-pipeline-validation-and-diagnostic-gaps) records the consolidation contract and [DONE.md](../../DONE.md) records the completed roadmap item.
-
-All inspected production adapters enter through `openRun → runAgent → runAgentLoop`. Each host supplies its authorization, tool capabilities, verified evidence, and storage through ports.
-
-### 1. Current execution path
-
-```mermaid
-flowchart TD
-  Panel[VSIX panel] --> Host[Editor gated host start]
-  Participant[VSIX participant: runViaHost] --> Host
-  Child[VSIX child / resume / owner wake] --> Through[startThrough] --> Host
-  Host --> Gate[gateStarts: change set, journal, delta]
-  Gate --> Brain[Brain startRun / prepareBrainRun]
-  Web[Web Brain] --> Brain
-  Brain --> Prepared[runPrepared: transcript + ports + decided route]
-  Cloud[Cloud tick: cloudAdapter] --> Open
-  Reply[Web reply: agentReplyRun] --> Open
-  Canvas[Browser canvas: creationCanvasAi] --> Open
-  Relay[Self-hosted relay: onPremAdapter] --> Prem[openOnPremRun]
-  Channel[On-prem sessions: channelRunPorts] --> Prem
-  Prem --> Open
-  Prepared --> Open[openRun: require entryPoint, fold route, compose modules]
-  Open --> Agent[runAgent: hooks, context, dispatch, settle]
-  Agent --> Kernel[runAgentLoop]
-  Kernel --> Agent
-  Agent --> Outcome[RunOutcome to surface settlement]
-```
-
-The Brain preamble renders opening data and per-run directives and decides its route using shared `routeRun`. `runPrepared` passes `{ input, decided }` so `openRun` does not decide again. Other callers may supply route facts directly. A delegated brief goes through the same full/quick decision as any task, with the host's routing settings and stage models.
-
-The request classifier separates the ask from pasted context. An explicit question uses the quick route unless it asks to run the full pipeline. Brain leaves work from a question run uncommitted. The shared guard preserves the question's tool-round count across continuation and offers a final answer after six rounds.
-
-Shared history compaction and Brain's repeated-narration finding use Memory's canonical fold. The published Memory 2026.10.84 build folds matching lead sentences in the model transcript, keeps new evidence, and preserves the stored history.
-
-Brain starts independent preflight probes alongside deterministic lookup, bounds the read-only probes, and records elapsed time in `run.preflight`. Symbol search can serve a stale workspace snapshot while refreshing it. Tool side-effect metadata supplies the read batching rule. Brain diagnostics v2 reports stopped and unanswered question runs, counts gateway failovers, and incorporates run findings.
-
-The editor host is shared by panel and participant. `brainRunHostPorts.ts` binds `startThrough` to `gated.start`; `brainRunHost.ts` supplies it to `childRunHost`. Children therefore pass the editor start gate. Other surfaces retain their own lifecycle; `openRun` does not create editor journals or cloud execution records.
-
-### 2. Host bindings
-
-| Stage | VSIX panel and participant | Cloud | Web reply | Canvas | On-prem |
-| --- | --- | --- | --- | --- | --- |
-| Entry | Brain runPrepared → openRun | cloudAdapter → openRun | agentReplyRun → openRun | creationCanvasAi → openRun | openOnPremRun → openRun |
-| Label | Explicit vscode from host | cloud | web | canvas | on-prem |
-| Start lifecycle | Editor gate, including children | Durable execution | Reply lifecycle | Browser lifecycle | Adapter/session lifecycle |
-| Pipeline route | Shared default or editor override, pre-decided once | Shared default with durable decision, pins and review models | Shared default | Shared default | Shared default and existing session model options |
-| Policy composition | Factories with native history ports and recorded preflight facts | Factories with compaction, guards, finish, publish ports | Compaction summarizer options | Defaults | Defaults |
-| Finish couplings | Live children, linked work, spec coverage, close-out and optional explicit assignments | Cloud finish and ship ports | Default finish | Default finish | Default finish and optional explicit assignments on in-process runs |
-| Child start | spawnChild then gated host start | spawnChild then durable admission; prompt persisted for tick | None at entry | None at entry | spawnChild then openRun, or authorized session gateway start |
-
-`BrainRunRequest.entryPoint` is required and no longer defaults. `RunEntryPoint` now aliases the shared telemetry `EntryPoint` type used by `RunPolicy.entryPoint`. Brain conformance cases enumerate `ALL_ENTRY_POINTS` (vscode, web, rovr, canvas, on-prem and cloud); these are label-parity cases through Brain, not proof of host lifecycle parity.
-
-### 3. Resolved findings from the 2026-11-22 map
-
-[Archived findings and source evidence](../../DONE.md#agent-pipeline-map-findings). Host configuration parity is tracked in the following section.
+See the [execution map](pipeline-bench.md) and [host drivers](pipeline-bench.md#4-shape). Hosts supply capabilities, identity, storage, transport and verification evidence.
 
 ### 4. Consolidated policies and host responsibilities
 
@@ -297,17 +112,21 @@ The editor host is shared by panel and participant. `brainRunHostPorts.ts` binds
 
 10. **The import guard does not establish callback ownership.** `scripts/check-one-execution.mjs --enforce` checks kernel/driver imports and policy reach-ins, not supplied hook bodies. The false enforcement claim has been removed from `SurfacePorts`. `surface.preflight` now accepts a data contract rather than a callback; factory and production-door regressions cover its ownership and single-check/no-duplicate-notice behavior. SurfacePorts.compaction also accepts only factory options now; the production-door regression checks native history ports and absence of a hook override. The import guard does not prove arbitrary port callback semantics.
 
+The [per-step contract](pipeline-bench.md#per-step-contract) lists the shared workflow and its measurements.
+
 ### 5. Implemented workflow
 
 ```mermaid
 flowchart TD
-  Surface[Surface: validated request + authenticated ports] --> Start[Shared start contract: identity, lineage, gate]
-  Spawn[spawnChild: depth + shared child prompt] --> Start
-  Start --> Route[routeRun: one decision and model intent]
-  Route --> Work[planWork: assigned items and criteria]
-  Work --> Opening[openingRows: governance, persona, and history]
-  Opening --> Compose[openRun: shared factories, ports only]
-  Compose --> Kernel[runAgent → runAgentLoop]
+  Surface[Validated request and authenticated ports] --> Route[Decide or restore route]
+  Spawn[Child prompt and lineage] --> Route
+  Route --> Start[Initialize or restore state]
+  Start --> Compose[Bind checkpoint hooks]
+  Compose --> Work[Plan assigned work and validation]
+  Work --> Opening[Governance, history and context]
+  Opening --> Kernel[runAgent and runAgentLoop]
+  Opening -->|Local answer| Settle
+  Compose -->|Resume| Kernel
   Kernel --> Dispatch[Dispatch: capability + governance checks]
   Dispatch -->|root spawn only| Spawn
   Dispatch --> Ledger[(Work ledger: status + evidence)]
@@ -330,78 +149,7 @@ The shared driver removes spawn tools from a child's catalog and refuses direct 
 
 Local validation on 2026-11-24 passed the shared runtime suite (869 tests) and focused Brain (12), VSIX (52), cloud (23), relay and gateway admission (18), gateway catalog and prompt (60), and standing instruction (19) tests. Shared runtime, Brain, VSIX and relay typechecks passed. The execution import, source-package, and tenant-scope checks passed. Installed-host verification remains tracked in PRD 50.
 
-#### Workflow diagnostics metrics (2026-11-24)
-
-The coverage audit added nested timings for context pack assembly, individual model attempts and forced synthesis, governance and platform checks, human and approval waits, state saves, memory write-back, and shared and Brain close-out. These are listed separately from their parent span. A parked approval records the time to park. Time spent waiting between invocations is outside that measurement.
-
-`Copy diagnostics` now includes a `workflow.metrics` table; the same measurements are stored in `run.workflow` in the JSON capture. The canonical stage IDs live in `packages/agent-run/src/telemetry/workflowMetrics.ts`. They are protocol fields, so exports retain their exact names.
-
-| Diagram step / metric ID | Measured boundary and available facts |
-| --- | --- |
-| Surface / `surface` | Brain preparation: catalog, grounding, preflight and prepared request. Host authentication before Brain entry is outside this span. |
-| Shared start / `start` | `openRun` entry-point and catalog validation. Editor journals, change-set admission and remote authentication remain host-owned; this duration does not claim to measure them. |
-| Routing / `route` | The actual route decision, including quick/full counters. Brain measures its pre-decided route in the preamble; `openRun` does not count intake as a second decision. A resumed route is reused, not remeasured. |
-| Work plan / `work` | Initial `planWork`: assigned-item and criterion counts. |
-| Opening / `opening` | Initial `openingRows`: assembled message count. A resumed tick reuses the opening and does not add another sample. |
-| Composition / `compose` | Shared policy factory composition. Actual composition happens before `runAgent` constructs its work plan and opening; the diagram describes logical responsibilities rather than strict call order. |
-| Kernel / `kernel` | Each `runAgentLoop` invocation, with steps and the latest cumulative tool-call, tool-error and token counters. A yielded tick is an invocation completion, not a terminal run. |
-| Dispatch / `dispatch` | Actual dispatch, including the registry's capability resolution and tool execution. Earlier kernel/platform preflight and approval waits are outside this span. |
-| Child dispatch / `spawn` | A recognized spawn tool's dispatch interval. Some hosts return admission handles and others return completed reports; this interval is not universally child lifetime. Children report their own execution stages separately. |
-| Work ledger / `ledger` | The finish policy's scoped evidence refresh and open-work check; latest assigned/done/blocked/in-review/open counts. |
-| Finish / `finish` | Finish-tool gates, prose settle checks and live-child checks, with distinct blocked and failed attempts. Policy defaults completing are not evidence that an absent host verifier ran. |
-| Settlement / `settle` | Shared settlement, including memory write-back, state save and terminal-row handling. This excludes later host-specific settlement and inbox draining. |
-| Evaluation / `grade` | Deterministic outcome/scorecard construction and its assigned/done/blocked/in-review/open counts. |
-| Feedback / `outcome` | The host outcome callback, when bound. Callback completion is not proof of remote ingestion, routing training or deployment. |
-
-Every row reports observed attempts, completed/failed/blocked/cancelled counts, unclosed spans, total measured milliseconds and maximum measured milliseconds. `latestCounters` are snapshots, not additive counters. Timing uses explicit start/end observations, never the gap between unrelated events. Parent spans include nested spans, so summing the rows is not end-to-end latency. A measured 0 ms is valid at the clock's resolution; `null` means unmeasured. `completed` means that invocation returned, not that work was accepted or shipped.
-
-Uninstrumented steps and old captures are `not_observed`, with null duration. A start without a matching completion is `incomplete`, not a success or proof that the stage is still running. The report summarizes the trace available at capture time, potentially across multiple runs; `runIds` identifies observed runs. Truncated history can therefore provide partial evidence. Start/end samples have distinct trace identities even when their timestamps are equal, and merged live/durable copies count once.
-
-Measurements use the optional `EventSink.workflow` channel, separate from semantic `RunEvent` conformance traces. Brain persists that channel into diagnostic steps for the VSIX, web and other Brain-backed surfaces. Non-Brain hosts must bind the channel to their own telemetry store before their captures can claim stage coverage. Metrics failures never block execution, and metric payloads contain IDs, outcomes and numeric counters rather than prompts or tool arguments.
-
-Remaining coverage gaps include VSIX admission and journaling before Brain starts, the delay between child admission and execution, dedicated verification timings, and the final transcript outbox flush. Model request spans cover calls made by the shared driver. Provider retries hidden inside a transport contribute to its request duration without a separate attempt count. A copied report can show which stages it observed, while end-to-end delivery requires receipts from the host and telemetry destinations.
-
-### 6. Integration verification (2026-11-23)
-
-- The full shared suite passed 857 tests. Focused Brain continuation, close-out, and gates passed 68 tests. Editor host steering, child spawn, and start gates passed 30 tests using the current Brain source. On-prem channel conformance, native outcome, child, and outbox suites passed 23 tests.
-- Cloud adapter conformance, terminal settlement, child evidence, late steering, and Durable Object recovery passed 39 tests. Tests use injected database and gateway fixtures.
-- Shared TypeScript checking and repository execution, source-package, tenant-scope, and whitespace checks passed. Full Brain and VSIX typechecks still require their missing build dependencies. No live deployment was exercised or packages installed.
-
-### 7. Follow-up implementation (2026-11-23)
-
-The VSIX spawner validates the child before recording admission. Durable cloud child start attaches the handle to the payload returned by authenticated admission. This preserves newly resolved policy gates and the durable executor marker. If a post-admission operation fails, the spawn path attempts to cancel the child and reports cleanup errors. Brain dispatch sizes tool results from the actual serving model and uses the existing shared provider recovery path.
-
-Shared close-out runs on prose finishes as well as finish-tool calls. The Brain retains the original provider error for the UI and records the shared model policy's retry verdict. The shared failure-synthesis marker reaches the Brain turn record.
-
-The follow-up agent-run suite passed 848 tests. Eleven focused Brain suites passed 145 tests, including the run-store regressions, both conformance suites, turn and retry parity, linked-work holds and fold deadlines. Cloud child serialization passed 6 tests, VSIX child and host gate tests passed 14, and on-prem child tests passed 6. Agent-run typecheck and repository execution and package graph checks passed. Brain typecheck still needs the existing bfi-web and web-llm dependencies. The broader cloud child suite still needs @neondatabase/serverless.
-
-### 8. Work ledger and lifecycle follow-up
-
-The shared ledger reads host-scoped evidence. Spec coverage means a ticket was filed for the spec item. It does not mean the spec's implementation passed. A cloud PR is review evidence. It does not mean the change merged. Shared routing feedback excludes completed invocations that still have open or blocked work.
-
-The shared suite passed 851 tests. Focused Brain, editor child and start-gate, cloud serialization and scoring, and on-prem child and outbox tests passed. The channel outcome test requires `@sinclair/typebox`. The cloud tail test requires `@neondatabase/serverless`.
-
-### 9. Assignment, verification, and retry validation (2026-11-23)
-
-- Runtime tests passed for the full shared package (856), focused Brain continuation and close-out (66), focused API child evidence, outcome, late steering, and Durable Object recovery (44), on-prem child and outbox (19), and VSIX child and start gate (15).
-- Shared TypeScript checking and the execution, package-graph, tenant-scope, and whitespace checks passed. VSIX typechecking is blocked by missing `vscode` type definitions. Brain typechecking is blocked by missing `@seanhogg/bfi-web` and `@mlc-ai/web-llm`.
-- The editor wake integration needs the built `@seanhogg/builderforce-brain-embedded` package. The on-prem channel outcome test needs `@sinclair/typebox`. Cloud adapter conformance and tail integration need `@neondatabase/serverless`. No packages were installed.
-
-### 10. Earlier slice validation (2026-11-23)
-
-Initial working-tree changes, including runStore/runTypes.ts, were confirmed before editing. Shared focused suites pass: **13 files / 88 tests**, covering spawn validation and native results, history memo/deadline/failure behavior, preflight, routing and conformance. Agent-run typecheck passes with TypeScript 6 and --ignoreDeprecations 6.0. The full earlier agent-run run had 821 passing tests and two failures; both forcedTurns trace-step and failureSynthesis extra-call failures reproduce at c56ce694e in a detached worktree.
-
-Brain recorded-preflight, compactionSaved, fold deadline and production-door suites pass. The two Brain conformance files fail on premature tool dispatch / missing model-window requests; these also fail on c56ce694e (the expanded labels add cases of the same failure). Brain typecheck reports pre-existing TurnRetry, TurnSession.recover and BrainRunContext.progress defects, plus missing @seanhogg/bfi-web and @mlc-ai/web-llm.
-
-VSIX hostStartGate and childRunSpawner pass (13 tests); participant/host integration needs the built @seanhogg/builderforce-brain-embedded package, and typecheck needs vscode types. Repaired malformed newline literals in participantRun.test.ts and runSetup.ts rather than loosening their assertions. Runtime onPremSubagents passes (6 tests, including the standing-instruction assertion); runtime conformance needs @sinclair/typebox and legacy tests need @aws-sdk/client-bedrock. Cloud child tests need @neondatabase/serverless. Runtime typecheck reports unresolved dependency graphs (including @sinclair/typebox and @opentelemetry packages). API typecheck exhausted the default Node heap at about 4 GiB; neither passed.
-
-check-one-execution --enforce, the source-package graph check and git diff --check pass. No live run was traced. See PRD 50 validation for the full accounting. Validation tooling was installed outside repository manifests before the user requested no package installs; no further installs are performed.
-
-### 11. Executable PRD validation and diagnostics (2026-11-24)
-
-The shared runtime observes check results after authorized dispatch. A validation request reads the named spec, matches its declared commands and directories to completed exits, and carries background job evidence across durable ticks. Settlement emits `run.spec_validation` with completion, failure, pending and unverified counts. Brain records this event in the trace and diagnostic report. The stored-capture tool returns evidence from saved snapshots, including their age and whether the run was still in progress.
-
-See the current [acceptance record](#prd-50--one-pipeline-validation-and-diagnostic-gaps) for local results and the remaining installed-host checks.
+Use the [capture and replay procedure](pipeline-bench.md#9-verification-procedure) for diagnostics and the [archived validation evidence](../../DONE.md#shared-agent-pipeline-and-web-workspace) for earlier implementation results.
 
 ---
 
@@ -2276,26 +2024,11 @@ Neither phase holds the lock longer than a compaction does, so other windows (ol
 
 ---
 
-## Design — Studio local-first
+<a id="design--studio-local-first"></a>
 
-**Mostly implemented.** Reviewed against the repository on 2026-11-30. The Canvas replica, journal, sync importers, guest binding, editor media queue (now including DOCX figures and retained attachment bytes), device-board shell, recent-board seeding, the pull projector and pull-backed board reads are wired in. The browser release gate is written, type-checked and listed (10 tests) but has never been run.
+## Web Canvas local-first
 
-The scope is web Canvas boards (`/create/<id>`), the canvas library (which absorbed the Studio home), the guest/start flow and other Canvas lenses. A project’s linked Canvas board is within scope. `/studio` exists only as a permanent redirect to `/create`. The project resolver `/create/build/<id>` and the project’s files, runs and deploys are part of [PRD 31](#prd-31--build-run-and-ship-a-real-app-on-builderforce).
-
-### Implemented in the repository
-
-| Area | Current behavior and code |
-|---|---|
-| Create, open and save | `startCreationSession.ts` creates the ordinary board on the device with a stable UUID. `useBoardOpen.ts` renders the IndexedDB replica first. `pullBoardSource.ts` (`createPullBoardSource`, `pullBoardSnapshots`) seeds and refreshes it through `POST /api/sync/v1/pull` with `boardIds`, including after room and poll notifications; role, roster and viewport use the lightweight collaboration view. `boardCommit.ts` stores changed objects, edges, transcript entries and their journal events transactionally. Deletes use tombstones and viewport changes stay local. |
-| Sync and collaboration | `studioRuntime.ts` starts the shared `webSyncDriver.ts`. The driver pushes by active destination, serializes sync across tabs and holds work on network failures and 503s. `BoardConflictsPanel.tsx` offers keep mine, keep theirs and restore as a copy for delete/edit conflicts. Work-management boot can use the same driver through its sync option. |
-| API contract | The shared contract and named importers accept `canvas-board`, `canvas-object`, `canvas-edge`, `canvas-timeline` and `canvas-media`. Importers enforce board roles and creation limits. Graph edits share `creationGraphWriter.ts` revision and event bookkeeping and schedule snapshots after commit. Existing REST and agent writers still use the Canvas domain tables. |
-| Migration and sign-in | `legacyBoardImport.ts` imports `builderforce:create:local-*` boards with durable markers and removes legacy keys after successful import. Legacy bookmarks redirect to the normalized UUID. `bindLocalBoard` moves a guest board and its children to the account destination and queues the parent before the children, keeping the same board URL. A plan refusal keeps the bound board on the device and opens the upgrade UI. Guest boards have no automatic retention deadline. |
-| Editor media | `storeCanvasMedia` writes bytes to IndexedDB or OPFS and records a small manifest. `mediaUploadQueue.ts` uploads only the active workspace's media (`activeTenantId`), re-checks the workspace before the request and before it writes the result, and sends the workspace with the file (`uploadCanvasFile` refuses a mismatch). A failed upload backs off from 30 seconds to 30 minutes (`nextAttemptAt`, local only) and stops after five attempts, then `BoardMediaIssues.tsx` lists it with a Retry. The blob store counts usage per workspace partition and admits against the asset store's 10 MiB and 100 MiB limits (`ASSET_MAX_BYTES`, shared through brain-embedded). Dropped and pasted images, meshes, DXF files, DOCX figures and retained attachment bytes go through the blob store; `boardMediaSink(boardId)` in `canvasFileDrop.ts` is the one `CanvasMediaSink` and returns `{ url, reference }`. A figure inside markdown is written as `media:<id>[?docx-rel=…]`; `DocumentBody` resolves it through `resolveMarkdownMediaUrl`, and on upload `replaceMediaRefs` / `rewriteMediaRefs` swap it for the uploaded URL (`withDocxRelationship` keeps the `docx-rel`). Attachment bytes are found by `attachmentSource.ts` in the order `sourceFileKey`, legacy `sourceDataUrl`, then `sourceMediaUrl` through a port; nothing new writes an inline `sourceDataUrl`. The brain upload route writes to the same UPLOADS bucket under `<tenantId>/private/media`, so the server's tenant checks on `sourceFileKey` hold unchanged. A refusal for size or room is shown with the `studio.media` messages. Blob storage and the board store use separate transactions. `boardMedia.ts` removes the blob if the manifest write fails. Uploaded blobs are evicted after a seven-day grace. |
-| Offline board shell | The service worker precaches the device shell and its route assets. A cold navigation to a known board through `/create/<id>` can reopen it from the device shell (`/create/local`), retaining its lens and deep-link parameters. The canvas library's start flow and its device-held apps use the same shell offline. |
-| Recent boards and offline marks | `ResumeWorkBridge` seeds the 20 most recent workspace boards once per workspace after sign-in, online only (`seedRecentBoards`, reading through `seedBoardFromSource`, never over a held replica). Library cards from the device carry `availableOffline` and show `studio.library.availableOffline`; the library says so when offline. |
-| Offline templates | The catalogue list reopens from its last good copy (`lastKnownCatalog.ts`). Offline, prompt and pack entries still apply from the device; installing a workspace template is server work and its button is disabled with `creationCanvas.templateNeedsConnection`. |
-| Pull projection and board reads | `canvasSyncProjection.ts` reconciles a board (header with `canvasRevision`, objects, edges; deletes as tombstones) and its transcript (`canvas-timeline`, append-only, never tombstoned, stable id `canvasTimelineRecordId` with a `server:<rowId>` fallback) into `sync_records` and `sync_changes` in the importers' own payload shapes, batched per board set (`planBoardSetProjection`), and writes nothing when a record already matches. The creation-sessions router runs it after any successful board write. `POST /api/sync/v1/pull` takes optional `boardIds` (at most 50, UUIDs, otherwise 400 `invalid_board_ids`), keeps only readable ids (`readableBoardIds`), projects them on demand (`reconcileCanvasBoards` through the `projectCanvasBoards` port, first page only) and returns snapshot-mode Canvas records; a full board-pull page returns a snapshot cursor, and a delta cursor sent with `boardIds` gets a resnapshot. `BoardReconcileSource` reads through it (`snapshotsFromPulledRecords`), and `recentBoardSeed` makes one pull for N boards. A production backfill is not required; `POST /api/creation-sessions/sync-projection/backfill` (workspace manager, paged, `dryRun`) remains for warming. Release order: `Deploy frontend` needs `deploy-api`. |
-| Offline shell and models | `frontend/public/sw.js` caches visited `/create` HTML and RSC responses at runtime, serves cached responses on 5xx and keeps API requests network-only. `SceneDeviceBody` exposes the on-device model download, which stores supported diffusion model weights and the CLIP tokenizer for later use. |
+The [Web Canvas workspace](pipeline-bench.md#8-web-creation-workspace) includes the library, guest start and project-linked boards. [Completed offline implementation and verification](../../DONE.md#shared-agent-pipeline-and-web-workspace) cover local storage, sync and recovery.
 
 The sync contract keeps one versioned record per board, object, edge, timeline entry and media manifest. Stable IDs, versioned event keys and parent dependencies make retry safe. Guests stay unbound until sign-in. Different-object edits can merge, same-object conflicts keep the local value visible, and a delete preserves the competing edit for recovery. The transcript is append-only and deduplicated by client message ID.
 
@@ -2306,14 +2039,9 @@ The sync contract keeps one versioned record per board, object, edge, timeline e
 | Media import and recovery | Retained formats outside the inline allow-list use tenant-private downloads. The editor renders device figures without storing blob URLs, import reports partial storage failures, and an upload racing a text edit preserves both. Retained blobs also render uploaded references through an outage. The deployed browser proof covers reload before upload, after upload and after eviction. |
 | Board metadata | Server folder names and branch lineage travel in board pull. The opening prompt travels in the synced transcript, and recent-board seeding retains the reader’s role. A guest’s free-form draft folder stays a device label, distinct from a workspace folder linked to a project. Project-scoped boards carry the synced, access-checked project card. |
 | Pull switch | Board reads use permission-filtered pull, with a lightweight collaboration read for roster and viewport. Pull applies the same resource redaction as REST. Projected records provide the optimistic version for subsequent pushes, and replaying an already-applied version does not append another change. Postgres SQL tests exercise membership, redaction, revocation and replay through the production repository. |
-| Offline inference | Verify a prepared on-device model can generate and save a rendition from a freshly loaded cached Studio route with the network denied (the gate has the case, behind `BF_E2E_PREPARED_MODEL=1`). A first model download still requires connectivity. No code reads a single template's detail (`templatesApi.get` has no caller), so there is no detail cache to build until one does. |
+| Offline inference | Verify a prepared on-device model can generate and save a rendition from a freshly loaded cached Web Canvas route with the network denied (the gate has the case, behind `BF_E2E_PREPARED_MODEL=1`). A first model download still requires connectivity. No code reads a single template's detail (`templatesApi.get` has no caller), so there is no detail cache to build until one does. |
 | Browser release gate | All ten scenarios are listed by Playwright. Chromium passed the service worker route and 503 fallback against a local fixture. The authenticated suite against a deployment of this revision, generation on a WebGPU-capable runner, and an outage against an isolated live database remain open (WC-G007). The browser outage scenario injects HTTP 503 responses. |
 
-**Follow-up verification on 2026-11-30.** 203 focused frontend tests and 141 API tests passed, along with frontend, API and QA type-checks. The local Chromium fixture used the actual service worker. The full local Studio app launch was blocked by Next.js dependency resolution errors, so this run provides no authenticated browser or live database-outage result.
-
-**Verification on 2026-11-25.** After the media and project-link work, the frontend `localFirst` and canvas suites (428 tests), `SessionList` (5), `ImportCanvasFile` (28) and the API pull-store and pull-handler tests (35) passed. After the offline shell, seeding, offline templates and the pull projector: 488 frontend tests in 38 files (service worker 11, canvas domain, templates, Studio, canvas chrome and the locale catalog test) and 436 API tests in 44 files (creation, sync, the pull repository and the creation-sessions routes, including 14 new projector and backfill tests). The API type-check is clean; the frontend type-check shows only the errors in `codeScanner.ts` and `code-shield/signatures.ts` that were already there. The pull read gate is checked at the SQL-text level, not against a live database, and the browser gate has not run (Playwright is not installed in `qa-e2e` here, so the spec is not even type-checked).
-
-**Verification on 2026-11-30.** After the media move, the pull switch and the gate additions: `packages/local-first` 82 files / 801 tests pass; the API run over the six affected paths 38 files / 507 tests pass, and the API type-check has 0 errors; the frontend run covered 145 files (142 pass, 3 fail; 10 of 1428 tests fail) with 0 type-check errors; `qa-e2e` type-check has 0 errors and `playwright test --list` shows the 10 tests (a TS error in `tests/perf/lib/environment.ts` was fixed). The 10 frontend failures are pre-existing and unrelated: `canvasNoAuthProvider.test.ts` (`ActivityInspector` / `useOwnMessage` call `useAuth`, since 2026-11-07), `CanvasKnowledgeSurface.test.tsx` (7 tests expect the List radio, but the view opens on the 2D graph) and `CreationCanvas.test.tsx` (2 tests: Brain auto-approve defaults to off but the test expects on; the model3d preview image). Not verified: any run of the browser tests, and Postgres execution of `readableBoardIds` / `canvasBoardRecordsAfter` (bound-parameter unit tests only).
 ---
 
 ## Design — Deterministic knowledge index (LEANN-style)

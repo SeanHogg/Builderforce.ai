@@ -8,6 +8,7 @@
  * No `node:*` imports, no DOM: this file is compiled into the Worker, the browser and Node.
  */
 
+import { measureWorkflow, workflowScope } from "../../telemetry/workflowMetrics.js";
 import type { PolicyContext } from "../hooks.js";
 
 /** What the fix-turn stop is asked: the run's changed files, the rounds spent and the request that started the run. */
@@ -34,12 +35,15 @@ export async function askCodeHealth(
   if (!port) return null;
   const roundsSpent = ctx.state.finish.codeHealthRounds ?? 0;
   if (roundsSpent >= MAX_CODE_HEALTH_ROUNDS) return null;
-  const prompt = await port({
+  const scope = { ...workflowScope(ctx, ctx.step), operation: "code_health" as const };
+  const prompt = await measureWorkflow(ctx.ports.events, scope, "finish", () => port({
     codeChanged: touchedFiles.length > 0,
     touchedFiles,
     roundsSpent,
     task: ctx.task.request ?? ctx.task.prompt,
-  });
+  }), reply => reply ? "blocked" : "completed", undefined, reply => ({
+    touchedFiles: touchedFiles.length, roundsSpent, repairRequested: Number(Boolean(reply)),
+  }));
   if (prompt) ctx.state.finish = { ...ctx.state.finish, codeHealthRounds: roundsSpent + 1 };
   return prompt;
 }
