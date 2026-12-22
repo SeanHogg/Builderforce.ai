@@ -264,6 +264,12 @@ acceptance:
   - The NEON kernels pass the CI aarch64 job (ubuntu-24.04-arm), which has not yet run.
 evidence:
   - Phase 1 shipped in builderforce-inference 8721e94 (see DONE.md). Qwen3-0.6B Q4_K_M end to end on a loaded Ryzen 7 7735HS went from pp512 3.8–4.3 to 16.7–17.4 tok/s and tg128 from 1.7–1.8 to 7.7–9.5 tok/s, with 20/20 identical greedy tokens.
+  - A first comparison against llama.cpp b13628 ran on a loaded machine (builderforce-inference c3dca71, docs/bench/vs-llama-cpp-2026-12-22.md). Medians, bfi ÷ llama.cpp:
+    - Q4_K_M: pp 0.12×, tg 0.48×
+    - Q8_0: pp 0.23×, tg 0.85×
+    - Bonsai-1.7B Q1_0: pp 0.25×, tg 0.41×
+
+    Prefill is the largest gap. Upstream llama.cpp loads Q1_0. ik_llama.cpp was not run because there is no MSVC C++ toolchain on the benchmark machine. A quiet-machine rerun and the ik_llama.cpp column remain open.
 blocker: null
 ```
 
