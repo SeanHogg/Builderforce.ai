@@ -6,27 +6,36 @@
 import { initialRunPolicy, reviewPhaseModel, type RunPolicyState } from "@builderforce/run-policy";
 import type { ParsedToolCall } from "@builderforce/agent-loop";
 import { changedFilesOfCall, isDirectWriteTool, namedWritePathsOf } from "@builderforce/run-guards";
-import type { ReadCoverageState, RunMessage, RunPolicy, RunState } from "./contract.js";
+import type { ReadCoverageState, RunMessage, RunPolicy, RunState, RunTask } from "./contract.js";
 import { initialFinishGateState } from "./policy/finish/gates.js";
 import { initialModelRunState } from "./policy/model/index.js";
-import { freshTally, resumeTally } from "./telemetry/runTally.js";
+import { resumeTally, type RunTally } from "./telemetry/runTally.js";
+import { planWork } from "./workPlan.js";
+import { planSpecValidation } from "./policy/verify/specValidation.js";
 
-/**
- * A fresh run's state. Every slice starts empty; a hook fills its own.
- */
-export function freshState(policy: RunPolicy): RunState {
+/** Admission sizing and execution must plan the same work before the first model call. */
+export function planOpeningWork(state: RunState, task: RunTask) {
+  if (task.assignedWork?.length) state.work = planWork(task.assignedWork);
+  const validation = planSpecValidation(task);
+  if (validation) state.specValidation = validation;
+  return state.work ?? [];
+}
+
+/** Supply missing slices for new runs and older checkpoints without rebuilding saved policy state. */
+export function freshState(policy: RunPolicy, saved: Partial<RunState> = {}): RunState & { telemetry: RunTally } {
   return {
-    messages: [],
-    step: 0,
-    guards: {},
-    finish: initialFinishGateState(undefined),
-    model: initialModelState(policy),
-    memory: { memory: { created: [], edited: [], deleted: [], read: [], searched: [] }, tools: [] },
-    compaction: { compactions: 0 },
-    writtenPaths: [],
-    askedGates: [],
-    reads: freshReads(),
-    telemetry: freshTally(),
+    ...saved,
+    messages: Array.isArray(saved.messages) ? saved.messages : [],
+    step: saved.step ?? 0,
+    guards: saved.guards ?? {},
+    finish: saved.finish ?? initialFinishGateState(undefined),
+    model: saved.model ?? initialModelState(policy),
+    memory: saved.memory ?? { memory: { created: [], edited: [], deleted: [], read: [], searched: [] }, tools: [] },
+    compaction: saved.compaction ?? { compactions: 0 },
+    writtenPaths: saved.writtenPaths ?? [],
+    askedGates: saved.askedGates ?? [],
+    reads: saved.reads ?? freshReads(),
+    telemetry: resumeTally(saved.telemetry),
   };
 }
 
@@ -62,25 +71,6 @@ export function initialModelState(policy: RunPolicy): RunPolicyState {
 
 function freshReads(): ReadCoverageState {
   return { served: {}, readsWithoutSpawn: { reads: 0, spawned: false, nudged: false } };
-}
-
-/** The state a resume hands back, with every slice present even if an older writer omitted one. */
-export function resumeState(saved: RunState, policy: RunPolicy): RunState {
-  const fresh = freshState(policy);
-  return {
-    ...fresh,
-    ...saved,
-    guards: saved.guards ?? fresh.guards,
-    finish: saved.finish ?? fresh.finish,
-    model: saved.model ?? fresh.model,
-    memory: saved.memory ?? fresh.memory,
-    compaction: saved.compaction ?? fresh.compaction,
-    writtenPaths: saved.writtenPaths ?? [],
-    askedGates: saved.askedGates ?? [],
-    reads: saved.reads ?? fresh.reads,
-    telemetry: resumeTally(saved.telemetry),
-    messages: Array.isArray(saved.messages) ? saved.messages : [],
-  };
 }
 
 /** A transcript row, read back out of the state it was saved as. */

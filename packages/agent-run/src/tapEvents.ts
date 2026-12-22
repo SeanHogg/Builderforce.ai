@@ -1,7 +1,7 @@
 /**
  * tapEvents — the ONE way to observe or extend a run's event sink without replacing it. The wrapped sink still receives every event
  * unchanged (and keeps its `outcome` row); `before` sees each event first, `after` runs once the sink has taken it and may emit
- * further events through the sink it is handed (openRun's `run.routed`).
+ * further events through the sink it is handed.
  */
 import type { EventSink } from "./contract.js";
 import type { RunEvent } from "./runEvents.js";

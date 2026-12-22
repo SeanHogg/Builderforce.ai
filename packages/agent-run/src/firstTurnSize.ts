@@ -13,16 +13,13 @@
 import type { ToolSchema } from "@builderforce/agent-tools";
 import type { ContextPack, RunMessage, RunPolicy, RunPorts, RunTask, TurnSize } from "./contract.js";
 import { turnSizeOf } from "./policy/compaction/rows.js";
-import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { firstTurnReply } from "./replySize.js";
 import { offeredSchemas } from "./runCatalog.js";
 import { EMPTY_PACK, openingRows } from "./turnContext.js";
 import { composePolicyHooks, type PolicyModules } from "./policy/index.js";
 import { policyContext } from "./runContext.js";
-import { freshState } from "./runState.js";
-import { planSpecValidation } from "./policy/verify/specValidation.js";
+import { freshState, planOpeningWork } from "./runState.js";
 import { tailSections, tailTokens, type TurnExtras } from "./turnExtras.js";
-import { planWork } from "./workPlan.js";
 
 export interface TurnHoldInput {
   transcript: readonly RunMessage[];
@@ -52,16 +49,14 @@ export function turnHoldSize(input: TurnHoldInput): TurnSize {
  * answers at once (a port that answers later is counted as empty: admission is a synchronous decision).
  */
 export function firstTurnSize(task: RunTask, policy: RunPolicy, ports: RunPorts, modules?: Partial<PolicyModules>): TurnSize {
-  const offered = offeredSchemas(ports).filter((schema) => !blocksChildSpawn(task.dispatch, schema.function.name));
+  const offered = offeredSchemas(ports, undefined, task.dispatch);
   const packed = ports.context.pack(task);
   const pack = packed instanceof Promise ? EMPTY_PACK : packed;
   const transcript = openingRows(task, policy.approvalGates);
   // The state a fresh run starts from (its assigned work and spec validation ride the tail), and the tools its policy ADVERTISES on
   // turn 1 (the catalog strategy adds the meta tools and trims to the turn's set), asked of the same hook the kernel asks.
   const state = freshState(policy);
-  if (task.assignedWork?.length) state.work = planWork(task.assignedWork);
-  const validation = planSpecValidation(task);
-  if (validation) state.specValidation = validation;
+  planOpeningWork(state, task);
   const hooks = composePolicyHooks(modules);
   const selected = hooks.tools.select(policyContext({ task, policy, ports }, state, { messages: transcript, tools: offered }, 0, 0), offered);
   // A selection that answers later is counted as the whole offer (admission is a synchronous decision, as for the pack).

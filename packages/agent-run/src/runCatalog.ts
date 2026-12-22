@@ -6,7 +6,8 @@
  */
 
 import { SKILL_TOOLS, SUBAGENT_TOOLS, buildCoreToolRegistry, type ToolRegistry, type ToolSchema } from "@builderforce/agent-tools";
-import type { RunPorts } from "./contract.js";
+import { blocksChildSpawn } from "./policy/subagents/child.js";
+import type { RunPorts, RunTask } from "./contract.js";
 import type { LadderProgress } from "./surface.js";
 
 /**
@@ -43,12 +44,12 @@ export function ownsCall(ports: RunPorts, name: string): boolean {
 }
 
 /** The dispatchable catalog before policy and relevance filtering. A closed provider replaces the registry. */
-export function offeredSchemas(ports: RunPorts, progress: LadderProgress = { rungs: {} }): ToolSchema[] {
+export function offeredSchemas(ports: RunPorts, progress: LadderProgress = { rungs: {} }, dispatch?: RunTask["dispatch"]): ToolSchema[] {
   const seen = new Set<string>();
   const registry = ports.platform?.closed || !ports.capabilities ? [] : registryOf(ports).schemasFor(ports.capabilities).filter((schema) => !ports.platform?.binds?.(schema.function.name));
   return [...registry, ...(ports.extensions?.schemas() ?? []), ...(ports.platform?.schemas(progress) ?? [])].filter((schema) => {
     const name = schema.function?.name;
-    if (!name || seen.has(name)) return false;
+    if (!name || seen.has(name) || (dispatch && blocksChildSpawn(dispatch, name))) return false;
     seen.add(name);
     return true;
   });

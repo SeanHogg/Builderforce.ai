@@ -30,21 +30,7 @@
  * composes and never supplies a rule of its own.
  */
 
-import type {
-  AskHook,
-  CompactionHook,
-  ContextHook,
-  FinishHook,
-  GuardsHook,
-  MemoryHook,
-  ModelHook,
-  PolicyHooks,
-  StallHook,
-  SteeringHook,
-  SubagentsHook,
-  ToolsHook,
-  VerifyHook,
-} from "./hooks.js";
+import type { PolicyHooks } from "./hooks.js";
 
 export * from "./hooks.js";
 
@@ -62,20 +48,7 @@ import { toolsHook } from "./tools/index.js";
 import { modelHook } from "./model/index.js";
 
 /** The twelve modules, by the folder that owns them. */
-export interface PolicyModules {
-  compaction: CompactionHook;
-  stall: StallHook;
-  steering: SteeringHook;
-  ask: AskHook;
-  subagents: SubagentsHook;
-  finish: FinishHook;
-  guards: GuardsHook;
-  verify: VerifyHook;
-  memory: MemoryHook;
-  context: ContextHook;
-  tools: ToolsHook;
-  model: ModelHook;
-}
+export type PolicyModules = PolicyHooks;
 
 /**
  * The modules as they stand — the no-op set until each workstream lands.
@@ -106,19 +79,5 @@ export function defaultPolicyModules(): PolicyModules {
  * surface that brings its own compaction brings the whole hook, not half of one.
  */
 export function composePolicyHooks(overrides: Partial<PolicyModules> = {}): PolicyHooks {
-  const modules = { ...defaultPolicyModules(), ...overrides };
-  return {
-    compaction: modules.compaction,
-    stall: modules.stall,
-    steering: modules.steering,
-    ask: modules.ask,
-    subagents: modules.subagents,
-    finish: modules.finish,
-    guards: modules.guards,
-    verify: modules.verify,
-    memory: modules.memory,
-    context: modules.context,
-    tools: modules.tools,
-    model: modules.model,
-  };
+  return { ...defaultPolicyModules(), ...overrides };
 }

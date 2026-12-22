@@ -43,24 +43,20 @@ import { composePolicyHooks } from "./policy/index.js";
 import { turnRouting } from "./policy/model/index.js";
 import { portInterruptWatch } from "./policy/steering/index.js";
 import { announceRow, appendRows, currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
-import { asMessages, freshState, newApprovalId, resumeState } from "./runState.js";
+import { asMessages, freshState, planOpeningWork, newApprovalId } from "./runState.js";
 import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas } from "./runTurn.js";
 import { SYNTHESIS_MAX_TOKENS, synthesizeFinal } from "./runSynthesis.js";
 import { closingSections, tailTokens } from "./turnExtras.js";
 import { grantedReply, holdTurn } from "./kernelBudget.js";
 import { settleRequested } from "./kernelToolHooks.js";
-import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { nativeOfTurn, toolRow } from "./runRows.js";
 import { settle } from "./runSettle.js";
 import { kernelHooks, type KernelRun } from "./kernelHooks.js";
 import { readOnlyPort } from "./kernelHelpers.js";
 import { turnSizeOf } from "./policy/compaction/rows.js";
 import { EMPTY_PACK, buildContextPack, openingRows } from "./turnContext.js";
-import { planWork } from "./workPlan.js";
 import { beginWorkflowStage, measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
 import { workflowHooks } from "./telemetry/workflowHooks.js";
-import { freshTally, type RunTally } from "./telemetry/runTally.js";
-import { planSpecValidation } from "./policy/verify/specValidation.js";
 import { localSpendMeter, usdBudget } from "./policy/budget/usd.js";
 import { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
 
@@ -76,32 +72,27 @@ export type { RunAgentInput } from "./runContext.js";
  */
 export async function runAgent(input: RunAgentInput, checkpointSteps?: number): Promise<RunOutcome> {
   const { task, policy, ports, signal } = input;
-  const hooks = workflowHooks(composePolicyHooks(input.modules), input);
-  const state = input.resume ? resumeState(input.resume, policy) : freshState(policy);
+  const scope = workflowScope(input, input.resume?.step);
+  const state = measureWorkflowSync(ports.events, scope, 'start', () => freshState(policy, input.resume));
+  const hooks = measureWorkflowSync(ports.events, scope, 'compose', () => workflowHooks(composePolicyHooks(input.modules), input));
   const resumed = Boolean(input.resume);
-  const validation = state.specValidation ?? planSpecValidation(task);
-  if (validation) state.specValidation = validation;
   if (state.pipeline === undefined && input.pipeline !== undefined) state.pipeline = input.pipeline;
-  if (!state.work && !resumed) measureWorkflowSync(ports.events, workflowScope(input, state.step), 'work', () => {
-    if (task.assignedWork?.length) state.work = planWork(task.assignedWork);
-    return state.work ?? [];
-  }, (work) => ({ assigned: work.length, criteria: work.reduce((n, item) => n + item.criteria.length, 0) }));
-
   // The run's counters live on its state, so a resumed tick adds to what earlier ticks counted.
-  const tally: RunTally = (state.telemetry ??= freshTally());
-  const offered = offeredSchemas(ports, { rungs: state.stall?.rungs ?? {} })
-    .filter((schema) => !blocksChildSpawn(task.dispatch, schema.function.name));
-  const transcript = asMessages(state.messages);
-
+  const tally = state.telemetry;
+  const offered = offeredSchemas(ports, { rungs: state.stall?.rungs ?? {} }, task.dispatch);
   // The pack is built ONCE, before turn 1, and carried in the state: a resumed tick
   // renders the same per-turn context tail from it rather than rebuilding (or losing) it.
   let pack: ContextPack = state.context ?? EMPTY_PACK;
-  if (!resumed) {
+  let transcript: RunMessage[];
+  if (resumed) {
+    transcript = asMessages(state.messages);
+  } else {
+    measureWorkflowSync(ports.events, scope, 'work', () => planOpeningWork(state, task),
+      (work) => ({ assigned: work.length, criteria: work.reduce((n, item) => n + item.criteria.length, 0) }));
     // Render governing instructions before the host's prepared history or the fresh task.
-    const opening = measureWorkflowSync(ports.events, workflowScope(input, state.step), 'opening', () => openingRows(task, policy.approvalGates), (rows) => ({ messages: rows.length }));
-    transcript.splice(0, transcript.length, ...opening);
+    transcript = measureWorkflowSync(ports.events, scope, 'opening', () => openingRows(task, policy.approvalGates), (rows) => ({ messages: rows.length }));
     state.messages = transcript;
-    pack = await measureWorkflow(ports.events, { ...workflowScope(input, state.step), operation: 'context_pack' }, 'opening', () => buildContextPack(input, hooks, state, offered), undefined, input.signal);
+    pack = await measureWorkflow(ports.events, { ...scope, operation: 'context_pack' }, 'opening', () => buildContextPack(input, hooks, state, offered), undefined, input.signal);
     state.context = pack;
   }
 
@@ -117,6 +108,7 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   // read as one run, not as one run per tick. The model preflight answers before turn 1.
   if (!resumed) {
     await emit(ports.events, { kind: "run.started", step: state.step });
+    if (state.pipeline) await emit(ports.events, { kind: "run.routed", step: state.step, route: state.pipeline.route, score: state.pipeline.score });
     // A deterministic answer found before any model call (a PreFetch tool reply) settles the run: no model is asked.
     const reply = pack.answer
       ? { text: pack.answer, source: "context_pack" as const }
@@ -125,13 +117,14 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
       const { text: answer, source } = reply;
       appendRows(input, transcript, { role: "assistant", content: answer });
       state.messages = transcript;
-      const answered = { ...workflowScope(input, state.step), operation: `answered_${source}` as const, executor: `answered:${source}` };
+      const answered = { ...scope, operation: `answered_${source}` as const, executor: `answered:${source}` };
       return measureWorkflow(ports.events, answered, 'outcome', () => settle(input, hooks, state, transcript, "finished", { output: answer }));
     }
-    const preflight = await hooks.model.preflight?.(policyContext(input, state, currentView(transcript, offered), state.step, 0));
+    const openingContext = policyContext(input, state, currentView(transcript, offered), state.step, 0);
+    const preflight = await hooks.model.preflight?.(openingContext);
     if (preflight) await emit(ports.events, preflight);
     // D1 + D2: a fresh run may start on a weaker model first (the guards decide; a surface with the lever off is unchanged).
-    const seeded = await hooks.guards.seed?.(policyContext(input, state, currentView(transcript, offered), state.step, 0));
+    const seeded = await hooks.guards.seed?.(openingContext);
     if (seeded) state.model = seeded;
   }
 
@@ -160,7 +153,7 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   const isReadOnly = readOnlyPort(run);
 
   let loopResult: LoopResult;
-  const kernelDone = beginWorkflowStage(ports.events, workflowScope(input, state.step), 'kernel');
+  const kernelDone = beginWorkflowStage(ports.events, scope, 'kernel');
   try {
     loopResult = await runAgentLoop<RunMessage>({
       messages: transcript,

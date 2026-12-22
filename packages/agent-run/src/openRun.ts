@@ -26,7 +26,6 @@ import { defaultPipelineRouting, routeRun, type RouteDecision, type RouteInput }
 import { currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { localSpendMeter } from "./policy/budget/usd.js";
 import { runAgent } from "./runAgent.js";
-import { tapEvents } from "./tapEvents.js";
 import { measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
 
 export type { RouteDecision, RouteInput } from "./route/routeRun.js";
@@ -156,19 +155,6 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
   // A durable host returns after one checkpoint. An in-process host consumes
   // the same checkpoints immediately, keeping the spend ledger for the call.
   const ports = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
-  let resume = input.resume;
-  let remaining = input.maxSteps ?? Infinity;
-  for (;;) {
-    const tick = await openStep({ ...input, ports, resume, maxSteps: remaining });
-    if (tick.kind !== "yielded") return tick;
-    const advanced = tick.state.step - (resume?.step ?? 0);
-    if (advanced <= 0 || advanced >= remaining) return tick;
-    remaining -= advanced;
-    resume = tick.state;
-  }
-}
-
-async function openStep(input: OpenRunInput): Promise<RunOutcome> {
   const { surface = {}, route: requested, ...rest } = input;
   const route = requested && "decided" in requested ? requested : {
     request: rest.task.request ?? rest.task.prompt,
@@ -183,35 +169,28 @@ async function openStep(input: OpenRunInput): Promise<RunOutcome> {
     : measureWorkflowSync(rest.ports.events, scope, "route", () => routeRun(route), r => ({
         quick: Number(r.pipeline?.route === "quick"), full: Number(r.pipeline?.route === "full"),
       }));
-  const policy = measureWorkflowSync(rest.ports.events, scope, "start", (): RunPolicy => {
-    if (decision) return routedPolicy(rest.policy, "decided" in route ? route.input : route, decision, rest.task.dispatch);
-    return rest.resume?.pipeline?.route === "quick" ? { ...rest.policy, skipVerifyStage: true } : rest.policy;
-  });
+  const policy: RunPolicy = decision
+    ? routedPolicy(rest.policy, "decided" in route ? route.input : route, decision, rest.task.dispatch)
+    : rest.resume?.pipeline?.route === "quick" ? { ...rest.policy, skipVerifyStage: true } : rest.policy;
   const closeOutRan = { value: false };
-  const modules = measureWorkflowSync(rest.ports.events, scope, "compose", () => composeModules(surface, closeOutRan));
-  let run: RunAgentInput = { ...rest, policy, modules };
+  const modules = composeModules(surface, closeOutRan);
+  const run: RunAgentInput = { ...rest, ports, policy, modules };
   if (decision) {
-    // The route is traced once per run, right after `run.started`; a resumed tick is not a start.
     const { pipeline } = decision;
     run.pipeline = pipeline ? { route: pipeline.route, score: pipeline.score } : null;
-    if (pipeline && !run.resume) {
-      let said = false;
-      run = {
-        ...run,
-        ports: {
-          ...run.ports,
-          events: tapEvents(run.ports.events, {
-            after: async (event, sink) => {
-              if (said || event.kind !== "run.started") return;
-              said = true;
-              await sink?.emit({ kind: "run.routed", step: event.step, route: pipeline.route, score: pipeline.score });
-            },
-          }),
-        },
-      };
-    }
   }
-  const outcome = await runAgent(run, 1);
+
+  let outcome: RunOutcome;
+  let remaining = input.maxSteps ?? Infinity;
+  for (;;) {
+    closeOutRan.value = false;
+    outcome = await runAgent({ ...run, maxSteps: remaining }, 1);
+    if (outcome.kind !== "yielded") break;
+    const advanced = outcome.state.step - (run.resume?.step ?? 0);
+    if (advanced <= 0 || advanced >= remaining) return outcome;
+    remaining -= advanced;
+    run.resume = outcome.state;
+  }
   // A run that settled without passing the finish gate (failed, paused on a question, stopped by the breaker) still gets the
   // always-on upkeep, once, in `settled` mode. A user Stop never had a close-out, and a yield resumes later (it has not settled).
   const stoppedByUser = isRunCancelled(outcome);
