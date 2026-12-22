@@ -257,14 +257,7 @@ export function createOpenAICompatibleVendor(opts: OpenAICompatibleVendorOptions
   // have none (single host); a two-platform vendor passes `altBaseUrl`; Qwen passes an
   // ordered `altBaseUrls` list across its three platforms.
   const alternates: string[] = altBaseUrls ?? (altBaseUrl ? [altBaseUrl] : []);
-  const bodyOpts = (maxTokensField || transformExtra || providerSampling || acceptsPromptCacheKey)
-    ? {
-        ...(maxTokensField ? { maxTokensField } : {}),
-        ...(transformExtra ? { transformExtra } : {}),
-        ...(providerSampling ? { providerSampling } : {}),
-        ...(acceptsPromptCacheKey ? { acceptsPromptCacheKey } : {}),
-      }
-    : undefined;
+  const bodyOpts = { maxTokensField, transformExtra, providerSampling, acceptsPromptCacheKey };
   const buildBody = (params: VendorCallParams): Record<string, unknown> =>
     buildOpenAIChatBody(params, bodyOpts);
 
