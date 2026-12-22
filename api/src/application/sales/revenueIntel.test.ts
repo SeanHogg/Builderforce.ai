@@ -16,6 +16,7 @@
  *     about to be sent to this person".
  */
 import { describe, expect, it } from 'vitest';
+import { expectTenantDefaultWriter } from '../../../test/expectTenantDefaultWriter';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CONFIDENCE_LEVELS, ContactProfileError, isConfidence } from './contactProfile';
@@ -156,8 +157,7 @@ describe('a prospect score is explained', () => {
 
   it('keeps exactly one default ICP, in a transaction', () => {
     const dflt = fn(intel, 'setDefaultIcp');
-    expect(dflt).toContain('inTransaction(db');
-    expect(dflt).toContain('.set({ isDefault: false');
+    expectTenantDefaultWriter(dflt, 'riIcps');
   });
 
   it('can tell whether the ICP predicts anything at all', () => {

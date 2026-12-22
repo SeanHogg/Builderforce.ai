@@ -446,7 +446,11 @@ For VSIX diagnostics, compare settled captures with the same workspace, executor
 
 ## 10. Done when
 
+**Implementation and replay performance checks are complete.** Acceptance remains open. The timing gate and the turn limits measure different things.
+
 - [x] All eleven implementation steps and the Studio redirect shipped. See [DONE.md](../../DONE.md#shared-agent-pipeline-and-web-workspace).
 - [x] All 34 replay cells match execution paths and tool sequences. The single-execution gate passes with empty allowlists.
-- [ ] Close the 12 known turn-limit failures without weakening the budget or dropping cells. Re-run all seven hosts and confirm zero consistency findings and budget breaches.
-- [ ] Record the first live report when paid runs resume. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).
+- [x] [Replay at f0def239a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51153430150) passed the existing timing budgets across seven hosts, 34 cells and 170 executions. The [step table](#measured-time-per-step) records the timings. The median cell p50 increased from 11 to 14 ms.
+- [x] The [duplicate audit](#duplicate-implementation-audit-on-2026-12-22) found zero remaining groups in the eight measured directories with detector v11.
+- [ ] Reach 34/34 accepted cells. The recorded planning, single-edit and child tasks used 4, 6 and 8 turns against limits of 2, 4 and 6. That leaves 12 known findings and 22/34 accepted. Keep the budgets and all cells, then verify zero findings on all seven hosts.
+- [ ] Record the first live report when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).

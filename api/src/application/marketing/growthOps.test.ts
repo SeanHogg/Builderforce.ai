@@ -15,6 +15,7 @@
  *     tour becomes a wall.
  */
 import { describe, expect, it } from 'vitest';
+import { expectTenantDefaultWriter } from '../../../test/expectTenantDefaultWriter';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ExperimentError, TEST_STATUSES, isTestStatus } from './experimentation';
@@ -226,8 +227,7 @@ describe('onboarding gates state, never capability', () => {
 describe('exclusive defaults are enforced by the writer', () => {
   it('brand kit default clears and sets in one transaction', () => {
     const body = fn(content, 'setDefaultBrandKit');
-    expect(body).toContain('inTransaction(db');
-    expect(body).toContain('.set({ isDefault: false');
+    expectTenantDefaultWriter(body, 'brandKits');
   });
 
   it('returns null rather than guessing a brand kit', () => {

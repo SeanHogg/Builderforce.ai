@@ -15,6 +15,14 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  ...[
+    ['api/src/application/marketing/growthOps.test.ts', '9812427d1ae9bbe71fda3e5a12cdac239de281bb', 'brandKits'],
+    ['api/src/application/sales/revenueIntel.test.ts', 'fb6498a3acb941f65559fd4280bac935aeb3215c', 'riIcps'],
+  ].map(([file, blob, table]) => ({
+    file, blob, approvedBy: 'user',
+    changed: `Verify the ${table} writer delegates to the shared tenant default transaction.`,
+    reason: 'The shared writer owns both updates. Check the transaction, clear, selection and tenant filters there.',
+  })),
   // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
   ...[
     ['qa-e2e/tests/creation-canvas.spec.ts', '82db6dd6b971176cdec889b4855e150576e20618', 'Use the current start action, World surface and visible board panel. Type the canvas context receiver.'],
