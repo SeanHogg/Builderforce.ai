@@ -2,6 +2,8 @@
 
 ## Verification on 2026-12-22
 
+[Replay at f0def239a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51153430150) passed the timing gate across 170 executions. The same 12 cells missed acceptance (22/34 accepted). Compared with c6b101f26, the median of cell p50s rose from 11 to 14 ms and the median of cell p95s rose from 39 to 50.5 ms. The step table includes both builds. This run shows no end-to-end speedup from the duplicate cleanup.
+
 [Release at c6b101f26](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51118357283) passed with 44 successful jobs. [Replay on the same commit](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51118464909) confirmed **34/34 paths matched, 34/34 within timing budgets and 22/34 accepted**. Against 4d7ef0031, median cell p50 fell from 11.5 to 11 ms and median cell p95 from 42 to 39 ms. Nineteen cell medians improved and eleven tied. Four increased in ms (cloud greeting 35 to 36, cloud memory 41 to 44, on-prem greeting 1 to 2 and VSIX stop 6 to 7). At that point the v10 check against 6c91e9b11 found zero duplicates in touched files and 102 groups across the wider scope. The follow-up audit below covers all eight directories.
 
 [Replay at 89c5d4e47](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51116629468) passed every timing budget. All 170 runs completed across 34 cells. All 34 matched paths and tool sequences. **22/34 (64.7%) passed acceptance.** Recorded planning, single-edit and child tasks still take 4/6/8 turns against limits of 2/4/6. Paid runs remain paused.
@@ -45,7 +47,7 @@ Twenty-nine medians decreased, four tied and one increased. Hosted timings inclu
 
 At b591f3a29 the model retry reused the rendered context. [Attempt 1](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51110535058/attempts/1) and [attempt 2](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51110535058/attempts/2) both missed three p50 budgets. Cloud memory setup took 16 and 16 ms, cloud planning setup 16 and 17 ms (both limited to 15 ms), and the VSIX child kernel 66 and 68 ms (62 ms limit). Median cell p50/p95 was 14/52 ms then 15/50.5 ms. Both attempts matched all 34 paths. Of 22 cells that passed acceptance, 21 also met timing budgets. The step table uses attempt 2.
 
-#### Duplicate implementation audit on 2026-12-22
+### Duplicate implementation audit on 2026-12-22
 
 The 102 findings were groups in the eight directories below. The first two rows compare detectors on identical source. The last two rows isolate the effect of consolidation with the same detector.
 
@@ -61,7 +63,7 @@ The detector now follows the parser through multiline argument types into functi
 
 Scope for both sides of the run-delta `duplicatesAnalyze` comparison was `api`, `scripts` and six packages under `packages/` (`agent-run`, `agent-tools`, `brain-embedded`, `code`, `pipeline-bench`, `run-delta`). Zero means no groups detected in that scope. Short nonidentical copies can fall below the evidence threshold, and other directories were outside this comparison.
 
-## Deterministic verification
+### Deterministic verification
 
 Run `node scripts/verify-codebase.mjs` at the repository root. Set `AGENT_RUN_BASE` to the commit under review's parent for a committed change, or leave it unset for working-tree changes relative to HEAD. The slow guard writes `changes.json` from the same delta as the duplicate gate. It reports changed-code findings without exporting snippets or parameters. The command writes per-check logs, elapsed times and exit codes to a temporary directory. The whole-tree scan uses one process to preserve cross-directory matches. Inspect `coverage.json`, `summary.md` and `findings.json` together. A completed scan may contain findings.
 
@@ -190,45 +192,45 @@ None of the 16 published step labels was retired. The removed internal operation
 
 For each span the bench sums repeated occurrences in each execution, then pools those totals across cells and takes nearest-rank p50 and p95. Every build column reports **p50 / p95 in milliseconds**. Counts show how many of 170 executions emitted the span in each build. All runs in this table had the same sample counts. A zero is a measured millisecond value. A missing sample is unmeasured. Nested operations overlap, so adding rows overstates elapsed time.
 
-| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 | b591f3a29 (2) | 89c5d4e47 | c6b101f26 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 1 / 3 |
-| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 3 |
-| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 | 1 / 11 | 1 / 8 | 1 / 7 |
-| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 1 |
-| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 | 1 / 6 | 1 / 4 | 0 / 4 |
-| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 | 1 / 21 | 1 / 14 | 0 / 14 |
-| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 |
-| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 | 0 / 3 |
-| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 2 | 0 / 1 | 0 / 1 |
-| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed |
-| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed |
-| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 |
-| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 |
-| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 | 0 / 12 | 0 / 9 | 0 / 10 |
-| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 | 21 / 107 | 15 / 80 | 17 / 83 |
-| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 | 6 / 31 | 4 / 22 | 4 / 26 |
-| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 5 | 1 / 3 | 1 / 6 |
-| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 | 4 / 51 | 3 / 44 | 5 / 41 |
-| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 |
-| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed |
-| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 7 | 0 / 2 | 0 / 3 |
-| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 | 6 / 12 | 5 / 12 | 4 / 10 |
-| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 | 0 / 4 | 0 / 3 | 0 / 3 |
-| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed | Not observed | Not observed | Not observed |
-| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 |
-| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 |
-| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed |
-| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 | 0 / 11 | 0 / 8 | 0 / 9 |
-| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 2 |
+| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 | b591f3a29 (2) | 89c5d4e47 | c6b101f26 | f0def239a |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 |
+| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 3 | 0 / 3 |
+| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 | 1 / 11 | 1 / 8 | 1 / 7 | 1 / 9 |
+| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 1 | 1 / 2 |
+| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 | 1 / 6 | 1 / 4 | 0 / 4 | 1 / 5 |
+| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 | 1 / 21 | 1 / 14 | 0 / 14 | 0 / 17 |
+| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 |
+| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 | 0 / 3 | 0 / 3 |
+| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 2 | 0 / 1 | 0 / 1 | 1 / 2 |
+| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed |
+| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed |
+| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 |
+| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 0 |
+| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 | 0 / 12 | 0 / 9 | 0 / 10 | 0 / 11 |
+| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 | 21 / 107 | 15 / 80 | 17 / 83 | 19 / 89 |
+| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 | 6 / 31 | 4 / 22 | 4 / 26 | 5 / 29 |
+| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 5 | 1 / 3 | 1 / 6 | 1 / 4 |
+| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 | 4 / 51 | 3 / 44 | 5 / 41 | 3 / 48 |
+| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed |
+| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 7 | 0 / 2 | 0 / 3 | 1 / 3 |
+| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 | 6 / 12 | 5 / 12 | 4 / 10 | 6 / 11 |
+| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 | 0 / 4 | 0 / 3 | 0 / 3 | 1 / 4 |
+| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 |
+| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 |
+| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed |
+| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 | 0 / 11 | 0 / 8 | 0 / 9 | 0 / 10 |
+| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 2 |
 
 ### Which steps need to run
 
