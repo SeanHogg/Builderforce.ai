@@ -304,10 +304,9 @@ export function builtinToolMutates(tool: string): boolean | undefined {
   return CATALOG.find((t) => t.tool === tool)?.mutates;
 }
 
-const byAdvertised = new Map(CATALOG.map((t) => [advertisedName(t.tool), t]));
-
 /** A catalog entry reached by a renamed tool's OLD id (`knowledge.search` → `docs.search`), via the shared alias tier. */
 function findRenamedCatalogEntry(tool: string): (typeof CATALOG)[number] | undefined {
+  const byAdvertised = new Map(CATALOG.map((t) => [advertisedName(t.tool), t]));
   const known = resolveAdvertisedToolName(tool, byAdvertised);
   return known === null ? undefined : byAdvertised.get(known);
 }

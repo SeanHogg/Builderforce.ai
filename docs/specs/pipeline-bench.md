@@ -2,6 +2,16 @@
 
 ## Verification on 2026-12-22
 
+[Replay at 89c5d4e47](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51116629468) passed every timing budget. All 170 runs completed across 34 cells. All 34 matched paths and tool sequences. **22/34 (64.7%) passed acceptance.** Recorded planning, single-edit and child tasks still take 4/6/8 turns against limits of 2/4/6. Paid runs remain paused.
+
+| p50 in ms | Original 4d7ef0031 | b591f3a29 attempt 2 | 89c5d4e47 | Limit |
+|---|---:|---:|---:|---:|
+| Cloud memory setup | 12 | 16 | 10 | 15 |
+| Cloud planning setup | 13 | 17 | 11 | 15 |
+| VSIX child kernel | 57 | 68 | 48 | 62 |
+
+The median of cell p50s went from 11.5 to 10 ms and the median of cell p95s from 42 to 41 ms versus the original. Of 34 medians, 27 fell, four tied and three rose. The changes reuse catalog sizes, tool names and search terms and resolve premium eligibility before reading credit balances. Replay also spends less time masking request hashes. These measurements include runner variance and benchmark overhead. They cannot establish live model latency.
+
 **Three client surfaces use one Builderforce runtime.** Web includes the Canvas creation workspace at `/create`. Rovr is the Chrome extension. VSIX is the VS Code extension. Studio URLs redirect to Web. The seven benchmark labels identify execution hosts, including different ways to run work for the same client. The benchmark contract retains its existing `surface` field.
 
 ```mermaid
@@ -66,19 +76,19 @@ Run every Builderforce client and execution host through the same entry, policy 
 This extends the codemap in [docs/design/one-agent-one-kernel.html](../design/one-agent-one-kernel.html) (PRD 35: many entry
 points → ONE agent `packages/agent-run` → ONE kernel `packages/agent-loop`).
 
-This diagram follows the main branches through the shared kernel. The numbers refer to the [per-step contract](#per-step-contract). The arrows show execution order. In particular, `runAgent` builds the opening before it can settle a local answer. Labels show **c2ebdddb4 replay p50 / p95 in ms** for each named span. The table below compares all four runs and breaks down nested operations.
+This diagram follows the main branches through the shared kernel. The numbers refer to the [per-step contract](#per-step-contract). The arrows show execution order. In particular, `runAgent` builds the opening before it can settle a local answer. Labels show **89c5d4e47 replay p50 / p95 in ms** for each named span. The table below compares the recorded builds and breaks down nested operations.
 
 ```mermaid
 flowchart TD
   H["1 · Host setup spans<br/>surface 1 / 3 ms"] --> R["2 · Route 0 / 2 ms"]
   R --> S["5 · Start 0 / 1 ms"] --> C["6 · Compose 0 / 0 ms"]
-  C --> W["7 · Load work 0 / 1 ms"] --> O["8 · Opening 0 / 0 ms<br/>Context pack 0 / 9 ms"]
+  C --> W["7 · Load work 0 / 0 ms"] --> O["8 · Opening 0 / 0 ms<br/>Context pack 0 / 9 ms"]
   O --> Q{"Local answer?"}
   Q -->|Yes| P["3 · Prefetch 0 / 2 ms<br/>4 · Memory 0 / 1 ms"]
-  Q -->|No| K["9 · Kernel 17 / 85 ms<br/>Model requests 4 / 22 ms"]
+  Q -->|No| K["9 · Kernel 15 / 80 ms<br/>Model requests 4 / 22 ms"]
   C -->|Resumed| K
-  K -->|Tool calls| D["10 · Dispatch 4 / 42 ms"]
-  D -->|Delegate| B["11 · Spawn 4 / 10 ms"]
+  K -->|Tool calls| D["10 · Dispatch 3 / 44 ms"]
+  D -->|Delegate| B["11 · Spawn 5 / 12 ms"]
   B --> N
   D --> N{"Step result"}
   N -->|Continue| Y["14 · Yield and save<br/>Store save 0 / 1 ms"]
@@ -162,45 +172,45 @@ None of the 16 published step labels was retired. The removed internal operation
 
 For each span the bench sums repeated occurrences in each execution, then pools those totals across cells and takes nearest-rank p50 and p95. Every build column reports **p50 / p95 in milliseconds**. Counts show how many of 170 executions emitted the span in each build. All runs in this table had the same sample counts. A zero is a measured millisecond value. A missing sample is unmeasured. Nested operations overlap, so adding rows overstates elapsed time.
 
-| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 | b591f3a29 (2) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 | 1 / 4 |
-| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 |
-| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 | 1 / 11 |
-| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 | 1 / 2 |
-| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 | 1 / 6 |
-| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 | 1 / 21 |
-| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 |
-| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 | 1 / 3 |
-| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 2 |
-| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a | Not observed |
-| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a | Not observed |
-| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 |
-| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 | 0 / 12 |
-| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 | 21 / 107 |
-| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 | 6 / 31 |
-| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 5 |
-| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 | 4 / 51 |
-| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a | Not observed |
-| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 7 |
-| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 | 6 / 12 |
-| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 | 0 / 4 |
-| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed | Not observed |
-| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 |
-| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 |
-| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a | Not observed |
-| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 | 0 / 11 |
-| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 | 1 / 2 |
+| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 | b591f3a29 (2) | 89c5d4e47 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 |
+| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 |
+| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 | 1 / 11 | 1 / 8 |
+| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 | 1 / 2 | 1 / 2 |
+| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 | 1 / 6 | 1 / 4 |
+| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 | 1 / 21 | 1 / 14 |
+| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 |
+| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 |
+| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 2 | 0 / 1 |
+| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed |
+| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed |
+| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 |
+| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 | 0 / 12 | 0 / 9 |
+| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 | 21 / 107 | 15 / 80 |
+| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 | 6 / 31 | 4 / 22 |
+| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 5 | 1 / 3 |
+| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 | 4 / 51 | 3 / 44 |
+| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 |
+| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed |
+| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 7 | 0 / 2 |
+| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 | 6 / 12 | 5 / 12 |
+| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 | 0 / 4 | 0 / 3 |
+| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed | Not observed | Not observed |
+| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 |
+| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed |
+| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 | 0 / 11 | 0 / 8 |
+| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 |
 
 ### Which steps need to run
 
@@ -208,10 +218,10 @@ There are sixteen labels and several nested operations. They do not represent si
 
 | Steps | Execution decision |
 |---|---|
-| 1 and 2 | Keep admission, identity, routing and cancellation. Overlap independent setup reads after authorization. Model setup p95 measured 17, 14, 15 and 16 ms in successive replays. |
+| 1 and 2 | Keep admission, identity, routing and cancellation. Overlap independent setup reads after authorization. Model setup p95 fell from 17 to 14 ms relative to the original replay. |
 | 3 and 4 | Stop after a valid local answer. Memory lookup only applies when eligible. |
 | 5 to 8 | Keep separate trace labels for lifecycle, composition, work and opening. They can share one preparation pass. Their zero-millisecond medians offer little evidence for removing instrumentation. |
-| 9 to 11 | Invoke the kernel only when needed. Keep governance before dispatch and spawn only for delegated work. Forced synthesis is a recovery path. Investigate child kernel time before changing limits. |
+| 9 to 11 | Invoke the kernel only when needed. Keep governance before dispatch and spawn only for delegated work. Forced synthesis is a recovery path. The child kernel now meets its original limit. |
 | 12 and 13 | Keep the ledger for outstanding work. Use one review decision for prose completion and explicit finish. Avoid collecting changed paths without a review port. Reuse clean results only with a matching file stamp. |
 | 14 to 16 | Keep durable settlement before publishing the outcome. Batch independent telemetry where ordering permits. Preserve grading evidence, idempotency and cancellation. |
 
