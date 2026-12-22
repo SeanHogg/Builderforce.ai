@@ -1,4 +1,4 @@
-/** One pop-up menu for the shell (project, Views, More, Colour by): a `<details>` whose body is `role="menu"`, closed by an outside click, Esc or a pick. */
+/** One pop-up menu for the shell (project, Views, More, Colour by): a `<details>` whose body is `role="menu"`, closed by an outside click, Esc or a pick (any `role="menuitem"` row). */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDismiss } from './useDismiss';
 
@@ -32,15 +32,21 @@ export function PopMenu({ summary, label, title, className, summaryClassName = '
     return (
         <details ref={ref} className={['aw-pop', className].filter(Boolean).join(' ')} data-testid={testId} onToggle={event => setOpen(event.currentTarget.open)}>
             <summary className={summaryClassName} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={title ?? label}>{summary}</summary>
-            {open || keepMounted ? <div className="aw-pop__menu" role="menu" aria-label={label}>{children(close)}</div> : null}
+            {open || keepMounted ? <div className="aw-pop__menu" role="menu" aria-label={label} onClick={(event) => { if (picksAnItem(event.target)) close(); }}>{children(close)}</div> : null}
         </details>
     );
 }
 
-/** A menu row: an icon, a label and an optional note on the right. */
-export function MenuItem({ icon, children, note, onClick, current, testId }: { icon?: ReactNode; children: ReactNode; note?: string; onClick: () => void; current?: boolean; testId?: string }) {
+/** A click on a menu row closes its menu (ONE place, after the row acted: React bubbles the row's click first); a row that opens more inside the menu opts out (`keepOpen`). */
+export function picksAnItem(target: EventTarget | null): boolean {
+    const item = target instanceof Element ? target.closest('[role="menuitem"]') : null;
+    return !!item && !item.closest('[data-keep-open]');
+}
+
+/** A menu row: an icon, a label and an optional note on the right. A disabled row stays listed (it says why in its title). */
+export function MenuItem({ icon, children, note, onClick, current, testId, disabled, title, keepOpen }: { icon?: ReactNode; children: ReactNode; note?: string; onClick: () => void; current?: boolean; testId?: string; disabled?: boolean; title?: string; keepOpen?: boolean }) {
     return (
-        <button type="button" role="menuitem" className="aw-pop__item" aria-current={current || undefined} data-testid={testId} onClick={onClick}>
+        <button type="button" role="menuitem" className="aw-pop__item" aria-current={current || undefined} data-testid={testId} data-keep-open={keepOpen || undefined} disabled={disabled} aria-disabled={disabled || undefined} title={title} onClick={onClick}>
             {icon}<span>{children}</span>{note ? <small>{note}</small> : null}
         </button>
     );

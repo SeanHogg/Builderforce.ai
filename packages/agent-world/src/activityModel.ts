@@ -71,7 +71,10 @@ export interface WorldAgent {
   task?: string;
   /** The tool its run called last. */
   tool?: string;
-  /** The file its last tool call or change named: where the agent stands in the code. */
+  /**
+   * Where the agent stands now: the place or file its current call names (a tool call's `place`, else its path). A status that
+   * names a state clears it, as does a call naming neither (mockup M:1324-1329); its written files stay in `files`.
+   */
   focus?: string;
   /** What it said last (clipped). */
   said?: string;

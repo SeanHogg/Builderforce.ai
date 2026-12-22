@@ -238,6 +238,13 @@ export interface WorldRoom {
     onChange?: (next: CanvasRoomDesign) => void;
     /** A piece's name in the host's words (its grip and tooltip). Absent ⇒ the copy's "Furniture". */
     pieceName?: (piece: RoomFurniture) => string;
+    /**
+     * The ONE picked piece (the mockup's `ui.piece`), shared by the stage and the host's Room design tab: a piece picked in the
+     * world shows in the tab's Selected section, and one the tab picks (or adds) is picked in the world. Absent ⇒ the stage's own.
+     */
+    picked?: string | null;
+    /** The stage picked a piece, or let go of it (null). */
+    onPick?: (id: string | null) => void;
 }
 
 export interface WorldStage {

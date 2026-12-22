@@ -4,7 +4,7 @@
  * and URL intents. Pure; Worker- and browser-safe.
  */
 
-export const VIEW_IDS = ['world', 'transit', 'system', 'graph', '3d', 'map', 'heat', 'style', 'features', 'sequence', 'flow', 'list'] as const;
+export const VIEW_IDS = ['world', 'transit', 'system', 'graph', '3d', 'map', 'heat', 'style', 'features', 'sequence', 'flow', 'data', 'list'] as const;
 /** Stored intents and the stage use the historical transit id for the World camera. */
 export type ViewId = Exclude<(typeof VIEW_IDS)[number], 'world'>;
 

@@ -21,6 +21,7 @@ import type { SceneOverlayProps } from './SceneOverlay';
 import type { MapCap, ScaleLineProps } from './ScaleLine';
 import { fileRefOf, stationOfRef } from './stations';
 import { architectureGroupsOf, type CodeFile, type HierarchyView } from './codeHierarchy';
+import { applyColour, colourOf } from './colourPresets';
 import { symbolChain } from './transit/symbols';
 import type { SurfaceModel } from './useSurface';
 import type { ZoomApi } from './zoom';
@@ -138,6 +139,7 @@ export function useSurfaceChrome(i: SurfaceChromeInput) {
         labels, cameras: i.cameras, mode: i.mode, onMode: i.setMode, narrow: layout.phone,
         stations: surface.stations.stations, question: surface.question, onQuestion: i.pickQuestion, lenses: kg.lenses, lens: i.lens.id, onLens: i.pickLens,
         family: surface.family, onClearFamily: () => surface.setFamily(null),
+        colour: colourOf(surface.overlay.bindings), onColour: (id) => { applyColour(id, surface); },
     };
     // The scale sentence: the stage draws it under its Colour-by legend (`StageHost`'s `scale`).
     const scaleProps: ScaleLineProps = {

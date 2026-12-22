@@ -1,0 +1,10 @@
+/**
+ * `@builderforce/knowledge-graph-view/room-designer` — the ONE Room design tab, for the web canvas and the VS Code World. A narrow
+ * entry on purpose: a host's design tab needs the rail, not the whole World stage.
+ */
+
+export { RoomDesignerRail, roomDesignFromUpload, roomFileName, type RoomDesignerRailProps } from './RoomDesignerRail';
+export { RoomPieceInspector } from './RoomPieceInspector';
+export { useFurnitureDesigner, type FurnitureDesigner } from './useFurnitureDesigner';
+export { ROOM_DESIGNER_LABELS_EN, roomDesignerLabelsFrom } from './roomDesignerLabels';
+export type { RoomDesignerLabels, RoomDesignerPorts, RoomDesignerRoom, RoomDesignerRooms, RoomPieceSelection } from './roomDesignerTypes';

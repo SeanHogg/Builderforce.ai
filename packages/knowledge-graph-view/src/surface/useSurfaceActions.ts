@@ -48,6 +48,9 @@ export function useSurfaceActions(kg: KnowledgeGraphState, surface: SurfaceModel
             // A question with no lens of its own (Wrong, Untested, Patterns) still leaves a lens-only pick (Compare): the question is the active pick now.
             const wanted = questionDef(id).lens ?? (questionForLens(kg.lens.id) === undefined ? 'structure' as const : undefined);
             if (wanted && kg.lenses.some((l) => l.id === wanted)) kg.setLens(wanted);
+            // A question that is answered by a camera (Where does it go? → Flow) shows it, when that camera is on offer.
+            const view = questionDef(id).view;
+            if (view && cameras?.ids.includes(view)) cameras.set(view);
         },
         pinpointed: (refs) => { kg.setFocus(refs); surface.pinPath(refs); surface.setQuestion('wrong'); },
         unpin: () => { surface.pinPath(null); kg.setFocus([]); },

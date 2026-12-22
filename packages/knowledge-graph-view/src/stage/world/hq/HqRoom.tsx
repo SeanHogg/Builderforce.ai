@@ -35,6 +35,8 @@ export interface HqRoomProps {
     room: WorldRoom | undefined;
     /** Design mode: the furniture is tagged for moving, turning and removing. */
     designing: boolean;
+    /** The picked piece (`pickedPiece.ts`), drawn with its selection ring while designing. */
+    picked?: string | null;
     furnitureCopy: AgentWorldCopy['furniture'];
     /** Lies on the first table, at its top's centre; absent or no table ⇒ nothing. */
     tableTop?: ReactNode;
@@ -42,10 +44,10 @@ export interface HqRoomProps {
     wrapShell?: (shell: ReactNode) => ReactNode;
 }
 
-export function HqRoom({ colors, palette, room, designing, furnitureCopy, tableTop, wrapShell }: HqRoomProps) {
+export function HqRoom({ colors, palette, room, designing, picked = null, furnitureCopy, tableTop, wrapShell }: HqRoomProps) {
     const given = room?.design;
     const stored = useMemo(() => given ?? defaultCanvasRoomDesign(), [given]);
-    const pieces = useRoomFurnitureTags(stored, room, furnitureCopy, designing);
+    const pieces = useRoomFurnitureTags(stored, room, furnitureCopy, designing, picked);
     const design = pieces.shown;
     const shell = useMemo(() => hqShell(design.floor.width, design.floor.depth, design.wall.height), [design]);
     const floorColor = design.floor.color ?? colors.roomFloor;

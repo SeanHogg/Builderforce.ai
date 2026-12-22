@@ -23,7 +23,7 @@ describe('main entry', () => {
 
   it('regression: nothing reachable from src/index.ts (the room, the stage) imports @react-three/rapier', () => {
     const files = reachableFiles(path.join(SRC, 'index.ts'));
-    expect(files.map((file) => path.basename(file))).toEqual(expect.arrayContaining(['StageViewport.tsx', 'RoomScene.tsx', 'PeerAvatar.tsx']));
+    expect(files.map((file) => path.basename(file))).toEqual(expect.arrayContaining(['StageViewport.tsx', 'RoomFurnitureLayer.tsx', 'PeerAvatar.tsx']));
     expect(rapierImporters(files)).toEqual([]);
   });
 

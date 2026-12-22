@@ -7,7 +7,7 @@ import { fileNodesOf, tailOf } from '../../../surface/outlineGraph';
 import { groupWorldStations } from '../../../surface/transit/worldBuilding';
 import { worldDistrictId, worldPartitions } from '../../../surface/transit/worldFloor';
 import type { DrillFrame } from '../../../surface/transit/drillView';
-import { heightReadings, type BuildingHeight } from './buildingHeight';
+import { heightReadings, NATURAL_HEIGHTS, type BuildingHeight } from './buildingHeight';
 import type { StageModel } from '../stageModel';
 import type { WorldFileChange } from './request';
 
@@ -56,7 +56,8 @@ export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: Readonl
     }
     const result: WorldDistrictInput[] = [];
     const lots = [...districts.values()];
-    if (metric) {
+    // A natural reading (Layers) is the building's own storeys: it stands as built, unscaled.
+    if (metric && !NATURAL_HEIGHTS.has(metric)) {
         const buildings = lots.flatMap(lot => lot.buildings);
         const children = buildings.map(b => ({
             refs: b.layers.flatMap(l => l.rooms.map(r => r.id)),

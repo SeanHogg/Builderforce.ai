@@ -9,6 +9,7 @@
 import { ListFallback } from '../ListFallback';
 import type { CameraDef, SceneProps } from './registry';
 import { hasSourceFiles } from './sourceFiles';
+import { hasSchemaFiles } from './diagrams/useDiagramSchema';
 import { hasLayeredCode } from './style/signals';
 import { ScaleZoom } from './zoom';
 
@@ -41,5 +42,7 @@ export const CAMERAS: readonly CameraDef[] = [
     // Flow and Sequence read the lines (the entry walk), so they exist where the lines do.
     { id: 'flow', labelKey: 'viewFlow', placement: 'flow', available: (_graph, env) => env.hasLines || env.hasSymbolScope === true },
     { id: 'sequence', labelKey: 'viewSequence', placement: 'sequence', available: (_graph, env) => env.hasLines || env.hasSymbolScope === true },
+    // Data: the schema's tables and their links (mockup VIEWS `data`), where the graph holds a schema file to read them from.
+    { id: 'data', labelKey: 'viewData', placement: 'data', available: (graph) => hasSchemaFiles(graph) },
     { id: 'list', labelKey: 'viewList', component: ListCamera, available: () => true, fallback: true },
 ];

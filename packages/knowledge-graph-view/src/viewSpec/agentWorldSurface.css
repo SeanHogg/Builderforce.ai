@@ -303,6 +303,15 @@
 .aw-pop__item { display:flex; align-items:center; gap:8px; width:100%; padding:7px 10px; border:0; color:inherit; background:transparent; text-align:start; font:inherit; font-size:12px; cursor:pointer; }
 .aw-pop__item small { margin-inline-start:auto; color:var(--bf-text-muted); }
 .aw-pop__item:hover, .aw-pop__item[aria-current=true] { background:var(--bf-surface-2); }
+.aw-pop__item:disabled { opacity:.55; cursor:default; background:transparent; }
+/* The Views menu's Diagrams (mockup M:3502): a family name, then its chips, wrapping at any width (360px included). */
+.aw-views .aw-pop__menu, .aw-more .aw-pop__menu { max-width:calc(100vw - 16px); max-height:70vh; overflow:auto; }
+.aw-views__family { display:grid; gap:4px; padding:4px 10px; }
+.aw-views__famname { font-size:11px; color:var(--bf-text-muted); }
+.aw-views__chips { display:flex; flex-wrap:wrap; gap:4px; }
+.aw-views__chips .ds-chip[aria-current=true] { border-color:var(--bf-accent); color:var(--bf-accent); }
+.aw-views__diagrams:empty { display:none; }
+.aw-more__diagrams { border-top:1px solid var(--bf-border); padding-block:4px; }
 .aw-pop__note { display:block; margin:0; padding:6px 10px; font-size:12px; color:var(--bf-text-muted); }
 .aw-brand { display:inline-flex; align-items:center; gap:6px; color:var(--bf-text); }
 .aw-brand svg { color:var(--stage-focus,var(--bf-accent)); }

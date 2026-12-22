@@ -1,0 +1,21 @@
+/*
+ * THE design-system button (`ds-btn`), ONE rule set for every World surface in the web canvas and the VS Code World alike — the
+ * mockup's own (`.builderforce/design/agent-world.html`, `.ds-btn` / `.sm` / `.primary`), plus `.danger` and `:disabled`.
+ * Theme tokens only, so dark and light follow the host's palette.
+ *
+ * Every selector is wrapped in `:where()` (zero specificity): a place that shapes its buttons differently (the zoom rail's square
+ * buttons, `.aw-zoomrail .ds-btn` in `worldHud.css`) wins wherever its stylesheet sits in the cascade.
+ */
+
+:where(.ds-btn) {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: var(--bf-ctl-size, 32px); min-width: var(--bf-ctl-size, 32px); padding: 0 11px; flex: none;
+  border: 1px solid var(--bf-border); border-radius: 8px; background: var(--bf-surface-2); color: var(--bf-text);
+  font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+}
+:where(.ds-btn):hover:not(:disabled) { border-color: var(--bf-accent); }
+:where(.ds-btn):focus-visible { outline: 2px solid var(--bf-accent); outline-offset: 1px; }
+:where(.ds-btn.sm) { padding: 0 9px; font-size: 12px; }
+:where(.ds-btn.primary) { background: var(--bf-accent); border-color: var(--bf-accent); color: var(--bf-on-accent); }
+:where(.ds-btn.danger) { border-color: var(--bf-danger); color: var(--bf-danger); }
+:where(.ds-btn):disabled { opacity: 0.5; cursor: default; }

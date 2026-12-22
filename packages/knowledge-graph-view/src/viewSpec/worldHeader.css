@@ -28,6 +28,12 @@
   .aw-header-tools .aw-header__search--pop.aw-field { inset-inline:0; margin-inline:auto; max-width:100%; }
 }
 
+/* A file hit (mockup M:3278): its name, then its path muted on its own line, cut with an ellipsis rather than widening the list. */
+.aw-search-results .aw-search-file small {
+  display:block; max-width:min(22rem, calc(100vw - 48px)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:var(--bf-text-muted); font-size:0.85em;
+}
+
 /* Narrow screens: the search stays (it is how a place opens without the 3D world) and shrinks to the room left, down to
    two controls wide (the magnifier and Pinpoint); its hits never run wider than the screen. */
 @media (max-width:760px) {

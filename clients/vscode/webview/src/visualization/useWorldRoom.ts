@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { canvasRoomDesignFrom, defaultCanvasRoomDesign, roomLayoutDesign, type CanvasRoomDesign, type RoomLayoutId } from '@builderforce/creation-canvas-contract';
+import type { WorldRoom } from '@builderforce/knowledge-graph-view';
+import type { RoomPieceSelection } from '@builderforce/knowledge-graph-view/room-designer';
+import { post, request } from '../bridge/bridgeTransport';
+import { AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_WRITE, type AgentWorldRoomReply } from '../../../src/panels/agentWorldFrames';
+
+/** How long an edit settles before it is written to `.builderforce/hq.room.json`: a drag is many edits, one write. */
+export const WORLD_ROOM_WRITE_MS = 400;
+
+export interface WorldRoomState {
+  /** The World's HQ room (`AgentWorldSurface`'s `room`): the design, its ONE writer and the ONE picked piece. */
+  room: WorldRoom;
+  design: CanvasRoomDesign;
+  change(next: CanvasRoomDesign): void;
+  applyPreset(layout: RoomLayoutId): void;
+  selection: RoomPieceSelection;
+}
+
+/**
+ * THE VS CODE WORLD'S HQ ROOM — the design the World's Design mode and its Room design tab edit, kept in the workspace at
+ * `.builderforce/hq.room.json` (`agentWorld/worldRoomHost.ts`): read once when the World opens, written after each edit (debounced,
+ * and flushed when the World closes). One writer (`change`) for the stage's grips and the tab's buttons, as on the web canvas.
+ */
+export function useWorldRoom(pieceName: (kind: string) => string): WorldRoomState {
+  const [design, setDesign] = useState<CanvasRoomDesign>(defaultCanvasRoomDesign);
+  const [picked, setPicked] = useState<string | null>(null);
+  const loaded = useRef(false);
+  /** The person's latest edit made before the stored design arrived: it wins over the late read, and is written once it lands. */
+  const early = useRef<CanvasRoomDesign | null>(null);
+  const pending = useRef<{ design: CanvasRoomDesign; timer: ReturnType<typeof setTimeout> } | null>(null);
+
+  const flush = useCallback(() => {
+    const next = pending.current;
+    if (!next) return;
+    clearTimeout(next.timer);
+    pending.current = null;
+    post(AGENT_WORLD_ROOM_WRITE, { design: next.design });
+  }, []);
+  useEffect(() => flush, [flush]);
+
+  const schedule = useCallback((next: CanvasRoomDesign) => {
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = { design: next, timer: setTimeout(flush, WORLD_ROOM_WRITE_MS) };
+  }, [flush]);
+
+  useEffect(() => {
+    let live = true;
+    request<AgentWorldRoomReply>(AGENT_WORLD_ROOM_READ)
+      .then((reply) => {
+        if (!live) return;
+        loaded.current = true;
+        // An edit made while the read was in flight is newer than the file: keep it on screen and write it, never the read.
+        if (early.current) schedule(early.current);
+        else if (reply?.design != null) setDesign(canvasRoomDesignFrom(reply.design));
+      })
+      .catch((error) => console.warn('[agent world] the HQ room could not be read', error))
+      .finally(() => { if (live) { loaded.current = true; early.current = null; } });
+    return () => { live = false; };
+  }, [schedule]);
+
+  const change = useCallback((next: CanvasRoomDesign) => {
+    setDesign(next);
+    // Nothing is written before the stored design arrived (an unanswered read must not let the default room overwrite the
+    // file); the edit is held and written when the read lands, in place of what it read.
+    if (!loaded.current) { early.current = next; return; }
+    schedule(next);
+  }, [schedule]);
+  const applyPreset = useCallback((layout: RoomLayoutId) => change(roomLayoutDesign(layout)), [change]);
+
+  const room = useMemo<WorldRoom>(() => ({
+    design, onChange: change, pieceName: (piece) => pieceName(piece.kind), picked, onPick: setPicked,
+  }), [design, change, pieceName, picked]);
+  const selection = useMemo<RoomPieceSelection>(() => ({ id: picked, select: setPicked }), [picked]);
+  return { room, design, change, applyPreset, selection };
+}

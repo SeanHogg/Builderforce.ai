@@ -16,10 +16,10 @@ const lit = (id: QuestionId, c = ctx()) => {
 };
 
 describe('the question registry', () => {
-    it('holds the 11 questions, five as chips and six under More', () => {
-        expect(QUESTIONS.map((q) => q.id)).toEqual(['where', 'wrong', 'untested', 'patterns', 'changed', 'callers', 'copied', 'unused', 'claims', 'layers', 'knowledge']);
-        expect(PRIMARY_QUESTIONS).toHaveLength(5);
-        expect(MORE_QUESTIONS).toHaveLength(6);
+    it('holds the 13 questions, three as chips and ten under All questions', () => {
+        expect(QUESTIONS.map((q) => q.id)).toEqual(['look', 'where', 'wrong', 'untested', 'patterns', 'changed', 'callers', 'copied', 'unused', 'claims', 'layers', 'knowledge', 'missing']);
+        expect(PRIMARY_QUESTIONS).toHaveLength(3);
+        expect(MORE_QUESTIONS).toHaveLength(10);
     });
 
     it('maps to valid lens ids, each lens at most once, and back', () => {

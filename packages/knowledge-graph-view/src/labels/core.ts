@@ -52,6 +52,7 @@ export interface CoreLabels extends LoadLabels, ReviewRunLabels, ExplorerLabels 
     viewHeat: string;
     viewSequence: string;
     viewFlow: string;
+    viewData: string;
     panelRun: string;
     panelChanges: string;
     panelCoverage: string;
@@ -318,6 +319,7 @@ viewSystem: 'System',
 viewHeat: 'Heat',
 viewSequence: 'Sequence',
 viewFlow: 'Flow',
+viewData: 'Data',
 panelRun: 'Reviews',
 panelChanges: 'Changes',
 panelCoverage: 'Coverage',
@@ -349,7 +351,7 @@ domainsNote: 'Relative imports are rewritten. Docs, markdown and path aliases ar
 domainsDone: 'Done: {count} files changed.',
 viewGraph: 'Graph',
 viewMap: 'Mind map',
-viewTransit: 'World',
+viewTransit: 'City',
 viewStyle: 'Style',
 viewFeatures: 'Features',
 viewModesLabel: 'View',

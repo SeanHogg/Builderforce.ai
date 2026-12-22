@@ -4,7 +4,6 @@ export { ROOM_SPEECH_MAX_CHARS, speechExcerpt, type RoomSpeech } from './speechE
 export { PeerAvatar, type PeerAvatarProps, type PeerFaceArgs, type RenderPeerFace } from './PeerAvatar';
 export { AvatarFigure } from './PlayerAvatar';
 export { PeerSpeechBubble, type PeerSpeechBubbleProps } from './PeerSpeechBubble';
-export { RoomScene, type RoomSceneProps } from './RoomScene';
 export {
   RoomFurnitureMesh, furnitureDims,
   type RenderFurnitureModel, type RoomFurnitureModelArgs, type RoomFurnitureMeshProps,

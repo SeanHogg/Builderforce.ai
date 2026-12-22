@@ -36,6 +36,8 @@ const CAMERA_GLYPHS = new Map<string, ReactNode>([
     // 3D / Flat switch (not cameras): a tilted sheet standing over its ground line, and a top-down sheet.
     ['depth3d', <Glyph key="depth3d"><path d="M3.5 6.5 8 3l4.5 3.5L8 10 3.5 6.5z" /><path d="M3.5 9.5 8 13l4.5-3.5" /></Glyph>],
     ['flat', <Glyph key="flat"><rect x="2.5" y="4.5" width="11" height="7" rx="1" /><path d="M2.5 8h11" /></Glyph>],
+    // Data: a database drum (the Views menu's Data row, the schema laid out as a blueprint).
+    ['data', <Glyph key="data"><ellipse cx="8" cy="4.5" rx="5" ry="2" /><path d="M3 4.5v7c0 1.1 2.2 2 5 2s5-.9 5-2v-7M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" /></Glyph>],
     // List: three horizontal lines.
     ['list', <Glyph key="list"><path d="M3 4.5h10M3 8h10M3 11.5h10" /></Glyph>],
 ]);
@@ -46,6 +48,8 @@ export function questionGlyph(id: string): ReactNode {
 }
 
 const QUESTION_GLYPHS = new Map<string, ReactNode>([
+    ['look', <Glyph key="look"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></Glyph>],
+    ['missing', <Glyph key="missing"><circle cx="8" cy="8" r="6" strokeDasharray="2 2" /><path d="M8 5.5v5M5.5 8h5" /></Glyph>],
     ['where', <Glyph key="where"><circle cx="3.5" cy="12.5" r="1.5" /><path d="M5 12.5h3.5a2.25 2.25 0 0 0 0-4.5h-1a2.25 2.25 0 0 1 0-4.5H13M11 1.5l2 2-2 2" /></Glyph>],
     ['wrong', <Glyph key="wrong"><path d="M8 2.5l6 11H2zM8 6.5v3.5" /><circle cx="8" cy="12" r=".8" fill="currentColor" stroke="none" /></Glyph>],
     ['untested', <Glyph key="untested"><rect x="2.5" y="2.5" width="11" height="11" strokeDasharray="2.2 1.8" /></Glyph>],

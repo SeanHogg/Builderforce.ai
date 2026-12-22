@@ -19,8 +19,14 @@ function ticketOf(pending: object) {
   return ticket;
 }
 
-/** The board's live chat and workforce use the same World state and their original pending requests. */
-export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty, onWorkforceAnswer?: (decision: AskDecision) => Promise<void>) {
+/** Where on the World a tool call works (`worldToolPlace` over the board's places); undefined ⇒ its file, if any. */
+export type WorldToolPlaceOf = (tool: string, args: unknown) => string | undefined;
+
+/**
+ * The board's live chat and workforce use the same World state and their original pending requests. `placeOf`: the board's
+ * places, so a build tool's call stands the agent at that build's kiosk and a shell command at the Terminal (M:1325-1329).
+ */
+export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty, onWorkforceAnswer?: (decision: AskDecision) => Promise<void>, placeOf?: WorldToolPlaceOf) {
   const snapshot = useRunSnapshot(runKey);
   const pending = snapshot.pendingConfirm;
   const agentId = `chat:${runKey}`;
@@ -44,16 +50,22 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
       if (step.category !== 'tool' || step.isError) continue;
       const kind = fileToolKind(step.label);
       const path = kind && fileToolPath(step.args);
-      if (!path) continue;
+      const place = placeOf?.(step.label, step.args);
+      // On a board World (`placeOf`) every call counts, as the mockup's does: one naming no place leaves the last place.
+      if (!path && !place && !placeOf) continue;
       const finished = { seq: 0, ts: Date.parse(step.ts) };
-      state = foldProtocol(state, { type: 'agent.tool', agentId, tool: step.label, phase: 'end', path }, finished);
-      if (kind !== 'read') state = foldProtocol(state, { type: 'file.changed', agentId, tool: step.label, path, change: kind === 'delete' ? 'delete' : 'edit' }, finished);
+      state = foldProtocol(state, { type: 'agent.tool', agentId, tool: step.label, phase: 'end', ...(path ? { path } : {}), ...(place ? { place } : {}) }, finished);
+      if (path && kind !== 'read') state = foldProtocol(state, { type: 'file.changed', agentId, tool: step.label, path, change: kind === 'delete' ? 'delete' : 'edit' }, finished);
     }
+    // The live step carries no arguments: its place is the one its tool alone names (a shell call, a board's only build).
     const tool = snapshot.activity?.label;
-    if (tool) state = foldProtocol(state, { type: 'agent.tool', agentId, tool, phase: 'start' }, stamp);
+    const livePlace = tool ? placeOf?.(tool, undefined) : undefined;
+    if (tool) state = foldProtocol(state, { type: 'agent.tool', agentId, tool, phase: 'start', ...(livePlace ? { place: livePlace } : {}) }, stamp);
     if (!pending || !askId) return state;
-    return foldProtocol(state, { type: 'agent.waiting', kind: 'approval', agentId, askId, question: pending.name, tool: pending.name, options: [] }, stamp);
-  }, [workforce, runKey, snapshot, ticket, agentId, pending, askId, childTick, held, pauses]);
+    // An approval waits where the paused call would work (M:1356): a shell command's at the Terminal.
+    const askPlace = placeOf?.(pending.name, pending.args);
+    return foldProtocol(state, { type: 'agent.waiting', kind: 'approval', agentId, askId, question: pending.name, tool: pending.name, options: [], ...(askPlace ? { place: askPlace } : {}) }, stamp);
+  }, [workforce, runKey, snapshot, ticket, agentId, pending, askId, childTick, held, pauses, placeOf]);
   const context = { worldState, runKey, askId, pending, workforce, onWorkforceAnswer };
   const live = useRef(context);
   useLayoutEffect(() => { live.current = context; });

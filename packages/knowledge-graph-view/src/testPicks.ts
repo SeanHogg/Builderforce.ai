@@ -9,7 +9,7 @@
  */
 
 import type { KnowledgeGraphLabels } from './labels';
-import { PRIMARY_QUESTIONS, questionForLens } from './surface/questions';
+import { allQuestionsLabel, PRIMARY_QUESTIONS, questionForLens, type QuestionId } from './surface/questions';
 import type { LensId } from './types';
 
 /** The slice of testing-library the helpers use. */
@@ -75,10 +75,10 @@ export function openDetails(deps: PickDeps): void {
 
 const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
 
-/** The More questions trigger: it reads "More questions", or the picked question's name while one under it is active. */
+/** The All questions trigger: it reads "All 13 questions", or the picked question's name while one under it is active. */
 function moreTrigger(labels: KnowledgeGraphLabels): HTMLElement {
-    const names = new Set<string>([labels.surface.moreQuestions, ...Object.values(labels.surface.questions), ...Object.values(labels.lenses)]);
-    // The trigger is an icon button named by its aria-label (the picked question's name while one under it is active).
+    const names = new Set<string>([allQuestionsLabel(labels), ...Object.values(labels.surface.questions), ...Object.values(labels.lenses)]);
+    // The trigger is named by its aria-label: its visible words ("All 13 questions", or the picked question's name while one under it is active).
     const found = all('button[aria-haspopup="menu"]').find((b) => names.has((b.getAttribute('aria-label') ?? '').trim()));
     if (!found) throw new Error('the More questions menu is not on screen');
     return found;
@@ -106,6 +106,13 @@ export function pickLens(deps: PickDeps, labels: KnowledgeGraphLabels, id: LensI
     const target = item(q ?? `lens:${id}`);
     if (!target) throw new Error(`no menu item for lens ${id}`);
     deps.fireEvent.click(target);
+}
+
+/** Asks a question as a person does: its pill when it is a primary, else its item under All questions. */
+export function pickQuestion(deps: PickDeps, labels: KnowledgeGraphLabels, id: QuestionId): void {
+    const el = PRIMARY_QUESTIONS.some((p) => p.id === id) ? pill(labels, id) : (openMore(deps, labels), item(id));
+    if (!el) throw new Error(`no pill or menu item for question ${id}`);
+    deps.fireEvent.click(el);
 }
 
 /** Whether the lens is the one picked: its question pill is pressed, or its More item is the selected one. */

@@ -8,7 +8,7 @@ import { useContext, useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { AGENT_WORLD_COPY_EN as copy } from './agentWorldCopy';
-import { escapeStep, type WorldKeySteps } from './useWorldKeys';
+import { afterStageEscape, escapeStep, type WorldKeySteps } from './useWorldKeys';
 import { WorldGraphContext, type RigChrome } from './worldGraph';
 import { TRACK_STEPS, WorldNavRail, zoomLevelOf, zoomTrackSteps } from './WorldNavRail';
 
@@ -62,10 +62,10 @@ describe('control column', () => {
         expect(track.getAttribute('aria-valuetext')).toBe(copy.navPending);
     });
 
-    it('regression: gives way to the empty lot, which has its own Flat control, when there is no stage', async () => {
+    it('regression: drives the empty lot when there is no stage, the lot keeping no Flat control of its own (ONE control column)', async () => {
         render(<AgentWorldSurface />);
-        expect(await screen.findByRole('button', { name: 'Flat' })).toBeTruthy();
-        expect(screen.queryByTestId('agent-world-zoomrail')).toBeNull();
+        expect(await screen.findByTestId('agent-world-zoomrail')).toBeTruthy();
+        expect(screen.queryAllByRole('button', { name: 'Flat' }).every(button => rail().contains(button))).toBe(true);
     });
 
     it('regression: the knob shows the zoom and is a labelled slider', () => {
@@ -160,7 +160,7 @@ describe('keys', () => {
         expect(surface.getAttribute('data-open')).toBeNull();
     });
 
-    it('regression: the Esc chain runs coach, full view, panel, Walk, then focus, one step per key', () => {
+    it('regression: the Esc chain runs full view, coach, panel, Walk (before the stage), then focus (after it), one step per key', () => {
         const drawer = document.createElement('div');
         const inside = document.createElement('button');
         drawer.appendChild(inside);
@@ -172,13 +172,13 @@ describe('keys', () => {
             focus: null, toggleDrawer: () => calls.push('toggle'), showSelected: () => calls.push('selected'), ...over,
         });
         expect(escapeStep(steps({ coachOpen: true, fullView: true }), inside)).toBe(true);
-        expect(escapeStep(steps({ fullView: true, drawerOpen: true }), inside)).toBe(true);
+        expect(escapeStep(steps({ coachOpen: true, drawerOpen: true }), inside)).toBe(true);
         expect(escapeStep(steps({ drawerOpen: true, walking: () => true }), inside)).toBe(true);
         expect(escapeStep(steps({ drawerOpen: true, walking: () => true }), document.body)).toBe(true);
-        expect(escapeStep(steps({ focus: { clear: () => calls.push('focus') } }), inside)).toBe(true);
+        expect(afterStageEscape(steps({ focus: { clear: () => calls.push('focus') } }))).toBe(true);
         expect(escapeStep(steps({}), inside)).toBe(false);
         expect(escapeStep(steps({ coachOpen: true, find: () => drawer }), inside)).toBe(false);
-        expect(calls).toEqual(['coach', 'full', 'panel', 'walk', 'focus']);
+        expect(calls).toEqual(['full', 'coach', 'panel', 'walk', 'focus']);
     });
 });
 

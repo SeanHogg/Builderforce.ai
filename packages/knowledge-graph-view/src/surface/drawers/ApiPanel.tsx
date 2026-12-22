@@ -9,7 +9,8 @@
  * undocumented and a note says the contract is missing.
  */
 
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
+import { WorldGraphContext } from '../../viewSpec/worldGraph';
 import { fillTemplate } from '../../labels';
 import { counted } from '../plural';
 import { button, muted, primaryButton } from '../../styles';
@@ -26,6 +27,7 @@ const MAX_TEST_ROUTES = 20;
 
 export function ApiPanel({ graph, labels, surface, rootTitle, onCompose, onShow, source }: PanelProps) {
     const t = labels.surface.api;
+    const world = useContext(WorldGraphContext);
     const endpoints = useMemo(() => endpointsOf(graph, surface.stations), [graph, surface.stations]);
     const split = useMemo(() => splitContract(endpoints), [endpoints]);
     const referrers = useMemo(() => referrersOf(graph), [graph]);
@@ -73,6 +75,8 @@ export function ApiPanel({ graph, labels, surface, rootTitle, onCompose, onShow,
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" style={button} onClick={() => save('openapi.skeleton.json', openApiSkeleton(endpoints, title))}>{t.exportOpenapi}</button>
                 <button type="button" style={button} onClick={() => save('postman.collection.json', postmanCollection(endpoints, title))}>{t.exportPostman}</button>
+                {/* In the world: the OpenAPI diagram as the blueprint on the ground (mockup M:3867), through the stage's blueprint store. */}
+                {world?.showDiagram && <button type="button" style={button} data-testid="kg-api-blueprint" onClick={() => world.showDiagram?.('openapi')}>{t.layBlueprint}</button>}
                 <button
                     type="button" style={primaryButton} disabled={!onCompose || chosen.length === 0}
                     onClick={() => onCompose?.(fillTemplate(t.contractTestsText, { routes: chosen.slice(0, MAX_TEST_ROUTES).map(requestLine).join(', ') }))}

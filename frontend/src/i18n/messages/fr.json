@@ -29936,7 +29936,6 @@
           "openFull": "Ouvrir en plein écran"
         },
         "design": {
-          "hint": "Glissez un élément pour le déplacer · R pour le tourner · Suppr pour le retirer",
           "rail": "Aménageur de salle",
           "rooms": "Cette salle",
           "meetHere": "Se réunir ici",
@@ -29973,12 +29972,12 @@
             "model": "Votre modèle"
           },
           "uploadModel": "Importer un modèle 3D",
-          "uploadModelHint": "STL, OBJ, glTF, GLB ou STEP. Il prend place dans la salle à une taille raisonnable et peut être étiré.",
+          "uploadModelHint": "STL, OBJ, glTF, GLB ou STEP. Les éléments peuvent se placer n’importe où dans le monde : faites-les glisser hors du QG.",
           "modelFormat": "Ce fichier n’est pas un modèle 3D que la salle peut afficher. Utilisez STL, OBJ, glTF, GLB ou STEP.",
           "uploading": "Importation…",
           "uploadFailed": "L’importation n’a pas abouti. Réessayez.",
           "selected": "Élément sélectionné",
-          "noSelection": "Cliquez sur un élément de la salle pour le modifier.",
+          "noSelection": "Cliquez sur un élément du monde pour le prendre. Faites-le glisser pour le déplacer, R pour le tourner, Suppr pour le retirer.",
           "rotateLeft": "Tourner à gauche",
           "rotateRight": "Tourner à droite",
           "pieceWidth": "Largeur",
@@ -40850,6 +40849,7 @@
     "viewHeat": "Chaleur",
     "viewSequence": "Séquence",
     "viewFlow": "Flux",
+    "viewData": "Données",
     "panelRun": "Examens",
     "panelCoverage": "Couverture",
     "panelPatterns": "Motifs",
@@ -40881,7 +40881,7 @@
     "domainsDone": "Terminé : {count} fichiers modifiés.",
     "viewGraph": "Graphe",
     "viewMap": "Carte mentale",
-    "viewTransit": "Monde",
+    "viewTransit": "Ville",
     "viewStyle": "Style",
     "viewFeatures": "Fonctionnalités",
     "viewModesLabel": "Vue",
@@ -41311,8 +41311,13 @@
       "on": "Activé",
       "off": "Désactivé",
       "questionsLabel": "Questions",
-      "moreQuestions": "Plus de questions",
+      "allQuestions": "Toutes les {count} questions",
+      "questionChips": {
+        "wrong": "Que puis-je nettoyer ?"
+      },
       "questions": {
+        "look": "À quoi cela ressemble-t-il ?",
+        "missing": "Que me manque-t-il ?",
         "where": "Où cela mène-t-il ?",
         "wrong": "Qu’est-ce qui ne va pas ?",
         "untested": "Qu’est-ce qui n’a pas de test ?",
@@ -41973,7 +41978,30 @@
         "heightChanges": "Modifications",
         "heightLocSay": "La hauteur correspond au nombre de lignes de code",
         "heightPartsSay": "La hauteur correspond au nombre de composants, de classes et de fonctions qu'il contient",
-        "heightChangesSay": "La hauteur correspond aux modifications des 90 derniers jours"
+        "heightChangesSay": "La hauteur correspond aux modifications des 90 derniers jours",
+        "heightLayers": "Couches",
+        "heightLayersSay": "La hauteur correspond au nombre de couches qu’il a",
+        "heightMenu": "La hauteur d’un bâtiment est son",
+        "picked": "{label} : {value}",
+        "colourLabel": "Couleur",
+        "colourNone": "Aucune",
+        "colourChanges": "Modifications",
+        "colourTests": "Tests",
+        "colourRisk": "Risque",
+        "colourAgent": "Agent",
+        "colourAgentSay": "qui travaille dessus",
+        "colourCustom": "Personnalisé",
+        "missingHealth": "Contrôle de santé",
+        "missingRate": "Limitation de débit",
+        "missingError": "Limite d’erreur",
+        "missingBackup": "Sauvegardes",
+        "missingHealthAsk": "Ajouter un contrôle de santé ?",
+        "missingRateAsk": "Ajouter une limitation de débit ?",
+        "missingErrorAsk": "Ajouter une limite d’erreur ?",
+        "missingBackupAsk": "Ajouter des sauvegardes nocturnes ?",
+        "missingAdd": "Ajouter ?",
+        "missingAskAt": "{ask} Dans {file}, par exemple : {line}",
+        "missingAddAria": "{label} : Ajouter ?"
       },
       "nav": {
         "group": "Déplacer la vue",
@@ -42210,6 +42238,7 @@
         "copyCurl": "Copier en curl",
         "exportOpenapi": "Exporter le squelette OpenAPI",
         "exportPostman": "Exporter la collection Postman",
+        "layBlueprint": "Le poser en plan",
         "contractTests": "Tests de contrat",
         "contractTestsText": "Écris des tests de contrat pour ces endpoints à partir du squelette OpenAPI, exécute-les et indique chaque résultat : {routes}.",
         "groupInContract": "Dans le contrat ({count})",
@@ -42485,7 +42514,9 @@
         "unused": "qu’est-ce qui n’est jamais appelé ?",
         "claims": "que disent les documents, et est-ce vrai ?",
         "layers": "dans quelle couche se trouve chaque partie ?",
-        "knowledge": "que sait la mémoire sur {name} ?"
+        "knowledge": "que sait la mémoire sur {name} ?",
+        "look": "à quoi ressemble {name} ?",
+        "missing": "que manque-t-il à {name} ?"
       },
       "answerMode": {
         "where": "répondu sous forme de chemin",
@@ -42498,7 +42529,9 @@
         "unused": "répondu sous forme de code inutilisé",
         "claims": "répondu sous forme d’affirmations",
         "layers": "répondu sous forme de couches",
-        "knowledge": "répondu sous forme de faits"
+        "knowledge": "répondu sous forme de faits",
+        "look": "répondu sous forme d’image",
+        "missing": "bâtiments en pointillés = fondamentaux que l’app n’a pas encore"
       },
       "run": {
         "poolDown": "Extraction parallèle indisponible · {reason} · extraction sur un seul thread",
@@ -43878,6 +43911,26 @@
     "pinpoint": "Pinpoint : retrouvez le code à partir d’une capture d’écran",
     "pinpointToast": "Pinpoint : déposez une capture d’écran pour éclairer les salles qui contiennent le code correspondant.",
     "views": "Vues",
+    "viewsHeading": "Vues · les mêmes repères, placés autrement",
+    "viewsNeedReview": "Analysez le code pour la voir",
+    "viewCrumb": "Vue : {name}",
+    "viewDataNone": "Aucun fichier de schéma (SQL, Prisma) dans ce projet pour l’instant",
+    "diagramsHeading": "Diagrammes",
+    "diagramAsk": "Demander à un agent d’en dessiner un…",
+    "diagramAskRequest": "Dessine le diagramme « {name} » de {where} et pose-le en plan dans le monde.",
+    "diagramAskAny": "Dessine un diagramme de {where} et pose-le en plan dans le monde.",
+    "blueprintMore": "+{count} de plus",
+    "diagramCurrent": "Diagramme : {name}",
+    "diagramOnWhere": "Plan au sol de {where} : {name}",
+    "diagramFamilyUmlStructure": "Structure UML",
+    "diagramFamilyUmlBehaviour": "Comportement UML",
+    "diagramFamilyUmlInteraction": "Interaction UML",
+    "diagramFamilyC4": "C4",
+    "diagramFamilyBpmn": "BPMN",
+    "diagramFamilyData": "Données",
+    "diagramFamilyArchitecture": "Architecture",
+    "diagramFamilyApi": "API",
+    "diagramFamilyStrategy": "Stratégie et structure",
     "headerTools": "Outils du monde",
     "diagrams": "Diagrammes…",
     "projectHeading": "Projet",
@@ -44040,6 +44093,7 @@
     "handleLabel": "{name} : {verb}",
     "handleHint": "cliquez pour voir ses actions",
     "actionBar": "Actions de l'objet sélectionné",
-    "gripLabel": "Faites glisser pour déplacer : {name}"
+    "gripLabel": "Faites glisser pour déplacer : {name}",
+    "dragToMove": "Faites glisser pour déplacer"
   }
 }

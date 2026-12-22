@@ -42,7 +42,7 @@ describe('the world layer registry', () => {
     });
 
     it('regression: the workspace landmarks stay world-only and the crowd keeps its anchors in every view', () => {
-        expect(layersFor(true).map((layer) => layer.id)).toEqual(['hq-room', 'board', 'kiosks', 'website-lots', 'landmarks', 'construction', 'agent-figures', 'agent-effects', 'signs', 'interaction']);
+        expect(layersFor(true).map((layer) => layer.id)).toEqual(['hq-room', 'board', 'kiosks', 'website-lots', 'landmarks', 'construction', 'blueprint', 'agent-figures', 'agent-effects', 'signs', 'interaction']);
         expect(layersFor(false).map((layer) => layer.id)).toEqual(['agent-figures', 'agent-effects', 'interaction']);
     });
 

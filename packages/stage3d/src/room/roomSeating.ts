@@ -8,8 +8,8 @@ import { STANDUP_ROOM, type CanvasPresenceSpatial, type RoomSeatSpot } from '@bu
  * live inside a renderer can only be checked by looking at them. A ring, a
  * table that fits inside it, a back wall the session can hang on and a camera
  * that can see all three are four numbers that have to agree; here they agree
- * in one file that a test can read, and `RoomScene` only draws what this
- * returns. Where the SESSION sits among them is the same kind of arithmetic,
+ * in one file that a test can read, and the renderers (the World's HQ room) only
+ * draw what this returns. Where the SESSION sits among them is the same kind of arithmetic,
  * kept in its own module — see `roomSession.ts`.
  *
  * It is also what keeps the room honest about presence. A seat is where a

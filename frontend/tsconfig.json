@@ -96,6 +96,7 @@
       "@builderforce/agent-tools/gate-lowering": ["../packages/agent-tools/src/gate-lowering.ts"],
       "@builderforce/knowledge-graph-view": ["../packages/knowledge-graph-view/src/index.ts"],
       "@builderforce/knowledge-graph-view/testing": ["../packages/knowledge-graph-view/src/testing.ts"],
+      "@builderforce/knowledge-graph-view/room-designer": ["../packages/knowledge-graph-view/src/roomDesigner/index.ts"],
       "@builderforce/code-editor": ["../packages/code-editor/src/index.ts"],
       "@builderforce/code-editor/diff": ["../packages/code-editor/src/diff/index.ts"],
       "@builderforce/stage3d": ["../packages/stage3d/src/index.ts"],

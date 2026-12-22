@@ -36,7 +36,7 @@ import { SelectionRing } from './SelectionRing';
 import { StageHalos } from './StageHalos';
 import { agentTargets, anchorOf, centreOf, floorTargets, markTargets, rosterKey, tagTargets } from './targets';
 import { frameBeside } from './frameBeside';
-import { setWorldSelected } from './worldSelection';
+import { setWorldSelected, watchWorldSelected } from './worldSelection';
 import { followTargetOf } from './followTarget';
 import { figureWalkers } from '../agents/figureMotion';
 
@@ -128,6 +128,8 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         return wasMark ? null : cur;
     })), [bus]);
     useEffect(() => { setWorldSelected(bus, picked?.key ?? null); }, [bus, picked]);
+    // A pick another layer made for its host (the HQ room picking the piece the Room design tab chose) is this layer's pick too.
+    useEffect(() => watchWorldSelected(bus, (key) => setPicked((cur) => ((cur?.key ?? null) === key ? cur : key ? { key, how: 'pointer' } : null))), [bus]);
     useEffect(() => () => setWorldSelected(bus, null), [bus]);
     // Walking drops any pick (no badges, no bar while you walk).
     useEffect(() => { if (mode === 'walk') setPicked(null); }, [mode]);

@@ -7,6 +7,7 @@ import type { DrillFrame } from '../../../surface/transit/drillView';
 import type { SymbolRecord } from '../../../types';
 import { fnv1a32 } from '@builderforce/code/hash';
 import type { BuildingHeight } from './buildingHeight';
+import type { Diagram } from '../../../surface/diagrams/model';
 
 /** The old Map placement id is accepted by saved views. Both ids select the World camera. */
 export const isWorldCamera = (camera: string): camera is 'world' | 'map' => camera === 'world' || camera === 'map';
@@ -63,6 +64,11 @@ export interface PlacementReq {
      * Sorted by ref, so the same set is the same key. Absent = no counts (a host with none, or another camera).
      */
     changes?: readonly WorldFileChange[];
+    /**
+     * The Data camera's schema (`data.ts`): the entities and relations the main thread derived from the schema files
+     * (`useDiagramSchema`, the ONE derivation the ERD diagrams share); the worker reads no source. Absent = none read yet.
+     */
+    schema?: Diagram;
 }
 
 /** One file's working change: its graph ref, lines added, lines removed. */
@@ -73,6 +79,20 @@ export function changesKeyOf(changes: readonly WorldFileChange[]): string {
     let h = fnv1a32('');
     for (const [ref, add, del] of changes) h = fnv1a32(`${ref}\u0000${add}\u0000${del}\u0001`, h);
     return `${changes.length}.${h.toString(36)}`;
+}
+
+/**
+ * A short, stable digest of a diagram's content — every entity's id, label, ref and kind, every field's text and ref, every
+ * relation: part of the Data placement's key (and the blueprint sheet's repaint key), so a renamed column re-places.
+ */
+export function schemaKeyOf(schema: Diagram): string {
+    let h = fnv1a32('');
+    for (const n of schema.nodes) {
+        h = fnv1a32(`${n.id}\u0000${n.label}\u0000${n.ref ?? ''}\u0000${n.kind}\u0000${n.group ?? ''}\u0001`, h);
+        for (const m of n.members ?? []) h = fnv1a32(`${m.text}\u0000${m.ref ?? ''}\u0003`, h);
+    }
+    for (const e of schema.edges) h = fnv1a32(`${e.from}\u0000${e.to}\u0000${e.kind}\u0000${e.label ?? ''}\u0002`, h);
+    return `${schema.nodes.length}.${schema.edges.length}.${h.toString(36)}`;
 }
 
 /** `drill` names the innermost drill frame as `<level>:<ref>` (a ref may hold ':' itself; the first one splits). */
@@ -101,7 +121,7 @@ export const channelBindings = (c: PlacementChannels = NO_CHANNELS): Bindings =>
  */
 export const placementCacheKey = (build: string, r: PlacementReq): string => {
     const c = r.channels ?? NO_CHANNELS;
-    return [build, isWorldCamera(r.camera) ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : []), ...(r.changes?.length ? [`c:${changesKeyOf(r.changes)}`] : [])].join('|');
+    return [build, isWorldCamera(r.camera) ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : []), ...(r.changes?.length ? [`c:${changesKeyOf(r.changes)}`] : []), ...(r.schema ? [`s:${schemaKeyOf(r.schema)}`] : [])].join('|');
 };
 
 /**

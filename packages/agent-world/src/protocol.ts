@@ -34,8 +34,11 @@ export function isReviewCrewRole(role: string | undefined): boolean {
 export type ProtocolBody =
   /** `crew`: one of a review's crew (`isReviewCrewRole`), which walks in through the city gate (M:2558). */
   | { type: "agent.joined"; agentId: string; role: string; name?: string; parentId?: string; department?: string; source: AgentSource; crew?: true }
-  /** A tool call. `phase: "start"` while it runs, `"end"` when it finished (`ok`). `path` names the file it read or wrote. */
-  | { type: "agent.tool"; agentId: string; tool: string; phase: "start" | "end"; label?: string; ok?: boolean; mutating?: boolean; path?: string }
+  /**
+   * A tool call. `phase: "start"` while it runs, `"end"` when it finished (`ok`). `path` names the file it read or wrote;
+   * `place` names the world place it works at (a build's kiosk, the terminal: mockup M:1325-1329) and wins over `path`.
+   */
+  | { type: "agent.tool"; agentId: string; tool: string; phase: "start" | "end"; label?: string; ok?: boolean; mutating?: boolean; path?: string; place?: string }
   /**
    * What the agent is doing. `state` absent: the state stays (a model call's tokens say nothing about it). `newRun`: a task
    * began (counts a run). `settled`: the run ended (clears the task; a pending ask no longer holds the agent as waiting).
@@ -45,8 +48,11 @@ export type ProtocolBody =
   | { type: "agent.said"; agentId: string; text: string }
   /** A message on the bus between agents; `to` is who it woke. */
   | { type: "agent.message"; from: string; to: string[]; event: string; summary: string }
-  /** The agent is blocked on a person: an approval of a tool call, or a question with optional choices. */
-  | { type: "agent.waiting"; agentId: string; askId: string; kind: AskKind; question: string; options: string[]; tool?: string }
+  /**
+   * The agent is blocked on a person: an approval of a tool call, or a question with optional choices. `place`: where the
+   * paused call would work (an approval waits at the terminal, mockup M:1356); the agent stands there while it waits.
+   */
+  | { type: "agent.waiting"; agentId: string; askId: string; kind: AskKind; question: string; options: string[]; tool?: string; place?: string }
   /** An ask was answered. */
   | { type: "agent.answered"; askId: string }
   /** An approval was resolved. */

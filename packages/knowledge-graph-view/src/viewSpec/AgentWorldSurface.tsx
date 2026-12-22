@@ -15,7 +15,9 @@ import { useWorldActivity } from './useWorldActivity';
 import { EmptyAgentLot } from '../stage/agents/EmptyAgentLot';
 import { StageRegistryContext, useStageRegistry } from '../stage/stageRegistry';
 import { panelShareOf } from '../stage/interaction/frameBeside';
-import { replayCommits, WorldGraphContext, type GraphChrome, type RigChrome, type SceneChrome } from './worldGraph';
+import { CITY_VIEW, replayCommits, WorldGraphContext, WorldRigContext, type GraphChrome, type RigChrome, type SceneChrome } from './worldGraph';
+import { railFlat, railRig, railSetFlat } from './worldRail';
+import { DEFAULT_KNOWLEDGE_GRAPH_LABELS } from '../labels';
 import type { AgentWorldSurfaceProps, ReplaySelection, SiteSignState } from './agentWorldTypes';
 import { PLACE_COPY } from './placeTitle';
 import { isPlaceTab } from './agentWorldTypes';
@@ -109,12 +111,14 @@ export function AgentWorldSurface({
     // WP-F's gate-anchored sign: the stage publishes the anchor, and the shell's one SiteSign is portalled into it.
     const [signAnchor, publishSiteSign] = useState<HTMLElement | null>(null);
     const [views, setViews] = useState<HTMLDivElement | null>(null);
+    const [diagrams, setDiagrams] = useState<HTMLDivElement | null>(null);
     const [hudSlot, setHudSlot] = useState<HTMLDivElement | null>(null);
     const [panel, setPanel] = useState<HTMLDivElement | null>(null);
     const [elevator, setElevator] = useState<HTMLDivElement | null>(null);
     const [editorMount, setEditorMount] = useState<HTMLDivElement | null>(null);
     // The coach shows once per person, when the 3D world first draws (mockup: `if (glOk && !coachSeen())`).
-    const worldDraws = !!rig && !!graph && !graph.noWebgl;
+    // A published rig is a drawn world: the reviewed city, or the empty lot before anything is reviewed.
+    const worldDraws = !!rig && !rig.noWebgl && !graph?.noWebgl;
     useEffect(() => {
         if (!worldDraws) setCoachOpen(false);
         else if (interactive && !readRaw(SHELL_KEYS.coachSeen, 'local')) setCoachOpen(true);
@@ -126,8 +130,12 @@ export function AgentWorldSurface({
         return panelShareOf(root?.querySelector<HTMLElement>('.aw-drawer')?.offsetWidth ?? 0, root?.querySelector<HTMLElement>('.aw-stage')?.clientWidth ?? 0);
     }, []);
     const graphReview = !localPlace && hostObject?.graphReview === true;
-    const graphShell = useMemo(() => ({ copy, tab: graphReview ? 'reviews' as const : localPlace ? 'object' as const : tab, open: tabVisible || !!localPlace || graphReview, placeTab: localPlace, panel: localPlace || graphReview ? placePanel : panel, views, hud: hudSlot, elevator, editor: editorMount, choose, place: setPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign, panelShare }),
-        [copy, tab, graphReview, tabVisible, localPlace, placePanel, panel, views, hudSlot, elevator, editorMount, choose, setPlaceTab, replay, panelShare]);
+    // A panel lays a diagram out through the scene the stage last published (read at call time: no re-render per scene).
+    const sceneNow = useRef(scene);
+    sceneNow.current = scene;
+    const showDiagram = useCallback((id: string) => sceneNow.current?.showDiagram(id) ?? false, []);
+    const graphShell = useMemo(() => ({ copy, tab: graphReview ? 'reviews' as const : localPlace ? 'object' as const : tab, open: tabVisible || !!localPlace || graphReview, placeTab: localPlace, panel: localPlace || graphReview ? placePanel : panel, views, diagrams, hud: hudSlot, elevator, editor: editorMount, choose, place: setPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign, panelShare, showDiagram }),
+        [copy, tab, graphReview, tabVisible, localPlace, placePanel, panel, views, diagrams, hudSlot, elevator, editorMount, choose, setPlaceTab, replay, panelShare, showDiagram]);
     const watchdog = useStageWatchdog({ hasStage: stage != null, published: graph != null });
     const effectiveSite: SiteSignState = graph?.site ?? site ?? watchdog;
     // A published stage that is loading keeps the world visible (a run is live); only an unpublished stage is veiled while loading.
@@ -163,12 +171,16 @@ export function AgentWorldSurface({
                 choose('selected');
             } };
     }, [workforce.activity, people, live, choose, setPickedPlace]);
+    // Away from the city (another view of the same marks): the "View: X" crumb, and home or Esc comes back.
+    const atView = !!graph?.view && graph.view !== CITY_VIEW;
+    const viewCrumb = graph && atView ? { label: graph.views?.find(v => v.id === graph.view)?.label ?? graph.view!, onHome: () => { graph.showView(CITY_VIEW); } } : null;
 
     // The shell's DOM: its own section, plus the host header's mount its tools are portalled into.
     const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
         surface.current?.querySelector<T>(selector) ?? hostTools?.querySelector<T>(selector) ?? null;
     useWorldKeys(interactive, {
-        find, coachOpen: !!graph && coachOpen, closeCoach, fullView: !!fullView, closeFull, drawerOpen: open || hasObject, closeDrawer: objectView?.onClose ?? shell.toggleDrawer,
+        find, coachOpen, closeCoach, closeDiagram: scene?.diagram ? scene.diagram.close : undefined,
+        leaveView: atView ? () => graph!.showView(CITY_VIEW) : undefined, fullView: !!fullView, closeFull, drawerOpen: open || hasObject, closeDrawer: objectView?.onClose ?? shell.toggleDrawer,
         walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), focus: workforce.focus, toggleDrawer: objectView?.onClose ?? shell.toggleDrawer, showSelected: () => choose('selected'),
     });
 
@@ -196,7 +208,9 @@ export function AgentWorldSurface({
     const notWired = (label: string) => toast.api.say(fillTemplate(copy.notWired, { name: label }));
     const focusSearch = () => searchRef.current?.focus();
     const backToLive = () => { setScrubAt(undefined); changeReplay({ mode: 'live' }); };
-    const menu: MenuContext = { openFull, focusSearch, act: graph?.act, setFlat: graph?.setFlat, nav: rig?.nav, host: onMore, notWired };
+    const menu: MenuContext = { openFull, focusSearch, act: graph?.act, setFlat: railSetFlat(rig, graph), nav: rig?.nav, host: onMore, notWired };
+    // The rail drives the rig through the mockup's rules: − leaves a building, reset drops the pick (`worldRail.ts`).
+    const navRig = railRig(rig, { scene, clearSelection: () => { setPickedPlace(undefined); graph?.clearSelection?.(); } });
     const openMenu = (id: string) => {
         const selector = POP_MENUS[id];
         const menuEl = selector ? find(selector) : null;
@@ -247,10 +261,13 @@ export function AgentWorldSurface({
     // The stage's code pane is portalled into the Editor's pane while the tab is open.
     const editor = hasEditor ? <div className="aw-edwrap">{editorTree ? <div className="aw-edtree" aria-label={copy.editorFiles}>{editorTree}</div> : null}
         <div className="aw-edpane">{tabPanels?.editor ?? (stageCode ? <div ref={setEditorMount} data-world-editor="" /> : <p className="aw-empty">{copy.emptyEditor}</p>)}</div></div> : undefined;
-    // The empty lot draws its own Flat control; the control column stands for a stage, before and after it publishes.
+    // The empty lot publishes its rig to the ONE control column, which stands for a stage before and after it publishes;
+    // the List view has no world to move around in (mockup: `body[data-view="list"] #zoomrail { display: none }`).
     const lotShown = stageRegistry.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle');
+    const railShown = (!!graph || stage != null || lotShown) && graph?.view !== 'list';
     const siteSign = <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
-    const headerTools: WorldHeaderToolsProps = { copy, graph, stages, onStage: pickStage, places, query, onQuery: search, onPickPlace: openPlace, setViews, menu, onPinpoint: pinpoint, searchRef };
+    const headerTools: WorldHeaderToolsProps = { copy, graph, scene: graph ? scene : null, labels: stageLabels ?? DEFAULT_KNOWLEDGE_GRAPH_LABELS, stages, onStage: pickStage, places, query, onQuery: search,
+        onPickPlace: openPlace, setViews, setDiagrams, menu, onPinpoint: pinpoint, onOpenViews: () => openMenu('views'), searchRef };
 
     return (
         <ToastContext.Provider value={toast.api}>
@@ -267,17 +284,17 @@ export function AgentWorldSurface({
                     <div className="aw-stage__content"><StageRegistryContext.Provider value={stageRegistry.registry}><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></StageRegistryContext.Provider></div>
                     {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={actOnSite}
                         actionShown={Boolean(actOnSite && visibleSignAction(veilSite, graph?.plan, graph?.diagnostics))} /> : null}
-                    {lotShown ? <EmptyAgentLot labels={stageLabels} /> : null}
+                    {lotShown ? <WorldRigContext.Provider value={publishRig}><EmptyAgentLot labels={stageLabels} /></WorldRigContext.Provider> : null}
                 </WorldActivityContext.Provider></ConstructionSiteContext.Provider></WorkspaceSiteContext.Provider>
                 {workforce.overlay}
                 {signAnchor ? createPortal(siteSign, signAnchor) : siteSign}
-                <WorldHud copy={copy} scene={graph ? scene : null} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} needsCount={needsCount} onNeeds={() => choose('needsYou')}
+                <WorldHud copy={copy} scene={graph ? scene : null} view={viewCrumb} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} needsCount={needsCount} onNeeds={() => choose('needsYou')}
                     notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.views); } : undefined}
                     live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus} />
                 {graph?.noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
-                {graph || (stage != null && !lotShown) ? <WorldNavRail copy={copy} rig={rig} flat={graph?.flat} onFlat={graph?.setFlat} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} /> : null}
+                {railShown ? <WorldNavRail copy={copy} rig={navRig} flat={railFlat(rig, graph)} onFlat={railSetFlat(rig, graph)} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} /> : null}
                 {graph ? <div ref={setElevator} className="hud aw-elevator" data-testid="agent-world-elevator" /> : null}
-                {graph && coachOpen ? <WorldCoach copy={copy} onClose={closeCoach} /> : null}
+                {coachOpen ? <WorldCoach copy={copy} onClose={closeCoach} /> : null}
                 {toast.node}
                 <WorldSidePanel copy={copy} open={open || hasObject} wide={hasObject || !!override || tab === 'selected' && !!(widePanel || selected)}
                     onToggle={shell.toggleDrawer}>

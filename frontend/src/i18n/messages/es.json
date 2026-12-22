@@ -29936,7 +29936,6 @@
           "openFull": "Abrir a pantalla completa"
         },
         "design": {
-          "hint": "Arrastra una pieza para moverla · R para girarla · Supr para quitarla",
           "rail": "Diseñador de salas",
           "rooms": "Esta sala",
           "meetHere": "Reunirse aquí",
@@ -29973,12 +29972,12 @@
             "model": "Tu modelo"
           },
           "uploadModel": "Subir un modelo 3D",
-          "uploadModelHint": "STL, OBJ, glTF, GLB o STEP. Se coloca en la sala a un tamaño razonable y se puede estirar.",
+          "uploadModelHint": "STL, OBJ, glTF, GLB o STEP. Las piezas pueden estar en cualquier lugar del mundo: arrástralas fuera de la sede.",
           "modelFormat": "Ese archivo no es un modelo 3D que la sala pueda mostrar. Usa STL, OBJ, glTF, GLB o STEP.",
           "uploading": "Subiendo…",
           "uploadFailed": "La subida no se completó. Inténtalo de nuevo.",
           "selected": "Pieza seleccionada",
-          "noSelection": "Haz clic en una pieza de la sala para cambiarla.",
+          "noSelection": "Haz clic en una pieza del mundo para tomarla. Arrástrala para moverla, R para girarla, Supr para quitarla.",
           "rotateLeft": "Girar a la izquierda",
           "rotateRight": "Girar a la derecha",
           "pieceWidth": "Ancho",
@@ -40850,6 +40849,7 @@
     "viewHeat": "Calor",
     "viewSequence": "Secuencia",
     "viewFlow": "Flujo",
+    "viewData": "Datos",
     "panelRun": "Revisiones",
     "panelCoverage": "Cobertura",
     "panelPatterns": "Patrones",
@@ -40881,7 +40881,7 @@
     "domainsDone": "Listo: {count} archivos modificados.",
     "viewGraph": "Grafo",
     "viewMap": "Mapa mental",
-    "viewTransit": "Mundo",
+    "viewTransit": "Ciudad",
     "viewStyle": "Estilo",
     "viewFeatures": "Funciones",
     "viewModesLabel": "Vista",
@@ -41311,8 +41311,13 @@
       "on": "Sí",
       "off": "No",
       "questionsLabel": "Preguntas",
-      "moreQuestions": "Más preguntas",
+      "allQuestions": "Todas las {count} preguntas",
+      "questionChips": {
+        "wrong": "¿Qué puedo limpiar?"
+      },
       "questions": {
+        "look": "¿Cómo se ve?",
+        "missing": "¿Qué me falta?",
         "where": "¿Adónde va?",
         "wrong": "¿Qué está mal?",
         "untested": "¿Qué no tiene pruebas?",
@@ -41973,7 +41978,30 @@
         "heightChanges": "Cambios",
         "heightLocSay": "La altura son las líneas de código",
         "heightPartsSay": "La altura es cuántos componentes, clases y funciones contiene",
-        "heightChangesSay": "La altura son los cambios de los últimos 90 días"
+        "heightChangesSay": "La altura son los cambios de los últimos 90 días",
+        "heightLayers": "Capas",
+        "heightLayersSay": "La altura es cuántas capas tiene",
+        "heightMenu": "La altura de un edificio es su",
+        "picked": "{label}: {value}",
+        "colourLabel": "Color",
+        "colourNone": "Ninguno",
+        "colourChanges": "Cambios",
+        "colourTests": "Pruebas",
+        "colourRisk": "Riesgo",
+        "colourAgent": "Agente",
+        "colourAgentSay": "quién trabaja en ello",
+        "colourCustom": "Personalizado",
+        "missingHealth": "Comprobación de estado",
+        "missingRate": "Límite de peticiones",
+        "missingError": "Límite de errores",
+        "missingBackup": "Copias de seguridad",
+        "missingHealthAsk": "¿Añadir una comprobación de estado?",
+        "missingRateAsk": "¿Añadir un límite de peticiones?",
+        "missingErrorAsk": "¿Añadir un límite de errores?",
+        "missingBackupAsk": "¿Añadir copias de seguridad nocturnas?",
+        "missingAdd": "¿Añadir?",
+        "missingAskAt": "{ask} En {file}, por ejemplo: {line}",
+        "missingAddAria": "{label}: ¿Añadir?"
       },
       "nav": {
         "group": "Mover la vista",
@@ -42210,6 +42238,7 @@
         "copyCurl": "Copiar como curl",
         "exportOpenapi": "Exportar esqueleto OpenAPI",
         "exportPostman": "Exportar colección de Postman",
+        "layBlueprint": "Extenderlo como un plano",
         "contractTests": "Pruebas de contrato",
         "contractTestsText": "Escribe pruebas de contrato para estos endpoints a partir del esqueleto OpenAPI, ejecútalas e informa de cada resultado: {routes}.",
         "groupInContract": "En el contrato ({count})",
@@ -42485,7 +42514,9 @@
         "unused": "¿qué nunca se llama?",
         "claims": "¿qué dicen los documentos y es cierto?",
         "layers": "¿en qué capa está cada parte?",
-        "knowledge": "¿qué sabe la memoria sobre {name}?"
+        "knowledge": "¿qué sabe la memoria sobre {name}?",
+        "look": "¿cómo se ve {name}?",
+        "missing": "¿qué le falta a {name}?"
       },
       "answerMode": {
         "where": "respondido como un recorrido",
@@ -42498,7 +42529,9 @@
         "unused": "respondido como código sin uso",
         "claims": "respondido como afirmaciones",
         "layers": "respondido como capas",
-        "knowledge": "respondido como hechos"
+        "knowledge": "respondido como hechos",
+        "look": "respondido como la imagen",
+        "missing": "edificios discontinuos = fundamentos que la app aún no tiene"
       },
       "run": {
         "poolDown": "Extracción en paralelo no disponible · {reason} · extrayendo en un solo hilo",
@@ -43878,6 +43911,26 @@
     "pinpoint": "Pinpoint: de la captura al código",
     "pinpointToast": "Pinpoint: suelta una captura y se iluminarán las salas del código que la genera.",
     "views": "Vistas",
+    "viewsHeading": "Vistas · las mismas marcas, colocadas de otra forma",
+    "viewsNeedReview": "Revisa el código para verla",
+    "viewCrumb": "Vista: {name}",
+    "viewDataNone": "Aún no hay archivos de esquema (SQL, Prisma) en este proyecto",
+    "diagramsHeading": "Diagramas",
+    "diagramAsk": "Pedir a un agente que dibuje uno…",
+    "diagramAskRequest": "Dibuja el diagrama «{name}» de {where} y colócalo como un plano en el mundo.",
+    "diagramAskAny": "Dibuja un diagrama de {where} y colócalo como un plano en el mundo.",
+    "blueprintMore": "+{count} más",
+    "diagramCurrent": "Diagrama: {name}",
+    "diagramOnWhere": "Plano en el suelo de {where}: {name}",
+    "diagramFamilyUmlStructure": "Estructura UML",
+    "diagramFamilyUmlBehaviour": "Comportamiento UML",
+    "diagramFamilyUmlInteraction": "Interacción UML",
+    "diagramFamilyC4": "C4",
+    "diagramFamilyBpmn": "BPMN",
+    "diagramFamilyData": "Datos",
+    "diagramFamilyArchitecture": "Arquitectura",
+    "diagramFamilyApi": "API",
+    "diagramFamilyStrategy": "Estrategia y estructura",
     "headerTools": "Herramientas del mundo",
     "diagrams": "Diagramas…",
     "projectHeading": "Proyecto",
@@ -44040,6 +44093,7 @@
     "handleLabel": "{name}: {verb}",
     "handleHint": "haz clic para ver sus acciones",
     "actionBar": "Acciones del objeto seleccionado",
-    "gripLabel": "Arrastra para mover: {name}"
+    "gripLabel": "Arrastra para mover: {name}",
+    "dragToMove": "Arrastra para mover"
   }
 }

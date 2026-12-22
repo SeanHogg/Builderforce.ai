@@ -4,18 +4,23 @@
  * working), a predicate over stations that says which ones answer it, a note per lit
  * station, and what data it needs. Nothing in the surface branches on a question id except
  * through this table.
+ *
+ * The set and its order are the mockup's thirteen (agent-world M:2026-2031): three primaries in the HUD (What does it look
+ * like?, What can I clean up?, What am I missing?) and "All 13 questions" listing every one. A row's effect beyond its
+ * paint is data too: `view` is the camera it shows (Where does it go? → Flow), `ghosts` stands a ghost shell over each
+ * missing fundamental on an empty lot (What am I missing?, `capabilities`).
  */
 
-import type { KnowledgeGraphLabels } from '../labels';
+import { fillTemplate, type KnowledgeGraphLabels } from '../labels';
 import { counted } from './plural';
 import { isUntested } from './coverageThreshold';
-import type { LensId } from '../types';
+import type { LensId, ViewMode } from '../types';
 import type { Line, LinesModel } from './lines';
 import { metricStatus, type MetricStatus } from './overlays';
 import type { Station } from './stations';
 
 export type QuestionId =
-    | 'where' | 'wrong' | 'untested' | 'patterns' | 'changed' | 'callers' | 'copied' | 'unused' | 'claims' | 'layers' | 'knowledge';
+    | 'look' | 'where' | 'wrong' | 'untested' | 'patterns' | 'changed' | 'callers' | 'copied' | 'unused' | 'claims' | 'layers' | 'knowledge' | 'missing';
 
 export type NoteKey = 'patterns' | 'copied' | 'unused' | 'claims' | 'layers' | 'knowledge' | 'changed';
 
@@ -41,6 +46,16 @@ export interface QuestionDef {
     note(s: Station): { key: NoteKey; value: string | number } | null;
     /** Whether the data it needs exists. */
     status(stations: readonly Station[]): MetricStatus;
+    /** Answered by the selected line (the path): it lights that line's stations, and every station while none is chosen. */
+    lineScoped?: true;
+    /** Its answer is every station (it reads them all, as layers): it dims nothing. */
+    everywhere?: true;
+    /** The camera asking it shows, when that camera is on offer. */
+    view?: ViewMode;
+    /** The world stands a named ghost building on an empty lot for each missing fundamental (`capabilities`). */
+    ghosts?: true;
+    /** The world camera's distance asking it flies to, in world units (the mockup's `zoomTo`, M:3222): the rig's zoom track. */
+    zoomTo?: number;
 }
 
 const ready = (): MetricStatus => 'ready';
@@ -48,29 +63,32 @@ const ready = (): MetricStatus => 'ready';
 const carried = (pick: (s: Station) => number) => (stations: readonly Station[]): MetricStatus => (stations.some((s) => pick(s) > 0) ? 'ready' : 'not-set-up');
 const linesOf = (ctx: QuestionContext, id: string): string[] => ctx.lines.lines.filter((l) => l.stops.includes(id)).map((l) => l.id);
 const count = (key: NoteKey, value: number) => (value > 0 ? { key, value } : null);
+const onLine = (s: Station, ctx: QuestionContext): boolean => (ctx.line ? ctx.line.stops.includes(s.id) : true);
+const covStatus = (stations: readonly Station[]): MetricStatus => metricStatus('cov', stations);
 
 export const QUESTIONS: readonly QuestionDef[] = [
+    // The picture itself: the default, the selected line lit when one is chosen (the old "where" reading, kept).
+    { id: 'look', lens: 'structure', primary: true, lineScoped: true, status: ready, note: () => null, matches: onLine },
+    // The same path, shown as the Flow camera (M:2027 `view:flow`).
+    { id: 'where', primary: false, lineScoped: true, view: 'flow', status: ready, note: () => null, matches: onLine },
     {
-        id: 'where', lens: 'structure', primary: true, status: ready, note: () => null,
-        matches: (s, ctx) => (ctx.line ? ctx.line.stops.includes(s.id) : true),
-    },
-    {
+        // The HUD chip reads "What can I clean up?" (`questionChips`); the list reads "What is wrong?" (M:2027).
         id: 'wrong', primary: true, status: ready, note: () => null,
         matches: (s) => s.findingIds.length > 0 || s.anti >= 3,
     },
     {
-        id: 'untested', primary: true, note: () => null,
-        status: (stations) => metricStatus('cov', stations),
+        id: 'untested', primary: false, note: () => null,
+        status: covStatus,
         matches: (s) => isUntested(s.cov),
     },
     {
-        id: 'patterns', primary: true,
+        id: 'patterns', primary: false,
         note: (s) => (s.patterns.length ? { key: 'patterns', value: s.patterns.join(' · ') } : null),
         status: (stations) => (stations.some((s) => s.patterns.length > 0) ? 'ready' : 'not-set-up'),
         matches: (s, ctx) => s.patterns.length > 0 && (!ctx.family || s.patterns.includes(ctx.family)),
     },
     {
-        id: 'changed', lens: 'live', primary: true, status: ready,
+        id: 'changed', lens: 'live', primary: false, status: ready,
         note: (s) => (s.changed ? { key: 'changed', value: 1 } : null),
         matches: (s) => s.changed,
     },
@@ -96,17 +114,27 @@ export const QUESTIONS: readonly QuestionDef[] = [
         note: (s) => count('claims', s.claims), matches: (s) => s.claims > 0,
     },
     {
-        id: 'layers', lens: 'partitions', primary: false, status: ready,
+        id: 'layers', lens: 'partitions', primary: false, status: ready, everywhere: true,
         note: (s) => (s.layer ? { key: 'layers', value: s.layer } : null), matches: () => true,
     },
     {
         id: 'knowledge', lens: 'knowledge', primary: false, status: carried((s) => s.facts),
         note: (s) => count('knowledge', s.facts), matches: (s) => s.facts > 0,
     },
+    // What is not there yet: the fundamentals the app lacks (`capabilities`), each a named ghost building on an empty lot
+    // (M:2054, M:2482). It lights no existing part — the code that IS there is not the answer — so it dims nothing.
+    // Asking it zooms out to 66 (M:3222), so the lots beside the city are in view.
+    { id: 'missing', primary: true, ghosts: true, everywhere: true, zoomTo: 66, status: ready, note: () => null, matches: () => true },
 ];
 
 export const PRIMARY_QUESTIONS: readonly QuestionDef[] = QUESTIONS.filter((q) => q.primary);
 export const MORE_QUESTIONS: readonly QuestionDef[] = QUESTIONS.filter((q) => !q.primary);
+
+/** A primary question's chip words: its HUD wording where it has one ("What can I clean up?"), else its list words. */
+export const chipLabel = (labels: KnowledgeGraphLabels, id: QuestionId): string => labels.surface.questionChips[id] ?? labels.surface.questions[id];
+
+/** The All questions trigger's words, which are also its accessible name: "All {count} questions", counted off the registry (mockup M:3534). */
+export const allQuestionsLabel = (labels: KnowledgeGraphLabels): string => fillTemplate(labels.surface.allQuestions, { count: QUESTIONS.length });
 
 export function questionDef(id: QuestionId): QuestionDef {
     return QUESTIONS.find((q) => q.id === id) ?? QUESTIONS[0]!;
@@ -121,7 +149,7 @@ export function questionForLens(lens: LensId): QuestionId | undefined {
 export function litStations(id: QuestionId, stations: readonly Station[], ctx: QuestionContext): Set<string> | null {
     const q = questionDef(id);
     // A question whose data was never collected has no answer to light: it dims nothing (the answer line says "not set up").
-    if (q.id === 'layers' || (q.id === 'where' && !ctx.line) || q.status(stations) === 'not-set-up') return null;
+    if (q.everywhere || (q.lineScoped && !ctx.line) || q.status(stations) === 'not-set-up') return null;
     return new Set(stations.filter((s) => q.matches(s, ctx)).map((s) => s.id));
 }
 

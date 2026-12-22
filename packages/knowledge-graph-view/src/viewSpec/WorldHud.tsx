@@ -13,6 +13,8 @@ export interface WorldHudProps {
     copy: AgentWorldCopy;
     /** The stage's breadcrumbs and diagram; absent while no stage is published. */
     scene: SceneChrome | null;
+    /** Another view of the same marks is on show (not the city): its name and the way home. Null at the city. */
+    view?: { label: string; onHome(): void } | null;
     /** The host's breadcrumb text, used when no stage publishes crumbs. */
     breadcrumb?: string | undefined;
     /** The mount point the knowledge view portals its question / Colour by / Height controls into. */
@@ -27,7 +29,7 @@ export interface WorldHudProps {
     focus: { name: string; clear(): void } | null;
 }
 
-export function WorldHud({ copy, scene, breadcrumb, setHudSlot, needsCount, onNeeds, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus }: WorldHudProps) {
+export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, needsCount, onNeeds, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus }: WorldHudProps) {
     const { mode, setMode } = useContext(WorldModeContext);
     const toast = useContext(ToastContext);
     const copier = useCopyText();
@@ -36,7 +38,9 @@ export function WorldHud({ copy, scene, breadcrumb, setHudSlot, needsCount, onNe
     useEffect(() => { if (copier.status === 'copied') toast.say(copy.copiedMermaid); }, [copier.status, toast, copy.copiedMermaid]);
     return (
         <div className="aw-topbar" data-testid="agent-world-topbar">
-            {crumbs.length > 1 ? <WorldCrumbs copy={copy} crumbs={crumbs} onCrumb={depth => scene?.climb(depth)} />
+            {/* Mockup renderCrumbs (M:4127): away from the city the trail is "⌂ › View: X"; home goes back to the city. */}
+            {view ? <WorldCrumbs copy={copy} crumbs={[{ depth: 0, name: copy.home }, { depth: 1, name: fillTemplate(copy.viewCrumb, { name: view.label }) }]} onCrumb={() => view.onHome()} />
+                : crumbs.length > 1 ? <WorldCrumbs copy={copy} crumbs={crumbs} onCrumb={depth => scene?.climb(depth)} />
                 : breadcrumb && !scene ? <p className="hud aw-hud">{breadcrumb}</p> : null}
             <div ref={setHudSlot} className="hud aw-hud-slot" data-testid="agent-world-hud" />
             <div className="hud ds-tabs aw-modes" role="group" aria-label={copy.modeGroup} data-testid="agent-world-modes">
@@ -56,7 +60,7 @@ export function WorldHud({ copy, scene, breadcrumb, setHudSlot, needsCount, onNe
                     <span>{fillTemplate(copy.insideSite, { name: crumbs.at(-1)!.name })}</span>
                     <button type="button" className="ds-btn sm" onClick={() => scene?.climb(0)}>{copy.backToCity}</button></div> : null}
                 {diagram ? <div className="hud aw-diagramchip" data-testid="agent-world-diagram">
-                    <span>{fillTemplate(copy.diagramOn, { name: diagram.name })}</span>
+                    <span>{diagram.where ? fillTemplate(copy.diagramOnWhere, { where: diagram.where, name: diagram.name }) : fillTemplate(copy.diagramOn, { name: diagram.name })}</span>
                     <button type="button" className="ds-btn sm" onClick={() => void copier.copy(diagram.mermaid())}>{copy.copyMermaid}</button>
                     <button type="button" className="ds-btn sm" onClick={diagram.close}>{copy.close}</button></div> : null}
                 {focus ? <div className="hud aw-focuschip" data-testid="agent-world-focus">

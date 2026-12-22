@@ -10,7 +10,7 @@ import { counted } from './surface/plural';
 import { QUESTIONS } from './surface/questions';
 import { Toolbar } from './Toolbar';
 import { fixtureSource, surfaceFixture } from './testing';
-import { openSearch } from './testPicks';
+import { openSearch, pickQuestion } from './testPicks';
 
 import type { KnowledgeGraphSource, SyncStatus } from './types';
 import { StageFactoryContext } from './stage/host/StageFactoryContext';
@@ -125,7 +125,7 @@ describe('the compare bar (the commit scrubber)', () => {
     it('shows only while "What changed?" is asked, and closing it leaves the question', async () => {
         await mount(sourceOf({ history: async () => ({ commits }) }));
         expect(screen.queryByTestId('kg-time')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: L.surface.questions.changed }));
+        pickQuestion({ fireEvent }, L, 'changed'); // under All questions (mockup M:2027)
         expect(await screen.findByTestId('kg-time')).toBeTruthy();
         fireEvent.click(screen.getByTestId('kg-time-close'));
         expect(screen.queryByTestId('kg-time')).toBeNull();
@@ -133,7 +133,7 @@ describe('the compare bar (the commit scrubber)', () => {
 
     it('picking a commit keeps the question on "What changed?"', async () => {
         await mount(sourceOf({ history: async () => ({ commits }) }));
-        fireEvent.click(screen.getByRole('button', { name: L.surface.questions.changed }));
+        pickQuestion({ fireEvent }, L, 'changed'); // under All questions (mockup M:2027)
         fireEvent.click(await screen.findByRole('button', { name: fillTemplate(L.surface.time.commitAria, { title: 'first', at: '2026-01-01' }) }));
         expect(askBox().placeholder).toBe(fillTemplate(L.surface.askSentence.changed, { name: 'Builderforce' }));
     });

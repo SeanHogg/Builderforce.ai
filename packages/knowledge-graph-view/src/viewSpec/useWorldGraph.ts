@@ -1,15 +1,18 @@
 import { createElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { KnowledgeGraphState } from '../graphState';
 import type { KnowledgeGraphLabels } from '../labels';
-import type { Commit, StoredReviewRun } from '../types';
+import type { Commit, StoredReviewRun, ViewMode } from '../types';
+import type { CameraDef } from '../surface/registry';
+import { cameraMenuItems } from '../surface/CameraMenu';
 import type { CompareApi } from '../surface/useCompare';
 import { CopyDiagnostics } from '../surface/run/CopyDiagnostics';
 import { activePhase, lanesOf, rateText, spanText } from '../surface/run/runModel';
 import { extractProgress } from '../surface/run/runPace';
-import { placePanelIds, rangeCommit, replayCommits, WorldGraphContext } from './worldGraph';
+import { placePanelIds, rangeCommit, replayCommits, WorldGraphContext, type WorldViewItem } from './worldGraph';
 import type { PlaceTab, SiteSignState } from './agentWorldTypes';
 import { STAGE_SLOW_MS } from './stageTimings';
 import { heightOf, presetOf, questionOf } from './worldAliases';
+import { pickSearchFile, searchFileRows } from './searchFiles';
 import type { PresetId } from '../surface/overlays';
 import type { QuestionId } from '../surface/questions';
 import { setBuildingHeight } from '../surface/useBuildingHeight';
@@ -36,14 +39,25 @@ interface Input {
     pinpoint: ((file: Blob) => void) | undefined;
     flat: boolean;
     setFlat(flat: boolean): void;
-    showView(id: string): boolean;
+    /** Switches the camera (the shell's `showView` finds it among `cameras` first). */
+    setView(id: ViewMode): void;
     noWebgl: boolean;
+    /** The camera on show and the ones available (the shell's Views menus and the View crumb). */
+    view: string;
+    cameras: readonly CameraDef[];
+    clearSelection(): void;
+    /** The host's ONE composer (the view's `onCompose`); absent ⇒ none. */
+    compose?: ((text: string) => void) | undefined;
 }
 export function useWorldGraph(input: Input) {
     const shell = useContext(WorldGraphContext);
     const current = useRef(input);
     current.current = input;
-    const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel, flat, noWebgl, reviewStarts, pinpoint } = input;
+    const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel, flat, noWebgl, reviewStarts, pinpoint, view, cameras } = input;
+    // The Views rows: the same cameras, named as the switcher names them. Keyed on the ids, never the filtered array (a new
+    // array each render would republish the chrome every render).
+    const cameraIds = cameras.map((c) => c.id).join('|');
+    const views: readonly WorldViewItem[] = useMemo(() => cameraMenuItems(labels, cameras), [labels, cameraIds]); // eslint-disable-line react-hooks/exhaustive-deps
     const { state } = kg.review;
     const running = ['planning', 'running', 'stopping'].includes(state.status);
     const liveRun = run && run.endedAt === undefined ? run : null;
@@ -70,6 +84,9 @@ export function useWorldGraph(input: Input) {
     }, [fallen, state, loading, running, kg.refreshFailed, kg.stale, pending, kg.status, kg.notHere?.canSeed, liveRun, slow, phase, labels]);
     const publish = shell?.publish;
     const choose = shell?.choose;
+    // The header search's file rows (mockup M:3278): the graph search's hits, one per file.
+    const searchFiles = useMemo(() => searchFileRows(kg.hits), [kg.hits]);
+    const canCompose = !!input.compose;
     useEffect(() => {
         if (!publish) return;
         const act = (id: string) => {
@@ -90,16 +107,21 @@ export function useWorldGraph(input: Input) {
             const graph = current.current.kg;
             if (!q && graph.query) { graph.select(null); graph.setFocus([]); }
             void graph.search(q);
-        }, commits: history, hasChanges,
+        }, searchFiles, openFile: ref => pickSearchFile(current.current.kg, ref), commits: history, hasChanges,
             diagnostics: site.slow ? createElement(CopyDiagnostics, { labels, text: () => current.current.diagnostics() }) : undefined,
             sites: kg.scopes, root: kg.rootId, sitesLabel: labels.surface.header.rootsLabel, viewsLabel: labels.viewModesLabel,
             selectRoot: id => current.current.kg.selectRoot(id), plan, flat, noWebgl,
-            setFlat: next => current.current.setFlat(next), showView: id => current.current.showView(id), reviewMarks: reviewStarts, reviewCrew, pinpoint,
+            setFlat: next => current.current.setFlat(next), showView: id => {
+                const camera = current.current.cameras.find((c) => c.id === id);
+                if (camera) current.current.setView(camera.id);
+                return !!camera;
+            }, view, views,
+            clearSelection: () => current.current.clearSelection(), compose: canCompose ? text => current.current.compose?.(text) : undefined, reviewMarks: reviewStarts, reviewCrew, pinpoint,
             colourBy: id => { const preset = presetOf(id); if (preset) current.current.setPreset(preset); return !!preset; },
             heightBy: id => { const height = heightOf(id); if (height) setBuildingHeight(height); return !!height; },
             ask: id => { const question = questionOf(id); if (question) current.current.question(question); return !!question; },
             historyMessage: history.length ? undefined : historyLoading ? labels.surface.sync.deltaLoading : labels.surface.sync.deltaEmpty });
-    }, [publish, site, flat, noWebgl, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading, reviewStarts, reviewCrew, pinpoint]);
+    }, [publish, site, searchFiles, flat, noWebgl, view, views, canCompose, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading, reviewStarts, reviewCrew, pinpoint]);
     useEffect(() => () => publish?.(null), [publish]);
     const selection = shell?.replay;
     const replaying = useRef(false);
@@ -111,7 +133,7 @@ export function useWorldGraph(input: Input) {
             current.current.question('changed');
         } else if (replaying.current) {
             compare.pickCommit(null);
-            current.current.question('where');
+            current.current.question('look');
         }
         replaying.current = !!commit;
     }, [selection, history, compare.open, compare.pickCommit]);

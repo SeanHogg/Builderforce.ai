@@ -1,0 +1,39 @@
+/* The Room design tab (mockup M:3969-3990): the World's left panel shows it, in the web canvas and the VS Code World alike. Theme
+   tokens only (dark and light follow the host's palette); tiles wrap and fields stack, so it holds at 360px. Buttons are the
+   design system's `ds-btn`, styled ONCE in `../dsButton.css`. */
+
+.aw-rd { display: flex; flex-direction: column; min-height: 0; height: 100%; color: var(--bf-text); }
+.aw-rd-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.aw-rd-sect { display: grid; gap: 8px; padding: 12px; border-block-end: 1px solid var(--bf-border); }
+.aw-rd-sect h4 { margin: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bf-text-muted); }
+/* Sell, Download and Upload stay pinned below the scrolling sections, so they never scroll off. */
+.aw-rd-foot { flex: 0 0 auto; border-block-end: 0; border-block-start: 1px solid var(--bf-border); background: var(--bf-surface); }
+
+.aw-rd-hint, .aw-rd-status { margin: 0; font-size: 11px; line-height: 1.45; color: var(--bf-text-muted); }
+.aw-rd-error { margin: 0; font-size: 11px; color: var(--bf-danger); }
+.aw-rd-file { display: none; }
+.aw-rd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.aw-rd-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.aw-rd-tile {
+  min-height: 34px; padding: 6px 8px; border: 1px solid var(--bf-border); border-radius: 6px; background: var(--bf-surface);
+  color: var(--bf-text); font: inherit; font-size: 12px; line-height: 1.25; text-align: center; cursor: pointer;
+}
+.aw-rd-tile:hover, .aw-rd-tile:focus-visible { border-color: var(--bf-accent); outline: none; }
+.aw-rd-tile[aria-pressed='true'] { border-color: var(--bf-accent); box-shadow: inset 0 0 0 1px var(--bf-accent); }
+
+.aw-rd-field { display: grid; grid-template-columns: minmax(72px, auto) 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--bf-text-muted); }
+.aw-rd-field input[type='number'], .aw-rd-field input[type='url'], .aw-rd-field input[type='range'] {
+  min-width: 0; width: 100%; min-height: 30px; padding: 3px 6px; border: 1px solid var(--bf-border); border-radius: 6px;
+  background: var(--bf-surface-2); color: var(--bf-text); font: inherit; font-size: 12px;
+}
+.aw-rd-field input[type='color'] { width: 40px; height: 28px; padding: 0; border: 1px solid var(--bf-border); border-radius: 6px; cursor: pointer; }
+
+.aw-rd-roomrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.aw-rd-roomname { display: grid; min-width: 0; }
+.aw-rd-roomname strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.aw-rd-roomname small { font-size: 11px; color: var(--bf-text-muted); }
+
+@media (max-width: 420px) {
+  .aw-rd-field { grid-template-columns: 1fr; gap: 4px; }
+}

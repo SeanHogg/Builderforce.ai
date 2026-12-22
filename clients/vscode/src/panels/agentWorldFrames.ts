@@ -26,6 +26,38 @@ export const AGENT_WORLD_CONNECT = 'agentWorld.connect' as const;
 /** WEBVIEW → HOST: a "go" target the host owns. Carries `{ target }`; the host acts only on its own allow-list. */
 export const AGENT_WORLD_GO = 'agentWorld.go' as const;
 
+/**
+ * THE WORLD ROOM (the HQ room the person designs in Design mode, mockup M:773/M:859): WEBVIEW → HOST, handled by
+ * `agentWorld/worldRoomHost.ts`. The design lives in the workspace at `.builderforce/hq.room.json`, the same `.room.json` the web
+ * canvas downloads and uploads.
+ *  - `read` (request): the stored design, `{ design: unknown | null }` (null: none yet).
+ *  - `write`: `{ design }`, the whole design after an edit (the webview debounces).
+ *  - `download`: `{ design, fileName }`, saved where the person picks (save dialog).
+ *  - `open` (request): a `.room.json` the person picks (open dialog), `{ design: unknown | null }` (null: cancelled).
+ *  - `upload` (request): `{ name, mime, base64 }`, a model or picture stored in the account, `{ url: string | null }`.
+ *  - `sell`: list the room in the marketplace (signed out ⇒ the sign-in prompt).
+ */
+export const AGENT_WORLD_ROOM_READ = 'agentWorld.room.read' as const;
+export const AGENT_WORLD_ROOM_WRITE = 'agentWorld.room.write' as const;
+export const AGENT_WORLD_ROOM_DOWNLOAD = 'agentWorld.room.download' as const;
+export const AGENT_WORLD_ROOM_OPEN = 'agentWorld.room.open' as const;
+export const AGENT_WORLD_ROOM_UPLOAD = 'agentWorld.room.upload' as const;
+export const AGENT_WORLD_ROOM_SELL = 'agentWorld.room.sell' as const;
+export const AGENT_WORLD_ROOM_MESSAGES = [
+  AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_WRITE, AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_UPLOAD, AGENT_WORLD_ROOM_SELL,
+] as const;
+
+/** The workspace file the World's HQ room is kept in. */
+export const WORLD_ROOM_FILE = '.builderforce/hq.room.json' as const;
+
+export interface AgentWorldRoomReply {
+  design: unknown | null;
+}
+
+export interface AgentWorldRoomUploadReply {
+  url: string | null;
+}
+
 export const AGENT_WORLD_LIBRARY_ACTIONS = ['open', 'new', 'share'] as const;
 export type AgentWorldLibraryAction = (typeof AGENT_WORLD_LIBRARY_ACTIONS)[number];
 

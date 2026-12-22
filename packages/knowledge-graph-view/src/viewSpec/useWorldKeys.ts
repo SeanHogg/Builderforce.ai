@@ -1,7 +1,11 @@
 /**
- * The shell's keys (mockup 4502-4511). `[` toggles the panel and `]` shows Selected. Esc goes, in order: a dialog or popup's
- * own listener, the coach, a full view, the panel (when focus is inside it), Walk, then the chat focus. Anything else
- * (the ask, the pick, the floor, the building) is the stage's Esc, which runs after the shell's.
+ * The shell's keys (mockup M:4490-4505). `[` toggles the panel and `]` shows Selected. Esc follows the mockup's order
+ * exactly, one step per key:
+ *  1. before the stage (`escapeStep`, capture phase): a dialog or popup's own listener, the full view, the coach, the
+ *     panel (when focus is inside it), Walk;
+ *  2. the stage's own (its Esc listener): the pick, the floor, the building;
+ *  3. after the stage (`afterStageEscape`, only when the stage left the key unhandled): the chat focus, the blueprint,
+ *     another view back to the city.
  */
 import { useEffect, useRef } from 'react';
 import { defaultIsTypingTarget as isTyping } from '@builderforce/stage3d/kit';
@@ -11,6 +15,8 @@ const OWN_ESC = '.aw-objfull, .aw-pop[open], .aw-srcpop:not([hidden])';
 const DRAWER = '[data-testid="agent-world-drawer"]';
 /** The object panel's full screen, portalled to <body> (outside the shell's DOM), which takes its own Esc too. */
 const PORTALLED_OWN_ESC = 'body > .aw-objfull';
+/** The stage host's box (`StageBody`): its own Esc listener runs in the same dispatch. */
+const STAGE_HOST = '[data-stage-host]';
 
 export interface WorldKeySteps {
     /** Finds an element in the shell's DOM (its section and the host header's mount). */
@@ -26,16 +32,27 @@ export interface WorldKeySteps {
     focus: { clear(): void } | null;
     toggleDrawer(): void;
     showSelected(): void;
+    /** Closes the blueprint on the ground (mockup `setDiagram('')`); absent with none. */
+    closeDiagram?: (() => unknown) | undefined;
+    /** Back to the city from another view (mockup `setView('world')`); absent at the city. */
+    leaveView?: (() => unknown) | undefined;
 }
 
-/** One Esc step: true when the shell handled the key. Pure over its inputs, so the chain is testable on its own. */
+/** The steps before the stage's: true when the shell handled the key. Pure over its inputs, so the chain is testable. */
 export function escapeStep(steps: WorldKeySteps, active: Element | null = document.activeElement): boolean {
     if (steps.find(OWN_ESC) || document.querySelector(PORTALLED_OWN_ESC)) return false;
-    if (steps.coachOpen) { steps.closeCoach(); return true; }
     if (steps.fullView) { steps.closeFull(); return true; }
+    if (steps.coachOpen) { steps.closeCoach(); return true; }
     if (steps.drawerOpen && active && steps.find(DRAWER)?.contains(active)) { steps.closeDrawer(); return true; }
     if (steps.walking()) { steps.stopWalking(); return true; }
+    return false;
+}
+
+/** The steps after the stage's (it had no pick, floor or building to leave): the chat focus, the blueprint, the view. */
+export function afterStageEscape(steps: Pick<WorldKeySteps, 'focus' | 'closeDiagram' | 'leaveView'>): boolean {
     if (steps.focus) { steps.focus.clear(); return true; }
+    if (steps.closeDiagram) { steps.closeDiagram(); return true; }
+    if (steps.leaveView) { steps.leaveView(); return true; }
     return false;
 }
 
@@ -44,8 +61,9 @@ export function useWorldKeys(interactive: boolean, steps: WorldKeySteps): void {
     latest.current = steps;
     useEffect(() => {
         if (!interactive) return undefined;
+        const blocked = (event: KeyboardEvent) => event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target);
         const onKey = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+            if (event.defaultPrevented || blocked(event)) return;
             if (event.key === 'Escape') {
                 if (escapeStep(latest.current)) { event.preventDefault(); event.stopPropagation(); }
                 return;
@@ -56,8 +74,22 @@ export function useWorldKeys(interactive: boolean, steps: WorldKeySteps): void {
             if (event.key === '[') latest.current.toggleDrawer();
             else latest.current.showSelected();
         };
-        // Capture: the shell's Esc is taken before the stage's own (out of a level), which skips a prevented key.
+        // After the dispatch: the stage's listener (registered whenever its lazy chunk mounted) has had the key by then,
+        // and a key it handled is prevented. With no stage drawn there is nothing to wait for.
+        let pending: ReturnType<typeof setTimeout> | null = null;
+        const onAfter = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || event.defaultPrevented || blocked(event) || latest.current.find(OWN_ESC)) return;
+            if (!latest.current.find(STAGE_HOST)) { afterStageEscape(latest.current); return; }
+            if (pending !== null) clearTimeout(pending);
+            pending = setTimeout(() => { pending = null; if (!event.defaultPrevented) afterStageEscape(latest.current); }, 0);
+        };
+        // Capture: the shell's first steps are taken before the stage's own, which skips a prevented key.
         window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
+        window.addEventListener('keydown', onAfter);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('keydown', onAfter);
+            if (pending !== null) clearTimeout(pending);
+        };
     }, [interactive]);
 }

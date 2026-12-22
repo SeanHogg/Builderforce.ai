@@ -154,6 +154,15 @@ describe('Design grips', () => {
         expect(turnRight).toHaveBeenCalledTimes(1);
         expect(remove).toHaveBeenCalledTimes(1);
     });
+
+    it('regression: Delete and Backspace outside Design never remove the picked piece', () => {
+        const remove = vi.fn();
+        const piece = target('furniture', { key: 'desk', tag: { key: 'desk', kind: 'furniture', name: 'Desk', move: vi.fn(), actions: { remove } } });
+        render(<DesignGrips bus={fakeBus()} copy={copy} ports={{}} targets={[piece]} live={() => [piece]} picked={piece} groundAt={() => null} onPick={vi.fn()} designing={false} />);
+        fireEvent.keyDown(window, { key: 'Delete' });
+        fireEvent.keyDown(window, { key: 'Backspace' });
+        expect(remove).not.toHaveBeenCalled();
+    });
 });
 
 describe('the stage\'s own selection', () => {

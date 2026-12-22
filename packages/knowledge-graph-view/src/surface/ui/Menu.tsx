@@ -15,6 +15,8 @@ export interface MenuItem {
     label: string;
     /** Muted second line. */
     sub?: string;
+    /** Tooltip (e.g. a question whose data was never collected says so). */
+    title?: string;
     disabled?: boolean;
     selected?: boolean;
 }
@@ -158,7 +160,7 @@ export function Menu(props: MenuProps) {
                     {props.items
                         ? props.items.map((item) => (
                             <button
-                                key={item.id} type="button" role="menuitem" data-item={item.id} tabIndex={item.id === stop ? 0 : -1} onFocus={() => setCursor(item.id)} data-selected={item.selected ? 'true' : undefined} disabled={item.disabled}
+                                key={item.id} type="button" role="menuitem" data-item={item.id} tabIndex={item.id === stop ? 0 : -1} onFocus={() => setCursor(item.id)} data-selected={item.selected ? 'true' : undefined} disabled={item.disabled} title={item.title}
                                 style={itemStyle(!!item.selected, !!item.disabled)} onClick={() => { props.onSelect(item.id); close(true); }}
                             >
                                 <span>{item.label}</span>

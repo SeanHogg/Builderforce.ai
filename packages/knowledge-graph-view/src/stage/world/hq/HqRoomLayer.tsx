@@ -12,6 +12,8 @@ import { worldThemeOf } from '@builderforce/agent-world/placement';
 import { useRoomPalette } from '@builderforce/stage3d';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import { WorldModeContext } from '../../../viewSpec/worldMode';
+import { StageBusContext } from '../../anchor/stageBus';
+import { usePickedPiece } from './pickedPiece';
 import type { WorldLayerProps } from '../worldLayers';
 import { boardBands } from '../board/boardLayout';
 import { sharedPlaceHandle } from '../placeHandle';
@@ -47,10 +49,12 @@ export function HqRoomLayer({ colors, world }: WorldLayerProps) {
     const layer = usePlaceLayer();
     const { mode } = useContext(WorldModeContext);
     const palette = useRoomPalette(roomTheme(world));
+    // The ONE picked piece, shared with the host's Room design tab (the mockup's `ui.piece`).
+    const picked = usePickedPiece(useContext(StageBusContext), layer?.site.room, mode === 'design');
     if (!layer) return null;
     const { handle, bands } = hqRoomWiring(layer, colors, world);
     return <group scale={U}>
-        <HqRoom colors={colors} palette={palette} room={layer.site.room} designing={mode === 'design'} furnitureCopy={layer.copy.furniture}
+        <HqRoom colors={colors} palette={palette} room={layer.site.room} designing={mode === 'design'} picked={picked} furnitureCopy={layer.copy.furniture}
             tableTop={bands.length ? <Diorama bands={bands} face={colors.bg} /> : undefined}
             {...(handle ? { wrapShell: (shell: ReactNode) => <group userData={handle}>{shell}</group> } : {})} />
     </group>;

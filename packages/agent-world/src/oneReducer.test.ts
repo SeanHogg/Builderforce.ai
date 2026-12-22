@@ -40,8 +40,10 @@ describe("one reducer for chat and workforce agents", () => {
   it("folds a recorded chat run to the world a view draws", () => {
     const world = CHAT_RUN.reduce((state, event) => reduceWorld(state, event), initialWorld());
     expect(world.agents).toEqual([
-      expect.objectContaining({ id: "chat:1", role: "chat", source: "chat", state: "idle", task: undefined, tool: "edit_file", focus: "src/a.ts", said: "Fixed.", runs: 1 }),
+      expect.objectContaining({ id: "chat:1", role: "chat", source: "chat", state: "idle", task: undefined, tool: "edit_file", said: "Fixed.", runs: 1 }),
     ]);
+    // The settled run's status cleared its focus (M:1324); the file it wrote stays in `files` below.
+    expect(world.agents[0]?.focus).toBeUndefined();
     expect(world.asks).toEqual([]);
     expect(world.approvals).toEqual([]);
     expect(world.files).toEqual([expect.objectContaining({ agentId: "chat:1", path: "src/a.ts", range: { start: 3, end: 8 } })]);

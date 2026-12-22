@@ -10,6 +10,11 @@ export interface SlotPosition {
   x: number;
   y: number;
   z: number;
+  /**
+   * A place's door (mockup M:1874-1882): the slot IS where the agents stand, and they face `look` (the place's centre),
+   * spread side by side along the door. Absent: a mark's slot, which agents stand beside (`ANCHOR_OFFSET`) facing it.
+   */
+  look?: { x: number; z: number };
 }
 
 /** The agent facts this layer reads. `chatId` is the chat the eye and the focus dim apply to. */

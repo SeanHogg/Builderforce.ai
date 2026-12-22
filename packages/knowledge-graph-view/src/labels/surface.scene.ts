@@ -7,7 +7,11 @@ export interface SceneLabels {
     scene: Record<
         | 'edgesCapped' | 'stationsCapped' | 'layingOut' | 'errorTitle' | 'errorRetry' | 'errorBack' | 'view3d' | 'viewFlat' | 'flatToggle'
         | 'legendRisk' | 'legendTests' | 'legendActivity' | 'legendOwner'
-        | 'heightGroup' | 'heightLabel' | 'heightLoc' | 'heightParts' | 'heightChanges' | 'heightLocSay' | 'heightPartsSay' | 'heightChangesSay',
+        | 'heightGroup' | 'heightLabel' | 'heightLoc' | 'heightParts' | 'heightChanges' | 'heightLocSay' | 'heightPartsSay' | 'heightChangesSay'
+        | 'heightLayers' | 'heightLayersSay' | 'heightMenu' | 'picked'
+        | 'colourLabel' | 'colourNone' | 'colourChanges' | 'colourTests' | 'colourRisk' | 'colourAgent' | 'colourAgentSay' | 'colourCustom'
+        | 'missingHealth' | 'missingRate' | 'missingError' | 'missingBackup'
+        | 'missingHealthAsk' | 'missingRateAsk' | 'missingErrorAsk' | 'missingBackupAsk' | 'missingAdd' | 'missingAskAt' | 'missingAddAria',
         string
     >;
     /**
@@ -85,6 +89,34 @@ export const SCENE_DEFAULTS: SceneLabels = {
         heightLocSay: 'Height is lines of code',
         heightPartsSay: 'Height is how many components, classes and functions it holds',
         heightChangesSay: 'Height is changes in the last 90 days',
+        /** The world HUD's ▾ menus (mockup M:3520-3521, 3536-3537): Layers, the height menu's heading, and a trigger's "{label}: {value}". */
+        heightLayers: 'Layers',
+        heightLayersSay: 'Height is how many layers it has',
+        heightMenu: 'A building’s height is its',
+        picked: '{label}: {value}',
+        /** The world HUD's Colour menu (mockup `COLOURS`): its trigger word, the five choices, Agent's note, and a mix of the user's own. */
+        colourLabel: 'Colour',
+        colourNone: 'None',
+        colourChanges: 'Changes',
+        colourTests: 'Tests',
+        colourRisk: 'Risk',
+        colourAgent: 'Agent',
+        colourAgentSay: 'who is working on it',
+        colourCustom: 'Custom',
+        /** "What am I missing?" (mockup `GHOSTS`): each missing fundamental's ghost-building caption, the ask its Add? button sends, and the button. */
+        missingHealth: 'Health check',
+        missingRate: 'Rate limiting',
+        missingError: 'Error boundary',
+        missingBackup: 'Backups',
+        missingHealthAsk: 'Add a health check?',
+        missingRateAsk: 'Add rate limiting?',
+        missingErrorAsk: 'Add an error boundary?',
+        missingBackupAsk: 'Add nightly backups?',
+        missingAdd: 'Add?',
+        /** The ask an agent gets when the app has a file for it: `{ask}`, `{file}`, `{line}` (the line it would add). */
+        missingAskAt: '{ask} In {file}, for example: {line}',
+        /** The Add? button's accessible name: its visible words, after the ghost's name (`{label}`). */
+        missingAddAria: '{label}: Add?',
     },
     mind: {
         moreFoldersOne: '+{count} folder',

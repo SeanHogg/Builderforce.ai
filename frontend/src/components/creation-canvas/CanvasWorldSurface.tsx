@@ -21,6 +21,7 @@ import styles from './styles/surfaces.module.css';
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
 import { useWorldApprovalInbox } from './useWorldApprovalInbox';
 import { useWorldRun } from '@/lib/brain/useWorldRun';
+import { worldToolPlace, type WorldToolPlaces } from '@/lib/brain/worldToolPlace';
 import { useWorldWorkforce } from '../workforce/useWorldWorkforce';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
 import { useOpenWorldProjectMenu, useWorldHeaderHost, useWorldProjectSitesSink } from './chrome/worldHeaderTools';
@@ -52,6 +53,8 @@ export interface CanvasWorldSurfaceProps {
   places?: AgentWorldSurfaceProps['places'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
   prompt?: ReactNode;
+  /** The board's app kiosks and Terminal: where a build tool's call stands the agent. Absent ⇒ agents go by file only. */
+  toolPlaces?: WorldToolPlaces;
 }
 
 const LIVE_REPLAY = { mode: 'live' } as const;
@@ -60,7 +63,7 @@ const LIVE_REPLAY = { mode: 'live' } as const;
 const NO_PROJECT_SITE = { status: 'ready' } as const;
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, toolPlaces }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
@@ -76,7 +79,9 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
     }
     return state;
   }, [workforce.world, occupants]);
-  const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, roster, workforce.onAnswer);
+  // A build tool's call stands the chat agent at its build's kiosk, a shell command at the Terminal (`worldToolPlace`).
+  const placeOf = useMemo(() => toolPlaces && ((tool: string, args: unknown) => worldToolPlace(tool, args, toolPlaces)), [toolPlaces]);
+  const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, roster, workforce.onAnswer, placeOf);
   const activity = useWorldApprovalInbox(runs);
   const copy = useAgentWorldCopy();
   const stageLabels = useKnowledgeGraphLabels();

@@ -54,7 +54,7 @@ import {
   type StageCheck,
   type StageCheckGroup,
   type StageCheckSeverity,
-  ROOM_FURNITURE_SPECS,
+  roomPieceStanding,
   roomDesignGeometry,
   roomDesignOf,
   roomDesignSummary,
@@ -776,24 +776,15 @@ function spaceChecks(input: StageInput): StageCheck[] {
   const geometry = roomDesignGeometry(design);
   found.push(check('space.floor', 'runs', 'pass', `${design.floor.width} × ${design.floor.depth} m floor`));
 
-  // The defensive read already keeps every CENTRE on the floor, so the question is
-  // whether the piece's footprint — turned by its yaw — crosses a wall.
-  const outside = design.furniture.filter((item) => {
-    const spec = ROOM_FURNITURE_SPECS[item.kind];
-    const halfX = (spec.footprint[0] * item.scale[0]) / 2;
-    const halfZ = (spec.footprint[2] * item.scale[2]) / 2;
-    const cos = Math.abs(Math.cos(item.yaw));
-    const sin = Math.abs(Math.sin(item.yaw));
-    const extentX = cos * halfX + sin * halfZ;
-    const extentZ = sin * halfX + cos * halfZ;
-    return Math.abs(item.position[0]) + extentX > geometry.halfWidth + 0.01 || Math.abs(item.position[2]) + extentZ > geometry.halfDepth + 0.01;
-  });
+  // Does a piece's footprint, turned by its yaw, cross a wall? The contract's ONE answer (`roomPieceStanding`): a piece wholly
+  // on the floor or (a v2 design) wholly out in the world is fine; one whose footprint straddles a wall is not.
+  const outside = design.furniture.filter((item) => roomPieceStanding(design, item) === 'through-wall');
   found.push(outside.length
     ? check(
-        'space.bounds', 'runs', 'block', `${outside.length} piece${outside.length === 1 ? '' : 's'} outside the walls`,
+        'space.bounds', 'runs', 'block', `${outside.length} piece${outside.length === 1 ? '' : 's'} through a wall`,
         outside.slice(0, 4).map((item) => item.id).join(', '),
       )
-    : check('space.bounds', 'runs', 'pass', `${summary.pieces} piece${summary.pieces === 1 ? '' : 's'}, all inside the walls`));
+    : check('space.bounds', 'runs', 'pass', `${summary.pieces} piece${summary.pieces === 1 ? '' : 's'}, none through a wall`));
 
   // Somewhere to be: either the design seats people, or it leaves the ring's radius
   // free for them to stand in. A room whose furniture fills the ring and seats nobody

@@ -155,6 +155,7 @@
       "@builderforce/stage3d/walk": ["../../../packages/stage3d/src/walk/index.ts"],
       "@builderforce/stage3d/walk/controls": ["../../../packages/stage3d/src/walk/controls.ts"],
       "@builderforce/knowledge-graph-view/testing": ["../../../packages/knowledge-graph-view/src/testing.ts"],
+      "@builderforce/knowledge-graph-view/room-designer": ["../../../packages/knowledge-graph-view/src/roomDesigner/index.ts"],
       "@builderforce/knowledge-graph-view/tokens.css": ["../../../packages/knowledge-graph-view/src/tokens.css"],
       "@builderforce/knowledge-browser": ["../../../packages/knowledge-browser/src/index.ts"],
       "@builderforce/run-delta": ["../../../packages/run-delta/src/index.ts"],

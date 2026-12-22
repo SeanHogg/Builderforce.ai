@@ -11,7 +11,7 @@ import { isStructuralLevel } from '../../surface/transit/levelFrames';
 import type { PlacementCamera } from '../types';
 
 /** What the host holds that a request is built from. */
-export type PlaceInputs = Pick<PlacementReq, 'generation' | 'viewportBand' | 'channels' | 'symbols' | 'height' | 'changes'> & { graph: KnowledgeGraph; hiddenStations: readonly string[] };
+export type PlaceInputs = Pick<PlacementReq, 'generation' | 'viewportBand' | 'channels' | 'symbols' | 'height' | 'changes' | 'schema'> & { graph: KnowledgeGraph; hiddenStations: readonly string[] };
 /** The request as the compute hook takes it: `PlacementReq` with the resident graph in place of its id (the codec swaps it). */
 export type PlaceRequest = Omit<PlacementReq, 'graph'> & { graph: KnowledgeGraph };
 
@@ -26,6 +26,8 @@ export function placementReqOf(i: PlaceInputs, camera: PlacementCamera, depth: n
         ...((isWorldCamera(camera) || camera === '3d') && structural && i.hiddenStations.length ? { hiddenStations: i.hiddenStations } : {}),
         // Only the World's code city captions its buildings with their working changes (`orders +12 −3`).
         ...(isWorldCamera(camera) && i.changes?.length ? { changes: i.changes } : {}),
+        // Only the Data camera lays out the schema's tables (`compute/tasks/placement/data.ts`).
+        ...(camera === 'data' && i.schema ? { schema: i.schema } : {}),
         ...((drill && !structural) || camera === 'sequence' || (camera === 'graph' && pathId) ? { symbols: i.symbols } : {}),
     };
 }

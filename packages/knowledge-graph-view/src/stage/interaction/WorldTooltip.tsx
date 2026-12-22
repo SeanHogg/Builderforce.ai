@@ -1,6 +1,7 @@
 /**
  * The hover tooltip (mockup `.ds-tip`, M:236-238, M:4553-4563): the hovered object's name, then its primary verb and
- * "click for its actions". It follows the pointer; for a badge reached with the keyboard it sits by the object's top.
+ * "click for its actions" — or, on a piece Design mode can move, "Drag to move" (M:4549). It follows the pointer; for a badge
+ * reached with the keyboard it sits by the object's top.
  */
 
 import { useRef } from 'react';
@@ -35,6 +36,7 @@ export function WorldTooltip({ bus, copy, ports, target, pointer }: WorldTooltip
     });
     return <div ref={tip} className="aw-tip" role="tooltip" data-testid="aw-tip" data-key={target.key}>
         <div className="aw-tip__name">{target.name}</div>
-        <div className="aw-tip__verb"><b>{verbLabel(target, ports, copy)}</b> · {copy.handleHint}</div>
+        {/* A piece Design mode can move says so (M:4549); everything else, its primary verb. */}
+        <div className="aw-tip__verb">{target.kind === 'furniture' && target.tag?.move ? copy.dragToMove : <><b>{verbLabel(target, ports, copy)}</b> · {copy.handleHint}</>}</div>
     </div>;
 }

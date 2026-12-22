@@ -10,9 +10,9 @@ const graph = surfaceFixture();
 const repo = 'src:sys::db/repo.ts';
 
 describe('useSurface options', () => {
-    it('opens on the requested question (the host\'s initial lens), else Where', () => {
+    it('opens on the requested question (the host\'s initial lens), else Look (the mockup\'s default)', () => {
         expect(renderHook(() => useSurface(graph, null, { question: 'copied' })).result.current.question).toBe('copied');
-        expect(renderHook(() => useSurface(graph, null)).result.current.question).toBe('where');
+        expect(renderHook(() => useSurface(graph, null)).result.current.question).toBe('look');
     });
 
     it('lights the stations of the focused refs whatever the question', () => {

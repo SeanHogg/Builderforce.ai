@@ -32,6 +32,16 @@ export function yawToward(from: CrowdOrigin, target: CrowdOrigin): number {
 }
 
 /**
+ * A spot `spread` along a door, sideways to the way it faces `look` (mockup M:1880-1881: `side = [dir.z, −dir.x]`), so the
+ * agents sharing a door stand in a row across it rather than in one another.
+ */
+export function atDoor(door: { x: number; z: number }, look: { x: number; z: number }, spread: number): { x: number; z: number } {
+  const dx = look.x - door.x, dz = look.z - door.z, length = Math.hypot(dx, dz);
+  if (length === 0) return { x: door.x + spread, z: door.z };
+  return { x: door.x + (dz / length) * spread, z: door.z - (dx / length) * spread };
+}
+
+/**
  * One pose per agent, in input order, so the instance index stays stable across frames
  * when the agent list does not reorder.
  */
@@ -60,6 +70,7 @@ export function crowdPositions(agents: readonly LayerAgent[], slots: readonly Sl
       const door = doorOf(slot), order = used.get(door) ?? 0;
       used.set(door, order + 1);
       const spread = (order - (occupancy.get(door)! - 1) / 2) * spacing;
+      if (slot.look) return { agentId: agent.id, index, ...atDoor(slot, slot.look, spread), y: slot.y, yaw: yawToward(slot, { ...slot.look, y: slot.y }) };
       const at = { x: slot.x + offset.x + spread, y: slot.y + offset.y, z: slot.z + offset.z };
       return { agentId: agent.id, index, ...at, yaw: yawToward(at, slot) };
     }

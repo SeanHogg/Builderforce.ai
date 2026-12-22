@@ -29194,7 +29194,6 @@
           "openFull": "Open full screen"
         },
         "design": {
-          "hint": "Drag a piece to move it · R to turn it · Delete to remove it",
           "rail": "Room designer",
           "rooms": "This room",
           "meetHere": "Meet here",
@@ -29231,12 +29230,12 @@
             "model": "Your model"
           },
           "uploadModel": "Upload a 3D model",
-          "uploadModelHint": "STL, OBJ, glTF, GLB or STEP. It stands in the room at a sensible size and can be stretched.",
+          "uploadModelHint": "STL, OBJ, glTF, GLB or STEP. Pieces can stand anywhere in the world: drag them out of HQ.",
           "modelFormat": "That file is not a 3D model the room can show. Use STL, OBJ, glTF, GLB or STEP.",
           "uploading": "Uploading…",
           "uploadFailed": "The upload did not go through. Try again.",
           "selected": "Selected piece",
-          "noSelection": "Click a piece in the room to change it.",
+          "noSelection": "Click a piece in the world to pick it up. Drag to move it, R to turn it, Delete to remove it.",
           "rotateLeft": "Turn left",
           "rotateRight": "Turn right",
           "pieceWidth": "Width",
@@ -40108,6 +40107,7 @@
     "viewHeat": "Heat",
     "viewSequence": "Sequence",
     "viewFlow": "Flow",
+    "viewData": "Data",
     "panelRun": "Reviews",
     "panelCoverage": "Coverage",
     "panelPatterns": "Patterns",
@@ -40139,7 +40139,7 @@
     "domainsDone": "Done: {count} files changed.",
     "viewGraph": "Graph",
     "viewMap": "Mind map",
-    "viewTransit": "World",
+    "viewTransit": "City",
     "viewStyle": "Style",
     "viewFeatures": "Features",
     "viewModesLabel": "View",
@@ -40520,8 +40520,13 @@
       "on": "On",
       "off": "Off",
       "questionsLabel": "Questions",
-      "moreQuestions": "More questions",
+      "allQuestions": "All {count} questions",
+      "questionChips": {
+        "wrong": "What can I clean up?"
+      },
       "questions": {
+        "look": "What does it look like?",
+        "missing": "What am I missing?",
         "where": "Where does it go?",
         "wrong": "What is wrong?",
         "untested": "What has no test?",
@@ -41060,7 +41065,30 @@
         "heightChanges": "Changes",
         "heightLocSay": "Height is lines of code",
         "heightPartsSay": "Height is how many components, classes and functions it holds",
-        "heightChangesSay": "Height is changes in the last 90 days"
+        "heightChangesSay": "Height is changes in the last 90 days",
+        "heightLayers": "Layers",
+        "heightLayersSay": "Height is how many layers it has",
+        "heightMenu": "A building’s height is its",
+        "picked": "{label}: {value}",
+        "colourLabel": "Colour",
+        "colourNone": "None",
+        "colourChanges": "Changes",
+        "colourTests": "Tests",
+        "colourRisk": "Risk",
+        "colourAgent": "Agent",
+        "colourAgentSay": "who is working on it",
+        "colourCustom": "Custom",
+        "missingHealth": "Health check",
+        "missingRate": "Rate limiting",
+        "missingError": "Error boundary",
+        "missingBackup": "Backups",
+        "missingHealthAsk": "Add a health check?",
+        "missingRateAsk": "Add rate limiting?",
+        "missingErrorAsk": "Add an error boundary?",
+        "missingBackupAsk": "Add nightly backups?",
+        "missingAdd": "Add?",
+        "missingAskAt": "{ask} In {file}, for example: {line}",
+        "missingAddAria": "{label}: Add?"
       },
       "nav": {
         "group": "Move the view",
@@ -41297,6 +41325,7 @@
         "copyCurl": "Copy as curl",
         "exportOpenapi": "Export OpenAPI skeleton",
         "exportPostman": "Export Postman collection",
+        "layBlueprint": "Lay it out as a blueprint",
         "contractTests": "Contract tests",
         "contractTestsText": "Write contract tests for these endpoints from the OpenAPI skeleton, run them and report each result: {routes}.",
 
@@ -41589,7 +41618,9 @@
         "unused": "what is never called?",
         "claims": "what do the docs say, and is it true?",
         "layers": "which layer is each part in?",
-        "knowledge": "what does memory know about {name}?"
+        "knowledge": "what does memory know about {name}?",
+        "look": "what does {name} look like?",
+        "missing": "what is {name} missing?"
       },
       "answerMode": {
         "where": "answered as a path",
@@ -41602,7 +41633,9 @@
         "unused": "answered as unused code",
         "claims": "answered as claims",
         "layers": "answered as layers",
-        "knowledge": "answered as facts"
+        "knowledge": "answered as facts",
+        "look": "answered as the picture",
+        "missing": "dashed buildings = fundamentals the app does not have yet"
       },
       "run": {
         "poolDown": "Parallel extraction unavailable · {reason} · extracting on one thread",
@@ -42933,6 +42966,26 @@
     "pinpoint": "Pinpoint: a screenshot finds its code",
     "pinpointToast": "Pinpoint: drop a screenshot and the rooms that draw it light up.",
     "views": "Views",
+    "viewsHeading": "Views · the same marks, placed differently",
+    "viewsNeedReview": "Review the code to see it",
+    "viewCrumb": "View: {name}",
+    "viewDataNone": "No schema files (SQL, Prisma) in this project yet",
+    "diagramsHeading": "Diagrams",
+    "diagramAsk": "Ask an agent to draw one…",
+    "diagramAskRequest": "Draw the {name} diagram of {where} and lay it out as a blueprint in the world.",
+    "diagramAskAny": "Draw a diagram of {where} and lay it out as a blueprint in the world.",
+    "blueprintMore": "+{count} more",
+    "diagramCurrent": "Diagram: {name}",
+    "diagramOnWhere": "Blueprint on the ground of {where}: {name}",
+    "diagramFamilyUmlStructure": "UML structure",
+    "diagramFamilyUmlBehaviour": "UML behaviour",
+    "diagramFamilyUmlInteraction": "UML interaction",
+    "diagramFamilyC4": "C4",
+    "diagramFamilyBpmn": "BPMN",
+    "diagramFamilyData": "Data",
+    "diagramFamilyArchitecture": "Architecture",
+    "diagramFamilyApi": "API",
+    "diagramFamilyStrategy": "Strategy and structure",
     "headerTools": "World tools",
     "diagrams": "Diagrams…",
     "projectHeading": "Project",
@@ -43095,6 +43148,7 @@
     "handleLabel": "{name}: {verb}",
     "handleHint": "click for its actions",
     "actionBar": "Actions for the selected object",
-    "gripLabel": "Drag to move: {name}"
+    "gripLabel": "Drag to move: {name}",
+    "dragToMove": "Drag to move"
   }
 }

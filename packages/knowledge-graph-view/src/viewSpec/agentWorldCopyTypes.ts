@@ -124,6 +124,33 @@ export interface AgentWorldCopy {
     pinpoint: string;
     pinpointToast: string;
     views: string;
+    /** The Views menu's first heading (mockup M:3501). */
+    viewsHeading: string;
+    /** Why a view is disabled before anything is reviewed. */
+    viewsNeedReview: string;
+    /** The breadcrumb away from the city; {name} is the view. */
+    viewCrumb: string;
+    /** The Data row (the schema as a blueprint) and its note. */
+    viewDataNone: string;
+    diagramsHeading: string;
+    diagramAsk: string;
+    /** The composer request "Ask an agent to draw one…" fills in: the diagram on show and its district. */
+    diagramAskRequest: string;
+    diagramAskAny: string;
+    blueprintMore: string;
+    /** The Views button while a diagram is on show; {name} is the diagram. */
+    diagramCurrent: string;
+    /** The diagram chip; {where} is the district, {name} the diagram. */
+    diagramOnWhere: string;
+    diagramFamilyUmlStructure: string;
+    diagramFamilyUmlBehaviour: string;
+    diagramFamilyUmlInteraction: string;
+    diagramFamilyC4: string;
+    diagramFamilyBpmn: string;
+    diagramFamilyData: string;
+    diagramFamilyArchitecture: string;
+    diagramFamilyApi: string;
+    diagramFamilyStrategy: string;
     /** The label of the header tools (Views, Search, More) when they sit in a host's page header. */
     headerTools: string;
     diagrams: string;
@@ -297,4 +324,6 @@ export interface AgentWorldCopy {
     actionBar: string;
     /** A Design-mode drag grip's accessible name; {name} is the piece. */
     gripLabel: string;
+    /** The hover tip's verb line on a piece Design mode can move (M:4549). */
+    dragToMove: string;
 }

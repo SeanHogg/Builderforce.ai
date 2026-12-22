@@ -44,10 +44,11 @@ import { CAMERAS } from './surface/cameras';
 import { SceneOverlay } from './surface/SceneOverlay';
 import { ScaleLine } from './surface/ScaleLine';
 import { useSyncStatus } from './surface/useSyncStatus';
-import { reviewAcceptance } from './surface/reviewAcceptance';
+import { useReviewAcceptanceTrace } from './surface/useReviewAcceptanceTrace';
 import { useReviewsPanel } from './surface/run/useReviewsPanel';
 import { ChangesChip } from './surface/changes/ChangesChip';
 import { ChangesPanelContext } from './surface/changes/changesContext';
+import { AskedGhostsContext, useAskedGhosts } from './surface/askedGhosts';
 import { useChanges } from './surface/changes/useChanges';
 import { RetryUploadContext } from './surface/run/useRetryUpload';
 import { useZoomHost, ZoomProvider } from './surface/zoom';
@@ -77,7 +78,7 @@ import { questionForLens } from './surface/questions';
 import { useSurfaceActions } from './surface/useSurfaceActions';
 import { useSurfaceChrome } from './surface/useSurfaceChrome';
 import type { SurfaceEnv } from './surface/registry';
-import { fileRefOf, stationOfRef } from './surface/stations';
+import { stationOfRef } from './surface/stations';
 import { Spine } from './surface/Spine';
 import { SceneState, SceneStatus } from './surface/SceneState';
 import { SurfaceFrame } from './surface/SurfaceStates';
@@ -86,12 +87,14 @@ import { useSurface } from './surface/useSurface';
 import { useCompare } from './surface/useCompare';
 import { useCompareActions } from './surface/useCompareActions';
 import { RestructureContext } from './surface/useRestructure';
-import type { ComposeFn, EvidenceSide, KnowledgeConfirm, KnowledgeGraphSource, KnowledgePanelRenderer, LensId, EditorView, SourceLocation, SourceRange, ViewMode, ViewSpec } from './types';
+import type { ComposeFn, EvidenceSide, KnowledgeConfirm, KnowledgeGraphSource, KnowledgePanelRenderer, LensId, EditorView, SourceLocation, ViewMode, ViewSpec } from './types';
 import type { WorkingChangesPort } from './surface/changes/types';
 import type { ViewSpecReport } from './viewSpec/applyViewSpec';
 import { useViewSpecWiring } from './viewSpec/useViewSpecWiring';
 import { createRenderTrace, RenderTraceContext } from './renderTrace';
-import { buildCodeHierarchy, type HierarchyView } from './surface/codeHierarchy';
+import type { HierarchyView } from './surface/codeHierarchy';
+import { useCodeLocation } from './surface/useCodeLocation';
+import { useSourceReaders } from './surface/useSourceReaders';
 
 /** Nodes a desktop view draws at most (instanced geometry is sized for it). */
 const MAX_DRAWN_NODES = 2000;
@@ -161,19 +164,10 @@ function KnowledgeGraphSurface({
     }, [env.webgl, kg.status, renderTrace]);
     const [chosen, setMode] = useState<ViewMode | null>(null);
     const [hierarchy, setHierarchy] = useState<HierarchyView>('architecture');
-    const [codeLocation, setCodeLocation] = useState<{ root: string; ref: string } | null>(null);
     const [showAll, setShowAll] = useState(false), [tracing, setTracing] = useState(false), [stageFallen, setStageFallen] = useState(false);
     const targets = useReviewTargets(source); // read ONCE: the empty state's launcher uses it
     const sync = useSyncStatus(source, kg.rootId, kg.graph, kg.sourcesTick); // read ONCE: the pill, the banner and the Sync drawer share it
-    const lastAcceptance = useRef('');
-    useEffect(() => {
-        if (kg.status !== 'ready' || kg.stale || !kg.graph) return;
-        const result = reviewAcceptance(kg.graph, sync.status);
-        const report = JSON.stringify({ rootId: kg.graph.scope.rootId, ...result });
-        if (lastAcceptance.current === report) return;
-        lastAcceptance.current = report;
-        renderTrace.record('review acceptance', report);
-    }, [kg.graph, kg.status, kg.stale, renderTrace, sync.status]);
+    useReviewAcceptanceTrace(kg.graph, kg.status === 'ready' && !kg.stale, sync.status, renderTrace.record);
     const zoom = useZoomHost();
 
     // ONE compare state (PRD 43 C5): Before/After, a restructure and a picked commit all drive it. A two-graph comparison draws ONE union graph for its whole run.
@@ -185,23 +179,7 @@ function KnowledgeGraphSurface({
     const real = shown ? foldCopyFindings(shown) : shown;
     const graph = real ?? EMPTY_GRAPH;
     const rootTitle = kg.scopes.find((scope) => scope.rootId === graph.scope.rootId)?.title ?? graph.scope.rootId;
-    const codeFiles = useMemo(() => buildCodeHierarchy(graph, rootTitle, labels.surface.layers), [graph, rootTitle, labels.surface.layers]);
-    const codeRef = codeLocation?.root === graph.scope.rootId ? codeLocation.ref : null;
-    useEffect(() => {
-        if (!real) return;
-        const areas = new Set<string>();
-        let sourceFiles = 0;
-        for (const file of codeFiles.values()) {
-            if (file.isCode) sourceFiles += 1;
-            for (const group of file.architecture) if (group.id.startsWith('area:')) areas.add(group.id);
-        }
-        renderTrace.record('code hierarchy ready', `root=${real.scope.rootId} files=${codeFiles.size}/${real.stats.sources} sourceFiles=${sourceFiles} otherFiles=${codeFiles.size - sourceFiles} areaGroups=${areas.size} source=${real.stats.truncated && real.outline ? 'graph outline' : 'graph nodes'}`);
-    }, [real, codeFiles, renderTrace]);
-    const selectCode = (ref: string | null) => {
-        const file = ref ? codeFiles.get(fileRefOf(ref)) : undefined;
-        if (file) renderTrace.record('code selected', `view=${hierarchy} file=${file.path} groups=${file.architecture.map((group) => group.name).join(' > ')}`);
-        setCodeLocation(ref ? { root: graph.scope.rootId, ref } : null);
-    };
+    const { codeFiles, codeRef, selectCode } = useCodeLocation(graph, real, rootTitle, labels.surface.layers, hierarchy, renderTrace.record);
     useGraphResident(real); // registered in this render so the cameras' subsets find it; posted to the worker early
     useGraphResident(kg.baseline?.graph ?? null); // the Before/After twin the surface also reads
     const side = compare.showingBefore ? 'baseline' as const : 'current' as const;
@@ -210,21 +188,7 @@ function KnowledgeGraphSurface({
     const { lens, selected } = kg;
     // The commit scrubber: the commit picked marks the stations it changed (the "changed" question and metric); on the stage it is paint only.
     const changed = useMemo(() => new Set(compare.picked?.refs ?? []), [compare.picked]);
-    const symbols = useMemo(() => (source.symbolsOf && kg.rootId ? async (refs: string[]) => {
-        const start = performance.now();
-        const detail = `root=${kg.rootId} files=${refs.length}`;
-        renderTrace.record('symbols requested', detail);
-        try {
-            const records = await source.symbolsOf!(kg.rootId!, refs);
-            renderTrace.record('symbols loaded', `${detail} records=${records.length} elapsed=${Math.round(performance.now() - start)}ms`);
-            return records;
-        } catch (error) {
-            renderTrace.record('symbols failed', detail, error instanceof Error ? error : new Error(String(error)));
-            throw error;
-        }
-    } : undefined), [source, kg.rootId, renderTrace]);
-    const readSource = useMemo(() => (source.readSource && kg.rootId ? (path: string, range: SourceRange) => source.readSource!(kg.rootId!, path, range) : undefined), [source, kg.rootId]);
-    const readSourceAt = useMemo(() => (source.readSourceAt && kg.rootId ? (path: string, rev: string, range: SourceRange) => source.readSourceAt!(kg.rootId!, path, rev, range) : undefined), [source, kg.rootId]);
+    const { symbols, readSource, readSourceAt } = useSourceReaders(source, kg.rootId, renderTrace.record);
     const surface = useSurface(graph, compare.showingBefore ? null : kg.baseline?.graph ?? null, { worldCamera: chosen === null || chosen === 'transit', question: questionForLens(kg.requested.id), focus: kg.focus, changed, symbols, readSource, readSourceAt, editorView, repoConfigName: labels.surface.repoConfig, communityFallback: labels.communityFallback });
     // The question follows the lens in effect: a requested lens the graph cannot show falls back, and the pills must say which one is on.
     const lensInEffect = lens.id, lensAsked = kg.requested.id, setQuestion = surface.setQuestion;
@@ -246,7 +210,7 @@ function KnowledgeGraphSurface({
     const visible = useStableGraph(focused);
     const drawn = useMemo(() => lensGraph(visible, lens), [visible, lens]);
     const index = useMemo(() => nodeIndex(graph), [graph]);
-    const act = useActFindings(graph, surface, lens, source);
+    const act = useActFindings(graph, surface, lens, source), askedGhosts = useAskedGhosts(surface, graph, labels, onCompose);
     const titleOf = (rootId: string) => kg.scopes.find((s) => s.rootId === rootId)?.title ?? rootId;
     // The ONE 3D / Flat switch (PRD 43 C4); Show in tower goes to 3D through it.
     const flatView = useFlatView();
@@ -285,11 +249,8 @@ function KnowledgeGraphSurface({
         phase: currentLoadPhase(hostTrace.trace, kg.rootId), fallen: stageFallen, pending: layoutPending,
         back: () => { setStageFallen(false); setMode('transit'); surface.drill.climb(0); setStageAttempt(n => n + 1); }, diagnostics: () => diagnostics().text, hasChanges: !!changes, panel, setPanel, question: pickQuestion,
         setPreset: surface.setPreset, reviewStarts, pinpoint: source.pinpoint ? shellPinpoint : undefined,
-        flat: flatView.flat, setFlat: (next: boolean) => onFlat(next), showView: (id: string) => {
-            const camera = cameras.find((c) => c.id === id);
-            if (camera) setMode(camera.id);
-            return !!camera;
-        }, noWebgl: !!env.checked && !env.webgl });
+        flat: flatView.flat, setFlat: (next: boolean) => onFlat(next), setView: setMode, noWebgl: !!env.checked && !env.webgl, view: mode, cameras,
+        clearSelection: () => kg.select(null), compose: onCompose });
 
     const hasLines = surface.lines.lines.length > 0;
     // The marks the map draws beyond the channels, so the legend can explain them.
@@ -327,7 +288,7 @@ function KnowledgeGraphSurface({
     const overlay = (
         <SceneOverlay
             {...chrome.overlayProps} narrow={stageCamera || layout.phone} flat={flatView.flat} onFlat={onFlat}
-            time={!world && showTime ? <TimeSlider commits={history.commits} capped={history.total} picked={compare.picked?.sha ?? null} labels={labels} changedStations={changedStations} onPick={(sha) => { compare.pickCommit(sha); if (sha) pickQuestion('changed'); }} onClose={() => { compare.pickCommit(null); pickQuestion('where'); }} /> : undefined}
+            time={!world && showTime ? <TimeSlider commits={history.commits} capped={history.total} picked={compare.picked?.sha ?? null} labels={labels} changedStations={changedStations} onPick={(sha) => { compare.pickCommit(sha); if (sha) pickQuestion('changed'); }} onClose={() => { compare.pickCommit(null); pickQuestion('look'); }} /> : undefined}
         />
     );
     const leftDock = !stageCamera && hasLines && !layout.linesStacked;
@@ -343,7 +304,7 @@ function KnowledgeGraphSurface({
     const panes = pane.items.length > 1 ? { pane: pane.pane, items: pane.items, onPane: pane.setPane } : undefined;
 
     return (
-        <FlatViewContext.Provider value={flatView.setFlat}><RestructureContext.Provider value={actions.restructureFinding}><RetryUploadContext.Provider value={retryUpload}><ChangesPanelContext.Provider value={changesWiring.panel}>
+        <FlatViewContext.Provider value={flatView.setFlat}><RestructureContext.Provider value={actions.restructureFinding}><RetryUploadContext.Provider value={retryUpload}><ChangesPanelContext.Provider value={changesWiring.panel}><AskedGhostsContext.Provider value={askedGhosts}>
         <SurfaceFrame ref={rootRef} label={labels.regionLabel}>
             {!world && <SurfaceHeader
                 kg={kg} source={source} labels={labels} graph={graph} surface={surface} env={surfaceEnv} wrapped={layout.drawerSheet} sync={sync.status}
@@ -418,6 +379,6 @@ function KnowledgeGraphSurface({
                 onShowInTower={showInTower} onOpenSource={onOpenSource}
             />
         </SurfaceFrame>
-        </ChangesPanelContext.Provider></RetryUploadContext.Provider></RestructureContext.Provider></FlatViewContext.Provider>
+        </AskedGhostsContext.Provider></ChangesPanelContext.Provider></RetryUploadContext.Provider></RestructureContext.Provider></FlatViewContext.Provider>
     );
 }

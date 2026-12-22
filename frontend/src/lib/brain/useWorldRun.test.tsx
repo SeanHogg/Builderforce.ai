@@ -32,7 +32,9 @@ it('a running tool shows its live state and completed file path until settlement
   applyRemoteRun(key, { ...idle, running: true, activity: { phase: 'tool', label: 'read_file', step: 2, startedAt: 100 },
     trace: [{ category: 'tool', label: 'write_file', ts: new Date(99).toISOString(), args: { path: 'src/worker.ts' } }] });
   const { result } = renderHook(() => useWorldRun(key));
-  expect(result.current.worldState.agents[0]).toMatchObject({ state: 'executing', tool: 'read_file', focus: 'src/worker.ts' });
+  expect(result.current.worldState.agents[0]).toMatchObject({ state: 'executing', tool: 'read_file' });
+  // The live call names no path, so it clears the focus (M:1325-1329); the completed file path stays in `files`.
+  expect(result.current.worldState.agents[0]?.focus).toBeUndefined();
   expect(result.current.worldState.files.map(file => file.path)).toEqual(['src/worker.ts']);
   act(() => applyRemoteRun(key, idle));
   expect(result.current.worldState.agents).toHaveLength(0);

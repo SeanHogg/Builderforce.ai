@@ -10,7 +10,7 @@
  */
 import type { ProtocolBody } from "./protocol.js";
 import { newAgent, tail, withAgent, WORLD_LIMITS, type WorldApproval, type WorldAsk, type WorldState } from "./worldModel.js";
-import { agentColourIndex, workForTool } from "./activityModel.js";
+import { agentColourIndex, workForTool, type WorldAgent } from "./activityModel.js";
 import { foldPause } from "./agentPause.js";
 import { clipText } from "@builderforce/spend-contract";
 import { isDependencyOrBuildPath } from "@builderforce/code/walk";
@@ -40,7 +40,16 @@ export function raiseAsk(state: WorldState, event: Waiting, ts: number): WorldSt
   const asks = index < 0
     ? [...state.asks, ask]
     : state.asks.map((existing, i) => (i === index ? { ...ask, question: existing.question || ask.question, ...(existing.tool && !ask.tool ? { tool: existing.tool } : {}) } : existing));
-  return withAgent(withAsks(state, asks), event.agentId, (agent) => ({ ...agent, state: "waiting" }));
+  // An ask that names where the paused call works stands the agent there while it waits (an approval at the terminal, M:1356).
+  return withAgent(withAsks(state, asks), event.agentId, (agent) => ({ ...(event.place ? focusedOn(agent, event.place) : agent), state: "waiting" }));
+}
+
+/** The agent standing at `focus` (a world place or a file), or at none: the ONE writer of `focus`, which drops it when absent. */
+function focusedOn(agent: WorldAgent, focus: string | undefined): WorldAgent {
+  const next: WorldAgent = { ...agent };
+  delete next.focus;
+  if (focus) next.focus = focus;
+  return next;
 }
 
 /**
@@ -101,8 +110,11 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
         const next = event.state ?? agent.state;
         // A run waiting on a person stays waiting until the person answers, whatever its stream says meanwhile (a run's end and a new task are not that stream).
         const held = !event.settled && !event.newRun && isAsked(state, agent.id);
+        // A status that names a state (or settles the run) clears the focus, file or place (M:1324: `a.focus = null`). A status
+        // with no state (a model call's tokens, a task line) is not one the mockup has; a waiting agent stays where its ask is.
+        const leaves = !held && (event.state !== undefined || event.settled === true);
         return {
-          ...agent,
+          ...(leaves ? focusedOn(agent, undefined) : agent),
           state: held ? "waiting" : next,
           ...(event.newRun ? { runs: agent.runs + 1 } : {}),
           ...(event.settled ? { task: undefined } : event.task !== undefined ? { task: event.task } : {}),
@@ -116,15 +128,24 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
         };
       });
     }
-    case "agent.tool":
-      return withAgent(state, event.agentId, (agent) => ({ ...agent, tool: event.tool, work: workForTool(event.tool), ...(event.path && !isDependencyOrBuildPath(event.path) ? { focus: event.path } : {}) }));
+    case "agent.tool": {
+      // Every call sets the focus (M:1325-1329): the place it works at, else its path, else none. Dependency or build churn
+      // (a path under node_modules / dist) is not a move at all: the focus stays as it was.
+      const churn = !event.place && !!event.path && isDependencyOrBuildPath(event.path);
+      const moved = (agent: WorldAgent) => (churn ? agent : focusedOn(agent, event.place || event.path));
+      return withAgent(state, event.agentId, (agent) => ({ ...moved(agent), tool: event.tool, work: workForTool(event.tool) }));
+    }
     case "agent.said":
       return withAgent({ ...state, said: tail([...state.said, { ...stamp, from: event.agentId, text: clipText(event.text) }], WORLD_LIMITS.said) }, event.agentId, (agent) => ({ ...agent, said: clipText(event.text), saidAt: stamp.ts }));
     case "file.changed": {
       // Dependency / build churn (`npm install` under node_modules, a build's dist/) is neither listed nor focused.
       if (isDependencyOrBuildPath(event.path)) return state;
       const change = { ...stamp, agentId: event.agentId, path: event.path, ...(event.tool ? { tool: event.tool } : {}), ...(event.change ? { change: event.change } : {}), ...(event.range ? { range: event.range } : {}) };
-      return withAgent({ ...state, files: tail([...state.files, change], WORLD_LIMITS.files) }, event.agentId, (agent) => ({ ...agent, focus: event.path, edits: (agent.edits ?? 0) + 1 }));
+      // The file the agent's own call wrote does not move it off where that call stood it (a build's kiosk): the mockup's
+      // `file.changed` moves no one. A change with no call of the agent's behind it (a commit's replay) stands it at the file.
+      const sameCall = (agent: WorldAgent) => !!event.tool && event.tool === agent.tool && !!agent.focus;
+      return withAgent({ ...state, files: tail([...state.files, change], WORLD_LIMITS.files) }, event.agentId,
+        (agent) => ({ ...(sameCall(agent) ? agent : focusedOn(agent, event.path)), edits: (agent.edits ?? 0) + 1 }));
     }
     case "agent.message":
       return withAgent({ ...state, messages: tail([...state.messages, { ...stamp, from: event.from, to: event.to, event: event.event, summary: event.summary }], WORLD_LIMITS.messages) },

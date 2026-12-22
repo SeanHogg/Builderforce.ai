@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./agent-world-surface": "./src/viewSpec/AgentWorldSurface.tsx",
+    "./room-designer": "./src/roomDesigner/index.ts",
     "./testing": "./src/testing.ts",
     "./tokens.css": "./src/tokens.css",
     "./delta": "./src/delta/index.ts",

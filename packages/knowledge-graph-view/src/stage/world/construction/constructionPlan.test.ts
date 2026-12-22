@@ -116,6 +116,21 @@ describe('construction scenery', () => {
         expect(sceneryFor({ status: 'empty' }).far).toBe(false);
     });
 
+    it('regression: "What am I missing?" stands a named ghost per missing fundamental on an empty lot beside the finished city', () => {
+        const ready = plan({ status: 'ready' }, { missing: [{ id: 'health' }, { id: 'rate' }] });
+        // A row along the front edge, one building-width of road clear of it, spaced like the city's buildings; never on a building.
+        const round = (n: number) => Math.round(n * 100) / 100;
+        expect(ready.lots.map((l) => [l.id, round(l.x), round(l.z), l.top])).toEqual([['health', -4, 9, 4.2], ['rate', 3.2, 9, 4.2]]);
+        expect(ready.ghosts.map((b) => b.key)).toEqual(['ghost:health', 'ghost:rate']);
+        expect(plan({ status: 'ready' }, { missing: [] }).lots).toEqual([]);
+        // A site still being read shows its scan, not the lots.
+        expect(plan({ status: 'loading', filesDone: 0, filesTotal: 2 }, { missing: [{ id: 'health' }] }).lots).toEqual([]);
+        // A ghost that targets a file stands in front of the building holding it (b.ts is in building b, at x -4).
+        const targeted = plan({ status: 'ready' }, { missing: [{ id: 'rate' }, { id: 'health', target: 'src:r::api/b.ts' }] }).lots;
+        expect(round(targeted.find((l) => l.id === 'health')!.x)).toBe(-4);
+        expect(round(targeted.find((l) => l.id === 'rate')!.x)).toBe(3.2);
+    });
+
     it('lays a far district for a top-level folder the map does not show', () => {
         expect(plan({ status: 'ready' }).far).toEqual([{ slot: 5, name: 'docs/', files: 1, x: 22, z: -10 + 8.2 }]);
     });

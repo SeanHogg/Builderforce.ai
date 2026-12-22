@@ -2,7 +2,7 @@
  * The HQ room's furniture as world objects (WP-H design mode, AE-G104). Each piece the Room's `RoomFurnitureLayer` draws is
  * wrapped, through the layer's own grip seam, in a group carrying its interaction tag (`handleTag`): kind `furniture`, a `move`
  * to the dragged ground point and the Turn left / Turn right / Remove actions. Every change is the contract's placement rule
- * (`moveRoomFurniture`, `turnRoomFurniture`, `removeRoomFurniture`) written through the host's ONE room writer
+ * (`placeRoomFurnitureInWorld` — anywhere in the world, the room's own rule on its floor — `turnRoomFurniture`, `removeRoomFurniture`) written through the host's ONE room writer
  * (`WorldRoom.onChange`, the web board's room node) — no store of its own. A drag moves a PREVIEW, and only putting the piece
  * down writes the design, once — the Room designer's ONE drag preview (`useRoomDragPreview`), not a copy of it.
  * Only Design mode tags a piece: in Look and Walk the furniture is scenery, with no badge, no action bar and no click-to-turn.
@@ -12,12 +12,13 @@
 import { createContext, useContext, useMemo, useRef } from 'react';
 import { Vector3, type Group } from 'three';
 import {
-    ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, moveRoomFurniture, removeRoomFurniture, turnRoomFurniture,
+    ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, placeRoomFurnitureInWorld, removeRoomFurniture, turnRoomFurniture,
     type CanvasRoomDesign, type RoomFurniture,
 } from '@builderforce/creation-canvas-contract';
 import { useRoomDragPreview, type RoomFurnitureDesigning, type RoomPieceGripProps } from '@builderforce/stage3d';
 import { handleTag, type HandleTag } from '../../interaction/affordances';
 import type { WorldRoom } from '../../../viewSpec/agentWorldTypes';
+import { furnitureKey } from './pickedPiece';
 
 /** Where a piece is drawn: a ground point (world x, z) in its room frame, and the world height of the floor it stands on. */
 interface PieceFrame {
@@ -72,7 +73,7 @@ export interface RoomFurnitureTags {
  * handler reads the latest design, drag and writer through refs, so a tag the interaction layer captured at pointer down still
  * moves and puts down the right piece.
  */
-export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom | undefined, fallbackName: string, designing: boolean): RoomFurnitureTags {
+export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom | undefined, fallbackName: string, designing: boolean, picked: string | null = null): RoomFurnitureTags {
     const writable = designing && Boolean(room?.onChange);
     const drag = useRoomDragPreview(design, writable);
     const live = useRef({ room, fallbackName, drag });
@@ -88,10 +89,11 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
             if (!piece) return null;
             const turns = !ROOM_FURNITURE_SPECS[piece.kind].wallMounted;
             return {
-                key: `furniture:${id}`, kind: 'furniture', name: nameOf(piece),
+                key: furnitureKey(id), kind: 'furniture', name: nameOf(piece),
+                // Anywhere in the world (M:773): on the HQ floor the room's own rule, off it where it was dropped.
                 move: (x, z) => {
                     const at = frame.toRoom(x, z);
-                    if (at) d.show(moveRoomFurniture(d.current(), id, at[0], at[1]));
+                    if (at) d.show(placeRoomFurnitureInWorld(d.current(), id, at[0], at[1]));
                 },
                 moveStart: () => d.begin(),
                 moveEnd: () => d.end(write),
@@ -108,6 +110,7 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
         };
     }, [writable]);
 
-    const seam = useMemo<RoomFurnitureDesigning | undefined>(() => (tagOf ? { selectedId: null, Grip: FurniturePiece } : undefined), [tagOf]);
+    // The picked piece is drawn with its selection ring (the mockup's glow on the picked piece, M:3616-3618).
+    const seam = useMemo<RoomFurnitureDesigning | undefined>(() => (tagOf ? { selectedId: picked, Grip: FurniturePiece } : undefined), [tagOf, picked]);
     return { shown: drag.shown, designing: seam, Provider: PieceTagContext.Provider, tagOf };
 }

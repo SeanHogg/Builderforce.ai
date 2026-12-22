@@ -12,6 +12,7 @@
  * and in the browser alike, and it costs no renderer and no dependency.
  */
 
+import type { MeshFormat } from '@builderforce/creation-canvas-contract';
 import { base64ToBytes } from './base64Bytes';
 
 export interface GeometryPoint {
@@ -281,25 +282,8 @@ export function stlPreviewSvg(source: string, options: GeometryPreviewOptions = 
  * analytic B-rep surfaces needs a geometry kernel, and guessing at one would draw
  * a shape the file does not describe.
  */
-export type MeshFormat = 'stl' | 'obj' | 'gltf' | 'glb' | 'step';
-
-const MESH_EXTENSIONS: ReadonlyArray<readonly [string, MeshFormat]> = [
-  ['stl', 'stl'], ['obj', 'obj'], ['gltf', 'gltf'], ['glb', 'glb'], ['step', 'step'], ['stp', 'step'],
-];
-
-/**
- * Which reader a file name, URL, MIME type or format label asks for.
- *
- * Only the head of the value is inspected: a `data:` URL carries its media type
- * at the front and its payload — which may contain any of these words — after it.
- */
-export function meshFormatFromHint(hint: string): MeshFormat | null {
-  const value = hint.slice(0, 200).toLowerCase();
-  for (const [token, format] of MESH_EXTENSIONS) {
-    if (new RegExp(`(^|[^a-z0-9])${token}([^a-z0-9]|$)`).test(value)) return format;
-  }
-  return null;
-}
+// The format sniff is the contract's (shared with the World's Room designer); re-exported for this module's readers.
+export { meshFormatFromHint, type MeshFormat } from '@builderforce/creation-canvas-contract';
 
 function decodeText(data: ArrayBuffer): string {
   return new TextDecoder().decode(data);

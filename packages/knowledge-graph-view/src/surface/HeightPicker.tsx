@@ -1,12 +1,18 @@
 /**
- * The building-height picker (the design's `heightPick`): "Height" then Lines | Parts | Changes, in the toolbar beside the
- * 3D | Flat pair. It is for the Map in 3D only (a flat picture has no heights), so it renders nothing otherwise. Each
- * button's tooltip says what the height means. The choice is `useBuildingHeight`'s, shared with the stage.
+ * The building-height picker (the design's `heightPick`): Layers | Lines | Parts | Changes. It is for the Map in 3D only (a
+ * flat picture has no heights), so it renders nothing otherwise. Each choice says what the height means. The choice is
+ * `useBuildingHeight`'s, shared with the stage.
+ *
+ * In the Agent World HUD it is the mockup's ▾ menu (M:599, 3521, 3537): the trigger reads "Height: {current}" and the menu
+ * lists every choice under "A building's height is its". On the classic toolbar it stays the captioned segment.
  */
 
-import type { KnowledgeGraphLabels } from '../labels';
+import { useContext } from 'react';
+import { fillTemplate, type KnowledgeGraphLabels } from '../labels';
 import { BUILDING_HEIGHTS, type BuildingHeight } from '../compute/tasks/placement/buildingHeight';
 import type { ViewMode } from '../types';
+import { WorldGraphContext } from '../viewSpec/worldGraph';
+import { ChoiceMenu } from './ChoiceMenu';
 import { setBuildingHeight, useBuildingHeight } from './useBuildingHeight';
 import { Seg } from './ui/Seg';
 
@@ -15,19 +21,44 @@ const HEIGHT_MODES: readonly ViewMode[] = ['map', '3d'];
 
 export const showsHeightPicker = (mode: ViewMode, flat: boolean): boolean => HEIGHT_MODES.includes(mode) && !flat;
 
+type SceneWords = KnowledgeGraphLabels['surface']['scene'];
+
+/** Each choice's [label, what it says] keys: the registry the segment and the menu both read. */
+const HEIGHT_WORDS: Readonly<Record<BuildingHeight, readonly [keyof SceneWords, keyof SceneWords]>> = {
+    layers: ['heightLayers', 'heightLayersSay'],
+    loc: ['heightLoc', 'heightLocSay'],
+    parts: ['heightParts', 'heightPartsSay'],
+    changes: ['heightChanges', 'heightChangesSay'],
+};
+
+/** A choice's words: its label and what it says on hover. */
+export function heightWords(labels: KnowledgeGraphLabels, id: BuildingHeight): { label: string; say: string } {
+    const [label, say] = HEIGHT_WORDS[id];
+    return { label: labels.surface.scene[label], say: labels.surface.scene[say] };
+}
+
+/** The menu trigger's words: "Height: Lines". */
+export const heightTrigger = (labels: KnowledgeGraphLabels, id: BuildingHeight): string =>
+    fillTemplate(labels.surface.scene.picked, { label: labels.surface.scene.heightLabel, value: heightWords(labels, id).label });
+
 export function HeightPicker({ labels, mode, flat }: { labels: KnowledgeGraphLabels; mode: ViewMode; flat: boolean }) {
     const height = useBuildingHeight();
+    const world = useContext(WorldGraphContext);
     if (!showsHeightPicker(mode, flat)) return null;
     const sc = labels.surface.scene;
-    const words: Record<BuildingHeight, [string, string]> = {
-        loc: [sc.heightLoc, sc.heightLocSay], parts: [sc.heightParts, sc.heightPartsSay], changes: [sc.heightChanges, sc.heightChangesSay],
-    };
+    if (world) {
+        return (
+            <ChoiceMenu name="height" label={sc.heightGroup} heading={sc.heightMenu} trigger={heightTrigger(labels, height)}
+                options={BUILDING_HEIGHTS.map((id) => ({ id, label: heightWords(labels, id).label, note: heightWords(labels, id).say }))}
+                current={height} onPick={setBuildingHeight} />
+        );
+    }
     return (
         <Seg
             label={sc.heightGroup} value={height} onPick={(id) => setBuildingHeight(id as BuildingHeight)}
             items={[
                 { id: 'caption', label: sc.heightLabel, labelled: true, disabled: true },
-                ...BUILDING_HEIGHTS.map((id) => ({ id, label: words[id][0], title: words[id][1], labelled: true, testId: `kg-height-${id}` })),
+                ...BUILDING_HEIGHTS.map((id) => ({ id, label: heightWords(labels, id).label, title: heightWords(labels, id).say, labelled: true, testId: `kg-height-${id}` })),
             ]}
         />
     );

@@ -12,12 +12,14 @@
 import { useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { WorldGraphContext } from '../viewSpec/worldGraph';
-import { MenuItem, PopMenu } from '../viewSpec/PopMenu';
+import { ChoiceMenu } from './ChoiceMenu';
+import { colourChoices, colourTrigger, type ColourId } from './colourPresets';
 import type { KnowledgeGraphLabels } from '../labels';
 import type { LensDef } from '../lenses';
 import { cssVar } from '../scene/themeColors';
 import type { LensId, ViewMode } from '../types';
 import { CameraBar } from './CameraBar';
+import { CameraMenu, cameraMenuItems } from './CameraMenu';
 import { HeightPicker } from './HeightPicker';
 import { QuestionBar } from './QuestionBar';
 import type { QuestionId } from './questions';
@@ -48,6 +50,9 @@ export interface SceneOverlayProps {
     /** The ONE 3D / Flat switch (PRD 43 C4), shown beside the View group when `onFlat` is given. */
     flat?: boolean | undefined;
     onFlat?: ((flat: boolean) => void) | undefined;
+    /** The world HUD's Colour choice (`colourOf` the bindings; null = a hand-made mix) and its setter; absent ⇒ no Colour menu. */
+    colour?: ColourId | null | undefined;
+    onColour?: ((id: ColourId) => void) | undefined;
 }
 
 /** The CSS variable the scene's top edge reads: the measured height of the controls block, set on the overlay's parent (the scene's box). */
@@ -97,18 +102,16 @@ export function SceneOverlay(p: SceneOverlayProps) {
 
     if (world) {
         // The mockup splits the tools: the View group lives in the header's Views menu; Height and the questions sit in the world HUD.
+        // A vertical menu of the same cameras (the rail owns Flat / 3D in the world).
         const cameraRow = (
-            <div role="group" aria-label={t.controls} data-testid="kg-scene-overlay" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 10px', minWidth: 0 }}>
-                {camera}
+            <div role="group" aria-label={t.controls} data-testid="kg-scene-overlay" style={{ display: 'grid', minWidth: 0 }}>
+                <CameraMenu items={cameraMenuItems(labels, p.cameras)} current={p.mode} onPick={(id) => p.onMode(id as ViewMode)} />
             </div>
         );
-        // Colour by (mockup 599): the same lens list the questions' More menu reads, as its own ▾ button.
-        const lenses = p.lenses ?? [];
-        const colour = lenses.length > 0 && p.onLens ? (
-            <PopMenu className="aw-colour" testId="kg-colour-by" label={world.copy.colourBy} summaryClassName="ds-btn sm"
-                summary={<>{world.copy.colourBy}: {p.lens ? labels.lenses[p.lens] : '—'} <span aria-hidden="true">▾</span></>}>
-                {close => lenses.map((l) => <MenuItem key={l.id} current={p.lens === l.id} onClick={() => { p.onLens?.(l.id); close(); }}>{labels.lenses[l.id]}</MenuItem>)}
-            </PopMenu>
+        // Colour (mockup 599, `COLOURS`): "Colour: {current} ▾" over None / Changes / Tests / Risk / Agent.
+        const colour = p.onColour ? (
+            <ChoiceMenu name="colour" label={world.copy.colourBy} heading={world.copy.colourBy} trigger={colourTrigger(labels, p.colour ?? null)}
+                options={colourChoices(labels)} current={p.colour ?? null} onPick={p.onColour} />
         ) : null;
         const hudRow = (
             <div className="aw-hud-group" data-testid="kg-camera-row">{questions}{colour}{height}{p.time ? <div style={{ minWidth: 0 }}>{p.time}</div> : null}</div>

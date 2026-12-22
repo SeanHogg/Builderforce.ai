@@ -8,7 +8,8 @@ import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L, fillTemplate } from './labels';
 import { lensesFor } from './lenses';
 import { counted } from './surface/plural';
 import { expandAllFindings, fixtureSource, surfaceFixture } from './testing';
-import { cameraIsPicked, cameraNames, lensIsPicked, openAct, openSearch, pickCamera, pickLens } from './testPicks';
+import { cameraIsPicked, cameraNames, lensIsPicked, openAct, openSearch, pickCamera, pickLens, pickQuestion } from './testPicks';
+import { allQuestionsLabel, chipLabel } from './surface/questions';
 import { StageFactoryContext } from './stage/host/StageFactoryContext';
 import { createNoopStage } from './stage/renderer';
 
@@ -126,7 +127,7 @@ describe('the surface', () => {
         const strip = within(screen.getByTestId('kg-path'));
         expect(strip.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter((t) => t === 'API' || t === 'repositories')).toEqual(['API', 'repositories']);
         expect(strip.queryByRole('button', { name: 'main.tsx' })).toBeNull();
-        expect(screen.getByRole('button', { name: L.surface.questions.wrong }).getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByRole('button', { name: chipLabel(L, 'wrong') }).getAttribute('aria-pressed')).toBe('true'); // the HUD's "What can I clean up?"
 
         fireEvent.click(await screen.findByRole('button', { name: L.surface.pinpoint.diagnose }));
         // Diagnose awaits the compute client for the path, so the composer is filled after the click returns.
@@ -144,7 +145,7 @@ describe('the surface', () => {
 
     it('a question opens its lens, and says how many stations answer', async () => {
         await mount();
-        fireEvent.click(screen.getByRole('button', { name: L.surface.moreQuestions }));
+        fireEvent.click(screen.getByRole('button', { name: allQuestionsLabel(L) }));
         fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(`^${L.surface.questions.copied}`) }));
         expect(lensIsPicked(deps, L, 'duplication')).toBe(true);
     });
@@ -153,7 +154,7 @@ describe('the surface', () => {
         const bare = surfaceFixture();
         const noCoverage: KnowledgeGraph = { ...bare, nodes: bare.nodes.map(({ badges, ...n }) => (badges ? { ...n, badges: Object.fromEntries(Object.entries(badges).filter(([k]) => k !== 'coverage')) } : n)) };
         await mount(noCoverage);
-        fireEvent.click(screen.getByRole('button', { name: L.surface.questions.untested }));
+        pickQuestion(deps, L, 'untested'); // under All questions (mockup M:2027)
         // The answer is the stage note card's now: the header draws no answer note.
         expect(screen.queryByTestId('kg-answer')).toBeNull();
         expect(screen.queryByTestId('kg-answer-mode')).toBeNull();

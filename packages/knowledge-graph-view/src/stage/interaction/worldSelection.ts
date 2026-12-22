@@ -24,6 +24,22 @@ export function setWorldSelected(bus: StageBus, key: string | null): void {
     for (const fn of store.fns) fn();
 }
 
+/** The picked key on this stage right now (null without a pick). */
+export function worldSelectedOf(bus: StageBus): string | null {
+    return storeOf(bus).key;
+}
+
+/**
+ * Calls `fn` with the key whenever the stage's pick changes, whoever set it (a layer that picks for the host, such as the HQ room
+ * picking the piece the Room design tab chose). Returns the unsubscribe.
+ */
+export function watchWorldSelected(bus: StageBus, fn: (key: string | null) => void): () => void {
+    const store = storeOf(bus);
+    const listener = () => fn(store.key);
+    store.fns.add(listener);
+    return () => { store.fns.delete(listener); };
+}
+
 /** The picked key on this stage (null without a bus or a pick); re-renders when it changes. */
 export function useWorldSelected(bus: StageBus | null): string | null {
     const subscribe = useCallback((fn: () => void) => {

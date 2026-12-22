@@ -4,6 +4,9 @@ export * from './stringList.js';
 export * from './talktrack.js';
 export * from './world.js';
 export * from './roomDesign.js';
+export * from './roomDesignRead.js';
+export * from './roomWorldPlacement.js';
+export * from './meshFormat.js';
 export * from './roomGeometryDefault.js';
 // The AI video/3D generation request a `scene` object carries, and the clip it
 // produces — see the module header for why it is not folded into `video.ts`.

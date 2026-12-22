@@ -17,12 +17,19 @@ import { figureAt, figureWalkers } from './figureMotion';
 import { agentKey } from '../interaction/affordances';
 import { useWorldSelected } from '../interaction/worldSelection';
 import { ChromeRectCache } from './chromeRects';
+import { placeSlots } from './placeSlots';
+import type { AgentPlaces } from './agentPlaces';
 import '../world/worldOverlays.css';
 
 const noProjection = new Map<string, { x: number; y: number }>();
 
-export function agentLayout(activity: WorldActivity, keys: readonly string[], placement: Placement, bus: StageBus) {
-    const focused = new Set(activity.agents.map(a => a.focus).filter(Boolean));
+/**
+ * Where every agent stands: at its focus's mark (a file, a symbol), else on the city at the door of the world place it works
+ * at (`placeSlots`), else in an HQ seat (`places.seats`), else the crowd (mockup `targetFor`, M:1860-1890). `places` are the
+ * host's world places (`useAgentPlaces`); they apply on the city itself only, never inside a building.
+ */
+export function agentLayout(activity: WorldActivity, keys: readonly string[], placement: Placement, bus: StageBus, places?: AgentPlaces | null) {
+    const focused = new Set(activity.agents.map(a => a.focus).filter((focus): focus is string => !!focus));
     const slots: SlotPosition[] = [];
     keys.forEach((key, i) => {
         if (i >= placement.scale.length || !focused.size) return;
@@ -40,15 +47,21 @@ export function agentLayout(activity: WorldActivity, keys: readonly string[], pl
     const target = placement.rig.home.target;
     const world = placement.cacheKey.split('|')[1] === 'world';
     const unit = world ? U : Math.max(1, Math.min(U, Math.max(placement.bounds.max[0] - placement.bounds.min[0], placement.bounds.max[2] - placement.bounds.min[2]) / 75));
+    // `worldLevel`: the city itself, not a building's interior under the world camera (a review crew walks in at the gate only there).
+    const worldLevel = world && placement.level?.level === 'world';
+    const ground = Math.max(0, placement.bounds.min[1]);
+    // A focus no mark stands for may be a world place (a build's kiosk, the terminal): its agents stand at that place's door.
+    if (worldLevel && places && focused.size) slots.push(...placeSlots(places.spots, focused, unit, ground));
     const slotIds = new Set(slots.map(slot => slot.id));
     const count = shown.filter(a => !a.focus || !slotIds.has(a.focus)).length;
-    const crowd = { origin: { x: (world && placement.level?.level === 'world' ? 0 : target[0]) - (Math.max(1, Math.min(CROWD_COLUMNS, count)) - 1) * unit * CROWD_SPACING / 2,
-        y: Math.max(0, placement.bounds.min[1]), z: world && placement.level?.level === 'world' ? 0 : target[2] },
-        spacing: CROWD_SPACING * unit, anchorOffset: { x: ANCHOR_OFFSET.x * unit, y: ANCHOR_OFFSET.y * unit, z: ANCHOR_OFFSET.z * unit } };
+    const crowd = { origin: { x: (worldLevel ? 0 : target[0]) - (Math.max(1, Math.min(CROWD_COLUMNS, count)) - 1) * unit * CROWD_SPACING / 2,
+        y: ground, z: worldLevel ? 0 : target[2] },
+        spacing: CROWD_SPACING * unit, anchorOffset: { x: ANCHOR_OFFSET.x * unit, y: ANCHOR_OFFSET.y * unit, z: ANCHOR_OFFSET.z * unit },
+        // An agent with nowhere to work sits in the HQ (M:1887-1889) before the crowd grid fills.
+        ...(worldLevel && places?.seats.length ? { seats: places.seats } : {}) };
     const frame = agentLayerFrame({ agents: activity.agents, slots, projected: noProjection, hiddenChats: activity.hiddenChats,
         ...(activity.focusedChat ? { focusedChatId: activity.focusedChat } : {}), crowd });
-    // `worldLevel`: the city itself, not a building's interior under the world camera (a review crew walks in at the gate only there).
-    return { shown, frame, unit, world, worldLevel: world && placement.level?.level === 'world' };
+    return { shown, frame, unit, world, worldLevel };
 }
 export type ActivityLayout = ReturnType<typeof agentLayout>;
 

@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+/**
+ * The VS Code World's HQ room: the ONE Room designer the web canvas shows, with the editor's ports. The design is read from and
+ * written to `.builderforce/hq.room.json` through the `agentWorld.room.*` frames; Download / Upload / Sell are host messages.
+ */
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { roomLayoutDesign } from '@builderforce/creation-canvas-contract';
+import { ROOM_DESIGNER_LABELS_EN } from '@builderforce/knowledge-graph-view/room-designer';
+
+const host = vi.hoisted(() => ({
+  posts: [] as Array<{ type: string; payload?: Record<string, unknown> }>,
+  requests: [] as Array<{ type: string; payload?: Record<string, unknown> }>,
+  answer: (_type: string, _payload?: Record<string, unknown>): unknown => ({ design: null }),
+}));
+vi.mock('../bridge/bridgeTransport', () => ({
+  post: vi.fn((type: string, payload?: Record<string, unknown>) => { host.posts.push({ type, ...(payload && { payload }) }); }),
+  request: vi.fn(async (type: string, payload?: Record<string, unknown>) => {
+    host.requests.push({ type, ...(payload && { payload }) });
+    return host.answer(type, payload);
+  }),
+}));
+vi.mock('@builderforce/stage3d/palette', () => ({ useRoomPalette: () => ({ floor: '#202020', wall: '#303030', table: '#404040' }) }));
+
+import { useWorldRoom, WORLD_ROOM_WRITE_MS } from './useWorldRoom';
+import { WorldRoomTab } from './WorldRoomTab';
+
+const kitchen = roomLayoutDesign('kitchen');
+const writes = () => host.posts.filter((p) => p.type === 'agentWorld.room.write');
+const pieceName = (kind: string) => kind;
+
+beforeEach(() => {
+  host.posts = [];
+  host.requests = [];
+  host.answer = (type) => (type === 'agentWorld.room.read' ? { design: kitchen } : { design: null });
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('useWorldRoom', () => {
+  it('loads the room from .builderforce/hq.room.json through the read frame', async () => {
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    expect(host.requests[0]!.type).toBe('agentWorld.room.read');
+    expect(result.current.design.layout).toBe('kitchen');
+    expect(result.current.room.design).toBe(result.current.design);
+  });
+
+  it('writes the room back once an edit settles, not on every step of a drag', async () => {
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    vi.useFakeTimers();
+    act(() => { result.current.change(roomLayoutDesign('boardroom')); });
+    act(() => { result.current.applyPreset('openPlan'); });
+    expect(writes()).toHaveLength(0);
+    act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
+    expect(writes()).toHaveLength(1);
+    expect((writes()[0]!.payload!.design as { layout: string }).layout).toBe('openPlan');
+  });
+
+  it('regression: an edit before the stored room arrived never overwrites the file with the default room', async () => {
+    let answerRead: (value: unknown) => void = () => {};
+    host.answer = () => new Promise((resolve) => { answerRead = resolve; });
+    const { result, unmount } = renderHook(() => useWorldRoom(pieceName));
+    act(() => { result.current.change(roomLayoutDesign('boardroom')); });
+    unmount();
+    expect(writes()).toHaveLength(0);
+    answerRead({ design: kitchen });
+  });
+
+  it('regression: an edit made while the stored room was still being read is kept, and written, not overwritten by the late read', async () => {
+    let answerRead: (value: unknown) => void = () => {};
+    host.answer = () => new Promise((resolve) => { answerRead = resolve; });
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    act(() => { result.current.change(roomLayoutDesign('boardroom')); });
+    vi.useFakeTimers();
+    await act(async () => { answerRead({ design: kitchen }); });
+    expect(result.current.design.layout).toBe('boardroom');
+    act(() => { vi.advanceTimersByTime(WORLD_ROOM_WRITE_MS); });
+    expect(writes()).toHaveLength(1);
+    expect((writes()[0]!.payload!.design as { layout: string }).layout).toBe('boardroom');
+  });
+
+  it('flushes a pending edit when the World closes', async () => {
+    const { result, unmount } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    act(() => { result.current.change(roomLayoutDesign('boardroom')); });
+    unmount();
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('shares ONE picked piece between the stage and the tab', async () => {
+    const { result } = renderHook(() => useWorldRoom(pieceName));
+    await act(async () => {});
+    act(() => { result.current.room.onPick?.('chair-1'); });
+    expect(result.current.selection.id).toBe('chair-1');
+    act(() => { result.current.selection.select(null); });
+    expect(result.current.room.picked).toBeNull();
+  });
+});
+
+describe('WorldRoomTab', () => {
+  function Tab() {
+    const world = useWorldRoom(pieceName);
+    return <WorldRoomTab world={world} labels={ROOM_DESIGNER_LABELS_EN} />;
+  }
+
+  it('renders the shared Room designer', async () => {
+    render(<Tab />);
+    await act(async () => {});
+    expect(screen.getByTestId('room-designer')).toBeTruthy();
+    expect(screen.getByTestId('room-add-sofa')).toBeTruthy();
+  });
+
+  it('downloads through the host (its save dialog), named for HQ', async () => {
+    render(<Tab />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.download }));
+    const download = host.posts.find((p) => p.type === 'agentWorld.room.download')!;
+    expect(download.payload!.fileName).toBe('hq.room.json');
+    expect((download.payload!.design as { layout: string }).layout).toBe('kitchen');
+  });
+
+  it('uploads a design through the host (its open dialog)', async () => {
+    host.answer = (type) => (type === 'agentWorld.room.open' ? { design: roomLayoutDesign('boardroom') } : { design: null });
+    render(<Tab />);
+    await act(async () => {});
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.uploadDesign })); });
+    expect(host.requests.some((r) => r.type === 'agentWorld.room.open')).toBe(true);
+    expect(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.layout.boardroom }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('stores an uploaded model through the host and places it', async () => {
+    host.answer = (type) => (type === 'agentWorld.room.upload' ? { url: 'https://files.example/chair.glb' } : { design: null });
+    render(<Tab />);
+    await act(async () => {});
+    const file = new File(['solid x'], 'chair.glb', { type: 'model/gltf-binary' });
+    await act(async () => { fireEvent.change(screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.uploadModel, { selector: 'input' }), { target: { files: [file] } }); });
+    const upload = host.requests.find((r) => r.type === 'agentWorld.room.upload')!;
+    expect(upload.payload).toMatchObject({ name: 'chair.glb', mime: 'model/gltf-binary' });
+    expect(atob(upload.payload!.base64 as string)).toBe('solid x');
+    expect(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.remove })).toBeTruthy();
+  });
+
+  it('Sell goes to the host, which asks a signed-out person to sign in', async () => {
+    render(<Tab />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: ROOM_DESIGNER_LABELS_EN.sell }));
+    const sell = host.posts.find((p) => p.type === 'agentWorld.room.sell')!;
+    expect((sell.payload!.design as { layout: string }).layout).toBe('kitchen');
+  });
+});

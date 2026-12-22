@@ -34,6 +34,7 @@ import { workStatusLabels } from "./workStatusLabels";
 import { prefetchLabels } from "../prefetch/prefetchLabels";
 import { connectionsLabels } from "../auth/connectionsLabels";
 import { knowledgeViewLabels } from "../knowledge/knowledgeLabels";
+import { worldRoomLabels } from "../agentWorld/worldRoomLabels";
 import { composerCommandHost } from "../composerCommands/host";
 import { composerCommandWebviewLabels } from "../composerCommands/labels";
 import { agentsMenuWebviewLabels } from "../agents/agentsMenuLabels";
@@ -186,7 +187,7 @@ export async function buildWorkspaceInit(
     personalityBlock,
     // BOTH label sets: one surface renders the chat AND the board, so both have to
     // be present whichever surface it opens at.
-    labels: { ...worldPlaceLabels(), ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...composerCommandWebviewLabels(), ...agentsMenuWebviewLabels() },
+    labels: { ...worldPlaceLabels(), ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...worldRoomLabels(), ...composerCommandWebviewLabels(), ...agentsMenuWebviewLabels() },
     // The composer commands' `/help` model, drawn as the `/` menu's Actions tab.
     composerCommands,
     // The local ACP agents (Claude Code, Codex, ...) the composer's agent picker lists; a turn routed to one carries `localAgent`.

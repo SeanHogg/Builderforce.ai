@@ -29,4 +29,8 @@ describe('ViewSpec', () => {
         expect(parseViewSpec({ title: 't', view: 'map', replay: { mode: 'rewind' } })).toBeUndefined();
         expect(parseViewSpec({ title: 't', view: 'map', chat: { watch: true } })).toBeUndefined();
     });
+
+    it('regression: Data is a view an agent can ask for (the tables and their links, mockup VIEWS)', () => {
+        expect(parseViewSpec({ title: 't', view: 'data' })).toEqual({ title: 't', view: 'data', pieces: [] });
+    });
 });

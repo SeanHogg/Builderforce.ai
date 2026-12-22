@@ -56,7 +56,7 @@ export {
   rememberProjectFact,
 } from "./projectMemory";
 
-export { createCreationSession, listCreationSessions } from "./creationSessions";
+export { createCreationSession, createRoomSaleSession, listCreationSessions } from "./creationSessions";
 export type { BfCreationSessionSummary } from "./creationSessions";
 
 // The board: tickets and objectives.

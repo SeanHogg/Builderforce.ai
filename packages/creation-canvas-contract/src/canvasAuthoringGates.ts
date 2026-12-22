@@ -14,18 +14,15 @@ import { canvasGameToolRedirect, canvasImageToolRedirect, canvasScreenshotToolRe
 import type { CreationObjectKind } from './objectKinds.js';
 import {
   CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
-  MAX_FLOOR,
-  MAX_FURNITURE,
-  MIN_FLOOR,
   ROOM_FURNITURE_KINDS,
   ROOM_LAYOUT_CUSTOM,
   ROOM_LAYOUT_IDS,
-  canvasRoomDesignFrom,
   isRoomLayoutId,
   roomDesignSummary,
   type CanvasRoomDesign,
   type RoomFurniture,
 } from './roomDesign.js';
+import { MAX_FLOOR, MAX_FURNITURE, MIN_FLOOR, canvasRoomDesignFrom } from './roomDesignRead.js';
 import { authoredWebsiteProblem } from './website.js';
 
 // ── Rooms ─────────────────────────────────────────────────────────────────────────────────────

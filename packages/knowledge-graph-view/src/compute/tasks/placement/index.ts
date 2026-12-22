@@ -19,6 +19,7 @@ import { placeFeatures } from './features';
 import { placeHeat } from './heat';
 import { placeStyle } from './style';
 import { placeSystem } from './system';
+import { placeData } from './data';
 
 export type PlacementBuilder = (g: KnowledgeGraph, model: StageModel, req: PlacementReq) => IdleTask<Placement>;
 
@@ -36,6 +37,7 @@ export const PLACEMENTS: Readonly<Record<PlacementCamera, PlacementBuilder>> = {
     heat: (_g, model, req) => once(() => placeHeat(model, req)),
     style: (g, model, req) => once(() => placeStyle(g, model, req)),
     features: (g, model, req) => once(() => placeFeatures(g, model, req)),
+    data: (g, model, req) => once(() => placeData(g, model, req)),
 };
 
 export { VIEWPORT_BANDS, viewportBandOf, placementCacheKey, type PlacementReq } from './request';

@@ -19,6 +19,7 @@ import { WorldActivityContext } from '../viewSpec/worldActivity';
 import { WorldModeContext } from '../viewSpec/worldMode';
 import { useRegisterStage } from './stageRegistry';
 import { AgentPlates, agentLayout } from './agents/AgentLayer';
+import { useAgentPlaces } from './agents/agentPlaces';
 import { WorldScene } from './world/WorldScene';
 import { useWorldRig } from './world/useWorldRig';
 import { STAGE_GL, readWorldDevice, worldCanvasProps, worldQuality } from './world/worldQuality';
@@ -284,8 +285,10 @@ export function Stage(p: StageProps) {
     useEffect(() => { if (walking && placement && !isWorld) setMode('look'); }, [walking, placement, isWorld, setMode]);
     // Counted by the World shell (its empty lot shows only while no stage is), whether or not any agent is active.
     useRegisterStage(!p.emptyLot);
-    const crowd = useMemo(() => activity && placement && activity.agents.length ? agentLayout(activity, keys, placement, bus) : null,
-        [activity, keys, placement, bus, depth]);
+    // The world's places: an agent at work on one stands at its door; one with nowhere to work sits in the HQ.
+    const agentPlaces = useAgentPlaces();
+    const crowd = useMemo(() => activity && placement && activity.agents.length ? agentLayout(activity, keys, placement, bus, agentPlaces) : null,
+        [activity, keys, placement, bus, depth, agentPlaces]);
     // A tilt asked for from outside lands only when the depth is on the other side of flat (never undoes a drag). With the
     // 3D / Flat switch controlled (`flat` given) `useFlatTilt` is the ONE depth driver and takes `tilt` as its 3D target.
     const ready = placement !== null;

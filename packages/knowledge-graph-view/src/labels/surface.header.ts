@@ -18,8 +18,11 @@ export interface HeaderLabels {
     on: string;
     off: string;
     questionsLabel: string;
-    moreQuestions: string;
+    /** The All questions menu: its trigger's visible words, which are also the trigger's and the panel's accessible name; `{count}` (the mockup's "All 13 questions"). */
+    allQuestions: string;
     questions: Record<QuestionId, string>;
+    /** A primary question's chip words where the HUD words it differently from the list (the mockup's "What can I clean up?"). */
+    questionChips: Partial<Record<QuestionId, string>>;
     answerNone: string;
     /** The question needs data this folder has not collected. */
     answerNotSetUp: string;
@@ -69,12 +72,15 @@ export const HEADER_DEFAULTS: HeaderLabels = {
     on: 'On',
     off: 'Off',
     questionsLabel: 'Questions',
-    moreQuestions: 'More questions',
+    allQuestions: 'All {count} questions',
     questions: {
+        look: 'What does it look like?',
         where: 'Where does it go?', wrong: 'What is wrong?', untested: 'What has no test?', patterns: 'What patterns are here?',
         changed: 'What changed?', callers: 'Who else calls these?', copied: 'What is copied?', unused: 'What is never called?',
         claims: 'What do the docs claim?', layers: 'How is it layered?', knowledge: 'What do we know about it?',
+        missing: 'What am I missing?',
     },
+    questionChips: { wrong: 'What can I clean up?' },
     answerNone: 'No station matches.',
     answerNotSetUp: 'Not set up: this needs data that has not been collected.',
     notes: {
@@ -140,11 +146,13 @@ export const HEADER_DEFAULTS: HeaderLabels = {
         where: 'where does {name} go?', wrong: 'what is wrong on {name}?', untested: 'what has no test on {name}?', patterns: 'which patterns are in {name}?',
         changed: 'what changed since the review?', callers: 'who else calls {name}?', copied: 'what code is copied?', unused: 'what is never called?',
         claims: 'what do the docs say, and is it true?', layers: 'which layer is each part in?', knowledge: 'what does memory know about {name}?',
+        look: 'what does {name} look like?', missing: 'what is {name} missing?',
     },
     answerMode: {
         where: 'answered as a path', wrong: 'answered as issues', untested: 'dashed = no test runs it', patterns: 'answered as patterns',
         changed: 'answered as commits', callers: 'answered as links', copied: 'answered as clone groups', unused: 'answered as unused code',
         claims: 'answered as claims', layers: 'answered as layers', knowledge: 'answered as facts',
+        look: 'answered as the picture', missing: 'dashed buildings = fundamentals the app does not have yet',
     },
     drawerSubtitle: {
         run: 'every phase, every worker, every failure', coverage: 'tests, reach and gaps across the system',

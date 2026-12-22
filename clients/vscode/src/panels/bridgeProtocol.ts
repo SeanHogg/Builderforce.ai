@@ -30,7 +30,7 @@ import type { BrainPersistenceAdapter } from '@seanhogg/builderforce-brain-embed
 import type { ComposerJobReply } from '@seanhogg/builderforce-brain-embedded/composerCommands';
 import {
   AGENT_WORLD_CONNECT, AGENT_WORLD_GO, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS, AGENT_WORLD_REPLAY_REQUEST,
-  AGENT_WORLD_SELECT_PROJECT,
+  AGENT_WORLD_ROOM_MESSAGES, AGENT_WORLD_SELECT_PROJECT,
 } from './agentWorldFrames';
 
 /** Answered by every surface — see `webviewHostBridge.handleSharedHostMessage`. */
@@ -327,6 +327,8 @@ export const HOST_MESSAGES = [
   ...CANVAS_HOST_MESSAGES,
   ...KNOWLEDGE_HOST_MESSAGES,
   ...AGENT_WORLD_HOST_MESSAGES,
+  /** The World's HQ room (`agentWorld/worldRoomHost.ts`), answered by the same World panel. */
+  ...AGENT_WORLD_ROOM_MESSAGES,
 ] as const;
 
 export type SharedHostMessage = (typeof SHARED_HOST_MESSAGES)[number];

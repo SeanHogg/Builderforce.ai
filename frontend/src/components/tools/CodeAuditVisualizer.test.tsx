@@ -7,7 +7,7 @@ import zh from '@/i18n/messages/zh.json';
 import { describe, expect, it, vi } from 'vitest';
 import { CodeAuditVisualizer, CODE_AUDIT_KEYS } from './CodeAuditVisualizer';
 import type { CodeAnalysisSnapshot } from '@builderforce/agent-tools';
-import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '@builderforce/knowledge-graph-view';
+import { allQuestionsLabel, DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '@builderforce/knowledge-graph-view';
 const baseline: CodeAnalysisSnapshot = { version: 1, id: 'before', capturedAt: '2026-10-18T12:00:00.000Z', source: { commit: 'abc', branch: 'main', dirty: false },
   tools: ['import-graph', 'jscpd', 'knip'].map((name) => ({ name, version: '1', status: 'complete' })), nodes: ['src/a.ts', 'src/b.ts'],
   edges: [{ from: 'src/a.ts', to: 'src/b.ts', circular: true }],
@@ -15,7 +15,7 @@ const baseline: CodeAnalysisSnapshot = { version: 1, id: 'before', capturedAt: '
 
 /** Picks a lens through the More questions menu (the lens row is gone); the item says "was the {lens} lens" in the report's words. */
 function pickMore(name: RegExp) {
-  fireEvent.click(screen.getByRole('button', { name: L.surface.moreQuestions }));
+  fireEvent.click(screen.getByRole('button', { name: allQuestionsLabel(L) }));
   fireEvent.click(screen.getByRole('menuitem', { name }));
 }
 

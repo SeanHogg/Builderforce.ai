@@ -33,6 +33,11 @@ interface Props {
     onScene?: ((scene: DiagramScene | null) => void) | undefined;
     activationRef?: Ref<(ref: string) => void> | undefined;
     readSource?: SourceReader | undefined;
+    /**
+     * The schema the stage host already read (`useDiagramSchema`, shared with the Data camera): given, the picker reads none
+     * itself, so a project's schema is derived once. Absent (the fallback, a test) = the picker reads it.
+     */
+    schema?: Diagram | null | undefined;
     agentRuns?: AgentRunsPort | undefined;
     mode?: ViewMode;
 }
@@ -47,7 +52,7 @@ export function DiagramPicker(props: Props) {
     return <ProjectDiagramPicker key={props.graph.scope.rootId} {...props} />;
 }
 
-function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope, stations, labels, onOpen, onCamera, cameras, onLoadSymbols, onScene, activationRef, readSource, agentRuns, mode }: Props) {
+function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope, stations, labels, onOpen, onCamera, cameras, onLoadSymbols, onScene, activationRef, readSource, agentRuns, mode, schema: hostSchema }: Props) {
     const t = labels.surface.code;
     // A camera-routed id is never a board: should one arrive as `active`, nothing is drawn for it.
     const active = requested && (!STAGE_CAMERA_VIEWS[requested] || mode === 'sequence' && onScene) ? requested : null;
@@ -68,7 +73,8 @@ function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope
         nodes: viewpoints.map(({ key, camera }) => ({ id: key, ref: `viewpoint:${camera}`, label: t[VIEWPOINT_LABELS[key]], kind: 'component' })),
         edges: [],
     } : active ? sourceDiagram(active, graph, records, anchored, stations) : null, [active, graph, records, anchored, stations, t, viewpoints]);
-    const schema = useDiagramSchema(active, graph, anchored ? pathOf(fileRefOf(anchored)) ?? null : null, readSource);
+    const ownSchema = useDiagramSchema(hostSchema === undefined ? active : null, graph, anchored ? pathOf(fileRefOf(anchored)) ?? null : null, readSource);
+    const schema = hostSchema === undefined ? ownSchema : hostSchema;
     const runView = active && RUN_DIAGRAMS.has(active) ? agentRuns : undefined;
     const runs = useAgentRuns(runView, graph.scope.rootId);
     const [useRun, setUseRun] = useState<DiagramId | null>(null);
@@ -119,11 +125,13 @@ function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope
         setFailed(null);
     };
     const world = useContext(WorldGraphContext);
+    const worldMount = world ? world.diagrams ?? world.views : null;
     const controls = <div data-diagram-controls style={{
             display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '4px 10px',
             background: cssVar('panel'), borderBottom: `1px solid ${cssVar('border')}`, ...TYPE.meta,
         }}>
-            <select aria-label={t.diagramUml} value={active ?? ''} onChange={(event) => {
+            {/* The catalogue select: in the world the families' chips are the catalogue, so it is not drawn twice. */}
+            {!world && <select aria-label={t.diagramUml} value={active ?? ''} onChange={(event) => {
                 const pick = event.currentTarget.value as DiagramId || null;
                 const target = pick ? STAGE_CAMERA_VIEWS[pick] : undefined;
                 setC4Anchor(null);
@@ -144,7 +152,7 @@ function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope
                 <optgroup label={t.diagramStandards}>
                     {offered(STANDARD_VIEWS).map((id) => <option key={id} value={id}>{t[id]}</option>)}
                 </optgroup>
-            </select>
+            </select>}
             {active && active !== 'viewpoints' && key && <>
                 {runView && runs.list.state === 'ready' && runs.list.runs.length > 0 && <select aria-label={labels.surface.agentRuns.runsTitle}
                     value={useRun === active ? runs.selected ?? '' : ''} onChange={(event) => {
@@ -171,7 +179,9 @@ function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope
             </>}
         </div>;
     return <>
-        {world ? world.views && createPortal(controls, world.views) : controls}
+        {/* In the world the Views menu's Diagrams section holds only what the chips do not: the open diagram's run report,
+            import and status, under the families' chips (and nothing while no diagram is open). */}
+        {world ? worldMount && active && active !== 'viewpoints' && createPortal(controls, worldMount) : controls}
         {active && !onScene && <div data-diagram-pane style={{
             position: 'relative', flex: 1, minHeight: 0, minWidth: 0, overflow: 'auto', background: cssVar('bg'),
         }}>

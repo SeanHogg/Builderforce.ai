@@ -27,6 +27,10 @@ import { shouldFocusChanges } from './worldChangeFocus';
 import { ChangeTree } from './ChangeTree';
 import { runKeyOfAgent } from '../../../src/agentWorld/agentRunKey';
 import { canHoldRun } from '@seanhogg/builderforce-brain-embedded';
+import { roomDesignerLabelsFrom } from '@builderforce/knowledge-graph-view/room-designer';
+import type { RoomFurnitureKind } from '@builderforce/creation-canvas-contract';
+import { useWorldRoom } from './useWorldRoom';
+import { WorldRoomTab } from './WorldRoomTab';
 
 const chatFileReader = {
   async chatChangedFiles(chatId: ChatRef) {
@@ -97,6 +101,10 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
   const labels = init.labels;
   const t = makeT(labels);
   const copy = useMemo(() => hostWorldCopy(sharedCopy), [sharedCopy]);
+  // The HQ room: the same Room designer as the web canvas, kept in `.builderforce/hq.room.json` (`useWorldRoom`).
+  const roomLabels = useMemo(() => roomDesignerLabelsFrom(makeT(labels), 'worldRoom'), [labels]);
+  const pieceName = useCallback((kind: string) => roomLabels.kind[kind as RoomFurnitureKind] ?? kind, [roomLabels]);
+  const worldRoom = useWorldRoom(pieceName);
   const pendingChanges = init.pendingChanges;
   const [focusTab, setFocusTab] = useState<{ tab: AgentWorldTab; nonce: number }>();
   const nonce = useRef(0);
@@ -196,6 +204,7 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :
         destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
       places={destinations.places} onPlace={destinations.onPlace}
+      room={worldRoom.room} placePanels={{ room: <WorldRoomTab world={worldRoom} labels={roomLabels} /> }}
       {...(projects && { projects })} onProject={onProject} onLibrary={onLibrary} onConnect={onConnect} onPause={onPause} canPause={canPause} onGo={onGo} rewind={rewind}
       {...(destinations.board && { board: destinations.board })} {...(destinations.objectView && { objectView: destinations.objectView })}
       events={events} onOpenOnGithub={openOnGithub} {...(budget && { budget })} {...(changes?.repos[0]?.branch && { branch: changes.repos[0].branch })}

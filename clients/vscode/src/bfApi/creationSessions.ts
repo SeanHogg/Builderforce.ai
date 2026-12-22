@@ -1,4 +1,6 @@
 import type * as vscode from "vscode";
+import { createHash } from "node:crypto";
+import { canvasRoomDesignFrom, type CanvasRoomDesign } from "@builderforce/creation-canvas-contract";
 import { authed } from "./transport";
 
 /** Create a durable unified Canvas session from the editor. */
@@ -12,6 +14,35 @@ export async function createCreationSession(
   });
   if (!result?.session) throw new Error("not signed in");
   return result.session;
+}
+
+/**
+ * The `Idempotency-Key` of one room sale: a hash of the design as the contract reads it, so selling the same room twice (a double
+ * click, a retry) replays the first board and its room card instead of making a second one. A changed room is a new key.
+ */
+export function roomSaleKey(roomDesign: CanvasRoomDesign): string {
+  return `room-sale:${createHash("sha256").update(JSON.stringify(roomDesign)).digest("hex").slice(0, 32)}`;
+}
+
+/**
+ * A board holding ONE room, to sell it from (the World's Sell): the create-session route seeds the room card from `roomDesign`
+ * (read by the contract's reader server-side) and names it, so the canvas's publish panel can list that card. The design is
+ * normalised here too, so the key and the body are the same room. `roomObjectId` is null when the API answered no room card
+ * (the caller says so in the person's words).
+ */
+export async function createRoomSaleSession(
+  secrets: vscode.SecretStorage,
+  roomDesign: unknown,
+  title: string,
+): Promise<{ sessionId: string; roomObjectId: string | null }> {
+  const design = canvasRoomDesignFrom(roomDesign);
+  const result = await authed<{ session: { id: string }; roomObjectId?: string }>(secrets, "/api/creation-sessions", {
+    method: "POST",
+    headers: { "Idempotency-Key": roomSaleKey(design) },
+    body: JSON.stringify({ title, roomDesign: design }),
+  });
+  if (!result?.session) throw new Error("not signed in");
+  return { sessionId: result.session.id, roomObjectId: result.roomObjectId ?? null };
 }
 
 export interface BfCreationSessionSummary {

@@ -28,12 +28,18 @@ import { DiagramPicker } from './DiagramPicker';
 import { DiagramInspector } from './DiagramView';
 import { numberedSitesOf } from '../drill/codeText';
 import { placeDiagram } from './diagramPlacement';
+import { setBlueprint } from '../world/blueprint/blueprintStore';
+import { blueprintHidden } from '../world/blueprint/blueprintPaint';
+import { diagramFamilyOf, diagramRoute, type BlueprintKind } from '../../surface/diagrams/families';
+import { blueprintTitle } from '../../viewSpec/diagramFamilyCopy';
 import { CodePaneSplitter } from './CodePaneSplitter';
 import { ColourLegend } from './ColourLegend';
 import { SystemVisibility, useSystemVisibility } from './SystemVisibility';
 import { LevelRail, useLevelRail } from './LevelRail';
 import { depthCrumbs } from '../../surface/DepthTrail';
 import { diagramToMermaid } from '../../surface/diagrams/model';
+import { useDiagramSchema } from '../../surface/diagrams/useDiagramSchema';
+import { pathOf } from '../../graphModel';
 import { levelSceneTrace, levelTag } from '../../surface/levelDiagnostics';
 import { useBuildingHeight } from '../../surface/useBuildingHeight';
 import { PanelChevron } from '../../surface/ui/PanelChevron';
@@ -90,6 +96,8 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     useEffect(() => {
         if ((activeDiagram || camera === 'graph' || camera === 'sequence') && diagramScope) loadDiagramSymbols?.(fileRefOf(diagramScope));
     }, [activeDiagram, camera, diagramScope, loadDiagramSymbols]);
+    // The ONE schema read (main thread, through the reader): the ERD boards and the Data camera's tables share it.
+    const schema = useDiagramSchema(camera === 'data' ? 'erd' : activeDiagram, graph, diagramScope ? pathOf(fileRefOf(diagramScope)) ?? null : null, surface.readSource);
     const diagramRecords = useMemo(() => activeDiagram ? recordsForCode(graph, { symbols: loadedSymbols }) : [], [activeDiagram, graph, loadedSymbols]);
     // The box's band, not the map's: opening the code pane does not lay the map out again.
     const band = viewportBandOf(boxWidth);
@@ -159,7 +167,7 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     // The tilt the worker bakes in: Flat is 0 on every placement; 3D is the Map's full tower, the orbit's, else the placement's resting tilt.
     const mapDepth = flat ? 0 : 1;
     const place = (cam: PlacementCamera, depth: number | undefined, drill: string | null, l: number, path: string | null, m: string | null = null) =>
-        placementReqOf({ graph, generation, viewportBand: band, channels, symbols, hiddenStations, height: buildingHeight, changes: changeCounts }, cam, depth, drill, l, path, m);
+        placementReqOf({ graph, generation, viewportBand: band, channels, symbols, hiddenStations, height: buildingHeight, changes: changeCounts, ...(schema ? { schema } : {}) }, cam, depth, drill, l, path, m);
     const mapResult = useComputed('placement', place(mapCamera, mapDepth, wiring.map.drill, 0, null), [graph, generation, band, channels, mapCamera, wiring.map.drill, symbols, mapDepth, hiddenStations, buildingHeight, changeCounts], null, { enabled: !!marks, scope: [generation, mapCamera, wiring.map.drill] });
     const map = mapResult.value;
     const other = isMap ? 'graph' : camera;
@@ -169,7 +177,7 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     useEffect(() => { setBasis(nestBasis.basis); }, [setBasis, nestBasis.basis]);
     const otherDepth = flat ? 0 : undefined;
     const otherSymbols = otherDrill || other === 'sequence' || other === 'graph' && pathId ? symbols : null;
-    const otherResult = useComputed('placement', place(other, otherDepth, otherDrill, lod, pathId, method), [graph, generation, band, channels, other, lod, pathId, otherSymbols, otherDepth, otherDrill, method], null, { enabled: !!marks && !isMap, scope: [generation, other, otherDrill, pathId] });
+    const otherResult = useComputed('placement', place(other, otherDepth, otherDrill, lod, pathId, method), [graph, generation, band, channels, other, lod, pathId, otherSymbols, otherDepth, otherDrill, method, other === 'data' ? schema : null], null, { enabled: !!marks && !isMap && (other !== 'data' || !!schema), scope: [generation, other, otherDrill, pathId] });
     const otherPlacement = otherResult.value;
     // Before / After: the same placement with the slots the side lacks shrunk onto their anchor (the tween moves them).
     const placement = useSideMask(isMap ? wiring.patchMap(map) : otherPlacement, marks, compare);
@@ -184,9 +192,15 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     const frame = useHeldFrame(`${graph.scope.rootId}|${camera}|${drillIdentity}`, ready ? { marks, paint, placement } : null);
     const shownMarks = frame?.marks ?? marks;
     const { notation, visible: diagramVisible, selection: diagramSelection, setSelection: setDiagramSelection, pickNotation } = diagram;
-    const notationFrame = useMemo(() => notation ? placeDiagram(notation, labels, -generation - 1) : null, [notation, labels, generation]);
+    // In the world shell a diagram is a blueprint sheet on the ground (`BlueprintSheet`): the city stays on the stage. Elsewhere
+    // the stage draws the notation in place of the map.
+    // ONE diagram model: the blueprint's painters and this board both draw `notation.model`; the board (and `StageFallback`'s DOM
+    // pane, the no-WebGL fallback) is only for a host with no world shell or no WebGL.
+    const boardShown = world ? null : diagramVisible;
+    const notationFrame = useMemo(() => notation && !world ? placeDiagram(notation, labels, -generation - 1) : null, [notation, world, labels, generation]);
     const stageMarks = notationFrame?.marks ?? shownMarks;
-    const diagramInspector = diagram.node && <DiagramInspector node={diagram.node} labels={labels} onOpen={(ref) => diagram.activate.current?.(ref)} onClose={() => setDiagramSelection(null)} />;
+    // Only the board picks a diagram node (`pickNotation`); the world's blueprint sheet has no picks, so no world inspector.
+    const diagramInspector = boardShown && diagram.node && <DiagramInspector node={diagram.node} labels={labels} onOpen={(ref) => diagram.activate.current?.(ref)} onClose={() => setDiagramSelection(null)} />;
     const computeFailed = markResult.failed || (isMap ? mapResult.failed : otherResult.failed);
     useEffect(() => { if (computeFailed) onComputeError(); }, [computeFailed, onComputeError]);
     const trace = useRenderTrace();
@@ -209,6 +223,7 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     const bus = useMemo(() => stageBus(renderer), [renderer]);
 
     const zoom = labels.surface.zoom;
+    // The stage's own nav column outside the world shell only: in the shell the ONE control column is its rail (`WorldNavRail`).
     const nav = useMemo(() => ({ nav: labels.surface.nav, zoomIn: labels.zoomIn, zoomOut: labels.zoomOut, zoomReset: labels.zoomReset }), [labels]);
     const drill = surface.drill;
     // The world's elevator stops (the interaction layer's floor targets) take the same drill path as the elevator panel.
@@ -241,21 +256,38 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     const pickDiagram = useRef<(id: DiagramId) => void>(() => undefined);
     pickDiagram.current = diagram.show;
     const hasCode = !!code.show || code.visible;
+    // The district the blueprint lies on: the drilled level, else the reviewed root (the city).
+    const where = crumbs.length > 1 ? crumbs.at(-1)!.name : p.rootTitle;
     useEffect(() => {
         const model = notation?.model;
-        publishScene?.({ crumbs, climb: (depth) => drill.climb(depth), diagram: diagramName ? { name: diagramName, mermaid: () => (model ? diagramToMermaid(model) : ''), close: diagram.close } : null,
+        publishScene?.({ crumbs, climb: (depth) => drill.climb(depth), diagram: diagramName ? { name: diagramName, where, mermaid: () => (model ? diagramToMermaid(model) : ''), close: diagram.close } : null,
             showDiagram: (id) => { const named = diagramIdOf(id); if (named) pickDiagram.current(named); return !!named; }, code: hasCode });
-    }, [publishScene, crumbKey, diagramName, notation, hasCode]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [publishScene, crumbKey, diagramName, where, notation, hasCode]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => () => publishScene?.(null), [publishScene]);
+    // The world's blueprint sheet reads the diagram on show from the bus, anchored at the pick (else the city's centre).
+    const worldCopy = world?.copy;
+    useEffect(() => {
+        if (!worldCopy) return undefined;
+        const sheet = diagramVisible && notation ? diagramFamilyOf(notation.id) : null;
+        const kind = sheet && !diagramRoute(sheet.kind) ? sheet.kind as BlueprintKind : 'boxes';
+        const hidden = notation ? blueprintHidden(kind, notation.model) : 0;
+        setBlueprint(bus, sheet && notation ? { id: notation.id, kind, title: blueprintTitle(worldCopy, sheet.family, diagramName ?? ''), subtitle: where,
+            ...(hidden ? { more: fillTemplate(worldCopy.blueprintMore, { count: hidden }) } : {}), model: notation.model, anchor: selected } : null);
+        return () => setBlueprint(bus, null);
+    }, [worldCopy, bus, diagramVisible, notation, diagramName, where, selected]);
     const { wheelStep } = wiring, noteStep = rail.noteStep;
     const onWheelStep = useCallback((dir: 1 | -1) => { noteStep(dir); wheelStep(dir); }, [noteStep, wheelStep]);
 
     // Esc clears the pick, else goes out, from anywhere over a shown map (not while typing, in a dialog, or when a pane already took it).
+    // In the world shell the stage owns only pick → floor → inside (the mockup's order): with none of them it returns `false`
+    // and the shell goes on to focus chat → the blueprint → the view (`afterStageEscape`), so the stage never closes the sheet.
     const escapeDiagram = diagram.escape;
-    const onEscape = useCallback(() => {
+    const stageHasEsc = !!selected || drilled || !!wiring.zoom.code;
+    const onEscape = useCallback((): boolean | void => {
+        if (world) { if (!stageHasEsc) return false; wiring.onEscape(); return; }
         if (!diagramVisible) wiring.onEscape();
         else escapeDiagram();
-    }, [diagramVisible, escapeDiagram, wiring.onEscape]);
+    }, [world, stageHasEsc, diagramVisible, escapeDiagram, wiring.onEscape]);
     useStageEscape(box, onEscape);
 
     return (
@@ -276,7 +308,7 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
             {tools}
             {!showCodeHalf && <DiagramPicker active={activeDiagram} onPick={diagram.show}
                 graph={graph} records={diagramRecords} scope={diagramScope} stations={diagramStations} labels={labels} onScene={diagram.setScene} activationRef={diagram.activate}
-                mode={p.mode} agentRuns={p.agentRuns} readSource={surface.readSource}
+                mode={p.mode} agentRuns={p.agentRuns} readSource={surface.readSource} schema={schema}
                 onCamera={p.onCamera} cameras={p.cameras} onLoadSymbols={loadDiagramSymbols} onOpen={(ref) => {
                     const file = fileRefOf(ref);
                     if (file !== ref) wiring.openDefinition(ref);
@@ -284,41 +316,40 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
                 }} />}
             <div ref={picture} style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'auto' }}>
             {!!barPx && <div style={{ position: 'absolute', top: 0, insetInline: 0 }}>{code.bar}</div>}
-            <div data-map-pane data-diagram-pane={diagramVisible ?? undefined} style={{ position: 'absolute', top: barPx, insetInlineStart: 0, width, height, ...(showCodeHalf ? { visibility: 'hidden', pointerEvents: 'none' } : null) }}>
-                {!diagramVisible && levelNote && <p data-level-note style={{ position: 'absolute', zIndex: 1, insetBlockEnd: 74, insetInlineStart: 10, maxWidth: 'calc(100% - 80px)', margin: 0, padding: '2px 8px', borderRadius: 6, background: cssVar('panel'), ...TYPE.bodyMuted }}>{levelNote}</p>}
-                {!diagramVisible && !world && <LevelRail zoom={zoom} rail={rail} narrow={narrowStage} filters={frame?.placement.worldFloors && drill.selectFloor
+            <div data-map-pane data-diagram-pane={boardShown ?? undefined} style={{ position: 'absolute', top: barPx, insetInlineStart: 0, width, height, ...(showCodeHalf ? { visibility: 'hidden', pointerEvents: 'none' } : null) }}>
+                {!boardShown && levelNote && <p data-level-note style={{ position: 'absolute', zIndex: 1, insetBlockEnd: 74, insetInlineStart: 10, maxWidth: 'calc(100% - 80px)', margin: 0, padding: '2px 8px', borderRadius: 6, background: cssVar('panel'), ...TYPE.bodyMuted }}>{levelNote}</p>}
+                {!boardShown && !world && <LevelRail zoom={zoom} rail={rail} narrow={narrowStage} filters={frame?.placement.worldFloors && drill.selectFloor
                     ? <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} />
                     : isMap && !wiring.map.drill ? <SystemVisibility label={labels.surface.code.architecture} {...visibility} /> : undefined} />
                 }
-                {!diagramVisible && world?.elevator && frame?.placement.worldFloors && drill.selectFloor && createPortal(
+                {!boardShown && world?.elevator && frame?.placement.worldFloors && drill.selectFloor && createPortal(
                     <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} onLeave={() => drill.climb(0)} leaveLabel={world.copy.backToCity}
                         {...(worldChanges.elevator ? { activity: worldChanges.elevator } : {})} />, world.elevator)}
-                {!diagramVisible && ready && <ColourLegend labels={labels} surface={surface} types={legendTypesOf(shownMarks?.type)} comparing={!!compare} narrow={narrowStage} scale={scale} />}
+                {!boardShown && ready && <ColourLegend labels={labels} surface={surface} types={legendTypesOf(shownMarks?.type)} comparing={!!compare} narrow={narrowStage} scale={scale} />}
                 {stageMarks && (
                     <Stage
                         renderer={renderer} marks={stageMarks} paint={notationFrame?.paint ?? frame?.paint ?? paint} placement={notationFrame?.placement ?? frame?.placement ?? null} colors={colors}
-                        width={width} height={height} reducedMotion={p.reducedMotion} selected={diagramVisible ? diagramSelection : selected}
-                        onSelect={diagramVisible ? pickNotation : wiring.onSelect} onDrill={diagramVisible ? (key) => pickNotation(key, true) : wiring.onDrill}
-                        nav={nav} description={diagramVisible ? sc[diagramVisible] : labels.regionLabel}
-                        onOut={onEscape} onClear={diagramVisible ? () => setDiagramSelection(null) : wiring.clearSelection}
-                        {...(!diagramVisible && isMap ? { tilt: flat ? 0 : 1, onWheelStep } : {})} flat={flat} onContextLost={onLost} onRenderError={onRenderError}
+                        width={width} height={height} reducedMotion={p.reducedMotion} selected={boardShown ? diagramSelection : selected}
+                        onSelect={boardShown ? pickNotation : wiring.onSelect} onDrill={boardShown ? (key) => pickNotation(key, true) : wiring.onDrill}
+                        {...(world ? {} : { nav })} description={boardShown ? sc[boardShown] : labels.regionLabel}
+                        onOut={onEscape} onClear={boardShown ? () => setDiagramSelection(null) : wiring.clearSelection}
+                        {...(!boardShown && isMap ? { tilt: flat ? 0 : 1, onWheelStep } : {})} flat={flat} onContextLost={onLost} onRenderError={onRenderError}
                     />
                 )}
                 {notation && notation.model.nodes.length === 0 && <p role="status" style={{ position: 'absolute', top: 8, left: 12, ...TYPE.body }}>{sc.diagramNoData}</p>}
-                {diagramInspector && (world ? world.open && world.tab === 'selected' && world.panel && createPortal(diagramInspector, world.panel)
-                    : <div style={{ position: 'absolute', zIndex: 2, top: 12, right: 12, width: 'min(280px, 75%)', maxHeight: '65%', overflow: 'auto', background: cssVar('panel'), border: `1px solid ${cssVar('border')}`, borderRadius: 6 }}>{diagramInspector}</div>)}
-                {!diagramVisible && !ready && <LayingOut labels={labels} corner={!!frame} />}
-                {!diagramVisible && ready && (world ? world.panel && world.tab === 'selected' && !p.selected
+                {diagramInspector && <div style={{ position: 'absolute', zIndex: 2, top: 12, right: 12, width: 'min(280px, 75%)', maxHeight: '65%', overflow: 'auto', background: cssVar('panel'), border: `1px solid ${cssVar('border')}`, borderRadius: 6 }}>{diagramInspector}</div>}
+                {!boardShown && !ready && <LayingOut labels={labels} corner={!!frame} />}
+                {!boardShown && ready && (world ? world.panel && world.tab === 'selected' && !p.selected
                     && createPortal(wiring.cardSelection ? wiring.card : <p>{world.copy.emptySelected}</p>, world.panel) : wiring.card)}
-                {!diagramVisible && ready && isMap && !drilled && (
+                {!boardShown && ready && isMap && !drilled && (
                     <StageBusContext.Provider value={bus}>
                         <StagePins pins={surface.pins} stations={surface.stations.byId} labels={labels} onActivate={wiring.onSelect} />
                     </StageBusContext.Provider>
                 )}
-                {!diagramVisible && drill.loading && isMap && <LayingOut labels={labels} corner />}
-                {!diagramVisible && <EdgesCapped caption={caption} labels={labels} text={isMap ? labels.surface.scene.stationsCapped : undefined} />}
+                {!boardShown && drill.loading && isMap && <LayingOut labels={labels} corner />}
+                {!boardShown && <EdgesCapped caption={caption} labels={labels} text={isMap ? labels.surface.scene.stationsCapped : undefined} />}
                 {notice}
-                {!diagramVisible && renderer.kind === 'webgl' && <StageBusContext.Provider value={bus}>{journey}</StageBusContext.Provider>}
+                {!boardShown && renderer.kind === 'webgl' && <StageBusContext.Provider value={bus}>{journey}</StageBusContext.Provider>}
             </div>
             {world?.editor && code.pane != null && createPortal(code.pane, world.editor)}
             {showCodeHalf && (

@@ -90,8 +90,8 @@ export function uploadFailureReason(name: string, status: number): string {
   return vscode.l10n.t("Could not upload {0}: {1}", name, reason);
 }
 
-/** Upload one file to the account with the extension's credential. Throws the person's sentence. */
-async function uploadToAccount(secrets: vscode.SecretStorage, file: { name: string; mime: string; bytes: Uint8Array<ArrayBuffer> }): Promise<UploadedAttachment> {
+/** Upload one file to the account with the extension's credential. Throws the person's sentence. Also the World room's model / picture store (`agentWorld/worldRoomHost.ts`). */
+export async function uploadToAccount(secrets: vscode.SecretStorage, file: { name: string; mime: string; bytes: Uint8Array<ArrayBuffer> }): Promise<UploadedAttachment> {
   // Enforced here too, so no path reaches the account in Local only or over the ceiling.
   admitUpload({ name: file.name, mime: file.mime, size: file.bytes.byteLength });
   const form = new FormData();

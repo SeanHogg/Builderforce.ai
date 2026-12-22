@@ -2,6 +2,7 @@ import { createContext } from 'react';
 import type { Commit } from '../sourceTypes';
 import type { ReviewCrewRun } from '@builderforce/agent-world/stage';
 import type { AgentWorldCopy, AgentWorldTab, PlaceTab, ReplaySelection, SiteSignState } from './agentWorldTypes';
+import type { SearchFileRow } from './searchFiles';
 
 export const placePanelIds: Partial<Record<PlaceTab, string>> = {
     tests: 'coverage', patterns: 'patterns', api: 'api', domains: 'domains', fix: 'resolve', simulate: 'simulate',
@@ -15,6 +16,8 @@ export interface WorldGraph {
     placeTab: PlaceTab | null;
     open: boolean;
     views: HTMLDivElement | null;
+    /** The Views menu's Diagrams section: the stage portals its diagram tools (a run's report, import) here. */
+    diagrams?: HTMLDivElement | null;
     hud: HTMLDivElement | null;
     panel: HTMLDivElement | null;
     /** The world's elevator mount (mockup `#elevator`): the stage portals its floor list here instead of drawing its own rail. */
@@ -38,6 +41,11 @@ export interface WorldGraph {
      * an opened object beside it (mockup `frameBeside`). Absent ⇒ 0.
      */
     panelShare?(): number;
+    /**
+     * Lays a catalogue diagram out as the blueprint on the ground (the scene's `showDiagram`: the stage puts it in the per-bus
+     * blueprint store). A panel's "Lay it out as a blueprint" (mockup M:3867) uses it; false before the stage publishes.
+     */
+    showDiagram?(id: string): boolean;
 }
 
 /** The zoom rail's camera actions (mockup 618-624). Flat / 3D and help are the shell's and the knowledge view's. */
@@ -51,7 +59,8 @@ export interface SceneChrome {
     crumbs: readonly WorldCrumb[];
     /** Climb to a crumb's depth (0 is the city). */
     climb(depth: number): void;
-    diagram: { name: string; mermaid(): string; close(): void } | null;
+    /** The blueprint on the ground: its name, where it lies (the district, absent ⇒ the city) and its Mermaid text. */
+    diagram: { name: string; where?: string; mermaid(): string; close(): void } | null;
     /** Opens a diagram by catalog id or a mockup alias (`class`); false when there is no such diagram. */
     showDiagram(id: string): boolean;
     /** The stage has a code pane, which the Editor tab shows. */
@@ -74,11 +83,35 @@ export interface RigChrome {
      * `zoom`. Absent ⇒ the rail steps the rig through its nav instead.
      */
     track?(fromTop: number): void;
+    /** The camera is inside a building (the interior model): the rail's − leaves it, as the mockup's `exitBuilding`. */
+    interior?: boolean;
+    /**
+     * A stage with its own Flat / 3D switch (the empty lot, which has no knowledge view): its state and setter. Absent ⇒
+     * the knowledge view's ONE switch (`GraphChrome.setFlat`).
+     */
+    flat?: boolean;
+    setFlat?(flat: boolean): void;
+    /** The stage draws without WebGL (the no-op renderer): the rig still moves, but no world is drawn (no coach). */
+    noWebgl?: boolean;
 }
+
+/** The rig publisher for a stage outside the knowledge view's context (the empty lot): the shell's `publishRig`. */
+export const WorldRigContext = createContext<((data: RigChrome | null) => void) | null>(null);
+
+/** One row of the Views menu: a camera id and its localized name. */
+export interface WorldViewItem { id: string; label: string }
+/** The city's camera id (the historical transit id): the view Esc and the View crumb's home return to. */
+export const CITY_VIEW = 'transit';
+/** The Data camera's id (the tables and their links): listed disabled, with why, while the project has no schema files. */
+export const DATA_VIEW = 'data';
 export interface GraphChrome {
     site: SiteSignState;
     act: ((id: string) => void) | undefined;
     search(query: string): void;
+    /** The search's file hits, one row per file (mockup M:3278); absent or empty ⇒ only places are listed. */
+    searchFiles?: readonly SearchFileRow[];
+    /** Lights a file the search found (its room) through the graph's focus path. */
+    openFile?(ref: string): void;
     commits: readonly Commit[];
     sites: readonly { rootId: string; title: string }[];
     root: string | null;
@@ -94,13 +127,24 @@ export interface GraphChrome {
     setFlat(flat: boolean): void;
     /** Switches the view (a camera id: 'list', 'system', 'graph'…); false when that view is not available here. */
     showView(id: string): boolean;
+    /** The camera on show ('transit' is the city); absent ⇒ the city. */
+    view?: string;
+    /** The cameras available now, in the registry's order (the Views menus' rows). */
+    views?: readonly WorldViewItem[];
+    /** Lets go of the stage's selection (the rail's reset, mockup `setPick(null)`). */
+    clearSelection?(): void;
+    /**
+     * Puts a request in the host's ONE composer (the view's `onCompose`: the web world's Brain prompt, VS Code's BuilderForce
+     * chat). Absent ⇒ the host has none.
+     */
+    compose?(text: string): void;
     /** WebGL is missing: the 3D world cannot draw (the List view still can); the HUD says so. */
     noWebgl: boolean;
     /** Colour by a mockup preset (changes | tests | risk | agent); false when the id is unknown. */
     colourBy(id: string): boolean;
-    /** Building height by a mockup metric (lines | parts | changes); false when the id is unknown. */
+    /** Building height by a mockup metric (layers | lines | parts | changes); false when the id is unknown. */
     heightBy(id: string): boolean;
-    /** Ask a question (a question id or a mockup alias: cleanup, missing); false when the id is unknown. */
+    /** Ask a question (a question id, or the mockup's alias `cleanup`); false when the id is unknown. */
     ask(id: string): boolean;
     /** When each review run started (ms since epoch): the timeline's flags. */
     reviewMarks: readonly number[];

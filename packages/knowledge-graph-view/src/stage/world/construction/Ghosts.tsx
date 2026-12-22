@@ -7,6 +7,7 @@
 
 import type { SiteBuilding } from './constructionModel';
 import type { Box } from './InstancedBoxes';
+import { boxEdgeSegments } from './dashed';
 
 /** A shell a hair larger than the building, so its faces never fight the building's. */
 const MARGIN = 0.1;
@@ -18,4 +19,15 @@ export function ghostBoxes(buildings: readonly SiteBuilding[]): Box[] {
         const h = Math.max(MIN_HEIGHT, b.top);
         return { x: b.x, y: h / 2, z: b.z, w: b.foot + MARGIN, h, d: b.foot + MARGIN };
     });
+}
+
+/**
+ * The dashed-edge variant (the missing fundamentals' ghosts, M:2484-2485: `EdgesGeometry` under a `LineDashedMaterial`,
+ * dash 0.35): the same shell's twelve edges, written for the layer's ONE `SegmentLines` set with this dash.
+ */
+export const GHOST_DASH = 0.35;
+
+export function writeGhostEdges(b: SiteBuilding, out: number[]): void {
+    const h = Math.max(MIN_HEIGHT, b.top);
+    boxEdgeSegments(b.x, b.z, b.foot + MARGIN, b.foot + MARGIN, 0, h, out);
 }

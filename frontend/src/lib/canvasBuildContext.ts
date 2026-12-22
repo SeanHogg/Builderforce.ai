@@ -16,6 +16,7 @@ import { isGeneratedPath } from '@/lib/workspace/generatedPaths';
 import { type WorkspaceId } from '@/lib/workspace/workspaceId';
 import { undeclaredDependencies } from '@/lib/undeclaredDependencies';
 import { INTERNAL_STEP_SUFFIX } from '@/lib/canvasReplyStyleRule';
+import { pickCanvasBuild } from '@/lib/canvasBuildPick';
 
 /** The model-facing next step for imports the manifest does not declare; ends with the silent-step suffix. */
 export const undeclaredDependenciesNext = (missing: readonly string[]): string =>
@@ -123,24 +124,22 @@ export function workspacePathArg(value: unknown): string {
  * Resolve which build a tool call is about.
  *
  * Shared by every file tool because the disambiguation rule has to be identical
- * across them: an explicit `objectId` wins; otherwise a board with exactly one
- * bound build needs no argument at all (the overwhelmingly common case); a board
- * with several returns the list so the model can choose rather than guess.
+ * across them — and with the World, which stands the agent at that build's kiosk —
+ * so the rule itself is `pickCanvasBuild`; this words its refusals for the model: a
+ * board with several returns the list so the model can choose rather than guess.
  */
 export function resolveCanvasBuild(
   builds: BoundCanvasBuild[],
   objectId?: unknown,
 ): { build: BoundCanvasBuild } | { error: string } {
-  if (!builds.length) {
+  const pick = pickCanvasBuild(builds, objectId);
+  if ('build' in pick) return pick;
+  if (pick.reason === 'none') {
     return { error: 'This board has no Builder object with a workspace behind it. Call canvas_create_build first — it provisions a runnable starter project and puts the Builder object on the board.' };
   }
-  if (typeof objectId === 'string' && objectId.trim()) {
-    const found = builds.find((candidate) => candidate.objectId === objectId.trim());
-    if (found) return { build: found };
-    return { error: `No Builder object "${objectId}" on this board. Builder objects here: ${builds.map((b) => `${b.objectId} (${b.title})`).join(', ')}.` };
-  }
-  if (builds.length === 1) return { build: builds[0] };
-  return { error: `This board has several Builder objects — pass objectId to say which: ${builds.map((b) => `${b.objectId} (${b.title})`).join(', ')}.` };
+  const listed = builds.map((b) => `${b.objectId} (${b.title})`).join(', ');
+  if (pick.reason === 'unknown') return { error: `No Builder object "${String(objectId)}" on this board. Builder objects here: ${listed}.` };
+  return { error: `This board has several Builder objects — pass objectId to say which: ${listed}.` };
 }
 
 /**

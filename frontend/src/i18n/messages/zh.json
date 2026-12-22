@@ -29930,7 +29930,6 @@
           "openFull": "全屏打开"
         },
         "design": {
-          "hint": "拖动物件来移动 · 按 R 旋转 · 按 Delete 删除",
           "rail": "房间设计器",
           "rooms": "这个房间",
           "meetHere": "在这里开会",
@@ -29967,12 +29966,12 @@
             "model": "你的模型"
           },
           "uploadModel": "上传 3D 模型",
-          "uploadModelHint": "支持 STL、OBJ、glTF、GLB 或 STEP。它会以合适的尺寸放在房间里，并可拉伸。",
+          "uploadModelHint": "支持 STL、OBJ、glTF、GLB 或 STEP。物品可以放在世界中的任何位置：把它们拖出总部即可。",
           "modelFormat": "该文件不是房间可以显示的 3D 模型。请使用 STL、OBJ、glTF、GLB 或 STEP。",
           "uploading": "正在上传…",
           "uploadFailed": "上传未成功，请重试。",
           "selected": "选中的物品",
-          "noSelection": "点击房间里的物品来修改它。",
+          "noSelection": "点击世界中的物品将其拿起。拖动以移动，按 R 旋转，按 Delete 删除。",
           "rotateLeft": "向左转",
           "rotateRight": "向右转",
           "pieceWidth": "宽度",
@@ -40850,6 +40849,7 @@
     "viewHeat": "热力",
     "viewSequence": "时序",
     "viewFlow": "流程",
+    "viewData": "数据",
     "panelRun": "审阅",
     "panelCoverage": "覆盖率",
     "panelPatterns": "模式",
@@ -40881,7 +40881,7 @@
     "domainsDone": "完成：已更改 {count} 个文件。",
     "viewGraph": "图谱",
     "viewMap": "思维导图",
-    "viewTransit": "世界",
+    "viewTransit": "城市",
     "viewStyle": "架构风格",
     "viewFeatures": "关键功能",
     "viewModesLabel": "视图",
@@ -41311,8 +41311,13 @@
       "on": "开",
       "off": "关",
       "questionsLabel": "问题",
-      "moreQuestions": "更多问题",
+      "allQuestions": "全部 {count} 个问题",
+      "questionChips": {
+        "wrong": "我可以清理什么？"
+      },
       "questions": {
+        "look": "它看起来是什么样子？",
+        "missing": "我缺少什么？",
         "where": "它通向哪里？",
         "wrong": "哪里有问题？",
         "untested": "哪些没有测试？",
@@ -41973,7 +41978,30 @@
         "heightChanges": "变更",
         "heightLocSay": "高度表示代码行数",
         "heightPartsSay": "高度表示它包含的组件、类和函数数量",
-        "heightChangesSay": "高度表示最近 90 天的变更次数"
+        "heightChangesSay": "高度表示最近 90 天的变更次数",
+        "heightLayers": "层数",
+        "heightLayersSay": "高度表示它有多少层",
+        "heightMenu": "建筑的高度表示它的",
+        "picked": "{label}：{value}",
+        "colourLabel": "颜色",
+        "colourNone": "无",
+        "colourChanges": "变更",
+        "colourTests": "测试",
+        "colourRisk": "风险",
+        "colourAgent": "智能体",
+        "colourAgentSay": "谁在处理它",
+        "colourCustom": "自定义",
+        "missingHealth": "健康检查",
+        "missingRate": "限流",
+        "missingError": "错误边界",
+        "missingBackup": "备份",
+        "missingHealthAsk": "添加健康检查？",
+        "missingRateAsk": "添加限流？",
+        "missingErrorAsk": "添加错误边界？",
+        "missingBackupAsk": "添加每晚备份？",
+        "missingAdd": "添加？",
+        "missingAskAt": "{ask} 位置：{file}，例如：{line}",
+        "missingAddAria": "{label}：添加？"
       },
       "nav": {
         "group": "移动视图",
@@ -42210,6 +42238,7 @@
         "copyCurl": "复制为 curl",
         "exportOpenapi": "导出 OpenAPI 骨架",
         "exportPostman": "导出 Postman 集合",
+        "layBlueprint": "以蓝图形式铺开",
         "contractTests": "契约测试",
         "contractTestsText": "根据 OpenAPI 骨架为这些端点编写契约测试，运行并报告每项结果：{routes}。",
         "groupInContract": "已在契约中（{count}）",
@@ -42485,7 +42514,9 @@
         "unused": "哪些代码从未被调用？",
         "claims": "文档是怎么说的，是真的吗？",
         "layers": "每个部分属于哪一层？",
-        "knowledge": "记忆对 {name} 了解什么？"
+        "knowledge": "记忆对 {name} 了解什么？",
+        "look": "{name} 看起来是什么样子？",
+        "missing": "{name} 缺少什么？"
       },
       "answerMode": {
         "where": "以路径回答",
@@ -42498,7 +42529,9 @@
         "unused": "以未使用代码回答",
         "claims": "以声明回答",
         "layers": "以分层回答",
-        "knowledge": "以事实回答"
+        "knowledge": "以事实回答",
+        "look": "以画面回答",
+        "missing": "虚线建筑 = 应用尚未具备的基础能力"
       },
       "run": {
         "poolDown": "并行提取不可用 · {reason} · 改为单线程提取",
@@ -43878,6 +43911,26 @@
     "pinpoint": "Pinpoint：通过截图定位代码",
     "pinpointToast": "Pinpoint：拖入截图，负责渲染该画面的房间就会亮起。",
     "views": "视图",
+    "viewsHeading": "视图 · 同样的标记，不同的摆放",
+    "viewsNeedReview": "审查代码后即可查看",
+    "viewCrumb": "视图：{name}",
+    "viewDataNone": "此项目中暂无架构文件（SQL、Prisma）",
+    "diagramsHeading": "图表",
+    "diagramAsk": "请智能体画一张…",
+    "diagramAskRequest": "绘制 {where} 的「{name}」图，并以蓝图形式铺在世界中。",
+    "diagramAskAny": "绘制 {where} 的一张图，并以蓝图形式铺在世界中。",
+    "blueprintMore": "另有 {count} 个",
+    "diagramCurrent": "图表：{name}",
+    "diagramOnWhere": "{where} 地面上的蓝图：{name}",
+    "diagramFamilyUmlStructure": "UML 结构",
+    "diagramFamilyUmlBehaviour": "UML 行为",
+    "diagramFamilyUmlInteraction": "UML 交互",
+    "diagramFamilyC4": "C4",
+    "diagramFamilyBpmn": "BPMN",
+    "diagramFamilyData": "数据",
+    "diagramFamilyArchitecture": "架构",
+    "diagramFamilyApi": "API",
+    "diagramFamilyStrategy": "战略与结构",
     "headerTools": "世界工具",
     "diagrams": "图表…",
     "projectHeading": "项目",
@@ -44040,6 +44093,7 @@
     "handleLabel": "{name}：{verb}",
     "handleHint": "点击查看操作",
     "actionBar": "所选对象的操作",
-    "gripLabel": "拖动以移动：{name}"
+    "gripLabel": "拖动以移动：{name}",
+    "dragToMove": "拖动以移动"
   }
 }

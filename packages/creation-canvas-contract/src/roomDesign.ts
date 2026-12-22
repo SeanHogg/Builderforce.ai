@@ -5,7 +5,7 @@
  *
  * ── WHY THIS IS IN THE CONTRACT ────────────────────────────────────────────
  * Same reason `world.ts` is: the canvas draws this shape as a real WebGL room
- * (`RoomScene` in `@builderforce/stage3d`), Brain edits the SAME
+ * (the World's HQ room, `RoomFurnitureLayer` in `@builderforce/stage3d`), Brain edits the SAME
  * field through `MUTABLE_FIELDS['room']`, the marketplace snapshots it as a
  * listing, and the API's Stage harness reads it back to say whether it is
  * sellable. Four readers of one document, so the document is declared once,
@@ -346,8 +346,8 @@ export function addRoomFurniture(
 ): { design: CanvasRoomDesign; furniture: RoomFurniture } {
   const spec = ROOM_FURNITURE_SPECS[opts.kind];
   const position = opts.position ?? [0, 0, 0];
-  const imageUrl = spec.takesImage ? safeUrl(opts.imageUrl) : undefined;
-  const model = spec.takesModel ? furnitureModel(opts.model) : undefined;
+  const imageUrl = spec.takesImage ? roomSafeUrl(opts.imageUrl) : undefined;
+  const model = spec.takesModel ? roomFurnitureModel(opts.model) : undefined;
   const furniture: RoomFurniture = {
     id: nextKindId(design.furniture, opts.kind),
     kind: opts.kind,
@@ -377,9 +377,9 @@ export function updateRoomFurniture(
     // not stay holding undefined (see `setPropSurface` in `world.ts`). A picture or a
     // mesh on a kind that cannot carry one is dropped the same way.
     if (!next.color) delete next.color;
-    const imageUrl = spec.takesImage ? safeUrl(next.imageUrl) : undefined;
+    const imageUrl = spec.takesImage ? roomSafeUrl(next.imageUrl) : undefined;
     if (imageUrl) next.imageUrl = imageUrl; else delete next.imageUrl;
-    const model = spec.takesModel ? furnitureModel(next.model) : undefined;
+    const model = spec.takesModel ? roomFurnitureModel(next.model) : undefined;
     if (model) next.model = model; else delete next.model;
     return next;
   }));
@@ -594,25 +594,9 @@ export function roomDesignSummary(design: CanvasRoomDesign): RoomDesignSummary {
   };
 }
 
-// ─── Defensive read ──────────────────────────────────────────────────────────
-
-export const MIN_FLOOR = 6;
-export const MAX_FLOOR = 60;
-const MIN_WALL = 2.4;
-const MAX_WALL = 10;
-const MIN_SCALE = 0.2;
-const MAX_SCALE = 8;
-/** More than this is not a room, it is a payload. */
-export const MAX_FURNITURE = 400;
-
-function finite(value: unknown, fallback: number, min = -Infinity, max = Infinity): number {
-  const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-  return Math.min(max, Math.max(min, n));
-}
-
-function color(value: unknown): string | undefined {
-  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value.trim()) ? value.trim() : undefined;
-}
+// ─── Safe references ─────────────────────────────────────────────────────────
+// The defensive reader (`canvasRoomDesignFrom`, `roomDesignOf`) is `roomDesignRead.ts`; these two checks are shared by it and by
+// the mutations above.
 
 /**
  * Largest URL a piece may reference — the same ceiling `world.ts` puts on a prop's
@@ -623,96 +607,20 @@ const MAX_URL = 2_048;
 
 /** An https or same-origin URL, or nothing. A `javascript:` or `data:` URL is not a
  *  picture on a wall; it is a payload a stranger's room would hand to a buyer. */
-function safeUrl(value: unknown): string | undefined {
+export function roomSafeUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const url = value.trim();
   if (!url || url.length > MAX_URL) return undefined;
   return /^https:\/\//i.test(url) || (url.startsWith('/') && !url.startsWith('//')) ? url : undefined;
 }
 
-function furnitureModel(value: unknown): RoomFurnitureModel | undefined {
+/** An uploaded mesh reference with a safe URL and a known format, or nothing. */
+export function roomFurnitureModel(value: unknown): RoomFurnitureModel | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const raw = value as Record<string, unknown>;
-  const url = safeUrl(raw.url);
+  const url = roomSafeUrl(raw.url);
   const format = typeof raw.format === 'string' && (ROOM_MODEL_FORMATS as readonly string[]).includes(raw.format)
     ? raw.format as RoomModelFormat
     : undefined;
   return url && format ? { url, format } : undefined;
-}
-
-function isFurnitureKind(value: unknown): value is RoomFurnitureKind {
-  return typeof value === 'string' && (ROOM_FURNITURE_KINDS as readonly string[]).includes(value);
-}
-
-/**
- * Read a design back from whatever a canvas object's `roomDesign` field actually
- * holds — untrusted at the type level (jsonb round-trip, a Brain-authored patch,
- * a marketplace snapshot from a stranger). Malformed pieces are dropped rather
- * than crashing the room; every other field clamps to something a person could
- * stand in. Not-a-design at all reads as the standup room.
- */
-export function canvasRoomDesignFrom(value: unknown): CanvasRoomDesign {
-  const fallback = defaultCanvasRoomDesign();
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return fallback;
-  const raw = value as Record<string, unknown>;
-  const floor = raw.floor && typeof raw.floor === 'object' ? raw.floor as Record<string, unknown> : {};
-  const wall = raw.wall && typeof raw.wall === 'object' ? raw.wall as Record<string, unknown> : {};
-  const width = finite(floor.width, fallback.floor.width, MIN_FLOOR, MAX_FLOOR);
-  const depth = finite(floor.depth, fallback.floor.depth, MIN_FLOOR, MAX_FLOOR);
-
-  const furniture = Array.isArray(raw.furniture) ? raw.furniture.slice(0, MAX_FURNITURE).flatMap((entry, index): RoomFurniture[] => {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [];
-    const item = entry as Record<string, unknown>;
-    if (!isFurnitureKind(item.kind)) return [];
-    const kind = item.kind;
-    const spec = ROOM_FURNITURE_SPECS[kind];
-    const p = Array.isArray(item.position) ? item.position : [];
-    const s = Array.isArray(item.scale) ? item.scale : [];
-    const tint = color(item.color);
-    const imageUrl = spec.takesImage ? safeUrl(item.imageUrl) : undefined;
-    const model = spec.takesModel ? furnitureModel(item.model) : undefined;
-    // An uploaded piece whose file is gone is an invisible collider — drop it.
-    if (spec.takesModel && !model) return [];
-    return [{
-      id: typeof item.id === 'string' && item.id ? item.id : `${kind}-${index}`,
-      kind,
-      position: [
-        finite(p[0], 0, -width / 2, width / 2),
-        finite(p[1], 0, 0, MAX_WALL),
-        finite(p[2], 0, -depth / 2, depth / 2),
-      ],
-      yaw: finite(item.yaw, 0, -Math.PI * 4, Math.PI * 4),
-      scale: [finite(s[0], 1, MIN_SCALE, MAX_SCALE), finite(s[1], 1, MIN_SCALE, MAX_SCALE), finite(s[2], 1, MIN_SCALE, MAX_SCALE)],
-      ...(tint ? { color: tint } : {}),
-      ...(imageUrl ? { imageUrl } : {}),
-      ...(model ? { model } : {}),
-    }];
-  }) : [];
-
-  const floorColor = color(floor.color);
-  const wallColor = color(wall.color);
-  const sky = color(raw.sky);
-  const layout = typeof raw.layout === 'string' && raw.layout ? raw.layout : ROOM_LAYOUT_CUSTOM;
-  return {
-    schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
-    layout: isRoomLayoutId(layout) || layout === ROOM_LAYOUT_CUSTOM ? layout : ROOM_LAYOUT_CUSTOM,
-    floor: { width, depth, ...(floorColor ? { color: floorColor } : {}) },
-    wall: { height: finite(wall.height, fallback.wall.height, MIN_WALL, MAX_WALL), ...(wallColor ? { color: wallColor } : {}) },
-    ...(sky ? { sky } : {}),
-    furniture,
-  };
-}
-
-/**
- * The design a `room` OBJECT carries, from its two authorable fields.
- *
- * `roomDesign` is the whole document when a person or Brain has edited one;
- * `roomLayout` alone names a preset — which is all Brain needs to say to turn the
- * room into a kitchen, and all a card needs to hold to be a room at all. A room
- * with neither is the standup room, deliberately: that is what every session had
- * before rooms could be designed, and a title-only room card is not an empty shell.
- */
-export function roomDesignOf(data: { roomDesign?: unknown; roomLayout?: unknown }): CanvasRoomDesign {
-  if (data.roomDesign && typeof data.roomDesign === 'object') return canvasRoomDesignFrom(data.roomDesign);
-  return roomLayoutDesign(data.roomLayout);
 }

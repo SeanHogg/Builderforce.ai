@@ -26,6 +26,7 @@ import {
 } from "./agentWorldFrames";
 import { connectAgentSourceInEditor } from "../agentWorld/agentWorldConnectHost";
 import { commitUrlOnGithub } from "../agentWorld/commitOnGithub";
+import { handleWorldRoomMessage } from "../agentWorld/worldRoomHost";
 
 /** At most one `knowledge.editor` post per this window (ms): the LAST editor state in it, posted when it ends. */
 export const EDITOR_FEED_MS = 100;
@@ -336,7 +337,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
         return true;
       }
       default:
-        return false;
+        // The World's HQ room (`.builderforce/hq.room.json`, its dialogs, uploads and Sell).
+        return handleWorldRoomMessage(this.ctx.secrets, msg, (id, ok, data, error) => this.respond(id, ok, data, error));
     }
   }
 

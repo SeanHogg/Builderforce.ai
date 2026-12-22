@@ -128,7 +128,7 @@ const EMPTY_SURFACE: SurfaceResult = {
 
 export function useSurface(graph: KnowledgeGraph | null, baseline: KnowledgeGraph | null, opts: SurfaceOptions = {}): SurfaceModel {
     const [bindings, setBindings] = useState<Bindings>(PRESETS.risk);
-    const [question, setQuestionId] = useState<QuestionId>(opts.question ?? 'where');
+    const [question, setQuestionId] = useState<QuestionId>(opts.question ?? 'look');
     const [family, setFamilyId] = useState<string | null>(null);
     const [lineId, setLineId] = useState<string | null>(null);
     const [stationId, setStationId] = useState<string | null>(null);

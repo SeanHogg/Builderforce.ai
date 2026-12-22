@@ -11,6 +11,7 @@ import { lensFindings, type LensDef } from '../lenses';
 import { partnersOf } from './coChange';
 import { canApplyKind } from './codemods';
 import { isResolved } from './fix/fixFlow';
+import { questionDef } from './questions';
 import { scopeFindings } from './scope';
 import type { SurfaceModel } from './useSurface';
 
@@ -24,7 +25,8 @@ export interface ActFindings {
 }
 
 export function useActFindings(graph: KnowledgeGraph, surface: SurfaceModel, lens: LensDef, source: KnowledgeGraphSource): ActFindings {
-    const asking = surface.question !== 'where';
+    // A line-scoped question (the picture, its path) lights the path, not an answer: the findings stay scoped by the stations only.
+    const asking = !questionDef(surface.question).lineScoped;
     const findings = useMemo(() => {
         const scoped = scopeFindings(graph.findings, surface.stations, surface.scope);
         return asking && surface.lit ? scopeFindings(scoped, surface.stations, surface.lit) : scoped;

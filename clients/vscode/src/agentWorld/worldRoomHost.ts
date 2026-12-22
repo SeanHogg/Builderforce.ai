@@ -1,0 +1,166 @@
+import * as vscode from "vscode";
+import {
+  AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD,
+  AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE, type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
+} from "../panels/agentWorldFrames";
+import { canvasRoomDesignFrom } from "@builderforce/creation-canvas-contract";
+import { getApiKey, getWebBaseUrl } from "../gateway/gateway";
+import { logLine } from "../diagnostics/errorReporter";
+import { messageOf } from "../shared/messageOf";
+
+/**
+ * THE WORLD ROOM'S HOST — the VS Code half of the ONE Room designer's ports (`@builderforce/knowledge-graph-view/room-designer`),
+ * the web canvas's storage, download and publish panel done the editor's way:
+ *  - the design is kept in the workspace at `.builderforce/hq.room.json` (read when the World opens, written after each edit);
+ *  - Download / Upload are VS Code's own save and open dialogs, so a `.room.json` moves between the editor and the web unchanged;
+ *  - an uploaded model or picture is stored in the account with the extension's credential (`uploadToAccount`);
+ *  - Sell needs an account: signed out ⇒ the sign-in prompt; signed in ⇒ a board holding this room, opened on its publish panel.
+ * Every field the webview sends is checked here; the webview never names a path.
+ */
+
+type Respond = (id: string | undefined, ok: boolean, data?: unknown, error?: string) => void;
+type RoomMessage = { type: string; id?: string } & Record<string, unknown>;
+
+const ROOM_FILTERS = (): Record<string, string[]> => ({ [vscode.l10n.t("Room design")]: ["json"] });
+
+function workspaceFolder(): vscode.Uri | undefined {
+  return vscode.workspace.workspaceFolders?.[0]?.uri;
+}
+
+/** The workspace's `.builderforce/hq.room.json`, or undefined with no folder open. */
+export function worldRoomUri(): vscode.Uri | undefined {
+  const folder = workspaceFolder();
+  return folder && vscode.Uri.joinPath(folder, ...WORLD_ROOM_FILE.split("/"));
+}
+
+/** A room design as the webview sent it: an object with a furniture list. The reader (`canvasRoomDesignFrom`) normalises the rest. */
+function isRoomDesign(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && Array.isArray((value as { furniture?: unknown }).furniture);
+}
+
+async function readJson(uri: vscode.Uri): Promise<unknown> {
+  return JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) as unknown;
+}
+
+async function writeJson(uri: vscode.Uri, value: unknown): Promise<void> {
+  await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(`${JSON.stringify(value, null, 2)}\n`));
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof vscode.FileSystemError && error.code === "FileNotFound";
+}
+
+/** The stored design, or null when there is none yet. A file that is there but unreadable is an error, not "none". */
+async function readRoom(): Promise<AgentWorldRoomReply> {
+  const uri = worldRoomUri();
+  if (!uri) return { design: null };
+  try {
+    return { design: await readJson(uri) };
+  } catch (error) {
+    if (isMissing(error)) return { design: null };
+    throw new Error(vscode.l10n.t("{0} could not be read: {1}", WORLD_ROOM_FILE, messageOf(error)));
+  }
+}
+
+async function writeRoom(design: unknown): Promise<void> {
+  const folder = workspaceFolder();
+  const uri = worldRoomUri();
+  if (!folder || !uri || !isRoomDesign(design)) return;
+  const segments = WORLD_ROOM_FILE.split("/");
+  await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder, ...segments.slice(0, -1)));
+  // What lands on disk is the design as the contract reads it: no stray keys, no out-of-range floor, whatever the webview sent.
+  await writeJson(uri, canvasRoomDesignFrom(design));
+}
+
+async function downloadRoom(design: unknown, fileName: unknown): Promise<void> {
+  if (!isRoomDesign(design)) return;
+  const name = typeof fileName === "string" && /^[\w.-]+\.room\.json$/.test(fileName) ? fileName : "room.room.json";
+  const base = workspaceFolder();
+  const target = await vscode.window.showSaveDialog({
+    ...(base && { defaultUri: vscode.Uri.joinPath(base, name) }),
+    filters: ROOM_FILTERS(),
+    saveLabel: vscode.l10n.t("Download design"),
+  });
+  if (target) await writeJson(target, canvasRoomDesignFrom(design));
+}
+
+async function openRoom(): Promise<AgentWorldRoomReply> {
+  const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: ROOM_FILTERS(), openLabel: vscode.l10n.t("Upload design") });
+  const uri = picked?.[0];
+  return { design: uri ? await readJson(uri) : null };
+}
+
+async function uploadPiece(secrets: vscode.SecretStorage, msg: RoomMessage): Promise<AgentWorldRoomUploadReply> {
+  if (typeof msg.name !== "string" || typeof msg.mime !== "string" || typeof msg.base64 !== "string") return { url: null };
+  try {
+    const bytes = new Uint8Array(Buffer.from(msg.base64, "base64"));
+    // The account upload (and the chat ingress it lives with) loads only when a piece is actually uploaded.
+    const { uploadToAccount } = await import("../host/hostIngress");
+    return { url: (await uploadToAccount(secrets, { name: msg.name, mime: msg.mime, bytes })).url };
+  } catch (error) {
+    // The person's own sentence (signed out, over the limit, offline): the rail then says the upload did not go through.
+    void vscode.window.showWarningMessage(messageOf(error));
+    return { url: null };
+  }
+}
+
+/** The canvas board with its publish panel open on `objectId` (the `?publish=` deep link, `useCanvasFocusState.ts`). */
+export function roomPublishUrl(webBase: string, sessionId: string, objectId: string): string {
+  return `${webBase}/create/${encodeURIComponent(sessionId)}?publish=${encodeURIComponent(objectId)}`;
+}
+
+/**
+ * Sell. A listing is a room CARD of a canvas board (`POST /api/creation-listings`, `{ sessionId, objectId }`), priced and named in
+ * the canvas's publish panel. Signed out ⇒ the sign-in prompt (an account is what selling needs). Signed in ⇒ the create-session
+ * route makes a board holding this room (`roomDesign`, read by the contract's reader server-side) and names its card, and the
+ * browser opens that board with the publish panel on the card: the same panel, checks and pricing step the web's Sell uses.
+ */
+async function sellRoom(secrets: vscode.SecretStorage, design: unknown): Promise<void> {
+  if (!isRoomDesign(design)) return;
+  if (!(await getApiKey(secrets))) {
+    const signIn = vscode.l10n.t("Sign In");
+    const pick = await vscode.window.showWarningMessage(vscode.l10n.t("Sign in to BuilderForce to sell this room."), signIn);
+    if (pick === signIn) void vscode.commands.executeCommand("builderforce.signIn");
+    return;
+  }
+  const { createRoomSaleSession } = await import("../bfApi/creationSessions");
+  const sale = await vscode.window.withProgress(
+    { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t("Preparing this room for sale…") },
+    () => createRoomSaleSession(secrets, design, vscode.l10n.t("HQ room")),
+  );
+  if (!sale.roomObjectId) throw new Error(vscode.l10n.t("BuilderForce did not create the room to sell. Try again."));
+  if (!(await vscode.env.openExternal(vscode.Uri.parse(roomPublishUrl(getWebBaseUrl(), sale.sessionId, sale.roomObjectId))))) {
+    throw new Error(vscode.l10n.t("The desktop app could not open the BuilderForce publish panel."));
+  }
+}
+
+/** The World room's messages; true when `msg` was one of them. Errors reach the webview's request, or the panel's reporter. */
+export async function handleWorldRoomMessage(secrets: vscode.SecretStorage, msg: RoomMessage, respond: Respond): Promise<boolean> {
+  switch (msg.type) {
+    case AGENT_WORLD_ROOM_READ:
+      try { respond(msg.id, true, await readRoom()); } catch (error) { respond(msg.id, false, undefined, messageOf(error)); }
+      return true;
+    case AGENT_WORLD_ROOM_WRITE:
+      try {
+        await writeRoom(msg.design);
+      } catch (error) {
+        logLine(`[agent world] ${WORLD_ROOM_FILE} could not be written: ${messageOf(error)}`);
+        void vscode.window.showWarningMessage(vscode.l10n.t("{0} could not be saved: {1}", WORLD_ROOM_FILE, messageOf(error)));
+      }
+      return true;
+    case AGENT_WORLD_ROOM_DOWNLOAD:
+      await downloadRoom(msg.design, msg.fileName);
+      return true;
+    case AGENT_WORLD_ROOM_OPEN:
+      try { respond(msg.id, true, await openRoom()); } catch (error) { respond(msg.id, false, undefined, messageOf(error)); }
+      return true;
+    case AGENT_WORLD_ROOM_UPLOAD:
+      respond(msg.id, true, await uploadPiece(secrets, msg));
+      return true;
+    case AGENT_WORLD_ROOM_SELL:
+      await sellRoom(secrets, msg.design);
+      return true;
+    default:
+      return false;
+  }
+}

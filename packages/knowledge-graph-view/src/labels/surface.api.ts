@@ -4,7 +4,7 @@ export interface ApiLabels {
     /** `{file}`, `{count}`, `{names}`, `{routes}`. */
     api: Record<
         'notSetUpTitle' | 'notSetUpBody' | 'kpiEndpoints' | 'kpiParams' | 'kpiCallers' | 'kpiTests' | 'kpiContract' | 'pickFile' | 'paramWithNote' | 'kpiUndocumented' | 'contractMissing' | 'documented' | 'undocumented' | 'callers'
-        | 'noCallers' | 'downloadFailed' | 'tryIt' | 'requestLine' | 'copyCurl' | 'exportOpenapi' | 'exportPostman' | 'contractTests' | 'contractTestsText'
+        | 'noCallers' | 'downloadFailed' | 'tryIt' | 'requestLine' | 'copyCurl' | 'exportOpenapi' | 'exportPostman' | 'layBlueprint' | 'contractTests' | 'contractTestsText'
         | 'groupInContract' | 'groupUndocumented' | 'selectEndpoint' | 'selectedCount' | 'selectAtLeastOne' | 'detailParams' | 'paramPath' | 'paramQuery' | 'paramBody'
         | 'paramBodyNote' | 'noParams' | 'detailTested' | 'testedYes' | 'testedNo' | 'testedBy' | 'testedNone' | 'detailCallers' | 'callerFilesNone' | 'sandboxTitle'
         | 'baseUrl' | 'baseUrlInvalid' | 'baseUrlRemote' | 'paramValue' | 'paramMissing' | 'bodyInvalid' | 'bodyLabel' | 'send' | 'sending' | 'sendUnavailable'
@@ -36,6 +36,7 @@ export const API_DEFAULTS: ApiLabels = {
         copyCurl: 'Copy as curl',
         exportOpenapi: 'Export OpenAPI skeleton',
         exportPostman: 'Export Postman collection',
+        layBlueprint: 'Lay it out as a blueprint',
         contractTests: 'Contract tests',
         contractTestsText: 'Write contract tests for these endpoints from the OpenAPI skeleton, run them and report each result: {routes}.',
         groupInContract: 'In contract ({count})',

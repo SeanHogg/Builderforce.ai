@@ -171,7 +171,7 @@ describe('OverlayMenu', () => {
 
 describe('registries', () => {
     it('orders the cameras and gates them on the environment', () => {
-        expect(CAMERAS.map((c) => c.id)).toEqual(['transit', 'system', 'graph', 'map', '3d', 'heat', 'style', 'features', 'flow', 'sequence', 'list']);
+        expect(CAMERAS.map((c) => c.id)).toEqual(['transit', 'system', 'graph', 'map', '3d', 'heat', 'style', 'features', 'flow', 'sequence', 'data', 'list']);
         const ids = (e: Partial<SurfaceEnv>) => CAMERAS.filter((c) => c.available(graph, { ...env, ...e })).map((c) => c.id);
         expect(ids({})).toEqual(['transit', 'system', 'graph', 'map', 'heat', 'style', 'features', 'flow', 'sequence', 'list']);
         expect(ids({ hasLines: false })).toEqual(['system', 'graph', 'map', 'heat', 'style', 'features', 'list']);

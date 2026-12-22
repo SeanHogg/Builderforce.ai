@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { brainChatShown, composerShown } from '../hooks/brainChatShown';
 import { BoardAgentWorld } from './BoardAgentWorld';
-import { objectPlaceId, presentationPlace } from './useWorldPresentationPanel';
+import { presentationPlace } from './useWorldPresentationPanel';
+import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 
 vi.mock('./CanvasDockContent', () => ({ CanvasDockContent: () => null }));
 vi.mock('../canvasLazyPanels', () => ({ CanvasWorldSurface: () => null }));

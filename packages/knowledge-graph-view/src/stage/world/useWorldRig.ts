@@ -11,7 +11,9 @@ import { now, ORBIT_DEG_PER_PX, type RigController } from '@builderforce/stage3d
 import { ZOOM_STEP, type PanZoom } from '@builderforce/stage3d/stage';
 import { U } from '../../compute/tasks/placement/levelGeometry';
 import { isWorldCamera } from '../../compute/tasks/placement/request';
-import { WorldGraphContext, type NavAction, type RigChrome } from '../../viewSpec/worldGraph';
+import { WorldGraphContext, WorldRigContext, type NavAction, type RigChrome } from '../../viewSpec/worldGraph';
+import { isRailFlat } from '../../viewSpec/worldRail';
+import { AskedGhostsContext } from '../../surface/askedGhosts';
 import type { StageBus } from '../anchor/stageBus';
 import type { Placement } from '../types';
 
@@ -30,14 +32,14 @@ export function worldNavZoom(rig: RigController, world: boolean, action: 'in' | 
 }
 
 /** What the rail reads and drives; the knob and the track only under the world model (without it the knob reads the depth). */
-export function worldRigChrome(rig: RigController, world: boolean, panZoom: Pick<PanZoom, 'reset'>, settle: () => void): RigChrome {
+export function worldRigChrome(rig: RigController, world: boolean, panZoom: Pick<PanZoom, 'reset'>, settle: () => void, interior = false): RigChrome {
     const actions: Record<NavAction, () => void> = {
         north: () => rig.orbitBy(rig.yaw / ORBIT_DEG_PER_PX, 0),
         in: () => worldNavZoom(rig, world, 'in'),
         out: () => worldNavZoom(rig, world, 'out'),
         reset: () => panZoom.reset(),
     };
-    const chrome: RigChrome = { nav: (action) => { actions[action](); settle(); }, heading: rig.yaw, depth: rig.flat ? 0 : rig.depth };
+    const chrome: RigChrome = { nav: (action) => { actions[action](); settle(); }, heading: rig.yaw, depth: rig.flat ? 0 : rig.depth, ...(interior ? { interior } : {}) };
     if (!world) return chrome;
     return {
         ...chrome,
@@ -60,7 +62,18 @@ const FULL_EXTRUDE = (): number => 1;
 
 export interface WorldRigOptions { rig: RigController; placement: Placement | null; panZoom: Pick<PanZoom, 'reset'>; settle: () => void; bus: StageBus }
 
-/** Adopts the world camera model and publishes the rail's chrome when the view settles (never per frame). */
+/**
+ * What the rail shows that moves while the camera does: the heading in whole degrees and the flat-or-3D side of the
+ * tilt. A frame whose key matches the last one published republishes nothing (the mockup's `syncNav`, M:3127-3130).
+ */
+export function rigFrameKey(rig: Pick<RigController, 'yaw' | 'flat' | 'depth'>): string {
+    return `${Math.round(rig.yaw)}|${isRailFlat(rig.flat ? 0 : rig.depth) ? 'flat' : '3d'}`;
+}
+
+/**
+ * Adopts the world camera model and publishes the rail's chrome: when the view settles, and on a frame whose heading
+ * crossed a whole degree or whose tilt crossed into flat or 3D (the compass turns with a drag, never per frame).
+ */
 export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOptions): void {
     const world = placement ? worldCameraOf(placement) : null;
     const isWorld = world !== null;
@@ -68,16 +81,49 @@ export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOp
     // A placement waiting on its generation (null) keeps the model it has.
     const ready = placement !== null;
     const shell = useContext(WorldGraphContext);
+    // A stage outside the knowledge view (the empty lot) publishes through the shell's rig context instead.
+    const lotPublish = useContext(WorldRigContext);
     const sinkHeights = shell !== null;
     useEffect(() => {
         if (ready) rig.setCameraModel(isWorld ? stageWorldCameraModel(interior, sinkHeights) : null);
     }, [rig, ready, isWorld, interior, sinkHeights]);
-    const publishRig = shell?.publishRig;
+    const publishRig = shell?.publishRig ?? lotPublish;
     useEffect(() => {
         if (!publishRig) return undefined;
-        const send = () => publishRig(worldRigChrome(rig, isWorld, panZoom, settle));
+        let last = '';
+        const send = () => { last = rigFrameKey(rig); publishRig(worldRigChrome(rig, isWorld, panZoom, settle, interior)); };
         send();
         const off = bus.onSettle(send);
-        return () => { off?.(); publishRig(null); };
-    }, [publishRig, rig, isWorld, panZoom, settle, bus]);
+        // Optional: a test's bus may stand in without frames.
+        const offFrame = bus.onFrame?.(() => { if (rigFrameKey(rig) !== last) send(); });
+        return () => { off?.(); offFrame?.(); publishRig(null); };
+    }, [publishRig, rig, isWorld, interior, panZoom, settle, bus]);
+    useAskedZoom(rig, isWorld, panZoom, settle);
+}
+
+/** The ask each rig last flew for, kept per rig (stage-scoped), so a remount of the hook does not fly again. */
+const flownAsk = new WeakMap<object, number>();
+
+/**
+ * Whether an asked question's flight is due on this rig now: once per ask. An ask made before the world camera is up waits
+ * for it (no flight is recorded until one happens); clearing the ask (`undefined`) forgets the flight, so asking again flies
+ * again. Returns the distance to fly to, or null.
+ */
+export function askedZoomDue(rig: object, zoomTo: number | undefined, isWorld: boolean): number | null {
+    if (zoomTo === undefined) { flownAsk.delete(rig); return null; }
+    if (!isWorld || flownAsk.get(rig) === zoomTo) return null;
+    flownAsk.set(rig, zoomTo);
+    return zoomTo;
+}
+
+/**
+ * A question that flies the camera (its row's `zoomTo`, "What am I missing?" → 66, M:3222) does it once, when it is asked,
+ * through the rail's own zoom track (`RigChrome.track`): the same flight a press on the track makes, no camera path of its own.
+ */
+function useAskedZoom(rig: RigController, isWorld: boolean, panZoom: Pick<PanZoom, 'reset'>, settle: () => void): void {
+    const zoomTo = useContext(AskedGhostsContext).zoomTo;
+    useEffect(() => {
+        const due = askedZoomDue(rig, zoomTo, isWorld);
+        if (due !== null) worldRigChrome(rig, true, panZoom, settle).track?.(worldZoomKnob(due));
+    }, [rig, zoomTo, isWorld, panZoom, settle]);
 }

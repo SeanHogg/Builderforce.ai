@@ -199,6 +199,8 @@ import {
   addDeletedActionItemTombstone,
 } from '../../application/ceremony/ceremonyMinutesBoard';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
+import { mountCreateSessionRoute } from './creationSessions/createSessionRoute';
+import { cleanTitle } from './creationSessions/creationSessionTitle';
 
 type SessionRole = SharedSessionRole;
 const ROLE_RANK = SESSION_ROLE_RANK;
@@ -243,12 +245,6 @@ const zGraphConnection = z.object({
 const zGraphObjects = z.array(zGraphObject);
 const zGraphConnections = z.array(zGraphConnection);
 
-const CreateSessionBody = z.object({
-  title: z.string().optional(),
-  description: z.string().optional(),
-  initialPrompt: z.string().optional(),
-  projectIds: z.array(z.number()).optional(),
-});
 const PatchSessionBody = z.object({
   title: z.string().optional(),
   description: z.string().nullable().optional(),
@@ -386,11 +382,6 @@ function parseTemplateGraph(raw: unknown): { objects: GraphObjectInput[]; connec
   const objects = graph.objects as GraphObjectInput[];
   const connections = graph.connections as GraphConnectionInput[];
   return validCreationGraph(objects, connections) ? null : { objects, connections, viewport: graph.viewport };
-}
-
-function cleanTitle(raw: unknown, fallback = 'Untitled session'): string {
-  const title = typeof raw === 'string' ? raw.trim() : '';
-  return (title || fallback).slice(0, 255);
 }
 
 function cleanRole(raw: unknown): SessionRole | null {
@@ -990,85 +981,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     return c.json({ app: result.app }, result.app.created ? 201 : 200);
   });
 
-  router.post('/', async (c) => {
-    const { tenantId, segmentId } = scope(c);
-    const userId = c.get('userId') as string;
-    const body = await parseOptionalBody(c, CreateSessionBody);
-    const requestKey = c.req.header('Idempotency-Key')?.trim().slice(0, 128) || '';
-    const requestClaimId = requestKey ? `request:${requestKey}` : '';
-    if (requestClaimId) {
-      const [prior] = await db.select({ id: creationSessions.id, title: creationSessions.title, revision: creationSessions.canvasRevision })
-        .from(creationSessionClaims).innerJoin(creationSessions, eq(creationSessions.id, creationSessionClaims.serverSessionId))
-        .where(and(eq(creationSessionClaims.userId, userId), eq(creationSessionClaims.clientSessionId, requestClaimId))).limit(1);
-      if (prior) return c.json({ session: prior, replayed: true });
-    }
-    const quota = await sessionQuota(c, tenantId);
-    if (!quota.allowed) return c.json(creationSessionQuotaError(quota), 402);
-    const sessionId = crypto.randomUUID();
-    const projectIds = [...new Set((body.projectIds ?? []).filter((id) => Number.isInteger(id) && id > 0))].slice(0, 20);
-    const validProjects = projectIds.length
-      ? await db.select({ id: projects.id, name: projects.name }).from(projects).where(and(eq(projects.tenantId, tenantId), inArray(projects.id, projectIds)))
-      : [];
-    if (validProjects.length !== projectIds.length) return c.json({ error: 'One or more projects were not found' }, 404);
-
-    const initialPrompt = typeof body.initialPrompt === 'string' ? body.initialPrompt.trim().slice(0, 20_000) : '';
-    const objectRows: Array<typeof creationSessionObjects.$inferInsert> = [];
-    validProjects.forEach((project, index) => objectRows.push({
-      id: crypto.randomUUID(), sessionId, kind: 'project', resourceType: 'project', resourceId: String(project.id),
-      canvasData: { x: 120 + index * 360, y: 100, w: 300, h: 220 }, content: { title: project.name }, createdBy: userId, updatedBy: userId,
-    }));
-    if (initialPrompt) {
-      const chatObjectId = crypto.randomUUID();
-      objectRows.push({
-      id: chatObjectId, sessionId, kind: 'chat', resourceType: null, resourceId: null,
-      canvasData: { x: 120, y: validProjects.length ? 380 : 100, w: 320, h: 300 },
-      content: { kind: 'chat', title: 'Brain', subtitle: initialPrompt, messages: [{ role: 'user', content: initialPrompt, createdAt: new Date().toISOString() }] },
-      createdBy: userId, updatedBy: userId,
-      });
-      // NOTHING is pre-seeded from the WORDING of the prompt — no empty `website` "AI
-      // draft" for "a todo web app", no workflow for "campaign", no dataset + dashboard for
-      // "chart". The browser removed exactly this from the local starter
-      // (`localCanvasStore.createLocalCreationSession`) because an empty shell beside the
-      // chat FAILED THE TURN: the Brain read it as work already done and edited a card
-      // nobody wanted instead of answering. The server kept it, so the same prompt landed
-      // on two different boards depending on whether the person was signed in. The chat
-      // and the `initial:` timeline row below are the whole starter; the first turn does
-      // the rest.
-    }
-
-    const graph = {
-      objects: objectRows.map((object) => ({ id: object.id, kind: object.kind, resourceType: object.resourceType, resourceId: object.resourceId, canvasData: object.canvasData, content: object.content })),
-      // Nothing connects at creation: project cards and the chat stand alone until the first turn.
-      connections: [] as GraphConnectionInput[],
-    };
-    const statements: unknown[] = newCreationSessionStatements(db, {
-      sessionId, tenantId, segmentId,
-      title: cleanTitle(body.title, initialPrompt ? initialPrompt.slice(0, 80) : 'Untitled session'),
-      objects: graph.objects as GraphObjectInput[],
-      connections: graph.connections as GraphConnectionInput[],
-      authorUserId: userId,
-      eventType: 'session.created',
-      eventPayload: { initialPrompt: !!initialPrompt, projectIds: validProjects.map((project) => project.id) },
-      idempotencyKey: requestKey || null,
-      columns: { description: typeof body.description === 'string' ? body.description.slice(0, 2_000) : null },
-    }).map((write) => write.statement);
-    if (requestClaimId) statements.push(db.insert(creationSessionClaims).values({ userId, clientSessionId: requestClaimId, serverSessionId: sessionId }));
-    if (validProjects.length) statements.push(db.insert(creationSessionProjectLinks).values(validProjects.map((project) => ({ sessionId, projectId: project.id, addedBy: userId }))));
-    if (initialPrompt) statements.push(db.insert(creationSessionTimeline).values({ sessionId, clientMessageId: `initial:${requestKey || sessionId}`, messageRole: 'user', body: initialPrompt, createdBy: userId }));
-    try {
-      await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
-    } catch (error) {
-      if (requestClaimId) {
-        const [raced] = await db.select({ id: creationSessions.id, title: creationSessions.title, revision: creationSessions.canvasRevision })
-          .from(creationSessionClaims).innerJoin(creationSessions, eq(creationSessions.id, creationSessionClaims.serverSessionId))
-          .where(and(eq(creationSessionClaims.userId, userId), eq(creationSessionClaims.clientSessionId, requestClaimId))).limit(1);
-        if (raced) return c.json({ session: raced, replayed: true });
-      }
-      throw error;
-    }
-    c.executionCtx.waitUntil(bumpPublicCanvasVersion(c.env, tenantId));
-    return c.json({ session: { id: sessionId, title: cleanTitle(body.title, initialPrompt ? initialPrompt.slice(0, 80) : 'Untitled session'), revision: 1 } }, 201);
-  });
+  // `POST /` — create a board (`creationSessions/createSessionRoute.ts`), mounted here so its place in the route order is unchanged.
+  mountCreateSessionRoute(router, { db, sessionQuota });
 
   router.get('/:id', async (c) => {
     const access = await requireSession(c);

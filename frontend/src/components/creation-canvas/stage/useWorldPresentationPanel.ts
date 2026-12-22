@@ -7,13 +7,9 @@ import { useCanvasLiveSlice } from '../canvasBoardSlices';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useLatestRef } from '../hooks/useLatestRef';
+import { objectPlaceId } from '@/lib/canvas/worldPlaceIds';
 
 const NO_STEPS: readonly PresentationStep[] = [];
-
-/** The World place a board object stands as (`BoardAgentWorld`'s destinations): ONE spelling for every object and app. */
-export function objectPlaceId(nodeId: string): string {
-  return `object:${nodeId}`;
-}
 
 /** The place the presentation shows now, or null while not presenting or with no step to show. Pure. */
 export function presentationPlace(presenting: boolean, steps: readonly PresentationStep[], step: number): string | null {
