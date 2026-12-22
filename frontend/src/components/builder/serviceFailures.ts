@@ -1,6 +1,7 @@
 import type { BuildFailureInput } from '@/lib/buildDiagnostics';
 import type { RunLogLine, RunService } from '@/lib/runTarget/runTarget';
 import { readLogTail } from '@/lib/runTarget/runtimeTools/logTail';
+import type { RunLog } from '@/lib/runLog';
 
 /** The line a failure's detail puts before the service's own output (`failureWithOutput`); `previewFailureLine` reads after it. */
 export const LAST_OUTPUT_HEADING = 'Last output:';
@@ -94,23 +95,32 @@ export function failureWithOutput(failure: BuildFailureInput, output: readonly s
 }
 
 /**
- * Report the session's new service failures and hand each to `record` with its last output lines — in the tracker's
- * causes-first order, whatever order the log reads finish in: every tail is read, THEN they are recorded, so the
- * Problems list (and the stopped card, which shows the first) starts with the cause. A failure no longer current when the
- * reads finish (a new run cleared Problems meanwhile) is not recorded.
+ * Report the session's new service failures (synchronously, so the tracker sees this report now) and resolve with each,
+ * paired with its last output lines — in the tracker's causes-first order, whatever order the log reads finish in: every
+ * tail is read, THEN the list resolves, so the caller records the cause first (the stopped card shows the first). A
+ * failure no longer current when the reads finish (a new run cleared Problems meanwhile) is left out.
  */
-export async function recordServiceFailures(
+export function readServiceFailures(
   tracker: ServiceFailureTracker,
   session: { logs(serviceId: string): ReadableStream<RunLogLine> } | undefined,
   services: readonly RunService[],
-  record: (failure: ServiceFailure, lines: string[]) => void,
-): Promise<void> {
+): Promise<ServiceFailureWithOutput[]> {
   const reported = tracker.report(session, services);
-  if (reported.length === 0) return;
-  const tails = await Promise.all(reported.map((failure) => (session ? serviceOutputTail(session.logs(failure.serviceId)) : Promise.resolve([]))));
-  reported.forEach((failure, index) => {
-    if (tracker.isCurrent(failure)) record(failure, tails[index] ?? []);
-  });
+  if (reported.length === 0) return Promise.resolve([]);
+  return Promise.all(reported.map((failure) => (session ? serviceOutputTail(session.logs(failure.serviceId)) : Promise.resolve([]))))
+    .then((tails) => reported.flatMap((failure, index): ServiceFailureWithOutput[] => (tracker.isCurrent(failure) ? [[failure, tails[index] ?? []]] : [])));
+}
+
+/** A failed service and its last output lines. */
+export type ServiceFailureWithOutput = [ServiceFailure, string[]];
+
+/** The terminal lines for failed services: the failure (in the person's language), then the tool's own words verbatim. */
+export function narrateServiceFailures(log: Pick<RunLog, 'error' | 'raw'>, failed: readonly ServiceFailureWithOutput[]): void {
+  for (const [reported, lines] of failed) {
+    if (reported.reason) log.error('serviceFailed', { service: reported.serviceId, message: reported.reason });
+    else log.error('serviceFailedNoReason', { service: reported.serviceId });
+    if (lines.length) log.raw(lines.map((line) => `  ${line}\r\n`).join(''));
+  }
 }
 
 /** A failed service's last output lines, read from its log (history, then let go). An unreadable log ⇒ none. */

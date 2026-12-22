@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
-import { createServiceFailureTracker, failureWithOutput, recordServiceFailures } from './serviceFailures';
+import { createServiceFailureTracker, failureWithOutput, narrateServiceFailures, readServiceFailures, type ServiceFailureWithOutput } from './serviceFailures';
 import { declinedRunFailure, declinedRunHandling } from './previewFailure';
 import { runDeclaresAgents, runStopped } from '@/lib/workforce/tabWorkforces';
 import { usePreviewGate } from './usePreviewGate';
@@ -74,22 +74,18 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
   const [manifestPreview, setManifestPreview] = useState<ApplicationPreviewPhase | null>(null);
   const [hasAgents, setHasAgents] = useState(false);
-  // The session callback is built once per store; the narration it writes into is the current one.
-  const logRef = useRef(log);
-  useEffect(() => { logRef.current = log; }, [log]);
-  const { application, serviceFailures } = useMemo(() => {
+  // The session callback is built once per store; the terminal narration is the current `log`'s (the effect below).
+  const { application, serviceFailures, failureNarrators } = useMemo(() => {
     const tracker = createServiceFailureTracker();
-    return { serviceFailures: tracker, application: createWorkspaceApplication(store, session => {
+    const narrators = new Set<(failed: ServiceFailureWithOutput[]) => void>();
+    return { serviceFailures: tracker, failureNarrators: narrators, application: createWorkspaceApplication(store, session => {
       const services = session?.services() ?? [];
       // A failed service is why the preview stopped: it goes to Problems (and so the stopped card and
       // Fix with Brain) and to the terminal, which the stopped card points at.
       // Each failure carries the service's last output lines (npm's own error); recorded causes first, in report order.
-      void recordServiceFailures(tracker, session, services, (reported, lines) => {
-        recordBuildFailure(store.id, failureWithOutput(reported.failure, lines));
-        if (reported.reason) logRef.current.error('serviceFailed', { service: reported.serviceId, message: reported.reason });
-        else logRef.current.error('serviceFailedNoReason', { service: reported.serviceId });
-        // The tool's own words, verbatim (not translated), under the failure line.
-        if (lines.length) logRef.current.raw(lines.map((line) => `  ${line}\r\n`).join(''));
+      void readServiceFailures(tracker, session, services).then((failed) => {
+        for (const [reported, lines] of failed) recordBuildFailure(store.id, failureWithOutput(reported.failure, lines));
+        narrators.forEach((narrate) => narrate(failed));
       });
       const running = !!session && !runStopped(session);
       const preview = running ? applicationPreviewOf(services) : null;
@@ -103,6 +99,11 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
         : services.some(service => service.state === 'live') ? 'live' : 'starting');
     }) };
   }, [store]);
+  useEffect(() => {
+    const narrate = (failed: ServiceFailureWithOutput[]) => narrateServiceFailures(log, failed);
+    failureNarrators.add(narrate);
+    return () => { failureNarrators.delete(narrate); };
+  }, [failureNarrators, log]);
   useEffect(() => () => {
     void application.detach().catch(recordedFailure('Releasing the Studio application', undefined));
   }, [application]);
