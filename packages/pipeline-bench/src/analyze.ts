@@ -98,7 +98,7 @@ export function analyze(input: {
   const breaches = checkBudgets(report, input.baseline);
   return {
     report, fingerprints, findings, ratchet, breaches,
-    markdown: renderMarkdown(report, findings, breaches, ratchet),
+    markdown: renderMarkdown(report, findings, breaches, ratchet, input.baseline),
     failed: input.mode !== "live" && (ratchet.unknown.length > 0 || breaches.length > 0),
   };
 }

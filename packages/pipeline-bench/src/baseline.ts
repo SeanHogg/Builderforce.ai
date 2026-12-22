@@ -7,6 +7,7 @@
  * is never gated. Pure.
  */
 
+import { stageKey } from "./contract.js";
 import type { KnownFinding } from "./knownFindings.js";
 import type { BenchReport, CellReport } from "./report.js";
 
@@ -40,8 +41,6 @@ export interface BudgetBreach {
   budget: number;
   measured: number;
 }
-
-const stageKey = (stage: string, operation?: string): string => (operation ? `${stage}:${operation}` : stage);
 
 /** The value a stage budget is held against for one cell: the stage's p50 ms (per turn / per call when the budget says so). */
 export function measuredFor(cell: CellReport, key: string, budget: Pick<StageBudget, "per">): number | undefined {

@@ -142,10 +142,11 @@ export async function completeTurn(
     ...(decision?.sampling ? { sampling: decision.sampling } : {}),
     ...(fields ?? {}),
   };
-  // `extra` rides the request as untagged rows before the volatile tail (the coder's hand-off brief): never in the transcript.
   const progressNote = renderTaskState(state.taskState);
-  const requestFor = (askedModel: string | undefined, ask: Partial<TurnAsk> | undefined, extra: RunMessage[] = []): ModelRequest => ({
-    messages: measureTurnTail(state, withVolatileTail(extra.length > 0 ? [...transcript, ...extra] : transcript, pack, brief ?? null, sections)),
+  // One context render per turn. Each request owns its array and the coder brief precedes the tail.
+  const tail = measureTurnTail(state, withVolatileTail([], pack, brief ?? null, sections));
+  const requestFor = (askedModel: string | undefined, ask: Partial<TurnAsk>, ...extra: RunMessage[]): ModelRequest => ({
+    messages: [...transcript, ...extra, ...tail],
     ...(askedModel ? { model: askedModel, strict: ask?.strict ?? false } : {}),
     ...(tools.length > 0 ? { tools } : {}),
     ...(requestMaxTokens !== undefined ? { maxTokens: requestMaxTokens } : {}),
@@ -158,6 +159,11 @@ export async function completeTurn(
     ...(made?.finalBy ? { final: true as const } : {}),
   });
 
+  const retryFailure = (err: unknown) => {
+    if (input.signal?.aborted) throw err;
+    if (isResumable(input, err)) causes.set(state, err);
+    return { failed: err instanceof Error ? err.message : String(err) };
+  };
   let asked = model;
   let completion: ModelCompletion;
   // When the call that ANSWERED started — re-set before a retry or a re-ask — so the run policy times the serving model alone.
@@ -186,11 +192,7 @@ export async function completeTurn(
     startedAt = Date.now();
     try {
       completion = await measureModelRequest(input, ctx.step, requestFor(routed.retry.model, routed.retry));
-    } catch (retryErr) {
-      if (input.signal?.aborted) throw retryErr;
-      if (isResumable(input, retryErr)) causes.set(state, retryErr);
-      return { failed: retryErr instanceof Error ? retryErr.message : String(retryErr) };
-    }
+    } catch (err) { return retryFailure(err); }
   }
 
   // ANALYSIS -> CODE, at the exact turn it matters (`policy/model/reask.ts`): the planner's first code change is re-asked of the coder.
@@ -200,12 +202,8 @@ export async function completeTurn(
     asked = reask.ask.model;
     startedAt = Date.now();
     try {
-      completion = await measureModelRequest(input, ctx.step, requestFor(reask.ask.model, reask.ask, [reask.brief]));
-    } catch (err) {
-      if (input.signal?.aborted) throw err;
-      if (isResumable(input, err)) causes.set(state, err);
-      return { failed: err instanceof Error ? err.message : String(err) };
-    }
+      completion = await measureModelRequest(input, ctx.step, requestFor(reask.ask.model, reask.ask, reask.brief));
+    } catch (err) { return retryFailure(err); }
   }
 
   // The turn answered: the policy locks onto what served it (when configured to) and records it

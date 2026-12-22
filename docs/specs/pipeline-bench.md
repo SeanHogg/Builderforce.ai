@@ -25,9 +25,11 @@ flowchart LR
 | Median of 34 cell p95s | 42 ms | 31.5 ms |
 | VSIX Stop cell p50 | 6 ms | 9 ms |
 
-Twenty-nine medians decreased, four tied and one increased. Hosted timings include runner variation. The [paired local comparison](#runtime-consolidation-on-2026-12-22) isolates the runtime changes. The release and benchmark track separate outcomes. [WebContainer acceptance](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51097466400) passed. The published launcher passed both local Chromium workforce cases. The earlier [hosted QA run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51000617510) failed 26 Canvas cases, two workforce cases and one VSIX case. A complete hosted QA pass remains unverified.
+Twenty-nine medians decreased, four tied and one increased. Hosted timings include runner variation. The [paired local comparison](#runtime-consolidation-on-2026-12-22) isolates the runtime changes. The [consolidation release](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51097466267) passed. [WebContainer acceptance](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51097466400) passed. The published launcher passed both local Chromium workforce cases. The earlier [hosted QA run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51000617510) failed 26 Canvas cases, two workforce cases and one VSIX case. A complete hosted QA pass remains unverified.
 
 [Replay after the comparison tool landed at 4dfa8b626](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51101319981) passed the unchanged gate. The median of cell p50s was 12.0 ms and the median of cell p95s was 39 ms. Against 937a7f98c, four cell medians improved, eight tied and 22 increased. Prompt tokens per turn and tool call counts matched in every cell. The 12 known findings remained. These separate hosted runs do not establish a sustained end-to-end speedup. [Run Delta reproducibility](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51101320078) passed.
+
+[Shared diagnostics replay at c2ebdddb4](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51106261226) passed all baseline gates in 170 executions. Relative to 4d7ef0031, 21 cell medians improved, ten tied and three increased. The increases were Web Canvas planning (47 to 49 ms), on-prem single edit (13 to 15 ms) and Rovr planning (11 to 12 ms). The median of cell p50s was 12 ms and the median of cell p95s was 40 ms. All 12 prior turn-limit failures remain. The full hosted QA suite was skipped for this run.
 
 ### Deterministic verification
 
@@ -62,18 +64,18 @@ Run every Builderforce client and execution host through the same entry, policy 
 This extends the codemap in [docs/design/one-agent-one-kernel.html](../design/one-agent-one-kernel.html) (PRD 35: many entry
 points → ONE agent `packages/agent-run` → ONE kernel `packages/agent-loop`).
 
-This diagram follows the main branches through the shared kernel. The numbers refer to the [per-step contract](#per-step-contract). The arrows show execution order. In particular, `runAgent` builds the opening before it can settle a local answer. Labels show **937a7f98c replay p50 / p95 in ms** for each named span. The table below compares both runs and breaks down nested operations.
+This diagram follows the main branches through the shared kernel. The numbers refer to the [per-step contract](#per-step-contract). The arrows show execution order. In particular, `runAgent` builds the opening before it can settle a local answer. Labels show **c2ebdddb4 replay p50 / p95 in ms** for each named span. The table below compares all four runs and breaks down nested operations.
 
 ```mermaid
 flowchart TD
-  H["1 · Host setup spans<br/>surface 0 / 2 ms"] --> R["2 · Route 0 / 2 ms"]
-  R --> S["5 · Start 0 / 0 ms"] --> C["6 · Compose 0 / 1 ms"]
-  C --> W["7 · Load work 0 / 0 ms"] --> O["8 · Opening 0 / 0 ms<br/>Context pack 0 / 7 ms"]
+  H["1 · Host setup spans<br/>surface 1 / 3 ms"] --> R["2 · Route 0 / 2 ms"]
+  R --> S["5 · Start 0 / 1 ms"] --> C["6 · Compose 0 / 0 ms"]
+  C --> W["7 · Load work 0 / 1 ms"] --> O["8 · Opening 0 / 0 ms<br/>Context pack 0 / 9 ms"]
   O --> Q{"Local answer?"}
-  Q -->|Yes| P["3 · Prefetch 0 / 1 ms<br/>4 · Memory 0 / 1 ms"]
-  Q -->|No| K["9 · Kernel 15 / 76 ms<br/>Model requests 4 / 20 ms"]
+  Q -->|Yes| P["3 · Prefetch 0 / 2 ms<br/>4 · Memory 0 / 1 ms"]
+  Q -->|No| K["9 · Kernel 17 / 85 ms<br/>Model requests 4 / 22 ms"]
   C -->|Resumed| K
-  K -->|Tool calls| D["10 · Dispatch 3 / 43 ms"]
+  K -->|Tool calls| D["10 · Dispatch 4 / 42 ms"]
   D -->|Delegate| B["11 · Spawn 4 / 10 ms"]
   B --> N
   D --> N{"Step result"}
@@ -86,8 +88,8 @@ flowchart TD
   P --> E
   X --> E
   F --> E["14 · Settle 0 / 2 ms"]
-  E --> G["15 · Grade 0 / 1 ms"] --> A["16 · Outcome 0 / 6 ms"]
-  U["Stop at any step<br/>user_stop 0 / 3 ms"] -.-> E
+  E --> G["15 · Grade 0 / 1 ms"] --> A["16 · Outcome 0 / 8 ms"]
+  U["Stop at any step<br/>user_stop 1 / 2 ms"] -.-> E
   classDef differs fill:#fff1dc,stroke:#a86716,color:#482905
   classDef normal fill:#e6f5f0,stroke:#197562,color:#103e35
   class X differs
@@ -121,6 +123,7 @@ flowchart TB
 | Median batch p50 | 1.062 ms | 0.997 ms | -6.1% |
 | Median batch p95 | 1.699 ms | 1.872 ms | +10.2% |
 | Total across 5,000 runs | 5,588.79 ms | 5,253.08 ms | -6.0% |
+| Rebuild the same context on a provider retry or coder handoff | 1 per extra request | Removed | Step 9 retains a model span for every actual request |
 | Checkpoint saves | 30,000 | 30,000 | 0 |
 | Route events | 5,000 | 5,000 | 0 |
 
@@ -140,7 +143,7 @@ When a review port runs, `finish.code_health` times its call. The latest counter
 
 Keep every previously measured row when removing work. Mark the first build without it **Removed**, give the last observed timing and identify the replacement if any. Reserve **Not observed** for a trace without evidence and **0 ms** for an actual measurement. A missing span cannot establish removal.
 
-| Work in a six-turn invocation | Before | After | Timing treatment |
+| Internal work | Before | After | Timing treatment |
 |---|---:|---|---|
 | Rebuild route inputs and surface modules after the opening | 5 | Removed | Initial binding remains once per invocation |
 | Build a new default model state over a saved model | 5 | Removed | State restoration remains in `start` |
@@ -149,50 +152,53 @@ Keep every previously measured row when removing work. Mark the first build with
 | Parse and deduplicate the trace separately for path and summary | 2 passes per report | 1 shared pass | No independent execution span |
 | Checkpoint saves | 6 | 6 | Retained as `store_save` |
 
+Each generated `bench-report.md` now lists the shared stage and operation registry alongside the historical budget keys. A budgeted key absent from the registry and the samples is **Removed**. A registered operation without samples is **Not observed**. Preserve the last measured column here when retiring a label, even after its budget is retired.
+
 None of the 16 published step labels was retired. The removed internal operations had no independent timer. Their effect is included in the paired run totals.
 
 ### Measured time per step
 
-For each span the bench sums repeated occurrences in each execution, then pools those totals across cells and takes nearest-rank p50 and p95. Counts show how many of 170 executions emitted the span. A zero is a measured millisecond value. A missing sample is unmeasured. Nested operations overlap, so adding rows overstates elapsed time.
+For each span the bench sums repeated occurrences in each execution, then pools those totals across cells and takes nearest-rank p50 and p95. Every build column reports **p50 / p95 in milliseconds**. Counts show how many of 170 executions emitted the span in each build. All four runs had the same sample counts. A zero is a measured millisecond value. A missing sample is unmeasured. Nested operations overlap, so adding rows overstates elapsed time.
 
-| Step | Span | Before n | 4d7ef0031 p50 / p95 (ms) | Consolidated n | 937a7f98c p50 / p95 (ms) | With tool n | 4dfa8b626 p50 / p95 (ms) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| 1 | `surface` | 170 | 1 / 3 | 170 | 0 / 2 | 170 | 1 / 3 |
-| 1a | `host_policy_gates` | 70 | 0 / 2 | 70 | 0 / 2 | 70 | 0 / 2 |
-| 1b | `host_directives` | 40 | 1 / 8 | 40 | 1 / 6 | 40 | 1 / 6 |
-| 1c | `host_grounding` | 70 | 1 / 2 | 70 | 1 / 2 | 70 | 1 / 3 |
-| 1d | `host_identity_bind` | 70 | 1 / 4 | 70 | 1 / 3 | 70 | 0 / 4 |
-| 1e | `host_tool_catalog` | 70 | 0 / 1 | 70 | 0 / 1 | 70 | 0 / 1 |
-| 1f | `host_model_setup` | 70 | 0 / 17 | 70 | 0 / 14 | 70 | 0 / 15 |
-| 2 | `route` | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 |
-| 3 | `answered_prefetch` | 35 | 0 / 2 | 35 | 0 / 1 | 35 | 0 / 2 |
-| 4 | `answered_memory` | 25 | 0 / 1 | 25 | 0 / 1 | 25 | 0 / 1 |
-| 5 | `start` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 1 |
-| 5 | `host_journal` | 0 | n/a | 0 | n/a | 0 | n/a |
-| 5 | `host_change_set` | 0 | n/a | 0 | n/a | 0 | n/a |
-| 6 | `compose` | 170 | 0 / 0 | 170 | 0 / 1 | 170 | 0 / 0 |
-| 7 | `work` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 1 |
-| 8 | `opening` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
-| 8 | `context_pack` | 170 | 0 / 9 | 170 | 0 / 7 | 170 | 0 / 9 |
-| 9 | `kernel` | 110 | 19 / 90 | 110 | 15 / 76 | 110 | 17 / 87 |
-| 9 | `model_request` | 110 | 4 / 28 | 110 | 4 / 20 | 110 | 4 / 24 |
-| 9 | `model_synthesis` | 15 | 1 / 4 | 15 | 1 / 3 | 15 | 1 / 3 |
-| 10 | `dispatch` | 110 | 4 / 47 | 110 | 3 / 43 | 110 | 3 / 41 |
-| 10 | `governance_check` | 110 | 0 / 1 | 110 | 0 / 1 | 110 | 0 / 1 |
-| 10 | `guard_check` | 0 | n/a | 0 | n/a | 0 | n/a |
-| 10 | `platform_preflight` | 110 | 1 / 6 | 110 | 1 / 6 | 110 | 1 / 6 |
-| 11 | `spawn` | 10 | 5 / 11 | 10 | 4 / 10 | 10 | 4 / 9 |
-| 12 | `ledger` | 65 | 0 / 1 | 65 | 0 / 1 | 65 | 0 / 1 |
-| 13 | `finish` | 75 | 0 / 1 | 75 | 0 / 1 | 75 | 0 / 1 |
-| 13 | `close_out` | 10 | 0 / 3 | 10 | 1 / 2 | 10 | 0 / 3 |
-| 14 | `settle` | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 |
-| 14 | `store_save` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
-| 14 | `memory_consolidate` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 0 |
-| 14 | `memory_commit` | 0 | n/a | 0 | n/a | 0 | n/a |
-| 14 | `host_settle` | 170 | 0 / 1 | 170 | 0 / 0 | 170 | 0 / 1 |
-| 15 | `grade` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
-| 16 | `outcome` | 170 | 0 / 8 | 170 | 0 / 6 | 170 | 0 / 8 |
-| ✕ | `user_stop` | 5 | 0 / 2 | 5 | 0 / 3 | 5 | 1 / 1 |
+| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 |
+| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 |
+| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 |
+| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 |
+| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 |
+| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 |
+| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 |
+| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 |
+| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 |
+| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a |
+| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a |
+| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 |
+| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 |
+| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 |
+| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 |
+| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 |
+| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 |
+| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a |
+| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 |
+| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 |
+| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 |
+| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed |
+| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 |
+| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 |
+| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a |
+| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 |
+| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 |
+| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 |
 
 ### Which steps need to run
 
@@ -200,7 +206,7 @@ There are sixteen labels and several nested operations. They do not represent si
 
 | Steps | Execution decision |
 |---|---|
-| 1 and 2 | Keep admission, identity, routing and cancellation. Overlap independent setup reads after authorization. Model setup p95 measured 17, 14 and 15 ms in successive replays. |
+| 1 and 2 | Keep admission, identity, routing and cancellation. Overlap independent setup reads after authorization. Model setup p95 measured 17, 14, 15 and 16 ms in successive replays. |
 | 3 and 4 | Stop after a valid local answer. Memory lookup only applies when eligible. |
 | 5 to 8 | Keep separate trace labels for lifecycle, composition, work and opening. They can share one preparation pass. Their zero-millisecond medians offer little evidence for removing instrumentation. |
 | 9 to 11 | Invoke the kernel only when needed. Keep governance before dispatch and spawn only for delegated work. Forced synthesis is a recovery path. Investigate child kernel time before changing limits. |

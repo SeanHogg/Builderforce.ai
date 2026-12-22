@@ -256,3 +256,5 @@ export interface Fingerprint {
   modelTurns: Record<string, number>;
   accepted: boolean;
 }
+
+export const stageKey = (stage: string, operation?: string): string => (operation ? `${stage}:${operation}` : stage);

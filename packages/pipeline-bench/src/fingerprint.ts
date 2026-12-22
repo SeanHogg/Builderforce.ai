@@ -5,7 +5,7 @@
  */
 
 import type { WorkflowMetric } from "@builderforce/agent-run";
-import { BENCH_LANES, type BenchPrompt, type BenchRun, type BenchToolCall, type Fingerprint } from "./contract.js";
+import { BENCH_LANES, stageKey, type BenchPrompt, type BenchRun, type BenchToolCall, type Fingerprint } from "./contract.js";
 import { samplingByRoleOf } from "./samplingByRole.js";
 import { toolRankerOf } from "./advertisedTools.js";
 import type { StopOutcome } from "./stopTrigger.js";
@@ -29,7 +29,7 @@ export function stagePath(metrics: readonly WorkflowMetric[]): string[] {
   // and its own ordering, using the same canonical numbering as tool calls.
   const last = new Map<string, string>();
   return laneSequence(orderedSpans(metrics).flatMap((m, ordinal) => {
-    const name = m.operation ? `${m.stage}:${m.operation}` : m.stage;
+    const name = stageKey(m.stage, m.operation);
     const lane = (m.depth || m.parentRunId) && m.runId ? m.runId : "";
     if (last.get(lane) === name) return [];
     last.set(lane, name);

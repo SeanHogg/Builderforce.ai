@@ -3,10 +3,12 @@
  * consistency findings (new or known, and the known ones now closed) and budget breaches. Rendering only: every number comes from `report.ts`.
  */
 
-import type { BudgetBreach } from "./baseline.js";
+import { WORKFLOW_OPERATIONS, WORKFLOW_STAGES } from "@builderforce/agent-run";
+import { stageKey } from "./contract.js";
+import type { Baseline, BudgetBreach } from "./baseline.js";
 import type { ConsistencyFinding } from "./consistency.js";
 import type { FindingRatchet } from "./knownFindings.js";
-import type { BenchReport, CellReport, Distribution } from "./report.js";
+import { dist, type BenchReport, type CellReport, type Distribution } from "./report.js";
 
 /** A GitHub markdown table; `|` inside a cell is escaped. */
 export function markdownTable(headers: readonly string[], rows: readonly (readonly (string | number)[])[]): string {
@@ -38,6 +40,29 @@ function summaryRow(c: CellReport): (string | number)[] {
   ];
 }
 
+/** Absent samples cannot retire a step. Only removal from the shared runtime registry can. */
+export function measuredSteps(report: BenchReport, baseline?: Baseline): string {
+  const active = new Set<string>(WORKFLOW_STAGES);
+  for (const [operation, stage] of Object.entries(WORKFLOW_OPERATIONS)) active.add(stageKey(stage, operation));
+  const keys = new Set(active);
+  for (const budgets of [baseline?.defaults, ...Object.values(baseline?.prompts ?? {}).map(p => p.stages)]) {
+    for (const key of Object.keys(budgets ?? {})) keys.add(key);
+  }
+  const samples = new Map<string, number[]>();
+  for (const cell of report.cells) for (const span of cell.stages) {
+    const key = stageKey(span.stage, span.operation);
+    keys.add(key);
+    const values = samples.get(key) ?? [];
+    values.push(...span.samples);
+    samples.set(key, values);
+  }
+  return markdownTable(["Step", "Status", "n", "p50 / p95 ms"], [...keys].map(key => {
+    const values = samples.get(key);
+    if (values?.length) return [key, "Measured", values.length, ms(dist(values))];
+    return [key, active.has(key) ? "Not observed" : "Removed", 0, "n/a"];
+  }));
+}
+
 function stageTable(c: CellReport): string {
   return markdownTable(
     ["stage", "operation", "p50 ms", "p95 ms", "n"],
@@ -57,7 +82,7 @@ function consistencySection(findings: readonly ConsistencyFinding[], ratchet: Fi
     : [table];
 }
 
-export function renderMarkdown(report: BenchReport, findings: readonly ConsistencyFinding[], breaches: readonly BudgetBreach[], ratchet?: FindingRatchet): string {
+export function renderMarkdown(report: BenchReport, findings: readonly ConsistencyFinding[], breaches: readonly BudgetBreach[], ratchet?: FindingRatchet, baseline?: Baseline): string {
   const parts = [
     `# Pipeline bench (${report.mode})`,
     "",
@@ -68,6 +93,7 @@ export function renderMarkdown(report: BenchReport, findings: readonly Consisten
       report.cells.map(summaryRow),
     ),
     "",
+    "## Measured time per step", "", measuredSteps(report, baseline), "",
     "## Consistency",
     "",
     ...consistencySection(findings, ratchet),

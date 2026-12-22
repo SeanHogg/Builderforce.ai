@@ -5,7 +5,7 @@
  */
 
 import { WORKFLOW_STAGES, type WorkflowMetric, type WorkflowOperation, type WorkflowStage } from "@builderforce/agent-run";
-import type { BenchMode, BenchRun, FirstTokenSource, RequestDrift, StageSample } from "./contract.js";
+import { stageKey, type BenchMode, type BenchRun, type FirstTokenSource, type RequestDrift, type StageSample } from "./contract.js";
 import { answeredBy, orderedSpans, totalTurns } from "./fingerprint.js";
 import { cellStandardsFails } from "./standardsFails.js";
 import { percentile } from "./stats.js";
@@ -72,13 +72,13 @@ export interface BenchReport {
   cells: CellReport[];
 }
 
-const dist = (values: readonly number[]): Distribution => ({ p50: percentile(values, 50), p95: percentile(values, 95) });
+export const dist = (values: readonly number[]): Distribution => ({ p50: percentile(values, 50), p95: percentile(values, 95) });
 
 /** Sum of span durations per stage (spans without an operation) and per operation, for one run. */
 export function stageTotals(metrics: readonly WorkflowMetric[]): Map<string, { stage: WorkflowStage; operation?: WorkflowOperation; ms: number }> {
   const totals = new Map<string, { stage: WorkflowStage; operation?: WorkflowOperation; ms: number }>();
   for (const m of orderedSpans(metrics.filter((x) => x.status !== "running"))) {
-    const key = m.operation ? `${m.stage}:${m.operation}` : m.stage;
+    const key = stageKey(m.stage, m.operation);
     const prior = totals.get(key) ?? { stage: m.stage, ...(m.operation ? { operation: m.operation } : {}), ms: 0 };
     prior.ms += m.durationMs ?? 0;
     totals.set(key, prior);
