@@ -6,6 +6,9 @@ import { buildEvidenceLabelsFrom } from '@/lib/canvasBuildEvidenceSection';
 import { readCanvasBuildEvidence } from '@/lib/canvasBuildEvidence';
 import { readAllConsoleEntries } from '@/lib/previewConsole';
 import { captureDiagnosticsContext } from '@/lib/diagnosticsCapture';
+import { APP_BUILD_ID } from '@/lib/buildVersion';
+import { captureRunDiagnostics } from '@/lib/brain/captureDiagnostics';
+import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import { APP_VERSION, fetchApiVersion } from '@/lib/appVersions';
 import { getStoredTenant, getStoredUser } from '@/lib/auth';
 import { fetchConsumptionSnapshot } from '@/lib/useConsumption';
@@ -69,6 +72,7 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
       ...(failoverPolicy ? { failoverPolicy } : {}),
       ...(modelSurface ? { modelSurface } : {}),
       uiVersion: APP_VERSION,
+      uiBuildId: APP_BUILD_ID,
       readPlan: () => fetchConsumptionSnapshot(),
       readApiVersion: () => fetchApiVersion(),
     });
@@ -98,11 +102,16 @@ export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAc
       // What the running app printed — the bottom panel's Console tab — so the one report carries it too.
       previewConsole: readAllConsoleEntries(),
     });
-    return composeCanvasReport({
+    const report = composeCanvasReport({
       chat: chatDiagnosticsSection(diagnostics),
       triage: conv.buildTriageReport('Canvas Brain', 'Canvas'),
       canvasLines: section,
     });
+    const block = captureRunDiagnostics({
+      diagnostics, runKey: canvasRunKey(sessionId), owner: 'Canvas Brain',
+      trace: conv.trace, messages: conv.messages, running: conv.sending,
+    });
+    return `${report}\n\n${block}`;
   }, [allMembers.length, canvasActions, conv, currentGraphRef, edges.length, effectiveSelectedIds, evidenceText, failoverPolicy, journalRef, lastSavedGraphRef, modelSurface, nodes, pendingInvitations.length, persistence, proposedChanges.length, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes.length, sessionId, sessionMode, sessionRole, thinking, title, undoStackRef]);
 
   /**

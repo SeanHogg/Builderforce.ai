@@ -13,6 +13,7 @@ import { AUTH_STATUSES, CASCADE_STATUSES, VendorRetryableError, VendorSchemaErro
 import { throwWithUpstreamDiagnostic } from './diagnostics';
 import { CAPACITY_LIMIT_MARKER, isCapacityLimitBody, isSchemaComplexityBody, throwClassified4xx } from './classifiers';
 import { fetchWithVendorTimeout } from './transport';
+import { promptCacheKeyEntry, withoutPromptCacheKey } from './promptCacheKey';
 import type { VendorId } from './module';
 
 // ---------------------------------------------------------------------------
@@ -42,6 +43,9 @@ export interface OpenAIChatBodyOptions {
   /** The provider chooses sampling per model: no `temperature` / `top_p` is sent. Kimi
    *  Code's K3 accepts only `temperature: 1` and 400s every other value. */
   providerSampling?: boolean;
+  /** The vendor honours `prompt_cache_key` — see `VendorModule.acceptsPromptCacheKey`.
+   *  Default OFF: the field is dropped, because a strict vendor 400s an unknown field. */
+  acceptsPromptCacheKey?: boolean;
 }
 
 export function buildOpenAIChatBody(params: VendorCallParams, opts?: OpenAIChatBodyOptions): Record<string, unknown> {
@@ -60,7 +64,7 @@ export function buildOpenAIChatBody(params: VendorCallParams, opts?: OpenAIChatB
     ? sanitizeMessageShape(messages as unknown as ChatMessageLike[]) as unknown as typeof messages
     : messages;
   const msgs = opts?.noCache ? shaped : applyPromptCaching(shaped, model, params.cacheTtl);
-  const extra = opts?.transformExtra ? opts.transformExtra(extraBody) : extraBody;
+  const extra = withoutPromptCacheKey(opts?.transformExtra ? opts.transformExtra(extraBody) : extraBody);
   return {
     model,
     messages: msgs,
@@ -70,11 +74,9 @@ export function buildOpenAIChatBody(params: VendorCallParams, opts?: OpenAIChatB
     ...(temperature != null && !opts?.providerSampling ? { temperature } : {}),
     ...(topP != null && !opts?.providerSampling ? { top_p: topP } : {}),
     ...extra,
-    // After extra: a vendor transform must not drop the cache key, and must not
-    // be able to clobber the caller's key with a different one.
-    ...(typeof extraBody?.prompt_cache_key === 'string' && extraBody.prompt_cache_key
-      ? { prompt_cache_key: extraBody.prompt_cache_key }
-      : {}),
+    // After extra, and only for a vendor that declares it: a vendor transform must not
+    // drop or clobber the caller's key, and a strict vendor must never receive it.
+    ...promptCacheKeyEntry(extraBody, opts?.acceptsPromptCacheKey === true),
   };
 }
 

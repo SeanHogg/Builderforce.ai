@@ -14,7 +14,7 @@
  * @see {@link ./pseudoStream} for the other half of the shared Responses path — the
  * OpenAI-shaped SSE replay both vendors return from `callStream`.
  */
-import { pickUsage, type VendorCallParams, type VendorCallResult } from './types';
+import { pickUsage, promptCacheKeyEntry, type VendorCallParams, type VendorCallResult } from './types';
 
 /**
  * The Responses surface rejects a `max_output_tokens` below this. A connection
@@ -49,6 +49,9 @@ export interface ResponsesBodyOptions {
    * contract and reject the classic shape even for a valid ChatGPT account.
    */
   responsesLite?: boolean;
+  /** The vendor honours `prompt_cache_key` — see `VendorModule.acceptsPromptCacheKey`.
+   *  Default OFF: the caller's key is not sent. */
+  acceptsPromptCacheKey?: boolean;
 }
 
 /** Flatten a chat-completions `{ type:'function', function:{…} }` tool to the Responses
@@ -201,11 +204,9 @@ export function buildResponsesBody(params: VendorCallParams, opts?: ResponsesBod
     ...(toolChoice ? { tool_choice: toolChoice } : {}),
     ...(maxOutputTokens ? { max_output_tokens: maxOutputTokens } : {}),
     ...opts?.extra,
-    // xAI and OpenAI Responses ignore extraBody passthrough. The cache key has to
-    // land on the body itself, after extra, for both streamed and buffered calls.
-    ...(typeof params.extraBody?.prompt_cache_key === 'string' && params.extraBody.prompt_cache_key
-      ? { prompt_cache_key: params.extraBody.prompt_cache_key }
-      : {}),
+    // The Responses body ignores the extraBody passthrough, so a declaring vendor's cache
+    // key has to land on the body itself, after extra, for streamed and buffered calls.
+    ...promptCacheKeyEntry(params.extraBody, opts?.acceptsPromptCacheKey === true),
   };
 }
 

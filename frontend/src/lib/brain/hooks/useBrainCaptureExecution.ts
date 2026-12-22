@@ -4,12 +4,6 @@ import {
   formatChatDiagnostics,
   gatherChatDiagnostics,
   getMcpToolStatus,
-  getRunSnapshot,
-  getRunTrace,
-  getRunWorkflow,
-  subagentRunIdsOf,
-  traceWithPersistedSteps,
-  workflowWithHistory,
   type BrainTraceEvent,
   type FailoverPolicy,
 } from '@seanhogg/builderforce-brain-embedded';
@@ -23,7 +17,7 @@ import { fetchConsumptionSnapshot } from '@/lib/useConsumption';
 import type { useLlmModels } from '@/lib/useLlmModels';
 import { diagnosticsModelSurface } from '@/lib/brain/failoverSurface';
 import type { Project } from '@/lib/types';
-import { captureDiagnosticsBlock } from '../captureDiagnostics';
+import { captureRunDiagnostics } from '../captureDiagnostics';
 /**
  * Capture execution: copy the Brain run's LLM/tool/error trace + transcript to
  * the clipboard — the Brain twin of the Observability/Logs "Copy triage info"
@@ -132,24 +126,11 @@ export function useBrainCaptureExecution({
       readApiVersion: () => fetchApiVersion(),
     });
     const diagBlock = formatChatDiagnostics(diagnostics).join('\n');
-    const workflow = [...getRunWorkflow(chatId)];
-    const subagents = getRunSnapshot(chatId).children?.map(({ key, role, label, state }) => {
-      const spans = getRunWorkflow(key);
-      workflow.push(...spans);
-      return {
-        handle: String(key), name: role, label, owner: personaLabel, depth: 1,
-        runIds: subagentRunIdsOf(spans), state, running: state === 'running', events: getRunTrace(key),
-      };
-    });
     // The SAME capture as one versioned JSON object, appended last and persisted with
     // the chat (best-effort — the copy must never fail because the store did). The
     // prose above is what a human reads; this is the half a query or an agent can.
-    const jsonBlock = captureDiagnosticsBlock({
-      diagnostics,
-      // The live trace alone covers only this session's run; the chat's durable step
-      // rows carry the rest, so the machine-readable half matches the prose above.
-      events: [...traceWithPersistedSteps(conv.messages, timelineTrace), ...workflowWithHistory(conv.messages, workflow)],
-      subagents,
+    const jsonBlock = captureRunDiagnostics({
+      diagnostics, runKey: chatId, owner: personaLabel, trace: timelineTrace,
       messages: conv.messages,
       model: model ?? null,
       running: conv.sending,

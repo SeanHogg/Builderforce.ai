@@ -236,6 +236,15 @@ export interface VendorModule {
    */
   requiresLocalEgress?: boolean;
   /**
+   * Whether this vendor's chat-completions endpoint honours the caller's
+   * `prompt_cache_key` (an OpenAI prompt-cache routing hint every Brain client sends).
+   * Absent / `false` = the shared body builder DROPS the field: Google's OpenAI-compatible
+   * endpoint 400s any unknown field (`Unknown name "prompt_cache_key"`), so a vendor that
+   * has not been checked must never receive it. Opt in only for a vendor verified to
+   * accept it. The rule lives in `types/promptCacheKey.ts`.
+   */
+  acceptsPromptCacheKey?: boolean;
+  /**
    * Whether this vendor's model runs on the tenant's OWN hardware (their agent host or LAN):
    * a self-hosted engine, no provider cloud, no per-token price. Default `false`.
    *

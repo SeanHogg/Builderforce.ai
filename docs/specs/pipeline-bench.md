@@ -163,6 +163,38 @@ A temporary Windows Vitest harness alternated both revisions in one process over
 
 The execution path retains each durable checkpoint. A durable host opens one invocation per alarm. An in-process host reuses its admitted policy and surface modules across turns. The runtime now emits the route alongside the start event, initializes only missing state slices and shares work planning and catalog filtering with admission sizing. The `start` span now covers state initialization and `compose` covers checkpoint hook binding. Previously they covered route policy folding and surface module construction. Compare the end-to-end clock across that boundary. The `work` span now includes specification planning.
 
+### Live Canvas capture on 2026-12-22
+
+A user-supplied Web capture at 23:19 UTC (Canvas client 2026.10.109, API 2026.10.107) recorded three failed turns over 6 min 27 s of active time. The first encountered a browser chunk-load error. The second made four changes. The latest made none. The session recorded 21 model failovers and two stall prompts. The capture lacks a client build ID, so these results cannot be attributed to a commit.
+
+The latest run took approximately 125 s. Seven kernel attempts included eight model requests totaling 120.075 s (about 96% of wall time), with a maximum of 38.029 s. Google AI rejected the OpenAI `prompt_cache_key` field with HTTP 400. The second and third runs each had a tool call with invalid JSON arguments, followed by the same Google rejection. Neither malformed call executed. The table uses the latest run's `workflow.metrics` counters. Nested durations overlap. The session's tool and turn counts cover different events and should not be added to these totals.
+
+| Stage or operation | Attempts | Failed | Total ms | Max ms |
+|---|---:|---:|---:|---:|
+| `surface` | 1 | 0 | 127 | 127 |
+| `start` | 7 | 0 | 4 | 2 |
+| `route` | 1 | 0 | 21 | 21 |
+| `work` | 1 | 0 | 1 | 1 |
+| `opening` | 1 | 0 | 1 | 1 |
+| `opening.context_pack` | 1 | 0 | 38 | 38 |
+| `compose` | 7 | 0 | 1 | 1 |
+| `kernel` | 7 | 1 | 123551 | 71978 |
+| `kernel.model_request` | 8 | 1 | 120075 | 38029 |
+| `dispatch` | 5 | 1 | 302 | 107 |
+| `dispatch.governance_check` | 5 | 0 | 133 | 41 |
+| `dispatch.platform_preflight` | 5 | 0 | 204 | 54 |
+| `spawn` | 0 | 0 | Not observed | Not observed |
+| `ledger` | 0 | 0 | Not observed | Not observed |
+| `finish` | 1 | 0 | 13 | 13 |
+| `settle` | 7 | 1 | 508 | 170 |
+| `settle.store_save` | 7 | 0 | 189 | 44 |
+| `settle.memory_consolidate` | 1 | 0 | 35 | 35 |
+| `settle.host_settle` | 1 | 1 | 25 | 25 |
+| `grade` | 1 | 0 | 2 | 2 |
+| `outcome` | 1 | 0 | 23 | 23 |
+
+This is a field failure report from one workload. The controlled replay covers different prompts and excludes live inference. The capture includes 12 of 14 stages, no child spawn, no `pipeline.acceptance` verdict and no JSON appendix. It cannot certify child settlement or replace the controlled live benchmark. The fix filters the unsupported field on direct Google requests and includes the shared acceptance and JSON sections on Canvas. Verify both on a subsequent capture from a stamped build.
+
 ### Copy diagnostics from a live run
 
 Use **Copy diagnostics** in Web or VSIX after the owner and children settle. Share the `pipeline.acceptance`, `workflow.metrics`, execution path and diagnostics JSON sections after reviewing them for private content. Record the workload and cache state separately. A capture taken during execution can have incomplete attempts.
@@ -453,4 +485,5 @@ For VSIX diagnostics, compare settled captures with the same workspace, executor
 - [x] [Replay at f0def239a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51153430150) passed the existing timing budgets across seven hosts, 34 cells and 170 executions. The [step table](#measured-time-per-step) records the timings. The median cell p50 increased from 11 to 14 ms.
 - [x] The [duplicate audit](#duplicate-implementation-audit-on-2026-12-22) found zero remaining groups in the eight measured directories with detector v11.
 - [ ] Reach 34/34 accepted cells. The recorded planning, single-edit and child tasks used 4, 6 and 8 turns against limits of 2, 4 and 6. That leaves 12 known findings and 22/34 accepted. Keep the budgets and all cells, then verify zero findings on all seven hosts.
-- [ ] Record the first live report when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).
+- [x] Record [live Canvas diagnostics](#live-canvas-capture-on-2026-12-22) and identify the provider failure.
+- [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).

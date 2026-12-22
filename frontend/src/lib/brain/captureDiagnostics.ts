@@ -9,6 +9,12 @@
  */
 
 import {
+  getRunSnapshot,
+  getRunTrace,
+  getRunWorkflow,
+  subagentRunIdsOf,
+  traceWithPersistedSteps,
+  workflowWithHistory,
   buildChatDiagnosticsReport,
   chatReportAcceptanceSection,
   formatChatDiagnosticsReportJson,
@@ -57,7 +63,7 @@ export function captureDiagnosticsBlock(input: CaptureDiagnosticsInput): string 
     messages: input.messages,
     model: input.model ?? null,
     running: input.running ?? false,
-    surface: 'Web',
+    surface: input.diagnostics.surface ?? 'Web',
     subagents: input.subagents,
   });
   if (input.chatId != null && input.store) {
@@ -72,4 +78,27 @@ export function captureDiagnosticsBlock(input: CaptureDiagnosticsInput): string 
     });
   }
   return diagnosticsReport(null, [chatReportAcceptanceSection(report), { id: 'chat-diagnostics-report', lines: formatChatDiagnosticsReportJson(report) }]);
+}
+
+/** Canvas and panel captures use the same owner, child and persisted workflow evidence. */
+export function captureRunDiagnostics(input: Omit<CaptureDiagnosticsInput, 'events' | 'subagents'> & {
+  runKey: Parameters<typeof getRunWorkflow>[0];
+  owner: string;
+  trace: BrainTraceEvent[];
+}): string {
+  const { runKey, owner, messages, trace } = input;
+  const workflow = [...getRunWorkflow(runKey)];
+  const subagents = getRunSnapshot(runKey).children?.map(({ key, role, label, state }) => {
+    const spans = getRunWorkflow(key);
+    workflow.push(...spans);
+    return {
+      handle: String(key), name: role, label, owner, depth: 1,
+      runIds: subagentRunIdsOf(spans), state, running: state === 'running', events: getRunTrace(key),
+    };
+  });
+  return captureDiagnosticsBlock({
+    ...input,
+    events: [...traceWithPersistedSteps(messages, trace), ...workflowWithHistory(messages, workflow)],
+    subagents,
+  });
 }

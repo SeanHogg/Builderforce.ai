@@ -85,6 +85,9 @@ interface OpenAICompatibleVendorOptions {
   maxTokensField?: 'max_tokens' | 'max_completion_tokens';
   /** The provider chooses sampling per model — see `OpenAIChatBodyOptions.providerSampling`. */
   providerSampling?: boolean;
+  /** The provider honours `prompt_cache_key` — see `VendorModule.acceptsPromptCacheKey`.
+   *  Default `false`: the field is dropped, so a strict endpoint never 400s on it. */
+  acceptsPromptCacheKey?: boolean;
   /** Transform the passthrough `extraBody` — e.g. strip draft-07 JSON-Schema
    *  keywords a strict vendor validator (Cerebras) rejects. */
   transformExtra?: (extraBody: Record<string, unknown> | undefined) => Record<string, unknown> | undefined;
@@ -242,6 +245,7 @@ export function createOpenAICompatibleVendor(opts: OpenAICompatibleVendorOptions
     requiresLocalEgress = false,
     flagships,
     attemptTimeoutMs,
+    acceptsPromptCacheKey = false,
   } = opts;
   // A declared dialect applies itself — a vendor never has to remember to wire the
   // sanitizer as well as declare what it rejects. An explicit `transformExtra` wins.
@@ -253,11 +257,12 @@ export function createOpenAICompatibleVendor(opts: OpenAICompatibleVendorOptions
   // have none (single host); a two-platform vendor passes `altBaseUrl`; Qwen passes an
   // ordered `altBaseUrls` list across its three platforms.
   const alternates: string[] = altBaseUrls ?? (altBaseUrl ? [altBaseUrl] : []);
-  const bodyOpts = (maxTokensField || transformExtra || providerSampling)
+  const bodyOpts = (maxTokensField || transformExtra || providerSampling || acceptsPromptCacheKey)
     ? {
         ...(maxTokensField ? { maxTokensField } : {}),
         ...(transformExtra ? { transformExtra } : {}),
         ...(providerSampling ? { providerSampling } : {}),
+        ...(acceptsPromptCacheKey ? { acceptsPromptCacheKey } : {}),
       }
     : undefined;
   const buildBody = (params: VendorCallParams): Record<string, unknown> =>
@@ -270,6 +275,7 @@ export function createOpenAICompatibleVendor(opts: OpenAICompatibleVendorOptions
     ...(schemaDialect ? { schemaDialect } : {}),
     ...(attemptTimeoutMs ? { attemptTimeoutMs } : {}),
     ...(requiresLocalEgress ? { requiresLocalEgress } : {}),
+    ...(acceptsPromptCacheKey ? { acceptsPromptCacheKey } : {}),
     ...(flagships ? { flagships } : {}),
     tierFor(modelId: string): AiModelTier {
       return catalogById.get(modelId)?.tier ?? defaultTier;

@@ -40,6 +40,8 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
 export const googleAiModule: VendorModule = createOpenAICompatibleVendor({
   id: 'googleai',
   baseUrl: ENDPOINT,
+  // No `acceptsPromptCacheKey`: Google's OpenAI-compatible endpoint answers
+  // 400 INVALID_ARGUMENT `Unknown name "prompt_cache_key"`, so the default drop applies.
   apiKeyEnv: 'GOOGLE_API_KEY',
   catalog: CATALOG,
   defaultTier: 'PREMIUM',
