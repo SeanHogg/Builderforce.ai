@@ -12,6 +12,8 @@
 
 The new replay adapter reads the bundled price book. The earlier isolated run logged 195 catalog errors. Twelve local cloud trials after the change logged zero. Default Haiku and Sonnet selections follow the shared release list. Explicit model pins are preserved. Browser hosts mount a per-run read-only fixture through the production tool registry. A focused Canvas planning replay went from five model turns and a missing recording to four turns with a recorded answer. The acceptance limit is two.
 
+[Post-deployment QA at 4d7ef0031](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51000617510) ran 69 cases in 22.4 minutes. It passed 39, failed 29 and skipped one. The failures comprised 26 Canvas cases, one packaged VSIX case and two workforce cases. Several Canvas cases reached login or could not locate the active session title or workspace. The [release at ba094c919](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51000962191) and [manifest acceptance](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51000962129) passed. Its [QA workflow](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51001130811) skipped Playwright because there was no new frontend deployment.
+
 The separate workforce Playwright suite passed both cases with a local rebuild of the WebContainers launcher. The published 2026.11.71 launcher still passes an unbound browser listener to its manifest watcher. The local build passes the window as the event target. The packaged VSIX test now resolves its network helper from the ES module URL. These local results do not establish a green hosted QA run.
 
 ### Deterministic verification
