@@ -64,9 +64,10 @@ import type { VerifyShell } from '@builderforce/agent-run';
 import type { CloudEngineContext } from './cloudAgentEngine';
 import type { CloudLoopOpts, CloudLoopResult } from './cloudRunOpts';
 import type { CloudLoopState } from './cloudRunState';
+import { executionSource } from './executionSource';
 import type { CloudRunRefs } from './cloudAdapterPorts';
 
-/** Capture the exact tree a run starts from. Best-effort on the provider read, but
+/** Capture the source tree at first repository access. Best-effort on the provider read, but
  * never fabricates a ref: absence remains explicit in rehearsal reports. */
 export async function stampExecutionSourceRef(db: Db, tenantId: number, executionId: number, repoCtx: TicketRepoContext): Promise<string | null> {
   const sourceSha = await resolveRepoRefSha(repoCtx, repoCtx.branch) ?? await resolveRepoRefSha(repoCtx, repoCtx.base);
@@ -92,7 +93,7 @@ export interface CloudRunHost {
   userContent: string;
   opts: CloudLoopOpts;
   repoCtx: TicketRepoContext | null;
-  codeHealthBaseRef: string | null;
+  readonly codeHealthBaseRef?: string | null | undefined;
   repoMiss: string;
   routing: CloudRouting;
   /** The live set of paths the run has written (the provider and the finish gates share it). */
@@ -153,9 +154,10 @@ export async function openCloudRunHost(
   }
   const writtenPaths = new Set<string>(resume?.run?.writtenPaths ?? resume?.writtenPaths ?? []);
   const writtenHashes = seedWrittenHashes(resume?.writtenHashes);
-  const codeHealthBaseRef = repoCtx && !resume
-    ? await stampExecutionSourceRef(db, tenantId, executionId, repoCtx)
-    : resume?.codeHealthBaseRef ?? null;
+  // Rehearsals use frozen reads. Never reinterpret a legacy post-write checkpoint as a fresh tree.
+  const previousRef = resume?.codeHealthBaseRef !== undefined ? resume.codeHealthBaseRef
+    : writtenPaths.size || !repoCtx || opts.decorateProvider ? null : undefined;
+  const source = executionSource(previousRef, () => stampExecutionSourceRef(db, tenantId, executionId, repoCtx!));
 
   // Tenant "LLM" (migration 0211): a `tenant_model:<slug>` ref expands to its configured base model + system
   // directives so THIS run honours the tenant's model config on every surface. Its sampling params fill what
@@ -280,6 +282,7 @@ export async function openCloudRunHost(
   const built = buildCloudProvider({
     env, db, tenantId, projectId, executionId, taskRow, agentLabel, cloudAgentRef, repoCtx, repoMiss, writtenPaths, writtenHashes,
     capabilities: surfaceCaps,
+    captureSource: source.capture,
     principalId: runIdentity.principalId,
     ...(repositoryDelegationId ? { repositoryDelegationId } : {}),
     ...(opts.frozenReadRef ? { frozenReadRef: opts.frozenReadRef } : {}),
@@ -316,7 +319,7 @@ export async function openCloudRunHost(
     host: {
       env, db, refs, task, taskRow, meterExecutionId,
       systemPrompt, userContent: input.userContent, opts,
-      repoCtx, codeHealthBaseRef, repoMiss, routing, writtenPaths, writtenHashes, provider, writeScoped: scope.scoped,
+      repoCtx, get codeHealthBaseRef() { return source.value; }, repoMiss, routing, writtenPaths, writtenHashes, provider, writeScoped: scope.scoped,
       ...(composed.verify ? { verify: composed.verify } : {}),
       cost, declaredLimits, proxy,
       pick: { model: pick.model, strict: pick.strict === true },

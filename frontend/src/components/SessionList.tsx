@@ -188,6 +188,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
             </div>
             <span className="nav-item active nav-sessions__item" aria-current="page">
               <input
+                data-testid="canvas-session-title"
                 className="nav-item-label nav-sessions__title-input"
                 aria-label={t('renameAria')}
                 value={titleDraft}
@@ -245,7 +246,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
         role="separator"
         aria-orientation="horizontal"
         aria-label={t('resizeAria')}
-        aria-valuenow={height ?? undefined}
+        aria-valuenow={height ?? SESSION_LIST_MIN_HEIGHT}
         aria-valuemin={SESSION_LIST_MIN_HEIGHT}
         aria-valuemax={SESSION_LIST_MAX_HEIGHT}
         tabIndex={0}

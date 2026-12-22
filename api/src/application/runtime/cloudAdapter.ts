@@ -122,7 +122,7 @@ export async function runCloudAgent(
       signal: cancel.controller.signal,
       surface: cloudSurfacePorts({
         env, db, run: refs, runRole: host.runRole, repoCtx: host.repoCtx, delegated: !!opts.delegation, writtenHashes: host.writtenHashes, writtenPaths: host.writtenPaths,
-        codeHealthBaseRef: opts.decorateProvider ? null : host.codeHealthBaseRef,
+        ...(!opts.decorateProvider ? { codeHealthBaseRef: () => host.codeHealthBaseRef } : {}),
         ...(host.verify ? { sandbox: host.verify.sandbox } : {}),
         taskTitle: host.taskRow.title,
         ladder: host.ladder, features: host.features, resolvedModel: model.servedModel,

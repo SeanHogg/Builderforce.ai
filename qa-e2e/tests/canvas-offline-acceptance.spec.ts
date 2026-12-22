@@ -52,12 +52,14 @@ async function visitOnline(page: Page, path: string): Promise<void> {
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   // The shell is precached at install; one reload puts the page itself under the worker.
   await page.reload();
+  // Wait for hydration before disabling the network, including the library composer.
+  if (path === '/create') await expect(page.getByRole('textbox', { name: 'Describe what to build' })).toBeEditable();
 }
 
 async function createBoard(page: Page): Promise<string> {
   await page.goto('/create/new');
   await expect(page).toHaveURL(BOARD_PATH);
-  await expect(page.getByRole('textbox', { name: /session title/i })).toBeVisible();
+  await expect(page.getByTestId('canvas-session-title')).toBeVisible();
   return BOARD_PATH.exec(page.url())![1]!;
 }
 
@@ -69,7 +71,7 @@ async function startCanvasBoard(page: Page): Promise<string> {
 }
 
 async function rename(page: Page, title: string): Promise<void> {
-  const box = page.getByRole('textbox', { name: /session title/i });
+  const box = page.getByTestId('canvas-session-title');
   await box.fill(title);
   await box.blur();
 }
@@ -90,17 +92,17 @@ test.describe('Canvas offline and outage acceptance', () => {
     await page.goto(`/create/${boardId}`);
     await rename(page, 'Offline guest board');
     await page.reload();
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Offline guest board');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Offline guest board');
 
     await page.goto(`/create/${boardId}?surface=graph`);
     await expect(page).toHaveURL(new RegExp(`/create/local\\?surface=graph&board=${boardId}`));
     // The Board (there is no surface tab strip — only the World) opens as the World's object panel, the board laid over it.
     await expect(page.getByTestId('agent-world-object')).toBeVisible();
-    await expect(page.getByTestId('canvas-board-frame')).toHaveAttribute('data-in-panel', 'true');
+    await expect(page.getByTestId('canvas-board-frame').filter({ visible: true })).toHaveAttribute('data-in-panel', 'true');
 
     await context.setOffline(false);
     await page.reload();
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Offline guest board');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Offline guest board');
     await context.close();
   });
 
@@ -138,7 +140,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     await expect.poll(() => pendingChanges(page)).toBeGreaterThan(0);
     await expect.poll(() => pushes, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
     await page.reload();
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Held through a 503');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Held through a 503');
 
     await page.unroute('**/api/sync/**');
     await expect.poll(() => pendingChanges(page), { timeout: 30_000 }).toBe(0);
@@ -151,7 +153,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     await failApi(page.context());
     await rename(page, 'Edited during an outage');
     await page.reload();
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Edited during an outage');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Edited during an outage');
 
     await page.goto('/create');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -230,13 +232,13 @@ test.describe('Canvas offline and outage acceptance', () => {
     // The import runs at store boot; the old `local-` route id is swapped for the plain board id.
     await page.goto(`/create/local-${boardId}`);
     await expect(page).toHaveURL(new RegExp(`(?<!local-)${boardId}`));
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Legacy local board');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Legacy local board');
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), legacyKey)).toBeNull();
 
     // Migrated means held by the replica: it opens offline with the legacy key gone.
     await context.setOffline(true);
     await page.reload();
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Legacy local board');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Legacy local board');
     await context.close();
   });
 
@@ -250,7 +252,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     const boardId = await createBoard(page);
     await rename(page, 'Guest board bound at sign-in');
     await page.reload();
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Guest board bound at sign-in');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Guest board bound at sign-in');
 
     // Sign in the way the SPA holds a session (cookies for the middleware, tokens in localStorage).
     await context.setOffline(false);
@@ -260,7 +262,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     await page.evaluate((entries) => { for (const { name, value } of entries) localStorage.setItem(name, value); }, state.origins[0]!.localStorage);
     // Opening the board while signed in binds it; the journal then drains to the account.
     await page.goto(`/create/${boardId}`);
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Guest board bound at sign-in');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Guest board bound at sign-in');
     await expect.poll(() => pendingChanges(page), { timeout: 30_000 }).toBe(0);
 
     const owned = await context.request.get(`${apiUrl()}/api/creation-sessions/${boardId}`, { headers: { Authorization: `Bearer ${session.tenantToken}` } });
@@ -391,6 +393,6 @@ test.describe('Canvas offline and outage acceptance', () => {
 
     await page.goto('/create');
     await page.goto(`/create/${boardId}`);
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Edited through REST', { timeout: 30_000 });
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Edited through REST', { timeout: 30_000 });
   });
 });

@@ -62,7 +62,7 @@ function resumeStateOf(host: CloudRunHost, run: RunState): CloudLoopState {
   return {
     run,
     repoCtx: host.repoCtx,
-    codeHealthBaseRef: host.codeHealthBaseRef,
+    ...(host.codeHealthBaseRef !== undefined ? { codeHealthBaseRef: host.codeHealthBaseRef } : {}),
     repoMiss: host.repoMiss,
     routing: host.routing,
     writtenHashes: snapshotWrittenHashes(host.writtenHashes),

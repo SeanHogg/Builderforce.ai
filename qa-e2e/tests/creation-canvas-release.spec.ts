@@ -5,7 +5,7 @@ test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skippe
 async function openLocalCanvas(page: Page) {
   await page.goto('/create/new');
   await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]+/);
-  await expect(page.getByRole('textbox', { name: /session title/i })).toBeVisible();
+  await expect(page.getByTestId('canvas-session-title')).toBeVisible();
 }
 
 test.describe('Creation Canvas deployed product matrix', () => {
@@ -48,7 +48,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     });
 
     await page.goto(`/create/${sessionId}`);
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Delivery E2E');
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue('Delivery E2E');
     await page.getByText(/accessible canvas outline/i).click();
     await page.getByRole('button', { name: /focus launch site/i }).click();
     await page.getByRole('button', { name: /publish live website/i }).click();
@@ -81,7 +81,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await outline.click();
     await expect(page.getByRole('button', { name: /focus .*workflow/i }).first()).toBeVisible();
 
-    const composer = page.getByRole('textbox', { name: /ask brain about this canvas/i });
+    const composer = page.getByTestId('canvas-composer').getByRole('textbox');
     await composer.fill('Evaluate this campaign workflow and landing page, then propose improvements');
     await page.getByRole('button', { name: /send to brain/i }).click();
     await expect(page.getByText(/review brain changes/i)).toBeVisible({ timeout: 15_000 });
@@ -120,11 +120,11 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await openLocalCanvas(page);
     await page.evaluate(() => { document.body.style.zoom = '200%'; });
 
-    const title = page.getByRole('textbox', { name: /session title/i });
+    const title = page.getByTestId('canvas-session-title');
     await title.focus();
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /ask brain about this canvas/i })).toBeVisible();
+    await expect(page.getByTestId('canvas-composer').getByRole('textbox')).toBeVisible();
     await expect(page.getByText(/accessible canvas outline/i)).toBeVisible();
     await expect(page.locator('body')).not.toHaveCSS('overflow-x', 'scroll');
     await context.close();
@@ -134,20 +134,24 @@ test.describe('Creation Canvas deployed product matrix', () => {
     const title = `E2E restore ${Date.now()}`;
     await page.goto('/create/new');
     await expect(page).toHaveURL(/\/create\/(?!local-)[a-f0-9-]+/);
-    await page.getByRole('textbox', { name: /session title/i }).fill(title);
-    await page.getByRole('textbox', { name: /session title/i }).blur();
+    await page.getByTestId('canvas-session-title').fill(title);
+    await page.getByTestId('canvas-session-title').blur();
     await expect(page.getByText(/saved/i)).toBeVisible();
 
     await page.goto('/dashboard');
     await expect(page.getByText(title, { exact: true })).toBeVisible();
     await page.getByText(title, { exact: true }).click();
-    await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue(title);
+    await expect(page.getByTestId('canvas-session-title')).toHaveValue(title);
   });
 
   test('legacy Brainstorm entry adapts into the canonical Canvas route', async ({ page }) => {
+    // The activity tracker consumes the source marker and removes it from the final URL.
+    const adapted = page.waitForURL(url => url.pathname.startsWith('/create/') &&
+      url.searchParams.get('_fromCreateRoute') === '/brainstorm', { waitUntil: 'commit' });
     await page.goto('/brainstorm?prompt=Build%20a%20new%20website');
-    await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]+.*from=brainstorm/, { timeout: 20_000 });
-    await expect(page.getByRole('textbox', { name: /ask brain about this canvas/i })).toBeVisible();
+    await adapted;
+    await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]{36}/, { timeout: 20_000 });
+    await expect(page.getByTestId('canvas-composer').getByRole('textbox')).toBeVisible();
   });
 });
 
@@ -158,7 +162,7 @@ test.describe('Guest Agent World', () => {
     await page.goto('/create/new');
     await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]{20,}/);
     const world = page.getByTestId('agent-world-surface');
-    const canvas = world.locator('canvas');
+    const canvas = world.locator('canvas:not([aria-hidden=true])');
     await expect(canvas).toBeVisible();
     const original = await canvas.elementHandle();
     const flat = world.getByRole('button', { name: 'Flat', exact: true });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { failedJobs } from './check-run.mjs';
 import { test } from 'node:test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -141,9 +142,9 @@ const githubDir = path.join(here, '..');
 const INSTALLING_FILES = [
   'workflows/release.yml', 'workflows/agent-release.yml', 'workflows/pipeline-bench.yml', 'workflows/qa-e2e.yml',
   'workflows/run-delta-reproducibility.yml', 'workflows/webcontainer-manifest.yml',
-  'actions/prepare-brain/action.yml', 'actions/offline-acceptance-setup/action.yml',
+  'actions/prepare-brain/action.yml', 'actions/offline-acceptance-setup/action.yml', 'actions/preview-test-hosts/action.yml',
 ];
-const readGithub = (file) => readFileSync(path.join(githubDir, file), 'utf8');
+const readGithub = (file) => readFileSync(path.join(githubDir, file), 'utf8').replace(/\r\n/g, '\n');
 /** The file's lines that are not YAML comments. */
 const codeLines = (text) => text.split(/\r?\n/).filter((line) => !/^\s*#/.test(line));
 
@@ -249,3 +250,24 @@ test('regression: the agent-runtime jobs install its ui and extensions from ONE 
   }
   assert.match(text, /pnpm --config\.ignore-scripts=true pack/, 'pnpm pack rewrites workspace:* specifiers');
 });
+
+test('post-deploy QA propagates Playwright failures independently of Release', () => {
+  const qa = readGithub('workflows/qa-e2e.yml');
+  assert.match(qa, /^  workflow_run:/m);
+  assert.match(qa, /^ +run: xvfb-run -a pnpm test\s*$/m);
+  assert.doesNotMatch(qa, /^\s*continue-on-error:\s*(?!false\b)\S/m);
+});
+
+test('successful and skipped jobs do not count as failures', () => {
+  assert.deepEqual(failedJobs({ jobs: [{ conclusion: 'success' }, { conclusion: 'skipped' }] }), []);
+});
+
+const captures = path.join(here, 'masked-runs');
+for (const file of readdirSync(captures).filter(name => name.endsWith('.json'))) {
+  test('detect jobs hidden by a successful workflow in ' + file, () => {
+    const run = JSON.parse(readFileSync(path.join(captures, file), 'utf8'));
+    assert.equal(run.conclusion, 'success');
+    assert.ok(run.expectedFailures.length > 0);
+    assert.deepEqual(failedJobs(run).map(job => job.name), run.expectedFailures);
+  });
+}

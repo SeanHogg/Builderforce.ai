@@ -168,7 +168,22 @@ jobs:
           [ -n "$BENCH_SURFACE" ] && args+=(--surface "$BENCH_SURFACE")
           [ -n "$BENCH_PROMPT" ] && args+=(--prompt "$BENCH_PROMPT")
           [ "$BENCH_UPDATE_BASELINE" = true ] && args+=(--update-baseline --triage)
-          pnpm run bench "${args[@]}"
+          # Limit replay and every Vitest child to loopback. Run project code as the runner.
+          runner=()
+          if [ "$BENCH_MODE" = replay ]; then
+            runner=(sudo unshare --net -- bash -euc '
+              ip link set lo up
+              test "$(ip -o link show | wc -l)" -eq 1
+              test -z "$(ip route show default)"
+              echo "Replay network interfaces: $(ip -brief link show)"
+              user=$1
+              home=$2
+              user_path=$3
+              shift 3
+              exec runuser -u "$user" -- env HOME="$home" PATH="$user_path" CI=true "$@"
+            ' replay "$(id -un)" "$HOME" "$PATH")
+          fi
+          "${runner[@]}" pnpm run bench "${args[@]}"
 
       - name: Publish the report to the job summary
         if: always()

@@ -41,6 +41,7 @@ interface CloudRepoArgs {
   writtenHashes?: WrittenFileHashes;
   /** The ref reads come from: the base before the first write, the ticket branch after (or a replay's pin). */
   readRef: () => string;
+  captureSource?: () => Promise<void>;
   credentialAllowed: (scope: 'repository:read' | 'repository:write') => Promise<boolean>;
 }
 
@@ -53,8 +54,12 @@ export function buildCloudRepoCapabilities(a: CloudRepoArgs): { repoRead: RepoRe
   const commitRun = { taskId: taskRow.id, executionId };
   const noRepo = (suffix = ''): string => `no repo bound to this task (${repoMiss})${suffix}`;
   /** null = proceed; a string = refuse with it. */
-  const gate = async (scope: 'repository:read' | 'repository:write', noRepoSuffix = ''): Promise<string | null> =>
-    !repoCtx ? noRepo(noRepoSuffix) : (await a.credentialAllowed(scope)) ? null : NO_CREDENTIAL;
+  const gate = async (scope: 'repository:read' | 'repository:write', noRepoSuffix = ''): Promise<string | null> => {
+    if (!repoCtx) return noRepo(noRepoSuffix);
+    if (!await a.credentialAllowed(scope)) return NO_CREDENTIAL;
+    await a.captureSource?.();
+    return null;
+  };
 
   // ── REPEAT-READ GUARD ──────────────────────────────────────────────────────
   // A model that re-reads a file it already holds pays for it twice: a git-API round trip here and

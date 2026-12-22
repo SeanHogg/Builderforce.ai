@@ -15,6 +15,16 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
+  ...[
+    ['qa-e2e/tests/creation-canvas.spec.ts', '82db6dd6b971176cdec889b4855e150576e20618', 'Use the current start action, World surface and visible board panel. Type the canvas context receiver.'],
+    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', 'f44b58989335c9e84bcf39d52c16c498ccf59a7a', 'Wait for library hydration and locate the editable title in the navigation rail and the visible Board panel.'],
+    ['qa-e2e/tests/creation-canvas-release.spec.ts', '86f27e9460c79a436c5fff9af1810265264bd06d', 'Follow the consumed Brainstorm source marker, rail title field, active composer and World canvas.'],
+    ['qa-e2e/tests/accessibility-wcag22.spec.ts', 'e49207d357318209847321ea167b2b43eb0b3f7e', 'Use the named complementary region and exercise the necessary-only action by keyboard.'],
+  ].map(([file, blob, changed]) => ({
+    file, blob, changed, approvedBy: 'user',
+    reason: 'The deployed UI moved editing to the rail and consolidated the room in the World. Use the current accessible controls and routes.',
+  })),
   // Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15, Opus-reviewed): /studio is a permanent redirect to the canvas
   // route, the studio origin and namespace are gone, and these tests follow the route, origin, label or surface name they assert.
   ...[
@@ -40,7 +50,6 @@ export const APPROVED_PERMANENT = [
     ['packages/ide-templates/src/projectTypes.test.ts', '8914fe2ef457d7ae2627a1d07bdfb7a876bb5395', 'The project-type launch path expected is the canvas route; a regression case pins that no type opens /studio.'],
     ['api/src/application/creation/boardSnapshotWriter.test.ts', '6356c5e062962137dd48a228601ad93b281aad2e', 'One assertion reads the written preview through writtenPreview() (rendered SQL) instead of objectContaining on the payload, plus that import line; the preview now keeps the row frontier atomically in SQL.'],
     ['api/src/application/creation/creationGraphWriter.perEdit.test.ts', 'bbd4f9196e96cd274561ea0a7cfcca38eadf3274', 'Line 78 splits: canvasRevision/viewport stay asserted on the payload, objectCount is asserted on writtenPreview() of the rendered preview SQL; plus that import line.'],
-    ['qa-e2e/tests/creation-canvas.spec.ts', '61c985b7d0214ebc210be79ddd76f14d35925d73', 'Re-bound 2026-12-17 (Board in the World panel): the bookmarks case asserts ?surface=graph opens the Board as the World\'s object panel (agent-world-object visible, canvas-board-frame data-in-panel) instead of the flat board\'s surface-tools-world row. Waits with toHaveURL for the client-side local-<id> re-key, which moved from the middleware to the canvas page so the legacy board import runs. Re-approved for AE-G105 (2026-12-16): the panel is the shared agent-world-object, its Code reading a pressed readings button and its X agent-world-object-close; see the APPROVED_THIS_PUSH entry. Re-bound 2026-12-16 (Only the World): surfaces open from the World\'s Places (openPlace) instead of the surface tabs and strip; see the APPROVED_THIS_PUSH entry.'],
   ].map(([file, blob, changed]) => ({
     file,
     blob,
@@ -624,7 +633,6 @@ export const APPROVED_PERMANENT = [
     ['frontend/src/components/creation-canvas/CreationCanvas.build.test.tsx', '4a34a36cf8961ed256b495c0f50617a140fe9b7a', "Re-bound 2026-12-18 (World landing): every CreationCanvas render opens the Board with initialSurface=\"graph\". addBuilder is async and finds 'Add to the board' with findByRole; its three callers are async and await it, and the website case finds the button the same way. No assertion changes."],
     ['frontend/src/components/creation-canvas/CreationCanvas.test.tsx', '04b39a56bac71ffe63c2d40117f351c8a038bc1e', "Expand compact Search before entering the place name. World navigation opens this place directly in its object panel. The assertions follow the world search or Design control and the object body. Re-bound 2026-12-18 (CI fix after World landing): the compact-composer case uploads through the composer's OWN file input (the one beside its Add button) instead of the document's first file input, because the World drawn behind the Board panel carries its own Pinpoint file input earlier in the document; it still asserts concept.png is shown. Earlier re-bind 2026-12-18 (World landing): every CreationCanvas render but one opens the Board with initialSurface=\"graph\"; the designer-rail case renders with no deep link and no longer closes a Board panel first (the canvas lands on the World with no object open), so its first step is the World's Places tab, as it was before the Board moved into the panel. Every 'Add to the board' press finds the button with findByRole and its 18 cases are async; openPlace drops its surface-tools-world step (no flat row; an open panel, the Board's included, is closed first, as before); the designer-rail case closes the Board panel (agent-world-object-close) instead of pressing surface-tools-world; the view-controls case is async and asserts Fit in agent-world-object-bar instead of stage-toolbar. No case is lost."],
     ['frontend/src/components/creation-canvas/stage/CanvasSurfaceStage.worldPanel.test.tsx', 'eb3085ca0e6fdf81e9fe6297267fe3a55beb61f2', "'the flat board, and an object opened from it, are drawn on their own (no World)' becomes 'the Board, and an object opened from it, open in the World's object panel': graph reads in the room with a bodySlot page frame and no body; site opened from graph reads in the room as its panel, titled by the object (cleanup between the two renders). Re-bound 2026-12-18 (CI type-check fix): between the two renders every spy record is cleared with the beforeEach loop instead of a literal `delete probe.seen.world`, which narrowed probe.seen.world to undefined (TS2339 on .reading); the assertions are unchanged."],
-    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '0b084696654285a450a1b38e6522b01d10a22be2', "?surface=graph asserts the Board opens as the World's object panel (agent-world-object visible, canvas-board-frame data-in-panel) instead of the flat board's surface-tools-world row."],
   ].map(([file, blob, changed]) => ({
     file,
     blob,
@@ -1588,7 +1596,6 @@ export const APPROVED_THIS_PUSH = [
     ["packages/knowledge-graph-view/src/viewSpec/agentWorldGaps.test.tsx", 'b38967df8af4258de5a3b2ca4f1b8d8fc2296cac', "World navigation opens this place directly in its object panel. The assertions follow the world search or Design control and the object body."],
     ["packages/knowledge-graph-view/src/viewSpec/worldGraph.test.tsx", 'a0f15e5922083f3e4deecf4ad6363ae86d517ad1', "World navigation opens this place directly in its object panel. The assertions follow the world search or Design control and the object body."],
     ["frontend/src/components/creation-canvas/canvasLanding.regression.test.tsx", '13ae796ea085f38997f462c35fed8114d7c36f0e', "Expand compact Search before entering the place name. The Board is opened through the World's header search instead of the Places tab list; every assertion is unchanged."],
-    ["qa-e2e/tests/creation-canvas.spec.ts", '61c985b7d0214ebc210be79ddd76f14d35925d73', "Re-bound 2026-12-18 (Places off the menu): the openPlace helper fills the World's header search and clicks its hit instead of the Places tab list. No assertion changes."],
   ].map(([file, blob, changed]) => ({ file, blob, changed, reason: "Places off the menu (2026-12-18): there is ONLY the world, so no menu lists its places; each test follows the way a place is now reached or drawn.", approvedBy: APPROVED_BY })),
   // The place registry (Agent World places refactor WP-0, 2026-12-18): ONE registry classifies every place kind
   // (world/placeRegistry.ts), the handles moved to world/placeHandle.ts, and the HQ-and-lots layer split into one layer per

@@ -42,7 +42,7 @@
   /* Text */
   --text-primary: #f0f4ff;
   --text-secondary: #8892b0;
-  --text-muted: #5a6480;
+  --text-muted: #939fba;
 
   /* Borders */
   --border-subtle: rgba(136, 146, 176, 0.15);
@@ -400,7 +400,7 @@
      readable in BOTH light and dark instead of falling back to a dark literal. */
   --surface: var(--bg-elevated);
   --surface-2: var(--surface-interactive);
-  --text-on-accent: #fff;
+  --text-on-accent: var(--ink-on-light);
   /* The mirror of --text-on-accent, for the handful of surfaces that are light in
      BOTH themes because their fill is computed rather than themed — a DevEx score
      chip is an HSL ramp at 68–88% lightness, so it is a pale tile on slate as much
@@ -2003,6 +2003,10 @@ html[data-theme='light'] .nebula {
    documents open the legal reader. Styled back down to plain text so the strip
    stays chrome. */
 .legal-corner-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  min-width: 24px;
   color: var(--muted);
   background: none;
   border: none;

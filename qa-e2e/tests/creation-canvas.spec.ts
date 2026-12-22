@@ -24,12 +24,12 @@ test('anonymous homepage prompt opens an unrestricted local Creation Session', a
   const page = await context.newPage();
   await page.goto('/');
   await page.getByRole('textbox', { name: /ai workforce|create|describe/i }).fill('Build a new website');
-  await page.getByRole('button', { name: /get started/i }).click();
+  await page.getByRole('button', { name: 'Start creating', exact: true }).click();
   await expect(page).toHaveURL(WORKSPACE_PATH);
   await expect(page.getByTestId('canvas-session-title')).toHaveValue('Build a new website');
   await expect(page.getByTestId('canvas-composer')).toBeVisible();
   await expect(page.getByText(/assigned resources|required project/i)).toHaveCount(0);
-  await expect(page.getByTestId('canvas-room-surface')).toBeVisible();
+  await expect(page.getByTestId('agent-world-surface')).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('canvas-session-title')).toHaveValue('Build a new website');
   await context.close();
@@ -40,7 +40,7 @@ test('signed-in user can create and reopen a durable Canvas Session', async ({ p
   await expect(page).toHaveURL(/\/create\/(?!local-)[a-f0-9-]+/);
   await expect(page.getByTestId('canvas-session-title')).toBeVisible();
   const path = new URL(page.url()).pathname;
-  await expect(page.getByTestId('canvas-room-surface')).toBeVisible();
+  await expect(page.getByTestId('agent-world-surface')).toBeVisible();
   await page.goto(path.replace('/create/', '/studio/'));
   expect(new URL(page.url()).pathname).toBe(path);
   await page.reload();
@@ -89,7 +89,7 @@ test('the QA objects are in the object picker and land on the board', async ({ p
 async function openLocalCanvas(page: import('@playwright/test').Page, prompt = 'Build a new website') {
   await page.goto('/');
   await page.getByRole('textbox', { name: /ai workforce|create|describe/i }).fill(prompt);
-  await page.getByRole('button', { name: /get started/i }).click();
+  await page.getByRole('button', { name: 'Start creating', exact: true }).click();
   await expect(page).toHaveURL(WORKSPACE_PATH);
   await expect(page.getByTestId('canvas-composer')).toBeVisible();
 }
@@ -162,7 +162,7 @@ test('guest bookmarks keep distinct workspaces and explicit readings', async ({ 
     expect(entry.searchParams.get('share')).toBe('1');
     // `?surface=graph` is the Board, opened as the World's object panel (the board laid over its page frame).
     await expect(page.getByTestId('agent-world-object')).toBeVisible();
-    await expect(page.getByTestId('canvas-board-frame')).toHaveAttribute('data-in-panel', 'true');
+    await expect(page.getByTestId('canvas-board-frame').filter({ visible: true })).toHaveAttribute('data-in-panel', 'true');
     await page.goto('/create/' + second);
     await expect(page.getByTestId('agent-world-surface')).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/create/' + second);
@@ -185,7 +185,7 @@ test('a guest opening the address of a private workspace cannot read its board',
     const guest = await context.newPage();
     await guest.goto(path.replace('/create/', '/studio/'));
     expect(new URL(guest.url()).pathname).toBe(path);
-    await expect(guest.getByTestId('canvas-room-surface')).toBeVisible();
+    await expect(guest.getByTestId('agent-world-surface')).toBeVisible();
     await expect(guest.getByTestId('canvas-session-title')).not.toHaveValue(privateTitle);
   } finally {
     await context.close();
@@ -198,7 +198,7 @@ test('narrow World has a working WebGL fallback', async ({ browser, baseURL }) =
     const page = await context.newPage();
     await page.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (type: string, ...options: unknown[]) {
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...options: unknown[]) {
         return type.startsWith('webgl') ? null : Reflect.apply(getContext, this, [type, ...options]);
       } as typeof getContext;
     });
@@ -228,9 +228,8 @@ test.describe('Web workspace preview smoke', () => {
     await page.getByRole('button', { name: 'Open World Agents' }).click();
     const world = page.getByTestId('agent-world-surface');
     await expect(world).toBeVisible();
-    const room = world.getByTestId('canvas-room-surface');
     for (const name of ['executive', 'research', 'content', 'sales', 'knowledge']) {
-      await expect(room.getByText(name, { exact: true }).first()).toBeVisible();
+      await expect(world.getByText(name, { exact: true }).first()).toBeVisible();
     }
     await world.getByRole('button', { name: 'Launch the agents' }).click();
     await expect(world.getByRole('region', { name: 'Review what this workforce asks for' })).toBeVisible({ timeout: 60_000 });
@@ -251,13 +250,13 @@ test.describe('Web workspace preview smoke', () => {
     const appTitle = (await panel.locator('.aw-otitle b').first().textContent())!.trim();
     await panel.getByTestId('agent-world-object-close').click();
     await expect(page.getByTestId('agent-world-surface')).toBeVisible();
-    await expect(page.getByTestId('canvas-room-surface')).toBeVisible();
+    await expect(panel).toBeHidden();
     await openPlace(page, appTitle);
     await expect(frame).toHaveAttribute('src', firstUrl!);
     await expect(heading).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(path);
     await page.reload();
-    await expect(page.getByTestId('canvas-room-surface')).toBeVisible();
+    await expect(page.getByTestId('agent-world-surface')).toBeVisible();
     await openPlace(page, appTitle);
     await expect(heading).toBeVisible({ timeout: 120_000 });
   });

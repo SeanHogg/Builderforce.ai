@@ -1,6 +1,18 @@
 # Pipeline Bench: one fast, consistent agent pipeline on every surface
 
-All 11 implementation steps have landed (100% delivery). Section 10 remains open. The [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) covers 34 prompt and surface combinations, 170 executions across seven surfaces. The [current main replay](https://github.com/SeanHogg/Builderforce.ai/actions/workflows/pipeline-bench.yml?query=branch%3Amain) enforces the checked-in baseline. Paid recording and live measurement are paused. The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
+All 11 implementation steps have landed. Section 10 remains open. [Main at 056fd5abb](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50972203119) passed the timing gate on its second attempt. Cloud planning setup measured 16 then 12 ms (15 ms budget) and VS Code child kernel time measured 73 then 51 ms (62 ms budget). The 15 consistency findings persisted across both attempts.
+
+| Recorded workload | Cells | Measured model turns | Limit | End-to-end median across hosts, min to max |
+|---|---:|---:|---:|---:|
+| Planning | 7 | 4 | 2 | 7 to 181 ms |
+| Single edit | 3 | 6 | 4 | 13 to 189 ms |
+| Child summaries | 2 | 8 including children | 6 | 13 to 32 ms |
+
+The replay workflow starts the benchmark and its children in a Linux network namespace with only loopback. The cloud adapter defers source SHA resolution until authorized repository access. A replay uses local fixtures and recorded responses. It cannot establish production model latency or prove that a task explicitly requesting remote content will succeed offline.
+
+[Post-release QA at 056fd5abb](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50975622477) had 62 failures, four passes and three skips. Use `node .github/scripts/check-run.mjs RUN_ID` to check individual job conclusions. Add `--capture` to turn a masked failure into a fixture for the release workflow tests.
+
+The [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) covers 34 prompt and surface combinations, 170 executions across seven surfaces. The [current main replay](https://github.com/SeanHogg/Builderforce.ai/actions/workflows/pipeline-bench.yml?query=branch%3Amain) enforces the checked-in baseline. Paid recording and live measurement are paused. The agent-run team owns this spec alongside [one-execution-path.md](one-execution-path.md).
 
 | Measured result | Earlier replay | f1ee1f873 | Main at e40773749 |
 |---|---:|---:|---:|

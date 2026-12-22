@@ -64,6 +64,7 @@ export function buildCloudProvider(args: {
   frozenReadRef?: string;
   principalId?: string;
   repositoryDelegationId?: string;
+  captureSource?: () => Promise<void>;
   /** The project's detected blueprint (services, databases, env vars). */
   blueprint: Awaited<ReturnType<typeof getLatestBlueprint>>;
 }): CapabilityProvider {
@@ -84,7 +85,7 @@ export function buildCloudProvider(args: {
 
   // The repo tools (read memo, credential gate, secret inspection, multi-repo routing, bookkeeping)
   // over the shared coding provider live in `cloudAgent/cloudRepoCapabilities.ts`.
-  const repo = buildCloudRepoCapabilities({ env, db, tenantId, executionId, taskRow, agentLabel, repoCtx, repoMiss, writtenPaths, writtenHashes, readRef, credentialAllowed });
+  const repo = buildCloudRepoCapabilities({ env, db, tenantId, executionId, taskRow, agentLabel, repoCtx, repoMiss, writtenPaths, writtenHashes, readRef, credentialAllowed, ...(args.captureSource ? { captureSource: args.captureSource } : {}) });
 
   // WHO this run is, for coordination purposes. A ticket is one blackboard, so every
   // agent staffed onto the same ticket — in the same stage or a later one — shares a

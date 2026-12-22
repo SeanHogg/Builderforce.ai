@@ -17,8 +17,12 @@ for (const path of publicPages) {
 test('cookie consent is keyboard reachable and GTM is absent before opt-in', async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem('builderforce-consent-v1'));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('dialog', { name: 'Your privacy choices' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Your privacy, your choice' })).toBeVisible();
   await expect(page.locator('#builderforce-gtm')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Reject optional' }).click();
+  const reject = page.getByRole('button', { name: 'Necessary only' });
+  await reject.focus();
+  await expect(reject).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(reject).toBeHidden();
   await expect(page.locator('#builderforce-gtm')).toHaveCount(0);
 });

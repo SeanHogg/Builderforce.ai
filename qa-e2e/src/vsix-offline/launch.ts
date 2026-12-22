@@ -58,9 +58,9 @@ export function resolveVsCode(): VsCodeInstall {
     if (!existsSync(electron)) throw new Error(`expected Code.exe at ${electron}`);
     return { executable: electron, electron, version };
   }
-  // Linux/mac: the launchable is resources/app/bin/code; the Electron binary
+  // Linux: the launchable is bin/code; the Electron binary
   // is the real egress origin for the firewall rule.
-  const code = path.join(resourcesApp, 'bin', 'code');
+  const code = path.join(installDir, 'bin', 'code');
   const electron = existsSync(path.join(installDir, 'code'))
     ? path.join(installDir, 'code')
     : path.join(resourcesApp, '..', '..', 'code');

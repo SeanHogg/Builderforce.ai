@@ -38,13 +38,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: ./.github/actions/preview-dotnet-bundle
+      - uses: ./.github/actions/preview-test-hosts
         id: dotnet
-      # packages/code: the IDE host compiles it from source (the old clients/vscode postinstall installed it too).
-      - name: Install preview hosts
-        uses: ./.github/actions/pnpm-install
-        with:
-          filters: frontend clients/vscode packages/code packages/builderforce-mcp packages/local-inference qa-e2e
       - name: Install Chromium
         run: pnpm --dir qa-e2e exec playwright install --with-deps chromium
       - name: Run browser and IDE manifest scenarios

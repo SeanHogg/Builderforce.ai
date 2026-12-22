@@ -40,7 +40,7 @@ export interface CloudHookDeps {
   /** The role the parent loop is billed as (stamped on cascade training rows). */
   runRole: string;
   repoCtx: TicketRepoContext | null;
-  codeHealthBaseRef?: string | null;
+  codeHealthBaseRef?: () => string | null | undefined;
   /** Every run is a node of a delegation tree (it may spawn; a sub-agent carries its spec). */
   delegated: boolean;
   assignedWork?: readonly AssignedWork[];
@@ -113,7 +113,13 @@ export function cloudSurfacePorts(d: CloudHookDeps): SurfacePorts {
     onEvent: ({ tool, detail, result }) => recordCloudToolEvent(db, { ...evt(run), toolName: tool, category: 'llm', detail, result }),
   };
 
-  const codeHealth = repoCtx && d.codeHealthBaseRef ? cloudCodeHealth({ db, env, run, repoCtx, baseRef: d.codeHealthBaseRef }) : undefined;
+  let stop: ReturnType<typeof cloudCodeHealth> | undefined;
+  const codeHealth: ReturnType<typeof cloudCodeHealth> = async input => {
+    const baseRef = d.codeHealthBaseRef?.();
+    if (!repoCtx || !baseRef) return null;
+    stop ??= cloudCodeHealth({ db, env, run, repoCtx, baseRef });
+    return stop(input);
+  };
   return {
     // The dropped middle is summarised on the free pool (or an admitted specialist — E2, which resolves per tenant).
     compaction: { summarize: (text) => buildGatewaySummarizer(env)(text, { tenantId: run.tenantId }) },
@@ -124,7 +130,7 @@ export function cloudSurfacePorts(d: CloudHookDeps): SurfacePorts {
     finish: {
       ...cloudFinishPorts({ db, evt: run, repoCtx, delegated: d.delegated, ...(noSandboxPr ? { noSandboxPr } : {}), ...(d.writtenHashes ? { writtenHashes: d.writtenHashes } : {}), ...(d.writtenPaths ? { writtenPaths: d.writtenPaths } : {}) }),
       ...(assignedWork ? workFinishPorts({ assigned: assignedWork, settleAfterRun: true }) : {}),
-      ...(codeHealth ? { codeHealth } : {}),
+      ...(repoCtx && d.codeHealthBaseRef ? { codeHealth } : {}),
       ...(d.delegated ? {
         openWork: async (ctx) => {
           const evidence = await readChildWork(db, run.tenantId, run.executionId, run.taskId)

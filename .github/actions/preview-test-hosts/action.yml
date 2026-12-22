@@ -1,0 +1,14 @@
+name: Prepare preview test hosts
+description: Install the browser and IDE hosts and prepare the matching .NET bundle for Playwright.
+outputs:
+  dir:
+    description: Preview .NET runtime bundle
+    value: ${{ steps.dotnet.outputs.dir }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/preview-dotnet-bundle
+      id: dotnet
+    - uses: ./.github/actions/pnpm-install
+      with:
+        filters: frontend clients/vscode packages/code packages/builderforce-mcp packages/local-inference qa-e2e

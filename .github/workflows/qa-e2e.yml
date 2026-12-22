@@ -45,13 +45,11 @@ jobs:
             echo "Deploy frontend did not succeed in Release run ${{ github.event.workflow_run.id }}; nothing to test."
           fi
 
-  # fail-open by design: the deploy has already shipped, so a red suite must not fail anything upstream. The job
-  # still records the failure. Manual validation propagates the job result to the caller.
+  # Release has already finished. Report QA failures in this separate workflow.
   qa-e2e:
     name: QA end-to-end
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    continue-on-error: ${{ github.event_name == 'workflow_run' }}
+    timeout-minutes: 60
     needs: gate
     if: ${{ needs.gate.outputs.deployed == 'true' }}
     # A newer deploy makes this run moot, so it cancels an older one. On the job, not the workflow: this
@@ -86,10 +84,12 @@ jobs:
             exit 1
           fi
 
-      - name: Install qa-e2e
-        uses: ./.github/actions/pnpm-install
-        with:
-          filters: qa-e2e
+      - uses: ./.github/actions/preview-test-hosts
+        id: dotnet
+
+      - name: Cache VS Code for the packaged offline test
+        working-directory: clients/vscode
+        run: node --input-type=module -e "import {downloadAndUnzipVSCode} from '@vscode/test-electron'; await downloadAndUnzipVSCode()"
 
       - name: Install the Playwright browser
         working-directory: qa-e2e
@@ -102,7 +102,9 @@ jobs:
       - name: Run Playwright
         id: playwright
         working-directory: qa-e2e
-        run: pnpm test
+        env:
+          BFWC_DOTNET_BUNDLE: ${{ steps.dotnet.outputs.dir }}
+        run: xvfb-run -a pnpm test
 
       - name: Report Playwright results
         if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || steps.playwright.outcome == 'failure') }}

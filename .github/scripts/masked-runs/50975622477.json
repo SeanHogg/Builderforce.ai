@@ -1,0 +1,16 @@
+{
+  "conclusion": "success",
+  "expectedFailures": [
+    "QA end-to-end"
+  ],
+  "jobs": [
+    {
+      "name": "Was the frontend deployed",
+      "conclusion": "success"
+    },
+    {
+      "name": "QA end-to-end",
+      "conclusion": "failure"
+    }
+  ]
+}
