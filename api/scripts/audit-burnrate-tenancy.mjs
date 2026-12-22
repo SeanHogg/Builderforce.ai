@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Read-only preflight for the BurnRateOS account → tenant → company plan. */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadDotEnv } from './lib/loadDotEnv.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { neon } from '@neondatabase/serverless';
 import { readBurnrateCutoverPolicy, validateBurnrateCutoverPolicy } from './check-burnrate-cutover-policy.mjs';
@@ -12,19 +13,6 @@ const accountMapPath = flag('--account-map');
 const outputPath = flag('--output');
 const validateOnly = args.has('--validate-only');
 const strict = args.has('--strict');
-
-function loadDotEnv(path) {
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const text = line.trim();
-    if (!text || text.startsWith('#')) continue;
-    const at = text.indexOf('=');
-    if (at < 1) continue;
-    const key = text.slice(0, at).trim();
-    const value = text.slice(at + 1).trim().replace(/^["']|["']$/g, '');
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
 
 function readAccountMap(path) {
   if (!path) return [];
@@ -56,8 +44,8 @@ if (!accountMap.length) {
   process.exit(2);
 }
 
-loadDotEnv(resolve('api', '.env'));
-loadDotEnv(resolve('.env'));
+loadDotEnv(resolve('api', '.env'), { fillEmpty: true });
+loadDotEnv(resolve('.env'), { fillEmpty: true });
 const sourceUrl = process.env.BURNRATE_SOURCE_DATABASE_URL;
 const targetUrl = process.env.NEON_DATABASE_URL;
 if (!sourceUrl || !targetUrl) {

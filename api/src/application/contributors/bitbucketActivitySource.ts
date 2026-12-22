@@ -9,10 +9,10 @@
  *
  * Raw-payload → IngestEvent mappers are pure + exported for unit tests.
  */
+import { bitbucketHeaders, repoJson } from '../repos/sources/repoHttp';
 import type { FetchLike } from '../repos/sources/repoSourceBase';
 import type { ActivitySource, IngestEvent } from './activityIngest';
 import { HOUR_MS } from '../../domain/shared/time';
-import { readJsonResponse } from '../shared/readJsonResponse';
 
 const BACKFILL_PAGES = 5;
 
@@ -101,16 +101,11 @@ export class BitbucketActivitySource implements ActivitySource {
   }
 
   private get headers(): Record<string, string> {
-    const auth = this.cfg.username
-      ? `Basic ${btoa(`${this.cfg.username}:${this.cfg.token}`)}`
-      : `Bearer ${this.cfg.token}`;
-    return { Authorization: auth, 'User-Agent': 'Builderforce/1.0', Accept: 'application/json' };
+    return bitbucketHeaders(this.cfg);
   }
 
   private async getJson<T>(url: string): Promise<T | null> {
-    const res = await this.fetchFn(url, { headers: this.headers });
-    if (!res.ok) return null;
-    return await readJsonResponse<T>(res);
+    return (await repoJson<T>(this.fetchFn, url, this.headers)).body;
   }
 
   async fetchSince(since: Date, repoFullName: string, repoName: string): Promise<IngestEvent[]> {

@@ -171,7 +171,8 @@ export function buildProducerRequestInstruction(spec: SignoffRequestSpec): strin
  * role-attributed (`parseActAsRole` reads it, so `attributeRunToManifest` lands the run
  * on the right slot) and `laneKey` is what records which lane the run served.
  */
-export function buildSignoffRequestPayload(
+function requestPayload(
+  role: 'reviewRole' | 'actAsRole', instruction: string,
   spec: SignoffRequestSpec & { cloudAgentRef: string; model?: string | null },
 ): string {
   return JSON.stringify({
@@ -179,9 +180,15 @@ export function buildSignoffRequestPayload(
     ...(spec.model ? { model: spec.model } : {}),
     ...(spec.chatId ? { chatId: spec.chatId } : {}),
     laneKey: spec.laneKey,
-    reviewRole: spec.roleKey,
-    reviewInstruction: buildSignoffRequestInstruction(spec),
+    [role]: spec.roleKey,
+    reviewInstruction: instruction,
   });
+}
+
+export function buildSignoffRequestPayload(
+  spec: SignoffRequestSpec & { cloudAgentRef: string; model?: string | null },
+): string {
+  return requestPayload('reviewRole', buildSignoffRequestInstruction(spec), spec);
 }
 
 /**
@@ -192,12 +199,5 @@ export function buildSignoffRequestPayload(
 export function buildProducerRequestPayload(
   spec: SignoffRequestSpec & { cloudAgentRef: string; model?: string | null },
 ): string {
-  return JSON.stringify({
-    cloudAgentRef: spec.cloudAgentRef,
-    ...(spec.model ? { model: spec.model } : {}),
-    ...(spec.chatId ? { chatId: spec.chatId } : {}),
-    laneKey: spec.laneKey,
-    actAsRole: spec.roleKey,
-    reviewInstruction: buildProducerRequestInstruction(spec),
-  });
+  return requestPayload('actAsRole', buildProducerRequestInstruction(spec), spec);
 }

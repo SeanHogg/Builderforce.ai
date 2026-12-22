@@ -17,7 +17,7 @@
 
 import type { Db } from '../../infrastructure/database/connection';
 import { computeRdTaxCredit } from './rdTaxCredit';
-import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { versionedRead } from '../../infrastructure/cache/readThroughCache';
 import { rdFinancialsVersionKey } from '../insights/versionKeys';
 import type { Env } from '../../env';
 import { computeRdFinancials, type QuarterFinancials } from '../insights/rdFinancialsInsights';
@@ -75,9 +75,7 @@ export function reconFlag(derivedBaseUsd: number, reportedActualUsd: number): { 
  * shape belongs beside the computation, not in a route handler.
  */
 export async function getRdReconciliation(db: Db, env: Env, tenantId: number, fiscalYear: number): Promise<RdReconciliation> {
-  const ver = await getCacheVersion(env, rdFinancialsVersionKey(tenantId));
-  return getOrSetCached(
-    env,
+  return versionedRead(env, rdFinancialsVersionKey(tenantId), (ver) =>
     `finops:rdrecon:t:${tenantId}:fy:${fiscalYear}:v:${ver}`,
     () => reconcileRd(db, tenantId, fiscalYear),
     { kvTtlSeconds: 60, l1TtlMs: 15_000 },

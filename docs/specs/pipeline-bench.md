@@ -2,7 +2,7 @@
 
 ## Verification on 2026-12-22
 
-[Release at c6b101f26](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51118357283) passed with 44 successful jobs. [Replay on the same commit](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51118464909) confirmed **34/34 paths matched, 34/34 within timing budgets and 22/34 accepted**. Against 4d7ef0031, median cell p50 fell from 11.5 to 11 ms and median cell p95 from 42 to 39 ms. Nineteen cell medians improved and eleven tied. Four increased in ms (cloud greeting 35 to 36, cloud memory 41 to 44, on-prem greeting 1 to 2 and VSIX stop 6 to 7). The duplicate check against 6c91e9b11 found zero duplicates in touched files. Its broader count stayed at 102.
+[Release at c6b101f26](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51118357283) passed with 44 successful jobs. [Replay on the same commit](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51118464909) confirmed **34/34 paths matched, 34/34 within timing budgets and 22/34 accepted**. Against 4d7ef0031, median cell p50 fell from 11.5 to 11 ms and median cell p95 from 42 to 39 ms. Nineteen cell medians improved and eleven tied. Four increased in ms (cloud greeting 35 to 36, cloud memory 41 to 44, on-prem greeting 1 to 2 and VSIX stop 6 to 7). At that point the v10 check against 6c91e9b11 found zero duplicates in touched files and 102 groups across the wider scope. The follow-up audit below covers all eight directories.
 
 [Replay at 89c5d4e47](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51116629468) passed every timing budget. All 170 runs completed across 34 cells. All 34 matched paths and tool sequences. **22/34 (64.7%) passed acceptance.** Recorded planning, single-edit and child tasks still take 4/6/8 turns against limits of 2/4/6. Paid runs remain paused.
 
@@ -45,7 +45,23 @@ Twenty-nine medians decreased, four tied and one increased. Hosted timings inclu
 
 At b591f3a29 the model retry reused the rendered context. [Attempt 1](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51110535058/attempts/1) and [attempt 2](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51110535058/attempts/2) both missed three p50 budgets. Cloud memory setup took 16 and 16 ms, cloud planning setup 16 and 17 ms (both limited to 15 ms), and the VSIX child kernel 66 and 68 ms (62 ms limit). Median cell p50/p95 was 14/52 ms then 15/50.5 ms. Both attempts matched all 34 paths. Of 22 cells that passed acceptance, 21 also met timing budgets. The step table uses attempt 2.
 
-### Deterministic verification
+#### Duplicate implementation audit on 2026-12-22
+
+The 102 findings were groups in the eight directories below. The first two rows compare detectors on identical source. The last two rows isolate the effect of consolidation with the same detector.
+
+| Source | Detector | Exact | Near | Same name | Groups |
+| --- | --- | ---: | ---: | ---: | ---: |
+| f2004d9a0 | v10 | 34 | 63 | 5 | 102 |
+| f2004d9a0 | v11 | 20 | 48 | 1 | 69 |
+| After consolidation | v11 | 0 | 0 | 0 | 0 |
+
+Of the original groups, 62 shared at least two members with a revised finding. The detector stopped flagging 40 old groups and found seven additional groups. Those changes in classification do not measure code removal. The API changes removed 1,648 lines and added 1,044 including shared helpers, a **net reduction of 604 lines**. Across all 153 code and test files the net reduction was **476 lines**. Shared implementations now handle checkout verification and payment details, connector requests, repository reads, webhook parsing, written-file validation and repeated query logic.
+
+The detector now follows the parser through multiline argument types into function bodies. It compares imported operations and literal words inside queries and templates. Statistical matches with different body fingerprints need at least 50 body tokens and a body similarity score of at least 0.5 in addition to the existing checks. Short exact copies remain eligible. Regression tests pair distinct implementations with genuine copies, including renamed locals. Test utilities follow the shared test-file rule and remain available with tests enabled.
+
+Scope for both sides of the run-delta `duplicatesAnalyze` comparison was `api`, `scripts` and six packages under `packages/` (`agent-run`, `agent-tools`, `brain-embedded`, `code`, `pipeline-bench`, `run-delta`). Zero means no groups detected in that scope. Short nonidentical copies can fall below the evidence threshold, and other directories were outside this comparison.
+
+## Deterministic verification
 
 Run `node scripts/verify-codebase.mjs` at the repository root. Set `AGENT_RUN_BASE` to the commit under review's parent for a committed change, or leave it unset for working-tree changes relative to HEAD. The slow guard writes `changes.json` from the same delta as the duplicate gate. It reports changed-code findings without exporting snippets or parameters. The command writes per-check logs, elapsed times and exit codes to a temporary directory. The whole-tree scan uses one process to preserve cross-directory matches. Inspect `coverage.json`, `summary.md` and `findings.json` together. A completed scan may contain findings.
 

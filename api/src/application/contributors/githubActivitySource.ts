@@ -12,10 +12,10 @@
  * huge repo can't blow the Worker subrequest budget — honest partial coverage that
  * the next incremental run continues from the advanced watermark.
  */
+import { repoJson } from '../repos/sources/repoHttp';
 import type { FetchLike } from '../repos/sources/repoSourceBase';
 import type { ActivitySource, IngestEvent } from './activityIngest';
 import { HOUR_MS } from '../../domain/shared/time';
-import { readJsonResponse } from '../shared/readJsonResponse';
 
 /** Max pages (×100) of each list to pull in one sync — bounds a first backfill. */
 const BACKFILL_PAGES = 5;
@@ -144,9 +144,7 @@ export class GithubActivitySource implements ActivitySource {
   }
 
   private async getJson<T>(path: string): Promise<T | null> {
-    const res = await this.fetchFn(`${this.base}${path}`, { headers: this.headers });
-    if (!res.ok) return null;
-    return await readJsonResponse<T>(res);
+    return (await repoJson<T>(this.fetchFn, `${this.base}${path}`, this.headers)).body;
   }
 
   /**

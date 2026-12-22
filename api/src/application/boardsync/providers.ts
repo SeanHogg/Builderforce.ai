@@ -10,6 +10,7 @@
  * board (tasks.source).
  */
 
+import { parseSentryNextCursor } from '../shared/sentryCursor';
 import { hashFields } from './reconciler';
 
 /** Injectable fetch (matches the global fetch signature we rely on). */
@@ -759,18 +760,6 @@ interface SentryIssueRaw {
   lastSeen?: string;
 }
 
-/** Extract the rel="next" cursor from a Sentry pagination Link header (null when exhausted). */
-function parseSentryNextCursor(link: string | null): string | null {
-  if (!link) return null;
-  for (const part of link.split(',')) {
-    if (/rel="next"/.test(part) && /results="true"/.test(part)) {
-      const m = part.match(/cursor="([^"]+)"/);
-      if (m?.[1]) return m[1];
-    }
-  }
-  return null;
-}
-
 export class SentryBoardProvider implements BoardProvider {
   readonly id = 'sentry';
   constructor(private readonly cfg: ProviderConfig, private readonly fetchFn: FetchLike) {}
@@ -918,8 +907,8 @@ export class PagerDutyBoardProvider implements BoardProvider {
 // Freshservice (REST) — itsm
 // ---------------------------------------------------------------------------
 
-const FRESHSERVICE_STATUS: Record<number, string> = { 2: 'open', 3: 'pending', 4: 'resolved', 5: 'closed' };
-const FRESHSERVICE_PRIORITY: Record<number, string> = { 1: 'low', 2: 'normal', 3: 'high', 4: 'urgent' };
+const FRESHWORKS_STATUS: Record<number, string> = { 2: 'open', 3: 'pending', 4: 'resolved', 5: 'closed' };
+const FRESHWORKS_PRIORITY: Record<number, string> = { 1: 'low', 2: 'normal', 3: 'high', 4: 'urgent' };
 
 /** Our incident severity → the Freshworks priority integer. `sev1` is what pages
  *  somebody at 3am, and `4` (Urgent) is the value that does that on their side. */
@@ -949,7 +938,7 @@ function freshworksUpdateFields(changeSet: ChangeSet): Record<string, unknown> {
   return fields;
 }
 
-interface FreshserviceTicketRaw {
+interface FreshworksTicketRaw {
   id: number;
   subject: string;
   description_text?: string | null;
@@ -965,13 +954,14 @@ interface FreshserviceTicketRaw {
   updated_at: string;
 }
 
-export class FreshserviceBoardProvider implements BoardProvider {
-  readonly id = 'freshservice';
+abstract class FreshworksBoardProvider implements BoardProvider {
+  abstract readonly id: 'freshservice' | 'freshdesk';
+  protected abstract readonly label: string;
   constructor(private readonly cfg: ProviderConfig, private readonly fetchFn: FetchLike) {}
 
   async fetchTicketsSince(cursor: string | null): Promise<FetchPage> {
     const base = trimSlash(this.cfg.baseUrl);
-    if (!base) throw new Error('freshservice provider requires baseUrl');
+    if (!base) throw new Error(`${this.id} provider requires baseUrl`);
     const apiKey = String(this.cfg.credentials.apiKey ?? '');
 
     // `include=stats` is what carries `first_responded_at` — the help desk's own
@@ -983,12 +973,15 @@ export class FreshserviceBoardProvider implements BoardProvider {
     const res = await this.fetchFn(`${base}/api/v2/tickets?${params.toString()}`, {
       headers: { Authorization: basicAuth(apiKey, 'X'), Accept: 'application/json' },
     });
-    if (!res.ok) throw new Error(`Freshservice tickets fetch failed: ${res.status}`);
+    if (!res.ok) throw new Error(`${this.label} tickets fetch failed: ${res.status}`);
 
-    const raw = (await res.json()) as { tickets?: FreshserviceTicketRaw[] };
+    const raw = await res.json();
+    const incoming = this.id === 'freshservice'
+      ? (raw as { tickets?: FreshworksTicketRaw[] }).tickets
+      : raw as FreshworksTicketRaw[];
     const tickets: NormalizedTicket[] = [];
     let next = cursor;
-    for (const t of raw.tickets ?? []) {
+    for (const t of incoming ?? []) {
       tickets.push(
         buildTicket(this.id, {
           externalId:      String(t.id),
@@ -996,9 +989,9 @@ export class FreshserviceBoardProvider implements BoardProvider {
           externalVersion: t.updated_at,
           title:           t.subject,
           body:            t.description_text ?? t.description ?? null,
-          state:           FRESHSERVICE_STATUS[t.status ?? 2] ?? 'open',
+          state:           FRESHWORKS_STATUS[t.status ?? 2] ?? 'open',
           extra:           {
-            priority: FRESHSERVICE_PRIORITY[t.priority ?? 2] ?? 'normal',
+            priority: FRESHWORKS_PRIORITY[t.priority ?? 2] ?? 'normal',
             ticketType: t.type ?? null,
             requester: t.requester_id != null ? String(t.requester_id) : null,
             firstRespondedAt: t.stats?.first_responded_at ?? null,
@@ -1021,8 +1014,13 @@ export class FreshserviceBoardProvider implements BoardProvider {
       headers: { Authorization: basicAuth(apiKey, 'X'), Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify(fields),
     });
-    if (!res.ok) throw new Error(`Freshservice ticket update failed: ${res.status}`);
+    if (!res.ok) throw new Error(`${this.label} ticket update failed: ${res.status}`);
   }
+}
+
+export class FreshserviceBoardProvider extends FreshworksBoardProvider {
+  readonly id = 'freshservice';
+  protected readonly label = 'Freshservice';
 }
 
 // ---------------------------------------------------------------------------
@@ -1032,83 +1030,9 @@ export class FreshserviceBoardProvider implements BoardProvider {
 // tickets REST shape + basic-auth-with-apiKey, so this mirrors FreshserviceBoardProvider;
 // the differences are the base URL (…/freshdesk.com) and Freshdesk's default status set.
 
-const FRESHDESK_STATUS: Record<number, string> = { 2: 'open', 3: 'pending', 4: 'resolved', 5: 'closed' };
-const FRESHDESK_PRIORITY: Record<number, string> = { 1: 'low', 2: 'normal', 3: 'high', 4: 'urgent' };
-
-interface FreshdeskTicketRaw {
-  id: number;
-  subject: string;
-  description_text?: string | null;
-  description?: string | null;
-  status?: number;
-  priority?: number;
-  /** Freshdesk ticket type ('Incident' | 'Problem' | 'Question' | 'Feature Request' | …). */
-  type?: string | null;
-  requester_id?: number | null;
-  /** Present only when the fetch asks for `include=stats`. */
-  stats?: FreshworksStats | null;
-  updated_at: string;
-}
-
-export class FreshdeskBoardProvider implements BoardProvider {
+export class FreshdeskBoardProvider extends FreshworksBoardProvider {
   readonly id = 'freshdesk';
-  constructor(private readonly cfg: ProviderConfig, private readonly fetchFn: FetchLike) {}
-
-  async fetchTicketsSince(cursor: string | null): Promise<FetchPage> {
-    const base = trimSlash(this.cfg.baseUrl);
-    if (!base) throw new Error('freshdesk provider requires baseUrl');
-    const apiKey = String(this.cfg.credentials.apiKey ?? '');
-
-    // Same `include=stats` as Freshservice, for the same reason: it is where
-    // `first_responded_at` lives, and it is the customer's clock rather than ours.
-    const params = new URLSearchParams({ order_by: 'updated_at', order_type: 'asc', per_page: '100', include: 'stats' });
-    if (cursor) params.set('updated_since', cursor);
-
-    const res = await this.fetchFn(`${base}/api/v2/tickets?${params.toString()}`, {
-      headers: { Authorization: basicAuth(apiKey, 'X'), Accept: 'application/json' },
-    });
-    if (!res.ok) throw new Error(`Freshdesk tickets fetch failed: ${res.status}`);
-
-    const raw = (await res.json()) as FreshdeskTicketRaw[];
-    const tickets: NormalizedTicket[] = [];
-    let next = cursor;
-    for (const t of raw ?? []) {
-      tickets.push(
-        buildTicket(this.id, {
-          externalId:      String(t.id),
-          externalUrl:     `${base}/a/tickets/${t.id}`,
-          externalVersion: t.updated_at,
-          title:           t.subject,
-          body:            t.description_text ?? t.description ?? null,
-          state:           FRESHDESK_STATUS[t.status ?? 2] ?? 'open',
-          extra:           {
-            priority: FRESHDESK_PRIORITY[t.priority ?? 2] ?? 'normal',
-            ticketType: t.type ?? null,
-            requester: t.requester_id != null ? String(t.requester_id) : null,
-            firstRespondedAt: t.stats?.first_responded_at ?? null,
-          },
-        }),
-      );
-      next = maxVersion(next, t.updated_at);
-    }
-    return { tickets, nextCursor: next };
-  }
-
-  async pushUpdate(externalId: string, changeSet: ChangeSet): Promise<void> {
-    const base = trimSlash(this.cfg.baseUrl);
-    const apiKey = String(this.cfg.credentials.apiKey ?? '');
-    // Shared with Freshservice: an incident whose severity reached one Freshworks
-    // product and not the other would be the drift this helper exists to prevent.
-    const fields = freshworksUpdateFields(changeSet);
-    if (Object.keys(fields).length === 0) return;
-
-    const res = await this.fetchFn(`${base}/api/v2/tickets/${externalId}`, {
-      method: 'PUT',
-      headers: { Authorization: basicAuth(apiKey, 'X'), Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify(fields),
-    });
-    if (!res.ok) throw new Error(`Freshdesk ticket update failed: ${res.status}`);
-  }
+  protected readonly label = 'Freshdesk';
 }
 
 // ---------------------------------------------------------------------------

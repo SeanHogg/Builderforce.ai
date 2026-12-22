@@ -300,19 +300,29 @@ export async function updatePolicyPack(
   return { ok: true };
 }
 
+async function deletePolicyEntry(
+  table: typeof policyPacks | typeof policyGates,
+  env: Env,
+  db: Db,
+  tenantId: number,
+  id: string,
+): Promise<{ ok: true } | { error: string }> {
+  const [row] = await db
+    .delete(table)
+    .where(and(eq(table.id, id), eq(table.tenantId, tenantId)))
+    .returning({ id: table.id });
+  if (!row) return { error: table === policyPacks ? 'pack not found' : 'gate not found' };
+  await invalidatePolicyCache(env, tenantId);
+  return { ok: true };
+}
+
 export async function deletePolicyPack(
   env: Env,
   db: Db,
   tenantId: number,
   packId: string,
 ): Promise<{ ok: true } | { error: string }> {
-  const [row] = await db
-    .delete(policyPacks)
-    .where(and(eq(policyPacks.id, packId), eq(policyPacks.tenantId, tenantId)))
-    .returning({ id: policyPacks.id });
-  if (!row) return { error: 'pack not found' };
-  await invalidatePolicyCache(env, tenantId);
-  return { ok: true };
+  return deletePolicyEntry(policyPacks, env, db, tenantId, packId);
 }
 
 export async function createPolicyGate(
@@ -388,11 +398,5 @@ export async function deletePolicyGate(
   tenantId: number,
   gateId: string,
 ): Promise<{ ok: true } | { error: string }> {
-  const [row] = await db
-    .delete(policyGates)
-    .where(and(eq(policyGates.id, gateId), eq(policyGates.tenantId, tenantId)))
-    .returning({ id: policyGates.id });
-  if (!row) return { error: 'gate not found' };
-  await invalidatePolicyCache(env, tenantId);
-  return { ok: true };
+  return deletePolicyEntry(policyGates, env, db, tenantId, gateId);
 }

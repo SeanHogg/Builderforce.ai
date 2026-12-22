@@ -28,18 +28,19 @@ export function normalizeFramework(value: unknown): string {
   return framework;
 }
 
-export function normalizeProtocol(value: unknown): AgentProtocol {
-  if (typeof value !== 'string' || !AGENT_PROTOCOLS.includes(value as AgentProtocol)) {
-    throw new Error(`protocol must be one of: ${AGENT_PROTOCOLS.join(', ')}`);
+function registrationChoice<T extends string>(value: unknown, field: string, choices: readonly T[]): T {
+  if (typeof value !== 'string' || !choices.includes(value as T)) {
+    throw new Error(`${field} must be one of: ${choices.join(', ')}`);
   }
-  return value as AgentProtocol;
+  return value as T;
+}
+
+export function normalizeProtocol(value: unknown): AgentProtocol {
+  return registrationChoice(value, 'protocol', AGENT_PROTOCOLS);
 }
 
 export function normalizeHealthStatus(value: unknown): AgentHealthStatus {
-  if (typeof value !== 'string' || !AGENT_HEALTH_STATUSES.includes(value as AgentHealthStatus)) {
-    throw new Error(`healthStatus must be one of: ${AGENT_HEALTH_STATUSES.join(', ')}`);
-  }
-  return value as AgentHealthStatus;
+  return registrationChoice(value, 'healthStatus', AGENT_HEALTH_STATUSES);
 }
 
 export function normalizeCapabilities(value: unknown, field = 'capabilities'): string[] {

@@ -44,8 +44,18 @@ export async function duplicateFingerprint(
   const roles = await rolesOf(path, source, parse, onError);
   if ("parseErrors" in roles) return { path, contentHash, units: [], parseErrors: roles.parseErrors };
   const units: CodeUnit[] = [];
+  const bodies = roles.bodies ?? [];
+  let cursor = 0;
   for (const span of spans) {
-    const { normalized: tokens, near } = tokenStreams(span.text, roles, span.offset);
+    // A multiline argument type can close before the executable block. Use the parser's
+    // full function range in that case so identical parameter objects cannot match alone.
+    const end = span.offset + span.text.length;
+    // Both lists are in source order, including methods nested in classes.
+    while (cursor < bodies.length && bodies[cursor]![0] < span.offset) cursor++;
+    const next = bodies[cursor];
+    const range = span.kind !== "class" && next && next[0] < end ? next : undefined;
+    const extra = range && range[2] > end ? source.slice(end, range[2]) : "";
+    const { normalized: tokens, near, body, bodyTokens } = tokenStreams(span.text + extra, roles, span.offset, range?.[1]);
     if (tokens.length < MIN_UNIT_TOKENS) continue;
     const arity = paramCount(span.masked, span.kind);
     units.push({
@@ -54,9 +64,11 @@ export async function duplicateFingerprint(
       kind: span.kind,
       exported: span.exported,
       startLine: span.startLine,
-      endLine: span.endLine,
+      endLine: span.endLine + extra.split("\n").length - 1,
       tokens: tokens.length,
-      hash: hash64(tokens.join(" ")),
+      hash: hash64(tokens.join(" ") + "\n" + body.join(" ")),
+      bodyTokens,
+      bodySignature: minhashSignature(body),
       signature: minhashSignature(near),
       shingles: distinctShingles(near),
       idSignature: bagSignature(identifierNames(span.masked)),

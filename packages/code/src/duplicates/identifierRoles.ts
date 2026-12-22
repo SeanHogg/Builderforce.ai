@@ -29,6 +29,11 @@ export type ParseProgram = (path: string, source: string) => OxcParseResult | Pr
 export interface IdentifierRoles {
   /** Start offsets of identifiers kept by name. */
   literal: Set<number>;
+  /** Function start and executable body start, in source order. */
+  bodies?: Array<[number, number, number]>;
+  /** Imported symbols denote dependencies, even when imported under an alias. */
+  imports?: Map<string, string>;
+  literalEnds?: Map<number, number>;
   /** Start offsets of identifiers that become placeholders. */
   binding: Set<number>;
   /** Sorted, disjoint `[start, end)` ranges of strings, regexes and template quasis. */
@@ -118,6 +123,8 @@ const byStart = (a: readonly [number, number], b: readonly [number, number]): nu
  */
 export function identifierRoles(result: OxcParseResult, source: string): IdentifierRoles {
   const roles: IdentifierRoles = { literal: new Set(), binding: new Set(), masked: [], comments: [] };
+  const bodies: Array<[number, number, number]> = [];
+  const imports = new Map<string, string>();
   const clamp = (start: number, end: number): [number, number] => [Math.max(0, start), Math.min(source.length, end)];
   for (const comment of result.comments) roles.comments.push(clamp(comment.start, comment.end));
 
@@ -125,6 +132,12 @@ export function identifierRoles(result: OxcParseResult, source: string): Identif
   if (isNode(result.program)) stack.push({ node: result.program, parent: undefined, key: "" });
   while (stack.length > 0) {
     const { node, parent, key } = stack.pop()!;
+    if ((node.type === "FunctionDeclaration" || node.type === "FunctionExpression" || node.type === "ArrowFunctionExpression") && isNode(node.body)) {
+      bodies.push([node.start, node.body.start, node.body.end]);
+    }
+    if (node.type === "ImportSpecifier" && isNode(node.local) && isNode(node.imported)) {
+      imports.set(String(node.local.name), String(node.imported.name));
+    }
     if (node.type === "JSXIdentifier") roles.literal.add(node.start);
     else if (node.type === "Identifier" || node.type === "PrivateIdentifier") {
       if (isLiteralPosition(parent, key)) roles.literal.add(node.start);
@@ -148,5 +161,8 @@ export function identifierRoles(result: OxcParseResult, source: string): Identif
   for (const start of roles.literal) roles.binding.delete(start);
   roles.masked.sort(byStart);
   roles.comments.sort(byStart);
+  roles.bodies = bodies.sort((a, b) => a[0] - b[0]);
+  roles.imports = imports;
+  roles.literalEnds = new Map(roles.masked);
   return roles;
 }

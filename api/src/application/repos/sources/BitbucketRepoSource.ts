@@ -16,6 +16,7 @@
  * extensions ([1553]). On Cloud `owner` is the workspace and `repo` the slug; on
  * Server `owner` is the PROJECT KEY (or `~user` for a personal repo).
  */
+import { bitbucketHeaders, repoJson } from './repoHttp';
 import {
   type FetchLike,
   type RepoCommit,
@@ -29,7 +30,6 @@ import {
 } from './repoSourceBase';
 import { deriveLanguagesFromTree } from './languageWeighting';
 import { bitbucketServerPathString, parseBitbucketServerBrowse, resolveRepoApiTarget, type RepoApiTarget } from '../repoApiTarget';
-import { readJsonResponse } from '../../shared/readJsonResponse';
 
 interface BbRepo { mainbranch?: { name?: string } }
 interface BbSrcNode { path?: string; type?: string; size?: number }
@@ -102,17 +102,11 @@ export class BitbucketRepoSource implements RepoSource {
   }
 
   private get headers(): Record<string, string> {
-    const auth = this.cfg.username
-      ? `Basic ${btoa(`${this.cfg.username}:${this.cfg.token}`)}`
-      : `Bearer ${this.cfg.token}`;
-    return { Authorization: auth, 'User-Agent': 'Builderforce/1.0', Accept: 'application/json' };
+    return bitbucketHeaders(this.cfg);
   }
 
   private async getJson<T>(url: string): Promise<{ ok: boolean; status: number; body: T | null }> {
-    const res = await this.fetchFn(url, { headers: this.headers });
-    if (!res.ok) return { ok: false, status: res.status, body: null };
-    const body = await readJsonResponse<T>(res);
-    return { ok: true, status: res.status, body };
+    return repoJson<T>(this.fetchFn, url, this.headers);
   }
 
   async getDefaultBranch(): Promise<string> {

@@ -44,14 +44,13 @@ import { acrossTenants, scopedToTenant } from '../../infrastructure/database/ten
 import { startCheckout } from '../finance/startCheckout';
 import { ListingError } from '../marketplace/creationListings';
 import { platformTakeRateBps, lifetimeSellerCents, takeRateThresholdCents } from '../marketplace/listingCommerce';
-import { verifyPaidCheckout, assertCovers } from '../finance/verifiedCheckout';
+import { verifiedListing, KNOWLEDGE_PURCHASE_KIND } from '../marketplace/listingCheckout';
 import { recordSaleSplit } from '../finance/saleLedger';
 
 
 /** What this flow calls itself in checkout metadata. */
-export const KNOWLEDGE_PURCHASE_KIND = 'knowledge_listing';
+export { KNOWLEDGE_PURCHASE_KIND };
 
-const refuse = (message: string, status: 400 | 403 | 404) => new ListingError(message, status);
 
 export interface KnowledgePurchase {
   purchaseId: string;
@@ -160,36 +159,8 @@ export async function completeKnowledgeCheckout(
   env: Env,
   input: { tenantId: number; buyerUserId: string; checkoutSessionId: string },
 ): Promise<KnowledgePurchase> {
-  const verified = await verifyPaidCheckout(env, {
-    checkoutSessionId: input.checkoutSessionId,
-    purchaseKind: KNOWLEDGE_PURCHASE_KIND,
-    owner: { buyerTenantId: input.tenantId },
-    messages: {
-      notConfigured: 'Payments are not configured on this deployment',
-      notFound: 'That checkout could not be found',
-      notPaid: 'That checkout has not been paid',
-      wrongKind: 'That checkout was not for a knowledge listing',
-      notYours: 'That checkout belongs to someone else',
-    },
-    refuse,
-  });
-
-  const listingId = verified.metadata.listingId;
-  if (!listingId) throw new ListingError('That checkout names no listing', 400);
-  const listing = await loadPurchasableListing(db, listingId);
-  if (!listing) throw new ListingError('Listing not found', 404);
-  // A buyer must not be able to open checkout at the old price and complete it
-  // after the seller raised it.
-  assertCovers(verified, listing.priceCents, 'The payment does not cover this listing', refuse);
-
-  return recordKnowledgePurchase(db, env, {
-    tenantId: input.tenantId,
-    buyerUserId: input.buyerUserId,
-    listing,
-    priceCents: listing.priceCents,
-    provider: 'stripe',
-    externalRef: verified.paymentRef,
-  });
+  const { item: listing, purchase } = await verifiedListing(db, env, input, KNOWLEDGE_PURCHASE_KIND, loadPurchasableListing);
+  return recordKnowledgePurchase(db, env, { ...purchase, listing });
 }
 
 /**

@@ -387,40 +387,38 @@ export function deriveArchitectureResult(principles: ArchitecturePrinciple[]): T
 
 /** Lightweight architecture scan from repo structure signals — used when a full
  *  agent-driven architecture analysis has not run. */
-export function architectureScan(ctx: AuditScanContext): ToolResult {
+function scoreRepositorySignals(ctx: AuditScanContext, summary: string,
+  measure: (readable: AuditScanContext['repos']) => Array<{ label: string; frac: number; rec?: ToolRecommendation }>,
+): ToolResult {
   const readable = ctx.repos.filter((r) => r.read);
   const scannedNote = `${readable.length} of ${ctx.reposConfigured} repo(s) scanned.`;
   if (readable.length === 0) return emptyResult('Not scored yet', `No readable repositories found. ${scannedNote}`.trim());
 
-  const signals: Array<{ label: string; frac: number; rec?: ToolRecommendation }> = [
+  const signals = measure(readable);
+  const metrics: ToolMetric[] = signals.map((s) => ({ label: s.label, value: `${Math.round(s.frac * 100)}%`, tier: clampAuditLevel(fracToScore(s.frac)) }));
+  const recommendations = signals.filter((s) => s.frac < 1 && s.rec).map((s) => s.rec!);
+  const score = fracToScore(signals.reduce((s, v) => s + v.frac, 0) / signals.length);
+  return compose({ score, scannedNote, metrics, recommendations, summary });
+}
+
+export function architectureScan(ctx: AuditScanContext): ToolResult {
+  return scoreRepositorySignals(ctx, 'Architecture health from repository structure signals. Run the full Architecture analysis for a deep, principle-scored diagnostic.', (readable) => [
     { label: 'Modular structure (dependency manifest present)', frac: repoFrac(readable, (r) => r.hasDependencyManifest) },
     { label: 'Documented (README present)', frac: repoFrac(readable, (r) => r.hasReadme), rec: { title: 'Document each service', detail: 'Add a README describing purpose, boundaries, and how to run each repo.' } },
     { label: 'Ownership boundaries (CODEOWNERS)', frac: repoFrac(readable, (r) => r.hasCodeowners), rec: { title: 'Define ownership', detail: 'Add CODEOWNERS so module boundaries have accountable owners.' } },
     { label: 'Tested (test suite present)', frac: repoFrac(readable, (r) => r.hasTests), rec: { title: 'Establish a test suite', detail: 'Add automated tests to protect refactors and encode design intent.' } },
-  ];
-  const metrics: ToolMetric[] = signals.map((s) => ({ label: s.label, value: `${Math.round(s.frac * 100)}%`, tier: clampAuditLevel(fracToScore(s.frac)) }));
-  const recommendations = signals.filter((s) => s.frac < 1 && s.rec).map((s) => s.rec!);
-  const score = fracToScore(signals.reduce((s, v) => s + v.frac, 0) / signals.length);
-  return compose({ score, scannedNote, metrics, recommendations, summary: 'Architecture health from repository structure signals. Run the full Architecture analysis for a deep, principle-scored diagnostic.' });
+  ]);
 }
 
 // ── Quality (tests / CI / observability) ──────────────────────────────────────
 
 export function qualityScan(ctx: AuditScanContext): ToolResult {
-  const readable = ctx.repos.filter((r) => r.read);
-  const scannedNote = `${readable.length} of ${ctx.reposConfigured} repo(s) scanned.`;
-  if (readable.length === 0) return emptyResult('Not scored yet', `No readable repositories found. ${scannedNote}`.trim());
-
-  const signals: Array<{ label: string; frac: number; rec?: ToolRecommendation }> = [
+  return scoreRepositorySignals(ctx, 'Engineering quality from testing, CI, and build-integrity signals.', (readable) => [
     { label: 'Automated tests', frac: repoFrac(readable, (r) => r.hasTests), rec: { title: 'Add automated tests', detail: 'Introduce a unit/integration test suite so regressions are caught before merge.' } },
     { label: 'Continuous integration', frac: repoFrac(readable, (r) => r.hasCi), rec: { title: 'Wire CI', detail: 'Add a CI workflow that runs build + tests on every pull request.' } },
     { label: 'Reproducible builds (lockfile)', frac: repoFrac(readable, (r) => r.hasLockfile), rec: { title: 'Commit lockfiles', detail: 'Pin dependencies so CI and production build the same artifact.' } },
     { label: 'Contributor guide', frac: repoFrac(readable, (r) => r.hasContributing) },
-  ];
-  const metrics: ToolMetric[] = signals.map((s) => ({ label: s.label, value: `${Math.round(s.frac * 100)}%`, tier: clampAuditLevel(fracToScore(s.frac)) }));
-  const recommendations = signals.filter((s) => s.frac < 1 && s.rec).map((s) => s.rec!);
-  const score = fracToScore(signals.reduce((s, v) => s + v.frac, 0) / signals.length);
-  return compose({ score, scannedNote, metrics, recommendations, summary: 'Engineering quality from testing, CI, and build-integrity signals.' });
+  ]);
 }
 
 // ── PM Vision & Roadmap (planning-spine completeness) ─────────────────────────

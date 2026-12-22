@@ -9,6 +9,7 @@
  * these models at the same per-token price OpenRouter charges.
  */
 
+import { providerLabel } from '../shared/providerLabel';
 import { isFreeModelId, type ListingTier } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
 import { getOrSetCached, peekCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
@@ -66,10 +67,7 @@ interface OpenRouterModel {
 }
 
 function prettyProvider(slug: string): string {
-  return slug
-    .split(/[-_]/)
-    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : w))
-    .join('-');
+  return providerLabel(slug, '-');
 }
 
 function deriveProvider(model: OpenRouterModel): string {

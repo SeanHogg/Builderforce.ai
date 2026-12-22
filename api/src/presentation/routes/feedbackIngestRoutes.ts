@@ -15,6 +15,7 @@
  * so this route stays a thin, validating shell.
  */
 
+import { readIngestKey } from './readIngestKey';
 import { Hono } from 'hono';
 import { normalizeFeedback, FEEDBACK_KINDS } from '../../application/feedback/feedbackSpec';
 import { submitFeedback } from '../../application/feedback/feedbackEngine';
@@ -24,13 +25,6 @@ import { getUserAgent } from '../middleware/requestClaims';
 import type { HonoEnv, Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { parseBody, zJsonObject } from './requestBody';
-
-/** Pull the ingest key from `Authorization: Bearer <key>` or `?key=` (beacon path). */
-function readIngestKey(c: { req: { header: (n: string) => string | undefined; query: (n: string) => string | undefined } }): string | null {
-  const auth = c.req.header('Authorization') ?? '';
-  if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim() || null;
-  return c.req.query('key')?.trim() || null;
-}
 
 export function createFeedbackIngestRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();

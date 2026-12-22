@@ -10,10 +10,10 @@
  *
  * Raw-payload → IngestEvent mappers are pure + exported for unit tests.
  */
+import { gitLabProject, repoJson } from '../repos/sources/repoHttp';
 import type { FetchLike } from '../repos/sources/repoSourceBase';
 import type { ActivitySource, IngestEvent } from './activityIngest';
 import { HOUR_MS } from '../../domain/shared/time';
-import { readJsonResponse } from '../shared/readJsonResponse';
 
 const BACKFILL_PAGES = 5;
 
@@ -97,9 +97,7 @@ export class GitlabActivitySource implements ActivitySource {
   private readonly base: string;
   private readonly projectId: string;
   constructor(private readonly cfg: GitlabRepoCoords, private readonly fetchFn: FetchLike) {
-    const host = (cfg.host ?? 'gitlab.com').trim() || 'gitlab.com';
-    this.base = `https://${host}/api/v4`;
-    this.projectId = encodeURIComponent(`${cfg.owner}/${cfg.repo}`);
+    ({ base: this.base, projectId: this.projectId } = gitLabProject(cfg));
   }
 
   private get headers(): Record<string, string> {
@@ -112,9 +110,7 @@ export class GitlabActivitySource implements ActivitySource {
   }
 
   private async getJson<T>(path: string): Promise<T | null> {
-    const res = await this.fetchFn(`${this.base}${path}`, { headers: this.headers });
-    if (!res.ok) return null;
-    return await readJsonResponse<T>(res);
+    return (await repoJson<T>(this.fetchFn, `${this.base}${path}`, this.headers)).body;
   }
 
   async fetchSince(since: Date, repoFullName: string, repoName: string): Promise<IngestEvent[]> {

@@ -38,8 +38,9 @@
  * screen show every external id a canonical record has collected.
  */
 
+import { replaceDefault } from '../shared/tenantDefault';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { inTransaction, type Db } from '../../infrastructure/database/connection';
+import { type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import {
   dealFlowOpportunities,
@@ -125,18 +126,7 @@ export async function createIcp(db: Db, tenantId: number, input: IcpInput) {
 /** Exactly one default ICP, enforced by the writer — a prospect scored against
  *  "the" ICP must have one ICP to be scored against. */
 export async function setDefaultIcp(db: Db, tenantId: number, id: number) {
-  const row = await inTransaction(db, async (tx) => {
-    await tx
-      .update(riIcps)
-      .set({ isDefault: false, updatedAt: new Date() })
-      .where(scopedToTenant(riIcps, tenantId, eq(riIcps.isDefault, true)));
-    const [updated] = await tx
-      .update(riIcps)
-      .set({ isDefault: true, updatedAt: new Date() })
-      .where(scopedToTenant(riIcps, tenantId, eq(riIcps.id, id)))
-      .returning();
-    return updated;
-  });
+  const row = await replaceDefault(db, riIcps, tenantId, id);
   if (!row) throw new RevenueIntelError('ICP not found', 404);
   return row;
 }

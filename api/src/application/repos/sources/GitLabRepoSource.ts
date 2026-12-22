@@ -5,7 +5,7 @@
  * URL-encoded "owner/repo" path.
  */
 // SNAPSHOT_FILE_MAX_BYTES: files larger than this are skipped (protects the token budget + memory).
-import { SNAPSHOT_FILE_MAX_BYTES } from '@builderforce/tool-output-policy';
+import { gitLabProject, defaultBranch, repoReader, snapshotText } from './repoHttp';
 import {
   type FetchLike,
   type RepoCommit,
@@ -14,9 +14,7 @@ import {
   type RepoSourceConfig,
   type RepoTreeEntry,
   RepoSourceError,
-  decodeBase64Utf8,
 } from './repoSourceBase';
-import { readJsonResponse } from '../../shared/readJsonResponse';
 
 /**
  * The canonical GitLab API request headers. Both auth headers on purpose: Bearer
@@ -52,26 +50,17 @@ export class GitLabRepoSource implements RepoSource {
   private readonly base: string;
   private readonly projectId: string;
   constructor(private readonly cfg: RepoSourceConfig, private readonly fetchFn: FetchLike) {
-    const host = (cfg.host ?? 'gitlab.com').trim() || 'gitlab.com';
-    this.base = `https://${host}/api/v4`;
-    this.projectId = encodeURIComponent(`${cfg.owner}/${cfg.repo}`);
+    ({ base: this.base, projectId: this.projectId } = gitLabProject(cfg));
   }
 
   private get headers(): Record<string, string> {
     return gitlabHeaders(this.cfg.token);
   }
 
-  private async get<T>(path: string): Promise<{ ok: boolean; status: number; body: T | null; res: Response | null }> {
-    const res = await this.fetchFn(`${this.base}${path}`, { headers: this.headers });
-    if (!res.ok) return { ok: false, status: res.status, body: null, res };
-    const body = await readJsonResponse<T>(res);
-    return { ok: true, status: res.status, body, res };
-  }
+  private readonly get = repoReader(() => this.base, () => this.headers, (...args) => this.fetchFn(...args));
 
   async getDefaultBranch(): Promise<string> {
-    const { ok, status, body } = await this.get<GlProject>(`/projects/${this.projectId}`);
-    if (!ok) throw new RepoSourceError('gitlab', status, 'project metadata fetch failed');
-    return body?.default_branch ?? 'main';
+    return defaultBranch('gitlab', await this.get<GlProject>(`/projects/${this.projectId}`));
   }
 
   async getLanguages(): Promise<Record<string, number>> {
@@ -110,10 +99,7 @@ export class GitLabRepoSource implements RepoSource {
     const { ok, body } = await this.get<GlFile>(
       `/projects/${this.projectId}/repository/files/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`,
     );
-    if (!ok || !body) return null;
-    if (typeof body.size === 'number' && body.size > SNAPSHOT_FILE_MAX_BYTES) return null;
-    if (body.encoding !== 'base64' || typeof body.content !== 'string') return null;
-    return decodeBase64Utf8(body.content.replace(/\n/g, ''));
+    return ok ? snapshotText(body) : null;
   }
 
   async listCommits(ref: string, limit: number): Promise<RepoCommit[]> {

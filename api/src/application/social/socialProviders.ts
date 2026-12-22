@@ -26,6 +26,9 @@
  * that cannot post says so before anything is attempted rather than 400ing at the API.
  */
 
+import type { NetworkCall, NetworkCallResult } from '../integrations/networkCall';
+import { networkRequest } from '../integrations/networkCall';
+import { connectionField } from '../integrations/connectionField';
 import { asJsonRecord } from '../../domain/shared/json';
 
 /** The networks this deployment can read and publish to. */
@@ -100,22 +103,11 @@ export interface SocialIdentity {
   displayName: string;
 }
 
-export interface SocialCallResult {
-  ok: boolean;
-  status: number;
-  data: unknown;
-  error?: string;
-  /** Only the headers the caller explicitly asked for. */
-  headers?: Record<string, string>;
-}
+export type SocialCallResult = NetworkCallResult;
 
 /** How an adapter reaches its network: one connector action, already credentialed,
  *  SSRF-guarded and audit-logged by the connector runtime. */
-export type SocialCall = (
-  actionKey: string,
-  input?: Record<string, unknown>,
-  opts?: { captureHeaders?: readonly string[] },
-) => Promise<SocialCallResult>;
+export type SocialCall = NetworkCall;
 
 /** A non-secret field the connection must carry before this network can be used. */
 export interface SocialAccountField {
@@ -181,9 +173,7 @@ export class SocialProviderError extends Error {
 }
 
 /** 429 and 5xx are worth another attempt; a rejected token or a malformed post is not. */
-export function isRetryableStatus(status: number): boolean {
-  return status === 429 || (status >= 500 && status < 600);
-}
+export { isRetryableStatus } from '../integrations/networkCall';
 
 // ---------------------------------------------------------------------------
 // Shared normalization
@@ -214,24 +204,12 @@ function toISO(value: unknown): string | null {
 }
 
 /** Unwrap a call, turning a non-ok result into a typed, retry-classified error. */
-async function ask(call: SocialCall, actionKey: string, input: Record<string, unknown> = {}, opts?: { captureHeaders?: readonly string[] }): Promise<SocialCallResult> {
-  const result = await call(actionKey, input, opts);
-  if (!result.ok) {
-    throw new SocialProviderError(
-      result.error?.slice(0, 400) || `The network returned ${result.status}`,
-      result.status || 502,
-      isRetryableStatus(result.status),
-    );
-  }
-  return result;
-}
+const ask = networkRequest(SocialProviderError);
 
 /** A missing account-scope field is a CONFIGURATION error, not a network error —
  *  it is fixed by editing the connection, so it must never be retried. */
 function requireField(fields: Record<string, string>, key: string, label: string): string {
-  const value = (fields[key] ?? '').trim();
-  if (!value) throw new SocialProviderError(`This connection is missing ${label}. Add it to the connection and try again.`, 409, false);
-  return value;
+  return connectionField(fields, key, label, SocialProviderError);
 }
 
 // ---------------------------------------------------------------------------

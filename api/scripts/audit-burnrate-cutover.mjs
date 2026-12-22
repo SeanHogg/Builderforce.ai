@@ -12,7 +12,8 @@
  *   NEON_DATABASE_URL=postgresql://... \
  *   pnpm audit:burnrate-cutover -- --output ./burnrate-reconciliation.json --strict
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadDotEnv } from './lib/loadDotEnv.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { neon } from '@neondatabase/serverless';
@@ -26,19 +27,6 @@ const outputPath = outputFlag >= 0 ? process.argv[outputFlag + 1] : null;
 const strict = args.has('--strict');
 const validateOnly = args.has('--validate-only');
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
-
-function loadDotEnv(path) {
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const text = line.trim();
-    if (!text || text.startsWith('#')) continue;
-    const at = text.indexOf('=');
-    if (at < 1) continue;
-    const key = text.slice(0, at).trim();
-    const value = text.slice(at + 1).trim().replace(/^["']|["']$/g, '');
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
 
 function readMap() {
   const lines = readFileSync(mapPath, 'utf8').split(/\r?\n/).filter(Boolean);
@@ -96,7 +84,7 @@ if (validateOnly) {
   process.exit(0);
 }
 
-loadDotEnv(resolve(here, '..', '.env'));
+loadDotEnv(resolve(here, '..', '.env'), { fillEmpty: true });
 const sourceUrl = process.env.BURNRATE_SOURCE_DATABASE_URL;
 const targetUrl = process.env.NEON_DATABASE_URL;
 if (!sourceUrl || !targetUrl) {

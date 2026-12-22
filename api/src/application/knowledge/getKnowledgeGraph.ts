@@ -19,6 +19,7 @@
  * relations. Its `scopeDigest` slot is `@${at}` — the snapshot is immutable, so the digest
  * alone names its perception, and the version token still names the memory.
  */
+import { knowledgeReadKey } from './knowledgeReadKey';
 import {
   DEFAULT_MAX_NODES, MAX_NODES_CAP, factRef, pathOfRef, sha256Hex,
   type Extracted, type GraphOutline, type KnowledgeGraph, type NodeRef,
@@ -69,9 +70,7 @@ export function knowledgeGraphCacheKey(parts: {
  * (root, scope digest, knowledge version) and attached on read; every focus variant of the graph
  * shares this one copy instead of carrying its own.
  */
-export function knowledgeOutlineCacheKey(parts: { tenantId: number; projectId: number; rootId: string; scopeDigest: string; version: string }): string {
-  return `kg-outline:v2:${parts.tenantId}:${parts.projectId}:${parts.rootId}:${parts.scopeDigest}:${parts.version}`;
-}
+export const knowledgeOutlineCacheKey = knowledgeReadKey.bind(null, 'kg-outline:v2');
 
 const focusHashOf = (focus: readonly string[]): string =>
   focus.length === 0 ? '-' : sha256Hex([...new Set(focus)].sort().join('\n')).slice(0, 16);

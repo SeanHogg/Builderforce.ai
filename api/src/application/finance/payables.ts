@@ -250,7 +250,7 @@ export async function recordBill(db: Db, env: Env, tenantId: number, input: Reco
 
 /** Best-effort — a stale `account.history` for one more read cycle is not worth
  *  failing the write that just happened over. */
-async function invalidateAccountHistory(env: Env, tenantId: number, ref: string | null | undefined): Promise<void> {
+export async function invalidateAccountHistory(env: Env, tenantId: number, ref: string | null | undefined): Promise<void> {
   const key = ref?.trim();
   if (!key) return;
   await invalidateCached(env, accountHistoryCacheKey(tenantId, key)).catch((error) => {
@@ -515,24 +515,25 @@ const OPEN_BILL_STATUSES = ['received', 'approved', 'scheduled', 'disputed'];
 
 /** An account's open receivables — what it still owes us. Bounded and ordered
  *  by due date, because this renders a card section, not a ledger. */
-export async function openInvoicesForAccount(db: Db, tenantId: number, customerRef: string): Promise<AccountLedgerDoc[]> {
+async function openLedgerDocs(db: Db, tenantId: number, kind: 'invoice' | 'bill', ref: string): Promise<AccountLedgerDoc[]> {
+  const table = kind === 'invoice' ? invoices : bills;
+  const account = kind === 'invoice' ? invoices.customerRef : bills.vendorRef;
+  const statuses = kind === 'invoice' ? OPEN_INVOICE_STATUSES : OPEN_BILL_STATUSES;
   const rows = await db
-    .select({ reference: invoices.reference, amount: invoices.amount, currency: invoices.currency, dueAt: invoices.dueAt, status: invoices.status })
-    .from(invoices)
-    .where(scopedToTenant(invoices, tenantId, and(eq(invoices.customerRef, customerRef), inArray(invoices.status, OPEN_INVOICE_STATUSES))))
-    .orderBy(asc(invoices.dueAt))
+    .select({ reference: table.reference, amount: table.amount, currency: table.currency, dueAt: table.dueAt, status: table.status })
+    .from(table)
+    .where(scopedToTenant(table, tenantId, and(eq(account, ref), inArray(table.status, statuses))))
+    .orderBy(asc(table.dueAt))
     .limit(HISTORY_PAGE);
-  return rows.map((row) => ({ kind: 'invoice' as const, reference: row.reference, amount: Number(row.amount), currency: row.currency, due: row.dueAt ? row.dueAt.toISOString() : null, status: row.status }));
+  return rows.map((row) => ({ kind, reference: row.reference, amount: Number(row.amount), currency: row.currency, due: row.dueAt ? row.dueAt.toISOString() : null, status: row.status }));
+}
+
+export async function openInvoicesForAccount(db: Db, tenantId: number, customerRef: string): Promise<AccountLedgerDoc[]> {
+  return openLedgerDocs(db, tenantId, 'invoice', customerRef);
 }
 
 /** An account's open payables — what we still owe it. Same shape as the
  *  receivable read, mirrored the other direction. */
 export async function openBillsForAccount(db: Db, tenantId: number, vendorRef: string): Promise<AccountLedgerDoc[]> {
-  const rows = await db
-    .select({ reference: bills.reference, amount: bills.amount, currency: bills.currency, dueAt: bills.dueAt, status: bills.status })
-    .from(bills)
-    .where(scopedToTenant(bills, tenantId, and(eq(bills.vendorRef, vendorRef), inArray(bills.status, OPEN_BILL_STATUSES))))
-    .orderBy(asc(bills.dueAt))
-    .limit(HISTORY_PAGE);
-  return rows.map((row) => ({ kind: 'bill' as const, reference: row.reference, amount: Number(row.amount), currency: row.currency, due: row.dueAt ? row.dueAt.toISOString() : null, status: row.status }));
+  return openLedgerDocs(db, tenantId, 'bill', vendorRef);
 }

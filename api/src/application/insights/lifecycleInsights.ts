@@ -15,18 +15,13 @@
  * is unit-tested without a DB; {@link computeLifecycleInsights} is the thin DB shell
  * (the same two bounded queries as the bottleneck lens).
  */
-import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
-import { projects, tasks, taskStatusTransitions } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { notSystemTask } from '../task/taskScope';
 import {
-  avg, median, buildStageDurations,
-  type StageDuration, type TransitionRow, type TaskRow,
+  avg, median, loadStageDurations,
+  type StageDuration, type TaskRow,
 } from './bottleneckInsights';
 import { HOUR_MS, DAY_MS } from '../../domain/shared/time';
 
-const MAX_ROWS = 5_000;
 
 export type LifecyclePhase = 'refinement' | 'work' | 'review' | 'deploy';
 
@@ -127,48 +122,7 @@ export interface LifecycleInsights {
 /** Thin DB shell — mirrors computeBottleneckInsights (two bounded queries, cap
  *  pattern), then maps the same dwell intervals into phases + the lifecycle trend. */
 export async function computeLifecycleInsights(db: Db, tenantId: number, days: number, projectId?: number): Promise<LifecycleInsights> {
-  const now = Date.now();
-  const since = new Date(now - days * 24 * HOUR_MS);
-
-  const taskRows = (await db
-    .select({
-      taskId: tasks.id,
-      key: tasks.key,
-      title: tasks.title,
-      status: tasks.status,
-      createdAt: tasks.createdAt,
-      completedAt: tasks.completedAt,
-      lastWorkedAt: tasks.lastWorkedAt,
-      redoCount: tasks.redoCount,
-      reopenCount: tasks.reopenCount,
-    })
-    .from(tasks)
-    .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(
-      eq(projects.tenantId, tenantId),
-      ...(projectId != null ? [eq(tasks.projectId, projectId)] : []),
-      eq(tasks.archived, false),
-      gte(tasks.updatedAt, since),
-      notSystemTask,
-    ))
-    .orderBy(desc(tasks.updatedAt))
-    .limit(MAX_ROWS)) as TaskRow[];
-
-  const taskIds = taskRows.map((r) => r.taskId);
-  let transitions: TransitionRow[] = [];
-  if (taskIds.length) {
-    transitions = (await db
-      .select({
-        taskId: taskStatusTransitions.taskId,
-        fromStatus: taskStatusTransitions.fromStatus,
-        toStatus: taskStatusTransitions.toStatus,
-        occurredAt: taskStatusTransitions.occurredAt,
-      })
-      .from(taskStatusTransitions)
-      .where(scopedToTenant(taskStatusTransitions, tenantId, inArray(taskStatusTransitions.taskId, taskIds)))) as TransitionRow[];
-  }
-
-  const durations = buildStageDurations(transitions, taskRows, now);
+  const { taskRows, durations, now } = await loadStageDurations(db, tenantId, days, projectId);
   const byPhase = summarizePhases(durations);
 
   return {

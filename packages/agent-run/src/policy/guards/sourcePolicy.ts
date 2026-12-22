@@ -150,13 +150,14 @@ function checkYamlContent(content: string): string | null {
 export function checkFileContent(
   path: string,
   content: string,
+  validateYaml: (source: string) => string | null = checkYamlContent,
 ): { kind: "checked" | "skipped" } | { kind: "errors"; errors: Array<Omit<VerifyError, "path">> } {
   if (!isVerifiablePath(path)) return { kind: "skipped" };
   try {
     if (JSON_EXT.test(path)) {
       JSON.parse(content);
     } else if (YAML_EXT.test(path)) {
-      const yamlError = checkYamlContent(content);
+      const yamlError = validateYaml(content);
       if (yamlError) return { kind: "errors", errors: [{ message: yamlError.slice(0, 240) }] };
     } else {
       const findings = inspectAgentSource(path, content);
@@ -193,6 +194,7 @@ export function foldVerifyOutcomes(
 export async function verifyWrittenFiles(
   read: (path: string) => Promise<string | null>,
   paths: Iterable<string>,
+  check: (path: string, content: string) => ReturnType<typeof checkFileContent> = checkFileContent,
 ): Promise<VerifyResult> {
   const list = [...paths];
   const outcomes = await Promise.all(
@@ -200,7 +202,7 @@ export async function verifyWrittenFiles(
       if (!isVerifiablePath(path)) return { path, kind: "skipped" as const };
       const content = await read(path).catch(() => null);
       if (content === null) return { path, kind: "skipped" as const };
-      return { path, ...checkFileContent(path, content) };
+      return { path, ...check(path, content) };
     }),
   );
   return foldVerifyOutcomes(outcomes);

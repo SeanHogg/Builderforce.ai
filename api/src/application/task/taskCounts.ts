@@ -20,7 +20,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { projects, tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { versionedRead } from '../../infrastructure/cache/readThroughCache';
 import { projectsListVersionKey } from '../project/projectsListCache';
 import { DAY_MS } from '../../domain/shared/time';
 
@@ -77,9 +77,7 @@ export async function computeTaskCounts(db: Db, tenantId: number, projectId?: nu
 
 /** {@link computeTaskCounts}, read-through cached per tenant + project + version. */
 export async function getTaskCounts(db: Db, env: Env, tenantId: number, projectId?: number): Promise<TaskCounts> {
-  const version = await getCacheVersion(env, projectsListVersionKey(tenantId));
-  return getOrSetCached(
-    env,
+  return versionedRead(env, projectsListVersionKey(tenantId), (version) =>
     `task-counts:tenant:${tenantId}:project:${projectId ?? 'all'}:v:${version}`,
     () => computeTaskCounts(db, tenantId, projectId),
     { kvTtlSeconds: 120, l1TtlMs: 30_000 },

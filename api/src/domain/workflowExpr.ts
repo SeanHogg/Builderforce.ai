@@ -1,3 +1,4 @@
+import { structuredValue as variableValue } from './shared/structuredValue';
 /**
  * Safe evaluation primitives for the ETL workflow nodes (transform / filter /
  * branch) executed by the cloud workflow runtime (`cloudExecutor.ts`).
@@ -64,18 +65,6 @@ export function referencesRunVariables(expressions: readonly unknown[]): boolean
     const text = typeof expression === 'string' ? expression : expression == null ? '' : JSON.stringify(expression);
     return text.includes(RUN_VARIABLES_KEY);
   });
-}
-
-/** A stored variable is text; one that holds a JSON object or array is walked as
- *  one, so `$vars.order.id` reaches into a captured `order`. */
-function variableValue(raw: string): unknown {
-  const text = raw.trim();
-  if (!text.startsWith('{') && !text.startsWith('[')) return raw;
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return raw;
-  }
 }
 
 /** The context with the run's variables joined under {@link RUN_VARIABLES_KEY}. */

@@ -185,34 +185,20 @@ export function sendAdminPasswordResetEmail(
  * a HUMAN invited them to a workspace. A person-to-person invitation is a
  * relationship message, not marketing. Best-effort — no-ops when no provider is configured.
  */
-export function sendWorkspaceInviteEmail(
-  env: EmailEnv,
-  to: string,
-  opts: EmailTemplateInputs['workspaceInvite'] & { locale?: EmailLocale },
-): Promise<void> {
-  const { locale, ...input } = opts;
-  return sendTemplate(env, 'workspaceInvite', to, locale ?? DEFAULT_EMAIL_LOCALE, input);
+function invitationSender<K extends 'workspaceInvite' | 'chatInvite' | 'creationSessionInvite'>(id: K) {
+  return (env: EmailEnv, to: string, opts: EmailTemplateInputs[K] & { locale?: EmailLocale }) => {
+    const { locale, ...input } = opts;
+    return sendTemplate(env, id, to, locale ?? DEFAULT_EMAIL_LOCALE, input as EmailTemplateInputs[K]);
+  };
 }
+
+export const sendWorkspaceInviteEmail = invitationSender('workspaceInvite');
 
 /** TRANSACTIONAL — a human invited this person to collaborate on a Brain chat. Best-effort. */
-export function sendChatInviteEmail(
-  env: EmailEnv,
-  to: string,
-  opts: EmailTemplateInputs['chatInvite'] & { locale?: EmailLocale },
-): Promise<void> {
-  const { locale, ...input } = opts;
-  return sendTemplate(env, 'chatInvite', to, locale ?? DEFAULT_EMAIL_LOCALE, input);
-}
+export const sendChatInviteEmail = invitationSender('chatInvite');
 
 /** TRANSACTIONAL — a person explicitly invited this address to a shared Creation Session. */
-export function sendCreationSessionInviteEmail(
-  env: EmailEnv,
-  to: string,
-  opts: EmailTemplateInputs['creationSessionInvite'] & { locale?: EmailLocale },
-): Promise<void> {
-  const { locale, ...input } = opts;
-  return sendTemplate(env, 'creationSessionInvite', to, locale ?? DEFAULT_EMAIL_LOCALE, input);
-}
+export const sendCreationSessionInviteEmail = invitationSender('creationSessionInvite');
 
 /** TRANSACTIONAL — operational alert to a configured on-call address when an LLM vendor's status changes. */
 export function sendLlmHealthAlertEmail(

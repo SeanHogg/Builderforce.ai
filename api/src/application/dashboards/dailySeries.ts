@@ -38,7 +38,7 @@ function utcMidnight(now: number): number {
  * the same length as its window so sparklines/trends never imply data where there
  * is none.
  */
-export function densifyDaily(byDay: Map<string, number>, days: number, now: number): MetricPoint[] {
+export function densifyDaily(byDay: ReadonlyMap<string, number>, days: number, now: number): MetricPoint[] {
   const todayUTC = utcMidnight(now);
   const out: MetricPoint[] = [];
   for (let i = days - 1; i >= 0; i--) {
@@ -57,7 +57,8 @@ function windowStart(days: number, now: number): Date {
  * Daily ROW COUNT for a tenant-scoped table over the trailing window. e.g. error
  * events per day, agent runs per day. Returns a dense, zero-filled series.
  */
-export async function dailyCountSeries(
+async function dailySeries(
+  aggregate: ReturnType<typeof sql<number>>,
   db: Db,
   table: PgTable,
   tenantCol: AnyPgColumn,
@@ -69,7 +70,7 @@ export async function dailyCountSeries(
   const rows = await db
     .select({
       day: sql<string>`to_char(date_trunc('day', ${tsCol}), 'YYYY-MM-DD')`,
-      n: sql<number>`count(*)::int`,
+      n: aggregate,
     })
     .from(table)
     .where(and(eq(tenantCol, tenantId), gte(tsCol, windowStart(days, now))))
@@ -78,6 +79,18 @@ export async function dailyCountSeries(
   const byDay = new Map<string, number>();
   for (const r of rows) byDay.set(r.day, Number(r.n));
   return densifyDaily(byDay, days, now);
+}
+
+export async function dailyCountSeries(
+  db: Db,
+  table: PgTable,
+  tenantCol: AnyPgColumn,
+  tsCol: AnyPgColumn,
+  tenantId: number,
+  days: number,
+  now: number = Date.now(),
+): Promise<MetricPoint[]> {
+  return dailySeries(sql<number>`count(*)::int`, db, table, tenantCol, tsCol, tenantId, days, now);
 }
 
 /**
@@ -94,18 +107,7 @@ export async function dailySumSeries(
   days: number,
   now: number = Date.now(),
 ): Promise<MetricPoint[]> {
-  const rows = await db
-    .select({
-      day: sql<string>`to_char(date_trunc('day', ${tsCol}), 'YYYY-MM-DD')`,
-      total: sql<number>`coalesce(sum(${valueCol}), 0)::float8`,
-    })
-    .from(table)
-    .where(and(eq(tenantCol, tenantId), gte(tsCol, windowStart(days, now))))
-    .groupBy(sql`1`);
-
-  const byDay = new Map<string, number>();
-  for (const r of rows) byDay.set(r.day, Number(r.total));
-  return densifyDaily(byDay, days, now);
+  return dailySeries(sql<number>`coalesce(sum(${valueCol}), 0)::float8`, db, table, tenantCol, tsCol, tenantId, days, now);
 }
 
 /** Sum a series to its scalar total — the window total that pairs with the trend. */

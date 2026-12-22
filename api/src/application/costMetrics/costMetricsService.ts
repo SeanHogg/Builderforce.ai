@@ -13,7 +13,7 @@
  */
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { getCacheVersion, getOrSetCached, outcomesVersionKey } from '../../infrastructure/cache/readThroughCache';
+import { versionedRead, outcomesVersionKey } from '../../infrastructure/cache/readThroughCache';
 import { COST_METRIC_WINDOWS, type CostMetricGroupBy, type CostMetricWindow } from './costMetricGroups';
 import {
   COST_METRIC_GROUP_LIMIT, RUN_TURN_LIMIT, readCostMetricRows, readRunBudgetInputs, readRunOutcome, readRunTurns,
@@ -55,9 +55,7 @@ export async function getCostMetrics(
   groupBy: CostMetricGroupBy,
   nowMs: number = Date.now(),
 ): Promise<CostMetricsReport> {
-  const ver = await getCacheVersion(env, outcomesVersionKey(tenantId));
-  return getOrSetCached(
-    env,
+  return versionedRead(env, outcomesVersionKey(tenantId), (ver) =>
     `cost:metrics:v2:t:${tenantId}:w:${window}:g:${groupBy}:v:${ver}:b:${costMetricsBucket(nowMs)}`,
     () => computeCostMetrics(db, tenantId, window, groupBy),
     TTL,
@@ -102,9 +100,7 @@ export async function getRunCostBreakdown(
   executionId: number,
   nowMs: number = Date.now(),
 ): Promise<RunCostBreakdown> {
-  const ver = await getCacheVersion(env, outcomesVersionKey(tenantId));
-  return getOrSetCached(
-    env,
+  return versionedRead(env, outcomesVersionKey(tenantId), (ver) =>
     `cost:run:v2:t:${tenantId}:e:${executionId}:v:${ver}:b:${costMetricsBucket(nowMs)}`,
     () => computeRunCostBreakdown(db, tenantId, executionId, env),
     TTL,

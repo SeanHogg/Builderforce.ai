@@ -13,7 +13,7 @@
 
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { advanceCacheCounter, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { buildExecutiveSummary } from './executiveSummary';
 import { generateCodeReviewReport, generateStandupReport } from './devActivityReports';
 import { generateCompletedByAssigneeReport } from './completedByAssignee';
@@ -49,11 +49,7 @@ export const roiVersionKey = (tenantId: number | string): string => `roi-version
  * Call from the task status-write path. Cheap: one KV write of a small integer.
  */
 export async function invalidateCompletedByAssignee(env: Env, tenantId: number): Promise<void> {
-  const key = versionTokenKey(tenantId);
-  const current = await readReportVersion(env, tenantId);
-  await invalidateCached(env, key);
-  // Re-seed the token at current+1 so the next read computes a fresh window key.
-  await getOrSetCached(env, key, async () => current + 1, { kvTtlSeconds: 86_400 });
+  return advanceCacheCounter(env, versionTokenKey(tenantId), await readReportVersion(env, tenantId));
 }
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);

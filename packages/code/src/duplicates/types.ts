@@ -13,12 +13,15 @@
 // v8: `{` is a block only after a closed set of tokens (else an object), class-body members are placeholders, JSX tags are a stack, generator `*` only after `{ , ; }` (no false exacts).
 // v9: identifiers are classified from the parser's AST (oxc), not from the surrounding tokens: typed class fields are placeholders, template expressions are no longer blanked, a literal `$0` member is escaped, `type` / `get` / `set` locals are placeholders, an identifier with no role is literal.
 // v10: template quasis are computed from the literal (`.js` and `.ts` agree), the `constructor` key and every `import('x').A.B` name are literal, and a file with syntax errors contributes no units (never cached).
-export const DETECTOR_VERSION = 10;
+// v11: confirm candidates against executable bodies, including embedded template content and imported operations.
+export const DETECTOR_VERSION = 11;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;
 /** MinHash-estimated Jaccard at or above which two units are the same implementation, rewritten. */
 export const NEAR_THRESHOLD = 0.8;
+/** Confirmation for structural and same-name candidates: the executable bodies must share at least half their shingles. */
+export const BODY_CONFIRMATION = 0.5;
 /** A unit with fewer DISTINCT 5-gram shingles is too repetitive (a table, a literal) to be called near anything. */
 export const MIN_NEAR_SHINGLES = 12;
 /** Two near candidates must also share at least this fraction of their identifier names (identifier-bag Jaccard). */
@@ -52,6 +55,10 @@ export interface CodeUnit {
    * (`.foo`) and object-literal keys stay literal.
    */
   signature: readonly number[];
+  /** Body evidence independent of shared declarations and argument lists. */
+  bodySignature?: readonly number[];
+  /** Executable tokens only. A template quasi still counts as one token. */
+  bodyTokens?: number;
   /** Distinct 5-gram shingles of the near stream (a repetitive unit has few). Absent on hand-built units: no floor then. */
   shingles?: number;
   /** MinHash signature over the unit's distinct identifier names (the identifier bag). Absent: no confirmation then. */

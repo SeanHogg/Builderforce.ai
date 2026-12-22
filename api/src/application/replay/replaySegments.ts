@@ -9,6 +9,7 @@
  * are cached under the site version; every write bumps it.
  */
 
+import { deleteReplayItem } from './deleteReplayItem';
 import { and, asc, eq } from 'drizzle-orm';
 import { parseReplayFilter, type ReplayFilter, type ReplaySegmentDto } from '@builderforce/interaction-contract';
 import type { Env } from '../../env';
@@ -122,11 +123,5 @@ export async function updateSegment(
 }
 
 export async function deleteSegment(env: Env, db: Db, scope: ReplayScope, segmentId: string): Promise<void> {
-  if (!isUuid(segmentId)) throw new NotFoundError('Segment', segmentId);
-  const removed = await db
-    .delete(replaySegments)
-    .where(and(eq(replaySegments.siteId, scope.siteId), eq(replaySegments.id, segmentId)))
-    .returning({ id: replaySegments.id });
-  if (removed.length === 0) throw new NotFoundError('Segment', segmentId);
-  await bumpSiteVersion(env, scope.siteId);
+  return deleteReplayItem(replaySegments, env, db, scope, segmentId);
 }

@@ -16,6 +16,7 @@
  * Search Console gets an honest absence rather than a fabricated 0.
  */
 
+import { connectionField } from '../integrations/connectionField';
 import { asJsonRecord } from '../../domain/shared/json';
 
 /** Measures, normalized across the four platforms. */
@@ -139,9 +140,7 @@ async function ask(call: AnalyticsCall, actionKey: string, input: Record<string,
 }
 
 function requireField(fields: Record<string, string>, key: string, label: string): string {
-  const value = (fields[key] ?? '').trim();
-  if (!value) throw new AnalyticsProviderError(`This connection is missing ${label}. Add it to the connection and try again.`, 409, false);
-  return value;
+  return connectionField(fields, key, label, AnalyticsProviderError);
 }
 
 function refuseDimension(provider: AnalyticsProvider, dimension: AnalyticsDimension): never {

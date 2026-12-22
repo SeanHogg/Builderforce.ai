@@ -195,16 +195,27 @@ async function mirrorAdSets(
  * operator the state before their own edit. The campaign LIST is cached because it is
  * read on every page load; ad sets are read when somebody opens a campaign.
  */
+async function readMirrored<T extends { externalId: string }>(
+  remote: T[], mirror: (items: T[]) => Promise<Map<string, number>>,
+) {
+  const ids = await mirror(remote);
+  return remote.map((item) => ({ ...item, id: ids.get(item.externalId) ?? null }));
+}
+
+async function liveAccount(db: Db, env: Env, tenantId: number, account: ResolvedAdAccount, actorKind: 'agent' | 'user') {
+  const call = callerFor(db, env, tenantId, account, actorKind);
+  return { call, identity: await account.provider.identity(call, account.fields) };
+}
+
 export async function readAdSets(
   db: Db, env: Env, tenantId: number, account: ResolvedAdAccount,
   externalCampaignId?: string | null, actorKind: 'agent' | 'user' = 'user',
 ): Promise<AdSetRead[]> {
-  const identity = await account.provider.identity(callerFor(db, env, tenantId, account, actorKind), account.fields);
+  const { call, identity } = await liveAccount(db, env, tenantId, account, actorKind);
   const remote = await account.provider.listAdSets(
-    callerFor(db, env, tenantId, account, actorKind), account.fields, identity, externalCampaignId ?? null,
+    call, account.fields, identity, externalCampaignId ?? null,
   );
-  const ids = await mirrorAdSets(db, tenantId, account.provider.network, remote);
-  return remote.map((set) => ({ ...set, id: ids.get(set.externalId) ?? null }));
+  return readMirrored(remote, (rows) => mirrorAdSets(db, tenantId, account.provider.network, rows));
 }
 
 export async function createAdSet(
@@ -220,6 +231,13 @@ export async function createAdSet(
   });
 }
 
+function mirrorPatch(patch: AdPatch | AdSetPatch): Record<string, unknown> {
+  const set: Record<string, unknown> = { updatedAt: new Date() };
+  if (patch.name !== undefined) set.name = patch.name;
+  if (patch.status !== undefined) set.status = patch.status;
+  return set;
+}
+
 export async function updateAdSet(
   db: Db, env: Env, tenantId: number, account: ResolvedAdAccount,
   externalId: string, patch: AdSetPatch, actorKind: 'agent' | 'user' = 'user',
@@ -231,9 +249,7 @@ export async function updateAdSet(
     // The network accepted it, so the mirror may reflect it. Only the fields the patch
     // actually carried — writing `undefined` through would blank a column the caller
     // never mentioned.
-    const set: Record<string, unknown> = { updatedAt: new Date() };
-    if (patch.name !== undefined) set.name = patch.name;
-    if (patch.status !== undefined) set.status = patch.status;
+    const set = mirrorPatch(patch);
     if (patch.dailyBudgetCents !== undefined) set.dailyBudgetCents = patch.dailyBudgetCents;
     if (patch.bidCents !== undefined) set.bidCents = patch.bidCents;
     if (patch.targeting !== undefined) set.targeting = patch.targeting;
@@ -304,12 +320,11 @@ export async function readAds(
   db: Db, env: Env, tenantId: number, account: ResolvedAdAccount,
   externalAdSetId?: string | null, actorKind: 'agent' | 'user' = 'user',
 ): Promise<AdRead[]> {
-  const identity = await account.provider.identity(callerFor(db, env, tenantId, account, actorKind), account.fields);
+  const { call, identity } = await liveAccount(db, env, tenantId, account, actorKind);
   const remote = await account.provider.listAds(
-    callerFor(db, env, tenantId, account, actorKind), account.fields, identity, externalAdSetId ?? null,
+    call, account.fields, identity, externalAdSetId ?? null,
   );
-  const ids = await mirrorAds(db, tenantId, remote);
-  return remote.map((ad) => ({ ...ad, id: ids.get(ad.externalId) ?? null }));
+  return readMirrored(remote, (rows) => mirrorAds(db, tenantId, rows));
 }
 
 /**
@@ -358,9 +373,7 @@ export async function updateAd(
     await account.provider.updateAd(
       callerFor(db, env, tenantId, account, actorKind), account.fields, externalId, patch, identity,
     );
-    const set: Record<string, unknown> = { updatedAt: new Date() };
-    if (patch.name !== undefined) set.name = patch.name;
-    if (patch.status !== undefined) set.status = patch.status;
+    const set = mirrorPatch(patch);
     await db.update(ads).set(set).where(scopedToTenant(ads, tenantId, eq(ads.externalId, externalId)));
     return null;
   });

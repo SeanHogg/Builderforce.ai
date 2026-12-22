@@ -66,9 +66,13 @@ export async function startParentMembership(db: Db, env: Env, input: { token: st
   });
 }
 
-export async function completeParentMembership(db: Db, env: Env, input: { token: string; sessionId: string }) {
+async function parentCheckout(env: Env, input: { token: string; sessionId: string }) {
   const grant = await grantOf(env, input.token);
-  return completeSpawnMembership(db, env, { tenantId: grant.tenantId, checkoutSessionId: input.sessionId });
+  return { tenantId: grant.tenantId, checkoutSessionId: input.sessionId };
+}
+
+export async function completeParentMembership(db: Db, env: Env, input: { token: string; sessionId: string }) {
+  return completeSpawnMembership(db, env, await parentCheckout(env, input));
 }
 
 export async function startParentTopUp(db: Db, env: Env, input: { token: string; packId: string; appUrl: string }) {
@@ -84,6 +88,5 @@ export async function startParentTopUp(db: Db, env: Env, input: { token: string;
 }
 
 export async function completeParentTopUp(db: Db, env: Env, input: { token: string; sessionId: string }) {
-  const grant = await grantOf(env, input.token);
-  return completePrepaidPack(db, env, spawnPackProduct, { tenantId: grant.tenantId, checkoutSessionId: input.sessionId });
+  return completePrepaidPack(db, env, spawnPackProduct, await parentCheckout(env, input));
 }

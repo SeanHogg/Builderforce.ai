@@ -16,7 +16,7 @@
 import { and, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { advanceCacheCounter, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import {
   agentHosts,
   deploymentEvents,
@@ -64,10 +64,7 @@ export async function readWorkforceMetricsVersion(env: Env, tenantId: number): P
 /** Bump the per-tenant token so every window-keyed scorecard/DORA entry ages out.
  *  Called from the status-transition + deployment write paths. */
 export async function bumpWorkforceMetricsVersion(env: Env, tenantId: number): Promise<void> {
-  const key = versionKey(tenantId);
-  const current = await readWorkforceMetricsVersion(env, tenantId);
-  await invalidateCached(env, key);
-  await getOrSetCached(env, key, async () => current + 1, { kvTtlSeconds: 86_400 });
+  return advanceCacheCounter(env, versionKey(tenantId), await readWorkforceMetricsVersion(env, tenantId));
 }
 
 /**
@@ -76,42 +73,26 @@ export async function bumpWorkforceMetricsVersion(env: Env, tenantId: number): P
  * through here so the key, the version token and the TTLs cannot drift between them.
  * `env` is optional for callers that run without a cache binding (tests, scripts).
  */
-export async function readMemberMetrics(
-  db: Db,
-  env: Env | undefined,
-  tenantId: number,
-  days: number,
-  projectId?: number,
-): Promise<MemberScorecard[]> {
-  const compute = () => computeMemberMetrics(db, tenantId, days, projectId);
-  if (!env) return compute();
-  const version = await readWorkforceMetricsVersion(env, tenantId);
-  return getOrSetCached(env, memberMetricsCacheKey(tenantId, version, days, projectId), compute, {
-    kvTtlSeconds: 300,
-    l1TtlMs: 30_000,
-  });
+function workforceMetric<T>(
+  cacheKey: typeof memberMetricsCacheKey,
+  compute: (db: Db, tenantId: number, days: number, projectId?: number) => Promise<T>,
+) {
+  return async (db: Db, env: Env | undefined, tenantId: number, days: number, projectId?: number): Promise<T> => {
+    const load = () => compute(db, tenantId, days, projectId);
+    if (!env) return load();
+    const version = await readWorkforceMetricsVersion(env, tenantId);
+    return getOrSetCached(env, cacheKey(tenantId, version, days, projectId), load, { kvTtlSeconds: 300, l1TtlMs: 30_000 });
+  };
 }
+
+export const readMemberMetrics = workforceMetric(memberMetricsCacheKey, computeMemberMetrics);
 
 /**
  * The ONE cached DORA read — the twin of {@link readMemberMetrics}. `/api/insights/dora`
  * and `/api/members/dora` each cached `computeDora` under their own key (one unversioned,
  * so a deploy did not show until the TTL ran out); both now share this key + version token.
  */
-export async function readDora(
-  db: Db,
-  env: Env | undefined,
-  tenantId: number,
-  days: number,
-  projectId?: number,
-): Promise<DoraRollup> {
-  const compute = () => computeDora(db, tenantId, days, projectId);
-  if (!env) return compute();
-  const version = await readWorkforceMetricsVersion(env, tenantId);
-  return getOrSetCached(env, doraCacheKey(tenantId, version, days, projectId), compute, {
-    kvTtlSeconds: 300,
-    l1TtlMs: 30_000,
-  });
-}
+export const readDora = workforceMetric(doraCacheKey, computeDora);
 
 // ── member identity (mirrors application/reports/completedByAssignee precedence) ─
 export type MemberKind = 'human' | 'cloud_agent' | 'host_agent';

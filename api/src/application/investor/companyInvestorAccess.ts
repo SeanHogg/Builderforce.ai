@@ -62,6 +62,7 @@
  * the rooms and documents each one reached.
  */
 
+import { ndaStateFrom, type NdaState } from './ndaState';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -431,19 +432,7 @@ async function activeGrantFor(db: Db, tenantId: number, objectId: string, recipi
 // The founder's list
 // ---------------------------------------------------------------------------
 
-export type NdaState = 'not-required' | 'pending' | 'signed' | 'declined' | 'expired';
-
-/** Derived from the request's own status rather than stored — the reason a grant
- *  cannot report "signed" for an NDA that was declined. Same rule as
- *  `dataRoomSharing.ndaStateFrom`; stated once per module because exporting it
- *  would make one module's internal the other's contract. */
-function ndaStateFrom(requestId: number | null, status: string | null): NdaState {
-  if (!requestId) return 'not-required';
-  if (status === 'completed') return 'signed';
-  if (status === 'declined') return 'declined';
-  if (status === 'expired' || status === 'cancelled') return 'expired';
-  return 'pending';
-}
+export type { NdaState } from './ndaState';
 
 export interface InvestorGrantSummary {
   grantId: string;

@@ -48,6 +48,7 @@
  * two answers appear.
  */
 
+import { formatMoney as money } from './formatMoney';
 import { and, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { buildDatabase } from '../../infrastructure/database/connection';
@@ -152,14 +153,6 @@ export interface CollectionsSweepResult {
 
 /** Beyond this a board is not a board. Matches `runTriggerSweep`'s own ceiling. */
 const MAX_OBJECTS_PER_SESSION = 2_000;
-
-const money = (amount: number, currency: string): string => {
-  try {
-    return amount.toLocaleString('en-US', { style: 'currency', currency });
-  } catch {
-    return `${amount.toFixed(2)} ${currency}`;
-  }
-};
 
 /**
  * The rung this invoice is due for, or null.

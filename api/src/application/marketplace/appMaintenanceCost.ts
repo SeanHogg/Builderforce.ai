@@ -84,7 +84,7 @@ async function sumProjectAgentCostCents(db: Db, tenantId: number, projectId: num
 
 /** What has already been charged against this seller for this one app — so
  *  charging stays idempotent and only ever debits the DELTA since last time. */
-async function alreadyChargedCents(db: Db, tenantId: number, sellerRef: string, catalogItemId: string): Promise<number> {
+async function maintenanceTotal(db: Db, tenantId: number, sellerRef: string, catalogItemId?: string): Promise<number> {
   const [row] = await db
     .select({ total: sql<string>`coalesce(sum(abs(${ledgerEntries.amount})), 0)` })
     .from(ledgerEntries)
@@ -94,9 +94,13 @@ async function alreadyChargedCents(db: Db, tenantId: number, sellerRef: string, 
       eq(ledgerEntries.accountRef, sellerRef),
       eq(ledgerEntries.denomination, USD_CENTS),
       eq(ledgerEntries.entryKind, MAINTENANCE_COST_ENTRY_KIND),
-      sql`${ledgerEntries.metadata}->>'catalogItemId' = ${catalogItemId}`,
+      catalogItemId === undefined ? undefined : sql`${ledgerEntries.metadata}->>'catalogItemId' = ${catalogItemId}`,
     ));
   return Math.round(Number(row?.total ?? 0));
+}
+
+async function alreadyChargedCents(db: Db, tenantId: number, sellerRef: string, catalogItemId: string): Promise<number> {
+  return maintenanceTotal(db, tenantId, sellerRef, catalogItemId);
 }
 
 /**
@@ -164,15 +168,5 @@ export async function chargeAllHostedAppMaintenance(db: Db, tenantId: number, se
  * threshold — two different questions that must not share one number.
  */
 export async function sellerMaintenanceCostCents(db: Db, tenantId: number, sellerRef: string): Promise<number> {
-  const [row] = await db
-    .select({ total: sql<string>`coalesce(sum(abs(${ledgerEntries.amount})), 0)` })
-    .from(ledgerEntries)
-    .where(and(
-      eq(ledgerEntries.tenantId, tenantId),
-      eq(ledgerEntries.accountKind, 'user'),
-      eq(ledgerEntries.accountRef, sellerRef),
-      eq(ledgerEntries.denomination, USD_CENTS),
-      eq(ledgerEntries.entryKind, MAINTENANCE_COST_ENTRY_KIND),
-    ));
-  return Math.round(Number(row?.total ?? 0));
+  return maintenanceTotal(db, tenantId, sellerRef);
 }

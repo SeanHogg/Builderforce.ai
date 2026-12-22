@@ -30,7 +30,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import {
-  cacheVersionOf, createConnectedAccountsPort, type ResolvedAccount,
+  cacheVersionOf, cachedAccountIdentity, networkResolver, networkOptions, createConnectedAccountsPort, type ResolvedAccount,
 } from '../integrations/connectedAccounts';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import {
@@ -107,12 +107,11 @@ export interface AdCampaignRead {
   fetchedAtISO: string;
 }
 
-const IDENTITY_TTL_SECONDS = 60 * 60;
+
 const CAMPAIGNS_TTL_SECONDS = 5 * 60;
 const CAMPAIGNS_L1_TTL_MS = 30 * 1000;
 
-const identityKey = (tenantId: number, connectionId: string, version: string) =>
-  `ads:identity:v1:${tenantId}:${connectionId}:${version}`;
+
 const campaignsKey = (tenantId: number, connectionId: string, version: string) =>
   `ads:campaigns:v1:${tenantId}:${connectionId}:${version}`;
 
@@ -148,15 +147,7 @@ export async function listAdAccounts(db: Db, env: Env, tenantId: number): Promis
 
 /** The catalog + how many of each is connected. One query, not one per network. */
 export async function listAdNetworks(db: Db, env: Env, tenantId: number): Promise<AdNetworkOption[]> {
-  const connected = await listAdAccounts(db, env, tenantId);
-  return allAdsProviders().map((provider) => ({
-    network: provider.network,
-    label: provider.label,
-    connectorKey: provider.connectorKey,
-    accountFields: provider.accountFields,
-    ...capabilitiesOf(provider),
-    connectedCount: connected.filter((a) => a.network === provider.network).length,
-  }));
+  return networkOptions(allAdsProviders(), await listAdAccounts(db, env, tenantId), capabilitiesOf);
 }
 
 export type ResolveAdAccountResult =
@@ -171,17 +162,7 @@ export type ResolveAdAccountResult =
  * the stakes here are higher than the social equivalent, because guessing wrong spends
  * the wrong budget, which deleting a post cannot undo.
  */
-export async function resolveAdAccount(
-  db: Db,
-  env: Env,
-  tenantId: number,
-  ref: { connectionId?: string | null; network?: string | null },
-): Promise<ResolveAdAccountResult> {
-  return accounts.resolveOne(db, env, tenantId, {
-    connectionId: ref.connectionId ?? null,
-    providerId: ref.network ?? null,
-  });
-}
+export const resolveAdAccount = networkResolver(accounts);
 
 // ---------------------------------------------------------------------------
 // Calling a network
@@ -195,12 +176,8 @@ export const callerFor = (db: Db, env: Env, tenantId: number, account: ResolvedA
 export async function adIdentity(
   db: Db, env: Env, tenantId: number, account: ResolvedAdAccount, actorKind: 'agent' | 'user' = 'user',
 ): Promise<AdAccountIdentity> {
-  return getOrSetCached(
-    env,
-    identityKey(tenantId, account.row.id, cacheVersionOf(account.row)),
-    () => account.provider.identity(callerFor(db, env, tenantId, account, actorKind), account.fields),
-    { kvTtlSeconds: IDENTITY_TTL_SECONDS },
-  );
+  return cachedAccountIdentity(env, 'ads', tenantId, account.row,
+    () => account.provider.identity(callerFor(db, env, tenantId, account, actorKind), account.fields));
 }
 
 // ---------------------------------------------------------------------------
@@ -414,12 +391,17 @@ export async function updateAdCampaign(
  * the same numbers in front of the durable one, and the two would disagree about a
  * restated day.
  */
+async function adReadContext(db: Db, env: Env, tenantId: number, account: ResolvedAdAccount, actorKind: 'agent' | 'user') {
+  const identity = await adIdentity(db, env, tenantId, account, actorKind);
+  return { call: callerFor(db, env, tenantId, account, actorKind), identity };
+}
+
 export async function readAdInsights(
   db: Db, env: Env, tenantId: number, account: ResolvedAdAccount,
   query: AdInsightQuery, actorKind: 'agent' | 'user' = 'user',
 ): Promise<AdInsightRow[]> {
-  const identity = await adIdentity(db, env, tenantId, account, actorKind);
-  return account.provider.insights(callerFor(db, env, tenantId, account, actorKind), account.fields, query, identity);
+  const { call, identity } = await adReadContext(db, env, tenantId, account, actorKind);
+  return account.provider.insights(call, account.fields, query, identity);
 }
 
 /**
@@ -432,8 +414,8 @@ export async function readAdInsights(
 export async function readAccountCampaignsLive(
   db: Db, env: Env, tenantId: number, account: ResolvedAdAccount, actorKind: 'agent' | 'user' = 'user',
 ): Promise<AdCampaignRemote[]> {
-  const identity = await adIdentity(db, env, tenantId, account, actorKind);
-  return account.provider.listCampaigns(callerFor(db, env, tenantId, account, actorKind), account.fields, identity);
+  const { call, identity } = await adReadContext(db, env, tenantId, account, actorKind);
+  return account.provider.listCampaigns(call, account.fields, identity);
 }
 
 /** Resolve many accounts at once for a launch or a sweep, in tenant order. */

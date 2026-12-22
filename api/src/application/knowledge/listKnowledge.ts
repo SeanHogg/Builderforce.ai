@@ -11,6 +11,7 @@
  * store query; its key also carries the root's scope digest, so a new review or a new
  * commit of the linked repo is a new key.
  */
+import { knowledgeReadKey } from './knowledgeReadKey';
 import type { StoredFact } from '@seanhogg/builderforce-memory/knowledge';
 import { isPackRootId } from '@builderforce/agent-tools';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -23,9 +24,7 @@ export function knowledgeScopesCacheKey(tenantId: number, projectId: number, ver
   return `ks:v1:${tenantId}:${projectId}:${version}`;
 }
 
-export function knowledgeFactsCacheKey(parts: { tenantId: number; projectId: number; rootId: string; scopeDigest: string; version: string }): string {
-  return `kf:v1:${parts.tenantId}:${parts.projectId}:${parts.rootId}:${parts.scopeDigest}:${parts.version}`;
-}
+export const knowledgeFactsCacheKey = knowledgeReadKey.bind(null, 'kf:v1');
 
 /** A root as the scopes list shows it: an uploaded portable pack, or a reviewed folder. */
 export type KnowledgeScopeKind = 'pack' | 'review';

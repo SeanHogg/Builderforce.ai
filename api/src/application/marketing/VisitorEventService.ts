@@ -1,3 +1,4 @@
+import { consumeDailyIpBudget } from '../shared/dailyIpBudget';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { recordVisitorActivity } from './visitorActivity';
@@ -100,18 +101,5 @@ function personaOf(value: unknown): string | null {
 }
 
 async function withinIpBudget(env: Env, ip: string | null, weight: number): Promise<boolean> {
-  const kv = env.AUTH_CACHE_KV;
-  if (!kv || !ip) return true;
-  const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const key = `visitor:events:ip:${day}:${ip}`;
-  try {
-    const current = Number((await kv.get(key)) ?? '0');
-    if (current >= IP_DAILY_EVENT_LIMIT) return false;
-    await kv.put(key, String(current + weight), { expirationTtl: 86_400 });
-  } catch {
-    // KV is unavailable, not hostile. Dropping real telemetry to protect a
-    // counter would be the wrong trade.
-    return true;
-  }
-  return true;
+  return consumeDailyIpBudget('visitor:events', IP_DAILY_EVENT_LIMIT, env, ip, weight);
 }

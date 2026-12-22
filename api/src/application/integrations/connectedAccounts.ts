@@ -22,6 +22,7 @@
  * that are genuinely identical.
  */
 
+import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { and, inArray } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -276,4 +277,28 @@ export function createConnectedAccountsPort<P extends AccountProvider>(config: {
       };
     },
   };
+}
+
+/** Connection edits change the identity key on both account surfaces. */
+export function cachedAccountIdentity<T>(env: Env, service: 'ads' | 'social', tenantId: number,
+  row: { id: string; updatedAt: Date }, load: () => Promise<T>): Promise<T> {
+  return getOrSetCached(env, `${service}:identity:v1:${tenantId}:${row.id}:${cacheVersionOf(row)}`, load, { kvTtlSeconds: 3600 });
+}
+
+type NetworkRef = { connectionId?: string | null; network?: string | null };
+
+export function networkResolver<P extends AccountProvider>(accounts: ConnectedAccountsPort<P>) {
+  return (db: Db, env: Env, tenantId: number, ref: NetworkRef) =>
+    accounts.resolveOne(db, env, tenantId, { connectionId: ref.connectionId ?? null, providerId: ref.network ?? null });
+}
+
+export function networkOptions<P extends AccountProvider & { network: string }, C extends object>(
+  providers: readonly P[], connected: readonly { network: string }[], capabilities: (provider: P) => C,
+): Array<Pick<P, 'network' | 'label' | 'connectorKey' | 'accountFields'> & C & { connectedCount: number }> {
+  const counts = new Map<string, number>();
+  for (const { network } of connected) counts.set(network, (counts.get(network) ?? 0) + 1);
+  return providers.map((provider) => ({
+    network: provider.network, label: provider.label, connectorKey: provider.connectorKey, accountFields: provider.accountFields,
+    ...capabilities(provider), connectedCount: counts.get(provider.network) ?? 0,
+  }));
 }

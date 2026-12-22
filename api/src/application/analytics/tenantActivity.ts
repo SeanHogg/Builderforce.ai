@@ -14,7 +14,7 @@
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { advanceCacheCounter, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { activityEvents, contributors, ideAgents, projects } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { computeInteractionActivity } from './interactionActivity';
@@ -32,10 +32,7 @@ export async function readTenantActivityVersion(env: Env, tenantId: number): Pro
 /** Bump so every window-keyed rollup ages out — called from the contributor
  *  merge/unmerge path (which re-attributes activity across contributors). */
 export async function bumpTenantActivityVersion(env: Env, tenantId: number): Promise<void> {
-  const key = versionKey(tenantId);
-  const current = await readTenantActivityVersion(env, tenantId);
-  await invalidateCached(env, key);
-  await getOrSetCached(env, key, async () => current + 1, { kvTtlSeconds: 86_400 });
+  return advanceCacheCounter(env, versionKey(tenantId), await readTenantActivityVersion(env, tenantId));
 }
 
 export interface TenantActivityRollup {

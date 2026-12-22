@@ -1,3 +1,4 @@
+import { referenceValidator } from '../shared/requireRef';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * Terms-of-service acceptance — the ONE place that answers "must this user accept
@@ -218,11 +219,7 @@ const requireVersion = (v: string): string => {
   return s;
 };
 
-const requireRef = (v: string, what: string): string => {
-  const s = v.trim();
-  if (!s || s.length > 64) throw new TermsError(`${what} is required and must be 64 characters or fewer`);
-  return s;
-};
+const requireRef = referenceValidator(TermsError);
 
 export type AcceptanceEvidence = {
   documentHash?: string | null;

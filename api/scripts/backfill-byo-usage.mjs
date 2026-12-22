@@ -67,24 +67,15 @@
  * whereas stamping the current id would fabricate per-key-instance history. Pass
  * the flag only for a cohort you know has not rotated.
  */
+import { readRawEnv } from './lib/loadDotEnv.mjs';
 import { neon } from '@neondatabase/serverless';
-import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadByoModelInference } from './lib/byoProviderMap.mjs';
 
 const here = resolve(fileURLToPath(import.meta.url), '..');
 
-function readEnvFile(name) {
-  const path = resolve(here, '..', name);
-  const out = {};
-  if (!existsSync(path)) return out;
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
-    if (m) out[m[1]] = m[2];
-  }
-  return out;
-}
+function readEnvFile(name) { return readRawEnv(resolve(here, '..', name)); }
 const fileEnv = readEnvFile('.env');
 const envVar = (n) => process.env[n] || fileEnv[n] || '';
 

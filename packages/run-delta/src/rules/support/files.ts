@@ -123,14 +123,23 @@ export function implChanged(input: RuleInput): boolean {
         .some((p) => isCodePath(p.path) && !isTestPath(p.path) && !isSnapshotPath(p.path) && p.before?.text !== p.after?.text));
 }
 
-/** The offset of the bracket matching the opener at `open` (`(`, `[`, `{`) in masked `bare` text; -1 if unclosed. */
-export function matchClose(bare: string, open: number): number {
-    const pairs: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+/** First item whose source offset is at least the supplied position. */
+export function firstAtOrAfter(tags: readonly { offset: number }[], at: number): number {
+    let lo = 0, hi = tags.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (tags[m]!.offset < at) lo = m + 1; else hi = m; }
+    return lo;
+}
+
+const closing: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+const opening: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+function matchBracket(bare: string, at: number, step: 1 | -1): number {
+    const [push, pop] = step === 1 ? [closing, opening] : [opening, closing];
     const stack: string[] = [];
-    for (let i = open; i < bare.length; i++) {
+    for (let i = at; i >= 0 && i < bare.length; i += step) {
         const ch = bare[i]!;
-        if (pairs[ch]) stack.push(pairs[ch]!);
-        else if (ch === ')' || ch === ']' || ch === '}') {
+        if (push[ch]) stack.push(push[ch]!);
+        else if (pop[ch]) {
             if (stack.pop() !== ch) return -1;
             if (stack.length === 0) return i;
         }
@@ -138,20 +147,11 @@ export function matchClose(bare: string, open: number): number {
     return -1;
 }
 
+/** The offset of the bracket matching the opener at `open` (`(`, `[`, `{`) in masked `bare` text; -1 if unclosed. */
+export const matchClose = (bare: string, open: number): number => matchBracket(bare, open, 1);
+
 /** The offset of the opener matching the closer at `close`, walking back; -1 if none. */
-export function matchOpen(bare: string, close: number): number {
-    const pairs: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
-    const stack: string[] = [];
-    for (let i = close; i >= 0; i--) {
-        const ch = bare[i]!;
-        if (pairs[ch]) stack.push(pairs[ch]!);
-        else if (ch === '(' || ch === '[' || ch === '{') {
-            if (stack.pop() !== ch) return -1;
-            if (stack.length === 0) return i;
-        }
-    }
-    return -1;
-}
+export const matchOpen = (bare: string, close: number): number => matchBracket(bare, close, -1);
 
 /** Collapses whitespace runs and trims: the normalized form of a declaration or a line. */
 export const squash = (s: string): string => s.replace(/\s+/g, ' ').trim();

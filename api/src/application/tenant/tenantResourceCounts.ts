@@ -44,18 +44,17 @@ async function cachedCount(
   });
 }
 
+function resourceCount(db: Db, table: typeof projects | typeof agentHosts, tenantId: number) {
+  return db.select({ total: count() }).from(table).where(eq(table.tenantId, tenantId))
+    .then(([row]) => Number(row?.total ?? 0));
+}
+
 export function countTenantProjects(env: Env, db: Db, tenantId: number): Promise<number> {
-  return cachedCount(env, 'projects', tenantId, async () => {
-    const [row] = await db.select({ total: count() }).from(projects).where(eq(projects.tenantId, tenantId));
-    return Number(row?.total ?? 0);
-  });
+  return cachedCount(env, 'projects', tenantId, () => resourceCount(db, projects, tenantId));
 }
 
 export function countTenantAgentHosts(env: Env, db: Db, tenantId: number): Promise<number> {
-  return cachedCount(env, 'agentHosts', tenantId, async () => {
-    const [row] = await db.select({ total: count() }).from(agentHosts).where(eq(agentHosts.tenantId, tenantId));
-    return Number(row?.total ?? 0);
-  });
+  return cachedCount(env, 'agentHosts', tenantId, () => resourceCount(db, agentHosts, tenantId));
 }
 
 /** Best-effort (never throws) so it can follow a committed write without failing it.

@@ -11,6 +11,7 @@
  * evaluateIncident() on the frequent cron tick to fire later levels as their timers
  * elapse. Both funnel through pageLevel() → incidentNotifier, so paging is DRY.
  */
+import { deleteIncidentConfig, ownsIncidentConfig } from './incidentOwnership';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { escalationPolicies, escalationLevels, prodIncidents, incidentEvents } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -82,9 +83,7 @@ export class EscalationService {
   }
 
   private async ownedPolicy(tenantId: number, policyId: string): Promise<boolean> {
-    const [row] = await this.db.select({ id: escalationPolicies.id }).from(escalationPolicies)
-      .where(and(eq(escalationPolicies.id, policyId), eq(escalationPolicies.tenantId, tenantId))).limit(1);
-    return !!row;
+    return ownsIncidentConfig(this.db, escalationPolicies, tenantId, policyId);
   }
 
   async addLevel(tenantId: number, policyId: string, input: { level?: number; afterMinutes: number; targetKind?: string; targetRef?: string | null; notifyTeams?: boolean; notifySlack?: boolean; notifyEmail?: boolean }) {
@@ -104,11 +103,11 @@ export class EscalationService {
   }
 
   async deleteLevel(tenantId: number, levelId: string): Promise<void> {
-    await this.db.delete(escalationLevels).where(and(eq(escalationLevels.id, levelId), eq(escalationLevels.tenantId, tenantId)));
+    return deleteIncidentConfig(this.db, escalationLevels, tenantId, levelId);
   }
 
   async deletePolicy(tenantId: number, policyId: string): Promise<void> {
-    await this.db.delete(escalationPolicies).where(and(eq(escalationPolicies.id, policyId), eq(escalationPolicies.tenantId, tenantId)));
+    return deleteIncidentConfig(this.db, escalationPolicies, tenantId, policyId);
   }
 
   // ── Paging engine ──────────────────────────────────────────────────────────

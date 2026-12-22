@@ -382,3 +382,15 @@ export function invalidateCachedStrictInBackground(env: CacheEnv, key: string, d
  * also deletes the last-known-good copy. Plain (reported, non-throwing) invalidation.
  */
 export const INVALIDATE_WITH_LKG: InvalidateOptions = { lkg: true };
+
+/** Numeric generations used by analytics and reports, distinct from opaque version tokens. */
+export async function advanceCacheCounter(env: Env, key: string, current: number): Promise<void> {
+  await invalidateCached(env, key);
+  await getOrSetCached(env, key, async () => current + 1, { kvTtlSeconds: 86_400 });
+}
+
+/** Resolve the version and load from the corresponding immutable cache key. */
+export async function versionedRead<T>(env: Env, versionKey: string, key: (version: string) => string,
+  load: () => Promise<T>, ttl: { kvTtlSeconds: number; l1TtlMs?: number }): Promise<T> {
+  return getOrSetCached(env, key(await getCacheVersion(env, versionKey)), load, ttl);
+}

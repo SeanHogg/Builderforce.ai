@@ -13,6 +13,7 @@
  * evaluated over the stored arrays at read time.
  */
 
+import { deleteReplayItem } from './deleteReplayItem';
 import { and, eq, gte, sql, type SQL } from 'drizzle-orm';
 import {
   BUILTIN_SMART_EVENT_NAMES,
@@ -27,8 +28,8 @@ import type { Db } from '../../infrastructure/database/connection';
 import { replayRecordings, replaySmartEvents } from '../../infrastructure/database/schema';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { isUniqueViolation } from '../../infrastructure/database/uniqueViolation';
-import { ConflictError, NotFoundError, ValidationError } from '../../domain/shared/errors';
-import { isUuid, type ReplayScope } from '../../domain/replay/replayScope';
+import { ConflictError, ValidationError } from '../../domain/shared/errors';
+import { type ReplayScope } from '../../domain/replay/replayScope';
 import { bumpSiteVersion, replayReadKeys } from './replayCacheKeys';
 import { replayTelemetryDb } from './replayDatabase';
 import { clampDays } from './replayReadModel';
@@ -164,11 +165,5 @@ export async function createSmartEvent(
 }
 
 export async function deleteSmartEvent(env: Env, db: Db, scope: ReplayScope, eventId: string): Promise<void> {
-  if (!isUuid(eventId)) throw new NotFoundError('Smart event', eventId);
-  const removed = await db
-    .delete(replaySmartEvents)
-    .where(and(eq(replaySmartEvents.siteId, scope.siteId), eq(replaySmartEvents.id, eventId)))
-    .returning({ id: replaySmartEvents.id });
-  if (removed.length === 0) throw new NotFoundError('Smart event', eventId);
-  await bumpSiteVersion(env, scope.siteId);
+  return deleteReplayItem(replaySmartEvents, env, db, scope, eventId);
 }

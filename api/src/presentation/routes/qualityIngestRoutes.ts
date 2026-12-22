@@ -13,6 +13,7 @@
  * Bodies run through the source adapter (adapters.ts) → canonical events → ingestEngine.
  */
 
+import { readIngestKey } from './readIngestKey';
 import { integrationCredentialSecret } from '../../application/integrations/integrationCredentialSecret';
 import { Hono } from 'hono';
 import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
@@ -45,13 +46,6 @@ const NativeBatchBody = z.unknown();
 
 /** OTLP/JSON is always an `Export*ServiceRequest` object; the otlp adapter walks it. */
 const OtlpJsonBody = zJsonObject;
-
-/** Pull the ingest key from `Authorization: Bearer <key>` or `?key=`. */
-function readIngestKey(c: { req: { header: (n: string) => string | undefined; query: (n: string) => string | undefined } }): string | null {
-  const auth = c.req.header('Authorization') ?? '';
-  if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim() || null;
-  return c.req.query('key')?.trim() || null;
-}
 
 /**
  * Resolve the collector a raw ingest key belongs to.

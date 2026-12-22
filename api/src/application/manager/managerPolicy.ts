@@ -520,20 +520,21 @@ function lastSet<T>(fallback: T, ...values: (T | null | undefined)[]): T {
  * does have one must agree, so an explicit `false` anywhere is a hard ceiling that a
  * lower tier cannot re-grant.
  */
-function narrowestGrant(fallback: boolean, ...values: (boolean | null | undefined)[]): boolean {
-  const set = values.filter((v): v is boolean => v !== undefined && v !== null);
-  return set.length === 0 ? fallback : set.every((v) => v === true);
+type PolicyFlag = boolean | null | undefined;
+
+function combineFlags(mode: 'every' | 'some', fallback: boolean, values: PolicyFlag[]): boolean {
+  const set = values.filter((v) => v !== undefined && v !== null);
+  return set.length === 0 ? fallback : set[mode]((v) => v === true);
 }
+
+const narrowestGrant = (fallback: boolean, ...values: PolicyFlag[]) => combineFlags('every', fallback, values);
 
 /**
  * MOST RESTRICTIVE opinion wins, where `true` is the restrictive one — an obligation.
  * Mirror image of {@link narrowestGrant}: an explicit `true` anywhere is a floor no
  * other tier can relax.
  */
-function strictestObligation(fallback: boolean, ...values: (boolean | null | undefined)[]): boolean {
-  const set = values.filter((v): v is boolean => v !== undefined && v !== null);
-  return set.length === 0 ? fallback : set.some((v) => v === true);
-}
+const strictestObligation = (fallback: boolean, ...values: PolicyFlag[]) => combineFlags('some', fallback, values);
 
 /**
  * MOST RESTRICTIVE opinion wins for a GUARDRAIL NUMBER (0364) — the numeric analogue of

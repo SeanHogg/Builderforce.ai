@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 /**
  * Load `KEY=value` pairs from a dotenv-style file into `process.env`.
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
  * Shared by migrate.mjs and bootstrap-db.mjs, which both read the connection
  * string from api/.env.
  */
-export function loadDotEnv(path) {
+export function loadDotEnv(path, { fillEmpty = false } = {}) {
   try {
     const text = readFileSync(path, 'utf8');
     for (const line of text.split('\n')) {
@@ -22,7 +22,17 @@ export function loadDotEnv(path) {
       if (eq === -1) continue;
       const key = trimmed.slice(0, eq).trim();
       const val = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
-      if (key && !(key in process.env)) process.env[key] = val;
+      if (key && (fillEmpty ? !process.env[key] : !(key in process.env))) process.env[key] = val;
     }
-  } catch { /* file not found – that's fine */ }
+  } catch (error) { if (fillEmpty && error.code !== 'ENOENT') throw error; /* file not found – that's fine */ }
+}
+
+export function readRawEnv(envPath) {
+  const out = {};
+  if (!existsSync(envPath)) return out;
+  for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
+    if (m) out[m[1]] = m[2];
+  }
+  return out;
 }

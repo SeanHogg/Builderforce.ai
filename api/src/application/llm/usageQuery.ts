@@ -368,13 +368,16 @@ async function costOf(env: Env | undefined, db: Db, f: UsageFilter): Promise<Usa
 export const ALL_TIME = new Date(0);
 
 /** Ticket-level spend: the finest grain in the ticket → project → account rollup (0104). */
+function scopedUsageCost(env: Env | undefined, db: Db, tenantId: number, key: 'taskId' | 'executionId', id: number) {
+  if (!Number.isFinite(id)) return Promise.resolve(EMPTY_USAGE_COST);
+  return costOf(env, db, { scope: tenantScope(tenantId), since: ALL_TIME, [key]: id });
+}
+
 export function taskUsageCost(env: Env | undefined, db: Db, tenantId: number, taskId: number): Promise<UsageCostSummary> {
-  if (!Number.isFinite(taskId)) return Promise.resolve(EMPTY_USAGE_COST);
-  return costOf(env, db, { scope: tenantScope(tenantId), since: ALL_TIME, taskId });
+  return scopedUsageCost(env, db, tenantId, 'taskId', taskId);
 }
 
 /** Run-level spend: every usage row stamped with this `execution_id` (0096). */
 export function executionUsageCost(env: Env | undefined, db: Db, tenantId: number, executionId: number): Promise<UsageCostSummary> {
-  if (!Number.isFinite(executionId)) return Promise.resolve(EMPTY_USAGE_COST);
-  return costOf(env, db, { scope: tenantScope(tenantId), since: ALL_TIME, executionId });
+  return scopedUsageCost(env, db, tenantId, 'executionId', executionId);
 }

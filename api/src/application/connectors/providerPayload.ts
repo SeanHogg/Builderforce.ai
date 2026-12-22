@@ -56,9 +56,9 @@ export function rowsFrom(data: unknown, extraKeys: readonly string[] = []): Reco
  * quote every number — but an empty string does not, because `Number('')` is 0
  * and a silent zero is the one failure mode this whole module exists to avoid.
  */
-export function pickNumber(source: Record<string, unknown>, keys: readonly string[]): number | null {
+function firstNumber(keys: readonly string[], read: (key: string) => unknown): number | null {
   for (const key of keys) {
-    const raw = unwrapValue(source[key]);
+    const raw = read(key);
     if (typeof raw === 'string' && !raw.trim()) continue;
     const value = typeof raw === 'string' ? Number(raw) : raw;
     if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -66,16 +66,24 @@ export function pickNumber(source: Record<string, unknown>, keys: readonly strin
   return null;
 }
 
+export function pickNumber(source: Record<string, unknown>, keys: readonly string[]): number | null {
+  return firstNumber(keys, (key) => unwrapValue(source[key]));
+}
+
 /** The first of `keys` carrying non-empty text, or null. Numbers stringify —
  *  an employee id is an integer in BambooHR and a UUID in Gusto. */
-export function pickText(source: Record<string, unknown>, keys: readonly string[]): string | null {
+function firstText(keys: readonly string[], read: (key: string) => unknown, allowBoolean: boolean): string | null {
   for (const key of keys) {
-    const value = unwrapValue(source[key]);
+    const value = read(key);
     if (typeof value === 'string' && value.trim()) return value.trim();
     if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-    if (typeof value === 'boolean') return String(value);
+    if (allowBoolean && typeof value === 'boolean') return String(value);
   }
   return null;
+}
+
+export function pickText(source: Record<string, unknown>, keys: readonly string[]): string | null {
+  return firstText(keys, (key) => unwrapValue(source[key]), true);
 }
 
 /**
@@ -99,23 +107,12 @@ export function readPath(source: Record<string, unknown>, path: string): unknown
 
 /** {@link pickText} over dotted paths. */
 export function pickPathText(source: Record<string, unknown>, paths: readonly string[]): string | null {
-  for (const path of paths) {
-    const value = readPath(source, path);
-    if (typeof value === 'string' && value.trim()) return value.trim();
-    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-  }
-  return null;
+  return firstText(paths, (path) => readPath(source, path), false);
 }
 
 /** {@link pickNumber} over dotted paths. */
 export function pickPathNumber(source: Record<string, unknown>, paths: readonly string[]): number | null {
-  for (const path of paths) {
-    const raw = readPath(source, path);
-    if (typeof raw === 'string' && !raw.trim()) continue;
-    const value = typeof raw === 'string' ? Number(raw) : raw;
-    if (typeof value === 'number' && Number.isFinite(value)) return value;
-  }
-  return null;
+  return firstNumber(paths, (path) => readPath(source, path));
 }
 
 /**

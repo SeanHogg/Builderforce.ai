@@ -10,7 +10,7 @@
  * environment only and is never put in the URL or printed.
  * Exit: 0 ok, 1 request failed / `triggers` missing, 2 bad input.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { loadDotEnv } from './lib/loadDotEnv.mjs';
 import { execFileSync } from 'node:child_process';
 
 const DEFAULT_BASE = 'https://builderforce.ai';
@@ -18,19 +18,6 @@ const TOP_CLASSES = 5;
 
 const argv = process.argv.slice(2);
 const flag = (name) => { const index = argv.indexOf(name); return index >= 0 ? argv[index + 1] : null; };
-
-function loadDotEnv(path) {
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const text = line.trim();
-    if (!text || text.startsWith('#')) continue;
-    const at = text.indexOf('=');
-    if (at < 1) continue;
-    const key = text.slice(0, at).trim();
-    const value = text.slice(at + 1).trim().replace(/^["']|["']$/g, '');
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
 
 function fail(code, message) {
   console.error(message);
@@ -60,7 +47,7 @@ function commit() {
   try { return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return 'unknown'; }
 }
 
-loadDotEnv('.env');
+loadDotEnv('.env', { fillEmpty: true });
 const token = process.env.BF_API_TOKEN;
 if (!token) fail(2, 'BF_API_TOKEN is required (a manager-role API token for the production tenant).');
 

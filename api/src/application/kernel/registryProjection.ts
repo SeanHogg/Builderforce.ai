@@ -139,12 +139,16 @@ export interface ProjectionResult {
 /** Does a table exist on this database? A projection naming a table the codemod
  *  has not created yet is skipped, not fatal — the map is written against the
  *  target schema and lands ahead of some of it. */
-async function tableExists(db: Db, table: string): Promise<boolean> {
-  const rows = await db.execute(sql`
-    SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ${table} LIMIT 1
-  `);
+async function schemaHas(db: Db, query: ReturnType<typeof sql>): Promise<boolean> {
+  const rows = await db.execute(query);
   const list = (rows as unknown as { rows?: unknown[] }).rows ?? (rows as unknown as unknown[]);
   return list.length > 0;
+}
+
+async function tableExists(db: Db, table: string): Promise<boolean> {
+  return schemaHas(db, sql`
+    SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ${table} LIMIT 1
+  `);
 }
 
 /** The shape {@link registrationSource} hands the registry INSERT. */
@@ -176,12 +180,10 @@ async function registrationSource(db: Db, source: Db, p: Projection, titleColumn
 
 /** Does a column exist? Guards the title/tenant column, which differs by table. */
 async function columnExists(db: Db, table: string, column: string): Promise<boolean> {
-  const rows = await db.execute(sql`
+  return schemaHas(db, sql`
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = ${table} AND column_name = ${column} LIMIT 1
   `);
-  const list = (rows as unknown as { rows?: unknown[] }).rows ?? (rows as unknown as unknown[]);
-  return list.length > 0;
 }
 
 /**

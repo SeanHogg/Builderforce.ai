@@ -45,6 +45,7 @@
  * into two collections histories.
  */
 
+import { formatMoney } from './formatMoney';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import {
@@ -56,7 +57,6 @@ import {
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Env } from '../../env';
 import { resolveAppBaseUrl } from '../../env';
-import { invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { buildPaymentProvider } from '../../infrastructure/payment';
 import { verifyPaidCheckout } from './verifiedCheckout';
 import { hashShareToken, mintShareToken } from '../security/shareToken';
@@ -64,7 +64,7 @@ import { deliverShareInvitations } from '../security/shareInvitationMailer';
 import { publisherEmailLocale, shareInvitationMessage } from '../security/shareInvitationCopy';
 import { recordActivity } from '../activity/activityLog';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { accountHistoryCacheKey, documentLineTotal, setDocumentLines, type BilledLine } from './payables';
+import { invalidateAccountHistory, documentLineTotal, setDocumentLines, type BilledLine } from './payables';
 import { chargeableMerchantId } from './merchantAccount';
 import { StatusError } from '../../domain/shared/errors';
 import { DAY_MS } from '../../domain/shared/time';
@@ -211,17 +211,6 @@ export async function upsertInvoiceDraft(
   if (input.lines) await setDocumentLines(db, tenantId, 'invoice', reference, input.lines, currency);
   await invalidateAccountHistory(env, tenantId, values.customerRef);
   return { id: row.id, reference, status: 'draft' };
-}
-
-/** Best-effort — a stale `account.history` for one more read cycle is not worth
- *  failing the write that just happened over. Mirrors `payables.ts`, which owns
- *  the key both modules invalidate. */
-async function invalidateAccountHistory(env: Env, tenantId: number, ref: string | null | undefined): Promise<void> {
-  const key = ref?.trim();
-  if (!key) return;
-  await invalidateCached(env, accountHistoryCacheKey(tenantId, key)).catch((error) => {
-    reportCaughtError(error, { source: 'application/finance/receivables.ts', operation: 'invalidateAccountHistory', level: 'warning' });
-  });
 }
 
 /** The columns every act here needs. Selected narrowly and in one place so the
@@ -510,15 +499,6 @@ const ACTOR = (actorRef: string): { type: 'system' | 'human'; ref: string | null
   actorRef === 'system'
     ? { type: 'system', ref: null, name: 'Collections sweep' }
     : { type: 'human', ref: actorRef, name: actorRef };
-
-const formatMoney = (amount: number, currency: string): string => {
-  try {
-    return amount.toLocaleString('en-US', { style: 'currency', currency });
-  } catch {
-    // An unrecognised ISO code must not throw inside an email subject.
-    return `${amount.toFixed(2)} ${currency}`;
-  }
-};
 
 // ---------------------------------------------------------------------------
 // Act 2 — record a payment

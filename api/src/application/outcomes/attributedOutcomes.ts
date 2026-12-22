@@ -26,6 +26,7 @@
  * Two bounded queries, no N+1: one for the session's sites, one for every fact.
  */
 
+import { outcomeTimestamp } from './outcomeTimestamp';
 import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { metricFacts, projectSites, siteCollections } from '../../infrastructure/database/schema';
@@ -191,6 +192,5 @@ export function shapeAttributedSeries(
 
 /** A `bucket_at` timestamp as a UTC calendar day, matching `dailySeries`. */
 function toDay(at: Date | string): string {
-  const d = at instanceof Date ? at : new Date(at);
-  return Number.isNaN(d.getTime()) ? String(at) : d.toISOString().slice(0, 10);
+  return outcomeTimestamp(at, true);
 }

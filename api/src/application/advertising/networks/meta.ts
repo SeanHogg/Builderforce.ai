@@ -8,6 +8,7 @@
  * plausible on a dashboard.
  */
 
+import { metaStatus } from '../networkStatus';
 import { asJsonRecord } from '../../../domain/shared/json';
 import {
   AdsProviderError, ask, count, fromCents, list, mapObjective, requireField, text, toCents, toDay, toISO, unmapObjective,
@@ -18,7 +19,7 @@ import {
 } from '../adTargeting';
 import {
   type AdCall, type AdCampaignDraft, type AdCampaignPatch, type AdCampaignRemote, type AdCreativeRemote,
-  type AdInsightRow, type AdObjective, type AdSetRemote, type AdStatus, type AdsProvider,
+  type AdInsightRow, type AdObjective, type AdSetRemote, type AdsProvider,
 } from '../adsProviders';
 
 /** Meta's Outcome-Driven objectives. `video_views` is absent on purpose: Meta retired it
@@ -38,23 +39,11 @@ const SPEND_SCALE = 1;
 
 const CAMPAIGN_FIELDS = 'id,name,objective,status,daily_budget,lifetime_budget,start_time,stop_time';
 
-function toStatus(raw: unknown): AdStatus {
-  switch (text(raw).toUpperCase()) {
-    case 'ACTIVE': return 'active';
-    case 'PAUSED': return 'paused';
-    case 'ARCHIVED': case 'DELETED': return 'archived';
-    default: return 'draft';
-  }
-}
+const { toStatus, fromStatus } = metaStatus;
 
 /** Our normalized status → what Meta will accept on a write. `draft` is deliberately
  *  absent: Meta has no draft state, so writing one would mean silently pausing. */
-function fromStatus(status: AdStatus | undefined): string | undefined {
-  if (status === 'active') return 'ACTIVE';
-  if (status === 'paused') return 'PAUSED';
-  if (status === 'archived' || status === 'ended') return 'ARCHIVED';
-  return undefined;
-}
+
 
 function toCampaign(raw: unknown, fallbackCurrency: string): AdCampaignRemote {
   const c = asJsonRecord(raw);

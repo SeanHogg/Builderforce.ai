@@ -16,7 +16,7 @@
  */
 
 import type { DeltaRule } from '../../contract.js';
-import { isTestPath, matchClose, type TextView } from '../support/files.js';
+import { isTestPath, firstAtOrAfter, matchClose, type TextView } from '../support/files.js';
 import { hasAttr, inlineAttrs, isJsxPath, jsxTags, type JsxTag } from '../support/jsx.js';
 import { loopsOf } from '../support/loops.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
@@ -24,13 +24,6 @@ import { topLevelArgs } from '../support/statements.js';
 
 const EFFECT = /(useEffect|useLayoutEffect)\s*\(/g;
 const CHILDREN_MAP = /Children\s*\.\s*(?:map|flatMap)\s*\($/;
-
-/** Index of the first tag whose offset is ≥ `at` (tags are offset-sorted). */
-function firstAtOrAfter(tags: readonly JsxTag[], at: number): number {
-    let lo = 0, hi = tags.length;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (tags[m]!.offset < at) lo = m + 1; else hi = m; }
-    return lo;
-}
 
 function hitsOf(view: TextView): Hit[] {
     const { bare } = view;

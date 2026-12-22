@@ -9,6 +9,7 @@
  * Money is micros of the account currency.
  */
 
+import { snapchatStatus } from '../networkStatus';
 import { asJsonRecord } from '../../../domain/shared/json';
 import {
   AdsProviderError, ask, count, fromCents, list, mapObjective, requireField, text, toCents, toDay, toISO, unmapObjective,
@@ -19,7 +20,7 @@ import {
 } from '../adTargeting';
 import {
   type AdCreativeRemote, type AdInsightRow, type AdObjective, type AdSetRemote,
-  type AdStatus, type AdsProvider,
+  type AdsProvider,
 } from '../adsProviders';
 
 const MICROS = 1_000_000;
@@ -34,22 +35,9 @@ const OBJECTIVES: Partial<Record<AdObjective, string>> = {
   video_views: 'VIDEO_VIEW',
 };
 
-function toStatus(raw: unknown): AdStatus {
-  switch (text(raw).toUpperCase()) {
-    case 'ACTIVE': return 'active';
-    case 'PAUSED': return 'paused';
-    case 'COMPLETED': return 'ended';
-    case 'ARCHIVED': return 'archived';
-    default: return 'draft';
-  }
-}
+const { toStatus, fromStatus } = snapchatStatus;
 
-function fromStatus(status: AdStatus | undefined): string | undefined {
-  if (status === 'active') return 'ACTIVE';
-  if (status === 'paused' || status === 'draft') return 'PAUSED';
-  if (status === 'archived' || status === 'ended') return 'ARCHIVED';
-  return undefined;
-}
+
 
 /**
  * Unwrap Snap's per-item envelope: `{sub_request_status, <kind>: {…}}` → the object.

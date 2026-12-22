@@ -58,7 +58,7 @@ import { publicAgentScope } from './publicAgentScope';
 import { startCheckout } from '../finance/startCheckout';
 import { ListingError } from './creationListings';
 import { resolveTakeRateBps } from './listingCommerce';
-import { verifyPaidCheckout, assertCovers } from '../finance/verifiedCheckout';
+import { verifiedListing, AGENT_PURCHASE_KIND } from './listingCheckout';
 import { USD_CENTS } from '../kernel/denominations';
 import { trustedReturnUrl } from '../shared/trustedReturnUrl';
 
@@ -67,12 +67,11 @@ const DEFAULT_RETURN_PATH = '/workforce';
 
 
 /** What this flow calls itself in checkout metadata. */
-export const AGENT_PURCHASE_KIND = 'workforce_agent';
+export { AGENT_PURCHASE_KIND };
 
 /** The `artifact_type` an agent sale is recorded under (migration 0982). */
 const AGENT_ARTIFACT_TYPE = 'agent' as const;
 
-const refuse = (message: string, status: 400 | 403 | 404) => new ListingError(message, status);
 
 export interface AgentPurchase {
   purchaseId: number;
@@ -201,36 +200,8 @@ export async function completeAgentCheckout(
   env: Env,
   input: { tenantId: number; buyerUserId: string; checkoutSessionId: string },
 ): Promise<AgentPurchase> {
-  const verified = await verifyPaidCheckout(env, {
-    checkoutSessionId: input.checkoutSessionId,
-    purchaseKind: AGENT_PURCHASE_KIND,
-    owner: { buyerTenantId: input.tenantId },
-    messages: {
-      notConfigured: 'Payments are not configured on this deployment',
-      notFound: 'That checkout could not be found',
-      notPaid: 'That checkout has not been paid',
-      wrongKind: 'That checkout was not for a marketplace agent',
-      notYours: 'That checkout belongs to someone else',
-    },
-    refuse,
-  });
-
-  const agentId = verified.metadata.agentId;
-  if (!agentId) throw new ListingError('That checkout names no agent', 400);
-  const agent = await loadPurchasableAgent(db, agentId);
-  if (!agent) throw new ListingError('Agent not found', 404);
-  // A buyer must not be able to open checkout at the old price and complete it
-  // after the owner raised it.
-  assertCovers(verified, agent.priceCents, 'The payment does not cover this agent', refuse);
-
-  return recordAgentPurchase(db, env, {
-    tenantId: input.tenantId,
-    buyerUserId: input.buyerUserId,
-    agent,
-    priceCents: agent.priceCents,
-    provider: 'stripe',
-    externalRef: verified.paymentRef,
-  });
+  const { item: agent, purchase } = await verifiedListing(db, env, input, AGENT_PURCHASE_KIND, loadPurchasableAgent);
+  return recordAgentPurchase(db, env, { ...purchase, agent });
 }
 
 /**

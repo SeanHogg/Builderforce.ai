@@ -22,7 +22,7 @@
 
 import type { RuleInput } from '../../contract.js';
 import { compileEntries, type EntryHit, type EntryScanner } from './entryForms.js';
-import { matchClose, matchOpen, perInput, type TextView } from './files.js';
+import { firstAtOrAfter, matchClose, matchOpen, perInput, type TextView } from './files.js';
 
 export interface TaintRegistry {
     sources: EntryScanner;
@@ -263,13 +263,6 @@ function resolve(e: Expr, tainted: ReadonlyMap<string, Chain>): Chain | undefine
 
 const reaches = (c: Chain, sinkKind: string): boolean => !c.cleanFor.has(sinkKind) && !c.cleanFor.has(ANY_SINK);
 
-/** The first index in `defs` (sorted by offset) whose offset is ≥ `at`. */
-function firstDefAt(defs: readonly Def[], at: number): number {
-    let lo = 0, hi = defs.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (defs[mid]!.offset < at) lo = mid + 1; else hi = mid; }
-    return lo;
-}
-
 function argumentOf(live: string, hit: EntryHit): { start: number; end: number } | undefined {
     if (hit.form === 'assign') {
         const start = hit.offset + hit.length;
@@ -317,7 +310,7 @@ export function taintPaths(view: TextView, reg: TaintRegistry): TaintPath[] {
             // In scope: the sink's own function and every enclosing one (closures), never a sibling's body.
             const visible = new Set([TOP, ...sinkScopes[k]!]);
             const replay: number[] = [];
-            for (let i = firstDefAt(defs, sink.offset) - 1, steps = 0; i >= 0 && replay.length < MAX_REPLAY_DEFS && steps < 4 * MAX_REPLAY_DEFS; i--, steps++) {
+            for (let i = firstAtOrAfter(defs, sink.offset) - 1, steps = 0; i >= 0 && replay.length < MAX_REPLAY_DEFS && steps < 4 * MAX_REPLAY_DEFS; i--, steps++) {
                 if (visible.has(defScope[i]!) && defs[i]!.rhsEnd <= sink.offset) replay.push(i);
             }
             const tainted = new Map<string, Chain>();

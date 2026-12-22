@@ -42,6 +42,7 @@
  * canvas card's `documents` hint already makes for its "missing" rows.
  */
 
+import { ndaStateFrom, type NdaState } from './ndaState';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -305,18 +306,7 @@ export interface DataRoomShareSummary {
   createdAt: string;
 }
 
-export type NdaState = 'not-required' | 'pending' | 'signed' | 'declined' | 'expired';
-
-/** What the NDA behind a share is doing RIGHT NOW, derived from the request's own
- *  status rather than stored — the reason a room cannot report "signed" for an NDA
- *  that was declined. */
-function ndaStateFrom(requestId: number | null, status: string | null): NdaState {
-  if (!requestId) return 'not-required';
-  if (status === 'completed') return 'signed';
-  if (status === 'declined') return 'declined';
-  if (status === 'expired' || status === 'cancelled') return 'expired';
-  return 'pending';
-}
+export type { NdaState } from './ndaState';
 
 export async function listDataRoomShares(db: Db, tenantId: number, dataRoomId: number): Promise<DataRoomShareSummary[]> {
   await loadRoom(db, tenantId, dataRoomId);

@@ -24,7 +24,7 @@ export interface JobAlertInput {
 
 /** A job alert on the wire. `enabled` lives inside `filters` so turning one off does
  *  not need a column the other four saved-search scopes would carry unused. */
-function mapAlert(row: { id: number; name: string; filters: unknown; last_run_at: Date | null; result_count: number | null }) {
+export function mapAlert(row: { id: number; name: string; filters: unknown; last_run_at: Date | null; result_count: number | null }) {
   const filters = (row.filters ?? {}) as Record<string, unknown>;
   const { enabled, ...criteria } = filters;
   return {
@@ -44,7 +44,7 @@ function mapAlert(row: { id: number; name: string; filters: unknown; last_run_at
  * employer's workspace, so their alerts belong to the personal workspace 0471 gives
  * them. Self-heals accounts created before that existed.
  */
-async function seekerTenantId(db: Db, env: Env, userId: string): Promise<number | null> {
+export async function seekerTenantId(db: Db, env: Env, userId: string): Promise<number | null> {
   const existing = await resolvePersonalTenantId(db, userId);
   if (existing !== null) return existing;
   const [user] = await db.select({ email: users.email, displayName: users.displayName })

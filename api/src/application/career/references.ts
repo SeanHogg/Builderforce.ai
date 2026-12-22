@@ -115,13 +115,14 @@ export interface ReferenceInput {
 export class ReferenceService {
   constructor(private readonly db: Db) {}
 
+  private forUser(table: typeof professionalReferences, userId: string): Promise<ReferenceRow[]>;
+  private forUser(table: typeof referenceShares, userId: string): Promise<ShareRow[]>;
+  private async forUser(table: typeof professionalReferences | typeof referenceShares, userId: string): Promise<(ReferenceRow | ShareRow)[]> {
+    return this.db.select().from(table).where(eq(table.userId, userId)).orderBy(desc(table.createdAt));
+  }
+
   async list(userId: string): Promise<ProfessionalReference[]> {
-    const rows = await this.db
-      .select()
-      .from(professionalReferences)
-      .where(eq(professionalReferences.userId, userId))
-      .orderBy(desc(professionalReferences.createdAt));
-    return rows.map(toReference);
+    return (await this.forUser(professionalReferences, userId)).map(toReference);
   }
 
   async create(userId: string, input: ReferenceInput): Promise<ProfessionalReference> {
@@ -181,12 +182,7 @@ export class ReferenceService {
   }
 
   async listShares(userId: string): Promise<ReferenceShare[]> {
-    const rows = await this.db
-      .select()
-      .from(referenceShares)
-      .where(eq(referenceShares.userId, userId))
-      .orderBy(desc(referenceShares.createdAt));
-    return rows.map(toShare);
+    return (await this.forUser(referenceShares, userId)).map(toShare);
   }
 
   /**

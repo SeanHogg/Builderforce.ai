@@ -12,7 +12,8 @@
  * The route only authenticates and parses. Registered onto the agent-host router from
  * here rather than grown into it.
  */
-import type { Context, Hono } from 'hono';
+import { hostAuthenticator, type HostAuthDeps } from './agentHostAuth';
+import type { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import {
@@ -23,24 +24,17 @@ import {
   toolAuditRows,
   admitToolAuditRows,
   usageSnapshotRows,
-  type HostIdentity,
 } from '../../application/agentHost/hostTelemetryIngest';
 import { FileChangeIngestBody, ToolAuditIngestBody, UsageSnapshotIngestBody } from './agentHostRoutes.schemas';
 import { parseBody, parseOptionalBody } from './requestBody';
 
 export function registerHostTelemetryRoutes<E extends HonoEnv>(
   router: Hono<E>,
-  deps: {
+  deps: HostAuthDeps<E> & {
     db: Db;
-    verifyAgentHostApiKey: (c: Context<E>, id: number, key?: string) => Promise<{ tenantId: number | string } | null | undefined>;
-    extractAgentHostKey: (c: Context<E>) => string | undefined;
   },
 ): void {
-  const authenticate = async (c: Context<E>): Promise<HostIdentity | null> => {
-    const agentHostId = Number(c.req.param('id'));
-    const agentHost = await deps.verifyAgentHostApiKey(c, agentHostId, deps.extractAgentHostKey(c));
-    return agentHost ? { tenantId: Number(agentHost.tenantId), agentHostId } : null;
-  };
+  const authenticate = hostAuthenticator(deps);
 
   router.post('/:id/tool-audit', async (c) => {
     const host = await authenticate(c);

@@ -29,6 +29,7 @@
  * they live encrypted on the connection row.
  */
 
+import { validateManifest } from '../../domain/shared/manifestValidation';
 import { assertSafeUrl } from '../../infrastructure/net/ssrfGuard';
 import type { ConnectorSoap } from './soapEnvelope';
 import {
@@ -555,12 +556,7 @@ export function parseConnectorManifest(raw: unknown, opts: ActionValidationOptio
 export function validateConnectorManifest(
   raw: unknown,
 ): { ok: true; manifest: ConnectorManifest } | { ok: false; errors: string[] } {
-  try {
-    return { ok: true, manifest: parseConnectorManifest(raw) };
-  } catch (e) {
-    if (e instanceof ConnectorManifestError) return { ok: false, errors: e.errors };
-    return { ok: false, errors: [e instanceof Error ? e.message : 'Invalid manifest'] };
-  }
+  return validateManifest(raw, parseConnectorManifest, ConnectorManifestError, 'Invalid manifest');
 }
 
 /** JSON Schema for one action's input, as advertised to the model. */

@@ -12,6 +12,7 @@
  * (see {@link assigneeProfilesCacheKey}) and invalidated whenever a personality is
  * written (auth PATCH /me, agent create/update), so it stays fresh without a poll.
  */
+import { displayName as humanName } from './assigneeName';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { ideAgents, tenantMembers, users } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
@@ -26,8 +27,7 @@ export interface AssigneeProfile {
 /** Tenant-scoped cache key for the assignee-personality map. */
 export const assigneeProfilesCacheKey = (tenantId: number): string => `kanban:assignee-profiles:t:${tenantId}`;
 
-const humanName = (u: { displayName: string | null; username: string | null; email: string | null }, fallback: string): string =>
-  u.displayName?.trim() || u.username?.trim() || u.email?.trim() || fallback;
+
 
 /**
  * Build assignee-ref → { name, psychometric } for every tenant assignee that carries

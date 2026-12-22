@@ -18,25 +18,23 @@ import {
 } from '../../../infrastructure/database/schema';
 
 /** The caller's-tenant board an object lives on, or null (no such object, or not this tenant's). */
-export async function boardOfObject(db: Db, tenantId: number, objectId: string): Promise<string | null> {
+async function boardOfItem(db: Db, table: typeof creationSessionObjects | typeof creationSessionConnections, tenantId: number, itemId: string): Promise<string | null> {
   const [row] = await db
-    .select({ sessionId: creationSessionObjects.sessionId })
-    .from(creationSessionObjects)
-    .innerJoin(creationSessions, eq(creationSessions.id, creationSessionObjects.sessionId))
-    .where(and(eq(creationSessionObjects.id, objectId), eq(creationSessions.tenantId, tenantId)))
+    .select({ sessionId: table.sessionId })
+    .from(table)
+    .innerJoin(creationSessions, eq(creationSessions.id, table.sessionId))
+    .where(and(eq(table.id, itemId), eq(creationSessions.tenantId, tenantId)))
     .limit(1);
   return row?.sessionId ?? null;
 }
 
+export async function boardOfObject(db: Db, tenantId: number, objectId: string): Promise<string | null> {
+  return boardOfItem(db, creationSessionObjects, tenantId, objectId);
+}
+
 /** The caller's-tenant board a connection lives on, or null. */
 export async function boardOfConnection(db: Db, tenantId: number, connectionId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ sessionId: creationSessionConnections.sessionId })
-    .from(creationSessionConnections)
-    .innerJoin(creationSessions, eq(creationSessions.id, creationSessionConnections.sessionId))
-    .where(and(eq(creationSessionConnections.id, connectionId), eq(creationSessions.tenantId, tenantId)))
-    .limit(1);
-  return row?.sessionId ?? null;
+  return boardOfItem(db, creationSessionConnections, tenantId, connectionId);
 }
 
 /** Which of `objectIds` are objects of this board. */
@@ -55,18 +53,18 @@ export async function displayNameOf(db: Db, userId: string): Promise<string | nu
   return row?.name ?? null;
 }
 
-export async function countBoardObjects(db: Db, boardId: string): Promise<number> {
+async function countBoardItems(db: Db, table: typeof creationSessionObjects | typeof creationSessionConnections, boardId: string): Promise<number> {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
-    .from(creationSessionObjects)
-    .where(eq(creationSessionObjects.sessionId, boardId));
+    .from(table)
+    .where(eq(table.sessionId, boardId));
   return Number(row?.count ?? 0);
 }
 
+export async function countBoardObjects(db: Db, boardId: string): Promise<number> {
+  return countBoardItems(db, creationSessionObjects, boardId);
+}
+
 export async function countBoardConnections(db: Db, boardId: string): Promise<number> {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(creationSessionConnections)
-    .where(eq(creationSessionConnections.sessionId, boardId));
-  return Number(row?.count ?? 0);
+  return countBoardItems(db, creationSessionConnections, boardId);
 }

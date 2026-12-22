@@ -14,6 +14,8 @@
  *   with the page bounded by the ONE import bound.
  */
 
+export { readSyncBody };
+import { structuredValue as readSyncBody } from '../../domain/shared/structuredValue';
 import { orderPushEvents } from './batchIngestPlan';
 import { syncImporterFor } from './importers';
 import { canvasRowId } from '../creation/sync/canvasSyncPayload';
@@ -40,22 +42,6 @@ const DESTINATION_FIELDS = ['platformInstance', 'accountId', 'tenantId', 'projec
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * Parse request text. Text that is not JSON is returned unchanged, so the
- * envelope readers refuse it as `invalid_batch` — a malformed body is a 400,
- * never a thrown 500.
- */
-export function readSyncBody(text: string): unknown {
-  const trimmed = text.trimStart();
-  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return text;
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    // Deliberate: bad JSON becomes the raw string, which every reader refuses.
-    return text;
-  }
 }
 
 export function readDestination(value: unknown): EntityDestination | null {

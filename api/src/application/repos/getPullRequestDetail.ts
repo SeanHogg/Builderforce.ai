@@ -145,10 +145,10 @@ async function bitbucketDiffStat(prBase: string, headers: Record<string, string>
  * commit status. Any FAILED/ERROR wins, then any in-progress, else success.
  */
 async function bitbucketChecks(
-  prBase: string,
+  url: string,
   headers: Record<string, string>,
 ): Promise<{ checks: PullRequestDetail['checks']; checksTotal: number }> {
-  const res = await fetch(`${prBase}/statuses?pagelen=100`, { headers }).catch(() => null);
+  const res = await fetch(url, { headers }).catch(() => null);
   if (!res || !res.ok) return { checks: null, checksTotal: 0 };
   const body = (await readJsonResponse(res)) as { values?: Array<{ state?: string }> } | null;
   const states = (body?.values ?? []).map((v) => v.state ?? '');
@@ -221,7 +221,7 @@ async function fetchBitbucketDetail(coords: PrCoords): Promise<PullRequestDetail
   // an error, it degrades to the nulls this returned before.
   const [stat, ci] = await Promise.all([
     bitbucketDiffStat(prBase, headers),
-    bitbucketChecks(prBase, headers),
+    bitbucketChecks(`${prBase}/statuses?pagelen=100`, headers),
   ]);
   return {
     supported: true,
@@ -275,7 +275,7 @@ async function fetchBitbucketServerDetail(
   const [merge, changed, ci] = await Promise.all([
     bitbucketServerMergeability(prBase, headers),
     bitbucketServerChangedFiles(prBase, headers),
-    headSha ? bitbucketServerChecks(api.buildStatus(headSha), headers) : Promise.resolve({ checks: null, checksTotal: 0 }),
+    headSha ? bitbucketChecks(`${api.buildStatus(headSha)}?limit=100`, headers) : Promise.resolve({ checks: null, checksTotal: 0 }),
   ]);
 
   return {
@@ -325,19 +325,6 @@ async function bitbucketServerChangedFiles(prBase: string, headers: Record<strin
   const body = (await readJsonResponse(res)) as { values?: unknown[]; size?: number } | null;
   if (!body || !Array.isArray(body.values)) return null;
   return typeof body.size === 'number' ? body.size : body.values.length;
-}
-
-/** Server build-status plugin — the analogue of Cloud's `/statuses`, keyed by commit. */
-async function bitbucketServerChecks(
-  statusUrl: string,
-  headers: Record<string, string>,
-): Promise<{ checks: PullRequestDetail['checks']; checksTotal: number }> {
-  const res = await fetch(`${statusUrl}?limit=100`, { headers }).catch(() => null);
-  if (!res || !res.ok) return { checks: null, checksTotal: 0 };
-  const body = (await readJsonResponse(res)) as { values?: Array<{ state?: string }> } | null;
-  const states = (body?.values ?? []).map((v) => v.state ?? '');
-  if (states.length === 0) return { checks: null, checksTotal: 0 };
-  return { checks: collapseBitbucketBuildStates(states), checksTotal: states.length };
 }
 
 /** Live fetch (uncached). Never throws — returns a typed `error` detail instead. */

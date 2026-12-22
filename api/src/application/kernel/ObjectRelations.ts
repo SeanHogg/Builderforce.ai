@@ -215,11 +215,15 @@ export async function setOrderedMembers(
 
 /** What `fromId` points AT, in `position` order — a path's courses, a course's
  *  prerequisites. Cached; `idx_relations_from` covers it. */
+function related(db: Db, env: Env, tenantId: number, id: string, kind: RelationKind, direction: 'from' | 'to') {
+  return getOrSetCached(env, relationsCacheKey(tenantId, id, kind, direction), () =>
+    queryRelated(db, tenantId, direction, id, kind));
+}
+
 export async function listRelatedFrom(
   db: Db, env: Env, tenantId: number, fromId: string, kind: RelationKind,
 ): Promise<RelatedObject[]> {
-  return getOrSetCached(env, relationsCacheKey(tenantId, fromId, kind, 'from'), () =>
-    queryRelated(db, tenantId, 'from', fromId, kind));
+  return related(db, env, tenantId, fromId, kind, 'from');
 }
 
 /** What points AT `toId` — "which paths include this course". Cached;
@@ -227,8 +231,7 @@ export async function listRelatedFrom(
 export async function listRelatedTo(
   db: Db, env: Env, tenantId: number, toId: string, kind: RelationKind,
 ): Promise<RelatedObject[]> {
-  return getOrSetCached(env, relationsCacheKey(tenantId, toId, kind, 'to'), () =>
-    queryRelated(db, tenantId, 'to', toId, kind));
+  return related(db, env, tenantId, toId, kind, 'to');
 }
 
 /** Every edge of one kind in the tenant, as plain pairs — what the cycle check

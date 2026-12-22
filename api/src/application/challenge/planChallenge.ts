@@ -18,6 +18,7 @@
  * cause is invisible from the provider's side.
  */
 
+import { asStrings } from './challengeStrings';
 import { asJsonObject } from '../../domain/shared/json';
 import { parseHandlerSpec } from '../backend/handlerSpec';
 import type { BackendStrategyKey } from '../backend/hostingStrategy';
@@ -124,9 +125,6 @@ function connectorCatalogPrompt(spec: ChallengeSpec): string {
     .map((m) => `${m.key}: ${m.actions.map((a) => a.key).join(', ')}`)
     .join('\n');
 }
-
-const asStrings = (v: unknown, cap = 12): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((s) => s.trim()).slice(0, cap) : [];
 
 /** File-name-safe handler key. */
 function handlerFileName(name: string, index: number): string {

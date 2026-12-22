@@ -13,6 +13,7 @@
  * Money is micros of the account currency.
  */
 
+import { xStatus } from '../networkStatus';
 import { asJsonRecord } from '../../../domain/shared/json';
 import {
   AdsProviderError, ask, count, fromCents, list, mapObjective, requireField, text, toCents, toDay, toISO, unmapObjective,
@@ -24,7 +25,7 @@ import {
 } from '../adTargeting';
 import {
   type AdCall, type AdCreativeRemote, type AdInsightRow, type AdObjective, type AdSetRemote,
-  type AdStatus, type AdsProvider,
+  type AdsProvider,
 } from '../adsProviders';
 import { DAY_MS } from '../../../domain/shared/time';
 
@@ -39,23 +40,9 @@ const OBJECTIVES: Partial<Record<AdObjective, string>> = {
   conversions: 'WEBSITE_CONVERSIONS',
 };
 
-function toStatus(raw: unknown): AdStatus {
-  switch (text(raw).toUpperCase()) {
-    case 'ACTIVE': return 'active';
-    case 'PAUSED': return 'paused';
-    case 'DRAFT': return 'draft';
-    case 'EXPIRED': return 'ended';
-    case 'DELETED': case 'ARCHIVED': return 'archived';
-    default: return 'draft';
-  }
-}
+const { toStatus, fromStatus } = xStatus;
 
-function fromStatus(status: AdStatus | undefined): string | undefined {
-  if (status === 'active') return 'ACTIVE';
-  if (status === 'paused' || status === 'draft') return 'PAUSED';
-  if (status === 'archived' || status === 'ended') return 'DELETED';
-  return undefined;
-}
+
 
 /** The account's first usable funding instrument, and the currency it bills in. */
 async function funding(call: AdCall, accountId: string): Promise<{ id: string; currency: string }> {

@@ -94,8 +94,14 @@ export function planFeatureUnavailable(plan: PlanTier, facts: { used?: number; l
 }
 
 /** The daily token burst guard (or an AgentHost's own daily cap) is spent. */
-export function dailyTokenLimitReached(plan: PlanTier, facts: { used: number; limit: number; resetsAt: string }): PlanLimitRefusalInput {
-  return { code: 'daily_token_limit_reached', plan, unit: 'tokens', used: facts.used, limit: facts.limit, resetsAt: facts.resetsAt, actions: upgradeFor(plan) };
+type LimitFacts = { used: number; limit: number; resetsAt: string };
+
+function cappedUsage(plan: PlanTier, facts: LimitFacts, code: PlanLimitRefusalInput['code'], unit: PlanLimitRefusalInput['unit']): PlanLimitRefusalInput {
+  return { code, plan, unit, used: facts.used, limit: facts.limit, resetsAt: facts.resetsAt, actions: upgradeFor(plan) };
+}
+
+export function dailyTokenLimitReached(plan: PlanTier, facts: LimitFacts): PlanLimitRefusalInput {
+  return cappedUsage(plan, facts, 'daily_token_limit_reached', 'tokens');
 }
 
 /** A seat's owner-set monthly spend cap is reached. */
@@ -104,18 +110,18 @@ export function seatSpendCapReached(plan: PlanTier, facts: { usedUsdCents: numbe
 }
 
 /** The workspace's monthly error-event allowance is used: new error ingest stops until the month turns. */
-export function errorEventsCapReached(plan: PlanTier, facts: { used: number; limit: number; resetsAt: string }): PlanLimitRefusalInput {
-  return { code: 'error_events_cap_reached', plan, unit: 'events', used: facts.used, limit: facts.limit, resetsAt: facts.resetsAt, actions: upgradeFor(plan) };
+export function errorEventsCapReached(plan: PlanTier, facts: LimitFacts): PlanLimitRefusalInput {
+  return cappedUsage(plan, facts, 'error_events_cap_reached', 'events');
 }
 
 /** The workspace's monthly outbound-fetch allowance (the Brain's `/fetch-url`) is used. */
-export function outboundFetchesCapReached(plan: PlanTier, facts: { used: number; limit: number; resetsAt: string }): PlanLimitRefusalInput {
-  return { code: 'outbound_fetches_cap_reached', plan, unit: 'requests', used: facts.used, limit: facts.limit, resetsAt: facts.resetsAt, actions: upgradeFor(plan) };
+export function outboundFetchesCapReached(plan: PlanTier, facts: LimitFacts): PlanLimitRefusalInput {
+  return cappedUsage(plan, facts, 'outbound_fetches_cap_reached', 'requests');
 }
 
 /** The workspace's monthly feedback-submission allowance is used: new submissions stop until the month turns. */
-export function feedbackSubmissionsCapReached(plan: PlanTier, facts: { used: number; limit: number; resetsAt: string }): PlanLimitRefusalInput {
-  return { code: 'feedback_submissions_cap_reached', plan, unit: 'requests', used: facts.used, limit: facts.limit, resetsAt: facts.resetsAt, actions: upgradeFor(plan) };
+export function feedbackSubmissionsCapReached(plan: PlanTier, facts: LimitFacts): PlanLimitRefusalInput {
+  return cappedUsage(plan, facts, 'feedback_submissions_cap_reached', 'requests');
 }
 
 /** A live canvas already holds the plan's realtime editors; the caller reopens it view-only. */

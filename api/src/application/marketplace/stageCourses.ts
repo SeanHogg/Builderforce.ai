@@ -15,6 +15,7 @@
  * listing. The column read is `companies.business_stage`, never `companies.stage`
  * (that one is the funding / stage-lookup vocabulary).
  */
+import { founderCompanyId as newestCompanyId } from './stagePacks';
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import {
   BUSINESS_STAGES,
@@ -272,16 +273,6 @@ export async function listAcademyCoursesForWorkspace(
     return { ok: false, reason: 'unknown_company', detail: 'this workspace has no company' };
   }
   return listAcademyCoursesForFounder(db, tenantId, id);
-}
-
-async function newestCompanyId(db: Db, tenantId: number): Promise<number | null> {
-  const [row] = await db
-    .select({ id: companies.id })
-    .from(companies)
-    .where(scopedToTenant(companies, tenantId))
-    .orderBy(desc(companies.updatedAt))
-    .limit(1);
-  return row?.id ?? null;
 }
 
 async function resolveCourseId(

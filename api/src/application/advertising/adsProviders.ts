@@ -28,6 +28,7 @@
  * enums — and without a silent fallback quietly buying awareness with a leads budget.
  */
 
+import type { NetworkCall, NetworkCallResult } from '../integrations/networkCall';
 import type { AdTargeting, AdTargetingDimension } from './adTargeting';
 import { googleAdsProvider } from './networks/google';
 import { metaAdsProvider } from './networks/meta';
@@ -253,21 +254,11 @@ export interface AdInsightQuery {
   externalCampaignIds?: readonly string[];
 }
 
-export interface AdCallResult {
-  ok: boolean;
-  status: number;
-  data: unknown;
-  error?: string;
-  headers?: Record<string, string>;
-}
+export type AdCallResult = NetworkCallResult;
 
 /** How an adapter reaches its network: one connector action, already credentialed,
  *  SSRF-guarded and audit-logged by the connector runtime. */
-export type AdCall = (
-  actionKey: string,
-  input?: Record<string, unknown>,
-  opts?: { captureHeaders?: readonly string[] },
-) => Promise<AdCallResult>;
+export type AdCall = NetworkCall;
 
 export interface AdsProvider {
   network: AdNetwork;

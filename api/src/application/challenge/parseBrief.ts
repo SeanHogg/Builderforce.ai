@@ -15,6 +15,7 @@
  * is no case where a pasted brief yields an empty spec.
  */
 
+import { asStrings } from './challengeStrings';
 import { asJsonObject } from '../../domain/shared/json';
 import type { LlmComplete } from '../compile';
 import { completeJson } from '../llm/completeJson';
@@ -139,9 +140,6 @@ export function heuristicSpec(brief: string): ChallengeSpec {
     successCriteria: [],
   };
 }
-
-const asStrings = (v: unknown, cap = 12): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((s) => s.trim()).slice(0, cap) : [];
 
 /**
  * Extract a {@link ChallengeSpec}. The heuristic reading is computed first and

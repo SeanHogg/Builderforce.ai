@@ -81,20 +81,7 @@ export async function deliverSignatureInvitations(
   invitations: readonly ShareInvitation[],
   publisher: InvitationPublisher = {},
 ): Promise<{ sent: number; failed: number }> {
-  if (!invitations.length) return { sent: 0, failed: 0 };
-  const base = resolveAppBaseUrl(env);
-  const locale = await publisherEmailLocale(env, db, publisher);
-  return deliverShareInvitations(env, invitations, shareInvitationMessage(
-    locale,
-    {
-      kind: 'signatureInvitation',
-      subject: request.subject,
-      documentTitle: request.documentTitle,
-      intent: request.intent,
-      expiresAt: request.expiresAt ?? null,
-    },
-    (token) => signerUrl(base, token),
-  ), SOURCE);
+  return deliverSignatureMessage('signatureInvitation', env, db, request, invitations, publisher);
 }
 
 export interface SignatureReminderMessageInput {
@@ -117,17 +104,20 @@ export async function deliverSignatureReminders(
   invitations: readonly ShareInvitation[],
   publisher: InvitationPublisher = {},
 ): Promise<{ sent: number; failed: number }> {
+  return deliverSignatureMessage('signatureReminder', env, db, request, invitations, publisher);
+}
+
+async function deliverSignatureMessage(
+  kind: 'signatureInvitation' | 'signatureReminder', env: Env, db: Db, request: SignatureRequestForInvitation,
+  invitations: readonly ShareInvitation[], publisher: InvitationPublisher,
+) {
   if (!invitations.length) return { sent: 0, failed: 0 };
   const base = resolveAppBaseUrl(env);
   const locale = await publisherEmailLocale(env, db, publisher);
-  return deliverShareInvitations(env, invitations, shareInvitationMessage(
-    locale,
-    {
-      kind: 'signatureReminder',
-      subject: request.subject,
-      documentTitle: request.documentTitle,
-      intent: request.intent,
-    },
-    (token) => signerUrl(base, token),
-  ), SOURCE);
+  const { subject, documentTitle, intent } = request;
+  const message = kind === 'signatureInvitation'
+    ? { kind, subject, documentTitle, intent, expiresAt: request.expiresAt ?? null } as const
+    : { kind, subject, documentTitle, intent } as const;
+  return deliverShareInvitations(env, invitations,
+    shareInvitationMessage(locale, message, (token) => signerUrl(base, token)), SOURCE);
 }

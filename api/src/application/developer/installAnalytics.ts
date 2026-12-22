@@ -56,6 +56,7 @@
  * aggregation drops the tenant, per the boundary above.
  */
 
+import { densifyDaily as dailyWindow } from '../dashboards/dailySeries';
 import { eq, gte, inArray, ne } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -143,15 +144,7 @@ export function densifyDaily(
   from: Date,
   to: Date,
 ): DailyPoint[] {
-  const out: DailyPoint[] = [];
-  const cursor = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
-  const end = Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate());
-  while (cursor.getTime() <= end) {
-    const key = cursor.toISOString().slice(0, 10);
-    out.push({ day: key, value: counts.get(key) ?? 0 });
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return out;
+  return dailyWindow(counts, Math.max(0, 1 + Math.floor((to.getTime() - Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate())) / 86_400_000)), to.getTime());
 }
 
 /** Bucket timestamps into a day → count map. Pure, so the shaping is testable. */

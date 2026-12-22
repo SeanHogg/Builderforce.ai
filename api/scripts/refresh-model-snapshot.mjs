@@ -21,6 +21,7 @@
  * skip is recorded in the snapshot so the guard knows the difference between "this
  * vendor serves no such id" and "we have never been able to look".
  */
+import { readRawEnv } from './lib/loadDotEnv.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,15 +31,7 @@ const snapshotPath = resolve(here, '..', 'src', 'application', 'llm', 'vendors',
 const envPath = resolve(here, '..', '.env');
 
 /** Read `api/.env` without adding a dependency — only for the optional keys below. */
-function readEnvFile() {
-  const out = {};
-  if (!existsSync(envPath)) return out;
-  for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-    const m = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
-    if (m) out[m[1]] = m[2];
-  }
-  return out;
-}
+function readEnvFile() { return readRawEnv(envPath); }
 
 const fileEnv = readEnvFile();
 const envVar = (name) => process.env[name] || fileEnv[name] || '';

@@ -20,15 +20,19 @@ import { normalizeAttachments, type PostingAttachment, type ScreeningAnswerResul
 import { mapProposal, proposalColumns } from './jobRows';
 
 /** Every proposal this freelancer has made, newest first. */
-export async function listMyProposals(db: Db, userId: string) {
+export async function proposalsForUser(db: Db, userId: string, savedOnly: boolean) {
   const rows = await db
     .select({ ...proposalColumns, job_title: jobPostings.title })
     .from(jobProposals)
     .innerJoin(jobPostings, eq(jobPostings.id, jobProposals.jobId))
-    .where(eq(jobProposals.freelancerUserId, userId))
+    .where(and(eq(jobProposals.freelancerUserId, userId), savedOnly ? eq(jobProposals.status, 'saved') : undefined))
     .orderBy(desc(jobProposals.createdAt))
     .limit(200);
   return rows.map(mapProposal);
+}
+
+export async function listMyProposals(db: Db, userId: string) {
+  return proposalsForUser(db, userId, false);
 }
 
 /** The bidder's own proposal's attachments (normalised), or null when it is not theirs. */

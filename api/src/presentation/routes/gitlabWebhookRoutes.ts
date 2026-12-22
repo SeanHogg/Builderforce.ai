@@ -10,6 +10,7 @@
  * triggers: Push, Merge request, Issues, Pipeline events. Link the repo to a project
  * (Project → Repositories, or sourceControlRepoFullName = "group/repo").
  */
+import { g, gs, branchCommits } from './webhookRepository';
 import { Hono } from 'hono';
 import type { HonoEnv, Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -34,8 +35,6 @@ const GitLabPayload = z.looseObject({
   }).nullish(),
 });
 
-const g =(o: unknown, k: string): unknown => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined);
-const gs = (o: unknown, k: string): string | null => { const v = g(o, k); return typeof v === 'string' ? v : null; };
 
 function projectFullName(p: Record<string, unknown>): string | null {
   const proj = g(p, 'project');
@@ -47,28 +46,7 @@ function projectShortName(p: Record<string, unknown>): string | null {
 
 /** push hook → one 'commit' per commit on the pushed branch. */
 function pushEvents(p: Record<string, unknown>): IngestEvent[] {
-  const ref = gs(p, 'ref');
-  if (ref && !ref.startsWith('refs/heads/')) return [];
-  const full = projectFullName(p);
-  const short = projectShortName(p);
-  const commits = Array.isArray(g(p, 'commits')) ? (g(p, 'commits') as Array<Record<string, unknown>>) : [];
-  return commits.map((c) => {
-    const author = g(c, 'author');
-    const email = gs(author, 'email');
-    const message = gs(c, 'message') ?? '';
-    return {
-      eventType: 'commit',
-      externalId: gs(c, 'id'),
-      contributorExternalId: email,            // GitLab push commits carry email, not username
-      authorDisplayName: gs(author, 'name'),
-      authorEmail: email,
-      repositoryName: short,
-      repositoryFullName: full,
-      title: (message.split('\n')[0] ?? '').slice(0, 500),
-      url: gs(c, 'url'),
-      occurredAt: gs(c, 'timestamp') ?? new Date().toISOString(),
-    } satisfies IngestEvent;
-  });
+  return branchCommits(p, { full: projectFullName(p), short: projectShortName(p) }, false);
 }
 
 /** merge_request hook → pr_opened / pr_merged / pr_closed by action. */

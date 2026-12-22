@@ -28,6 +28,7 @@
  * chooser actually saw — not to any other read in the session's history.
  */
 
+import { outcomeTimestamp } from './outcomeTimestamp';
 import { asJsonRecord } from '../../domain/shared/json';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
@@ -120,8 +121,7 @@ export interface ProofJourney {
 }
 
 function toIso(value: Date | string): string {
-  const d = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(d.getTime()) ? String(value) : d.toISOString();
+  return outcomeTimestamp(value);
 }
 
 function parseRecommendations(metadata: Record<string, unknown>): ProofJourneyRecommendation[] {

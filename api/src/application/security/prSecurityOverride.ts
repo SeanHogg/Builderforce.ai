@@ -11,10 +11,12 @@
  *     evidence of kind `override` - never as a clean scan.
  * The scans' own results are untouched: the findings stay open and visible.
  */
+export { tenantDefaultSegmentId } from '../shared/defaultSegment';
+import { tenantDefaultSegmentId } from '../shared/defaultSegment';
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { prSecurityOverrides, pullRequests, segments } from '../../infrastructure/database/schema';
+import { prSecurityOverrides, pullRequests } from '../../infrastructure/database/schema';
 import type { ActorIdentity } from '../activity/activityLog';
 import { recordAutomatedEvidence } from '../governance/automatedSocEvidence';
 import { recordGovernanceMutation } from '../governance/mutationAudit';
@@ -27,17 +29,6 @@ export const MIN_OVERRIDE_REASON_CHARS = 10;
 export type AcceptRiskResult =
   | { ok: true; headSha: string; alreadyAccepted: boolean }
   | { ok: false; status: 400 | 403 | 404 | 409; error: string };
-
-/**
- * The tenant's default segment: where SOC 2 evidence for a TENANT-scope act is filed. `soc_controls` /
- * `soc_evidence` are segment-scoped, so evidence cannot be segment-less; the default segment is the
- * tenant-level home. (The override row and the audit envelope themselves carry segment NULL, scope 'tenant'.)
- */
-export async function tenantDefaultSegmentId(db: Db, tenantId: number): Promise<string | null> {
-  const [row] = await db.select({ id: segments.id }).from(segments)
-    .where(and(eq(segments.tenantId, tenantId), eq(segments.isDefault, true))).limit(1);
-  return row?.id ?? null;
-}
 
 export async function acceptPrSecurityRisk(
   env: Env, db: Db, scope: SegmentScope,

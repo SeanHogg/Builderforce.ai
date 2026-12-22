@@ -12,6 +12,7 @@
  * column back to the snake_case key the raw-SQL rows used, because `mapJob` /
  * `mapProposal` (and therefore the wire shape) are keyed on those names.
  */
+import { mapAlert, seekerTenantId } from '../../application/marketplace/jobs/seekerAlerts';
 import { invalidateActiveEngagements } from '../../application/activity/activeEngagements';
 import { Hono } from 'hono';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -36,9 +37,7 @@ import { extractResumeText } from '../../application/career/resumeExtract';
 import { requestDocuments } from '../../application/documents/requestDocuments';
 import { jobDocumentFromText } from '../../application/career/jobDocument';
 import { compareResumeToJob, tailorResume } from '../../application/career/jobMatch';
-import { readProfileResume, resolvePersonalTenantId } from '../../application/resume/profileResume';
-import { ensurePersonalWorkspace } from '../../application/tenant/starterWorkspace';
-import type { Db } from '../../infrastructure/database/connection';
+import { readProfileResume } from '../../application/resume/profileResume';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { notify } from '../../application/notifications/notify';
 import { admitCandidate } from '../../application/hiring/candidateIntake';
@@ -156,41 +155,6 @@ const INVITE_RESPONSE_MESSAGES: Record<'not_found' | 'expired' | 'already_answer
 
 /** Upload ceiling for a job description, matching the résumé upload. */
 const JOB_EXTRACT_MAX_BYTES = 10 * 1024 * 1024;
-
-/** A job alert on the wire. `enabled` lives inside `filters` so turning one off does
- *  not need a column the other four saved-search scopes would carry unused. */
-function mapAlert(row: { id: number; name: string; filters: unknown; last_run_at: Date | null; result_count: number | null }) {
-  const filters = (row.filters ?? {}) as Record<string, unknown>;
-  const { enabled, ...criteria } = filters;
-  return {
-    id: String(row.id),
-    name: row.name,
-    filters: criteria,
-    enabled: enabled !== false,
-    lastRunAt: row.last_run_at ?? null,
-    resultCount: row.result_count ?? null,
-  };
-}
-
-/**
- * The workspace a job seeker's own records live in, provisioning it if missing.
- *
- * A saved search is tenant-scoped and a for-hire account is not a member of any
- * employer's workspace, so their alerts belong to the personal workspace 0471 gives
- * them. Self-heals accounts created before that existed.
- */
-async function seekerTenantId(db: Db, env: Env, userId: string): Promise<number | null> {
-  const existing = await resolvePersonalTenantId(db, userId);
-  if (existing !== null) return existing;
-  const [user] = await db.select({ email: users.email, displayName: users.displayName })
-    .from(users).where(eq(users.id, userId)).limit(1);
-  if (!user) return null;
-  await ensurePersonalWorkspace(env, db, {
-    id: userId, email: user.email, displayName: user.displayName, accountType: 'freelancer',
-  });
-  return resolvePersonalTenantId(db, userId);
-}
-
 
 // ---------------------------------------------------------------------------
 // Attachments (0985) — the EXISTING bucket, not a new blob store. Storage

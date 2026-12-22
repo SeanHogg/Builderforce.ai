@@ -10,7 +10,9 @@
  * time. `adsProviders.ts` re-exports everything below, so no caller needs to know.
  */
 
-import type { AdCall, AdCallResult, AdInsightRow, AdObjective } from './adsProviders';
+import { networkRequest } from '../integrations/networkCall';
+import { connectionField } from '../integrations/connectionField';
+import type { AdInsightRow, AdObjective } from './adsProviders';
 
 /** A network said no. `retryable` decides whether a sweep or a launch requeues — the
  *  same distinction `social/socialProviders` draws, for the same reason. */
@@ -22,9 +24,7 @@ export class AdsProviderError extends Error {
 }
 
 /** 429 and 5xx are worth another attempt; a rejected token or a malformed budget is not. */
-export function isRetryableAdStatus(status: number): boolean {
-  return status === 429 || (status >= 500 && status < 600);
-}
+export { isRetryableStatus as isRetryableAdStatus } from '../integrations/networkCall';
 
 
 export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -85,29 +85,12 @@ export function toDay(value: unknown): string {
 }
 
 /** Unwrap a call, turning a non-ok result into a typed, retry-classified error. */
-export async function ask(
-  call: AdCall,
-  actionKey: string,
-  input: Record<string, unknown> = {},
-  opts?: { captureHeaders?: readonly string[] },
-): Promise<AdCallResult> {
-  const result = await call(actionKey, input, opts);
-  if (!result.ok) {
-    throw new AdsProviderError(
-      result.error?.slice(0, 400) || `The network returned ${result.status}`,
-      result.status || 502,
-      isRetryableAdStatus(result.status),
-    );
-  }
-  return result;
-}
+export const ask = networkRequest(AdsProviderError);
 
 /** A missing account-scope field is a CONFIGURATION error, fixed by editing the
  *  connection — so it must never be retried, and must never reach a spend call. */
 export function requireField(fields: Record<string, string>, key: string, label: string): string {
-  const value = (fields[key] ?? '').trim();
-  if (!value) throw new AdsProviderError(`This connection is missing ${label}. Add it to the connection and try again.`, 409, false);
-  return value;
+  return connectionField(fields, key, label, AdsProviderError);
 }
 
 /** Refuse an objective this network cannot serve, by name, before anything is spent. */

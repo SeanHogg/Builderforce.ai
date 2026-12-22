@@ -29,6 +29,7 @@
  * materialiser registered there, so the two cannot drift apart silently.
  */
 
+import { validateManifest } from '../shared/manifestValidation';
 import {
   parseGuidedSteps,
   type GuidedStep,
@@ -402,12 +403,7 @@ export function parseTemplateManifest(raw: unknown): TemplateManifest {
 export function validateTemplateManifest(
   raw: unknown,
 ): { ok: true; manifest: TemplateManifest } | { ok: false; errors: string[] } {
-  try {
-    return { ok: true, manifest: parseTemplateManifest(raw) };
-  } catch (e) {
-    if (e instanceof TemplateManifestError) return { ok: false, errors: e.errors };
-    return { ok: false, errors: [e instanceof Error ? e.message : 'Invalid template manifest'] };
-  }
+  return validateManifest(raw, parseTemplateManifest, TemplateManifestError, 'Invalid template manifest');
 }
 
 /**

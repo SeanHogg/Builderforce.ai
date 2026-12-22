@@ -28,6 +28,7 @@
  * be supplied by whoever holds the link.
  */
 
+import { formatMoney as money } from './formatMoney';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { tenants } from '../../infrastructure/database/schema';
@@ -52,23 +53,6 @@ export interface RenderedInvoice {
    *  downloads folder sorts by the number they will quote back at us. */
   filename: string;
 }
-
-/**
- * Money on a document, formatted once.
- *
- * `en-US` and not the reader's locale, deliberately: this is the artifact, not the
- * screen. Two people opening the same invoice in two countries must see the same
- * characters, because they will quote them to each other — and a customer whose
- * copy says "1.234,56" while ours says "1,234.56" has, as far as they can tell, a
- * different invoice. The web page localises; the file does not.
- */
-const money = (value: number, currency: string): string => {
-  try {
-    return value.toLocaleString('en-US', { style: 'currency', currency });
-  } catch {
-    return `${value.toFixed(2)} ${currency}`;
-  }
-};
 
 const day = (iso: string | null): string => (iso ? iso.slice(0, 10) : '—');
 

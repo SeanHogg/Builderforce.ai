@@ -11,6 +11,7 @@
  * 'contact:<businessContactId>' — so a rotation can page humans, agents, or external
  * business contacts uniformly; incidentNotifier expands a ref into delivery channels.
  */
+import { deleteIncidentConfig, ownsIncidentConfig } from './incidentOwnership';
 import { and, asc, eq } from 'drizzle-orm';
 import { onCallRotations, onCallMembers } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -70,9 +71,7 @@ export class OnCallService {
   }
 
   private async ownedRotation(tenantId: number, rotationId: string): Promise<boolean> {
-    const [row] = await this.db.select({ id: onCallRotations.id }).from(onCallRotations)
-      .where(and(eq(onCallRotations.id, rotationId), eq(onCallRotations.tenantId, tenantId))).limit(1);
-    return !!row;
+    return ownsIncidentConfig(this.db, onCallRotations, tenantId, rotationId);
   }
 
   async addMember(tenantId: number, rotationId: string, input: OnCallMemberInput) {
@@ -101,7 +100,7 @@ export class OnCallService {
   }
 
   async deleteRotation(tenantId: number, rotationId: string): Promise<void> {
-    await this.db.delete(onCallRotations).where(and(eq(onCallRotations.id, rotationId), eq(onCallRotations.tenantId, tenantId)));
+    return deleteIncidentConfig(this.db, onCallRotations, tenantId, rotationId);
   }
 
   /** The member on call for a rotation kind + members (round-robin by time or index). */

@@ -4,7 +4,7 @@
  * Assumes github.com (api.github.com); GitHub Enterprise hosts are a v2 item.
  */
 // SNAPSHOT_FILE_MAX_BYTES: files larger than this are skipped (protects the token budget + memory).
-import { SNAPSHOT_FILE_MAX_BYTES } from '@builderforce/tool-output-policy';
+import { defaultBranch, repoReader, snapshotText } from './repoHttp';
 import {
   type FetchLike,
   type RepoCommit,
@@ -14,9 +14,7 @@ import {
   type RepoSourceConfig,
   type RepoTreeEntry,
   RepoSourceError,
-  decodeBase64Utf8,
 } from './repoSourceBase';
-import { readJsonResponse } from '../../shared/readJsonResponse';
 
 interface GhRepo { default_branch?: string }
 interface GhTreeNode { path?: string; type?: string; size?: number; sha?: string }
@@ -63,17 +61,10 @@ export class GitHubRepoSource implements RepoSource {
     return `${encodeURIComponent(this.cfg.owner)}/${encodeURIComponent(this.cfg.repo)}`;
   }
 
-  private async get<T>(path: string): Promise<{ ok: boolean; status: number; body: T | null }> {
-    const res = await this.fetchFn(`${this.base}${path}`, { headers: this.headers });
-    if (!res.ok) return { ok: false, status: res.status, body: null };
-    const body = await readJsonResponse<T>(res);
-    return { ok: true, status: res.status, body };
-  }
+  private readonly get = repoReader(() => this.base, () => this.headers, (...args) => this.fetchFn(...args));
 
   async getDefaultBranch(): Promise<string> {
-    const { ok, status, body } = await this.get<GhRepo>(`/repos/${this.slug}`);
-    if (!ok) throw new RepoSourceError('github', status, 'repo metadata fetch failed');
-    return body?.default_branch ?? 'main';
+    return defaultBranch('github', await this.get<GhRepo>(`/repos/${this.slug}`));
   }
 
   async getLanguages(): Promise<Record<string, number>> {
@@ -136,10 +127,7 @@ export class GitHubRepoSource implements RepoSource {
     const { ok, body } = await this.get<GhContent>(
       `/repos/${this.slug}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`,
     );
-    if (!ok || !body) return null;
-    if (typeof body.size === 'number' && body.size > SNAPSHOT_FILE_MAX_BYTES) return null;
-    if (body.encoding !== 'base64' || typeof body.content !== 'string') return null;
-    return decodeBase64Utf8(body.content.replace(/\n/g, ''));
+    return ok ? snapshotText(body) : null;
   }
 
   async listCommits(ref: string, limit: number): Promise<RepoCommit[]> {

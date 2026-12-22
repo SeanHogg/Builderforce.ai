@@ -275,7 +275,7 @@ export interface BottleneckInsights {
  * computeMemberMetrics / computeDora. Two bounded queries (tasks in window, then
  * their transitions by id-set) avoid any N+1; all aggregation is pure JS.
  */
-export async function computeBottleneckInsights(db: Db, tenantId: number, days: number, projectId?: number): Promise<BottleneckInsights> {
+export async function loadStageDurations(db: Db, tenantId: number, days: number, projectId?: number) {
   const now = Date.now();
   const since = new Date(now - days * 24 * HOUR_MS);
 
@@ -318,6 +318,11 @@ export async function computeBottleneckInsights(db: Db, tenantId: number, days: 
   }
 
   const durations = buildStageDurations(transitions, taskRows, now);
+  return { taskRows, durations, now };
+}
+
+export async function computeBottleneckInsights(db: Db, tenantId: number, days: number, projectId?: number): Promise<BottleneckInsights> {
+  const { taskRows, durations, now } = await loadStageDurations(db, tenantId, days, projectId);
   const byStage = summarizeStages(durations);
 
   return {

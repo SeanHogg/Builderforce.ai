@@ -52,23 +52,22 @@ export interface ManagerVoice {
 }
 
 /** Look up a tenant's built-in Manager agent row, if it has been provisioned. */
-async function findBuiltinManager(db: Db, tenantId: number): Promise<{ id: string; name: string } | null> {
+async function lookupAgent(db: Db, tenantId: number, filter: ReturnType<typeof eq>): Promise<{ id: string; name: string } | null> {
   const [row] = await db
     .select({ id: ideAgents.id, name: ideAgents.name })
     .from(ideAgents)
-    .where(and(eq(ideAgents.tenantId, tenantId), eq(ideAgents.builtinKind, MANAGER_BUILTIN_KIND)))
+    .where(and(eq(ideAgents.tenantId, tenantId), filter))
     .limit(1);
   return row ?? null;
 }
 
+async function findBuiltinManager(db: Db, tenantId: number): Promise<{ id: string; name: string } | null> {
+  return lookupAgent(db, tenantId, eq(ideAgents.builtinKind, MANAGER_BUILTIN_KIND));
+}
+
 /** Look up a designated cloud agent, confirming it belongs to this tenant. */
 async function findTenantAgent(db: Db, tenantId: number, agentRef: string): Promise<{ id: string; name: string } | null> {
-  const [row] = await db
-    .select({ id: ideAgents.id, name: ideAgents.name })
-    .from(ideAgents)
-    .where(and(eq(ideAgents.tenantId, tenantId), eq(ideAgents.id, agentRef)))
-    .limit(1);
-  return row ?? null;
+  return lookupAgent(db, tenantId, eq(ideAgents.id, agentRef));
 }
 
 /**

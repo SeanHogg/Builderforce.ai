@@ -1,3 +1,4 @@
+import { providerLabel } from '../shared/providerLabel';
 import { eq, isNull, or } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { integrationCredentials } from '../../infrastructure/database/schema';
@@ -57,7 +58,7 @@ const CATEGORY_VALUE: Record<string, string> = {
 };
 
 function fallbackLabel(provider: string): string {
-  return provider.split(/[_-]/).map((part) => part ? part[0]!.toUpperCase() + part.slice(1) : part).join(' ');
+  return providerLabel(provider, ' ');
 }
 
 /** Build the recommendation catalog from the same registries used by connect/test flows. */

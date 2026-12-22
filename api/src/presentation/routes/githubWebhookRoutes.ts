@@ -1,3 +1,4 @@
+import { g, gs, repoNames, branchCommits } from './webhookRepository';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import { detectBlueprintForProject } from '../../application/blueprint/detectBlueprintForProject';
 import { resolveRepoLinks } from '../../application/contributors/activityIngest';
@@ -78,40 +79,11 @@ const ACTIVITY_EVENTS = new Set(['push', 'pull_request', 'pull_request_review'])
 
 // ── GitHub payload → normalized activity events ──────────────────────────────
 // Loose accessors so a missing/odd field degrades to a skipped event, never a throw.
-const g = (o: unknown, k: string): unknown => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined);
-const gs = (o: unknown, k: string): string | null => { const v = g(o, k); return typeof v === 'string' ? v : null; };
 const gn = (o: unknown, k: string): number | null => { const v = g(o, k); return typeof v === 'number' ? v : null; };
-
-/** "owner/repo" + repo short name from a webhook payload's repository object. */
-function repoNames(p: Record<string, unknown>): { full: string | null; short: string | null } {
-  const repo = g(p, 'repository');
-  return { full: gs(repo, 'full_name'), short: gs(repo, 'name') };
-}
 
 /** push → one 'commit' event per commit on a branch push (tag pushes skipped). */
 export function commitEvents(p: Record<string, unknown>): IngestEvent[] {
-  const ref = gs(p, 'ref');
-  if (ref && !ref.startsWith('refs/heads/')) return [];
-  const { full, short } = repoNames(p);
-  const commits = Array.isArray(g(p, 'commits')) ? (g(p, 'commits') as Array<Record<string, unknown>>) : [];
-  return commits.map((ci) => {
-    const author = g(ci, 'author');
-    const login = gs(author, 'username');
-    const email = gs(author, 'email');
-    const message = gs(ci, 'message') ?? '';
-    return {
-      eventType: 'commit',
-      externalId: gs(ci, 'id'),                       // commit SHA
-      contributorExternalId: login ?? email,          // GH login, else email
-      authorDisplayName: gs(author, 'name'),
-      authorEmail: email,
-      repositoryName: short,
-      repositoryFullName: full,
-      title: (message.split('\n')[0] ?? '').slice(0, 500),
-      url: gs(ci, 'url'),
-      occurredAt: gs(ci, 'timestamp') ?? new Date().toISOString(),
-    } satisfies IngestEvent;
-  });
+  return branchCommits(p, repoNames(p), true);
 }
 
 /**

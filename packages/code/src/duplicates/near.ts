@@ -5,7 +5,7 @@
  */
 
 import { bandKeys, estimateJaccard } from "./minhash.js";
-import { MIN_NEAR_SHINGLES, NEAR_IDENTIFIER_JACCARD, type CodeUnit } from "./types.js";
+import { BODY_CONFIRMATION, MIN_UNIT_TOKENS, MIN_NEAR_SHINGLES, NEAR_IDENTIFIER_JACCARD, type CodeUnit } from "./types.js";
 import { UnionFind } from "./unionFind.js";
 
 /** Compared per bucket member at most; bounds a bucket of generated near-identical variants. */
@@ -36,6 +36,18 @@ export function byHash(units: readonly CodeUnit[]): Map<string, CodeUnit[]> {
 /** A unit with enough DISTINCT shingles to be compared as near. A hand-built unit that never counted them passes. */
 const hasNearShingles = (u: CodeUnit): boolean => u.shingles === undefined || u.shingles >= MIN_NEAR_SHINGLES;
 
+/**
+ * Keep the exact-copy path for short functions. Statistical matches need enough
+ * implementation to compare: shared type signatures can otherwise supply most
+ * of the shingles for unrelated adapters and even inverse expressions.
+ */
+export function bodiesMatch(a: CodeUnit, b: CodeUnit): boolean {
+  if (!a.bodySignature || !b.bodySignature) return true;
+  const score = estimateJaccard(a.bodySignature, b.bodySignature);
+  if (score === 1) return true;
+  return Math.min(a.bodyTokens ?? a.tokens, b.bodyTokens ?? b.tokens) >= MIN_UNIT_TOKENS && score >= BODY_CONFIRMATION;
+}
+
 /** The identifier-bag confirmation: two near candidates must also name roughly the same things. Absent bags confirm. */
 const sharesIdentifiers = (a: CodeUnit, b: CodeUnit): boolean =>
   !a.idSignature || !b.idSignature || estimateJaccard(a.idSignature, b.idSignature) >= NEAR_IDENTIFIER_JACCARD;
@@ -62,7 +74,9 @@ export function nearComponents(buckets: ReadonlyMap<string, CodeUnit[]>, thresho
       for (let k = 0; k < j && k < MAX_BUCKET_COMPARES; k += 1) {
         const a = members[k]!;
         if (sets.find(a) === sets.find(b) || isNested(reps[a]!, reps[b]!)) continue;
-        if (estimateJaccard(reps[a]!.signature, reps[b]!.signature) >= threshold && sharesIdentifiers(reps[a]!, reps[b]!)) sets.union(a, b);
+        const left = reps[a]!, right = reps[b]!;
+        if (estimateJaccard(left.signature, right.signature) >= threshold && sharesIdentifiers(left, right)
+          && bodiesMatch(left, right)) sets.union(a, b);
       }
     }
   }

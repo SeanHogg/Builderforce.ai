@@ -31,7 +31,7 @@
  * fan-out is the N+1 that only shows up once a workspace holds a portfolio.
  */
 
-import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { isStartupSector, slugify as slugifyBase, STARTUP_SECTORS } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -628,7 +628,7 @@ export async function linkProjectToCompany(
  * of a canvas session and are hidden from every other project list, so offering
  * them here would put a founder's scratch board in a fundraising pack.
  */
-export async function unassignedProjects(db: Db, tenantId: number): Promise<CompanyProject[]> {
+async function projectsForCompany(db: Db, tenantId: number, companyId: number | null): Promise<CompanyProject[]> {
   const rows = await db
     .select({
       id: projects.id,
@@ -643,20 +643,16 @@ export async function unassignedProjects(db: Db, tenantId: number): Promise<Comp
     .where(scopedToTenant(
       projects,
       tenantId,
-      sql`${projects.companyId} IS NULL`,
+      companyId === null ? sql`${projects.companyId} IS NULL` : and(eq(projects.companyId, companyId), isNotNull(projects.companyId))!,
       eq(projects.isIdeStorage, false),
     ))
     .orderBy(desc(projects.updatedAt))
     .limit(100);
-  return rows.map((row) => ({
-    id: row.id,
-    publicId: row.publicId,
-    key: row.key,
-    name: row.name,
-    description: row.description,
-    status: row.status,
-    updatedAt: row.updatedAt.toISOString(),
-  }));
+  return rows.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }));
+}
+
+export async function unassignedProjects(db: Db, tenantId: number): Promise<CompanyProject[]> {
+  return projectsForCompany(db, tenantId, null);
 }
 
 /**
@@ -667,35 +663,7 @@ export async function unassignedProjects(db: Db, tenantId: number): Promise<Comp
  * hidden from the project list cannot appear in a document sent to an investor.
  */
 export async function companyProjects(db: Db, tenantId: number, companyId: number): Promise<CompanyProject[]> {
-  const rows = await db
-    .select({
-      id: projects.id,
-      publicId: projects.publicId,
-      key: projects.key,
-      name: projects.name,
-      description: projects.description,
-      status: projects.status,
-      updatedAt: projects.updatedAt,
-    })
-    .from(projects)
-    .where(scopedToTenant(
-      projects,
-      tenantId,
-      eq(projects.companyId, companyId),
-      eq(projects.isIdeStorage, false),
-      isNotNull(projects.companyId),
-    ))
-    .orderBy(desc(projects.updatedAt))
-    .limit(100);
-  return rows.map((row) => ({
-    id: row.id,
-    publicId: row.publicId,
-    key: row.key,
-    name: row.name,
-    description: row.description,
-    status: row.status,
-    updatedAt: row.updatedAt.toISOString(),
-  }));
+  return projectsForCompany(db, tenantId, companyId);
 }
 
 /** Guard a company id from a path segment. Shared so a route cannot hand a NaN

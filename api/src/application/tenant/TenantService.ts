@@ -219,22 +219,20 @@ export class TenantService {
     return { checkoutUrl: result.checkoutUrl, sessionId: result.sessionId };
   }
 
-  async createBusinessPhoneCheckoutSession(tenantId: number, input: Omit<BusinessPhoneCheckoutOpts, 'tenantId'>): Promise<{ checkoutUrl: string; sessionId: string }> {
-    const tenant = await this.getTenant(tenantId);
-    if (!isActivePayingTenant(tenant)) {
-      throw new ValidationError('Business Phone requires an active Pro or Teams plan');
+  private async paidCheckout(tenantId: number, product: string, create: () => Promise<{ checkoutUrl: string; sessionId: string }>) {
+    if (!isActivePayingTenant(await this.getTenant(tenantId))) {
+      throw new ValidationError(`${product} requires an active Pro or Teams plan`);
     }
-    const result = await this.payment.createBusinessPhoneCheckoutSession({ tenantId, ...input });
-    return { checkoutUrl: result.checkoutUrl, sessionId: result.sessionId };
+    const { checkoutUrl, sessionId } = await create();
+    return { checkoutUrl, sessionId };
+  }
+
+  async createBusinessPhoneCheckoutSession(tenantId: number, input: Omit<BusinessPhoneCheckoutOpts, 'tenantId'>): Promise<{ checkoutUrl: string; sessionId: string }> {
+    return this.paidCheckout(tenantId, 'Business Phone', () => this.payment.createBusinessPhoneCheckoutSession({ tenantId, ...input }));
   }
 
   async createManagedAgentHostCheckoutSession(tenantId: number, input: Omit<ManagedAgentHostCheckoutOpts, 'tenantId'>): Promise<{ checkoutUrl: string; sessionId: string }> {
-    const tenant = await this.getTenant(tenantId);
-    if (!isActivePayingTenant(tenant)) {
-      throw new ValidationError('Managed AgentHost requires an active Pro or Teams plan');
-    }
-    const result = await this.payment.createManagedAgentHostCheckoutSession({ tenantId, ...input });
-    return { checkoutUrl: result.checkoutUrl, sessionId: result.sessionId };
+    return this.paidCheckout(tenantId, 'Managed AgentHost', () => this.payment.createManagedAgentHostCheckoutSession({ tenantId, ...input }));
   }
 
   /**

@@ -48,17 +48,21 @@ export interface TokenStreams {
   normalized: string[];
   /** The near stream: placeholders collapse to `ID`, kept names stay (two tables of different things are not alike). */
   near: string[];
+  body: string[];
+  bodyTokens: number;
 }
 
 /**
  * Both streams of one unit: `text` is its raw source and `base` the absolute offset it starts at in the parsed file (the
  * offsets `roles` are keyed by). The two streams have the same length and are classified ONCE, so they always agree.
  */
-export function tokenStreams(text: string, roles: IdentifierRoles, base = 0): TokenStreams {
+export function tokenStreams(text: string, roles: IdentifierRoles, base = 0, bodyStart = base): TokenStreams {
   const placeholders = new Map<string, string>();
   const normalized: string[] = [];
   const near: string[] = [];
-  for (const { text: raw, start } of tokenSpans(text, base, roles.masked, roles.comments)) {
+  const body: string[] = [];
+  const spans = tokenSpans(text, base, roles.masked, roles.comments);
+  for (const { text: raw, start } of spans) {
     const value = valueToken(raw);
     if (value !== undefined) { normalized.push(value); near.push(value); continue; }
     if (!isWord(raw)) { normalized.push(raw); near.push(raw); continue; }
@@ -74,7 +78,20 @@ export function tokenStreams(text: string, roles: IdentifierRoles, base = 0): To
     normalized.push(kept);
     near.push(kept);
   }
-  return { normalized, near };
+  let bodyTokens = 0;
+  for (const [i, token] of spans.entries()) {
+    if (token.start < bodyStart) continue;
+    bodyTokens++;
+    if (near[i] === "STR") {
+      const end = roles.literalEnds?.get(token.start);
+      const literal = end === undefined ? "" : text.slice(token.start - base, end - base);
+      // SQL and generated workflows can contain the entire operation inside a template.
+      for (const word of literal.match(/[\p{L}\d_]+/gu) ?? ["STR"]) body.push("literal:" + word);
+    } else {
+      body.push(near[i] === "ID" ? roles.imports?.get(token.text) ?? "ID" : near[i]!);
+    }
+  }
+  return { normalized, near, body, bodyTokens };
 }
 
 /** The exact-match tokens of `text` (see {@link tokenStreams}). */

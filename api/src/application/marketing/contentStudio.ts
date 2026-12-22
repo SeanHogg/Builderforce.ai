@@ -32,8 +32,9 @@
  * it rather than inserting.
  */
 
+import { replaceDefault } from '../shared/tenantDefault';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import { inTransaction, type Db } from '../../infrastructure/database/connection';
+import { type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import {
   brandKits,
@@ -107,18 +108,7 @@ export async function createBrandKit(
 
 /** Exactly one default, for the reason in the module docstring. */
 export async function setDefaultBrandKit(db: Db, tenantId: number, id: number) {
-  const row = await inTransaction(db, async (tx) => {
-    await tx
-      .update(brandKits)
-      .set({ isDefault: false, updatedAt: new Date() })
-      .where(scopedToTenant(brandKits, tenantId, eq(brandKits.isDefault, true)));
-    const [updated] = await tx
-      .update(brandKits)
-      .set({ isDefault: true, updatedAt: new Date() })
-      .where(scopedToTenant(brandKits, tenantId, eq(brandKits.id, id)))
-      .returning();
-    return updated;
-  });
+  const row = await replaceDefault(db, brandKits, tenantId, id);
   if (!row) throw new ContentError('brand kit not found', 404);
   return row;
 }

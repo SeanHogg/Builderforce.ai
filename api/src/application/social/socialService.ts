@@ -29,7 +29,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import {
-  cacheVersionOf, createConnectedAccountsPort, type ResolvedAccount,
+  cacheVersionOf, cachedAccountIdentity, networkResolver, networkOptions, createConnectedAccountsPort, type ResolvedAccount,
 } from '../integrations/connectedAccounts';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import {
@@ -92,12 +92,11 @@ export interface SocialFeedRead {
   fetchedAtISO: string;
 }
 
-const IDENTITY_TTL_SECONDS = 60 * 60;
+
 const FEED_TTL_SECONDS = 5 * 60;
 const FEED_L1_TTL_MS = 30 * 1000;
 
-const identityKey = (tenantId: number, connectionId: string, version: string) =>
-  `social:identity:v1:${tenantId}:${connectionId}:${version}`;
+
 /**
  * ONE cache entry per account version, not one per requested page size.
  *
@@ -143,15 +142,7 @@ export async function listSocialAccounts(db: Db, env: Env, tenantId: number): Pr
 
 /** The catalog + how many of each is connected. One query, not one per network. */
 export async function listSocialNetworks(db: Db, env: Env, tenantId: number): Promise<SocialNetworkOption[]> {
-  const connected = await listSocialAccounts(db, env, tenantId);
-  return allSocialProviders().map((provider) => ({
-    network: provider.network,
-    label: provider.label,
-    connectorKey: provider.connectorKey,
-    accountFields: provider.accountFields,
-    publishMode: provider.publishMode,
-    connectedCount: connected.filter((a) => a.network === provider.network).length,
-  }));
+  return networkOptions(allSocialProviders(), await listSocialAccounts(db, env, tenantId), (provider) => ({ publishMode: provider.publishMode }));
 }
 
 export type ResolveAccountResult =
@@ -165,17 +156,7 @@ export type ResolveAccountResult =
  * NETWORK resolves on its own when the workspace has exactly one account on it, and
  * anything ambiguous asks rather than guessing which page gets published to.
  */
-export async function resolveSocialAccount(
-  db: Db,
-  env: Env,
-  tenantId: number,
-  ref: { connectionId?: string | null; network?: string | null },
-): Promise<ResolveAccountResult> {
-  return accounts.resolveOne(db, env, tenantId, {
-    connectionId: ref.connectionId ?? null,
-    providerId: ref.network ?? null,
-  });
-}
+export const resolveSocialAccount = networkResolver(accounts);
 
 // ---------------------------------------------------------------------------
 // Calling a network
@@ -189,12 +170,8 @@ const callerFor = (db: Db, env: Env, tenantId: number, account: ResolvedAccount_
 export async function socialIdentity(
   db: Db, env: Env, tenantId: number, account: ResolvedAccount_, actorKind: 'agent' | 'user' = 'user',
 ): Promise<SocialIdentity> {
-  return getOrSetCached(
-    env,
-    identityKey(tenantId, account.row.id, cacheVersionOf(account.row)),
-    () => account.provider.identity(callerFor(db, env, tenantId, account, actorKind), account.fields),
-    { kvTtlSeconds: IDENTITY_TTL_SECONDS },
-  );
+  return cachedAccountIdentity(env, 'social', tenantId, account.row,
+    () => account.provider.identity(callerFor(db, env, tenantId, account, actorKind), account.fields));
 }
 
 // ---------------------------------------------------------------------------

@@ -8,25 +8,15 @@
  * shortlisted → accepted — so they are one row whose status moves, which is the
  * register's rule that a new KIND is a column value rather than a new table.
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../infrastructure/database/connection';
 import { jobPostings, jobProposals } from '../../../infrastructure/database/schema';
 import { acrossTenants } from '../../../infrastructure/database/tenantScope';
-import { mapProposal, proposalColumns } from './jobRows';
+import { proposalsForUser } from './freelancerProposals';
 
 /** The seeker's shortlist. */
 export async function listSavedJobs(db: Db, userId: string) {
-  const rows = await db
-    .select({ ...proposalColumns, job_title: jobPostings.title })
-    .from(jobProposals)
-    .innerJoin(jobPostings, eq(jobPostings.id, jobProposals.jobId))
-    .where(and(
-      eq(jobProposals.freelancerUserId, userId),
-      eq(jobProposals.status, 'saved'),
-    ))
-    .orderBy(desc(jobProposals.createdAt))
-    .limit(200);
-  return rows.map(mapProposal);
+  return proposalsForUser(db, userId, true);
 }
 
 /**

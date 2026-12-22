@@ -23,6 +23,7 @@
  * Money is the MAJOR currency unit throughout — `Amount: 50` is fifty dollars.
  */
 
+import { microsoftStatus } from '../networkStatus';
 import { asJsonRecord } from '../../../domain/shared/json';
 import { unzipSync, strFromU8 } from 'fflate';
 
@@ -37,7 +38,7 @@ import {
 } from '../adTargeting';
 import {
   type AdCall, type AdCallResult, type AdCreativeRemote, type AdInsightRow, type AdObjective, type AdSetRemote,
-  type AdStatus, type AdsProvider,
+  type AdsProvider,
 } from '../adsProviders';
 
 const MAJOR = 1;
@@ -106,24 +107,9 @@ const wrap = <T>(element: string, values: readonly T[]): Record<string, readonly
 const unwrap = (value: unknown, element: string): Record<string, unknown>[] =>
   list(asJsonRecord(value)[element] ?? value).map(asJsonRecord);
 
-function toStatus(raw: unknown): AdStatus {
-  switch (text(raw)) {
-    case 'Active': return 'active';
-    case 'Paused': return 'paused';
-    case 'BudgetPaused': case 'BudgetAndManualPaused': return 'paused';
-    case 'Draft': return 'draft';
-    case 'Expired': return 'ended';
-    case 'Deleted': return 'archived';
-    default: return 'draft';
-  }
-}
+const { toStatus, fromStatus } = microsoftStatus;
 
-function fromStatus(status: AdStatus | undefined): string | undefined {
-  if (status === 'active') return 'Active';
-  if (status === 'paused' || status === 'draft') return 'Paused';
-  if (status === 'archived' || status === 'ended') return 'Deleted';
-  return undefined;
-}
+
 
 /** Microsoft returns `{Amount: 50}` for money and a bare number in places. */
 const amountCents = (value: unknown): number | null =>

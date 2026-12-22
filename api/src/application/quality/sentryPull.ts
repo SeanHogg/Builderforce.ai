@@ -8,6 +8,7 @@
  * Network access goes through an INJECTED fetch so tests never hit the network.
  */
 
+import { parseSentryNextCursor as parseNextCursor } from '../shared/sentryCursor';
 import { getErrorAdapter } from './adapters';
 import type { NormalizedErrorEvent } from './errorSpec';
 
@@ -19,18 +20,6 @@ export interface SentryPullConfig {
   scope: string;
   /** Self-hosted base URL; defaults to https://sentry.io. */
   baseUrl?: string | null;
-}
-
-/** Extract the rel="next" cursor from a Sentry Link header (null when exhausted). */
-function parseNextCursor(link: string | null): string | null {
-  if (!link) return null;
-  for (const part of link.split(',')) {
-    if (/rel="next"/.test(part) && /results="true"/.test(part)) {
-      const m = part.match(/cursor="([^"]+)"/);
-      if (m?.[1]) return m[1];
-    }
-  }
-  return null;
 }
 
 /** Bounded backfill: the most recent issues (up to MAX_PAGES × 100). */

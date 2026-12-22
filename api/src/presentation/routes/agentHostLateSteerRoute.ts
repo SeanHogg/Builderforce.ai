@@ -10,7 +10,8 @@
  *
  * Registered onto the agent-host router from here rather than grown into it.
  */
-import type { Context, Hono } from 'hono';
+import { hostAuthenticator, type HostAuthDeps } from './agentHostAuth';
+import type { Hono } from 'hono';
 import type { Env, HonoEnv } from '../../env';
 import { reportHostLateSteers, type LateSteerDeps, type LateSteerReason } from '../../application/runtime/lateSteerFollowUp';
 import type { ReportedSteer } from '../../application/runtime/lateSteerStore';
@@ -43,23 +44,21 @@ export function parseLateSteerReport(body: unknown): { ok: true; report: LateSte
 
 export function registerLateSteerRoute<E extends HonoEnv>(
   router: Hono<E>,
-  deps: {
+  deps: HostAuthDeps<E> & {
     db: LateSteerDeps['db'];
-    verifyAgentHostApiKey: (c: Context<E>, id: number, key?: string) => Promise<{ tenantId: number | string } | null | undefined>;
-    extractAgentHostKey: (c: Context<E>) => string | undefined;
   },
 ): void {
+  const authenticate = hostAuthenticator(deps);
   router.post('/:id/late-steers', async (c) => {
-    const agentHostId = Number(c.req.param('id'));
-    const agentHost = await deps.verifyAgentHostApiKey(c, agentHostId, deps.extractAgentHostKey(c));
-    if (!agentHost) return c.text('Unauthorized', 401);
+    const host = await authenticate(c);
+    if (!host) return c.text('Unauthorized', 401);
 
     const parsed = parseLateSteerReport(await parseBody(c, zJsonObject));
     if (!parsed.ok) return c.json({ error: parsed.error }, 400);
 
     const outcome = await reportHostLateSteers(
       { env: c.env as unknown as Env, db: deps.db, waitUntil: (p) => c.executionCtx.waitUntil(p) },
-      { agentHostId, tenantId: Number(agentHost.tenantId), ...parsed.report },
+      { ...host, ...parsed.report },
     );
     // Only the host the run was dispatched to may report its steers.
     if (outcome.kind === 'not_found') return c.json({ error: 'Execution not found' }, 404);

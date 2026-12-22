@@ -18,6 +18,7 @@
  * invalidated on agent create/update/delete via {@link assignableWorkforceCacheKey}
  * so a just-built agent is immediately pickable rather than hidden behind the TTL.
  */
+import { displayName } from './assigneeName';
 import { and, eq, inArray } from 'drizzle-orm';
 import { activePersonMember } from '../tenant/activePersonMember';
 import { ideAgents, tenantMembers, users, freelancerEngagements } from '../../infrastructure/database/schema';
@@ -38,8 +39,7 @@ export const assignableWorkforceCacheKey = (tenantId: number): string => `kanban
 /** Engagement statuses that still count as an assignable hire (not declined/ended). */
 const LIVE_ENGAGEMENT = ['invited', 'interviewing', 'active'];
 
-const displayName = (u: { displayName: string | null; username: string | null; email: string | null }, fallback: string): string =>
-  u.displayName?.trim() || u.username?.trim() || u.email?.trim() || fallback;
+
 
 /** Build the tenant's assignable workforce (agents / humans / hires), deduped. */
 export async function loadAssignableWorkforce(db: Db, tenantId: number): Promise<AssignableWorkforce> {

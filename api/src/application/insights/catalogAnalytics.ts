@@ -30,7 +30,7 @@ import {
   promptLibraryEntries,
   catalogAdoptionEvents,
 } from '../../infrastructure/database/schema';
-import { bumpCacheVersion, getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { bumpCacheVersion, versionedRead } from '../../infrastructure/cache/readThroughCache';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { DAY_MS } from '../../domain/shared/time';
@@ -111,9 +111,7 @@ export async function getCatalogAnalytics(
   kind: CatalogKind,
   windowDays: number,
 ): Promise<CatalogAnalytics> {
-  const ver = await getCacheVersion(env, catalogAnalyticsVersionKey(tenantId));
-  return getOrSetCached(
-    env,
+  return versionedRead(env, catalogAnalyticsVersionKey(tenantId), (ver) =>
     `catalog-analytics:t:${tenantId}:k:${kind}:w:${windowDays}:v:${ver}`,
     () => computeCatalogAnalytics(db, tenantId, kind, windowDays),
     { kvTtlSeconds: 60, l1TtlMs: 15_000 },

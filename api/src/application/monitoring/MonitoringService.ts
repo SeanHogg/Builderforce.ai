@@ -1,3 +1,4 @@
+import { deleteIncidentConfig, ownsIncidentConfig } from '../incident/incidentOwnership';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * MonitoringService — active monitoring: diagram boards, monitor pins, and the
@@ -159,14 +160,12 @@ export class MonitoringService {
   }
 
   async deleteBoard(tenantId: number, boardId: string): Promise<void> {
-    await this.db.delete(monitoringBoards).where(and(eq(monitoringBoards.id, boardId), eq(monitoringBoards.tenantId, tenantId)));
+    return deleteIncidentConfig(this.db, monitoringBoards, tenantId, boardId);
   }
 
   // ── Monitors ─────────────────────────────────────────────────────────────
   private async ownedBoard(tenantId: number, boardId: string): Promise<boolean> {
-    const [row] = await this.db.select({ id: monitoringBoards.id }).from(monitoringBoards)
-      .where(and(eq(monitoringBoards.id, boardId), eq(monitoringBoards.tenantId, tenantId))).limit(1);
-    return !!row;
+    return ownsIncidentConfig(this.db, monitoringBoards, tenantId, boardId);
   }
 
   async createMonitor(tenantId: number, boardId: string, input: {

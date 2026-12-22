@@ -27,6 +27,7 @@
  *      (`{"amount":"50.00","currencyCode":"USD"}`).
  */
 
+import { linkedinStatus } from '../networkStatus';
 import { asJsonRecord } from '../../../domain/shared/json';
 import { centsToDecimalString } from '../../../domain/shared/money';
 import {
@@ -38,7 +39,7 @@ import {
 } from '../adTargeting';
 import {
   type AdCall, type AdCreativeRemote, type AdInsightRow, type AdObjective, type AdSetRemote,
-  type AdStatus, type AdsProvider,
+  type AdsProvider,
 } from '../adsProviders';
 
 const MAJOR = 1;
@@ -70,24 +71,9 @@ const OBJECTIVES: Partial<Record<AdObjective, string>> = {
  */
 const TARGETING_DIMENSIONS: readonly AdTargetingDimension[] = [];
 
-function toStatus(raw: unknown): AdStatus {
-  switch (text(raw).toUpperCase()) {
-    case 'ACTIVE': return 'active';
-    case 'PAUSED': return 'paused';
-    case 'DRAFT': return 'draft';
-    case 'COMPLETED': return 'ended';
-    case 'ARCHIVED': case 'CANCELED': return 'archived';
-    default: return 'draft';
-  }
-}
+const { toStatus, fromStatus } = linkedinStatus;
 
-function fromStatus(status: AdStatus | undefined): string | undefined {
-  if (status === 'active') return 'ACTIVE';
-  if (status === 'paused') return 'PAUSED';
-  if (status === 'draft') return 'DRAFT';
-  if (status === 'archived' || status === 'ended') return 'ARCHIVED';
-  return undefined;
-}
+
 
 /** `{"amount":"50.00","currencyCode":"USD"}` → cents. */
 const amountCents = (value: unknown): number | null => toCents(asJsonRecord(value).amount, MAJOR);

@@ -1,3 +1,4 @@
+import { tenantDefaultSegmentId as defaultSegmentId } from '../shared/defaultSegment';
 import { eachRow } from '../operations/eachRow';
 import { BATCH_SIZES } from '../operations/batchSizes';
 /**
@@ -22,7 +23,7 @@ import { BATCH_SIZES } from '../operations/batchSizes';
 
 import { and, asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
-import { lensSnapshots, segments, tenants } from '../../infrastructure/database/schema';
+import { lensSnapshots, tenants } from '../../infrastructure/database/schema';
 import { peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
 import type { Env } from '../../env';
 import { computeEngineeringInsights } from '../insights/engineeringInsights';
@@ -88,16 +89,6 @@ export function rollingPeriods(now: Date): Array<{ cadence: SnapshotCadence; per
 
 /** How many days of history a rolling capture reads (a review looks back a quarter). */
 const CAPTURE_WINDOW_DAYS = 90;
-
-/** Resolve a tenant's default segment id (finance/allocation are segment-aware). */
-async function defaultSegmentId(db: Db, tenantId: number): Promise<string | null> {
-  const [row] = await db
-    .select({ id: segments.id })
-    .from(segments)
-    .where(and(eq(segments.tenantId, tenantId), eq(segments.isDefault, true)))
-    .limit(1);
-  return row?.id ?? null;
-}
 
 /**
  * Compute + persist ONE lens snapshot for (tenant, lens, period). Idempotent: the

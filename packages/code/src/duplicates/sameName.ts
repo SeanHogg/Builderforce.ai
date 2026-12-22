@@ -11,7 +11,7 @@
 import { isTestSourcePath } from "../parse/testPaths.js";
 import { estimateJaccard } from "./minhash.js";
 import { makeGroup } from "./makeGroup.js";
-import { isNested, unitKey } from "./near.js";
+import { bodiesMatch, isNested, unitKey } from "./near.js";
 import {
   SAME_NAME_ARITY_JACCARD, SAME_NAME_BODY_JACCARD, SAME_NAME_IGNORE, unitFamily,
   type CodeUnit, type DuplicateGroup,
@@ -22,6 +22,9 @@ const MAX_COMPARES_PER_UNIT = 50;
 
 /** Whether two same-named copies in different files are alike enough to be one implementation duplicated. */
 function alike(a: CodeUnit, b: CodeUnit): boolean {
+  // A matching name and arity are cheap candidate signals. Require most body shingles
+  // to agree before treating distinct exported contracts as a single implementation.
+  if (!bodiesMatch(a, b)) return false;
   const similarity = estimateJaccard(a.signature, b.signature);
   if (similarity >= SAME_NAME_BODY_JACCARD) return true;
   return a.arity !== undefined && a.arity === b.arity && similarity >= SAME_NAME_ARITY_JACCARD;

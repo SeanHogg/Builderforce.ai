@@ -152,6 +152,12 @@ async function writeMissingTemplateFiles(
  * Callers on a hot read path (file-list) that have ALREADY listed the prefix
  * should pass `preListed` to avoid a redundant R2 list.
  */
+async function existingTemplateFiles(storage: R2Bucket, project: SeedableProject): Promise<TemplateObject[]> {
+  const prefix = `${IDE_PREFIX}projects/${project.id}/`;
+  const listed = await storage.list({ prefix });
+  return (listed.objects ?? []).map((o) => ({ path: o.key.replace(prefix, ''), size: o.size }));
+}
+
 export async function ensureProjectTemplate(
   storage: R2Bucket | undefined,
   project: SeedableProject,
@@ -159,12 +165,7 @@ export async function ensureProjectTemplate(
 ): Promise<number> {
   const template = storage ? templateForProject(project) : null;
   if (!storage || !template) return 0;
-  let existing = preListed;
-  if (!existing) {
-    const prefix = `${IDE_PREFIX}projects/${project.id}/`;
-    const listed = await storage.list({ prefix });
-    existing = (listed.objects ?? []).map((o) => ({ path: o.key.replace(prefix, ''), size: o.size }));
-  }
+  const existing = preListed ?? await existingTemplateFiles(storage, project);
   // Backfill whenever a file of THIS project's template is missing or empty —
   // not only when the whole workspace is unseeded. This heals partial-empty
   // projects (the blank-editor bug) while `writeMissingTemplateFiles` still
@@ -192,12 +193,7 @@ export async function ensureRunnableScaffold(
 ): Promise<number> {
   const template = storage ? scaffoldForProject(project) : null;
   if (!storage || !template) return 0;
-  let existing = preListed;
-  if (!existing) {
-    const prefix = `${IDE_PREFIX}projects/${project.id}/`;
-    const listed = await storage.list({ prefix });
-    existing = (listed.objects ?? []).map((o) => ({ path: o.key.replace(prefix, ''), size: o.size }));
-  }
+  const existing = preListed ?? await existingTemplateFiles(storage, project);
   // A real, non-empty package.json means real code lives here (seeded scaffold OR
   // an imported repo) — leave it alone. Only a workspace WITHOUT one is the
   // "bare/empty backing repo" case this heals.

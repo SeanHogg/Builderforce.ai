@@ -1,3 +1,4 @@
+import { referenceValidator } from '../shared/requireRef';
 import { StatusError } from '../../domain/shared/errors';
 
 /** `agency_clients.status`. */
@@ -26,8 +27,4 @@ export class PracticeError extends StatusError<400 | 404 | 409> {
   }
 }
 
-export const requireRef = (v: string, what: string): string => {
-  const s = v.trim();
-  if (!s || s.length > 64) throw new PracticeError(`${what} is required and must be 64 characters or fewer`);
-  return s;
-};
+export const requireRef = referenceValidator(PracticeError);

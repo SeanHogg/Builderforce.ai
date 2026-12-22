@@ -11,6 +11,7 @@
  * triggers: Repository push, Pull request (created/updated/merged/declined), Issue,
  * Build status (created/updated) — the last one drives the CI feedback + auto-fix loop.
  */
+import { g, gs, repoNames } from './webhookRepository';
 import { integrationCredentialSecret } from '../../application/integrations/integrationCredentialSecret';
 import { Hono } from 'hono';
 import type { HonoEnv, Env } from '../../env';
@@ -23,14 +24,6 @@ import { handleCiEventOutcome } from '../../application/ci/handleCiEventOutcome'
 import { resolveBitbucketBranchForCommit } from '../../application/ci/bitbucketBranchForCommit';
 import { ciOutcomeDeps } from './ciOutcomeDeps';
 import type { RuntimeService } from '../../application/runtime/RuntimeService';
-
-const g = (o: unknown, k: string): unknown => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined);
-const gs = (o: unknown, k: string): string | null => { const v = g(o, k); return typeof v === 'string' ? v : null; };
-
-function repoNames(p: Record<string, unknown>): { full: string | null; short: string | null } {
-  const repo = g(p, 'repository');
-  return { full: gs(repo, 'full_name'), short: gs(repo, 'name') };
-}
 
 /** repo:push → commits across all pushed branch changes (reuses the source mapper). */
 function pushEvents(p: Record<string, unknown>, full: string, short: string): IngestEvent[] {

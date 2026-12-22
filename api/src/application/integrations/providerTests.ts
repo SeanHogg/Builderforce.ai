@@ -43,6 +43,48 @@ export type ProviderTest = (
 // SCM / PM / ITSM probes
 // ---------------------------------------------------------------------------
 
+function probeResult(provider: string, res: Response): TestResult {
+  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `${provider} API returned ${res.status}` };
+}
+
+function basicProbe(provider: string, path: string, userKey: string, passwordKey?: string) {
+  return async (creds: Record<string, unknown>, baseUrl: string | null): Promise<TestResult> => {
+    const user = creds[userKey];
+    const password = passwordKey ? creds[passwordKey] : 'X';
+    if (!user || !password || !baseUrl) {
+      const fields = passwordKey ? `${userKey}, ${passwordKey},` : userKey;
+      return { ok: false, message: `${fields} and baseUrl are required` };
+    }
+    return probeResult(provider, await fetch(baseUrl.replace(/\/$/, '') + path, {
+      headers: { Authorization: `Basic ${btoa(`${user}:${password}`)}`, Accept: 'application/json' },
+    }));
+  };
+}
+
+function tokenProbe(provider: string, url: string, key: string, prefix: string, accept?: string) {
+  return async (creds: Record<string, unknown>): Promise<TestResult> => {
+    if (!creds[key]) return { ok: false, message: `${key} is required` };
+    return probeResult(provider, await fetch(url, {
+      headers: { Authorization: prefix + creds[key], ...(accept ? { Accept: accept } : {}) },
+    }));
+  };
+}
+
+function graphProbe(provider: string, url: string, key: string, field: string, headers = {}) {
+  return async (creds: Record<string, unknown>): Promise<TestResult> => {
+    const token = creds[key] as string;
+    if (!token) return { ok: false, message: `${key} is required` };
+    const res = await fetch(url, {
+      method: 'POST', headers: { Authorization: token, 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ query: `{ ${field} { id } }` }),
+    });
+    if (!res.ok) return probeResult(provider, res);
+    const json = await res.json() as { errors?: unknown[] };
+    const label = key === 'apiKey' ? 'API key' : 'token';
+    return json.errors?.length ? { ok: false, message: `${provider} rejected the ${label}` } : probeResult(provider, res);
+  };
+}
+
 async function testGitHub(creds: Record<string, unknown>): Promise<TestResult> {
   const token = creds.accessToken as string;
   if (!token) return { ok: false, message: 'accessToken is required' };
@@ -76,26 +118,6 @@ function testWebSearchVendor(vendor: WebSearchVendor) {
   };
 }
 
-async function testJira(creds: Record<string, unknown>, baseUrl: string | null): Promise<TestResult> {
-  const token = creds.apiToken as string;
-  const email = creds.email as string;
-  if (!token || !email || !baseUrl) return { ok: false, message: 'email, apiToken, and baseUrl are required' };
-  const url = `${baseUrl.replace(/\/$/, '')}/rest/api/3/myself`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Basic ${btoa(`${email}:${token}`)}`, Accept: 'application/json' },
-  });
-  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `Jira API returned ${res.status}` };
-}
-
-async function testBitbucket(creds: Record<string, unknown>): Promise<TestResult> {
-  const token = creds.accessToken as string;
-  if (!token) return { ok: false, message: 'accessToken is required' };
-  const res = await fetch('https://api.bitbucket.org/2.0/user', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `Bitbucket API returned ${res.status}` };
-}
-
 async function testGitLab(creds: Record<string, unknown>, baseUrl: string | null): Promise<TestResult> {
   const token = creds.accessToken as string;
   if (!token) return { ok: false, message: 'accessToken is required' };
@@ -107,53 +129,6 @@ async function testGitLab(creds: Record<string, unknown>, baseUrl: string | null
   return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `GitLab API returned ${res.status}` };
 }
 
-async function testConfluence(creds: Record<string, unknown>, baseUrl: string | null): Promise<TestResult> {
-  const token = creds.apiToken as string;
-  const email = creds.email as string;
-  if (!token || !email || !baseUrl) return { ok: false, message: 'email, apiToken, and baseUrl are required' };
-  // Confluence Cloud REST API — list spaces (limit 1 is a lightweight auth probe)
-  const url = `${baseUrl.replace(/\/$/, '')}/wiki/rest/api/space?limit=1`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Basic ${btoa(`${email}:${token}`)}`, Accept: 'application/json' },
-  });
-  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `Confluence API returned ${res.status}` };
-}
-
-async function testFreshservice(creds: Record<string, unknown>, baseUrl: string | null): Promise<TestResult> {
-  const apiKey = creds.apiKey as string;
-  if (!apiKey || !baseUrl) return { ok: false, message: 'apiKey and baseUrl are required' };
-  // Freshservice REST API — fetch the authenticated agent profile. Basic auth
-  // with apiKey as username and "X" as password.
-  const url = `${baseUrl.replace(/\/$/, '')}/api/v2/agents/me`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Basic ${btoa(`${apiKey}:X`)}`, Accept: 'application/json' },
-  });
-  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `Freshservice API returned ${res.status}` };
-}
-
-async function testFreshdesk(creds: Record<string, unknown>, baseUrl: string | null): Promise<TestResult> {
-  const apiKey = creds.apiKey as string;
-  if (!apiKey || !baseUrl) return { ok: false, message: 'apiKey and baseUrl are required' };
-  const url = `${baseUrl.replace(/\/$/, '')}/api/v2/agents?per_page=1`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Basic ${btoa(`${apiKey}:X`)}`, Accept: 'application/json' },
-  });
-  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `Freshdesk API returned ${res.status}` };
-}
-
-async function testLinear(creds: Record<string, unknown>): Promise<TestResult> {
-  const apiKey = creds.apiKey as string;
-  if (!apiKey) return { ok: false, message: 'apiKey is required' };
-  const res = await fetch('https://api.linear.app/graphql', {
-    method: 'POST',
-    headers: { Authorization: apiKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: '{ viewer { id } }' }),
-  });
-  if (!res.ok) return { ok: false, message: `Linear API returned ${res.status}` };
-  const json = (await res.json()) as { errors?: unknown[] };
-  return json.errors?.length ? { ok: false, message: 'Linear rejected the API key' } : { ok: true, message: 'Connected' };
-}
-
 async function testSentry(creds: Record<string, unknown>, baseUrl: string | null): Promise<TestResult> {
   const token = creds.token as string;
   if (!token) return { ok: false, message: 'token is required' };
@@ -162,48 +137,6 @@ async function testSentry(creds: Record<string, unknown>, baseUrl: string | null
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
   });
   return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `Sentry API returned ${res.status}` };
-}
-
-async function testPagerDuty(creds: Record<string, unknown>): Promise<TestResult> {
-  const apiToken = creds.apiToken as string;
-  if (!apiToken) return { ok: false, message: 'apiToken is required' };
-  const res = await fetch('https://api.pagerduty.com/users?limit=1', {
-    headers: { Authorization: `Token token=${apiToken}`, Accept: 'application/vnd.pagerduty+json;version=2' },
-  });
-  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `PagerDuty API returned ${res.status}` };
-}
-
-async function testServiceNow(creds: Record<string, unknown>, baseUrl: string | null): Promise<TestResult> {
-  const username = creds.username as string;
-  const password = creds.password as string;
-  if (!username || !password || !baseUrl) return { ok: false, message: 'username, password, and baseUrl are required' };
-  const url = `${baseUrl.replace(/\/$/, '')}/api/now/table/sys_user?sysparm_limit=1`;
-  const res = await fetch(url, {
-    headers: { Authorization: `Basic ${btoa(`${username}:${password}`)}`, Accept: 'application/json' },
-  });
-  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `ServiceNow API returned ${res.status}` };
-}
-
-async function testMonday(creds: Record<string, unknown>): Promise<TestResult> {
-  const token = creds.token as string;
-  if (!token) return { ok: false, message: 'token is required' };
-  const res = await fetch('https://api.monday.com/v2', {
-    method: 'POST',
-    headers: { Authorization: token, 'Content-Type': 'application/json', 'API-Version': '2024-01' },
-    body: JSON.stringify({ query: '{ me { id } }' }),
-  });
-  if (!res.ok) return { ok: false, message: `monday API returned ${res.status}` };
-  const json = (await res.json()) as { errors?: unknown[] };
-  return json.errors?.length ? { ok: false, message: 'monday rejected the token' } : { ok: true, message: 'Connected' };
-}
-
-async function testAsana(creds: Record<string, unknown>): Promise<TestResult> {
-  const token = creds.accessToken as string;
-  if (!token) return { ok: false, message: 'accessToken is required' };
-  const res = await fetch('https://app.asana.com/api/1.0/users/me', {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-  });
-  return res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: `Asana API returned ${res.status}` };
 }
 
 async function testClickUp(creds: Record<string, unknown>): Promise<TestResult> {
@@ -227,17 +160,17 @@ async function testClickUp(creds: Record<string, unknown>): Promise<TestResult> 
 const LEGACY_TESTS: Record<LegacyProviderId, ProviderTest> = {
   github: testGitHub,
   gitlab: testGitLab,
-  jira: testJira,
-  bitbucket: testBitbucket,
-  confluence: testConfluence,
-  freshservice: testFreshservice,
-  freshdesk: testFreshdesk,
-  linear: testLinear,
+  jira: basicProbe('Jira', '/rest/api/3/myself', 'email', 'apiToken'),
+  bitbucket: tokenProbe('Bitbucket', 'https://api.bitbucket.org/2.0/user', 'accessToken', 'Bearer '),
+  confluence: basicProbe('Confluence', '/wiki/rest/api/space?limit=1', 'email', 'apiToken'),
+  freshservice: basicProbe('Freshservice', '/api/v2/agents/me', 'apiKey'),
+  freshdesk: basicProbe('Freshdesk', '/api/v2/agents?per_page=1', 'apiKey'),
+  linear: graphProbe('Linear', 'https://api.linear.app/graphql', 'apiKey', 'viewer'),
   sentry: testSentry,
-  pagerduty: testPagerDuty,
-  servicenow: testServiceNow,
-  monday: testMonday,
-  asana: testAsana,
+  pagerduty: tokenProbe('PagerDuty', 'https://api.pagerduty.com/users?limit=1', 'apiToken',  'Token token=', 'application/vnd.pagerduty+json;version=2'),
+  servicenow: basicProbe('ServiceNow', '/api/now/table/sys_user?sysparm_limit=1', 'username', 'password'),
+  monday: graphProbe('monday', 'https://api.monday.com/v2', 'token', 'me', { 'API-Version': '2024-01' }),
+  asana: tokenProbe('Asana', 'https://app.asana.com/api/1.0/users/me', 'accessToken', 'Bearer ', 'application/json'),
   clickup: testClickUp,
   tavily: testWebSearchVendor(tavilySearchVendor),
   ollama: testWebSearchVendor(ollamaSearchVendor),

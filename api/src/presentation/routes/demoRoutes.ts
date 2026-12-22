@@ -1,3 +1,4 @@
+import { consumeDailyIpBudget } from '../../application/shared/dailyIpBudget';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import { Hono } from 'hono';
 import type { MiddlewareHandler } from 'hono';
@@ -69,18 +70,7 @@ const IP_LIMITS = {
 
 /** Per-IP daily counter in KV; returns false when over the limit. Fail-open. */
 async function bumpIpCounter(env: Env, bucket: keyof typeof IP_LIMITS, ip: string | null, weight = 1): Promise<boolean> {
-  const kv = env.AUTH_CACHE_KV;
-  if (!kv || !ip) return true;
-  const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const key = `demo:${bucket}:ip:${day}:${ip}`;
-  try {
-    const current = Number((await kv.get(key)) ?? '0');
-    if (current >= IP_LIMITS[bucket]) return false;
-    await kv.put(key, String(current + weight), { expirationTtl: 86_400 });
-  } catch {
-    return true;
-  }
-  return true;
+  return consumeDailyIpBudget(`demo:${bucket}`, IP_LIMITS[bucket], env, ip, weight);
 }
 
 /** Deploy-hook secret OR superadmin web token may trigger a reseed. */

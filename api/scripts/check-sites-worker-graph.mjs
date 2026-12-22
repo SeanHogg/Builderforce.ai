@@ -17,7 +17,8 @@
  *
  * Run via `npm run check:sites-worker-graph` and wired into `npm test`.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { resolveModule } from './lib/resolveWorkerModule.mjs';
+import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,15 +40,6 @@ const FORBIDDEN = [
 
 const IMPORT = /(?:^|\n)\s*(import|export)\s+(type\s+)?(?:[^'"`;]*?\s+from\s+)?['"]([^'"]+)['"]/g;
 const DYNAMIC = /import\(\s*['"]([^'"]+)['"]\s*\)/g;
-
-function resolveModule(fromFile, spec) {
-  if (!spec.startsWith('.')) return null; // packages are not first-party regions
-  const base = resolve(dirname(fromFile), spec);
-  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, base.replace(/\.js$/, '.ts'), resolve(base, 'index.ts')]) {
-    if (existsSync(candidate) && candidate.endsWith('.ts')) return candidate;
-  }
-  return null;
-}
 
 const parent = new Map([[entry, null]]);
 const queue = [entry];
