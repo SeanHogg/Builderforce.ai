@@ -29,3 +29,4 @@ export * from './types/diagnostics';
 export * from './types/classifiers';
 export * from './types/transport';
 export * from './types/execute';
+export * from './types/promptCacheKey';

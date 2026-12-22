@@ -6,6 +6,11 @@ import { buildResponsesBody, normalizeResponsesPayload, type ResponsesPayload } 
 
 const ENDPOINT = 'https://chatgpt.com/backend-api/codex/responses';
 
+/** `prompt_cache_key` is an OpenAI Responses field; the Codex backend has always been sent
+ *  it (the Responses body carried it unconditionally before the opt-in rule). One constant
+ *  feeds the module declaration and the body builder. */
+const ACCEPTS_PROMPT_CACHE_KEY = true;
+
 /**
  * The ChatGPT Codex backend is NOT the public `api.openai.com/v1/responses`
  * surface — it is the private endpoint the Codex CLI talks to, and it only
@@ -62,6 +67,7 @@ export function codexRequestBody(params: VendorCallParams): Record<string, unkno
   return buildResponsesBody(params, {
     omitMaxOutputTokens: true,
     responsesLite,
+    acceptsPromptCacheKey: ACCEPTS_PROMPT_CACHE_KEY,
     extra: {
       stream: true,
       include: ['reasoning.encrypted_content'],
@@ -269,7 +275,7 @@ async function callResponsesStream(params: VendorCallParams): Promise<VendorStre
 }
 
 export const openAiCodexModule: VendorModule = {
-  id: 'openai-codex', autoRoute: false,
+  id: 'openai-codex', autoRoute: false, acceptsPromptCacheKey: ACCEPTS_PROMPT_CACHE_KEY,
   flagships: { agentic: 'openai-codex/gpt-5.6-sol', chat: 'openai-codex/gpt-5.6-sol' },
   catalog: [{ id: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', brand: 'OpenAI Codex', tier: 'ULTRA', capabilities: ['tools', 'structured_output', 'vision'], contextWindow: 400000 }],
   tierFor(): AiModelTier { return 'ULTRA'; },
