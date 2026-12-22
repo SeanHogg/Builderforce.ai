@@ -753,6 +753,17 @@ export const APPROVED_PERMANENT = [
 /** The parity snapshots whose host call log apply-intended-snapshot-change-ticket-listing.mjs reconciled (see the last block). */
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 export const APPROVED_THIS_PUSH = [
+  // Transport fixtures in a5dbc7215. The original assertions and case counts are unchanged.
+  ...[
+    ['clients/vscode/src/brain/brainRunHost.codeHealth.test.ts', 'b94227a9e54cb1392db685c8cec41b301799d860', 'Use a model request to exercise the workspace stop hook.'],
+    ['clients/vscode/src/run/oneRunDoor.test.ts', '857e67c749867372aec29d264c29ffce3df13e64', 'Reach the participant transport through the gated host entry.'],
+    ['packages/brain-embedded/src/run/turnParity.test.ts', 'e5730323d80793873085a6e2f8f04d9fa1a6bd7a', 'Exercise the token ceiling on the model request.'],
+    ['packages/brain-embedded/src/runOutcomeCost.test.ts', 'dc0976310f24b0a177c1e1a8b2fd7ee3c11da09c', 'Exercise the served model cost marker.'],
+    ['packages/brain-embedded/src/useBrainConversation.runKey.test.tsx', '80c84b53e902484af85089ca4a64ffbd4f4f5a68', 'Exercise string run keys on a model request and retain the real catalog helpers in the transport mock.'],
+  ].map(([file, blob, changed]) => ({
+    file, blob, changed, approvedBy: 'user',
+    reason: 'Standalone greetings settle locally. These transport tests need a request that reaches the model.',
+  })),
   // Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15): the studio modules are deleted and each test moved
   // with its subject to the canvas library/host module named here.
   ...[
