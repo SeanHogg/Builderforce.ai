@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { withAttachedWorkspace } from './attachedWorkspace';
 import type { BrainRunRequest } from './runTypes';
 
-it('uses an isolated, read-only copy and preserves existing host dispatch', async () => {
+it('regression: uses an isolated, read-only copy and preserves existing host dispatch', async () => {
   const workspaceFiles = new Map([['one.txt', 'original']]);
   const request = withAttachedWorkspace({ workspaceFiles } as BrainRunRequest);
   workspaceFiles.clear();

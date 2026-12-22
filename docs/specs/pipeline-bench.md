@@ -4,13 +4,15 @@
 
 **Section 10 remains open.** All eleven implementation steps landed. The acceptance criteria below still require a clean replay and the first live report. Paid recording and live runs are paused.
 
+[Replay at d14b0a4f4](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50994570358) ran 170 executions. All 34 cells matched paths and tool sequences. Twelve cells missed turn limits. Three cloud model setup medians were 16 ms against 15 ms (planning, read-only and single edit). VS Code child kernel time was 70 ms against 62 ms. No suites failed. The timing gate failed.
+
 [Release at 18ea46241](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50984245377) passed. [Offline replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50984245200) had 15 known consistency findings. Cloud planning and single-edit setup each took 16 ms against 15 ms. VS Code child kernel time took 70 ms against 62 ms. [Hosted QA](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50988313672) improved from 4 to 40 passes out of 69 cases, with 28 failures and one skip.
 
 The new replay adapter reads the bundled price book. The earlier isolated run logged 195 catalog errors. Twelve local cloud trials after the change logged zero. Default Haiku and Sonnet selections follow the shared release list. Explicit model pins are preserved. Browser hosts mount a per-run read-only fixture through the production tool registry. A focused Canvas planning replay went from five model turns and a missing recording to four turns with a recorded answer. The acceptance limit is two.
 
 ### Deterministic verification
 
-Run `node scripts/verify-codebase.mjs` at the repository root. The command writes per-check logs, elapsed times and exit codes to a temporary directory. The whole-tree scan uses one process to preserve cross-directory matches. Inspect `coverage.json`, `summary.md` and `findings.json` together. A completed scan may contain findings.
+Run `node scripts/verify-codebase.mjs` at the repository root. Set `AGENT_RUN_BASE` to the commit under review's parent for a committed change, or leave it unset for working-tree changes relative to HEAD. The slow guard writes `changes.json` from the same delta as the duplicate gate. It reports changed-code findings without exporting snippets or parameters. The command writes per-check logs, elapsed times and exit codes to a temporary directory. The whole-tree scan uses one process to preserve cross-directory matches. Inspect `coverage.json`, `summary.md` and `findings.json` together. A completed scan may contain findings.
 
 | Area | Evidence and limits |
 |---|---|
@@ -22,9 +24,17 @@ Run `node scripts/verify-codebase.mjs` at the repository root. The command write
 
 The API passed 78/78 guards, frontend 36/36, local HTTP and scanner suites 61/61 and Run Delta 537/537. Regression tests distinguish logical assignment from floating promises and zero-width assertions from nested consuming repetition. The stricter override gate is preserved. The initial partitioned scan found 398 duplicate candidates. The first cross-directory scan found 444. These scopes differ and cannot establish a trend.
 
+The subsequent whole-tree scan completed in 335.8 seconds over 27,071 sources. It reported 24,158 candidates including 469 Code Shield results. Across the two unpartitioned scans, duplicate groups fell from 444 to 441, floating promises from 177 to 168 and regex warnings and notices from 85 to 84. File counts differed by seven. The consolidation gate against 18ea46241 measured 186 to 178 duplicate groups across its package scope and **8 to 0 in touched files**. These counts have different denominators.
+
+Functional suitability was unmeasured in the all-added scan. It requires a real change set to check test coverage. The import graph recorded 34 runtime and 104 type cycles. Knip reported 4,580 issue records for triage. The separate full-tree jscpd invocation produced no usable report. No deployed DAST, indexed knowledge pass, OSV, Gitleaks, Semgrep or CodeQL result is claimed here.
+
+### Review and correction
+
+The shared finish policy checks outstanding work before asking the host's code-health port to measure changed files. A finding can request a bounded repair. The agent must apply that repair through its authorized tools. The local regression uses the actual finish hook, static delta, shared write tool and a scripted repair. It introduces an unhandled promise, writes a corrected implementation and companion test, verifies a clean second measurement, then verifies that unchanged files reuse the result. Hosts without a bound port cannot claim this check. A whole-tree audit belongs in CI, outside the interactive turn.
+
 ### Earlier measurements
 
- [Main at 056fd5abb](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50972203119) passed the timing gate on its second attempt. Cloud planning setup measured 16 then 12 ms (15 ms budget) and VS Code child kernel time measured 73 then 51 ms (62 ms budget). The 15 consistency findings persisted across both attempts.
+[Main at 056fd5abb](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50972203119) passed the timing gate on its second attempt. Cloud planning setup measured 16 then 12 ms (15 ms budget) and VS Code child kernel time measured 73 then 51 ms (62 ms budget). The 15 consistency findings persisted across both attempts.
 
 | Recorded workload | Cells | Measured model turns | Limit | End-to-end median across hosts, min to max |
 |---|---:|---:|---:|---:|
@@ -48,11 +58,11 @@ The [five-repeat verification](https://github.com/SeanHogg/Builderforce.ai/actio
 | Total findings | 40 | 20 | 15 |
 | Cells with no consistency findings | 11/34 | 21/34 | 22/34 (64.7%) |
 
-**Path parity is 31/34 (91.2%). Prompt acceptance is 22/34 (64.7%).** Three cells fail both checks. All 34 cells are free of tool naming, sequence, role count and repeat path findings. [Shared workspace reads](../../packages/pipeline-bench/pipeline-bench-baseline.md#concurrent-workspace-reads) measured zero timing breaches. The two earlier [setup replays](../../packages/pipeline-bench/pipeline-bench-baseline.md#setup-latency-after-checkpointing) found four and zero timing breaches on identical code. Timing remains variable. The newly exposed on-prem child cost remains a failure. See the [before and after measurements](../../packages/pipeline-bench/pipeline-bench-baseline.md#shared-checkpoints) for the runs, regression checks and open criteria.
+**At e40773749 path parity was 31/34 (91.2%) and acceptance was 22/34 (64.7%).** Three cells failed both checks. All 34 cells are free of tool naming, sequence, role count and repeat path findings. [Shared workspace reads](../../packages/pipeline-bench/pipeline-bench-baseline.md#concurrent-workspace-reads) measured zero timing breaches. The two earlier [setup replays](../../packages/pipeline-bench/pipeline-bench-baseline.md#setup-latency-after-checkpointing) found four and zero timing breaches on identical code. Timing remains variable. The newly exposed on-prem child cost remains a failure. See the [before and after measurements](../../packages/pipeline-bench/pipeline-bench-baseline.md#shared-checkpoints) for the runs, regression checks and open criteria.
 
 ## Before and after consolidation
 
-**The same code can take different branches.** All seven hosts use `openRun`, one kernel and one tool catalog. The main replay found **three path differences**, all on `plan-only`. The diagram follows that prompt to the first point where the paths differ. Each host shows **end-to-end p50 / p95 in milliseconds**, earlier → main, across five repeats per replay.
+**Before the workspace fix at d14b0a4f4.** All seven hosts use `openRun`, one kernel and one tool catalog. The main replay found **three path differences**, all on `plan-only`. The diagram follows that prompt to the first point where the paths differ. Each host shows **end-to-end p50 / p95 in milliseconds**, earlier → main, across five repeats per replay.
 
 ```mermaid
 flowchart TB
@@ -75,9 +85,21 @@ flowchart TB
 
 **What changed.** The browser worker's standalone loop, workforce-specific tool names and VS Code's batch dispatcher gave way to shared implementations. The worker, VS Code, Canvas and Rovr enter through Brain's `startRun`. Cloud, on-prem and workforce adapters call `openRun` directly. Each host now checkpoints after a continuing kernel step. The old worker `toolLoop` import only re-exports the entry and message helpers.
 
-**Why the split remains.** The three browser hosts lack repository access. Their fifth failed call triggers the shared failure guard. The synthesis operation alone measured **0/0 ms** on the browser worker, **3/3 ms** on Canvas and **1/1 ms** on Rovr. All three also exceeded the turn limit. Across the matrix, the 12 failed targets comprise seven planning, three single-edit and two child-run cells. Counting the three path findings again would overstate the number of affected cells.
+**Why the earlier paths split.** The three browser hosts lack repository access. Their fifth failed call triggers the shared failure guard. The synthesis operation alone measured **0/0 ms** on the browser worker, **3/3 ms** on Canvas and **1/1 ms** on Rovr. All three also exceeded the turn limit. Across the matrix, the 12 failed targets comprise seven planning, three single-edit and two child-run cells. Counting the three path findings again would overstate the number of affected cells.
 
 **Comparison window.** The [earlier replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254) already included the worker migration. The [main replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) used the same 34 cells and five repeats. Matching paths rose from 16 to 31 cells. The branches above describe main only. Workforce previously attempted three planning calls and now attempts five.
+
+**After the fix** all seven hosts followed the same planning path. Read access is restricted to the supplied fixture. End-to-end values are p50/p95 in milliseconds. A shared path does not imply equal latency.
+
+```mermaid
+flowchart TB
+  A["Planning on 7 hosts"] --> B["Shared kernel and registry<br/>5 calls per host"]
+  B --> C["Ordinary settlement<br/>0 extra synthesis calls"]
+  C --> D["VS Code 40/81 · Cloud 201/282<br/>On-prem 24/57 · Workforce 19/59"]
+  C --> E["Worker 17/64 · Canvas 56/129<br/>Rovr 14/52"]
+  D --> F["4 turns on each host · limit 2"]
+  E --> F
+```
 
 ## 1. Goal
 
@@ -134,46 +156,46 @@ flowchart TD
 
 ### Measured time per step
 
-Each row pools the [earlier](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254) and [main](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) samples separately. The bench sums repeated spans of the same name within each execution. The table uses the nearest-rank median and 95th percentile of those totals. **n** counts executions that emitted the span, out of 170. A zero is a recorded millisecond value. A dash means the report had no separate sample.
+Each row pools the [earlier](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50759431254), [previous](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50908170320) and [d14b0a4f4](https://github.com/SeanHogg/Builderforce.ai/actions/runs/50994570358) samples separately. The bench sums repeated spans of the same name within each execution. The table uses the nearest-rank median and 95th percentile of those totals. **n** counts executions that emitted the span, out of 170. A zero is a recorded millisecond value. A dash means the report had no separate sample.
 
-| Step | Span | Earlier n | Earlier p50 / p95 (ms) | Main n | Main p50 / p95 (ms) |
-|---|---|---:|---:|---:|---:|
-| 1 | `surface` | 105 | 1 / 3 | 170 | 1 / 3 |
-| 1a | `host_policy_gates` | 40 | 0 / 0 | 70 | 0 / 2 |
-| 1b | `host_directives` | 40 | 1 / 2 | 40 | 1 / 9 |
-| 1c | `host_grounding` | 40 | 1 / 1 | 70 | 1 / 1 |
-| 1d | `host_identity_bind` | 40 | 0 / 1 | 70 | 1 / 4 |
-| 1e | `host_tool_catalog` | 40 | 0 / 1 | 70 | 0 / 1 |
-| 1f | `host_model_setup` | 40 | 0 / 1 | 70 | 0 / 14 |
-| 2 | `route` | 170 | 0 / 2 | 170 | 0 / 2 |
-| 3 | `answered_prefetch` | 35 | 1 / 3 | 35 | 0 / 2 |
-| 4 | `answered_memory` | 25 | 0 / 1 | 25 | 0 / 1 |
-| 5 | `start` | 170 | 0 / 0 | 170 | 0 / 0 |
-| 5 | `host_journal` | — | — | — | — |
-| 5 | `host_change_set` | — | — | — | — |
-| 6 | `compose` | 170 | 0 / 0 | 170 | 0 / 0 |
-| 7 | `work` | 170 | 0 / 0 | 170 | 0 / 0 |
-| 8 | `opening` | 170 | 0 / 0 | 170 | 0 / 0 |
-| 8 | `context_pack` | 170 | 0 / 8 | 170 | 0 / 9 |
-| 9 | `kernel` | 110 | 22 / 137 | 110 | 19 / 115 |
-| 9 | `model_request` | 110 | 6 / 63 | 110 | 4 / 57 |
-| 9 | `model_synthesis` | 25 | 1 / 4 | 30 | 1 / 4 |
-| 10 | `dispatch` | 110 | 1 / 45 | 110 | 3 / 36 |
-| 10 | `governance_check` | 110 | 0 / 1 | 110 | 0 / 1 |
-| 10 | `guard_check` | — | — | — | — |
-| 10 | `platform_preflight` | 45 | 0 / 2 | 110 | 1 / 5 |
-| 11 | `spawn` | 10 | 0 / 5 | 10 | 5 / 10 |
-| 12 | `ledger` | 55 | 0 / 1 | 50 | 0 / 1 |
-| 13 | `finish` | 65 | 0 / 1 | 60 | 0 / 1 |
-| 13 | `close_out` | 10 | 0 / 4 | 10 | 0 / 3 |
-| 14 | `settle` | 170 | 0 / 2 | 170 | 0 / 2 |
-| 14 | `store_save` | 170 | 0 / 1 | 170 | 0 / 1 |
-| 14 | `memory_consolidate` | 170 | 0 / 1 | 170 | 0 / 1 |
-| 14 | `memory_commit` | — | — | — | — |
-| 14 | `host_settle` | 80 | 0 / 1 | 170 | 0 / 1 |
-| 15 | `grade` | 170 | 0 / 1 | 170 | 0 / 1 |
-| 16 | `outcome` | 140 | 0 / 0 | 170 | 0 / 9 |
-| ✕ | `user_stop` | 5 | 1 / 2 | 5 | 0 / 2 |
+| Step | Span | Earlier n | Earlier p50 / p95 (ms) | Previous n | Previous p50 / p95 (ms) | d14b0a4f4 n | d14b0a4f4 p50 / p95 (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | `surface` | 105 | 1 / 3 | 170 | 1 / 3 | 170 | 1 / 4 |
+| 1a | `host_policy_gates` | 40 | 0 / 0 | 70 | 0 / 2 | 70 | 0 / 3 |
+| 1b | `host_directives` | 40 | 1 / 2 | 40 | 1 / 9 | 40 | 1 / 11 |
+| 1c | `host_grounding` | 40 | 1 / 1 | 70 | 1 / 1 | 70 | 1 / 2 |
+| 1d | `host_identity_bind` | 40 | 0 / 1 | 70 | 1 / 4 | 70 | 1 / 6 |
+| 1e | `host_tool_catalog` | 40 | 0 / 1 | 70 | 0 / 1 | 70 | 0 / 1 |
+| 1f | `host_model_setup` | 40 | 0 / 1 | 70 | 0 / 14 | 70 | 1 / 20 |
+| 2 | `route` | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 |
+| 3 | `answered_prefetch` | 35 | 1 / 3 | 35 | 0 / 2 | 35 | 1 / 3 |
+| 4 | `answered_memory` | 25 | 0 / 1 | 25 | 0 / 1 | 25 | 1 / 1 |
+| 5 | `start` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
+| 5 | `host_journal` | — | — | — | — | 0 | n/a |
+| 5 | `host_change_set` | — | — | — | — | 0 | n/a |
+| 6 | `compose` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 1 |
+| 7 | `work` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
+| 8 | `opening` | 170 | 0 / 0 | 170 | 0 / 0 | 170 | 0 / 0 |
+| 8 | `context_pack` | 170 | 0 / 8 | 170 | 0 / 9 | 170 | 0 / 12 |
+| 9 | `kernel` | 110 | 22 / 137 | 110 | 19 / 115 | 110 | 22 / 113 |
+| 9 | `model_request` | 110 | 6 / 63 | 110 | 4 / 57 | 110 | 6 / 32 |
+| 9 | `model_synthesis` | 25 | 1 / 4 | 30 | 1 / 4 | 15 | 1 / 6 |
+| 10 | `dispatch` | 110 | 1 / 45 | 110 | 3 / 36 | 110 | 4 / 55 |
+| 10 | `governance_check` | 110 | 0 / 1 | 110 | 0 / 1 | 110 | 0 / 1 |
+| 10 | `guard_check` | — | — | — | — | 0 | n/a |
+| 10 | `platform_preflight` | 45 | 0 / 2 | 110 | 1 / 5 | 110 | 1 / 8 |
+| 11 | `spawn` | 10 | 0 / 5 | 10 | 5 / 10 | 10 | 6 / 12 |
+| 12 | `ledger` | 55 | 0 / 1 | 50 | 0 / 1 | 65 | 0 / 1 |
+| 13 | `finish` | 65 | 0 / 1 | 60 | 0 / 1 | 75 | 0 / 1 |
+| 13 | `close_out` | 10 | 0 / 4 | 10 | 0 / 3 | 10 | 0 / 4 |
+| 14 | `settle` | 170 | 0 / 2 | 170 | 0 / 2 | 170 | 0 / 2 |
+| 14 | `store_save` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
+| 14 | `memory_consolidate` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
+| 14 | `memory_commit` | — | — | — | — | 0 | n/a |
+| 14 | `host_settle` | 80 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
+| 15 | `grade` | 170 | 0 / 1 | 170 | 0 / 1 | 170 | 0 / 1 |
+| 16 | `outcome` | 140 | 0 / 0 | 170 | 0 / 9 | 170 | 0 / 10 |
+| ✕ | `user_stop` | 5 | 1 / 2 | 5 | 0 / 2 | 5 | 0 / 3 |
 
 **Reading the timings.** Replay uses recorded model replies. Nested spans, concurrent children and host operations overlap, so adding the rows would double-count time. Steps 3 and 4 time settlement of a local answer. They do not isolate lookup latency. Step 14 includes yields and terminal settlement. Step 16 measures the outcome callback. The planning diagram above uses the separate end-to-end clock.
 
@@ -187,6 +209,19 @@ Each row pools the [earlier](https://github.com/SeanHogg/Builderforce.ai/actions
 | on-prem | 0 / 1 | 0 / 1 |
 | vscode | 1 / 2 | 0 / 2 |
 | workforce | 1 / 2 | 1 / 2 |
+
+### Which steps need to run
+
+There are sixteen labels and several nested operations. They do not represent sixteen mandatory waits.
+
+| Steps | Execution decision |
+|---|---|
+| 1 and 2 | Keep admission, identity, routing and cancellation. Overlap independent setup reads after authorization. Optimize model setup first because three cells exceeded budget. |
+| 3 and 4 | Stop after a valid local answer. Memory lookup only applies when eligible. |
+| 5 to 8 | Keep separate trace labels for lifecycle, composition, work and opening. They can share one preparation pass. Their zero-millisecond medians offer little evidence for removing instrumentation. |
+| 9 to 11 | Invoke the kernel only when needed. Keep governance before dispatch and spawn only for delegated work. Forced synthesis is a recovery path. Investigate child kernel time before changing limits. |
+| 12 and 13 | Keep the ledger for outstanding work. Use one review decision for prose completion and explicit finish. Avoid collecting changed paths without a review port. Reuse clean results only with a matching file stamp. |
+| 14 to 16 | Keep durable settlement before publishing the outcome. Batch independent telemetry where ordering permits. Preserve grading evidence, idempotency and cancellation. |
 
 ### Per-step contract
 
@@ -399,7 +434,7 @@ The percentages above track delivery. The table below tracks observable behavior
 |---|---|---|
 | D1 | Browser worker owned a loop and prompt | The worker enters through `startRun` and `openRun`. Its fingerprint matches Canvas. Individual timing exceptions remain in the tracker. |
 | D2 | Surface-specific tool selection and names | `agent-run/src/policy/tools/toolRanker.ts` supplies the scorer to `selectToolsForTurn`. All seven profiles use canonical names. `agent-tools` owns the tool definitions. Environment adapters bind capabilities and enforce grants. Four naming findings fell to zero. |
-| D3 | Opening answers and finish checks depended on the host | `openRun` composes shared opening answers, prefetch and finish policies. All 12 eligible greeting and recall cells use zero model turns. All hosts use the same one-step checkpoint cycle. Four cloud differences fell to zero. Three browser planning paths still diverge after repository tool failures. |
+| D3 | Opening answers and finish checks depended on the host | `openRun` composes shared opening answers, prefetch and finish policies. All 12 eligible greeting and recall cells use zero model turns. All hosts use the same one-step checkpoint cycle. Four cloud differences fell to zero. The three browser planning differences closed in the five-repeat replay at d14b0a4f4. |
 | D4 | Sampling and pin handling varied | The shared role policy supplies sampling to model requests and the gateway receives strict pins. No reported sampling or pinned routing differences. Operator overrides and local provider sampling retain their documented scope. |
 | D5 | Unseeded exploration changed decisions | Production uses the random source and replay injects a stable source. One repeat path finding fell to zero. |
 | D6 | Drivers parsed spans separately | Drivers use `createWorkflowReader` for sink, trace and audit data. The reader compares stages in order within each owner and child run. Five VS Code trials produced 15 distinct run IDs with zero reuse. |

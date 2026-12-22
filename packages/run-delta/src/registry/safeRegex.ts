@@ -34,7 +34,7 @@ function quantifierAt(src: string, i: number): { unbounded: boolean; length: num
 export function unsafeRegex(src: string): UnsafeReason | undefined {
     if (src.length > MAX_OVERRIDE_REGEX_LENGTH) return 'too-long';
     try { new RegExp(src); } catch { return 'invalid'; }
-    return regexHazards(src, '', true).first ?? (adjacentQuantifiers(src) ? 'adjacent-quantifier' : undefined);
+    return inspectHazards(src, '', true).first ?? (adjacentQuantifiers(src) ? 'adjacent-quantifier' : undefined);
 }
 
 /**
@@ -183,7 +183,11 @@ function nestedAmbiguous(src: string, group: Frame, close: number, flags: string
     return intersects(firstChars(firstAtom(atoms[last]!.text), flags), starts);
 }
 
-export function regexHazards(src: string, flags = '', strictGate = false): RegexHazards {
+export function regexHazards(src: string, flags = ''): RegexHazards {
+    return inspectHazards(src, flags, false);
+}
+
+function inspectHazards(src: string, flags: string, strictGate: boolean): RegexHazards {
     const out: RegexHazards = { nestedQuantifier: false, nestedAmbiguous: false, overlappingAlternation: false };
     const note = (h: NonNullable<RegexHazards['first']>) => { out.first ??= h; };
     const stack: Frame[] = [{ unbounded: false, alternation: false, start: -1, bars: [] }];

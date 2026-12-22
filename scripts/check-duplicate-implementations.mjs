@@ -19,7 +19,7 @@
  * Package TypeScript source is loaded through tsx (`./lib/rerunWithTsx.mjs`); run-delta's own `tsconfig` paths resolve its
  * `@builderforce/code/*` imports, so tsx is pointed at it before the re-run.
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -37,7 +37,7 @@ rerunWithTsx(import.meta.url);
 
 const source = (path) => new URL(path, import.meta.url).href;
 const {
-  staticSessionDelta, duplicatesAnalyze, measuredDirs, memoryFingerprintCache, failingSurvivors, consolidationIntent,
+  ALL_SESSION_FINDINGS, staticSessionDelta, duplicatesAnalyze, measuredDirs, memoryFingerprintCache, failingSurvivors, consolidationIntent,
   isDuplicateCandidatePath, duplicationSummaryLine, ANALYZER_TOOLS,
 } =
   await import(source('../packages/run-delta/src/index.ts'));
@@ -58,12 +58,15 @@ const { values } = parseArgs({
 const repoGit = (args, opts = {}) => git(args, { cwd: REPO, ...opts });
 const lines = (out) => out.split('\0').filter(Boolean);
 
+// The central audit reuses this before/after measurement. Never export snippets or parameter values.
+const reviewPath = process.env.BF_CHANGE_REVIEW;
 const changed = [...new Set([
   ...lines(repoGit(['diff', '--name-only', '-z', values.base])),
   ...lines(repoGit(['ls-files', '-z', '--others', '--exclude-standard'])),
 ])].filter(isDuplicateCandidatePath).sort();
 
 if (changed.length === 0) {
+  if (reviewPath) await writeFile(reviewPath, JSON.stringify({ base: values.base, status: 'no-changed-code' }));
   console.log(`duplicate-implementations: no changed code files vs ${values.base}: nothing to check.`);
   process.exit(0);
 }
@@ -85,10 +88,18 @@ try {
     changed,
     { before: (path) => tree.read('before', path), after: (path) => tree.read('after', path) },
     undefined,
-    { analyze: duplicatesAnalyze(tree, { dirs, cache, parse, onError }), analyzerTools: [ANALYZER_TOOLS.duplicates], named: intent.named },
+    { ...(reviewPath ? { limit: ALL_SESSION_FINDINGS } : {}), analyze: duplicatesAnalyze(tree, { dirs, cache, parse, onError }), analyzerTools: [ANALYZER_TOOLS.duplicates], named: intent.named },
   );
 } finally {
   tree.close();
+}
+if (reviewPath) {
+  const findings = report.findings.map(({ ruleId, dimension, severity, lineage, files, line, blocking }) =>
+    ({ ruleId, dimension, severity, lineage, files, line, blocking }));
+  await writeFile(reviewPath, JSON.stringify({
+    base: values.base, status: report.headline, files: report.changedFiles.length, counts: report.counts,
+    truncated: report.truncated, analyzers: report.analyzers, findings,
+  }, null, 2));
 }
 const duplication = report.duplication;
 

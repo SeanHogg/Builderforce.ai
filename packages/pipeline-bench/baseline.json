@@ -828,19 +828,9 @@
       "note": "Newly included parity cell. Four recorded turns exceed the two-turn target both before and after D1."
     },
     {
-      "id": "plan-only | browser-worker | path | settle | kernel:model_synthesis",
-      "divergence": "D3",
-      "note": "Five recorded repository calls fail without repository access. The shared guard requests final synthesis before the next checkpoint."
-    },
-    {
       "id": "plan-only | canvas | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "plan-only | canvas | path | settle | kernel:model_synthesis",
-      "divergence": "D3",
-      "note": "Five recorded repository calls fail without repository access. The shared guard requests final synthesis before the next checkpoint."
     },
     {
       "id": "plan-only | cloud | accepted | true | false",
@@ -856,11 +846,6 @@
       "id": "plan-only | rovr | accepted | true | false",
       "divergence": "D4",
       "note": "over the prompt's model-turn budget or answer criteria; re-measure after D4/D3 — accepted diverges at packages/agent-run/src/runSettle.ts"
-    },
-    {
-      "id": "plan-only | rovr | path | settle | kernel:model_synthesis",
-      "divergence": "D3",
-      "note": "Five recorded repository calls fail without repository access. The shared guard requests final synthesis before the next checkpoint."
     },
     {
       "id": "plan-only | vscode | accepted | true | false",

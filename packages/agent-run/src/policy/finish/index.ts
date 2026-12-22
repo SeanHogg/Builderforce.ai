@@ -144,6 +144,13 @@ export function createFinishHook(ports: FinishPorts = {}): FinishHook {
     }
     return ports.openWork ? ports.openWork(ctx) : null;
   };
+  // Explicit finish and prose completion must check the same obligations in the same order.
+  const review = async (ctx: PolicyContext) => {
+    const owed = await openWork(ctx);
+    if (owed) return { block: owed, reason: LINKED_WORK_OPEN };
+    const repair = ports.codeHealth && await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state));
+    return { block: repair ?? null, reason: repair ? 'code_health' as const : undefined };
+  };
   return {
     settleBlock: signoffSettleBlock,
     unfinishedWork,
@@ -160,7 +167,7 @@ export function createFinishHook(ports: FinishPorts = {}): FinishHook {
       return block;
     },
     // A run never ends while the tickets it owns are open — on `finish` (below, after every other gate) or in prose (the kernel).
-    openWork: async (ctx) => (await openWork(ctx)) ?? (await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state))),
+    openWork: async (ctx) => (await review(ctx)).block,
     async gate(ctx: PolicyContext): Promise<string | null> {
       noteSignoff(ctx);
       const verdict = await evaluateFinishGates({
@@ -184,10 +191,9 @@ export function createFinishHook(ports: FinishPorts = {}): FinishHook {
         return verdict.block;
       }
       // Every gate passed: the run's own open tickets still hold it, exactly as they hold a prose answer.
-      const owed = await openWork(ctx);
-      const repair = owed ? null : await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state));
-      lastReasons.set(ctx.state, owed ? LINKED_WORK_OPEN : repair ? "code_health" : verdict.reason);
-      return owed ?? repair ?? null;
+      const { block, reason } = await review(ctx);
+      lastReasons.set(ctx.state, reason ?? verdict.reason);
+      return block;
     },
   };
 }

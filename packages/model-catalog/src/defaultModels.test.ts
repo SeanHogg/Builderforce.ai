@@ -3,7 +3,7 @@ import { snapshotPriceBook } from './snapshotPriceBook.js';
 import { DEFAULT_MODELS, defaultModelFor } from './defaultModels.js';
 
 describe('defaultModelFor', () => {
-  it('uses available gateway models for the browser, chat and prompt writer', () => {
+  it('regression: uses available gateway models for the browser, chat and prompt writer', () => {
     expect(defaultModelFor('browserAgent')).toBe('anthropic/claude-haiku-5.5');
     expect(defaultModelFor('chat')).toBe('openai/gpt-4o-mini');
     expect(defaultModelFor('adminPromptWriter')).toBe('anthropic/claude-sonnet-5.5');

@@ -14,7 +14,7 @@ function check(name, args, project = '.') {
   const start = Date.now();
   const run = spawnSync(process.execPath, args, {
     cwd: join(root, project), stdio: ['ignore', fd, fd], windowsHide: true,
-    env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=16384', RUN_LIVE_SCAN: '' },
+    env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=16384', RUN_LIVE_SCAN: '', BF_CHANGE_REVIEW: join(out, 'changes.json') },
   });
   closeSync(fd);
   const result = { name, exit: run.status, error: run.error?.message ?? run.signal, ms: Date.now() - start };
@@ -33,6 +33,8 @@ check('slow-guards', ['../scripts/run-checks.mjs', 'scripts/checks.ci.manifest.m
 check('local-http', ['node_modules/vitest/vitest.mjs', 'run', '--maxWorkers=2',
   'src/presentation/middleware/cors.test.ts', 'src/presentation/routes/tenantRoutes.security.test.ts',
   'src/presentation/routes/replaySiteKey.security.test.ts', 'src/application/security/WebSecurityScanner.test.ts'], 'api');
+check('review-repair', ['node_modules/vitest/vitest.mjs', 'run', '--maxWorkers=2',
+  'src/application/runtime/codeHealthRepair.test.ts', 'src/application/runtime/cloudCodeHealth.test.ts'], 'api');
 check('static', ['scripts/scan-codebase.mjs', '--out', out]);
 if (results.at(-1).exit === 0) {
   const coverage = JSON.parse(readFileSync(join(out, 'coverage.json'), 'utf8'));
