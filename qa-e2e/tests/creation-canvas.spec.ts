@@ -237,7 +237,7 @@ test.describe('Web workspace preview smoke', () => {
     const world = page.getByTestId('agent-world-surface');
     await expect(world).toBeVisible();
     for (const name of ['executive', 'research', 'content', 'sales', 'knowledge']) {
-      await expect(world.getByText(name, { exact: true }).first()).toBeVisible();
+      await expect(world.getByText(name, { exact: true }).filter({ visible: true }).first()).toBeVisible();
     }
     await world.getByRole('button', { name: 'Launch the agents' }).click();
     await expect(world.getByRole('region', { name: 'Review what this workforce asks for' })).toBeVisible({ timeout: 60_000 });
@@ -246,12 +246,16 @@ test.describe('Web workspace preview smoke', () => {
   test('a website renders inside the frame and keeps its run across workspace views', async ({ page }) => {
     await installKit(page, 'react-node');
     const path = new URL(page.url()).pathname;
-    const frame = page.getByTestId('canvas-app-workspace').locator('iframe[title="Preview"]');
+    const panel = page.getByTestId('agent-world-object').filter({ visible: true });
+    const readings = panel.getByTestId('agent-world-object-readings');
+    const preview = readings.getByRole('button', { name: 'Preview', exact: true });
+    await preview.click();
+    await expect(preview).toHaveAttribute('aria-pressed', 'true');
+    const frame = activeBoard(page).getByTestId('canvas-app-workspace').locator('iframe[title="Preview"]');
     const heading = frame.contentFrame().getByRole('heading', { name: /hello world/i });
     await expect(heading).toBeVisible({ timeout: 120_000 });
     const firstUrl = await frame.getAttribute('src');
-    const panel = page.getByTestId('agent-world-object');
-    const code = panel.getByTestId('agent-world-object-readings').getByRole('button', { name: 'Code', exact: true });
+    const code = readings.getByRole('button', { name: 'Code', exact: true });
     await code.click();
     await expect(code).toHaveAttribute('aria-pressed', 'true');
     // The app is a kiosk in the World, listed under its own title.

@@ -6,12 +6,6 @@ test.beforeEach(async ({ page }) => prepareCanvasPage(page));
 
 async function openOutline(page: Page) {
   const outline = { name: 'Accessible canvas outline', exact: true };
-  const world = page.getByTestId('agent-world-surface').filter({ visible: true });
-  const place = world.getByRole('button', outline);
-  if (await place.isVisible()) {
-    await place.click();
-    return;
-  }
   const more = page.getByRole('button', { name: 'More session actions', exact: true });
   if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
   await page.getByTestId('canvas-more-menu').getByRole('button', outline).click();

@@ -11,6 +11,12 @@ exports.activate = async function activate() {
     const folder = vscode.workspace.workspaceFolders[0].uri.fsPath;
     const map = fs.readFileSync(path.join(folder, '.builderforce', 'project-map.md'), 'utf8');
     if (!map.includes('src-ts')) throw new Error('Missing fixture in workspace map');
+    // The workspace map alone contains no reviewed graph. Use the same
+    // deterministic graph scan as the packaged performance scenario.
+    const scan = await vscode.commands.executeCommand('builderforce.workspace.runComposerCommand', '/scan');
+    if (!scan?.handled || scan.reply.kind !== 'text' || scan.reply.tone === 'error') {
+      throw new Error(scan?.reply?.lines?.join('\n') || 'The packaged composer did not handle /scan');
+    }
     await vscode.commands.executeCommand(graphCommand);
     fs.writeFileSync(path.join(__dirname, 'completed'), graphCommand);
   } catch (error) {

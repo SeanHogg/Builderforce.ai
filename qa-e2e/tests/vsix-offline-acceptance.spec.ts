@@ -153,8 +153,14 @@ async function launch(world: World): Promise<void> {
   world.child = spawn(command, wrapped, { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
-function stop(world: World): void {
-  world.child?.kill('SIGTERM');
+async function stop(world: World): Promise<void> {
+  const child = world.child;
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise<void>(resolve => {
+    const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
+    child.once('exit', () => { clearTimeout(timer); resolve(); });
+    child.kill('SIGTERM');
+  });
 }
 
 // VS Code nests channels below logs/<session>/windowN/exthost/output_logging_*.
@@ -300,11 +306,11 @@ test.describe('PRD 41 §A6 — packaged VSIX offline acceptance', () => {
       // eslint-disable-next-line no-console
       console.log(`[A6] offline acceptance report: ${JSON.stringify(report, null, 2)}`);
     } finally {
-      stop(world);
+      await stop(world);
       await world.control.dispose();
-      rmSync(world.userDataDir, { recursive: true, force: true });
-      rmSync(world.extensionsDir, { recursive: true, force: true });
-      rmSync(world.fixture.root, { recursive: true, force: true });
+      for (const dir of [world.userDataDir, world.extensionsDir, world.fixture.root]) {
+        rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
     }
   });
 });
