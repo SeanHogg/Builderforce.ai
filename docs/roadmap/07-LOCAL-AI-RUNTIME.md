@@ -258,21 +258,21 @@ source: user-2026-12-22
 dependencies: []
 objective: Make bfi's native CPU decode and prefill competitive with ik_llama.cpp by porting its techniques (not its code) into builderforce-inference.
 acceptance:
-  - Decode (tg128) reaches parity with llama.cpp and ik_llama.cpp on Qwen3-0.6B Q4_K_M, Q8_0 and Bonsai-1.7B Q1_0; it is 0.36–0.73× today. Generation is bandwidth-bound, so the levers are fewer bytes and passes per token (fused per-layer decode, quantized KV cache, fewer synchronisation points per token) rather than faster arithmetic.
-  - Prefill (pp512) on Qwen3 Q4_K_M and Q8_0 reaches parity with ik_llama.cpp; it is 0.39–0.66× of llama.cpp today. Bonsai Q1_0 prefill already ties llama.cpp.
-  - AVX2/NEON integer kernels for Q5_K, PQ2_0 and PTQ1_0; load-time row-interleaved repack for Q4_K/Q6_K, kept only if measured faster; mlock of mapped weights; and the NEON K-quant tile width (T=4 today), measured on ARM hardware.
-  - The workload-level advantage is measured against both engines: time to first token with bfi-prefix reuse across agent turns, and tokens/s with speculative decoding.
-  - A quiet-machine re-run of the three-engine comparison and of the physical-core thread default. Every run so far was on a machine loaded at 20–100% by other sessions.
+  - A quiet-machine re-run of the three-engine comparison (bfi, llama.cpp b13628, ik_llama.cpp 4b410dc), pp512 and tg128 on Qwen3-0.6B Q4_K_M, Q8_0 and Bonsai-1.7B Q1_0, plus the physical-core thread default and spec-decode on Qwen3-4B. Every run so far was on a machine loaded at 8–100 % by other sessions. Blocked: a GLM-4.7-Flash llama-server (PID 29572), which this program did not start, holds the machine. The user must stop it or approve stopping it.
+  - Decode parity confirmed on that quiet machine. In loaded interleaved rounds, bfi's tg128 median is at or above both engines on all three models (Q4_K_M 18.5, Q8_0 12.2, Bonsai 11.1 tok/s), but the references ran far below their own quiet baselines.
+  - Prefill (pp512) reaches parity with ik_llama.cpp. Q4_K_M is at about 86 % of llama.cpp and 96 % of ik; Q8_0 matches llama.cpp but is about 54 % of ik. The remaining gap is mostly outside the matmuls (attention, rope, norms, element-wise).
+  - A load-time row-interleaved repack is decided on measured data: the per-call repack is at most 17–27 % of a pp512 call (an upper bound under load). Isolate it on a quiet machine first.
+  - Q1_0 matmul at one token reaches K-quant bandwidth (about 3 GB/s today against about 19 GB/s for Q4_K). This is Bonsai's decode gap.
+  - KV cache follow-ups:
+    - q8_0 KV passes the greedy floor (5/20 today, as llama.cpp's q8_0 cache does); a per-head f32 scale or Q8_1-style sums may recover it.
+    - f16 KV gets an F16C widening path on x86.
+  - `Engine::masked` stops copying the logits once per token.
+  - In-model `attention_cached` at one token is no slower than 25dfd57. It is about 1.7 % slower in 16–18 of 45 rounds, inside the identical-code spread; the forward pass is not slower (24/45, median 0.996).
+  - The NEON `vmull` table (ARM without dotprod) is timed on hardware without dotprod. The CI ARM runner has dotprod, so only the sdot table was measured.
+  - A workload-level advantage over both engines is shown, or the claim is dropped. Today bfi does not have one: llama.cpp and ik_llama.cpp have prefix reuse and speculative decoding too, and are faster in absolute terms.
 evidence:
-  - Phase 1 (builderforce-inference 8721e94) and Phase 2 (b3ad2ae, review fixes a65540a + e4b09ba) shipped; see DONE.md.
-  - Same-round comparison (docs/bench/cpu-prefill-2026-12-22.md), 8 threads, medians, pp512 / tg128 tok/s:
-    - Q4_K_M: bfi 73.0 / 13.2, llama.cpp 185.4 / 22.7, ik_llama.cpp 165.8 / 23.0
-    - Q8_0: bfi 70.9 / 10.9, llama.cpp 106.8 / 14.8, ik_llama.cpp 154.5 / 15.9
-    - Bonsai Q1_0: bfi 39.1 / 8.1, llama.cpp 38.6 / 21.7, ik_llama.cpp 50.1 / 22.2
-
-    bfi is behind ik_llama.cpp on every model and metric.
-  - ik_llama.cpp (4b410dc, MSVC /arch:AVX2 build) is roughly level with llama.cpp on this machine (docs/bench/vs-llama-cpp-2026-12-22.md). MSVC may compile out its FMA/F16C paths, so a clang build may be faster.
-blocker: null
+  - Phases 1, 2 and 3 shipped; see DONE.md. The measurements are in builderforce-inference `docs/bench/cpu-kernels-phase3-2026-12-23.md`, `cpu-decode-2026-12-23.md` and `workload-agent-loop-2026-12-23.md`.
+blocker: The quiet-machine re-run needs the machine to itself. PID 29572 is not ours to stop without the user's say-so.
 ```
 
 **Design.** Kernels are selected once per process into a table of function pointers per SIMD level (data, not branches). The scalar code stays the reference that every SIMD path is tested against. Speed claims are reported only as measured bench-kernel before → after numbers.

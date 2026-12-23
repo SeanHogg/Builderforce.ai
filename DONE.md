@@ -1,3 +1,44 @@
+## ✅ RESOLVED 2026-12-23 — AI-15 Phase 3: fused CPU decode, more integer kernels, speculative decoding and streaming in bfi
+
+These changes are in builderforce-inference, commits 63a56f7..9dff847, all on main. Each round passed a fresh review. Every number below was measured on a Ryzen 7 7735HS at 8 threads while other sessions loaded the machine, so comparisons are interleaved rounds and the headline is the median.
+
+- **Decode (tg128), before → after:** Q4_K_M 12.6 → 18.5 tok/s (1.47×), Q8_0 7.2 → 12.2 (1.71×), Bonsai-1.7B Q1_0 6.3 → 11.1 (1.76×). In the same rounds bfi's median was at or above llama.cpp b13628 and ik_llama.cpp on all three models. That is not yet parity on a quiet machine, which stays open in [AI-15](docs/roadmap/07-LOCAL-AI-RUNTIME.md).
+- **How decode got faster:**
+  - A persistent spinning thread team runs every decode-sized parallel region, and rayon runs prefill. One rule picks the pool from each region's own token count.
+  - Matmul is fused with swiglu or the residual add.
+  - One shared GEMV replaces a second copy.
+  - Rope uses an angle table.
+  - The KV cache can be f32, f16 or q8_0, chosen per load.
+  - Attention runs as plan units that dot F32 keys in place and prefetch long K/V runs on x86_64.
+  - The engine defaults to the physical-core count.
+  - Prefill of n tokens is bit-identical to n single-token decodes.
+- **Prefill (pp512):** Q4_K_M 53.7 → 86.9 tok/s (1.62×), Q8_0 1.26×. That is about 86 % of llama.cpp and 96 % of ik_llama.cpp on Q4_K_M.
+- **Kernels:**
+  - An 8-row group GEMM covers every tiled type, with new Q5_K, PQ2_0 and PTQ1_0 tiles and an exact K-quant epilogue.
+  - Group thresholds were measured on x86 and ARM; the NEON tile width is 4.
+  - An mlock guard unlocks the weights on drop.
+- **Speculative decoding:**
+  - A draft model (`--draft-model`, `--draft-len`) gives 1.41× plain decode on Qwen3-4B Q4_K_M with a 0.6B draft: the median of three rounds, with 58.6 % of drafted tokens accepted.
+  - Output is identical to plain greedy.
+  - The `bfi bench-agent` workload benchmark is included.
+  - Prefix reuse gives bit-identical logits against a cold run.
+- **Streaming:** see INF-G021 below.
+- **One-token attention:** in the microbench it is at or below the old code in every cell (f16 KV about 2.5× faster). In the full model, an A/B/C build experiment over 45 rounds showed that the earlier 3 % forward gap was build-to-build spread, not the attention change (forward median 0.996, 24/45).
+- **Housekeeping:**
+  - `bfi-server` `lib.rs` and `bf-teach` `engine.rs` were split under 400 lines.
+  - `cargo clippy -D warnings` is clean on the workspace and on the vulkan, webgpu, aarch64 and wasm builds.
+  - `llama.log` is untracked.
+  - macOS CI runs; earlier failures were GitHub runner capacity.
+- **Not finished.** The open items are in [AI-15](docs/roadmap/07-LOCAL-AI-RUNTIME.md):
+  - the quiet-machine re-run, blocked on stopping PID 29572;
+  - ik_llama.cpp-level Q8_0 prefill;
+  - the repack decision;
+  - Q1_0 one-token throughput;
+  - the q8_0 and f16 KV follow-ups;
+  - the 1.7 % one-token attention lean;
+  - NEON `vmull` timing;
+  - any workload-level advantage, which the data does not show today.
+
 ## ✅ RESOLVED 2026-12-23: INF-G023, two resident-GPU tests failed under `--features webgpu`
 
 builderforce-inference `d6eb236`. A fresh review found nothing to fix.
