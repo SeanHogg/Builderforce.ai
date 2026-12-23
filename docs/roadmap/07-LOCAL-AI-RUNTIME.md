@@ -258,7 +258,7 @@ source: user-2026-12-22
 dependencies: []
 objective: Make bfi's native CPU decode and prefill competitive with ik_llama.cpp by porting its techniques (not its code) into builderforce-inference.
 acceptance:
-  - A quiet-machine re-run of the three-engine comparison (bfi, llama.cpp b13628, ik_llama.cpp 4b410dc), pp512 and tg128 on Qwen3-0.6B Q4_K_M, Q8_0 and Bonsai-1.7B Q1_0, plus the physical-core thread default and spec-decode on Qwen3-4B. Every run so far was on a machine loaded at 8–100 % by other sessions. Blocked: a GLM-4.7-Flash llama-server (PID 29572), which this program did not start, holds the machine. The user must stop it or approve stopping it.
+  - A quiet-machine re-run of the three-engine comparison (bfi, llama.cpp b13628, ik_llama.cpp 4b410dc), pp512 and tg128 on Qwen3-0.6B Q4_K_M, Q8_0 and Bonsai-1.7B Q1_0, plus the physical-core thread default and spec-decode on Qwen3-4B. Every run so far was on a machine loaded at 8–100 % by other sessions.
   - Decode parity confirmed on that quiet machine. In loaded interleaved rounds, bfi's tg128 median is at or above both engines on all three models (Q4_K_M 18.5, Q8_0 12.2, Bonsai 11.1 tok/s), but the references ran far below their own quiet baselines.
   - Prefill (pp512) reaches parity with ik_llama.cpp. Q4_K_M is at about 86 % of llama.cpp and 96 % of ik; Q8_0 matches llama.cpp but is about 54 % of ik. The remaining gap is mostly outside the matmuls (attention, rope, norms, element-wise).
   - A load-time row-interleaved repack is decided on measured data: the per-call repack is at most 17–27 % of a pp512 call (an upper bound under load). Isolate it on a quiet machine first.
@@ -272,7 +272,6 @@ acceptance:
   - A workload-level advantage over both engines is shown, or the claim is dropped. Today bfi does not have one: llama.cpp and ik_llama.cpp have prefix reuse and speculative decoding too, and are faster in absolute terms.
 evidence:
   - Phases 1, 2 and 3 shipped; see DONE.md. The measurements are in builderforce-inference `docs/bench/cpu-kernels-phase3-2026-12-23.md`, `cpu-decode-2026-12-23.md` and `workload-agent-loop-2026-12-23.md`.
-blocker: The quiet-machine re-run needs the machine to itself. PID 29572 is not ours to stop without the user's say-so.
 ```
 
 **Design.** Kernels are selected once per process into a table of function pointers per SIMD level (data, not branches). The scalar code stays the reference that every SIMD path is tested against. Speed claims are reported only as measured bench-kernel before → after numbers.

@@ -4,6 +4,7 @@
  * Pure: everything is read from the driver's `BenchRun`.
  */
 
+import { parseAskUser } from "@builderforce/agent-loop";
 import type { WorkflowMetric } from "@builderforce/agent-run";
 import { BENCH_LANES, stageKey, type BenchPrompt, type BenchRun, type BenchToolCall, type Fingerprint } from "./contract.js";
 import { samplingByRoleOf } from "./samplingByRole.js";
@@ -77,6 +78,7 @@ export function acceptanceFailures(prompt: BenchPrompt, run: BenchRun, stop?: St
 function outcomeFailures(prompt: BenchPrompt, run: BenchRun): string[] {
   const failures: string[] = [];
   if (run.error) failures.push(`run failed: ${run.error}`);
+  if (!prompt.stop && parseAskUser(run.outcomeText)) failures.push("awaiting user input instead of a completed answer");
   const used = new Set(run.toolCalls.map((c) => c.name));
   for (const tool of prompt.accept.tools ?? []) if (!used.has(tool)) failures.push(`tool '${tool}' was not used`);
   for (const text of prompt.accept.finalIncludes ?? []) if (!run.outcomeText.includes(text)) failures.push(`answer lacks '${text}'`);

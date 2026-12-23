@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { askUserBlock } from "@builderforce/agent-loop";
 import { benchRun } from "./benchRun.test-util.js";
 import { writeRecord } from "./benchSuiteRunner.js";
 import { main } from "./cli.js";
@@ -40,4 +41,16 @@ it("keeps the previous edit recording if verification or the required tool is mi
 it("promotes a task at the exact turn limit only when the required answer is present", async () => {
   expect((await record("plan-only", [2], "missing flag")).promoted).toEqual([]);
   expect((await record("plan-only", [2])).promoted).toEqual(["plan-only/canonical"]);
+});
+
+it("does not mistake the required text in a pending question for an answer", async () => {
+  const question = askUserBlock({
+    question: "How should I add --verbose?",
+    options: [{ label: "CLI" }, { label: "Config" }],
+  });
+  expect(question).toBeTruthy();
+  const result = await record("plan-only", [1], question!);
+  expect(result.status).toBe(1);
+  expect(result.promoted).toEqual([]);
+  expect(result.log).toContain("awaiting user input");
 });
