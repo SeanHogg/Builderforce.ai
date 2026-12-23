@@ -1,3 +1,30 @@
+## ✅ RESOLVED 2026-12-23 — INF-G021: bfi-server `stream: true` now streams for real
+
+builderforce-inference `c20f4e2` through `8ed857a`. A fresh Opus review of the final round came back clean.
+
+- **What was wrong.** The HTTP handler built the SSE/NDJSON response only after `Engine::generate` returned, so time-to-first-token over HTTP equalled the whole generation.
+- **What changed.**
+  - `Engine::generate_stream`, `generate_text_events` and `TokenEvent`/`TextEvent` emit frames per token.
+  - The prompt length is reported before any text.
+  - The response is held back until the first frame or an error, so a failure before the first token still returns a real HTTP status rather than 200.
+  - Every frame passes through a bounded channel (32 frames), and each send has a 30 s deadline. A client that stops reading releases the engine.
+  - A client that has gone is detected right after the engine lock is taken, before any load or prefill. Generation and embeddings also stop when the request drops.
+  - `/api/ps` reads a published model snapshot and never waits on the engine.
+- **Usage and wire shapes.**
+  - Real token counts are reported on OpenAI, Anthropic and Ollama, both streamed and whole.
+  - One writer per frame in `streaming/wire.rs`. Tools-on streams without a tool call have the same shape as plain streams.
+- **Structure.**
+  - `handlers.rs` (1,132 lines) and the server `lib.rs` (696) are split into modules under 400 lines.
+  - The `ServeEngine` port carries a test-only scripted engine.
+  - Hand-counted duplicate groups in the touched scope went from 11 to 0, confirmed by the reviewer. The duplicate script cannot read Rust; see INF-G022.
+- **Tests.**
+  - bfi-server 83, bfi-runtime 115 and bfi 32 tests pass, 0 fail; clippy is clean.
+  - Every behaviour change has a `regression_` test. No sleeps or timing assertions remain, and the pre-session tests were restored byte for byte.
+  - Live first text arrived in 54–204 ms.
+- **Spec-decode found along the way.** The 4B Q4_K_M target with a 0.6B draft runs 1.41× faster than plain decode (median of 3 interleaved rounds at 89–91% machine load), with identical greedy output.
+  - Provenance is recorded: commit 15b000a, plus the binary's SHA-256 and the raw diff hash.
+  - It still needs a quiet-machine confirmation, which is tracked in AI-15.
+
 ## ✅ RESOLVED 2026-12-22 — AI-15 Phase 2 — Integer prefill kernels in bfi, and the three-engine comparison
 
 builderforce-inference `b3ad2ae`, with review fixes in `a65540a` and `e4b09ba`.
