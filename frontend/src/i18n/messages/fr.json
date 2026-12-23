@@ -30001,6 +30001,7 @@
           "download": "Télécharger l’aménagement",
           "uploadDesign": "Importer un aménagement",
           "uploadDesignFailed": "Ce fichier n’est pas un aménagement de salle.",
+          "uploadDesignTooBig": "Ce fichier est trop volumineux pour être un aménagement de salle.",
           "sell": "Vendre sur la marketplace",
           "sellHint": "D’autres équipes installent une copie de cette salle et s’y réunissent.",
           "saveFirst": "Modifiez quoi que ce soit dans la salle et elle deviendra un aménagement que vous pouvez vendre."

@@ -3,7 +3,7 @@ import {
   AGENT_WORLD_ROOM_DOWNLOAD, AGENT_WORLD_ROOM_OPEN, AGENT_WORLD_ROOM_READ, AGENT_WORLD_ROOM_SELL, AGENT_WORLD_ROOM_UPLOAD,
   AGENT_WORLD_ROOM_WRITE, WORLD_ROOM_FILE, type AgentWorldRoomReply, type AgentWorldRoomUploadReply,
 } from "../panels/agentWorldFrames";
-import { canvasRoomDesignFrom } from "@builderforce/creation-canvas-contract";
+import { ROOM_DESIGN_FILE_MAX_BYTES, canvasRoomDesignFrom, isRoomDesignDocument, type CanvasRoomDesign } from "@builderforce/creation-canvas-contract";
 import { getApiKey, getWebBaseUrl } from "../gateway/gateway";
 import { logLine } from "../diagnostics/errorReporter";
 import { messageOf } from "../shared/messageOf";
@@ -33,13 +33,22 @@ export function worldRoomUri(): vscode.Uri | undefined {
   return folder && vscode.Uri.joinPath(folder, ...WORLD_ROOM_FILE.split("/"));
 }
 
-/** A room design as the webview sent it: an object with a furniture list. The reader (`canvasRoomDesignFrom`) normalises the rest. */
-function isRoomDesign(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && Array.isArray((value as { furniture?: unknown }).furniture);
+/** The file's name for a message: its last path segment. */
+function nameOf(uri: vscode.Uri): string {
+  return uri.path.split("/").pop() || uri.path;
 }
 
-async function readJson(uri: vscode.Uri): Promise<unknown> {
-  return JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) as unknown;
+/**
+ * A `.room.json` read from disk (the workspace's own — perhaps a cloned repo's — or one the person picked), as the contract reads
+ * it. Its size is checked BEFORE it is read, so a huge file never lands in the extension host's memory; a file that is not a room
+ * design is refused. Only the normalised design (`canvasRoomDesignFrom`) ever reaches the webview, never the raw object.
+ */
+async function readRoomDesignFile(uri: vscode.Uri): Promise<CanvasRoomDesign> {
+  const { size } = await vscode.workspace.fs.stat(uri);
+  if (size > ROOM_DESIGN_FILE_MAX_BYTES) throw new Error(vscode.l10n.t("{0} is too big to be a room design.", nameOf(uri)));
+  const parsed = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))) as unknown;
+  if (!isRoomDesignDocument(parsed)) throw new Error(vscode.l10n.t("{0} is not a room design.", nameOf(uri)));
+  return canvasRoomDesignFrom(parsed);
 }
 
 async function writeJson(uri: vscode.Uri, value: unknown): Promise<void> {
@@ -55,7 +64,7 @@ async function readRoom(): Promise<AgentWorldRoomReply> {
   const uri = worldRoomUri();
   if (!uri) return { design: null };
   try {
-    return { design: await readJson(uri) };
+    return { design: await readRoomDesignFile(uri) };
   } catch (error) {
     if (isMissing(error)) return { design: null };
     throw new Error(vscode.l10n.t("{0} could not be read: {1}", WORLD_ROOM_FILE, messageOf(error)));
@@ -65,7 +74,7 @@ async function readRoom(): Promise<AgentWorldRoomReply> {
 async function writeRoom(design: unknown): Promise<void> {
   const folder = workspaceFolder();
   const uri = worldRoomUri();
-  if (!folder || !uri || !isRoomDesign(design)) return;
+  if (!folder || !uri || !isRoomDesignDocument(design)) return;
   const segments = WORLD_ROOM_FILE.split("/");
   await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder, ...segments.slice(0, -1)));
   // What lands on disk is the design as the contract reads it: no stray keys, no out-of-range floor, whatever the webview sent.
@@ -73,7 +82,7 @@ async function writeRoom(design: unknown): Promise<void> {
 }
 
 async function downloadRoom(design: unknown, fileName: unknown): Promise<void> {
-  if (!isRoomDesign(design)) return;
+  if (!isRoomDesignDocument(design)) return;
   const name = typeof fileName === "string" && /^[\w.-]+\.room\.json$/.test(fileName) ? fileName : "room.room.json";
   const base = workspaceFolder();
   const target = await vscode.window.showSaveDialog({
@@ -87,7 +96,7 @@ async function downloadRoom(design: unknown, fileName: unknown): Promise<void> {
 async function openRoom(): Promise<AgentWorldRoomReply> {
   const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: ROOM_FILTERS(), openLabel: vscode.l10n.t("Upload design") });
   const uri = picked?.[0];
-  return { design: uri ? await readJson(uri) : null };
+  return { design: uri ? await readRoomDesignFile(uri) : null };
 }
 
 async function uploadPiece(secrets: vscode.SecretStorage, msg: RoomMessage): Promise<AgentWorldRoomUploadReply> {
@@ -116,7 +125,7 @@ export function roomPublishUrl(webBase: string, sessionId: string, objectId: str
  * browser opens that board with the publish panel on the card: the same panel, checks and pricing step the web's Sell uses.
  */
 async function sellRoom(secrets: vscode.SecretStorage, design: unknown): Promise<void> {
-  if (!isRoomDesign(design)) return;
+  if (!isRoomDesignDocument(design)) return;
   if (!(await getApiKey(secrets))) {
     const signIn = vscode.l10n.t("Sign In");
     const pick = await vscode.window.showWarningMessage(vscode.l10n.t("Sign in to BuilderForce to sell this room."), signIn);

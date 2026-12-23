@@ -72,6 +72,10 @@ export interface BrainTransport {
   /** The provider chooses sampling per model, so no `temperature` is sent — Kimi K3
    *  accepts only `1` and 400s our default (the runtime registry's `providerSampling`). */
   providerSampling?: boolean;
+  /** On the `openai` wire, the provider accepts `prompt_cache_key` (the runtime registry's
+   *  `acceptsPromptCacheKey` — Kimi Code). Absent = not sent to a provider reached directly;
+   *  the gateway always receives it and applies its own per-vendor rule. */
+  acceptsPromptCacheKey?: boolean;
   /** A provider reached directly (not the gateway): named in a silence error and its detail. Absent = the gateway. */
   destination?: { label: string; host: string };
   /** Whether this request's per-request credential lookup settled - read when the request fails. */

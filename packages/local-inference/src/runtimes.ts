@@ -141,6 +141,10 @@ interface LocalRuntimeShape<Id extends string> {
   /** The provider chooses sampling per model, so a client sends no `temperature` —
    *  Kimi K3 accepts only `1` and 400s anything else. */
   providerSampling?: true;
+  /** The provider accepts `prompt_cache_key` (an OpenAI prompt-cache routing hint). Absent =
+   *  the client does not send it: a strict OpenAI-compatible server 400s an unknown field.
+   *  Mirrors the gateway's `VendorModule.acceptsPromptCacheKey`. */
+  acceptsPromptCacheKey?: true;
   /** The workspace's connected-account provider whose short-lived credential this runtime
    *  is called with (`@builderforce/provider-connect/accounts`) — Kimi Code ↔ `kimi`. */
   accountProvider?: string;
@@ -253,7 +257,7 @@ const RUNTIME_DATA = [
     reach: 'page',
     serverStamped: true,
   },
-  { id: 'kimi-code', automaticRank: Number.POSITIVE_INFINITY, label: 'Kimi Code', onDevice: false, catalog: 'declared', tools: 'all', reach: 'http', gatewayVendor: 'kimi-code', catalogAliases: KIMI_CODE_CATALOG_ALIASES, providerSampling: true, accountProvider: 'kimi' },
+  { id: 'kimi-code', automaticRank: Number.POSITIVE_INFINITY, label: 'Kimi Code', onDevice: false, catalog: 'declared', tools: 'all', reach: 'http', gatewayVendor: 'kimi-code', catalogAliases: KIMI_CODE_CATALOG_ALIASES, providerSampling: true, acceptsPromptCacheKey: true, accountProvider: 'kimi' },
   // A provider's own API with the person's key, stored on this machine (`apiKey`). Brand names, not localized.
   { id: 'key-openai', automaticRank: Number.POSITIVE_INFINITY, label: 'OpenAI (your key)', onDevice: false, defaultBaseUrl: 'https://api.openai.com/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
   { id: 'key-anthropic', automaticRank: Number.POSITIVE_INFINITY, label: 'Anthropic (your key)', onDevice: false, defaultBaseUrl: 'https://api.anthropic.com/v1/', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },

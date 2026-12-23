@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const files = vi.hoisted(() => new Map<string, Uint8Array>());
+/** A size `stat` reports in place of the bytes' own (a huge file, without allocating one). */
+const sizes = vi.hoisted(() => new Map<string, number>());
 const fsCalls = vi.hoisted(() => ({ createDirectory: vi.fn(async (_uri: { path: string }) => undefined) }));
 const dialogs = vi.hoisted(() => ({
   save: vi.fn(async (_options: unknown): Promise<{ path: string } | undefined> => undefined),
@@ -42,6 +44,11 @@ vi.mock("vscode", () => {
           if (!bytes) throw new FileSystemError(`${path} not found`, "FileNotFound");
           return bytes;
         },
+        stat: async ({ path }: { path: string }) => {
+          const bytes = files.get(path);
+          if (!bytes) throw new FileSystemError(`${path} not found`, "FileNotFound");
+          return { size: sizes.get(path) ?? bytes.length };
+        },
         writeFile: async ({ path }: { path: string }, bytes: Uint8Array) => { files.set(path, bytes); },
         createDirectory: fsCalls.createDirectory,
       },
@@ -67,7 +74,7 @@ const saleSession = vi.hoisted(() => vi.fn(async (_secrets: unknown, _design: un
 vi.mock("../bfApi/creationSessions", () => ({ createRoomSaleSession: saleSession }));
 vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn() }));
 
-import { MAX_FLOOR, canvasRoomDesignFrom } from "@builderforce/creation-canvas-contract";
+import { MAX_FLOOR, ROOM_DESIGN_FILE_MAX_BYTES as MAX_BYTES, canvasRoomDesignFrom } from "@builderforce/creation-canvas-contract";
 import { handleWorldRoomMessage, roomPublishUrl, worldRoomUri } from "./worldRoomHost";
 
 const secrets = {} as never;
@@ -81,6 +88,7 @@ function call(msg: { type: string; id?: string } & Record<string, unknown>) {
 
 beforeEach(() => {
   files.clear();
+  sizes.clear();
   apiKey.value = undefined;
   for (const fn of [fsCalls.createDirectory, dialogs.save, dialogs.open, messages.warn, messages.info, commands.execute, openExternal, upload, saleSession]) fn.mockClear();
 });
@@ -197,6 +205,36 @@ describe("handleWorldRoomMessage", () => {
     dialogs.save.mockResolvedValueOnce({ path: "/home/me/raw.room.json" });
     await call({ type: "agentWorld.room.download", design: raw, fileName: "raw.room.json" }).done;
     expect(JSON.parse(text(files.get("/home/me/raw.room.json")))).toEqual(canvasRoomDesignFrom(raw));
+  });
+
+  it("regression: a stored room bigger than any room could be is refused before it is read", async () => {
+    files.set("/ws/.builderforce/hq.room.json", new TextEncoder().encode(JSON.stringify(design)));
+    sizes.set("/ws/.builderforce/hq.room.json", MAX_BYTES + 1);
+    const { respond, done } = call({ type: "agentWorld.room.read", id: "big" });
+    await done;
+    expect(respond).toHaveBeenCalledWith("big", false, undefined, expect.stringContaining("hq.room.json is too big to be a room design."));
+  });
+
+  it("regression: a picked file that is too big, or not a room, never reaches the webview", async () => {
+    files.set("/home/me/huge.room.json", new TextEncoder().encode(JSON.stringify(design)));
+    sizes.set("/home/me/huge.room.json", MAX_BYTES + 1);
+    dialogs.open.mockResolvedValueOnce([{ path: "/home/me/huge.room.json" }]);
+    const huge = call({ type: "agentWorld.room.open", id: "o-big" });
+    await huge.done;
+    expect(huge.respond).toHaveBeenCalledWith("o-big", false, undefined, "huge.room.json is too big to be a room design.");
+    files.set("/home/me/empty.room.json", new TextEncoder().encode("{}"));
+    dialogs.open.mockResolvedValueOnce([{ path: "/home/me/empty.room.json" }]);
+    const empty = call({ type: "agentWorld.room.open", id: "o-empty" });
+    await empty.done;
+    expect(empty.respond).toHaveBeenCalledWith("o-empty", false, undefined, "empty.room.json is not a room design.");
+  });
+
+  it("regression: the webview gets the stored design as the contract reads it, never the raw object", async () => {
+    const raw = { ...design, floor: { width: 500, depth: 8 }, stray: "<script>" };
+    files.set("/ws/.builderforce/hq.room.json", new TextEncoder().encode(JSON.stringify(raw)));
+    const { respond, done } = call({ type: "agentWorld.room.read", id: "norm" });
+    await done;
+    expect(respond).toHaveBeenCalledWith("norm", true, { design: canvasRoomDesignFrom(raw) });
   });
 
   it("regression: a sale with no room on the board says so in words, and opens nothing", async () => {

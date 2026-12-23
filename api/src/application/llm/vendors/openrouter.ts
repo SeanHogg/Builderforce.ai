@@ -25,11 +25,6 @@ import { catalogById } from '../catalogIndex';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
-/** OpenRouter accepts `prompt_cache_key` (an OpenAI-family request field it passes to
- *  caching upstreams) — every OpenRouter turn carried it before the opt-in rule and was
- *  served. ONE constant feeds both the module declaration and the body builder. */
-const ACCEPTS_PROMPT_CACHE_KEY = true;
-
 // Embeddings live in their own multi-vendor surface (`../embeddingVendors/`)
 // with OpenRouter→Voyage failover — see `openRouterEmbeddingModule`. This chat
 // module is chat-completions only.
@@ -121,7 +116,8 @@ function buildBody(params: VendorCallParams): Record<string, unknown> {
   return {
     ...buildOpenAIChatBody(params, {
       transformExtra: (extra) => sanitizeExtraBodyForVendor('openrouter', extra),
-      acceptsPromptCacheKey: ACCEPTS_PROMPT_CACHE_KEY,
+      // Read from the module's own declaration — the one source.
+      acceptsPromptCacheKey: openRouterModule.acceptsPromptCacheKey === true,
     }),
     // Ask for the BILLED cost: OpenRouter then returns `usage.cost` (USD) on the response and on the
     // final stream frame, which `pickUsage` reads and the usage row records as `cost_source = 'billed'`.
@@ -140,7 +136,9 @@ export const openRouterModule: VendorModule = {
   // OpenRouter routes many `:free` ids to Cerebras as upstream, so it inherits
   // Cerebras's strict-mode strip set (metadata-driven — see jsonSchemaSanitize.ts).
   schemaDialect: { stripKeywords: CEREBRAS_STRICT_KEYWORDS },
-  acceptsPromptCacheKey: ACCEPTS_PROMPT_CACHE_KEY,
+  // Accepts `prompt_cache_key`: every OpenRouter turn carried it before the opt-in rule and
+  // was served (incl. Gemini and nemotron upstreams in the 2026-12-22 Canvas diagnostics).
+  acceptsPromptCacheKey: true,
   // The same frontier Claude/Gemini models as the direct vendors, so the same budget:
   // a thinking turn must not inherit the free plan's 15s fast-fail (see attemptTimeout.ts).
   attemptTimeoutMs: {

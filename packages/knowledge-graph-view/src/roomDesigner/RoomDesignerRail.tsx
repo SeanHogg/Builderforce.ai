@@ -9,7 +9,8 @@
 
 import { useRef, useState } from 'react';
 import {
-    ROOM_FURNITURE_KINDS, ROOM_LAYOUT_PRESETS, canvasRoomDesignFrom, isRoomLayoutId, meshFormatFromHint, roomDesignSummary,
+    ROOM_DESIGN_FILE_MAX_BYTES, ROOM_FURNITURE_KINDS, ROOM_LAYOUT_PRESETS, canvasRoomDesignFrom, isRoomDesignDocument, isRoomLayoutId,
+    meshFormatFromFileName, roomDesignSummary,
     updateRoomFloor, updateRoomWall, type CanvasRoomDesign, type RoomFurnitureKind, type RoomLayoutId,
 } from '@builderforce/creation-canvas-contract';
 import type { RoomPalette } from '@builderforce/stage3d';
@@ -28,9 +29,9 @@ function numberIn(value: string, min: number, max: number): number | null {
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
 }
 
-/** A design read from an uploaded file, or null when it is not a room. */
+/** A design read from an uploaded file, or null when it is not a room (the contract's ONE predicate, `isRoomDesignDocument`). */
 export function roomDesignFromUpload(parsed: unknown): CanvasRoomDesign | null {
-    return parsed && typeof parsed === 'object' && 'furniture' in parsed ? canvasRoomDesignFrom(parsed) : null;
+    return isRoomDesignDocument(parsed) ? canvasRoomDesignFrom(parsed) : null;
 }
 
 /** The `.room.json` name for a room titled `title`. */
@@ -65,7 +66,7 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
 
     const uploadModel = async (file: File) => {
         setError(null);
-        const format = meshFormatFromHint(file.name);
+        const format = meshFormatFromFileName(file.name);
         if (!format) { setError(labels.modelFormat); return; }
         setBusy(true);
         const url = await ports.upload(file);
@@ -80,6 +81,8 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
     };
     const uploadDesign = async (file: File) => {
         setError(null);
+        // Never read a file bigger than any room could be into memory.
+        if (file.size > ROOM_DESIGN_FILE_MAX_BYTES) { setError(labels.uploadDesignTooBig); return; }
         try { takeDesign(JSON.parse(await file.text())); } catch { setError(labels.uploadDesignFailed); }
     };
     const openDesign = async () => {
@@ -141,19 +144,19 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
                 <h4>{labels.room}</h4>
                 <label className="aw-rd-field"><span>{labels.floorWidth}</span>
                     <input type="number" min={6} max={60} step={0.5} value={design.floor.width}
-                        onChange={(event) => { const n = numberIn(event.target.value, 6, 60); if (n !== null) change(updateRoomFloor(design, { width: n })); }} /></label>
+                        onChange={(event) => { const n = numberIn(event.target.value, 6, 60); if (n !== null) designer.resizeFloor({ width: n }); }} /></label>
                 <label className="aw-rd-field"><span>{labels.floorDepth}</span>
                     <input type="number" min={6} max={60} step={0.5} value={design.floor.depth}
-                        onChange={(event) => { const n = numberIn(event.target.value, 6, 60); if (n !== null) change(updateRoomFloor(design, { depth: n })); }} /></label>
+                        onChange={(event) => { const n = numberIn(event.target.value, 6, 60); if (n !== null) designer.resizeFloor({ depth: n }); }} /></label>
                 <label className="aw-rd-field"><span>{labels.wallHeight}</span>
                     <input type="number" min={2.4} max={10} step={0.1} value={design.wall.height}
-                        onChange={(event) => { const n = numberIn(event.target.value, 2.4, 10); if (n !== null) change(updateRoomWall(design, { height: n })); }} /></label>
+                        onChange={(event) => { const n = numberIn(event.target.value, 2.4, 10); if (n !== null) designer.editRoom((current) => updateRoomWall(current, { height: n })); }} /></label>
                 <label className="aw-rd-field"><span>{labels.floorColor}</span>
-                    <input type="color" value={design.floor.color ?? palette.floor} onChange={(event) => change(updateRoomFloor(design, { color: event.target.value }))} /></label>
+                    <input type="color" value={design.floor.color ?? palette.floor} onChange={(event) => { const color = event.target.value; designer.editRoom((current) => updateRoomFloor(current, { color })); }} /></label>
                 <label className="aw-rd-field"><span>{labels.wallColor}</span>
-                    <input type="color" value={design.wall.color ?? palette.wall} onChange={(event) => change(updateRoomWall(design, { color: event.target.value }))} /></label>
+                    <input type="color" value={design.wall.color ?? palette.wall} onChange={(event) => { const color = event.target.value; designer.editRoom((current) => updateRoomWall(current, { color })); }} /></label>
                 {(design.floor.color || design.wall.color) && <button type="button" className="ds-btn sm"
-                    onClick={() => change(updateRoomWall(updateRoomFloor(design, { color: undefined }), { color: undefined }))}>{labels.resetColors}</button>}
+                    onClick={() => designer.editRoom((current) => updateRoomWall(updateRoomFloor(current, { color: undefined }), { color: undefined }))}>{labels.resetColors}</button>}
             </section>
         </div>
 

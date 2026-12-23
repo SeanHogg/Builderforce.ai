@@ -1,4 +1,5 @@
 import type * as vscode from "vscode";
+import { notSignedInError } from "./notSignedIn";
 import { authed } from "./transport";
 
 // ── Meetings (live video/audio) ───────────────────────────────────────────────
@@ -33,6 +34,6 @@ export async function joinMeeting(secrets: vscode.SecretStorage, id: string): Pr
     method: "POST",
     body: JSON.stringify({}),
   });
-  if (!r) throw new Error("not signed in");
+  if (!r) throw notSignedInError();
   return r;
 }

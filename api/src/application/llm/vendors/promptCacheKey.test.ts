@@ -8,8 +8,10 @@ import {
   type VendorModule,
 } from './types';
 import { createOpenAICompatibleVendor } from './openaiCompatible';
-import { openAICompatibleModules } from './openaiCompatibleVendors';
 import { googleAiModule } from './googleai';
+import { xaiOAuthModule } from './xaiOAuth';
+import { ollamaModule } from './ollama';
+import { ollamaLocalModule } from './ollamaLocal';
 import { nvidiaModule } from './nvidia';
 import { cerebrasModule } from './cerebras';
 import { openRouterModule } from './openrouter';
@@ -129,12 +131,43 @@ describe('vendor modules', () => {
     expect(await sentBody(mod, 'call')).not.toHaveProperty('prompt_cache_key');
   });
 
-  // Every OpenAI-chat-shaped module built on the shared body builder: what goes on the
+  // EVERY registered module with an HTTP body a unit test can capture: what goes on the
   // wire must match what the module declares, and an undeclared module must drop it.
-  const chatModules: VendorModule[] = [...openAICompatibleModules, googleAiModule, nvidiaModule, cerebrasModule, openRouterModule];
-  it.each(chatModules.map((m) => [m.id, m] as const))('%s sends prompt_cache_key exactly when it declares it', async (_id, mod) => {
-    const body = await sentBody(mod, 'call', params({ model: mod.catalog[0]?.id ?? 'm-1' }));
+  // Credentials are the per-module sentinel shapes the dispatcher hands each one.
+  const SELF_HOSTED = 'k::http://127.0.0.1:1919::m-1';
+  const API_KEY_FOR: Readonly<Record<string, string>> = {
+    cloudflare: 'tok::acct',
+    'azure-openai': 'key::https://example.invalid/openai/deployments/d/chat/completions?api-version=2024-10-21',
+    freetoken: SELF_HOSTED,
+    'ollama-local': SELF_HOSTED,
+    'openai-codex': JSON.stringify({ accessToken: 'a', accountId: 'b' }),
+  };
+  // No capturable body here: evermind runs an R2-loaded artifact (no HTTP request), and
+  // amazon-bedrock signs with SigV4 over the Anthropic translation already covered by `anthropic`.
+  const NOT_CAPTURABLE = new Set(['evermind', 'amazon-bedrock']);
+  const capturable = MODULES.filter((m) => !NOT_CAPTURABLE.has(m.id));
+
+  it('the parity check covers every registered module except the named non-HTTP ones', () => {
+    expect(capturable.length).toBe(MODULES.length - NOT_CAPTURABLE.size);
+    for (const id of ['ollama', 'ollama-local', 'azure-openai', 'cloudflare', 'freetoken', 'openai-codex', 'xai-oauth', 'anthropic']) {
+      expect(capturable.map((m) => m.id)).toContain(id);
+    }
+  });
+
+  it.each(capturable.map((m) => [m.id, m] as const))('%s sends prompt_cache_key exactly when it declares it', async (id, mod) => {
+    const body = await sentBody(mod, 'call', params({ apiKey: API_KEY_FOR[id] ?? 'test-only', model: mod.catalog[0]?.id ?? 'm-1' }));
     expect('prompt_cache_key' in body).toBe(mod.acceptsPromptCacheKey === true);
+  });
+
+  it.each(['call', 'callStream'] as const)('regression: xai-oauth %s still carries the caller key', async (method) => {
+    const body = await sentBody(xaiOAuthModule, method, params({ model: 'grok-4.7' }));
+    expect(body.prompt_cache_key).toBe(KEY);
+  });
+
+  it.each([ollamaModule, ollamaLocalModule].map((m) => [m.id, m] as const))('regression: %s never sends prompt_cache_key', async (id, mod) => {
+    const body = await sentBody(mod, 'call', params({ apiKey: API_KEY_FOR[id] ?? 'test-only' }));
+    expect(body).not.toHaveProperty('prompt_cache_key');
+    expect(body.response_format).toEqual({ type: 'json_object' });
   });
 });
 

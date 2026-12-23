@@ -6,6 +6,7 @@
 import { reportCaughtError } from '../../../observability/caughtErrorReporter';
 import { applyPromptCaching } from '../../promptCaching';
 import { needsMessageShapeSanitizing, sanitizeMessageShape, type ChatMessageLike } from '../../messageShapeSanitizer';
+import { repairToolCallArguments } from '../../toolCallArguments';
 import { createSseFrameParser } from '@builderforce/agent-tools/a2a/sse';
 import { parseSseFrameJson } from '../../sseJsonFrames';
 import { parseOpenAIResponse, type ResponseParser, type VendorCallParams, type VendorCallResult, type VendorEgress, type VendorStreamResult } from './call';
@@ -60,9 +61,10 @@ export function buildOpenAIChatBody(params: VendorCallParams, opts?: OpenAIChatB
   // it is PER CANDIDATE: the same conversation must be sent verbatim to a permissive
   // vendor and reshaped only for the strict one it might fail over to. Returns the
   // same array by reference when nothing needed fixing.
-  const shaped = needsMessageShapeSanitizing(model)
-    ? sanitizeMessageShape(messages as unknown as ChatMessageLike[]) as unknown as typeof messages
-    : messages;
+  // Before that, for EVERY vendor: a replayed tool call whose `arguments` is not JSON
+  // (a call the run declined to execute) goes out as `{}` — see toolCallArguments.ts.
+  const history = repairToolCallArguments(messages as unknown as ChatMessageLike[]);
+  const shaped = (needsMessageShapeSanitizing(model) ? sanitizeMessageShape(history) : history) as unknown as typeof messages;
   const msgs = opts?.noCache ? shaped : applyPromptCaching(shaped, model, params.cacheTtl);
   const extra = withoutPromptCacheKey(opts?.transformExtra ? opts.transformExtra(extraBody) : extraBody);
   return {

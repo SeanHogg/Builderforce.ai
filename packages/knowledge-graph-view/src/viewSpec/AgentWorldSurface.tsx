@@ -17,6 +17,7 @@ import { StageRegistryContext, useStageRegistry } from '../stage/stageRegistry';
 import { panelShareOf } from '../stage/interaction/frameBeside';
 import { CITY_VIEW, replayCommits, WorldGraphContext, WorldRigContext, type GraphChrome, type RigChrome, type SceneChrome } from './worldGraph';
 import { railFlat, railRig, railSetFlat } from './worldRail';
+import { createHeadingStore, WorldHeadingContext } from './worldHeading';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS } from '../labels';
 import type { AgentWorldSurfaceProps, ReplaySelection, SiteSignState } from './agentWorldTypes';
 import { PLACE_COPY } from './placeTitle';
@@ -46,6 +47,7 @@ import { WorldModeContext } from './worldMode';
 import { WorldNavRail } from './WorldNavRail';
 import { WorldTimeline } from './WorldTimeline';
 import { MAX_IMAGE_BYTES } from '../surface/usePinpoint';
+import '../dsButton.css';
 import './agentWorldSurface.css';
 import './worldHud.css';
 
@@ -108,6 +110,8 @@ export function AgentWorldSurface({
     const [query, setQuery] = useState('');
     const [graph, publish] = useState<GraphChrome | null>(null);
     const [rig, publishRig] = useState<RigChrome | null>(null);
+    // The compass's own store: a turning camera writes it, and only the rail's compass re-renders (`worldHeading.ts`).
+    const [headingStore] = useState(createHeadingStore);
     // WP-F's gate-anchored sign: the stage publishes the anchor, and the shell's one SiteSign is portalled into it.
     const [signAnchor, publishSiteSign] = useState<HTMLElement | null>(null);
     const [views, setViews] = useState<HTMLDivElement | null>(null);
@@ -181,7 +185,7 @@ export function AgentWorldSurface({
     useWorldKeys(interactive, {
         find, coachOpen, closeCoach, closeDiagram: scene?.diagram ? scene.diagram.close : undefined,
         leaveView: atView ? () => graph!.showView(CITY_VIEW) : undefined, fullView: !!fullView, closeFull, drawerOpen: open || hasObject, closeDrawer: objectView?.onClose ?? shell.toggleDrawer,
-        walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), focus: workforce.focus, toggleDrawer: objectView?.onClose ?? shell.toggleDrawer, showSelected: () => choose('selected'),
+        walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), foldAsk: workforce.foldAsk, focus: workforce.focus, toggleDrawer: objectView?.onClose ?? shell.toggleDrawer, showSelected: () => choose('selected'),
     });
 
     const hostRoster = live ? tabPanels?.agents : undefined;
@@ -278,7 +282,7 @@ export function AgentWorldSurface({
                     <WorldHeaderTools {...headerTools} compact /></div>, hostTools) : null}
             <input ref={pinpointInput} type="file" accept={PINPOINT_TYPES} hidden data-testid="agent-world-pinpoint-file"
                 onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
-            <WorldModeContext.Provider value={shell.modeValue}>
+            <WorldModeContext.Provider value={shell.modeValue}><WorldHeadingContext.Provider value={headingStore}>
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
                 <WorkspaceSiteContext.Provider value={worldSite}><ConstructionSiteContext.Provider value={effectiveSite}><WorldActivityContext.Provider value={stageActivity}>
                     <div className="aw-stage__content"><StageRegistryContext.Provider value={stageRegistry.registry}><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></StageRegistryContext.Provider></div>
@@ -311,7 +315,7 @@ export function AgentWorldSurface({
                     />}
                 </WorldSidePanel>
             </div>
-            </WorldModeContext.Provider>
+            </WorldHeadingContext.Provider></WorldModeContext.Provider>
             <WorldTimeline activity={worldState?.files} waits={worldState?.asks} pauses={worldState?.pauses} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
                 onChange={changeReplay} branch={branch} budget={budget} />
             {prompt ? <div className="aw-prompt">{prompt}</div> : null}

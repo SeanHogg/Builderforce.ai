@@ -1,5 +1,6 @@
 import type * as vscode from "vscode";
 import { reportExtensionError } from "../diagnostics/errorReporter";
+import { notSignedInError } from "./notSignedIn";
 import { authed } from "./transport";
 
 /**
@@ -86,7 +87,7 @@ export async function resolveHumanRequest(
     `/api/approvals/${encodeURIComponent(id)}`,
     { method: "PATCH", body: JSON.stringify(payload) },
   );
-  if (!r) throw new Error("not signed in");
+  if (!r) throw notSignedInError();
   return r;
 }
 
@@ -99,13 +100,13 @@ export async function createApproval(
     method: "POST",
     body: JSON.stringify({ kind: "approval", ...input }),
   });
-  if (!r) throw new Error("not signed in");
+  if (!r) throw notSignedInError();
   return r;
 }
 
 /** One approval's status (GET /api/approvals/:id). Throws when signed out. */
 export async function getApproval(secrets: vscode.SecretStorage, id: string): Promise<{ status: string }> {
   const r = await authed<{ status: string }>(secrets, `/api/approvals/${encodeURIComponent(id)}`);
-  if (!r) throw new Error("not signed in");
+  if (!r) throw notSignedInError();
   return r;
 }

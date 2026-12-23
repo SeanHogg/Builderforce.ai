@@ -54,6 +54,7 @@ export const ROOM_DESIGNER_LABELS_EN: RoomDesignerLabels = {
     download: 'Download design',
     uploadDesign: 'Upload design',
     uploadDesignFailed: 'That file is not a room design.',
+    uploadDesignTooBig: 'That file is too big to be a room design.',
     sell: 'Sell in the marketplace',
     sellHint: 'Other teams install a copy of this room and meet in it.',
     saveFirst: 'Change anything in the room and it becomes a design you can sell.',

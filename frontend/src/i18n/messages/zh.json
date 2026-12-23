@@ -29995,6 +29995,7 @@
           "download": "下载设计",
           "uploadDesign": "上传设计",
           "uploadDesignFailed": "该文件不是房间设计。",
+          "uploadDesignTooBig": "该文件太大，不可能是房间设计。",
           "sell": "在市场中出售",
           "sellHint": "其他团队可以安装此房间的副本并在其中开会。",
           "saveFirst": "修改房间中的任何内容，它就会成为一个可以出售的设计。"

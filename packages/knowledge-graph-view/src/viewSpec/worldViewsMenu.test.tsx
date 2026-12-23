@@ -76,7 +76,7 @@ describe('regression: the Views menu is always drawn (it was hidden until a grap
         expect(screen.getByTestId('agent-world-views-label').textContent).toBe('Graph');
     });
 
-    it('the diagram chips open a blueprint, a route chip switches the view, and with no schema Data stands disabled with why', () => {
+    it('the diagram chips open a blueprint, and a route chip switches the view', () => {
         const graph = graphChrome(), scene = sceneChrome();
         render(<AgentWorldSurface stage={<FakeStage graph={graph} scene={scene} />} />);
         const views = openMenu('agent-world-views');
@@ -84,15 +84,22 @@ describe('regression: the Views menu is always drawn (it was hidden until a grap
         expect(scene.showDiagram).toHaveBeenLastCalledWith('erd');
         fireEvent.click(openMenu('agent-world-views').getByText(L.surface.code.sequenceDiagram));
         expect(graph.showView).toHaveBeenLastCalledWith('sequence');
-        const data = openMenu('agent-world-views').getByTestId('agent-world-view-data') as HTMLButtonElement;
-        expect(data.disabled).toBe(true);
-        expect(data.title).toBe(copy.viewsNeedReview);
-        expect(data.textContent).toContain(L.viewData);
     });
 
-    it('regression: Data is a camera (a placement of the same marks), so with a schema its row is the camera menu\'s, not a disabled stand-in', () => {
-        render(<AgentWorldSurface stage={<FakeStage graph={graphChrome({ views: [...VIEWS, { id: 'data', label: L.viewData }] })} />} />);
+    it('regression: with a graph the shell draws no Data stand-in of its own: the camera rows (Data among them, in registry order) are the knowledge view\'s', () => {
+        render(<AgentWorldSurface stage={<FakeStage graph={graphChrome()} />} />);
         expect(openMenu('agent-world-views').queryByTestId('agent-world-view-data')).toBeNull();
+    });
+
+    it('regression: picking a row closes the menu (ONE rule in PopMenu, so every menu benefits)', () => {
+        const graph = graphChrome();
+        render(<AgentWorldSurface stage={<FakeStage graph={graph} />} />);
+        fireEvent.click(openMenu('agent-world-more').getByTestId('agent-world-more-view-graph'));
+        expect((screen.getByTestId('agent-world-more') as HTMLDetailsElement).open).toBe(false);
+        // A row that opens more inside its menu (`keepOpen`) leaves it open.
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === NARROW_VIEWS_QUERY, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+        fireEvent.click(openMenu('agent-world-more').getByTestId('agent-world-more-diagrams'));
+        expect((screen.getByTestId('agent-world-more') as HTMLDetailsElement).open).toBe(true);
     });
 
     it('regression: "Ask an agent to draw one…" puts a request naming the diagram and its district in the composer (no toast)', () => {
@@ -180,6 +187,14 @@ describe('regression: More lists the Views (mockup moreMenuHtml)', () => {
         expect(more.getByTestId('agent-world-more-diagrams').textContent).toBe(copy.diagrams);
         fireEvent.click(more.getByTestId('agent-world-more-view-graph'));
         expect(graph.showView).toHaveBeenLastCalledWith('graph');
+    });
+
+    it('regression: More › Views is the same list as the Views menu: Data listed disabled, with its reason (mockup M:3501, M:3508)', () => {
+        render(<AgentWorldSurface stage={<FakeStage graph={graphChrome({ views: [...VIEWS, { id: 'data', label: L.viewData, disabled: true }] })} />} />);
+        const data = openMenu('agent-world-more').getByTestId('agent-world-more-view-data') as HTMLButtonElement;
+        expect(data.disabled).toBe(true);
+        expect(data.title).toBe(copy.viewDataNone);
+        expect((screen.getByTestId('agent-world-more-view-graph') as HTMLButtonElement).disabled).toBe(false);
     });
 
     it('regression: under 760px (the Views menu hidden) Diagrams… lists the diagrams inside More, from the same table', () => {

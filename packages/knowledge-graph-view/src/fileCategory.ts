@@ -20,7 +20,7 @@ const EXT_CATEGORY: Record<string, FileCategory> = {
     py: 'source', rs: 'source', go: 'source', java: 'source', kt: 'source', swift: 'source',
     c: 'source', h: 'source', cc: 'source', cpp: 'source', cxx: 'source', hpp: 'source', cs: 'source',
     rb: 'source', php: 'source', scala: 'source', clj: 'source', ex: 'source', exs: 'source', erl: 'source',
-    lua: 'source', dart: 'source', vue: 'source', svelte: 'source', sol: 'source', sh: 'source', bash: 'source',
+    lua: 'source', dart: 'source', vue: 'source', svelte: 'source', astro: 'source', sol: 'source', sh: 'source', bash: 'source',
     // doc
     md: 'doc', mdx: 'doc', markdown: 'doc', rst: 'doc', txt: 'doc', adoc: 'doc', rtf: 'doc', tex: 'doc',
     // style

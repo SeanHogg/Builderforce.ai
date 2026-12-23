@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** WP-G: the HUD and the control column match the mockup (fidelity inventory §8, §13). */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,7 +65,10 @@ describe('control column', () => {
     it('regression: drives the empty lot when there is no stage, the lot keeping no Flat control of its own (ONE control column)', async () => {
         render(<AgentWorldSurface />);
         expect(await screen.findByTestId('agent-world-zoomrail')).toBeTruthy();
-        expect(screen.queryAllByRole('button', { name: 'Flat' }).every(button => rail().contains(button))).toBe(true);
+        // The rail's Flat button exists and the lot's rig wakes it (a bare `.every` over no buttons proved nothing).
+        await waitFor(() => expect(navButton('flat')).not.toBeNull());
+        await waitFor(() => expect(navButton('flat').disabled).toBe(false));
+        expect(document.querySelectorAll('[data-nav="flat"]')).toHaveLength(1);
     });
 
     it('regression: the knob shows the zoom and is a labelled slider', () => {

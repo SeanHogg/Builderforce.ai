@@ -5,7 +5,7 @@
  * the ORIGINAL's bytes and saves them where the person chooses.
  *
  * What the webview may send, and how each is resolved:
- *   • `url` on the BuilderForce origin, under an attachment path ({@link ATTACHMENT_PATHS}) —
+ *   • `url` on the BuilderForce origin, under an account upload path (the contract's `ACCOUNT_UPLOAD_PATH_PREFIXES`) —
  *     fetched with the extension's credential (an uploaded file). Any other origin or path is
  *     refused, so the credential only ever reads an attachment;
  *   • `url` that is a `data:` URL — decoded here (a picture kept inline);
@@ -19,9 +19,7 @@
 
 import { decodeBase64, decodedLengthOf } from "./attachmentIngress";
 import { ATTACHMENT_DOWNLOAD_MAX_BYTES } from "@builderforce/asset-limits";
-
-/** The account paths an attachment is read from: an upload (credentialed) and its signed copy. */
-export const ATTACHMENT_PATHS = ["/api/brain/uploads/", "/api/brain-files/"] as const;
+import { accountUploadPath } from "@builderforce/creation-canvas-contract";
 
 /** What the webview sends. Untyped on purpose: it crossed a process boundary. */
 export interface AttachmentDownloadRequest {
@@ -77,23 +75,12 @@ export function dataUrlBytes(url: string): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-/** The attachment path of an account URL, or null when it is not one the credential may read. */
+/**
+ * The attachment path of an absolute account URL, or null when it is not one the credential may read. The judgement is the
+ * contract's ONE upload-path check (`accountUploadPath`: resolved as `fetch` resolves it, so no spelling of `..` climbs out).
+ */
 export function ownAttachmentPath(url: string, baseUrl: string): string | null {
-  let parsed: URL;
-  let base: URL;
-  try {
-    parsed = new URL(url);
-    base = new URL(baseUrl);
-  } catch {
-    return null;
-  }
-  if (parsed.origin !== base.origin) return null;
-  // No traversal out of the attachment path, however it is spelled.
-  if (/\.\.|%2e|\\/i.test(url)) return null;
-  const basePath = base.pathname.replace(/\/+$/, "");
-  const path = parsed.pathname.startsWith(`${basePath}/`) ? parsed.pathname.slice(basePath.length) : null;
-  if (!path || !ATTACHMENT_PATHS.some((p) => path.startsWith(p) && path.length > p.length)) return null;
-  return `${path}${parsed.search}`;
+  return /^https?:\/\//i.test(url) ? accountUploadPath(url, baseUrl) : null;
 }
 
 async function bytesOf<T>(request: AttachmentDownloadRequest, name: string, ports: AttachmentDownloadPorts<T>): Promise<Uint8Array<ArrayBuffer>> {

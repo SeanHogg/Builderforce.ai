@@ -14,7 +14,18 @@ const MESH_EXTENSIONS: ReadonlyArray<readonly [string, MeshFormat]> = [
 ];
 
 /**
- * Which reader a file name, URL, MIME type or format label asks for.
+ * Which reader a FILE NAME asks for: its final extension only, so `evil.stl.html` is not a mesh and `chair.glb` is. Use this for a
+ * file a person picked or dropped; `meshFormatFromHint` is for URLs, MIME types and format labels.
+ */
+export function meshFormatFromFileName(name: string): MeshFormat | null {
+  const dot = name.lastIndexOf('.');
+  if (dot < 0) return null;
+  const extension = name.slice(dot + 1).toLowerCase();
+  return MESH_EXTENSIONS.find(([token]) => token === extension)?.[1] ?? null;
+}
+
+/**
+ * Which reader a URL, MIME type or format label asks for (a file name: `meshFormatFromFileName`).
  *
  * Only the head of the value is inspected: a `data:` URL carries its media type
  * at the front and its payload — which may contain any of these words — after it.

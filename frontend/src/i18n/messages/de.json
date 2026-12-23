@@ -30001,6 +30001,7 @@
           "download": "Gestaltung herunterladen",
           "uploadDesign": "Gestaltung hochladen",
           "uploadDesignFailed": "Diese Datei ist keine Raumgestaltung.",
+          "uploadDesignTooBig": "Diese Datei ist zu groß für eine Raumgestaltung.",
           "sell": "Im Marketplace verkaufen",
           "sellHint": "Andere Teams installieren eine Kopie dieses Raums und treffen sich darin.",
           "saveFirst": "Ändere irgendetwas im Raum, und er wird zu einer Gestaltung, die du verkaufen kannst."

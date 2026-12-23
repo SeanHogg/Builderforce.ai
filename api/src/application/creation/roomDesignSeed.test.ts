@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canvasRoomDesignFrom, roomLayoutDesign } from '@builderforce/creation-canvas-contract';
-import { hasRoomDesign, roomDesignSeedObject } from './roomDesignSeed';
+import { canvasRoomDesignFrom, isRoomDesignDocument, roomLayoutDesign } from '@builderforce/creation-canvas-contract';
+import { roomDesignSeedObject } from './roomDesignSeed';
 
 describe('roomDesignSeedObject', () => {
   it('is a room card the canvas, the World and Stage read the same way', () => {
@@ -24,9 +24,10 @@ describe('roomDesignSeedObject', () => {
   });
 });
 
-describe('hasRoomDesign', () => {
-  it('accepts only an object', () => {
-    expect(hasRoomDesign({})).toBe(true);
-    for (const value of [null, undefined, 'x', 3, []]) expect(hasRoomDesign(value)).toBe(false);
+describe('what counts as a room to seed', () => {
+  it('regression: is the contract\'s ONE predicate — {} is not a room, so it never seeds a sale', () => {
+    expect(isRoomDesignDocument({})).toBe(false);
+    expect(isRoomDesignDocument(roomLayoutDesign('kitchen'))).toBe(true);
+    for (const value of [null, undefined, 'x', 3, []]) expect(isRoomDesignDocument(value)).toBe(false);
   });
 });

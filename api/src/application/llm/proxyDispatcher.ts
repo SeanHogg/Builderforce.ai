@@ -126,11 +126,13 @@ export class ProxyDispatcher {
         // Caller cancelled — propagate so complete() stops immediately instead of
         // firing the paid backstop and spending more tokens on a cancelled run.
         if (err instanceof RequestAbortedError) throw err;
-        // Fatal bad-payload (400/422) short-circuits the cascade in the vendor
-        // dispatcher (failover can't fix a malformed request). Surface it as a
-        // FATAL 4xx carrying the upstream diagnostic — NOT a 429 — and write no
-        // cooldown (recordFailure no-ops request_error anyway). Mirrors the
-        // all-request-error branch in exhaustedResponse for the cascaded case.
+        // A request-error VendorFatalError (400/422) escaping the dispatcher. The
+        // cascade itself does NOT stop on one — `dispatchInternal` records it and
+        // tries the next candidate (vendors differ on dialects), so an all-400 chain
+        // arrives as CascadeExhaustedError and takes the exhaustedResponse path
+        // below. This branch is the guard for one that escapes anyway: surface it as
+        // a FATAL 4xx carrying the upstream diagnostic — NOT a 429 — and write no
+        // cooldown (recordFailure no-ops request_error anyway).
         if (err instanceof VendorFatalError && isRequestErrorStatus(err.status)) {
           const att = fatalErrorAttempt(err, chain);
           return requestErrorResponse([att], att.model, att.vendor, attemptsToFailovers([att]), schemaRetries);

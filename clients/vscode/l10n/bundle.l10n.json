@@ -2214,5 +2214,8 @@
   "Preparing this room for sale…": "Preparing this room for sale…",
   "HQ room": "HQ room",
   "BuilderForce did not create the room to sell. Try again.": "BuilderForce did not create the room to sell. Try again.",
-  "The desktop app could not open the BuilderForce publish panel.": "The desktop app could not open the BuilderForce publish panel."
+  "The desktop app could not open the BuilderForce publish panel.": "The desktop app could not open the BuilderForce publish panel.",
+  "That file is too big to be a room design.": "That file is too big to be a room design.",
+  "{0} is too big to be a room design.": "{0} is too big to be a room design.",
+  "{0} is not a room design.": "{0} is not a room design."
 }

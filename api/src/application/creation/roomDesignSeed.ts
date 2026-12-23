@@ -4,17 +4,13 @@
  * publish route the canvas uses (`POST /api/creation-listings`, `{ sessionId, objectId }`).
  *
  * The design is read through the contract's ONE defensive reader (`canvasRoomDesignFrom`): whatever arrives, what is stored is a
- * design the canvas, the World and the marketplace's Stage checks all read the same way. Nothing here validates a second time.
+ * design the canvas, the World and the marketplace's Stage checks all read the same way. Whether a body IS a room is the
+ * contract's ONE predicate (`isRoomDesignDocument`), checked by the use case before anything is read; nothing here validates again.
  * The object is written by the route's one board-creation primitive (`newCreationSessionStatements`), never inserted on its own.
  */
 
 import { canvasRoomDesignFrom, roomDesignSummary } from '@builderforce/creation-canvas-contract';
 import type { GraphObjectInput } from './creationGraphWriter';
-
-/** A design was sent only when the field is an object (the reader turns anything else into the default room, which nobody asked for). */
-export function hasRoomDesign(value: unknown): boolean {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
 
 /** The room card the new board starts with: the read design, its layout and a title that says what it holds. */
 export function roomDesignSeedObject(raw: unknown, input: { id: string; title?: string | undefined; now?: Date; column?: number }): GraphObjectInput {

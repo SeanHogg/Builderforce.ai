@@ -1,3 +1,33 @@
+## ✅ RESOLVED 2026-12-22 — Canvas chat 400s and the World built to its mockup
+
+- **Canvas chat runs no longer fail with googleai 400 "Unknown name prompt_cache_key".**
+  - `prompt_cache_key` is now opt-in per vendor (`VendorModule.acceptsPromptCacheKey`). openai, kimi-code, openrouter, openai-codex and xai-oauth opt in; every other vendor drops it.
+  - Each body builder reads its own module's declaration, covering chat-completions, Responses and Ollama native. Azure, Cloudflare and FreeToken keep dropping the key by an explicit decision, noted at each module.
+  - The Brain's direct runtime wire follows the local runtime registry's new `acceptsPromptCacheKey`, which only Kimi Code sets. The gateway wire is unchanged, so the parity snapshots stay byte-identical.
+  - A wire parity test checks every registered module with an HTTP body.
+- **A malformed tool call in the history no longer 400s the next model.**
+  - A replayed tool call whose arguments aren't a JSON object goes out as `{}` for every vendor. The rule is `toolCallArguments.ts`, used by the chat, Responses, Anthropic, Anthropic Messages bridge and Ollama paths; Ollama gets object arguments.
+  - The paired "not executed" tool result is kept.
+  - Already-checked calls and their repaired copies are cached in a WeakSet/WeakMap, so a cascade parses each call at most once.
+  - A repair is reported once, at warning level, with call id and tool name only.
+- **The World is the mockup (`.builderforce/design/agent-world.src.html`).**
+  - **Agents walk to where they work.** A tool call that names a place or file sends the agent there and draws an overlay above it. A call that names neither clears its place.
+  - **Views and the nav rail.** The header Views ▾ menu and More ▸ Views are one list, with Data shown disabled and its reason when there is no schema or source reader. The right rail has compass, −, zoom slider, +, reset, Flat/3D and ?. The compass resets to north when the stage leaves.
+  - **Diagrams and Data.** Diagrams are drawn as blueprints on a district's ground. The Data view places the repo's schema.
+  - **Keys.** Esc folds an open in-world ask first, as the mockup's key order does.
+  - **Toolbar questions.** The toolbar has 13 questions, with ghosts for missing capabilities and search. Capability checks recognise route and index files, health endpoints and Next.js error boundaries, and no longer count a bare `throttle` as rate limiting.
+- **Your own Worlds, like the Office.** The room designer brings presets, furniture, uploaded models, and walls and floor. A piece can stand anywhere in the World. Download, Upload and Sell the design as `.room.json`. The format is v1, and v2 only while a piece stands outside the HQ.
+  - Safeguards:
+    - Room files are capped at 1 MB in VS Code and on the web.
+    - One shared check decides what is a room design.
+    - Mesh types are read from the final extension only.
+    - Same-origin picture and model URLs must resolve under the uploads path.
+  - Placement:
+    - Floor and wall edits go through the same settling writer as a drop.
+    - A drop that would put a piece through a wall is refused.
+  - A Sell retry never replays another tenant's, an archived or a malformed board.
+- Duplicate check against `f2004d9a0`: 126 → 57 in the measured packages, with 69 → 0 touching changed files, and 0 → 0 clones and unused exports. VSIX 2026.11.322.
+
 ## ✅ RESOLVED 2026-12-22 — Canvas launch, terminal, diagnostics and World fixes
 
 - **Angular apps launch again.** The code scanner's `behavior.credential-file` rule matched the JavaScript spread `...npmrc` in `@angular/cli`, so the package scored 65 and was quarantined. A lookbehind keeps a spread or property access from counting as a file path. Split-path reads such as `join(home, '.ssh', 'id_rsa')` are now caught. Over the 174-package `@angular/cli@19.2.27` tree, the files reaching quarantine went from 1 to 0.

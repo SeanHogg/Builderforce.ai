@@ -1,9 +1,10 @@
 /**
  * CREATE A BOARD — the use case behind `POST /api/creation-sessions` (`presentation/routes/creationSessions/createSessionRoute.ts`).
  * The route parses the body and maps the outcome to HTTP; every read and write is here:
- *  - an idempotency key replays the board it already made (and wins a race against a concurrent duplicate);
+ *  - an idempotency key replays the board it already made (and wins a race against a concurrent duplicate) — only while that
+ *    board is in this tenant, active, and (for a Sell) still holds its one room card; otherwise the claim moves to a fresh board;
  *  - the caller's quota gate decides whether a new board may be made at all;
- *  - linked projects must be the tenant's; a `roomDesign` must be an object (`roomDesignSeed.ts`);
+ *  - linked projects must be the tenant's; a `roomDesign` must be a room (the contract's `isRoomDesignDocument`);
  *  - the board starts with the projects' cards, the prompt's chat card and, to sell a room, ONE room card;
  *  - everything commits in ONE batch through the board-creation primitive (`newCreationSessionStatements`).
  */
@@ -12,9 +13,11 @@ import {
   creationSessionClaims, creationSessionObjects, creationSessionProjectLinks, creationSessionTimeline, creationSessions, projects,
 } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
+import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { CreationSessionQuota } from '../../domain/tenant/creationSessionQuota';
 import { newCreationSessionStatements, type GraphConnectionInput, type GraphObjectInput } from './creationGraphWriter';
-import { hasRoomDesign, roomDesignSeedObject } from './roomDesignSeed';
+import { isRoomDesignDocument } from '@builderforce/creation-canvas-contract';
+import { roomDesignSeedObject } from './roomDesignSeed';
 
 export interface CreateCreationSessionInput {
   tenantId: number;
@@ -55,9 +58,18 @@ export interface CreateCreationSessionDeps {
   now?: () => Date;
 }
 
-/** The board this request key already made, if any (an idempotent replay, or the winner of a race). */
-async function claimedSession(db: Db, userId: string, requestClaimId: string): Promise<CreatedSession | undefined> {
-  const [prior] = await db.select({ id: creationSessions.id, title: creationSessions.title, revision: creationSessions.canvasRevision })
+interface ClaimedBoard extends CreatedSession {
+  tenantId: number;
+  status: string;
+  archivedAt: Date | null;
+}
+
+/** The board this request key already made, if any (an idempotent replay, or the winner of a race) — whatever its state. */
+async function claimedSession(db: Db, userId: string, requestClaimId: string): Promise<ClaimedBoard | undefined> {
+  const [prior] = await db.select({
+    id: creationSessions.id, title: creationSessions.title, revision: creationSessions.canvasRevision,
+    tenantId: creationSessions.tenantId, status: creationSessions.status, archivedAt: creationSessions.archivedAt,
+  })
     .from(creationSessionClaims).innerJoin(creationSessions, eq(creationSessions.id, creationSessionClaims.serverSessionId))
     .where(and(eq(creationSessionClaims.userId, userId), eq(creationSessionClaims.clientSessionId, requestClaimId))).limit(1);
   return prior;
@@ -73,9 +85,33 @@ async function replayedRoomObjectId(db: Db, sessionId: string): Promise<string |
   return rooms.length === 1 ? rooms[0]!.id : undefined;
 }
 
-async function replay(db: Db, session: CreatedSession, wantsRoom: boolean): Promise<CreateCreationSessionResult> {
-  const roomObjectId = wantsRoom ? await replayedRoomObjectId(db, session.id) : undefined;
-  return { kind: 'replayed', session, ...(roomObjectId && { roomObjectId }) };
+/**
+ * The replay a claimed board can answer, or null when it cannot: a board in another workspace (the same person, the same key,
+ * another tenant), one archived or deleted since, or — when a room was asked for — one that no longer holds exactly one room card.
+ * Answering any of those would leave the person on a board they cannot use (or a Sell that never finds its room), so the caller
+ * makes a fresh board and moves the claim onto it instead.
+ */
+async function replayOf(db: Db, prior: ClaimedBoard, tenantId: number, wantsRoom: boolean): Promise<CreateCreationSessionResult | null> {
+  if (prior.tenantId !== tenantId || prior.status !== 'active' || prior.archivedAt) return null;
+  const session: CreatedSession = { id: prior.id, title: prior.title, revision: prior.revision };
+  if (!wantsRoom) return { kind: 'replayed', session };
+  const roomObjectId = await replayedRoomObjectId(db, prior.id);
+  return roomObjectId ? { kind: 'replayed', session, roomObjectId } : null;
+}
+
+/**
+ * After a claim MOVE: whether it moved. The move is guarded (`setWhere`: only while the claim still points at the stale board), so
+ * when a concurrent request moved it first the update matched nothing, and the claim now names THAT request's board. The board
+ * this request made is then an orphan nobody can find again: it is deleted and the winner's board replayed. Null ⇒ the move
+ * happened (or the winner cannot be replayed), and this request's board is the answer.
+ */
+async function movedClaimOrWinner(db: Db, at: { userId: string; tenantId: number; requestClaimId: string; sessionId: string; wantsRoom: boolean }): Promise<CreateCreationSessionResult | null> {
+  const current = await claimedSession(db, at.userId, at.requestClaimId);
+  if (!current || current.id === at.sessionId) return null;
+  const winner = await replayOf(db, current, at.tenantId, at.wantsRoom);
+  if (!winner) return null;
+  await db.delete(creationSessions).where(scopedToTenant(creationSessions, at.tenantId, eq(creationSessions.id, at.sessionId)));
+  return winner;
 }
 
 export async function createCreationSession(deps: CreateCreationSessionDeps, input: CreateCreationSessionInput): Promise<CreateCreationSessionResult> {
@@ -83,14 +119,24 @@ export async function createCreationSession(deps: CreateCreationSessionDeps, inp
   const newId = deps.newId ?? (() => crypto.randomUUID());
   const now = deps.now ?? (() => new Date());
   const { tenantId, segmentId, userId, initialPrompt, requestKey } = input;
-  const requestClaimId = requestKey ? `request:${requestKey}` : '';
+  // The claim is per person AND per workspace, so the same key sent in two tenants never shares (or keeps moving) one claim; the
+  // tenant check in `replayOf` stays as the backstop. ≤ 8 + 10 + 1 + 128 (the route's key cap) = 147 < the column's 160.
+  // A claim written before the tenant was in the id (`request:<key>`) simply no longer replays: that request makes a new board.
+  const requestClaimId = requestKey ? `request:${tenantId}:${requestKey}` : '';
   const wantsRoom = input.roomDesign !== undefined;
+  // A claim whose board cannot be replayed (`replayOf`) is MOVED onto the board made below, in the same batch — only while it
+  // still points at that stale board (`staleBoardId`), so a concurrent request that moved it first wins.
+  let staleBoardId: string | null = null;
   if (requestClaimId) {
     const prior = await claimedSession(db, userId, requestClaimId);
-    if (prior) return replay(db, prior, wantsRoom);
+    if (prior) {
+      const replayed = await replayOf(db, prior, tenantId, wantsRoom);
+      if (replayed) return replayed;
+      staleBoardId = prior.id;
+    }
   }
   // A body that cannot be a room is refused before any quota or project read.
-  if (wantsRoom && !hasRoomDesign(input.roomDesign)) return { kind: 'invalid-room' };
+  if (wantsRoom && !isRoomDesignDocument(input.roomDesign)) return { kind: 'invalid-room' };
   const quota = await deps.quota();
   if (!quota.allowed) return { kind: 'quota', quota };
   const sessionId = newId();
@@ -145,7 +191,17 @@ export async function createCreationSession(deps: CreateCreationSessionDeps, inp
     idempotencyKey: requestKey || null,
     columns: { description: typeof input.description === 'string' ? input.description.slice(0, 2_000) : null },
   }).map((write) => write.statement);
-  if (requestClaimId) statements.push(db.insert(creationSessionClaims).values({ userId, clientSessionId: requestClaimId, serverSessionId: sessionId }));
+  if (requestClaimId) {
+    const claim = db.insert(creationSessionClaims).values({ userId, clientSessionId: requestClaimId, serverSessionId: sessionId });
+    // A fresh claim stays a plain insert, so a concurrent duplicate still loses the race and replays the winner (below).
+    statements.push(staleBoardId
+      ? claim.onConflictDoUpdate({
+        target: [creationSessionClaims.userId, creationSessionClaims.clientSessionId],
+        set: { serverSessionId: sessionId, claimedAt: now() },
+        setWhere: eq(creationSessionClaims.serverSessionId, staleBoardId),
+      })
+      : claim);
+  }
   if (validProjects.length) statements.push(db.insert(creationSessionProjectLinks).values(validProjects.map((project) => ({ sessionId, projectId: project.id, addedBy: userId }))));
   if (initialPrompt) statements.push(db.insert(creationSessionTimeline).values({ sessionId, clientMessageId: `initial:${requestKey || sessionId}`, messageRole: 'user', body: initialPrompt, createdBy: userId }));
   try {
@@ -153,9 +209,14 @@ export async function createCreationSession(deps: CreateCreationSessionDeps, inp
   } catch (error) {
     if (requestClaimId) {
       const raced = await claimedSession(db, userId, requestClaimId);
-      if (raced) return replay(db, raced, wantsRoom);
+      const replayed = raced && await replayOf(db, raced, tenantId, wantsRoom);
+      if (replayed) return replayed;
     }
     throw error;
+  }
+  if (staleBoardId) {
+    const moved = await movedClaimOrWinner(db, { userId, tenantId, requestClaimId, sessionId, wantsRoom });
+    if (moved) return moved;
   }
   return {
     kind: 'created',

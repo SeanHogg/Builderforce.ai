@@ -98,8 +98,8 @@ export interface RigChrome {
 /** The rig publisher for a stage outside the knowledge view's context (the empty lot): the shell's `publishRig`. */
 export const WorldRigContext = createContext<((data: RigChrome | null) => void) | null>(null);
 
-/** One row of the Views menu: a camera id and its localized name. */
-export interface WorldViewItem { id: string; label: string }
+/** One row of the Views menus: a camera id, its localized name, and `disabled` for a camera listed but not available (Data without a schema). */
+export interface WorldViewItem { id: string; label: string; disabled?: boolean }
 /** The city's camera id (the historical transit id): the view Esc and the View crumb's home return to. */
 export const CITY_VIEW = 'transit';
 /** The Data camera's id (the tables and their links): listed disabled, with why, while the project has no schema files. */

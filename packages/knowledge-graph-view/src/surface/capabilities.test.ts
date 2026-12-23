@@ -21,7 +21,7 @@ describe('missingCapabilities', () => {
         expect(missingCapabilities(['src:r::api/routes.ts'])).toContain('health');
         expect(missingCapabilities(['src:r::api/routes.ts', 'src:r::api/routes.ts#healthCheck'])).not.toContain('health');
         expect(missingCapabilities([
-            'src:r::api/app.ts#createThrottle', 'src:r::web/Shell.tsx#getDerivedStateFromError', 'src:r::api/probes.ts#readinessProbe', 'src:r::ops/jobs.ts#runBackup',
+            'src:r::api/app.ts#ThrottlerGuard', 'src:r::web/Shell.tsx#getDerivedStateFromError', 'src:r::api/probes.ts#readinessProbe', 'src:r::ops/jobs.ts#runBackup',
         ])).toEqual([]);
     });
 
@@ -39,6 +39,46 @@ describe('missingCapabilities', () => {
         expect(missingCapabilities([
             'src:r::api/rate-limit.test.ts', 'src:r::api/__tests__/healthCheck.ts', 'src:r::web/ErrorBoundary.spec.tsx', 'src:r::api/db.test.ts#backup',
         ])).toEqual(ALL);
+    });
+
+    it('regression: a role file (index/route/page/controller) is read with its folder: app/api/health/route.ts, routes/health/index.ts', () => {
+        expect(capabilityWords('src:r::app/api/health/route.ts')).toBe('health-route');
+        expect(missingCapabilities(['src:r::app/api/health/route.ts'])).not.toContain('health');
+        expect(missingCapabilities(['src:r::api/routes/health/index.ts'])).not.toContain('health');
+        // A role file in an unrelated folder is no capability.
+        expect(missingCapabilities(['src:r::app/api/orders/route.ts', 'src:r::web/index.ts'])).toEqual(ALL);
+    });
+
+    it('regression: health with a role suffix or a check/get verb counts (health.controller.ts, HealthController, healthRouter, checkHealth, getHealth, readinessProbe)', () => {
+        for (const name of [
+            'src:r::api/health.controller.ts', 'src:r::api/app.ts#HealthController', 'src:r::api/app.ts#healthRouter',
+            'src:r::api/app.ts#checkHealth', 'src:r::api/app.ts#getHealth', 'src:r::api/app.ts#readinessProbe', 'src:r::api/app.ts#healthStatus',
+        ]) expect(missingCapabilities([name]), name).not.toContain('health');
+        // …but another word after it is still not a health check.
+        expect(missingCapabilities(['src:r::web/app.ts#getHealthBar'])).toContain('health');
+    });
+
+    it('regression: Next.js app/…/error.tsx and global-error.tsx are error boundaries; a plain error.ts helper is not', () => {
+        expect(missingCapabilities(['src:r::web/app/error.tsx'])).not.toContain('error');
+        expect(missingCapabilities(['src:r::web/app/global-error.tsx'])).not.toContain('error');
+        expect(missingCapabilities(['src:r::web/app/(shop)/cart/error.tsx'])).not.toContain('error');
+        expect(missingCapabilities(['src:r::lib/error.ts', 'src:r::web/components/error.tsx'])).toContain('error');
+    });
+
+    it('regression: reads every source language the view\'s ONE file classifier knows, plus SQL (sh, sql, vue, svelte, astro)', () => {
+        expect(missingCapabilities(['src:r::ops/backup.sh'])).not.toContain('backup');
+        expect(missingCapabilities(['src:r::ops/backup.sql'])).not.toContain('backup');
+        expect(missingCapabilities(['src:r::web/ErrorBoundary.vue'])).not.toContain('error');
+        expect(missingCapabilities(['src:r::web/ErrorBoundary.svelte'])).not.toContain('error');
+        expect(missingCapabilities(['src:r::web/ErrorBoundary.astro'])).not.toContain('error');
+        // Config and data are not source.
+        expect(missingCapabilities(['src:r::ops/backup.yaml', 'src:r::ops/backup.json'])).toContain('backup');
+    });
+
+    it('regression: a bare throttle helper (utils/throttle.ts) is not rate limiting; a throttler or throttle guard is', () => {
+        expect(missingCapabilities(['src:r::web/utils/throttle.ts', 'src:r::web/utils.ts#throttle'])).toContain('rate');
+        expect(missingCapabilities(['src:r::api/guards/throttle-guard.ts'])).not.toContain('rate');
+        expect(missingCapabilities(['src:r::api/app.ts#ThrottlerModule'])).not.toContain('rate');
     });
 
     it('reads names as words', () => {

@@ -5,14 +5,36 @@
  */
 import type { KnowledgeGraphLabels } from '../labels';
 import { MenuItem } from '../viewSpec/PopMenu';
+import { DATA_VIEW } from '../viewSpec/worldGraph';
 import type { CameraDef } from './registry';
 import { cameraGlyph } from './ui/glyphs';
 
-export interface CameraMenuItem { id: string; label: string }
+/** A menu row; `disabled` = listed but not available now (its menu's `note` says why). */
+export interface CameraMenuItem { id: string; label: string; disabled?: boolean }
 
 /** The registry's switcher cameras as menu rows, named by `labels`. */
 export function cameraMenuItems(labels: KnowledgeGraphLabels, cameras: readonly CameraDef[]): CameraMenuItem[] {
     return cameras.filter((c) => c.switcher !== false).map((c) => ({ id: c.id, label: labels[c.labelKey] }));
+}
+
+/** The camera that stays listed, disabled with why, when it is not available (the Data camera without schema files). */
+const LISTED_WHEN_OFF: ReadonlySet<string> = new Set([DATA_VIEW]);
+
+/**
+ * The world's camera rows: the registry filtered ONCE, in its order — every available camera, plus the ones listed while off
+ * (Data) — with `enabled` saying which can be picked now. An available camera outside the registry (a host's) comes last.
+ */
+export function worldCameraRows(registry: readonly CameraDef[], available: readonly CameraDef[]): { defs: CameraDef[]; enabled(id: string): boolean } {
+    const on = new Set(available.map((c) => c.id));
+    const known = new Set(registry.map((c) => c.id));
+    const defs = [...registry.filter((c) => on.has(c.id) || LISTED_WHEN_OFF.has(c.id)), ...available.filter((c) => !known.has(c.id))];
+    return { defs, enabled: (id) => on.has(id) };
+}
+
+/** The world's ONE Views list (mockup VIEWS, drawn by the Views menu and More › Views alike): `worldCameraRows` as named rows. */
+export function worldViewItems(labels: KnowledgeGraphLabels, registry: readonly CameraDef[], available: readonly CameraDef[]): CameraMenuItem[] {
+    const rows = worldCameraRows(registry, available);
+    return cameraMenuItems(labels, rows.defs).map((item) => (rows.enabled(item.id) ? item : { ...item, disabled: true }));
 }
 
 export interface CameraMenuProps {
@@ -29,7 +51,7 @@ export interface CameraMenuProps {
 
 export function CameraMenu({ items, current, onPick, enabled, note, testId = 'kg-camera' }: CameraMenuProps) {
     return <>{items.map((item) => {
-        const off = enabled ? !enabled(item.id) : false;
+        const off = !!item.disabled || (enabled ? !enabled(item.id) : false);
         return <MenuItem key={item.id} icon={cameraGlyph(item.id)} current={item.id === current} disabled={off} title={off ? note : undefined}
             testId={`${testId}-${item.id}`} onClick={() => onPick(item.id)}>{item.label}</MenuItem>;
     })}</>;

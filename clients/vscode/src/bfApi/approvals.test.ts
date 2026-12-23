@@ -4,6 +4,8 @@ const authed = vi.fn();
 const reportExtensionError = vi.fn(async () => undefined);
 vi.mock("./transport", () => ({ authed: (...a: unknown[]) => authed(...a) }));
 vi.mock("../diagnostics/errorReporter", () => ({ reportExtensionError: (...a: unknown[]) => reportExtensionError(...(a as [])) }));
+// The not-signed-in failure is the shared, localised one (`notSignedIn.ts`); English here.
+vi.mock("vscode", () => ({ l10n: { t: (message: string) => message } }));
 
 import { createApproval, getApproval, listHumanRequests, resolveHumanRequest } from "./approvals";
 

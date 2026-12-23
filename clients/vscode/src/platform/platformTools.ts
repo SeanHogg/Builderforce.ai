@@ -2,6 +2,7 @@ import { createMcpRelay, createMcpCatalogCache, PLATFORM_EXTENSION_ID, relayDisp
 import type * as vscode from "vscode";
 import type { BfMcpExtension } from "../bfApi/mcpExtensions";
 import { getApiKey, getBaseUrl } from "../gateway/gateway";
+import { notSignedInError } from "../bfApi/notSignedIn";
 import { GATEWAY_WORKSPACE_HEADER, gatewayAuthHeaders, gatewayWorkspaceHeaders, observeGatewayResponse } from "../auth/gatewayAuth";
 import type { ToolDef } from "../tools/fileTools";
 import { hostLog } from "../host/hostLog";
@@ -240,7 +241,7 @@ export async function callPlatformTool(
   args: Record<string, unknown>,
 ): Promise<string> {
   const key = await getApiKey(secrets);
-  if (!key) throw new Error("not signed in");
+  if (!key) throw notSignedInError();
   const res = await platformRelay(getBaseUrl(), key).call({ extensionId, tool, arguments: args }).catch((error: unknown) => {
     throw new Error(describeNetworkError(error), { cause: error });
   });

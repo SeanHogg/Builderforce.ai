@@ -9,6 +9,7 @@ import { Icon } from '@builderforce/design-system/react';
 import { fillTemplate } from '../template';
 import type { AgentWorldCopy } from './agentWorldTypes';
 import type { NavAction, RigChrome } from './worldGraph';
+import { useWorldHeading } from './worldHeading';
 
 /** How many zoom steps the track spans from its top (farthest) to its bottom (nearest). */
 export const TRACK_STEPS = 8;
@@ -39,6 +40,16 @@ export interface WorldNavRailProps {
     onHelp: (() => void) | undefined;
 }
 
+/** The compass needle: the only part that follows the heading store while the camera turns (`worldHeading.ts`). */
+function WorldCompass({ fallback }: { fallback: number }) {
+    const heading = useWorldHeading(fallback);
+    return (
+        <svg className="aw-zoomrail__compass" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" data-heading={heading} style={{ transform: `rotate(${-heading}deg)` }}>
+            <path d="M12 2l4 10H8z" fill="var(--bf-danger)" /><path d="M12 22l-4-10h8z" fill="var(--bf-text-muted)" />
+        </svg>
+    );
+}
+
 export function WorldNavRail({ copy, rig, flat, onFlat, onHelp }: WorldNavRailProps) {
     const act = (action: NavAction) => rig?.nav(action);
     const level = zoomLevelOf(rig);
@@ -65,9 +76,7 @@ export function WorldNavRail({ copy, rig, flat, onFlat, onHelp }: WorldNavRailPr
         <div className="hud ds-toolbar aw-zoomrail" role="toolbar" aria-orientation="vertical" aria-label={copy.navGroup} data-testid="agent-world-zoomrail"
             data-pending={pending || undefined} aria-busy={pending || undefined} title={pending ? copy.navPending : undefined}>
             <button className="ds-btn icon" type="button" data-nav="north" disabled={!rig} title={copy.navNorth} aria-label={copy.navNorth} onClick={() => act('north')}>
-                <svg className="aw-zoomrail__compass" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${-(rig?.heading ?? 0)}deg)` }}>
-                    <path d="M12 2l4 10H8z" fill="var(--bf-danger)" /><path d="M12 22l-4-10h8z" fill="var(--bf-text-muted)" />
-                </svg>
+                <WorldCompass fallback={rig?.heading ?? 0} />
             </button>
             <button className="ds-btn icon" type="button" data-nav="out" disabled={!rig} title={copy.navOut} aria-label={copy.navOut} onClick={() => act('out')}><Icon name="minus" size={16} /></button>
             <div className="aw-zoomrail__track" role="slider" tabIndex={rig ? 0 : -1} aria-orientation="vertical" aria-label={copy.navTrack} title={copy.navTrack}

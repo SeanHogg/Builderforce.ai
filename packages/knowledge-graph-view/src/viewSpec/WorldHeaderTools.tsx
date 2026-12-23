@@ -96,7 +96,7 @@ export function WorldHeaderTools({ copy, graph, scene, labels, stages, onStage, 
                     {/* Views (mockup moreMenuHtml, M:3507): the same camera rows as the Views menu, then Diagrams… opening it. */}
                     <h6>{copy.views}</h6>
                     <CameraMenu items={graph?.views ?? cameraMenuItems(labels, CAMERAS)} current={graph?.view ?? CITY_VIEW} testId="agent-world-more-view"
-                        enabled={graph ? undefined : id => id === CITY_VIEW} note={copy.viewsNeedReview}
+                        enabled={graph ? undefined : id => id === CITY_VIEW} note={graph ? copy.viewDataNone : copy.viewsNeedReview}
                         onPick={id => { close(); if (!graph?.showView(id)) menu.notWired(copy.views); }} />
                     {/* Diagrams… opens the Views menu; where that is hidden (under 760px) or not drawn, the same list opens here. */}
                     <MenuItem icon={<Icon name="layer-guides" size={14} />} testId="agent-world-more-diagrams" current={moreDiagrams} keepOpen

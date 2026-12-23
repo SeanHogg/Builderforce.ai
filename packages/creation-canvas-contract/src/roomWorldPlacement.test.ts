@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { addRoomFurniture, CANVAS_ROOM_DESIGN_SCHEMA_VERSION, defaultCanvasRoomDesign, moveRoomFurniture, roomLayoutDesign } from './roomDesign.js';
-import { canvasRoomDesignFrom, roomDesignOf } from './roomDesignRead.js';
+import {
+  addRoomFurniture, CANVAS_ROOM_DESIGN_SCHEMA_VERSION, defaultCanvasRoomDesign, moveRoomFurniture, roomLayoutDesign, updateRoomFloor,
+} from './roomDesign.js';
+import { canvasRoomDesignFrom, isRoomDesignDocument, roomDesignOf } from './roomDesignRead.js';
 import {
   ROOM_DESIGN_WORLD_SCHEMA_VERSION, ROOM_WORLD_REACH, isOnRoomFloor, isWorldPiece, placeRoomFurnitureInWorld, placesPiecesInWorld, roomPieceExtent,
-  roomPieceReach, roomPieceStanding, settleRoomDesignVersion,
+  resizeRoomFloorInWorld, roomPieceReach, roomPieceStanding, settleRoomDesignVersion,
 } from './roomWorldPlacement.js';
 
 const withDesk = () => addRoomFurniture(defaultCanvasRoomDesign(), { kind: 'desk' });
@@ -77,6 +79,49 @@ describe('pieces against the walls', () => {
   });
 });
 
+describe('the world\'s reach and the floor\'s size never put a piece through a wall', () => {
+  const bigFloor = () => ({ ...defaultCanvasRoomDesign(), floor: { width: 60, depth: 60 } });
+  /** A sofa stretched 8× and turned a quarter: 7.6 m of footprint either side of its centre along z. */
+  const longSofa = () => {
+    const { design, furniture } = addRoomFurniture(bigFloor(), { kind: 'sofa' });
+    return { design: { ...design, furniture: design.furniture.map((item) => item.id === furniture.id ? { ...item, yaw: Math.PI / 2, scale: [8, 1, 1] as [number, number, number] } : item) }, id: furniture.id };
+  };
+
+  it('regression: on a 60×60 floor, a drop the reach would pull back through the wall is refused', () => {
+    const { design, id } = longSofa();
+    expect(placeRoomFurnitureInWorld(design, id, 0, 31)).toBe(design);
+  });
+
+  it('a big piece that fits inside the reach is still placed outside', () => {
+    const { design, id } = longSofa();
+    const placed = placeRoomFurnitureInWorld(design, id, 40, 0);
+    const piece = placed.furniture.find((item) => item.id === id)!;
+    expect(roomPieceStanding(placed, piece)).toBe('world');
+  });
+
+  it('regression: growing the floor under a piece outside pushes it out through the nearer wall', () => {
+    const { design, furniture } = withDesk();
+    const outside = placeRoomFurnitureInWorld(design, furniture.id, design.floor.width / 2 + 2, 0);
+    const grown = resizeRoomFloorInWorld(outside, { width: outside.floor.width + 6 });
+    const piece = grown.furniture.find((item) => item.id === furniture.id)!;
+    expect(grown.floor.width).toBe(outside.floor.width + 6);
+    expect(roomPieceStanding(grown, piece)).toBe('world');
+    expect(grown.schemaVersion).toBe(ROOM_DESIGN_WORLD_SCHEMA_VERSION);
+  });
+
+  it('refuses a resize that would leave a piece outside crossing a wall', () => {
+    const { design, id } = longSofa();
+    const outside = placeRoomFurnitureInWorld({ ...design, floor: { width: 40, depth: 40 } }, id, 0, 30);
+    expect(roomPieceStanding(outside, outside.furniture.find((item) => item.id === id)!)).toBe('world');
+    expect(resizeRoomFloorInWorld(outside, { depth: 60 })).toBe(outside);
+  });
+
+  it('a v1 design resizes as updateRoomFloor does', () => {
+    const kitchen = roomLayoutDesign('kitchen');
+    expect(resizeRoomFloorInWorld(kitchen, { width: 20 })).toEqual(updateRoomFloor(kitchen, { width: 20 }));
+  });
+});
+
 describe('the world reach', () => {
   it('is never narrower than the room\'s own floor', () => {
     expect(roomPieceReach({ width: 120, depth: 100 })).toEqual({ minX: -60, maxX: 60, minZ: -50, maxZ: 50 });
@@ -115,6 +160,20 @@ describe('the .room.json format', () => {
     expect(read.furniture[0]!.position).toEqual([5, 0, -5]);
     const { schemaVersion: _none, ...unversioned } = v1;
     expect(canvasRoomDesignFrom(unversioned)).toEqual(read);
+  });
+
+  it('regression: a v2 document with no piece outside reads as version 1, its pieces on the floor', () => {
+    const v2 = { schemaVersion: 2, layout: 'custom', floor: { width: 10, depth: 10 }, wall: { height: 3 }, furniture: [{ id: 'chair-1', kind: 'chair', position: [1, 0, 1], yaw: 0, scale: [1, 1, 1] }] };
+    const read = canvasRoomDesignFrom(v2);
+    expect(read.schemaVersion).toBe(CANVAS_ROOM_DESIGN_SCHEMA_VERSION);
+    expect(read).toEqual(canvasRoomDesignFrom({ ...v2, schemaVersion: 1 }));
+    expect(canvasRoomDesignFrom({ ...v2, furniture: [{ ...v2.furniture[0], position: [20, 0, 0] }] }).schemaVersion).toBe(ROOM_DESIGN_WORLD_SCHEMA_VERSION);
+  });
+
+  it('is ONE predicate for "is this a room design?": an object with a furniture array, never {}', () => {
+    expect(isRoomDesignDocument({ furniture: [] })).toBe(true);
+    expect(isRoomDesignDocument(roomLayoutDesign('kitchen'))).toBe(true);
+    for (const value of [{}, { furniture: 'x' }, [], null, undefined, 'room', 3]) expect(isRoomDesignDocument(value), JSON.stringify(value)).toBe(false);
   });
 
   it('regression: a room that never places a piece outside stays a version 1 document', () => {

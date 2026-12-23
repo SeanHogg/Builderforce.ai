@@ -13,6 +13,7 @@ import { U } from '../../compute/tasks/placement/levelGeometry';
 import { isWorldCamera } from '../../compute/tasks/placement/request';
 import { WorldGraphContext, WorldRigContext, type NavAction, type RigChrome } from '../../viewSpec/worldGraph';
 import { isRailFlat } from '../../viewSpec/worldRail';
+import { WorldHeadingContext } from '../../viewSpec/worldHeading';
 import { AskedGhostsContext } from '../../surface/askedGhosts';
 import type { StageBus } from '../anchor/stageBus';
 import type { Placement } from '../types';
@@ -70,9 +71,13 @@ export function rigFrameKey(rig: Pick<RigController, 'yaw' | 'flat' | 'depth'>):
     return `${Math.round(rig.yaw)}|${isRailFlat(rig.flat ? 0 : rig.depth) ? 'flat' : '3d'}`;
 }
 
+/** A frame key's flat-or-3D side: a crossing republishes the chrome; a heading change alone only moves the compass. */
+export const railSideOf = (key: string): string => key.slice(key.indexOf('|') + 1);
+
 /**
- * Adopts the world camera model and publishes the rail's chrome: when the view settles, and on a frame whose heading
- * crossed a whole degree or whose tilt crossed into flat or 3D (the compass turns with a drag, never per frame).
+ * Adopts the world camera model and publishes the rail's chrome: when the view settles, and on a frame whose tilt crossed
+ * into flat or 3D. A frame whose heading crossed a whole degree writes the shell's heading store (`worldHeading.ts`): the
+ * compass turns with a drag, and the shell does not re-render (outside the shell, with no store, it republishes).
  */
 export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOptions): void {
     const world = placement ? worldCameraOf(placement) : null;
@@ -88,16 +93,24 @@ export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOp
         if (ready) rig.setCameraModel(isWorld ? stageWorldCameraModel(interior, sinkHeights) : null);
     }, [rig, ready, isWorld, interior, sinkHeights]);
     const publishRig = shell?.publishRig ?? lotPublish;
+    // The shell's compass store: a turn writes the heading there (only the compass re-renders); without one, it republishes.
+    const heading = useContext(WorldHeadingContext);
     useEffect(() => {
         if (!publishRig) return undefined;
         let last = '';
-        const send = () => { last = rigFrameKey(rig); publishRig(worldRigChrome(rig, isWorld, panZoom, settle, interior)); };
+        const send = () => { last = rigFrameKey(rig); heading?.set(rig.yaw); publishRig(worldRigChrome(rig, isWorld, panZoom, settle, interior)); };
         send();
         const off = bus.onSettle(send);
         // Optional: a test's bus may stand in without frames.
-        const offFrame = bus.onFrame?.(() => { if (rigFrameKey(rig) !== last) send(); });
-        return () => { off?.(); offFrame?.(); publishRig(null); };
-    }, [publishRig, rig, isWorld, interior, panZoom, settle, bus]);
+        const offFrame = bus.onFrame?.(() => {
+            const key = rigFrameKey(rig);
+            if (key === last) return;
+            if (heading && railSideOf(key) === railSideOf(last)) { last = key; heading.set(rig.yaw); }
+            else send();
+        });
+        // The stage leaving takes its heading with it: the compass faces north again, never the last stage's turn.
+        return () => { off?.(); offFrame?.(); heading?.set(0); publishRig(null); };
+    }, [publishRig, heading, rig, isWorld, interior, panZoom, settle, bus]);
     useAskedZoom(rig, isWorld, panZoom, settle);
 }
 

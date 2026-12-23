@@ -19,7 +19,8 @@ import type { LensDef } from '../lenses';
 import { cssVar } from '../scene/themeColors';
 import type { LensId, ViewMode } from '../types';
 import { CameraBar } from './CameraBar';
-import { CameraMenu, cameraMenuItems } from './CameraMenu';
+import { CameraMenu, worldViewItems } from './CameraMenu';
+import { CAMERAS } from './cameras';
 import { HeightPicker } from './HeightPicker';
 import { QuestionBar } from './QuestionBar';
 import type { QuestionId } from './questions';
@@ -102,10 +103,12 @@ export function SceneOverlay(p: SceneOverlayProps) {
 
     if (world) {
         // The mockup splits the tools: the View group lives in the header's Views menu; Height and the questions sit in the world HUD.
-        // A vertical menu of the same cameras (the rail owns Flat / 3D in the world).
+        // A vertical menu of the same cameras (the rail owns Flat / 3D in the world): the registry once, in its order, with
+        // Data listed disabled with why while the project has no schema files (`worldCameraRows`).
         const cameraRow = (
             <div role="group" aria-label={t.controls} data-testid="kg-scene-overlay" style={{ display: 'grid', minWidth: 0 }}>
-                <CameraMenu items={cameraMenuItems(labels, p.cameras)} current={p.mode} onPick={(id) => p.onMode(id as ViewMode)} />
+                <CameraMenu items={worldViewItems(labels, CAMERAS, p.cameras)} current={p.mode} onPick={(id) => p.onMode(id as ViewMode)}
+                    note={world.copy.viewDataNone} />
             </div>
         );
         // Colour (mockup 599, `COLOURS`): "Colour: {current} ▾" over None / Changes / Tests / Risk / Agent.

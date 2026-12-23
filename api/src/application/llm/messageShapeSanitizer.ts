@@ -15,9 +15,12 @@
  *   1. A NON-USER-LEADING history. A resumed agent turn replays `[assistant, user,
  *      …]`, or a summarizer sends a lone `assistant` message. Gemini requires the
  *      first non-system turn to be `user`.
- *   2. AN EMPTY TOOL-CALL `arguments`. A model that takes a no-argument tool emits
- *      `arguments: ""`. Gemini requires parseable JSON, so `""` is invalid where
- *      `"{}"` is fine — and the two mean the same thing.
+ *   2. TOOL-CALL `arguments` THAT ARE NOT A JSON OBJECT — `""` from a no-argument
+ *      tool, or a declined call's unparseable string. This one is NOT strict-only:
+ *      no upstream can use such arguments, so `buildOpenAIChatBody` applies the
+ *      shared rule (`toolCallArguments.ts`) for EVERY vendor before this sanitizer
+ *      runs. Step 1 below calls the same function, so the sanitizer stays correct
+ *      on its own; on the body-builder path it is a cached no-op.
  *   3. CONSECUTIVE SAME-ROLE turns. Tool-heavy loops interleave several assistant
  *      messages; strict vendors require the roles to alternate.
  *
@@ -25,11 +28,14 @@
  *   • Nothing is ever DROPPED. Consecutive same-role turns are merged, not discarded.
  *   • Nothing is ever REWORDED. The only synthesized text is a neutral continuation
  *     marker when a history genuinely cannot start with `user`.
- *   • It runs ONLY for vendors that need it, decided from catalog metadata rather
- *     than a vendor-id list — the same reason `strictSchemaSupport` is metadata.
- *   • It is PURE and returns the input array by reference when nothing needed fixing,
- *     so the overwhelmingly common case allocates nothing.
+ *   • Shapes 1 and 3 are fixed ONLY for vendors that need it, decided from catalog
+ *     metadata rather than a vendor-id list — the same reason `strictSchemaSupport` is
+ *     metadata. Shape 2 is fixed for every vendor (see above).
+ *   • It never mutates its input and returns the input array by reference when nothing
+ *     needed fixing, so the overwhelmingly common case allocates nothing.
  */
+
+import { repairToolCallArguments } from './toolCallArguments';
 
 /**
  * The registry injects the model → strict-shape lookup at import time, exactly as it
@@ -96,22 +102,12 @@ export function sanitizeMessageShape(messages: readonly ChatMessageLike[]): Chat
   if (!Array.isArray(messages) || messages.length === 0) return messages as ChatMessageLike[];
   let changed = false;
 
-  // ── 1. Empty tool-call arguments → "{}" ──────────────────────────────────
+  // ── 1. Tool-call arguments that are not a JSON object → "{}" ─────────────
   // `""` and `"{}"` mean the same thing to every model that emitted the former;
-  // only the validator disagrees.
-  const withArgs = messages.map((m) => {
-    if (!Array.isArray(m.tool_calls) || m.tool_calls.length === 0) return m;
-    let touched = false;
-    const calls = m.tool_calls.map((call: NonNullable<ChatMessageLike['tool_calls']>[number]) => {
-      const args = call?.function?.arguments;
-      if (args !== '' && args !== undefined && args !== null) return call;
-      touched = true;
-      return { ...call, function: { ...(call.function ?? {}), arguments: '{}' } };
-    });
-    if (!touched) return m;
-    changed = true;
-    return { ...m, tool_calls: calls };
-  });
+  // only the validator disagrees. The rule is shared with every vendor body — see
+  // toolCallArguments.ts — so it is applied here, never restated.
+  const withArgs = repairToolCallArguments(messages);
+  if (withArgs !== messages) changed = true;
 
   // System messages are positionally exempt from the alternation rule — they lead.
   const leadingSystem: ChatMessageLike[] = [];

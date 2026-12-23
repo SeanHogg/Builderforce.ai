@@ -10,10 +10,6 @@ import {
 
 const ENDPOINT = 'https://api.x.ai/v1/responses';
 
-/** xAI's Responses API accepts `prompt_cache_key` (the Responses body carried it on every
- *  call before the opt-in rule). One constant feeds the module declaration and the body. */
-const ACCEPTS_PROMPT_CACHE_KEY = true;
-
 /**
  * Opt-in to xAI's server-side loop detector on a streamed request, the way xAI's own
  * client (grok-build `xai-grok-sampler`) does. The value is the detector window in
@@ -94,7 +90,7 @@ function requestBody(params: VendorCallParams, chain: ReasoningChain, extra?: Re
       ...extra,
     },
     omitMaxOutputTokens: true,
-    acceptsPromptCacheKey: ACCEPTS_PROMPT_CACHE_KEY,
+    acceptsPromptCacheKey: xaiOAuthModule.acceptsPromptCacheKey === true,
   });
   return Object.keys(chain).length > 0
     ? { ...body, input: withReplayedReasoning(body['input'] as Array<Record<string, unknown>>, chain) }
@@ -208,7 +204,10 @@ async function callStream(params: VendorCallParams): Promise<VendorStreamResult>
 }
 
 export const xaiOAuthModule: VendorModule = {
-  id: 'xai-oauth', autoRoute: false, acceptsPromptCacheKey: ACCEPTS_PROMPT_CACHE_KEY,
+  id: 'xai-oauth', autoRoute: false,
+  // xAI's Responses API accepts `prompt_cache_key` (the Responses body carried it on every
+  // call before the opt-in rule). The body builder reads this declaration.
+  acceptsPromptCacheKey: true,
   flagships: { agentic: 'xai-oauth/grok-4.7', chat: 'xai-oauth/grok-4.7' },
   // Keep the subscription route on xAI's current stable model. Pinning the stale
   // grok-4.3 id made model availability indistinguishable from a real plan rejection:

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
 import {
-    ROOM_FURNITURE_SPECS, addRoomFurniture, moveRoomFurniture, removeRoomFurniture, settleRoomDesignVersion, turnRoomFurniture,
+    ROOM_FURNITURE_SPECS, addRoomFurniture, moveRoomFurniture, removeRoomFurniture, resizeRoomFloorInWorld, settleRoomDesignVersion, turnRoomFurniture,
     updateRoomFurniture, type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomFurnitureModel,
 } from '@builderforce/creation-canvas-contract';
 import type { RoomPieceSelection } from './roomDesignerTypes';
@@ -15,6 +15,10 @@ export interface FurnitureDesigner {
     patchPiece(id: string, patch: RoomPiecePatch): void;
     rotateSelected(delta: number): void;
     removeSelected(): void;
+    /** Resize the floor through the contract's rule (`resizeRoomFloorInWorld`): a piece outside HQ is never walled in. */
+    resizeFloor(patch: Partial<CanvasRoomDesign['floor']>): void;
+    /** Any other edit of the room (wall height, colours), made on the latest design and written by the ONE settling writer. */
+    editRoom(edit: (design: CanvasRoomDesign) => CanvasRoomDesign): void;
 }
 
 /**
@@ -69,5 +73,8 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
         select(null);
     }, [activeId, write, select]);
 
-    return { selected, add, patchSelected, patchPiece, rotateSelected, removeSelected };
+    const editRoom = useCallback((edit: (current: CanvasRoomDesign) => CanvasRoomDesign) => write(edit(latest.current)), [write]);
+    const resizeFloor = useCallback((patch: Partial<CanvasRoomDesign['floor']>) => editRoom((current) => resizeRoomFloorInWorld(current, patch)), [editRoom]);
+
+    return { selected, add, patchSelected, patchPiece, rotateSelected, removeSelected, resizeFloor, editRoom };
 }

@@ -37,6 +37,8 @@ export interface SurfaceEnv {
     hasDomains?: boolean;
     /** The host handed the view a working-changes port (`changes`), so the Changes sheet has something to show. */
     hasChanges?: boolean;
+    /** The source reads file text (`readSource`); false ⇒ nothing a camera derives from source (the Data camera's schema) can be read. Absent = unknown, assumed readable. */
+    canReadSource?: boolean;
 }
 
 /** Everything a camera is handed; a camera takes what it draws from here. */

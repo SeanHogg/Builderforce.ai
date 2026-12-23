@@ -312,9 +312,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/brain-embedded/src/streamChatCompletion.test.ts',
-    blob: 'ddc540c1cd76181112c1dde68e76c326076fd127',
-    changed: 'Line 221: the expected temperature of a `role: \'code\'` call is 0.2 instead of 0.3. The title and every other assertion are unchanged.',
-    reason: 'Intended change (pipeline-bench D4): the Brain stream samples from the ONE role table (code = 0.2) instead of a hard-coded 0.3 for every turn.',
+    blob: '726dce37cee42e884b1c6976080573e88607935d',
+    changed: 'Line 221: the expected temperature of a `role: \'code\'` call is 0.2 instead of 0.3. Re-approved 2026-12-22: line 213, the Kimi Code (`k3`) transport on the `openai` wire, gains `acceptsPromptCacheKey: true`. The title and every other assertion are unchanged.',
+    reason: 'Intended changes: (pipeline-bench D4) the Brain stream samples from the ONE role table (code = 0.2) instead of a hard-coded 0.3 for every turn; (2026-12-22, googleai 400 "Unknown name prompt_cache_key") a direct runtime wire sends prompt_cache_key only when the local runtime registry opts it in (only Kimi Code does), so the test that models Kimi Code declares the opt-in it now needs.',
     approvedBy: APPROVED_BY,
   },
   {
@@ -1609,7 +1609,7 @@ export const APPROVED_THIS_PUSH = [
   // (world/placeRegistry.ts), the handles moved to world/placeHandle.ts, and the HQ-and-lots layer split into one layer per
   // place (hq-room, board, kiosks, website-lots). Tests follow the module or layer that now owns what they assert.
   ...[
-    ['packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts', '8084d907120c64e3e0e25c995675f509cf25858d', "'the HQ, board, kiosks and lots replace the old workspace-site layer…' asserts the four per-place layers (hq-room, board, kiosks, website-lots: each registered once, world-only, its own component, drawn first in that order) and that no 'hq-and-lots' layer remains, instead of the one 'hq-and-lots' entry; 'the workspace landmarks stay world-only…' expects those four ids in place of 'hq-and-lots' at the world level. Every other assertion is unchanged."],
+    ['packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts', '80ae3154faacaa3e71fc14633d3d8c000949306b', "'the HQ, board, kiosks and lots replace the old workspace-site layer…' asserts the four per-place layers (hq-room, board, kiosks, website-lots: each registered once, world-only, its own component, drawn first in that order) and that no 'hq-and-lots' layer remains, instead of the one 'hq-and-lots' entry; 'the workspace landmarks stay world-only…' expects those four ids in place of 'hq-and-lots' at the world level. Re-approved 2026-12-22 (World mockup consolidation): that world-level list also gains the world-only 'blueprint' layer after 'construction' (diagrams drawn as blueprints on a district's ground, mockup M:Diagrams). Every other assertion is unchanged."],
     ['packages/knowledge-graph-view/src/stage/world/hq/sharedPlaceHandle.test.ts', 'e3c1bc9ceea8fbf738c8eb25a53816d4444a27c8', 'Re-bound 2026-12-18 (one lookup, DRY): the hqRows / boardRows wrappers are deleted, so in \'finds the HQ and board rows…\' and \'is keyed by the first…\' hqRows(x)/boardRows(x) → rowsIn(x,\'hq\'|\'board\'); same assertions. Earlier: import-only, sharedPlaceHandle comes from ../placeHandle and the row lookup from ../placeRegistry instead of ./hqLayout.'],
     ['packages/knowledge-graph-view/src/stage/world/landmarks/landmarkSites.test.ts', '98212b3394769424e3ed7fd90d841b50c88a1c92', 'Import-only: busyAnchorIds moved to placeAnchors.'],
     ['packages/knowledge-graph-view/src/stage/world/landmarks/landmarkHandle.test.ts', 'ad7b234062d7fd15bedb1896c05581dda8c695ec', 'Import-only: kindOfPlace comes from ../placeRegistry instead of ../../interaction/affordances. No assertion changes.'],

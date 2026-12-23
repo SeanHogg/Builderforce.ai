@@ -3,7 +3,8 @@ import type { KnowledgeGraphState } from '../graphState';
 import type { KnowledgeGraphLabels } from '../labels';
 import type { Commit, StoredReviewRun, ViewMode } from '../types';
 import type { CameraDef } from '../surface/registry';
-import { cameraMenuItems } from '../surface/CameraMenu';
+import { worldViewItems } from '../surface/CameraMenu';
+import { CAMERAS } from '../surface/cameras';
 import type { CompareApi } from '../surface/useCompare';
 import { CopyDiagnostics } from '../surface/run/CopyDiagnostics';
 import { activePhase, lanesOf, rateText, spanText } from '../surface/run/runModel';
@@ -54,10 +55,14 @@ export function useWorldGraph(input: Input) {
     const current = useRef(input);
     current.current = input;
     const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel, flat, noWebgl, reviewStarts, pinpoint, view, cameras } = input;
-    // The Views rows: the same cameras, named as the switcher names them. Keyed on the ids, never the filtered array (a new
-    // array each render would republish the chrome every render).
+    // The Views rows: the ONE list both menus draw (mockup VIEWS, M:3501 / M:3508) — the registry filtered once
+    // (`worldCameraRows`), Data listed disabled while it is not available. Keyed on the ids, never the filtered array (a new
+    // array each render would republish the chrome every render): the defs are read through the ref, by those ids.
     const cameraIds = cameras.map((c) => c.id).join('|');
-    const views: readonly WorldViewItem[] = useMemo(() => cameraMenuItems(labels, cameras), [labels, cameraIds]); // eslint-disable-line react-hooks/exhaustive-deps
+    const views: readonly WorldViewItem[] = useMemo(() => {
+        const ids = new Set(cameraIds.split('|'));
+        return worldViewItems(labels, CAMERAS, current.current.cameras.filter((c) => ids.has(c.id)));
+    }, [labels, cameraIds]);
     const { state } = kg.review;
     const running = ['planning', 'running', 'stopping'].includes(state.status);
     const liveRun = run && run.endedAt === undefined ? run : null;

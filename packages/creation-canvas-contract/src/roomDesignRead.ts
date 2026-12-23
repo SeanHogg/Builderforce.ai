@@ -11,7 +11,7 @@ import {
   defaultCanvasRoomDesign, isRoomLayoutId, roomFurnitureModel, roomLayoutDesign, roomSafeUrl,
   type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind,
 } from './roomDesign.js';
-import { ROOM_DESIGN_WORLD_SCHEMA_VERSION, placesPiecesInWorld, roomPieceReach } from './roomWorldPlacement.js';
+import { ROOM_DESIGN_WORLD_SCHEMA_VERSION, isWorldPiece, placesPiecesInWorld, roomPieceReach } from './roomWorldPlacement.js';
 
 export const MIN_FLOOR = 6;
 export const MAX_FLOOR = 60;
@@ -21,6 +21,8 @@ const MIN_SCALE = 0.2;
 const MAX_SCALE = 8;
 /** More than this is not a room, it is a payload. */
 export const MAX_FURNITURE = 400;
+/** The biggest `.room.json` a host or the rail reads into memory (400 pieces are a few tens of KB; 1 MB is generous). */
+export const ROOM_DESIGN_FILE_MAX_BYTES = 1_000_000;
 
 function finite(value: unknown, fallback: number, min = -Infinity, max = Infinity): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -87,7 +89,7 @@ export function canvasRoomDesignFrom(value: unknown): CanvasRoomDesign {
   const wallColor = color(wall.color);
   const sky = color(raw.sky);
   const layout = typeof raw.layout === 'string' && raw.layout ? raw.layout : ROOM_LAYOUT_CUSTOM;
-  return {
+  const read: CanvasRoomDesign = {
     schemaVersion: inWorld ? ROOM_DESIGN_WORLD_SCHEMA_VERSION : CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
     layout: isRoomLayoutId(layout) || layout === ROOM_LAYOUT_CUSTOM ? layout : ROOM_LAYOUT_CUSTOM,
     floor: { width, depth, ...(floorColor ? { color: floorColor } : {}) },
@@ -95,6 +97,20 @@ export function canvasRoomDesignFrom(value: unknown): CanvasRoomDesign {
     ...(sky ? { sky } : {}),
     furniture,
   };
+  // v2 only while a piece stands outside HQ: a v2 design with none is read again as v1 (every piece onto the floor), so every
+  // reader, writer and the API's seed hold the same rule. A v1 design never reaches this branch.
+  if (inWorld && !furniture.some((item) => isWorldPiece(read, item))) {
+    return canvasRoomDesignFrom({ ...read, schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION });
+  }
+  return read;
+}
+
+/**
+ * THE ONE answer to "is this a room design?" — for a create-session body, a `.room.json` a host opened or a webview sent, and an
+ * uploaded file: an object (not an array) with a `furniture` array. `{}` is not a room, so it never seeds a sale or a file.
+ */
+export function isRoomDesignDocument(value: unknown): value is Record<string, unknown> & { furniture: unknown[] } {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as { furniture?: unknown }).furniture);
 }
 
 /**

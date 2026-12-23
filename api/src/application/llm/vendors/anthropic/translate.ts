@@ -1,6 +1,7 @@
 import { toAnthropic } from '@seanhogg/builderforce-mcp';
 import { isVolatileContent } from '@seanhogg/builderforce-memory/handoff';
 import { lastStableIndex } from '../../promptCaching';
+import { parseToolCallArguments } from '../../toolCallArguments';
 import type { VendorCallParams } from '../types';
 import { anthropicRequestProfile } from './catalog';
 
@@ -128,8 +129,8 @@ export function toAnthropicRequest(params: VendorCallParams): AnthropicRequest {
       else if (Array.isArray(m.content)) for (const p of m.content) { const b = toAnthropicContentPart(p); if (b.type !== 'text' || b.text) blocks.push(b); }
       for (const tcRaw of m.tool_calls ?? []) {
         const tc = tcRaw as { id?: string; function?: { name?: string; arguments?: string } };
-        let input: unknown = {};
-        try { input = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {}; } catch { input = {}; }
+        // Arguments that never parsed (a call the run declined) replay as `{}` — toolCallArguments.ts.
+        const input = parseToolCallArguments(tc.function?.arguments) ?? {};
         blocks.push({ type: 'tool_use', id: tc.id ?? '', name: tc.function?.name ?? '', input });
       }
       push('assistant', blocks);

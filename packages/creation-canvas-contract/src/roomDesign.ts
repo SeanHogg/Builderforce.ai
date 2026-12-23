@@ -43,6 +43,7 @@
  */
 
 import { nextKindId } from './nextKindId.js';
+import { accountUploadPath } from './accountUploadPath.js';
 
 export const CANVAS_ROOM_DESIGN_SCHEMA_VERSION = 1;
 
@@ -605,13 +606,22 @@ export function roomDesignSummary(design: CanvasRoomDesign): RoomDesignSummary {
  */
 const MAX_URL = 2_048;
 
-/** An https or same-origin URL, or nothing. A `javascript:` or `data:` URL is not a
- *  picture on a wall; it is a payload a stranger's room would hand to a buyer. */
+/** Whitespace or a control character anywhere in a URL (a URL parser silently deletes tabs and newlines). */
+// eslint-disable-next-line no-control-regex
+const URL_UNSAFE_CHARS = /[\s\u0000-\u001f\u007f]/;
+
+/**
+ * An https URL, or a same-origin path to one of the account's uploads, NORMALISED (`accountUploadPath`: the path as a browser
+ * resolves it, so `.\t./`, `%2E%2E` or `\` cannot climb out to `/api/...`), or nothing. A `javascript:` or `data:` URL is not a
+ * picture on a wall; it is a payload a stranger's room would hand to a buyer — and so is a same-origin `/api/...` call.
+ */
 export function roomSafeUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const url = value.trim();
-  if (!url || url.length > MAX_URL) return undefined;
-  return /^https:\/\//i.test(url) || (url.startsWith('/') && !url.startsWith('//')) ? url : undefined;
+  if (!url || url.length > MAX_URL || URL_UNSAFE_CHARS.test(url)) return undefined;
+  if (/^https:\/\//i.test(url)) return url;
+  if (!url.startsWith('/')) return undefined;
+  return accountUploadPath(url) ?? undefined;
 }
 
 /** An uploaded mesh reference with a safe URL and a known format, or nothing. */

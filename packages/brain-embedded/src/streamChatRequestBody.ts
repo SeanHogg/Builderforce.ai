@@ -33,7 +33,9 @@ export function streamChatRequestBody(opts: StreamChatOptions): { body: Record<s
   // unpinned chat has always meant on every other surface.
   const model = opts.model ?? transport.defaultModel;
   if (model) body.model = model;
-  if (opts.prompt_cache_key) body.prompt_cache_key = opts.prompt_cache_key;
+  // The gateway always gets the key (it applies its own per-vendor rule); a runtime reached
+  // directly gets it only when the registry says it accepts it — a strict server 400s it.
+  if (opts.prompt_cache_key && (gateway || transport.acceptsPromptCacheKey)) body.prompt_cache_key = opts.prompt_cache_key;
   if (gateway) {
     if (model && opts.modelStrict) body.strict = true;
     if (opts.routingMode) body.routingMode = opts.routingMode;

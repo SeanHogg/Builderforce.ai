@@ -12,6 +12,10 @@
  * says "nothing in the code is called this", not "this is proven absent"; the ghost's ask lets the person say "not now".
  */
 
+import { extensionOf } from '@builderforce/code/parse';
+import type { KNode } from '@seanhogg/builderforce-memory/knowledge';
+import { fileCategory } from '../fileCategory';
+
 export type CapabilityId = 'health' | 'rate' | 'error' | 'backup';
 
 export interface CapabilityDef {
@@ -27,15 +31,19 @@ export interface CapabilityDef {
 const SRC = '\\.(ts|js|mjs|cjs)$';
 const UI = '\\.(tsx|jsx)$';
 const word = (alternatives: string) => new RegExp(`(^|-)(${alternatives})(-|$)`);
+/** What may follow `health` (`healthController`, `health.router.ts`, `routes/health/index.ts` → `health-index`); anything else (`HealthBar`) is not one. */
+const HEALTH_SUFFIX = 'check|checks|route|routes|endpoint|endpoints|handler|probe|controller|service|router|status|index';
 
 export const CAPABILITIES: readonly CapabilityDef[] = [
     {
-        id: 'health', words: new RegExp(`${word('health-(check|checks|route|endpoint|handler|probe)|healthz|healthcheck|liveness|readiness').source}|^health$`),
+        // `health` alone or with a check-/get- verb (`checkHealth`, `getHealth`) or a known suffix; `healthz`, liveness and readiness probes.
+        id: 'health', words: new RegExp(`(^|-)((check|get)-)?health(-(${HEALTH_SUFFIX})(-|$)|$)|${word('healthz|healthcheck|liveness|readiness').source}`),
         targets: [new RegExp(`(^|/)server${SRC}`), new RegExp(`(^|/)(app|index|main)${SRC}`)],
         line: "  if (req.url === '/health') return res.end('ok');",
     },
     {
-        id: 'rate', words: word('rate-limit\\w*|ratelimit\\w*|throttl\\w*|limiter'),
+        // A bare `throttle` is a UI helper (utils/throttle.ts), not rate limiting: only a throttler or a throttle guard counts.
+        id: 'rate', words: word('rate-limit\\w*|ratelimit\\w*|throttler\\w*|throttle-(guard|middleware)|limiter'),
         targets: [new RegExp(`(^|/)(router|routes)${SRC}`), new RegExp(`(^|/)middleware${SRC}`)],
         line: '  if (!limiter.take(req)) { res.statusCode = 429; return res.end(); }',
     },
@@ -53,21 +61,33 @@ export const CAPABILITIES: readonly CapabilityDef[] = [
 
 export const capabilityDef = (id: CapabilityId): CapabilityDef => CAPABILITIES.find((c) => c.id === id)!;
 
-const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs|py|go|rb|java|kt|cs|rs|php|swift)$/i;
-const TEST = /(^|\/)(__tests__|__mocks__|tests?|spec|e2e|fixtures?)\/|\.(test|spec|stories)\.[a-z]+$/i;
 const DOCS = /(^|\/)docs?\//i;
 
-/** A file path (after any `src:x::` prefix) that holds code a capability could live in: source, not a test or a doc. */
+/**
+ * A file path (after any `src:x::` prefix) that holds code a capability could live in: the view's ONE file classifier
+ * (`fileCategory`) says source — so tests, docs, config, generated and vendored trees never count — plus SQL scripts
+ * (a backup job), which that classifier files as data; and nothing under a `docs/` folder.
+ */
 export function isCapabilitySource(path: string): boolean {
-    return SOURCE.test(path) && !TEST.test(path) && !DOCS.test(path);
+    if (DOCS.test(path)) return false;
+    return fileCategory({ ref: path as KNode['ref'] }) === 'source' || extensionOf(path) === 'sql';
 }
 
 const wordsOf = (name: string): string =>
     name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z])([A-Z][a-z])/g, '$1-$2').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 
+/** Base names a framework gives a file by its role, not its subject: its folder names the subject (`app/api/health/route.ts`). */
+const ROLE_BASES = /^(index|route|routes|page|controller|handler|handlers|router|layout|main|mod|__init__)$/i;
+/** Framework file conventions that ARE a capability whatever their words: Next.js `app/…/error.tsx` and `global-error.tsx` are error boundaries. */
+const CONVENTIONS: readonly (readonly [RegExp, string])[] = [
+    [/(^|\/)app\/(.*\/)?(global-)?error\.(tsx|jsx|js|ts)$/i, 'error-boundary'],
+];
+
 /**
  * A name's words, or null when it cannot hold a capability. A symbol ref (`<file>#name`) is its name, kept only when its
- * file is source; a path is its base name without the extension, kept only when it is source; a bare name is itself.
+ * file is source; a path is its base name without the extension (with its folder's words first when the base name is a
+ * role, `health-route`; a framework convention's own words, `error-boundary`), kept only when it is source; a bare name
+ * is itself.
  */
 export function capabilityWords(name: string): string | null {
     const hash = name.lastIndexOf('#');
@@ -76,8 +96,13 @@ export function capabilityWords(name: string): string | null {
     if (isPath && !isCapabilitySource(file)) return null;
     if (hash >= 0) return wordsOf(name.slice(hash + 1));
     if (!isPath) return wordsOf(name);
-    const base = file.slice(file.lastIndexOf('/') + 1);
-    return wordsOf(base.replace(/\.[^.]+$/, ''));
+    const convention = CONVENTIONS.find(([pattern]) => pattern.test(file));
+    if (convention) return convention[1];
+    const slash = file.lastIndexOf('/');
+    const base = file.slice(slash + 1).replace(/\.[^.]+$/, '');
+    if (!ROLE_BASES.test(base) || slash < 0) return wordsOf(base);
+    const folder = file.slice(file.lastIndexOf('/', slash - 1) + 1, slash);
+    return `${wordsOf(folder)}-${wordsOf(base)}`;
 }
 
 /** The capabilities no source file or symbol in `names` answers, in the checklist's order. */

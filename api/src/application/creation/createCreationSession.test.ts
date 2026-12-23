@@ -13,9 +13,11 @@ import { createCreationSession, type CreateCreationSessionInput } from './create
 function makeDb(selects: unknown[][] = [], batchError?: Error) {
   const queue = [...selects];
   const batches: unknown[][] = [];
+  const deletes: string[] = [];
   let failing = batchError;
   return {
     batches,
+    deletes,
     db: {
       select: () => {
         const rows = queue.shift() ?? [];
@@ -24,7 +26,8 @@ function makeDb(selects: unknown[][] = [], batchError?: Error) {
         (chain as { then: unknown }).then = (resolve: (v: unknown[]) => void) => resolve(rows);
         return chain;
       },
-      insert: () => ({ values: (v: unknown) => ({ kind: 'insert', v }) }),
+      insert: () => ({ values: (v: unknown) => ({ kind: 'insert', v, onConflictDoUpdate: (c: { set: unknown; setWhere?: unknown }) => ({ kind: 'upsert', v, set: c.set, setWhere: c.setWhere }) }) }),
+      delete: () => ({ where: async () => { deletes.push('session'); } }),
       batch: async (s: unknown[]) => {
         if (failing) { const e = failing; failing = undefined; throw e; }
         batches.push(s);
@@ -33,6 +36,10 @@ function makeDb(selects: unknown[][] = [], batchError?: Error) {
     } as any,
   };
 }
+
+/** A claim row as the lookup reads it: the board, and the tenant / state that say whether it can still be replayed. */
+const claimed = (session: { id: string; title: string; revision: number }, over: Record<string, unknown> = {}) =>
+  ({ ...session, tenantId: 91, status: 'active', archivedAt: null, ...over });
 
 const allowed = { allowed: true, used: 0, limit: 3, currentPlan: 'free' } as any;
 let ids = 0;
@@ -46,7 +53,7 @@ beforeEach(() => { created.inputs = []; ids = 0; });
 describe('createCreationSession', () => {
   it('replays the board an idempotency key already made, without asking the quota or writing', async () => {
     const prior = { id: 's-0', title: 'Earlier', revision: 4 };
-    const { db, batches } = makeDb([[prior]]);
+    const { db, batches } = makeDb([[claimed(prior)]]);
     const quota = vi.fn();
     const result = await createCreationSession({ db, quota }, input({ requestKey: 'k1' }));
     expect(result).toEqual({ kind: 'replayed', session: prior });
@@ -76,7 +83,7 @@ describe('createCreationSession', () => {
 
   it('regression: a replayed Sell (same key, with a roomDesign) answers the same room card and makes no second board', async () => {
     const prior = { id: 's-0', title: 'HQ room', revision: 1 };
-    const { db, batches } = makeDb([[prior], [{ id: 'room-9' }]]);
+    const { db, batches } = makeDb([[claimed(prior)], [{ id: 'room-9' }]]);
     const result = await createCreationSession(deps(db), input({ requestKey: 'sale:abc', roomDesign: roomLayoutDesign('kitchen') }));
     expect(result).toEqual({ kind: 'replayed', session: prior, roomObjectId: 'room-9' });
     expect(batches).toHaveLength(0);
@@ -85,7 +92,7 @@ describe('createCreationSession', () => {
 
   it('a replay without a roomDesign does not look for a room card', async () => {
     const prior = { id: 's-0', title: 'Earlier', revision: 1 };
-    const { db } = makeDb([[prior], [{ id: 'room-9' }]]);
+    const { db } = makeDb([[claimed(prior)], [{ id: 'room-9' }]]);
     expect(await createCreationSession(deps(db), input({ requestKey: 'k' }))).toEqual({ kind: 'replayed', session: prior });
   });
 
@@ -122,8 +129,81 @@ describe('createCreationSession', () => {
 
   it('a race on the same key answers the winner\'s board', async () => {
     const winner = { id: 's-w', title: 'Won', revision: 1 };
-    const { db } = makeDb([[], [winner]], new Error('duplicate key'));
+    const { db } = makeDb([[], [claimed(winner)]], new Error('duplicate key'));
     expect(await createCreationSession(deps(db), input({ requestKey: 'k3' }))).toEqual({ kind: 'replayed', session: winner });
+  });
+
+  describe('a claim whose board cannot be replayed makes a fresh board and moves the claim onto it', () => {
+    const prior = { id: 's-0', title: 'Earlier', revision: 1 };
+    const claimWrite = (batch: unknown[]) => batch.find((s) => (s as { kind?: string }).kind === 'upsert' || ((s as { v?: { clientSessionId?: string } }).v?.clientSessionId ?? '').startsWith('request:')) as
+      { kind: string; v: { serverSessionId: string }; set?: { serverSessionId: string } };
+
+    it('regression: the same person\'s key, used in another workspace, never replays the other tenant\'s board', async () => {
+      const { db, batches } = makeDb([[claimed(prior, { tenantId: 7 })]]);
+      const result = await createCreationSession(deps(db), input({ requestKey: 'k' }));
+      expect(result.kind).toBe('created');
+      expect((result as { session: { id: string } }).session.id).not.toBe('s-0');
+      expect(claimWrite(batches[0]!)).toMatchObject({ kind: 'upsert', set: { serverSessionId: (result as { session: { id: string } }).session.id } });
+    });
+
+    it('regression: an archived (or deleted) board is not replayed', async () => {
+      for (const over of [{ status: 'archived', archivedAt: new Date() }, { status: 'deleted', archivedAt: new Date() }]) {
+        const { db } = makeDb([[claimed(prior, over)]]);
+        expect((await createCreationSession(deps(db), input({ requestKey: 'k' }))).kind).toBe('created');
+      }
+    });
+
+    it('regression: a Sell whose board lost its room card (or holds two) seeds a fresh board with the room, not a room-less replay', async () => {
+      for (const rooms of [[], [{ id: 'r1' }, { id: 'r2' }]]) {
+        const { db, batches } = makeDb([[claimed(prior)], rooms]);
+        const result = await createCreationSession(deps(db), input({ requestKey: 'sale:abc', roomDesign: roomLayoutDesign('kitchen') }));
+        expect(result.kind).toBe('created');
+        expect(result).toHaveProperty('roomObjectId');
+        expect(claimWrite(batches[0]!).kind).toBe('upsert');
+      }
+    });
+
+    it('regression: the move is guarded — it only happens while the claim still points at the stale board', async () => {
+      const { db, batches } = makeDb([[claimed(prior, { tenantId: 7 })]]);
+      await createCreationSession(deps(db), input({ requestKey: 'k' }));
+      expect(claimWrite(batches[0]!).kind).toBe('upsert');
+      expect((claimWrite(batches[0]!) as { setWhere?: unknown }).setWhere).toBeDefined();
+    });
+
+    it('regression: when a concurrent request moved the claim first, its board is replayed and this request\'s orphan board deleted', async () => {
+      const winner = { id: 's-w', title: 'Won', revision: 1 };
+      const { db, deletes } = makeDb([[claimed(prior, { status: 'archived', archivedAt: new Date() })], [claimed(winner)]]);
+      const result = await createCreationSession(deps(db), input({ requestKey: 'k' }));
+      expect(result).toEqual({ kind: 'replayed', session: winner });
+      expect(deletes).toEqual(['session']);
+    });
+
+    it('keeps its own board when the re-read shows the claim moved onto it', async () => {
+      const { db, deletes } = makeDb([[claimed(prior, { tenantId: 7 })], [claimed({ id: 'id-1', title: 'Untitled session', revision: 1 })]]);
+      const result = await createCreationSession(deps(db), input({ requestKey: 'k' }));
+      expect(result).toMatchObject({ kind: 'created', session: { id: 'id-1' } });
+      expect(deletes).toEqual([]);
+    });
+
+    it('a claim that is replayed, or new, stays a plain insert (so a concurrent duplicate still loses the race)', async () => {
+      const { db, batches } = makeDb();
+      await createCreationSession(deps(db), input({ requestKey: 'k-new' }));
+      expect(claimWrite(batches[0]!).kind).toBe('insert');
+    });
+  });
+
+  it('regression: the claim id carries the tenant, so the same key in two workspaces is two claims', async () => {
+    const { db, batches } = makeDb();
+    await createCreationSession(deps(db), input({ requestKey: 'k-t', tenantId: 42 }));
+    const claim = (batches[0] as Array<{ v?: { clientSessionId?: string } }>).find((s) => s.v?.clientSessionId?.startsWith('request:'))!;
+    expect(claim.v!.clientSessionId).toBe('request:42:k-t');
+    expect(`request:${2_147_483_647}:${'k'.repeat(128)}`.length).toBeLessThanOrEqual(160);
+  });
+
+  it('regression: a {} roomDesign is not a room and seeds nothing', async () => {
+    const { db, batches } = makeDb();
+    expect(await createCreationSession(deps(db), input({ roomDesign: {} }))).toEqual({ kind: 'invalid-room' });
+    expect(batches).toHaveLength(0);
   });
 
   it('a failed write with no key to recover by is thrown', async () => {

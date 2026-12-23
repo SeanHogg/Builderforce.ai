@@ -1,6 +1,7 @@
 import type * as vscode from "vscode";
 import { createHash } from "node:crypto";
 import { canvasRoomDesignFrom, type CanvasRoomDesign } from "@builderforce/creation-canvas-contract";
+import { notSignedInError } from "./notSignedIn";
 import { authed } from "./transport";
 
 /** Create a durable unified Canvas session from the editor. */
@@ -12,7 +13,7 @@ export async function createCreationSession(
     method: "POST",
     body: JSON.stringify({ title: prompt.trim().slice(0, 80) || "Untitled session", initialPrompt: prompt.trim() }),
   });
-  if (!result?.session) throw new Error("not signed in");
+  if (!result?.session) throw notSignedInError();
   return result.session;
 }
 
@@ -41,7 +42,7 @@ export async function createRoomSaleSession(
     headers: { "Idempotency-Key": roomSaleKey(design) },
     body: JSON.stringify({ title, roomDesign: design }),
   });
-  if (!result?.session) throw new Error("not signed in");
+  if (!result?.session) throw notSignedInError();
   return { sessionId: result.session.id, roomObjectId: result.roomObjectId ?? null };
 }
 

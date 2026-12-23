@@ -60,6 +60,7 @@ export function localTransport(
     getToken: () => endpoint.token ?? null,
     wire: 'openai',
     ...(runtime?.providerSampling ? { providerSampling: true } : {}),
+    ...(runtime?.acceptsPromptCacheKey ? { acceptsPromptCacheKey: true } : {}),
     // A hosted runtime reached directly (Kimi Code) is named in a silence error; an on-device engine keeps the neutral default.
     ...(runtime && !runtime.onDevice ? { destination: { label: runtime.label, host: hostOf(baseUrl) } } : {}),
     credentialState: (signal) => credentials.stateOf(signal),

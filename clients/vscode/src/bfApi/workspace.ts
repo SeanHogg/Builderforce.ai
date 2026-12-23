@@ -1,6 +1,7 @@
 import type * as vscode from "vscode";
 import { isManagerRole } from "@seanhogg/builderforce-brain-embedded";
 import { exchangeJwt, onSessionChange, signedInTenantId } from "./session";
+import { notSignedInError } from "./notSignedIn";
 import { authed } from "./transport";
 
 // The signed-in human's user id (from GET /api/vscode/me), cached for the session so
@@ -170,6 +171,6 @@ export async function createWorkspace(
     asTenant: "any", // creates a NEW workspace for the person; not acting inside any existing one
     body: JSON.stringify({ name }),
   });
-  if (!t) throw new Error("not signed in");
+  if (!t) throw notSignedInError();
   return t;
 }

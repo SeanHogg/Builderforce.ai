@@ -39,10 +39,10 @@
 
 /* The control column, pinned top-right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, ?. */
 .aw-zoomrail { position:absolute; z-index:3; right:12px; top:12px; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px; font-size:11px; color:var(--bf-text-muted); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
-.aw-zoomrail .ds-btn { box-sizing:border-box; width:var(--bf-ctl-size,32px); height:var(--bf-ctl-size,32px); min-width:0; flex:none; display:inline-flex; align-items:center; justify-content:center; padding:0; border:1px solid var(--bf-border); border-radius:8px; color:var(--bf-text); background:var(--bf-surface-2); font:600 11px var(--bf-font-sans,system-ui,sans-serif); cursor:pointer; }
+/* The rail's buttons are the ONE `ds-btn` (`../dsButton.css`), squared to the column, with the stage's focus tone. */
+.aw-zoomrail .ds-btn { width:var(--bf-ctl-size,32px); min-width:0; padding:0; font:600 11px var(--bf-font-sans,system-ui,sans-serif); }
 .aw-zoomrail .ds-btn:hover:not(:disabled) { border-color:var(--stage-focus,var(--bf-accent)); }
-.aw-zoomrail .ds-btn:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:1px; }
-.aw-zoomrail .ds-btn:disabled { opacity:.5; cursor:default; }
+.aw-zoomrail .ds-btn:focus-visible { outline-color:var(--stage-focus,var(--bf-accent)); }
 .aw-zoomrail__compass { transition:transform .1s linear; }
 .aw-zoomrail__track { position:relative; flex:none; box-sizing:border-box; width:6px; height:120px; margin:4px 0; border-radius:3px; background:var(--bf-surface-2); border:1px solid var(--bf-border); cursor:pointer; touch-action:none; }
 .aw-zoomrail__track:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:4px; }

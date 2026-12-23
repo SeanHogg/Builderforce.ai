@@ -16,7 +16,8 @@
  */
 
 import {
-  CANVAS_ROOM_DESIGN_SCHEMA_VERSION, ROOM_FURNITURE_SPECS, moveRoomFurniture, updateRoomFurniture, type CanvasRoomDesign, type RoomFurnitureKind,
+  CANVAS_ROOM_DESIGN_SCHEMA_VERSION, ROOM_FURNITURE_SPECS, moveRoomFurniture, updateRoomFloor, updateRoomFurniture,
+  type CanvasRoomDesign, type RoomFurnitureKind,
 } from './roomDesign.js';
 
 /** The version a design is written at once a piece stands outside its floor. v1 documents keep the floor clamp. */
@@ -113,27 +114,62 @@ function clearOfWalls(floor: Pick<CanvasRoomDesign['floor'], 'width' | 'depth'>,
   const overlapX = halfW + extent.x - Math.abs(x);
   const overlapZ = halfD + extent.z - Math.abs(z);
   if (overlapX <= 0 || overlapZ <= 0) return [x, z];
-  // The centre is off the floor on at least one axis (the caller's case): push out along the one that needs the least move.
   const outX = Math.abs(x) > halfW;
   const outZ = Math.abs(z) > halfD;
-  if (outX && (!outZ || overlapX <= overlapZ)) return [Math.sign(x) * (halfW + extent.x), z];
-  return [x, Math.sign(z) * (halfD + extent.z)];
+  // The centre is off the floor on at least one axis (a drop): push out along the one that needs the least move.
+  if (outX || outZ) {
+    if (outX && (!outZ || overlapX <= overlapZ)) return [Math.sign(x) * (halfW + extent.x), z];
+    return [x, Math.sign(z) * (halfD + extent.z)];
+  }
+  // The centre is on the floor (a floor that grew under a piece standing outside): out through the nearer wall.
+  return halfW - Math.abs(x) <= halfD - Math.abs(z)
+    ? [(Math.sign(x) || 1) * (halfW + extent.x), z]
+    : [x, (Math.sign(z) || 1) * (halfD + extent.z)];
+}
+
+/** A piece moved to (x, z) — clamped to the world's reach — if it then stands in the world, else null (it would cross a wall). */
+function standingInWorld(design: CanvasRoomDesign, item: CanvasRoomDesign['furniture'][number], x: number, z: number): [number, number, number] | null {
+  const reach = roomPieceReach(design.floor);
+  const position: [number, number, number] = [clamp(x, reach.minX, reach.maxX), item.position[1], clamp(z, reach.minZ, reach.maxZ)];
+  const asWorld = { schemaVersion: Math.max(design.schemaVersion, ROOM_DESIGN_WORLD_SCHEMA_VERSION), floor: design.floor };
+  return roomPieceStanding(asWorld, { ...item, position }) === 'world' ? position : null;
 }
 
 /**
  * Put a piece down where a drag in the World left it — the World's ONE placement rule. A drop whose centre is on the room's floor
  * is the room's rule (`moveRoomFurniture`: a floor piece clamped inside the walls, a wall piece onto the nearest wall). Off the
  * floor the piece stands where it was dropped, pushed clear of the walls if its footprint still crosses one, clamped to the world's
- * reach, keeping its height and its turn. The design is version 2 while any piece stands in the world, and back to 1 once none
- * does (`settleRoomDesignVersion`). Total: an unknown id or a non-finite point returns the design unchanged.
+ * reach, keeping its height and its turn. A drop that the reach would pull back through a wall (a big piece beside a big floor)
+ * is refused: the design comes back unchanged. The design is version 2 while any piece stands in the world, and back to 1 once
+ * none does (`settleRoomDesignVersion`). Total: an unknown id or a non-finite point returns the design unchanged.
  */
 export function placeRoomFurnitureInWorld(design: CanvasRoomDesign, id: string, x: number, z: number): CanvasRoomDesign {
   const item = design.furniture.find((candidate) => candidate.id === id);
   if (!item || !Number.isFinite(x) || !Number.isFinite(z)) return design;
   if (isOnRoomFloor(design.floor, x, z)) return settleRoomDesignVersion(moveRoomFurniture(design, id, x, z));
-  const reach = roomPieceReach(design.floor);
   const [clearX, clearZ] = clearOfWalls(design.floor, roomPieceExtent(item), x, z);
   // Its own height: a wall piece dropped outside stands free at the height it hung, a floor piece stays on the ground.
-  const moved = updateRoomFurniture(design, id, { position: [clamp(clearX, reach.minX, reach.maxX), item.position[1], clamp(clearZ, reach.minZ, reach.maxZ)] });
+  const position = standingInWorld(design, item, clearX, clearZ);
+  if (!position) return design;
+  const moved = updateRoomFurniture(design, id, { position });
   return settleRoomDesignVersion({ ...moved, schemaVersion: Math.max(moved.schemaVersion, ROOM_DESIGN_WORLD_SCHEMA_VERSION) });
+}
+
+/**
+ * Resize the floor without walling anything in: every piece that stood in the world before still does after — pushed out through
+ * the nearer wall if the floor grew under it. A resize that would leave such a piece crossing a wall (it cannot be pushed clear
+ * inside the world's reach) is refused: the design comes back unchanged. A v1 design is `updateRoomFloor`, nothing more.
+ */
+export function resizeRoomFloorInWorld(design: CanvasRoomDesign, patch: Partial<CanvasRoomDesign['floor']>): CanvasRoomDesign {
+  const next = updateRoomFloor(design, patch);
+  if (!placesPiecesInWorld(design.schemaVersion)) return next;
+  const furniture: CanvasRoomDesign['furniture'] = [];
+  for (const item of next.furniture) {
+    if (!isWorldPiece(design, item) || isWorldPiece(next, item)) { furniture.push(item); continue; }
+    const [x, z] = clearOfWalls(next.floor, roomPieceExtent(item), item.position[0], item.position[2]);
+    const position = standingInWorld(next, item, x, z);
+    if (!position) return design;
+    furniture.push({ ...item, position });
+  }
+  return settleRoomDesignVersion({ ...next, furniture });
 }

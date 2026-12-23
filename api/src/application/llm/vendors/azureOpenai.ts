@@ -55,6 +55,7 @@ function splitSentinel(apiKey: string): { key: string; endpoint: string } {
 
 export const azureOpenAiModule: VendorModule = {
   id: 'azure-openai',
+  // No `acceptsPromptCacheKey` (drop): support depends on the deployment's api-version.
   catalog: CATALOG,
   tierFor: () => 'PREMIUM',
   autoRoute: false,

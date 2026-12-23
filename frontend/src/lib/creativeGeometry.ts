@@ -283,7 +283,7 @@ export function stlPreviewSvg(source: string, options: GeometryPreviewOptions = 
  * a shape the file does not describe.
  */
 // The format sniff is the contract's (shared with the World's Room designer); re-exported for this module's readers.
-export { meshFormatFromHint, type MeshFormat } from '@builderforce/creation-canvas-contract';
+export { meshFormatFromFileName, meshFormatFromHint, type MeshFormat } from '@builderforce/creation-canvas-contract';
 
 function decodeText(data: ArrayBuffer): string {
   return new TextDecoder().decode(data);

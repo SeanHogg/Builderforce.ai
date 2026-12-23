@@ -17,8 +17,9 @@
 import { createSseJsonReader, type SseJsonFrame } from './sseJsonFrames';
 import { pickUsage } from './vendors';
 import { toLlmUsage, type LlmUsage } from './proxyTypes';
-import { cancellableRelay, deliveredTextOf, estimateCancelledUsage } from './streamCancel';
+import { cancellableRelay, deliveredTextOf, estimateCancelledUsage } from './streamCancel';
 import { contentBlockTexts } from './contentBlockTexts';
+import { parseToolCallArguments } from './toolCallArguments';
 
 // ---------------------------------------------------------------------------
 // Request: Anthropic Messages → OpenAI Chat Completions
@@ -169,8 +170,9 @@ export function openAiToAnthropicMessage(openai: unknown, model: string, message
   if (text) content.push({ type: 'text', text });
 
   for (const tc of choice?.message?.tool_calls ?? []) {
-    let input: unknown = {};
-    try { input = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {}; } catch { input = {}; }
+    // Anthropic `tool_use.input` must be an object: non-JSON, array or scalar arguments
+    // become `{}` under the one shared rule (toolCallArguments.ts).
+    const input = parseToolCallArguments(tc.function?.arguments) ?? {};
     content.push({ type: 'tool_use', id: tc.id ?? '', name: tc.function?.name ?? '', input });
   }
   if (content.length === 0) content.push({ type: 'text', text: '' });

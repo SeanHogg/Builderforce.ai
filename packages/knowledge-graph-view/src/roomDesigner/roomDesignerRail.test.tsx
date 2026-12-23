@@ -7,7 +7,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    CANVAS_ROOM_DESIGN_SCHEMA_VERSION, ROOM_DESIGN_WORLD_SCHEMA_VERSION, roomLayoutDesign, type CanvasRoomDesign,
+    CANVAS_ROOM_DESIGN_SCHEMA_VERSION, ROOM_DESIGN_FILE_MAX_BYTES, ROOM_DESIGN_WORLD_SCHEMA_VERSION, roomLayoutDesign, roomPieceStanding,
+    type CanvasRoomDesign,
 } from '@builderforce/creation-canvas-contract';
 import type { RoomPalette } from '@builderforce/stage3d';
 import { ROOM_DESIGNER_LABELS_EN, RoomDesignerRail, roomDesignFromUpload, roomFileName, type RoomDesignerLabels, type RoomDesignerPorts } from './index';
@@ -139,6 +140,42 @@ describe('RoomDesignerRail', () => {
         const last = onChange.mock.calls.at(-1)![0] as CanvasRoomDesign;
         expect(last.furniture.some((item) => item.id === 'out')).toBe(false);
         expect(last.schemaVersion).toBe(CANVAS_ROOM_DESIGN_SCHEMA_VERSION);
+    });
+});
+
+describe('RoomDesignerRail — files and the floor', () => {
+    it('regression: a design file bigger than any room is refused before it is read', async () => {
+        const onChange = vi.fn();
+        render(<Harness initial={roomLayoutDesign('standup')} hostPorts={ports()} onChange={onChange} />);
+        const file = new File([JSON.stringify(roomLayoutDesign('kitchen'))], 'huge.room.json', { type: 'application/json' });
+        Object.defineProperty(file, 'size', { value: ROOM_DESIGN_FILE_MAX_BYTES + 1 });
+        const text = vi.spyOn(file, 'text');
+        await act(async () => { fireEvent.change(screen.getByLabelText(labels.uploadDesign, { selector: 'input' }), { target: { files: [file] } }); });
+        expect(screen.getByRole('alert').textContent).toBe(labels.uploadDesignTooBig);
+        expect(text).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('regression: an uploaded {} is not a room', async () => {
+        render(<Harness initial={roomLayoutDesign('standup')} hostPorts={ports({ openDesign: async () => ({}) })} />);
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'HOST upload' })); });
+        expect(screen.getByRole('alert').textContent).toBe(labels.uploadDesignFailed);
+    });
+
+    it('regression: growing the floor under a piece standing outside HQ keeps it outside, never through the wall', () => {
+        const base = roomLayoutDesign('standup');
+        const x = base.floor.width / 2 + 1.5;
+        const outside: CanvasRoomDesign = {
+            ...base, schemaVersion: ROOM_DESIGN_WORLD_SCHEMA_VERSION,
+            furniture: [...base.furniture, { id: 'out', kind: 'sofa', position: [x, 0, 0], yaw: 0, scale: [1, 1, 1] }],
+        };
+        const onChange = vi.fn();
+        render(<Harness initial={outside} hostPorts={ports()} onChange={onChange} />);
+        fireEvent.change(screen.getByLabelText(ROOM_DESIGNER_LABELS_EN.floorWidth), { target: { value: String(base.floor.width + 4) } });
+        const last = onChange.mock.calls.at(-1)![0] as CanvasRoomDesign;
+        expect(last.floor.width).toBe(base.floor.width + 4);
+        expect(roomPieceStanding(last, last.furniture.find((item) => item.id === 'out')!)).toBe('world');
+        expect(last.schemaVersion).toBe(ROOM_DESIGN_WORLD_SCHEMA_VERSION);
     });
 });
 

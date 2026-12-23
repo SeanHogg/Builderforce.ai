@@ -6,7 +6,7 @@ import type { Diagram } from '../../../surface/diagrams/model';
 import { withSymbols } from '../../../surface/transit/testFixtures';
 import { surfaceFixture } from '../../../testing';
 import type { Placement } from '../../../stage/types';
-import { placementReqOf } from '../../../stage/host/placementRequest';
+import { placementReqOf, placementWaits } from '../../../stage/host/placementRequest';
 import { buildStageModel } from '../stageModel';
 import { cameraStrings } from './cameraStrings';
 import { DATA_METRICS, parkAt, placeData, slabGrid } from './data';
@@ -109,6 +109,13 @@ describe('the Data request', () => {
         const inputs = { graph, generation: 1, viewportBand: 2, symbols: [], hiddenStations: [], schema: SCHEMA };
         expect(placementReqOf(inputs, 'data', undefined, null, 0, null).schema).toBe(SCHEMA);
         expect(placementReqOf(inputs, 'graph', undefined, null, 0, null).schema).toBeUndefined();
+    });
+
+    it('regression: the Data placement waits for its first schema instead of laying out an empty one (every file parked, then a jump)', () => {
+        expect(placementWaits('data', null)).toBe(true);
+        expect(placementWaits('data', undefined)).toBe(true);
+        expect(placementWaits('data', SCHEMA)).toBe(false);
+        expect(placementWaits('graph', null)).toBe(false);
     });
 
     it('regression: a renamed column, table label or declaring file changes the key, so the Data placement re-places', () => {

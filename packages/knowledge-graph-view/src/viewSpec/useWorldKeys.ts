@@ -2,7 +2,7 @@
  * The shell's keys (mockup M:4490-4505). `[` toggles the panel and `]` shows Selected. Esc follows the mockup's order
  * exactly, one step per key:
  *  1. before the stage (`escapeStep`, capture phase): a dialog or popup's own listener, the full view, the coach, the
- *     panel (when focus is inside it), Walk;
+ *     panel (when focus is inside it), Walk, then the ask opened in the world (folded; also from its own answer box);
  *  2. the stage's own (its Esc listener): the pick, the floor, the building;
  *  3. after the stage (`afterStageEscape`, only when the stage left the key unhandled): the chat focus, the blueprint,
  *     another view back to the city.
@@ -17,6 +17,9 @@ const DRAWER = '[data-testid="agent-world-drawer"]';
 const PORTALLED_OWN_ESC = 'body > .aw-objfull';
 /** The stage host's box (`StageBody`): its own Esc listener runs in the same dispatch. */
 const STAGE_HOST = '[data-stage-host]';
+/** An in-world ask card (over its agent, or the shell's overlay). */
+const ASK_CARD = '.aw-askov, .aw-ask-overlay';
+const inAsk = (target: EventTarget | null): boolean => target instanceof Element && !!target.closest(ASK_CARD);
 
 export interface WorldKeySteps {
     /** Finds an element in the shell's DOM (its section and the host header's mount). */
@@ -29,6 +32,8 @@ export interface WorldKeySteps {
     closeDrawer(): void;
     walking(): boolean;
     stopWalking(): void;
+    /** Folds the ask opened in the world (mockup `collapseAsk`); null/absent with none open. */
+    foldAsk?: (() => void) | null | undefined;
     focus: { clear(): void } | null;
     toggleDrawer(): void;
     showSelected(): void;
@@ -45,6 +50,8 @@ export function escapeStep(steps: WorldKeySteps, active: Element | null = docume
     if (steps.coachOpen) { steps.closeCoach(); return true; }
     if (steps.drawerOpen && active && steps.find(DRAWER)?.contains(active)) { steps.closeDrawer(); return true; }
     if (steps.walking()) { steps.stopWalking(); return true; }
+    // The mockup's Esc chain opens with the open ask (`if (ui.askOpen.size) collapseAsk()`), before the pick and the floor.
+    if (steps.foldAsk) { steps.foldAsk(); return true; }
     return false;
 }
 
@@ -63,7 +70,10 @@ export function useWorldKeys(interactive: boolean, steps: WorldKeySteps): void {
         if (!interactive) return undefined;
         const blocked = (event: KeyboardEvent) => event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target);
         const onKey = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || blocked(event)) return;
+            if (event.defaultPrevented) return;
+            // Esc in the open ask's own answer box folds the card (mockup M:4490), though it is a typing target.
+            if (event.key === 'Escape' && inAsk(event.target) && latest.current.foldAsk) { latest.current.foldAsk(); event.preventDefault(); event.stopPropagation(); return; }
+            if (blocked(event)) return;
             if (event.key === 'Escape') {
                 if (escapeStep(latest.current)) { event.preventDefault(); event.stopPropagation(); }
                 return;

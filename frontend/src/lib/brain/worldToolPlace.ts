@@ -5,8 +5,8 @@
  * - any other build tool at the kiosk of the build it is about (the tools' own selection rule, `pickCanvasBuild`);
  * - any other canvas tool at the board object its arguments name (`objectId`, a diagram's `sourceObjectId`, a link's
  *   `sourceId`): that object's card or landmark, under the ONE id `BoardAgentWorld` gives it (`objectPlaceId`).
- * The agent then walks to that place's door (`agent.tool`'s `place`). A call naming no place leaves the agent's last place
- * (the reducer), as the mockup's does. Pure.
+ * The agent then walks to that place's door (`agent.tool`'s `place`). A call naming no place clears the agent's place
+ * (the reducer clears its focus), as the mockup's does. Pure.
  */
 
 import { CANVAS_SHELL_TOOLS } from '@builderforce/creation-canvas-contract';

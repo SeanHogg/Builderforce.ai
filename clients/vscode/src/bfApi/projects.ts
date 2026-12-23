@@ -1,4 +1,5 @@
 import type * as vscode from "vscode";
+import { notSignedInError } from "./notSignedIn";
 import { authed } from "./transport";
 
 export interface BfProject {
@@ -28,6 +29,6 @@ export async function createProject(
     // `modality` is the IDE project type the API accepts on this route (`CreateProjectBody`).
     body: JSON.stringify(modality ? { name, modality } : { name }),
   });
-  if (!project) throw new Error("not signed in");
+  if (!project) throw notSignedInError();
   return project;
 }

@@ -80,6 +80,7 @@ function endpointFor(accountId: string): string {
 
 export const cloudflareModule: VendorModule = {
   id: 'cloudflare',
+  // No `acceptsPromptCacheKey` (drop): Workers AI does not document the field.
   catalog: CATALOG,
   tierFor: tierForCloudflareModel,
   apiKeyFrom(env: VendorEnv): string | null {

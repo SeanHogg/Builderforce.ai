@@ -210,7 +210,7 @@ describe('streamChatCompletion transport injection', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await streamChatCompletion({
-      messages: [], transport: { ...baseTransport, wire: 'openai' }, model: 'k3', modelStrict: true,
+      messages: [], transport: { ...baseTransport, wire: 'openai', acceptsPromptCacheKey: true }, model: 'k3', modelStrict: true,
       routingMode: 'byo_pool', excludeModels: ['x'], role: 'code', arcStage: 'build',
       reasoning: { level: 'high' }, metadata: { projectId: 11, chatId: 5091 }, prompt_cache_key: 'chat-5091',
     } as Parameters<typeof streamChatCompletion>[0]);

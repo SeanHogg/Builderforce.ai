@@ -11,7 +11,7 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import { fillTemplate } from '../../labels';
 import { useComputed } from '../../compute/useComputed';
 import { viewportBandOf } from '../../compute/tasks/placement/request';
-import { placementReqOf } from './placementRequest';
+import { placementReqOf, placementWaits } from './placementRequest';
 import { useWorldChanges } from './worldChanges';
 import { useContainerSize } from '../../environment';
 import { cssVar, useThemeColors } from '../../scene/themeColors';
@@ -177,7 +177,7 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     useEffect(() => { setBasis(nestBasis.basis); }, [setBasis, nestBasis.basis]);
     const otherDepth = flat ? 0 : undefined;
     const otherSymbols = otherDrill || other === 'sequence' || other === 'graph' && pathId ? symbols : null;
-    const otherResult = useComputed('placement', place(other, otherDepth, otherDrill, lod, pathId, method), [graph, generation, band, channels, other, lod, pathId, otherSymbols, otherDepth, otherDrill, method, other === 'data' ? schema : null], null, { enabled: !!marks && !isMap && (other !== 'data' || !!schema), scope: [generation, other, otherDrill, pathId] });
+    const otherResult = useComputed('placement', place(other, otherDepth, otherDrill, lod, pathId, method), [graph, generation, band, channels, other, lod, pathId, otherSymbols, otherDepth, otherDrill, method, other === 'data' ? schema : null], null, { enabled: !!marks && !isMap && !placementWaits(other, schema), scope: [generation, other, otherDrill, pathId] });
     const otherPlacement = otherResult.value;
     // Before / After: the same placement with the slots the side lacks shrunk onto their anchor (the tween moves them).
     const placement = useSideMask(isMap ? wiring.patchMap(map) : otherPlacement, marks, compare);

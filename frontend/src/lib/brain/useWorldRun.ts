@@ -51,7 +51,7 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
       const kind = fileToolKind(step.label);
       const path = kind && fileToolPath(step.args);
       const place = placeOf?.(step.label, step.args);
-      // On a board World (`placeOf`) every call counts, as the mockup's does: one naming no place leaves the last place.
+      // On a board World (`placeOf`) every call counts, as the mockup's does: one naming no place clears the agent's place (its focus is cleared).
       if (!path && !place && !placeOf) continue;
       const finished = { seq: 0, ts: Date.parse(step.ts) };
       state = foldProtocol(state, { type: 'agent.tool', agentId, tool: step.label, phase: 'end', ...(path ? { path } : {}), ...(place ? { place } : {}) }, finished);

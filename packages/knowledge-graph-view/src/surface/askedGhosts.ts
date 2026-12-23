@@ -94,11 +94,16 @@ export function useAskedGhosts(
     const { question } = surface, stations = surface.stations.stations;
     const asks = !!questionDef(question).ghosts;
     // Only read the symbols while the question is asked; the list is stable while the graph is.
-    const symbols = useMemo(() => (asks ? symbolRefsOf(graph) : []), [asks, graph]);
-    return useMemo(() => {
+    const symbols = useMemo(() => (asks ? symbolRefsOf(graph) : NO_SYMBOLS), [asks, graph]);
+    // The scan (the checklist over every name) depends only on what it reads…
+    const scanned = useMemo(() => {
         const ghosts = askedGhosts(question, stations, labels, symbols);
         const zoomTo = questionDef(question).zoomTo;
         if (!ghosts.length) return zoomTo === undefined ? NO_GHOSTS : { ...NO_GHOSTS, zoomTo };
-        return { ghosts, addLabel: labels.surface.scene.missingAdd, addAria: labels.surface.scene.missingAddAria, onAdd, ...(zoomTo === undefined ? {} : { zoomTo }) };
-    }, [question, stations, labels, onAdd, symbols]);
+        return { ghosts, addLabel: labels.surface.scene.missingAdd, addAria: labels.surface.scene.missingAddAria, ...(zoomTo === undefined ? {} : { zoomTo }) };
+    }, [question, stations, labels, symbols]);
+    // …and the host's compose seam is attached in a cheap second step, so an unmemoised `onCompose` never rescans.
+    return useMemo(() => (scanned.ghosts.length ? { ...scanned, onAdd } : scanned), [scanned, onAdd]);
 }
+
+const NO_SYMBOLS: readonly string[] = [];

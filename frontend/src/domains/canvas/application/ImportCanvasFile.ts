@@ -32,7 +32,7 @@ import {
   type DocxMediaUploader, type OfficeSlide, type WorkbookSheet,
 } from '@/lib/officeFormats';
 import {
-  dxfPreviewSvg, meshFormatFromHint, meshPreviewSvg, parseMeshTriangles, svgDataUrl,
+  dxfPreviewSvg, meshFormatFromFileName, meshPreviewSvg, parseMeshTriangles, svgDataUrl,
 } from '@/lib/creativeGeometry';
 import {
   convertDiagramSource, convertGraph, diagramNotation, notationForFileName,
@@ -514,7 +514,7 @@ async function deriveObjects(
   // it as a generic attachment made a model an icon with a file name; read as the
   // object it is, it carries its own geometry, so the card shows the shape and the
   // 3D view turns the real mesh rather than a picture of one.
-  const meshFormat = !oversized ? meshFormatFromHint(file.name) : null;
+  const meshFormat = !oversized ? meshFormatFromFileName(file.name) : null;
   if (meshFormat) {
     const triangles = parseMeshTriangles(await file.arrayBuffer(), meshFormat);
     const url = triangles.length ? await heldUrl(file, media) : null;

@@ -15,6 +15,12 @@ export type PlaceInputs = Pick<PlacementReq, 'generation' | 'viewportBand' | 'ch
 /** The request as the compute hook takes it: `PlacementReq` with the resident graph in place of its id (the codec swaps it). */
 export type PlaceRequest = Omit<PlacementReq, 'graph'> & { graph: KnowledgeGraph };
 
+/**
+ * The camera's request waits on an input still being read: the Data camera on its schema (`useDiagramSchema` keeps the last
+ * one while a patched graph is re-read, so this is only the first read). Laid out early it would park every file, then jump.
+ */
+export const placementWaits = (camera: PlacementCamera, schema: PlacementReq['schema'] | null): boolean => camera === 'data' && !schema;
+
 export function placementReqOf(i: PlaceInputs, camera: PlacementCamera, depth: number | undefined, drill: string | null, lod: number, pathId: string | null, method: string | null = null): PlaceRequest {
     const structural = isStructuralLevel(drillFrameOf(drill)?.level ?? 'world');
     return {

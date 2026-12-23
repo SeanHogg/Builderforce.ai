@@ -21,7 +21,10 @@ import {
   type VendorModelEntry,
   type VendorModule,
   type VendorUsage,
+  withoutPromptCacheKey,
 } from './types';
+import { withObjectToolCallArguments } from '../toolCallArguments';
+import type { ChatMessageLike } from '../messageShapeSanitizer';
 
 const ENDPOINT = 'https://ollama.com/api/chat';
 
@@ -76,11 +79,14 @@ export function buildOllamaChatBody(params: VendorCallParams): Record<string, un
 
   return {
     model,
-    messages,
+    // Native `/api/chat` takes tool-call arguments as an OBJECT; a replayed call whose
+    // arguments never parsed goes out as `{}` (toolCallArguments.ts).
+    messages: withObjectToolCallArguments(messages as unknown as ChatMessageLike[]),
     stream: false,
     ...(tools ? { tools } : {}),
     ...(Object.keys(options).length > 0 ? { options } : {}),
-    ...(extraBody ?? {}),
+    // Ollama does not declare `acceptsPromptCacheKey`, so the default drop applies.
+    ...(withoutPromptCacheKey(extraBody) ?? {}),
   };
 }
 

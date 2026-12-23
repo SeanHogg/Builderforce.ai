@@ -79,6 +79,7 @@ function callOptions(params: VendorCallParams) {
 
 export const freetokenModule: VendorModule = {
   id: 'freetoken',
+  // No `acceptsPromptCacheKey` (drop): a self-hosted engine of unknown strictness.
   catalog: CATALOG,
   tierFor: () => 'FREE',
   // A tenant's own runtime is not a reliable cloud backend — reachable ONLY via an

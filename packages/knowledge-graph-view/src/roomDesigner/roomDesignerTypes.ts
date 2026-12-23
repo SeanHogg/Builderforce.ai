@@ -51,6 +51,8 @@ export interface RoomDesignerLabels {
     download: string;
     uploadDesign: string;
     uploadDesignFailed: string;
+    /** The picked design file is bigger than any room could be (`ROOM_DESIGN_FILE_MAX_BYTES`). */
+    uploadDesignTooBig: string;
     sell: string;
     sellHint: string;
     saveFirst: string;

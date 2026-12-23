@@ -2214,5 +2214,8 @@
   "Preparing this room for sale…": "Préparation de cette salle pour la vente…",
   "HQ room": "Salle du QG",
   "BuilderForce did not create the room to sell. Try again.": "BuilderForce n’a pas créé la salle à vendre. Réessayez.",
-  "The desktop app could not open the BuilderForce publish panel.": "L’application de bureau n’a pas pu ouvrir le panneau de publication BuilderForce."
+  "The desktop app could not open the BuilderForce publish panel.": "L’application de bureau n’a pas pu ouvrir le panneau de publication BuilderForce.",
+  "That file is too big to be a room design.": "Ce fichier est trop volumineux pour être un aménagement de salle.",
+  "{0} is too big to be a room design.": "{0} est trop volumineux pour être un aménagement de salle.",
+  "{0} is not a room design.": "{0} n’est pas un aménagement de salle."
 }

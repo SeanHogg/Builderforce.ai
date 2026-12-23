@@ -2214,5 +2214,8 @@
   "Preparing this room for sale…": "正在准备出售此房间…",
   "HQ room": "总部房间",
   "BuilderForce did not create the room to sell. Try again.": "BuilderForce 未能创建要出售的房间。请重试。",
-  "The desktop app could not open the BuilderForce publish panel.": "桌面应用无法打开 BuilderForce 发布面板。"
+  "The desktop app could not open the BuilderForce publish panel.": "桌面应用无法打开 BuilderForce 发布面板。",
+  "That file is too big to be a room design.": "该文件太大，不可能是房间设计。",
+  "{0} is too big to be a room design.": "{0} 太大，不可能是房间设计。",
+  "{0} is not a room design.": "{0} 不是房间设计。"
 }

@@ -3,6 +3,7 @@ import { canvasRoomDesignFrom, roomLayoutDesign } from "@builderforce/creation-c
 
 const authed = vi.hoisted(() => vi.fn());
 vi.mock("./transport", () => ({ authed }));
+vi.mock("vscode", () => ({ l10n: { t: (message: string) => `(l10n) ${message}` } }));
 
 import { createRoomSaleSession, roomSaleKey } from "./creationSessions";
 
@@ -31,9 +32,9 @@ describe("createRoomSaleSession", () => {
     expect(roomSaleKey(canvasRoomDesignFrom(roomLayoutDesign("boardroom")))).not.toBe(keys[0]);
   });
 
-  it("says when the editor is not signed in", async () => {
+  it("regression: says when the editor is not signed in, in the person's language", async () => {
     authed.mockResolvedValue(undefined);
-    await expect(createRoomSaleSession(secrets, design, "HQ room")).rejects.toThrow("not signed in");
+    await expect(createRoomSaleSession(secrets, design, "HQ room")).rejects.toThrow("(l10n) You're not signed in to BuilderForce.");
   });
 
   it("answers no room card when the API made none (the caller words it)", async () => {

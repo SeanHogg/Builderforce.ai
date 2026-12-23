@@ -30001,6 +30001,7 @@
           "download": "Descargar diseño",
           "uploadDesign": "Subir diseño",
           "uploadDesignFailed": "Ese archivo no es un diseño de sala.",
+          "uploadDesignTooBig": "Ese archivo es demasiado grande para ser un diseño de sala.",
           "sell": "Vender en el marketplace",
           "sellHint": "Otros equipos instalan una copia de esta sala y se reúnen en ella.",
           "saveFirst": "Cambia cualquier cosa de la sala y se convertirá en un diseño que puedes vender."

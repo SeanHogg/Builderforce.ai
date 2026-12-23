@@ -15,6 +15,7 @@
  * OpenAI-shaped SSE replay both vendors return from `callStream`.
  */
 import { pickUsage, promptCacheKeyEntry, type VendorCallParams, type VendorCallResult } from './types';
+import { toolCallArgumentsJson } from '../toolCallArguments';
 
 /**
  * The Responses surface rejects a `max_output_tokens` below this. A connection
@@ -166,7 +167,8 @@ function toInput(messages: Array<Record<string, unknown>>): Array<Record<string,
       if (role === 'assistant' && Array.isArray(message['tool_calls'])) {
         for (const raw of message['tool_calls']) {
           const call = raw as { id?: string; function?: { name?: string; arguments?: string } };
-          items.push({ type: 'function_call', call_id: call.id ?? '', name: call.function?.name ?? '', arguments: call.function?.arguments ?? '{}' });
+          // A replayed call whose arguments never parsed goes out as `{}` (toolCallArguments.ts).
+          items.push({ type: 'function_call', call_id: call.id ?? '', name: call.function?.name ?? '', arguments: toolCallArgumentsJson(call.function?.arguments) });
         }
       }
       return items;

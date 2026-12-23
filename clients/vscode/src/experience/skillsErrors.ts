@@ -3,8 +3,8 @@ import { HelperError } from "./teachHelperProtocol";
 
 /**
  * A caught error in words the person can act on, localized. Helper error codes get their
- * own sentence (the helper's English `message` is for logs); the approvals client's
- * "not signed in" is mapped too; anything else keeps its own message.
+ * own sentence (the helper's English `message` is for logs); anything else keeps its own message (the BuilderForce
+ * clients' signed-out error, `bfApi/notSignedIn.ts`, is already the person's sentence).
  */
 export function explainError(error: unknown): string {
   if (error instanceof HelperError) {
@@ -27,6 +27,5 @@ export function explainError(error: unknown): string {
         return error.message;
     }
   }
-  const message = error instanceof Error ? error.message : String(error);
-  return message === "not signed in" ? vscode.l10n.t("Sign in to BuilderForce first.") : message;
+  return error instanceof Error ? error.message : String(error);
 }
