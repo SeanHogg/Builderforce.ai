@@ -18,32 +18,24 @@ import { pickUsage, promptCacheKeyEntry, type VendorCallParams, type VendorCallR
 import { toolCallArgumentsJson } from '../toolCallArguments';
 
 /**
- * The Responses surface rejects a `max_output_tokens` below this. A connection
- * probe asks for very few tokens, so the cap is floored rather than passed
- * through verbatim — otherwise a healthy credential fails "Test connection".
+ * The body never carries `max_output_tokens`. Both Responses vendors omit it and declare so
+ * (`VendorModule.omitsMaxOutputTokens`, which the gateway reads before naming a ceiling):
+ *
+ *  - The private ChatGPT Codex backend answers `400 {"detail":"Unsupported parameter:
+ *    max_output_tokens"}` and refuses the whole request. (`context_window`,
+ *    `max_context_window` and `truncation_policy` are rejected the same way; we never send
+ *    those.) The real Codex CLI never sends the field either — its `model_max_output_tokens`
+ *    config option is parsed and then unused — and the output ceiling is a server-side
+ *    per-model property there, not a per-request one.
+ *  - xAI counts Grok's reasoning tokens against it, so any cap cut answers off mid-tool-call.
+ *
+ * So this is not a value to clamp, it is a field that must not exist. A future Responses vendor
+ * that honours a cap adds it back here AND drops the module declaration.
  */
-export const MIN_OUTPUT_TOKENS = 16;
-
 export interface ResponsesBodyOptions {
   /** Extra top-level fields merged last — the per-vendor request contract (the Codex
    *  backend requires `stream: true` + `include: ['reasoning.encrypted_content']`). */
   extra?: Record<string, unknown>;
-  /**
-   * Omit `max_output_tokens` entirely.
-   *
-   * The PUBLIC Responses surface accepts an output cap; the private ChatGPT Codex
-   * backend does not — it answers `400 {"detail":"Unsupported parameter:
-   * max_output_tokens"}` and refuses the whole request. (`context_window`,
-   * `max_context_window` and `truncation_policy` are rejected the same way; we
-   * never send those.) The real Codex CLI never sends the field either — its
-   * `model_max_output_tokens` config option is parsed and then unused, which is
-   * why captured CLI traffic has no such key — and the output ceiling is a
-   * server-side per-model property there, not a per-request one.
-   *
-   * So this is not a value to clamp, it is a field that must not exist. Set by
-   * the Codex vendor only; every other Responses vendor keeps the cap.
-   */
-  omitMaxOutputTokens?: boolean;
   /**
    * Encode instructions and tools as leading input items instead of the legacy
    * top-level fields. Current Codex 5.6 models use this "Responses Lite"
@@ -179,9 +171,6 @@ function toInput(messages: Array<Record<string, unknown>>): Array<Record<string,
 export function buildResponsesBody(params: VendorCallParams, opts?: ResponsesBodyOptions): Record<string, unknown> {
   const tools = toResponsesTools(params.tools);
   const toolChoice = toResponsesToolChoice(params.toolChoice);
-  const maxOutputTokens = opts?.omitMaxOutputTokens || !params.maxTokens
-    ? undefined
-    : Math.max(params.maxTokens, MIN_OUTPUT_TOKENS);
   const instructions = toInstructions(params.messages);
   const input = toInput(params.messages);
   const encodedInput = opts?.responsesLite
@@ -204,7 +193,6 @@ export function buildResponsesBody(params: VendorCallParams, opts?: ResponsesBod
     store: false,
     ...(!opts?.responsesLite && tools ? { tools } : {}),
     ...(toolChoice ? { tool_choice: toolChoice } : {}),
-    ...(maxOutputTokens ? { max_output_tokens: maxOutputTokens } : {}),
     ...opts?.extra,
     // The Responses body ignores the extraBody passthrough, so a declaring vendor's cache
     // key has to land on the body itself, after extra, for streamed and buffered calls.

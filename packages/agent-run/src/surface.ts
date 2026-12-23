@@ -24,8 +24,9 @@ import type { RunPart } from "./contract.js";
 import type { RunPolicyEvent, RunPolicyOutcome } from "@builderforce/run-policy";
 import type { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
 
-/** Why a turn ended without having finished: the output ceiling, or a call the provider could not parse. */
-export type TurnInterruption = "truncated" | "malformed-tool-call";
+/** Why a turn ended without having finished — owned by the kernel's finish-reason reading (`agent-loop/finishReason.ts`). */
+import type { TurnInterruption } from "@builderforce/agent-loop";
+export type { TurnInterruption };
 
 /** How a completion failed in transport, in the run policy's own words. */
 export type TransportFailure = Extract<RunPolicyEvent, { type: "transport_failed" }>;

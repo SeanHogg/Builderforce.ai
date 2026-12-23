@@ -25,7 +25,7 @@ import { isVolatileContent, volatileTail } from '@seanhogg/builderforce-memory/h
 import { samplingFields, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
 import { streamWithCatalog } from '../streamChatCompletion';
 import type { ChatCompletionMessage, CompletionMetadata, StreamChatOptions, StreamChatResult, StreamHandlers } from '../streamChatCompletion';
-import { turnInterruption } from '../finishReason';
+import { completionInterruption } from '../finishReason';
 import { withImages } from './runMessages';
 import { turnPriceMc } from '../localChat/turnCost';
 import type { BrainStreamFn } from '../runStore/runTypes';
@@ -129,7 +129,7 @@ export function wireRowOf(message: RunMessage): ChatCompletionMessage {
 
 /** The stream's result in the agent's completion shape. */
 export function toCompletion(result: StreamChatResult, requested?: string): ModelCompletion {
-  const interruption = turnInterruption(result.finishReason);
+  const interruption = completionInterruption(result);
   const usage = result.usage;
   const pricedMc = turnPriceMc(result, requested);
   return {
@@ -150,7 +150,7 @@ export function toCompletion(result: StreamChatResult, requested?: string): Mode
         }
       : {}),
     ...(result.resolvedModel ? { model: result.resolvedModel } : {}),
-    // A cut-off turn is told apart from a finished one by the vendor's own finish reason (`finishReason.ts`).
+    // A cut-off turn is told apart from a finished one by the vendor's finish reason, or by its tokens reaching the gateway's ceiling (`finishReason.ts`).
     ...(interruption ? { interrupted: interruption } : {}),
     // The kernel's `run.retry` step names the vendor's reason for the cut-off.
     ...(interruption && result.finishReason ? { finishReason: result.finishReason } : {}),

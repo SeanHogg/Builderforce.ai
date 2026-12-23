@@ -41,6 +41,9 @@ interface StreamDiagnosticsPayload {
   resolvedVendor: string;
   /** The head of the candidate chain the request walked, in order. */
   candidates?: readonly string[];
+  /** The `max_tokens` the request went upstream with — a turn whose completion tokens reached it
+   *  was cut off even when the vendor reports `tool_calls` (`vendorOutputCeiling`, `proxyDispatcher.ts`). */
+  maxTokens?: number;
   /** Gateway trace id — the same value as the `x-builderforce-trace-id` header, so a
    *  caller can quote it back without having read the headers. */
   traceId?: string;
@@ -107,6 +110,7 @@ export function instrumentStream(
         resolvedModel: opts.payload.resolvedModel,
         resolvedVendor: opts.payload.resolvedVendor,
         ...(opts.payload.candidates?.length ? { candidates: opts.payload.candidates } : {}),
+        ...(opts.payload.maxTokens ? { maxTokens: opts.payload.maxTokens } : {}),
         ...(opts.payload.traceId ? { traceId: opts.payload.traceId } : {}),
       },
     };

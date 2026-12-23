@@ -55,12 +55,11 @@ function unpack(value: string): PackedAuth {
  * rejects it outright with `400 {"detail":"Unsupported parameter: max_output_tokens"}`,
  * failing the whole request before a token is generated. The Codex CLI does not send
  * it either, and the output ceiling here is a server-side per-model property, so
- * there is nothing to cap client-side. See {@link ResponsesBodyOptions.omitMaxOutputTokens}.
+ * there is nothing to cap client-side. See {@link ResponsesBodyOptions} and `omitsMaxOutputTokens` below.
  */
 export function codexRequestBody(params: VendorCallParams): Record<string, unknown> {
   const responsesLite = usesResponsesLite(params.model);
   return buildResponsesBody(params, {
-    omitMaxOutputTokens: true,
     responsesLite,
     acceptsPromptCacheKey: openAiCodexModule.acceptsPromptCacheKey === true,
     extra: {
@@ -273,7 +272,8 @@ export const openAiCodexModule: VendorModule = {
   id: 'openai-codex', autoRoute: false,
   // `prompt_cache_key` is an OpenAI Responses field; the Codex backend was sent it on every
   // call before the opt-in rule. The body builder reads this declaration.
-  acceptsPromptCacheKey: true,
+  // The backend rejects `max_output_tokens`, so none is sent (`responsesApi.ts`) and no ceiling is named to the client.
+  acceptsPromptCacheKey: true, omitsMaxOutputTokens: true,
   flagships: { agentic: 'openai-codex/gpt-5.6-sol', chat: 'openai-codex/gpt-5.6-sol' },
   catalog: [{ id: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', brand: 'OpenAI Codex', tier: 'ULTRA', capabilities: ['tools', 'structured_output', 'vision'], contextWindow: 400000 }],
   tierFor(): AiModelTier { return 'ULTRA'; },

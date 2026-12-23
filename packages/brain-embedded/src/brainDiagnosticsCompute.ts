@@ -6,7 +6,8 @@ import { classifyRequest, hasExplicitQuestionIntent } from '@builderforce/agent-
 import { summarizeAttempts, workflowAttempts } from '@builderforce/agent-run';
 import { workflowMetricsIn } from './workflowDiagnostics';
 import { executionPathFromAttempts } from './executionPath';
-import { turnInterruption } from './finishReason';
+import { completionInterruption } from './finishReason';
+import { gatewayCeilingOf } from './runStore/gatewayRoutingTrace';
 import type { StreamFailureDetail } from './streamFailureDetail';
 import type { BrainMessage } from './types';
 import { computeRunProgress } from './runProgress';
@@ -118,7 +119,10 @@ export function computeBrainDiagnostics(
     // that spells truncation `max_tokens` is not counted as a healthy turn.
     const toolCallsThisTurn = (ev.args as { toolCalls?: unknown } | undefined)?.toolCalls;
     const askedNoTools = typeof toolCallsThisTurn === 'number' ? toolCallsThisTurn === 0 : true;
-    if (turnInterruption(ev.finishReason) || (emptyText && askedNoTools)) emptyOrLengthFinishes += 1;
+    // Read with the gateway's recorded output ceiling too: a turn cut at it while the vendor said
+    // `tool_calls` (the 2026-12-23 guest clamp) is a length finish, not a healthy one.
+    const interrupted = completionInterruption({ finishReason: ev.finishReason, usage: u, gateway: gatewayCeilingOf(ev.args as Record<string, unknown> | undefined) });
+    if (interrupted || (emptyText && askedNoTools)) emptyOrLengthFinishes += 1;
     // A DOWNGRADE is the gateway answering with a model we did not ask for on THAT
     // turn — a context-exhaustion symptom. Compare against the per-turn
     // `requestedModel` the loop records, not the run's original ask: when the loop

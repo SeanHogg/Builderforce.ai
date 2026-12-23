@@ -1,3 +1,21 @@
+## ✅ RESOLVED 2026-12-23 — Canvas file writes cut off at the output ceiling, and the preview relay's silent failure
+
+Found in a guest Canvas run ("build a website about christmas", client 2042b2a7c). The `prompt_cache_key` 400s did not recur after that fix deployed.
+
+- **Cut-off file writes.** The guest tool-turn ceiling (3,200 tokens, `guestLimits.ts`) cut a free model's whole-file write mid-call. The vendor still reported `finish_reason: "tool_calls"`, so the existing cut-off handling never fired. The model got "not valid JSON" and re-sent the same oversized call.
+  - The gateway now stamps the ceiling it actually sent upstream on both the stream frame and the JSON envelope (`_builderforce.maxTokens`). It is stamped in one place, `ProxyDispatcher.dispatch`, through `vendorOutputCeiling`. Vendors that send no ceiling (Codex, Grok OAuth: `VendorModule.omitsMaxOutputTokens`) are never stamped.
+  - One classifier, `packages/agent-loop/src/finishReason.ts` (`completionInterruption`), decides "cut off":
+    - the vendor's own length reason wins;
+    - a natural stop is never a cut;
+    - otherwise the turn counts as cut when completion tokens land on the ceiling (+1 slack).
+  - brain-embedded, agent-env's relay transport, agent-runtime's stream and the diagnostics all use that classifier. The duplicate "length"-only checks and the second `TurnInterruption` type are gone.
+  - The model is told its output was cut off and to split the file. The ceiling is unchanged; raising the guest or Free ceiling is a pricing decision.
+  - Dead code deleted: the Responses API `max_output_tokens` branch, which no caller ever reached.
+- **Preview relay "did not start".** The relay URL forms were already correct (`preview.builderforce.ai/__bfwc/relay.html`; per-app `<key>-preview.builderforce.ai`; never `<key>.preview.`).
+  - The 15-second failure now probes the relay page once and names the failing step: host unreachable, or host answered but the handshake timed out.
+  - `assertSupportedRelayUrl` refuses an unsupported override on both boot paths.
+- **Checks.** Tests unchanged PASS; layering OK; code size OK (gateway 38,812, baseline 38,815); duplicate implementations 189 → 189, touched files 0 → 0. VSIX 2026.11.323.
+
 ## ✅ RESOLVED 2026-12-23 — AI-15 Phase 3: fused CPU decode, more integer kernels, speculative decoding and streaming in bfi
 
 These changes are in builderforce-inference, commits 63a56f7..9dff847, all on main. Each round passed a fresh review. Every number below was measured on a Ryzen 7 7735HS at 8 threads while other sessions loaded the machine, so comparisons are interleaved rounds and the headline is the median.

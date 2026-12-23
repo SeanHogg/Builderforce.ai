@@ -28,7 +28,7 @@ export const MALFORMED_CALL_RESULT =
   "This tool call's arguments were not valid JSON, so it was NOT executed. Re-issue it with strictly valid JSON: no comments, no trailing commas, no unescaped newlines or quotes inside string values.";
 
 export const TRUNCATED_CALL_RESULT =
-  'This tool call was cut off by the output limit before its arguments were complete, so it was NOT executed. Re-issue it in your next response as ONE call with complete JSON — never several calls in one response. If the content is long, write it in parts: create it with its essential fields first, then extend it with follow-up calls.';
+  'This tool call was cut off by the output limit before its arguments were complete, so it was NOT executed. Re-issue it in your next response as ONE call with complete JSON — never several calls in one response. If the content is long, write it in parts: create it with its essential fields first, then extend it with follow-up calls. A file too long for one response must be split: write a shorter first version (or several smaller files), then add the rest with small edits — re-sending the same whole file will be cut off again.';
 
 /**
  * The outcome to return INSTEAD of running `call`, or null when it is fine to run.

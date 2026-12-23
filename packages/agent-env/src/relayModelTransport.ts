@@ -9,7 +9,7 @@
  * as the Brain prices its gateway calls) into `ModelUsage.pricedMc`. A turn whose model or usage is unknown is UNPRICED,
  * never free.
  */
-import { readOpenAiToolCalls, toOpenAiToolCall } from "@builderforce/agent-loop";
+import { completionInterruption, readOpenAiToolCalls, toOpenAiToolCall, type TurnInterruption } from "@builderforce/agent-loop";
 import { maxOutputTokensOf, priceForUsage, snapshotPriceBook, tieredPriceOf, type ModelPrice, type PriceBook } from "@builderforce/model-catalog";
 import { computeCostMillicents, usdToMillicents } from "@builderforce/spend-contract";
 import { openAiSamplingFields, type ModelCompletion, type ModelRequest, type ModelTransport, type ModelUsage, type RunMessage } from "@builderforce/agent-run";
@@ -87,6 +87,19 @@ export function bundledTieredPrices(): { tieredPriceOf(model: string): ModelPric
   return { tieredPriceOf: (model) => tieredPriceOf(book, model) };
 }
 
+/**
+ * Was this JSON answer cut short? Its `finish_reason`, else its `usage.completion_tokens` against the output ceiling the
+ * gateway's `_builderforce.maxTokens` names (the plan / guest clamp this transport cannot see from its own `max_tokens`).
+ */
+export function answerInterruption(answer: Record<string, unknown>, choice: Record<string, unknown>): TurnInterruption | undefined {
+  const usage = answer.usage as Record<string, unknown> | undefined;
+  const gateway = answer._builderforce as Record<string, unknown> | undefined;
+  const completionTokens = typeof usage?.completion_tokens === "number" ? usage.completion_tokens : undefined;
+  const maxTokens = typeof gateway?.maxTokens === "number" ? gateway.maxTokens : undefined;
+  const finishReason = typeof choice.finish_reason === "string" ? choice.finish_reason : null;
+  return completionInterruption({ finishReason, completionTokens, maxTokens }) ?? undefined;
+}
+
 export function createRelayModelTransport(deps: RelayModelTransportDeps): ModelTransport {
   const book = deps.book ?? snapshotPriceBook();
   return {
@@ -99,13 +112,16 @@ export function createRelayModelTransport(deps: RelayModelTransportDeps): ModelT
       if (!answer || !choice) throw new Error("The model relay answered without a choice.");
       const toolCalls = readOpenAiToolCalls(message);
       const usage = usageOf(answer, book);
+      // The ONE reading of a cut-off (agent-loop `completionInterruption`): every vendor spelling of the ceiling, a call the
+      // provider could not parse, and completion tokens reaching the ceiling the gateway's `_builderforce` envelope names.
+      const interrupted = answerInterruption(answer, choice);
       return {
         content: typeof message.content === "string" ? message.content : "",
         ...(toolCalls.length > 0 ? { toolCalls } : {}),
         ...(usage ? { usage } : {}),
         ...(typeof answer.model === "string" ? { model: answer.model } : {}),
-        // An answer cut off at its token ceiling is the kernel's to recover (`TurnInterruption`).
-        ...(choice.finish_reason === "length" ? { interrupted: "truncated" as const } : {}),
+        // An answer cut off at its token ceiling, or a call the provider could not parse, is the kernel's to recover (`TurnInterruption`).
+        ...(interrupted ? { interrupted } : {}),
       };
     },
   };

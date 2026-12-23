@@ -19,7 +19,7 @@ import {
   dispatchVendorStream,
   WorkerSubrequestExhaustedError,
   RequestAbortedError,
-  VendorFatalError,
+  VendorFatalError, vendorOutputCeiling,
   type VendorEnv,
 } from './vendors';
 import { checkResponseFormatConformance } from './responseFormat';
@@ -77,9 +77,12 @@ export class ProxyDispatcher {
     const { sanitizedBody, callParams, vendorEnv, retryAfterByModel } =
       await buildDispatchCallParams(this.cfg, this.funding, this.effects, body, overrides);
 
-    return sanitizedBody.stream
+    const result = await (sanitizedBody.stream
       ? this.dispatchStream(candidates, callParams, vendorEnv, retryAfterByModel, requestHeaders)
-      : this.dispatchJson(candidates, callParams, vendorEnv, sanitizedBody, retryAfterByModel);
+      : this.dispatchJson(candidates, callParams, vendorEnv, sanitizedBody, retryAfterByModel));
+    // The ceiling the answering vendor was actually held to (none for one that omits it), named to the client
+    // (`proxyFinalize.ts`, `chatCompletionResponse.ts`): a turn that reached it was cut off whatever its finish reason says.
+    return Object.assign(result, { maxTokens: vendorOutputCeiling(result.resolvedVendor, callParams.maxTokens) });
   }
 
   /**

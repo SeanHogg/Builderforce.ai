@@ -33,7 +33,7 @@ export {
   vendorForModel,
   vendorKeyBound,
   vendorRequiresLocalEgress,
-  vendorRunsOnDevice,
+  vendorRunsOnDevice, vendorOutputCeiling,
   tierForModel,
   modelSupportsTools,
   strictSchemaSupport,

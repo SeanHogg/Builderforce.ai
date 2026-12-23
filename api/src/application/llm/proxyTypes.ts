@@ -170,6 +170,9 @@ export interface ProxyResult {
   cooled?: CooledModelInfo[];
   /** Token usage from non-streaming responses; undefined for streams (route intercepts). */
   usage?: LlmUsage;
+  /** The `max_tokens` the request went upstream with (after the plan / guest clamp) — named on the
+   *  stream's terminal frame so a client can tell a turn the ceiling cut off (`vendorOutputCeiling`, `proxyDispatcher.ts`). */
+  maxTokens?: number;
   /** On a `response_cache_hit` only: the usage the ORIGINAL upstream call recorded,
    *  read from the stored body. Deliberately NOT `usage` — nothing was dispatched, so no
    *  spend may be metered from it; the savings ledger prices the avoided call from it. */

@@ -247,6 +247,12 @@ export interface VendorModule {
    */
   acceptsPromptCacheKey?: boolean;
   /**
+   * The vendor's body builder sends NO output ceiling upstream (openai-codex, xai-oauth: the Responses
+   * builder never sends `max_output_tokens`). Read by `vendorOutputCeiling`, so the gateway never names
+   * a ceiling the vendor was not held to (a turn past it is not "cut off").
+   */
+  omitsMaxOutputTokens?: boolean;
+  /**
    * Whether this vendor's model runs on the tenant's OWN hardware (their agent host or LAN):
    * a self-hosted engine, no provider cloud, no per-token price. Default `false`.
    *

@@ -78,6 +78,8 @@ function instrumentStreamingResult(
       // The order this request walked, so a run can tell a coder that was never seeded
       // (or seeded behind another) from one that was tried and refused (`failovers`).
       ...(result.candidateChain?.length ? { candidates: result.candidateChain.slice(0, MAX_REPORTED_CANDIDATES) } : {}),
+      // The ceiling the request went upstream with: a turn that reached it was cut off, whatever its finish reason says.
+      ...(result.maxTokens ? { maxTokens: result.maxTokens } : {}),
       traceId,
     },
     onEmptyStream: () => {

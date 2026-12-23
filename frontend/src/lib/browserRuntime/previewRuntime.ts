@@ -28,8 +28,15 @@ import { previewRuntimeIdOf, previewShieldOptions } from './previewRuntimeOption
 import { attachPreviewSignals } from './previewSignals';
 import { loadWebcontainers } from './webcontainersPackage';
 import { measureFiles, setPreviewRunningProbe, timeWrite } from './writeTiming';
+import { DEFAULT_RELAY_URL, assertSupportedRelayUrl, explainRelayFailure } from './relayDiagnosis';
 
-const RELAY_URL = process.env.NEXT_PUBLIC_PREVIEW_RELAY_URL || 'https://preview.builderforce.ai/__bfwc/relay.html';
+/**
+ * The relay page, at a PATH on the shared preview host — the only form that host serves (its bare
+ * root and nested `<key>.preview.` hosts are not served; each application's own origin is the
+ * sibling `<key>-preview.` host, `previewRuntimeOptions.ts`). An override in an unsupported form is
+ * refused at boot with that reason instead of timing out as "did not start".
+ */
+const RELAY_URL = process.env.NEXT_PUBLIC_PREVIEW_RELAY_URL || DEFAULT_RELAY_URL;
 
 let booting: Promise<PreviewRuntime> | null = null;
 
@@ -151,17 +158,20 @@ export function sharedPreviewRuntimeId(): string | null {
 }
 
 export async function bootChildPreviewRuntime(projectId: string, path: string): Promise<PreviewRuntime> {
+  // Same refusal as the shared boot: an unsupported relay form is named, not timed out on for 15 s.
+  assertSupportedRelayUrl(RELAY_URL);
   const wc = await loadWebcontainers();
   const id = await previewRuntimeIdOf('child:' + JSON.stringify([projectId, path]));
   return wc.startPreviewRuntime({
     relayUrl: RELAY_URL, id, attribution: false,
     ...previewShieldOptions(RELAY_URL, () => projectId, template => wc.previewOriginTemplate(template)),
-  });
+  }).catch(async (error: unknown) => { throw await explainRelayFailure(error, RELAY_URL); });
 }
 
 function bootRuntime(projectId?: string): Promise<PreviewRuntime> {
   booting ??= loadWebcontainers()
     .then(async (wc) => {
+      assertSupportedRelayUrl(RELAY_URL);
       const id = await previewRuntimeIdOf(projectId);
       runtimeId = id;
       return wc.startPreviewRuntime({
@@ -180,10 +190,11 @@ function bootRuntime(projectId?: string): Promise<PreviewRuntime> {
       setPreviewRunningProbe(() => runtime.listProcesses().length > 0);
       return runtime;
     })
-    .catch((error: unknown) => {
+    .catch(async (error: unknown) => {
       booting = null; // a later Run may retry (the relay was unreachable, say)
       runtimeId = null;
-      throw error;
+      // A relay that "did not start" is said with the page it loaded and the step that failed (`relayDiagnosis.ts`).
+      throw await explainRelayFailure(error, RELAY_URL);
     });
   return booting;
 }

@@ -31,6 +31,7 @@ import { streamChatRequestBody } from './streamChatRequestBody';
 import type { LocalFirstAttemptSummary } from './localFirstTraces';
 import { hostOf, type StreamFailureDetail } from './streamFailureDetail';
 import { RepetitionLoopError, StreamInterruptedError, TransportError } from './streamErrors';
+import { readGatewayRouting, type GatewayRouting } from './gatewayRouting';
 
 export { RepetitionLoopError, StreamInterruptedError, TransportError } from './streamErrors';
 
@@ -351,46 +352,8 @@ function readUpstreamEvidence(frame: unknown): UpstreamTurnEvidence | undefined 
   };
 }
 
-/** One model the gateway tried and left before the one that answered. */
-export interface GatewayFailover {
-  model: string;
-  vendor: string;
-  code: number;
-  kind?: string;
-}
-
-/**
- * How the gateway routed this turn — its terminal `_builderforce` frame
- * (`api/.../streamDiagnostics.ts`). Without it a run could only see the model that
- * answered, never the coders it was seeded with or the ones that refused: chat #6 ran
- * hundreds of `code` turns on MiniMax Flash with Grok and Kimi connected, and nothing
- * on the client could say why.
- */
-export interface GatewayRouting {
-  /** Every model tried and left, in order. */
-  failovers: GatewayFailover[];
-  /** The head of the candidate chain the gateway walked. */
-  candidates?: string[];
-  traceId?: string;
-}
-
-/** The chunk field the gateway's terminal diagnostics frame carries. */
-const GATEWAY_ROUTING_FIELD = '_builderforce';
-
-function readGatewayRouting(frame: unknown): GatewayRouting | undefined {
-  const raw = (frame as Record<string, unknown> | null)?.[GATEWAY_ROUTING_FIELD] as Record<string, unknown> | undefined;
-  if (!raw || !Array.isArray(raw.failovers)) return undefined;
-  const failovers = raw.failovers.flatMap((f): GatewayFailover[] => {
-    const o = f as Partial<GatewayFailover> | null;
-    return o && typeof o.model === 'string' ? [{ model: o.model, vendor: String(o.vendor ?? ''), code: Number.isFinite(Number(o.code)) ? Number(o.code) : 0, ...(o.kind ? { kind: String(o.kind) } : {}) }] : [];
-  });
-  const candidates = Array.isArray(raw.candidates) ? raw.candidates.filter((c): c is string => typeof c === 'string') : undefined;
-  return {
-    failovers,
-    ...(candidates?.length ? { candidates } : {}),
-    ...(typeof raw.traceId === 'string' ? { traceId: raw.traceId } : {}),
-  };
-}
+// How the gateway routed the turn (its `_builderforce` block) — read in `gatewayRouting.ts`; the types are re-exported here.
+export type { GatewayFailover, GatewayRouting } from './gatewayRouting';
 
 export interface StreamChatResult {
   /** How the gateway routed the turn — absent off the gateway or on an older one. */
@@ -691,6 +654,8 @@ async function runStreamChatCompletion(
     announceModel();
     readUsage((data as { usage?: unknown } | null)?.usage);
     upstream = readUpstreamEvidence(data);
+    // A JSON answer carries the gateway's block as its envelope (its output ceiling included).
+    routing = readGatewayRouting(data, routing);
     const choice = data?.choices?.[0];
     const { text, toolCalls: xmlCalls } = extractXmlToolCalls(choice?.message?.content ?? '');
     const loop = detectRepetitionLoop(text);
@@ -771,7 +736,7 @@ async function runStreamChatCompletion(
       // often with an empty `choices` array — read it whenever present.
       if (parsed.usage) readUsage(parsed.usage);
       upstream = readUpstreamEvidence(parsed) ?? upstream;
-      routing = readGatewayRouting(parsed) ?? routing;
+      routing = readGatewayRouting(parsed, routing);
       const choice = parsed.choices?.[0];
       if (choice?.finish_reason) finishReason = choice.finish_reason;
 

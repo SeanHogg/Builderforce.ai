@@ -89,7 +89,6 @@ function requestBody(params: VendorCallParams, chain: ReasoningChain, extra?: Re
       parallel_tool_calls: true,
       ...extra,
     },
-    omitMaxOutputTokens: true,
     acceptsPromptCacheKey: xaiOAuthModule.acceptsPromptCacheKey === true,
   });
   return Object.keys(chain).length > 0
@@ -207,7 +206,8 @@ export const xaiOAuthModule: VendorModule = {
   id: 'xai-oauth', autoRoute: false,
   // xAI's Responses API accepts `prompt_cache_key` (the Responses body carried it on every
   // call before the opt-in rule). The body builder reads this declaration.
-  acceptsPromptCacheKey: true,
+  // Reasoning counts against `max_output_tokens`, so none is sent (`responsesApi.ts`) and no ceiling is named to the client.
+  acceptsPromptCacheKey: true, omitsMaxOutputTokens: true,
   flagships: { agentic: 'xai-oauth/grok-4.7', chat: 'xai-oauth/grok-4.7' },
   // Keep the subscription route on xAI's current stable model. Pinning the stale
   // grok-4.3 id made model availability indistinguishable from a real plan rejection:

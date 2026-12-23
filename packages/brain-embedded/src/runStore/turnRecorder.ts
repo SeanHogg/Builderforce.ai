@@ -15,7 +15,7 @@ import { localFallbackTrace } from '../localFirstTraces';
 import { isCodeChangeTool } from '../localWorkspaceTools';
 import { toolCallArgBytes } from '../composingActivity';
 import { hasCallMarkup } from '../xmlToolCalls';
-import { turnInterruption } from '../finishReason.js';
+import { completionInterruption } from '../finishReason.js';
 import { accrueByoUnresolved, accrueProviderCap, nowIso, nowMs, pushTrace, runTrace } from './runCells';
 import { modelDowngradeEvent } from './modelDowngrade';
 import { gatewayRoutingArgs } from './gatewayRoutingTrace';
@@ -182,5 +182,6 @@ export async function recordTurn(run: BrainRunContext, t: RecordedTurn): Promise
   if (result.text.trim()) {
     pushTrace(c, { ts: nowIso(), category: 'message', label: 'agent.message', args: { step: iter }, result: result.text });
   }
-  run.lastTurnInterruption = turnInterruption(result.finishReason);
+  // The vendor's finish reason, or the turn's tokens reaching the gateway's ceiling (a vendor can report `tool_calls` for a cut-off call).
+  run.lastTurnInterruption = completionInterruption(result);
 }

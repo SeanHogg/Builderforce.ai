@@ -171,6 +171,9 @@ export function buildCompletionEnvelope(
       // single-vendor concentration patterns over time.
       ...(result.failovers.length > 0 ? { failovers: result.failovers } : {}),
       ...(result.cooled && result.cooled.length > 0 ? { cooled: result.cooled } : {}),
+      // The output ceiling the request went upstream with — the same field the stream's terminal frame carries
+      // (`vendorOutputCeiling`, `proxyDispatcher.ts`): a turn whose completion tokens reached it was cut off whatever its finish reason says.
+      ...(result.maxTokens ? { maxTokens: result.maxTokens } : {}),
       pool:          modelPoolForPlan(poolAccess.effectivePlan, poolAccess.premiumOverride).length,
       product:       llmProduct,
       effectivePlan: access.effectivePlan,

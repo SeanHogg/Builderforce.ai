@@ -24,7 +24,7 @@ import type {
   Usage,
 } from "../model/types.js";
 import { AssistantMessageEventStream } from "./event-stream.js";
-import { parseToolArgs } from "@builderforce/agent-loop";
+import { isTruncatedTurn, parseToolArgs } from "@builderforce/agent-loop";
 
 /** A model-turn streaming function (faithful to pi-agent-core's `StreamFn` shape, but
  *  native: returns the native {@link AssistantMessageEventStream}). */
@@ -211,7 +211,9 @@ export function createGatewayStreamFn(client: NativeLlmClientOptions): StreamFn 
           stream.push({ type: "text_end", contentIndex: textIndex, content: textBuf, partial });
         }
         // The reply hit the output limit: its text is cut short, and so is any call still being written.
-        const cutOff = result.finishReason === "length";
+        // Read through the shared classifier so every vendor spelling of the ceiling counts (`max_tokens`, `MAX_TOKENS`, …).
+        // The gateway's `_builderforce.maxTokens` frame is not surfaced by the wire chat client, so only the reason is read.
+        const cutOff = isTruncatedTurn(result.finishReason);
         for (const entry of toolBuf.values()) {
           const { args, raw } = parseArguments(entry.args, cutOff);
           const toolCall: ToolCall = {

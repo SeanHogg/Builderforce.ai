@@ -106,6 +106,12 @@ export function vendorRunsOnDevice(vendor: VendorId): boolean {
   return MODULES_BY_ID[vendor]?.runsOnDevice === true;
 }
 
+/**
+ * The output ceiling a call to `vendor` actually went upstream with: the request's `max_tokens`, or none when the
+ * vendor omits it ({@link VendorModule.omitsMaxOutputTokens}) — a turn past a ceiling never sent is not "cut off".
+ */
+export const vendorOutputCeiling = (vendor: VendorId, maxTokens?: number): number | undefined => (MODULES_BY_ID[vendor]?.omitsMaxOutputTokens || !maxTokens || maxTokens <= 0 ? undefined : maxTokens);
+
 export function tierForModel(modelId: string): AiModelTier {
   const prefixed = parseVendorPrefix(modelId);
   const mod = MODULES_BY_ID[prefixed?.vendor ?? vendorForModel(modelId)];
