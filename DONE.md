@@ -51,6 +51,7 @@ builderforce-inference `b3ad2ae`, with review fixes in `a65540a` and `e4b09ba`.
     - Floor and wall edits go through the same settling writer as a drop.
     - A drop that would put a piece through a wall is refused.
   - A Sell retry never replays another tenant's, an archived or a malformed board.
+- **Proven live (AI-G029, 2026-12-22, production at `2042b2a7c`, QA account, `/llm/v1/chat/completions` with `strict`):** `googleai/gemini-2.5-flash-lite` with `prompt_cache_key` in the body answered 200 ("OK"), and `nvidia/nemotron-3-ultra-550b-a55b:free` with a history whose tool call carried `arguments: "{\"path\": \"a\n"` answered 200 on the first try. Both returned 400 before.
 - Duplicate check against `f2004d9a0`: 126 → 57 in the measured packages, with 69 → 0 touching changed files, and 0 → 0 clones and unused exports. VSIX 2026.11.322.
 
 ## ✅ RESOLVED 2026-12-22 — Canvas launch, terminal, diagnostics and World fixes
