@@ -253,7 +253,7 @@ export const spawnAgentsTool: ToolDefinition = withDelegationNote(defineTool({
   name: SPAWN_AGENTS_TOOL,
   description:
     `Run SEVERAL independent workstreams in one call — up to ${MAX_WORKSTREAMS} child agents, each in its own context, each reporting back to the chat. ` +
-    "Use it when the request splits into slices that do not depend on each other: a PRD's workstreams, one change per package or feature. " +
+    "Use one spawn_agents call for independent tasks such as file summaries or changes in disjoint packages. For one child per file, give each workstream its file path and task. " +
     "Each child is a clone of you with every tool you hold, and carries its slice out end to end. Give slices that do not touch the same files, so they do not overwrite each other; once their reports are in, check the combined result and report per workstream. " +
     "File one ticket per workstream first and pass its id as `ticket`. Every `task` must stand alone: what to change, where, and how to know it is done; name each workstream's `role`. " +
     HANDOFF_NOTE + " " +

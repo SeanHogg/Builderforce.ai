@@ -153,7 +153,7 @@ export const searchCodeTool: ToolDefinition = defineTool({
       // the false negative that sent the agent reading files blind; be honest instead.
       const note = r.truncated
         ? `Search was truncated before scanning the whole${scope ? " subtree" : " repo"} — this is NOT proof the term is absent. Re-run scoped to a subdirectory via \`path\`${scope ? " (a narrower one)" : ""}, or use a more specific \`query\`.`
-        : `No matches${scope ? ` under "${scope}"` : ""} — the term is not referenced${scope ? " there (try without `path` to search the whole repo)" : ""}. If the task was to remove/replace it, there is nothing to change. For a plan to add it, give the plan now with explicit assumptions about unverified details.`;
+        : `No matches${scope ? ` under "${scope}"` : ""} — the term is not referenced${scope ? " there (try without `path` to search the whole repo)" : ""}. If the task was to remove/replace it, there is nothing to change. For a plan to add it, state assumptions about unverified details.`;
       return { data: { ...r, note } };
     }
     return { data: r as unknown as Record<string, unknown> };
@@ -275,7 +275,7 @@ export const deleteFileTool: ToolDefinition = defineTool({
 export const editFileTool: ToolDefinition = defineTool({
   name: "edit_file",
   description:
-    "Make a surgical in-place edit to an existing file on the ticket branch: replace an exact snippet with new text, without rewriting the whole file. Read the file first so `old_string` matches EXACTLY (including indentation). `old_string` must be unique in the file unless you set `replace_all`. Prefer this over write_file for small changes to large files. A success returns `excerpt` — the edited lines with line numbers and a little context — so do NOT re-read the file to check the edit. A miss returns `nearest` — the closest matching line and its neighbours — copy `old_string` from there. To change SEVERAL files (or several spots) in one call, pass `edits`: an array of {path, old_string, new_string, replace_all?} (up to 20). A batch is ATOMIC — all edits apply or none, and on failure the result names the FIRST edit that did not match — so a multi-file refactor is one call, not a chain that can half-apply.",
+    "Make a surgical in-place edit to an existing file on the ticket branch: replace an exact snippet with new text, without rewriting the whole file. Read the file first so `old_string` matches EXACTLY (including indentation). `old_string` must be unique in the file unless you set `replace_all`. Prefer this over write_file for small changes to large files. A success returns `excerpt` — the edited lines with line numbers and a little context — so do NOT re-read the file to check the edit. For one short single-line replacement, show the returned snippetDiff directly when asked for the change. A miss returns `nearest` — the closest matching line and its neighbours — copy `old_string` from there. To change SEVERAL files (or several spots) in one call, pass `edits`: an array of {path, old_string, new_string, replace_all?} (up to 20). A batch is ATOMIC — all edits apply or none, and on failure the result names the FIRST edit that did not match — so a multi-file refactor is one call, not a chain that can half-apply.",
   parameters: {
     type: "object",
     properties: {
