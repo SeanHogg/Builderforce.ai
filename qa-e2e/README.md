@@ -58,6 +58,8 @@ Or step by step: `npm run pull`, `npm test`, `npm run report`.
 
 Local commands load `qa-e2e/.env`. Exported environment variables take precedence.
 For unattended operator sign-in, set `BF_QA_EMAIL` and `BF_QA_PASSWORD`. In GitHub Actions, the **Authenticate and load QA specs** step logs the Builderforce user ID returned by password sign-in before workspace selection. Use that ID in member administration to identify the account if setup stops at a terms check. Manual QA runs report failure when setup or Playwright fails. Automatic post-deploy runs remain advisory.
+For Canvas sync tests, set the repository variable `BF_QA_TENANT_ID` to a dedicated QA workspace where the account already has Developer or higher access. With no value the harness uses the default workspace. Contributor accounts can read but receive `403 destination_bind_forbidden` on sync pushes. Selecting a workspace does not grant permissions.
+
 For OAuth or MFA, set `BF_QA_BROWSER_LOGIN=1`, `BF_QA_EMAIL` and `BF_BASE_URL`.
 Run `pnpm run auth` and complete sign-in and workspace selection in the Chromium window. The harness checks the account
 with the API and exchanges its web token for a workspace token. Set `BF_QA_TENANT_ID`

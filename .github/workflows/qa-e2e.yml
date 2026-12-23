@@ -63,6 +63,7 @@ jobs:
       BF_API_URL: https://api.builderforce.ai
       BF_QA_EMAIL: ${{ secrets.BF_QA_EMAIL }}
       BF_QA_PASSWORD: ${{ secrets.BF_QA_PASSWORD }}
+      BF_QA_TENANT_ID: ${{ vars.BF_QA_TENANT_ID }}
       BF_E2E_PREPARED_MODEL: ${{ vars.BF_E2E_PREPARED_MODEL }}
     steps:
       - uses: actions/checkout@v7
