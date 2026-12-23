@@ -25,9 +25,9 @@ export const APPROVED_PERMANENT = [
   })),
   // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
   ...[
-    ['qa-e2e/tests/creation-canvas.spec.ts', 'b4b753e2a3cdbbd49f5d423ebf2c4e1a1a63382c', 'Locate active headers, visible workforce names and the running frame. Use New, Send and guest Local only controls for kits.'],
-    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '37dca24f89a065093aec4273b4305e9a3e8d0aff', 'Handle consent and optional guest invitations through their visible controls before board navigation.'],
-    ['qa-e2e/tests/creation-canvas-release.spec.ts', 'cdba91072f5a594b6f1fd45707c9111fde5eea89', 'Use Board and World navigation and the More menu for the outline, Marketplace pack, focused workflow editor, tutorial and sync status.'],
+    ['qa-e2e/tests/creation-canvas.spec.ts', '6c987f7d46835d94797d2afbec40dd97cf659f78', 'Use active headers and visible workforce names, choose Local only for guest kits and return from Code to Preview on reopening.'],
+    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '1d7f04c7318b06c79b11dc915eb225272420d270', 'Use the library card instead of Recents and open Board for document and figure checks before and after reload.'],
+    ['qa-e2e/tests/creation-canvas-release.spec.ts', 'ddbe6ecbe9c8f3ddd5051ff2c0b8035339b4f3e0', 'Use Board and World navigation and the More menu for the outline, Marketplace pack, focused workflow editor, tutorial and sync status.'],
     ['qa-e2e/tests/accessibility-wcag22.spec.ts', 'e49207d357318209847321ea167b2b43eb0b3f7e', 'Use the named complementary region and exercise the necessary-only action by keyboard.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: 'user',

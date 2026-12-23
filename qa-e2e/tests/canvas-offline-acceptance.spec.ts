@@ -121,7 +121,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     await visitOnline(page, '/create');
     await context.setOffline(true);
     await page.reload();
-    const card = page.getByRole('link', { name: /held board/i });
+    const card = page.getByRole('listitem').getByRole('link', { name: /held board/i });
     await expect(card).toBeVisible();
     await expect(card).toContainText(/available offline/i);
     await expect(card).toHaveAttribute('href', new RegExp(`/create/local\\?board=${boardId}`));
@@ -289,7 +289,7 @@ test.describe('Canvas offline and outage acceptance', () => {
 
     await visitOnline(page, '/create');
     const boardId = await createBoard(page);
-    await visitOnline(page, `/create/${boardId}`);
+    await visitOnline(page, `/create/${boardId}?surface=graph`);
     await context.setOffline(true);
 
     // A 1x1 PNG, dropped on its own and as the one figure of a minimal (stored, uncompressed) DOCX.
@@ -334,7 +334,7 @@ test.describe('Canvas offline and outage acceptance', () => {
       transfer.items.add(new File([bytes(document!)], 'offline-figure.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
       return transfer;
     }, [png.toString('base64'), docx.toString('base64')]);
-    const stage = page.locator('[data-cursor-mode]').first();
+    const stage = page.locator('[data-cursor-mode]').filter({ visible: true }).first();
     const box = (await stage.boundingBox())!;
     await stage.dispatchEvent('drop', { dataTransfer, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 });
 

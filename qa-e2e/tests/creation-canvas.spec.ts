@@ -264,12 +264,16 @@ test.describe('Web workspace preview smoke', () => {
     await expect(page.getByTestId('agent-world-surface')).toBeVisible();
     await expect(panel).toBeHidden();
     await openPlace(page, appTitle);
+    // Reopening preserves Code. Return to Preview before checking the same run.
+    await preview.click();
+    await expect(preview).toHaveAttribute('aria-pressed', 'true');
     await expect(frame).toHaveAttribute('src', firstUrl!);
     await expect(heading).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(path);
     await page.reload();
     await expect(page.getByTestId('agent-world-surface')).toBeVisible();
     await openPlace(page, appTitle);
+    await preview.click();
     await expect(heading).toBeVisible({ timeout: 120_000 });
   });
 });

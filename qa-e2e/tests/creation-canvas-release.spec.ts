@@ -5,6 +5,9 @@ test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skippe
 test.beforeEach(async ({ page }) => prepareCanvasPage(page));
 
 async function openOutline(page: Page) {
+  const tour = page.getByRole('region', { name: 'Guided tour' });
+  const dismiss = tour.getByRole('button', { name: 'Not now', exact: true });
+  if (await dismiss.isVisible()) await dismiss.click();
   const outline = { name: 'Accessible canvas outline', exact: true };
   const more = page.getByRole('button', { name: 'More session actions', exact: true });
   if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
