@@ -1,3 +1,28 @@
+## ✅ RESOLVED 2026-12-22 — AI-15 Phase 2 — Integer prefill kernels in bfi, and the three-engine comparison
+
+builderforce-inference `b3ad2ae`, with review fixes in `a65540a` and `e4b09ba`.
+
+- **What changed.**
+  - Activations are quantized once per matmul: Q8_K for K-quants, Q8_0 for Q8_0 and Q1_0.
+  - Integer tile kernels (AVX2, plus NEON `vmull` and `sdot`) unpack each weight block once and reuse it for up to 8 tokens.
+  - Q8_0 and Q1_0 prefill repack 8-row groups at run time, from 3 and 5 tokens respectively.
+  - Attention runs in parallel.
+  - Hot paths use per-thread scratch buffers instead of allocating.
+- **Speed.**
+  - Per kernel at 4096², prefill is 3.8–5.7× faster. Of the decode gains, only Q4_K's 3.1× clears the noise floor.
+  - End-to-end pp512: Qwen3-0.6B Q4_K_M 17.8 → 70.9 tok/s (4.0×), Q8_0 19.8 → 57.8 (2.9×), Bonsai-1.7B Q1_0 8.5 → 36.2 (4.3×).
+- **Against the other engines.** In the same rounds, bfi ties llama.cpp b13628 on Bonsai prefill and reaches 0.39–0.66× of it on the Qwen3 models. It is still behind ik_llama.cpp (4b410dc, built here with MSVC) on every model and metric.
+- **Correctness.**
+  - Prefill of n tokens equals n single-token decodes bit for bit, at any thread count and tile width.
+  - Against llama.cpp greedy output, 8 of 20 prompts are identical (the mean common prefix is 23.75 of 48 tokens); the scalar path gives 9/20. The reference ids are committed as fixtures, and the golden test enforces ≥ 8/20 as a regression floor.
+  - CPU and GPU now differ by the 8-bit activation error, and a test bounds that difference.
+- **Tests and CI.**
+  - 277 tests pass and clippy is clean on x86, aarch64 and wasm32.
+  - The NEON kernels ran for the first time on an `ubuntu-24.04-arm` runner with dotprod (run 51215639362): 65 + 2 + 50 tests passed.
+  - That ARM job now runs on every push.
+- **Licensing.** `THIRD_PARTY_NOTICES` carries the ggml/llama.cpp and ik_llama.cpp MIT texts and ships with releases.
+- **Not finished.** The bfi-node darwin-arm64 job fails because no runner picks it up ("not acquired by Runner"), so our code never runs there. Decode parity and the quiet-machine re-run remain open in [AI-15](docs/roadmap/07-LOCAL-AI-RUNTIME.md).
+
 ## ✅ RESOLVED 2026-12-22 — Canvas chat 400s and the World built to its mockup
 
 - **Canvas chat runs no longer fail with googleai 400 "Unknown name prompt_cache_key".**

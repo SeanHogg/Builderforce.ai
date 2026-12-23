@@ -258,18 +258,20 @@ source: user-2026-12-22
 dependencies: []
 objective: Make bfi's native CPU decode and prefill competitive with ik_llama.cpp by porting its techniques (not its code) into builderforce-inference.
 acceptance:
-  - A side-by-side benchmark against upstream llama.cpp (official AVX2 build) and ik_llama.cpp on the same GGUF files, threads and quiet machine (pp512/tg128 for Qwen3-0.6B Q4_K_M, a Q8_0 and a Bonsai Q1_0) is committed to builderforce-inference/docs/bench/ with versions and commands. It sets the parity target for the items below.
-  - Phase 2. Q8_K activation quantization with integer dot products, a multi-token prefill tile kernel that reuses each weight row across tokens, run-time row-interleaved repacking of Q4_K/Q8_0 at load, AVX2/NEON Q5_K, PQ2_0 and PTQ1_0 kernels, mlock of mapped weights, and fused CPU attention with a quantized KV cache. Each item is kept only if the bench improves.
-  - The physical-core thread default is re-measured on a quiet machine; prefill regressed 20–50% versus logical threads in the loaded Phase 1 run.
-  - The NEON kernels pass the CI aarch64 job (ubuntu-24.04-arm), which has not yet run.
+  - Decode (tg128) reaches parity with llama.cpp and ik_llama.cpp on Qwen3-0.6B Q4_K_M, Q8_0 and Bonsai-1.7B Q1_0; it is 0.36–0.73× today. Generation is bandwidth-bound, so the levers are fewer bytes and passes per token (fused per-layer decode, quantized KV cache, fewer synchronisation points per token) rather than faster arithmetic.
+  - Prefill (pp512) on Qwen3 Q4_K_M and Q8_0 reaches parity with ik_llama.cpp; it is 0.39–0.66× of llama.cpp today. Bonsai Q1_0 prefill already ties llama.cpp.
+  - AVX2/NEON integer kernels for Q5_K, PQ2_0 and PTQ1_0; load-time row-interleaved repack for Q4_K/Q6_K, kept only if measured faster; mlock of mapped weights; and the NEON K-quant tile width (T=4 today), measured on ARM hardware.
+  - The workload-level advantage is measured against both engines: time to first token with bfi-prefix reuse across agent turns, and tokens/s with speculative decoding.
+  - A quiet-machine re-run of the three-engine comparison and of the physical-core thread default. Every run so far was on a machine loaded at 20–100% by other sessions.
 evidence:
-  - Phase 1 shipped in builderforce-inference 8721e94 (see DONE.md). Qwen3-0.6B Q4_K_M end to end on a loaded Ryzen 7 7735HS went from pp512 3.8–4.3 to 16.7–17.4 tok/s and tg128 from 1.7–1.8 to 7.7–9.5 tok/s, with 20/20 identical greedy tokens.
-  - A first comparison against llama.cpp b13628 ran on a loaded machine (builderforce-inference c3dca71, docs/bench/vs-llama-cpp-2026-12-22.md). Medians, bfi ÷ llama.cpp:
-    - Q4_K_M: pp 0.12×, tg 0.48×
-    - Q8_0: pp 0.23×, tg 0.85×
-    - Bonsai-1.7B Q1_0: pp 0.25×, tg 0.41×
+  - Phase 1 (builderforce-inference 8721e94) and Phase 2 (b3ad2ae, review fixes a65540a + e4b09ba) shipped; see DONE.md.
+  - Same-round comparison (docs/bench/cpu-prefill-2026-12-22.md), 8 threads, medians, pp512 / tg128 tok/s:
+    - Q4_K_M: bfi 73.0 / 13.2, llama.cpp 185.4 / 22.7, ik_llama.cpp 165.8 / 23.0
+    - Q8_0: bfi 70.9 / 10.9, llama.cpp 106.8 / 14.8, ik_llama.cpp 154.5 / 15.9
+    - Bonsai Q1_0: bfi 39.1 / 8.1, llama.cpp 38.6 / 21.7, ik_llama.cpp 50.1 / 22.2
 
-    Prefill is the largest gap. Upstream llama.cpp loads Q1_0. ik_llama.cpp was not run because there is no MSVC C++ toolchain on the benchmark machine. A quiet-machine rerun and the ik_llama.cpp column remain open.
+    bfi is behind ik_llama.cpp on every model and metric.
+  - ik_llama.cpp (4b410dc, MSVC /arch:AVX2 build) is roughly level with llama.cpp on this machine (docs/bench/vs-llama-cpp-2026-12-22.md). MSVC may compile out its FMA/F16C paths, so a clang build may be faster.
 blocker: null
 ```
 
