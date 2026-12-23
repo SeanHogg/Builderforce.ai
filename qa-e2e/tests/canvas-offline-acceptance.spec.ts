@@ -20,6 +20,7 @@
  * Run: `pnpm exec playwright test tests/canvas-offline-acceptance.spec.ts` with BF_BASE_URL set.
  */
 
+import { prepareCanvasPage } from '../src/canvasNavigation';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
@@ -29,6 +30,7 @@ import { apiUrl, login } from '../src/bf';
 import { storageStateFor, TENANT_TOKEN_KEY } from '../src/storageState';
 
 test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skipped in customer-project mode');
+test.beforeEach(async ({ page }) => prepareCanvasPage(page));
 
 const STORAGE_STATE = process.env.BF_STORAGE_STATE ?? '.auth/state.json';
 const SIGNED_IN = existsSync(STORAGE_STATE);
@@ -85,6 +87,7 @@ test.describe('Canvas offline and outage acceptance', () => {
   test('guest: a board created offline survives edit and reload, and drains on reconnect', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: undefined });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await visitOnline(page, '/create');
 
     await context.setOffline(true);
@@ -109,6 +112,7 @@ test.describe('Canvas offline and outage acceptance', () => {
   test('a device-held board opens from the library offline and is marked available offline', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: undefined });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await visitOnline(page, '/create');
     const boardId = await startCanvasBoard(page);
     await page.goto(`/create/${boardId}`);
@@ -216,6 +220,7 @@ test.describe('Canvas offline and outage acceptance', () => {
   test('a board held only under the pre-replica local key opens and is migrated', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: undefined });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await visitOnline(page, '/create');
 
     // The shape an older build wrote: one JSON snapshot per board under `builderforce:create:local-<uuid>`.
@@ -246,6 +251,7 @@ test.describe('Canvas offline and outage acceptance', () => {
     requireSignedIn();
     const context = await browser.newContext({ baseURL, storageState: undefined });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await visitOnline(page, '/create');
 
     await context.setOffline(true);

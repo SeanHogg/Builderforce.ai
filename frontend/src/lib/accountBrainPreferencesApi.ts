@@ -1,4 +1,5 @@
-import { apiRequest } from './apiClient';
+import { apiRequest, ApiRequestError } from './apiClient';
+import { getStoredTenantToken } from './auth';
 import type { ChatModelSelection, Effort } from '@seanhogg/builderforce-brain-embedded';
 import type { CloudOrder } from '@builderforce/model-catalog';
 
@@ -18,8 +19,12 @@ export interface AccountBrainPreferences {
   showExecutionSteps?: boolean;
 }
 
-const request = <T>(opts: Parameters<typeof apiRequest>[1] = {}): Promise<T> =>
-  apiRequest<T>('/api/account/brain-preferences', opts);
+async function request<T>(opts: Parameters<typeof apiRequest>[1] = {}): Promise<T> {
+  // Personalisation is optional. An anonymous background read must never open
+  // the shell's account dialog over the guest's board. Embeds supply a tenant token too.
+  if (!getStoredTenantToken()) throw new ApiRequestError('signed_out', 401, 'signed_out', undefined, true);
+  return apiRequest<T>('/api/account/brain-preferences', opts);
+}
 
 export const accountBrainPreferencesApi = {
   get: (): Promise<{ preferences: AccountBrainPreferences }> => request(),

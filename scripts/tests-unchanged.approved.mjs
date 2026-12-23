@@ -25,9 +25,9 @@ export const APPROVED_PERMANENT = [
   })),
   // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
   ...[
-    ['qa-e2e/tests/creation-canvas.spec.ts', '82db6dd6b971176cdec889b4855e150576e20618', 'Use the current start action, World surface and visible board panel. Type the canvas context receiver.'],
-    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', 'f44b58989335c9e84bcf39d52c16c498ccf59a7a', 'Wait for library hydration and locate the editable title in the navigation rail and the visible Board panel.'],
-    ['qa-e2e/tests/creation-canvas-release.spec.ts', '86f27e9460c79a436c5fff9af1810265264bd06d', 'Follow the consumed Brainstorm source marker, rail title field, active composer and World canvas.'],
+    ['qa-e2e/tests/creation-canvas.spec.ts', '2791f5ad589166f72f8ebe6c2095b427680d3689', 'Expand World search, use the Board add button, submit kits with Send and handle optional invitations.'],
+    ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '37dca24f89a065093aec4273b4305e9a3e8d0aff', 'Handle consent and optional guest invitations through their visible controls before board navigation.'],
+    ['qa-e2e/tests/creation-canvas-release.spec.ts', '4adac476d3f61094f5f78a9f04cb4f9b8d2a2e15', 'Use World search for the Board and App panels, open the tutorial via More and dismiss optional invitations.'],
     ['qa-e2e/tests/accessibility-wcag22.spec.ts', 'e49207d357318209847321ea167b2b43eb0b3f7e', 'Use the named complementary region and exercise the necessary-only action by keyboard.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: 'user',

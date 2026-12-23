@@ -1,6 +1,8 @@
+import { openPlace, prepareCanvasPage } from '../src/canvasNavigation';
 import { expect, test, type Page } from '@playwright/test';
 
 test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skipped in customer-project mode');
+test.beforeEach(async ({ page }) => prepareCanvasPage(page));
 
 async function openLocalCanvas(page: Page) {
   await page.goto('/create/new');
@@ -47,7 +49,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
       return route.fulfill({ json: { model: 'evermind/fixture', modality: 'video', width: 1, height: 1, channels: 3, frameCount: 1, frames: ['//8A'], usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 } } });
     });
 
-    await page.goto(`/create/${sessionId}`);
+    await page.goto(`/create/${sessionId}?surface=graph`);
     await expect(page.getByTestId('canvas-session-title')).toHaveValue('Delivery E2E');
     await page.getByText(/accessible canvas outline/i).click();
     await page.getByRole('button', { name: /focus launch site/i }).click();
@@ -65,11 +67,14 @@ test.describe('Creation Canvas deployed product matrix', () => {
   test('tutorial, template library, structured graph, and Brain change review work without a project', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: undefined });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await openLocalCanvas(page);
 
+    await page.getByRole('button', { name: /more session actions/i }).click();
     await page.getByRole('button', { name: /tutorial/i }).click();
+    await page.getByRole('button', { name: 'Start tour', exact: true }).click();
     await expect(page.getByText(/1 of 6/i)).toBeVisible();
-    await page.getByRole('button', { name: /dismiss/i }).click();
+    await page.getByRole('button', { name: 'Close tour', exact: true }).click();
 
     await page.getByRole('button', { name: /more session actions/i }).click();
     await page.getByRole('button', { name: /^templates$/i }).click();
@@ -77,6 +82,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await page.getByText('Product discovery', { exact: true }).click();
     await expect(page.getByText('Top requested features', { exact: true })).toBeVisible();
 
+    await openPlace(page, 'Board');
     const outline = page.getByText(/accessible canvas outline/i);
     await outline.click();
     await expect(page.getByRole('button', { name: /focus .*workflow/i }).first()).toBeVisible();
@@ -94,14 +100,16 @@ test.describe('Creation Canvas deployed product matrix', () => {
   test('Workflow and Voice remain editable surfaces inside the Canvas session', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: undefined });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await openLocalCanvas(page);
 
+    await openPlace(page, 'Board');
     await page.getByRole('button', { name: /focus fall campaign workflow/i }).click();
     await page.getByRole('button', { name: /edit workflow on canvas/i }).click();
     await expect(page.getByRole('dialog', { name: /workflow focus editor/i })).toBeVisible();
     await page.getByRole('button', { name: /close workflow editor/i }).click();
 
-    await page.getByRole('button', { name: /toggle object palette/i }).click();
+    await page.getByTestId('canvas-quick-add').click();
     await page.getByRole('button', { name: /^voice$/i }).click();
     await expect(page.getByText(/voice studio/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /dictate and transcribe script/i })).toBeVisible();
@@ -117,7 +125,9 @@ test.describe('Creation Canvas deployed product matrix', () => {
       viewport: { width: 360, height: 800 },
     });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await openLocalCanvas(page);
+    await openPlace(page, 'Board');
     await page.evaluate(() => { document.body.style.zoom = '200%'; });
 
     const title = page.getByTestId('canvas-session-title');
@@ -169,9 +179,7 @@ test.describe('Guest Agent World', () => {
     await expect(flat).toHaveAttribute('aria-pressed', 'false');
     await flat.click();
     await expect(world.getByRole('button', { name: '3D', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    const destinations = world.locator('.aw-destinations');
-    await destinations.locator('summary').click();
-    await destinations.getByRole('button', { name: 'App', exact: true }).click();
+    await openPlace(page, 'App');
     await expect(world.getByTestId('agent-world-drawer').getByTestId('agent-world-object')).toBeVisible();
     await expect(canvas).toHaveCount(1);
     expect(await canvas.evaluate((current, previous) => current === previous, original)).toBe(true);

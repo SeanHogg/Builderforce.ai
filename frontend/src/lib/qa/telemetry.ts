@@ -76,6 +76,7 @@ type QaProject = number | null;
  * every unload batch it sent.
  */
 function sendQaBatch(projectId: QaProject, events: QaCaptureEvent[]): Promise<unknown> {
+  if (!getAuthHeaders().Authorization) return Promise.resolve();
   const path = '/api/qa/events';
   const payload = JSON.stringify({
     sessionId: getSessionId(),
@@ -151,6 +152,8 @@ class QaCapture {
   }
 
   private push(ev: Omit<QaCaptureEvent, 'seq'>): void {
+    // Router pageviews arrive even when capture is disabled or the visitor is signed out.
+    if (!this.started) return;
     try {
       this.outbox.enqueue(this.projectId, { ...ev, seq: this.seq++ });
     } catch {

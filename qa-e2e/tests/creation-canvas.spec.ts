@@ -1,3 +1,4 @@
+import { openPlace, prepareCanvasPage } from '../src/canvasNavigation';
 import { randomUUID } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 
@@ -17,11 +18,13 @@ import { test, expect, type Page } from '@playwright/test';
  */
 
 test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skipped in customer-project mode');
+test.beforeEach(async ({ page }) => prepareCanvasPage(page));
 const WORKSPACE_PATH = /\/create\/[a-f0-9-]{36}$/i;
 
 test('anonymous homepage prompt opens an unrestricted local Creation Session', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
+  await prepareCanvasPage(page);
   await page.goto('/');
   await page.getByRole('textbox', { name: /ai workforce|create|describe/i }).fill('Build a new website');
   await page.getByRole('button', { name: 'Start creating', exact: true }).click();
@@ -48,24 +51,13 @@ test('signed-in user can create and reopen a durable Canvas Session', async ({ p
   await expect(page.getByTestId('canvas-composer')).toBeVisible();
 });
 
-/**
- * There is ONLY the World: every surface (Board, Preview, Insights…) is an object in it, opened by clicking
- * it — there is no surface tab strip and no Places list. The test reaches it the other way the world offers:
- * its header search, whose hit opens the same place.
- */
-async function openPlace(page: Page, name: string) {
-  const tools = page.getByTestId('agent-world-header-tools').or(page.getByTestId('agent-world-header')).first();
-  await tools.locator('input[type="search"]').fill(name);
-  await tools.locator('.aw-search-results').getByRole('button', { name, exact: true }).last().click();
-}
-
 test('the QA objects are in the object picker and land on the board', async ({ page }) => {
   await page.goto('/create/new');
   await expect(page.getByTestId('canvas-session-title')).toBeVisible();
 
   await openPlace(page, 'Board');
   const picker = page.getByTestId('canvas-object-picker');
-  if (!(await picker.isVisible())) await page.getByRole('button', { name: /object palette/i }).click();
+  if (!(await picker.isVisible())) await page.getByTestId('canvas-quick-add').click();
   await expect(picker).toBeVisible();
 
   // The picker's search matches on KIND as well as on the localized label, so
@@ -101,6 +93,7 @@ for (const theme of ['light', 'dark'] as const) {
       viewport: { width: 390, height: 844 },
     });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await page.addInitScript((mode) => {
       localStorage.setItem('bf-theme', mode);
       document.documentElement.dataset.theme = mode;
@@ -121,6 +114,7 @@ for (const theme of ['light', 'dark'] as const) {
       viewport: { width: 1440, height: 1000 },
     });
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await page.addInitScript((mode) => {
       localStorage.setItem('bf-theme', mode);
       document.documentElement.dataset.theme = mode;
@@ -141,6 +135,7 @@ test('phone 360 still draws the app bar', async ({ browser, baseURL }) => {
     viewport: { width: 360, height: 800 },
   });
   const page = await context.newPage();
+  await prepareCanvasPage(page);
   await openLocalCanvas(page, 'Floor-width canvas');
   await expect(page.getByTestId('canvas-app-bar')).toBeVisible();
   await expect(page.getByTestId('canvas-command-bar')).toHaveCount(0);
@@ -151,6 +146,7 @@ test('guest bookmarks keep distinct workspaces and explicit readings', async ({ 
   const context = await browser.newContext({ baseURL });
   try {
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     const first = randomUUID();
     const second = randomUUID();
     await page.goto('/studio/local-' + first + '?surface=graph&share=1');
@@ -196,6 +192,7 @@ test('narrow World has a working WebGL fallback', async ({ browser, baseURL }) =
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   try {
     const page = await context.newPage();
+    await prepareCanvasPage(page);
     await page.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...options: unknown[]) {
@@ -213,7 +210,7 @@ test('narrow World has a working WebGL fallback', async ({ browser, baseURL }) =
 async function installKit(page: Page, kit: 'react-node' | 'growth-workforce') {
   const composer = page.getByTestId('canvas-composer').getByRole('textbox');
   await composer.fill('/starter-kit ' + kit);
-  await composer.press('Enter');
+  await page.getByTestId('canvas-composer').getByRole('button', { name: 'Send to Brain', exact: true }).click();
   await expect(page.getByTestId('canvas-app-workspace')).toBeVisible({ timeout: 60_000 });
 }
 
