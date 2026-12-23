@@ -10,7 +10,7 @@
  * cassette per tool vocabulary (`vocabulary.ts`): a vocabulary with a reference surface (`surfaceProfile.json` `reference`, the
  * VSIX for `canonical`) is recorded from that surface alone and its other surfaces replay it, so selecting one of them is refused;
  * a vocabulary with no reference refuses a selection that covers its surfaces only in part. It records into a staging root and
- * swaps a (prompt, vocabulary) cassette into place only when its whole group recorded cleanly (no run or turn error, no gap in a
+ * swaps a (prompt, vocabulary) cassette into place only when its whole group recorded cleanly (accepted task, no run or turn error, no gap in a
  * lane's ordinals), so a failed recording leaves the committed cassette as it was. `--update-baseline` refuses a
  * `--surface`/`--prompt` that narrows the matrix, and refuses to write after any suite failed. All I/O is a port, so the
  * orchestration is tested whole.
@@ -24,6 +24,7 @@ import { BENCH_ENV, CASSETTE_DIR, DEFAULT_RUNS, SUITE_DIR } from "./benchSuiteRu
 import type { CassetteStaging } from "./cassetteStore.js";
 import { consistencyRules, type StepOwners, type SurfaceProfile } from "./consistency.js";
 import type { BenchMode, BenchPrompt } from "./contract.js";
+import { acceptanceFailures } from "./fingerprint.js";
 import { updatedKnownFindings } from "./knownFindings.js";
 import type { BenchRecord } from "./report.js";
 import { loadSuite, runsOn } from "./suite.js";
@@ -140,13 +141,14 @@ export function recordingFault(record: BenchRecord, prompt: Pick<BenchPrompt, "s
 
 /**
  * Record mode: swap in each (prompt, vocabulary) cassette whose every surface ran the prompt cleanly (its suite passed, it wrote
- * a record for the prompt, and no run or turn of it failed, {@link recordingFault}). A group that did not, or whose staged
+ * an accepted task outcome, and no run or turn of it failed, {@link recordingFault}). A group that did not, or whose staged
  * cassette the staging refuses (nothing staged, a gap in a lane's ordinals), keeps its committed cassette.
  */
 function promoteRecorded(
   staging: CassetteStaging, groups: readonly RecordingGroup[], records: readonly BenchRecord[], prompts: readonly BenchPrompt[],
   failed: ReadonlySet<string>, log: (line: string) => void,
-): void {
+): boolean {
+  let clean = true;
   for (const group of groups) {
     const label = `pipeline-bench: ${group.promptId} (${group.vocabulary} vocabulary)`;
     const prompt = prompts.find((p) => p.id === group.promptId);
@@ -154,16 +156,24 @@ function promoteRecorded(
       if (failed.has(surface)) return [`${surface} (its suite failed)`];
       const runs = records.filter((r) => r.run.surface === surface && r.run.promptId === group.promptId);
       if (!runs.length) return [`${surface} (no record)`];
-      const fault = runs.map((r) => recordingFault(r, prompt)).find((f) => f !== undefined);
-      return fault !== undefined ? [`${surface} (${fault})`] : [];
+      return runs.flatMap((record) => {
+        const fault = recordingFault(record, prompt);
+        if (fault !== undefined) return [`${surface} (${fault})`];
+        // Stop measures the host's cancellation behaviour separately from the captured response.
+        if (!prompt || prompt.stop) return [];
+        return acceptanceFailures(prompt, record.run, record.stop).map(reason => `${surface} (${reason})`);
+      });
     });
     if (unclean.length) {
+      clean = false;
       log(`${label} not re-recorded: ${unclean.join(", ")} did not record it cleanly; its committed cassette is unchanged`);
       continue;
     }
     const result = staging.promote(group.promptId, group.vocabulary);
+    if (!result.promoted && prompt?.expect.answeredBy === "kernel") clean = false;
     if (result.message) log(`${label} ${result.promoted ? "re-recorded, but" : "not re-recorded:"} ${result.message}`);
   }
+  return clean;
 }
 
 /** Run the bench; resolves to the process exit code. */
@@ -237,7 +247,7 @@ async function measure(
       suiteFailures.push(`${surface}: suite ran nothing (no record in ${options.out}; ${target.dir}/${target.suite})`);
     }
   }
-  if (staging) promoteRecorded(staging, recording, records, prompts, failedSurfaces, ports.log);
+  const recordingFailed = staging && !promoteRecorded(staging, recording, records, prompts, failedSurfaces, ports.log);
   const surfaces = targets.map(([s]) => s);
   const verdict = analyze({ mode: options.mode, records, prompts, rules, baseline, nonParity, surfaces });
 
@@ -258,5 +268,5 @@ async function measure(
     ports.log(`pipeline-bench: baseline.json rewritten from this run (stage p50 + ${Math.round(baseline.headroom * 100)}%, ${knownFindings.length} known finding(s), ${closed.length} closed dropped); review it in the diff`);
     return 0;
   }
-  return verdict.failed || suiteFailures.length ? 1 : 0;
+  return recordingFailed || verdict.failed || suiteFailures.length ? 1 : 0;
 }
