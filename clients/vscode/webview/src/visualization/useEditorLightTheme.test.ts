@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { act, renderHook } from './reactHarness.test-util';
 import { isEditorLightTheme, useEditorLightTheme } from './useEditorLightTheme';
 
 afterEach(() => { document.body.className = ''; });

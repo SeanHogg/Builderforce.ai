@@ -8,7 +8,6 @@ import { parseOptionalBody, z } from '../requestBody';
 import { scope } from '../requestScope';
 import type { Db } from '../../../infrastructure/database/connection';
 import type { HonoEnv } from '../../../env';
-import { bumpPublicCanvasVersion } from '../../../infrastructure/cache/readThroughCache';
 import { creationSessionQuotaError, type CreationSessionQuota } from '../../../domain/tenant/creationSessionQuota';
 import { createCreationSession } from '../../../application/creation/createCreationSession';
 import { cleanTitle } from './creationSessionTitle';
@@ -34,7 +33,8 @@ export function mountCreateSessionRoute(router: Hono<HonoEnv>, { db, sessionQuot
     const userId = c.get('userId') as string;
     const body = await parseOptionalBody(c, CreateSessionBody);
     const initialPrompt = typeof body.initialPrompt === 'string' ? body.initialPrompt.trim().slice(0, 20_000) : '';
-    const result = await createCreationSession({ db, quota: () => sessionQuota(c, tenantId) }, {
+    const publicCanvas = { env: c.env, waitUntil: (task: Promise<unknown>) => c.executionCtx.waitUntil(task) };
+    const result = await createCreationSession({ db, quota: () => sessionQuota(c, tenantId), publicCanvas }, {
       tenantId, segmentId, userId,
       title: cleanTitle(body.title, initialPrompt ? initialPrompt.slice(0, 80) : 'Untitled session'),
       requestedTitle: body.title,
@@ -50,7 +50,6 @@ export function mountCreateSessionRoute(router: Hono<HonoEnv>, { db, sessionQuot
       case 'projects-missing': return c.json({ error: 'One or more projects were not found' }, 404);
       case 'invalid-room': return c.json({ error: 'roomDesign must be a room design object' }, 400);
       case 'created':
-        c.executionCtx.waitUntil(bumpPublicCanvasVersion(c.env, tenantId));
         return c.json({ session: result.session, ...(result.roomObjectId && { roomObjectId: result.roomObjectId }) }, 201);
     }
   });

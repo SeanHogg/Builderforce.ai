@@ -14,6 +14,8 @@ import {
 } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { bumpPublicCanvasVersion } from '../../infrastructure/cache/readThroughCache';
+import type { Env } from '../../env';
 import type { CreationSessionQuota } from '../../domain/tenant/creationSessionQuota';
 import { newCreationSessionStatements, type GraphConnectionInput, type GraphObjectInput } from './creationGraphWriter';
 import { isRoomDesignDocument } from '@builderforce/creation-canvas-contract';
@@ -56,6 +58,8 @@ export interface CreateCreationSessionDeps {
   quota(): Promise<CreationSessionQuota>;
   newId?: () => string;
   now?: () => Date;
+  /** Present ⇒ a created board bumps the tenant's public-canvas cache version past the response (the caller's execution context). */
+  publicCanvas?: { env: Env; waitUntil(task: Promise<unknown>): void };
 }
 
 interface ClaimedBoard extends CreatedSession {
@@ -218,6 +222,7 @@ export async function createCreationSession(deps: CreateCreationSessionDeps, inp
     const moved = await movedClaimOrWinner(db, { userId, tenantId, requestClaimId, sessionId, wantsRoom });
     if (moved) return moved;
   }
+  if (deps.publicCanvas) deps.publicCanvas.waitUntil(bumpPublicCanvasVersion(deps.publicCanvas.env, tenantId));
   return {
     kind: 'created',
     session: { id: sessionId, title: input.title, revision: 1 },

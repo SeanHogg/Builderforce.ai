@@ -1,9 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+// `?raw` (this package's vitest plugin serves the file's text): `new URL(..., import.meta.url)` is not a file URL under jsdom.
+import DS_BUTTON_CSS from './dsButton.css?raw';
+import ROOM_DESIGNER_CSS from './roomDesigner/roomDesigner.css?raw';
 
 /** The ONE `ds-btn` rule set every World surface's buttons (the Room designer's among them) are drawn with. */
-const css = readFileSync(new URL('./dsButton.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const roomCss = readFileSync(new URL('./roomDesigner/roomDesigner.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = DS_BUTTON_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+const roomCss = ROOM_DESIGNER_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
 
 describe('dsButton.css', () => {
     it('regression: styles the button, its small, primary and danger looks and its disabled state', () => {

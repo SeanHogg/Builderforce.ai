@@ -32,10 +32,15 @@ export function usePickedPiece(bus: StageBus | null, room: WorldRoom | undefined
     const live = useRef(room);
     live.current = room;
 
-    // The stage picked a piece or let go of it (a click on nothing, another object, leaving Design mode): the host hears it.
+    // The stage picked a piece or let go of it (a click on nothing, another object, leaving Design mode): the host hears it —
+    // whenever it differs from the host's, or from what the host last heard (a host that has not echoed the pick back yet
+    // still hears the let-go). A pick the host itself pushed to the stage (below) is not reported back.
+    const reported = useRef<string | null>(stagePiece);
     useEffect(() => {
         const host = live.current;
-        if (host?.onPick && (host.picked ?? null) !== stagePiece) host.onPick(stagePiece);
+        const told = reported.current;
+        reported.current = stagePiece;
+        if (host?.onPick && ((host.picked ?? null) !== stagePiece || told !== stagePiece)) host.onPick(stagePiece);
     }, [stagePiece]);
 
     // The host picked a piece (the tab's Selected, a piece it just added) or let go of it: the stage picks it too. Only on the
@@ -44,6 +49,7 @@ export function usePickedPiece(bus: StageBus | null, room: WorldRoom | undefined
         if (!bus || !designing || hostPiece === undefined) return;
         const current = pieceOfKey(worldSelectedOf(bus));
         if ((hostPiece ?? null) === current) return;
+        reported.current = hostPiece ?? null;
         if (hostPiece) setWorldSelected(bus, furnitureKey(hostPiece));
         else if (current) setWorldSelected(bus, null);
     }, [bus, designing, hostPiece]);

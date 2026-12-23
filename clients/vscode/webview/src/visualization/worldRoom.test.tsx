@@ -3,8 +3,8 @@
  * The VS Code World's HQ room: the ONE Room designer the web canvas shows, with the editor's ports. The design is read from and
  * written to `.builderforce/hq.room.json` through the `agentWorld.room.*` frames; Download / Upload / Sell are host messages.
  */
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, renderHook, screen } from './reactHarness.test-util';
 import { roomLayoutDesign } from '@builderforce/creation-canvas-contract';
 import { ROOM_DESIGNER_LABELS_EN } from '@builderforce/knowledge-graph-view/room-designer';
 

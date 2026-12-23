@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { canvasRoomDesignFrom, roomLayoutDesign } from '@builderforce/creation-canvas-contract';
 
-const created = vi.hoisted(() => ({ inputs: [] as Array<{ title: string; idempotencyKey: string | null; objects: Array<{ id: string; kind: string; content: Record<string, unknown> }> }> }));
+const created = vi.hoisted(() => ({ inputs: [] as Array<{ title: string; idempotencyKey: string | null; objects: Array<{ id: string; kind: string; content: Record<string, unknown>; canvasData?: { x: number; y: number } }> }> }));
 vi.mock('./creationGraphWriter', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   newCreationSessionStatements: (_db: unknown, input: never) => { created.inputs.push(input); return [{ statement: { kind: 'session' } }]; },
@@ -117,7 +117,8 @@ describe('createCreationSession', () => {
   });
 
   it('seeds the projects\' cards, the prompt\'s chat card and its timeline row in the same batch', async () => {
-    const { db, batches } = makeDb([[{ id: 7, name: 'Mine' }]]);
+    // The first select is the request key's claim lookup (none yet), the second the tenant's projects.
+    const { db, batches } = makeDb([[], [{ id: 7, name: 'Mine' }]]);
     const result = await createCreationSession(deps(db), input({ projectIds: [7], initialPrompt: 'build a todo app', requestKey: 'k2' }));
     expect(result).toMatchObject({ kind: 'created' });
     expect(result).not.toHaveProperty('roomObjectId');

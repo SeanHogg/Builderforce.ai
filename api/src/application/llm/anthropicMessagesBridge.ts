@@ -25,23 +25,10 @@ import { parseToolCallArguments } from './toolCallArguments';
 // Request: Anthropic Messages → OpenAI Chat Completions
 // ---------------------------------------------------------------------------
 
-interface AnthropicContentBlock {
-  type?: string;
-  text?: unknown;
-  // tool_use
-  id?: unknown;
-  name?: unknown;
-  input?: unknown;
-  // tool_result
-  tool_use_id?: unknown;
-  content?: unknown;
-  is_error?: unknown;
-}
+/** A content block: text; tool_use (`id`, `name`, `input`); tool_result (`tool_use_id`, `content`, `is_error`). */
+interface AnthropicContentBlock { type?: string; text?: unknown; id?: unknown; name?: unknown; input?: unknown; tool_use_id?: unknown; content?: unknown; is_error?: unknown }
 
-interface AnthropicMessage {
-  role?: string;
-  content?: string | AnthropicContentBlock[];
-}
+interface AnthropicMessage { role?: string; content?: string | AnthropicContentBlock[] }
 
 export interface AnthropicMessagesRequest {
   model?: unknown;
@@ -62,11 +49,7 @@ function systemToText(system: unknown): string {
 /** Flatten an Anthropic content value (string | blocks) to OpenAI text. */
 function blocksToText(content: string | AnthropicContentBlock[] | undefined): string {
   if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((b) => b?.type === 'text' && typeof b.text === 'string')
-    .map((b) => b.text as string)
-    .join('');
+  return Array.isArray(content) ? content.filter((b) => b?.type === 'text' && typeof b.text === 'string').map((b) => b.text as string).join('') : '';
 }
 
 export function anthropicToOpenAiRequest(body: AnthropicMessagesRequest): Record<string, unknown> {
@@ -115,10 +98,7 @@ export function anthropicToOpenAiRequest(body: AnthropicMessagesRequest): Record
     }
   }
 
-  const out: Record<string, unknown> = {
-    messages,
-    stream: body.stream === true,
-  };
+  const out: Record<string, unknown> = { messages, stream: body.stream === true };
   if (typeof body.model === 'string') out.model = body.model;
   if (typeof body.max_tokens === 'number') out.max_tokens = body.max_tokens;
   if (typeof body.temperature === 'number') out.temperature = body.temperature;
@@ -126,21 +106,15 @@ export function anthropicToOpenAiRequest(body: AnthropicMessagesRequest): Record
   if (body.stream === true) out.stream_options = { include_usage: true };
 
   if (Array.isArray(body.tools) && body.tools.length > 0) {
-    out.tools = body.tools.map((t) => ({
-      type: 'function',
-      function: {
-        name: typeof t.name === 'string' ? t.name : '',
-        description: typeof t.description === 'string' ? t.description : undefined,
-        parameters: t.input_schema ?? { type: 'object', properties: {} },
-      },
-    }));
-    if (body.tool_choice?.type === 'tool' && body.tool_choice.name) {
-      out.tool_choice = { type: 'function', function: { name: body.tool_choice.name } };
-    } else if (body.tool_choice?.type === 'any') {
-      out.tool_choice = 'required';
-    } else if (body.tool_choice?.type === 'auto') {
-      out.tool_choice = 'auto';
-    }
+    out.tools = body.tools.map((t) => ({ type: 'function', function: {
+      name: typeof t.name === 'string' ? t.name : '',
+      description: typeof t.description === 'string' ? t.description : undefined,
+      parameters: t.input_schema ?? { type: 'object', properties: {} },
+    } }));
+    const choice = body.tool_choice;
+    // A named tool → that function; `any` → required; `auto` → auto; anything else → no tool_choice.
+    if (choice?.type === 'tool' && choice.name) out.tool_choice = { type: 'function', function: { name: choice.name } };
+    else if (choice?.type === 'any' || choice?.type === 'auto') out.tool_choice = choice.type === 'any' ? 'required' : 'auto';
   }
   return out;
 }
@@ -149,13 +123,9 @@ export function anthropicToOpenAiRequest(body: AnthropicMessagesRequest): Record
 // Response (non-streaming): OpenAI completion → Anthropic Message
 // ---------------------------------------------------------------------------
 
+/** OpenAI `finish_reason` → Anthropic `stop_reason`: length → max_tokens, tool_calls → tool_use, anything else → end_turn. */
 export function mapStopReason(finishReason: string | null | undefined): string {
-  switch (finishReason) {
-    case 'length': return 'max_tokens';
-    case 'tool_calls': return 'tool_use';
-    case 'stop': return 'end_turn';
-    default: return 'end_turn';
-  }
+  return finishReason === 'length' ? 'max_tokens' : finishReason === 'tool_calls' ? 'tool_use' : 'end_turn';
 }
 
 export function openAiToAnthropicMessage(openai: unknown, model: string, messageId: string): Record<string, unknown> {
@@ -178,17 +148,9 @@ export function openAiToAnthropicMessage(openai: unknown, model: string, message
   if (content.length === 0) content.push({ type: 'text', text: '' });
 
   return {
-    id: messageId,
-    type: 'message',
-    role: 'assistant',
-    model,
-    content,
-    stop_reason: mapStopReason(choice?.finish_reason),
-    stop_sequence: null,
-    usage: {
-      input_tokens: o.usage?.prompt_tokens ?? 0,
-      output_tokens: o.usage?.completion_tokens ?? 0,
-    },
+    id: messageId, type: 'message', role: 'assistant', model, content,
+    stop_reason: mapStopReason(choice?.finish_reason), stop_sequence: null,
+    usage: { input_tokens: o.usage?.prompt_tokens ?? 0, output_tokens: o.usage?.completion_tokens ?? 0 },
   };
 }
 
@@ -198,10 +160,7 @@ export function openAiToAnthropicMessage(openai: unknown, model: string, message
 
 interface OpenAiStreamChunk {
   choices?: Array<{
-    delta?: {
-      content?: string | null;
-      tool_calls?: Array<{ index?: number; id?: string; function?: { name?: string; arguments?: string } }>;
-    };
+    delta?: { content?: string | null; tool_calls?: Array<{ index?: number; id?: string; function?: { name?: string; arguments?: string } }> };
     finish_reason?: string | null;
   }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
@@ -228,15 +187,10 @@ export function createAnthropicStreamEncoder(opts: { messageId: string; model: s
   let outputTokens = 0;
   let inputTokens = 0;
 
-  const startMessage = (): string =>
-    sse('message_start', {
-      type: 'message_start',
-      message: {
-        id: opts.messageId, type: 'message', role: 'assistant', model: opts.model,
-        content: [], stop_reason: null, stop_sequence: null,
-        usage: { input_tokens: inputTokens, output_tokens: 0 },
-      },
-    });
+  const startMessage = (): string => sse('message_start', { type: 'message_start', message: {
+    id: opts.messageId, type: 'message', role: 'assistant', model: opts.model, content: [], stop_reason: null, stop_sequence: null,
+    usage: { input_tokens: inputTokens, output_tokens: 0 },
+  } });
 
   const closeCurrent = (): string => {
     if (!current) return '';
@@ -278,10 +232,8 @@ export function createAnthropicStreamEncoder(opts: { messageId: string; model: s
           const idx = nextIndex++;
           toolIndexMap.set(oi, idx);
           current = { kind: 'tool', openAiIndex: oi };
-          out += sse('content_block_start', {
-            type: 'content_block_start', index: idx,
-            content_block: { type: 'tool_use', id: tc.id ?? `toolu_${idx}`, name: tc.function?.name ?? '', input: {} },
-          });
+          const block = { type: 'tool_use', id: tc.id ?? `toolu_${idx}`, name: tc.function?.name ?? '', input: {} };
+          out += sse('content_block_start', { type: 'content_block_start', index: idx, content_block: block });
         } else if (current?.kind !== 'tool' || current.openAiIndex !== oi) {
           // resume a tool block that isn't current
           out += closeCurrent();

@@ -25,7 +25,7 @@ const LISTED_WHEN_OFF: ReadonlySet<string> = new Set([DATA_VIEW]);
  * (Data) — with `enabled` saying which can be picked now. An available camera outside the registry (a host's) comes last.
  */
 export function worldCameraRows(registry: readonly CameraDef[], available: readonly CameraDef[]): { defs: CameraDef[]; enabled(id: string): boolean } {
-    const on = new Set(available.map((c) => c.id));
+    const on = new Set<string>(available.map((c) => c.id));
     const known = new Set(registry.map((c) => c.id));
     const defs = [...registry.filter((c) => on.has(c.id) || LISTED_WHEN_OFF.has(c.id)), ...available.filter((c) => !known.has(c.id))];
     return { defs, enabled: (id) => on.has(id) };

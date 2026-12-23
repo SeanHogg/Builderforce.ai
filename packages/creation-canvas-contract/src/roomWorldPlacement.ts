@@ -163,7 +163,7 @@ export function placeRoomFurnitureInWorld(design: CanvasRoomDesign, id: string, 
 export function resizeRoomFloorInWorld(design: CanvasRoomDesign, patch: Partial<CanvasRoomDesign['floor']>): CanvasRoomDesign {
   const next = updateRoomFloor(design, patch);
   if (!placesPiecesInWorld(design.schemaVersion)) return next;
-  const furniture: CanvasRoomDesign['furniture'] = [];
+  const furniture: Array<CanvasRoomDesign['furniture'][number]> = [];
   for (const item of next.furniture) {
     if (!isWorldPiece(design, item) || isWorldPiece(next, item)) { furniture.push(item); continue; }
     const [x, z] = clearOfWalls(next.floor, roomPieceExtent(item), item.position[0], item.position[2]);

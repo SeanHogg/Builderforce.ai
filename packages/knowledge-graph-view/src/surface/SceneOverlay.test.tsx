@@ -20,7 +20,7 @@ describe('SceneOverlay', () => {
         const p = overlayProps();
         render(<SceneOverlay {...p} />);
         const view = within(screen.getByRole('group', { name: L.viewModesLabel }));
-        expect(view.getAllByRole('button').map((r) => r.textContent)).toEqual([L.viewTransit, L.viewSystem, L.viewGraph, L.viewMap, L.view3d, L.viewHeat, L.viewStyle, L.viewFeatures, L.viewFlow, L.viewSequence, L.viewList]);
+        expect(view.getAllByRole('button').map((r) => r.textContent)).toEqual([L.viewTransit, L.viewSystem, L.viewGraph, L.viewMap, L.view3d, L.viewHeat, L.viewStyle, L.viewFeatures, L.viewFlow, L.viewSequence, L.viewData, L.viewList]);
         fireEvent.click(view.getByRole('button', { name: L.viewHeat }));
         expect(p.onMode).toHaveBeenCalledWith('heat');
     });

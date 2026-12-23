@@ -218,7 +218,7 @@ describe('every vendor body', () => {
 
   it('regression: the Anthropic translation replays the malformed call with an empty input', () => {
     const req = toAnthropicRequest({ apiKey: 'k', model: 'claude-sonnet-5-5', messages: history() });
-    const uses = req.messages.flatMap((m) => m.content).filter((b) => (b as { type?: string }).type === 'tool_use') as Array<{ id: string; input: unknown }>;
+    const uses = req.messages.flatMap((m) => m.content).filter((b) => b.type === 'tool_use').map((b) => ({ id: String(b.id), input: b.input }));
     expect(uses.find((u) => u.id === 'bad')!.input).toEqual({});
     expect(uses.find((u) => u.id === 'good')!.input).toEqual({ path: 'index.html' });
   });

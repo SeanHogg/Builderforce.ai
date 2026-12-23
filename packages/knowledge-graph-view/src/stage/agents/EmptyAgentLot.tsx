@@ -37,7 +37,7 @@ export function EmptyAgentLot({ labels = DEFAULT_KNOWLEDGE_GRAPH_LABELS }: { lab
         return { model, placement };
     }, []);
     // The lot's rig, with its Flat / 3D switch, goes to the shell's rail (the RigChrome's own flat / setFlat).
-    const noWebgl = renderer?.kind !== 'webgl';
+    const noWebgl = !renderer || renderer.kind !== 'webgl';
     const publish = useCallback((chrome: RigChrome | null) => shellPublish?.(chrome && { ...chrome, flat, setFlat, ...(noWebgl ? { noWebgl } : {}) }), [shellPublish, flat, noWebgl]);
     return <div className="aw-empty-lot" ref={box}><div ref={setElement}>
         {renderer ? <WorldRigContext.Provider value={shellPublish ? publish : null}>

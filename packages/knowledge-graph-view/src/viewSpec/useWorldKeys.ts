@@ -89,7 +89,8 @@ export function useWorldKeys(interactive: boolean, steps: WorldKeySteps): void {
         let pending: ReturnType<typeof setTimeout> | null = null;
         const onAfter = (event: KeyboardEvent) => {
             if (event.key !== 'Escape' || event.defaultPrevented || blocked(event) || latest.current.find(OWN_ESC)) return;
-            if (!latest.current.find(STAGE_HOST)) { afterStageEscape(latest.current); return; }
+            // No stage: the step runs in this dispatch, so a handled key is marked handled like the steps before the stage.
+            if (!latest.current.find(STAGE_HOST)) { if (afterStageEscape(latest.current)) event.preventDefault(); return; }
             if (pending !== null) clearTimeout(pending);
             pending = setTimeout(() => { pending = null; if (!event.defaultPrevented) afterStageEscape(latest.current); }, 0);
         };
