@@ -1,3 +1,16 @@
+## ✅ RESOLVED 2026-12-23: INF-G023, two resident-GPU tests failed under `--features webgpu`
+
+builderforce-inference `d6eb236`. A fresh review found nothing to fix.
+
+- **What was wrong.** `qwen3_resident` `resident_matches_cpu_qwen3_prompt_then_decode_f32_kv` and `small_binding_shrinks_prefill_chunk_not_results` failed with prompt-logit relative error 6.89e-3, over the 2e-3 tolerance. The GPU had no numerics bug. Since b3ad2ae, the CPU reference multiplies Q1_0 weights against a Q8_0 copy of the activations, while the resident GPU uses f32 activations.
+- **Fix.**
+  - A new `bonsai_toy_f32` fixture holds the same toy with every Q1_0 matrix stored as dequantized F32. The CPU reference uses it; the GPU still loads the real Q1_0 toy.
+  - One builder (`bonsai_toy_parts`) serves both fixtures. Tolerances are unchanged, and no new constant was added.
+- **Result.**
+  - GPU against the f32 reference: 1.0e-6 on the prompt with an f32 KV cache, and 1.2e-4 with an f16 KV cache.
+  - `regression_f32_toy_carries_the_q1_toys_weights_as_f32` checks that the twin has the same names, the same shapes and bit-identical dequantized weights.
+  - `cargo test -p bfi-models --features webgpu` passes 62 tests and fails none, and clippy is clean.
+
 ## ✅ RESOLVED 2026-12-23 — INF-G021: bfi-server `stream: true` now streams for real
 
 builderforce-inference `c20f4e2` through `8ed857a`. A fresh Opus review of the final round came back clean.
