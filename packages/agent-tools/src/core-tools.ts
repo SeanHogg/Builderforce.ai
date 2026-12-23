@@ -153,7 +153,7 @@ export const searchCodeTool: ToolDefinition = defineTool({
       // the false negative that sent the agent reading files blind; be honest instead.
       const note = r.truncated
         ? `Search was truncated before scanning the whole${scope ? " subtree" : " repo"} — this is NOT proof the term is absent. Re-run scoped to a subdirectory via \`path\`${scope ? " (a narrower one)" : ""}, or use a more specific \`query\`.`
-        : `No matches${scope ? ` under "${scope}"` : ""} — the term is not referenced${scope ? " there (try without `path` to search the whole repo)" : ""}. If the task was to remove/replace it, there is nothing to change; say so instead of inventing an edit.`;
+        : `No matches${scope ? ` under "${scope}"` : ""} — the term is not referenced${scope ? " there (try without `path` to search the whole repo)" : ""}. If the task was to remove/replace it, there is nothing to change. For a plan to add it, give the plan now with explicit assumptions about unverified details.`;
       return { data: { ...r, note } };
     }
     return { data: r as unknown as Record<string, unknown> };
@@ -362,6 +362,11 @@ export const editFileTool: ToolDefinition = defineTool({
             ...(r.branch ? { branch: r.branch } : {}),
             ...(r.commitUrl ? { commitUrl: r.commitUrl } : {}),
             replaced: r.replaced,
+            // A bounded snippet diff works even in workspaces without a Git checkout.
+            ...(r.replaced === 1 && oldString.length + newString.length <= 512 &&
+              !/[\r\n]/.test(oldString) && !/[\r\n]/.test(newString) && oldString !== newString
+              ? { snippetDiff: "-" + oldString + (newString ? "\n+" + newString : "") }
+              : {}),
             ...(r.region ? { region: r.region } : {}),
             ...(r.excerpt ? { excerpt: r.excerpt } : {}),
           }

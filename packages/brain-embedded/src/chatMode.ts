@@ -237,7 +237,7 @@ export function chatWorkDirective(chatId: number | null, opts?: ChatWorkDirectiv
   // ended on "agent execution is switched off" with nothing run at all.
   const delegatesLocally = !!(opts?.canFanOut || opts?.canDelegate);
   const localSpawn = opts?.canFanOut
-    ? 'spawn_agents (several tickets whose files do not overlap, side by side — one workstream per ticket, with ticket=<id>, paths and as_agent) or spawn_agent (one slice)'
+    ? 'spawn_agents (one call for independent work on disjoint files, one workstream per file or ticket, with ticket=<id>, paths and as_agent when applicable) or spawn_agent (one slice)'
     : 'spawn_agent (one slice at a time)';
   // `as_agent` is OPTIONAL, and saying so is load-bearing: worded as a requirement, a
   // workspace with no Developer read as "nobody can do this" — chat #133 asked the user
