@@ -42,7 +42,7 @@ const entry = (id: string) => help.entries.find((e) => e.id === id)!;
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   if (typeof globalThis.requestAnimationFrame !== 'function') {
-    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => setTimeout(() => cb(0), 0)) as typeof requestAnimationFrame;
+    globalThis.requestAnimationFrame = (cb) => window.setTimeout(() => cb(0), 0);
   }
 });
 

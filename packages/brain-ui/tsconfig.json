@@ -12,8 +12,10 @@
     "skipLibCheck": true,
     "declaration": true,
     "verbatimModuleSyntax": false,
-    "types": ["react", "react-dom"],
+    "types": ["react", "react-dom", "node"],
     "paths": {
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
       "@builderforce/design-system/avatar": ["../design-system/src/avatar.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],

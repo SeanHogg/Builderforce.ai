@@ -2283,6 +2283,9 @@
   color: var(--bf-text-secondary, var(--bf-text, inherit));
   cursor: pointer;
 }
+/* Blurring the editor can redraw the icon between pointerdown and pointerup.
+   Keep both events on the stable button so the browser delivers the click. */
+.bf-cmp-iconbtn > .ui-icon { pointer-events: none; }
 .bf-cmp-iconbtn:hover:not(:disabled),
 .bf-cmp-iconbtn.is-active { background: var(--bf-surface-2, rgba(128, 128, 128, 0.14)); }
 .bf-cmp-iconbtn:disabled { opacity: 0.45; cursor: not-allowed; }

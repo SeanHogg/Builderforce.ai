@@ -1,4 +1,4 @@
-import { memo, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react';
+import { memo, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react';
 import { useDraftText, type ComposerDraftStore } from '@seanhogg/builderforce-brain-embedded';
 import { useMentionAutocomplete, type UseMentionAutocompleteOptions } from '../mention/MentionAutocomplete';
 import { useTicketAutocomplete, type UseTicketAutocompleteOptions } from '../mention/TicketAutocomplete';
@@ -16,6 +16,9 @@ export type ComposerTextSource =
   | { draftStore?: undefined; value: string; onChange: (value: string) => void };
 
 const noop = () => undefined;
+const subscribe = () => noop;
+const interactive = () => true;
+const serverRendered = () => false;
 
 export type ComposerTextBoxProps = ComposerTextSource & {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -66,6 +69,9 @@ function ComposerTextBoxInner(props: ComposerTextBoxProps) {
   } = props;
   const storeText = useDraftText(draftStore ?? UNUSED_STORE);
   const value = draftStore ? storeText : props.value ?? '';
+  // A controlled textarea cannot retain input received before the host attaches
+  // its change handler. Client-only surfaces start interactive on their first render.
+  const hydrated = useSyncExternalStore(subscribe, interactive, serverRendered);
   const setValue = draftStore ? draftStore.set : onChange ?? noop;
 
   const command = useCommandAutocomplete({ textareaRef, value, setValue, commands, labels: commandLabels, disabled });
@@ -110,7 +116,7 @@ function ComposerTextBoxInner(props: ComposerTextBoxProps) {
         aria-label={ariaLabel}
         aria-autocomplete={anyTrigger ? 'list' : undefined}
         {...active?.inputAria}
-        disabled={disabled}
+        disabled={disabled || !hydrated}
         onChange={(e) => setValue(e.target.value)}
         onFocus={onFocus}
         onBlur={onBlur}
