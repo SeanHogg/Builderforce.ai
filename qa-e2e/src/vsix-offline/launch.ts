@@ -74,11 +74,11 @@ export function resolveVsCode(): VsCodeInstall {
  * .vsix is what the denied instance installs.
  */
 export function packageVsix(): VsixArtifact {
-  run('node', ['vsce-platform.mjs', 'package'], VSIX_DIR);
-  const artifacts = readdirSync(VSIX_DIR).filter((e) => e.endsWith('.vsix'));
-  if (artifacts.length === 0) throw new Error(`vsce package produced no .vsix under ${VSIX_DIR}`);
-  const name = artifacts.sort().reverse()[0];
-  return { path: path.join(VSIX_DIR, name), name };
+  const name = 'builderforce.vsix';
+  const output = path.join(mkdtempSync(path.join(tmpdir(), 'bf-a6-package-')), name);
+  run('node', ['vsce-platform.mjs', 'package', '--out', output], VSIX_DIR);
+  if (!existsSync(output)) throw new Error(`vsce did not produce ${output}`);
+  return { path: output, name };
 }
 
 export interface FixtureRepo {

@@ -145,7 +145,7 @@ async function launch(world: World): Promise<void> {
 }
 
 function stop(world: World): void {
-  world.child?.kill('SIGKILL');
+  world.child?.kill('SIGTERM');
 }
 
 // VS Code nests channels below logs/<session>/windowN/exthost/output_logging_*.
@@ -158,10 +158,13 @@ function extensionHostLog(world: World): string {
     .join('\n');
 }
 
-function waitFor(predicate: () => boolean, timeoutMs: number, what: string): Promise<void> {
+function waitFor(world: World, predicate: () => boolean, timeoutMs: number, what: string): Promise<void> {
   const start = Date.now();
   return new Promise((resolve, reject) => {
     const tick = (): void => {
+      if (world.child.exitCode !== null || world.child.signalCode !== null) {
+        return reject(new Error(`VS Code exited (${world.child.exitCode ?? world.child.signalCode}) before ${what}`));
+      }
       if (predicate()) return resolve();
       if (Date.now() - start > timeoutMs) return reject(new Error(`timed out waiting for ${what}`));
       setTimeout(tick, 1_000);
@@ -204,17 +207,17 @@ test.describe('PRD 41 §A6 — packaged VSIX offline acceptance', () => {
       await launch(world);
 
       // ── Signed out ────────────────────────────────────────────────────
-      await waitFor(() => existsSync(world.logsDir), 30_000, 'VS Code to create its logs dir');
+      await waitFor(world, () => existsSync(world.logsDir), 30_000, 'VS Code to create its logs dir');
       assertSignedOut(world);
 
       // ── Denial is in force ────────────────────────────────────────────
-      await waitFor(() => extensionHostLog(world).includes(SELF_CHECK_PASS), 120_000, 'the VSIX network-denial self-check to report PASS');
+      await waitFor(world, () => extensionHostLog(world).includes(SELF_CHECK_PASS), 120_000, 'the VSIX network-denial self-check to report PASS');
       expect(extensionHostLog(world)).toContain(SELF_CHECK_PASS);
 
       // ── A6 step 3a: L0–L3 complete (deterministic scan, no key) ───────
       // The projection is written under <folder>/.builderforce/cache/knowledge/index.sqlite.
       const indexSqlite = path.join(world.fixture.root, '.builderforce', 'cache', 'knowledge', 'index.sqlite');
-      await waitFor(() => existsSync(indexSqlite) && statSync(indexSqlite).size > 0, 120_000, 'the L0–L3 knowledge projection (index.sqlite) to be written');
+      await waitFor(world, () => existsSync(indexSqlite) && statSync(indexSqlite).size > 0, 120_000, 'the L0–L3 knowledge projection (index.sqlite) to be written');
       expect(statSync(indexSqlite).size).toBeGreaterThan(0);
       // Deterministic, no key: the projection exists WITHOUT any model call — its
       // presence under a fully denied network IS the "no key" proof. (The model-only
@@ -260,7 +263,7 @@ test.describe('PRD 41 §A6 — packaged VSIX offline acceptance', () => {
         // A run delta is a local-first record under the workspace's .builderforce.
         const deltaJson = path.join(world.fixture.root, '.builderforce', 'delta.json');
         const deltaWait = small ? 120_000 : 300_000;
-        await waitFor(() => existsSync(deltaJson), deltaWait, 'a run delta card (delta.json / local-first run-delta record)');
+        await waitFor(world, () => existsSync(deltaJson), deltaWait, 'a run delta card (delta.json / local-first run-delta record)');
         const delta = JSON.parse(readFileSync(deltaJson, 'utf8')) as { delta?: unknown };
         expect(delta).toHaveProperty('delta');
         report['agent-run'] = { status: 'passed', localModel: world.localModelUrl };

@@ -51,6 +51,37 @@ beforeEach(() => {
 });
 
 describe('SessionList from the replica', () => {
+  it('uses the staged board on the offline shell and journals a rename despite a stale server row', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    const { updateLocalCreationSession } = await import('@/lib/pendingWork');
+    const { creationSessionsApi } = await import('@/lib/builderforceApi');
+    const context = await import('@/lib/canvas/ActiveCanvasContext');
+    const stage = vi.spyOn(context, 'useOptionalActiveCanvas').mockReturnValue({
+      active: { sessionId: 'held' },
+    } as ReturnType<typeof context.useOptionalActiveCanvas>);
+    try {
+      world.pathname = '/create/local';
+      world.workspace = [entry('held', 'New local title')];
+      world.server = [{ id: 'held', title: 'Old server title', lastActivityAt: '2026-11-24T00:00:00Z' }];
+      render(<SessionList />);
+      const input = await screen.findByDisplayValue('New local title');
+      fireEvent.change(input, { target: { value: 'Later edit' } });
+      fireEvent.blur(input);
+      expect(updateLocalCreationSession).toHaveBeenCalledWith('held', { title: 'Later edit' });
+      expect(creationSessionsApi.update).not.toHaveBeenCalled();
+    } finally {
+      stage.mockRestore();
+    }
+  });
+
+  it('shows a newer server rename over an older device copy', async () => {
+    world.pathname = '/create/held';
+    world.workspace = [entry('held', 'Older')];
+    world.server = [{ id: 'held', title: 'Newer', lastActivityAt: '2026-11-26T00:00:00Z' }];
+    render(<SessionList />);
+    expect(await screen.findByDisplayValue('Newer')).toBeVisible();
+  });
+
   it('lists a board the server has not heard of yet, from the device', async () => {
     world.workspace = [entry('just-made', 'Just made')];
     render(<SessionList />);

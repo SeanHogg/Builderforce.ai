@@ -24,7 +24,7 @@
  * found one never learned the other was there.
  */
 
-import { CANVAS_ROUTE, canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { CANVAS_ROUTE, DEVICE_BOARD_ROUTE, canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -52,11 +52,6 @@ const RESIZE_STEP = 24;
 /** How many sessions the panel lists before deferring to the canvas library. */
 const RECENT_LIMIT = 8;
 
-/** The canvas id on screen, or null when this route is not a canvas. */
-function activeCanvasId(pathname: string): string | null {
-  return canvasSegmentOf(pathname);
-}
-
 export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations('sessions');
   const tc = useTranslations('common');
@@ -68,7 +63,9 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const projectScope = useOptionalProjectScope();
   const currentProjectId = projectScope?.currentProjectId ?? null;
 
-  const { entries, recent, setRecent, drafts, deviceBoards, readDevice } = useRecentBoards(currentProjectId, pathname);
+  const stage = useOptionalActiveCanvas();
+  const currentId = pathname === DEVICE_BOARD_ROUTE ? stage?.active?.sessionId ?? null : canvasSegmentOf(pathname);
+  const { entries, recent, setRecent, drafts, deviceBoards, readDevice } = useRecentBoards(currentProjectId, currentId ?? pathname);
   // Null keeps the default 42%-of-rail height (globals.css) until a drag sets
   // an explicit px value. Seeded from a stored preference, or — the first
   // time this browser sees the panel — from its own rendered height, so the
@@ -93,13 +90,11 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
     },
   });
 
-  const currentId = activeCanvasId(pathname);
-
   // Put the board on stage AWAY: its kept instance — and whatever runtime it holds, an App
   // preview included — is released, and the person lands in the library. Nothing is
   // deleted; the board is in Recents and opens again from there. Absent where this list
   // mounts without a stage.
-  const closeBoard = useOptionalActiveCanvas()?.closeBoard;
+  const closeBoard = stage?.closeBoard;
   const closeActive = closeBoard && currentId ? () => {
     onNavigate?.();
     router.push(CANVAS_ROUTE);
@@ -107,12 +102,9 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   } : null;
 
   const activeSession = recent.find((session) => session.id === currentId);
-  const activeDraft = activeSession ? undefined : drafts.find((draft) => draft.sessionId === currentId);
-  const activeDevice = activeSession || activeDraft ? undefined : deviceBoards.find((board) => board.sessionId === currentId);
-  const active = activeSession ?? activeDraft ?? activeDevice;
-  const activeTitle = active
-    ? ('title' in active ? active.title : undefined) ?? t('untitled')
-    : null;
+  const heldHere = drafts.some(board => board.sessionId === currentId)
+    || deviceBoards.some(board => board.sessionId === currentId);
+  const activeTitle = entries.find(entry => entry.id === currentId)?.title ?? null;
 
   // Where a canvas's name is renamed now that the canvas itself no longer carries an
   // editable title — this is the ONE place both the display and the edit live, so it
@@ -125,7 +117,8 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
     if (!value) { setTitleDraft(activeTitle ?? ''); return; }
     // A board the device holds is renamed on the device: the header write is journaled, so the
     // server hears it too — one path, offline or not.
-    if (activeDraft || activeDevice) {
+    if (value === activeTitle) return;
+    if (heldHere) {
       void updateLocalCreationSession(currentId, { title: value })
         .then(readDevice)
         .catch((error: unknown) => void reportStudioFailure('SessionList.rename', error));

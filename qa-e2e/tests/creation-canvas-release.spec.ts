@@ -4,6 +4,12 @@ import { expect, test, type Page } from '@playwright/test';
 test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skipped in customer-project mode');
 test.beforeEach(async ({ page }) => prepareCanvasPage(page));
 
+async function openOutline(page: Page) {
+  const more = page.getByRole('button', { name: 'More session actions', exact: true });
+  if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
+  await page.getByRole('button', { name: 'Accessible canvas outline', exact: true }).click();
+}
+
 async function openLocalCanvas(page: Page) {
   await page.goto('/create/new');
   await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]+/);
@@ -51,7 +57,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
 
     await page.goto(`/create/${sessionId}?surface=graph`);
     await expect(page.getByTestId('canvas-session-title')).toHaveValue('Delivery E2E');
-    await page.getByText(/accessible canvas outline/i).click();
+    await openOutline(page);
     await page.getByRole('button', { name: /focus launch site/i }).click();
     await page.getByRole('button', { name: /publish live website/i }).click();
     await expect(page.getByRole('link', { name: /open published site/i })).toBeVisible();
@@ -79,15 +85,14 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await page.getByRole('button', { name: /more session actions/i }).click();
     await page.getByRole('button', { name: /^templates$/i }).click();
     await expect(page.getByText('Campaign studio', { exact: true })).toBeVisible();
-    await page.getByText('Product discovery', { exact: true }).click();
+    await page.getByRole('button', { name: /^Product discovery Marketplace/i }).click();
     await expect(page.getByText('Top requested features', { exact: true })).toBeVisible();
 
     await openPlace(page, 'Board');
-    const outline = page.getByText(/accessible canvas outline/i);
-    await outline.click();
+    await openOutline(page);
     await expect(page.getByRole('button', { name: /focus .*workflow/i }).first()).toBeVisible();
 
-    const composer = page.getByTestId('canvas-composer').getByRole('textbox');
+    const composer = page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox');
     await composer.fill('Evaluate this campaign workflow and landing page, then propose improvements');
     await page.getByRole('button', { name: /send to brain/i }).click();
     await expect(page.getByText(/review brain changes/i)).toBeVisible({ timeout: 15_000 });
@@ -104,10 +109,16 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await openLocalCanvas(page);
 
     await openPlace(page, 'Board');
+    await openOutline(page);
     await page.getByRole('button', { name: /focus fall campaign workflow/i }).click();
-    await page.getByRole('button', { name: /edit workflow on canvas/i }).click();
-    await expect(page.getByRole('dialog', { name: /workflow focus editor/i })).toBeVisible();
-    await page.getByRole('button', { name: /close workflow editor/i }).click();
+    await page.getByRole('button', { name: 'Open on canvas', exact: true }).click();
+    // The workflow editor now focuses a section of the same board.
+    await page.getByTestId('canvas-node-frame').filter({ hasText: 'Fall campaign workflow' }).getByTestId('canvas-frame-open').click();
+    const workflow = page.getByTestId('canvas-frame-focus');
+    await expect(workflow).toBeVisible();
+    await expect(workflow).toContainText('Fall campaign workflow');
+    await workflow.getByRole('button', { name: 'Exit section' }).click();
+    await expect(workflow).toBeHidden();
 
     await page.getByTestId('canvas-quick-add').click();
     await page.getByRole('button', { name: /^voice$/i }).click();
@@ -134,8 +145,9 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await title.focus();
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toBeVisible();
-    await expect(page.getByTestId('canvas-composer').getByRole('textbox')).toBeVisible();
-    await expect(page.getByText(/accessible canvas outline/i)).toBeVisible();
+    await expect(page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox')).toBeVisible();
+    await openOutline(page);
+    await expect(page.getByRole('complementary', { name: 'Accessible canvas outline' })).toBeVisible();
     await expect(page.locator('body')).not.toHaveCSS('overflow-x', 'scroll');
     await context.close();
   });
@@ -146,7 +158,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await expect(page).toHaveURL(/\/create\/(?!local-)[a-f0-9-]+/);
     await page.getByTestId('canvas-session-title').fill(title);
     await page.getByTestId('canvas-session-title').blur();
-    await expect(page.getByText(/saved/i)).toBeVisible();
+    await expect(page.getByRole('status', { name: /saved/i })).toBeVisible();
 
     await page.goto('/dashboard');
     await expect(page.getByText(title, { exact: true })).toBeVisible();
@@ -161,7 +173,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await page.goto('/brainstorm?prompt=Build%20a%20new%20website');
     await adapted;
     await expect(page).toHaveURL(/\/create\/(?:local-)?[a-f0-9-]{36}/, { timeout: 20_000 });
-    await expect(page.getByTestId('canvas-composer').getByRole('textbox')).toBeVisible();
+    await expect(page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox')).toBeVisible();
   });
 });
 

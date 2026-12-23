@@ -58,8 +58,6 @@ export interface EgressRecorderBase {
   readonly port: number;
   readonly attempts: readonly RecordedAttempt[];
   readonly deniedAttempts: readonly RecordedAttempt[];
-  /** Merge an attempt recorded by an in-namespace helper (ns-listen.mjs). */
-  recordExternal(target: string): void;
   close(): Promise<void>;
 }
 
@@ -102,6 +100,7 @@ export async function startEgressRecorder(): Promise<EgressRecorderBase> {
     server!.once('error', reject);
     server!.listen(0, '127.0.0.1', () => resolve());
   });
+  const sockets = socketsOf(server);
   server.once('close', () => resolveClosed());
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('recorder bound to a pipe?');
@@ -115,11 +114,8 @@ export async function startEgressRecorder(): Promise<EgressRecorderBase> {
     get deniedAttempts() {
       return attempts.filter((a) => isDeniedHost(a.target.replace(/:\d+$/, '')));
     },
-    recordExternal(target: string): void {
-      record(target);
-    },
     close: async () => {
-      for (const socket of socketsOf(server!)) socket.destroy();
+      for (const socket of sockets) socket.destroy();
       server!.close();
       await closed;
     },
@@ -160,17 +156,18 @@ export async function startEgressControl(codeExecutable: string): Promise<Egress
   const disposers: Array<() => Promise<void> | void> = [];
 
   if (process.platform === 'linux') {
-    const ns = tryLinuxNamespace(base);
+    const ns = tryLinuxNamespace();
     if (ns) {
-      disposers.push(ns.dispose);
       return {
-        recorder: { ...base, mode: 'namespace' } as EgressRecorder,
+        recorder: {
+          ...base,
+          mode: 'namespace',
+          get attempts() { return ns.attempts(); },
+          get deniedAttempts() { return ns.attempts().filter(a => isDeniedHost(a.target)); },
+        },
         launchArgs: [],
         wrap: ns.wrap,
-        dispose: async () => {
-          await base.close();
-          for (const d of disposers) await d();
-        },
+        dispose: base.close,
       };
     }
   }
@@ -180,7 +177,7 @@ export async function startEgressControl(codeExecutable: string): Promise<Egress
     if (fw) {
       disposers.push(fw.dispose);
       return {
-        recorder: { ...base, mode: 'firewall' } as EgressRecorder,
+        recorder: Object.assign(base, { mode: 'firewall' }),
         launchArgs: [`--proxy-server=http://127.0.0.1:${base.port}`],
         wrap: (command, args) => ({ command, args }),
         dispose: async () => {
@@ -192,7 +189,7 @@ export async function startEgressControl(codeExecutable: string): Promise<Egress
   }
 
   return {
-    recorder: { ...base, mode: 'proxy-only' } as EgressRecorder,
+    recorder: Object.assign(base, { mode: 'proxy-only' }),
     launchArgs: [`--proxy-server=http://127.0.0.1:${base.port}`],
     wrap: (command, args) => ({ command, args }),
     dispose: async () => {
@@ -205,70 +202,42 @@ export async function startEgressControl(codeExecutable: string): Promise<Egress
 /**
  * Linux: `unshare --user --net --mount` with a temp hosts file bind-mounted
  * over /etc/hosts inside the namespace. Every platform/npm host resolves to
- * the recorder on 127.0.0.1, so even traffic that ignores the proxy (raw
+ * its own loopback address, so even traffic that ignores the proxy (raw
  * Node `fetch` in the extension host) lands on the recorder and is counted.
  * Returns undefined when unshare/ip are unavailable (no root needed with
  * user namespaces, but many CI images disable them).
  */
 function tryLinuxNamespace(
-  recorder: EgressRecorderBase,
-): { wrap(command: string, args: string[]): { command: string; args: string[] }; dispose(): void } | undefined {
+): { wrap(command: string, args: string[]): { command: string; args: string[] }; attempts(): RecordedAttempt[] } | undefined {
   const unshare = which('unshare');
   const ip = which('ip');
   if (!unshare || !ip) return undefined;
 
   const dir = mkdtempSync(path.join(tmpdir(), 'bf-a6-hosts-'));
   const hostsPath = path.join(dir, 'hosts');
-  // Hosts files cannot carry ports: map every platform/npm host to 127.0.0.1,
-  // and inside the namespace (where a user namespace grants CAP_NET_BIND_SERVICE)
-  // the ns-listen helper binds 80/443, records each connection into the shared
-  // log, and closes the socket — so even raw Node fetch in the extension host,
-  // which ignores the proxy flag, is still counted and denied.
-  writeFileSync(
-    hostsPath,
-    ['127.0.0.1 localhost', ...PLATFORM_AND_NPM_HOSTS.map((h) => `127.0.0.1 ${h}`), ''].join('\n'),
-  );
-
+  // Give each denied hostname a unique loopback address so a raw TCP
+  // connection remains attributable even before TLS negotiation.
+  const entries = PLATFORM_AND_NPM_HOSTS.map((host, i) => `127.0.0.${i + 2} ${host}`);
+  writeFileSync(hostsPath, ['127.0.0.1 localhost', ...entries, ''].join('\n'));
   const nsLog = path.join(dir, 'ns-attempts.jsonl');
-  const script = path.join(dir, 'a6-ns.sh');
-  writeFileSync(
-    script,
-    [
-      '#!/bin/sh',
-      '# PRD 41 §A6 namespace wrapper (G27 design): fresh user+net+mount namespace,',
-      '# loopback up, temp hosts file bound over /etc/hosts, recorder listeners on',
-      '# 80/443 so hosts-redirected attempts are counted and denied.',
-      'set -e',
-      'ip link set lo up',
-      `mount --bind ${shQuote(hostsPath)} /etc/hosts`,
-      `node ${shQuote(fileURLToPath(new URL('./ns-listen.mjs', import.meta.url)))} ${shQuote(nsLog)} &`,
-      'exec "$@"',
-      '',
-    ].join('\n'),
-  );
-
+  const listener = fileURLToPath(new URL('./ns-listen.mjs', import.meta.url));
+  const hosted = process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
   return {
-    wrap: (command, args) => ({
-      command: unshare,
-      args: ['--user', '--net', '--mount', '--map-root-user', 'sh', script, command, ...args],
-    }),
-    dispose: () => {
-      // Fold any attempts the in-namespace helper recorded into the main log.
-      try {
-        for (const line of readFileSync(nsLog, 'utf8').split('\n')) {
-          const t = line.trim();
-          if (!t) continue;
-          try {
-            recorder.recordExternal((JSON.parse(t) as { target: string }).target);
-          } catch {
-            recorder.recordExternal(t);
-          }
-        }
-      } catch {
-        /* namespace helper never ran */
+    wrap(command, args) {
+      const launch = [process.execPath, listener, nsLog, hostsPath, command, ...args];
+      if (hosted) {
+        const runner = fileURLToPath(new URL('../../../.github/scripts/isolated-loopback.sh', import.meta.url));
+        return { command: 'bash', args: [runner, hostsPath, ...launch] };
       }
-      // Nothing else persists: the namespace dies with the child.
-      void dir;
+      return {
+        command: unshare,
+        args: ['--user', '--net', '--mount', '--map-root-user', 'sh', '-ec',
+          'ip link set lo up && mount --bind "$1" /etc/hosts && shift && exec "$@"',
+          'a6', hostsPath, ...launch],
+      };
+    },
+    attempts() {
+      return readFileSync(nsLog, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
     },
   };
 }
@@ -313,8 +282,4 @@ function which(bin: string): string | undefined {
     }
   }
   return undefined;
-}
-
-function shQuote(s: string): string {
-  return `'${s.replace(/'/g, `'\\''`)}'`;
 }

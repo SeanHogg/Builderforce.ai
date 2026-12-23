@@ -30,7 +30,7 @@ test('anonymous homepage prompt opens an unrestricted local Creation Session', a
   await page.getByRole('button', { name: 'Start creating', exact: true }).click();
   await expect(page).toHaveURL(WORKSPACE_PATH);
   await expect(page.getByTestId('canvas-session-title')).toHaveValue('Build a new website');
-  await expect(page.getByTestId('canvas-composer')).toBeVisible();
+  await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/assigned resources|required project/i)).toHaveCount(0);
   await expect(page.getByTestId('agent-world-surface')).toBeVisible();
   await page.reload();
@@ -48,7 +48,7 @@ test('signed-in user can create and reopen a durable Canvas Session', async ({ p
   expect(new URL(page.url()).pathname).toBe(path);
   await page.reload();
   await expect(page.getByTestId('canvas-session-title')).toBeVisible();
-  await expect(page.getByTestId('canvas-composer')).toBeVisible();
+  await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 });
 
 test('the QA objects are in the object picker and land on the board', async ({ page }) => {
@@ -83,7 +83,7 @@ async function openLocalCanvas(page: import('@playwright/test').Page, prompt = '
   await page.getByRole('textbox', { name: /ai workforce|create|describe/i }).fill(prompt);
   await page.getByRole('button', { name: 'Start creating', exact: true }).click();
   await expect(page).toHaveURL(WORKSPACE_PATH);
-  await expect(page.getByTestId('canvas-composer')).toBeVisible();
+  await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -104,7 +104,7 @@ for (const theme of ['light', 'dark'] as const) {
     // regression: there is ONLY the World — no surface strip under the app bar.
     await expect(page.getByTestId('canvas-surface-strip')).toHaveCount(0);
     await expect(page.getByTestId('canvas-command-bar')).toHaveCount(0);
-    await expect(page.getByTestId('canvas-composer')).toBeVisible();
+    await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
     await context.close();
   });
 
@@ -124,7 +124,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('canvas-command-bar')).toBeVisible();
     // The app bar stays in the tree for first-paint CSS; it is not shown above 767.
     await expect(page.getByTestId('canvas-app-bar')).not.toBeVisible();
-    await expect(page.getByTestId('canvas-composer')).toBeVisible();
+    await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
     await context.close();
   });
 }
@@ -199,7 +199,8 @@ test('narrow World has a working WebGL fallback', async ({ browser, baseURL }) =
         return type.startsWith('webgl') ? null : Reflect.apply(getContext, this, [type, ...options]);
       } as typeof getContext;
     });
-    await page.goto('/create/' + randomUUID());
+    await page.goto('/create/new');
+    await expect(page).toHaveURL(WORKSPACE_PATH);
     await expect(page.getByRole('heading', { name: '3D is not available on this device' })).toBeVisible();
     await expect(page.getByTestId('agent-world-surface')).toBeVisible();
   } finally {
@@ -208,16 +209,19 @@ test('narrow World has a working WebGL fallback', async ({ browser, baseURL }) =
 });
 
 async function installKit(page: Page, kit: 'react-node' | 'growth-workforce') {
-  const composer = page.getByTestId('canvas-composer').getByRole('textbox');
+  const composer = page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox');
   await composer.fill('/starter-kit ' + kit);
-  await page.getByTestId('canvas-composer').getByRole('button', { name: 'Send to Brain', exact: true }).click();
+  await page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('button', { name: 'Send to Brain', exact: true }).click();
   await expect(page.getByTestId('canvas-app-workspace')).toBeVisible({ timeout: 60_000 });
 }
 
 test.describe('Web workspace preview smoke', () => {
   test.describe.configure({ timeout: 240_000 });
   test.use({ storageState: { cookies: [], origins: [] } });
-  test.beforeEach(async ({ page }) => { await page.goto('/create/' + randomUUID()); });
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/create/new');
+    await expect(page).toHaveURL(WORKSPACE_PATH);
+  });
 
   test('Growth Workforce opens the World to review five agents and grants', async ({ page }) => {
     await installKit(page, 'growth-workforce');

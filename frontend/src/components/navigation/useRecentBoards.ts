@@ -41,6 +41,7 @@ export function useRecentBoards(projectId: number | null, refreshKey = '') {
       .finally(() => setSettled(readKey));
   }, [hasTenant, projectId, readDevice, readKey]);
 
+  const held = new Map(deviceBoards.map(board => [board.sessionId, board]));
   const serverIds = new Set(recent.map((session) => session.id));
   const entries: RecentEntry[] = [
     ...drafts.map((draft) => ({ id: draft.sessionId, title: draft.title || t('untitled'), draft: true, tied: false })),
@@ -48,12 +49,17 @@ export function useRecentBoards(projectId: number | null, refreshKey = '') {
     ...deviceBoards
       .filter((board) => !serverIds.has(board.sessionId))
       .map((board) => ({ id: board.sessionId, title: board.title || t('untitled'), draft: false, tied: projectId != null && (board.projectIds ?? []).includes(projectId) })),
-    ...recent.map((session) => ({
-      id: session.id,
-      title: session.title || t('untitled'),
-      draft: false,
-      tied: projectId != null && ((session.projectIds ?? []).includes(projectId) || session.folderProjectId === projectId),
-    })),
+    ...recent.map((session) => {
+      const board = held.get(session.id);
+      const title = board && Date.parse(board.updatedAt) > Date.parse(session.lastActivityAt)
+        ? board.title : session.title;
+      return {
+        id: session.id,
+        title: title || t('untitled'),
+        draft: false,
+        tied: projectId != null && ((session.projectIds ?? []).includes(projectId) || session.folderProjectId === projectId),
+      };
+    }),
   ];
 
   return { entries, recent, setRecent, drafts, deviceBoards, readDevice, loading: settled !== readKey, failed };
