@@ -74,12 +74,27 @@ describe('SessionList from the replica', () => {
     }
   });
 
+  it('recovers a blur interrupted by reload and removes only the acknowledged title', async () => {
+    const { updateLocalCreationSession } = await import('@/lib/pendingWork');
+    const key = 'builderforce:create:rename:guest:reloaded';
+    world.pathname = '/create/reloaded';
+    world.drafts = [entry('reloaded', 'Original')];
+    sessionStorage.setItem(key, JSON.stringify({ previous: 'Original', title: 'After blur' }));
+    render(<SessionList />);
+    expect(await screen.findByDisplayValue('After blur')).toBeVisible();
+    expect(updateLocalCreationSession).toHaveBeenCalledWith('reloaded', { title: 'After blur' });
+    await waitFor(() => expect(sessionStorage.getItem(key)).toBeNull());
+  });
+
   it('shows a newer server rename over an older device copy', async () => {
+    const key = 'builderforce:create:rename:guest:held';
+    sessionStorage.setItem(key, JSON.stringify({ previous: 'Older', title: 'Interrupted' }));
     world.pathname = '/create/held';
     world.workspace = [entry('held', 'Older')];
     world.server = [{ id: 'held', title: 'Newer', lastActivityAt: '2026-11-26T00:00:00Z' }];
     render(<SessionList />);
     expect(await screen.findByDisplayValue('Newer')).toBeVisible();
+    expect(sessionStorage.getItem(key)).toBeNull();
   });
 
   it('lists a board the server has not heard of yet, from the device', async () => {

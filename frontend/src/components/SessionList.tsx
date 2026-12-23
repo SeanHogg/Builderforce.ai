@@ -29,6 +29,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { readSession, readSessionJson, removeSession, writeSession } from '@/lib/storage';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { creationSessionsApi } from '@/lib/builderforceApi';
@@ -57,7 +58,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const tc = useTranslations('common');
   const router = useRouter();
   const pathname = usePathname() || '';
-  const { hasTenant } = useAuth();
+  const { hasTenant, tenant, user } = useAuth();
   // Optional variant: SessionList can mount in shells without a project scope
   // provider, same as TenantProjectSwitcher — it degrades to unfiltered.
   const projectScope = useOptionalProjectScope();
@@ -65,7 +66,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
 
   const stage = useOptionalActiveCanvas();
   const currentId = pathname === DEVICE_BOARD_ROUTE ? stage?.active?.sessionId ?? null : canvasSegmentOf(pathname);
-  const { entries, recent, setRecent, drafts, deviceBoards, readDevice } = useRecentBoards(currentProjectId, currentId ?? pathname);
+  const { entries, recent, setRecent, drafts, deviceBoards, readDevice, loading } = useRecentBoards(currentProjectId, currentId ?? pathname);
   // Null keeps the default 42%-of-rail height (globals.css) until a drag sets
   // an explicit px value. Seeded from a stored preference, or — the first
   // time this browser sees the panel — from its own rendered height, so the
@@ -110,7 +111,34 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   // editable title — this is the ONE place both the display and the edit live, so it
   // cannot say one name while a stale in-flight edit says another.
   const [titleDraft, setTitleDraft] = useState('');
-  useEffect(() => { if (activeTitle != null) setTitleDraft(activeTitle); }, [currentId, activeTitle]);
+  // Reload can tear down IndexedDB between blur and commit. Keep this tab's
+  // intent only until the replica acknowledges it, scoped to the board and tenant.
+  const owner = user ? `${tenant?.id ?? 'none'}:${user.id}` : 'guest';
+  const renameKey = `builderforce:create:rename:${owner}:${currentId}`;
+  const saveTitle = useCallback((id: string, previous: string, title: string) => {
+    const pending = JSON.stringify({ previous, title });
+    writeSession(renameKey, pending);
+    void updateLocalCreationSession(id, { title })
+      .then(() => {
+        if (readSession(renameKey) === pending) removeSession(renameKey);
+        return readDevice();
+      })
+      .catch((error: unknown) => void reportStudioFailure('SessionList.rename', error));
+  }, [readDevice, renameKey]);
+
+  useEffect(() => {
+    if (!currentId || activeTitle == null) return;
+    const pending = heldHere ? readSessionJson<{ previous: string; title: string }>(renameKey) : null;
+    if (pending && loading) return;
+    if (pending?.previous === activeTitle && typeof pending.title === 'string' && pending.title.trim()) {
+      setTitleDraft(pending.title);
+      saveTitle(currentId, activeTitle, pending.title);
+      return;
+    }
+    // A newer rename from another tab or device takes precedence.
+    if (pending) removeSession(renameKey);
+    setTitleDraft(activeTitle);
+  }, [currentId, activeTitle, heldHere, loading, renameKey, saveTitle]);
   const commitTitle = () => {
     if (!currentId) return;
     const value = titleDraft.trim();
@@ -118,10 +146,8 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
     // A board the device holds is renamed on the device: the header write is journaled, so the
     // server hears it too — one path, offline or not.
     if (value === activeTitle) return;
-    if (heldHere) {
-      void updateLocalCreationSession(currentId, { title: value })
-        .then(readDevice)
-        .catch((error: unknown) => void reportStudioFailure('SessionList.rename', error));
+    if (heldHere && activeTitle != null) {
+      saveTitle(currentId, activeTitle, value);
       return;
     }
     if (activeSession && value !== activeSession.title) {
