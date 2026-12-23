@@ -19,6 +19,8 @@ import { test, expect, type Page } from '@playwright/test';
 
 test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skipped in customer-project mode');
 test.beforeEach(async ({ page }) => prepareCanvasPage(page));
+// The stage retains other boards, including their hidden header controls.
+const activeBoard = (page: Page) => page.locator('.stage-split__stage > [data-active="true"]');
 const WORKSPACE_PATH = /\/create\/[a-f0-9-]{36}$/i;
 
 test('anonymous homepage prompt opens an unrestricted local Creation Session', async ({ browser, baseURL }) => {
@@ -100,10 +102,10 @@ for (const theme of ['light', 'dark'] as const) {
     }, theme);
     await openLocalCanvas(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByTestId('canvas-app-bar')).toBeVisible();
+    await expect(activeBoard(page).getByTestId('canvas-app-bar')).toBeVisible();
     // regression: there is ONLY the World — no surface strip under the app bar.
-    await expect(page.getByTestId('canvas-surface-strip')).toHaveCount(0);
-    await expect(page.getByTestId('canvas-command-bar')).toHaveCount(0);
+    await expect(activeBoard(page).getByTestId('canvas-surface-strip')).toHaveCount(0);
+    await expect(activeBoard(page).getByTestId('canvas-command-bar')).toHaveCount(0);
     await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
     await context.close();
   });
@@ -121,9 +123,9 @@ for (const theme of ['light', 'dark'] as const) {
     }, theme);
     await openLocalCanvas(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.getByTestId('canvas-command-bar')).toBeVisible();
+    await expect(activeBoard(page).getByTestId('canvas-command-bar')).toBeVisible();
     // The app bar stays in the tree for first-paint CSS; it is not shown above 767.
-    await expect(page.getByTestId('canvas-app-bar')).not.toBeVisible();
+    await expect(activeBoard(page).getByTestId('canvas-app-bar')).not.toBeVisible();
     await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
     await context.close();
   });
@@ -137,8 +139,8 @@ test('phone 360 still draws the app bar', async ({ browser, baseURL }) => {
   const page = await context.newPage();
   await prepareCanvasPage(page);
   await openLocalCanvas(page, 'Floor-width canvas');
-  await expect(page.getByTestId('canvas-app-bar')).toBeVisible();
-  await expect(page.getByTestId('canvas-command-bar')).toHaveCount(0);
+  await expect(activeBoard(page).getByTestId('canvas-app-bar')).toBeVisible();
+  await expect(activeBoard(page).getByTestId('canvas-command-bar')).toHaveCount(0);
   await context.close();
 });
 
@@ -211,7 +213,12 @@ test('narrow World has a working WebGL fallback', async ({ browser, baseURL }) =
 async function installKit(page: Page, kit: 'react-node' | 'growth-workforce') {
   const composer = page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox');
   await composer.fill('/starter-kit ' + kit);
-  await page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('button', { name: 'Send to Brain', exact: true }).click();
+  const send = page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('button', { name: 'Send to Brain', exact: true });
+  await send.press('Enter');
+  // Each smoke test starts with an empty guest profile. The first send is held
+  // until the guest chooses where models run, including a deterministic kit.
+  const modes = page.getByRole('group', { name: 'How should BuilderForce run models?', exact: true });
+  await modes.getByRole('button', { name: /^Local only/ }).press('Enter');
   await expect(page.getByTestId('canvas-app-workspace')).toBeVisible({ timeout: 60_000 });
 }
 

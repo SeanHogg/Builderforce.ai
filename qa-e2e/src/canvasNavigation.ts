@@ -4,6 +4,8 @@ import type { Page } from '@playwright/test';
 export async function prepareCanvasPage(page: Page) {
   const consent = page.getByRole('button', { name: 'Necessary only', exact: true });
   await page.addLocatorHandler(consent, () => consent.click());
+  const coach = page.getByRole('dialog', { name: 'Three things to know', exact: true });
+  await page.addLocatorHandler(coach, () => coach.getByRole('button', { name: 'Skip', exact: true }).click());
   const invitation = page.locator('[data-guest-wall-overlay="shell"]');
   await page.addLocatorHandler(invitation, () => invitation.getByRole('button', { name: 'Close', exact: true }).click());
 }

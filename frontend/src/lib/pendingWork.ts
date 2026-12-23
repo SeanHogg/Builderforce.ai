@@ -259,7 +259,17 @@ export function fetchRecentCanvases(projectId?: number | null): Promise<Creation
 // `createLocalCreationSession` keeps its old shape — an id AT ONCE, the write tracked — so the creation
 // is registered here, statically, and every verb (and the canvas's open) waits on `awaitBoardCreated`.
 
-async function loadBoards() {
+let boardsReady: Promise<typeof import('@/domains/canvas/infrastructure/localFirst/studioBoards')> | undefined;
+
+function loadBoards() {
+  // Concurrent board verbs must share the same port binding, even on the first import.
+  return boardsReady ??= bindBoards().catch((error: unknown) => {
+    boardsReady = undefined;
+    throw error;
+  });
+}
+
+async function bindBoards() {
   const [boards, runtime, checkpoints] = await Promise.all([
     import('@/domains/canvas/infrastructure/localFirst/studioBoards'),
     import('@/lib/localFirst/studioRuntime'),

@@ -25,9 +25,9 @@ export const APPROVED_PERMANENT = [
   })),
   // User-approved locator and navigation corrections. Keep all existing acceptance scenarios.
   ...[
-    ['qa-e2e/tests/creation-canvas.spec.ts', 'ec11a3f19ec782edba5968040789b1c57ff282c9', 'Use World search and Board add, open guest boards via New and submit kits through the visible composer.'],
+    ['qa-e2e/tests/creation-canvas.spec.ts', '6a0de9c29c13458ebb5c336b6082068f5c90cac4', 'Locate active headers and navigate through Board add, New, Send and the guest first-run Local only choice for kits.'],
     ['qa-e2e/tests/canvas-offline-acceptance.spec.ts', '37dca24f89a065093aec4273b4305e9a3e8d0aff', 'Handle consent and optional guest invitations through their visible controls before board navigation.'],
-    ['qa-e2e/tests/creation-canvas-release.spec.ts', '0fc77b405259bc614c7c910d3f5741054d882179', 'Use World search, More and the outline, target the Marketplace pack and sync status, and open and exit the workflow editor on the board.'],
+    ['qa-e2e/tests/creation-canvas-release.spec.ts', '02b72f59ae4e25b93864c0458e0a27008e374651', 'Use Board and World navigation for the outline, Marketplace pack, focused workflow editor, tutorial and sync status.'],
     ['qa-e2e/tests/accessibility-wcag22.spec.ts', 'e49207d357318209847321ea167b2b43eb0b3f7e', 'Use the named complementary region and exercise the necessary-only action by keyboard.'],
   ].map(([file, blob, changed]) => ({
     file, blob, changed, approvedBy: 'user',

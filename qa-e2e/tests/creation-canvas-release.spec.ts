@@ -5,9 +5,16 @@ test.skip(!!process.env.BF_PROJECT_ID, 'Builderforce product conformance; skippe
 test.beforeEach(async ({ page }) => prepareCanvasPage(page));
 
 async function openOutline(page: Page) {
+  const outline = { name: 'Accessible canvas outline', exact: true };
+  const world = page.getByTestId('agent-world-surface').filter({ visible: true });
+  const place = world.getByRole('button', outline);
+  if (await place.isVisible()) {
+    await place.click();
+    return;
+  }
   const more = page.getByRole('button', { name: 'More session actions', exact: true });
   if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
-  await page.getByRole('button', { name: 'Accessible canvas outline', exact: true }).click();
+  await page.getByTestId('canvas-more-menu').getByRole('button', outline).click();
 }
 
 async function openLocalCanvas(page: Page) {
@@ -86,9 +93,9 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await page.getByRole('button', { name: /^templates$/i }).click();
     await expect(page.getByText('Campaign studio', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Product discovery Marketplace/i }).click();
-    await expect(page.getByText('Top requested features', { exact: true })).toBeVisible();
-
     await openPlace(page, 'Board');
+    await expect(page.getByText('Top requested features', { exact: true }).filter({ visible: true })).toBeVisible();
+
     await openOutline(page);
     await expect(page.getByRole('button', { name: /focus .*workflow/i }).first()).toBeVisible();
 

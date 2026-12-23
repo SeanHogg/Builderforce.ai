@@ -29,7 +29,7 @@
 
 import { test, expect } from '@playwright/test';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import {
@@ -126,7 +126,16 @@ async function launch(world: World): Promise<void> {
   } else {
     execFileSync(world.install.executable, install, { timeout: 120_000 });
   }
+  const driver = path.join(world.userDataDir, 'driver');
+  mkdirSync(driver);
+  copyFileSync(new URL('../src/vsix-offline/driver.cjs', import.meta.url), path.join(driver, 'driver.cjs'));
+  writeFileSync(path.join(driver, 'package.json'), JSON.stringify({
+    name: 'offline-acceptance-driver', publisher: 'builderforce-test', version: '1.0.0',
+    engines: { vscode: '^1.101.0' }, extensionDependencies: [EXT_ID],
+    main: './driver.cjs', activationEvents: ['onStartupFinished'], graphCommand: GRAPH_VIEW_CMD,
+  }));
   const args = [
+    `--extensionDevelopmentPath=${driver}`,
     ...world.control.launchArgs,
     ...profile,
     '--disable-gpu',
@@ -162,6 +171,8 @@ function waitFor(world: World, predicate: () => boolean, timeoutMs: number, what
   const start = Date.now();
   return new Promise((resolve, reject) => {
     const tick = (): void => {
+      const failed = path.join(world.userDataDir, 'driver', 'failed');
+      if (existsSync(failed)) return reject(new Error(readFileSync(failed, 'utf8')));
       if (world.child.exitCode !== null || world.child.signalCode !== null) {
         return reject(new Error(`VS Code exited (${world.child.exitCode ?? world.child.signalCode}) before ${what}`));
       }
@@ -224,12 +235,9 @@ test.describe('PRD 41 §A6 — packaged VSIX offline acceptance', () => {
       // overview in codebaseScan reports overviewStatus: skipped; not asserted here.)
 
       // ── A6 step 3b: the visualizer renders the graph from the local projection ──
-      execFileSync(world.install.executable, [
-        ...world.control.launchArgs,
-        `--user-data-dir=${world.userDataDir}`,
-        `--extensions-dir=${world.extensionsDir}`,
-        '--command', GRAPH_VIEW_CMD,
-      ]);
+      const completed = path.join(world.userDataDir, 'driver', 'completed');
+      await waitFor(world, () => existsSync(completed), 120_000, 'the packaged extension to open the graph');
+      expect(readFileSync(completed, 'utf8')).toBe(GRAPH_VIEW_CMD);
       // The graph view opens from the same index.sqlite; if it opened without a
       // platform round-trip the projection is the data source. Assert the view
       // host survived: the extension stayed healthy (self-check still PASS) and

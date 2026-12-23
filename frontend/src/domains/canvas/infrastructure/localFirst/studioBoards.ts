@@ -201,11 +201,15 @@ export async function updateLocalCreationSession(
   const replica = runtime ? await readBoard(runtime.store, boardId) : undefined;
   if (!runtime || !replica) return;
   const current = replica.header.payload;
-  const title = patch.title === undefined ? current.title : patch.title.trim().slice(0, 80) || current.title;
-  const folder = patch.folder === undefined ? current.folder : patch.folder?.trim().slice(0, 120) || undefined;
-  // A role the board already carries is not a write (the server detail is read on every poll).
-  if (Object.keys(patch).every((key) => key === 'role') && patch.role === current.role) return;
-  await updateBoardHeader(runtime.ctx, boardId, { title, folder, ...(patch.mode ? { mode: patch.mode } : {}), ...(patch.role ? { role: patch.role } : {}) });
+  // Merge only the edited fields inside the transaction. A concurrent role refresh
+  // or mode change must never replay a title read before the person's rename.
+  const changes: Partial<BoardPayload> = {};
+  const title = patch.title?.trim().slice(0, 80);
+  if (title) changes.title = title;
+  if (patch.folder !== undefined) changes.folder = patch.folder?.trim().slice(0, 120) || undefined;
+  if (patch.mode) changes.mode = patch.mode;
+  if (patch.role && patch.role !== current.role) changes.role = patch.role;
+  if (Object.keys(changes).length) await updateBoardHeader(runtime.ctx, boardId, changes);
 }
 
 /**

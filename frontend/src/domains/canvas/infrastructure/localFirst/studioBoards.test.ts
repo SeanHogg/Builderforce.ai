@@ -73,6 +73,17 @@ describe('the device\'s board lists', () => {
     expect((await studio.listWorkspaceBoards()).map((entry) => entry.sessionId)).toEqual([mine]);
   });
 
+  it('keeps an offline rename and folder when a role refresh commits concurrently', async () => {
+    const store = boot();
+    const id = studio.createLocalCreationSession('draft');
+    await Promise.all([
+      studio.updateLocalCreationSession(id, { title: 'Retained', folder: 'Plans' }),
+      studio.updateLocalCreationSession(id, { role: 'viewer' }),
+    ]);
+    expect(await studio.listLocalCreationSessions()).toMatchObject([{ sessionId: id, title: 'Retained', folder: 'Plans' }]);
+    expect((await readBoard(store, id))?.header.payload).toMatchObject({ role: 'viewer' });
+  });
+
   it('renames and files a board through its header, and removes it with its checkpoints', async () => {
     boot();
     const id = studio.createLocalCreationSession('draft');
