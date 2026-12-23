@@ -5,6 +5,9 @@ import { parseViewSpec, REPLAY_MODES, VIEW_HEIGHTS, VIEW_IDS } from './viewSpec.
 
 const failed = (error: string): ToolResult => ({ data: { ok: false, error } });
 
+const id = { type: 'string', minLength: 1 };
+const ids = { type: 'array', items: id };
+
 export const visualizerShowTool: ToolDefinition = defineTool({
     name: 'visualizer_show',
     description: 'Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn, which refs are not on the map (`missing`), and `pending`: refs accepted but not yet confirmed lit because the map is truncated.',
@@ -23,8 +26,14 @@ export const visualizerShowTool: ToolDefinition = defineTool({
             colourBy: { type: 'string', description: 'A metric id such as owner or churn.' },
             height: { type: 'string', enum: [...VIEW_HEIGHTS] },
             pieces: { type: 'array', items: { type: 'string' } },
-            chat: { description: 'Chat to focus: an id, or { id, watch }.' },
-            agents: { description: 'Agents to show: a list of ids, or { ids, focus }.' },
+            chat: {
+                description: 'Chat to focus: an id, or { id, watch }.',
+                anyOf: [id, { type: 'object', properties: { id, watch: { type: 'boolean' } }, required: ['id'] }],
+            },
+            agents: {
+                description: 'Agents to show: a list of ids, or { ids, focus }.',
+                anyOf: [ids, { type: 'object', properties: { ids, focus: id }, minProperties: 1 }],
+            },
             replay: {
                 type: 'object',
                 description: 'Timeline position: live, a commit, or a range.',
