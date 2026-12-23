@@ -142,7 +142,7 @@ describe("on-prem finish path records verify without a shell", () => {
 
   afterEach(async () => {
     for (const svc of services.splice(0)) {
-      svc.stop();
+      await svc.stop();
     }
     await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });

@@ -29,7 +29,7 @@
 
 import { test, expect } from '@playwright/test';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import {
@@ -103,42 +103,59 @@ function assertSignedOut(world: World): void {
 }
 
 async function launch(world: World): Promise<void> {
-  const args = [
-    ...world.control.launchArgs,
-    '--disable-gpu',
-    '--disable-workspace-trust',
+  const profile = [
     `--user-data-dir=${world.userDataDir}`,
     `--extensions-dir=${world.extensionsDir}`,
-    `--install-extension=${world.vsix.path}`,
+  ];
+  // --install-extension exits after installing. Only the second invocation opens
+  // the workspace, inside the denial boundary with a fresh signed-out profile.
+  const user = path.join(world.userDataDir, 'User');
+  mkdirSync(user, { recursive: true });
+  writeFileSync(path.join(user, 'settings.json'), JSON.stringify({
+    'builderforce.inferenceMode': 'local-only',
+    'extensions.autoCheckUpdates': false,
+    'extensions.autoUpdate': false,
+    'telemetry.telemetryLevel': 'off',
+  }));
+  const install = [...profile, '--install-extension', world.vsix.path, '--force'];
+  if (process.platform === 'win32') {
+    const cli = path.join(path.dirname(world.install.electron), 'resources', 'app', 'out', 'cli.js');
+    execFileSync(world.install.electron, [cli, ...install], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 120_000,
+    });
+  } else {
+    execFileSync(world.install.executable, install, { timeout: 120_000 });
+  }
+  const args = [
+    ...world.control.launchArgs,
+    ...profile,
+    '--disable-gpu',
+    '--disable-workspace-trust',
+    '--skip-welcome',
+    '--skip-release-notes',
+    '--disable-updates',
+    '--disable-telemetry',
+    '--password-store=basic',
     '--no-sandbox',
     '--log=info',
     world.fixture.root,
   ];
-  const { command, args: wrapped } = world.control.wrap(world.install.executable, args);
-  world.child = spawn(command, wrapped, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const { command, args: wrapped } = world.control.wrap(world.install.electron, args);
+  world.child = spawn(command, wrapped, { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 function stop(world: World): void {
   world.child?.kill('SIGKILL');
 }
 
-function outputLog(world: World): string {
-  const files = existsSync(world.logsDir) ? readdirSync(world.logsDir).filter((f) => f.endsWith('.log')) : [];
-  return files
-    .map((f) => {
-      try {
-        return readFileSync(path.join(world.logsDir, f), 'utf8');
-      } catch {
-        return '';
-      }
-    })
-    .join('\n');
-}
-
-/** The extension-host log carries the extension's own stdout (network-denial self-check). */
+// VS Code nests channels below logs/<session>/windowN/exthost/output_logging_*.
+// Only read BuilderForce's channel and the extension host log from this fresh profile.
 function extensionHostLog(world: World): string {
-  const p = path.join(world.logsDir, 'exthost', 'builderforce', 'BuilderForce.log');
-  return existsSync(p) ? readFileSync(p, 'utf8') : '';
+  if (!existsSync(world.logsDir)) return '';
+  return readdirSync(world.logsDir, { recursive: true, encoding: 'utf8' })
+    .filter(file => /(?:^|[\\/])(?:exthost|(?:\d+-)?builderforce)\.log$/i.test(file))
+    .map(file => readFileSync(path.join(world.logsDir, file), 'utf8'))
+    .join('\n');
 }
 
 function waitFor(predicate: () => boolean, timeoutMs: number, what: string): Promise<void> {
@@ -168,20 +185,18 @@ test.describe('PRD 41 §A6 — packaged VSIX offline acceptance', () => {
 
   test('offline: open → understand → visualize → run a local model → run delta, zero egress', async () => {
     const small = process.argv.includes('--small');
+    const install = resolveVsCode();
     const world: World = {
-      install: resolveVsCode(),
+      install,
       vsix: packageVsix(),
       fixture: createFixtureRepo(small ? 'small' : 'full'),
-      control: await startEgressControl(''),
+      control: await startEgressControl(install.electron),
       userDataDir: mkdtempSync(path.join(tmpdir(), 'bf-a6-user-')),
       extensionsDir: mkdtempSync(path.join(tmpdir(), 'bf-a6-ext-')),
       logsDir: '',
       child: undefined as unknown as ChildProcess,
       localModelUrl: detectLocalModel(),
     };
-    // Re-create the egress control now we know the real executable for the firewall rule.
-    await world.control.dispose();
-    world.control = await startEgressControl(world.install.electron);
     world.logsDir = path.join(world.userDataDir, 'logs');
 
     const report: Record<string, unknown> = {};
@@ -193,7 +208,7 @@ test.describe('PRD 41 §A6 — packaged VSIX offline acceptance', () => {
       assertSignedOut(world);
 
       // ── Denial is in force ────────────────────────────────────────────
-      await waitFor(() => outputLog(world).includes(SELF_CHECK_PASS) || extensionHostLog(world).includes(SELF_CHECK_PASS), 120_000, 'the VSIX network-denial self-check to report PASS');
+      await waitFor(() => extensionHostLog(world).includes(SELF_CHECK_PASS), 120_000, 'the VSIX network-denial self-check to report PASS');
       expect(extensionHostLog(world)).toContain(SELF_CHECK_PASS);
 
       // ── A6 step 3a: L0–L3 complete (deterministic scan, no key) ───────

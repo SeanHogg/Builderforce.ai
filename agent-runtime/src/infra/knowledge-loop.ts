@@ -142,6 +142,8 @@ export function buildKnowledgeMemoryEntry(params: {
  * are configured.
  */
 export class KnowledgeLoopService {
+  // Serialize the upgrade and local writes. A caller removing the workspace can await stop().
+  private workspaceReady: Promise<void> = Promise.resolve();
   private readonly runs = new Map<string, RunAccumulator>();
   private unsub: (() => void) | null = null;
 
@@ -154,7 +156,7 @@ export class KnowledgeLoopService {
     }
     // Bring this workspace's `.builderforce/` up to the published layout (manifest.json) before
     // anything writes to it. Best-effort for the loop (a failed upgrade must not stop it) but REPORTED.
-    void upgradeKnowledgeWorkspace(this.opts.workspaceDir);
+    this.workspaceReady = this.workspaceReady.then(() => upgradeKnowledgeWorkspace(this.opts.workspaceDir));
     // Register with the memory bridge mediator so SsmMemoryService can access
     // team memory without creating a circular dependency.
     registerKnowledgeLoop(this);
@@ -234,16 +236,17 @@ export class KnowledgeLoopService {
   }
 
   /** Stop listening and clear accumulated state. */
-  stop(): void {
+  async stop(): Promise<void> {
     if (this.unsub) {
       this.unsub();
       this.unsub = null;
     }
     this.runs.clear();
+    await this.workspaceReady;
     // Persist any pending SSM adaptation so the learning loop survives shutdown.
     const ssmSvc = getSsmMemoryService();
     if (ssmSvc) {
-      void ssmSvc.flush().catch((err) => {
+      await ssmSvc.flush().catch((err) => {
         logDebug(`[ssm-memory] flush on stop failed: ${String(err)}`);
       });
     }
@@ -345,11 +348,12 @@ export class KnowledgeLoopService {
     }
 
     if (entry) {
-      try {
-        await appendKnowledgeMemory(this.opts.workspaceDir, entry);
-      } catch (err) {
-        logDebug(`[knowledge-loop] failed to write memory entry: ${String(err)}`);
-      }
+      this.workspaceReady = this.workspaceReady
+        .then(() => appendKnowledgeMemory(this.opts.workspaceDir, entry))
+        .catch((err) => {
+          logDebug(`[knowledge-loop] failed to write memory entry: ${String(err)}`);
+        });
+      await this.workspaceReady;
     }
 
     // The on-prem mirror of the cloud run's memory commit: write this run's

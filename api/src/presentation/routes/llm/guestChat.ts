@@ -258,4 +258,4 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
  * A guest's non-streaming answer: the upstream JSON plus its `_builderforce` block. `maxTokens` is the guest
  * ceiling the request went upstream with, named as the stream's terminal frame names it (`vendorOutputCeiling`, `proxyDispatcher.ts`).
  */
-export const guestJsonEnvelope = <R, L>(upstream: Record<string, unknown>, { remaining, limit, maxTokens }: { remaining: R; limit: L; maxTokens?: number }) => ({ ...upstream, _builderforce: { guest: true, remaining, limit, ...(maxTokens ? { maxTokens } : {}) } });
+export const guestJsonEnvelope = <T extends Record<string, unknown>, R, L>(upstream: T, { remaining, limit, maxTokens }: { remaining: R; limit: L; maxTokens?: number }) => ({ ...upstream, _builderforce: { guest: true, remaining, limit, ...(maxTokens ? { maxTokens } : {}) } });
