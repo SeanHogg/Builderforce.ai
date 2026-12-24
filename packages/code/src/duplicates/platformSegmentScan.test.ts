@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findDuplicateGroups } from "./group.js";
 import { handFile, handUnit } from "./handUnits.fixture.js";
-import { segmentTokens } from "./platforms.js";
+import { MAX_COMPOUND_PARTS, segmentTokens } from "./platforms.js";
 import type { CodeUnit } from "./types.js";
 
 const matches = (...units: CodeUnit[]) =>
@@ -9,15 +9,24 @@ const matches = (...units: CodeUnit[]) =>
 const ARM_X86 = { axis: "arch", alternatives: ["arm", "x86"] };
 
 describe("segmentParts looks ahead only as far as the longest compound word (review 8, LOW-1)", () => {
-  it("regression: a 120-part segment tokenizes in linear time", () => {
-    const long = "x86_".repeat(120);
-    segmentTokens(long); // warm up
+  it("regression: the look-ahead is the longest declared compound's part count (x86_64: 2)", () => {
+    expect(MAX_COMPOUND_PARTS).toBe(2);
+  });
+
+  it("regression: a 4000-part segment tokenizes in linear time (the cubic scan took seconds)", () => {
+    const long = "x86_".repeat(4000);
     const started = performance.now();
     const tokens = segmentTokens(long);
-    expect(performance.now() - started).toBeLessThan(20);
-    // 120 `x86` parts, none rejoining into a compound: the segment, then its parts (every one an x86 word).
+    expect(performance.now() - started).toBeLessThan(1000);
+    // 4000 `x86` parts, none rejoining into a compound: the segment, then its parts (every one an x86 word).
     expect(tokens[0]).toBe(long);
     expect(new Set(tokens.slice(1))).toEqual(new Set(["x86"]));
+  });
+
+  it("regression: a compound deep inside a segment still rejoins, longest match: x86_x86_x86_64 ends in x86_64", () => {
+    const tokens = segmentTokens("x86_".repeat(3) + "64");
+    expect(tokens.at(-1)).toBe("x86_64");
+    expect(tokens.slice(1)).toEqual(["x86", "x86", "x86_64"]);
   });
 
   it("regression: the bounded scan gives the same tokens for the compound cases", () => {

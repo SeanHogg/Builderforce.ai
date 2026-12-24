@@ -104,7 +104,7 @@ const COMPOUNDS: ReadonlySet<string> = new Set(COMPOUND_PLATFORM_WORDS);
 /** {@link SEPARATOR}, capturing: a split that keeps the separators between the parts. */
 const SEPARATOR_KEPT = new RegExp(`(${SEPARATOR.source})`);
 /** The most parts any declared compound word has (`x86_64` → 2): how far {@link segmentParts} looks ahead. */
-const MAX_COMPOUND_PARTS = Math.max(1, ...COMPOUND_PLATFORM_WORDS.map((w) => w.split(SEPARATOR).filter(Boolean).length));
+export const MAX_COMPOUND_PARTS = Math.max(1, ...COMPOUND_PLATFORM_WORDS.map((w) => w.split(SEPARATOR).filter(Boolean).length));
 
 type Named = Pick<CodeUnit, "path" | "name" | "language">;
 

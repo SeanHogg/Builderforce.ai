@@ -16,6 +16,11 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'packages/code/src/duplicates/platformSegmentScan.test.ts', blob: '92aecb951fb248136782b4ba2e9844aeae2820e7', approvedBy: 'planning model',
+    changed: 'The linear-time case uses a 4000-part segment under a 1000 ms bound (was 120 parts under 20 ms, which could flake on a loaded CI and might pass on the cubic scan), and two structural cases are added: MAX_COMPOUND_PARTS is 2 for the current data, and x86_x86_x86_64 rejoins its final x86_64. Cases 4 -> 6, none dropped.',
+    reason: 'Review of e9a4b60e5 (LOW): the regression must fail on the old cubic scan and never flake on wall-clock noise; the look-ahead bound and a deep longest-match rejoin are pinned structurally.',
+  },
+  {
     file: 'packages/code/src/duplicates/languages.test.ts', blob: '442e8ba7e6ef932d15c3882d47c3f03023690089', approvedBy: 'planning model',
     changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged.',
     reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only.',
