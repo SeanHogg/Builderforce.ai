@@ -1,4 +1,5 @@
 import { MAX_SUBAGENT_DEPTH } from '@builderforce/agent-loop';
+import { nearestRank } from '@builderforce/code/measure';
 import type { RunAgentInput } from '../runContext.js';
 
 /** Section 5 of the pipeline map. IDs are diagnostic protocol fields, not UI copy. */
@@ -100,18 +101,96 @@ function report(sink: WorkflowSink | undefined, metric: WorkflowMetric): void {
   try { void sink?.workflow?.(metric)?.catch(() => {}); } catch { /* sink unavailable */ }
 }
 
+/**
+ * A validator that remembers its answer for the last value it saw. A run's spans carry the same few identifiers over and
+ * over, so emission checks each value once in a row instead of on every span; the answer is the validator's own (a pure test
+ * of the same string), and the memory is one value — never a growing cache. Untrusted reads (`workflowMetricOf`) do not use it.
+ */
+function lastValueMemo<T>(check: (value: unknown) => T | undefined): (value: unknown) => T | undefined {
+  let primed = false;
+  let last: unknown;
+  let answer: T | undefined;
+  return (value) => {
+    if (value === undefined) return undefined;
+    if (!primed || value !== last) {
+      primed = true;
+      last = value;
+      answer = check(value);
+    }
+    return answer;
+  };
+}
+const emittedExecutorOf = lastValueMemo(identifierOf);
+const emittedParentRunIdOf = lastValueMemo(identifierOf);
+const emittedOwnerOf = lastValueMemo(workflowOwnerOf);
+
+/** What one span's metrics share, read off its scope ONCE when the span opens (identifier fields already validated). */
+interface SpanFields {
+  id: string;
+  hasRunId: boolean;
+  runId: string | undefined;
+  entryPoint: string;
+  step: number;
+  hasOperation: boolean;
+  operation: WorkflowOperation | undefined;
+  executor: string | undefined;
+  parentRunId: string | undefined;
+  owner: string | undefined;
+  depth: number | undefined;
+  stage: WorkflowStage;
+  startedAt: number;
+}
+
+/**
+ * One metric of a span, built field by field with the keys the scope-spread construction produced: `runId` / `operation`
+ * exactly when the scope had them, each identifier field only when valid, the close's `endedAt` / `durationMs` /
+ * `counters` last.
+ *
+ * KEY ORDER IS CANONICAL, not the scope's own: `schemaVersion, id, runId, entryPoint, step, operation, executor,
+ * parentRunId, owner, depth, stage, status, startedAt, endedAt, durationMs, counters`. A scope written in another order
+ * (the browser worker's `{ entryPoint, runId, step, operation }`) yields the same values in this order. Nothing compares
+ * metrics as strings or bytes (sinks serialize them for transport only; readers go through `workflowMetricOf`), so the
+ * order is not part of the contract; it is fixed so every span serializes the same way.
+ */
+function spanMetric(f: SpanFields, status: WorkflowStatus, endedAt?: number, counters?: Record<string, number>): WorkflowMetric {
+  const m = { schemaVersion: 1, id: f.id } as WorkflowMetric;
+  if (f.hasRunId) m.runId = f.runId;
+  m.entryPoint = f.entryPoint;
+  m.step = f.step;
+  if (f.hasOperation) m.operation = f.operation;
+  if (f.executor) m.executor = f.executor;
+  if (f.parentRunId) m.parentRunId = f.parentRunId;
+  if (f.owner) m.owner = f.owner;
+  if (f.depth !== undefined) m.depth = f.depth;
+  m.stage = f.stage;
+  m.status = status;
+  m.startedAt = f.startedAt;
+  if (endedAt !== undefined) {
+    m.endedAt = endedAt;
+    m.durationMs = Math.max(0, endedAt - f.startedAt);
+  }
+  if (counters) m.counters = counters;
+  return m;
+}
+
 export function beginWorkflowStage(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, now = Date.now) {
   if (!sink?.workflow) return (_status?: Exclude<WorkflowStatus, 'running'>, _counters?: Record<string, number>): void => {};
   const startedAt = now();
-  const { executor: _executor, parentRunId: _parent, owner: _owner, depth: _depth, ...rest } = scope;
-  const metric: WorkflowMetric = { schemaVersion: 1, id: `${startedAt}:${nextSequence()}`, ...rest, ...identifiersOf(scope), stage, status: 'running', startedAt };
-  report(sink, metric);
+  const span: SpanFields = {
+    id: `${startedAt}:${nextSequence()}`,
+    hasRunId: 'runId' in scope, runId: scope.runId,
+    entryPoint: scope.entryPoint, step: scope.step,
+    hasOperation: 'operation' in scope, operation: scope.operation,
+    executor: emittedExecutorOf(scope.executor), parentRunId: emittedParentRunIdOf(scope.parentRunId),
+    owner: emittedOwnerOf(scope.owner), depth: workflowDepthOf(scope.depth),
+    stage, startedAt,
+  };
+  report(sink, spanMetric(span, 'running'));
   let ended = false;
   return (status: Exclude<WorkflowStatus, 'running'> = 'completed', counters?: Record<string, number>): void => {
     if (ended) return;
     ended = true;
-    const endedAt = now();
-    report(sink, { ...metric, status, endedAt, durationMs: Math.max(0, endedAt - startedAt), ...(counters ? { counters } : {}) });
+    report(sink, spanMetric(span, status, now(), counters));
   };
 }
 
@@ -196,17 +275,6 @@ export function workflowMetricOf(value: unknown): WorkflowMetric | null {
     ...(m.operation !== undefined ? { operation: m.operation } : {}),
     ...identifiersOf(m),
     ...(m.status !== 'running' ? { endedAt: m.endedAt, durationMs: m.durationMs } : {}), ...(counters ? { counters } : {}) };
-}
-
-/** The `p`-th percentile (0..100) of `values` by nearest rank; 0 for no samples. Non-finite samples are ignored. */
-export function percentile(values: readonly number[], p: number): number {
-  return nearestRank(values.filter(Number.isFinite).sort((a, b) => a - b), p);
-}
-
-function nearestRank(sorted: readonly number[], p: number): number {
-  if (sorted.length === 0) return 0;
-  const clamped = Math.min(100, Math.max(0, p));
-  return sorted[Math.max(0, Math.ceil((clamped / 100) * sorted.length) - 1)]!;
 }
 
 export function summarizeWorkflow(metrics: readonly WorkflowMetric[]): WorkflowSummary {

@@ -8,7 +8,7 @@ import { WORKFLOW_STAGES, type WorkflowMetric, type WorkflowOperation, type Work
 import { stageKey, type BenchMode, type BenchRun, type FirstTokenSource, type RequestDrift, type StageSample } from "./contract.js";
 import { answeredBy, orderedSpans, totalTurns } from "./fingerprint.js";
 import { cellStandardsFails } from "./standardsFails.js";
-import { percentile } from "./stats.js";
+import { percentile } from "@builderforce/code/measure";
 import type { StopOutcome } from "./stopTrigger.js";
 
 /** One run as the CLI collected it: the driver's run, the model's request drift and, for a `stop` prompt, what the Stop saw. */

@@ -87,10 +87,20 @@ export function resultRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-/** Called only for actual, uncached dispatches after the authorization path. */
+/**
+ * Called only for actual, uncached dispatches after the authorization path. The validation is REPLACED, never written in
+ * place: a saved checkpoint shares the live state's nested objects (`checkpointSnapshot`), so the work happens on a copy
+ * (its `pending` map copied too, as it is the one nested object written into) that then becomes `state.specValidation`.
+ */
 export function observeSpecCheck(state: RunState, call: PolicyToolCall, value: unknown, details: unknown, succeeded: boolean): void {
-  const validation = state.specValidation;
-  if (!validation) return;
+  const current = state.specValidation;
+  if (!current) return;
+  const validation: SpecValidationState = { ...current, ...(current.pending ? { pending: { ...current.pending } } : {}) };
+  observeInto(validation, call, value, details, succeeded);
+  state.specValidation = validation;
+}
+
+function observeInto(validation: SpecValidationState, call: PolicyToolCall, value: unknown, details: unknown, succeeded: boolean): void {
   const result = resultRecord(value);
   const meta = resultRecord(details);
   if (call.name === "read_file" && succeeded) {
@@ -164,7 +174,7 @@ export function specValidationRetry(state: RunState): string | null {
   if (!validation || !missingSpecEvidence(state)) return null;
   const reason = specUnverifiedReason(state);
   if (validation.prompted) return reason;
-  validation.prompted = true;
+  state.specValidation = { ...validation, prompted: true };
   return `${reason} ${INSTRUCTIONS} If the host cannot execute the checks, explain the blocker.`;
 }
 

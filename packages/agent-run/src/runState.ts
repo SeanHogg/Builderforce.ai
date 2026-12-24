@@ -69,6 +69,21 @@ export function initialModelState(policy: RunPolicy): RunPolicyState {
   }).policy;
 }
 
+/**
+ * What a `yielded` checkpoint hands the store: a snapshot the run's later steps never mutate (its own transcript array and
+ * tally), while the LIVE state object continues — so every per-run cache keyed on that object (the guards session, the read
+ * coverage, the knowledge recorder) is built once per invocation, not once per step. The ONE place this copy is made.
+ */
+export function checkpointSnapshot(state: RunState): RunState {
+  // The knowledge recorder's working-memory lists ARE `state.memory.memory`'s arrays (its snapshot does not copy them), and the
+  // recorder now lives on across ticks: the checkpoint takes its own copy of them.
+  // Only the lists present are copied (an older checkpoint may lack some), so the saved shape is the live one.
+  const working = state.memory.memory as unknown as Record<string, unknown>;
+  const lists = Object.fromEntries(Object.entries(working).map(([key, value]) => [key, Array.isArray(value) ? value.slice() : value]));
+  const memory: RunState["memory"] = { ...state.memory, memory: lists as unknown as RunState["memory"]["memory"] };
+  return { ...state, messages: state.messages.slice(), memory, ...(state.telemetry ? { telemetry: { ...state.telemetry } } : {}) };
+}
+
 function freshReads(): ReadCoverageState {
   return { served: {}, readsWithoutSpawn: { reads: 0, spawned: false, nudged: false } };
 }

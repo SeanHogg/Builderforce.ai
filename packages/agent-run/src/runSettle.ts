@@ -6,7 +6,7 @@
 import { RUN_CANCELLED_REASON, type RunBlockerReport, type RunMessage, type RunOutcome, type RunState } from "./contract.js";
 import type { PolicyHooks } from "./policy/index.js";
 import { currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
-import { newApprovalId } from "./runState.js";
+import { checkpointSnapshot, newApprovalId } from "./runState.js";
 import { isResumable } from "./runTurn.js";
 import { buildOutcomeRow } from "./telemetry/outcomeRow.js";
 import { tallyVerify } from "./telemetry/runTally.js";
@@ -102,10 +102,14 @@ async function settleCore(input: RunAgentInput, hooks: PolicyHooks, state: RunSt
     if (recorded !== undefined) tallyVerify(state.telemetry, recorded);
   }
 
+  // A yielded checkpoint is saved as its own snapshot: the live state continues into the next tick of this invocation.
+  // A terminal save is the run's last word, so it is the live object itself.
+  const saved = kind === "yielded" ? checkpointSnapshot(state) : state;
   try {
-    await measureWorkflow(input.ports.events, { ...workflowScope(input, state.step), operation: 'store_save' }, 'settle', () => input.ports.store.save(state));
-  } catch {
-    // A store that cannot save still returns the state to the caller, who holds it.
+    await measureWorkflow(input.ports.events, { ...workflowScope(input, state.step), operation: 'store_save' }, 'settle', () => input.ports.store.save(saved));
+  } catch (err) {
+    // A store that cannot save still returns the state to the caller, who holds it, and the failure is on the run's trace.
+    await emit(input.ports.events, { kind: "run.store_save_failed", step: state.step, outcome: kind, reason: err instanceof Error ? err.message : String(err) });
   }
 
   // A yielded tick has not finished: the next tick resumes and the trace is one run. Nor has a run that ended in an

@@ -91,6 +91,7 @@ export class CascadeSession {
     this.actionType = resume?.actionType;
     this.soft = resume?.soft ?? false;
     this.steer = resume?.steer;
+    this.steerShown = resume?.steerShown === true && this.steer !== undefined;
     this.priorWeakPassRate = resume?.priorWeakPassRate;
     this.priorRead = resume?.priorRead ?? false;
   }
@@ -209,6 +210,11 @@ export class CascadeSession {
     return this.steer ?? "";
   }
 
+  /** Whether the current turn's request has carried the pending steer (read by a portless brief session to persist it). */
+  get steerOnShow(): boolean {
+    return this.steerShown && this.steer !== undefined;
+  }
+
   /** A turn ended: a steer that has been shown once is done. */
   endTurn(): void {
     if (this.steerShown) {
@@ -223,6 +229,7 @@ export class CascadeSession {
       ...(this.actionType ? { actionType: this.actionType } : {}),
       soft: this.soft,
       ...(this.steer ? { steer: this.steer } : {}),
+      ...(this.steer && this.steerShown ? { steerShown: true as const } : {}),
       ...(typeof this.priorWeakPassRate === "number" ? { priorWeakPassRate: this.priorWeakPassRate } : {}),
       ...(this.priorRead ? { priorRead: true } : {}),
     };

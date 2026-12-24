@@ -77,6 +77,10 @@ export function isResumable(input: RunAgentInput, err: unknown): boolean {
 export function causeOf(state: object): unknown {
   return causes.get(state);
 }
+/** A cause belongs to the tick whose turn threw it: an exception object never crosses a checkpoint, so each tick starts without one. */
+export function forgetCause(state: object): void {
+  causes.delete(state);
+}
 
 export { offeredSchemas, ownsCall } from "./runCatalog.js";
 

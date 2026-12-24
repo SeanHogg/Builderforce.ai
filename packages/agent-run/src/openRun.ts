@@ -183,18 +183,19 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
   const prepared = prepareAgent(run);
   let outcome: RunOutcome;
   let remaining = input.maxSteps ?? Infinity;
+  let tickStart = run.resume?.step ?? 0;
   for (;;) {
     closeOutRan.value = false;
     outcome = await runTick(run, prepared, 1);
     if (outcome.kind !== "yielded") break;
-    const advanced = outcome.state.step - (run.resume?.step ?? 0);
+    // The live state continues (the store was handed its own snapshot, `checkpointSnapshot`), so `run.resume` IS that live
+    // object after the first tick: the step a tick started from is counted here, never read back off the state.
+    const advanced = outcome.state.step - tickStart;
     if (advanced <= 0 || advanced >= remaining) return outcome;
     remaining -= advanced;
     run.maxSteps = remaining;
+    tickStart = outcome.state.step;
     run.resume = outcome.state;
-    // Keep saved snapshots stable. In-process rows already have the kernel's trusted shape.
-    const { state } = prepared;
-    prepared.state = { ...state, messages: state.messages.slice(), telemetry: { ...state.telemetry } };
   }
   // A run that settled without passing the finish gate (failed, paused on a question, stopped by the breaker) still gets the
   // always-on upkeep, once, in `settled` mode. A user Stop never had a close-out, and a yield resumes later (it has not settled).

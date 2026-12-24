@@ -44,7 +44,7 @@ import { turnRouting } from "./policy/model/index.js";
 import { portInterruptWatch } from "./policy/steering/index.js";
 import { announceRow, appendRows, currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { asMessages, freshState, planOpeningWork, newApprovalId } from "./runState.js";
-import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas } from "./runTurn.js";
+import { causeOf, completeTurn, dispatchCall, forgetCause, isResumable, offeredSchemas } from "./runTurn.js";
 import { SYNTHESIS_MAX_TOKENS, synthesizeFinal } from "./runSynthesis.js";
 import { closingSections, tailTokens } from "./turnExtras.js";
 import { grantedReply, holdTurn } from "./kernelBudget.js";
@@ -87,6 +87,8 @@ export function prepareAgent(input: RunAgentInput) {
 export async function runTick(input: RunAgentInput, prepared: ReturnType<typeof prepareAgent>, checkpointSteps?: number): Promise<RunOutcome> {
   const { task, policy, ports, signal } = input;
   const { state, hooks } = prepared;
+  // The live state continues across an invocation's ticks; a resumable exception is the tick's own, as it is after a JSON resume.
+  forgetCause(state);
   const scope = workflowScope(input, state.step);
   if (state.pipeline === undefined && input.pipeline !== undefined) state.pipeline = input.pipeline;
   // The run's counters live on its state, so a resumed tick adds to what earlier ticks counted.
@@ -138,9 +140,10 @@ export async function runTick(input: RunAgentInput, prepared: ReturnType<typeof 
     if (seeded) state.model = seeded;
   }
 
-  const notices = state.budgetNotices ?? {};
-  const budget = usdBudget(policy.budgets.usd, ports.spend ?? localSpendMeter(), notices);
-  if (budget) state.budgetNotices = notices;
+  // The budget keeps its own copy of what it has said and REPLACES the state's record on each change: a saved checkpoint holds
+  // the state's earlier record, which a later tick must never write into.
+  const budget = usdBudget(policy.budgets.usd, ports.spend ?? localSpendMeter(), { ...state.budgetNotices }, (notices) => { state.budgetNotices = notices; });
+  if (budget && !state.budgetNotices) state.budgetNotices = {};
   const run: KernelRun = {
     input,
     state,

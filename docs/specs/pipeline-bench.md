@@ -281,6 +281,24 @@ The two **Local** columns below cover the same 34 cells × 5 offline replays per
 
 Local host contention differed between batches, including another overlapping baseline job. Use the alternating paired comparison above for attribution. The full run still exceeded **42 timing budgets** (previously 52), with five cells reporting standards failures and the same 12 recorded acceptance failures. No thresholds, cassettes or paid runs changed. These local measurements supplement the CI baselines.
 
+### Repeated-work removal, 24 December 2026
+
+**Status: implemented and verified locally, not yet pushed.** In-process hosts checkpoint after every step, and `openRun` used to replace the run state object after each one. That discarded six per-run caches keyed by object identity, and each step rebuilt them: guard sessions with the request classifier, read coverage, the knowledge recorder, finish reasons, tail tokens and turn causes. One live state object is now kept per host invocation. `checkpointSnapshot` (`runState.ts`) is the single copy handed to `store.save` when a step yields.
+
+Two caches held state that changed decisions and were not saved, so a run resumed from JSON could act differently from an uninterrupted run. A read already answered as covered could be answered again, and the model hand-off could charge a tail of 0. Both are now kept in `RunState`. Three writers changed nested state in place after a checkpoint was saved: the CI-verified flag, the budget notices and the spec-validation slice. They now replace the object instead. Span construction no longer uses a rest spread, and per-span identifier checks remember their last value. `percentile` now has a single home, in `@builderforce/code/measure`.
+
+| Paired local measurement (7 alternating pairs × 200 runs × 20 steps, same process) | Before | After |
+|---|---:|---:|
+| Median per-pair run p50 | 2.44 ms | 2.18 ms (−11%) |
+| Median per-pair run p95 | 3.77 ms | 3.24 ms (−14%) |
+| Total measured time | 4,791 ms | 3,776 ms (−21%) |
+| Pairs faster after | — | 7 of 7 |
+| Span count per run (route 1, start 1, compose 1, model_request 21, dispatch 20, settle 21, …) | identical | identical |
+
+Logical work is unchanged; only its cost moved. Local replay on this shared machine ran about 8× slower than the hosted runner, so the hosted replay remains the comparison of record and will be added here after push. Targeted tests pass: agent-run 98 files / 742 tests, run-delta 4 / 38, code measure 11 / 53, agent-tools 1 / 3, pipeline-bench 13 / 81.
+
+`bench compare --before <report> --after <report> [--remaining N]` and the sample-aware `evaluate_improvement` make this measure → decide → repeat cycle reusable. Timing rows are decided by run-delta's paired statistics, so a change within noise is not a regression. Missing data reads as `unmeasured`.
+
 ### Measured time per step
 
 For each span the bench sums repeated occurrences in each execution, then pools those totals across cells and takes nearest-rank p50 and p95. Every build column reports **p50 / p95 in milliseconds**. Counts show how many of 170 executions emitted the span in each build. All runs in this table had the same sample counts. A zero is a measured millisecond value. A missing sample is unmeasured. Nested operations overlap, so adding rows overstates elapsed time.
@@ -526,6 +544,27 @@ The same operation has one name and definition wherever authorized. Execution ho
 
 The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on every push to main that touches `packages/agent-*`, `pipeline-bench`, `brain-embedded`, `device-auth`, `clients/*`, `api/src/application/runtime`, `api/scripts`, `agent-runtime`, `frontend/src/lib/brain`, the canvas bench, `browserRuntime` or `canvas*.ts` (re-enabled at the Phase 0 exit, 2026-12-17, with the recorded cassettes and the triaged baseline). `workflow_dispatch` takes mode, model, surface, prompt, runs, workspace and `update_baseline`.
 
+### Pipeline efficiency analysis (deterministic, every run)
+
+**Status: designed 2026-12-23, not built.** The analysis that found this session's optimizations becomes a rule set in the deterministic engine, and every run executes it, so no one has to rerun it by hand. That analysis covered span counts per step, cache rebuilds on every step, writes per persisted span, orchestration against model time, and CPU hot spots. It reuses the run-delta registry, `RuleFinding`, lineage, baseline ratchet and standards ledger. It adds no second registry, finding type or reporter.
+
+| Rule id | Input | Fails when |
+|---|---|---|
+| `efficiency.cardinality-exceeded` | The run's spans, plus the declared `per` of each operation | An operation runs more often than its scope allows. A `run` operation (start, compose, work planning, opening, context pack, settle, grade, outcome) may run once. A `turn` operation may run once per model turn and a `call` operation once per tool call. This is how start and compose running on every tick showed up before a9c1046b5. |
+| `efficiency.undeclared-operation` | Spans, plus the operation registry | A span names an operation that has no declared `per`. Every operation must be declared. |
+| `efficiency.sink-write-amplification` | The host's count of persisted telemetry writes | A run makes more than one telemetry write per settle. The cloud measured 69 per six-step edit. |
+| `efficiency.orchestration-share` | Span time minus model time | Orchestration p50 exceeds the cell's baseline budget. Budgets come only from `baseline.json`. |
+| `efficiency.hotspot` | CPU profile (bench `profile` sub-command, Node only) | One module's self time exceeds its budget. The measured case was span bookkeeping at 10.5%. |
+
+- **Where it runs:**
+  - In every run. `agent-run` settles each run by analyzing the span collector it carries, the same one that delivers spans in the final payload. The findings go into that run's standards ledger, on all seven hosts.
+  - As the read-only agent tool `analyze_run_efficiency`, through the shared tool registry, for a pasted diagnostics capture.
+  - Per cell in `pipeline-bench`, where new findings fail the replay against the known baseline.
+  - Through `bench profile` in CI.
+- **Where the data lives:** the scope of each operation is a `per` field on `WORKFLOW_OPERATIONS`. It is not a second table.
+- **Missing data is never a pass:** a run with no trace, or a host that reports no write count, gets `unmeasured`, not zero findings.
+- **Build order:** first the span collector carried in run state (one bounded, numbers-only span list in the outcome row, with per-span writers deleted), then this rule set on top of it.
+
 ## 8. Web creation workspace
 
 Canvas owns `/create`, `/create/<sessionId>` and `/create/build/<id>`. Middleware and offline navigation redirect retired Studio links. The Studio package supplies embedded components. There is no separate Studio client or benchmark row.
@@ -548,4 +587,6 @@ For VSIX diagnostics, compare settled captures with the same workspace, executor
 - [x] The [duplicate audit](#duplicate-implementation-audit-on-2026-12-22) found zero remaining groups in the eight measured directories with detector v11.
 - [ ] Reach 34/34 accepted cells. The recorded planning, single-edit and child tasks used 4, 6 and 8 turns against limits of 2, 4 and 6. That leaves 12 known findings and 22/34 accepted. Keep the budgets and all cells, then verify zero findings on all seven hosts.
 - [x] Record [live Canvas diagnostics](#live-canvas-capture-on-2026-12-22) and identify the provider failure.
+- [ ] Every host carries spans with the run and delivers them once in the final outcome payload. No host writes a row for each span. Measure telemetry writes per cloud run before and after.
+- [ ] The [pipeline efficiency rules](#pipeline-efficiency-analysis-deterministic-every-run) run in every run's settle step, in the `analyze_run_efficiency` tool and in every bench cell. Report zero new findings on all seven hosts.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).
