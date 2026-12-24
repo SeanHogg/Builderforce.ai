@@ -2239,5 +2239,7 @@
   "Try it on this machine": "Auf diesem Rechner ausprobieren",
   "Chat with the model you picked, running on this machine.": "Chatte mit dem gewählten Modell, das auf diesem Rechner läuft.",
   "What do you want to do with the model?": "Was möchtest du mit dem Modell tun?",
-  "Fine-tune in the studio": "Im Studio feinabstimmen"
+  "Fine-tune in the studio": "Im Studio feinabstimmen",
+  "Switch back": "Zurückwechseln",
+  "Switched to Local only for now: turns run on this machine until you close this window or switch back.": "Vorerst auf „Nur lokal“ umgestellt: Anfragen laufen auf diesem Rechner, bis du dieses Fenster schließt oder zurückwechselst."
 }

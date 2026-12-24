@@ -12,7 +12,7 @@
  */
 import * as vscode from "vscode";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
-import { SET_INFERENCE_MODE_COMMAND } from "../models/noLocalModelPrompt";
+import { inferenceModeState, setSessionInferenceMode } from "../models/inferenceModeSetting";
 
 /** The chat (`extension.ts` registers it). */
 export const OPEN_CHAT_COMMAND = "builderforce.openBrain";
@@ -44,10 +44,26 @@ export async function prepareThisMachine(): Promise<void> {
   if (message) void vscode.window.showInformationMessage(message);
 }
 
-/** Run the picked model in the chat with turns kept on this machine. */
+/**
+ * Run the picked model in the chat with turns kept on this machine — for THIS session
+ * only: the saved inference mode is never written, and "Switch back" ends the session
+ * mode, which restores exactly what was in force before.
+ */
 export async function tryOnThisMachine(): Promise<void> {
-  await vscode.commands.executeCommand(SET_INFERENCE_MODE_COMMAND, "local-only");
+  const wasLocalOnly = inferenceModeState().mode === "local-only";
+  if (!wasLocalOnly) setSessionInferenceMode("local-only");
   await vscode.commands.executeCommand(OPEN_CHAT_COMMAND);
+  if (wasLocalOnly) return;
+  const switchBack = vscode.l10n.t("Switch back");
+  // Not awaited: the notification can sit in the notification centre for a long time.
+  void Promise.resolve(
+    vscode.window.showInformationMessage(
+      vscode.l10n.t("Switched to Local only for now: turns run on this machine until you close this window or switch back."),
+      switchBack,
+    ),
+  ).then((picked) => {
+    if (picked === switchBack) setSessionInferenceMode(undefined);
+  });
 }
 
 /**

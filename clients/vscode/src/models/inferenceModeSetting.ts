@@ -36,6 +36,15 @@ export function onDidChangeInferenceMode(listener: (state: InferenceModeState) =
 let signedIn = false;
 /** A pick applied ahead of its config write; cleared once the write lands. */
 let pending: InferenceMode | undefined;
+/** A mode for THIS session only — never written to settings, so the saved choice is
+ *  untouched (a project's "Try it on this machine"). A real choice clears it. */
+let sessionMode: InferenceMode | undefined;
+
+/** Run in `mode` until the window closes or the person chooses a mode; undefined ends it. */
+export function setSessionInferenceMode(mode: InferenceMode | undefined): void {
+  sessionMode = mode;
+  fire();
+}
 
 /**
  * The person's USER-scope choice, and only that. The setting is `"scope": "application"`
@@ -49,7 +58,7 @@ function configuredMode(): InferenceMode | null {
 }
 
 export function inferenceModeState(): InferenceModeState {
-  const chosen = pending ?? configuredMode();
+  const chosen = pending ?? sessionMode ?? configuredMode();
   return { mode: chosen ?? defaultInferenceMode({ signedIn }), chosen: chosen !== null, signedIn };
 }
 
@@ -71,6 +80,7 @@ function fire(): void {
 
 /** Choose a mode: it applies now, then persists (user scope). */
 export async function setInferenceMode(mode: InferenceMode): Promise<void> {
+  sessionMode = undefined;
   pending = mode;
   fire();
   try {
@@ -91,7 +101,10 @@ export async function setInferenceMode(mode: InferenceMode): Promise<void> {
  */
 export function bindInferenceMode(context: vscode.ExtensionContext, secretKey?: string): Promise<void> {
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => {
-    if (event.affectsConfiguration(INFERENCE_MODE_SETTING)) fire();
+    if (!event.affectsConfiguration(INFERENCE_MODE_SETTING)) return;
+    // A mode set in Settings is a choice: it ends a session-only mode.
+    sessionMode = undefined;
+    fire();
   }));
   const secrets = context.secrets as vscode.SecretStorage | undefined;
   if (!secretKey || !secrets) return Promise.resolve();

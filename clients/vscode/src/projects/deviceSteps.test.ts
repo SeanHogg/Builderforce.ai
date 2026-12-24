@@ -7,8 +7,15 @@ const showQuickPick = vi.fn();
 const showInformationMessage = vi.fn();
 const showErrorMessage = vi.fn();
 const prepare = vi.fn(async () => "downloaded");
+/** The person's SAVED inference mode (user settings) and the settings write spy. */
+let savedMode: string | undefined = "hybrid";
+const updateSetting = vi.fn(async () => undefined);
 
 vi.mock("vscode", () => ({
+  workspace: {
+    getConfiguration: () => ({ inspect: () => ({ globalValue: savedMode }), update: (...args: unknown[]) => updateSetting(...(args as [])) }),
+  },
+  ConfigurationTarget: { Global: 1 },
   commands: { executeCommand: (...args: unknown[]) => executeCommand(...args) },
   env: { openExternal: (uri: unknown) => openExternal(uri) },
   window: {
@@ -24,6 +31,7 @@ vi.mock("vscode", () => ({
 vi.mock("../hostBfi/provision", () => ({ hostModelProvisioner: { prepare: () => prepare() } }));
 
 import { OPEN_CHAT_COMMAND, prepareOutcomeMessage } from "./deviceSteps";
+import { inferenceModeState, setSessionInferenceMode } from "../models/inferenceModeSetting";
 import { runProjectTypeActions } from "./projectTypeActions";
 import { PROJECT_TYPE_TEXT_KEYS } from "./projectTypeText";
 
@@ -32,6 +40,8 @@ const context = { projectId: 7, webBaseUrl: "https://app.example" };
 beforeEach(() => {
   vi.clearAllMocks();
   prepare.mockResolvedValue("downloaded");
+  savedMode = "hybrid";
+  setSessionInferenceMode(undefined);
 });
 
 describe('"Get this machine ready"', () => {
@@ -78,9 +88,46 @@ describe('"Try it on this machine"', () => {
     await runProjectTypeActions(existing(), context);
     const labels = (showQuickPick.mock.calls[0]![0] as { label: string }[]).map((item) => item.label);
     expect(labels).toEqual(["Try it on this machine", "Fine-tune in the studio"]);
-    expect(executeCommand).toHaveBeenCalledWith("builderforce.setInferenceMode", "local-only");
+    expect(inferenceModeState().mode).toBe("local-only");
     expect(executeCommand).toHaveBeenCalledWith(OPEN_CHAT_COMMAND);
     expect(openExternal).not.toHaveBeenCalled();
+  });
+
+  it("regression: trying it never writes the saved inference mode, and Switch back restores it exactly", async () => {
+    executeCommand.mockResolvedValueOnce(true);
+    showQuickPick.mockImplementationOnce(async (items: { label: string }[]) => items[0]);
+    let answer: (choice: string | undefined) => void = () => undefined;
+    showInformationMessage.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await runProjectTypeActions(existing(), context);
+
+    expect(updateSetting).not.toHaveBeenCalled();
+    expect(executeCommand).not.toHaveBeenCalledWith("builderforce.setInferenceMode", expect.anything());
+    expect(showInformationMessage).toHaveBeenCalledWith(expect.stringMatching(/^Switched to Local only for now/), "Switch back");
+    expect(inferenceModeState()).toMatchObject({ mode: "local-only" });
+
+    answer("Switch back");
+    await vi.waitFor(() => expect(inferenceModeState().mode).toBe("hybrid"));
+    expect(updateSetting).not.toHaveBeenCalled();
+  });
+
+  it("restores an unchosen mode as unchosen (nothing saved before, nothing saved after)", async () => {
+    savedMode = undefined;
+    executeCommand.mockResolvedValueOnce(true);
+    showQuickPick.mockImplementationOnce(async (items: { label: string }[]) => items[0]);
+    showInformationMessage.mockResolvedValueOnce("Switch back");
+    const before = inferenceModeState();
+    await runProjectTypeActions(existing(), context);
+    await vi.waitFor(() => expect(inferenceModeState()).toEqual(before));
+    expect(updateSetting).not.toHaveBeenCalled();
+  });
+
+  it("does not offer Switch back when the person already runs Local only", async () => {
+    savedMode = "local-only";
+    executeCommand.mockResolvedValueOnce(true);
+    showQuickPick.mockImplementationOnce(async (items: { label: string }[]) => items[0]);
+    await runProjectTypeActions(existing(), context);
+    expect(showInformationMessage).not.toHaveBeenCalledWith(expect.stringMatching(/^Switched to Local only/), "Switch back");
+    expect(executeCommand).toHaveBeenCalledWith(OPEN_CHAT_COMMAND);
   });
 
   it("goes on to the studio when the person picks fine-tuning", async () => {
