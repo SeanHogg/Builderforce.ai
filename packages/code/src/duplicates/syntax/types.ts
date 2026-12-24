@@ -48,9 +48,7 @@ export interface UnitRule {
 export interface TestRule {
   /** Tested against the unit's header: its preceding attribute / comment siblings plus its own text up to its name. */
   marker?: RegExp;
-  /** Tested against the unit's name. */
-  name?: RegExp;
-  /** Sibling node types that belong to the header (`#[test]` items, decorators, doc comments). */
+  /** Preceding sibling node types whose text belongs to the header (`#[test]` items; PHP's docblock comments). */
   attributes?: ReadonlySet<string>;
   /** Non-unit node types a marker excludes whole, with everything inside (`#[cfg(test)] mod tests`). */
   containers?: ReadonlySet<string>;

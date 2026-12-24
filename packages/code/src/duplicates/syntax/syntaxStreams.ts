@@ -59,7 +59,7 @@ export function syntaxStreams(unit: SyntaxNode, name: SyntaxNode, body: SyntaxNo
     const keptHere = kept || lang.literalParents?.has(parentType) === true;
     if (!keptHere && isWord(text) && (lang.bindingParents?.has(parentType) || lang.bindings.has(node.type))) return binding(text, node.startIndex);
     const literal = keptHere || lang.literals.has(node.type);
-    if (literal) names.add(text);
+    if (literal && isWord(text)) names.add(text); // a kept `::` or `.` is no identifier
     const word = keptWord(text);
     emit(word, word, node.startIndex);
   };

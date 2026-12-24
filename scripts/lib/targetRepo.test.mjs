@@ -59,10 +59,11 @@ test('regression: --repo resolves the base in the TARGET repo, not in the tool r
   }
 });
 
-test('the invoking directory is recorded once and survives the tsx re-run', () => {
-  const env = {};
+test('the invoking directory survives the tsx re-run, and an inherited value never wins on the first run', () => {
+  const env = { [INVOKED_CWD_ENV]: '/inherited-from-a-parent' };
   assert.equal(rememberInvokedCwd(env, '/first'), '/first');
-  assert.equal(rememberInvokedCwd(env, '/second'), '/first');
+  env.BUILDERFORCE_TSX = '1';
+  assert.equal(rememberInvokedCwd(env, '/code/packages/code'), '/first');
   assert.equal(env[INVOKED_CWD_ENV], '/first');
 });
 

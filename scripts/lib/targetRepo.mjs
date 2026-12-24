@@ -11,9 +11,12 @@ import { listRepoFiles } from './repoFiles.mjs';
 /** The env var that carries the invoking directory across the tsx re-run. */
 export const INVOKED_CWD_ENV = 'BUILDERFORCE_INVOKED_CWD';
 
-/** Records the invoking directory once (call before `rerunWithTsx`) and returns it. */
+/**
+ * Records the invoking directory (call before `rerunWithTsx`) and returns it. The FIRST run always records its own cwd (a value
+ * inherited from a parent process never wins); the tsx re-run (`BUILDERFORCE_TSX=1`, set by `rerunWithTsx`) reads what it recorded.
+ */
 export function rememberInvokedCwd(env = process.env, cwd = process.cwd()) {
-  env[INVOKED_CWD_ENV] ??= cwd;
+  if (env.BUILDERFORCE_TSX !== '1' || env[INVOKED_CWD_ENV] === undefined) env[INVOKED_CWD_ENV] = cwd;
   return env[INVOKED_CWD_ENV];
 }
 

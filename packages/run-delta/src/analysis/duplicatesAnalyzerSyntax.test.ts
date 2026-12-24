@@ -59,3 +59,15 @@ describe('duplicatesAnalyze with the tree-sitter port', () => {
         expect(store.size).toBe(1);
     });
 });
+
+describe('the languages a result claims (review regression)', () => {
+    it('regression: a language whose grammar never loaded is not claimed as measured', async () => {
+        const noGrammar = (async () => undefined) as unknown as Parameters<typeof duplicatesAnalyze>[1]['syntax'];
+        const r = await duplicatesAnalyze(treeOf({ 'src/a.rs': rust('sum_rows', 'rows') }), { dirs: [''], parse, syntax: noGrammar, onError: () => {} })(
+            'after', ANALYZER_TOOLS.duplicates,
+        );
+        expect(r.status).toBe('ok');
+        expect(r.languages).not.toContain('rust');
+        expect(r.languages).toEqual(expect.arrayContaining(['js', 'python']));
+    });
+});

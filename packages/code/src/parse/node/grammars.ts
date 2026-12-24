@@ -119,6 +119,9 @@ const C = C_COMMON + `
 const CPP = C_COMMON + `
 (function_definition declarator: (function_declarator declarator: (qualified_identifier name: (identifier) @method)))
 (function_definition declarator: (function_declarator declarator: (field_identifier) @method))
+(function_definition declarator: (reference_declarator (function_declarator declarator: (identifier) @function)))
+(function_definition declarator: (reference_declarator (function_declarator declarator: (qualified_identifier name: (identifier) @method))))
+(function_definition declarator: (reference_declarator (function_declarator declarator: (field_identifier) @method)))
 (class_specifier name: (type_identifier) @class body: (_))
 (namespace_definition name: (namespace_identifier) @module)
 `;

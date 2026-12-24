@@ -30,4 +30,10 @@ describe("C and C++ grammar rows", () => {
     const symbols = await treeSitterSymbolExtractor().extract("src/a.cpp", source);
     expect(symbols.map((s) => `${s.kind}:${s.name}`).sort()).toEqual(["class:Box", "function:top", "method:go", "method:total", "module:n"]);
   });
+
+  it("regression: extracts C++ functions and methods that return a reference", async () => {
+    const source = "int& Box::at(int i) { return v[i]; }\nconst Row& first(const Rows& rows) { return rows[0]; }\nclass Box { int& get() { return v; } };\n";
+    const symbols = await treeSitterSymbolExtractor().extract("src/a.cpp", source);
+    expect(symbols.map((s) => `${s.kind}:${s.name}`).sort()).toEqual(["class:Box", "function:first", "method:at", "method:get"]);
+  });
 });

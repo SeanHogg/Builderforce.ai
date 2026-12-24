@@ -16,14 +16,10 @@ export interface LanguageFixture {
   other(name: string): string;
   /** The units as one file (`tag` names a wrapper class, when the language needs one). */
   file?(units: readonly string[], tag: string): string;
-  /** Makes a copy a test unit: a marker before it, a test name, or (when neither exists in-file) a test-file path. */
-  asTest: { mark?: (unit: string) => string; rename?: (n: Names) => Names; path?: (path: string) => string };
+  /** Makes a copy a test unit: a marker before it, or (when the language has no in-file marker) a test-file path. */
+  asTest: { mark?: (unit: string) => string; path?: (path: string) => string };
 }
 
-const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
-/** `test_summarize` / `testSummarize`: the name a test runner collects. */
-export const snakeTest = (n: Names): Names => ({ ...n, fn: `test_${n.fn}` });
-export const camelTest = (n: Names): Names => ({ ...n, fn: `test${cap(n.fn)}` });
 export const prefixLines = (prefix: string) => (unit: string): string => prefix + unit;
 
 const RUST: LanguageFixture = {
@@ -105,7 +101,8 @@ ${extra ? "    label = str(median)\n" : ""}    return {"median": median, "skippe
     joined = "\\n".join(rows)
     return joined if joined else "empty"
 `,
-  asTest: { rename: snakeTest },
+  // pytest reads test files: the copy moves to `test_b.py`.
+  asTest: { path: (p) => p.replace(/([^/]+)\.py$/, "test_$1.py") },
 };
 
 const GO: LanguageFixture = {

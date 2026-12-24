@@ -58,3 +58,16 @@ describe('manifest-registry scopes', () => {
         expect(namedDirs(intent, ['crates/bfi-core/Cargo.toml'])).toEqual([]);
     });
 });
+
+describe('generated sources and C/C++ manifests (review regressions)', () => {
+    it('regression: protobuf / gRPC stubs and .NET designer files are never candidates', () => {
+        for (const p of ['api/user.pb.go', 'api/user_grpc.pb.go', 'py/user_pb2.py', 'py/user_pb2_grpc.py', 'cc/user.pb.cc', 'cc/user.pb.h', 'App/Form1.Designer.cs', 'App/Model.g.cs']) {
+            expect(isDuplicateCandidatePath(p, ALL), p).toBe(false);
+        }
+        expect(isDuplicateCandidatePath('api/user.go', ALL)).toBe(true);
+    });
+
+    it('scopes a C/C++ change to its CMake or Meson project', () => {
+        expect(duplicateScopes(['native/lib/src/a.cpp', 'tools/m/x.c'], ['native/lib/CMakeLists.txt', 'tools/m/meson.build'], ALL)).toEqual(['native/lib', 'tools/m']);
+    });
+});

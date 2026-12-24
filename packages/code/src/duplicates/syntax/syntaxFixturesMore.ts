@@ -1,6 +1,6 @@
 /** syntax/syntaxFixturesMore.ts - the PHP, Ruby, Kotlin, Swift, C and C++ fixtures of `syntaxFixtures.ts` (tests only). */
 
-import { camelTest, prefixLines, snakeTest, type LanguageFixture } from "./syntaxFixtures.js";
+import { prefixLines, type LanguageFixture } from "./syntaxFixtures.js";
 
 const PHP: LanguageFixture = {
   language: "php",
@@ -47,7 +47,7 @@ ${extra ? "    $label = strval($median);\n" : ""}    return ['median' => $median
 }
 `,
   file: (units) => `<?php\n\n${units.join("\n")}`,
-  asTest: { rename: camelTest },
+  asTest: { mark: prefixLines("/** @test */\n") },
 };
 
 const RUBY: LanguageFixture = {
@@ -92,7 +92,7 @@ end
   joined.empty? ? "empty" : joined
 end
 `,
-  asTest: { rename: snakeTest },
+  asTest: { path: (p) => p.replace(/\.rb$/, "_test.rb") },
 };
 
 const KOTLIN: LanguageFixture = {
@@ -183,7 +183,7 @@ ${extra ? "    let label = String(median)\n" : ""}    return Summary(median: med
     return joined.isEmpty ? "empty" : joined
 }
 `,
-  asTest: { rename: camelTest },
+  asTest: { path: (p) => p.replace(/\.swift$/, "Tests.swift") },
 };
 
 const C: LanguageFixture = {
