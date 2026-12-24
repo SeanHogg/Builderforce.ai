@@ -8,7 +8,10 @@ const h = vi.hoisted(() => ({
 vi.mock('../../tenant/tenantPlanSnapshot', () => ({ resolveTenantPlan: h.plan }));
 vi.mock('../../../infrastructure/auth/superadminFlag', () => ({ resolveIsSuperadmin: async () => false }));
 vi.mock('../../../infrastructure/auth/usageLimitsExemptFlag', () => ({ resolveUsageLimitsExemptFlag: (...args: unknown[]) => h.exempt(...args) }));
-vi.mock('../../observability/caughtErrorReporter', () => ({ reportCaughtError: () => undefined }));
+vi.mock(import('../../observability/caughtErrorReporter'), async (original) => ({
+  ...await original(),
+  reportCaughtError: () => undefined,
+}));
 vi.mock('../../credits/creditLedger', async (importActual) => ({
   ...(await importActual<typeof import('../../credits/creditLedger')>()),
   aiCreditsWallet: { balance: h.balance },

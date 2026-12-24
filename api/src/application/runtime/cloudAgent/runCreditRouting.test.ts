@@ -5,7 +5,10 @@ vi.mock('../../credits/creditLedger', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../credits/creditLedger')>()),
   aiCreditsWallet: { balance: h.balance },
 }));
-vi.mock('../../observability/caughtErrorReporter', () => ({ reportCaughtError: () => undefined }));
+vi.mock(import('../../observability/caughtErrorReporter'), async (original) => ({
+  ...await original(),
+  reportCaughtError: () => undefined,
+}));
 vi.mock('../../../infrastructure/database/connection', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../infrastructure/database/connection')>()),
   buildDatabase: () => ({}),
