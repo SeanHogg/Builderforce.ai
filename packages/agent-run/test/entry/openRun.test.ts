@@ -419,7 +419,15 @@ it("regression: inline and JSON-resumed runs checkpoint the same turns, route on
     expect(path.filter(stage => stage === "grade")).toHaveLength(1);
     return path;
   }
-  expect(await run(false)).toEqual(await run(true));
+  const inline = await run(false);
+  const durable = await run(true);
+  const setup = (path: string[]) => path.filter(stage => stage === "start" || stage === "compose");
+  expect(setup(inline)).toEqual(["start", "compose"]);
+  expect(setup(durable)).toEqual(["start", "compose", "start", "compose"]);
+  // Only the fresh process restores and rebinds after the first checkpoint.
+  const resume = inline.indexOf("settle") + 1;
+  expect(resume).toBeGreaterThan(0);
+  expect(durable).toEqual([...inline.slice(0, resume), "start", "compose", ...inline.slice(resume)]);
 });
 
 it("regression: a verified edit survives the JSON checkpoint and settles without another model call", async () => {

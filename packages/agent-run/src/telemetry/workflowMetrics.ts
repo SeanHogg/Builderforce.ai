@@ -97,7 +97,7 @@ function nextSequence(): number {
 
 /** Telemetry is best effort and never changes execution, including a rejecting async sink. */
 function report(sink: WorkflowSink | undefined, metric: WorkflowMetric): void {
-  try { void Promise.resolve(sink?.workflow?.(metric)).catch(() => {}); } catch { /* sink unavailable */ }
+  try { void sink?.workflow?.(metric)?.catch(() => {}); } catch { /* sink unavailable */ }
 }
 
 export function beginWorkflowStage(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, now = Date.now) {
