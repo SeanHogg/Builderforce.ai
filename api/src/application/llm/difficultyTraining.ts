@@ -26,7 +26,7 @@ import {
 } from '@builderforce/difficulty-router';
 import type { Db } from '../../infrastructure/database/connection';
 import { setCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
-import { rowsOf } from '../../infrastructure/database/resultRows';
+import { resultRows } from '../kernel/metricRollup';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { DIFFICULTY_HEAD_TTL_SECONDS, DIFFICULTY_TRAINING_DAYS, difficultyHeadKey, type DifficultyHeadScope } from './difficultyGate';
 
@@ -104,7 +104,7 @@ interface OutcomeRow {
 }
 
 async function readRecentOutcomes(db: Db): Promise<{ rows: OutcomeRow[]; skipped: number }> {
-  const raw = rowsOf<Record<string, unknown>>(await db.execute(sql`
+  const raw = resultRows(await db.execute(sql`
     SELECT tenant_id, passed, features
       FROM (
         SELECT tenant_id, passed, features, created_at,
