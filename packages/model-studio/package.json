@@ -20,7 +20,7 @@
     "react": "~19.3.1",
     "@seanhogg/builderforce-memory": "^2026.10.111",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
-    "@seanhogg/builderforce-brain-ui": "*"
+    "@seanhogg/builderforce-brain-ui": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.2",
