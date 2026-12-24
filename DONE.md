@@ -1,3 +1,13 @@
+## ✅ RESOLVED 2026-12-24 — The duplicate check measures every language, builderforce-inference included (INF-G022)
+
+- `INF-G022` **The duplicate-implementation check could not measure builderforce-inference.** It read only JS/TS and always looked up `--base` in Builderforce.ai.
+  - `scripts/check-duplicate-implementations.mjs --repo <name>` measures another repo, and `--base` resolves in that repo.
+  - The detector (`@builderforce/code/duplicates`) parses Rust, Go, Python, Swift, Kotlin, Java, C/C++ and C# through one tree-sitter syntax port. Each language is a data row; the summary line names the languages measured.
+  - Platform alternatives (the same function per OS or CPU) are reported but never fail the gate. A directory names a platform only when it is a Kotlin Multiplatform source set holding Kotlin/Java, or when every `_`/`-`/`.` part is a platform word (compounds such as `x86_64` included) or a declared qualifier (`os`, `impl`, target-triple words) with at least one platform word. When unsure, a duplicate fails.
+  - Commits: 597e22c7f (v13), 98af1184b, 42d891c7a, 30fb32e79, c477200e2, 57685e299, c28136964 (DETECTOR_VERSION 19). Each round had a fresh Opus review; the last review (c28136964) found no HIGH or MED issue.
+- **Measured.** `--repo builderforce-inference --all`: 0 → 0 duplicate groups, languages JS/TS + rust, 1 → 1 platform alternative (`codes_tile`, per arch). Builderforce.ai `--base 57685e299`: 0 groups touch the detector's files.
+- **Still open:** INF-G025 (the `new_adapted` pair in another session's uncommitted LoRA work).
+
 ## ✅ RESOLVED 2026-12-24 — The cloud sandbox runs files, jobs and git again (REL-G029)
 
 - `REL-G029` **The container workspace agent failed to load, so Release had been red since 597e22c7f.** `packages/code/src/walk/skipDirs.ts` started importing `ECOSYSTEMS` from `./ecosystems.js`, but `api/scripts/gen-container-shared.mjs` did not bundle `ecosystems.ts` into `api/container/workspaceGlob.mjs`. The generated module referenced an undefined `ECOSYSTEMS`, so every sandbox fs, job and git call returned `ok: false`, and Verify API vitest shards 2–4 failed (containerSandboxFsGuard, containerSandboxJobs, containerSandboxGit, containerWorkspaceAgent, sandboxJobsToolLayer).
