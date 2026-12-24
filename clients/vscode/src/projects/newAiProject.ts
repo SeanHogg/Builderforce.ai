@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { PROJECT_TYPES, projectTypeById, type ProjectTypeEntry } from "@builderforce/ide-templates/project-types";
+import { PROJECT_TYPES, firstRunSteps, projectTypeById, type ProjectTypeEntry } from "@builderforce/ide-templates/project-types";
 import { getWebBaseUrl } from "../gateway/gateway";
 import { vscodeWorkspacePort } from "../composerCommands/vscodeWorkspacePort";
 import { chooseFolder, type WorkspaceFolderRef } from "@builderforce/composer-commands";
@@ -92,5 +92,5 @@ export async function newAiProject(
       void vscode.window.showErrorMessage(vscode.l10n.t("BuilderForce: could not write .builderforce/project.json ({0}).", (error as Error).message));
     }
   }
-  await runProjectTypeActions(type.firstRun, { projectId: project.id, webBaseUrl: getWebBaseUrl() });
+  await runProjectTypeActions(firstRunSteps(type), { projectId: project.id, webBaseUrl: getWebBaseUrl() });
 }

@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { projectTypePath, type ProjectTypeAction } from "@builderforce/ide-templates/project-types";
 import { PICK_MODEL_COMMAND } from "../models/noLocalModelPrompt";
 import { projectTypeText } from "./projectTypeText";
+import { offerTryOnThisMachine, prepareThisMachine } from "./deviceSteps";
 
 
 export interface ProjectTypeRunContext {
@@ -51,5 +52,10 @@ async function runAction(action: ProjectTypeAction, context: ProjectTypeRunConte
       if (!picked) return "stop";
       return runAction(picked.option, context);
     }
+    case "prepareDevice":
+      await prepareThisMachine();
+      return undefined;
+    case "offerTryOnDevice":
+      return offerTryOnThisMachine(projectTypeText(action.continueLabelKey));
   }
 }

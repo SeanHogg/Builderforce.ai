@@ -128,6 +128,7 @@ import { configureHostEmbedder } from "@builderforce/agent-tools/knowledge-index
 import { messageOf } from "./shared/messageOf";
 import { createModelProvisioner, hostModelProvisioner } from "./hostBfi/provision";
 import { provisionProgressReporter } from "./hostBfi/provisionProgress";
+import { registerLocalServer } from "./localServer/registerLocalServer";
 import { startWebLlmNativeConnector } from "./panels/webLlmNativeConnector";
 import { hostPageEngines } from "./panels/pageEngineBridge";
 import { killAllJobs } from "./tools/localShellJobs";
@@ -247,6 +248,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       }),
     ),
   });
+  // `bfi serve` for other tools on this machine (Start / Stop local model server).
+  registerLocalServer(context);
   // G12: bind the policy's send permission into the durable outbox store HERE, beside the
   // fetch guard it comes from, so `builderforce.platform.synchronize` going off actually
   // stops sends. Without this the store's gate has no administrative source: the outboxes

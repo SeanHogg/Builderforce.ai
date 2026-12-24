@@ -50,10 +50,29 @@ export interface ProvisionDeps {
   report: (event: ProvisionEvent) => void;
 }
 
+/** How an asked-for preparation ended. */
+export type ProvisionOutcome =
+  /** This host has no native engine. */
+  | "unavailable"
+  /** A model was already on this machine. */
+  | "cached"
+  /** No model this engine serves fits this device. */
+  | "no-fit"
+  | "downloaded"
+  | "failed"
+  | "cancelled";
+
 export interface ModelProvisioner {
   /** Start the download when nothing is cached and a row fits; a no-op otherwise, and
    *  after the session's one attempt. Never throws, never waits. */
   ensure(): void;
+  /**
+   * "Get this machine ready", asked for by the person (a project type's first run): the
+   * same pick, download and progress as {@link ensure}, but awaited and not bound by the
+   * session's one attempt. Joins a download already under way rather than starting a
+   * second one.
+   */
+  prepare(): Promise<ProvisionOutcome>;
 }
 
 /** The row to provision on a device with `support`, or null when none fits. */
@@ -73,44 +92,59 @@ export function chooseAutoModel(
 
 export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
   let attempted = false;
+  let inflight: Promise<ProvisionOutcome> | undefined;
 
-  const run = async (): Promise<void> => {
-    if (!deps.available()) return;
+  const run = async (): Promise<ProvisionOutcome> => {
+    if (!deps.available()) return "unavailable";
     const rows = localCatalogFor("bfi").filter((row) => row.format === "gguf" && row.source.kind === "hf-file");
     const states = await Promise.all(rows.map((row) => deps.store.status(row.ref)));
     // Anything already cached (a picker download) is the user's choice: nothing to do.
-    if (states.includes("ready")) return;
+    if (states.includes("ready")) return "cached";
     const model = chooseAutoModel(await deps.support(), rows);
-    if (!model) return;
+    if (!model) return "no-fit";
     const abort = new AbortController();
     deps.report({ kind: "start", model, cancel: () => abort.abort() });
     try {
       await deps.store.download(model.ref, (fraction) => deps.report({ kind: "progress", fraction }), abort.signal);
     } catch (e) {
-      deps.report(
-        abort.signal.aborted ? { kind: "cancelled", model } : { kind: "failed", model, error: messageOf(e) },
-      );
-      return;
+      const cancelled = abort.signal.aborted;
+      deps.report(cancelled ? { kind: "cancelled", model } : { kind: "failed", model, error: messageOf(e) });
+      return cancelled ? "cancelled" : "failed";
     }
     deps.onReady();
     deps.report({ kind: "done", model });
+    return "downloaded";
+  };
+
+  /** ONE run at a time: a second caller joins the one under way. */
+  const start = (): Promise<ProvisionOutcome> => {
+    inflight ??= run().finally(() => {
+      inflight = undefined;
+    });
+    return inflight;
   };
 
   return {
     ensure() {
       if (attempted) return;
       attempted = true;
-      void run().catch((e: unknown) => console.error("[bfi] model provisioning failed:", e));
+      void start().catch((e: unknown) => console.error("[bfi] model provisioning failed:", e));
+    },
+    prepare() {
+      attempted = true;
+      return start();
     },
   };
 }
 
 /** THE provisioner this extension host installed (`extension.ts`); routes ask it. */
-let installed: ModelProvisioner | undefined;
+/** A provisioner without `prepare` (one that only serves turns) answers "unavailable" to it. */
+type InstalledProvisioner = Pick<ModelProvisioner, "ensure"> & Partial<Pick<ModelProvisioner, "prepare">>;
+let installed: InstalledProvisioner | undefined;
 
 export const hostModelProvisioner = {
   /** Install `provisioner`; returns its uninstall. */
-  install(provisioner: ModelProvisioner): () => void {
+  install(provisioner: InstalledProvisioner): () => void {
     installed = provisioner;
     return () => {
       if (installed === provisioner) installed = undefined;
@@ -118,5 +152,9 @@ export const hostModelProvisioner = {
   },
   ensure(): void {
     installed?.ensure();
+  },
+  /** "Get this machine ready" — "unavailable" when no provisioner is installed. */
+  prepare(): Promise<ProvisionOutcome> {
+    return installed?.prepare ? installed.prepare() : Promise.resolve("unavailable");
   },
 };

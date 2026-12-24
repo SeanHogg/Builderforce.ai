@@ -20,7 +20,24 @@ export type ProjectTypeAction =
   /** Let the person pick the model the project will use. */
   | { kind: 'pickModel' }
   /** Offer the options as a choice and run the one picked. */
-  | { kind: 'choice'; placeholderKey: string; options: readonly ProjectTypeAction[] };
+  | { kind: 'choice'; placeholderKey: string; options: readonly ProjectTypeAction[] }
+  /** "Get this machine ready": download a local model that fits this device, with progress. */
+  | { kind: 'prepareDevice' }
+  /** Offer "Try it on this machine" (the picked model in chat, run locally), or go on with
+   *  the rest of the first run under `continueLabelKey`. */
+  | { kind: 'offerTryOnDevice'; continueLabelKey: string };
+
+/**
+ * The on-device steps a type adds around its `firstRun` — the same two steps for every
+ * type that runs a model locally, so they are DATA here and one expansion
+ * ({@link firstRunSteps}), never a branch per type in a host.
+ */
+export interface DeviceSteps {
+  /** Run "Get this machine ready" before the first run. */
+  prepare: boolean;
+  /** Right after the model pick, offer to try the model on this machine. */
+  tryAfterPick?: { continueLabelKey: string };
+}
 
 export type ProjectTypeId = 'ai-scratch' | 'ai-existing' | 'ai-knowledge-pack' | 'roblox' | 'movie';
 
@@ -38,6 +55,8 @@ export interface ProjectTypeEntry {
   descriptionKey: string;
   modality: ProjectTypeModality;
   firstRun: readonly ProjectTypeAction[];
+  /** On-device steps run around `firstRun`; a host runs {@link firstRunSteps}. */
+  deviceSteps?: DeviceSteps;
   editorExtension?: string;
   canvasStarter?: CanvasProjectStarter;
 }
@@ -76,6 +95,7 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     modality: 'finetune',
     // `/create/build/<id>` opens the durable project on its canvas board; the project's modality picks the Finetune panels.
     firstRun: [{ kind: 'pickModel' }, { kind: 'openWeb', path: '/create/build/{projectId}' }],
+    deviceSteps: { prepare: true, tryAfterPick: { continueLabelKey: 'projectType.aiExisting.finetune' } },
   },
   {
     id: 'ai-knowledge-pack',
@@ -92,8 +112,26 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
         ],
       },
     ],
+    // A pack is embedded on this machine by the local engine's Bonsai.
+    deviceSteps: { prepare: true },
   },
 ];
+
+const PREPARE_DEVICE: ProjectTypeAction = { kind: 'prepareDevice' };
+
+/** The steps a host runs for `type`: its `firstRun` with its on-device steps put in place. */
+export function firstRunSteps(type: Pick<ProjectTypeEntry, 'firstRun' | 'deviceSteps'>): readonly ProjectTypeAction[] {
+  const steps = type.deviceSteps;
+  if (!steps) return type.firstRun;
+  const out: ProjectTypeAction[] = steps.prepare ? [PREPARE_DEVICE] : [];
+  for (const action of type.firstRun) {
+    out.push(action);
+    if (action.kind === 'pickModel' && steps.tryAfterPick) {
+      out.push({ kind: 'offerTryOnDevice', continueLabelKey: steps.tryAfterPick.continueLabelKey });
+    }
+  }
+  return out;
+}
 
 /** The entry with this id, or undefined. */
 export function projectTypeById(id: string | null | undefined): ProjectTypeEntry | undefined {

@@ -74,7 +74,8 @@ export {
   normalizeLocalBaseUrl,
   rewriteToLocalUrl,
 } from './endpoint.js';
-export { WEBLLM_HOSTS_RELATIVE_PATH, BFI_DISCOVERY_ENV, BFI_DISCOVERY_RELATIVE_PATH, parseBfiDiscovery } from './discovery.js';
+export { WEBLLM_HOSTS_RELATIVE_PATH, BFI_DISCOVERY_ENV, BFI_DISCOVERY_RELATIVE_PATH, parseBfiAnnouncement, parseBfiDiscovery } from './discovery.js';
+export type { BfiAnnouncement } from './discovery.js';
 export {
   DEFAULT_PROBE_TIMEOUT_MS,
   createLocalRuntimeProber,
