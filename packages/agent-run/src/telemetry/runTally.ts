@@ -51,22 +51,11 @@ export interface RunTally {
   verify?: "passed" | "failed";
   /** True when the tally does NOT cover the whole run (a legacy cursor resumed with a fresh tally): the counts are a floor, so a consumer records none. */
   partial?: boolean;
-  /** Kernel turns ASKED (one per turn the kernel requested, before its first model request; a retry or re-ask inside the turn is
-   *  not a second turn). Absent on a tally written before the field existed: not measured, never 0. */
-  turns?: number;
-  /** Model requests a turn sent AGAIN inside itself (a cascade failover after a routable transport failure, or the coder re-ask):
-   *  each is one more `kernel.model_request` of the same turn, an ordinary recovery, not a duplicate. Absent on a tally written
-   *  before the field existed: not measured, never 0. */
-  retriedRequests?: number;
-  /** Calls whose dispatch STARTED: counted at the door, before governance, guards or the platform preflight, so a call held for a
-   *  person, a covered read answered from its stub, a refused call and the in-flight call itself are each counted once. The `call`
-   *  scope count of the trace. Absent on a tally written before the field existed: not measured, never 0. */
-  callsDispatched?: number;
 }
 
 /** A fresh run's tally: nothing spent, nothing done. */
 export function freshTally(): RunTally {
-  return { toolCalls: 0, toolErrors: 0, tokens: 0, cacheReadTokens: 0, shellFileReads: 0, repoErrors: 0, mutations: 0, costLatch: true, turns: 0, retriedRequests: 0, callsDispatched: 0 };
+  return { toolCalls: 0, toolErrors: 0, tokens: 0, cacheReadTokens: 0, shellFileReads: 0, repoErrors: 0, mutations: 0, costLatch: true };
 }
 
 /**
@@ -82,10 +71,6 @@ export function resumeTally(saved: Partial<RunTally> | undefined): RunTally {
   const tally: RunTally = { ...freshTally(), ...(saved ?? {}) };
   const tookTurns = !!saved && (saved.costMc != null || (saved.tokens ?? 0) > 0 || saved.model !== undefined || (saved.toolCalls ?? 0) > 0);
   if (saved && saved.costLatch !== true && tookTurns) tally.costMc = null;
-  // A tally saved before turns were counted cannot say how many it took: unmeasured, never a count restarting at 0.
-  if (saved && saved.turns === undefined) delete tally.turns;
-  if (saved && saved.retriedRequests === undefined) delete tally.retriedRequests;
-  if (saved && saved.callsDispatched === undefined) delete tally.callsDispatched;
   return tally;
 }
 
@@ -97,32 +82,6 @@ export function tallyTurn(tally: RunTally, model: string | undefined, usage: Mod
   if (!usage) return;
   tally.tokens += (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
   tally.cacheReadTokens += usage.cacheReadTokens ?? 0;
-}
-
-/**
- * One kernel turn asked of the model. A fresh run counts from 0; a resumed tally that predates the field stays unmeasured (the
- * turns it already took were never counted, so a count from here would be a floor read as the whole).
- */
-export function tallyTurnAsked(tally: RunTally): void {
-  if (tally.turns !== undefined) tally.turns += 1;
-}
-
-/** One model request a turn sent again inside itself (cascade failover or coder re-ask): counted when the tally keeps the count. */
-export function tallyRetriedRequest(tally: RunTally): void {
-  if (tally.retriedRequests !== undefined) tally.retriedRequests += 1;
-}
-
-/**
- * The turn-scope count `kernel.model_request` is held to: every turn asked plus every request a turn sent again inside itself
- * (cascade failover, coder re-ask), so a recovery is not read as a duplicate request. Undefined when either count is unmeasured.
- */
-export function turnScopeCount(tally: Pick<RunTally, "turns" | "retriedRequests">): number | undefined {
-  return tally.turns !== undefined && tally.retriedRequests !== undefined ? tally.turns + tally.retriedRequests : undefined;
-}
-
-/** One call whose dispatch started (counted at the door, whatever happens to it next): a legacy tally's count stays absent. */
-export function tallyDispatchStarted(tally: RunTally): void {
-  if (tally.callsDispatched !== undefined) tally.callsDispatched += 1;
 }
 
 /** One dispatched call: counted, and read for the §8.2 efficiency facts it carries. */

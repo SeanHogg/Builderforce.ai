@@ -5,7 +5,7 @@
  * the tools policy narrows them, and the ownership test the dispatch and the kernel's hooks share. Split out of `runTurn.ts` (PRD 35 §5 rule 4).
  */
 
-import { SKILL_TOOLS, SUBAGENT_TOOLS, analyzeRunEfficiencyTool, buildCoreToolRegistry, type ToolRegistry, type ToolSchema } from "@builderforce/agent-tools";
+import { SKILL_TOOLS, SUBAGENT_TOOLS, buildCoreToolRegistry, type ToolRegistry, type ToolSchema } from "@builderforce/agent-tools";
 import { blocksChildSpawn } from "./policy/subagents/child.js";
 import type { RunPorts, RunTask } from "./contract.js";
 import type { LadderProgress } from "./surface.js";
@@ -17,9 +17,7 @@ import type { LadderProgress } from "./surface.js";
  * them a parent could never delegate - and a child, being a clone of its parent, could not either.
  */
 const CORE_REGISTRY = buildCoreToolRegistry();
-/** Tools whose port THIS engine binds on every registry dispatch (`runTurn.dispatchCallCore`), so every run's registry carries them. */
-const ENGINE_TOOLS = [analyzeRunEfficiencyTool];
-for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS, ...ENGINE_TOOLS]) CORE_REGISTRY.register(tool);
+for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(tool);
 /** The registries of entry points that bring tools of their own (skill authoring, delegation), built once per tool list. */
 const REGISTRIES = new WeakMap<readonly object[], ToolRegistry>();
 
@@ -30,7 +28,7 @@ export function registryOf(ports: RunPorts): ToolRegistry {
   let registry = REGISTRIES.get(extra);
   if (!registry) {
     registry = buildCoreToolRegistry();
-    for (const tool of [...ENGINE_TOOLS, ...extra]) registry.register(tool);
+    for (const tool of extra) registry.register(tool);
     REGISTRIES.set(extra, registry);
   }
   return registry;

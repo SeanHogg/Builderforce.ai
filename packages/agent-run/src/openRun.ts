@@ -7,7 +7,7 @@
  *   2. restores the admitted route on resume or decides it from the task and host settings, then seeds the model policy;
  *   3. composes ONE module set from the surface's ports through the existing factories — an absent port is the
  *      module's honest default;
- *   4. drives its checkpoint ticks, preparing the agent (`start`, `compose`) per tick exactly as a durable resume does.
+ *   4. prepares the agent once and drives its checkpoint ticks.
  */
 import { ALL_ENTRY_POINTS } from "@builderforce/learned-routing";
 import type { RunOutcome, RunPolicy, RunTask } from "./contract.js";
@@ -27,7 +27,6 @@ import { currentView, emit, policyContext, type RunAgentInput } from "./runConte
 import { localSpendMeter } from "./policy/budget/usd.js";
 import { prepareAgent, runTick } from "./runAgent.js";
 import { measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
-import { collectSpans } from "./telemetry/spanCollector.js";
 
 export type { RouteDecision, RouteInput } from "./route/routeRun.js";
 export type { PublishGatePort } from "./policy/guards/shipGate.js";
@@ -155,12 +154,8 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
   }
   // A durable host returns after one checkpoint. An in-process host consumes
   // the same checkpoints immediately, keeping the spend ledger for the call.
-  const spendPorts = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
-  // The run's span collector is opened BEFORE the route is measured, so the run carries its `route` span too (`prepareAgent` binds it).
-  const spans = collectSpans(spendPorts.events, workflowScope(input));
-  const ports = spans.events === spendPorts.events ? spendPorts : { ...spendPorts, events: spans.events };
-  const { surface = {}, route: requested, ...given } = input;
-  const rest = { ...given, ports };
+  const ports = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
+  const { surface = {}, route: requested, ...rest } = input;
   const route = requested && "decided" in requested ? requested : {
     request: rest.task.request ?? rest.task.prompt,
     modelStrict: rest.policy.modelStart?.strict ?? rest.policy.modelOptions?.strictPin,
@@ -185,18 +180,16 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
     run.pipeline = pipeline ? { route: pipeline.route, score: pipeline.score } : null;
   }
 
-  let outcome: RunOutcome | undefined;
+  const prepared = prepareAgent(run);
+  let outcome: RunOutcome;
   let remaining = input.maxSteps ?? Infinity;
   let tickStart = run.resume?.step ?? 0;
   for (;;) {
     closeOutRan.value = false;
-    // Every tick restores and binds (`start`, `compose`), in-process exactly as after a durable resume, so both hosts record ONE
-    // path and ONE trace; an in-process tick continues the live state object itself (`prepareAgent`'s `continuing`).
-    outcome = await runTick(run, prepareAgent(run, spans, outcome?.state), 1);
+    outcome = await runTick(run, prepared, 1);
     if (outcome.kind !== "yielded") break;
     // The live state continues (the store was handed its own snapshot, `checkpointSnapshot`), so `run.resume` IS that live
     // object after the first tick: the step a tick started from is counted here, never read back off the state.
-    // The next tick's prepare writes the restored state back into it.
     const advanced = outcome.state.step - tickStart;
     if (advanced <= 0 || advanced >= remaining) return outcome;
     remaining -= advanced;

@@ -17,7 +17,7 @@
  */
 
 import { BENCH_LANES, type BenchDriver } from "@builderforce/pipeline-bench/contract";
-import { FIXTURE_SHIP_POLICY, benchRefusal, ownSpanRows, runBenchDriver, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
+import { FIXTURE_SHIP_POLICY, benchRefusal, runBenchDriver, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
 import type { ShellCapability } from "@builderforce/agent-tools";
 import type { RunOutcomeRow } from "@builderforce/agent-run";
 import type { ToolAuditEvent } from "../infra/builderforce-relay-outboxes.js";
@@ -76,11 +76,7 @@ export const onPremBench: BenchDriver = {
         }, sinks);
         return { outcomeText: result.ok ? result.text : "", ...(outcomeRow ? { outcomeRow } : {}), ...(result.ok || result.cancelled ? {} : { error: result.text }) };
       },
-      readSpans: () => {
-        recorder.reader.readAuditRows(audits);
-        // The run's trace rides on its own outcome row; what the host WROTE for it (its own span rows) is counted here.
-        recorder.noteEfficiency({ telemetryWrites: ownSpanRows(audits) });
-      },
+      readSpans: () => recorder.reader.readAuditRows(audits),
     };
   }, { workdir: true }),
 };

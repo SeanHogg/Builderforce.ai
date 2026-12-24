@@ -57,8 +57,4 @@ export interface RunOutcomeRow {
   quotaExhausted?: boolean;
   /** Present (true) only when the run was served by a WEAKER model than it asked for (a recorded downgrade). A failover onto a model of the same standing (or one the price book cannot rank), and a preflight note, are not recorded as a downgrade. */
   degraded?: boolean;
-  /** The run's own finished workflow spans and the counts they are held to - present only when the host measured spans (`telemetry/spanCollector`). */
-  trace?: import("@builderforce/learned-routing").RunOutcomeTrace;
-  /** The efficiency rules' report over {@link trace} (`telemetry/runTrace.analyzeRunTrace`) - present exactly when `trace` is. */
-  efficiency?: import("@builderforce/learned-routing").RunOutcomeEfficiency;
 }

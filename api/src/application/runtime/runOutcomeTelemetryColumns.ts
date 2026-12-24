@@ -38,10 +38,6 @@ export function runOutcomeTelemetryColumns(t: RunOutcomeTelemetry) {
     // The row's own run id is the request's `clientRunId` (`client_run_id`, set beside these
     // columns), so only the owner a sub-agent's row points at is new.
     parentRunId:       t.parentRunId ?? null,
-    // The run's own bounded span trace and the efficiency report its settle computed over it (`runOutcomeTrace.ts`):
-    // delivered ONCE per run on every host (client door and cloud alike), so no host rebuilds them from its span rows.
-    trace:             t.trace ?? null,
-    efficiency:        t.efficiency ?? null,
     // Compile-time: each key is a `run_model_outcomes` insert column, and every contract field is here.
   } satisfies Partial<OutcomeInsert> & EveryTelemetryField;
 }

@@ -78,7 +78,6 @@ export type { AnalyzerName, AnalyzerSpec, AnalyzerToolProgress, AnalyzerToolStat
 export { DEFAULT_MEASURE_MAX_FILES, HARD_MEASURE_MAX_FILES, measuredPathsOf, measureCodeSize } from './measureCodeSize.js';
 export type { CodeSizeMeasurement, CodeSizePort } from './measureCodeSize.js';
 export { codeSizePortOf, measureCodeSizeTool } from './measureCodeSizeTool.js';
-export { analyzeRunEfficiencyTool, type RunEfficiencyPort } from './analyzeRunEfficiencyTool.js';
 // The code pack for memory's knowledge graph (PRD 38); also the `./knowledge` subpath.
 export * from './knowledge/index.js';
 // The ONE lexical scorer (tool_search / skill ranking) + the deferred-tool meta tool.

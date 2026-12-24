@@ -7,7 +7,6 @@ import { WORKFLOW_OPERATIONS, WORKFLOW_STAGES } from "@builderforce/agent-run";
 import { stageKey } from "./contract.js";
 import type { Baseline, BudgetBreach } from "./baseline.js";
 import type { ConsistencyFinding } from "./consistency.js";
-import { efficiencySummary } from "./efficiencyFindings.js";
 import type { FindingRatchet } from "./knownFindings.js";
 import { dist, type BenchReport, type CellReport, type Distribution } from "./report.js";
 
@@ -110,7 +109,6 @@ export function renderMarkdown(report: BenchReport, findings: readonly Consisten
     if (c.finishTurnsAvoided) parts.push("", `Model turns avoided at finish (p50 / p95) · ${ms(c.finishTurnsAvoided)}`);
     const cache = c.catalogCache;
     if (cache) parts.push("", `Tool catalog p50 / p95 ms · ${cache.hits} hits (${ms(cache.hitMs)}) · ${cache.misses} misses (${ms(cache.missMs)})`);
-    if (c.efficiencyFindings !== undefined) parts.push("", `Efficiency findings (informational) · ${efficiencySummary(c)}`);
     if (c.errors.length) parts.push("", ...c.errors.map((e) => `- error: ${e}`));
   }
   return `${parts.join("\n")}\n`;

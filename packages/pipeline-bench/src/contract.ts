@@ -205,13 +205,6 @@ export interface BenchRun {
    * reported per cell, never compared, budgeted or gated.
    */
   standards?: readonly StandardsLedgerRow[];
-  /**
-   * The run's workflow trace, set by a driver whose outcome row is built outside the run (the cloud reads its spans back): an
-   * in-process run carries it on `outcomeRow.trace`, which wins. Absent ⇒ efficiency not measured. Informational only.
-   */
-  trace?: RunOutcomeRow["trace"];
-  /** How many telemetry rows the host WROTE for the run's spans, as the driver counted them; absent ⇒ write amplification unmeasured. */
-  telemetryWrites?: number;
   /** The run failed outright; the bench records it as a finding. */
   error?: string;
 }

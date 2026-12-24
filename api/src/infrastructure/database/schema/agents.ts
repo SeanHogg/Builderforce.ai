@@ -1725,10 +1725,6 @@ export const runModelOutcomes = pgTable('run_model_outcomes', {
   progressTrips:    jsonb('progress_trips'),
   /** A sub-agent's row: the `client_run_id` of the owner's row (migrations 1285 / 0028); NULL for an owner. */
   parentRunId:      varchar('parent_run_id', { length: 128 }),
-  /** The run's own bounded span trace + counts (learned-routing `RunOutcomeTrace`, migrations 1427 / 0041); NULL = not measured. */
-  trace:            jsonb('trace'),
-  /** The efficiency report the run's settle computed over its trace (run-delta `EfficiencyReport`, migrations 1427 / 0041). */
-  efficiency:       jsonb('efficiency'),
   /** Input + output tokens across the run's turns, as the run counted them. */
   tokens:           integer('tokens'),
   /** Prompt-cache reads across the run's turns. */

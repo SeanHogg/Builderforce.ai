@@ -276,7 +276,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
         const canonical = resolveToolAlias(call.name);
         if (ok && (isWorkingTreeWriteTool(canonical)
           || (canonical === "run_command" && !isReadOnlyShellCall(canonical, call.args)))) {
-          // Replaced, never written in place (a saved checkpoint holds its own copy, `checkpointSnapshot`; replacing keeps that true for any reader).
+          // Replaced, never written in place: a saved checkpoint shares the live state's nested objects (`checkpointSnapshot`).
           state.finish = { ...state.finish, ciVerified: false };
           delete tally.verify;
         }

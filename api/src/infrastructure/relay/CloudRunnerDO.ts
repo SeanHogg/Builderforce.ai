@@ -26,7 +26,6 @@ import { parseCloudTickPayload } from '../../application/runtime/cloudTickPayloa
 import { ACTIONS_RUNNER_WAIT_MS, RunSandboxHost } from '../../application/runtime/sandbox/runSandboxHost';
 import { dispatchGithubActionsRun } from '../../application/runtime/githubActionsDispatch';
 import { scoreRunOutcome } from '../../application/runtime/scoreRunOutcome';
-import type { RunOutcomeEvidence } from '@builderforce/learned-routing';
 import { isInfrastructureEviction } from '../../application/runtime/orphanReasons';
 import { landedRunStatus } from '../../application/runtime/emptyDiffFinalize';
 import { settleLateSteersSafely } from '../../application/runtime/lateSteerFollowUp';
@@ -191,7 +190,6 @@ export class CloudRunnerDO implements DurableObject {
     // staleExecutionReaper failed it, from another isolate. Already terminal — just
     // stop and clean up.
     if (await this.concluded.isConcluded(cursor)) {
-      // No tick ran here, so there is no settled state to read a trace from: the row's trace and efficiency stay ABSENT (unmeasured).
       await this.cleanup(cursor.executionId);
       return;
     }
@@ -267,8 +265,7 @@ export class CloudRunnerDO implements DurableObject {
         cursor.limbicState = evolveCloudLimbicState(cursor.limbicState, cursor.limbicSetpoints, result);
       }
 
-      // A steered stop still settled: its trace (to the stop) goes to the outcome scorer like a finished run's.
-      if (result.cancelled) { await this.cleanup(cursor.executionId, result.evidence); return; }
+      if (result.cancelled) { await this.cleanup(cursor.executionId); return; }
 
       // Paused on a human question: persist the resume state but do NOT re-arm the
       // alarm — the run sleeps (no token spend) until /resume wakes it after the
@@ -314,8 +311,7 @@ export class CloudRunnerDO implements DurableObject {
             : { status: ExecutionStatus.FAILED, errorMessage: result.output, ...(result.telemetry ? { telemetry: result.telemetry } : {}), ...(result.blocker ? { blocker: result.blocker } : {}) },
         ).catch(reportFailureAs(this.reportError, 'alarm', '[cloud-runner] terminal transition was rejected', { executionId: cursor.executionId, tenantId: cursor.tenantId }, 'warning'));
       }
-      // The terminal result's own trace + efficiency report go to the outcome scorer with the rest of the run's outcome.
-      await this.cleanup(cursor.executionId, result.evidence);
+      await this.cleanup(cursor.executionId);
     } catch (err) {
       const message = errorMessageOf(err);
 
@@ -345,12 +341,11 @@ export class CloudRunnerDO implements DurableObject {
           errorMessage: message,
         }).catch(reportFailureAs(this.reportError, 'alarm', '[cloud-runner] crash failure transition was rejected', { executionId: cursor.executionId, tenantId: cursor.tenantId }, 'warning'));
       }
-      // The tick threw before it settled: there is no settled state, so the row's trace and efficiency stay ABSENT (unmeasured).
       await this.cleanup(cursor.executionId);
     }
   }
 
-  private async cleanup(executionId?: number, evidence?: RunOutcomeEvidence): Promise<void> {
+  private async cleanup(executionId?: number): Promise<void> {
     // The run is over: release its sandbox (the container's clone, the Actions runner).
     const ending = await this.cursors.load();
     if (ending?.sandbox) await this.sandboxHost.close(sandboxRunOf(ending), ending.sandbox)
@@ -367,7 +362,7 @@ export class CloudRunnerDO implements DurableObject {
       // Learned Model Routing: the single durable-surface terminal chokepoint —
       // every DO terminal path (finish, cancel, error) routes through cleanup, so
       // scoring here covers them all. Idempotent + best-effort (never blocks).
-      await scoreRunOutcome(this.env, this.db, { executionId, ...(evidence ? { evidence } : {}) }).catch(reportFailureAs(this.reportError, 'cleanup', '[cloud-runner] outcome scoring failed', { executionId }));
+      await scoreRunOutcome(this.env, this.db, { executionId }).catch(reportFailureAs(this.reportError, 'cleanup', '[cloud-runner] outcome scoring failed', { executionId }));
     }
     await this.cursors.drop();
     await this.concluded.clear();

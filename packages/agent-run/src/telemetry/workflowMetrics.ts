@@ -2,11 +2,27 @@ import { MAX_SUBAGENT_DEPTH } from '@builderforce/agent-loop';
 import { nearestRank } from '@builderforce/code/measure';
 import type { RunAgentInput } from '../runContext.js';
 
-import { WORKFLOW_OPERATIONS, WORKFLOW_STAGES, type WorkflowOperation, type WorkflowStage } from './workflowRegistry.js';
-
-/** Section 5 of the pipeline map: the stages and operations, each with its declared `per`, live in ONE registry (`workflowRegistry.ts`). */
-export { WORKFLOW_OPERATION_DEFS, WORKFLOW_OPERATIONS, WORKFLOW_STAGE_DEFS, WORKFLOW_STAGES, workflowOperationScopes, type WorkflowOperation, type WorkflowStage } from './workflowRegistry.js';
+/** Section 5 of the pipeline map. IDs are diagnostic protocol fields, not UI copy. */
+export const WORKFLOW_STAGES = ['surface', 'start', 'route', 'work', 'opening', 'compose', 'kernel', 'dispatch', 'spawn', 'ledger', 'finish', 'settle', 'grade', 'outcome'] as const;
+export type WorkflowStage = typeof WORKFLOW_STAGES[number];
 export type WorkflowStatus = 'running' | 'completed' | 'failed' | 'blocked' | 'cancelled';
+export const WORKFLOW_OPERATIONS = {
+  model_request: 'kernel', model_synthesis: 'kernel', context_pack: 'opening', governance_check: 'dispatch',
+  guard_check: 'dispatch', platform_preflight: 'dispatch', approval_wait: 'dispatch', human_wait: 'dispatch',
+  store_save: 'settle', memory_consolidate: 'settle', memory_commit: 'settle', host_settle: 'settle', close_out: 'finish', code_health: 'finish',
+  // The host's per-run setup, before the run opens (`brainRunHost.runTurn`): each step is timed so the path shows where a slow start went.
+  host_policy_gates: 'surface', host_directives: 'surface', host_grounding: 'surface', host_identity_bind: 'surface',
+  host_tool_catalog: 'surface', host_model_setup: 'surface',
+  // The gated start's journal + change-set capture (`brainRunHostPorts.gated`).
+  host_journal: 'start', host_change_set: 'start',
+  // A run answered WITHOUT the kernel says so: the outcome span's operation names who answered.
+  answered_prefetch: 'outcome', answered_memory: 'outcome', answered_context_pack: 'outcome',
+  // A local ACP agent's turn (`engineRun`/`localAgentWebviewRun`): the same stages, one executor.
+  acp_resolve: 'surface', acp_turn: 'work', acp_save_reply: 'settle', acp_outcome: 'outcome',
+  // The person's Stop: from the press until the run AND every sub-agent of its tree have settled (`failed` ⇒ something kept going).
+  user_stop: 'finish',
+} as const satisfies Record<string, WorkflowStage>;
+export type WorkflowOperation = keyof typeof WORKFLOW_OPERATIONS;
 
 export interface WorkflowMetric {
   schemaVersion: 1;
@@ -80,42 +96,9 @@ function nextSequence(): number {
   return clock[sequenceKey] = (clock[sequenceKey] ?? 0) + 1;
 }
 
-/** A metric id's open sequence (`<startedAt>:<sequence>`); undefined when the id carries none. */
-export function workflowOpenSequence(id: string | undefined): number | undefined {
-  const at = id?.indexOf(':') ?? -1;
-  if (at < 0) return undefined;
-  const sequence = Number(id!.slice(at + 1));
-  return Number.isFinite(sequence) ? sequence : undefined;
-}
-
-/**
- * THE order spans opened in, for every reader of read-back metrics (`runTraceOfMetrics`, the bench's `ownRunSpans`): by start time,
- * and only WITHIN one millisecond by the id's open sequence. The sequence is per isolate ({@link nextSequence} restarts in each), so it
- * is never compared across start times, nor against a start time; a row with no sequence keeps its input position. A copy; stable.
- */
-export function inOpenOrder<T extends { startedAt: number; id?: string }>(rows: readonly T[]): T[] {
-  const keyed = rows.map((row, index) => {
-    const sequence = workflowOpenSequence(row.id);
-    // Within one millisecond: sequenced rows by their sequence, then unsequenced rows by input position (a transitive key).
-    return { row, startedAt: row.startedAt, unsequenced: sequence === undefined ? 1 : 0, tie: sequence ?? index };
-  });
-  keyed.sort((a, b) => a.startedAt - b.startedAt || a.unsequenced - b.unsequenced || a.tie - b.tie);
-  return keyed.map((k) => k.row);
-}
-
-const noop = (): void => {};
-
-/**
- * Telemetry is best effort and never changes execution, including a rejecting async sink: a native promise's rejection is caught
- * on it, and any other thenable (one with no `catch`, or a `catch` that is not a real one) is adopted into a native promise first,
- * so its rejection is caught too and never surfaces as an unhandled rejection.
- */
+/** Telemetry is best effort and never changes execution, including a rejecting async sink. */
 function report(sink: WorkflowSink | undefined, metric: WorkflowMetric): void {
-  try {
-    const r: unknown = sink?.workflow?.(metric);
-    if (r instanceof Promise) r.catch(noop);
-    else if (r) void Promise.resolve(r).catch(noop);
-  } catch { /* sink unavailable */ }
+  try { void sink?.workflow?.(metric)?.catch(() => {}); } catch { /* sink unavailable */ }
 }
 
 /**

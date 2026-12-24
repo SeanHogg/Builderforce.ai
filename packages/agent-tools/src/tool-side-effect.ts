@@ -52,8 +52,6 @@ export const TOOL_SIDE_EFFECT = {
   // .builderforce/code-analysis/, so it is a working-tree write, not a read.
   analyze_codebase: "mutate",
   evaluate_improvement: "read",
-  // Not in CORE_TOOLS (the engine that binds its analyzer registers it); runs the efficiency rules over a trace, writes nothing.
-  analyze_run_efficiency: "read",
   // Deterministic line counts over the tracked files; reads only.
   measure_code_size: "read",
   write_file: "mutate",

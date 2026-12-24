@@ -113,22 +113,4 @@ export {
   type RunOutcomeTelemetry,
   type RunVerifyResult,
 } from './runOutcomeTelemetry.js';
-export {
-  MAX_EFFICIENCY_ENTRIES,
-  MAX_RUN_OUTCOME_BODY_BYTES,
-  MAX_TRACE_SPANS,
-  compactSpanOf,
-  compactSpansOf,
-  isRecord,
-  parseRunOutcomeEfficiency,
-  parseRunOutcomeEvidence,
-  parseRunOutcomeTrace,
-  type CompactSpan,
-  type RunOutcomeEfficiency,
-  type RunOutcomeEfficiencyFinding,
-  type RunOutcomeEfficiencyGap,
-  type RunOutcomeEvidence,
-  type RunOutcomeParams,
-  type RunOutcomeTrace,
-} from './runOutcomeTrace.js';
 export { TENANT_BUDGET_CODES, isRateLimitFailure, isTenantBudgetFailure } from './rateLimitFailure.js';

@@ -38,11 +38,7 @@
 import { runAgentLoop, type LoopResult } from "@builderforce/agent-loop";
 import { reduceRunPolicy } from "@builderforce/run-policy";
 
-import { RUN_CANCELLED_REASON, type ContextPack, type EventSink, type RunMessage, type RunOutcome, type RunState } from "./contract.js";
-import { collectSpans, type SpanCollection } from "./telemetry/spanCollector.js";
-import type { RunTally } from "./telemetry/runTally.js";
-import { forgetFinishReason } from "./policy/finish/index.js";
-import { forgetGuardsSession } from "./policy/guards/session.js";
+import { RUN_CANCELLED_REASON, type ContextPack, type RunMessage, type RunOutcome } from "./contract.js";
 import { composePolicyHooks } from "./policy/index.js";
 import { turnRouting } from "./policy/model/index.js";
 import { portInterruptWatch } from "./policy/steering/index.js";
@@ -78,58 +74,17 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   return runTick(input, prepareAgent(input), checkpointSteps);
 }
 
-/** The input with the run's own event sink (the host's, plus the span collector) in its ports. */
-function withEvents(input: RunAgentInput, events: EventSink): RunAgentInput {
-  return input.ports.events === events ? input : { ...input, ports: { ...input.ports, events } };
-}
-
-/**
- * Restore the state and bind policy for ONE tick, on every host alike: a durable host's resume and an in-process host's next tick
- * both run `start` and `compose`, so both record the same path and the same trace. The run's span collector wraps the sink FIRST,
- * so `start` and `compose` are collected too; `openRun` hands in the collection it already opened for `route`.
- *
- * `continuing` is the live state an in-process host's previous tick returned (`input.resume` is that object): the restored state is
- * written back INTO it, so every per-run cache keyed on the state object whose contents the checkpoint carries (read coverage, the
- * knowledge recorder) survives the tick boundary instead of being rebuilt per step, and every cache the checkpoint does NOT carry
- * is dropped ({@link continueState}). Its saved checkpoint is a separate snapshot (`checkpointSnapshot`).
- */
-export function prepareAgent(raw: RunAgentInput, spans: SpanCollection = collectSpans(raw.ports.events, workflowScope(raw)), continuing?: RunState): PreparedAgent {
-  const input = withEvents(raw, spans.events);
+/** Restore external data and bind policy once per invocation, including durable resumes. */
+export function prepareAgent(input: RunAgentInput) {
   const { ports, policy } = input;
-  // A new invocation: the spans that close from here on are its own, even on the live state a non-terminal settle marked.
-  spans.begin();
   const scope = workflowScope(input, input.resume?.step);
   const state = measureWorkflowSync(ports.events, scope, 'start', () => freshState(policy, input.resume));
   const hooks = measureWorkflowSync(ports.events, scope, 'compose', () => workflowHooks(composePolicyHooks(input.modules), input));
   const messages: RunMessage[] = input.resume ? asMessages(state.messages) : [];
-  const live = continuing && continuing === input.resume ? continueState(continuing, state, messages) : { ...state, messages };
-  spans.attach(live);
-  return { state: live, hooks, events: spans.events };
+  return { state: { ...state, messages }, hooks };
 }
 
-/** The state one tick runs on: its transcript read as rows and its tally present. */
-type LiveRunState = RunState & { messages: RunMessage[]; telemetry: RunTally };
-
-/** What {@link prepareAgent} hands {@link runTick}. */
-export interface PreparedAgent {
-  state: LiveRunState;
-  hooks: ReturnType<typeof workflowHooks>;
-  events: EventSink;
-}
-
-/**
- * An in-process host's next tick continues its live state object (so the caches the checkpoint DOES carry, read coverage and the
- * knowledge recorder, are not rebuilt per step), written over with the restored state. Every per-state cache whose contents are
- * NOT in the checkpoint is dropped here, so the tick sees exactly what a durable resume of that checkpoint would see.
- */
-function continueState(continuing: RunState, restored: RunState & { telemetry: RunTally }, messages: RunMessage[]): LiveRunState {
-  forgetFinishReason(continuing);
-  forgetGuardsSession(continuing);
-  return Object.assign(continuing, restored, { messages });
-}
-
-export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, checkpointSteps?: number): Promise<RunOutcome> {
-  const input = withEvents(raw, prepared.events);
+export async function runTick(input: RunAgentInput, prepared: ReturnType<typeof prepareAgent>, checkpointSteps?: number): Promise<RunOutcome> {
   const { task, policy, ports, signal } = input;
   const { state, hooks } = prepared;
   // The live state continues across an invocation's ticks; a resumable exception is the tick's own, as it is after a JSON resume.

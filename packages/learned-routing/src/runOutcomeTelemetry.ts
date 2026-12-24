@@ -7,12 +7,7 @@
  * renamed on the way. {@link parseRunOutcomeTelemetry} validates each field and drops
  * the ones that do not hold — a malformed counter is a missing fact, never a rejected
  * report. Pure and dependency-free, like the rest of this package.
- *
- * The row also carries the run's own trace and efficiency report (`runOutcomeTrace.ts`), validated and bounded by that
- * module: the field names ride with the row, so every client that spreads its row keeps them.
  */
-
-import { count, parseRunOutcomeEvidence, type RunOutcomeEvidence } from './runOutcomeTrace.js';
 
 /** Every entry point a run can be labelled with (PRD 35 §3.2) — the ONE list. A telemetry
  *  label only: nothing branches on it for behaviour. */
@@ -35,9 +30,11 @@ export const MODEL_PREFLIGHT_MAX = 32;
 const PROGRESS_SIGNALS_MAX = 8;
 /** The longest signal name a `progressTrips` key may be. */
 const SIGNAL_NAME_MAX = 32;
+/** A counter above this is not a run's count — it is a broken client. */
+const COUNT_MAX = 10_000_000;
 
-/** The §8.2 fields, as a client sends them and as the scorer records them (the trace + efficiency are optional and bounded). */
-export interface RunOutcomeTelemetry extends RunOutcomeEvidence {
+/** The §8.2 fields, as a client sends them and as the scorer records them. */
+export interface RunOutcomeTelemetry {
   entryPoint?: ClientEntryPoint;
   toolCalls?: number;
   toolErrors?: number;
@@ -74,6 +71,10 @@ const COUNTERS = [
   'toolCalls', 'toolErrors', 'tokens', 'cacheReadTokens', 'compactions', 'stallRecoveries', 'escalations',
   'coveredReadStubs', 'shellFileReads', 'repoErrors', 'contextPackTokens', 'unkeptReadyClaims',
 ] as const satisfies readonly (keyof RunOutcomeTelemetry)[];
+
+function count(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= COUNT_MAX ? v : undefined;
+}
 
 function entryPoint(v: unknown): ClientEntryPoint | undefined {
   return typeof v === 'string' && (CLIENT_ENTRY_POINTS as readonly string[]).includes(v) ? (v as ClientEntryPoint) : undefined;
@@ -115,8 +116,8 @@ function progressTrips(v: unknown): Record<string, number> | undefined {
  * absent (never a reported zero).
  */
 export function wireCost(row: { cost?: number }): { costMc?: number } {
-  const costMc = count(row.cost);
-  return costMc !== undefined ? { costMc } : {};
+  const cost = row.cost;
+  return typeof cost === 'number' && Number.isInteger(cost) && cost >= 0 && cost <= COUNT_MAX ? { costMc: cost } : {};
 }
 
 /** Validate the §8.2 fields of a raw request body. PURE; never throws. */
@@ -141,5 +142,5 @@ export function parseRunOutcomeTelemetry(b: Record<string, unknown>): RunOutcome
   if (trips) out.progressTrips = trips;
   const parent = parentRunId(b.parentRunId);
   if (parent) out.parentRunId = parent;
-  return { ...out, ...parseRunOutcomeEvidence(b) };
+  return out;
 }

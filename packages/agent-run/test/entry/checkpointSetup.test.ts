@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { openRun, type RunPorts, type RunState } from "../../src/index.js";
 import { schemas, TEST_POLICY, TEST_TASK } from "../support/policyContext.js";
 
-it("prepares once per checkpoint tick on every host and saves independent checkpoints, including after a durable resume", async () => {
+it("prepares once per invocation and saves independent checkpoints, including after a durable resume", async () => {
   const stages: string[] = [];
   const snapshots: RunState[] = [];
   let calls = 0;
@@ -27,13 +27,11 @@ it("prepares once per checkpoint tick on every host and saves independent checkp
   const input = { task: TEST_TASK, policy: TEST_POLICY, ports };
   const first = await openRun({ ...input, maxSteps: 2 });
   expect(first.kind).toBe("yielded");
-  // Two in-process ticks: each restores and binds, exactly as a durable resume would.
-  expect(stages.filter(s => s === "compose")).toHaveLength(2);
+  expect(stages.filter(s => s === "compose")).toHaveLength(1);
   const result = await openRun({ ...input, resume: structuredClone(first.state) });
   expect(result.kind).toBe("finished");
-  // Four ticks in all (two per call): one start and one compose each.
-  expect(stages.filter(s => s === "start")).toHaveLength(4);
-  expect(stages.filter(s => s === "compose")).toHaveLength(4);
+  expect(stages.filter(s => s === "start")).toHaveLength(2);
+  expect(stages.filter(s => s === "compose")).toHaveLength(2);
   expect(stages.filter(s => s === "context_pack")).toHaveLength(1);
   expect(stages.filter(s => s === "governance_check")).toHaveLength(3);
   expect(snapshots.map(s => s.telemetry?.toolCalls)).toEqual([1, 2, 3, 3]);

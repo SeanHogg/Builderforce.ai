@@ -382,11 +382,8 @@ export type RunOutcomeKind = 'finished' | 'paused' | 'yielded' | 'failed';
 
 export type { RunBlockerReport } from "./policy/guards/forced/blocker.js";
 
-/** The terminal settle's OWN trace and efficiency report (computed once, at settle): every host delivers this object as it is. */
-type SettledEvidence = { evidence?: import("./telemetry/runTrace.js").RunTraceEvidence };
-
 export type RunOutcome =
-  | ({ kind: 'finished'; output: string; state: RunState } & SettledEvidence)
+  | { kind: 'finished'; output: string; state: RunState }
   | { kind: 'paused'; question: string; approvalId: string; state: RunState }
   | { kind: 'yielded'; state: RunState }          // maxSteps reached; resume later
-  | ({ kind: 'failed'; reason: string; state: RunState; cause?: unknown; exhausted?: boolean; failureStreak?: number; blocker?: RunBlockerReport } & SettledEvidence);  // cause: a non-transport exception the surface may need to re-throw; exhausted: a budget or breaker ended it; failureStreak: the failed calls in a row that tripped the breaker
+  | { kind: 'failed'; reason: string; state: RunState; cause?: unknown; exhausted?: boolean; failureStreak?: number; blocker?: RunBlockerReport };  // cause: a non-transport exception the surface may need to re-throw; exhausted: a budget or breaker ended it; failureStreak: the failed calls in a row that tripped the breaker

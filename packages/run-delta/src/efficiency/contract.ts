@@ -36,12 +36,6 @@ export interface RunTrace {
     spans: readonly TraceSpan[];
     /** Steps (checkpoint ticks) the run took. Absent ⇒ not measured. */
     steps?: number;
-    /**
-     * Step ATTEMPTS: how many times the host entered a step, counting a step re-entered after a tick ended before the step
-     * advanced (a resumable-error retry). Never fewer than `steps`. A `step`-scoped operation is allowed this many runs; `steps`
-     * stays the run's real step count. Absent ⇒ the step scope falls back to `steps`.
-     */
-    stepAttempts?: number;
     /** Model turns. Absent ⇒ not measured. */
     turns?: number;
     /** Tool calls. Absent ⇒ not measured. */
