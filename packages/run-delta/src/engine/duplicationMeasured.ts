@@ -5,11 +5,18 @@
  */
 
 import { JS_LANGUAGE, languageLabel } from '@builderforce/code/duplicates';
-import type { MeasuredBy, PartlyMeasuredFile } from '../contract.js';
+import { LANGUAGES_CLAIM, type MeasuredBy, type PartlyMeasuredFile } from '../contract.js';
 import type { DuplicationCounts } from './duplication.js';
 import { sessionPath } from './findingFacts.js';
 
 export type DuplicationMeasurement = Pick<DuplicationCounts, 'measured' | 'languages' | 'syntaxBound' | 'unmeasuredLanguages' | 'partialFiles'>;
+
+/**
+ * A row's `languages` proves each named language had a measured file: a bound row, or one written under {@link LANGUAGES_CLAIM}.
+ * A legacy unbound row (a host at ≤ v15, no marker) named `['js']` as a floor whether or not a JS/TS file was measured: it is
+ * still listed, but never hides another side's "JS/TS not measured".
+ */
+const provesLanguages = (m: MeasuredBy): boolean => m.syntaxBound === true || m.languagesClaim === LANGUAGES_CLAIM;
 
 /**
  * What the duplicates analyzer's `ok` rows (one per side, or one for both) say together: each list is their union, first seen
@@ -19,7 +26,7 @@ export type DuplicationMeasurement = Pick<DuplicationCounts, 'measured' | 'langu
 export function measurementOf(rows: readonly MeasuredBy[]): DuplicationMeasurement {
     const out: DuplicationMeasurement = { measured: rows.length > 0 };
     if (rows.some((m) => m.syntaxBound)) out.syntaxBound = true;
-    const proven = new Set(rows.flatMap((m) => m.languages ?? []));
+    const proven = new Set(rows.filter(provesLanguages).flatMap((m) => m.languages ?? []));
     const unmeasured = [...new Set(rows.flatMap((m) => m.unmeasuredLanguages ?? []))].filter((l) => !proven.has(l));
     if (unmeasured.length > 0) out.unmeasuredLanguages = unmeasured;
     const said = rows.filter((m) => m.languages !== undefined);

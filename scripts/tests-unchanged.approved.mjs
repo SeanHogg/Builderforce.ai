@@ -16,6 +16,21 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'bbb83a152a881f9199bc07d972d8fe3a6f25af94', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 17; the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13 … v16, then v17 for the conservative os axis: only a Kotlin Multiplatform source-set segment names an OS) so every cached grouping is invalidated; the line pins the cache version only.',
+  },
+  {
+    file: 'packages/code/src/duplicates/platformBound.test.ts', blob: 'f8791fb8a64e381c55f1c4c647317438df79f6e6', approvedBy: 'planning model',
+    changed: 'Session-added cases follow the conservative os axis: bare app/android and app/ios Java, and an AndroidMain segment, are not OS-bound; ANDROIDMAIN stays false; the Java android + windows pair is near (was a platform alternative); nested platform pairs fold (foldedInto) rather than vanish; titles say source-set shape instead of camelCase parts. Cases 13 → 15.',
+    reason: 'Duplicate reviews 4 and 5 (coordinator-approved L-c): when unsure, a duplicate fails. Only the one Kotlin Multiplatform source-set shape (sourceSets.ts) names an OS on a directory, and Java / Kotlin are OS-bound only under it.',
+  },
+  {
+    file: 'packages/run-delta/src/analysis/duplicatesJsClaim.test.ts', blob: 'fea44d763462d6e6a27c09a9b8218ca3b4ba0d17', approvedBy: 'planning model',
+    changed: 'The unbound-host case claims [] on a tree with no JS file (was its [js] floor) and a new case claims [js] with a JS file; lineOf builds rows with the engine writer runOf (carries the languagesClaim marker). Cases 8 → 10, none dropped.',
+    reason: 'Duplicate reviews 4 (L6) and 5 (L-c, L-d): a result names js only when a JS/TS file was measured on every host, and rows carry the claim marker so a legacy unbound floor is never proof.',
+  },
+  {
     file: 'packages/run-delta/src/analysis/duplicatesAnalyzerSyntax.test.ts', blob: '2d6f288ff0363532afcce479b4532f42a2515d1f', approvedBy: 'planning model',
     changed: 'Three `languages` assertions: a Rust-only tree with the port bound claims [rust]; a grammar that never loads on a Rust-only tree claims []; a host without the port on a Rust-only tree claims [] (was its [js] floor). Every other assertion is unchanged.',
     reason: '`languages` means a measured file. Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
@@ -24,11 +39,6 @@ export const APPROVED_PERMANENT = [
     file: 'packages/run-delta/src/analysis/duplicatesMeasuredLanguages.test.ts', blob: '2532bf27150de033bc8552d84d04ed6a37c541a5', approvedBy: 'planning model',
     changed: 'Exactly: the first case title says "names rust alone"; two expectations drop `js` ([rust], [rust, python]); the unbound case is retitled and expects [] (was [js]). The PARTIAL_RUST fixture and errorLine are unchanged.',
     reason: 'Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
-  },
-  {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: '31b9f2bb9227854339a1a413fa7b33bb9260fac3', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 16; the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fixes bump the detector (v13, v14, v15, then v16 for camelCase OS source sets, every-member OS binding and folded nested platform groups) so every cached grouping is invalidated; the line pins the cache version only.',
   },
   {
     file: 'packages/agent-tools/src/knowledge/timeBudgetedYield.runtime.test.ts', blob: '49d7604aa2be123ed63f8e072c5c786edadb687f', approvedBy: 'planning model',

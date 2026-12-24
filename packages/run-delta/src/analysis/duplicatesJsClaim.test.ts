@@ -1,7 +1,8 @@
 import { duplicateSyntaxPort } from '@builderforce/code/parse/node';
 import { parseSync } from 'oxc-parser';
 import { describe, expect, it } from 'vitest';
-import type { AnalyzerResult, MeasuredBy } from '../contract.js';
+import { LANGUAGES_CLAIM, type AnalyzerResult } from '../contract.js';
+import { runOf } from '../engine/analyzers.js';
 import { duplicationCounts, duplicationSummaryLine } from '../engine/duplication.js';
 import { ANALYZER_TOOLS } from '../registry/analyzers.js';
 import { deltaWith } from '../testing/duplicationFixtures.js';
@@ -28,12 +29,8 @@ const = ;
 /** The summary line two analyzer results give, as the engine reads them from a delta's `measuredBy` rows. */
 function lineOf(before: AnalyzerResult, after: AnalyzerResult): string {
     const delta = deltaWith([]);
-    const row = (r: AnalyzerResult, side: 'before' | 'after'): MeasuredBy => ({
-        tool: r.tool, version: r.version, status: r.status as MeasuredBy['status'], side,
-        ...(r.languages ? { languages: r.languages } : {}), ...(r.syntaxBound ? { syntaxBound: r.syntaxBound } : {}),
-        ...(r.unmeasuredLanguages ? { unmeasuredLanguages: r.unmeasuredLanguages } : {}),
-    });
-    delta.dimensions[0]!.measuredBy = [row(before, 'before'), row(after, 'after')];
+    // The engine's own row writer, so every field a result carries (the claim marker included) reaches the row.
+    delta.dimensions[0]!.measuredBy = [runOf(before, 'before'), runOf(after, 'after')];
     return duplicationSummaryLine(duplicationCounts(delta));
 }
 
@@ -60,6 +57,20 @@ describe('JS/TS is claimed only when a JS/TS file was measured (review regressio
         expect(r.languages).toEqual(['js']);
         expect(r.syntaxBound).toBeUndefined();
         expect(lineOf(r, r)).toContain(' Languages measured: JS/TS only (no tree-sitter port bound).');
+    });
+
+    it('regression: every ok result is marked with the claim version, bound or not (L-d)', async () => {
+        expect((await analyze({ 'src/a.ts': 'export const k = 1;\n' }, false)).languagesClaim).toBe(LANGUAGES_CLAIM);
+        expect((await analyze({ 'src/a.rs': RUST }, true)).languagesClaim).toBe(LANGUAGES_CLAIM);
+    });
+
+    it('regression: a marked unbound js claim is proof that hides the other side\'s "JS/TS not measured" (L-d)', async () => {
+        const before = await analyze({ 'src/a.ts': 'export const k = 1;\n' }, false, 'before');
+        const after = await analyze({ 'src/a.rs': RUST, 'src/b.ts': BROKEN_JS }, true);
+        expect(after.unmeasuredLanguages).toEqual(['js']);
+        const line = lineOf(before, after);
+        expect(line).toContain(' Languages measured: JS/TS, rust.');
+        expect(line).not.toContain('Not measured');
     });
 
     it('regression: a real "JS/TS not measured" on one side is not hidden by the other side having no JS/TS file', async () => {

@@ -17,9 +17,9 @@ import type { SyntaxLanguage } from "./types.js";
 
 const set = (...items: string[]): ReadonlySet<string> => new Set(items);
 
-// Java and Kotlin are OS-bound only in a mobile source set: Android (`app/android/...`, `src/androidMain/...`) or Kotlin
-// Multiplatform's iOS one (`src/iosMain/...`); a segment matches whole or by its camelCase parts. Elsewhere they run on a JVM.
-const MOBILE_SOURCE_SET = { underSegments: ["android", "ios"] } as const;
+// Java and Kotlin are OS-bound only under a Kotlin Multiplatform source-set segment (`src/androidMain/...`, `src/iosArm64Main/...`,
+// `src/androidTest/...`: the one shape in `sourceSets.ts`), never a bare `android/` or `ios/` directory: elsewhere they run on a JVM.
+const KMP_SOURCE_SET_BOUND = "source-set" as const;
 
 const RUST: SyntaxLanguage = {
   id: "rust",
@@ -78,7 +78,7 @@ const GO: SyntaxLanguage = {
 
 const JAVA: SyntaxLanguage = {
   id: "java",
-  platformBound: MOBILE_SOURCE_SET,
+  platformBound: KMP_SOURCE_SET_BOUND,
   units: {
     method_declaration: { kind: "method" },
     constructor_declaration: { kind: "method" },
@@ -158,7 +158,7 @@ const RUBY: SyntaxLanguage = {
 
 const KOTLIN: SyntaxLanguage = {
   id: "kotlin",
-  platformBound: MOBILE_SOURCE_SET,
+  platformBound: KMP_SOURCE_SET_BOUND,
   // The Kotlin grammar has no field names: every part is a direct child of a known type.
   units: {
     function_declaration: {

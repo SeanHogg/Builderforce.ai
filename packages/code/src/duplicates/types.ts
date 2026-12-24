@@ -27,7 +27,11 @@
 // v16: OS directory segments also split at camelCase (`androidMain` → android, `iosMain` → ios; never the stem or a unit name), the
 // `os` axis needs EVERY member OS-bound (Java / Kotlin in an `android` / `ios` source set), and a nested platform-alternative pair is
 // kept, marked `foldedInto` its parent (listed, never counted).
-export const DETECTOR_VERSION = 16;
+// v17: the os axis splits a directory segment only at the one Kotlin Multiplatform source-set shape (`sourceSets.ts`: a lowercase OS
+// word or KMP alias, optional arch words, then Main / Test: `androidMain`, `iosArm64Main`, `mingwX64Test`); every other segment is one whole
+// token (`ApplePush`, `macAddress`, `windowsHelpers` name no OS), and Java / Kotlin are OS-bound only under such a segment, never a bare
+// `android/` or `ios/` directory: when unsure, a duplicate fails.
+export const DETECTOR_VERSION = 17;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;

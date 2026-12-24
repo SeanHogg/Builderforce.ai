@@ -40,3 +40,23 @@ test('regression: the --all listing names a platform-alternative group\'s platfo
     '  platform-alternative [win32] openUrl — win/open.ts:3 win32',
   ]);
 });
+
+test('regression: the --all listing marks a folded group "(in <parent>)" exactly as the alternatives listing does (L-b)', () => {
+  const [, line] = allGroupLines([
+    { params: { match: 'platform-alternative', name: 'read', platform: 'os:linux,win', foldedInto: 'platform-alternative:h1' }, evidence: [{ path: 'win/fs.cs', line: 10 }] },
+  ]);
+  assert.equal(line, '  platform-alternative [os:linux,win] read — win/fs.cs:10 (in platform-alternative:h1)');
+  const [alternative] = duplicationLines({
+    survivors: [],
+    alternatives: [{ match: 'platform-alternative', name: 'read', members: ['win/fs.cs:10'], lineage: 'persisting', foldedInto: 'platform-alternative:h1' }],
+  });
+  assert.ok(alternative.endsWith(' (in platform-alternative:h1)') && line.endsWith(' (in platform-alternative:h1)'));
+});
+
+test('regression: the --all header says how many of its groups are folded into a platform-alternative parent (L-b)', () => {
+  const lines = allGroupLines([
+    { params: { match: 'platform-alternative', name: 'FileSystem' }, evidence: [{ path: 'win/fs.cs', line: 1 }] },
+    { params: { match: 'platform-alternative', name: 'read', foldedInto: 'platform-alternative:h1' }, evidence: [{ path: 'win/fs.cs', line: 10 }] },
+  ]);
+  assert.equal(lines[0], 'duplicate-implementations: all 2 duplicate group(s) (1 folded into a platform-alternative parent) in the working tree:');
+});

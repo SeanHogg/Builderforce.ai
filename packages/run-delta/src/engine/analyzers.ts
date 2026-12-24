@@ -75,9 +75,11 @@ function metaOf(r: AnalyzerResult): { tools?: Record<string, string>; failed?: s
     return r.status === 'failed' ? { failed: [r.tool] } : {};
 }
 
-const runOf = (r: AnalyzerResult, side?: 'before' | 'after'): MeasuredBy => ({
+/** The `measuredBy` row one analyzer result writes (exported for the tests that read a summary line from real rows). */
+export const runOf = (r: AnalyzerResult, side?: 'before' | 'after'): MeasuredBy => ({
     tool: r.tool, version: r.version, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(side ? { side } : {}),
     ...(r.producedBy ? { producedBy: r.producedBy } : {}), ...(r.languages ? { languages: r.languages } : {}),
+    ...(r.languagesClaim ? { languagesClaim: r.languagesClaim } : {}),
     ...(r.syntaxBound ? { syntaxBound: true as const } : {}),
     ...(r.unmeasuredLanguages ? { unmeasuredLanguages: r.unmeasuredLanguages } : {}),
     ...(r.partialFiles ? { partialFiles: r.partialFiles } : {}),

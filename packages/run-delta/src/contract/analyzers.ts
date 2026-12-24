@@ -4,7 +4,7 @@
  * measures, and the options of one engine call. Pure types; re-exported from `contract.ts`.
  */
 
-import type { DimensionId, MetricDelta, PartlyMeasuredFile } from './result.js';
+import type { DimensionId, LANGUAGES_CLAIM, MetricDelta, PartlyMeasuredFile } from './result.js';
 import type { RuleFinding } from './rules.js';
 
 /** How one analyzer run ended on one side. `skipped`: the tool is not bundled or present here (never started). */
@@ -54,6 +54,8 @@ export interface AnalyzerResult {
      * {@link syntaxBound} (without it, JS/TS is the only language it can measure). Carried onto {@link MeasuredBy}.
      */
     languages?: string[];
+    /** The claim {@link languages} is written under: {@link LANGUAGES_CLAIM} (every name proven). Carried onto {@link MeasuredBy}. */
+    languagesClaim?: typeof LANGUAGES_CLAIM;
     /** The duplicates analyzer: the host bound the tree-sitter port, so every detector language was measurable. Carried onto {@link MeasuredBy}. */
     syntaxBound?: true;
     /** Bound languages with files, none of which could be measured (parse failed or grammar did not load). Carried onto {@link MeasuredBy}. */

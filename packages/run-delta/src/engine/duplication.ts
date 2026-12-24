@@ -115,6 +115,17 @@ const namedBy = (f: DeltaFinding, named: ReadonlySet<string>): boolean =>
 /** A duplicate group of one function per platform (`params.match` `platform-alternative`). */
 const isPlatformAlternative = (f: DeltaFinding): boolean => f.ruleId === DUPLICATE_KIND && f.params.match === PLATFORM_ALTERNATIVE;
 
+/**
+ * Whether a platform alternative was folded into its parent on `side`. A persisting finding's `params` are the after side's, so
+ * each side's fold state is read from that side's evidence (`Evidence.foldedInto`). A finding whose evidence never carries it
+ * (stored before it did), or with no evidence on that side, falls back to `params.foldedInto`.
+ */
+function foldedOn(f: DeltaFinding, side: 'before' | 'after'): boolean {
+    const own = f.evidence.filter((e) => e.side === side);
+    if (own.length === 0 || !f.evidence.some((e) => e.foldedInto !== undefined)) return typeof f.params.foldedInto === 'string';
+    return own.some((e) => e.foldedInto !== undefined);
+}
+
 /** An after-side duplicate group as the run left it. */
 function survivorOf(f: DeltaFinding): DuplicationSurvivor {
     const { name, foldedInto } = f.params;
@@ -155,11 +166,10 @@ export function duplicationCounts(delta: RunDelta, paths?: readonly string[], na
     for (const f of delta.dimensions.flatMap((d) => d.findings)) {
         const inScope = touching(f);
         if (isPlatformAlternative(f)) {
-            // A group folded into its platform-alternative parent is part of that one split: listed, not counted.
-            const counted = typeof f.params.foldedInto !== 'string' ? 1 : 0;
-            if (BEFORE_LINEAGES.has(f.lineage)) platform.before += counted;
+            // A group folded into its platform-alternative parent is part of that one split: listed, not counted (each side by its own fold).
+            if (BEFORE_LINEAGES.has(f.lineage) && !foldedOn(f, 'before')) platform.before += 1;
             if (AFTER_LINEAGES.has(f.lineage)) {
-                platform.after += counted;
+                if (!foldedOn(f, 'after')) platform.after += 1;
                 if (inScope || namedBy(f, nameSet)) alternatives.push(survivorOf(f));
             }
             continue;

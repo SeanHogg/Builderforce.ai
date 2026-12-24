@@ -17,7 +17,7 @@ import {
 } from '@builderforce/code/duplicates';
 import { isTestSourcePath } from '@builderforce/code/parse';
 import { createTimeBudget } from '@builderforce/code/schedule';
-import type { AnalyzerFinding, AnalyzerResult, DeltaPorts, PartlyMeasuredFile } from '../contract.js';
+import { LANGUAGES_CLAIM, type AnalyzerFinding, type AnalyzerResult, type DeltaPorts, type PartlyMeasuredFile } from '../contract.js';
 import { ANALYZER_TOOLS, DUPLICATE_KIND } from '../registry/analyzers.js';
 import { DUPLICATES_VERSION, fingerprintOf, type FingerprintCache } from './duplicateFingerprints.js';
 import { isDuplicateCandidatePath } from './duplicateScope.js';
@@ -86,7 +86,8 @@ export function duplicateFindings(groups: readonly DuplicateGroup[], side: Side)
             params: {
                 match: g.match, members: g.members.length, lines: g.lines, ...(g.name ? { name: g.name } : {}), ...(platform ? { platform } : {}), ...(g.foldedInto ? { foldedInto: g.foldedInto } : {}),
             },
-            evidence: g.members.map((m) => ({ side, path: m.path, line: m.startLine, note: m.name })),
+            // The fold state rides each side's evidence too: a persisting finding keeps only the after side's params.
+            evidence: g.members.map((m) => ({ side, path: m.path, line: m.startLine, note: m.name, ...(g.foldedInto ? { foldedInto: g.foldedInto } : {}) })),
         };
     });
 }
@@ -154,7 +155,7 @@ const result = (
     tool: string, status: AnalyzerResult['status'], reason?: string, findings: AnalyzerFinding[] = [], claim?: LanguageClaim,
 ): AnalyzerResult => ({
     tool, version: status === 'skipped' ? '' : DUPLICATES_VERSION, status, ...(reason ? { reason } : {}),
-    ...(claim ? { languages: [...claim.languages] } : {}),
+    ...(claim ? { languages: [...claim.languages], languagesClaim: LANGUAGES_CLAIM } : {}),
     ...(claim?.syntaxBound ? { syntaxBound: true as const } : {}),
     ...(claim && claim.unmeasured.length > 0 ? { unmeasuredLanguages: [...claim.unmeasured] } : {}),
     ...(claim && claim.partialFiles.length > 0 ? { partialFiles: claim.partialFiles } : {}),

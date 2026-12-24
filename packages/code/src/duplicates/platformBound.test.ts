@@ -15,18 +15,19 @@ describe("isPlatformBound", () => {
     for (const language of ["js", "python", "ruby", "php", "unknown"]) expect(isPlatformBound(language, "app/android/a.x")).toBe(false);
   });
 
-  it("is true for Java and Kotlin only under an Android source set directory (case-insensitive)", () => {
-    expect(isPlatformBound("java", "app/android/src/Format.java")).toBe(true);
+  it("is true for Java and Kotlin only under a KMP source-set segment (androidMain), never a bare android/ directory", () => {
+    expect(isPlatformBound("java", "app/android/src/Format.java")).toBe(false);
     expect(isPlatformBound("kotlin", "shared/src/androidMain/kotlin/Format.kt")).toBe(true);
-    expect(isPlatformBound("kotlin", "shared\\src\\AndroidMain\\Format.kt")).toBe(true);
+    expect(isPlatformBound("kotlin", "shared\\src\\AndroidMain\\Format.kt")).toBe(false);
+    expect(isPlatformBound("kotlin", "shared\\src\\androidMain\\Format.kt")).toBe(true);
     expect(isPlatformBound("java", "app/windows/Format.java")).toBe(false);
     // The file stem is not a source set: only directory segments are.
     expect(isPlatformBound("java", "app/src/android.java")).toBe(false);
   });
 
-  it("regression: Kotlin Multiplatform source sets match by their camelCase parts (androidMain, iosMain), not by substring", () => {
+  it("regression: Kotlin Multiplatform source sets match only by the one source-set shape (iosMain), not by a bare OS directory or substring", () => {
     expect(isPlatformBound("kotlin", "shared/src/iosMain/kotlin/Fmt.kt")).toBe(true);
-    expect(isPlatformBound("java", "app/ios/Fmt.java")).toBe(true);
+    expect(isPlatformBound("java", "app/ios/Fmt.java")).toBe(false);
     expect(isPlatformBound("kotlin", "shared/src/commonMain/kotlin/Fmt.kt")).toBe(false);
     expect(isPlatformBound("kotlin", "shared/src/androidx/Fmt.kt")).toBe(false);
     expect(isPlatformBound("kotlin", "shared/src/ANDROIDMAIN/Fmt.kt")).toBe(false);
@@ -47,7 +48,7 @@ describe("the os axis applies only to OS-bound code", () => {
       .toEqual([["platform-alternative", OS_LINUX_MAC]]);
   });
 
-  it("regression: Java splits on the os axis only when EVERY member is in a mobile source set", () => {
+  it("regression: Java splits on the os axis only when EVERY member is in a KMP source set", () => {
     expect(matches(handUnit("app/android/Format.java", "format"), handUnit("app/windows/Format.java", "format"))).toEqual([["near", undefined]]);
     expect(matches(handUnit("app/linux/Format.java", "format"), handUnit("app/windows/Format.java", "format"))).toEqual([["near", undefined]]);
   });
@@ -57,6 +58,22 @@ describe("the os axis applies only to OS-bound code", () => {
     expect(platformSplitOf([{ path: "app/android/Util.java", name: "util" }, { path: "desktop/windows/Util.java", name: "util" }])).toBeUndefined();
   });
 
+  it("regression: Java under bare push/android/ + push/ios/ directories (no source set) stays a failing near group", () => {
+    const android = handUnit("server/src/main/java/push/android/Sender.java", "send");
+    const ios = handUnit("server/src/main/java/push/ios/Sender.java", "send");
+    expect(matches(android, ios)).toEqual([["near", undefined]]);
+    expect(platformSplitOf([android, ios])).toBeUndefined();
+  });
+
+  it("regression: Java and Kotlin are OS-bound under any KMP source-set segment (androidTest, iosArm64Main), not a look-alike", () => {
+    expect(isPlatformBound("kotlin", "shared/src/androidTest/kotlin/FmtTest.kt")).toBe(true);
+    expect(isPlatformBound("kotlin", "shared/src/iosArm64Main/kotlin/Fmt.kt")).toBe(true);
+    expect(isPlatformBound("java", "lib/src/linuxX64Main/Fmt.java")).toBe(true);
+    expect(isPlatformBound("kotlin", "shared/src/jvmMain/kotlin/Fmt.kt")).toBe(false);
+    expect(isPlatformBound("kotlin", "app/windowsHelpers/Fmt.kt")).toBe(false);
+    expect(isPlatformBound("kotlin", "app/androidUtils/Fmt.kt")).toBe(false);
+  });
+
   it("regression: a Kotlin androidMain/ + iosMain/ near pair is a platform alternative (os: linux, mac)", () => {
     expect(matches(handUnit("shared/src/androidMain/kotlin/Fmt.kt", "fmt"), handUnit("shared/src/iosMain/kotlin/Fmt.kt", "fmt")))
       .toEqual([["platform-alternative", OS_LINUX_MAC]]);
@@ -64,7 +81,7 @@ describe("the os axis applies only to OS-bound code", () => {
       .toEqual(OS_LINUX_MAC);
   });
 
-  it("regression: camelCase segments count on the os axis only (never the arch axis, never the file stem)", () => {
+  it("regression: a source-set segment counts on the os axis only (never the arch axis, never the file stem)", () => {
     expect(platformOf({ path: "src/iosMain/Fmt.kt", name: "fmt" }, "os")).toBe("mac");
     expect(platformOf({ path: "src/neonKernels/k.c", name: "k" }, "arch")).toBeUndefined();
     expect(platformOf({ path: "src/fmtAndroid.c", name: "fmt" }, "os")).toBeUndefined();

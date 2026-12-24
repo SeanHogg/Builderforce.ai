@@ -64,11 +64,12 @@ export interface TestRule {
 /**
  * Whether a language's code is bound to an operating system, so one copy per OS directory (`ios/` + `android/`, `win/` + `linux/`)
  * is a set of platform alternatives rather than a duplicate: `true` for always (C, C++, Rust, Go, Swift, C#), `false` for never
- * (Python, Ruby, PHP: one interpreter runs the same code everywhere), or only for a file under one of these directory segments
- * (case-insensitive, a camelCase segment also by its parts: `androidMain` is under `android`; Java and Kotlin are OS code in an
- * `android` / `ios` source set). The `os` axis applies only when every member is OS-bound.
+ * (Python, Ruby, PHP: one interpreter runs the same code everywhere), or `"source-set"`: only for a file under a directory
+ * segment of the one Kotlin Multiplatform source-set shape (`sourceSets.ts`: a lowercase OS word, optional arch words, then
+ * `Main` / `Test`: `androidMain`, `iosArm64Main`), never a bare `android/` or `ios/` directory (Java and Kotlin run on a JVM
+ * elsewhere). The `os` axis applies only when every member is OS-bound: when unsure, a duplicate fails.
  */
-export type PlatformBound = boolean | { readonly underSegments: readonly string[] };
+export type PlatformBound = boolean | "source-set";
 
 /** One language's row: DATA only, read by `syntaxUnits.ts` and `syntaxStreams.ts`. */
 export interface SyntaxLanguage {

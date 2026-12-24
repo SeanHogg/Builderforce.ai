@@ -31,6 +31,11 @@ export interface Evidence {
     snippet?: string;
     /** e.g. a route key, a guard name, a metric id. */
     note?: string;
+    /**
+     * A duplicate group's member: on THIS side the group was folded into that platform-alternative parent (its group id). A
+     * finding's `params` are one side's (the after side's when it persists), so each side's fold state travels on its evidence.
+     */
+    foldedInto?: string;
 }
 
 export interface DeltaFinding {
@@ -84,11 +89,23 @@ export interface MeasuredBy {
     languages?: string[];
     /** The host bound the tree-sitter port ({@link AnalyzerResult.syntaxBound}). */
     syntaxBound?: true;
+    /**
+     * How {@link languages} was claimed ({@link AnalyzerResult.languagesClaim}). {@link LANGUAGES_CLAIM}: every language named had
+     * a measured file, on every host. Absent (a row stored by a host at ≤ v15): an unbound row's `['js']` is a floor, not proof
+     * that a JS/TS file was measured, so it never hides another side's "JS/TS not measured".
+     */
+    languagesClaim?: typeof LANGUAGES_CLAIM;
     /** The languages it could not measure ({@link AnalyzerResult.unmeasuredLanguages}). */
     unmeasuredLanguages?: string[];
     /** The files it measured only in part ({@link AnalyzerResult.partialFiles}). */
     partialFiles?: PartlyMeasuredFile[];
 }
+
+/**
+ * The claim version a result's `languages` is written under ({@link MeasuredBy.languagesClaim}): 2 = a language is named only when
+ * one of its files was measured, bound host or not. Version 1 (unmarked) let an unbound host name `js` as a floor.
+ */
+export const LANGUAGES_CLAIM = 2 as const;
 
 /** A file measured in part: its parse had a syntax error, so some of its code was skipped and the rest measured. */
 export interface PartlyMeasuredFile {
