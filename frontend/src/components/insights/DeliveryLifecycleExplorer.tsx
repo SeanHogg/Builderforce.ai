@@ -1,3 +1,4 @@
+import { fmtDur } from '@/components/insights/metricFormat';
 import { useTranslations } from 'next-intl';
 import { insightsApi, type LifecycleInsights, type LifecyclePhase } from '@/lib/builderforceApi';
 import { usePmData } from '@/lib/pm/usePmData';
@@ -6,16 +7,6 @@ import { TrendChart } from '@/components/charts/TrendChart';
 import { colorAt } from '@/components/charts/chartColors';
 import { useProjectScope } from '@/lib/ProjectScopeContext';
 import { PROJECTION_COLOR } from './deliveryLensShared';
-
-/** Compact hours → "Xd Yh" / "Yh" / "Zm" for lifecycle phase durations. */
-function fmtDur(hours: number): string {
-  if (hours <= 0) return '—';
-  if (hours < 1) return `${Math.round(hours * 60)}m`;
-  if (hours < 24) return `${hours.toFixed(hours < 10 ? 1 : 0)}h`;
-  const d = Math.floor(hours / 24);
-  const h = Math.round(hours % 24);
-  return h ? `${d}d ${h}h` : `${d}d`;
-}
 
 const PHASE_ORDER: LifecyclePhase[] = ['refinement', 'work', 'review', 'deploy'];
 

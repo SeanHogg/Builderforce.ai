@@ -1,3 +1,4 @@
+import { formatBits } from './qrFormat';
 /**
  * Minimal, dependency-free QR encoder (byte mode, error-correction level M,
  * versions 1–10).
@@ -16,9 +17,6 @@
  * Reference: ISO/IEC 18004. The tables below are the version-specific block
  * layouts and alignment-pattern centres for versions 1–10 only.
  */
-
-/** Error-correction level M (~15% recovery) — the only level this encoder emits. */
-const EC_LEVEL_BITS = 0b00;
 
 /** Total data codewords available at level M, indexed by version (1-based). */
 const DATA_CODEWORDS_M = [0, 16, 28, 44, 64, 86, 108, 124, 154, 182, 216];
@@ -105,16 +103,6 @@ export function rsEncode(data: Uint8Array, ecLength: number): Uint8Array {
 }
 
 // --- BCH codes for the format and version information areas -----------------
-
-/** 15-bit format information: 2 EC-level bits + 3 mask bits, BCH-protected. */
-function formatBits(mask: number): number {
-  const data = (EC_LEVEL_BITS << 3) | mask;
-  let rem = data << 10;
-  for (let i = 4; i >= 0; i--) {
-    if (rem & (1 << (i + 10))) rem ^= 0x537 << i;
-  }
-  return ((data << 10) | rem) ^ 0x5412;
-}
 
 /** 18-bit version information (versions 7+ only), BCH-protected. */
 function versionBits(version: number): number {

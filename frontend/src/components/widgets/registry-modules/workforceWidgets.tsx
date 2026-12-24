@@ -12,6 +12,7 @@
  * exactly like the /workforce Performance tab. Mirrors coreWidgets.tsx.
  */
 
+import { rankedCard, topBars } from './chartCards';
 import { useTranslations } from 'next-intl';
 import {
   membersApi,
@@ -30,7 +31,7 @@ import { InsightStat } from '@/components/dashboard/InsightStat';
 import { formatRecency } from '@/components/dashboard/metricFormat';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
 import { DonutChart } from '@/components/charts/DonutChart';
-import { BarChart, type BarDatum } from '@/components/charts/BarChart';
+import { BarChart } from '@/components/charts/BarChart';
 import { GaugeChart } from '@/components/charts/GaugeChart';
 import { colorAt } from '@/components/charts/chartColors';
 import { score2 } from '@/components/insights/format';
@@ -72,15 +73,6 @@ function usePerformance() {
     ]);
     return { members: metrics.members, byDiscipline: metrics.byDiscipline, dora };
   });
-}
-
-/** Top-N descending bars over a value accessor, dropping zero/empty values. */
-function topBars<T>(items: T[], value: (t: T) => number, label: (t: T) => string, key: (t: T) => string, n = 8): BarDatum[] {
-  return items
-    .filter((it) => value(it) > 0)
-    .sort((a, b) => value(b) - value(a))
-    .slice(0, n)
-    .map((it, i) => ({ key: key(it), label: label(it), value: value(it), color: colorAt(i) }));
 }
 
 // ── Workforce Agents (`/workforce`, group: 'wfAgents') ─────────────────────────
@@ -178,16 +170,10 @@ function PerformanceByDisciplineCard(_props: ComponentSurfaceProps) {
 }
 
 /** Top members by completed work over the window. */
-function PerformanceTopMembersCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = usePerformance();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  const bars = topBars(data.members, (m) => m.completedCount, (m) => m.memberName, (m) => `${m.memberKind}:${m.memberRef}`);
-  if (!bars.length) return <Muted>{t('wf.noPerformance')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.wfPerformanceTopMembers')} />;
-}
+const PerformanceTopMembersCard = rankedCard(usePerformance, {
+  empty: 'wf.noPerformance', title: 'title.wfPerformanceTopMembers',
+  bars: data => topBars(data.members, (m) => m.completedCount, (m) => m.memberName, (m) => `${m.memberKind}:${m.memberRef}`),
+});
 
 // ── Registry ─────────────────────────────────────────────────────────────────
 

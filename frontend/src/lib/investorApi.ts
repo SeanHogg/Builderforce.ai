@@ -12,6 +12,7 @@
  * locale header, the 401 redirect and the typed 402 all live in it.
  */
 
+import { post } from '@/lib/postJson';
 import type { DeclaredFinance, InquiryStatus, RunwayVerdict } from '@builderforce/creation-canvas-contract';
 import { apiRequest, getApiBaseUrl } from './apiClient';
 
@@ -271,9 +272,6 @@ export interface InvestorInquiry {
 }
 
 // ---------------------------------------------------------------------------
-
-const post = <T>(path: string, payload?: unknown): Promise<T> =>
-  apiRequest<T>(path, { method: 'POST', ...(payload === undefined ? {} : { body: JSON.stringify(payload) }) });
 
 export const investorApi = {
   companies: {

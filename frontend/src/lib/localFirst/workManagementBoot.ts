@@ -10,6 +10,7 @@
  * that would claim a save a reload would lose.
  */
 
+import { storageStatusForError as storageState } from './storageStatus';
 import {
   UNBOUND_DESTINATION,
   destinationKey,
@@ -67,14 +68,6 @@ function deviceIdOf(explicit: string | undefined, newId: () => string): string {
   const created = newId();
   writeLocal(DEVICE_ID_KEY, created);
   return created;
-}
-
-function storageState(error: unknown): LocalWorkStorageState {
-  const name = error instanceof DOMException ? error.name : undefined;
-  const message = error instanceof Error ? error.message : String(error);
-  if (name === 'QuotaExceededError' || /quota/i.test(message)) return 'quota-exceeded';
-  if (/local_first_snapshot_corrupt/.test(message)) return 'corrupt';
-  return 'unavailable';
 }
 
 function closed(deviceId: string, destination: EntityDestination, storage: LocalWorkStorageState): LocalWorkManagementBoot {

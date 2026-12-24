@@ -3,6 +3,22 @@ import { benchPrompt, benchRun, span, spans } from "./benchRun.test-util.js";
 import { acceptanceFailures, answeredBy, canonicalRun, fingerprint, orderedSpans, reportsStopped, stagePath, stopFailures } from "./fingerprint.js";
 
 describe("stagePath", () => {
+  it("matches durable and inline ticks only at a complete, successful checkpoint for the same run and step", () => {
+    const durable = spans([
+      ["start", undefined, 1], ["compose", undefined, 1], ["kernel", undefined, 1],
+      ["settle", undefined, 1], ["settle", "store_save", 1],
+      ["start", undefined, 1], ["compose", undefined, 1], ["kernel", undefined, 1],
+    ]).map((m, i) => ({ ...m, runId: "r", step: i < 3 ? 0 : 1 }));
+    const inline = stagePath(durable.filter((_, i) => i !== 5 && i !== 6));
+    expect(stagePath(durable)).toEqual(inline);
+    for (const missing of [0, 1, 4, 5, 6]) {
+      expect(stagePath(durable.filter((_, i) => i !== missing))).not.toEqual(inline);
+    }
+    for (const change of [{ runId: "other" }, { step: 2 }, { status: "failed" as const }]) {
+      expect(stagePath(durable.map((m, i) => i === 5 ? { ...m, ...change } : m))).not.toEqual(inline);
+    }
+  });
+
   it("orders spans by opening, strips timings and collapses a step repeated per turn", () => {
     const metrics = spans([["start", undefined, 1], ["kernel", "model_request", 1], ["kernel", "model_request", 1], ["dispatch", "guard_check", 1], ["kernel", "model_request", 1]]);
     expect(stagePath([...metrics].reverse())).toEqual(["start", "kernel:model_request", "dispatch:guard_check", "kernel:model_request"]);

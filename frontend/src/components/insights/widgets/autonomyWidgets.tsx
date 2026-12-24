@@ -395,30 +395,25 @@ function OriginMixCard({ days }: ComponentSurfaceProps) {
 
 // ── Headline stats ────────────────────────────────────────────────────────────
 
-function FullyAutonomousCard({ days }: ComponentSurfaceProps) {
+function AutonomyRate({ days, metric }: Pick<ComponentSurfaceProps, 'days'> & { metric: 'fullyAutonomous' | 'everDispatched' }) {
   const { int } = useInsightFormat();
   const { data, state, t } = useAuto(days);
   if (!data) return state;
   const s = data.totals;
   return (
     <Stat
-      value={s.tickets > 0 ? pct(shareOfCreated(s, s.fullyAutonomous)) : '—'}
-      sub={t('autonomy.stat.fullySub', { n: int(s.fullyAutonomous), total: int(s.tickets) })}
+      value={s.tickets > 0 ? pct(shareOfCreated(s, s[metric])) : '—'}
+      sub={t(metric === 'fullyAutonomous' ? 'autonomy.stat.fullySub' : 'autonomy.stat.dispatchedSub', { n: int(s[metric]), total: int(s.tickets) })}
     />
   );
 }
 
+function FullyAutonomousCard({ days }: ComponentSurfaceProps) {
+  return <AutonomyRate days={days} metric="fullyAutonomous" />;
+}
+
 function DispatchRateCard({ days }: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const { data, state, t } = useAuto(days);
-  if (!data) return state;
-  const s = data.totals;
-  return (
-    <Stat
-      value={s.tickets > 0 ? pct(shareOfCreated(s, s.everDispatched)) : '—'}
-      sub={t('autonomy.stat.dispatchedSub', { n: int(s.everDispatched), total: int(s.tickets) })}
-    />
-  );
+  return <AutonomyRate days={days} metric="everDispatched" />;
 }
 
 function HopShareCard({ days }: ComponentSurfaceProps) {

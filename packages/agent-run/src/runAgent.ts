@@ -71,11 +71,23 @@ export type { RunAgentInput } from "./runContext.js";
  * asks each policy hook at the point the PRD names (`kernelHooks.ts`).
  */
 export async function runAgent(input: RunAgentInput, checkpointSteps?: number): Promise<RunOutcome> {
-  const { task, policy, ports, signal } = input;
+  return runTick(input, prepareAgent(input), checkpointSteps);
+}
+
+/** Restore external data and bind policy once per invocation, including durable resumes. */
+export function prepareAgent(input: RunAgentInput) {
+  const { ports, policy } = input;
   const scope = workflowScope(input, input.resume?.step);
   const state = measureWorkflowSync(ports.events, scope, 'start', () => freshState(policy, input.resume));
   const hooks = measureWorkflowSync(ports.events, scope, 'compose', () => workflowHooks(composePolicyHooks(input.modules), input));
-  const resumed = Boolean(input.resume);
+  const messages: RunMessage[] = input.resume ? asMessages(state.messages) : [];
+  return { state: { ...state, messages }, hooks };
+}
+
+export async function runTick(input: RunAgentInput, prepared: ReturnType<typeof prepareAgent>, checkpointSteps?: number): Promise<RunOutcome> {
+  const { task, policy, ports, signal } = input;
+  const { state, hooks } = prepared;
+  const scope = workflowScope(input, state.step);
   if (state.pipeline === undefined && input.pipeline !== undefined) state.pipeline = input.pipeline;
   // The run's counters live on its state, so a resumed tick adds to what earlier ticks counted.
   const tally = state.telemetry;
@@ -83,10 +95,8 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   // The pack is built ONCE, before turn 1, and carried in the state: a resumed tick
   // renders the same per-turn context tail from it rather than rebuilding (or losing) it.
   let pack: ContextPack = state.context ?? EMPTY_PACK;
-  let transcript: RunMessage[];
-  if (resumed) {
-    transcript = asMessages(state.messages);
-  } else {
+  let transcript = state.messages;
+  if (!input.resume) {
     measureWorkflowSync(ports.events, scope, 'work', () => planOpeningWork(state, task),
       (work) => ({ assigned: work.length, criteria: work.reduce((n, item) => n + item.criteria.length, 0) }));
     // Render governing instructions before the host's prepared history or the fresh task.
@@ -106,7 +116,7 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   // The opening events of a run, emitted exactly once — when the run actually starts. A
   // resumed tick is not a start: it continues from the saved state and the trace must
   // read as one run, not as one run per tick. The model preflight answers before turn 1.
-  if (!resumed) {
+  if (!input.resume) {
     await emit(ports.events, { kind: "run.started", step: state.step });
     if (state.pipeline) await emit(ports.events, { kind: "run.routed", step: state.step, route: state.pipeline.route, score: state.pipeline.score });
     // A deterministic answer found before any model call (a PreFetch tool reply) settles the run: no model is asked.
@@ -207,7 +217,6 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   else delete state.continuation;
   if (loopResult.failureStreak) state.failureStreak = loopResult.failureStreak;
   else delete state.failureStreak;
-  state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };
 
   // A Stop, or a steered stop command: the run settles cancelled, with no further turn.

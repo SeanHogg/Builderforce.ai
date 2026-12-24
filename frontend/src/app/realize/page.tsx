@@ -1,5 +1,6 @@
 'use client';
 
+import { Section, label, card } from '@/components/ui/InfoSection';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import PageContainer from '@/components/PageContainer';
@@ -37,22 +38,6 @@ import { faultMessage } from '@/lib/apiClient';
  * that nudged toward the impressive one would be agreeing with whatever the
  * visitor was already going to do, which is not advice.
  */
-
-const card: React.CSSProperties = {
-  background: 'var(--bg-base)',
-  border: '1px solid var(--border-subtle)',
-  borderRadius: 'var(--radius-lg)',
-  padding: 20,
-};
-
-const label: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 700,
-  color: 'var(--text-secondary)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.04em',
-  marginBottom: 8,
-};
 
 const chip: React.CSSProperties = {
   display: 'inline-block',
@@ -93,15 +78,6 @@ const codeCell: React.CSSProperties = {
   padding: '3px 7px',
   wordBreak: 'break-all',
 };
-
-function Section({ heading, children }: { heading: string; children: React.ReactNode }) {
-  return (
-    <div style={{ ...card, display: 'grid', gap: 12 }}>
-      <div style={label}>{heading}</div>
-      {children}
-    </div>
-  );
-}
 
 /** A five-dot meter. Fidelity and effort are the two axes the choice turns on,
  *  and a number out of five reads faster than a word. */

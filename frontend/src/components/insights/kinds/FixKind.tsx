@@ -22,7 +22,7 @@ import { MeasuredLine } from '@/components/replay/prescriptions/PrescriptionPart
 import { prescriptionHistory } from '@/components/replay/prescriptions/prescriptionModel';
 import { useInsightsScope } from '../insightsScope';
 import type { InsightPanelKindProps } from '../panelKinds';
-import { PanelPending } from './PanelPending';
+import { panelResult, PanelPending } from './PanelPending';
 
 /** One fix by id (null id → nothing to read). */
 export function usePrescription(siteId: string, id: string | null) {
@@ -99,9 +99,7 @@ export function FixChangeTab({ siteId, id, push }: InsightPanelKindProps) {
 }
 
 export function FixMeasureTab({ siteId, id }: InsightPanelKindProps) {
-  const { data, loading, error } = usePrescription(siteId, id);
-  if (!data) return <PanelPending loading={loading} error={error} />;
-  return <FixMeasure prescription={data} />;
+  return panelResult(usePrescription(siteId, id), (data) => <FixMeasure prescription={data} />);
 }
 
 /** The issue's prescription id (null until a sweep prescribes one). */

@@ -25,16 +25,14 @@
  * this component — so the single request survives being pinned somewhere else.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { WidgetGrid } from '@/components/widgets/WidgetGrid';
-import { DaysWindowSelect } from './LensShell';
+import { WindowedDashboard } from './WindowedDashboard';
 import { useAiInsightPanel } from './AiInsightPanelProvider';
 import { isAiInsightPanelId, type AiInsightPanelId } from './aiInsightPanels';
 import { AI_HUB_WIDGET_IDS } from './widgets/hubWidgets';
 
 export function AiInsightsDashboard() {
-  const [days, setDays] = useState(30);
   const { open } = useAiInsightPanel();
   const searchParams = useSearchParams();
 
@@ -46,12 +44,5 @@ export function AiInsightsDashboard() {
     if (isAiInsightPanelId(panelParam)) open(panelParam as AiInsightPanelId);
   }, [panelParam, open]);
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <DaysWindowSelect value={days} onChange={setDays} />
-      </div>
-      <WidgetGrid ids={AI_HUB_WIDGET_IDS} days={days} />
-    </div>
-  );
+  return <WindowedDashboard ids={AI_HUB_WIDGET_IDS} />;
 }

@@ -1,3 +1,5 @@
+import type { ComponentSurfaceProps } from '@/lib/components/types';
+import { useInsightFormat } from '@/components/insights/format';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 
@@ -46,4 +48,16 @@ export function useSourceState(source: { data: unknown; error: string | null }):
   if (source.error) return <WidgetMuted>{source.error}</WidgetMuted>;
   if (source.data == null) return <WidgetMuted>{t('loading')}</WidgetMuted>;
   return null;
+}
+
+/** Bind a metric to the same source state used by the surrounding dashboard. */
+export function sourceStat<T, Translate>(
+  useSource: (days: ComponentSurfaceProps['days']) => { data?: T | null; state: ReactNode; t: Translate },
+  render: (data: T, t: Translate, format: ReturnType<typeof useInsightFormat>) => { value: string; sub: string },
+) {
+  return function SourceStat({ days }: ComponentSurfaceProps) {
+    const { data, state, t } = useSource(days);
+    const format = useInsightFormat();
+    return data ? <WidgetStat {...render(data, t, format)} /> : state;
+  };
 }

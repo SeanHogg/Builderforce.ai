@@ -6,6 +6,7 @@
  * `funnel` object, the Recruiter seat, the booking page — is reading the same contract.
  */
 
+import { post } from '@/lib/postJson';
 import { apiRequest } from './apiClient';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
@@ -448,9 +449,6 @@ export interface AtsSentOffer {
     invitations: Array<{ partyId: number; name: string; email: string; token: string }>;
   };
 }
-
-const post = <T>(path: string, payload?: unknown): Promise<T> =>
-  apiRequest<T>(path, { method: 'POST', ...(payload === undefined ? {} : { body: JSON.stringify(payload) }) });
 
 const patch = <T>(path: string, payload: unknown): Promise<T> =>
   apiRequest<T>(path, { method: 'PATCH', body: JSON.stringify(payload) });

@@ -15,6 +15,13 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  {
+    file: 'packages/agent-run/test/entry/openRun.test.ts',
+    blob: '7805184e773346b632cd263e7253e7a7df84461a',
+    approvedBy: 'user',
+    changed: 'Require one start and compose pair per invocation. Compare every other event in order and retain save, route and grade assertions.',
+    reason: 'The user approved the scoped parity assertion. Only a new invocation restoring JSON repeats setup after the first settle.',
+  },
   ...[
     ['api/src/application/marketing/growthOps.test.ts', '9812427d1ae9bbe71fda3e5a12cdac239de281bb', 'brandKits'],
     ['api/src/application/sales/revenueIntel.test.ts', 'fb6498a3acb941f65559fd4280bac935aeb3215c', 'riIcps'],

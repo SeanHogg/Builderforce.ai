@@ -25,6 +25,7 @@
  * import) is the honest route back.
  */
 
+import { parseXml } from '@/lib/diagramXml';
 import { openZip } from './officeFormats';
 import {
   DIAGRAM_DEFAULT_FONT_SIZE, MAX_DIAGRAM_CELLS, diagramGraph,
@@ -37,16 +38,6 @@ const DEFAULT_PAGE_HEIGHT_INCHES = 11;
 
 function localName(element: Element): string {
   return element.localName || element.tagName.replace(/^.*:/, '');
-}
-
-function parseXml(source: string): Document | null {
-  if (typeof DOMParser === 'undefined') return null;
-  try {
-    const document = new DOMParser().parseFromString(source, 'application/xml');
-    return document.getElementsByTagName('parsererror').length ? null : document;
-  } catch {
-    return null;
-  }
 }
 
 /** `<Cell N='PinX' V='4.25'/>` children, as a lookup. Only the shape's OWN

@@ -1,3 +1,4 @@
+import { chip } from '@/components/ui/chipStyle';
 import { Icon } from '@/components/ui/Icon';
 
 /**
@@ -31,10 +32,7 @@ type Tab = 'mine' | 'marketplace' | 'roles';
 const card: React.CSSProperties = {
   background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: 16,
 };
-const chip = (bg: string, fg: string): React.CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 8px', borderRadius: 'var(--radius-full)',
-  fontSize: 11, fontWeight: 600, background: bg, color: fg,
-});
+
 const btn = (primary = false): React.CSSProperties => ({
   fontSize: 12, padding: '5px 12px', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 600,
   background: primary ? 'var(--accent)' : 'var(--surface-2)',

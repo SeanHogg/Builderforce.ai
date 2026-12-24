@@ -13,7 +13,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { WidgetStat as Stat, WidgetMuted as Muted, useSourceState } from '@/components/widgets/widgetBody';
+import { sourceStat, WidgetStat as Stat, WidgetMuted as Muted, useSourceState } from '@/components/widgets/widgetBody';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { BarChart } from '@/components/charts/BarChart';
@@ -76,11 +76,9 @@ function EfficiencyCard({ days }: ComponentSurfaceProps) {
   return <Stat value={pct(data.productivity.efficiency === null ? null : data.productivity.efficiency * 100)} sub={t('aiImpact.efficiencySub')} />;
 }
 
-function PrevScoreCard({ days }: ComponentSurfaceProps) {
-  const { data, state, t } = useImpact(days);
-  if (!data) return state;
-  return <Stat value={score2(data.productivity.prevScore)} sub={t('aiImpact.prevSub')} />;
-}
+const PrevScoreCard = sourceStat(useImpact, (data, t) => ({
+  value: score2(data.productivity.prevScore), sub: t('aiImpact.prevSub'),
+}));
 
 type UsageMetric = 'activeUsers' | 'runs' | 'tokens' | 'cost';
 const segBtn = (active: boolean): React.CSSProperties => ({

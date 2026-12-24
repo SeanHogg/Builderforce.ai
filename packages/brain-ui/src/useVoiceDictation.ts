@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 
 /** Browser Web Speech API (not in all TS libs). */
 type SpeechRecognitionResultEvent = { resultIndex: number; results: { length: number; [i: number]: { isFinal: boolean; [0]: { transcript: string } } } };
-type SpeechRecognitionInstance = {
+export type SpeechRecognitionInstance = {
+  abort(): void;
   start(): void;
   stop(): void;
   continuous: boolean;
@@ -14,7 +15,7 @@ type SpeechRecognitionInstance = {
 };
 type RecognitionCtor = new () => SpeechRecognitionInstance;
 
-function recognitionCtor(): RecognitionCtor | null {
+export function recognitionCtor(): RecognitionCtor | null {
   if (typeof window === 'undefined') return null;
   const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;

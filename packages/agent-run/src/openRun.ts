@@ -7,7 +7,7 @@
  *   2. restores the admitted route on resume or decides it from the task and host settings, then seeds the model policy;
  *   3. composes ONE module set from the surface's ports through the existing factories — an absent port is the
  *      module's honest default;
- *   4. calls `runAgent`.
+ *   4. prepares the agent once and drives its checkpoint ticks.
  */
 import { ALL_ENTRY_POINTS } from "@builderforce/learned-routing";
 import type { RunOutcome, RunPolicy, RunTask } from "./contract.js";
@@ -25,7 +25,7 @@ import { createVerifyHook, type VerifyPorts } from "./policy/verify/index.js";
 import { defaultPipelineRouting, routeRun, type RouteDecision, type RouteInput } from "./route/routeRun.js";
 import { currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { localSpendMeter } from "./policy/budget/usd.js";
-import { runAgent } from "./runAgent.js";
+import { prepareAgent, runTick } from "./runAgent.js";
 import { measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
 
 export type { RouteDecision, RouteInput } from "./route/routeRun.js";
@@ -180,16 +180,21 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
     run.pipeline = pipeline ? { route: pipeline.route, score: pipeline.score } : null;
   }
 
+  const prepared = prepareAgent(run);
   let outcome: RunOutcome;
   let remaining = input.maxSteps ?? Infinity;
   for (;;) {
     closeOutRan.value = false;
-    outcome = await runAgent({ ...run, maxSteps: remaining }, 1);
+    outcome = await runTick(run, prepared, 1);
     if (outcome.kind !== "yielded") break;
     const advanced = outcome.state.step - (run.resume?.step ?? 0);
     if (advanced <= 0 || advanced >= remaining) return outcome;
     remaining -= advanced;
+    run.maxSteps = remaining;
     run.resume = outcome.state;
+    // Keep saved snapshots stable. In-process rows already have the kernel's trusted shape.
+    const { state } = prepared;
+    prepared.state = { ...state, messages: state.messages.slice(), telemetry: { ...state.telemetry } };
   }
   // A run that settled without passing the finish gate (failed, paused on a question, stopped by the breaker) still gets the
   // always-on upkeep, once, in `settled` mode. A user Stop never had a close-out, and a yield resumes later (it has not settled).
