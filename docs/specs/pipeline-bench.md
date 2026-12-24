@@ -248,6 +248,8 @@ None of the 16 published step labels was retired. The removed internal operation
 
 ### Checkpoint consolidation, 23 December 2026
 
+**Hosted replay** compared [f861b2d19](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51477614762) with [a9c1046b5](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51478192090). Both ran all 34 cells five times, with zero timing breaches and zero new consistency findings. The median of cell p50s fell from **12.5 to 9.5 ms** (24.0%) and the median of cell p95s from **49.5 to 37.5 ms** (24.2%). Median cell overhead fell from 8 to 6 ms at p50 and 42.5 to 33.5 ms at p95. The final two columns in the step table show these CI builds. The same 12 acceptance findings and five cells with standards failures remain. These results describe replay only.
+
 Steps 5 and 6 now run together in `prepareAgent` once per invocation. Both remain individually timed. **Removed from the in-process loop** are the repeated state restore, message validation and policy composition. A process loading a saved checkpoint must still validate external data and bind its own ports. Each tool turn still refreshes the offered schemas, enforces permissions and saves progress.
 
 | Paired offline workload | Before | After | Change |
@@ -283,45 +285,45 @@ Local host contention differed between batches, including another overlapping ba
 
 For each span the bench sums repeated occurrences in each execution, then pools those totals across cells and takes nearest-rank p50 and p95. Every build column reports **p50 / p95 in milliseconds**. Counts show how many of 170 executions emitted the span in each build. All runs in this table had the same sample counts. A zero is a measured millisecond value. A missing sample is unmeasured. Nested operations overlap, so adding rows overstates elapsed time.
 
-| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 | b591f3a29 (2) | 89c5d4e47 | c6b101f26 | f0def239a | dd5fa270e | 75e852b33 | e52329966 | b4317f58f | Local before | Local after |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 0 / 2 | 1 / 3 | 3 / 14 | 2 / 7 |
-| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 2 | 0 / 3 | 1 / 12 | 1 / 9 |
-| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 | 1 / 11 | 1 / 8 | 1 / 7 | 1 / 9 | 1 / 9 | 1 / 9 | 0 / 5 | 1 / 10 | 5 / 44 | 3 / 17 |
-| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 1 | 1 / 2 | 4 / 11 | 3 / 4 |
-| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 | 1 / 6 | 1 / 4 | 0 / 4 | 1 / 5 | 1 / 5 | 1 / 6 | 1 / 3 | 1 / 6 | 4 / 28 | 1 / 24 |
-| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 |
-| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 | 1 / 21 | 1 / 14 | 0 / 14 | 0 / 17 | 1 / 14 | 0 / 18 | 0 / 10 | 0 / 17 | 1 / 89 | 1 / 67 |
-| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 1 | 0 / 2 | 1 / 7 | 0 / 4 |
-| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 | 0 / 3 | 0 / 3 | 1 / 3 | 0 / 2 | 1 / 2 | 1 / 3 | 1 / 14 | 1 / 5 |
-| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 2 | 0 / 1 | 0 / 1 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 1 | 1 / 2 | 2 / 8 | 1 / 4 |
-| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 |
-| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 |
-| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 | 0 / 12 | 0 / 9 | 0 / 10 | 0 / 11 | 0 / 11 | 0 / 12 | 0 / 6 | 0 / 12 | 0 / 55 | 0 / 38 |
-| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 | 21 / 107 | 15 / 80 | 17 / 83 | 19 / 89 | 19 / 90 | 18 / 85 | 12 / 61 | 21 / 100 | 236 / 1288 | 124 / 748 |
-| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 | 6 / 31 | 4 / 22 | 4 / 26 | 5 / 29 | 5 / 28 | 5 / 27 | 3 / 16 | 5 / 30 | 26 / 149 | 13 / 81 |
-| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 5 | 1 / 3 | 1 / 6 | 1 / 4 | 1 / 4 | 1 / 4 | 1 / 3 | 1 / 6 | 4 / 29 | 2 / 14 |
-| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 | 4 / 51 | 3 / 44 | 5 / 41 | 3 / 48 | 4 / 48 | 4 / 42 | 3 / 34 | 4 / 51 | 45 / 1404 | 24 / 763 |
-| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 |
-| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 7 | 0 / 2 | 0 / 3 | 1 / 3 | 1 / 3 | 1 / 3 | 0 / 2 | 1 / 3 | 3 / 14 | 2 / 9 |
-| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 | 6 / 12 | 5 / 12 | 4 / 10 | 6 / 11 | 6 / 12 | 5 / 12 | 4 / 7 | 6 / 12 | 21 / 376 | 11 / 134 |
-| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 |
-| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 | 0 / 4 | 0 / 3 | 0 / 3 | 1 / 4 | 0 / 5 | 0 / 4 | 0 / 2 | 0 / 4 | 1 / 15 | 0 / 9 |
-| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 | 1 / 3 | 0 / 2 | 0 / 1 | 0 / 3 | 1 / 9 | 1 / 5 |
-| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 3 | 0 / 2 |
-| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 |
-| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 2 | 0 / 1 |
-| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 | 0 / 11 | 0 / 8 | 0 / 9 | 0 / 10 | 0 / 9 | 0 / 10 | 0 / 5 | 0 / 11 | 0 / 45 | 0 / 31 |
-| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 1 / 2 | 0 / 1 | 1 / 2 | 2 / 7 | 1 / 3 |
+| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 | b591f3a29 (2) | 89c5d4e47 | c6b101f26 | f0def239a | dd5fa270e | 75e852b33 | e52329966 | b4317f58f | Local before | Local after | f861b2d19 | a9c1046b5 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 0 / 2 | 1 / 3 | 3 / 14 | 2 / 7 | 1 / 3 | 1 / 3 |
+| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 2 | 0 / 3 | 1 / 12 | 1 / 9 | 0 / 3 | 0 / 3 |
+| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 | 1 / 11 | 1 / 8 | 1 / 7 | 1 / 9 | 1 / 9 | 1 / 9 | 0 / 5 | 1 / 10 | 5 / 44 | 3 / 17 | 1 / 9 | 1 / 6 |
+| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 1 | 1 / 2 | 4 / 11 | 3 / 4 | 1 / 2 | 1 / 1 |
+| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 | 1 / 6 | 1 / 4 | 0 / 4 | 1 / 5 | 1 / 5 | 1 / 6 | 1 / 3 | 1 / 6 | 4 / 28 | 1 / 24 | 0 / 5 | 1 / 4 |
+| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 | 1 / 21 | 1 / 14 | 0 / 14 | 0 / 17 | 1 / 14 | 0 / 18 | 0 / 10 | 0 / 17 | 1 / 89 | 1 / 67 | 0 / 16 | 0 / 13 |
+| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 1 | 0 / 2 | 1 / 7 | 0 / 4 | 0 / 2 | 0 / 2 |
+| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 | 0 / 3 | 0 / 3 | 1 / 3 | 0 / 2 | 1 / 2 | 1 / 3 | 1 / 14 | 1 / 5 | 1 / 3 | 0 / 2 |
+| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 2 | 0 / 1 | 0 / 1 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 1 | 1 / 2 | 2 / 8 | 1 / 4 | 0 / 2 | 0 / 1 |
+| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 | 0 / 12 | 0 / 9 | 0 / 10 | 0 / 11 | 0 / 11 | 0 / 12 | 0 / 6 | 0 / 12 | 0 / 55 | 0 / 38 | 0 / 11 | 0 / 9 |
+| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 | 21 / 107 | 15 / 80 | 17 / 83 | 19 / 89 | 19 / 90 | 18 / 85 | 12 / 61 | 21 / 100 | 236 / 1288 | 124 / 748 | 19 / 88 | 15 / 74 |
+| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 | 6 / 31 | 4 / 22 | 4 / 26 | 5 / 29 | 5 / 28 | 5 / 27 | 3 / 16 | 5 / 30 | 26 / 149 | 13 / 81 | 5 / 28 | 4 / 23 |
+| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 5 | 1 / 3 | 1 / 6 | 1 / 4 | 1 / 4 | 1 / 4 | 1 / 3 | 1 / 6 | 4 / 29 | 2 / 14 | 1 / 5 | 1 / 4 |
+| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 | 4 / 51 | 3 / 44 | 5 / 41 | 3 / 48 | 4 / 48 | 4 / 42 | 3 / 34 | 4 / 51 | 45 / 1404 | 24 / 763 | 5 / 46 | 4 / 36 |
+| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 0 | 0 / 1 |
+| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 7 | 0 / 2 | 0 / 3 | 1 / 3 | 1 / 3 | 1 / 3 | 0 / 2 | 1 / 3 | 3 / 14 | 2 / 9 | 1 / 3 | 0 / 3 |
+| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 | 6 / 12 | 5 / 12 | 4 / 10 | 6 / 11 | 6 / 12 | 5 / 12 | 4 / 7 | 6 / 12 | 21 / 376 | 11 / 134 | 5 / 11 | 5 / 9 |
+| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 | 0 / 4 | 0 / 3 | 0 / 3 | 1 / 4 | 0 / 5 | 0 / 4 | 0 / 2 | 0 / 4 | 1 / 15 | 0 / 9 | 0 / 4 | 0 / 3 |
+| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 | 1 / 3 | 0 / 2 | 0 / 1 | 0 / 3 | 1 / 9 | 1 / 5 | 0 / 3 | 0 / 2 |
+| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 3 | 0 / 2 | 0 / 1 | 0 / 1 |
+| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 | 0 / 11 | 0 / 8 | 0 / 9 | 0 / 10 | 0 / 9 | 0 / 10 | 0 / 5 | 0 / 11 | 0 / 45 | 0 / 31 | 0 / 10 | 0 / 8 |
+| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 1 / 2 | 0 / 1 | 1 / 2 | 2 / 7 | 1 / 3 | 1 / 3 | 1 / 2 |
 
 ### Which steps need to run
 
