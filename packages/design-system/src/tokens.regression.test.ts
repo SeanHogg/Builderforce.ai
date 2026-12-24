@@ -46,7 +46,7 @@ describe('regression: ONE --bf-* dialect', () => {
           LEGACY.test(line) ? [`${path.relative(PACKAGES, file)}:${index + 1}  ${line.trim().slice(0, 100)}`] : []);
       });
     expect(offenders).toEqual([]);
-  }, 30_000);
+  }, process.platform === 'win32' ? 240_000 : 30_000);
 
   it('the canonical names the legacy ones became are defined by the design system', () => {
     for (const name of ['--bf-text-muted', '--bf-success', '--bf-warning', '--bf-danger', '--bf-surface-2', '--bf-on-accent', '--bf-font-mono']) {
