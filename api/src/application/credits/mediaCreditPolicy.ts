@@ -11,34 +11,18 @@
  *
  * The debit itself is not here: a media row carries its real vendor cost and the usage
  * writer's debit hook turns that into credits (nothing for a FREE tier model).
+ *
+ * The reads are the ONE tenant credit loader's (`tenantCreditPolicy`).
  */
-import type { PlanTier } from '@builderforce/spend-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { isUnmeteredAccess } from '../../domain/tenant/limitResolver';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { aiCreditsWallet } from './creditLedger';
-import { creditPolicy, type CreditPolicy } from './creditPolicy';
+import type { CreditPolicy } from './creditPolicy';
+import { tenantCreditPolicy, type TenantCreditAccess } from './tenantCreditPolicy';
 
 /** The facts of a caller's access this policy reads. */
-export interface MediaCreditAccess {
-  tenantId: number;
-  effectivePlan: PlanTier;
-  /** The caller's plan usage-limit exemption (`TenantAccess.limitsExempt`). */
-  limitsExempt: boolean;
-  tenantUsageOverride: number | null;
-}
+export type MediaCreditAccess = TenantCreditAccess;
 
 /** The policy for this caller. A failed balance read serves the free tier: never spend platform money on a guess. */
-export async function mediaCreditPolicy(db: Db, env: Env, access: MediaCreditAccess): Promise<CreditPolicy> {
-  const unmetered = isUnmeteredAccess(access);
-  let balance = 0;
-  if (!unmetered) {
-    try {
-      balance = await aiCreditsWallet.balance(db, env, access.tenantId);
-    } catch (error) {
-      reportCaughtError(error, { source: 'application/credits/mediaCreditPolicy.ts', operation: 'mediaCreditPolicy', context: { tenantId: access.tenantId } });
-    }
-  }
-  return creditPolicy({ plan: access.effectivePlan, balance, unmetered });
+export function mediaCreditPolicy(db: Db, env: Env, access: MediaCreditAccess): Promise<CreditPolicy> {
+  return tenantCreditPolicy(db, env, access);
 }

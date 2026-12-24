@@ -49,6 +49,7 @@ describe('the web world shows a run\'s delegated children', () => {
     running([child(1, 'code')]);
     const { result } = renderHook(() => useWorldRun(key));
     act(() => applyRemoteRun(key, idle));
-    expect(result.current.worldState.agents).toHaveLength(0);
+    // The owner stays, idle, where it last worked; its children have left with the run.
+    expect(result.current.worldState.agents.map((agent) => agent.id)).toEqual([owner]);
   });
 });

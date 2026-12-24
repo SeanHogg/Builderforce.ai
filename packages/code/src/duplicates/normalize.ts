@@ -33,7 +33,7 @@ const PLACEHOLDER = /^\$\d/;
 const LOOKS_LIKE_PLACEHOLDER = /^\$\d+$/;
 
 /** A kept word as it enters a stream: escaped when it would read as a placeholder. */
-const keptWord = (raw: string): string => (LOOKS_LIKE_PLACEHOLDER.test(raw) ? `\\${raw}` : raw);
+export const keptWord = (raw: string): string => (LOOKS_LIKE_PLACEHOLDER.test(raw) ? `\\${raw}` : raw);
 
 /**
  * The same stream with every identifier placeholder collapsed to `ID`: the near detector shingles THIS, so inserting a

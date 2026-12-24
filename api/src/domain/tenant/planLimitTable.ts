@@ -222,7 +222,9 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     outboundFetchesMonthly: 500,
     cloudRunsMonthly: 25,
     maxConcurrentCloudRuns: 2,
-    maxTokensPerRequest: 4_096,
+    // Free routes Auto (free vendor tiers, paid overflow closed by the credit policy), so a
+    // larger output ceiling costs $0 — and a truncated file write costs a whole retry.
+    maxTokensPerRequest: 8_192,
     dataStorageBytesPerSeat: 50 * 1024 * 1024,
     historyRetentionDays: 90,
     containerMinutesMonthlyPerSeat: 0,

@@ -76,7 +76,7 @@ const PROTECTED_PATHS = [
 export const LOCALE_ENTRY_ROOTS = [
   'pricing', 'features', 'compare', 'blog', 'about', 'method', 'evermind', 'agents',
   'creation-canvas', 'demo', 'facts', 'product', 'tutorials', 'open-source', 'media',
-  'book-demo', 'sell-builderforce',
+  'book-demo', 'sell-builderforce', 'download',
 ] as const;
 
 /**

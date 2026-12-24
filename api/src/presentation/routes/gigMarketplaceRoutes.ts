@@ -553,7 +553,7 @@ export function createDeliverableRoutes(accessDb: Db): Hono<HonoEnv> {
     }
     let judge: EvalJudge | undefined;
     const plan = await resolveTenantPlan(c.env as Env, tenantId).catch(() => null);
-    if (plan) judge = gatewayJudge(c.env as Env, plan.effectivePlan, plan.premiumOverride);
+    if (plan) judge = gatewayJudge(c.env as Env, { tenantId, ...plan });
     const scores = await evaluateProposal({ requirements, scope: requirements, proposal: d.body || '' }, { judge });
     const overall100 = evalPercent(scores.overall);
     await db.insert(proposalEvaluations).values({

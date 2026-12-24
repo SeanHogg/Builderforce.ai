@@ -58,6 +58,7 @@ import { completeChat, type CompleteOptions } from './proxyCompletion';
 import { previewRoute } from './proxyRoutePlan';
 import { proxyModelStatus, type ProxyModelStatus } from './proxyStatus';
 import { codingModelsForPlan, resolveRouting } from './proxyPlanRouting';
+import { creditRoutingFlags, unfundedCreditPolicy } from '../credits/creditPolicy';
 import type {
   ByoDiagnostics,
   ChatCompletionRequest,
@@ -292,14 +293,27 @@ export {
   type RankModelsOptions,
 };
 
+export interface IdeProxyOptions {
+  /**
+   * Opt INTO the operator-funded paid overflow (premium fallback + guaranteed backstop).
+   * Only for an operator-internal call that no non-paying user can trigger; the reason
+   * names why, so every opt-in is greppable and reviewable.
+   */
+  operatorFundedOverflow?: { reason: string };
+}
+
 /** Free-tier proxy for IDE-internal callers (chat, dataset gen, agent inference, brain).
- *  Always uses FREE_MODEL_POOL and productName='builderforceLLM'. */
-export function ideProxy(env: ProxyEnv): LlmProxyService {
+ *  Always uses FREE_MODEL_POOL and productName='builderforceLLM'. Nobody funds these calls,
+ *  so the paid overflow is CLOSED by default (`unfundedCreditPolicy`): a saturated free pool
+ *  fails honestly instead of spending operator money. */
+export function ideProxy(env: ProxyEnv, opts?: IdeProxyOptions): LlmProxyService {
+  const { disablePaidOverflow } = creditRoutingFlags(opts?.operatorFundedOverflow ? { paidModelsAllowed: true } : unfundedCreditPolicy());
   return new LlmProxyService(env, {
     modelPool: FREE_MODEL_POOL,
     preferredPoolSize: PREFERRED_POOL_SIZE,
     productName: 'builderforceLLM',
     vendorCallTimeoutMs: FREE_VENDOR_CALL_TIMEOUT_MS,
+    ...(disablePaidOverflow ? { disablePaidOverflow: true } : {}),
   });
 }
 

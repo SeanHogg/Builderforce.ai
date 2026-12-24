@@ -14,6 +14,7 @@ import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import type { BrowserWorkforceSession } from '@builderforce/agent-workforce/browser';
 import type { WorkforceHostServices, WorkforceRuntime } from '@seanhogg/builderforce-webcontainers/agents';
 import type { ManifestListener } from './manifestWatch';
+import type { RunProgress } from './runProgress';
 import type { ServiceSnapshot } from '@seanhogg/builderforce-webcontainers/app';
 import type { EnvironmentView, TopologyLayout } from '@seanhogg/builderforce-webcontainers-core/app/view';
 
@@ -64,7 +65,9 @@ export type RunDeclineCode =
   /** The target failed to start at all (the runtime could not boot, the request failed). */
   | 'runtimeUnavailable'
   /** A newer run started before this one finished starting. */
-  | 'superseded';
+  | 'superseded'
+  /** This tab runs an older Builderforce than the one deployed: a chunk it needs is gone (the page reloads to recover). */
+  | 'staleClient';
 
 /**
  * Every {@link RunDeclineCode}, as data: the ONE list a surface checks a code against before it words it
@@ -72,7 +75,7 @@ export type RunDeclineCode =
  */
 export const RUN_DECLINE_CODES = [
   'noBlueprint', 'blueprintUnavailable', 'serviceDeclined', 'databaseDeclined', 'invalidSpec', 'noFiles',
-  'noContainerPreview', 'runtimeUnavailable', 'superseded',
+  'noContainerPreview', 'runtimeUnavailable', 'superseded', 'staleClient',
 ] as const satisfies readonly RunDeclineCode[];
 type MissingDeclineCode = Exclude<RunDeclineCode, (typeof RUN_DECLINE_CODES)[number]>;
 const everyDeclineCodeListed: [MissingDeclineCode] extends [never] ? true : false = true;
@@ -240,6 +243,8 @@ export interface RunContext {
   /** The project's files, path → content (browser target). */
   loadFiles: () => Promise<RunFiles>;
   loadManifestFiles?: () => Promise<RunFiles>;
+  /** Where the start reports its stages and its processes' output as they happen (`runProgress.ts`). Absent: nobody listens. */
+  progress?: RunProgress;
 }
 
 /** The files to mount, and any the store listed but could not read. */

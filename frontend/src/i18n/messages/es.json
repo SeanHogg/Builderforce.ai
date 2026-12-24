@@ -1450,6 +1450,15 @@
       "runBlocked": "Ejecución bloqueada: las últimas comprobaciones o la última compilación fallaron: {summary}",
       "runBlockedHint": "Corrige los problemas y vuelve a ejecutar la compilación o Comprobar, o desactiva «Condicionar Ejecutar a las comprobaciones» para forzarlo.",
       "runStarted": "Ejecución iniciada",
+      "stageRuntime": "Conectando con el entorno de vista previa en {host}…",
+      "stageChildRuntime": "[{environment}] Conectando con su entorno de vista previa en {host}…",
+      "stageChildMounted": "{count, plural, one {[{environment}] Se montó # archivo.} other {[{environment}] Se montaron # archivos.}}",
+      "stageInstalling": "Instalando paquetes ({service}): {command}",
+      "stageStarting": "Iniciando {service}: {command}",
+      "stageStartingNoCommand": "Iniciando {service}…",
+      "stageReady": "{service} está listo.",
+      "stageReadyAt": "{service} está listo en {url}",
+      "stageFailed": "{step, select, installing {Falló la instalación de paquetes.} starting {Falló el inicio de la aplicación.} other {Falló la preparación de los archivos.}}",
       "stepPreparing": "[1/3] Preparando los archivos del proyecto…",
       "filesReady": "Archivos del proyecto listos.",
       "stepMounting": "[2/3] Montando los archivos del proyecto…",
@@ -7799,6 +7808,10 @@
           {
             "question": "¿Ofrecéis facturación anual?",
             "answer": "Sí: la facturación anual está disponible para los planes Pro y Teams, con un ahorro de hasta el 20 %. Elige la opción anual al pagar."
+          },
+          {
+            "question": "¿Cuestan algo los modelos locales en Synapse?",
+            "answer": "No. Los modelos en el dispositivo de Synapse, la aplicación de escritorio, son gratuitos y no se miden en ningún plan, incluido el gratuito: los turnos locales se ejecutan en tu equipo y no cuentan para tu plan. Entrenar tu propio modelo está disponible en Pro y Teams."
           }
         ],
         "login": [
@@ -9432,7 +9445,7 @@
                 }
               },
               {
-                "feature": "Modelos locales / sin conexión (Ollama)",
+                "feature": "Modelos locales / sin conexión",
                 "values": {
                   "builderforce": "✅",
                   "copilot": "❌",
@@ -10016,11 +10029,11 @@
           },
           {
             "question": "¿Puede Builderforce.ai ejecutarse totalmente sin conexión o aislado de la red?",
-            "answer": "Sí. Builderforce.ai es autoalojado y admite despliegue aislado de la red. Con modelos locales mediante Ollama puedes ejecutar la fuerza laboral de agentes manteniendo el código y los prompts dentro de tu red. Comprueba las opciones de despliegue actuales de cada herramienta según tus requisitos. La memoria del proyecto persiste localmente en .builderforce/ para que el contexto sobreviva entre sesiones sin depender de la nube."
+            "answer": "Sí. Builderforce.ai es autoalojado y admite despliegue aislado de la red. Con modelos locales que Synapse ejecuta en bfi, nuestro propio motor, puedes ejecutar la fuerza laboral de agentes manteniendo el código y los prompts dentro de tu red. Comprueba las opciones de despliegue actuales de cada herramienta según tus requisitos. La memoria del proyecto persiste localmente en .builderforce/ para que el contexto sobreviva entre sesiones sin depender de la nube."
           },
           {
             "question": "¿Builderforce.ai me ata a un solo modelo o IDE?",
-            "answer": "No. Builderforce.ai es agnóstico de modelo entre más de 30 proveedores, incluidos Anthropic, OpenAI, Bedrock y Ollama local, y es independiente del IDE, accesible desde cualquier CLI o canal de chat. No hay ningún fork de editor que adoptar ni requisito de modelo de un solo proveedor, lo cual es una diferencia clave frente a Copilot, Cursor, Windsurf y Claude Code."
+            "answer": "No. Builderforce.ai es agnóstico de modelo entre más de 30 proveedores, incluidos Anthropic, OpenAI, Bedrock y modelos locales en bfi, nuestro propio motor, y es independiente del IDE, accesible desde cualquier CLI o canal de chat. No hay ningún fork de editor que adoptar ni requisito de modelo de un solo proveedor, lo cual es una diferencia clave frente a Copilot, Cursor, Windsurf y Claude Code."
           }
         ]
       },
@@ -12299,7 +12312,7 @@
       },
       {
         "question": "¿BuilderForce Agents es de código abierto y autoalojado?",
-        "answer": "Sí. Tiene licencia MIT y se ejecuta en tu propia infraestructura, sin dependencia de un proveedor ni límites de suscripción. Puedes ejecutarlo totalmente aislado de la red y, con modelos locales mediante Ollama, ningún código ni prompt tiene que salir de tu red."
+        "answer": "Sí. Tiene licencia MIT y se ejecuta en tu propia infraestructura, sin dependencia de un proveedor ni límites de suscripción. Puedes ejecutarlo totalmente aislado de la red y, con modelos locales que Synapse ejecuta en bfi, nuestro propio motor, ningún código ni prompt tiene que salir de tu red."
       },
       {
         "question": "¿Cómo se coordinan los agentes entre máquinas?",
@@ -22709,6 +22722,10 @@
       "openSource": {
         "title": "Código abierto",
         "tagline": "Los cimientos, con licencia MIT."
+      },
+      "download": {
+        "title": "Descargar",
+        "tagline": "Synapse, la aplicación de escritorio, y la línea de comandos bfi."
       }
     },
     "tagline": {
@@ -32157,7 +32174,8 @@
       "noContainerPreview": "Ningún contenedor mantiene una vista previa en vivo.",
       "blueprintUnavailable": "No se pudo leer el blueprint de la app.",
       "runtimeUnavailable": "El entorno de ejecución no pudo iniciarse.",
-      "superseded": "Una ejecución más reciente reemplazó a esta."
+      "superseded": "Una ejecución más reciente reemplazó a esta.",
+      "staleClient": "Se desplegó una versión más reciente de Builderforce. La página se está recargando para cargarla; si no lo hace, recárgala."
     }
   },
   "connectors": {
@@ -38973,7 +38991,7 @@
       },
       {
         "title": "Modelos locales a la medida de tu equipo",
-        "desc": "Synapse gestiona Ollama, elige el tamaño y la cuantización que caben en tu memoria y los sirve con los formatos de OpenAI y Anthropic, para que Claude Code y tus scripts también los usen."
+        "desc": "Synapse ejecuta los modelos por sí mismo, en bfi, su propio motor, sin instalar Ollama. Elige un tamaño de modelo que tu equipo pueda manejar y lo sirve con los formatos de OpenAI y Anthropic, para que Claude Code y tus scripts también lo usen."
       },
       {
         "title": "Conectores con un clic",
@@ -38996,7 +39014,8 @@
       "all": "Todas las descargas",
       "firstRunWindows": "Windows puede decir “Windows protegió su PC”. Toca Más información y luego Ejecutar de todas formas.",
       "firstRunMac": "La primera vez en Mac: si no se abre, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa Abrir igualmente."
-    }
+    },
+    "allDownloads": "Todas las descargas y la línea de comandos"
   },
   "siteBadge": {
     "body": "Los sitios gratuitos muestran una pequeña insignia «Made with Builderforce.ai».",
@@ -40532,7 +40551,7 @@
           "Un servidor HTTP que habla los dialectos de OpenAI, Anthropic y Ollama, en el puerto 11434 por defecto, con una clave bearer opcional.",
           "bfi fit: la memoria que necesita un modelo frente a este equipo (pesos, caché KV, estado recurrente y sobrecarga), leída de la cabecera del archivo antes de descargarlo.",
           "Descargas de Hugging Face reanudables con verificación sha256, e import-ollama para reutilizar una biblioteca de Ollama existente sin volver a descargarla.",
-          "Synapse, la aplicación de escritorio que supervisa bfi serve y aloja conectores MCP, una memoria Evermind privada y un índice de código local."
+          "Synapse, la aplicación de escritorio, que ejecuta bfi por ti dentro de sus tipos de proyecto de IA, ajusta el modelo a tu equipo y aloja conectores MCP, una memoria Evermind privada y un índice de código local."
         ],
         "status": "La ruta de CPU ya está disponible. Los backends de GPU (CUDA, ROCm, Metal, Vulkan) compilan, pero el rendimiento en GPU frente a llama-bench no se ha medido, y los binarios de las versiones todavía no están firmados.",
         "quickStartNote": "Instala la CLI desde el código fuente con Cargo, comprueba que un modelo cabe en este equipo, descárgalo y arranca el servidor.",
@@ -44096,5 +44115,90 @@
     "actionBar": "Acciones del objeto seleccionado",
     "gripLabel": "Arrastra para mover: {name}",
     "dragToMove": "Arrastra para mover"
+  },
+  "download": {
+    "seo": {
+      "title": "Descarga Synapse, la aplicación de escritorio, y la línea de comandos bfi | Builderforce",
+      "description": "Consigue Synapse, la aplicación de escritorio de Builderforce: modelos de IA locales ajustados a tu equipo, tipos de proyecto de IA, paquetes de conocimiento y uso sin conexión. Los desarrolladores pueden instalar bfi, nuestro motor de código abierto, como línea de comandos.",
+      "ogTitle": "Descarga Synapse, la aplicación de escritorio"
+    },
+    "hero": {
+      "eyebrow": "Descargar",
+      "title": "Ejecuta modelos de IA en tu propio equipo",
+      "subtitle": "Synapse, la aplicación de escritorio, ejecuta los modelos en bfi, nuestro propio motor. Elige un modelo que tu equipo pueda manejar, lo descarga y sigue funcionando sin conexión. No hay nada más que instalar.",
+      "developersLink": "Para desarrolladores: la línea de comandos bfi"
+    },
+    "app": {
+      "title": "Synapse, la aplicación de escritorio",
+      "intro": "La forma más sencilla de conseguir bfi. Instala Synapse y el motor viene incluido, junto con la línea de comandos bfi.",
+      "points": [
+        {
+          "title": "Modelos locales ajustados a tu equipo",
+          "desc": "Synapse comprueba lo que tu equipo puede manejar y descarga un modelo que cabe: Qwen3 o un pequeño modelo Bonsai de 1 bit de 248 MB, 572 MB o 1,16 GB."
+        },
+        {
+          "title": "Tipos de proyecto de IA",
+          "desc": "Empieza un proyecto que crea un modelo desde cero, ajusta uno existente o empaqueta tu conocimiento, con el motor local ya conectado."
+        },
+        {
+          "title": "Paquetes de conocimiento",
+          "desc": "Crea un paquete de conocimiento con tu propio material, o carga uno, y tu modelo local responde a partir de él."
+        },
+        {
+          "title": "Sin conexión y sin medición",
+          "desc": "Los turnos locales se ejecutan en tu equipo. No cuentan para tu plan y siguen funcionando sin conexión."
+        }
+      ],
+      "accountNote": "Puedes chatear con modelos en el dispositivo sin cuenta. Para crear un proyecto necesitas una cuenta gratuita, y entrenar tu propio modelo está disponible en Pro y Teams. Los instaladores aún no están firmados, así que el primer inicio muestra un aviso del sistema operativo; la nota bajo el botón indica qué opción elegir."
+    },
+    "cli": {
+      "eyebrow": "Para desarrolladores",
+      "title": "Para desarrolladores: la línea de comandos bfi",
+      "intro": "bfi es el mismo motor por separado: una línea de comandos y un servidor de código abierto (MIT) para ejecutar modelos GGUF. Úsalo en scripts, en un servidor o con las herramientas que ya tienes.",
+      "installTitle": "Instalación",
+      "installReleases": "Descarga el binario para tu plataforma desde la página de versiones y compruébalo con el archivo SHA256SUMS que se publica junto a él. Los instaladores de Synapse también incluyen la línea de comandos.",
+      "releasesLink": "Abrir la página de versiones",
+      "sourceLink": "Leer el código fuente",
+      "installCargo": "O compílalo desde el código fuente con Cargo:",
+      "quickStartTitle": "Inicio rápido",
+      "quickStartNote": "Comprueba que un modelo cabe en este equipo antes de descargarlo, descárgalo y después inicia el servidor.",
+      "connectTitle": "Apunta tus herramientas a él",
+      "connectOpenAi": "Estilo OpenAI o Anthropic",
+      "connectOllama": "Estilo Ollama",
+      "portNote": "11434 es el puerto predeterminado. El puerto en el que bfi escucha realmente se guarda en {file}."
+    },
+    "faq": {
+      "title": "Preguntas",
+      "items": [
+        {
+          "question": "¿Tengo que instalar Ollama?",
+          "answer": "No. Synapse ejecuta los modelos en bfi, nuestro propio motor, que viene con la aplicación. No hay nada más que instalar."
+        },
+        {
+          "question": "¿Cuesta algo ejecutar modelos en local?",
+          "answer": "No. Synapse y bfi son gratuitos, y los modelos en el dispositivo de Synapse no se miden en ningún plan: los turnos locales no cuentan para tu plan. Entrenar tu propio modelo está disponible en Pro y Teams."
+        },
+        {
+          "question": "¿Necesito una cuenta?",
+          "answer": "No para chatear con modelos en el dispositivo. Para crear un proyecto necesitas una cuenta gratuita de Builderforce."
+        },
+        {
+          "question": "¿Qué modelos puedo ejecutar?",
+          "answer": "La familia Qwen3 y la familia híbrida Bonsai. Synapse descarga un tamaño que cabe en tu dispositivo, hasta pequeños modelos Bonsai de 1 bit de 248 MB, 572 MB o 1,16 GB."
+        },
+        {
+          "question": "¿Por qué mi equipo me avisa al abrir el instalador?",
+          "answer": "Los instaladores aún no están firmados. Windows y macOS avisan de una aplicación sin firmar la primera vez que la abres; la nota bajo el botón de descarga indica qué opción permite ejecutarla."
+        },
+        {
+          "question": "¿bfi es de código abierto?",
+          "answer": "Sí. bfi tiene licencia MIT y su código fuente está en el repositorio builderforce-inference de GitHub."
+        },
+        {
+          "question": "¿Qué herramientas pueden hablar con bfi?",
+          "answer": "Cualquiera que hable la API de OpenAI, Anthropic u Ollama. Apúntala a http://127.0.0.1:11434/v1 para el estilo OpenAI o Anthropic, o a http://127.0.0.1:11434 para el estilo Ollama."
+        }
+      ]
+    }
   }
 }

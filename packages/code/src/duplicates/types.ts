@@ -14,7 +14,8 @@
 // v9: identifiers are classified from the parser's AST (oxc), not from the surrounding tokens: typed class fields are placeholders, template expressions are no longer blanked, a literal `$0` member is escaped, `type` / `get` / `set` locals are placeholders, an identifier with no role is literal.
 // v10: template quasis are computed from the literal (`.js` and `.ts` agree), the `constructor` key and every `import('x').A.B` name are literal, and a file with syntax errors contributes no units (never cached).
 // v11: confirm candidates against executable bodies, including embedded template content and imported operations.
-export const DETECTOR_VERSION = 11;
+// v12: non-JS languages (Rust, Python, Go, Java, C#, PHP, Ruby, Kotlin, Swift, C, C++) fingerprint through the tree-sitter port; units carry `language` and `test`, and groups never mix languages.
+export const DETECTOR_VERSION = 12;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;
@@ -67,6 +68,10 @@ export interface CodeUnit {
   arity?: number;
   /** The unit's own file imports this unit's name (a wrapper or decorator over the imported one). */
   importsOwnName?: true;
+  /** The detector language (`languages.ts`); absent: JS/TS (the oxc front end never stamps it). Groups never mix languages. */
+  language?: string;
+  /** A test unit inside a production file (`#[test]`, `#[cfg(test)] mod`, `def test_*`): excluded unless `includeTests`. */
+  test?: true;
 }
 
 export interface FileFingerprint {

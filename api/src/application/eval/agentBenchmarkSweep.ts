@@ -19,6 +19,8 @@ import { llmProxyForPlan, readProxyChoice } from '../llm/LlmProxyService';
 import { resolveTenantPlan } from '../tenant/tenantPlanSnapshot';
 import { eachRow, reportedStep } from '../operations/eachRow';
 import { gatewayJudge } from './gatewayJudge';
+import type { CreditRoutingFlags } from '../credits/creditPolicy';
+import { tenantCreditRouting } from '../credits/tenantCreditPolicy';
 import { listCases, recordAttempt, scoreAnswer, type BenchmarkCase } from './agentBenchmark';
 import type { Env } from '../../env';
 
@@ -34,10 +36,13 @@ export interface BenchmarkSweepResult {
 async function answerCase(
   env: Env,
   plan: { effectivePlan: PlanTier; premiumOverride: boolean },
+  credit: CreditRoutingFlags,
   benchmarkCase: BenchmarkCase,
 ): Promise<{ answer: string; durationMs: number; model: string | null }> {
   const started = Date.now();
-  const service = llmProxyForPlan(env, plan.effectivePlan, plan.premiumOverride);
+  // The tenant's credit policy routes it: a tenant that cannot fund a paid model (Free, or
+  // no credits) is benchmarked on the free tiers only, never on operator money.
+  const service = llmProxyForPlan(env, plan.effectivePlan, plan.premiumOverride, credit);
   const result = await service.complete({
     messages: [{ role: 'user', content: benchmarkCase.prompt }],
     // Deterministic, so a score change means the model changed rather than the dice.
@@ -60,7 +65,8 @@ export async function runTenantBenchmark(env: Env, db: Db, tenantId: number): Pr
     if (cases.length === 0) return 0;
     const plan = await resolveTenantPlan(env, tenantId).catch(() => null);
     if (!plan) return 0;
-    const judge = gatewayJudge(env, plan.effectivePlan, plan.premiumOverride);
+    const judge = gatewayJudge(env, { tenantId, ...plan });
+    const credit = await tenantCreditRouting(env, { tenantId, ...plan });
 
     // One failed case must not abandon the set — a partial pass is still a
     // comparable series for the cases that did run.
@@ -70,7 +76,7 @@ export async function runTenantBenchmark(env: Env, db: Db, tenantId: number): Pr
       level: 'warning',
       describe: (benchmarkCase) => ({ details: { tenantId, caseSlug: benchmarkCase.slug } }),
     }, async (benchmarkCase) => {
-      const { answer, durationMs, model } = await answerCase(env, plan, benchmarkCase);
+      const { answer, durationMs, model } = await answerCase(env, plan, credit, benchmarkCase);
       const scored = await scoreAnswer(benchmarkCase, answer, { judge });
       await recordAttempt(db, tenantId, {
         caseId: benchmarkCase.id,

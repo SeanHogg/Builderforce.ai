@@ -56,7 +56,8 @@ export interface AgentReplyRunInput {
   replyTemp?: number;
   pinnedModel: string | undefined;
   byoVendors: ReadonlySet<string>;
-  plan: { effectivePlan: PlanTier; premiumOverride: boolean };
+  /** `autoOnly` is the credit policy's route (`tenantProxyForPlan`): the failover surface stays on the free coders. */
+  plan: { effectivePlan: PlanTier; premiumOverride: boolean; autoOnly?: boolean };
   call: BrainCallContext;
 }
 
@@ -89,7 +90,7 @@ export async function runAgentReply(input: AgentReplyRunInput): Promise<ReplyTur
 
   const model: ModelTransport = {
     // The models this reply may fail over ONTO: the tenant's connected flagships and the plan's curated coding pool.
-    fallbackSurface: () => codingFallbackSurface(byoVendors, input.plan.effectivePlan, input.plan.premiumOverride),
+    fallbackSurface: () => codingFallbackSurface(byoVendors, input.plan.effectivePlan, input.plan.premiumOverride, input.plan),
     // The model's own output ceiling, for the per-turn hold only; `max_tokens` below stays the reply's own bound.
     maxOutput: maxOutputTokensOf,
     async complete(request): Promise<ModelCompletion> {

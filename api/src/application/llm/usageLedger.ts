@@ -209,6 +209,7 @@ export async function writeUsageRow(
         usage,
         row.byo === true,
       );
+  const costSource = costSourceOf(row, pricing !== undefined || hasCostOverride, !hasCostOverride && billedMillicents !== null);
   const savedCostUsdMillicents = row.savedCostMillicents != null && Number.isFinite(row.savedCostMillicents)
     ? Math.round(row.savedCostMillicents)
     : computeSavedCostMillicents(pricing, savings);
@@ -279,7 +280,7 @@ export async function writeUsageRow(
     projectId:           row.attribution?.projectId ?? null,
     role:                row.attribution?.role ?? null,
     costUsdMillicents,
-    costSource:          costSourceOf(row, pricing !== undefined || hasCostOverride, !hasCostOverride && billedMillicents !== null),
+    costSource,
     // Auto's free route, as the gateway chose it — read back by the per-message credits (`auto`).
     autoRouted:          row.creditRoute?.freeRoute ?? null,
     traceId:             row.traceId ?? null,
@@ -326,6 +327,11 @@ export async function writeUsageRow(
       cacheCreationTokens: usage.cacheCreationTokens ?? 0,
       byo: row.byo ?? false,
       surface: row.surface ?? 'web',
+      // The same facts the row was written with, so the increment applies the operator-free rule exactly.
+      costUsdMillicents,
+      costSource,
+      paidOverflow: row.paidOverflow ?? false,
+      premium: row.premium ?? false,
     });
 
     // A successful own-account completion is stronger health evidence than yesterday's

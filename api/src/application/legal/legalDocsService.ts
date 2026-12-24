@@ -336,7 +336,11 @@ export async function enhanceLegalContent(
 
   let result;
   try {
-    result = await ideProxy(env).complete(requestBody, undefined, traceId);
+    // Operator-internal: only the superadmin legal route (`adminRoutesLegal`) drafts the
+    // platform's own Terms/Privacy, so a stalled free pool may fall back to operator money.
+    result = await ideProxy(env, {
+      operatorFundedOverflow: { reason: "superadmin-only drafting of the platform's own legal documents" },
+    }).complete(requestBody, undefined, traceId);
   } catch (err) {
     throw new LegalDocError(err instanceof Error ? err.message : 'AI generation failed', 502);
   }

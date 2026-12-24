@@ -114,12 +114,20 @@ export function readServiceFailures(
 /** A failed service and its last output lines. */
 export type ServiceFailureWithOutput = [ServiceFailure, string[]];
 
-/** The terminal lines for failed services: the failure (in the person's language), then the tool's own words verbatim. */
-export function narrateServiceFailures(log: Pick<RunLog, 'error' | 'raw'>, failed: readonly ServiceFailureWithOutput[]): void {
+/**
+ * The terminal lines for failed services: the failure (in the person's language), then the tool's own words verbatim —
+ * unless `streamed(serviceId)` says that service's output already reached the terminal live (`watchServiceStages`):
+ * then its last lines are right above, and reprinting them would show them twice. Absent: nothing streamed.
+ */
+export function narrateServiceFailures(
+  log: Pick<RunLog, 'error' | 'raw'>,
+  failed: readonly ServiceFailureWithOutput[],
+  streamed: (serviceId: string) => boolean = () => false,
+): void {
   for (const [reported, lines] of failed) {
     if (reported.reason) log.error('serviceFailed', { service: reported.serviceId, message: reported.reason });
     else log.error('serviceFailedNoReason', { service: reported.serviceId });
-    if (lines.length) log.raw(lines.map((line) => `  ${line}\r\n`).join(''));
+    if (lines.length && !streamed(reported.serviceId)) log.raw(lines.map((line) => `  ${line}\r\n`).join(''));
   }
 }
 

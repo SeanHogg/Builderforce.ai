@@ -8,8 +8,8 @@ import { useDockedBrain } from '@/lib/brain/dockedBrain';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { useBuildFailures } from './useBuildFailures';
 import { useFixWithBrain } from './useFixWithBrain';
-import { isRetryableDecline, previewFailureDecline, previewFailureKind, previewFailureLine } from './previewFailure';
-import type { RunStep } from './useWorkspaceRun';
+import { declineTerminalDetail, isRetryableDecline, previewFailureDecline, previewFailureKind, previewFailureLine } from './previewFailure';
+import type { RunStep } from '@/lib/runTarget/runProgress';
 import styles from './workspaceChrome.module.css';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 
@@ -90,7 +90,7 @@ function StoppedStatus({ blocked, projectId, onRetry, onOpenVersions }: {
   const decline = failure ? previewFailureDecline(failure) : undefined;
   // A decline is worded (never its bare code); the runtime's own words, when it gave any, go under it.
   const primary = decline ? tReason(decline) : failure ? previewFailureLine(failure) : null;
-  const secondary = decline ? (failure?.detail ? failure.message : undefined) : failure?.at;
+  const secondary = decline ? (failure ? declineTerminalDetail(decline, failure) : undefined) : failure?.at;
   const title = blocked ? 'blockedTitle' : kind === 'install' ? 'installFailedTitle' : kind === 'runtime' ? 'runtimeFailedTitle' : 'failedTitle';
   // "Try again" only where a retry can cure it (the runtime or the blueprint read failed); any other decline is said by
   // its worded reason alone (no files, a declined service… a retry changes nothing).

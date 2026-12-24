@@ -12,8 +12,15 @@ import type { EffectivePlan } from '../../llm/LlmProxyService';
 /** A coding run's tier ladder: the tenant's connected flagships and the plan's coding
  *  pool — the same successors a stall failover may take (`codingFallbackSurface`). A
  *  tenant that connected providers runs on THEIR models only, so its ladder is theirs. */
-export function cloudTierLadder(byoVendors: ReadonlySet<string>, plan: EffectivePlan, premiumOverride: boolean, byoStrict: boolean): TierLadder {
-  const surface = codingFallbackSurface(byoVendors, plan, premiumOverride);
+export function cloudTierLadder(
+  byoVendors: ReadonlySet<string>,
+  plan: EffectivePlan,
+  premiumOverride: boolean,
+  byoStrict: boolean,
+  /** `CreditPolicy.autoOnly` — the same input the run's proxy and soft seed read. */
+  credit?: { autoOnly?: boolean },
+): TierLadder {
+  const surface = codingFallbackSurface(byoVendors, plan, premiumOverride, credit);
   const byo = (surface.byo?.models ?? []).map((m) => m.id).filter((id): id is string => !!id);
   const candidates = byoStrict && byo.length > 0 ? byo : surface.codingModels ?? [];
   return {

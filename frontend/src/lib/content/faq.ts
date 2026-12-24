@@ -30,7 +30,7 @@ export type FaqSet = (typeof FAQ_SETS)[number];
  */
 export const FAQ_SET_SIZES: Record<FaqSet, number> = {
   homepage: 33,
-  pricing: 5,
+  pricing: 6,
   login: 3,
   register: 4,
   freelancer: 4,

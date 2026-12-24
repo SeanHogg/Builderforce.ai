@@ -18,17 +18,32 @@ export const BFI_DISCOVERY_RELATIVE_PATH = '.builderforce/bfi.json';
 /** Env var that overrides the announcement's full path (same name `bfi` reads). */
 export const BFI_DISCOVERY_ENV = 'BFI_DISCOVERY';
 
+/** A parsed `bfi.json`: the endpoint, its port, and the pid of the server that wrote it. */
+export interface BfiAnnouncement {
+  endpoint: LocalEndpoint;
+  port: number;
+  /** The `bfi serve` process; absent in an announcement that carries none. */
+  pid?: number;
+}
+
 /**
- * The endpoint a parsed `bfi.json` names, or null when it is not one. Loopback only —
+ * The announcement a parsed `bfi.json` holds, or null when it is not one. Loopback only —
  * the file carries no host, and `bfi serve` binds `127.0.0.1` unless told otherwise. An
- * empty `token` means the server was started without `--api-key`.
+ * empty `token` means the server was started without `--api-key`. The ONE parser of the
+ * file: {@link parseBfiDiscovery} is its endpoint view.
  */
-export function parseBfiDiscovery(raw: unknown): LocalEndpoint | null {
+export function parseBfiAnnouncement(raw: unknown): BfiAnnouncement | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { port, token } = raw as { port?: unknown; token?: unknown };
+  const { port, token, pid } = raw as { port?: unknown; token?: unknown; pid?: unknown };
   if (typeof port !== 'number' || !Number.isInteger(port) || port <= 0 || port > 65_535) return null;
   const bearer = typeof token === 'string' ? token.trim() : '';
-  return { baseUrl: `http://127.0.0.1:${port}`, ...(bearer ? { token: bearer } : {}) };
+  const endpoint: LocalEndpoint = { baseUrl: `http://127.0.0.1:${port}`, ...(bearer ? { token: bearer } : {}) };
+  return { endpoint, port, ...(typeof pid === 'number' && Number.isInteger(pid) && pid > 0 ? { pid } : {}) };
+}
+
+/** The endpoint a parsed `bfi.json` names, or null when it is not one. */
+export function parseBfiDiscovery(raw: unknown): LocalEndpoint | null {
+  return parseBfiAnnouncement(raw)?.endpoint ?? null;
 }
 
 /** Native connectors publish one private announcement per editor process. */

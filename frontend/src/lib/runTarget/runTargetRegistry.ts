@@ -11,6 +11,7 @@
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import { isPlanLimitError } from '@/lib/planLimitError';
+import { staleClientDecline } from './staleClient';
 import { browserRunTarget } from './browserRunTarget';
 import { containerRunTarget } from './containerRunTarget';
 import type { RunContext, RunDecline, RunTarget, RunTargetId, TargetRunSession } from './runTarget';
@@ -98,8 +99,18 @@ export async function startRun(
       if (started.ok) return { ok: true, session: started.session, declined, ...carried() };
       declined.push(declineOf(target.id, started));
     } catch (error) {
-      if (isPlanLimitError(error)) planLimit = error;
-      else declined.push(declineOf(target.id, { code: 'runtimeUnavailable', detail: error instanceof Error ? error.message : String(error) }));
+      if (isPlanLimitError(error)) {
+        planLimit = error;
+        continue;
+      }
+      // A chunk of an earlier deploy (a long-open tab): never "the runtime could not start". It goes to the app's ONE
+      // guarded recovery (`staleClient.ts`), and no other target is tried — the next one would load from the same stale build.
+      const stale = staleClientDecline(error);
+      if (stale) {
+        declined.push(declineOf(target.id, stale));
+        break;
+      }
+      declined.push(declineOf(target.id, { code: 'runtimeUnavailable', detail: error instanceof Error ? error.message : String(error) }));
     }
   }
   if (planLimit !== undefined) throw new RunPlanLimitError(planLimit, declined);

@@ -1,5 +1,7 @@
 # Synapse exécute désormais les modèles lui-même
 
+> **Mise à jour, 23 décembre 2026 :** le moteur fonctionne désormais dans les types de projets IA de l’application de bureau : choisissez-en un, et Synapse télécharge un modèle adapté à votre machine et l’exécute hors ligne, sans décompte. Lire [Vos propres modèles d’IA, sur votre propre machine](/blog/local-models-in-the-desktop-app).
+
 Synapse exécute désormais les modèles lui-même. Ollama n’est pas nécessaire.
 
 Jusqu’à cette bascule, les modèles locaux dans Synapse signifiaient installer l’environnement d’exécution de quelqu’un d’autre, espérer qu’il soit dans le PATH et s’accommoder des types de GGUF que cet environnement acceptait. C’était un produit que nous ne maîtrisions pas, sur le chemin critique d’un produit que nous maîtrisons.

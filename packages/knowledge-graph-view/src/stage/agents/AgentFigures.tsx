@@ -24,7 +24,7 @@ import type { ActivityLayout } from './AgentLayer';
 import { figureColour, figurePartColours } from './figureColours';
 import { WalkerFigure } from './WalkerFigure';
 import { agentKey } from '../interaction/affordances';
-import { figureWalkers } from './figureMotion';
+import { departedFigures, figureWalkers, retireAbsent, returningFrom } from './figureMotion';
 import { StageBusContext } from '../anchor/stageBus';
 import { gateAnchor } from '../world/landmarks';
 import { usePlaceAnchors } from '../world/placeAnchors';
@@ -106,6 +106,8 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
     // The stage's ONE walker map: the plates and the effects read where each figure is from it (`figureMotion.ts`).
     const stage = useContext(StageBusContext);
     const walkers = useMemo(() => figureWalkers(stage), [stage]);
+    // Where each figure that left stood: one that comes back (a chat's next run) walks on from there.
+    const departed = useMemo(() => departedFigures(stage), [stage]);
     /** Each shown agent's base colour and ring colour, in `layout.shown` order. */
     const tones = useRef<{ base: Color; ring: Color }[]>([]);
     // The city gate a review's crew walks in through (world level only).
@@ -127,11 +129,10 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
             return { base: new Color(base).lerp(new Color(colors.bg), fade), ring };
         });
         if (body.instanceColor) body.instanceColor.needsUpdate = true;
-        // Agents that left stop walking; their figures go with them.
-        const shown = new Set(layout.shown.map((agent) => agent.id));
-        for (const id of walkers.keys()) if (!shown.has(id)) walkers.delete(id);
+        // Agents that left stop walking; their figures go with them, and where each stood is kept for its return.
+        retireAbsent(walkers, departed, new Set(layout.shown.map((agent) => agent.id)));
         invalidate();
-    }, [layout, colors, world, body, invalidate]);
+    }, [layout, colors, world, body, invalidate, walkers, departed]);
 
     const figuresAt = useMemo(() => new Map<string, Point3>(), []);
     // Each shown agent's draw index, once per layout (the tethers colour by it).
@@ -147,8 +148,9 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
             const pose = layout.frame.poses[i];
             if (!pose) return;
             const target = targetOf(pose);
-            // A new sub-agent appears at its parent and walks out; a review's crew walks in from the gate (M:3658).
-            const previous = walkers.get(agent.id) ?? spawnWalker(target, spawnPoint(agent, walkers, gate));
+            // A returning figure walks on from where it left; a new sub-agent appears at its parent and walks out; a review's
+            // crew walks in from the gate (M:3658).
+            const previous = walkers.get(agent.id) ?? spawnWalker(target, returningFrom(departed, agent.id) ?? spawnPoint(agent, walkers, gate));
             const walker = stepWalker(previous, target, dt, { speed: (agent.parentId ? SUB_AGENT_SPEED : WALK_SPEED) * unit, reducedMotion });
             walkers.set(agent.id, walker);
             at.set(agent.id, walker);

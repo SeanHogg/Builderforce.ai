@@ -197,7 +197,7 @@ export function createDashboardsRoutes(db: Db): Hono<HonoEnv> {
     if (body.refine !== false) {
       // A plan lookup failure means no refiner, not a failed query.
       const plan = await resolveTenantPlan(c.env as Env, tenantId).catch(() => null);
-      if (plan) refiner = gatewayIntentRefiner(c.env as Env, plan.effectivePlan, plan.premiumOverride);
+      if (plan) refiner = gatewayIntentRefiner(c.env as Env, { tenantId, ...plan });
       // PRD 42 Part D: a device-picked key wins only when it is a whitelisted key; else the server refiner runs.
       if (client) {
         refiner = clientIntentRefiner(client, refiner, () => recordClientResultUsage(db, c.env as Env, {

@@ -1,5 +1,7 @@
 import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import type { RunSession } from '@/lib/runTarget/runTarget';
+import type { RunProgress } from '@/lib/runTarget/runProgress';
+import { staleClientDecline } from '@/lib/runTarget/staleClient';
 import { applicationPreviewOf } from '@/lib/runTarget/previewService';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
 import { registerRunRestart } from '@/lib/runTarget/runRestarts';
@@ -14,7 +16,7 @@ import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
  * agent tools (`activeRun`), served to other tabs' agents (`serveRuntimeToolsFromThisTab`, counted, so a preview
  * serving too is not served twice) and offered for restart (`runRestarts`); a release withdraws all three.
  */
-export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (session: RunSession | undefined) => void) {
+export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (session: RunSession | undefined) => void, progress?: RunProgress) {
   const projectId = String(store.id);
   let session: RunSession | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -53,16 +55,26 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
 
   /** Start a run (inside `serialize`). */
   async function launch(requested: number) {
-    const [{ startRun, RUN_TARGETS }, { serveRuntimeToolsFromThisTab }] = await Promise.all([
-      import('@/lib/runTarget/runTargetRegistry'),
-      import('@/lib/runTarget/runtimeTools/runtimeToolRouter'),
-    ]);
+    let modules: [typeof import('@/lib/runTarget/runTargetRegistry'), typeof import('@/lib/runTarget/runtimeTools/runtimeToolRouter')];
+    try {
+      modules = await Promise.all([
+        import('@/lib/runTarget/runTargetRegistry'),
+        import('@/lib/runTarget/runtimeTools/runtimeToolRouter'),
+      ]);
+    } catch (error) {
+      // A chunk of an earlier deploy: the ONE guarded recovery (reload, or the "new version" notice), said as itself.
+      const stale = staleClientDecline(error);
+      if (!stale) throw error;
+      return { ok: false as const, ...stale, declined: [] };
+    }
+    const [{ startRun, RUN_TARGETS }, { serveRuntimeToolsFromThisTab }] = modules;
     const result = await startRun(null, {
       projectId,
       // Only a server workspace is a platform project; a local one has an id the platform would refuse (403).
       ...(store.kind === 'server' ? { platformProjectId: projectId } : {}),
       loadManifestFiles,
       loadFiles: () => readStoreFiles(store, path => !isGeneratedPath(path)),
+      ...(progress ? { progress } : {}),
     }, { requested: true, targets: [RUN_TARGETS.browser] });
     if (!result.ok) {
       const [first] = result.declined;
@@ -108,7 +120,15 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
     status,
     writeManifest(source: string) {
       return serialize(async () => {
-        const { parseManifest, describeManifestIssue } = await import('@seanhogg/builderforce-webcontainers-core/manifest');
+        let manifestModule: typeof import('@seanhogg/builderforce-webcontainers-core/manifest');
+        try {
+          manifestModule = await import('@seanhogg/builderforce-webcontainers-core/manifest');
+        } catch (error) {
+          const stale = staleClientDecline(error);
+          if (!stale) throw error;
+          return { ok: false as const, ...stale };
+        }
+        const { parseManifest, describeManifestIssue } = manifestModule;
         const { manifest, issues } = parseManifest(source);
         const issue = issues.find(item => item.severity === 'error');
         if (issue || !manifest) return { ok: false as const, code: 'invalidSpec', detail: issue ? describeManifestIssue(issue) : 'Expected a v1 application manifest.' };

@@ -66,6 +66,20 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   })),
   {
+    file: 'api/src/application/guest/guestToolTokens.test.ts',
+    blob: 'c00ff6133713723a9cdf8bce1dc6e0711a8299cb',
+    changed: 'Line 17: the guest tool-turn output ceiling is expected to be 8_192 instead of 3_200. The chat ceiling (700), the turn caps and every other assertion are unchanged.',
+    reason: 'Intended change (2026-12-23, $0-until-necessary): a guest is served by the free pool only (guestProxy closes every paid overflow through the guest credit policy), so a larger tool-turn ceiling costs nothing, while a truncated artifact write wastes a whole retry.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'api/src/application/eval/agentBenchmarkSweep.batch.test.ts',
+    blob: '28b5122c9711b5b34ed6795368fa143f91dd27d0',
+    changed: "Setup only: one vi.mock line stubs '../credits/tenantCreditPolicy' (tenantCreditRouting resolves the open paid route) so the sweep's new credit-policy read does not touch a real wallet. Every case and assertion is unchanged.",
+    reason: 'Intended change (2026-12-23, $0-until-necessary): runTenantBenchmark now routes answerCase through the tenant credit policy (a Free or zero-credit tenant never reaches paid overflow); without the stub the wallet read fails in the test and adds a reported error the isolation assertion counts.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'frontend/src/lib/cspUnsafeEval.test.ts',
     blob: 'a6184f7387217c680898fc95bcf73075d1dde1b5',
     changed: "headerRules() requires '../../scripts/securityHeaders.cjs' and returns securityHeaderRules({ isDev: process.env.NODE_ENV === 'development' }) instead of loading next.config.js and calling config.headers(); one doc-comment line names the new module. Every case name and assertion is unchanged.",
@@ -758,6 +772,14 @@ export const APPROVED_PERMANENT = [
     reason: "Preserves the duplicate-policy assertion, verifies that missing regression coverage independently triggers a fix, and excludes one-time WASM compilation from per-test timeouts.",
     approvedBy: APPROVED_BY,
   },
+  // The chat agent stays in the Canvas World once its run settles (user report 2026-12-23: agents "disappear and reappear").
+  ...[
+    ['frontend/src/lib/brain/useWorldRun.test.tsx', 'c3274dabb34c858f67b2452820684e77ffbbfe31', 'After the run settles the agent is still listed, idle, instead of the world holding no agents.'],
+    ['frontend/src/lib/brain/useWorldRun.children.test.tsx', '696565d089938045e3e574bf64a0f3d535fb97d9', 'After the owner run settles the owner stays and only its children have left, instead of the world holding no agents.'],
+  ].map(([file, blob, changed]) => ({
+    file, blob, changed, approvedBy: APPROVED_BY,
+    reason: 'A settled chat agent leaving the World made its figure vanish at every run end and pop up at its next place; it now stays idle where it last worked.',
+  })),
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

@@ -37,5 +37,7 @@ it('a running tool shows its live state and completed file path until settlement
   expect(result.current.worldState.agents[0]?.focus).toBeUndefined();
   expect(result.current.worldState.files.map(file => file.path)).toEqual(['src/worker.ts']);
   act(() => applyRemoteRun(key, idle));
-  expect(result.current.worldState.agents).toHaveLength(0);
+  // The settled run's agent stays in the World, idle (it no longer vanishes at every run's end).
+  expect(result.current.worldState.agents).toHaveLength(1);
+  expect(result.current.worldState.agents[0]).toMatchObject({ state: 'idle' });
 });

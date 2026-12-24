@@ -581,6 +581,16 @@
         "icon": "$(list-selection)"
       },
       {
+        "command": "builderforce.localModels.startServer",
+        "title": "%command.localModels.startServer%",
+        "icon": "$(server-process)"
+      },
+      {
+        "command": "builderforce.localModels.stopServer",
+        "title": "%command.localModels.stopServer%",
+        "icon": "$(debug-stop)"
+      },
+      {
         "command": "builderforce.setInferenceMode",
         "title": "%command.setInferenceMode%",
         "icon": "$(server-environment)"
@@ -838,6 +848,16 @@
           "command": "builderforce.pickModel",
           "when": "view == builderforce.work",
           "group": "3_account@1"
+        },
+        {
+          "command": "builderforce.localModels.startServer",
+          "when": "view == builderforce.work",
+          "group": "4_localModels@1"
+        },
+        {
+          "command": "builderforce.localModels.stopServer",
+          "when": "view == builderforce.work",
+          "group": "4_localModels@2"
         },
         {
           "command": "builderforce.signIn",

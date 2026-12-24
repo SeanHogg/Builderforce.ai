@@ -37,13 +37,22 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
   // A run (or a child) held by a Pause stands still and reads "Paused"; its lane keeps each span it was held for, this run's only.
   const held = useMemo(() => runPauseStatuses(agentId, snapshot, snapshot.children ?? []), [agentId, snapshot, childTick]);
   const pauses = usePauseSpans(`${runKey}:${snapshot.turn?.startedAt ?? ''}`, held);
+  // The chat agent STAYS in the World once its run settles: idle where it last worked, until this host unmounts (a figure
+  // that left at every run's end and joined again with the next one vanished and reappeared). It is there once a run of this
+  // key has gone on while mounted. Only ever set, never cleared, while the key stays the same, so writing it in render is safe.
+  const inRun = snapshot.running || !!pending;
+  const stayed = useRef<{ key: RunKey | null; ran: boolean }>({ key: runKey, ran: false });
+  if (stayed.current.key !== runKey) stayed.current = { key: runKey, ran: false };
+  if (inRun) stayed.current.ran = true;
+  const present = inRun || stayed.current.ran;
   const worldState = useMemo(() => {
-    if (runKey === null || (!snapshot.running && !pending)) return workforce;
+    if (runKey === null || !present) return workforce;
     const stamp = { seq: 0, ts: ticket?.ts ?? 0 };
     let state = foldProtocol(workforce, { type: 'agent.joined', source: 'chat', role: 'chat', agentId }, stamp);
     state = foldProtocol(state, { type: 'agent.status', agentId, state: agentStateFromSnapshot(snapshot) }, stamp);
-    // The run's delegated children join under it (a review's crew at the gate); a finished one has left.
-    for (const body of runChildBodies(agentId, snapshot.children ?? [])) state = foldProtocol(state, body, stamp);
+    // The run's delegated children join under it (a review's crew at the gate); a finished one has left, and once the run
+    // has settled they all have.
+    if (inRun) for (const body of runChildBodies(agentId, snapshot.children ?? [])) state = foldProtocol(state, body, stamp);
     for (const status of held) state = foldProtocol(state, status.body, { seq: 0, ts: status.ts });
     if (pauses.length) state = { ...state, pauses: [...pauses] };
     for (const step of snapshot.trace) {
@@ -57,15 +66,17 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
       state = foldProtocol(state, { type: 'agent.tool', agentId, tool: step.label, phase: 'end', ...(path ? { path } : {}), ...(place ? { place } : {}) }, finished);
       if (path && kind !== 'read') state = foldProtocol(state, { type: 'file.changed', agentId, tool: step.label, path, change: kind === 'delete' ? 'delete' : 'edit' }, finished);
     }
-    // The live step carries no arguments: its place is the one its tool alone names (a shell call, a board's only build).
+    // The live step carries only the board object its arguments name (`activity.objectId`, as soon as it has streamed in):
+    // its place is that build's kiosk, else the one its tool alone names (a shell call, a board's only build).
     const tool = snapshot.activity?.label;
-    const livePlace = tool ? placeOf?.(tool, undefined) : undefined;
+    const liveObject = snapshot.activity?.objectId;
+    const livePlace = tool ? placeOf?.(tool, liveObject ? { objectId: liveObject } : undefined) : undefined;
     if (tool) state = foldProtocol(state, { type: 'agent.tool', agentId, tool, phase: 'start', ...(livePlace ? { place: livePlace } : {}) }, stamp);
     if (!pending || !askId) return state;
     // An approval waits where the paused call would work (M:1356): a shell command's at the Terminal.
     const askPlace = placeOf?.(pending.name, pending.args);
     return foldProtocol(state, { type: 'agent.waiting', kind: 'approval', agentId, askId, question: pending.name, tool: pending.name, options: [], ...(askPlace ? { place: askPlace } : {}) }, stamp);
-  }, [workforce, runKey, snapshot, ticket, agentId, pending, askId, childTick, held, pauses, placeOf]);
+  }, [workforce, runKey, present, inRun, snapshot, ticket, agentId, pending, askId, childTick, held, pauses, placeOf]);
   const context = { worldState, runKey, askId, pending, workforce, onWorkforceAnswer };
   const live = useRef(context);
   useLayoutEffect(() => { live.current = context; });

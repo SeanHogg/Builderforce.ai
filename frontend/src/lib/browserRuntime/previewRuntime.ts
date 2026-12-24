@@ -38,6 +38,16 @@ import { DEFAULT_RELAY_URL, assertSupportedRelayUrl, explainRelayFailure } from 
  */
 const RELAY_URL = process.env.NEXT_PUBLIC_PREVIEW_RELAY_URL || DEFAULT_RELAY_URL;
 
+/** The relay's host (`preview.builderforce.ai`) — what a run's terminal names while it connects. The URL itself when unparseable. */
+export function previewRelayHost(): string {
+  try {
+    return new URL(RELAY_URL).host;
+  } catch {
+    // error-logging: an unparseable override is refused (and reported) at boot by `assertSupportedRelayUrl`; here it is only named.
+    return RELAY_URL;
+  }
+}
+
 let booting: Promise<PreviewRuntime> | null = null;
 
 /**

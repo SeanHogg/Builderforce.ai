@@ -35,6 +35,19 @@ export interface CreditPolicy {
   disablePaidOverflow: boolean;
 }
 
+/** The two proxy options a credit decision contributes to an operator-funded route. */
+export type CreditRoutingFlags = Pick<CreditPolicy, 'autoOnly' | 'disablePaidOverflow'>;
+
+/**
+ * THE routing half of the policy: what `llmProxyForPlan` must be told so a caller that
+ * may not spend operator money never reaches a paid model (the premium fallback chain or
+ * the funded backstop). Every operator-funded proxy spreads this — never hand-written
+ * `{ disablePaidOverflow: true }` literals.
+ */
+export function creditRoutingFlags(policy: Pick<CreditPolicy, 'paidModelsAllowed'>): CreditRoutingFlags {
+  return { autoOnly: !policy.paidModelsAllowed, disablePaidOverflow: !policy.paidModelsAllowed };
+}
+
 export function creditPolicy(input: CreditPolicyInput): CreditPolicy {
   const paidModelsAllowed = input.unmetered || (isPaidPlan(input.plan) && input.balance > 0);
   return {
@@ -42,9 +55,18 @@ export function creditPolicy(input: CreditPolicyInput): CreditPolicy {
     balance: input.balance,
     unmetered: input.unmetered,
     paidModelsAllowed,
-    autoOnly: !paidModelsAllowed,
-    disablePaidOverflow: !paidModelsAllowed,
+    ...creditRoutingFlags({ paidModelsAllowed }),
   };
+}
+
+/** A call nobody funds — no plan, no wallet (an internal utility on the operator's free pool): never paid-allowed. */
+export function unfundedCreditPolicy(): CreditPolicy {
+  return creditPolicy({ plan: 'free', balance: 0, unmetered: false });
+}
+
+/** An anonymous guest is unfunded. */
+export function guestCreditPolicy(): CreditPolicy {
+  return unfundedCreditPolicy();
 }
 
 /** What a request pins, as the gate sees it. */

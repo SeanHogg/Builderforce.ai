@@ -20,12 +20,15 @@ export function codingFallbackSurface(
   byoVendors: ReadonlySet<string> | undefined,
   effectivePlan: EffectivePlan,
   premiumOverride: boolean,
+  /** `CreditPolicy.autoOnly`: the tenant cannot fund a paid model, so the plan pool is the free coders only. */
+  credit?: { autoOnly?: boolean },
 ): ModelFallbackSurface {
   const byoSeeds = byoAutoSeedModels(byoVendors, { agentic: true });
+  const planPool = codingModelsForPlan(effectivePlan, premiumOverride, credit?.autoOnly ? { autoOnly: true } : undefined);
   return {
     // BYO agentic flagships fold into `codingModels` so BYO ∩ coding is non-empty —
     // `codingModelsForPlan` is the shared plan pool and correctly omits BYO-only ids.
-    codingModels: [...new Set([...byoSeeds, ...codingModelsForPlan(effectivePlan, premiumOverride)])],
+    codingModels: [...new Set([...byoSeeds, ...planPool])],
     byo: { models: byoSeeds.map((id) => ({ id })) },
   };
 }

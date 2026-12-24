@@ -3,21 +3,22 @@
  * eval surface (/api/eval) and the Gig-Marketplace proposal evaluator import this so
  * a judge call is billed/capped exactly like any other completion — no out-of-band
  * model access, no duplicated wiring.
+ *
+ * Routed by the tenant's credit policy (`tenantCreditRouting`): a tenant that cannot fund
+ * a paid model (Free, or no credits) is judged on the free tiers only, never on our money.
  */
-import type { PlanTier } from '@builderforce/spend-contract';
 import { llmProxyForPlan, readProxyChoice } from '../llm/LlmProxyService';
+import { tenantCreditRouting, type TenantRoutingPlan } from '../credits/tenantCreditPolicy';
 import type { EvalJudge } from './semanticEval';
 import type { Env } from '../../env';
 
-/** Build an LLM-as-judge bound to the tenant's plan + metered gateway. A judge
- *  failure returns '' so {@link evaluateResponse} degrades to the lexical backend. */
-export function gatewayJudge(
-  env: Env,
-  effectivePlan: PlanTier,
-  premiumOverride: boolean,
-): EvalJudge {
+/** Build an LLM-as-judge bound to the tenant (its id + the plan snapshot the caller resolved)
+ *  and the metered gateway. A judge failure returns '' so {@link evaluateResponse} degrades
+ *  to the lexical backend. */
+export function gatewayJudge(env: Env, tenant: TenantRoutingPlan): EvalJudge {
   return async (prompt: string): Promise<string> => {
-    const service = llmProxyForPlan(env, effectivePlan, premiumOverride);
+    const credit = await tenantCreditRouting(env, tenant);
+    const service = llmProxyForPlan(env, tenant.effectivePlan, tenant.premiumOverride, credit);
     const result = await service.complete({
       // temperature 0 → deterministic, repeatable verdicts.
       messages: [{ role: 'user', content: prompt }],

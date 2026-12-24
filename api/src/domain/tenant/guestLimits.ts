@@ -31,12 +31,13 @@ export const GUEST_CHAT_LIMITS = {
    * DID survive were the ones small enough to fit — `{x, y, kind, title}` — which is
    * why every object landed as an empty shell.
    *
-   * Matches the canvas client's own `CANVAS_RESPONSE_TOKENS`, so the ceiling stops
-   * being the thing that decides whether an artifact can be authored. The real guest
-   * cost control is unchanged and is where it belongs: `messagesDailyLimit` (10 turns
-   * per visitor per day) and `ipMessagesDailyLimit`.
+   * Raised 3,200 → 8,192 (2026-12-23): a guest is served by the free pool only (its credit
+   * policy closes every paid overflow — `guestProxy`), so a larger ceiling costs us $0,
+   * while a truncated artifact write wastes a whole retry. The real guest cost control is
+   * unchanged and is where it belongs: `messagesDailyLimit` (10 turns per visitor per
+   * day) and `ipMessagesDailyLimit`.
    */
-  maxToolTokensPerRequest: 3_200,
+  maxToolTokensPerRequest: 8_192,
   /**
    * Max MODEL ROUND-TRIPS per visitorId per UTC day. `messagesDailyLimit` counts user
    * SUBMITS (a canvas turn's tool continuations ride the submit's turnId for free), and

@@ -251,6 +251,17 @@ describe('startInBrowser', () => {
     expect(runtime.scripts.at(-1)).toEqual([]);
   });
 
+  it('regression: reports the runtime boot (relay host) and the mounted file count as stages before the services start', async () => {
+    const stages: unknown[] = [];
+    const started = await startInBrowser(CANVAS_APP, { ...context(), progress: { stage: (event) => stages.push(event), output: () => undefined } });
+    expect(started.ok).toBe(true);
+    expect(stages).toEqual([
+      { stage: 'preparing', what: 'runtime', host: expect.stringMatching(/\S/) },
+      { stage: 'preparing', what: 'mounted', count: Object.keys(FILES.files).length },
+    ]);
+    if (started.ok) await started.session.stop();
+  });
+
   it('disposes the previous application before starting the next', async () => {
     await startInBrowser(CANVAS_APP, context());
     const second = await startInBrowser(CANVAS_APP, context());

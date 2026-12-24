@@ -48,10 +48,28 @@ const notMediaRow = notInArray(llmUsageLog.llmProduct, [...MEDIA_PRODUCT_NAMES])
  */
 const notFreeByoRow: SQL = sql`NOT (${llmUsageLog.byo} AND ${llmUsageLog.surface} IN ('on_prem', 'vsix'))`;
 
+/**
+ * OPERATOR-FREE exemption (2026-12-23): the daily token cap bounds OPERATOR SPEND, so a
+ * platform-funded row that cost the operator nothing — a FREE-tier pool model, recorded at
+ * write time as `cost_usd_millicents = 0` with a KNOWN cost (`cost_source` 'estimated' or
+ * 'billed'; `usageCostSource.ts` stamps 'unpriced' when a 0 means "unknown") and not on the
+ * paid-overflow / premium path — never consumes it. Free-pool traffic is bounded by request
+ * rate instead (`autoRequestsPer5Hours`). A BYO row is not "operator-free" here: its 0 is the
+ * tenant's money, and the BYO rule above decides it. A NULL `cost_source` (older rows) counts.
+ * Mirrored for one row by {@link isOperatorFreeRow}.
+ */
+const notOperatorFreeRow: SQL = sql`NOT (
+  NOT ${llmUsageLog.byo}
+  AND ${llmUsageLog.costUsdMillicents} = 0
+  AND COALESCE(${llmUsageLog.costSource} IN ('estimated', 'billed'), false)
+  AND NOT ${llmUsageLog.paidOverflow}
+  AND NOT ${llmUsageLog.premium}
+)`;
+
 /** The single billable-row predicate every usage window reuses: exclude media
- *  rows (own budgets) AND own-machine BYO rows (free). One definition so no window
- *  can drift from the enforced total. */
-const billableRow: SQL = and(notMediaRow, notFreeByoRow)!;
+ *  rows (own budgets), own-machine BYO rows (free) AND operator-free pool rows. One
+ *  definition so no window can drift from the enforced total. */
+const billableRow: SQL = and(notMediaRow, notFreeByoRow, notOperatorFreeRow)!;
 
 // Coerce a SQL SUM result (number, or a numeric string from pg/drizzle, or null
 // from an empty window) to a non-negative integer via the SAME clamp the billing
@@ -213,6 +231,20 @@ export interface UsageRowContribution {
   cacheCreationTokens: number;
   byo: boolean;
   surface: string;
+  /** The row's recorded operator cost and how it was arrived at. Absent = unknown, which counts. */
+  costUsdMillicents?: number;
+  costSource?: string | null;
+  paidOverflow?: boolean;
+  premium?: boolean;
+}
+
+/** Mirror of {@link notOperatorFreeRow} for ONE row: platform-funded, a KNOWN zero cost, not paid overflow / premium. */
+export function isOperatorFreeRow(r: Pick<UsageRowContribution, 'byo' | 'costUsdMillicents' | 'costSource' | 'paidOverflow' | 'premium'>): boolean {
+  return !r.byo
+    && r.costUsdMillicents === 0
+    && (r.costSource === 'estimated' || r.costSource === 'billed')
+    && r.paidOverflow !== true
+    && r.premium !== true;
 }
 
 /** Mirror of {@link rowWeight} + {@link billableRow} for ONE row, so an increment lands
@@ -220,6 +252,7 @@ export interface UsageRowContribution {
 export function textTokenWeightOf(r: UsageRowContribution): number {
   if ((MEDIA_PRODUCT_NAMES as readonly string[]).includes(r.llmProduct)) return 0;
   if (r.byo && (r.surface === 'on_prem' || r.surface === 'vsix')) return 0;
+  if (isOperatorFreeRow(r)) return 0;
   return r.totalTokens - r.cacheReadTokens * (1 - CACHE_READ_MULTIPLIER) + r.cacheCreationTokens * (CACHE_CREATION_MULTIPLIER - 1);
 }
 

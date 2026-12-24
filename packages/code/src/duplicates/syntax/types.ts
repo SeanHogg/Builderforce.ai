@@ -1,0 +1,80 @@
+/**
+ * syntax/types.ts - the PORT between a tree-sitter parse and the duplicate detector, and the shape of one language's row.
+ * Runtime-neutral: nothing here loads a parser. A Node host binds {@link SyntaxParse} to `parseSource`
+ * (`@builderforce/code/parse/node`, `duplicateSyntaxPort`); a host that binds nothing measures JS/TS only and says so.
+ */
+
+import type { UnitKind } from "../types.js";
+
+/** The structural slice of a tree-sitter node the detector reads (web-tree-sitter's `SyntaxNode` satisfies it). UTF-16 offsets. */
+export interface SyntaxNode {
+  readonly type: string;
+  readonly text: string;
+  readonly startIndex: number;
+  readonly endIndex: number;
+  readonly startPosition: { row: number };
+  readonly endPosition: { row: number; column: number };
+  readonly parent: SyntaxNode | null;
+  readonly hasError: boolean;
+  readonly children: SyntaxNode[];
+  readonly namedChildren: SyntaxNode[];
+  childForFieldName(field: string): SyntaxNode | null;
+}
+
+/**
+ * The host's tree-sitter binding: parses `source` with the grammar `path` selects and hands the root to `read` (the tree is freed
+ * afterwards, so `read` must finish with it). Undefined when the grammar cannot load: that file is NOT measured.
+ */
+export type SyntaxParse = <T>(path: string, source: string, read: (root: SyntaxNode) => T) => Promise<T | undefined>;
+
+/** Where a unit's parts are. A key is a field name, else the type of a direct child (`part` in `syntaxUnits.ts`). */
+export interface UnitRule {
+  kind: UnitKind;
+  /** The name: a chain of keys from the unit node (default `["name"]`). */
+  name?: readonly string[];
+  /** Keep following this key from the name (a C declarator inside a pointer declarator), then take a `name` field (`ns::f`). */
+  nameRepeat?: string;
+  /** The parameter list (default `parameters`); searched outside the body when it is no direct part (a C declarator). */
+  params?: string;
+  /** Count these direct children of the unit itself as the parameters (Swift has no parameter-list node). */
+  paramItem?: string;
+  /** The executable body (default `body`). */
+  body?: string;
+  /** A callable whose nearest enclosing unit is one of these types is a method. */
+  methodIn?: readonly string[];
+}
+
+/** How a test unit is recognised in source (a test FILE is `isTestSourcePath`'s, the one rule for every language). */
+export interface TestRule {
+  /** Tested against the unit's header: its preceding attribute / comment siblings plus its own text up to its name. */
+  marker?: RegExp;
+  /** Tested against the unit's name. */
+  name?: RegExp;
+  /** Sibling node types that belong to the header (`#[test]` items, decorators, doc comments). */
+  attributes?: ReadonlySet<string>;
+  /** Non-unit node types a marker excludes whole, with everything inside (`#[cfg(test)] mod tests`). */
+  containers?: ReadonlySet<string>;
+}
+
+/** One language's row: DATA only, read by `syntaxUnits.ts` and `syntaxStreams.ts`. */
+export interface SyntaxLanguage {
+  /** The tree-sitter language name (`treeSitterLanguageOf`): the grammar table stays the ONE extension table. */
+  id: string;
+  units: Readonly<Record<string, UnitRule>>;
+  /** Leaf types that become positional placeholders (`$0`, `$1`...): locals, parameters, references. */
+  bindings: ReadonlySet<string>;
+  /** A leaf whose PARENT is one of these types is a binding (PHP's `$name` is `variable_name(name)`). */
+  bindingParents?: ReadonlySet<string>;
+  /** Leaf types kept as written: field, type and property names. */
+  literals: ReadonlySet<string>;
+  /** A leaf whose parent is one of these types is kept as written (Kotlin's `.member` is `navigation_suffix`). */
+  literalParents?: ReadonlySet<string>;
+  /** Per parent type, the fields whose leaf is kept as written (a macro name, a called member). */
+  literalFields?: Readonly<Record<string, readonly string[]>>;
+  /** Node types read whole as one `STR` token (interpolation included). */
+  strings: ReadonlySet<string>;
+  numbers: ReadonlySet<string>;
+  /** Node types dropped. */
+  comments: ReadonlySet<string>;
+  test?: TestRule;
+}

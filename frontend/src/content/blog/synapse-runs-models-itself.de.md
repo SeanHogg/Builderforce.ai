@@ -1,3 +1,5 @@
+> **Update, 23. Dezember 2026:** Die Engine läuft jetzt in den KI-Projekttypen der Desktop-App: Wählen Sie einen aus, und Synapse lädt ein Modell passend zu Ihrem Rechner und führt es offline und ohne Verbrauchsabrechnung aus. Mehr dazu: [Ihre eigenen KI-Modelle, auf Ihrem eigenen Rechner](/blog/local-models-in-the-desktop-app).
+
 Synapse führt Modelle jetzt selbst aus. Ollama ist nicht erforderlich.
 
 Bis zu dieser Umstellung bedeuteten lokale Modelle in Synapse, die Laufzeitumgebung von jemand anderem zu installieren, zu hoffen, dass sie im PATH liegt, und mit den GGUF-Typen zu leben, die diese Laufzeit gerade akzeptierte. Das war ein Produkt, das wir nicht kontrollierten, auf dem kritischen Pfad eines Produkts, das wir kontrollieren.

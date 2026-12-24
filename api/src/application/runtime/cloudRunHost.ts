@@ -44,6 +44,7 @@ import {
   emitModelSelection, hasVendorKeys, refuseCloudRunWithoutByo, requestedModelForRole, requestedReviewModel, resolveCloudRouting,
   resolveLearnedRoutingInputs, cloudRunRoleForModelPin, type CloudRouting,
 } from './cloudAgent/routing';
+import { cloudRunCreditRouting } from './cloudAgent/runCreditRouting';
 import { NO_PACK, taskOf } from './cloudTask';
 import { openingAnswer, type RunTask, ownerRunSystemPrompt, turnRole } from '@builderforce/agent-run';
 import { composeRunProvider } from './cloudAgent/runProvider';
@@ -219,8 +220,11 @@ export async function openCloudRunHost(
   if (byoBlocked) return { stopped: { ok: false, output: byoBlocked.message, cancelled: false, finished: true } };
   const { anthropicOAuthToken, openaiCodexAuth, xaiOAuthToken, vendorKeys: tenantVendorKeys } = loopCreds;
   // The plan proxy, unless the caller supplies the model itself (the pipeline bench only: `CloudLoopOpts.modelTransport`).
+  // The credit policy closes the operator-funded paid coders for a run that cannot fund them (Free, or no credits).
+  // ONE input: the proxy, the soft seed, the tier ladder and the fallback surface all read this.
+  const credit = cloudRunCreditRouting(routing);
   const proxy = runProxyOf(opts.modelTransport, () => llmProxyForPlan(env, routing.effectivePlan, routing.premiumOverride, {
-    backstopModels: CODING_BACKSTOP_MODELS, codingOnly: true,
+    backstopModels: CODING_BACKSTOP_MODELS, codingOnly: true, ...credit,
     ...(anthropicOAuthToken ? { anthropicOAuthToken } : {}), ...(openaiCodexAuth ? { openaiCodexAuth } : {}), ...(xaiOAuthToken ? { xaiOAuthToken } : {}),
     ...(hasVendorKeys(tenantVendorKeys) ? { tenantVendorKeys } : {}), ...byoRoutingOptions(loopCreds),
     ...strictWhenConnected(loopCreds.configuredProviders.length > 0),
@@ -266,8 +270,9 @@ export async function openCloudRunHost(
       preferredRegisteredModel: loopCreds.preferredOpenRouterModel,
       byoSelectedModels: loopCreds.byoSelectedModels,
       premiumEntitled: routing.premiumEntitled,
+      autoOnly: credit.autoOnly,
     });
-  const ladder = cloudTierLadder(byoVendors, routing.effectivePlan, routing.premiumOverride, loopCreds.configuredProviders.length > 0);
+  const ladder = cloudTierLadder(byoVendors, routing.effectivePlan, routing.premiumOverride, loopCreds.configuredProviders.length > 0, credit);
   // Make the model choice legible on the timeline — once, at run start. Best-effort.
   if (!resume) {
     await emitModelSelection(db, { tenantId, cloudAgentRef, executionId, requested, pick, plan: routing.effectivePlan, premium: routing.premiumOverride, actionType: learned.actionType });
@@ -327,7 +332,7 @@ export async function openCloudRunHost(
       pick: { model: pick.model, strict: pick.strict === true },
       runRole,
       reviewPin: requestedReviewModel(env),
-      fallbackSurface: codingFallbackSurface(byoVendors, routing.effectivePlan, routing.premiumOverride),
+      fallbackSurface: codingFallbackSurface(byoVendors, routing.effectivePlan, routing.premiumOverride, credit),
       ladder,
       features: (turnIndex, messages) => ({ actionType: learned.actionType, role: runRole, promptTokens: messages && messages.length > 0 ? estimate(messages) : promptTokens, toolCount: cloudTools.length, turnIndex }),
       genParams, cancel,

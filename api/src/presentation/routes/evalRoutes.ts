@@ -69,7 +69,7 @@ export function createEvalRoutes(db: Db): Hono<HonoEnv> {
     let judge: EvalJudge | undefined;
     if (useJudge) {
       const plan = await resolveTenantPlan(c.env as Env, tenantId).catch(() => null);
-      if (plan) judge = gatewayJudge(c.env as Env, plan.effectivePlan, plan.premiumOverride);
+      if (plan) judge = gatewayJudge(c.env as Env, { tenantId, ...plan });
     }
 
     const scores = await evaluateResponse({ question, answer, context }, { judge });

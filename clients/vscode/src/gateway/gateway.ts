@@ -10,7 +10,8 @@ import {
   BFI_DISCOVERY_RELATIVE_PATH,
   localRuntime,
   normalizeLocalBaseUrl,
-  parseBfiDiscovery,
+  parseBfiAnnouncement,
+  type BfiAnnouncement,
   type LocalEndpoint,
 } from "@seanhogg/builderforce-local-inference";
 import type { ChatContentPart } from "../chat/chatContent";
@@ -110,11 +111,19 @@ function resolveBfiServeEndpoint(configuredUrl: string): LocalEndpoint | null {
 /** `~/.builderforce/bfi.json` (or `$BFI_DISCOVERY`), parsed; null when absent/invalid.
  *  Read synchronously so the config read stays synchronous. */
 function readBfiDiscovery(): LocalEndpoint | null {
+  return readBfiAnnouncement()?.endpoint ?? null;
+}
+
+/** The whole announcement (port, token, pid) — the local-server commands read who owns
+ *  the running server from it. Absent is the normal "no server" state; any other read
+ *  failure is logged, never thrown, so the config read stays total. */
+export function readBfiAnnouncement(): BfiAnnouncement | null {
   const override = process.env[BFI_DISCOVERY_ENV]?.trim();
   const file = override || nodePath.join(nodeOs.homedir(), ...BFI_DISCOVERY_RELATIVE_PATH.split("/"));
   try {
-    return parseBfiDiscovery(JSON.parse(nodeFs.readFileSync(file, "utf8")));
-  } catch {
+    return parseBfiAnnouncement(JSON.parse(nodeFs.readFileSync(file, "utf8")));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") hostLog(`[bfi] could not read ${file}: ${messageOf(error)}`);
     return null;
   }
 }

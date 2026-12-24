@@ -1,0 +1,201 @@
+/**
+ * syntax/languages.ts - the per-language rows of the tree-sitter front end, as DATA: which node types are units, where their
+ * name / parameters / body are, which leaves are bindings, literal names, strings, numbers and comments, and how a test unit is
+ * recognised. Keyed by the tree-sitter language name, so the file extensions stay `grammars.ts`'s ONE table. JS/TS has no row:
+ * it is read by oxc (`fingerprint.ts`). Pure.
+ */
+
+import { treeSitterLanguageOf } from "../../parse/node/grammars.js";
+import type { SyntaxLanguage } from "./types.js";
+
+const set = (...items: string[]): ReadonlySet<string> => new Set(items);
+
+const RUST: SyntaxLanguage = {
+  id: "rust",
+  units: {
+    function_item: { kind: "function", methodIn: ["impl_item", "trait_item"] },
+    // `impl<T> Cursor<T>` is named `Cursor`, `impl fmt::Display for io::Bar` is named `Bar`.
+    impl_item: { kind: "class", name: ["type"], nameRepeat: "type" },
+    trait_item: { kind: "class" },
+  },
+  bindings: set("identifier", "shorthand_field_identifier"),
+  literals: set("field_identifier", "type_identifier", "primitive_type", "lifetime"),
+  // A path is API surface (`Self::new`, `std::mem::swap`), and so is a macro's name (`println!`).
+  literalFields: { macro_invocation: ["macro"], scoped_identifier: ["path", "name"], scoped_type_identifier: ["path"] },
+  strings: set("string_literal", "raw_string_literal", "char_literal"),
+  numbers: set("integer_literal", "float_literal"),
+  comments: set("line_comment", "block_comment"),
+  test: {
+    marker: /#\[\s*(?:cfg\s*\(\s*test\s*\)|(?:[A-Za-z_][\w]*::)*test)\s*\]/,
+    attributes: set("attribute_item", "line_comment", "block_comment"),
+    containers: set("mod_item"),
+  },
+};
+
+const PYTHON: SyntaxLanguage = {
+  id: "python",
+  units: {
+    function_definition: { kind: "function", methodIn: ["class_definition"] },
+    class_definition: { kind: "class" },
+  },
+  bindings: set("identifier"),
+  literals: set(),
+  literalFields: { attribute: ["attribute"], keyword_argument: ["name"] },
+  strings: set("string", "concatenated_string"),
+  numbers: set("integer", "float"),
+  comments: set("comment"),
+  // pytest collects `test_*` functions and `Test*` classes.
+  test: { name: /^(?:test(?:_|$)|Test)/, attributes: set("decorator", "comment") },
+};
+
+const GO: SyntaxLanguage = {
+  id: "go",
+  // Go tests live in `_test.go` files: the path rule excludes them.
+  units: { function_declaration: { kind: "function" }, method_declaration: { kind: "method" } },
+  bindings: set("identifier"),
+  literals: set("field_identifier", "type_identifier", "package_identifier", "label_name"),
+  strings: set("interpreted_string_literal", "raw_string_literal", "rune_literal"),
+  numbers: set("int_literal", "float_literal", "imaginary_literal"),
+  comments: set("comment"),
+};
+
+const JAVA: SyntaxLanguage = {
+  id: "java",
+  units: {
+    method_declaration: { kind: "method" },
+    constructor_declaration: { kind: "method" },
+    class_declaration: { kind: "class" },
+    enum_declaration: { kind: "class" },
+    record_declaration: { kind: "class" },
+  },
+  bindings: set("identifier"),
+  literals: set("type_identifier"),
+  literalFields: { method_invocation: ["name"], field_access: ["field"], marker_annotation: ["name"], annotation: ["name"] },
+  strings: set("string_literal", "character_literal", "text_block"),
+  numbers: set("decimal_integer_literal", "hex_integer_literal", "octal_integer_literal", "binary_integer_literal",
+    "decimal_floating_point_literal", "hex_floating_point_literal"),
+  comments: set("line_comment", "block_comment"),
+  test: { marker: /@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b/, attributes: set("line_comment", "block_comment") },
+};
+
+const CSHARP: SyntaxLanguage = {
+  id: "c_sharp",
+  units: {
+    method_declaration: { kind: "method" },
+    constructor_declaration: { kind: "method" },
+    local_function_statement: { kind: "function" },
+    class_declaration: { kind: "class" },
+    struct_declaration: { kind: "class" },
+    record_declaration: { kind: "class" },
+  },
+  bindings: set("identifier"),
+  literals: set("predefined_type"),
+  literalFields: { member_access_expression: ["name"], attribute: ["name"] },
+  strings: set("string_literal", "verbatim_string_literal", "raw_string_literal", "interpolated_string_expression", "character_literal"),
+  numbers: set("integer_literal", "real_literal"),
+  comments: set("comment"),
+  test: { marker: /\[\s*(?:[\w.]*\.)?(?:Test|TestMethod|TestCase|Fact|Theory|TestClass|TestFixture)\b/, attributes: set("comment") },
+};
+
+const PHP: SyntaxLanguage = {
+  id: "php",
+  units: {
+    function_definition: { kind: "function" },
+    method_declaration: { kind: "method" },
+    class_declaration: { kind: "class" },
+    trait_declaration: { kind: "class" },
+  },
+  // `$x` is `variable_name(name)`: only those names are locals; every other `name` (a call, a member, a class) is kept.
+  bindings: set(),
+  bindingParents: set("variable_name"),
+  literals: set("name"),
+  strings: set("string", "encapsed_string", "heredoc", "nowdoc"),
+  numbers: set("integer", "float"),
+  comments: set("comment"),
+  test: { name: /^test(?:[A-Z_]|$)/, marker: /@test\b|#\[\s*(?:\\?PHPUnit\\Framework\\Attributes\\)?Test\b/, attributes: set("comment") },
+};
+
+const RUBY: SyntaxLanguage = {
+  id: "ruby",
+  units: {
+    method: { kind: "function", methodIn: ["class", "module"] },
+    singleton_method: { kind: "method" },
+    class: { kind: "class" },
+    module: { kind: "class" },
+  },
+  bindings: set("identifier"),
+  literals: set("constant", "instance_variable", "class_variable", "global_variable", "simple_symbol"),
+  literalFields: { call: ["method"] },
+  strings: set("string", "delimited_symbol", "heredoc_body", "regex", "character"),
+  numbers: set("integer", "float"),
+  comments: set("comment"),
+  test: { name: /^test_/ },
+};
+
+const KOTLIN: SyntaxLanguage = {
+  id: "kotlin",
+  // The Kotlin grammar has no field names: every part is a direct child of a known type.
+  units: {
+    function_declaration: {
+      kind: "function", name: ["simple_identifier"], params: "function_value_parameters", body: "function_body",
+      methodIn: ["class_declaration", "object_declaration"],
+    },
+    class_declaration: { kind: "class", name: ["type_identifier"], body: "class_body" },
+    object_declaration: { kind: "class", name: ["type_identifier"], body: "class_body" },
+  },
+  bindings: set("simple_identifier"),
+  literals: set("type_identifier"),
+  literalParents: set("navigation_suffix"),
+  strings: set("string_literal", "multiline_string_literal", "character_literal"),
+  numbers: set("integer_literal", "long_literal", "real_literal", "hex_literal", "bin_literal", "unsigned_literal"),
+  comments: set("line_comment", "multiline_comment"),
+  test: { marker: /@Test\b/, attributes: set("line_comment", "multiline_comment") },
+};
+
+const SWIFT: SyntaxLanguage = {
+  id: "swift",
+  units: {
+    function_declaration: { kind: "function", paramItem: "parameter", methodIn: ["class_declaration", "protocol_declaration"] },
+    class_declaration: { kind: "class" },
+  },
+  bindings: set("simple_identifier"),
+  literals: set("type_identifier"),
+  literalParents: set("navigation_suffix"),
+  strings: set("line_string_literal", "multi_line_string_literal", "raw_string_literal"),
+  numbers: set("integer_literal", "real_literal", "hex_literal", "oct_literal", "bin_literal"),
+  comments: set("comment", "multiline_comment"),
+  // XCTest runs every `test*` method.
+  test: { name: /^test[A-Z_]/ },
+};
+
+const C_FUNCTION = { kind: "function", name: ["declarator"], nameRepeat: "declarator", params: "parameter_list" } as const;
+const C_LEAVES = {
+  bindings: set("identifier"),
+  literals: set("field_identifier", "type_identifier", "primitive_type", "statement_identifier", "namespace_identifier"),
+  strings: set("string_literal", "char_literal", "system_lib_string", "concatenated_string", "raw_string_literal"),
+  numbers: set("number_literal"),
+  comments: set("comment"),
+};
+
+const C: SyntaxLanguage = { id: "c", units: { function_definition: C_FUNCTION }, ...C_LEAVES };
+
+const CPP: SyntaxLanguage = {
+  id: "cpp",
+  units: {
+    function_definition: { ...C_FUNCTION, methodIn: ["class_specifier", "struct_specifier"] },
+    class_specifier: { kind: "class" },
+    struct_specifier: { kind: "class" },
+  },
+  ...C_LEAVES,
+};
+
+/** Every row, by tree-sitter language name. */
+export const SYNTAX_LANGUAGES: Readonly<Record<string, SyntaxLanguage>> = Object.fromEntries(
+  [RUST, PYTHON, GO, JAVA, CSHARP, PHP, RUBY, KOTLIN, SWIFT, C, CPP].map((row) => [row.id, row]),
+);
+
+/** The row that reads `path`, undefined for JS/TS (oxc's) and for a language without one. */
+export function syntaxLanguageOf(path: string): SyntaxLanguage | undefined {
+  const language = treeSitterLanguageOf(path);
+  return language === undefined ? undefined : SYNTAX_LANGUAGES[language];
+}

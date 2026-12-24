@@ -5,14 +5,19 @@
  * {@link PreparedAnalyzers}, which every run delta and session delta consumes.
  *
  * The host only BINDS ports: it lists raw paths (git's universe, minus the run's ignored folders) and hands run-delta the
- * package.json paths; which files are candidates (`isDuplicateCandidatePath`) and which directories are measured
+ * package manifest paths (every ecosystem's); which files are candidates (`isDuplicateCandidatePath`) and which directories are measured
  * (`measuredDirs`) are run-delta's, never filtered or scoped here.
  *
  * Fingerprints are cached by content hash in run-delta's bounded in-memory cache (`memoryFingerprintCache`) (a fingerprint is a pure function of a file's text and
  * the analyzer version, so a repeat measurement of an unchanged tree fingerprints nothing).
  */
 
-import { duplicatesAnalyze, measuredDirs, memoryFingerprintCache, ANALYZER_TOOLS, type AnalyzerResult, type ConsolidationIntent, type FingerprintCache, type SideTree } from "@builderforce/run-delta";
+import { duplicateSyntaxPort } from "@builderforce/code/parse/node";
+import {
+  duplicatesAnalyze, isScopeManifestPath, measuredDirs, measuredLanguages, memoryFingerprintCache, ANALYZER_TOOLS,
+  type AnalyzerResult, type ConsolidationIntent, type FingerprintCache, type SideTree, type SyntaxParse,
+} from "@builderforce/run-delta";
+import { symbolGrammarOptions } from "../../workspace/workspaceSymbols";
 import { hostLog } from "../../host/hostLog";
 import { messageOf } from "../../shared/messageOf";
 import { oxcParse } from "./oxcParse";
@@ -61,9 +66,14 @@ export function sideTreeOf(ctx: RunContext): SideTree {
   };
 }
 
-/** The package.json paths of git's universe: what run-delta's `duplicateScopes` resolves a changed file against. */
-export const manifestsOf = (universe: readonly string[] | undefined): string[] =>
-  (universe ?? []).filter((path) => path === "package.json" || path.endsWith("/package.json"));
+/** The package manifests of git's universe, every ecosystem's (`isScopeManifestPath`): what run-delta's `duplicateScopes` resolves a changed file against. */
+export const manifestsOf = (universe: readonly string[] | undefined): string[] => (universe ?? []).filter(isScopeManifestPath);
+
+/**
+ * The tree-sitter port for every non-JS language, over the grammar wasms the bundle copies to `out/tree-sitter` (the same
+ * directory the symbol index reads), bound per measurement because the directory is registered at activation.
+ */
+const syntax = (): SyntaxParse => duplicateSyntaxPort(symbolGrammarOptions());
 
 /** Both sides' duplicates results for the run's changed files; a failure is a `failed` result, never zero findings. */
 export async function duplicatesResults(
@@ -71,9 +81,10 @@ export async function duplicatesResults(
 ): Promise<{ before: AnalyzerResult; after: AnalyzerResult }> {
   const tree = sideTreeOf(ctx);
   const manifests = manifestsOf(ctx.universe);
-  const dirs = measuredDirs(changed, manifests, intent);
+  const port = syntax();
+  const dirs = measuredDirs(changed, manifests, intent, measuredLanguages({ syntax: port }));
   const onError = (error: unknown): void => hostLog(`[run delta] duplicates: ${messageOf(error)}`);
-  const analyze = duplicatesAnalyze(tree, { dirs, cache, parse: oxcParse, signal, onError });
+  const analyze = duplicatesAnalyze(tree, { dirs, cache, parse: oxcParse, syntax: port, signal, onError });
   const [before, after] = await Promise.all([analyze("before", ANALYZER_TOOLS.duplicates), analyze("after", ANALYZER_TOOLS.duplicates)]);
   for (const result of [before, after]) {
     if (result.status === "failed") hostLog(`[run delta] duplicates not measured: ${messageOf(result.reason ?? result.status)}`);

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { DesktopDownload } from '@/components/desktop/DesktopDownload';
+import { DOWNLOAD_PAGE_PATH } from '@/lib/desktop/downloadPage';
 import { renderInlineCode } from './inlineCode';
 
 const DESKTOP_POST_PATH = '/blog/your-private-evermind-on-your-machine';
@@ -51,7 +52,10 @@ export default async function DesktopAppDownload() {
       </div>
       <p className="syn-privacy">{t('privacy')}</p>
       <div className="syn-cta">
-        <DesktopDownload variant="section" />
+        <DesktopDownload variant="section" fallbackHref={DOWNLOAD_PAGE_PATH} />
+        <Link href={DOWNLOAD_PAGE_PATH} className="syn-ghost">
+          {t('allDownloads')}
+        </Link>
         <Link href={DESKTOP_POST_PATH} className="syn-ghost">
           {t('readMore')} →
         </Link>

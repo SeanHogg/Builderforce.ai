@@ -14,11 +14,12 @@
  *   - the two sides are measured ONE AFTER THE OTHER (never two 24 MB trees alive at once), sharing ONE in-memory fingerprint
  *     cache per run (`memoryFingerprintCache`, so a file unchanged between sides or rounds is fingerprinted once);
  *   - a file past run-delta's size cap is skipped INSIDE `duplicatesAnalyze` (no cloud-only limit here);
- *   - a side that hit the size cap is `failed` / `truncated`, never `ok` over a partial tree.
+ *   - a side that hit the size cap is `failed` / `truncated`, never `ok` over a partial tree;
+ *   - no tree-sitter grammars load here, so the cloud measures JS/TS only, and its results say so (`languages: ['js']`).
  */
 
 import {
-  ANALYZER_TOOLS, DUPLICATES_VERSION, duplicatesAnalyze, isDuplicateCandidatePath, memoryFingerprintCache,
+  ANALYZER_TOOLS, DUPLICATES_VERSION, duplicatesAnalyze, isDuplicateCandidatePath, isScopeManifestPath, memoryFingerprintCache,
   type AnalyzerResult, type DeltaPorts, type ParseProgram, type SideTree,
 } from '@builderforce/run-delta';
 import { fnv1a64Hex } from '@builderforce/code/hash';
@@ -46,7 +47,7 @@ export interface CloudDuplicatesDeps {
 }
 
 export interface CloudDuplicates {
-  /** The package.json paths of the AFTER side (one tree listing, no tarball): what run-delta's `duplicateScopes` resolves against. */
+  /** The package manifest paths (every ecosystem's, `isScopeManifestPath`) of the AFTER side (one tree listing, no tarball): what run-delta's `duplicateScopes` resolves against. */
   manifests(signal?: AbortSignal): Promise<string[]>;
   /** The analyze port over `dirs`: each side's result is cached once per commit sha and scope. */
   analyze(dirs: readonly string[], signal?: AbortSignal): AnalyzePort;
@@ -167,7 +168,7 @@ export function createCloudDuplicates({ before, after, env, parse, onError }: Cl
           listed = listRepoTree({ ...ctx, ref: sha }).then((tree) => {
             if (!tree.ok) throw new Error(`Code health could not list ${after.ref}: ${tree.reason}`);
             if (tree.truncated) onError(new Error(`Code health listed only part of ${after.ref}: package scopes may be coarser.`));
-            return tree.paths.filter((path) => path === 'package.json' || path.endsWith('/package.json'));
+            return tree.paths.filter(isScopeManifestPath);
           });
           manifestsBySha.set(sha, listed);
           listed.catch(() => manifestsBySha.delete(sha));

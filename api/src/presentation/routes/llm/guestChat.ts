@@ -30,7 +30,6 @@ import { GUEST_CHAT_LIMITS } from '../../../domain/tenant/guestLimits';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { ChatCompletionBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
 import {
-  llmProxyForPlan,
   newTraceId,
   estimateRequestTokens,
   type ChatCompletionRequest,
@@ -38,6 +37,7 @@ import {
 import { wrapStreamForTrace } from '../../../application/llm/streamTrace';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { GuestChatService } from '../../../application/guest/GuestChatService';
+import { guestProxy } from '../../../application/guest/guestProxy';
 import { consumeGuestRoundTrip } from '../../../application/guest/guestRoundTrips';
 import { GuestPromptService } from '../../../application/marketing/GuestPromptService';
 import { verifyGuestToken, guestBrainEnabled } from '../../../application/guest/guestToken';
@@ -166,7 +166,8 @@ export async function handleGuestChat(c: Context<HonoEnv>): Promise<Response> {
     return c.json({ error: 'LLM proxy not configured (missing OPENROUTER_API_KEY)' }, 503);
   }
 
-  const service = llmProxyForPlan(c.env, 'free');
+  // A guest is never paid-allowed: a saturated free pool fails honestly, never onto our money.
+  const service = guestProxy(c.env);
   const traceId = newTraceId();
   const estimatedTokens = estimateRequestTokens(body.messages, undefined);
   const result = await service.complete(body, undefined, traceId, undefined, { estimatedTokens });

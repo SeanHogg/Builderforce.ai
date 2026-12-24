@@ -58,6 +58,18 @@ export function isRetryableDecline(code: RunDeclineCode | undefined): boolean {
   return code !== undefined && RETRYABLE_DECLINES.has(code);
 }
 
+/** Agent-facing (like the other recorded failures, English): what a `staleClient` decline is, in plain words. */
+export const STALE_CLIENT_MESSAGE = 'A newer version of Builderforce was deployed while this tab was open; the page is reloading to load it (reload it if it does not).';
+
+/**
+ * The words the terminal and the stopped card put after (under) a decline's worded reason: the runtime's own (the failure's message) — except for a
+ * stale tab, whose reason already says it all (the chunk error stays in Problems' detail).
+ */
+export function declineTerminalDetail(code: string, failure: BuildFailureInput): string | undefined {
+  if (code === 'staleClient' || !failure.detail) return undefined;
+  return failure.message;
+}
+
 /**
  * The Problems entry for a run that could not start: the decline's code (which the card words) and its own words —
  * the first line of what threw — as the message the agent reads. Never the bare code as the message.
@@ -68,7 +80,8 @@ export function declinedRunFailure(code: string, detail?: string): BuildFailureI
     source: 'build',
     command: 'application start',
     code,
-    message: first ?? `The application could not start (${code}).`,
+    // A stale tab is not the project's fault: Problems (and a repair turn) read it plainly, with the chunk error as the detail.
+    message: code === 'staleClient' ? STALE_CLIENT_MESSAGE : first ?? `The application could not start (${code}).`,
     ...(detail ? { detail } : {}),
   };
 }

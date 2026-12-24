@@ -80,6 +80,8 @@ export interface MeasuredBy {
     side?: 'before' | 'after';
     /** Provenance: the dynamic-tier check that produced what this analyzer measured ({@link AnalyzerResult.producedBy}). */
     producedBy?: string;
+    /** The languages the analyzer measured ({@link AnalyzerResult.languages}). */
+    languages?: string[];
 }
 
 export interface DimensionResult {

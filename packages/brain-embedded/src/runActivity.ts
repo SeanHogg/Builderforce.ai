@@ -56,6 +56,12 @@ export interface BrainRunActivity {
    * tells a user the agent is making progress; "Running a tool" does not.
    */
   detail?: string;
+  /**
+   * The board object the call is about — its `objectId` argument (`tool` phase), or that argument as soon as it has
+   * streamed in (`composing` phase). A surface that stands the agent where it works (the Canvas World's app kiosks) needs
+   * it while the call is still in flight: with several apps on a board, the tool name alone cannot say which one.
+   */
+  objectId?: string;
   /** Epoch ms when this phase began. The renderer ticks its own elapsed clock off it. */
   startedAt: number;
   /** 1-based agent-loop iteration, so a long run shows it is still advancing. */
@@ -144,7 +150,28 @@ export function visitTarget(args: unknown): string | undefined {
 /** Build the live activity for a tool step about to execute. */
 export function toolActivity(label: string, args: unknown, step: number, startedAt: number): BrainRunActivity {
   const detail = activityTarget(args);
-  return { phase: 'tool', label, startedAt, step, ...(detail ? { detail } : {}) };
+  const objectId = activityObjectId(args);
+  return { phase: 'tool', label, startedAt, step, ...(detail ? { detail } : {}), ...(objectId ? { objectId } : {}) };
+}
+
+/** The `objectId` a call's (parsed) arguments name, if any. */
+export function activityObjectId(args: unknown): string | undefined {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return undefined;
+  const value = (args as Record<string, unknown>).objectId;
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * A top-level-looking `"objectId": "…"` in a tool call's arguments as they stream in (a JSON prefix, so no parser can
+ * read it yet). An escaped quote (`\"objectId\"`, inside a file's content) is not a match. The id is complete only once
+ * its closing quote has arrived, so a half-streamed id is never returned.
+ */
+const STREAMED_OBJECT_ID = /(?<!\\)"objectId"\s*:\s*"([^"\\]+)"/;
+
+/** The `objectId` in a streamed-so-far arguments text, once its value is complete. */
+export function streamedObjectId(argsText: string): string | undefined {
+  const id = STREAMED_OBJECT_ID.exec(argsText)?.[1]?.trim();
+  return id || undefined;
 }
 
 /**

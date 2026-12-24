@@ -29,7 +29,8 @@ import { aiCreditsExhausted, autoWindowExhausted } from '../../../application/cr
 import { byoServiceFee } from '../../../application/pricing/apiPriceCard';
 import { pricingOfCall, type CallPricing } from '../../../application/llm/callPricing';
 import { estimateRequestTokens, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
-import { isRoutableModel, tierForModel, vendorForModel } from '../../../application/llm/vendors';
+import { vendorForModel } from '../../../application/llm/vendors';
+import { pinsPaidModel } from '../../../application/credits/paidPin';
 import { planLimitRefusalResponse } from '../../middleware/planLimitRefusal';
 import type { TenantAccess } from './access';
 import { holdReleaser } from './backgroundHoldRelease';
@@ -66,12 +67,8 @@ export interface CreditGatePassed {
   pinnedPaidModel: boolean;
 }
 
-/** A request pins an operator-funded paid model: a premium selection, or a routable non-free-tier id. */
-export function pinsPaidModel(pinnedModel: string, facts: { premiumSelected: boolean; pinnedByoModel: boolean }): boolean {
-  if (facts.pinnedByoModel) return false;
-  if (facts.premiumSelected) return true;
-  return pinnedModel !== '' && isRoutableModel(pinnedModel) && tierForModel(pinnedModel) !== 'FREE';
-}
+/** THE paid-pin rule lives in the application layer (`credits/paidPin`); re-exported for this gate's importers. */
+export { pinsPaidModel };
 
 /** Step 1: the policy, and the 402 for a request the tenant cannot fund. */
 export async function gateCredits(

@@ -47,8 +47,10 @@ export * from './grounding/groundingStop.js';
 export { duplicationCounts, duplicationSummaryLine, failingSurvivors, type DuplicationCounts, type DuplicationSide, type DuplicationSurvivor } from './engine/duplication.js';
 export { consolidationIntent, type ConsolidationIntent } from './intent/consolidationIntent.js';
 export {
-    duplicatesAnalyze, DUPLICATES_VERSION, MAX_DUPLICATE_FILE_BYTES, memberIdentities, memoryFingerprintCache,
+    duplicatesAnalyze, DUPLICATES_VERSION, MAX_DUPLICATE_FILE_BYTES, measuredLanguages, memberIdentities, memoryFingerprintCache,
     type DuplicatesOptions, type FingerprintCache, type SideTree,
 } from './analysis/duplicatesAnalyzer.js';
-export type { ParseProgram } from '@builderforce/code/duplicates';
-export { duplicateScopes, isDuplicateCandidatePath, measuredDirs, namedDirs } from './analysis/duplicateScope.js';
+export type { ParseProgram, SyntaxParse } from '@builderforce/code/duplicates';
+export {
+    duplicateScopes, isDuplicateCandidatePath, isScopeManifestPath, measuredDirs, namedDirs, SCOPE_MANIFEST_NAMES,
+} from './analysis/duplicateScope.js';

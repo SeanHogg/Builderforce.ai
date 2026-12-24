@@ -44,6 +44,7 @@ import { recordProxyUsage } from './usageLedger';
 import { recordAvoidedCall, recordServedWithoutModel } from './savingsLedger';
 import { isUndispatchedOutcome } from './deterministic/deterministicCompletion';
 import { resolveTenantPlan } from '../tenant/tenantPlanSnapshot';
+import { tenantCreditRouting } from '../credits/tenantCreditPolicy';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { strictWhenConnected } from './fundingOrder';
@@ -109,7 +110,7 @@ interface TenantProxyResult {
    * the plan (a second DB round-trip for something already resolved) or guesses, and
    * guessing is how a failover ends up pointing at a model the tenant cannot reach.
    */
-  plan: { effectivePlan: PlanTier; premiumOverride: boolean };
+  plan: { effectivePlan: PlanTier; premiumOverride: boolean; autoOnly: boolean };
 }
 
 /** True when a resolved BYO api-key set has at least one usable key. */
@@ -128,13 +129,13 @@ export async function tenantProxyForPlan(
   tenantId: number,
   opts?: TenantProxyOptions,
 ): Promise<TenantProxyResult> {
-  const [plan, creds] = await Promise.all([
+  const [planFacts, creds] = await Promise.all([
     opts?.plan
-      ? Promise.resolve(opts.plan)
+      ? Promise.resolve({ ...opts.plan, tenantUsageOverride: null as number | null })
       : resolveTenantPlan(env, tenantId)
-          .then((p) => ({ effectivePlan: p.effectivePlan, premiumOverride: p.premiumOverride }))
+          .then((p) => ({ effectivePlan: p.effectivePlan, premiumOverride: p.premiumOverride, tenantUsageOverride: p.tenantUsageOverride }))
           .catch(reportedFallback(
-            { effectivePlan: 'free' as const, premiumOverride: false },
+            { effectivePlan: 'free' as const, premiumOverride: false, tenantUsageOverride: null as number | null },
             { source: 'application/llm/tenantProxy.ts', operation: 'tenantProxyForPlan.plan', context: { tenantId } },
           )),
     // A credential-resolution failure degrades to "nothing connected" — typed as
@@ -155,6 +156,12 @@ export async function tenantProxyForPlan(
       registeredModels: [],
     }, { source: 'application/llm/tenantProxy.ts', operation: 'tenantProxyForPlan.credentials', context: { tenantId } })),
   ]);
+  // THE credit policy decides whether operator-funded paid models may serve this tenant
+  // (paid plan with credits). Free — and a paid plan at zero credits — routes Auto with the
+  // paid overflow closed. No person is on this call, so no usage-limit exemption applies.
+  const credit = await tenantCreditRouting(env, { tenantId, effectivePlan: planFacts.effectivePlan, tenantUsageOverride: planFacts.tenantUsageOverride });
+  // Returned with the route, so a caller's failover surface reads the same `autoOnly` the proxy was built with.
+  const plan = { effectivePlan: planFacts.effectivePlan, premiumOverride: planFacts.premiumOverride, autoOnly: credit.autoOnly };
 
   // The DISPATCH vendor ids (a subscription rides `openai-codex` / `xai-oauth`, not the
   // api-key vendor) — the same set the proxy's BYO boundary enforces, so a gated model
@@ -165,7 +172,8 @@ export async function tenantProxyForPlan(
   const proxy = llmProxyForPlan(env, plan.effectivePlan, plan.premiumOverride, {
     tenantId,
     ...(opts?.codingOnly ? { codingOnly: true, backstopModels: CODING_BACKSTOP_MODELS } : {}),
-    ...(opts?.disablePaidOverflow ? { disablePaidOverflow: true } : {}),
+    ...(credit.autoOnly ? { autoOnly: true } : {}),
+    ...(opts?.disablePaidOverflow || credit.disablePaidOverflow ? { disablePaidOverflow: true } : {}),
     ...(creds.anthropicOAuthToken ? { anthropicOAuthToken: creds.anthropicOAuthToken } : {}),
     ...(creds.openaiCodexAuth ? { openaiCodexAuth: creds.openaiCodexAuth } : {}),
     ...(creds.xaiOAuthToken ? { xaiOAuthToken: creds.xaiOAuthToken } : {}),

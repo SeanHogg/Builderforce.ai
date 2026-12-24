@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
 import { DESKTOP_RELEASES_URL, fetchDesktopInstallers, type DesktopInstallers } from '@/lib/desktop/desktopApi';
+import { DOWNLOAD_PAGE_PATH } from '@/lib/desktop/downloadPage';
 import styles from './desktopDownload.module.css';
 
 type Platform = 'windows' | 'mac' | 'linux' | 'other';
@@ -28,8 +29,17 @@ const noSubscription = () => () => {};
  * read from the newest release (`/api/spawn/downloads`). Marketing, the Spawn pages and the
  * header all render this, so no two places can point at different files. Before the installers
  * load, or on a phone, it opens the release list instead of doing nothing.
+ *
+ * `fallbackHref` is where the main button goes when there is no installer for this computer.
+ * The header's compact button and the marketing sections send it to `/download`, which
+ * explains every way to get Synapse and the bfi command line. `/download` itself keeps
+ * the default, the release list, so the button never links to the page it is on.
  */
-export function DesktopDownload({ variant = 'hero', centered = false }: { variant?: DesktopDownloadVariant; centered?: boolean }) {
+export function DesktopDownload({ variant = 'hero', centered = false, fallbackHref }: {
+  variant?: DesktopDownloadVariant;
+  centered?: boolean;
+  fallbackHref?: string;
+}) {
   const t = useTranslations('desktopApp');
   // The server renders the any-computer button; the browser swaps in its own platform.
   const platform = useSyncExternalStore<Platform>(noSubscription, detectPlatform, () => 'other');
@@ -41,6 +51,7 @@ export function DesktopDownload({ variant = 'hero', centered = false }: { varian
   }, []);
 
   const fallback = installers?.releaseUrl ?? DESKTOP_RELEASES_URL;
+  const primaryFallback = fallbackHref ?? (variant === 'compact' ? DOWNLOAD_PAGE_PATH : fallback);
   const direct = platform === 'windows' ? installers?.windows
     : platform === 'mac' ? installers?.macArm
     : platform === 'linux' ? installers?.linux
@@ -58,11 +69,11 @@ export function DesktopDownload({ variant = 'hero', centered = false }: { varian
   ].filter((o): o is { href: string; label: string } => o !== null);
 
   if (variant === 'compact') {
-    return <a href={direct ?? fallback} className={styles.small}>{label}</a>;
+    return <a href={direct ?? primaryFallback} className={styles.small}>{label}</a>;
   }
   return (
     <div className={`${styles.download} ${centered ? styles.centered : ''}`}>
-      <a href={direct ?? fallback} className={variant === 'section' ? styles.section : styles.big}>
+      <a href={direct ?? primaryFallback} className={variant === 'section' ? styles.section : styles.big}>
         <span aria-hidden>⬇</span> {label}
       </a>
       <p className={styles.fine}>

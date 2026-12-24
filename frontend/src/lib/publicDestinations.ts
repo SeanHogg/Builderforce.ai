@@ -182,6 +182,9 @@ export const PUBLIC_DESTINATIONS: PublicDestination[] = [
   // than the builder-facing bar; `marketingHref` is the path for the reason
   // Studio's row gives.
   { id: 'spawn', seat: 'CTO', icon: '🎮', marketingHref: '/spawn', appHref: '/spawn', kind: 'link', placement: 'account', panel: false },
+  // `/download`: Synapse, the desktop app, and the bfi command line. A page you read and
+  // leave with an installer, so not a panel; listed in the footer's Product column.
+  { id: 'download', seat: 'CTO', icon: '⬇', marketingHref: '/download', appHref: '/download', kind: 'link', placement: 'account', panel: false },
   { id: 'demo', seat: 'CRO', icon: '▶', marketingHref: '/demo', appHref: CANVAS_ROUTE, kind: 'link', placement: 'account', panel: false },
   { id: 'sell', seat: 'CRO', icon: '🤝', marketingHref: '/sell-builderforce', appHref: '/sales', kind: 'link', placement: 'account', panel: false },
   { id: 'media', seat: 'CMO', icon: '🗂', marketingHref: '/media', appHref: '/media', kind: 'link', placement: 'account', panel: false },
@@ -340,7 +343,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   // `compare` sits under Product, not Learn: "how does this compare to what I
   // already use" is a question asked while choosing the product, alongside
   // Pricing — not an article you go and read afterwards.
-  { titleKey: 'colProduct', ids: ['canvas', 'spawn', 'marketplace', 'features', 'pricing', 'compare', 'about'] },
+  { titleKey: 'colProduct', ids: ['canvas', 'download', 'spawn', 'marketplace', 'features', 'pricing', 'compare', 'about'] },
   { titleKey: 'colPlatform', ids: ['evermind', 'ref.integrations', 'embedded', 'models', 'prompts', 'openSource'] },
   { titleKey: 'colLearn', ids: ['method', 'blog', 'dailyBrief', 'tutorials', 'diagnostics', 'soc2', 'media'] },
   { titleKey: 'colGetStarted', ids: ['demo', 'sell', 'signIn'] },

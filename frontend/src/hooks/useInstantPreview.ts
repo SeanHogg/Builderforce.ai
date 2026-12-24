@@ -9,6 +9,7 @@ import {
   sharedPreviewRuntimeOwner,
   WORKSPACE_OWNER,
 } from '@/lib/browserRuntime/previewRuntime';
+import { isChunkLoadError } from '@/lib/chunkErrorRecovery';
 
 export type InstantPreviewResult =
   | { kind: 'ready'; url: string }
@@ -38,6 +39,9 @@ export function useInstantPreview(projectId: string = 'workspace') {
     try {
       runtime = await bootSharedPreviewRuntime(undefined, projectId);
     } catch (error) {
+      // A chunk of an earlier deploy is not "this project needs the full dev environment": the run's catch hands it to
+      // the ONE chunk recovery (`staleClient.ts`) instead of retrying on the same stale build.
+      if (isChunkLoadError(error)) throw error;
       return { kind: 'declined', reason: error instanceof Error ? error.message : String(error) };
     }
     replaceProjectFiles(runtime, files, projectId);

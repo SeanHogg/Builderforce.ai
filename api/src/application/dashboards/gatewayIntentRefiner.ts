@@ -16,8 +16,8 @@
  * It runs ONLY for a question the keyword rules did not match, which on a tenant
  * asking ordinary questions is rare — the keyword path stays free.
  */
-import type { PlanTier } from '@builderforce/spend-contract';
 import { llmProxyForPlan, readProxyChoice } from '../llm/LlmProxyService';
+import { tenantCreditRouting, type TenantRoutingPlan } from '../credits/tenantCreditPolicy';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { IntentRefiner } from './nlQuery';
 import type { Env } from '../../env';
@@ -25,14 +25,12 @@ import type { Env } from '../../env';
 /** Small budget: the reply is one key. A model that needs more is not answering. */
 const MAX_TOKENS = 24;
 
-export function gatewayIntentRefiner(
-  env: Env,
-  effectivePlan: PlanTier,
-  premiumOverride = false,
-): IntentRefiner {
+/** Routed by the tenant's credit policy, like the judge: no paid model without credits. */
+export function gatewayIntentRefiner(env: Env, tenant: TenantRoutingPlan): IntentRefiner {
   return async (question: string, allowedKeys: string[]): Promise<string | null> => {
     try {
-      const service = llmProxyForPlan(env, effectivePlan, premiumOverride);
+      const credit = await tenantCreditRouting(env, tenant);
+      const service = llmProxyForPlan(env, tenant.effectivePlan, tenant.premiumOverride, credit);
       const result = await service.complete({
         // temperature 0 → the same question maps to the same metric every time,
         // which is the minimum a number on a dashboard has to promise.

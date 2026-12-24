@@ -26,7 +26,7 @@ export const APP_ROUTE_SEGMENTS: readonly string[] = [
   'billing', 'blog', 'book', 'book-demo', 'brainstorm', 'ceremonies', 'challenges',
   'career', 'cofounder', 'compare', 'compile', 'content-manager', 'contributors', 'create',
   'companies', 'creation-canvas', 'crm', 'dashboard', 'dashboards', 'data-rooms', 'deal', 'debug',
-  'demo', 'developers', 'diagnostics', 'disputes', 'docs', 'embed', 'embedded', 'evermind', 'f',
+  'demo', 'developers', 'diagnostics', 'disputes', 'docs', 'download', 'embed', 'embedded', 'evermind', 'f',
   'facts', 'features', 'finance', 'finops', 'freelancer', 'growth', 'health', 'hires', 'hiring', 'import', 'inbox',
   'incidents', 'insights', 'integrations', 'investor', 'invoice', 'kanban-templates', 'knowledge',
   'learning', 'legal', 'legal-documents', 'login', 'logs', 'lti', 'marketplace', 'media', 'meetings',

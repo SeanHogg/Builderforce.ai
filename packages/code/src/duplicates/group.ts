@@ -5,6 +5,7 @@
  */
 
 import { isTestSourcePath } from "../parse/testPaths.js";
+import { unitLanguage } from "./languages.js";
 import { makeGroup } from "./makeGroup.js";
 import { byHash, compareUnits, nearComponents, unitKey } from "./near.js";
 import { suppressNested } from "./nesting.js";
@@ -20,7 +21,7 @@ function eligibleUnits(files: readonly FileFingerprint[], minTokens: number, inc
   for (const f of files) {
     if (!includeTests && isTestSourcePath(f.path)) continue;
     for (const u of f.units) {
-      if (u.tokens < minTokens || seen.has(unitKey(u))) continue;
+      if (u.tokens < minTokens || (u.test && !includeTests) || seen.has(unitKey(u))) continue;
       seen.add(unitKey(u));
       out.push(u);
     }
@@ -28,12 +29,12 @@ function eligibleUnits(files: readonly FileFingerprint[], minTokens: number, inc
   return out.sort(compareUnits);
 }
 
-export function findDuplicateGroups(files: readonly FileFingerprint[], opts: DuplicateOptions = {}): DuplicateGroup[] {
-  const units = eligibleUnits(files, Math.max(opts.minTokens ?? MIN_UNIT_TOKENS, MIN_UNIT_TOKENS), opts.includeTests ?? false);
+/** One language's units (sorted) as exact, near and same-name groups. */
+function groupsOf(units: readonly CodeUnit[], nearThreshold: number): DuplicateGroup[] {
   const buckets = byHash(units);
   const groups: DuplicateGroup[] = [];
   const inNear = new Set<string>();
-  for (const hashes of nearComponents(buckets, opts.nearThreshold ?? NEAR_THRESHOLD)) {
+  for (const hashes of nearComponents(buckets, nearThreshold)) {
     const members = hashes.flatMap((h) => buckets.get(h)!);
     const first = [...members].sort(compareUnits)[0]!;
     groups.push(makeGroup("near", first.hash, members));
@@ -43,5 +44,21 @@ export function findDuplicateGroups(files: readonly FileFingerprint[], opts: Dup
     if (bucket.length >= 2 && !inNear.has(hash)) groups.push(makeGroup("exact", hash, bucket));
   }
   groups.push(...sameNameGroups(units, groups));
+  return groups;
+}
+
+/** The units split by language, each list still sorted: a JS unit and a Rust unit are never compared. */
+function byLanguage(units: readonly CodeUnit[]): CodeUnit[][] {
+  const parts = new Map<string, CodeUnit[]>();
+  for (const u of units) {
+    const list = parts.get(unitLanguage(u));
+    if (list) list.push(u); else parts.set(unitLanguage(u), [u]);
+  }
+  return [...parts.values()];
+}
+
+export function findDuplicateGroups(files: readonly FileFingerprint[], opts: DuplicateOptions = {}): DuplicateGroup[] {
+  const units = eligibleUnits(files, Math.max(opts.minTokens ?? MIN_UNIT_TOKENS, MIN_UNIT_TOKENS), opts.includeTests ?? false);
+  const groups = byLanguage(units).flatMap((part) => groupsOf(part, opts.nearThreshold ?? NEAR_THRESHOLD));
   return suppressNested(groups).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

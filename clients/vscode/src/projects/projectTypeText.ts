@@ -17,6 +17,7 @@ const TEXT: Record<string, () => string> = {
   "projectType.aiScratch.description": () => vscode.l10n.t("Grow a new Evermind model that learns from your project."),
   "projectType.aiExisting.label": () => vscode.l10n.t("Improve an existing model"),
   "projectType.aiExisting.description": () => vscode.l10n.t("Pick a local or your own model, then fine-tune it in the Finetune studio."),
+  "projectType.aiExisting.finetune": () => vscode.l10n.t("Fine-tune in the studio"),
   "projectType.aiKnowledgePack.label": () => vscode.l10n.t("Knowledge pack"),
   "projectType.aiKnowledgePack.description": () => vscode.l10n.t("Create a knowledge pack from your code, or load one you already have."),
   "projectType.aiKnowledgePack.choice": () => vscode.l10n.t("What do you want to do with the knowledge pack?"),

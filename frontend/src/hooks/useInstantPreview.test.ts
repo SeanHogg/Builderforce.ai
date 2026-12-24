@@ -77,6 +77,13 @@ describe('useInstantPreview', () => {
     expect(await result.current.start({})).toEqual({ kind: 'declined', reason: 'The preview relay did not start.' });
   });
 
+  it('regression: a stale chunk at boot is thrown to the run (chunk recovery), not declined into a second attempt', async () => {
+    boot = async () => { throw new Error('Loading chunk 70246 failed.'); };
+    const { result } = renderHook(() => useInstantPreview());
+
+    await expect(result.current.start({})).rejects.toThrow('Loading chunk 70246 failed.');
+  });
+
   it('stops taking edits once a later run falls back', async () => {
     bootsTo(fakeRuntime({ supported: true }), fakeRuntime({ supported: false, reason: 'no' }));
     const { result } = renderHook(() => useInstantPreview());

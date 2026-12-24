@@ -1,0 +1,80 @@
+/**
+ * syntax/syntaxFingerprint.ts - one non-JS file's duplicate-detection fingerprint, read through the host's tree-sitter port
+ * ({@link SyntaxParse}). Every unit carries exactly the fields `fingerprint.ts` gives a JS/TS unit, through the same hash, MinHash,
+ * identifier-bag and shingle functions and the same {@link MIN_UNIT_TOKENS} floor, plus its `language` (so grouping never pairs a
+ * Rust unit with a JS one) and `test` when the unit is a test (`#[test]`, `#[cfg(test)] mod`, `def test_*`...).
+ *
+ * A file the parser rejects (a root with `hasError`) or whose grammar does not load is NOT measured: the cause goes to `onError`
+ * and the fingerprint carries `parseErrors`, so no caller ever caches it (the oxc parse-error rule).
+ */
+
+import { grammarOf, isExported } from "../../parse/node/grammars.js";
+import type { ParseErrorSink } from "../fingerprint.js";
+import { hash64 } from "../hash.js";
+import { bagSignature, distinctShingles, minhashSignature } from "../minhash.js";
+import { MIN_UNIT_TOKENS, type CodeUnit, type FileFingerprint } from "../types.js";
+import { syntaxLanguageOf } from "./languages.js";
+import { syntaxStreams } from "./syntaxStreams.js";
+import { syntaxUnits } from "./syntaxUnits.js";
+import type { SyntaxLanguage, SyntaxNode, SyntaxParse } from "./types.js";
+
+/** The 1-based line of the innermost node holding the first syntax error. */
+function errorLine(root: SyntaxNode): number {
+  let node = root;
+  for (let next = node.children.find((c) => c.hasError || c.type === "ERROR"); next; next = node.children.find((c) => c.hasError || c.type === "ERROR")) node = next;
+  return node.startPosition.row + 1;
+}
+
+function unitsOf(path: string, source: string, root: SyntaxNode, lang: SyntaxLanguage): CodeUnit[] {
+  const family = grammarOf(path)?.family ?? "oo";
+  const lines = source.split("\n");
+  const out: CodeUnit[] = [];
+  for (const unit of syntaxUnits(root, lang, source)) {
+    const { normalized: tokens, near, body, bodyTokens, names } = syntaxStreams(unit.node, unit.nameNode, unit.body, lang);
+    if (tokens.length < MIN_UNIT_TOKENS) continue;
+    const { node, nameNode } = unit;
+    const startLine = node.startPosition.row + 1;
+    const endLine = Math.max(startLine, node.endPosition.row + (node.endPosition.column > 0 ? 1 : 0));
+    const name = nameNode.text;
+    out.push({
+      path,
+      name,
+      kind: unit.kind,
+      exported: isExported(family, name, lines[nameNode.startPosition.row] ?? ""),
+      startLine,
+      endLine,
+      tokens: tokens.length,
+      // The language leads the key: two languages' units never share an exact hash.
+      hash: hash64(`${lang.id}\n` + tokens.join(" ") + "\n" + body.join(" ")),
+      bodyTokens,
+      bodySignature: minhashSignature(body),
+      signature: minhashSignature(near),
+      shingles: distinctShingles(near),
+      idSignature: bagSignature(names),
+      ...(unit.arity !== undefined ? { arity: unit.arity } : {}),
+      language: lang.id,
+      ...(unit.test ? { test: true as const } : {}),
+    });
+  }
+  return out;
+}
+
+type Read = { units: CodeUnit[] } | { errorLine: number };
+
+export async function syntaxFingerprint(
+  path: string, source: string, contentHash: string, syntax: SyntaxParse, onError?: ParseErrorSink,
+): Promise<FileFingerprint> {
+  const lang = syntaxLanguageOf(path);
+  if (!lang) return { path, contentHash, units: [] };
+  const read = await syntax<Read>(path, source, (root) =>
+    root.hasError ? { errorLine: errorLine(root) } : { units: unitsOf(path, source, root, lang) });
+  if (read === undefined) {
+    onError?.(new Error(`${path}: not measured, the ${lang.id} tree-sitter grammar could not load`));
+    return { path, contentHash, units: [], parseErrors: 1 };
+  }
+  if ("errorLine" in read) {
+    onError?.(new Error(`${path}: not measured, the ${lang.id} parser reported a syntax error near line ${read.errorLine}`));
+    return { path, contentHash, units: [], parseErrors: 1 };
+  }
+  return { path, contentHash, units: read.units };
+}

@@ -7,3 +7,4 @@ export * from "./grammars.js";
 export type { TreeSitterNode } from "./wasmLoader.js";
 export * from "./node-tree-sitter.js";
 export * from "./retryingLoad.js";
+export * from "./duplicateSyntax.js";

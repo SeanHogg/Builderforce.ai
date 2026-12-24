@@ -13,6 +13,7 @@ const { reportCaughtError, listCases, recordAttempt, scoreAnswer, complete } = v
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError }));
 vi.mock('../tenant/tenantPlanSnapshot', () => ({ resolveTenantPlan: async () => ({ effectivePlan: 'pro', premiumOverride: false }) }));
 vi.mock('./gatewayJudge', () => ({ gatewayJudge: () => async () => '' }));
+vi.mock('../credits/tenantCreditPolicy', () => ({ tenantCreditRouting: async () => ({ autoOnly: false, disablePaidOverflow: false }) }));
 vi.mock('./agentBenchmark', () => ({ listCases, recordAttempt, scoreAnswer }));
 vi.mock('../llm/LlmProxyService', () => ({
   llmProxyForPlan: () => ({ complete }),

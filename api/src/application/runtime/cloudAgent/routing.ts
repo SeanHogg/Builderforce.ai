@@ -35,9 +35,7 @@ import { assertCloudRunByo, type CloudByoFailure } from '../../llm/cloudByoPolic
 import { MIN_SAMPLES, finestScopeStats, scopeLadder } from '../../llm/routingTable';
 import type { TenantVendorKeys } from '../../llm/tenantProviderKeyService';
 import { recordUsageRow } from '../../llm/usageLedger';
-import { creditBalance } from '../../credits/creditLedger';
-import { creditPolicy } from '../../credits/creditPolicy';
-import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
+import { tenantCreditPolicy } from '../../credits/tenantCreditPolicy';
 import { buildDatabase } from '../../../infrastructure/database/connection';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { resolveTenantPlan } from '../../tenant/tenantPlanSnapshot';
@@ -321,6 +319,13 @@ export type CloudRouting = {
    *  only non-arbitrary answer to "whose superadmin" and keeps autonomous runs
    *  funding-neutral. False whenever no user submitted the run. */
   isSuperadmin: boolean;
+  /**
+   * `CreditPolicy.paidModelsAllowed` for this run's tenant (paid plan with credits, or
+   * unmetered): whether operator-funded paid models (the premium fallback, the paid coding
+   * backstop) may serve it. Read through `cloudRunCreditRouting`. Optional only because a
+   * run resumed from state persisted before the field existed does not carry it.
+   */
+  paidModelsAllowed?: boolean;
 };
 
 /** Resolve a tenant's cloud LLM routing, degrading to the free plan if the plan
@@ -360,16 +365,19 @@ export async function resolveCloudRouting(
     // matching how an un-entitled pin already degrades: a background run should lose
     // its preferred model, not die. The budget bypass is the submitter's plan usage-limit
     // EXEMPTION (`domain/tenant/usageLimitsExempt`), not their superadmin authority.
-    const unmetered = isUnmeteredAccess({ limitsExempt, tenantUsageOverride: r.tenantUsageOverride });
-    const premiumEntitled = premium.entitled && (unmetered || creditPolicy({
-      plan: r.effectivePlan,
-      balance: await creditBalance(buildDatabase(env), env, tenantId),
-      unmetered,
-    }).paidModelsAllowed);
-    return { effectivePlan: r.effectivePlan, premiumOverride: r.premiumOverride, premiumEntitled, isSuperadmin };
+    // The same policy also closes the run's operator-funded paid overflow (`paidModelsAllowed`):
+    // a Free run, or a paid one at zero credits, never falls through onto a paid coder.
+    const policy = await tenantCreditPolicy(() => buildDatabase(env), env, {
+      tenantId, effectivePlan: r.effectivePlan, limitsExempt, tenantUsageOverride: r.tenantUsageOverride,
+    }, { routeOnly: true });
+    const premiumEntitled = premium.entitled && policy.paidModelsAllowed;
+    return {
+      effectivePlan: r.effectivePlan, premiumOverride: r.premiumOverride, premiumEntitled, isSuperadmin,
+      paidModelsAllowed: policy.paidModelsAllowed,
+    };
   } catch (error) {
     reportCaughtError(error, { source: "application/runtime/cloudAgentEngine.ts", operation: "resolveCloudRouting", context: { logMessage: '[cloud-routing] tenant plan resolution failed; using free routing', details: { tenantId, error } } });
-    return { effectivePlan: 'free', premiumOverride: false, premiumEntitled: false, isSuperadmin: false };
+    return { effectivePlan: 'free', premiumOverride: false, premiumEntitled: false, isSuperadmin: false, paidModelsAllowed: false };
   }
 }
 

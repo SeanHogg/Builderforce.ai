@@ -1,5 +1,7 @@
 import type { ApplicationRuntime } from '@seanhogg/builderforce-webcontainers/app';
-import { bootChildPreviewRuntime } from '@/lib/browserRuntime/previewRuntime';
+import { bootChildPreviewRuntime, previewRelayHost } from '@/lib/browserRuntime/previewRuntime';
+import type { RunProgress } from './runProgress';
+import { watchServiceStages } from './serviceStages';
 import { PER_APP_PREVIEW_ORIGINS } from '@/lib/browserRuntime/previewRuntimeOptions';
 import { recordedFailure } from '@/lib/reportError';
 import { browserRunSession } from './browserRunSession';
@@ -8,7 +10,7 @@ import { closedLogStream, type RunSession, type TargetRunSession } from './runTa
 
 /** One group is owned by one parent application. Both launch rollback and parent
  * disposal close every guest process and its relay, even if a child is still booting. */
-export function childEnvironmentGroup(projectId: string, nodes: ChildEnvironment[]) {
+export function childEnvironmentGroup(projectId: string, nodes: ChildEnvironment[], progress?: RunProgress) {
   const sessions = new Map<string, RunSession>();
   const stops = new Map<string, () => Promise<void>>();
   const closed = new Set<string>();
@@ -28,15 +30,24 @@ export function childEnvironmentGroup(projectId: string, nodes: ChildEnvironment
   async function startNode(node: ChildEnvironment, path: string) {
     if (stopped(path)) throw new Error('Child environment stopped during launch');
     const app = await import('@seanhogg/builderforce-webcontainers/app');
+    // The same stages as the parent's (`browserRunTarget`), named by the child's path.
+    progress?.stage({ stage: 'preparing', what: 'runtime', host: previewRelayHost(), environment: path });
     const runtime = await bootChildPreviewRuntime(projectId, path);
     if (stopped(path)) { runtime.dispose(); throw new Error('Child environment stopped during boot'); }
     let application: ApplicationRuntime | undefined;
     try {
       runtime.writeTree(node.files);
+      progress?.stage({ stage: 'preparing', what: 'mounted', count: Object.keys(node.files).length, environment: path });
       application = app.startApplicationRuntime(node.spec, { runtime, providers: [app.createNodeProvider(runtime)] });
       const exposed = new Set(node.spec.ingress?.routes.map(route => route.serviceId));
       const { session } = browserRunSession(application, undefined, exposed, runtime);
       sessions.set(path, session);
+      // Its services' stages and output, as `<path>/<service>` (the ids the parent session lists them under).
+      if (progress) watchServiceStages(application, progress, {
+        scope: path,
+        commandOf: (id) => node.spec.services.find((service) => service.id === id)?.command,
+        urlOf: (id) => session.url(id),
+      });
       let disposal: Promise<void> | undefined;
       const timer = setTimeout(() => {
         void stopTree(path).catch(recordedFailure('Stopping an expired child environment', undefined));

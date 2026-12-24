@@ -6,7 +6,7 @@
  * (introduced, persisting, changed, present). Scope = the findings touching the session's paths.
  */
 
-import type { DuplicateMatch } from '@builderforce/code/duplicates';
+import { JS_LANGUAGE, type DuplicateMatch } from '@builderforce/code/duplicates';
 import type { DeltaFinding, RunDelta } from '../contract.js';
 import { ANALYZER_TOOLS, DUPLICATE_KIND } from '../registry/analyzers.js';
 import { filesOf, grewOf, sessionPath } from './findingFacts.js';
@@ -40,6 +40,8 @@ export interface DuplicationCounts {
     scopeAfter: DuplicationSide;
     /** After-side duplicate groups touching the scope. */
     survivors: DuplicationSurvivor[];
+    /** The languages the duplicates analyzer measured (its `measuredBy` row); absent when the host's analyzer did not say. */
+    languages?: string[];
 }
 
 /** The tool whose measurement `measured` reports; spelled as the registry row's tool name. */
@@ -102,7 +104,9 @@ export function duplicationCounts(delta: RunDelta, paths?: readonly string[], na
     const out: DuplicationCounts = {
         measured: false, before: emptySide(), after: emptySide(), scopeBefore: emptySide(), scopeAfter: emptySide(), survivors: [],
     };
-    out.measured = delta.dimensions.some((d) => d.measuredBy.some((m) => m.tool === DUPLICATES_TOOL && m.status === 'ok'));
+    const run = delta.dimensions.flatMap((d) => d.measuredBy).find((m) => m.tool === DUPLICATES_TOOL && m.status === 'ok');
+    out.measured = run !== undefined;
+    if (run?.languages) out.languages = [...run.languages];
     for (const f of delta.dimensions.flatMap((d) => d.findings)) {
         const inScope = touching(f);
         if (BEFORE_LINEAGES.has(f.lineage)) {
@@ -139,5 +143,14 @@ export function duplicationSummaryLine(c: DuplicationCounts): string {
     return `Duplicate implementations in measured packages: ${arrow(c.before.groups, c.after.groups)} (touched files ${arrow(c.scopeBefore.groups, c.scopeAfter.groups)}); `
         + `copy-paste clones ${arrow(c.before.cloneGroups, c.after.cloneGroups)}; `
         + `unused exports ${arrow(c.before.unusedExports, c.after.unusedExports)}; `
-        + `unused files ${arrow(c.before.unusedFiles, c.after.unusedFiles)}.`;
+        + `unused files ${arrow(c.before.unusedFiles, c.after.unusedFiles)}.` + languagesNote(c.languages);
+}
+
+/** The languages a measurement covered, never silent: JS/TS alone says that no tree-sitter port was bound. Empty without a list. */
+function languagesNote(languages: readonly string[] | undefined): string {
+    if (!languages) return '';
+    const names = languages.map((l) => (l === JS_LANGUAGE ? 'JS/TS' : l));
+    return languages.length === 1 && languages[0] === JS_LANGUAGE
+        ? ' Languages measured: JS/TS only (no tree-sitter port bound).'
+        : ` Languages measured: ${names.join(', ')}.`;
 }

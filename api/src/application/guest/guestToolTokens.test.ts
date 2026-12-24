@@ -14,7 +14,7 @@ describe('guest output ceilings', () => {
     expect(GUEST_CHAT_LIMITS.maxToolTokensPerRequest).toBeGreaterThan(GUEST_CHAT_LIMITS.maxTokensPerRequest);
     // Matches the canvas client's own CANVAS_RESPONSE_TOKENS, so the ceiling is no
     // longer what decides whether an artifact can be authored.
-    expect(GUEST_CHAT_LIMITS.maxToolTokensPerRequest).toBe(3_200);
+    expect(GUEST_CHAT_LIMITS.maxToolTokensPerRequest).toBe(8_192);
   });
 
   it('leaves the conversational ceiling where it was', () => {

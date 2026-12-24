@@ -8,7 +8,7 @@
 
 import type { SymbolKind } from "../symbolTypes.js";
 
-export type Family = "js" | "python" | "go" | "rust" | "oo";
+export type Family = "js" | "python" | "go" | "rust" | "oo" | "c";
 
 export interface Grammar { wasm: string; family: Family; query: string }
 
@@ -106,10 +106,27 @@ const SWIFT = `
 (enum_class_body (function_declaration name: (_) @method))
 (protocol_body (protocol_function_declaration name: (_) @method))
 `;
+// C and C++: a function's name sits inside its declarator (a pointer-returning one a level deeper); a type needs a body.
+const C_COMMON = `
+(function_definition declarator: (function_declarator declarator: (identifier) @function))
+(function_definition declarator: (pointer_declarator declarator: (function_declarator declarator: (identifier) @function)))
+(struct_specifier name: (type_identifier) @struct body: (_))
+(enum_specifier name: (type_identifier) @enum body: (_))
+`;
+const C = C_COMMON + `
+(type_definition declarator: (type_identifier) @type)
+`;
+const CPP = C_COMMON + `
+(function_definition declarator: (function_declarator declarator: (qualified_identifier name: (identifier) @method)))
+(function_definition declarator: (function_declarator declarator: (field_identifier) @method))
+(class_specifier name: (type_identifier) @class body: (_))
+(namespace_definition name: (namespace_identifier) @module)
+`;
 
 const TYPESCRIPT: Grammar = { wasm: "tree-sitter-typescript.wasm", family: "js", query: JS_COMMON + TS_EXTRA };
 const JAVASCRIPT: Grammar = { wasm: "tree-sitter-javascript.wasm", family: "js", query: JS_COMMON };
 const KOTLIN_GRAMMAR: Grammar = { wasm: "tree-sitter-kotlin.wasm", family: "oo", query: KOTLIN };
+const CPP_GRAMMAR: Grammar = { wasm: "tree-sitter-cpp.wasm", family: "c", query: CPP };
 
 export const GRAMMAR_BY_EXT: Readonly<Record<string, Grammar>> = {
   ts: TYPESCRIPT, mts: TYPESCRIPT, cts: TYPESCRIPT,
@@ -124,6 +141,9 @@ export const GRAMMAR_BY_EXT: Readonly<Record<string, Grammar>> = {
   rb: { wasm: "tree-sitter-ruby.wasm", family: "oo", query: RUBY },
   kt: KOTLIN_GRAMMAR, kts: KOTLIN_GRAMMAR,
   swift: { wasm: "tree-sitter-swift.wasm", family: "oo", query: SWIFT },
+  c: { wasm: "tree-sitter-c.wasm", family: "c", query: C },
+  // A `.h` header is read as C++: the C++ grammar parses a C header too, the C grammar rejects a class.
+  cpp: CPP_GRAMMAR, cc: CPP_GRAMMAR, cxx: CPP_GRAMMAR, hpp: CPP_GRAMMAR, hh: CPP_GRAMMAR, hxx: CPP_GRAMMAR, h: CPP_GRAMMAR,
 };
 
 /** Every grammar wasm this extractor can use — the list a bundler copies. */
@@ -161,5 +181,6 @@ export function isExported(family: Family, name: string, line: string): boolean 
     case "go": return /^[A-Z]/.test(name);
     case "rust": return /\bpub\b/.test(line);
     case "oo": return !/\bprivate\b/.test(line);
+    case "c": return !/\bstatic\b/.test(line);
   }
 }

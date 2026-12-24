@@ -48,6 +48,8 @@ export interface AnalyzerResult {
      * {@link MeasuredBy} row, so D9.1 credit (leave-one-out) can remove everything a check produced.
      */
     producedBy?: string;
+    /** The languages the analyzer measured (the duplicates analyzer: `js` alone when the host bound no tree-sitter port). Carried onto {@link MeasuredBy}. */
+    languages?: string[];
     findings: AnalyzerFinding[];
     metrics?: AnalyzerMetric[];
 }

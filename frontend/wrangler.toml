@@ -40,7 +40,7 @@ run_worker_first = [
   "/",
   "/pricing", "/features", "/about", "/method", "/evermind", "/agents",
   "/creation-canvas", "/demo", "/facts", "/product", "/tutorials", "/open-source",
-  "/media", "/book-demo", "/sell-builderforce",
+  "/media", "/book-demo", "/sell-builderforce", "/download",
   "/compare", "/compare/*",
   "/blog", "/blog/*",
   # Static files under /blog (post art, og images) are plain assets: a negated pattern

@@ -111,6 +111,12 @@ export interface PickCloudModelOptions {
    *  rankings only: a strict pin returns before any ranking, and a premium override
    *  never explores (the comped caller asked for a specific pool). Absent = deterministic. */
   explore?: RoutingExploration;
+  /**
+   * `CreditPolicy.autoOnly` — the tenant cannot fund a paid model (Free, or a paid /
+   * comped plan at zero credits), so the soft seed draws from the FREE coding pool only.
+   * The same flag the run's proxy is built with (`cloudRunCreditRouting`), never a second gate.
+   */
+  autoOnly?: boolean;
 }
 
 export interface PickCloudModelResult {
@@ -155,6 +161,7 @@ export function pickCloudModel(
       isSuperadmin: opts?.isSuperadmin === true,
       byoVendors: [...(opts?.byoVendors ?? [])],
       registeredModels: opts?.registeredModels ?? [],
+      ...(opts?.autoOnly ? { autoOnly: true } : {}),
     },
     evermind: {
       ...(opts?.evermindCoding ? { evermindCoding: opts.evermindCoding } : {}),
@@ -218,7 +225,7 @@ function softSeed(effectivePlan: EffectivePlan, premiumOverride: boolean, opts: 
   // codingDefaultForPlan(...) — the prior behaviour. The free-plan gate is intact:
   // an explicit pick was already ignored above, and the reorder stays WITHIN the
   // plan's reachable coding pool (free tenants only ever reorder free coding models).
-  const reachable = codingModelsForPlan(effectivePlan, premiumOverride);
+  const reachable = codingModelsForPlan(effectivePlan, premiumOverride, opts?.autoOnly ? { autoOnly: true } : undefined);
   // Context-aware first pass: keep only models whose window fits this request, THEN
   // let the SSM learned routing rank the survivors. Small-window models stay in the
   // pool (great first pass for small tasks) but aren't seeded into an oversized one.

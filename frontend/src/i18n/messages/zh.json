@@ -1436,6 +1436,15 @@
       "runBlocked": "运行已阻止 — 上次检查或构建未通过：{summary}",
       "runBlockedHint": "请修复问题后重新运行构建或检查，或关闭“检查通过才允许运行”以强制运行。",
       "runStarted": "运行已开始",
+      "stageRuntime": "正在连接 {host} 上的预览运行时…",
+      "stageChildRuntime": "[{environment}] 正在连接 {host} 上的预览运行时…",
+      "stageChildMounted": "[{environment}] 已挂载 {count} 个文件。",
+      "stageInstalling": "正在安装依赖包（{service}）：{command}",
+      "stageStarting": "正在启动 {service}：{command}",
+      "stageStartingNoCommand": "正在启动 {service}…",
+      "stageReady": "{service} 已就绪。",
+      "stageReadyAt": "{service} 已就绪，地址：{url}",
+      "stageFailed": "{step, select, installing {安装依赖包失败。} starting {启动应用失败。} other {准备文件失败。}}",
       "stepPreparing": "[1/3] 正在准备项目文件…",
       "filesReady": "项目文件已就绪。",
       "stepMounting": "[2/3] 正在挂载项目文件…",
@@ -7785,6 +7794,10 @@
           {
             "question": "你们提供按年计费吗？",
             "answer": "提供——Pro 和 Teams 套餐均支持按年计费，最多可节省 20%。结账时选择按年即可。"
+          },
+          {
+            "question": "在 Synapse 中使用本地模型要付费吗？",
+            "answer": "不用。在 Synapse 桌面应用中，设备端模型在所有套餐（包括免费版）上都免费且不计量：本地对话在你的电脑上运行，不占用套餐额度。训练你自己的模型仅限 Pro 和 Teams 套餐。"
           }
         ],
         "login": [
@@ -9418,7 +9431,7 @@
                 }
               },
               {
-                "feature": "本地 / 离线模型（Ollama）",
+                "feature": "本地 / 离线模型",
                 "values": {
                   "builderforce": "✅",
                   "copilot": "❌",
@@ -10002,11 +10015,11 @@
           },
           {
             "question": "Builderforce.ai 能完全离线或气隙运行吗？",
-            "answer": "可以。Builderforce.ai 是自托管的，并支持气隙部署。借助通过 Ollama 运行的本地模型，你可以让代码和提示都留在你的网络内运行智能体团队。请对照你的要求，核实各工具当前的部署选项。项目记忆持久化保存在本地的 .builderforce/ 中，因此上下文可在多个会话间存续，而无需依赖云端。"
+            "answer": "可以。Builderforce.ai 是自托管的，并支持气隙部署。借助在 Synapse 中由我们自研引擎 bfi 运行的本地模型，你可以让代码和提示都留在你的网络内运行智能体团队。请对照你的要求，核实各工具当前的部署选项。项目记忆持久化保存在本地的 .builderforce/ 中，因此上下文可在多个会话间存续，而无需依赖云端。"
           },
           {
             "question": "Builderforce.ai 会把我锁定在某一种模型或 IDE 上吗？",
-            "answer": "不会。Builderforce.ai 跨 30+ 家供应商保持模型无关，包括 Anthropic、OpenAI、Bedrock 和本地的 Ollama，并且独立于 IDE，可从任意 CLI 或聊天渠道访问。无需采用任何编辑器分支，也没有单一厂商的模型要求，这正是它与 Copilot、Cursor、Windsurf 和 Claude Code 的核心区别。"
+            "answer": "不会。Builderforce.ai 跨 30+ 家供应商保持模型无关，包括 Anthropic、OpenAI、Bedrock 以及由我们自研引擎 bfi 运行的本地模型，并且独立于 IDE，可从任意 CLI 或聊天渠道访问。无需采用任何编辑器分支，也没有单一厂商的模型要求，这正是它与 Copilot、Cursor、Windsurf 和 Claude Code 的核心区别。"
           }
         ]
       },
@@ -12285,7 +12298,7 @@
       },
       {
         "question": "BuilderForce Agents 是开源且自托管的吗？",
-        "answer": "是的。它采用 MIT 许可，运行于你自己的基础设施 — 无供应商锁定，也无订阅上限。你可以完全离网（air-gapped）运行，并通过 Ollama 使用本地模型，让任何代码或提示词都无需离开你的网络。"
+        "answer": "是的。它采用 MIT 许可，运行于你自己的基础设施 — 无供应商锁定，也无订阅上限。你可以完全离网（air-gapped）运行，并在 Synapse 中通过我们自研的引擎 bfi 使用本地模型，让任何代码或提示词都无需离开你的网络。"
       },
       {
         "question": "智能体如何跨机器协调？",
@@ -22709,6 +22722,10 @@
       "openSource": {
         "title": "开源",
         "tagline": "基础组件，采用 MIT 许可。"
+      },
+      "download": {
+        "title": "下载",
+        "tagline": "Synapse 桌面应用与 bfi 命令行。"
       }
     },
     "tagline": {
@@ -32157,7 +32174,8 @@
       "noContainerPreview": "没有容器正在提供实时预览。",
       "blueprintUnavailable": "无法读取应用蓝图。",
       "runtimeUnavailable": "运行时无法启动。",
-      "superseded": "一次更新的运行取代了这次运行。"
+      "superseded": "一次更新的运行取代了这次运行。",
+      "staleClient": "Builderforce 已部署了新版本。页面正在重新加载以使用新版本——如果没有自动重新加载，请手动刷新页面。"
     }
   },
   "connectors": {
@@ -38973,7 +38991,7 @@
       },
       {
         "title": "按你的电脑选型的本地模型",
-        "desc": "Synapse 管理 Ollama，按你的内存挑选合适的模型规模和量化，并以 OpenAI 和 Anthropic 格式提供服务——Claude Code 和你的脚本也能使用。"
+        "desc": "Synapse 自己运行模型，使用它自带的引擎 bfi，无需安装 Ollama。它会挑选你的机器能容纳的模型规模，并以 OpenAI 和 Anthropic 格式提供服务——Claude Code 和你的脚本也能使用。"
       },
       {
         "title": "一键连接器",
@@ -38996,7 +39014,8 @@
       "all": "全部下载",
       "firstRunWindows": "Windows 可能会提示“Windows 已保护你的电脑”。点“更多信息”，再点“仍要运行”。",
       "firstRunMac": "Mac 首次打开：如果打不开，请前往“系统设置 → 隐私与安全性”，点“仍要打开”。"
-    }
+    },
+    "allDownloads": "全部下载与命令行"
   },
   "siteBadge": {
     "body": "免费网站会显示一个小的“Made with Builderforce.ai”徽章。",
@@ -40532,7 +40551,7 @@
           "一个同时支持 OpenAI、Anthropic 和 Ollama 接口规范的 HTTP 服务器，默认端口 11434，可选 Bearer 密钥。",
           "bfi fit：在下载之前读取文件头，对比模型所需内存（权重、KV 缓存、循环状态和额外开销）与本机的情况。",
           "可断点续传的 Hugging Face 下载并进行 sha256 校验，以及 import-ollama，可直接复用现有的 Ollama 模型库而无需重新下载。",
-          "Synapse，负责管理 bfi serve 的桌面应用，同时承载 MCP 连接器、私有的 Evermind 记忆和本地代码索引。"
+          "Synapse 桌面应用：在它的 AI 项目类型中为你运行 bfi，按你的机器适配模型，并承载 MCP 连接器、私有的 Evermind 记忆和本地代码索引。"
         ],
         "status": "CPU 路径已发布。GPU 后端（CUDA、ROCm、Metal、Vulkan）可以编译，但尚未测量与 llama-bench 相比的 GPU 吞吐量，发布的二进制文件也尚未签名。",
         "quickStartNote": "用 Cargo 从源码安装 CLI，检查模型是否适合这台电脑，下载模型并启动服务器。",
@@ -44096,5 +44115,90 @@
     "actionBar": "所选对象的操作",
     "gripLabel": "拖动以移动：{name}",
     "dragToMove": "拖动以移动"
+  },
+  "download": {
+    "seo": {
+      "title": "下载 Synapse 桌面应用和 bfi 命令行 | Builderforce",
+      "description": "获取 Builderforce 桌面应用 Synapse：按你的机器适配的本地 AI 模型、AI 项目类型、知识包以及离线使用。开发者可以把我们的开源引擎 bfi 作为命令行安装。",
+      "ogTitle": "下载 Synapse 桌面应用"
+    },
+    "hero": {
+      "eyebrow": "下载",
+      "title": "在你自己的电脑上运行 AI 模型",
+      "subtitle": "Synapse 桌面应用在我们自研的引擎 bfi 上运行模型。它会挑选你的电脑能容纳的模型，下载下来，并且离线也能继续工作。无需再安装任何其他东西。",
+      "developersLink": "面向开发者：bfi 命令行"
+    },
+    "app": {
+      "title": "Synapse 桌面应用",
+      "intro": "获取 bfi 最简单的方式。安装 Synapse，引擎随之附带，同时附带 bfi 命令行。",
+      "points": [
+        {
+          "title": "按你的机器适配的本地模型",
+          "desc": "Synapse 会检查你的电脑能容纳什么，并下载合适的模型：Qwen3，或 248 MB、572 MB、1.16 GB 的小型 Bonsai 1-bit 模型。"
+        },
+        {
+          "title": "AI 项目类型",
+          "desc": "新建一个项目：从零构建模型、调优现有模型，或打包你的知识，本地引擎已经接好。"
+        },
+        {
+          "title": "知识包",
+          "desc": "用你自己的资料创建知识包，或加载一个现成的，你的本地模型就会据此回答。"
+        },
+        {
+          "title": "离线且不计量",
+          "desc": "本地对话在你的电脑上运行。它们不占用套餐额度，没有网络也能继续工作。"
+        }
+      ],
+      "accountNote": "无需账号即可与设备端模型聊天。创建项目需要一个免费账号，训练你自己的模型仅限 Pro 和 Teams 套餐。安装程序尚未签名，因此首次启动时操作系统会显示警告；按钮下方的说明会告诉你该选哪个选项。"
+    },
+    "cli": {
+      "eyebrow": "面向开发者",
+      "title": "面向开发者：bfi 命令行",
+      "intro": "bfi 就是同一个引擎的独立版本：一个开源（MIT）的命令行和服务器，用来运行 GGUF 模型。可以在脚本中、服务器上，或配合你已有的工具使用。",
+      "installTitle": "安装",
+      "installReleases": "从发布页面下载适用于你平台的二进制文件，并用随附发布的 SHA256SUMS 文件进行校验。Synapse 安装程序中也包含命令行。",
+      "releasesLink": "打开发布页面",
+      "sourceLink": "阅读源代码",
+      "installCargo": "或者使用 Cargo 从源代码构建：",
+      "quickStartTitle": "快速开始",
+      "quickStartNote": "下载前先检查模型是否适合这台机器，然后拉取模型，再启动服务器。",
+      "connectTitle": "让你的工具连接它",
+      "connectOpenAi": "OpenAI 或 Anthropic 风格",
+      "connectOllama": "Ollama 风格",
+      "portNote": "默认端口是 11434。bfi 实际监听的端口会写入 {file}。"
+    },
+    "faq": {
+      "title": "常见问题",
+      "items": [
+        {
+          "question": "我需要安装 Ollama 吗？",
+          "answer": "不需要。Synapse 在我们自研的引擎 bfi 上运行模型，引擎随应用附带。无需再安装任何其他东西。"
+        },
+        {
+          "question": "在本地运行模型要付费吗？",
+          "answer": "不用。Synapse 和 bfi 都是免费的，Synapse 中的设备端模型在所有套餐上都不计量：本地对话不占用套餐额度。训练你自己的模型仅限 Pro 和 Teams 套餐。"
+        },
+        {
+          "question": "我需要账号吗？",
+          "answer": "与设备端模型聊天不需要。创建项目需要一个免费的 Builderforce 账号。"
+        },
+        {
+          "question": "我可以运行哪些模型？",
+          "answer": "Qwen3 系列和 Bonsai 混合系列。Synapse 会下载适合你设备的规模，最小可到 248 MB、572 MB 或 1.16 GB 的 Bonsai 1-bit 模型。"
+        },
+        {
+          "question": "为什么打开安装程序时电脑会发出警告？",
+          "answer": "安装程序尚未签名。Windows 和 macOS 会在你第一次打开未签名应用时发出警告；下载按钮下方的说明会告诉你选择哪个选项才能运行它。"
+        },
+        {
+          "question": "bfi 是开源的吗？",
+          "answer": "是的。bfi 采用 MIT 许可，源代码位于 GitHub 上的 builderforce-inference 仓库。"
+        },
+        {
+          "question": "哪些工具可以连接 bfi？",
+          "answer": "任何支持 OpenAI、Anthropic 或 Ollama API 的工具。OpenAI 或 Anthropic 风格请指向 http://127.0.0.1:11434/v1，Ollama 风格请指向 http://127.0.0.1:11434。"
+        }
+      ]
+    }
   }
 }

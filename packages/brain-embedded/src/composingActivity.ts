@@ -17,7 +17,14 @@
  * Pure except for the injected sink and clock.
  */
 
-import type { BrainRunActivity } from './runActivity';
+import { streamedObjectId, type BrainRunActivity } from './runActivity';
+
+/**
+ * How much of a call's arguments before a new fragment is searched again for its `objectId`: enough to hold the whole
+ * `"objectId": "<uuid>"` pair, so a pair split across fragments is still found, while a 21 KB `write_file` is never
+ * rescanned from the start on every fragment.
+ */
+const OBJECT_ID_OVERLAP = 160;
 
 /**
  * Where a composing update goes. Deliberately three narrow callbacks rather than the
@@ -89,6 +96,11 @@ export function createComposingActivity(sink: ComposingSink, opts: ComposingOpti
   const now = opts.now ?? Date.now;
   /** Tool name per stream index — a turn can compose more than one call. */
   let names = new Map<number, string>();
+  /** Per stream index: the tail of its arguments still to be searched, and the `objectId` once found. */
+  let tails = new Map<number, string>();
+  let objectIds = new Map<number, string>();
+  /** The stream index of the call being composed (the last one a fragment arrived for). */
+  let current = -1;
   let bytes = 0;
   let startedAt: number | null = null;
   /** The name last PUBLISHED, so a name arriving after a nameless first fragment is
@@ -102,6 +114,7 @@ export function createComposingActivity(sink: ComposingSink, opts: ComposingOpti
       step: opts.step,
       bytes,
       ...(label ? { label } : {}),
+      ...(objectIds.has(current) ? { objectId: objectIds.get(current)! } : {}),
     });
     published = label;
     if (immediate) sink.repaint();
@@ -112,6 +125,14 @@ export function createComposingActivity(sink: ComposingSink, opts: ComposingOpti
     onDelta(index, partial) {
       if (partial.name) names.set(index, partial.name);
       bytes += utf8ByteLength(partial.argsFragment ?? '');
+      current = index;
+      // The board object the call is about, as soon as its `objectId` has streamed in whole (searched once per call).
+      if (partial.argsFragment && !objectIds.has(index)) {
+        const tail = (tails.get(index) ?? '') + partial.argsFragment;
+        const found = streamedObjectId(tail);
+        if (found) { objectIds.set(index, found); tails.delete(index); }
+        else tails.set(index, tail.slice(-OBJECT_ID_OVERLAP));
+      }
       // The call currently being composed: this index's name, else the last one named
       // (a provider sends the name once and then bare argument fragments).
       const label = names.get(index) ?? published;
@@ -129,6 +150,9 @@ export function createComposingActivity(sink: ComposingSink, opts: ComposingOpti
     },
     reset() {
       names = new Map();
+      tails = new Map();
+      objectIds = new Map();
+      current = -1;
       bytes = 0;
       startedAt = null;
       published = undefined;

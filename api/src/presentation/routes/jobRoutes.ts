@@ -677,7 +677,7 @@ export function createJobRoutes(): Hono<HonoEnv> {
     const proposal = pr.cover_note || '';
     let judge: EvalJudge | undefined;
     const plan = await resolveTenantPlan(c.env as Env, tenantId).catch(() => null);
-    if (plan) judge = gatewayJudge(c.env as Env, plan.effectivePlan, plan.premiumOverride);
+    if (plan) judge = gatewayJudge(c.env as Env, { tenantId, ...plan });
     const scores = await evaluateProposal({ requirements, scope: pr.description ?? undefined, proposal }, { judge });
     const overall100 = evalPercent(scores.overall);
     await db.insert(proposalEvaluations).values({

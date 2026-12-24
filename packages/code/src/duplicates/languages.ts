@@ -1,0 +1,27 @@
+/**
+ * languages.ts - which language the duplicate detector reads a path as: `js` (JS/TS, read by oxc through the `ParseProgram`
+ * port) or a tree-sitter row (`syntax/languages.ts`, read through the `SyntaxParse` port). The ONE place a path becomes a
+ * detector language; candidate rules and hosts ask here. Pure.
+ */
+
+import { SYNTAX_LANGUAGES, syntaxLanguageOf } from "./syntax/languages.js";
+
+/** JS and TypeScript, every module flavour: the oxc front end. */
+export const JS_LANGUAGE = "js";
+
+const JS_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
+
+/** What a host measures when it binds no tree-sitter port. */
+export const JS_ONLY: readonly string[] = [JS_LANGUAGE];
+
+/** Every language the detector can read: `js` first, then the tree-sitter rows. */
+export const DUPLICATE_LANGUAGES: readonly string[] = [JS_LANGUAGE, ...Object.keys(SYNTAX_LANGUAGES)];
+
+/** The detector language of `path`, undefined for a file it cannot read. */
+export function duplicateLanguageOf(path: string): string | undefined {
+  if (JS_EXTENSION.test(path)) return JS_LANGUAGE;
+  return syntaxLanguageOf(path)?.id;
+}
+
+/** A unit's language: a unit without one is JS/TS (the oxc front end never stamps it, so its fingerprints are unchanged). */
+export const unitLanguage = (unit: { language?: string }): string => unit.language ?? JS_LANGUAGE;

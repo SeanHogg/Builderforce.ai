@@ -18,6 +18,7 @@ import { canonicalModelId, explicitModelPreemptsByo, isDispatchableSeed } from '
 import type { PickCloudModelOptions } from './pickCloudModel';
 import { isPremiumModelSelection } from './proxyPlanRouting';
 import { vendorForModel } from './vendors';
+import { pinsPaidModel } from '../credits/paidPin';
 
 /** The tenant half of the decision's inputs: plan, entitlement and what the tenant connected. Plain data (cacheable). */
 export interface StrictPinTenantInputs {
@@ -29,6 +30,8 @@ export interface StrictPinTenantInputs {
   byoVendors: readonly string[];
   /** The tenant's registered model refs (OpenRouter connections, selected provider models). */
   registeredModels: readonly string[];
+  /** `CreditPolicy.autoOnly`: the tenant cannot fund a paid model, so a pin of one is not honoured. Absent = funded. */
+  autoOnly?: boolean;
 }
 
 /** Everything {@link decideStrictPin} reads. */
@@ -48,11 +51,12 @@ export function decideStrictPin(model: string | undefined, inputs: StrictPinInpu
     registeredModels: tenant.registeredModels,
     isSuperadmin: tenant.isSuperadmin,
     premiumEntitled: tenant.premiumEntitled,
+    ...(tenant.autoOnly ? { autoOnly: true } : {}),
   });
 }
 
-/** The inputs {@link honouredStrictPin} reads: who the caller is and what the tenant connected. */
-export type StrictPinOptions = Pick<PickCloudModelOptions, 'evermindCoding' | 'byoVendors' | 'registeredModels' | 'isSuperadmin' | 'premiumEntitled'>;
+/** The inputs {@link honouredStrictPin} reads: who the caller is, what the tenant connected and the credit route. */
+export type StrictPinOptions = Pick<PickCloudModelOptions, 'evermindCoding' | 'byoVendors' | 'registeredModels' | 'isSuperadmin' | 'premiumEntitled' | 'autoOnly'>;
 
 /**
  * The explicit-pick half of {@link decideStrictPin}: the model an explicit pick is HARD-pinned to, or `undefined` when the
@@ -117,7 +121,14 @@ export function honouredStrictPin(
     // ref (an OpenRouter connection model or a provider's selected model) is honoured
     // because the tenant put it on their own list.
     const pinnable = explicitIsRegistered || isDispatchableSeed(explicit as string) || (isPremiumPin && !premiumBlocked);
-    if (canChooseModel && !premiumBlocked && pinnable) return (explicit as string).trim();
+    // THE credit policy: a tenant routed Auto (Free, or a paid / comped plan at zero
+    // credits) may not pin an operator-funded paid model — the gateway refuses that pin
+    // with 402 `ai_credits_exhausted`. A background run has no refusal to show, so it
+    // degrades the way an un-entitled premium pin does: the pin is ignored and the run
+    // takes its (free) soft seed. Same rule as the gateway (`pinsPaidModel`).
+    const paidPinBlocked = opts?.autoOnly === true
+      && pinsPaidModel((explicit as string).trim(), { premiumSelected: isPremiumPin, pinnedByoModel: explicitIsByo });
+    if (canChooseModel && !premiumBlocked && !paidPinBlocked && pinnable) return (explicit as string).trim();
   }
   return undefined;
 }

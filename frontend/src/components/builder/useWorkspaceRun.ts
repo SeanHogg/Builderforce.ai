@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
 import { createServiceFailureTracker, failureWithOutput, narrateServiceFailures, readServiceFailures, type ServiceFailureWithOutput } from './serviceFailures';
-import { declinedRunFailure, declinedRunHandling } from './previewFailure';
+import { declinedRunHandling } from './previewFailure';
+import { reportRunDecline, reportRunError } from './runFailureNarration';
+import { useRunStageNarration } from './runStageNarration';
+import { createRunProgressFanout, type RunStep } from '@/lib/runTarget/runProgress';
 import { runDeclaresAgents, runStopped } from '@/lib/workforce/tabWorkforces';
 import { usePreviewGate } from './usePreviewGate';
 import { useWorkspaceMount } from './useWorkspaceMount';
@@ -38,8 +41,8 @@ import { applicationPreviewOf, type ApplicationPreviewPhase } from '@/lib/runTar
 export type RunPhase = 'idle' | 'starting' | 'live' | 'failed' | 'blocked';
 export type PreviewPhase = RunPhase | 'noWebPreview';
 
-/** The step a starting run is on — what the preview's progress list highlights. */
-export type RunStep = 'preparing' | 'installing' | 'starting';
+/** The step a starting run is on — what the preview's progress list highlights (the ONE stage model, `runProgress.ts`). */
+export type { RunStep };
 
 export interface WorkspaceRunArgs {
   /** Where the project's files live — a durable project, or this browser. */
@@ -75,10 +78,12 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const [manifestPreview, setManifestPreview] = useState<ApplicationPreviewPhase | null>(null);
   const [hasAgents, setHasAgents] = useState(false);
   // The session callback is built once per store; the terminal narration is the current `log`'s (the effect below).
-  const { application, serviceFailures, failureNarrators } = useMemo(() => {
+  const { application, serviceFailures, failureNarrators, stages } = useMemo(() => {
     const tracker = createServiceFailureTracker();
     const narrators = new Set<(failed: ServiceFailureWithOutput[]) => void>();
-    return { serviceFailures: tracker, failureNarrators: narrators, application: createWorkspaceApplication(store, session => {
+    // The run's stages: ONE source for the preview's step list and the terminal's lines (`useRunStageNarration`).
+    const fanout = createRunProgressFanout();
+    return { serviceFailures: tracker, failureNarrators: narrators, stages: fanout, application: createWorkspaceApplication(store, session => {
       const services = session?.services() ?? [];
       // A failed service is why the preview stopped: it goes to Problems (and so the stopped card and
       // Fix with Brain) and to the terminal, which the stopped card points at.
@@ -91,19 +96,21 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       const preview = running ? applicationPreviewOf(services) : null;
       setPreviewUrl(preview?.url);
       setManifestPreview(preview?.phase ?? null);
-      setStep(null);
+      // The step is the stages' (the run target reports each service's): a state change does not reset it.
       setHasAgents(running && runDeclaresAgents(session));
       setPhase(!running ? 'idle'
         : services.length === 0 ? 'live'
         : services.some(service => service.state === 'failed') ? 'failed'
         : services.some(service => service.state === 'live') ? 'live' : 'starting');
-    }) };
+    }, fanout.progress) };
   }, [store]);
+  useRunStageNarration(stages, log, setStep);
   useEffect(() => {
-    const narrate = (failed: ServiceFailureWithOutput[]) => narrateServiceFailures(log, failed);
+    // A service whose output already streamed to the terminal is not reprinted under its failure.
+    const narrate = (failed: ServiceFailureWithOutput[]) => narrateServiceFailures(log, failed, stages.streamed);
     failureNarrators.add(narrate);
     return () => { failureNarrators.delete(narrate); };
-  }, [failureNarrators, log]);
+  }, [failureNarrators, log, stages]);
   useEffect(() => () => {
     void application.detach().catch(recordedFailure('Releasing the Studio application', undefined));
   }, [application]);
@@ -150,7 +157,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     setHasAgents(false);
     setPreviewUrl(undefined);
     setPhase('starting');
-    setStep('preparing');
+    const { progress } = stages;
     // A new run is judged on its own output: the preview's errors and console now go to
     // this workspace, and the previous attempt's are cleared, so a repair turn is never
     // handed an error the user has already fixed.
@@ -161,6 +168,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       // Problems was just cleared: a held run's service that is still failed must be reported again.
       serviceFailures.reset();
       log.banner('runStarted');
+      progress.stage({ stage: 'preparing', what: 'files' });
       if (hasManifest) {
         const result = await application.start();
         if (result.ok) {
@@ -174,18 +182,13 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
           return;
         }
         if (handling === 'record') {
-          // A decline is recorded as itself — its code (the card words it) and its own words — never as an Error whose
-          // message is the bare code, which the stopped card then showed verbatim ("runtimeUnavailable").
-          const detail = 'detail' in result ? result.detail : undefined;
-          const failure = declinedRunFailure(result.code, detail);
-          recordBuildFailure(store.id, failure);
-          // The terminal: the code in the person's language, then the runtime's own words (verbatim, like all tool output).
-          log.error('errorPrefix', { message: detail ? `${tReason(result.code)} ${failure.message}` : tReason(result.code) });
+          // Where it stopped, then the decline as itself (`reportRunDecline`) — never its bare code ("runtimeUnavailable").
+          if (result.code !== 'staleClient') progress.stage({ stage: 'failed' });
+          reportRunDecline(store.id, log, tReason, result.code, 'detail' in result ? result.detail : undefined);
           return;
         }
       }
 
-      log.step('stepPreparing');
       const mountContents = await assembleMountContents(log);
       if (!mountContents) {
         throw new Error(t('runLog.invalidPackageJsonFix'));
@@ -212,13 +215,12 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       log.hint('instantPreviewDeclined', { reason: instant.reason });
       log.blank();
 
-      log.step('stepMounting');
+      progress.stage({ stage: 'preparing', what: 'mounting' });
       await mountFiles(overlaid);
-      log.ok('mounted', { count: Object.keys(mountContents).length });
+      progress.stage({ stage: 'preparing', what: 'mounted', count: Object.keys(mountContents).length });
       log.blank();
 
-      setStep('installing');
-      log.step('stepInstalling');
+      progress.stage({ stage: 'installing' });
       // Tee the install output: the terminal shows it to a human, the tail is what
       // an agent needs to know WHY it failed.
       const installLog = teeOutput((data) => log.raw(data));
@@ -238,52 +240,28 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       log.ok('depsReady');
       log.blank();
 
-      setStep('starting');
-      log.step('startingDevServer');
+      progress.stage({ stage: 'starting' });
       const url = await startDevServer((data) => log.raw(data));
       log.blank();
-      log.ok('devServerReady', { url });
+      progress.stage({ stage: 'ready', url });
       log.raw(`\x1b[36m${RUN_LOG_RULE}\x1b[0m\r\n\r\n`);
       setPreviewUrl(url);
       live = true;
     } catch (e) {
-      const errorMsg = e instanceof Error ? e.message : String(e);
-      // Recorded BEFORE the terminal formatting below, so the agent's copy is the
-      // raw message rather than whichever branch happened to render it.
-      recordBuildFailure(store.id, {
-        source: 'build',
+      // The step it stopped at and why — or, for a chunk of an earlier deploy, the ONE chunk recovery (`runFailureNarration`).
+      reportRunError(store.id, log, progress, tReason, e, {
         command: hasManifest ? 'application start' : 'npm run dev',
-        message: errorMsg.split('\n')[0] || 'The dev server failed to start.',
-        detail: errorMsg,
+        invalidPackageJson: t('runLog.invalidPackageJsonFix'),
       });
-
-      // `Invalid package.json` is matched against the ENGLISH marker npm emits
-      // (EJSONPARSE) as well as our own localized text, so the branch survives
-      // translation of the message we throw ourselves.
-      if (errorMsg.includes('EJSONPARSE') || errorMsg === t('runLog.invalidPackageJsonFix')) {
-        log.errorBlock('packageJsonErrorTitle', ['packageJsonErrorBody', 'packageJsonErrorHint']);
-        // The example is code, not prose — it is what must be typed, so it is
-        // shown verbatim rather than translated.
-        log.step('expectedFormat');
-        log.raw('{\r\n  "name": "my-app",\r\n  "version": "1.0.0",\r\n  "scripts": { "dev": "vite" },\r\n  "dependencies": { ... }\r\n}\r\n');
-      } else if (errorMsg.includes('output:')) {
-        const outputMatch = errorMsg.match(/output:\n([\s\S]+)/);
-        if (outputMatch) {
-          log.errorBlock('devServerErrorTitle', []);
-          log.raw(outputMatch[1]);
-          log.raw(`\r\n\x1b[31m${RUN_LOG_RULE}\x1b[0m\r\n`);
-        } else {
-          log.error('errorPrefix', { message: errorMsg });
-        }
-      } else {
-        log.error('errorPrefix', { message: errorMsg });
-      }
     } finally {
       runningRef.current = false;
-      setStep(null);
-      if (!manifestStarted) setPhase(live ? 'live' : 'failed');
+      // A started manifest run is still starting service by service: its step is the run target's stages from here.
+      if (!manifestStarted) {
+        setStep(null);
+        setPhase(live ? 'live' : 'failed');
+      }
     }
-  }, [application, serviceFailures, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, tReason, store.id]);
+  }, [application, serviceFailures, stages, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, tReason, store.id]);
 
   /**
    * Build the project for publishing, in the browser: its files in, a static
