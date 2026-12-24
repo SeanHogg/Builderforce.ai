@@ -127,6 +127,23 @@ export function wireRowOf(message: RunMessage): ChatCompletionMessage {
   return wire;
 }
 
+// Some models paste literal line breaks and tabs into JSON strings containing
+// source code. Escape only those characters. Never infer missing delimiters,
+// patch truncated writes, or change the validation policy for other tools.
+function fileCallArgs(name: string, args: string): string {
+  if (name !== 'canvas_write_build_file' && name !== 'canvas_edit_build_file') return args;
+  if (!/[\r\n\t]/.test(args)) return args;
+  let quoted = false;
+  return args.replace(/\\[\s\S]|"|[\r\n\t]/g, (token) => {
+    if (token === '"') quoted = !quoted;
+    if (!quoted) return token;
+    if (token === '\n') return '\\n';
+    if (token === '\r') return '\\r';
+    if (token === '\t') return '\\t';
+    return token;
+  });
+}
+
 /** The stream's result in the agent's completion shape. */
 export function toCompletion(result: StreamChatResult, requested?: string): ModelCompletion {
   const interruption = completionInterruption(result);
@@ -201,6 +218,11 @@ export function brainModelTransport(deps: BrainModelTransportDeps): ModelTranspo
         // Whether the failure is routed around is the agent's decision (`recoverFailure`), never the transport's: no re-ask here.
         throw session.failed(e);
       }
+      // Keep the recorded turn and the dispatched arguments identical.
+      result = { ...result, toolCalls: result.toolCalls.map((call) => {
+        const args = fileCallArgs(call.name, call.args);
+        return args === call.args ? call : { ...call, args };
+      }) };
       await session.completed(result);
       return toCompletion(result, request.model);
     },

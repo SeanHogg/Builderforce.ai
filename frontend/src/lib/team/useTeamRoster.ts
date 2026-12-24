@@ -37,7 +37,7 @@ function load(audience: Audience): Promise<TeamRosterMember[]> {
 export function invalidateTeamRoster(): void {
   const audience: Audience = readClientCached(`${CACHE_PREFIX}tenant`) ? 'tenant' : 'guest';
   invalidateClientCache(CACHE_PREFIX);
-  void load(audience);
+  void load(audience).catch(() => undefined);
 }
 
 export function useTeamRoster(): { members: TeamRosterMember[]; loading: boolean } {

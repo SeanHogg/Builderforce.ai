@@ -34,6 +34,17 @@ describe('useAutoRun', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('starts with the latest callback even while the canvas keeps rendering', async () => {
+    const first = vi.fn(async () => {});
+    const latest = vi.fn(async () => {});
+    const { rerender } = renderHook((run) => useAutoRun({ enabled: true, files: SITE, phase: 'idle', run }), { initialProps: first });
+    await act(async () => { vi.advanceTimersByTime(400); });
+    rerender(latest);
+    await act(async () => { vi.advanceTimersByTime(300); });
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledTimes(1);
+  });
+
   const mount = (initial: { enabled?: boolean; files: FileEntry[]; phase: RunPhase }, run = vi.fn(async () => {})) => {
     const hook = renderHook((props: { enabled: boolean; files: FileEntry[]; phase: RunPhase }) => useAutoRun({ ...props, run }), {
       initialProps: { enabled: initial.enabled ?? true, files: initial.files, phase: initial.phase },

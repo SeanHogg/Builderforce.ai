@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { BoardHeaderSlot } from './shell/BoardHeaderSlot';
 import { usePathname } from 'next/navigation';
@@ -26,9 +27,14 @@ import { ReferenceChromeProvider } from '@/lib/referenceChrome';
 import { isStageRoute, panelOpen } from '@/lib/workbenchPolicy';
 import { lensChromeForRoute, lensForRoute } from '@/lib/canvasLens';
 
+function CanvasLoading() {
+  const t = useTranslations('creationCanvas');
+  return <div role="status" style={{ flex: 1, display: 'grid', placeItems: 'center' }}>{t('loading')}</div>;
+}
+
 const CanvasStage = dynamic(
   () => import('./canvas/CanvasStage').then((module) => module.CanvasStage),
-  { ssr: false },
+  { ssr: false, loading: CanvasLoading },
 );
 /**
  * Loaded off the first paint for the same reason as the stage: it renders

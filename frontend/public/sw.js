@@ -7,8 +7,8 @@
  *   - Offline-capable routes (OFFLINE_CAPABLE_ROUTES, e.g. /create/*): HTML and RSC
  *     payloads network-first with a runtime copy of the last good response, so a
  *     previously visited route loads with no network
- *   - Static assets (JS/CSS/images, incl. hashed /_next/static): cache-first, but
- *     every Cache Storage lookup is bounded (CACHE_LOOKUP_TIMEOUT_MS) and a lookup
+ *   - Static assets (JS/CSS/images, incl. hashed /_next/static): race cache and network.
+ *     Every Cache Storage lookup is bounded (CACHE_LOOKUP_TIMEOUT_MS) and a lookup
  *     that stalls counts as a miss, so a hung Cache Storage can never hold a chunk
  *     past the network. Only a real asset is stored (see isCacheableStatic: a
  *     text/plain or text/html 200 for a /_next/static URL is the host's "Not Found"
@@ -147,11 +147,12 @@ function isCacheableStatic(url, res) {
   return !/^\s*(text\/plain|text\/html)/i.test(res.headers.get('content-type') || '');
 }
 
-// Static assets: cache-first, refreshed in the background. Every cache step is
-// bounded; the network fetch starts as soon as the precache lookup misses.
+// Race static storage against the network. Only shell assets need a precache lookup.
 async function staticAsset(request, url) {
-  const precached = await withinMs(caches.match(request, { cacheName: SHELL_CACHE }), CACHE_LOOKUP_TIMEOUT_MS, undefined);
-  if (precached) return precached;
+  if (PRECACHE_URLS.includes(url.pathname)) {
+    const precached = await withinMs(caches.match(request, { cacheName: SHELL_CACHE }), CACHE_LOOKUP_TIMEOUT_MS, undefined);
+    if (precached) return precached;
+  }
 
   const staticCache = withinMs(caches.open(STATIC_CACHE), CACHE_LOOKUP_TIMEOUT_MS, null);
   const networkFetch = fetch(request).then((res) => {
@@ -163,7 +164,11 @@ async function staticAsset(request, url) {
     return res;
   }).catch(() => null);
 
-  const cached = await staticCache.then((cache) => (cache ? withinMs(cache.match(request), CACHE_LOOKUP_TIMEOUT_MS, undefined) : undefined));
+  const lookup = staticCache.then((cache) => (cache ? withinMs(cache.match(request), CACHE_LOOKUP_TIMEOUT_MS, undefined) : undefined));
+  // A usable response wins immediately. A failed download still gets the offline copy.
+  const first = await Promise.race([lookup, networkFetch]);
+  if (first && isCacheableStatic(url, first)) return first;
+  const cached = await lookup;
   // No copy and no network: a network error (not a synthesized 404) so the loader fails fast.
   return cached ?? (await networkFetch) ?? Response.error();
 }
@@ -213,15 +218,11 @@ self.addEventListener('install', (event) => {
 // Activate — delete old cache versions, claim all clients
 // ---------------------------------------------------------------------------
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(
-        keys
-          .filter((k) => k.startsWith(CACHE_PREFIX) && !CURRENT_CACHES.includes(k))
-          .map((k) => caches.delete(k))
-      ))
-      .then(() => self.clients.claim())
-  );
+  const cleanup = caches.keys().then((keys) => Promise.all(
+    keys.filter((key) => key.startsWith(CACHE_PREFIX) && !CURRENT_CACHES.includes(key))
+      .map((key) => caches.delete(key))
+  ));
+  event.waitUntil(Promise.all([self.clients.claim(), withinMs(cleanup, CACHE_LOOKUP_TIMEOUT_MS, undefined)]));
 });
 
 // ---------------------------------------------------------------------------
@@ -285,7 +286,7 @@ self.addEventListener('fetch', (event) => {
 // ---------------------------------------------------------------------------
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
   }
 });
 

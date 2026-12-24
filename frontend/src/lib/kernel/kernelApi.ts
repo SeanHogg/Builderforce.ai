@@ -12,6 +12,7 @@
  * fetch wrapper is how three of those headers silently stopped being sent.
  */
 
+import { AMBIENT_REQUEST_ERRORS } from '@/lib/errors/transportFailure';
 import { apiRequest } from '@/lib/apiClient';
 
 /** The seats. Mirrors `DOMAINS` in the api's ObjectRegistry — §7 says the
@@ -227,7 +228,7 @@ export interface TeamRosterMember {
 /** The team in one read. A per-chip call would be the fan-out the platform
  *  rejects; the api serves this through `getOrSetCached`. */
 export const getTeamRoster = () =>
-  apiRequest<{ members: TeamRosterMember[] }>('/api/roster/team').then((r) => r.members);
+  apiRequest<{ members: TeamRosterMember[] }>('/api/roster/team', { expectedErrors: AMBIENT_REQUEST_ERRORS }).then((r) => r.members);
 
 export const getDomainSummary = (domain: Domain) => apiRequest<DomainSummary>(`/api/${domain}/summary`);
 

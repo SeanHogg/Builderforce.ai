@@ -39,6 +39,10 @@ export function useAutoRun({ enabled, files, phase, run }: {
   // a run can itself add files (fetched or restored scaffold) and that must not
   // count as a change worth another attempt.
   const attemptedRef = useRef<FileEntry[] | null>(null);
+  // Canvas updates can replace the callback faster than the debounce. Only
+  // changes to the files or run state should postpone startup.
+  const runRef = useRef(run);
+  useEffect(() => { runRef.current = run; }, [run]);
   const filesRef = useRef(files);
   useEffect(() => {
     filesRef.current = files;
@@ -49,8 +53,8 @@ export function useAutoRun({ enabled, files, phase, run }: {
     if (attemptedRef.current === files || !hasRunnableEntry(files)) return undefined;
     const timer = window.setTimeout(() => {
       attemptedRef.current = files;
-      void run().finally(() => { attemptedRef.current = filesRef.current; });
+      void runRef.current().finally(() => { attemptedRef.current = filesRef.current; });
     }, AUTO_RUN_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [enabled, files, phase, run]);
+  }, [enabled, files, phase]);
 }

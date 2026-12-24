@@ -20,7 +20,12 @@ import type { CreationNodeData } from './types';
 
 // The editor, the runtime client and the panels are the heaviest code on the canvas, and
 // most boards never open App — so they load when it opens, not with the board.
-const CanvasAppWorkspace = dynamic(() => import('./CanvasAppWorkspace').then((module) => module.CanvasAppWorkspace), { ssr: false });
+function AppLoading() {
+  const t = useTranslations('creationCanvas.surface.app');
+  return <div className={styles.appEmpty} role="status"><strong>{t('loading')}</strong></div>;
+}
+
+const CanvasAppWorkspace = dynamic(() => import('./CanvasAppWorkspace').then((module) => module.CanvasAppWorkspace), { ssr: false, loading: AppLoading });
 
 /**
  * The session's app — the App surface.
@@ -128,9 +133,12 @@ export function CanvasAppSurface({ nodes, session, persistence, sessionTitle, en
 /** One app's workspace, once its files are read. Keyed by store, so switching apps remounts. */
 function SessionAppWorkspace({ app, apps, onSelectApp, active }: { app: SessionApp; apps: readonly SessionApp[]; onSelectApp: (nodeId: string) => void; active: boolean }) {
   const t = useTranslations('creationCanvas.surface.app');
+  // Fetch the workspace chunk alongside the file list. The dynamic boundary
+  // handles a failed import when it renders.
+  useEffect(() => { void import('./CanvasAppWorkspace').catch(() => undefined); }, []);
   const { files, error } = useStoreFiles(app.store, t('loadFailed'));
   if (error) return <div className={styles.appEmpty} role="alert"><strong>{error}</strong></div>;
-  if (!files) return <div className={styles.appEmpty} role="status"><strong>{t('loading')}</strong></div>;
+  if (!files) return <AppLoading />;
   return (
     <ChunkErrorBoundary>
       <CanvasAppWorkspace key={String(app.store.id)} app={app} initialFiles={files} apps={apps} onSelectApp={onSelectApp} active={active} />

@@ -25,6 +25,8 @@ describe('service worker: static assets', () => {
       delete: async () => true,
     };
     const network = vi.fn(async (_req: unknown) => (opts.reply ? opts.reply() : new Response('console.log(1)', { headers: { 'content-type': 'application/javascript' } })));
+    const claim = vi.fn();
+    const skipWaiting = vi.fn();
     const source = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
     runInNewContext(source, {
       URL, Request, Response, caches, fetch: network,
@@ -33,8 +35,8 @@ describe('service worker: static assets', () => {
       clearTimeout: (id: any) => clearTimeout(id),
       self: {
         location: { origin: 'https://builderforce.ai' },
-        clients: { claim: vi.fn() },
-        skipWaiting: vi.fn(),
+        clients: { claim },
+        skipWaiting,
         addEventListener: (t: string, l: (event: any) => void) => listeners.set(t, l),
       },
     });
@@ -46,17 +48,35 @@ describe('service worker: static assets', () => {
       });
       return out;
     };
-    return { fetchChunk, put, network };
+    return { fetchChunk, put, network, listeners, caches, claim, skipWaiting };
   }
 
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
+  it('claims clients immediately and completes activation even if cache cleanup stalls', async () => {
+    const sw = boot();
+    sw.caches.keys = never;
+    const waitUntil = vi.fn();
+    sw.listeners.get('activate')!({ waitUntil });
+    expect(sw.claim).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(2000);
+    await waitUntil.mock.calls[0]![0];
+  });
+
+  it('keeps the message event alive until the update is accepted', () => {
+    const sw = boot();
+    const activation = Promise.resolve();
+    sw.skipWaiting.mockReturnValue(activation);
+    const waitUntil = vi.fn();
+    sw.listeners.get('message')!({ data: 'SKIP_WAITING', waitUntil });
+    expect(waitUntil).toHaveBeenCalledWith(activation);
+  });
+
   it('regression: a stalled caches.match still answers from the network', async () => {
     const sw = boot({ stallMatch: true });
     const response = sw.fetchChunk();
-    // Two bounded lookups in sequence (precache, then the static cache), 2s each.
-    await vi.advanceTimersByTimeAsync(4000);
+    await vi.advanceTimersByTimeAsync(0);
     const res = await response;
     expect(await res.text()).toBe('console.log(1)');
     expect(sw.network).toHaveBeenCalledTimes(1);
@@ -65,7 +85,7 @@ describe('service worker: static assets', () => {
   it('regression: a stalled caches.open still answers from the network', async () => {
     const sw = boot({ stallOpen: true });
     const response = sw.fetchChunk();
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(0);
     expect(await (await response).text()).toBe('console.log(1)');
   });
 

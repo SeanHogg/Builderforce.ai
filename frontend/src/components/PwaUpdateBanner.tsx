@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppToast, AppToastDismissButton, AppToastPrimaryButton, AppToastText } from './AppToast';
 import { useAppToastSlot } from './appToastStack';
 import { usePolledResource } from '@/hooks/usePolledResource';
@@ -42,7 +42,7 @@ const UPDATE_CHECK_MS = 60_000;
  *      registration's current waiting worker → reloads once controllerchange
  *      fires, or straight away / after a short fallback when there is nothing
  *      left to activate (another tab already did it).
- *   5. "×" cancels the countdown and dismisses the banner for the session.
+ *   5. "×" cancels the countdown and dismisses this waiting version.
  */
 export function PwaUpdateBanner() {
   const t = useTranslations('pwa');
@@ -58,7 +58,9 @@ export function PwaUpdateBanner() {
     // Promote a waiting SW into the banner and (re)start its countdown. Resetting
     // secondsLeft here — in a callback, not synchronously in an effect body — keeps
     // the countdown effect free of setState-in-effect (cascading renders).
+    let disposed = false;
     const promote = (sw: ServiceWorker) => {
+      if (disposed || reloadingRef.current) return;
       setWaitingSw(sw);
       setSecondsLeft(AUTORELOAD_SECONDS);
     };
@@ -81,6 +83,9 @@ export function PwaUpdateBanner() {
     // spams the console with "Uncaught (in promise)" on every tab focus. Swallow
     // it the same way we handle a failed initial register() — a missed update
     // check is non-fatal; the next tick retries.
+    const onUpdateFound = () => {
+      if (registration?.installing) trackWaiting(registration.installing);
+    };
     const checkForUpdate = () => {
       registration?.update().catch(reportUpdateCheckFailure);
     };
@@ -89,12 +94,12 @@ export function PwaUpdateBanner() {
     navigator.serviceWorker
       .register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => {
+        if (disposed) return;
         registration = reg;
         registrationRef.current = reg;
+        if (reg.installing) trackWaiting(reg.installing);
         if (reg.waiting) trackWaiting(reg.waiting);
-        reg.addEventListener('updatefound', () => {
-          if (reg.installing) trackWaiting(reg.installing);
-        });
+        reg.addEventListener('updatefound', onUpdateFound);
 
         // Check whenever the user comes back to the tab or reconnects — these fire far
         // sooner than the 60 s poll (usePolledResource below) for a returning user.
@@ -105,6 +110,8 @@ export function PwaUpdateBanner() {
       .catch(recordedFailure('Registering the service worker', undefined));
 
     return () => {
+      disposed = true;
+      registration?.removeEventListener('updatefound', onUpdateFound);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', checkForUpdate);
       window.removeEventListener('online', checkForUpdate);
@@ -126,39 +133,41 @@ export function PwaUpdateBanner() {
   // message the registration's CURRENT waiting worker, reload outright when there
   // is none, and reload on a timer if activation never reports back. A reload is
   // always safe here — navigations are network-first and chunks are content-hashed.
-  const applyUpdate = () => {
+  const applyUpdate = useCallback(() => {
     if (reloadingRef.current) return;
     reloadingRef.current = true;
-    const reload = () => { window.location.reload(); };
+    setWaitingSw(null);
+    let timer: number | undefined;
+    const reload = () => {
+      window.clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener('controllerchange', reload);
+      window.location.reload();
+    };
     const waiting = registrationRef.current?.waiting ?? null;
     if (!waiting) {
       reload();
       return;
     }
     navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
-    window.setTimeout(reload, ACTIVATION_FALLBACK_MS);
-    waiting.postMessage('SKIP_WAITING');
-  };
+    timer = window.setTimeout(reload, ACTIVATION_FALLBACK_MS);
+    try { waiting.postMessage('SKIP_WAITING'); } catch { reload(); }
+  }, []);
 
   // --- Auto-reload countdown ----------------------------------------------
   // secondsLeft is reset to AUTORELOAD_SECONDS in promote() when the waiting SW
   // is detected, so this effect only owns the 1 s tick — no setState in its body.
   useEffect(() => {
     if (!waitingSw) return;
+    let remaining = AUTORELOAD_SECONDS;
     const tick = setInterval(() => {
-      setSecondsLeft((s) => {
-        if (s <= 1) {
-          clearInterval(tick);
-          applyUpdate();
-          return 0;
-        }
-        return s - 1;
-      });
+      if (--remaining > 0) setSecondsLeft(remaining);
+      else {
+        clearInterval(tick);
+        applyUpdate();
+      }
     }, 1000);
     return () => clearInterval(tick);
-    // applyUpdate reads the same waitingSw; re-running only when waitingSw changes is correct.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waitingSw]);
+  }, [waitingSw, applyUpdate]);
 
   // Register in the shared bottom-center stack while the banner is live so the
   // install prompt offsets above it instead of overlapping (slot 0 = bottom).
@@ -167,7 +176,6 @@ export function PwaUpdateBanner() {
   if (!waitingSw) return null;
 
   const dismiss = () => {
-    reloadingRef.current = true; // block any in-flight countdown from firing after dismiss
     setWaitingSw(null);
   };
 
