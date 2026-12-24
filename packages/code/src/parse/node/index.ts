@@ -8,3 +8,4 @@ export type { TreeSitterNode } from "./wasmLoader.js";
 export * from "./node-tree-sitter.js";
 export * from "./retryingLoad.js";
 export * from "./duplicateSyntax.js";
+export { installedTreeSitterFiles, type TreeSitterFiles } from "./treeSitterFiles.js";

@@ -7,16 +7,18 @@
  * published install has no grammar to load and every file falls back to the regex
  * extractor. The runtime looks here first (`src/agents/on-prem-symbol-index.ts`). The
  * grammar list is IMPORTED from the extractor, so a grammar added there ships without a
- * second list to keep in step. Resolved from agent-tools, which declares both packages.
+ * second list to keep in step. Where each file is installed is packages/code's ONE grammar source map
+ * (`installedTreeSitterFiles`).
  */
 
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  installedTreeSitterFiles,
   TREE_SITTER_GRAMMAR_WASMS,
   TREE_SITTER_RUNTIME_WASM,
+  type TreeSitterFiles,
 } from "../../packages/code/src/parse/node/grammars.js";
 import { TREE_SITTER_DIST_DIR } from "../src/agents/tree-sitter-dist.js";
 
@@ -25,21 +27,18 @@ const projectRoot = path.resolve(__dirname, "..");
 const codePackage = path.resolve(projectRoot, "..", "packages", "code");
 
 function copyTreeSitterWasm() {
-  const req = createRequire(path.join(codePackage, "package.json"));
-  let runtimeWasm: string;
-  let grammarDir: string;
+  let files: TreeSitterFiles;
   try {
-    runtimeWasm = path.join(path.dirname(req.resolve("web-tree-sitter")), TREE_SITTER_RUNTIME_WASM);
-    grammarDir = path.join(path.dirname(req.resolve("tree-sitter-wasms/package.json")), "out");
+    files = installedTreeSitterFiles(codePackage);
   } catch (err) {
     console.warn(`[copy-tree-sitter-wasm] tree-sitter packages not installed (${String(err)}): symbols use the regex extractor.`);
     return;
   }
   const target = path.join(projectRoot, "dist", TREE_SITTER_DIST_DIR);
   fs.mkdirSync(target, { recursive: true });
-  fs.copyFileSync(runtimeWasm, path.join(target, TREE_SITTER_RUNTIME_WASM));
+  fs.copyFileSync(files.runtime, path.join(target, TREE_SITTER_RUNTIME_WASM));
   for (const file of TREE_SITTER_GRAMMAR_WASMS) {
-    const from = path.join(grammarDir, file);
+    const from = files.grammar(file);
     if (fs.existsSync(from)) {
       fs.copyFileSync(from, path.join(target, file));
     } else {

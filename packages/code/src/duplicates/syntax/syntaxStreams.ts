@@ -41,13 +41,19 @@ const fieldKey = (n: SyntaxNode): string => `${n.startIndex}:${n.endIndex}:${n.t
 const fieldKeys = (node: SyntaxNode, fields: readonly string[] | undefined): Set<string> | undefined =>
   fields ? new Set(fields.map((f) => node.childForFieldName(f)).filter((c): c is SyntaxNode => c !== null).map(fieldKey)) : undefined;
 
-/** The key of `node`'s callee child, when the row names its call type. */
-function calleeKeys(node: SyntaxNode, lang: SyntaxLanguage): Set<string> | undefined {
-  const keys = fieldKeys(node, lang.callees?.[node.type]);
-  if (!lang.calleeFirstChildOf?.has(node.type)) return keys;
-  const first = node.children[0];
-  return first ? new Set([...(keys ?? []), fieldKey(first)]) : keys;
+/** The keys of `node`'s children named by `fields`, plus `edge` (its first or last child) when the row names one. */
+function childKeys(node: SyntaxNode, fields: readonly string[] | undefined, edge: SyntaxNode | undefined): Set<string> | undefined {
+  const keys = fieldKeys(node, fields);
+  return edge ? new Set([...(keys ?? []), fieldKey(edge)]) : keys;
 }
+
+/** The key of `node`'s callee child, when the row names its call type. */
+const calleeKeys = (node: SyntaxNode, lang: SyntaxLanguage): Set<string> | undefined =>
+  childKeys(node, lang.callees?.[node.type], lang.calleeFirstChildOf?.has(node.type) ? node.children[0] : undefined);
+
+/** The keys of the children of `node` kept as written: the row's fields, and the last child where the row names the type. */
+const keptKeys = (node: SyntaxNode, lang: SyntaxLanguage): Set<string> | undefined =>
+  childKeys(node, lang.literalFields?.[node.type], lang.literalLastChildOf?.has(node.type) ? node.children[node.children.length - 1] : undefined);
 
 /** A leaf's role: a binding (the unit's name, a local, a parameter) or a literal (a keyword, an operator, a kept name). */
 function leafItem({ node, parentType, kept, callee }: Frame, name: SyntaxNode, lang: SyntaxLanguage): Item | undefined {
@@ -79,7 +85,7 @@ function itemsOf(unit: SyntaxNode, name: SyntaxNode, lang: SyntaxLanguage): Item
       if (item) items.push(item);
       continue;
     }
-    const keptChildren = fieldKeys(node, lang.literalFields?.[type]);
+    const keptChildren = keptKeys(node, lang);
     const callees = calleeKeys(node, lang);
     for (let i = children.length - 1; i >= 0; i -= 1) {
       const child = children[i]!;

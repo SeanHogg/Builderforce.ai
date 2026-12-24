@@ -100,7 +100,7 @@
     "wasmGrammarBytes": {
       "max": 27500000,
       "unit": "bytes",
-      "why": "Review 2026-12-23: the C and C++ grammars added ~5.4 MB of wasm to the VSIX. Total bytes of the grammar wasms the bundle copies to out/tree-sitter (TREE_SITTER_GRAMMAR_WASMS from tree-sitter-wasms/out), measured 26,916,506 on 2026-12-23; a new grammar is a written decision that raises this, never a side effect."
+      "why": "Review 2026-12-23: the C and C++ grammars added ~5.4 MB of wasm to the VSIX. Total bytes of the grammar wasms the bundle copies to out/tree-sitter (TREE_SITTER_GRAMMAR_WASMS, located by installedTreeSitterFiles), measured 26,916,506 on 2026-12-23 (tree-sitter-wasms 0.1.13) and 27,232,366 on 2026-12-24 (@repomix/tree-sitter-wasms 0.1.19 with the vendored tree-sitter-rust 0.24.2 and tree-sitter-swift 0.7.3); a new grammar is a written decision that raises this, never a side effect."
     }
   }
 }

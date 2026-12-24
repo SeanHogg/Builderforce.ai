@@ -25,11 +25,8 @@ const rust = (name: string, list: string): string => `pub fn ${name}(${list}: &[
 }
 `;
 
-/** A crate root the bundled Rust grammar reads only in part: a multi-line inner attribute it cannot parse, then clean functions. */
-const PARTIAL_RUST = `#![cfg_attr(
-    feature = "nightly",
-    feature(portable_simd)
-)]
+/** A crate root the Rust grammar reads only in part: a stray token run it cannot parse (an ERROR outside any unit), then clean functions. */
+const PARTIAL_RUST = `@@@ ;
 
 ${rust('sum_rows', 'rows')}
 ${rust('fold_items', 'items')}`;

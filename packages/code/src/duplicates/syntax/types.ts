@@ -91,8 +91,10 @@ export interface SyntaxLanguage {
   bindingParents?: ReadonlySet<string>;
   /** Leaf types kept as written: field, type and property names. */
   literals: ReadonlySet<string>;
-  /** A leaf whose parent is one of these types is kept as written (Kotlin's `.member` is `navigation_suffix`). */
+  /** A leaf whose parent is one of these types is kept as written (Swift's `.member` is `navigation_suffix`, a Kotlin type is `user_type`). */
   literalParents?: ReadonlySet<string>;
+  /** Parent types whose LAST child is kept as written (Kotlin's `a.member` is `navigation_expression`: no field, no wrapper). */
+  literalLastChildOf?: ReadonlySet<string>;
   /** Per parent type, the fields whose leaf is kept as written (a macro name, a called member). */
   literalFields?: Readonly<Record<string, readonly string[]>>;
   /**

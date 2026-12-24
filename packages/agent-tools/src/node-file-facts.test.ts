@@ -7,10 +7,10 @@
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { installedPackageVersion } from "@builderforce/code/parse/node/testing";
 import { canonicalJson, effectiveGuards, factKindHashes, type FileFacts } from "@seanhogg/builderforce-memory/knowledge";
 import {
   extractFileFacts, FACTS_GRAMMAR_UNAVAILABLE, fileFactsStamp, hasFileFacts, MAX_FACTS_PARSE_BYTES, TREE_SITTER_WASMS_VERSION, WEB_TREE_SITTER_VERSION,
@@ -185,9 +185,8 @@ describe("FileFacts determinism, autocrlf, cap and failures", () => {
   });
 
   it("the stamp's grammar versions are the installed packages'", () => {
-    const req = createRequire(import.meta.url);
-    expect(TREE_SITTER_WASMS_VERSION).toBe((req("tree-sitter-wasms/package.json") as { version: string }).version);
-    expect(WEB_TREE_SITTER_VERSION).toBe((req("web-tree-sitter/package.json") as { version: string }).version);
+    expect(TREE_SITTER_WASMS_VERSION).toBe(installedPackageVersion(import.meta.url, "@repomix/tree-sitter-wasms"));
+    expect(WEB_TREE_SITTER_VERSION).toBe(installedPackageVersion(import.meta.url, "web-tree-sitter"));
     expect(Object.keys(fileFactsStamp().grammars ?? {})).toEqual(["javascript", "python", "tsx", "typescript"]);
   });
 });

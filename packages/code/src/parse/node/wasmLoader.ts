@@ -5,12 +5,13 @@
  * `grammars.ts`; what to do with the parse tree is `node-tree-sitter.ts`.
  */
 
-import { createRequire } from "node:module";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { retryingLoad } from "./retryingLoad.js";
+import { installedTreeSitterFiles } from "./treeSitterFiles.js";
 import { TREE_SITTER_RUNTIME_WASM } from "../grammars.js";
 
-/** The structural slice of web-tree-sitter this package uses (0.22 API). Indices are UTF-16 (JS string) offsets. */
+/** The structural slice of web-tree-sitter this package uses (≥0.25 API). Indices are UTF-16 (JS string) offsets. */
 export interface TreeSitterNode {
   readonly type: string;
   readonly text: string;
@@ -25,14 +26,23 @@ export interface TreeSitterNode {
   childForFieldName(field: string): TreeSitterNode | null;
 }
 export interface TsQuery { captures(node: TreeSitterNode): Array<{ name: string; node: TreeSitterNode }> }
-export interface TsLanguage { query(source: string): TsQuery }
+/** A loaded grammar: opaque here, handed to `setLanguage` and the `Query` constructor. */
+export interface TsLanguage { readonly abiVersion: number }
 export interface TsTree { rootNode: TreeSitterNode; delete(): void }
-export interface TsParser { setLanguage(lang: TsLanguage): void; parse(source: string): TsTree; delete(): void }
+/** `parse` is null only without a language (never here: a parser is used after `setLanguage`). */
+export interface TsParser { setLanguage(lang: TsLanguage): void; parse(source: string): TsTree | null; delete(): void }
 export interface TsParserCtor {
   new (): TsParser;
   init(opts?: { locateFile?: (name: string, dir: string) => string }): Promise<void>;
-  Language: { load(input: string): Promise<TsLanguage> };
 }
+/** The web-tree-sitter module: ≥0.25 exports `Parser`, `Language` and `Query` as named classes. */
+interface TsModule {
+  Parser: TsParserCtor;
+  Language: { load(input: string): Promise<TsLanguage> };
+  Query: new (lang: TsLanguage, source: string) => TsQuery;
+}
+/** One grammar: the parser class, the language and its query compiler. */
+export interface LoadedGrammar { Parser: TsParserCtor; lang: TsLanguage; query(source: string): TsQuery }
 
 export interface WasmLocator { runtime: string; grammar: (file: string) => string }
 
@@ -40,32 +50,31 @@ export interface WasmLocator { runtime: string; grammar: (file: string) => strin
 export function wasmLocator(wasmDir?: string): WasmLocator | null {
   if (wasmDir) return { runtime: path.join(wasmDir, TREE_SITTER_RUNTIME_WASM), grammar: (f) => path.join(wasmDir, f) };
   try {
-    const req = createRequire(import.meta.url);
-    const runtimeDir = path.dirname(req.resolve("web-tree-sitter"));
-    const grammarsDir = path.join(path.dirname(req.resolve("tree-sitter-wasms/package.json")), "out");
-    return { runtime: path.join(runtimeDir, TREE_SITTER_RUNTIME_WASM), grammar: (f) => path.join(grammarsDir, f) };
+    // This module is src/parse/node/wasmLoader.ts: packages/code is three directories up.
+    return installedTreeSitterFiles(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."));
   } catch {
     return null;
   }
 }
 
 /** The web-tree-sitter runtime, initialised once per runtime wasm; null when it cannot load. */
-const runtimes = retryingLoad<TsParserCtor>();
-function loadRuntime(runtimeWasm: string): Promise<TsParserCtor | null> {
+const runtimes = retryingLoad<TsModule>();
+function loadRuntime(runtimeWasm: string): Promise<TsModule | null> {
   return runtimes(runtimeWasm, async () => {
-    const mod = (await import("web-tree-sitter")) as unknown as { default?: TsParserCtor } & TsParserCtor;
-    const Parser = (mod.default ?? mod) as TsParserCtor;
-    await Parser.init({ locateFile: () => runtimeWasm });
-    return Parser;
+    const mod = (await import("web-tree-sitter")) as unknown as TsModule;
+    await mod.Parser.init({ locateFile: () => runtimeWasm });
+    return mod;
   });
 }
 
 /** A grammar, loaded once per wasm path; null when it cannot load (retried like the runtime). */
-const grammars = retryingLoad<{ Parser: TsParserCtor; lang: TsLanguage }>();
-export function loadGrammar(locator: WasmLocator, wasm: string): Promise<{ Parser: TsParserCtor; lang: TsLanguage } | null> {
+const grammars = retryingLoad<LoadedGrammar>();
+export function loadGrammar(locator: WasmLocator, wasm: string): Promise<LoadedGrammar | null> {
   const file = locator.grammar(wasm);
   return grammars(file, async () => {
-    const Parser = await loadRuntime(locator.runtime);
-    return Parser ? { Parser, lang: await Parser.Language.load(file) } : null;
+    const runtime = await loadRuntime(locator.runtime);
+    if (!runtime) return null;
+    const lang = await runtime.Language.load(file);
+    return { Parser: runtime.Parser, lang, query: (source) => new runtime.Query(lang, source) };
   });
 }

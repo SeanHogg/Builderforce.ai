@@ -9,11 +9,10 @@
  */
 
 import * as fs from "node:fs";
-import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { TREE_SITTER_GRAMMAR_WASMS } from "@builderforce/code/parse/node";
+import { installedTreeSitterFiles, TREE_SITTER_GRAMMAR_WASMS } from "@builderforce/code/parse/node";
 import { memoryFingerprintCache } from "@builderforce/run-delta";
 import { failedBudgets, formatBudgetTable, judgeBudgets } from "../../diagnostics/perfBaseline";
 import { perfBaselineForTests } from "../../diagnostics/perfBaseline.test-util";
@@ -53,9 +52,8 @@ async function withStallMeter<T>(work: () => Promise<T>): Promise<{ value: T; ma
 /** The grammar wasms the bundle copies (esbuild.mjs `copyTreeSitterWasm`), resolved from packages/code exactly as it does. */
 function grammarWasmBytes(): number {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const codePackage = path.resolve(here, "../../../../../packages/code/package.json");
-  const grammarDir = path.join(path.dirname(createRequire(codePackage).resolve("tree-sitter-wasms/package.json")), "out");
-  return TREE_SITTER_GRAMMAR_WASMS.reduce((sum, file) => sum + fs.statSync(path.join(grammarDir, file)).size, 0);
+  const files = installedTreeSitterFiles(path.resolve(here, "../../../../../packages/code"));
+  return TREE_SITTER_GRAMMAR_WASMS.reduce((sum, file) => sum + fs.statSync(files.grammar(file)).size, 0);
 }
 
 describe("regression: the duplicates measurement stays within its perf budgets", () => {

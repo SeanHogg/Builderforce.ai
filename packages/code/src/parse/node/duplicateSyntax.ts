@@ -2,7 +2,7 @@
  * duplicateSyntax.ts - THE Node binding of the duplicate detector's tree-sitter port (`SyntaxParse`,
  * `@builderforce/code/duplicates`): every Node host (the duplicate check script, scan-codebase, the VS Code extension) binds the
  * port through this one helper, over the one loader `parseSource`. The VS Code bundle passes `wasmDir` (`out/tree-sitter`);
- * without it the wasms resolve from this package's `web-tree-sitter` / `tree-sitter-wasms`.
+ * without it the wasms resolve from this package's installs (`treeSitterFiles.ts`).
  */
 
 import type { SyntaxParse } from "../../duplicates/syntax/types.js";

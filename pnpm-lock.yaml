@@ -1497,6 +1497,9 @@ importers:
 
   packages/agent-tools:
     dependencies:
+      '@repomix/tree-sitter-wasms':
+        specifier: ^0.1.19
+        version: 0.1.19
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.111
         version: 2026.10.111(@seanhogg/builderforce-memory-engine@2026.10.67)
@@ -1506,15 +1509,12 @@ importers:
       fflate:
         specifier: ^0.8.2
         version: 0.8.3
-      tree-sitter-wasms:
-        specifier: ^0.1.11
-        version: 0.1.13
       unpdf:
         specifier: ^1.9.1
         version: 1.9.1(@napi-rs/canvas@1.1.1)
       web-tree-sitter:
-        specifier: ^0.22.6
-        version: 0.22.6
+        specifier: ^0.27.3
+        version: 0.27.3
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -1840,6 +1840,9 @@ importers:
 
   packages/code:
     dependencies:
+      '@repomix/tree-sitter-wasms':
+        specifier: ^0.1.19
+        version: 0.1.19
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.111
         version: 2026.10.111(@seanhogg/builderforce-memory-engine@2026.10.68)
@@ -1849,12 +1852,9 @@ importers:
       oxc-resolver:
         specifier: 11.24.2
         version: 11.24.2
-      tree-sitter-wasms:
-        specifier: ^0.1.11
-        version: 0.1.13
       web-tree-sitter:
-        specifier: ^0.22.6
-        version: 0.22.6
+        specifier: ^0.27.3
+        version: 0.27.3
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -6610,6 +6610,9 @@ packages:
   '@reflink/reflink@0.1.19':
     resolution: {integrity: sha512-DmCG8GzysnCZ15bres3N5AHCmwBwYgp0As6xjhQ47rAUTUXxJiK+lLUxaGsX3hd/30qUpVElh05PbGuxRPgJwA==}
     engines: {node: '>= 10'}
+
+  '@repomix/tree-sitter-wasms@0.1.19':
+    resolution: {integrity: sha512-72WYmnR234jSKpUXKiJh30Hu2efTmq4uyG4HyUllArG+hmEZSrec09C/RLbuKVnznsD1BB0ImbKGxIzmk9VU8w==}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
@@ -14337,9 +14340,6 @@ packages:
     resolution: {integrity: sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==}
     hasBin: true
 
-  tree-sitter-wasms@0.1.13:
-    resolution: {integrity: sha512-wT+cR6DwaIz80/vho3AvSF0N4txuNx/5bcRKoXouOfClpxh/qqrF4URNLQXbbt8MaAxeksZcZd1j8gcGjc+QxQ==}
-
   trim-lines@3.0.1:
     resolution: {integrity: sha512-kRj8B+YHZCc9kQYdWfJB2/oUl9rA99qbowYYBtr4ui4mZyAQ2JpvVBd/6U2YloATfqBhBTSMhTpgBHtU0Mf3Rg==}
 
@@ -15023,8 +15023,8 @@ packages:
     resolution: {integrity: sha512-QW95TCTaHmsYfHDybGMwO5IJIM93I/6vTRk+daHTWFPhwh+C8Cg7j7XyKrwrj8Ib6vYXe0ocYNrmzY4xAAN6ug==}
     engines: {node: '>= 14'}
 
-  web-tree-sitter@0.22.6:
-    resolution: {integrity: sha512-hS87TH71Zd6mGAmYCvlgxeGDjqd9GTeqXNqTT+u0Gs51uIozNIaaq/kUAbV/Zf56jb2ZOyG8BxZs2GG9wbLi6Q==}
+  web-tree-sitter@0.27.3:
+    resolution: {integrity: sha512-SBd9kag4k16bwomKQ/vMEEAZGsgJkIGaDErvOrCPgRM9W1pPe5C3YOnmQnvEWovAEGEVccm+qgdt3rWkD8Q0pA==}
 
   webgl-constants@1.1.1:
     resolution: {integrity: sha512-LkBXKjU5r9vAW7Gcu3T5u+5cvSvh5WwINdr0C+9jpzVB41cjQAP5ePArDtk/WHYdVj0GefCgM73BA7FlIiNtdg==}
@@ -19586,6 +19586,8 @@ snapshots:
       '@reflink/reflink-win32-arm64-msvc': 0.1.19
       '@reflink/reflink-win32-x64-msvc': 0.1.19
     optional: true
+
+  '@repomix/tree-sitter-wasms@0.1.19': {}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     optional: true
@@ -29098,8 +29100,6 @@ snapshots:
 
   tree-kill@1.2.2: {}
 
-  tree-sitter-wasms@0.1.13: {}
-
   trim-lines@3.0.1: {}
 
   troika-three-text@0.52.5(three@0.185.1):
@@ -30244,7 +30244,7 @@ snapshots:
 
   web-streams-polyfill@4.0.0-beta.3: {}
 
-  web-tree-sitter@0.22.6: {}
+  web-tree-sitter@0.27.3: {}
 
   webgl-constants@1.1.1: {}
 

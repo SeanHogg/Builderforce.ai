@@ -43,7 +43,10 @@
 // word such as x86_64 / x86-64 kept whole) are each a platform word or a qualifier (os, platform, arch, target, impl, and the
 // target-triple words unknown, pc, gnu, musl, msvc, eabi, eabihf, none) with at least one platform word. A qualifier-only segment
 // (os_impl, gnu_impl) names nothing. i686 / i386 / x86-64 name x86; mingw / tvos / watchos (OS_ALIASES) name their OS anywhere.
-export const DETECTOR_VERSION = 19;
+// v20: the tree-sitter grammars moved (web-tree-sitter 0.27, @repomix/tree-sitter-wasms 0.1.19, the vendored Rust 0.24.2 and Swift 0.7.3): a Rust
+// multi-line inner attribute, a Rust `&raw` borrow of a variable and a Swift `#expect` parse clean, and Kotlin reads the
+// tree-sitter-grammars node names.
+export const DETECTOR_VERSION = 20;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;

@@ -89,7 +89,7 @@ const JAVA: SyntaxLanguage = {
   bindings: set("identifier"),
   literals: set("type_identifier"),
   literalFields: { method_invocation: ["name"], field_access: ["field"], marker_annotation: ["name"], annotation: ["name"] },
-  strings: set("string_literal", "character_literal", "text_block"),
+  strings: set("string_literal", "character_literal"),
   numbers: set("decimal_integer_literal", "hex_integer_literal", "octal_integer_literal", "binary_integer_literal",
     "decimal_floating_point_literal", "hex_floating_point_literal"),
   comments: set("line_comment", "block_comment"),
@@ -159,22 +159,24 @@ const RUBY: SyntaxLanguage = {
 const KOTLIN: SyntaxLanguage = {
   id: "kotlin",
   platformBound: KMP_SOURCE_SET_BOUND,
-  // The Kotlin grammar has no field names: every part is a direct child of a known type.
+  // The tree-sitter-grammars Kotlin grammar: a declaration's name is its `name` field, its other parts direct children of a
+  // known type. Every name is an `identifier`: a type is one inside `user_type`, a member the last child of `navigation_expression`.
   units: {
     function_declaration: {
-      kind: "function", name: ["simple_identifier"], params: "function_value_parameters", body: "function_body",
+      kind: "function", params: "function_value_parameters", body: "function_body",
       methodIn: ["class_declaration", "object_declaration"],
     },
-    class_declaration: { kind: "class", name: ["type_identifier"], body: "class_body" },
-    object_declaration: { kind: "class", name: ["type_identifier"], body: "class_body" },
+    class_declaration: { kind: "class", body: "class_body" },
+    object_declaration: { kind: "class", body: "class_body" },
   },
-  bindings: set("simple_identifier"),
-  literals: set("type_identifier"),
-  literalParents: set("navigation_suffix"),
+  bindings: set("identifier"),
+  literals: set(),
+  literalParents: set("user_type"),
+  literalLastChildOf: set("navigation_expression"),
   calleeFirstChildOf: set("call_expression"),
   strings: set("string_literal", "multiline_string_literal", "character_literal"),
-  numbers: set("integer_literal", "long_literal", "real_literal", "hex_literal", "bin_literal", "unsigned_literal"),
-  comments: set("line_comment", "multiline_comment"),
+  numbers: set("number_literal", "float_literal"),
+  comments: set("line_comment", "block_comment"),
   test: { marker: /@Test\b/ },
 };
 

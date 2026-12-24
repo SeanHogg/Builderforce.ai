@@ -13,13 +13,57 @@ import type { SymbolKind } from "./symbolTypes.js";
 /**
  * The grammar package versions every tree-sitter reading is built from. Constants (a bundled host cannot read `package.json`
  * at run time); `grammars.test.ts` (and agent-tools' `node-file-facts.test.ts`) hold them to the installed packages, so a
- * dependency bump that forgets them fails. `tree-sitter-wasms` ships EVERY grammar in one package, so its version is every
- * language's grammar version.
+ * dependency bump that forgets them fails. `@repomix/tree-sitter-wasms` (the maintained fork of `tree-sitter-wasms`, built
+ * with a tree-sitter CLI whose wasm web-tree-sitter ≥0.25 loads) ships every grammar except those a row of
+ * {@link TREE_SITTER_GRAMMAR_SOURCES} vendors at its own version.
  */
-export const TREE_SITTER_WASMS_VERSION = "0.1.13";
-export const WEB_TREE_SITTER_VERSION = "0.22.6";
-/** Both versions as one tag: a cache of anything read from a tree-sitter parse keys on it. */
-export const TREE_SITTER_GRAMMAR_VERSION = `tree-sitter-wasms@${TREE_SITTER_WASMS_VERSION}+web-tree-sitter@${WEB_TREE_SITTER_VERSION}`;
+export const TREE_SITTER_WASMS_VERSION = "0.1.19";
+export const WEB_TREE_SITTER_VERSION = "0.27.3";
+
+/**
+ * Where a grammar wasm is installed: a package and the directory inside it. DATA: `node/treeSitterFiles.ts` is the only code
+ * that turns a row into a file path, and {@link TREE_SITTER_GRAMMAR_VERSION} is derived from the rows.
+ */
+export interface PackagedGrammarSource { readonly package: string; readonly dir: string; readonly version: string }
+/**
+ * A vendored file (`package: null`, i.e. packages/code itself): an upstream GitHub release asset. The row pins the release owner,
+ * the exact release tag, and the file's sha256 and size, which `node/vendoredGrammars.test.ts` holds the committed file (and its
+ * `SOURCE.json`) to.
+ */
+export interface VendoredGrammarSource {
+  readonly package: null; readonly dir: string; readonly version: string;
+  readonly owner: string; readonly tag: string; readonly sha256: string; readonly bytes: number;
+}
+export type GrammarSource = PackagedGrammarSource | VendoredGrammarSource;
+/** Every grammar's source unless {@link TREE_SITTER_GRAMMAR_SOURCES} names another. */
+export const DEFAULT_GRAMMAR_SOURCE: PackagedGrammarSource = { package: "@repomix/tree-sitter-wasms", dir: "out", version: TREE_SITTER_WASMS_VERSION };
+/**
+ * The grammars that come from elsewhere: upstream release wasms vendored under `vendor/<grammar>/` (with `SOURCE.json`, the
+ * release URL, and `LICENSE`). Swift: the 0.7.1 build in `@repomix/tree-sitter-wasms` parses `#` constructs (`#if`, `#expect`,
+ * macros) cleanly only on the first parse after the grammar loads; every later one fails, even with a fresh Parser. 0.7.3 does
+ * not. Rust: its 0.24.0 build reads `&raw` (a variable named `raw`, borrowed) as the start of `&raw const`, a syntax
+ * error that 0.24.2 fixes.
+ */
+export const TREE_SITTER_GRAMMAR_SOURCES: Readonly<Record<string, GrammarSource>> = {
+  "tree-sitter-rust.wasm": {
+    package: null, dir: "vendor/tree-sitter-rust", version: "0.24.2", owner: "tree-sitter", tag: "v0.24.2",
+    sha256: "24c89bd9252255e4aebbcbd7d2d308bd92c86dd95a130fdc80efa49577b8d738", bytes: 1_118_099,
+  },
+  "tree-sitter-swift.wasm": {
+    package: null, dir: "vendor/tree-sitter-swift", version: "0.7.3", owner: "alex-pinkus", tag: "0.7.3",
+    sha256: "0258a7ef17303a8079ffe0748b3583d59656b5c3e8653fca7b6451b3e6689eb2", bytes: 3_825_025,
+  },
+};
+export function grammarSourceOf(wasm: string): GrammarSource {
+  return TREE_SITTER_GRAMMAR_SOURCES[wasm] ?? DEFAULT_GRAMMAR_SOURCE;
+}
+
+/** Every grammar source and the runtime as one tag: a cache of anything read from a tree-sitter parse keys on it. */
+export const TREE_SITTER_GRAMMAR_VERSION = [
+  `${DEFAULT_GRAMMAR_SOURCE.package}@${DEFAULT_GRAMMAR_SOURCE.version}`,
+  ...Object.entries(TREE_SITTER_GRAMMAR_SOURCES).map(([wasm, s]) => `${wasm.replace(/\.wasm$/, "")}@${s.version}`),
+  `web-tree-sitter@${WEB_TREE_SITTER_VERSION}`,
+].join("+");
 
 export type Family = "js" | "python" | "go" | "rust" | "oo" | "c";
 
@@ -101,14 +145,14 @@ const RUBY = `
 (module body: (body_statement [(method name: (_) @method) (singleton_method name: (_) @method)]))
 (class body: (body_statement [(method name: (_) @method) (singleton_method name: (_) @method)]))
 `;
-// The Kotlin grammar has no field names: a definition's name is its first direct identifier child.
+// The tree-sitter-grammars Kotlin grammar: a definition's name is its `name` field, a type alias's its `type` field.
 const KOTLIN = `
-(source_file (function_declaration (simple_identifier) @function))
-(source_file (class_declaration (type_identifier) @class))
-(source_file (object_declaration (type_identifier) @class))
-(source_file (type_alias . (type_identifier) @type))
-(class_body (function_declaration (simple_identifier) @method))
-(class_body (class_declaration (type_identifier) @class))
+(source_file (function_declaration name: (identifier) @function))
+(source_file (class_declaration name: (identifier) @class))
+(source_file (object_declaration name: (identifier) @class))
+(source_file (type_alias type: (identifier) @type))
+(class_body (function_declaration name: (identifier) @method))
+(class_body (class_declaration name: (identifier) @class))
 `;
 const SWIFT = `
 (source_file (function_declaration name: (_) @function))
@@ -168,8 +212,8 @@ export const GRAMMAR_BY_EXT: Readonly<Record<string, Grammar>> = {
 
 /** Every grammar wasm this extractor can use — the list a bundler copies. */
 export const TREE_SITTER_GRAMMAR_WASMS: readonly string[] = [...new Set(Object.values(GRAMMAR_BY_EXT).map((g) => g.wasm))];
-/** The web-tree-sitter runtime's own wasm. */
-export const TREE_SITTER_RUNTIME_WASM = "tree-sitter.wasm";
+/** The web-tree-sitter runtime's own wasm (named `web-tree-sitter.wasm` since 0.25). */
+export const TREE_SITTER_RUNTIME_WASM = "web-tree-sitter.wasm";
 
 /** The capture names a query may use — one per {@link SymbolKind} the grammars produce. */
 export const CAPTURE_KINDS: ReadonlySet<SymbolKind> = new Set<SymbolKind>(["function", "method", "class", "interface", "type", "enum", "const", "struct", "trait", "module"]);

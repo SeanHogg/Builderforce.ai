@@ -121,7 +121,7 @@
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       // the tree-sitter extractor (packages/code) loads `web-tree-sitter` lazily; its install lives with
       // packages/code (a declared dependency there), so the types resolve from it.
-      "web-tree-sitter": ["../packages/code/node_modules/web-tree-sitter/tree-sitter-web.d.ts"],
+      "web-tree-sitter": ["../packages/code/node_modules/web-tree-sitter/web-tree-sitter.d.ts"],
       "@builderforce/run-policy": ["../packages/run-policy/src/index.ts"],
       "@builderforce/spend-contract": ["../packages/spend-contract/src/index.ts"],
       "@builderforce/run-context": ["../packages/run-context/src/index.ts"],

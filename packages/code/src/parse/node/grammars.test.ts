@@ -13,7 +13,7 @@ describe("grammar registry", () => {
 
   it("lists each grammar wasm once, for a bundler to copy", () => {
     expect(new Set(TREE_SITTER_GRAMMAR_WASMS).size).toBe(TREE_SITTER_GRAMMAR_WASMS.length);
-    expect(TREE_SITTER_RUNTIME_WASM).toBe("tree-sitter.wasm");
+    expect(TREE_SITTER_RUNTIME_WASM).toBe("web-tree-sitter.wasm");
   });
 
   it("reads an extension from posix and windows paths alike", () => {

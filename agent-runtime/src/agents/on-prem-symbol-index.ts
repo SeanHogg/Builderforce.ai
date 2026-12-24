@@ -11,21 +11,21 @@
  * Definitions are read by tree-sitter where a grammar loads (the regex extractor for the
  * rest). The wasm ships in the published package at `dist/tree-sitter/`
  * (`scripts/copy-tree-sitter-wasm.ts`); a source checkout without a build resolves it
- * from agent-tools' own `web-tree-sitter` / `tree-sitter-wasms`.
+ * from packages/code's installs (`installedTreeSitterFiles`).
  */
 
 import fs from "node:fs";
 import { join, resolve } from "node:path";
 import { symbolSnapshotLocation } from "@builderforce/agent-tools/node-index-layout";
 import { sharedSymbolIndex, type SymbolExtractor, type WorkspaceSymbolIndex } from "@builderforce/agent-tools/node-symbols";
-import { treeSitterSymbolExtractor } from "@builderforce/code/parse/node";
+import { TREE_SITTER_RUNTIME_WASM, treeSitterSymbolExtractor } from "@builderforce/code/parse/node";
 import { nodeWatchPort } from "@builderforce/agent-tools/node-watch-port";
 import { resolveBuilderForceAgentsPackageRootSync } from "../infra/builderforce-root.js";
 import { onPremRootId } from "./knowledge/index/onPremRootId.js";
 import { TREE_SITTER_DIST_DIR } from "./tree-sitter-dist.js";
 
 /**
- * The shipped wasm directory, when this install has one (`dist/tree-sitter/tree-sitter.wasm`
+ * The shipped wasm directory, when this install has one (`dist/tree-sitter/web-tree-sitter.wasm`
  * under the package root). Undefined ⇒ the extractor resolves the wasm from its packages.
  */
 export function onPremTreeSitterDir(opts: { moduleUrl?: string; argv1?: string; cwd?: string } = {}): string | undefined {
@@ -37,7 +37,7 @@ export function onPremTreeSitterDir(opts: { moduleUrl?: string; argv1?: string; 
     });
     if (!root) return undefined;
     const dir = join(root, "dist", TREE_SITTER_DIST_DIR);
-    return fs.existsSync(join(dir, "tree-sitter.wasm")) ? dir : undefined;
+    return fs.existsSync(join(dir, TREE_SITTER_RUNTIME_WASM)) ? dir : undefined;
   } catch {
     return undefined;
   }

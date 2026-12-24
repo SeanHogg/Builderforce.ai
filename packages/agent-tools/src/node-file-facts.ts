@@ -10,7 +10,7 @@
  *   - EOL-normalized text over {@link MAX_FACTS_PARSE_BYTES} → `cappedFileFacts` (present, empty, never comparable);
  *   - the path has a grammar that cannot load → throws `facts_grammar_unavailable` (transient: the host retries it).
  *
- * `tree-sitter-wasms` ships EVERY grammar in one package, so its version is every language's grammar version: bumping
+ * `@repomix/tree-sitter-wasms` ships every fact language's grammar, so its version is each one's grammar version: bumping
  * it re-extracts every language (PRD 41 §B3).
  */
 
