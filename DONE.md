@@ -1,3 +1,13 @@
+## ✅ RESOLVED 2026-12-24 — One adapter-attach path for the qwen3 streaming loaders (INF-G025)
+
+- `INF-G025` **Two `new_adapted` loaders duplicated each other.** `builderforce-inference/crates/bfi-models/src/qwen3_stream.rs` and `qwen3_resident/loader.rs` each opened the qwen3 config and then the LoRA merge with the same two calls.
+  - Both now call one `pub(crate) fn streamed_base(header, engine, adapter)` in `crates/bfi-models/src/qwen3.rs`, next to `streamed_dense_config`. It checks the config first and the adapter second, as before, and keeps each engine's error text. `lora` still does not depend on `qwen3`.
+  - The test fixtures build the toy adapter in one place (`test_fixtures.rs` `toy_q_adapter_with_b`). The `lora/stream` tests call it, and their assertions are unchanged.
+  - Tests: `streamed_base` unit tests, a regression test that the stream loader refuses exactly the adapters `check_base` refuses, and a WebGPU regression test that the resident and stream loaders agree.
+  - Commits: fa62622 (helper, taken in by a merge), 6cca6ed, 4868258. Fresh Sonnet review: no HIGH or MED finding; its two LOW notes are fixed in 4868258.
+- **Also fixed:** builderforce-inference main did not compile, because `lora/error.rs` mixed `{}` with `{0}` in two tuple variants, which thiserror 2 rejects (73b9832, with a regression test on the exact messages).
+- **Measured.** `check-duplicate-implementations --repo builderforce-inference --base 4a2179c`: 0 → 0 duplicate groups, languages JS/TS + rust.
+
 ## ✅ RESOLVED 2026-12-24 — The duplicate check measures every language, builderforce-inference included (INF-G022)
 
 - `INF-G022` **The duplicate-implementation check could not measure builderforce-inference.** It read only JS/TS and always looked up `--base` in Builderforce.ai.
@@ -6,7 +16,7 @@
   - Platform alternatives (the same function per OS or CPU) are reported but never fail the gate. A directory names a platform only when it is a Kotlin Multiplatform source set holding Kotlin/Java, or when every `_`/`-`/`.` part is a platform word (compounds such as `x86_64` included) or a declared qualifier (`os`, `impl`, target-triple words) with at least one platform word. When unsure, a duplicate fails.
   - Commits: 597e22c7f (v13), 98af1184b, 42d891c7a, 30fb32e79, c477200e2, 57685e299, c28136964 (DETECTOR_VERSION 19). Each round had a fresh Opus review; the last review (c28136964) found no HIGH or MED issue.
 - **Measured.** `--repo builderforce-inference --all`: 0 → 0 duplicate groups, languages JS/TS + rust, 1 → 1 platform alternative (`codes_tile`, per arch). Builderforce.ai `--base 57685e299`: 0 groups touch the detector's files.
-- **Still open:** INF-G025 (the `new_adapted` pair in another session's uncommitted LoRA work).
+- INF-G025 (the `new_adapted` pair) is closed in the entry above.
 
 ## ✅ RESOLVED 2026-12-24 — The cloud sandbox runs files, jobs and git again (REL-G029)
 
