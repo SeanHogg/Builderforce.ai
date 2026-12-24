@@ -13954,6 +13954,10 @@
         "title": "Kimi K3 as your coder or your planner — from your own Kimi account",
         "description": "A Kimi subscription used to be reachable only through a separate runtime relaying for it. Now you pick Kimi K3 in VS Code or Rovr, sign in once when the first turn needs it, and your own machine calls Kimi directly."
       },
+      "local-models-in-the-desktop-app": {
+        "title": "Your own AI models, on your own machine",
+        "description": "Download Synapse, the desktop app, pick an AI project type, and a model sized for your computer is fetched and runs offline, unmetered. Developers get the same engine, bfi, as an open-source command line."
+      },
       "synapse-runs-models-itself": {
         "title": "Synapse now runs models itself",
         "description": "Synapse no longer needs a separately installed Ollama. It supervises bfi, our native engine, so 2-bit PQ2_0 and PTQ1_0 GGUF load on your machine, and VS Code finds those models in ~/.builderforce/desktop.json. The CPU sidecar ships; we have not claimed GPU 70% of llama-bench."

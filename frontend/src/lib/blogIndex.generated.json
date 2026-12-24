@@ -1,5 +1,18 @@
 [
   {
+    "slug": "local-models-in-the-desktop-app",
+    "title": "Your own AI models, on your own machine",
+    "date": "2026-12-23",
+    "description": "Download Synapse, the desktop app, pick an AI project type, and a model sized for your computer is fetched and runs offline, unmetered. Developers get the same engine, bfi, as an open-source command line.",
+    "tags": [
+      "llm",
+      "local-first",
+      "on-device",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "publish-your-server-as-handlers",
     "title": "Publish your app with its server — the API runs as hosted handlers",
     "date": "2026-12-18",

@@ -13969,6 +13969,10 @@
         "title": "Kimi K3 做你的编码者或规划者——使用你自己的 Kimi 账号",
         "description": "过去，Kimi 订阅只能通过一个单独的运行时转发来使用。现在你可以在 VS Code 或 Rovr 中选择 Kimi K3，在第一轮需要时登录一次，之后由你自己的机器直接调用 Kimi。"
       },
+      "local-models-in-the-desktop-app": {
+        "title": "你自己的 AI 模型，在你自己的电脑上",
+        "description": "下载 Synapse 桌面应用，选择一个 AI 项目类型，系统就会下载适合你电脑的模型，离线、不计量地运行。开发者还能以开源命令行的形式使用同一个引擎 bfi。"
+      },
       "synapse-runs-models-itself": {
         "title": "Synapse 现在自己运行模型",
         "description": "Synapse 不再需要单独安装 Ollama。它管理我们的原生引擎 bfi，因此 2 位的 PQ2_0 和 PTQ1_0 GGUF 可以在你的机器上加载，VS Code 会通过引擎在 ~/.builderforce/bfi.json 中的声明找到这些模型。CPU 边车已发布；我们并未宣称 GPU 达到 llama-bench 的 70%。"
