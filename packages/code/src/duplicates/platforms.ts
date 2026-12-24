@@ -101,6 +101,10 @@ const SEPARATOR = /[_.-]+/;
 /** The COMPOUND words: platform words holding a separator (`x86_64`, `x86-64`), kept whole when a segment is split. */
 export const COMPOUND_PLATFORM_WORDS: readonly string[] = [...PLATFORM_WORDS].filter((w) => SEPARATOR.test(w));
 const COMPOUNDS: ReadonlySet<string> = new Set(COMPOUND_PLATFORM_WORDS);
+/** {@link SEPARATOR}, capturing: a split that keeps the separators between the parts. */
+const SEPARATOR_KEPT = new RegExp(`(${SEPARATOR.source})`);
+/** The most parts any declared compound word has (`x86_64` → 2): how far {@link segmentParts} looks ahead. */
+const MAX_COMPOUND_PARTS = Math.max(1, ...COMPOUND_PLATFORM_WORDS.map((w) => w.split(SEPARATOR).filter(Boolean).length));
 
 type Named = Pick<CodeUnit, "path" | "name" | "language">;
 
@@ -124,12 +128,13 @@ const wordTokens = (word: string): string[] => {
  * word stay one part, longest first: `linux_x86_64` → `linux`, `x86_64`; `x86-64_impl` → `x86-64`, `impl`.
  */
 function segmentParts(lower: string): string[] {
-  const pieces = lower.split(/([_.-]+)/); // even indices are parts, odd ones the separators between them
+  const pieces = lower.split(SEPARATOR_KEPT); // even indices are parts, odd ones the separators between them
   const parts: string[] = [];
   for (let i = 0; i < pieces.length; i += 2) {
     if (!pieces[i]) continue;
     let end = i;
-    for (let j = pieces.length - 1; j > i; j -= 2) {
+    // A compound spans at most MAX_COMPOUND_PARTS parts, so the scan is bounded: linear in the segment, never cubic.
+    for (let j = Math.min(pieces.length - 1, i + 2 * (MAX_COMPOUND_PARTS - 1)); j > i; j -= 2) {
       if (COMPOUNDS.has(pieces.slice(i, j + 1).join(""))) { end = j; break; }
     }
     parts.push(pieces.slice(i, end + 1).join(""));
