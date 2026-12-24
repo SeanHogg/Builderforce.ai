@@ -22,6 +22,7 @@
  * render natively, and still export as `.mmd`.
  */
 
+import { diagramIds } from './diagramIds';
 import {
   layoutDiagramGraph,
   type DiagramGraph, type DiagramShape, type LayoutLink, type LayoutNode,
@@ -183,22 +184,6 @@ const WRAPPER_BY_SHAPE: Readonly<Record<DiagramShape, readonly [string, string]>
   text: ['[', ']'],
 };
 
-/** Mermaid ids may not carry spaces, quotes or its own delimiters. Stable per
- * graph, so the same source always writes the same file. */
-function mermaidIds(graph: DiagramGraph): Map<string, string> {
-  const used = new Set<string>();
-  const ids = new Map<string, string>();
-  for (const vertex of graph.vertices) {
-    const base = (vertex.id.replace(/[^A-Za-z0-9_]/g, '_').replace(/^_+/, '') || 'n').slice(0, 40);
-    let candidate = /^[0-9]/.test(base) ? `n${base}` : base;
-    let suffix = 2;
-    while (used.has(candidate)) { candidate = `${base}_${suffix}`; suffix += 1; }
-    used.add(candidate);
-    ids.set(vertex.id, candidate);
-  }
-  return ids;
-}
-
 /** Mermaid's numeric escape for a character it would otherwise parse as syntax.
  * Derived from the code point rather than spelled out, so the writer and the
  * reader above cannot disagree about which character an entity stands for. */
@@ -215,7 +200,7 @@ function mermaidLabel(label: string): string {
 }
 
 export function writeMermaid(graph: DiagramGraph): string {
-  const ids = mermaidIds(graph);
+  const ids = diagramIds(graph, 'mermaid');
   const lines = ['flowchart TD'];
   for (const vertex of graph.vertices) {
     const [open, close] = WRAPPER_BY_SHAPE[vertex.shape];

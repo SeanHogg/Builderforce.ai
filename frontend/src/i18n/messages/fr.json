@@ -8017,7 +8017,7 @@
           },
           {
             "question": "Les modèles locaux dans Synapse sont-ils payants ?",
-            "answer": "Non. Les modèles sur l’appareil de Synapse, l’application de bureau, sont gratuits et non décomptés sur toutes les offres, y compris l’offre gratuite : les échanges locaux s’exécutent sur votre ordinateur et ne sont pas imputés à votre offre. L’entraînement de votre propre modèle est inclus dans les offres Pro et Teams."
+            "answer": "Non. Vous pouvez exécuter des modèles sur votre ordinateur avec l’application de bureau Synapse, même avec l’offre gratuite. Les échanges locaux ne sont pas décomptés de votre forfait. L’entraînement de votre propre modèle nécessite une offre Pro ou Teams."
           }
         ],
         "login": [

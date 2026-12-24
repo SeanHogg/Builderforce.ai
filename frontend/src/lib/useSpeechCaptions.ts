@@ -1,3 +1,4 @@
+import { recognitionCtor, type SpeechRecognitionInstance as SpeechRecognitionLike } from '@seanhogg/builderforce-brain-ui';
 import { useEffect, useRef } from 'react';
 
 /**
@@ -10,24 +11,6 @@ import { useEffect, useRef } from 'react';
  * is unavailable the hook is a no-op — everything else (agent voice, remote captions,
  * minutes) still works, so it degrades gracefully.
  */
-
-/** Minimal shape of the vendor Web Speech API (absent from the TS DOM lib). */
-interface SpeechRecognitionResultLike { readonly isFinal: boolean; readonly length: number; [i: number]: { transcript: string }; }
-interface SpeechRecognitionEventLike { resultIndex: number; results: { length: number; [i: number]: SpeechRecognitionResultLike }; }
-interface SpeechRecognitionLike {
-  lang: string; continuous: boolean; interimResults: boolean;
-  start(): void; stop(): void; abort(): void;
-  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((e: unknown) => void) | null;
-}
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-function recognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
 
 /** True when this browser can transcribe locally (drives the "captions on" UI hint). */
 export function isSpeechCaptionsSupported(): boolean {

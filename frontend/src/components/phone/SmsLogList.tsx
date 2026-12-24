@@ -3,12 +3,9 @@
 // and several of those hosts are server components — a card that relies on an
 // ancestor having already opened the client boundary cannot be dropped into one
 // of them without an edit, which is the reuse contract this component is built to.
+import { PhoneLog } from './PhoneLog';
 import { useTranslations } from 'next-intl';
-import { useFormat } from '@/i18n/useFormat';
-import { fetchPhoneMessages, type SmsThreadRow } from '@/lib/phoneApi';
-import { useLogFeed } from './useLogFeed';
-import { usePhone } from '@/lib/usePhone';
-import styles from './phone.module.css';
+import { fetchPhoneMessages } from '@/lib/phoneApi';
 
 const load = () => fetchPhoneMessages(50);
 
@@ -32,39 +29,13 @@ const KNOWN_STATUS = new Set(['queued', 'sent', 'delivered', 'bounced', 'failed'
  */
 export function SmsLogList() {
   const t = useTranslations('phone');
-  const fmt = useFormat();
-  const { overview } = usePhone();
-  const { rows, error } = useLogFeed<SmsThreadRow>(load);
-
-  if (!overview) return null;
-
   return (
-    <section className={styles.card} aria-labelledby="phone-messages-heading">
-      <h3 id="phone-messages-heading" className={styles.cardTitle}>{t('messages.title')}</h3>
-
-      {rows.length === 0 && !error ? (
-        <p className={styles.empty}>{t('messages.empty')}</p>
-      ) : (
-        <div className={styles.scroller}>
-          {rows.map((row) => (
-            <div key={row.id} className={styles.logRow}>
-              <span className={styles.logLabel}>
-                <span className={row.direction === 'inbound' ? styles.logIn : styles.logOut}>
-                  {row.direction === 'inbound' ? t('messages.from', { number: row.counterparty }) : t('messages.to', { number: row.counterparty })}
-                </span>
-                {' — '}
-                {row.body}
-              </span>
-              <span className={styles.logMeta}>
-                {KNOWN_STATUS.has(row.status) ? t(`messages.status.${row.status}`) : row.status}
-                {' · '}{fmt.dateTime(row.occurredAt)}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {error && <p className={styles.error} role="alert">{error}</p>}
-    </section>
+    <PhoneLog section="messages" load={load}
+      label={(row) => row.body}
+      meta={(row) => <>
+        {KNOWN_STATUS.has(row.status) ? t(`messages.status.${row.status}`) : row.status}
+        {' · '}
+      </>}
+    />
   );
 }

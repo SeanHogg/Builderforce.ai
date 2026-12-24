@@ -1,3 +1,4 @@
+import { classBtn } from './classificationStyle';
 import { Icon } from '@/components/ui/Icon';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -34,11 +35,6 @@ const btnStyle: React.CSSProperties = {
 const ghostBtn: React.CSSProperties = {
   ...btnStyle, background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)',
 };
-const classBtn = (active: boolean, color: string): React.CSSProperties => ({
-  padding: '4px 10px', borderRadius: 'var(--radius-sm)', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer',
-  border: `1px solid ${active ? color : 'var(--border-subtle)'}`,
-  background: active ? color : 'transparent', color: active ? 'var(--text-on-accent)' : 'var(--text-secondary)',
-});
 
 /** Derive a 'YYYY-Qn' period label from an ISO/date string (for reporting/grouping). */
 export function periodFromDate(iso: string): string | undefined {

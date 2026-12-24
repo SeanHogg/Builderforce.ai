@@ -3,8 +3,7 @@ import { type BenchmarkRating } from '@/lib/benchmarkingApi';
 import { autonomousHopShare, shareOfCreated } from '@/lib/autonomyApi';
 import { PmEmpty, PmError, StatCard } from '@/components/pm/pmShared';
 import { KpiGrid } from './LensShell';
-import { hrs, pct, days as dDays } from './format';
-import { useInsightFormat } from './format';
+import { hrs, pct, days as dDays, ordinal, useInsightFormat } from './format';
 import {
   useLifecycle, useBottlenecks, useDora, useSpace, useBenchmarking, useAutonomy, useFunnel,
 } from './insightsSources';
@@ -23,21 +22,6 @@ import {
  * verdict banner, these summaries and any pinned DORA/Delivery widget on the same
  * page share ONE request per collector instead of each firing their own.
  */
-
-/** Percentile → ordinal label (72 → "72nd"). */
-function ordinal(n: number | null): string {
-  if (n == null) return '—';
-  const v = Math.round(n);
-  const rem100 = v % 100;
-  const rem10 = v % 10;
-  let suffix = 'th';
-  if (rem100 < 11 || rem100 > 13) {
-    if (rem10 === 1) suffix = 'st';
-    else if (rem10 === 2) suffix = 'nd';
-    else if (rem10 === 3) suffix = 'rd';
-  }
-  return `${v}${suffix}`;
-}
 
 /** Delivery — scoped end-to-end cycle time (the Life Cycle Explorer rollup). */
 export function DeliverySummary({ days }: { days: number }) {

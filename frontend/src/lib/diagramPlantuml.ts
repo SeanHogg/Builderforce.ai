@@ -17,6 +17,7 @@
  * of boxes. They are left unread rather than flattened into a wrong picture.
  */
 
+import { diagramIds } from './diagramIds';
 import {
   layoutDiagramGraph, type DiagramGraph, type DiagramShape, type LayoutLink, type LayoutNode,
 } from './diagramGraph';
@@ -132,24 +133,10 @@ export function readPlantuml(source: string): DiagramGraph | null {
 
 /* ------------------------------------------------------------- writer --- */
 
-function pumlAlias(graph: DiagramGraph): Map<string, string> {
-  const used = new Set<string>();
-  const aliases = new Map<string, string>();
-  for (const vertex of graph.vertices) {
-    const base = (vertex.id.replace(/[^A-Za-z0-9_]/g, '_').replace(/^[^A-Za-z_]+/, '') || 'n').slice(0, 40);
-    let candidate = base;
-    let suffix = 2;
-    while (used.has(candidate)) { candidate = `${base}_${suffix}`; suffix += 1; }
-    used.add(candidate);
-    aliases.set(vertex.id, candidate);
-  }
-  return aliases;
-}
-
 const pumlLabel = (label: string): string => label.replaceAll('"', "'").replaceAll('\n', '\\n');
 
 export function writePlantuml(graph: DiagramGraph): string {
-  const aliases = pumlAlias(graph);
+  const aliases = diagramIds(graph, 'plantuml');
   const lines = ['@startuml', 'skinparam shadowing false', 'skinparam componentStyle rectangle', ''];
   for (const vertex of graph.vertices) {
     lines.push(`${KEYWORD_BY_SHAPE[vertex.shape]} "${pumlLabel(vertex.label || vertex.id)}" as ${aliases.get(vertex.id)}`);

@@ -17,6 +17,7 @@
  * Destructive moves (`cancel`) route through the shared `useConfirm` modal, per the
  * convention that modals exist for destructive approvals and nothing else.
  */
+import { btn } from '@/components/ui/actionButtonStyle';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/ConfirmProvider';
@@ -39,13 +40,6 @@ const input: React.CSSProperties = {
   borderRadius: 'var(--radius-md)', padding: '7px 10px', fontSize: 'var(--font-size-small)',
   outline: 'none', minWidth: 0, width: '100%',
 };
-const btn = (variant: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
-  padding: '6px 12px', borderRadius: 'var(--radius-md)', fontSize: 'var(--font-size-small)',
-  fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
-  border: variant === 'primary' ? 'none' : `1px solid ${variant === 'danger' ? 'var(--error)' : 'var(--border-subtle)'}`,
-  background: variant === 'primary' ? 'linear-gradient(135deg, var(--coral-bright), var(--coral-dark))' : 'var(--bg-elevated)',
-  color: variant === 'primary' ? 'var(--text-on-accent)' : variant === 'danger' ? 'var(--error)' : 'var(--text-primary)',
-});
 
 /** Status → the tone that carries its meaning in BOTH themes. Declared as data beside
  *  the machine's states so a new state cannot silently fall back to body text. */
@@ -63,7 +57,6 @@ const STATUS_TONE: StatusToneMap<MilestoneStatus> = {
 const NEEDS_NOTE: ReadonlySet<MilestoneAction> = new Set<MilestoneAction>(['reject', 'submit', 'dispute']);
 /** The moves that ask first, because they end something or move money out. */
 const NEEDS_CONFIRM: ReadonlySet<MilestoneAction> = new Set<MilestoneAction>(['cancel', 'release', 'fund']);
-
 
 function StatusPill({ status }: { status: MilestoneStatus }) {
   const t = useTranslations('milestones');

@@ -23,6 +23,8 @@
  * right tool — the records themselves are in IndexedDB).
  */
 
+export { storageStatusForError } from './storageStatus';
+import { storageStatusForError } from './storageStatus';
 import {
   UNBOUND_DESTINATION,
   destinationKey,
@@ -61,15 +63,6 @@ export interface WebLocalFirstStorageStatus {
   /** Whether the browser promised to keep the data (navigator.storage.persisted). */
   persisted: boolean;
   detail?: string;
-}
-
-/** Classify a storage failure into a visible state. */
-export function storageStatusForError(error: unknown): WebLocalFirstStorageState {
-  const name = error instanceof DOMException ? error.name : undefined;
-  const message = error instanceof Error ? error.message : String(error);
-  if (name === 'QuotaExceededError' || /quota/i.test(message)) return 'quota-exceeded';
-  if (/local_first_snapshot_corrupt/.test(message)) return 'corrupt';
-  return 'unavailable';
 }
 
 export interface WebLocalFirstStoreOptions {

@@ -20,6 +20,7 @@
  * a person most wants to SEE it.
  */
 
+import { parseXml } from '@/lib/diagramXml';
 import {
   DIAGRAM_DEFAULT_FONT_SIZE, MAX_DIAGRAM_CELLS, diagramGraph, layoutDiagramGraph,
   type DiagramEdge, type DiagramGraph, type DiagramShape, type DiagramVertex, type LayoutLink, type LayoutNode,
@@ -54,16 +55,6 @@ function localName(element: Element): string {
 function numeric(value: string | null, fallback = 0): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function parseXml(source: string): Document | null {
-  if (typeof DOMParser === 'undefined') return null;
-  try {
-    const document = new DOMParser().parseFromString(source, 'application/xml');
-    return document.getElementsByTagName('parsererror').length ? null : document;
-  } catch {
-    return null;
-  }
 }
 
 export function readBpmn(source: string): DiagramGraph | null {

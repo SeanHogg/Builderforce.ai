@@ -12,6 +12,7 @@
  * incident reporting view. Mirrors observabilityWidgets.tsx — no new endpoint.
  */
 
+import { latestTs } from '@/components/widgets/registry-modules/latestTs';
 import { useTranslations } from 'next-intl';
 import { monitoringApi, type MonitoringReport, type IncidentSeverity } from '@/lib/builderforceApi';
 import { useSharedSource } from '@/lib/widgets/sharedSource';
@@ -30,15 +31,6 @@ function useMonitoringReport() {
 }
 
 /** Most-recent ISO timestamp across a list (drives the "last incident Xh ago" badge). */
-function latestTs(times: Array<string | null | undefined>): number | null {
-  let max = -Infinity;
-  for (const t of times) {
-    if (!t) continue;
-    const ms = Date.parse(t);
-    if (Number.isFinite(ms) && ms > max) max = ms;
-  }
-  return max === -Infinity ? null : max;
-}
 
 /** Severity → badge colour, matching the incident page's SEVERITY_BADGE mapping. */
 const SEVERITY_COLOR: Record<IncidentSeverity, string> = {

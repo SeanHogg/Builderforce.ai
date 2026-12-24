@@ -12,6 +12,7 @@
 import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
+import { isRenameBlocked, RENAME_RETRY_DELAYS_MS, retryBlockedRename, type RenameRetry } from '../renameRetry.js';
 
 /** `<file>.part-<pid>-<nonce>` → the writer's pid. */
 const PART = /\.part-(\d+)-[0-9a-f]+$/;
@@ -76,50 +77,16 @@ export async function sweepOrphanParts(target: string, { includeLegacy = true }:
     await Promise.all(orphans.map((orphan) => fs.rm(orphan, { force: true })));
 }
 
-/** The rename refusals of a target another process holds open (Windows: an engine mapping the weights, a scanner, an indexer). */
-const RENAME_BLOCKED = new Set(['EPERM', 'EBUSY', 'EACCES']);
-
-const isRenameBlocked = (e: unknown): boolean => RENAME_BLOCKED.has((e as NodeJS.ErrnoException)?.code ?? '');
+export { RENAME_RETRY_DELAYS_MS, type RenameRetry };
 
 /**
- * The bounded backoff a blocked rename is retried with on Windows, where a scanner or indexer
- * holds a fresh file open for moments: 5 tries over about 1 s (100 + 200 + 300 + 400 ms between them).
+ * `fs.rename(from, to)` through THE blocked-rename retry policy ({@link retryBlockedRename}):
+ * retried while refused as blocked (EPERM / EBUSY / EACCES) on win32, or on every platform with
+ * `anyPlatform`. Any other refusal, or the last blocked one, is thrown.
  */
-export const RENAME_RETRY_DELAYS_MS: readonly number[] = [100, 200, 300, 400];
-
-export interface RenameRetry {
-    /** The platform (default `process.platform`): only `win32` retries, unless {@link anyPlatform}. */
-    platform?: NodeJS.Platform;
-    /** Retry a blocked rename on every platform, not only win32 (default false). */
-    anyPlatform?: boolean;
-    /** The waits between tries (default {@link RENAME_RETRY_DELAYS_MS}); one more try than waits. */
-    delays?: readonly number[];
-    /** The wait between tries (default a timer); injectable for tests. */
-    sleep?: (ms: number) => Promise<void>;
-}
-
-const timerSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * THE rename retry: `fs.rename(from, to)`, retried after each of `delays` while it is refused as
- * blocked (EPERM / EBUSY / EACCES — another process holds the file open) on win32, or on every
- * platform with `anyPlatform`. Any other refusal, or the last blocked one, is thrown.
- */
-export async function renameWithRetry(
-    from: string,
-    to: string,
-    { platform = process.platform, anyPlatform = false, delays = RENAME_RETRY_DELAYS_MS, sleep = timerSleep }: RenameRetry = {},
-): Promise<void> {
-    const waits = anyPlatform || platform === 'win32' ? delays : [];
-    for (let attempt = 0; ; attempt++) {
-        try {
-            await fs.rename(from, to);
-            return;
-        } catch (e) {
-            if (!isRenameBlocked(e) || attempt >= waits.length) throw e;
-            await sleep(waits[attempt]!);
-        }
-    }
+export function renameWithRetry(from: string, to: string, retry: RenameRetry = {}): Promise<void> {
+    // `fs.rename` is read at call time, so a test's spy on it is the rename retried.
+    return retryBlockedRename(() => fs.rename(from, to), retry);
 }
 
 /**

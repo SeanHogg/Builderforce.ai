@@ -104,25 +104,22 @@ export function ReleaseNoteBody({ body }: { body: string | null }) {
 
 /** One date format for every product-update surface, in the reader's locale. */
 export function useReleaseNoteDate(): (iso: string) => string {
-  const locale = useLocale();
-  return useMemo(
-    () => {
-      const formatter = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' });
-      return (iso: string) => formatter.format(new Date(iso));
-    },
-    [locale],
-  );
+  return useReleaseFormatter(false);
 }
 
 /** Stable month headings keep the catalog grouped without repeating a full date
  *  on every visual boundary. */
 export function useReleaseNoteMonth(): (iso: string) => string {
+  return useReleaseFormatter(true);
+}
+
+function useReleaseFormatter(monthOnly: boolean) {
   const locale = useLocale();
   return useMemo(
     () => {
-      const formatter = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long' });
+      const formatter = new Intl.DateTimeFormat(locale, monthOnly ? { year: 'numeric', month: 'long' } : { year: 'numeric', month: 'short', day: 'numeric' });
       return (iso: string) => formatter.format(new Date(iso));
     },
-    [locale],
+    [locale, monthOnly],
   );
 }

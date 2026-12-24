@@ -8,6 +8,7 @@ import nodeFs from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import nodePath from "node:path";
 import os from "node:os";
+import { retryBlockedRename, type RenameRetry } from "@builderforce/agent-tools";
 import { sleep } from "../shared/sleep";
 
 const fs = nodeFs.promises;
@@ -99,27 +100,19 @@ export async function writeFileAtomically(target: string, text: string, temporar
   }
 }
 
-/** Errors a rename over a file another process has open raises on Windows (antivirus, an indexer, a reader). */
-const TRANSIENT_RENAME = new Set(["EPERM", "EACCES", "EBUSY"]);
-const RENAME_RETRY_DELAYS_MS: readonly number[] = [20, 40, 80, 160];
+/** The journal's shorter backoff (5 tries, about 300 ms in all): a journal rewrite holds the run's writes. */
+const JOURNAL_RENAME_RETRY: RenameRetry = { anyPlatform: true, delays: [20, 40, 80, 160], sleep };
 
 /**
- * Rename `from` over `to` and make the new directory entry durable. A transient Windows
- * sharing error is retried (5 tries, about 300 ms in all); any other error, or the last one,
- * is thrown with `from` still in place for the caller to remove. The directory fsync is best
- * effort: Windows cannot open a directory and that is not a failure.
+ * Rename `from` over `to` and make the new directory entry durable. A blocked rename (another
+ * process holds the file open: antivirus, an indexer, a reader) is retried on every platform
+ * through THE shared policy (`retryBlockedRename`); any other error, or the last one, is thrown
+ * with `from` still in place for the caller to remove. The directory fsync is best effort:
+ * Windows cannot open a directory and that is not a failure.
  */
 export async function renameDurably(from: string, to: string, requireDirectorySync = false): Promise<void> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      await fs.rename(from, to);
-      break;
-    } catch (error) {
-      const delay = RENAME_RETRY_DELAYS_MS[attempt];
-      if (delay === undefined || !TRANSIENT_RENAME.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
-      await sleep(delay);
-    }
-  }
+  // `fs.rename` is read at call time, so a test's spy on it is the rename retried.
+  await retryBlockedRename(() => fs.rename(from, to), JOURNAL_RENAME_RETRY);
   const sync = fsyncDirectory(nodePath.dirname(to));
   if (requireDirectorySync) await sync;
   else await sync.catch(() => undefined);

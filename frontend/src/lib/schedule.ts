@@ -177,3 +177,19 @@ const FMT_LONG = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'nume
 export function formatShort(d: Date): string {
   return FMT_SHORT.format(d);
 }
+
+export function monthSegments(start: Date, end: Date): Array<{ label: string; days: number }> {
+  const segments: Array<{ label: string; days: number }> = [];
+  let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+  const first = startOfDay(start);
+  const last = startOfDay(end);
+  const fmt = new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit' });
+  while (cursor <= last) {
+    const monthStart = cursor < first ? first : cursor;
+    const monthEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
+    const segEnd = monthEnd > last ? last : monthEnd;
+    segments.push({ label: fmt.format(cursor), days: daysBetween(monthStart, segEnd) + 1 });
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+  }
+  return segments;
+}

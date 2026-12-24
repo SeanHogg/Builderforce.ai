@@ -30,15 +30,10 @@ export type * from './adminFeatureDemandApi';
 export type * from './adminApiTypes';
 
 export const adminApi = {
-  async pricing(): Promise<{ draft: AdminPricingDocument; published: PublicPricingContract }> {
-    return adminRequest('/api/admin/pricing');
-  },
-  async savePricingDraft(draft: AdminPricingDocument): Promise<{ draft: AdminPricingDocument }> {
-    return adminSend('PUT', '/api/admin/pricing/draft', draft);
-  },
-  async publishPricing(): Promise<{ published: PublicPricingContract }> {
-    return adminSend('POST', '/api/admin/pricing/publish', {});
-  },
+  pricing: () => adminRequest<{ draft: AdminPricingDocument; published: PublicPricingContract }>('/api/admin/pricing'),
+  savePricingDraft: (draft: AdminPricingDocument) =>
+    adminSend<{ draft: AdminPricingDocument }>('PUT', '/api/admin/pricing/draft', draft),
+  publishPricing: () => adminSend<{ published: PublicPricingContract }>('POST', '/api/admin/pricing/publish', {}),
 
   /**
    * Cross-tenant product feedback — the dogfooding inbox. Returns the SAME row
@@ -51,30 +46,25 @@ export const adminApi = {
     return adminRequest<FeedbackQueue>(`/api/admin/feedback${qs}`);
   },
   /** Superadmin review — runs through the same engine as tenant-side triage. */
-  async reviewFeedback(id: string, tenantId: number, decision: 'approved' | 'declined'): Promise<{ ok: true; taskId: number | null }> {
-    return adminSend('POST', `/api/admin/feedback/${id}/review`, { tenantId, decision });
-  },
+  reviewFeedback: (id: string, tenantId: number, decision: 'approved' | 'declined') =>
+    adminSend<{ ok: true; taskId: number | null }>('POST', `/api/admin/feedback/${id}/review`, { tenantId, decision }),
 
   async creationSessions(): Promise<AdminCreationSession[]> {
     const res = await adminRequest<{ sessions: AdminCreationSession[] }>('/api/admin/creation-sessions');
     return res.sessions;
   },
 
-  async outcomeMetrics(filters: { days?: number; tenantId?: number; projectId?: number } = {}): Promise<AdminOutcomeRollup> {
-    return adminRequest<AdminOutcomeRollup>(`/api/admin/outcome-metrics${adminQuery(filters)}`);
-  },
+  outcomeMetrics: (filters: { days?: number; tenantId?: number; projectId?: number } = {}) =>
+    adminRequest<AdminOutcomeRollup>(`/api/admin/outcome-metrics${adminQuery(filters)}`),
 
   /**
    * Accounts the signup OTP gate never tested (migration 0285 backfilled every
    * pre-existing account as verified). Review surface, not an auto-purge.
    */
-  async suspectAccounts(): Promise<{ accounts: AdminSuspectAccount[] }> {
-    return adminRequest<{ accounts: AdminSuspectAccount[] }>('/api/admin/accounts/suspect');
-  },
+  suspectAccounts: () => adminRequest<{ accounts: AdminSuspectAccount[] }>('/api/admin/accounts/suspect'),
   /** Clear the backfilled verification stamp, so the address must be proven again. */
-  async revokeSuspectAccounts(userIds: string[]): Promise<{ revoked: number }> {
-    return adminSend('POST', '/api/admin/accounts/suspect/revoke', { userIds });
-  },
+  revokeSuspectAccounts: (userIds: string[]) =>
+    adminSend<{ revoked: number }>('POST', '/api/admin/accounts/suspect/revoke', { userIds }),
 
   async tenantMembers(tenantId: number): Promise<TenantMember[]> {
     const res = await adminRequest<{ members: TenantMember[] }>(`/api/admin/tenants/${tenantId}/members`);
@@ -87,25 +77,19 @@ export const adminApi = {
    *   -1   → unlimited
    *   >= 0 → use this value as the daily token cap
    */
-  async setTenantTokenLimitOverride(tenantId: number, tenantUsageOverride: number | null): Promise<{ id: number; tenantUsageOverride: number | null }> {
-    return adminSend('PATCH', `/api/admin/tenants/${tenantId}/token-limit-override`, { tenantUsageOverride });
-  },
+  setTenantTokenLimitOverride: (tenantId: number, tenantUsageOverride: number | null) =>
+    adminSend<{ id: number; tenantUsageOverride: number | null }>('PATCH', `/api/admin/tenants/${tenantId}/token-limit-override`, { tenantUsageOverride }),
 
   /**
    * Set / clear the superadmin premium-routing override.
    *   true  → tenant routes through PREMIUM-tier models + extended vendor timeout
    *   false → tenant routes through their plan default
    */
-  async setTenantPremiumOverride(tenantId: number, premiumOverride: boolean): Promise<{ id: number; premiumOverride: boolean }> {
-    return adminSend('PATCH', `/api/admin/tenants/${tenantId}/premium-override`, { premiumOverride });
-  },
+  setTenantPremiumOverride: (tenantId: number, premiumOverride: boolean) =>
+    adminSend<{ id: number; premiumOverride: boolean }>('PATCH', `/api/admin/tenants/${tenantId}/premium-override`, { premiumOverride }),
 
-  async health(): Promise<AdminHealth> {
-    return adminRequest<AdminHealth>('/api/admin/health');
-  },
-  async systemHealth(): Promise<AdminSystemHealth> {
-    return adminRequest<AdminSystemHealth>('/api/admin/system-health');
-  },
+  health: () => adminRequest<AdminHealth>('/api/admin/health'),
+  systemHealth: () => adminRequest<AdminSystemHealth>('/api/admin/system-health'),
   async systemMaintenance(input: {
     action: 'purge_expired' | 'vacuum_analyze';
     target?: 'primary' | 'transactional';
@@ -135,15 +119,13 @@ export const adminApi = {
   },
 
   /** Provider-rejected outbound mail, newest first. */
-  async emailDeliveryFailures(params: { q?: string; deliveryType?: string; limit?: number; offset?: number } = {}): Promise<AdminEmailDeliveryFailurePage> {
-    return adminRequest<AdminEmailDeliveryFailurePage>(`/api/admin/email-delivery-failures${adminQuery(params)}`);
-  },
+  emailDeliveryFailures: (params: { q?: string; deliveryType?: string; limit?: number; offset?: number } = {}) =>
+    adminRequest<AdminEmailDeliveryFailurePage>(`/api/admin/email-delivery-failures${adminQuery(params)}`),
 
   /** Platform-wide historical trends (growth / LLM usage / errors) for the
    *  superadmin Health/Usage charts. */
-  async platformRollup(days = 30): Promise<AdminPlatformRollup> {
-    return adminRequest<AdminPlatformRollup>(`/api/admin/platform-rollup${adminQuery({ days })}`);
-  },
+  platformRollup: (days = 30) =>
+    adminRequest<AdminPlatformRollup>(`/api/admin/platform-rollup${adminQuery({ days })}`),
 
   ...adminMarketingApi,
   ...adminAccessApi,

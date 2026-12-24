@@ -37,9 +37,10 @@ describe('the browser agent worker bench driver (shared execution)', () => {
     // The model is offered the worker's own runtime tools, not a bench list.
     expect((asked[0]?.tools ?? []).map((t) => (t as { function: { name: string } }).function.name)).toContain('runtime_preview_status');
     expect(run.recording).toBe('events');
+    // One invocation prepares once, including across tool dispatches.
     const steps = run.workflow.map(m => m.operation ? `${m.stage}:${m.operation}` : m.stage);
     expect(steps.filter(step => ['start', 'opening', 'kernel:model_request', 'dispatch', 'settle:host_settle'].includes(step))).toEqual([
-      'start', 'opening', 'kernel:model_request', 'dispatch', 'start', 'kernel:model_request', 'settle:host_settle',
+      'start', 'opening', 'kernel:model_request', 'dispatch', 'kernel:model_request', 'settle:host_settle',
     ]);
   });
 

@@ -9,7 +9,7 @@
  * other tabs hear it through `storage`.
  */
 import { useSyncExternalStore } from 'react';
-import { readLocalJson, writeLocalJson } from './storage';
+import { readLocalJson, storageSubscription, writeLocalJson } from './storage';
 
 export interface ConsentChoice {
   version: 1;
@@ -37,15 +37,7 @@ export function hasAnalyticsConsent(): boolean {
   return !!choice && choice.analytics === true && choice.gpc !== true;
 }
 
-function subscribe(onChange: () => void): () => void {
-  const onStorage = (event: StorageEvent) => { if (event.key === null || event.key === CONSENT_STORAGE_KEY) onChange(); };
-  window.addEventListener(CONSENT_CHANGED_EVENT, onChange);
-  window.addEventListener('storage', onStorage);
-  return () => {
-    window.removeEventListener(CONSENT_CHANGED_EVENT, onChange);
-    window.removeEventListener('storage', onStorage);
-  };
-}
+const subscribe = storageSubscription(CONSENT_STORAGE_KEY, CONSENT_CHANGED_EVENT);
 
 /** Live analytics consent; false on the server and until the visitor opts in. */
 export function useAnalyticsConsent(): boolean {

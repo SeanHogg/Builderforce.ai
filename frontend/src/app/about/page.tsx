@@ -1,3 +1,4 @@
+import { canonicalMetadata } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
@@ -15,17 +16,7 @@ type PrincipleCopy = { title: string; description: string };
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('about');
-  return {
-    title: t('seo.title'),
-    description: t('seo.description'),
-    alternates: { canonical: 'https://builderforce.ai/about' },
-    openGraph: {
-      title: t('seo.title'),
-      description: t('seo.description'),
-      url: 'https://builderforce.ai/about',
-      type: 'website',
-    },
-  };
+  return canonicalMetadata(t('seo.title'), t('seo.description'), 'https://builderforce.ai/about');
 }
 
 export default async function AboutPage() {

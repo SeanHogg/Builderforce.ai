@@ -46,7 +46,6 @@ const COST_COLORS: Record<string, string> = {
   build: 'var(--indigo-bright)', agentic: 'var(--sky-bright)', marketing: 'var(--teal-bright)', contingency: 'var(--warning)', margin: 'var(--success)',
 };
 
-
 export default function RfpDetailClient() {
   const t = useTranslations('rfpPage');
   const errorMessage = useErrorMessage();
@@ -241,8 +240,8 @@ export default function RfpDetailClient() {
 
               {/* Risks + dependencies */}
               <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))' }}>
-                <RisksSection body={body} register={register?.entries ?? null} canManage={canManage} onStatus={setEntryStatus} t={t} />
-                <DependenciesSection body={body} register={register?.entries ?? null} canManage={canManage} onStatus={setEntryStatus} t={t} />
+                <RegisterSection kind="risk" body={body} register={register?.entries ?? null} canManage={canManage} onStatus={setEntryStatus} t={t} />
+                <RegisterSection kind="dependency" body={body} register={register?.entries ?? null} canManage={canManage} onStatus={setEntryStatus} t={t} />
               </div>
 
               {register && (register.rollup.recurring.length > 0 || register.rollup.openHighRisks > 0) && (
@@ -442,7 +441,8 @@ function StatusControl({ entry, canManage, onStatus, t }: {
 // Risk severity → tone: dots render `solid`, the severity label `text`.
 const RISK_TONE: StatusToneMap = { high: 'danger', medium: 'warning', low: 'success' };
 
-function RisksSection({ body, register, canManage, onStatus, t }: {
+function RegisterSection({ kind, body, register, canManage, onStatus, t }: {
+  kind: 'risk' | 'dependency';
   body: RfpResponseBody;
   register: RfpRegisterEntry[] | null;
   canManage: boolean;
@@ -451,21 +451,34 @@ function RisksSection({ body, register, canManage, onStatus, t }: {
 }) {
   // The register is authoritative once it has loaded; the body's own array is
   // the fallback for a proposal generated before the register existed.
-  const rows = register?.filter((e) => e.kind === 'risk') ?? null;
+  const rows = register?.filter((e) => e.kind === kind) ?? null;
   return (
     <div style={card}>
-      <h2 style={h2}>{t('sec.risks')}</h2>
+      <h2 style={h2}>{kind === 'risk' ? t('sec.risks') : t('sec.dependencies')}</h2>
       {rows && rows.length > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {rows.map((r) => (
             <div key={r.id} style={{ opacity: r.status === 'closed' ? 0.55 : 1 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ width: 8, height: 8, borderRadius: 'var(--radius-full)', background: statusColor(RISK_TONE, r.severity, 'solid') }} />
+                {kind === 'risk' && <span style={{ width: 8, height: 8, borderRadius: 'var(--radius-full)', background: statusColor(RISK_TONE, r.severity, 'solid') }} />}
                 <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 13 }}>{r.title}</span>
-                {r.severity && <span style={{ fontSize: 10, textTransform: 'uppercase', fontWeight: 700, color: statusColor(RISK_TONE, r.severity) }}>{t(`severity.${r.severity}`)}</span>}
+                {kind === 'risk' && r.severity && <span style={{ fontSize: 10, textTransform: 'uppercase', fontWeight: 700, color: statusColor(RISK_TONE, r.severity) }}>{t(`severity.${r.severity}`)}</span>}
+                {kind === 'dependency' && r.dependencyType && <span style={{ fontSize: 10, textTransform: 'uppercase', fontWeight: 700, color: 'var(--text-muted)' }}>{t(`depType.${r.dependencyType}`)}</span>}
                 <StatusControl entry={r} canManage={canManage} onStatus={onStatus} t={t} />
               </div>
-              <p style={{ ...muted, margin: '2px 0 0 16px' }}>{r.detail}</p>
+              <p style={{ ...muted, margin: kind === 'risk' ? '2px 0 0 16px' : '2px 0 0 0' }}>{r.detail}</p>
+            </div>
+          ))}
+        </div>
+      ) : kind === 'dependency' ? body.dependencies.length === 0 ? <p style={muted}>—</p> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {body.dependencies.map((d, i) => (
+            <div key={i}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 13 }}>{d.title}</span>
+                <span style={{ fontSize: 10, textTransform: 'uppercase', fontWeight: 700, color: 'var(--text-muted)' }}>{t(`depType.${d.type}`)}</span>
+              </div>
+              <p style={{ ...muted, margin: '2px 0 0 0' }}>{d.note}</p>
             </div>
           ))}
         </div>
@@ -479,47 +492,6 @@ function RisksSection({ body, register, canManage, onStatus, t }: {
                 <span style={{ fontSize: 10, textTransform: 'uppercase', fontWeight: 700, color: statusColor(RISK_TONE, r.severity) }}>{t(`severity.${r.severity}`)}</span>
               </div>
               <p style={{ ...muted, margin: '2px 0 0 16px' }}>{r.mitigation}</p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DependenciesSection({ body, register, canManage, onStatus, t }: {
-  body: RfpResponseBody;
-  register: RfpRegisterEntry[] | null;
-  canManage: boolean;
-  onStatus: (id: string, status: RfpRegisterEntry['status']) => void;
-  t: T;
-}) {
-  const rows = register?.filter((e) => e.kind === 'dependency') ?? null;
-  return (
-    <div style={card}>
-      <h2 style={h2}>{t('sec.dependencies')}</h2>
-      {rows && rows.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {rows.map((d) => (
-            <div key={d.id} style={{ opacity: d.status === 'closed' ? 0.55 : 1 }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 13 }}>{d.title}</span>
-                {d.dependencyType && <span style={{ fontSize: 10, textTransform: 'uppercase', fontWeight: 700, color: 'var(--text-muted)' }}>{t(`depType.${d.dependencyType}`)}</span>}
-                <StatusControl entry={d} canManage={canManage} onStatus={onStatus} t={t} />
-              </div>
-              <p style={{ ...muted, margin: '2px 0 0 0' }}>{d.detail}</p>
-            </div>
-          ))}
-        </div>
-      ) : body.dependencies.length === 0 ? <p style={muted}>—</p> : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {body.dependencies.map((d, i) => (
-            <div key={i}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 13 }}>{d.title}</span>
-                <span style={{ fontSize: 10, textTransform: 'uppercase', fontWeight: 700, color: 'var(--text-muted)' }}>{t(`depType.${d.type}`)}</span>
-              </div>
-              <p style={{ ...muted, margin: '2px 0 0 0' }}>{d.note}</p>
             </div>
           ))}
         </div>

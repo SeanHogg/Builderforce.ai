@@ -1,3 +1,4 @@
+import { storageSubscription } from '@/lib/storage';
 import { useSyncExternalStore } from 'react';
 import { canvasLensDefinition, type CanvasLens } from '@/lib/canvasLens';
 import {
@@ -12,15 +13,7 @@ export function oppositeSide(side: BrainDockSide): BrainDockSide {
   return side === 'left' ? 'right' : 'left';
 }
 
-function subscribe(onChange: () => void): () => void {
-  const onStorage = (event: StorageEvent) => { if (event.key === null || event.key === BRAIN_DOCK_STORAGE_KEY) onChange(); };
-  window.addEventListener('storage', onStorage);
-  window.addEventListener(BRAIN_DOCK_CHANGED_EVENT, onChange);
-  return () => {
-    window.removeEventListener('storage', onStorage);
-    window.removeEventListener(BRAIN_DOCK_CHANGED_EVENT, onChange);
-  };
-}
+const subscribe = storageSubscription(BRAIN_DOCK_STORAGE_KEY, BRAIN_DOCK_CHANGED_EVENT);
 
 const readSide = (): BrainDockSide => readBrainDockPreferences().side;
 const serverSide = (): BrainDockSide => DEFAULT_BRAIN_DOCK_PREFERENCES.side;

@@ -15,6 +15,7 @@
  * drill-down panels.
  */
 
+import { fmtDur } from '@/components/insights/metricFormat';
 import { useTranslations } from 'next-intl';
 import { type LifecyclePhase } from '@/lib/builderforceApi';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
@@ -39,16 +40,6 @@ const CAP_DORA = 'insights.delivery' as const;
 const TIER_ORDER = DORA_TIER_ORDER;
 const TIER_COLOR = DORA_TIER_COLOR;
 const PHASE_ORDER: LifecyclePhase[] = ['refinement', 'work', 'review', 'deploy'];
-
-/** Compact hours → "Xd Yh" / "Yh" / "Zm" for lifecycle phase durations. */
-function fmtDur(hours: number): string {
-  if (hours <= 0) return '—';
-  if (hours < 1) return `${Math.round(hours * 60)}m`;
-  if (hours < 24) return `${hours.toFixed(hours < 10 ? 1 : 0)}h`;
-  const d = Math.floor(hours / 24);
-  const h = Math.round(hours % 24);
-  return h ? `${d}d ${h}h` : `${d}d`;
-}
 
 // ── Small presentational bodies (the WidgetCard owns the frame/title/pin) ──────
 

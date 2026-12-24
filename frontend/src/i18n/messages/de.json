@@ -8017,7 +8017,7 @@
           },
           {
             "question": "Kosten lokale Modelle in Synapse etwas?",
-            "answer": "Nein. Modelle auf dem Gerät in Synapse, der Desktop-App, sind in jedem Tarif kostenlos und werden nicht verbrauchsabhängig abgerechnet, auch im Free-Tarif: Lokale Durchläufe laufen auf Ihrem Rechner und zählen nicht gegen Ihren Tarif. Das Training eines eigenen Modells ist in Pro und Teams enthalten."
+            "answer": "Nein. Mit der Synapse-Desktop-App können Sie Modelle auch im Free-Tarif auf Ihrem Computer ausführen. Lokale Anfragen belasten Ihr Kontingent nicht. Für das Training eines eigenen Modells benötigen Sie Pro oder Teams."
           }
         ],
         "login": [

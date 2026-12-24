@@ -12,6 +12,7 @@
  * attacker edits. So this sends what the operator typed and renders the refusal
  * the server returns.
  */
+import { tenantSearch } from './tenantSearch';
 import { apiRequestStream } from './apiClient';
 import { jsonOrThrow } from './apiEnvelope';
 
@@ -56,10 +57,7 @@ export interface NewSourceInput {
 }
 
 export async function fetchSourcedListings(query = '', limit = 50): Promise<SourcedJobListing[]> {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (query) params.set('q', query);
-  const res = await apiRequestStream(`/api/sourcing/listings?${params}`, { auth: 'tenant' });
-  return (await jsonOrThrow<{ rows: SourcedJobListing[] }>(res, 'Failed to load sourced jobs')).rows;
+  return tenantSearch('/api/sourcing/listings', query, limit, 'Failed to load sourced jobs');
 }
 
 export async function fetchJobSources(): Promise<JobBoardSource[]> {

@@ -10,6 +10,7 @@
  * and drills back to its source page. Mirrors coreWidgets.tsx / aiImpactWidgets.tsx.
  */
 
+import { GroupedDonut, rankedCard, topBars } from './chartCards';
 import { useTranslations } from 'next-intl';
 import {
   listMarketplaceSkills,
@@ -28,11 +29,8 @@ import type { ToolSummary } from '@/lib/tools';
 import { useSharedSource } from '@/lib/widgets/sharedSource';
 import { WidgetMuted as Muted } from '@/components/widgets/widgetBody';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
-import { BarChart, type BarDatum } from '@/components/charts/BarChart';
-import { DonutChart } from '@/components/charts/DonutChart';
 import { GaugeChart } from '@/components/charts/GaugeChart';
 import { colorAt } from '@/components/charts/chartColors';
-import { useInsightFormat } from '@/components/insights/format';
 
 // ── Shared, deduped catalog reads (one request per catalog) ────────────────────
 
@@ -78,130 +76,53 @@ function useTools() {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-/** Top-N descending bars over a value accessor, dropping zero/empty values. */
-function topBars<T>(items: T[], value: (t: T) => number, label: (t: T) => string, key: (t: T) => string, n = 8): BarDatum[] {
-  return items
-    .filter((it) => value(it) > 0)
-    .sort((a, b) => value(b) - value(a))
-    .slice(0, n)
-    .map((it, i) => ({ key: key(it), label: label(it), value: value(it), color: colorAt(i) }));
-}
-
 // ── Skills (group: 'skills') ───────────────────────────────────────────────────
 
-function SkillsTopInstallsCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = useSkills();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  const bars = topBars(data, (s) => s.installs, (s) => s.name, (s) => s.slug);
-  if (!bars.length) return <Muted>{t('catalog.noInstalls')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.catalogSkillsTopInstalls')} />;
-}
+const SkillsTopInstallsCard = rankedCard(useSkills, {
+  empty: 'catalog.noInstalls', title: 'title.catalogSkillsTopInstalls',
+  bars: data => topBars(data, (s) => s.installs, (s) => s.name, (s) => s.slug),
+});
 
 function SkillsByCategoryCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
   const t = useTranslations('components');
-  const { data, error } = useSkills();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  if (data.length === 0) return <Muted>{t('catalog.noData')}</Muted>;
-  const counts = new Map<string, number>();
-  for (const s of data) {
-    const c = s.category || t('catalog.uncategorized');
-    counts.set(c, (counts.get(c) ?? 0) + 1);
-  }
-  const segments = [...counts.entries()].map(([k, v], i) => ({ key: k, label: k, value: v, color: colorAt(i) }));
-  return (
-    <DonutChart
-      segments={segments}
-      centerValue={int(data.length)}
-      centerLabel={t('catalog.skills')}
-      formatValue={(v) => int(v)}
-      ariaLabel={t('title.catalogSkillsByCategory')}
-    />
-  );
+  return <GroupedDonut source={useSkills()} empty="catalog.noData" titleKey="title.catalogSkillsByCategory" center="catalog.skills"
+    group={row => row.category || t('catalog.uncategorized')} ordered />;
 }
 
 // ── Personas (group: 'personas') ───────────────────────────────────────────────
 
-function PersonasTopInstallsCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = usePersonas();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  const bars = topBars(data, (p) => p.installCount ?? 0, (p) => p.name, (p) => p.slug);
-  if (!bars.length) return <Muted>{t('catalog.noInstalls')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.catalogPersonasTopInstalls')} />;
-}
+const PersonasTopInstallsCard = rankedCard(usePersonas, {
+  empty: 'catalog.noInstalls', title: 'title.catalogPersonasTopInstalls',
+  bars: data => topBars(data, (p) => p.installCount ?? 0, (p) => p.name, (p) => p.slug),
+});
 
 // ── Prompts (group: 'prompts') ─────────────────────────────────────────────────
 
-function PromptsMostUsedCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = usePrompts();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  const bars = topBars(data, (p) => p.usageCount, (p) => p.title, (p) => p.slug);
-  if (!bars.length) return <Muted>{t('catalog.noUsage')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.catalogPromptsMostUsed')} />;
-}
+const PromptsMostUsedCard = rankedCard(usePrompts, {
+  empty: 'catalog.noUsage', title: 'title.catalogPromptsMostUsed',
+  bars: data => topBars(data, (p) => p.usageCount, (p) => p.title, (p) => p.slug),
+});
 
-function PromptsTopRatedCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = usePrompts();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  const bars = topBars(data, (p) => p.starCount, (p) => p.title, (p) => p.slug);
-  if (!bars.length) return <Muted>{t('catalog.noRatings')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.catalogPromptsTopRated')} />;
-}
+const PromptsTopRatedCard = rankedCard(usePrompts, {
+  empty: 'catalog.noRatings', title: 'title.catalogPromptsTopRated',
+  bars: data => topBars(data, (p) => p.starCount, (p) => p.title, (p) => p.slug),
+});
 
 // ── Models (group: 'models') ───────────────────────────────────────────────────
 
 function ModelsByProviderCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
   const t = useTranslations('components');
-  const { data, error } = useModels();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  if (data.length === 0) return <Muted>{t('catalog.noData')}</Muted>;
-  const counts = new Map<string, number>();
-  for (const m of data) {
-    const p = m.provider || t('catalog.unknownProvider');
-    counts.set(p, (counts.get(p) ?? 0) + 1);
-  }
-  const segments = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([k, v], i) => ({ key: k, label: k, value: v, color: colorAt(i) }));
-  return (
-    <DonutChart
-      segments={segments}
-      centerValue={int(data.length)}
-      centerLabel={t('catalog.models')}
-      formatValue={(v) => int(v)}
-      ariaLabel={t('title.catalogModelsByProvider')}
-    />
-  );
+  return <GroupedDonut source={useModels()} empty="catalog.noData" titleKey="title.catalogModelsByProvider" center="catalog.models"
+    group={row => row.provider || t('catalog.unknownProvider')} />;
 }
 
 // ── Marketplace (group: 'marketplace') ─────────────────────────────────────────
 
 /** Top marketplace agents by cumulative hires. */
-function MarketplaceTopHiredCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = useMarketplaceAgents();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  const bars = topBars(data, (a) => a.hire_count ?? 0, (a) => a.name, (a) => a.id);
-  if (!bars.length) return <Muted>{t('catalog.noHires')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.catalogMarketplaceTopHired')} />;
-}
+const MarketplaceTopHiredCard = rankedCard(useMarketplaceAgents, {
+  empty: 'catalog.noHires', title: 'title.catalogMarketplaceTopHired',
+  bars: data => topBars(data, (a) => a.hire_count ?? 0, (a) => a.name, (a) => a.id),
+});
 
 /** Best-evaluated marketplace agent (0-100 gauge from the AI eval score). */
 function MarketplaceTopEvalCard(_props: ComponentSurfaceProps) {
@@ -232,26 +153,9 @@ function MarketplaceTopEvalCard(_props: ComponentSurfaceProps) {
 
 /** Diagnostics & tools split by category — catalog composition at a glance. */
 function ToolsByCategoryCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
   const t = useTranslations('components');
-  const { data, error } = useTools();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  if (data.length === 0) return <Muted>{t('catalog.noData')}</Muted>;
-  const counts = new Map<string, number>();
-  for (const tool of data) counts.set(tool.category, (counts.get(tool.category) ?? 0) + 1);
-  const segments = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([k, v], i) => ({ key: k, label: t(`catalog.toolCat.${k}`), value: v, color: colorAt(i) }));
-  return (
-    <DonutChart
-      segments={segments}
-      centerValue={int(data.length)}
-      centerLabel={t('catalog.tools')}
-      formatValue={(v) => int(v)}
-      ariaLabel={t('title.catalogToolsByCategory')}
-    />
-  );
+  return <GroupedDonut source={useTools()} empty="catalog.noData" titleKey="title.catalogToolsByCategory" center="catalog.tools"
+    group={row => row.category} label={k => t(`catalog.toolCat.${k}`)} />;
 }
 
 // ── Registry ─────────────────────────────────────────────────────────────────

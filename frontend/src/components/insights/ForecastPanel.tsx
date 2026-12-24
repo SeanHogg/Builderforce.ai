@@ -1,3 +1,4 @@
+import { unitFormatter } from '@/components/insights/metricFormat';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
@@ -6,8 +7,8 @@ import { PmCard, PmEmpty } from '@/components/pm/pmShared';
 import { KpiGrid } from './LensShell';
 import { StatCard } from '@/components/pm/pmShared';
 import { UpgradeGate } from './UpgradeGate';
-import { useInsightFormat, type InsightFormatters } from './format';
-import { forecastApi, type ForecastInsights, type ForecastMetric, type ForecastUnit } from '@/lib/forecastApi';
+import { useInsightFormat } from './format';
+import { forecastApi, type ForecastInsights, type ForecastMetric } from '@/lib/forecastApi';
 
 /**
  * Forecast & anomaly card — the forward-looking overlay for the insight lenses.
@@ -28,20 +29,6 @@ const selectStyle: React.CSSProperties = {
 };
 
 /** Format a value in the metric's native unit. */
-/**
- * A value formatter for the metric's native unit.
- *
- * Takes the lens formatters rather than importing them: `usd` and the grouped
- * fallback are bound to the reader's locale now, and this is module scope, where
- * a hook cannot run.
- */
-function unitFormatter(f: InsightFormatters, unit: ForecastUnit): (v: number) => string {
-  if (unit === 'usd') return (v) => f.usd(v);
-  if (unit === 'pct') return (v) => `${Math.round(v * 10) / 10}%`;
-  if (unit === 'hours') return (v) => `${Math.round(v * 10) / 10}h`;
-  return (v) => f.int(v);
-}
-
 export function ForecastPanel({ initialMetric = 'cost', initialDays = 90 }: { initialMetric?: ForecastMetric; initialDays?: number }) {
   const insight = useInsightFormat();
   const t = useTranslations('insights');

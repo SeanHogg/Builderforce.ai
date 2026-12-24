@@ -12,6 +12,7 @@
  * No `'use client'` of its own: it is mounted from client components (Security is
  * one), which already puts it on the client side of the boundary.
  */
+import { btn } from '@/components/ui/actionButtonStyle';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { auditApi, type AuditEvent } from '@/lib/builderforceApi';
@@ -31,13 +32,7 @@ const input: React.CSSProperties = {
   borderRadius: 'var(--radius-md)', padding: '7px 10px', fontSize: 'var(--font-size-small)',
   outline: 'none', minWidth: 0, flex: '1 1 180px',
 };
-const btn = (variant: 'primary' | 'ghost'): React.CSSProperties => ({
-  padding: '6px 12px', borderRadius: 'var(--radius-md)', fontSize: 'var(--font-size-small)',
-  fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
-  border: variant === 'primary' ? 'none' : '1px solid var(--border-subtle)',
-  background: variant === 'primary' ? 'linear-gradient(135deg, var(--coral-bright), var(--coral-dark))' : 'var(--bg-elevated)',
-  color: variant === 'primary' ? 'var(--text-on-accent)' : 'var(--text-primary)',
-});
+
 const th: React.CSSProperties = {
   textAlign: 'left', padding: '8px 10px', fontSize: 'var(--font-size-eyebrow)', letterSpacing: '0.05em',
   textTransform: 'uppercase', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-subtle)', whiteSpace: 'nowrap',

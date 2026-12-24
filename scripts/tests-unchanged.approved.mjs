@@ -16,14 +16,44 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'clients/vscode/src/runDelta/analyzers/duplicates.perfBudget.test.ts', blob: 'de4634c21da5468e0fd774fb8203485b2480b603', approvedBy: 'planning model',
+    changed: 'The grammarWasmBytes helper sums the grammar files installedTreeSitterFiles locates (was one tree-sitter-wasms out/ directory); the budget assertions are unchanged.',
+    reason: 'Grammars now come from two places (@repomix/tree-sitter-wasms and the vendored Rust/Swift wasms); the one source map locates every file the bundle copies.',
+  },
+  {
+    file: 'agent-runtime/src/agents/on-prem-semantic.test.ts', blob: 'af23bf0cd8e5ce817027d785fad2a66911e75192', approvedBy: 'planning model',
+    changed: 'The fixture\'s runtime wasm file is named through TREE_SITTER_RUNTIME_WASM (was the literal tree-sitter.wasm); its assertions are unchanged.',
+    reason: 'web-tree-sitter ≥0.25 renamed its runtime wasm; naming it through the one constant keeps the fixture in step with the shipped directory.',
+  },
+  {
+    file: 'packages/code/src/parse/node/grammars.test.ts', blob: '956e155436ef17ef20c435002b8f918146f8b56a', approvedBy: 'planning model',
+    changed: 'The runtime wasm the manifest names is web-tree-sitter.wasm (was tree-sitter.wasm); the assertion is otherwise unchanged.',
+    reason: 'web-tree-sitter ≥0.25 renamed its runtime wasm; the test pins the manifest to the installed file name.',
+  },
+  {
+    file: 'packages/code/src/parse/grammars.test.ts', blob: '629fcc4ef745941efe1efd1332ba4ceabdf9b59a', approvedBy: 'planning model',
+    changed: 'The version case reads the installed versions through installedPackageVersion and expects the tag @repomix/tree-sitter-wasms@…+tree-sitter-rust@0.24.2+tree-sitter-swift@0.7.3+web-tree-sitter@…; a source-map case is new.',
+    reason: 'web-tree-sitter ≥0.25 does not export its package.json, the grammar package is now @repomix/tree-sitter-wasms, and the vendored grammars join the cache tag.',
+  },
+  {
+    file: 'packages/agent-tools/src/node-file-facts.test.ts', blob: 'bb50b531dc6eb9e95ccb348480c429d34ec394f5', approvedBy: 'planning model',
+    changed: 'The grammar-version case reads both installed versions through installedPackageVersion (@builderforce/code/parse/node) and names @repomix/tree-sitter-wasms; its assertions are unchanged.',
+    reason: 'web-tree-sitter ≥0.25 does not export its package.json and the grammar package is now @repomix/tree-sitter-wasms; one helper reads both, shared with parse/grammars.test.ts.',
+  },
+  {
+    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerReview.test.ts', blob: '0db36a5ee4de29cb386c0cf2b60a723afeda4696', approvedBy: 'planning model',
+    changed: 'The PARTIAL_RUST fixture is a stray `@@@ ;` token run before the clean functions (was the repack.rs multi-line `#![cfg_attr]`); every assertion is unchanged.',
+    reason: 'The upgraded Rust grammar (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars) parses the repack.rs multi-line `#![cfg_attr]` cleanly, so a partly measured fixture needs a real ERROR outside every unit.',
+  },
+  {
     file: 'packages/code/src/duplicates/platformSegmentScan.test.ts', blob: '92aecb951fb248136782b4ba2e9844aeae2820e7', approvedBy: 'planning model',
     changed: 'The linear-time case uses a 4000-part segment under a 1000 ms bound (was 120 parts under 20 ms, which could flake on a loaded CI and might pass on the cubic scan), and two structural cases are added: MAX_COMPOUND_PARTS is 2 for the current data, and x86_x86_x86_64 rejoins its final x86_64. Cases 4 -> 6, none dropped.',
     reason: 'Review of e9a4b60e5 (LOW): the regression must fail on the old cubic scan and never flake on wall-clock noise; the look-ahead bound and a deep longest-match rejoin are pinned structurally.',
   },
   {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: '442e8ba7e6ef932d15c3882d47c3f03023690089', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only.',
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: '5e87a8088e5a5c8d3705914ae5ebd48cc8401f68', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged. Then: The pin moves on to 20 (12 → 20 in all); the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only. Then: v20 is the tree-sitter grammar upgrade (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars): every cached fingerprint is invalidated; the line pins the cache version only.',
   },
   {
     file: 'packages/code/src/duplicates/sourceSets.test.ts', blob: 'b7221a4b6bf0c07466f0f45b36ff8399d82ac97b', approvedBy: 'planning model',
@@ -46,9 +76,9 @@ export const APPROVED_PERMANENT = [
     reason: '`languages` means a measured file. Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
   },
   {
-    file: 'packages/run-delta/src/analysis/duplicatesMeasuredLanguages.test.ts', blob: '2532bf27150de033bc8552d84d04ed6a37c541a5', approvedBy: 'planning model',
-    changed: 'Exactly: the first case title says "names rust alone"; two expectations drop `js` ([rust], [rust, python]); the unbound case is retitled and expects [] (was [js]). The PARTIAL_RUST fixture and errorLine are unchanged.',
-    reason: 'Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
+    file: 'packages/run-delta/src/analysis/duplicatesMeasuredLanguages.test.ts', blob: '3611e1d1921e92696151a5e5f81cb7f22470e842', approvedBy: 'planning model',
+    changed: 'Exactly: the first case title says "names rust alone"; two expectations drop `js` ([rust], [rust, python]); the unbound case is retitled and expects [] (was [js]). The PARTIAL_RUST fixture and errorLine are unchanged. Then: The PARTIAL_RUST fixture is a stray `@@@ ;` token run before a clean function (was the repack.rs multi-line `#![cfg_attr]`), so the partial file\'s errorLine is 1 (was 2).',
+    reason: 'Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file. Then: The upgraded Rust grammar (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars) parses the repack.rs multi-line `#![cfg_attr]` cleanly, so a partly measured fixture needs a real ERROR outside every unit; the error is now on the first line.',
   },
   {
     file: 'packages/agent-tools/src/knowledge/timeBudgetedYield.runtime.test.ts', blob: '49d7604aa2be123ed63f8e072c5c786edadb687f', approvedBy: 'planning model',
@@ -71,9 +101,16 @@ export const APPROVED_PERMANENT = [
     reason: 'Review MED 4: the os axis applies only to OS-bound languages (C, C++, Rust, Go, Swift, C#; Java/Kotlin in an Android source set); a JS copy per OS directory runs on one interpreter and is a real duplicate.',
   },
   {
-    file: 'packages/code/src/duplicates/syntax/syntaxPartial.test.ts', blob: '93d0a7718fb01d84f7dc7aa77dc248a91db3dd53', approvedBy: 'planning model',
-    changed: 'The partial-parse expectations carry `errorRegions` (1 for the mangled Rust attribute, 0 for the Swift case) and the error text names the error regions.',
-    reason: 'Review (second duplicate review): an ERROR node outside every unit is lost code `skippedUnits` never counted, so a partly measured file reports it; the old expectations pinned the undercount.',
+    file: 'packages/code/src/duplicates/syntax/syntaxPartial.test.ts', blob: '36d3cbe6414b1529874b9ed96ea793adddd59ad3', approvedBy: 'planning model',
+    changed: 'The partial-parse expectations carry `errorRegions` (1 for the mangled Rust attribute, 0 for the Swift case) and the error text names the error regions. Then: The repack.rs multi-line `#![cfg_attr]` and Swift `#expect` regressions are renamed and inverted to fully measured (no partial, no error); new partial-parse cases (a broken function skipped; an ERROR region outside any unit) carry the `errorRegions` and error-text expectations.',
+    reason: 'Review (second duplicate review): an ERROR node outside every unit is lost code `skippedUnits` never counted, so a partly measured file reports it; the old expectations pinned the undercount. Then: The grammar upgrade (web-tree-sitter 0.27.3 with @repomix/tree-sitter-wasms 0.1.19 and the vendored Rust 0.24.2 / Swift 0.7.3 grammars) parses both former failures cleanly, so the old expectations pinned the old grammars\' errors; partial measurement keeps its coverage through fixtures that are real syntax errors.',
+  },
+  {
+    file: 'packages/agent-run/test/entry/openRun.test.ts',
+    blob: '7805184e773346b632cd263e7253e7a7df84461a',
+    approvedBy: 'user',
+    changed: 'Require one start and compose pair per invocation. Compare every other event in order and retain save, route and grade assertions.',
+    reason: 'The user approved the scoped parity assertion. Only a new invocation restoring JSON repeats setup after the first settle.',
   },
   ...[
     ['api/src/application/marketing/growthOps.test.ts', '9812427d1ae9bbe71fda3e5a12cdac239de281bb', 'brandKits'],
@@ -352,9 +389,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/brain-embedded/src/run/parity/normalise.ts',
-    blob: '8d8a0ccd72e6a1670785e4c7670b3c5c4cd72122',
-    changed: 'Rules 1-5 (UUID / fallback-id numbering, instant keys, duration keys, ISO instants in text, epoch run clocks) and `normaliser`/`normalise` are removed here; the header points at `@builderforce/pipeline-bench/wire-mask`, which holds the same regexes, key sets and walk byte-for-byte (covered by wireMask.test.ts). Rule 6 (`wireEquivalent`) and `withoutUniformTelemetry` stay unchanged. Re-bound 2026-12-18 (pipeline-bench D4): rule 10 is added to `wireEquivalent` — a `temperature` equal to the ONE role table\'s value for the request\'s role (`samplingFor`), with no `topP`, is dropped as the body its absence builds; any other temperature is still a difference (normalise.sampling.test.ts).',
-    reason: 'Intended change (a1d94c521, 2026-12-16): extract, not duplicate. The bench needs the identical masking outside tests to hash cassette requests; the parity harness imports normalise from the shared module, so every snapshot is masked exactly as before. D4 (2026-12-18): the agent now sends the sampling its model policy decided, and the stream sends the same table value when given none, so the two bodies are equivalent by construction.',
+    blob: 'fb2860685e07adde54d79458bb6356a46ec10d04',
+    changed: 'Rules 1-5 (UUID / fallback-id numbering, instant keys, duration keys, ISO instants in text, epoch run clocks) and `normaliser`/`normalise` are removed here; the header points at `@builderforce/pipeline-bench/wire-mask`, which holds the same regexes, key sets and walk byte-for-byte (covered by wireMask.test.ts). Rule 6 (`wireEquivalent`) and `withoutUniformTelemetry` stay unchanged. Re-bound 2026-12-18 (pipeline-bench D4): rule 10 is added to `wireEquivalent` — a `temperature` equal to the ONE role table\'s value for the request\'s role (`samplingFor`), with no `topP`, is dropped as the body its absence builds; any other temperature is still a difference (normalise.sampling.test.ts). Re-bound 2026-12-24: rule 7 also drops \'trace\' and \'efficiency\' (the run\'s own span trace and its efficiency report, migrations 1427 / 0041), 17 → 19 fields.',
+    reason: 'Intended change (a1d94c521, 2026-12-16): extract, not duplicate. The bench needs the identical masking outside tests to hash cassette requests; the parity harness imports normalise from the shared module, so every snapshot is masked exactly as before. D4 (2026-12-18): the agent now sends the sampling its model policy decided, and the stream sends the same table value when given none, so the two bodies are equivalent by construction. 2026-12-24: the two new fields are the agent\'s own telemetry, the same category rule 7 already drops; every field the stored row also carries is still compared.',
     approvedBy: APPROVED_BY,
   },
   // pipeline-bench D4 (2026-12-18): every surface names the ONE code-change tool set, so an unpinned on-prem run in `plan` re-asks its

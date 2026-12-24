@@ -1,3 +1,4 @@
+import { Field } from '@/components/ui/StackedField';
 import { useProjects } from '@/lib/ProjectScopeContext';
 import { useCallback, useEffect, useState } from 'react';
 import type { Formatter } from '@/i18n/format';
@@ -270,15 +271,6 @@ export default function RfpContent() {
         </div>
       </SlideOutPanel>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>{label}</span>
-      {children}
-    </label>
   );
 }
 

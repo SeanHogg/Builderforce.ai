@@ -10,32 +10,19 @@
  * Mirrors financeWidgets.tsx / aiImpactWidgets.tsx exactly.
  */
 
+import { unitFormatter } from '@/components/insights/metricFormat';
 import { useTranslations } from 'next-intl';
 import { useSharedSource } from '@/lib/widgets/sharedSource';
 import { WidgetStat as Stat, WidgetMuted as Muted, useSourceState } from '@/components/widgets/widgetBody';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
 import { TrendChart, type TrendSeries } from '@/components/charts/TrendChart';
-import { forecastApi, type ForecastInsights, type ForecastMetric, type ForecastUnit } from '@/lib/forecastApi';
-import { useInsightFormat, type InsightFormatters } from '../format';
+import { forecastApi, type ForecastInsights, type ForecastMetric } from '@/lib/forecastApi';
+import { useInsightFormat } from '../format';
 
 const FORECAST_DRILL: ComponentDrill = { kind: 'panel', hub: 'finance', panel: 'forecast' };
 // Reuses the finance capability (forecast is the finance-adjacent premium lens).
 // A dedicated `insights.forecast` capability can be added later — see integration note.
 const FORECAST_CAP = 'insights.finance' as const;
-
-/**
- * A value formatter for the metric's native unit.
- *
- * Takes the lens formatters rather than importing them: `usd` and the grouped
- * fallback are bound to the reader's locale now, and this is module scope, where
- * a hook cannot run.
- */
-function unitFormatter(f: InsightFormatters, unit: ForecastUnit): (v: number) => string {
-  if (unit === 'usd') return (v) => f.usd(v);
-  if (unit === 'pct') return (v) => `${Math.round(v * 10) / 10}%`;
-  if (unit === 'hours') return (v) => `${Math.round(v * 10) / 10}h`;
-  return (v) => f.int(v);
-}
 
 /** One shared, deduped read of the forecast collector per metric+window. */
 function useForecast(metric: ForecastMetric, days: number) {
@@ -46,26 +33,11 @@ function useForecast(metric: ForecastMetric, days: number) {
 
 // ── Widget bodies ──────────────────────────────────────────────────────────────
 
-function CostProjectionCard({ days }: ComponentSurfaceProps) {
-  const insight = useInsightFormat();
-  const { data, state, t } = useForecast('cost', days);
-  if (!data) return state;
-  return <Stat value={unitFormatter(insight, data.unit)(data.projection)} sub={t('forecast.projection')} />;
-}
+const CostProjectionCard = projectionCard('cost', 'forecast.projection');
 
-function CycleProjectionCard({ days }: ComponentSurfaceProps) {
-  const insight = useInsightFormat();
-  const { data, state, t } = useForecast('cycle_time', days);
-  if (!data) return state;
-  return <Stat value={unitFormatter(insight, data.unit)(data.projection)} sub={t('forecast.metric.cycle_time')} />;
-}
+const CycleProjectionCard = projectionCard('cycle_time', 'forecast.metric.cycle_time');
 
-function CfrProjectionCard({ days }: ComponentSurfaceProps) {
-  const insight = useInsightFormat();
-  const { data, state, t } = useForecast('cfr', days);
-  if (!data) return state;
-  return <Stat value={unitFormatter(insight, data.unit)(data.projection)} sub={t('forecast.metric.cfr')} />;
-}
+const CfrProjectionCard = projectionCard('cfr', 'forecast.metric.cfr');
 
 function AnomaliesCard({ days }: ComponentSurfaceProps) {
   const { data, state, t } = useForecast('cost', days);
@@ -101,3 +73,11 @@ export const FORECAST_COMPONENTS: ComponentDef[] = [
   { id: 'forecast.anomalies', group: 'forecast', titleKey: 'forecastAnomalies', capability: FORECAST_CAP, size: 'sm', Surface: AnomaliesCard, drill: FORECAST_DRILL },
   { id: 'forecast.cost-trend', group: 'forecast', titleKey: 'forecastCostTrend', capability: FORECAST_CAP, size: 'lg', Surface: CostForecastTrendCard, drill: FORECAST_DRILL },
 ];
+
+function projectionCard(metric: 'cost' | 'cycle_time' | 'cfr', label: 'forecast.projection' | 'forecast.metric.cycle_time' | 'forecast.metric.cfr') {
+  return function ProjectionCard({ days }: ComponentSurfaceProps) {
+    const insight = useInsightFormat();
+    const { data, state, t } = useForecast(metric, days);
+    return data ? <Stat value={unitFormatter(insight, data.unit)(data.projection)} sub={t(label)} /> : state;
+  };
+}

@@ -20,6 +20,25 @@ import { FREE_MODEL_POOL } from './modelPool';
 import { attemptToFailover, isModelUnavailableStatus, isRequestErrorStatus } from './proxyFailover';
 import type { FailoverEvent, ProxyResult } from './proxyTypes';
 
+/** Only the safe failover summaries belong in the response. Raw attempts stay on the server. */
+function dispatchFailure(
+  status: number, outcome: string,
+  error: { message: string; code: string | number; type: string; reason?: string; terminal?: boolean },
+  resolvedModel: string, resolvedVendor: VendorId, failovers: FailoverEvent[],
+  attempts: readonly DispatchAttempt[], schemaRetries: number, retries = attempts.length,
+): ProxyResult {
+  const headers = new Headers({ 'content-type': 'application/json' });
+  if (outcome === 'subrequest_exhausted') headers.set('retry-after', '1');
+  const body = JSON.stringify({
+    error: { ...error, vendor: resolvedVendor, model: resolvedModel, details: { failovers } },
+  });
+  return {
+    response: new Response(body, { status, headers }),
+    resolvedModel, resolvedVendor, retries, failovers, outcome, attempts: [...attempts],
+    ...(schemaRetries > 0 ? { schemaRetries } : {}),
+  };
+}
+
 /**
  * Build the cascade-exhausted 429 envelope. When real `attempts[]` are
  * available (from `CascadeExhaustedError`), use them for `failovers` so the
@@ -76,29 +95,8 @@ export function exhaustedResponse(
   // (which fails silently for OpenRouter-routed families like `qwen/*`,
   // `google/*`, `anthropic/*` that share the prefix with the model family,
   // not the upstream vendor).
-  const exhaustedBody = JSON.stringify({
-    error: {
-      message,
-      code: 429,
-      type: 'rate_limit_error',
-      vendor: resolvedVendor,
-      model: resolvedModel,
-      details: { failovers },
-    },
-  });
-  return {
-    response: new Response(exhaustedBody, {
-      status: 429,
-      headers: { 'content-type': 'application/json' },
-    }),
-    resolvedModel,
-    resolvedVendor,
-    retries: attempts?.length ?? candidates.length,
-    failovers,
-    outcome: 'cascade_exhausted',
-    attempts: attempts ? [...attempts] : [],
-    ...(schemaRetries > 0 ? { schemaRetries } : {}),
-  };
+  return dispatchFailure(429, 'cascade_exhausted', { message, code: 429, type: 'rate_limit_error' },
+    resolvedModel, resolvedVendor, failovers, attempts ?? [], schemaRetries, attempts?.length ?? candidates.length);
 }
 
 /** Build a truthful aggregate when every dispatched model was removed upstream. */
@@ -110,30 +108,10 @@ export function modelsUnavailableResponse(
   schemaRetries: number,
 ): ProxyResult {
   const last = attempts[attempts.length - 1]!;
-  const body = JSON.stringify({
-    error: {
-      message: last.error || 'Every candidate model is unavailable or retired.',
-      code: 'model_unavailable',
-      type: 'service_unavailable',
-      reason: 'all_models_unavailable',
-      vendor: resolvedVendor,
-      model: resolvedModel,
-      details: { failovers },
-    },
-  });
-  return {
-    response: new Response(body, {
-      status: 503,
-      headers: { 'content-type': 'application/json' },
-    }),
-    resolvedModel,
-    resolvedVendor,
-    retries: attempts.length,
-    failovers,
-    outcome: 'model_unavailable',
-    attempts: [...attempts],
-    ...(schemaRetries > 0 ? { schemaRetries } : {}),
-  };
+  return dispatchFailure(503, 'model_unavailable', {
+    message: last.error || 'Every candidate model is unavailable or retired.',
+    code: 'model_unavailable', type: 'service_unavailable', reason: 'all_models_unavailable',
+  }, resolvedModel, resolvedVendor, failovers, attempts, schemaRetries);
 }
 
 /**
@@ -170,35 +148,11 @@ export function requestErrorResponse(
   const message = allSchema
     ? `Every candidate model rejected the supplied response_format.json_schema as too complex for its constrained-decoding engine. Simplify the schema (fewer/optional fields, shallower nesting, fewer enums) or use response_format { type: 'json_object' }. Upstream: ${last.error || 'schema too complex'}`
     : (last.error || 'Request rejected by every candidate model as malformed (400/422).');
-  const body = JSON.stringify({
-    error: {
-      message,
-      code,
-      type: 'invalid_request_error',
-      // Both classes are TERMINAL: retrying the SAME request on a DIFFERENT
-      // model won't help — every candidate already rejected it. The SDK honours
-      // `terminal` to short-circuit its own failover loop (no more burning the
-      // chain on a request that can never succeed as-is).
-      terminal: true,
-      ...(allSchema ? { reason: SCHEMA_TOO_COMPLEX_REASON } : {}),
-      vendor: resolvedVendor,
-      model: resolvedModel,
-      details: { failovers },
-    },
-  });
-  return {
-    response: new Response(body, {
-      status,
-      headers: { 'content-type': 'application/json' },
-    }),
-    resolvedModel,
-    resolvedVendor,
-    retries: attempts.length,
-    failovers,
-    outcome: allSchema ? 'schema_too_complex' : 'request_error',
-    attempts: [...attempts],
-    ...(schemaRetries > 0 ? { schemaRetries } : {}),
-  };
+  // Every candidate rejected this payload. The SDK should stop its own failover loop.
+  return dispatchFailure(status, allSchema ? 'schema_too_complex' : 'request_error', {
+    message, code, type: 'invalid_request_error', terminal: true,
+    ...(allSchema ? { reason: SCHEMA_TOO_COMPLEX_REASON } : {}),
+  }, resolvedModel, resolvedVendor, failovers, attempts, schemaRetries);
 }
 
 /**
@@ -219,30 +173,11 @@ export function subrequestExhaustedResponse(
 ): ProxyResult {
   const resolvedModel  = err.model || (candidates[candidates.length - 1] ?? poolHead ?? FREE_MODEL_POOL[0] ?? '');
   const resolvedVendor = vendorForModel(resolvedModel);
-  const body = JSON.stringify({
-    error: {
-      message: `Gateway hit Cloudflare's per-invocation subrequest cap; retry the request to land on a fresh Worker isolate. (${err.message})`,
-      code: 503,
-      type: 'service_unavailable',
-      reason: 'worker_subrequest_exhausted',
-      vendor: resolvedVendor,
-      model:  resolvedModel,
-      details: { failovers: [{ model: resolvedModel, vendor: resolvedVendor, code: 0, durationMs: 0, kind: 'network' }] },
-    },
-  });
-  return {
-    response: new Response(body, {
-      status: 503,
-      headers: { 'content-type': 'application/json', 'retry-after': '1' },
-    }),
-    resolvedModel,
-    resolvedVendor,
-    retries: 1,
-    failovers: [{ model: resolvedModel, vendor: resolvedVendor, code: 0, durationMs: 0, kind: 'network' }],
-    outcome: 'subrequest_exhausted',
-    attempts: [{ model: resolvedModel, vendor: resolvedVendor, status: 0, error: err.message, durationMs: 0, kind: 'network' }],
-    ...(schemaRetries > 0 ? { schemaRetries } : {}),
-  };
+  const failure = { model: resolvedModel, vendor: resolvedVendor, durationMs: 0, kind: 'network' } as const;
+  return dispatchFailure(503, 'subrequest_exhausted', {
+    message: `Gateway hit Cloudflare's per-invocation subrequest cap; retry the request to land on a fresh Worker isolate. (${err.message})`,
+    code: 503, type: 'service_unavailable', reason: 'worker_subrequest_exhausted',
+  }, resolvedModel, resolvedVendor, [{ ...failure, code: 0 }], [{ ...failure, status: 0, error: err.message }], schemaRetries);
 }
 
 /** Everything a fail-closed BYO 503 needs to explain itself. Built at the one call

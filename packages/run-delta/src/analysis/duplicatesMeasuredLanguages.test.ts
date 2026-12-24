@@ -21,7 +21,6 @@ const rust = (name: string): string => `pub fn ${name}(rows: &[u32], factor: u32
 }
 `;
 
-/** The repack.rs shape: the 0.1.13 Rust grammar reads the multi-line inner attribute as an ERROR outside every unit. */
 // An ERROR outside any unit (a stray token run), then a clean function: the file is partly measured.
 const PARTIAL_RUST = `@@@ ;\n\n${rust('sum_rows')}`;
 

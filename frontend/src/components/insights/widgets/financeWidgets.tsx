@@ -24,7 +24,7 @@ import {
   type EffectivenessBucket,
 } from '@/lib/builderforceApi';
 import { useSharedSource } from '@/lib/widgets/sharedSource';
-import { WidgetStat as Stat, WidgetMuted as Muted, useSourceState } from '@/components/widgets/widgetBody';
+import { sourceStat, WidgetStat as Stat, WidgetMuted as Muted, useSourceState } from '@/components/widgets/widgetBody';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
 import { BarChart } from '@/components/charts/BarChart';
 import { TrendChart } from '@/components/charts/TrendChart';
@@ -99,12 +99,9 @@ function BurnRateCard(_: ComponentSurfaceProps) {
   );
 }
 
-function ForecastCard(_: ComponentSurfaceProps) {
-  const { usd } = useInsightFormat();
-  const { data, state, t } = useFin();
-  if (!data) return state;
-  return <Stat value={usd(data.totals.forecastUsd)} sub={t('fin.forecastSub')} />;
-}
+const ForecastCard = sourceStat(useFin, (data, t, { usd }) => ({
+  value: usd(data.totals.forecastUsd), sub: t('fin.forecastSub'),
+}));
 
 function CostPerPrCard(_: ComponentSurfaceProps) {
   const { usd } = useInsightFormat();
@@ -113,19 +110,13 @@ function CostPerPrCard(_: ComponentSurfaceProps) {
   return <Stat value={usd(data.totals.costPerMergedPrUsd)} sub={t('fin.mergedRuns', { n: data.totals.mergedRuns })} />;
 }
 
-function PaidOverflowCard(_: ComponentSurfaceProps) {
-  const { usd } = useInsightFormat();
-  const { data, state, t } = useFin();
-  if (!data) return state;
-  return <Stat value={usd(data.totals.paidOverflowUsd)} sub={t('fin.paidOverflowSub')} />;
-}
+const PaidOverflowCard = sourceStat(useFin, (data, t, { usd }) => ({
+  value: usd(data.totals.paidOverflowUsd), sub: t('fin.paidOverflowSub'),
+}));
 
-function CacheReadCard(_: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const { data, state, t } = useFin();
-  if (!data) return state;
-  return <Stat value={int(data.totals.cacheReadTokens)} sub={t('fin.cacheReadSub')} />;
-}
+const CacheReadCard = sourceStat(useFin, (data, t, { int }) => ({
+  value: int(data.totals.cacheReadTokens), sub: t('fin.cacheReadSub'),
+}));
 
 function SpendTrendCard({ days }: ComponentSurfaceProps) {
   const { usd } = useInsightFormat();
@@ -186,29 +177,21 @@ function ByProjectCard(_: ComponentSurfaceProps) {
 
 // ── Engineering widget bodies ──────────────────────────────────────────────────
 
-function OutcomeScoreCard({ days }: ComponentSurfaceProps) {
-  const { data, state, t } = useEng(days);
-  if (!data) return state;
-  return <Stat value={score2(data.totals.avgScore)} sub={t('eng.scoreSub')} />;
-}
+const OutcomeScoreCard = sourceStat(useEng, (data, t) => ({
+  value: score2(data.totals.avgScore), sub: t('eng.scoreSub'),
+}));
 
-function MergeRateCard({ days }: ComponentSurfaceProps) {
-  const { data, state, t } = useEng(days);
-  if (!data) return state;
-  return <Stat value={pct(data.totals.mergedRatePct)} sub={t('eng.mergeSub')} />;
-}
+const MergeRateCard = sourceStat(useEng, (data, t) => ({
+  value: pct(data.totals.mergedRatePct), sub: t('eng.mergeSub'),
+}));
 
-function CiGreenCard({ days }: ComponentSurfaceProps) {
-  const { data, state, t } = useEng(days);
-  if (!data) return state;
-  return <Stat value={pct(data.totals.ciGreenRatePct)} sub={t('eng.ciSub')} />;
-}
+const CiGreenCard = sourceStat(useEng, (data, t) => ({
+  value: pct(data.totals.ciGreenRatePct), sub: t('eng.ciSub'),
+}));
 
-function DegradedCard({ days }: ComponentSurfaceProps) {
-  const { data, state, t } = useEng(days);
-  if (!data) return state;
-  return <Stat value={pct(data.totals.degradedRatePct)} sub={t('eng.degradedSub')} />;
-}
+const DegradedCard = sourceStat(useEng, (data, t) => ({
+  value: pct(data.totals.degradedRatePct), sub: t('eng.degradedSub'),
+}));
 
 function EngCostCard({ days }: ComponentSurfaceProps) {
   const { usd } = useInsightFormat();

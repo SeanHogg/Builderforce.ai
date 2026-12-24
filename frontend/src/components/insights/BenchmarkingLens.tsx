@@ -1,3 +1,4 @@
+import { ordinal } from './format';
 import { useCallback, useEffect, useState } from 'react';
 import type { Formatter } from '@/i18n/format';
 import { useTranslations } from 'next-intl';
@@ -21,21 +22,6 @@ import { useStartupLabels } from '@/components/startups/useStartupLabels';
 // picker spells them the way the directory and the listing wizard do — one
 // vocabulary, one label per locale. An id the catalog does not know falls back
 // to the raw key inside the hook rather than to an inline English string.
-
-/** Format a percentile (e.g. 72 → "72nd"). */
-function ordinal(n: number | null): string {
-  if (n == null) return '—';
-  const v = Math.round(n);
-  const rem100 = v % 100;
-  const rem10 = v % 10;
-  let suffix = 'th';
-  if (rem100 < 11 || rem100 > 13) {
-    if (rem10 === 1) suffix = 'st';
-    else if (rem10 === 2) suffix = 'nd';
-    else if (rem10 === 3) suffix = 'rd';
-  }
-  return `${v}${suffix}`;
-}
 
 /** Render a metric value with its unit (units are short tokens like '%', 'h', '/wk'). One decimal below 100, whole above. */
 function fmtBench(fmt: Formatter, value: number | null, unit: string | null): string {
