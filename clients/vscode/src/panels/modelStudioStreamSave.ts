@@ -9,7 +9,11 @@
  * cannot be appended to from here, so its part file is under the OS temp folder and a clean close
  * hands it to the target's `commit` (the panel copies it through `vscode.workspace.fs`); the temp
  * file is removed either way. An abort — the webview's verifier failed, or the download dropped —
- * removes the part file, so a file that did not match its digest is never left on disk.
+ * removes the part file, so a file that did not match its digest is never left on disk. Opening a
+ * `copy` save first sweeps the orphaned part files a crashed host left for the same name in the
+ * temp folder; a failed sweep is reported and never fails the save. A LOCAL target is a folder the
+ * person chose (Downloads), where a plain `<name>.part` is another program's download in progress:
+ * it is not swept until the sweep can be limited to this host's own `.part-<pid>-<nonce>` files.
  *
  * Disposing the panel aborts every open session ({@link StreamSaveSessions.abortAll}) and closes
  * the sessions for good: a save dialog that resolves after that opens nothing, and a part file
@@ -22,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { partFileOf } from "@builderforce/agent-tools/node-bfi-host";
+import { partFileOf, sweepOrphanParts } from "@builderforce/agent-tools/node-bfi-host";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 
@@ -41,10 +45,12 @@ export interface StreamSaveSessions {
   open(target: string | StreamSaveTarget): Promise<string>;
   /** Append one chunk (in arrival order). */
   write(sessionId: string, bytes: Uint8Array): Promise<void>;
-  /** Finish: `abort` removes the part file; otherwise it is committed to the target. */
+  /** Finish: `abort` removes the part file (a session already gone answers false); otherwise it is committed to the target. */
   close(sessionId: string, abort: boolean): Promise<boolean>;
   /** Whether `sessionId` is still open (not closed, aborted or unknown). */
   isOpen(sessionId: string): boolean;
+  /** Whether {@link abortAll} ran: every new session is refused. */
+  isClosed(): boolean;
   /** Abort every open session and refuse new ones (the panel closed). Each failure is reported. */
   abortAll(): Promise<void>;
 }
@@ -66,9 +72,13 @@ interface Session {
   tail: Promise<void>;
 }
 
+/** The file whose part files `target` writes: the local file itself, else its base name under `tmpDir`. */
+const partBaseOf = (target: StreamSaveTarget, tmpDir: string): string =>
+  target.kind === "local" ? target.path : path.join(tmpDir, path.basename(target.name) || "download");
+
 /** The part file of `target`: beside a local file, under `tmpDir` for anything else. */
 export function streamPartFileOf(target: StreamSaveTarget, tmpDir: string): string {
-  return target.kind === "local" ? partFileOf(target.path) : partFileOf(path.join(tmpDir, path.basename(target.name) || "download"));
+  return partFileOf(partBaseOf(target, tmpDir));
 }
 
 export function createStreamSaveSessions(options: StreamSaveOptions = {}): StreamSaveSessions {
@@ -90,6 +100,8 @@ export function createStreamSaveSessions(options: StreamSaveOptions = {}): Strea
   };
 
   const finish = async (sessionId: string, abort: boolean): Promise<boolean> => {
+    // An abort is idempotent: a session that already closed (a failed commit) answers false, so its real error stands.
+    if (!sessions.has(sessionId) && abort) return false;
     const session = sessionOf(sessionId);
     sessions.delete(sessionId);
     try {
@@ -110,7 +122,13 @@ export function createStreamSaveSessions(options: StreamSaveOptions = {}): Strea
     async open(opened) {
       if (disposed) throw new Error(closedMessage);
       const target: StreamSaveTarget = typeof opened === "string" ? { kind: "local", path: opened } : opened;
-      const part = streamPartFileOf(target, tmp);
+      const base = partBaseOf(target, tmp);
+      // Our own temp folder: every orphan, the plain `<name>.part` too. A person's folder: only the
+      // pid-owned `<name>.part-<pid>-<nonce>` a crashed save of ours left — a plain `<name>.part`
+      // there belongs to another program (a browser's download). A failed sweep is reported; the save goes on.
+      await sweepOrphanParts(base, { includeLegacy: target.kind === "copy" })
+        .catch((error: unknown) => report(`[model-studio] sweeping orphaned part files of ${base} failed: ${messageOf(error)}`));
+      const part = partFileOf(base);
       const file = await fs.open(part, "wx");
       // The panel closed while the part file opened: nothing will ever close this session.
       if (disposed) {
@@ -129,6 +147,7 @@ export function createStreamSaveSessions(options: StreamSaveOptions = {}): Strea
     },
     close: finish,
     isOpen: (sessionId) => sessions.has(sessionId),
+    isClosed: () => disposed,
     async abortAll() {
       disposed = true;
       const ids = [...sessions.keys()];

@@ -23,7 +23,14 @@ export function createModelStudioClient(deps: StudioClientDeps) {
 export type ModelStudioClient = ReturnType<typeof createModelStudioClient>;
 
 export type { StudioClientDeps, StudioRequestInit, StudioTransport } from './transport';
-export { KNOWN_DATASET_SOURCES, rowsBuildRequest, type BuildDatasetRequest, type BuiltDataset, type DatasetSourceInfo } from './datasetsApi';
+export {
+  KNOWN_DATASET_SOURCES,
+  rowsBuildRequest,
+  type BuildDatasetRequest,
+  type BuiltDataset,
+  type DatasetSourceInfo,
+  type ImportDatasetRequest,
+} from './datasetsApi';
 export type { CreateTrainingJobInput, JobArtifactUpload, NotebookOutput, TrainingJobUpdate } from './trainingApi';
 export {
   EVERMIND_EXPORT_FORMATS,
@@ -34,4 +41,4 @@ export {
   type PublishedEvermindResult,
   type PublishEvermindInput,
 } from './studioModelsApi';
-export { saveVerifiedArtifact, verifiedArtifactBlob, type ArtifactEvaluation, type ModelArtifactView, type RegisterArtifactResult, type TelemetrySpanRow } from './artifactsApi';
+export { saveVerifiedArtifact, type ArtifactEvaluation, type ModelArtifactView, type RegisterArtifactResult, type TelemetrySpanRow } from './artifactsApi';

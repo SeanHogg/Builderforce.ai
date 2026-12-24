@@ -17,6 +17,9 @@ import type {
 
 type StoredPart = NewUploadPartRecord & { createdAt: Date };
 
+/** The SQL's ONE "no live claim" predicate: unclaimed, or claimed before `claimStaleBefore`. */
+const claimFree = (row: UploadSessionRecord, claimStaleBefore: Date): boolean => !row.completingAt || row.completingAt < claimStaleBefore;
+
 /** The db repository's rules over maps: the claim lives on the row (`completingAt`), as in SQL. */
 export class FakeUploadSessions implements UploadSessionRepository {
   readonly rows = new Map<string, UploadSessionRecord>();
@@ -35,11 +38,13 @@ export class FakeUploadSessions implements UploadSessionRepository {
     const row = this.rows.get(id);
     return row && row.tenantId === tenantId ? { ...row } : null;
   }
-  /** As the SQL: the part lands only while the upload exists and no claim holds it. */
-  async putPart(part: NewUploadPartRecord): Promise<boolean> {
+  /** As the SQL: the part lands only while the upload exists and no LIVE claim holds it. */
+  async putPart(part: NewUploadPartRecord, claimStaleBefore: Date): Promise<boolean> {
     const row = this.rows.get(part.uploadId);
-    if (!row || row.completingAt) return false;
+    if (!row || !claimFree(row, claimStaleBefore)) return false;
     this.parts.set(`${part.uploadId}|${part.path}|${part.partNumber}`, { ...part, createdAt: this.now });
+    // The SAME step stamps the session row (`last_part_at`), as the SQL's one statement does.
+    this.lastPartAt.set(part.uploadId, this.now);
     return true;
   }
   async listParts(uploadId: string): Promise<UploadPartRecord[]> {
@@ -61,10 +66,22 @@ export class FakeUploadSessions implements UploadSessionRepository {
   async claimComplete(tenantId: number, id: string, claimStaleBefore: Date, now: Date): Promise<Date | null> {
     const row = this.rows.get(id);
     if (!row || row.tenantId !== tenantId) return null;
-    if (row.completingAt && row.completingAt >= claimStaleBefore) return null;
+    if (!claimFree(row, claimStaleBefore)) return null;
     row.completingAt = now;
     this.claims.push({ id, at: now });
     return now;
+  }
+  /** As the SQL: the claim, only while the upload is still idle (judged in the same step). */
+  async claimStale(tenantId: number, id: string, cutoffs: StaleUploadCutoffs, now: Date): Promise<Date | null> {
+    const row = this.rows.get(id);
+    if (!row || this.lastActivity(row) >= cutoffs.idleBefore) return null;
+    return this.claimComplete(tenantId, id, cutoffs.claimStaleBefore, now);
+  }
+  /** The session row's `last_part_at`, stamped by every part that lands. */
+  readonly lastPartAt = new Map<string, Date>();
+  /** As the SQL: `coalesce(last_part_at, created_at)` on the session row. */
+  private lastActivity(r: UploadSessionRecord): Date {
+    return this.lastPartAt.get(r.id) ?? r.createdAt;
   }
   /** Clears the claim only while it is still `claimedAt` (`WHERE completing_at = claimedAt`). */
   async releaseClaim(id: string, claimedAt: Date): Promise<void> {
@@ -75,17 +92,14 @@ export class FakeUploadSessions implements UploadSessionRepository {
   async delete(id: string): Promise<void> {
     if (this.failDelete) throw this.failDelete;
     this.rows.delete(id);
+    this.lastPartAt.delete(id);
     for (const key of [...this.parts.keys()]) if (key.startsWith(`${id}|`)) this.parts.delete(key);
   }
   async listStale(tenantId: number, cutoffs: StaleUploadCutoffs, limit: number): Promise<UploadSessionRecord[]> {
-    const lastActivity = (r: UploadSessionRecord): Date => {
-      const times = [...this.parts.values()].filter((p) => p.uploadId === r.id).map((p) => p.createdAt.getTime());
-      return times.length > 0 ? new Date(Math.max(...times)) : r.createdAt;
-    };
     return [...this.rows.values()]
       .filter((r) => r.tenantId === tenantId)
-      .filter((r) => !r.completingAt || r.completingAt < cutoffs.claimStaleBefore)
-      .filter((r) => lastActivity(r) < cutoffs.idleBefore)
+      .filter((r) => claimFree(r, cutoffs.claimStaleBefore))
+      .filter((r) => this.lastActivity(r) < cutoffs.idleBefore)
       .slice(0, limit);
   }
 }

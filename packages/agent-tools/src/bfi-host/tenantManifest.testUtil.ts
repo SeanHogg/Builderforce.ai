@@ -8,7 +8,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import type { ArtifactFormat, ArtifactManifest } from "@builderforce/model-artifact";
 import type { TenantArtifactListing } from "@seanhogg/builderforce-local-inference";
+import type { RenameRetry } from "./partFile.js";
 import { TENANT_MANIFEST_SIDECAR } from "./tenantSidecar.js";
+
+/** The store rename's Windows backoff with no real wait: a test that reaches the retry path never sleeps on timers. */
+export const NO_WAIT_RENAME_RETRY: RenameRetry = { sleep: async () => undefined };
 
 export const sha256Hex = (text: string): string => createHash("sha256").update(text).digest("hex");
 

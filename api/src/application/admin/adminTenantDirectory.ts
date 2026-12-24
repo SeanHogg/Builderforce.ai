@@ -9,6 +9,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { AI_CREDITS, API_USD } from '../kernel/denominations';
 import { tenantWalletBalances } from '../kernel/tenantBalances';
 import { MANAGED_AGENT_HOST_FEATURE } from '../tenant/managedAgentHostSubscription';
@@ -127,7 +128,7 @@ export async function listAdminTenants(
     ORDER BY t.created_at DESC
     LIMIT ${page.limit} OFFSET ${page.offset}
   `);
-  const { rows, total } = withTotal((result.rows ?? []) as unknown as TenantDirectoryRow[]);
+  const { rows, total } = withTotal(rowsOf<TenantDirectoryRow>(result));
   const balances = await tenantWalletBalances(db, [API_USD, AI_CREDITS], rows.map((row) => Number(row.id)), now);
   return {
     total,

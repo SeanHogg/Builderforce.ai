@@ -41,8 +41,6 @@ import { reduceRunPolicy } from "@builderforce/run-policy";
 import { RUN_CANCELLED_REASON, type ContextPack, type EventSink, type RunMessage, type RunOutcome, type RunState } from "./contract.js";
 import { collectSpans, type SpanCollection } from "./telemetry/spanCollector.js";
 import type { RunTally } from "./telemetry/runTally.js";
-import { forgetFinishReason } from "./policy/finish/index.js";
-import { forgetGuardsSession } from "./policy/guards/session.js";
 import { composePolicyHooks } from "./policy/index.js";
 import { turnRouting } from "./policy/model/index.js";
 import { portInterruptWatch } from "./policy/steering/index.js";
@@ -95,7 +93,7 @@ export function prepareAgent(raw: RunAgentInput, spans: SpanCollection = collect
   const hooks = measureWorkflowSync(ports.events, scope, 'compose', () => workflowHooks(composePolicyHooks(input.modules), input));
   const messages: RunMessage[] = input.resume ? asMessages(state.messages) : [];
   const live = { ...state, messages };
-  spans.attach(live);
+  spans.attach(live, input.resume !== undefined);
   return { state: live, hooks, spans };
 }
 
@@ -107,14 +105,12 @@ export interface PreparedAgent {
 }
 
 /**
- * A tick begins on the live state its invocation prepared. Every per-state cache the checkpoint does NOT carry (a resumable cause,
- * the finish gate's refused verdict, the guards session) is dropped, so an in-process host's next tick sees exactly what a durable
- * resume of that checkpoint sees, and the span collector re-arms for the tick. Map deletes only: no restore, no compose.
+ * A tick begins on the live state its invocation prepared: the last tick's resumable cause is dropped and the span collector
+ * re-arms for the tick. The per-run caches (the guards session among them) are kept: everything they hold is in the checkpoint,
+ * so a durable resume rebuilds the same answer. No restore, no compose.
  */
 export function beginTick(prepared: PreparedAgent): void {
   forgetCause(prepared.state);
-  forgetFinishReason(prepared.state);
-  forgetGuardsSession(prepared.state);
   prepared.spans.tick();
 }
 

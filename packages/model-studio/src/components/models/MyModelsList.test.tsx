@@ -210,10 +210,10 @@ describe('MyModelsList', () => {
   });
 
   it('regression: three large files open exactly ONE folder picker, in the click, before any fetch — and all three are created in it', async () => {
-    // Three real files just over the Blob threshold (64 MiB + 1 zero bytes each), so every one is
-    // verified for real: the decision and the verification both see the true sizes.
-    const BIG = 64 * 1024 * 1024 + 1;
-    const BIG_ZEROS_SHA256 = '91990977345985aaf03af1358f4f989d7eaf985b58529efb72f613c588f6599a';
+    // Three real 1 KiB files over an injected 512-byte Blob threshold, so every one is verified for
+    // real: the decision and the verification both see the true sizes.
+    const BIG = 1024;
+    const BIG_ZEROS_SHA256 = '5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef';
     const body = new Uint8Array(BIG);
     const shards = ['model-00001-of-00003.gguf', 'model-00002-of-00003.gguf', 'model-00003-of-00003.gguf'];
     const sharded = artifact({ manifest: { ...artifact().manifest, files: shards.map((path) => ({ path, sha256: BIG_ZEROS_SHA256, bytes: BIG, digestAlg: 'sha256' })) } });
@@ -235,27 +235,70 @@ describe('MyModelsList', () => {
           };
         }),
         discard,
+        finish: vi.fn(async () => undefined),
       };
     });
     const openSaveTarget = vi.fn();
     const saveBlob = vi.fn();
     const host = makeTestHost({ client: { listArtifacts, artifactFile } });
     host.files = { ...host.files, openSaveFolder, openSaveTarget, saveBlob };
-    renderWithHost(<MyModelsList />, host);
+    renderWithHost(<MyModelsList blobMaxBytes={512} />, host);
     await vi.waitFor(() => expect(row()).not.toBeNull());
 
     fireEvent.click(within(row()).getByRole('button', { name: 'modelStudio.models.action.export' }));
     // Synchronously within the click: one folder picker, nothing fetched yet.
     expect(openSaveFolder).toHaveBeenCalledTimes(1);
     expect(artifactFile).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(created.filter((file) => file.closed)).toHaveLength(3), { timeout: 30_000 });
+    await vi.waitFor(() => expect(created.filter((file) => file.closed)).toHaveLength(3));
     expect(order[0]).toBe('folder-picker');
     expect(openSaveFolder).toHaveBeenCalledTimes(1);
     expect(created).toEqual(shards.map((path) => ({ path, bytes: BIG, closed: true })));
     expect(openSaveTarget).not.toHaveBeenCalled();
     expect(saveBlob).not.toHaveBeenCalled();
     expect(discard).not.toHaveBeenCalled();
-  }, 60_000);
+  });
+
+  it('regression: a multi-file export records ONE download span for all its files (files: N)', async () => {
+    const two = artifact({ manifest: { ...artifact().manifest, files: [
+      { path: 'a.gguf', sha256: GGUF_BYTES_SHA256, bytes: 10, digestAlg: 'sha256' },
+      { path: 'b.gguf', sha256: GGUF_BYTES_SHA256, bytes: 10, digestAlg: 'sha256' },
+    ] } });
+    const listArtifacts = vi.fn().mockResolvedValue([two]);
+    const artifactFile = vi.fn(async () => new Response('gguf-bytes', { status: 200 }));
+    const postOwnModelSpan = vi.fn().mockResolvedValue(undefined);
+    const host = makeTestHost({ client: { listArtifacts, artifactFile, postOwnModelSpan } });
+    renderWithHost(<MyModelsList />, host);
+    await vi.waitFor(() => expect(row()).not.toBeNull());
+
+    fireEvent.click(within(row()).getByRole('button', { name: 'modelStudio.models.action.export' }));
+    await vi.waitFor(() => expect(postOwnModelSpan).toHaveBeenCalledTimes(1));
+    expect(artifactFile).toHaveBeenCalledTimes(2);
+    expect(postOwnModelSpan.mock.calls[0]![0].attributes).toMatchObject({ files: 2, bytes: 20, digestAlg: 'sha256', outcome: 'verified' });
+  });
+
+  it('regression: a per-file export that fails part-way names the files already saved, and aborts only the unclosed targets', async () => {
+    const SMALL = 'a.gguf';
+    const files = [
+      { path: SMALL, sha256: GGUF_BYTES_SHA256, bytes: 10, digestAlg: 'sha256' as const },
+      { path: 'big.gguf', sha256: GGUF_BYTES_SHA256, bytes: 10 * 1024, digestAlg: 'sha256' as const },
+    ];
+    const listArtifacts = vi.fn().mockResolvedValue([artifact({ manifest: { ...artifact().manifest, files } })]);
+    const artifactFile = vi.fn(async (_id: string, path: string) => (path === SMALL ? new Response('gguf-bytes', { status: 200 }) : new Response('x', { status: 500 })));
+    const abort = vi.fn(async () => undefined);
+    const openSaveTarget = vi.fn(async () => ({ write: vi.fn(), close: vi.fn(), abort }));
+    const saveBlob = vi.fn();
+    const host = makeTestHost({ client: { listArtifacts, artifactFile } });
+    host.files = { ...host.files, openSaveTarget, saveBlob };
+    renderWithHost(<MyModelsList blobMaxBytes={512} />, host);
+    await vi.waitFor(() => expect(row()).not.toBeNull());
+
+    fireEvent.click(within(row()).getByRole('button', { name: 'modelStudio.models.action.export' }));
+    await vi.waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
+    expect(saveBlob).toHaveBeenCalledTimes(1);
+    // The big file's picker never got its bytes: aborted exactly once.
+    expect(abort).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toContain('modelStudio.errors.artifactExportIncomplete');
+  });
 
   it('regression: a large file on a host that cannot stream is refused with a localized error and never fetched', async () => {
     const large = artifact({ manifest: { ...artifact().manifest, files: [{ path: 'model/weights.gguf', sha256: GGUF_BYTES_SHA256, bytes: 128 * 1024 * 1024, digestAlg: 'sha256' }] } });

@@ -285,12 +285,3 @@ export async function clearCommentPins(db: Db, session: SessionKey, canvasObject
 export async function deleteSessionComments(db: Db, session: SessionKey): Promise<void> {
   await db.delete(annotations).where(scopedToTenant(annotations, session.tenantId, ...onSession(session)));
 }
-
-/** Drop annotations whose registry object is gone (an orphan sweep for the fold). */
-export async function deleteOrphanAnnotations(db: Db): Promise<number> {
-  const result = await db.execute(sql`
-    delete from annotations
-     where object_id not in (select id from objects)
-     returning id`);
-  return Array.isArray(result) ? result.length : 0;
-}

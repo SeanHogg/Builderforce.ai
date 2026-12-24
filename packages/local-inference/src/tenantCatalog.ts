@@ -21,9 +21,11 @@
 import { isSafeArtifactPath, isTraceId, type ArtifactDigestAlg, type ArtifactManifest } from '@builderforce/model-artifact';
 export { isSafeArtifactPath };
 import { LOCAL_MODEL_CATALOG, type LocalCatalogModel, type LocalModelFormat } from './catalog.js';
-import { formatLocalModelRef } from './ref.js';
+import { canonicalLocalModelRef, formatLocalModelRef, isSafeArtifactId, parseLocalModelRef, tenantModelId } from './ref.js';
+// The artifact-id rule lives beside the ref grammar (bfi's `tenant/<id>` maps through it); re-exported here for its hosts.
+export { isSafeArtifactId };
 import type { LocalRuntimeId } from './runtimes.js';
-import { resolveTenantAdapterBase, TENANT_ADAPTER_WEIGHTS_FILE } from './tenantAdapterBase.js';
+import { catalogGgufOfHubRepo, resolveTenantAdapterBase, TENANT_ADAPTER_WEIGHTS_FILE } from './tenantAdapterBase.js';
 
 /** One file of an artifact, as the artifact manifest lists it. */
 export interface TenantArtifactFile {
@@ -76,15 +78,32 @@ export function tenantFilePath(artifactId: string, file: string): string {
   return `${TENANT_FILES_PATH}/${encodeURIComponent(artifactId)}/files/${file.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-/** The bare model id a tenant artifact is known by on its engine. */
-function tenantModelId(artifactId: string): string {
-  return `tenant-${artifactId}`;
-}
-
 /** The local ref a tenant artifact of `format` gets, or undefined when the format has no local engine. */
 export function tenantModelRef(artifactId: string, format: string): string | undefined {
   const local = LOCAL_FORMATS[format as LocalModelFormat];
   return local ? formatLocalModelRef(local.runtime, tenantModelId(artifactId)) : undefined;
+}
+
+/** bfi's store name of a tenant artifact (`manifest.rs` `tenant_model_name`): `tenant/<artifactId>`. */
+const BFI_TENANT_NAME = /^tenant\/([^/]+)$/;
+/** A hub repo id, `<owner>/<repo>`: one slash, no whitespace. */
+const HUB_REPO_ID = /^[^/\s]+\/[^/\s]+$/;
+
+/**
+ * THE one mapping of a model name `bfi` reports (an `adapter_base_missing: <base ref>` refusal) to the local ref this
+ * host downloads by, or undefined when no download here can fetch it:
+ *  - a `local/<runtime>/<model>` ref (this host's own refusal) is already one; its runtime spelling is canonicalised;
+ *  - `tenant/<artifactId>` is that artifact's GGUF row ({@link tenantModelRef}, the runtime from the format mapping;
+ *    an unsafe id maps to nothing);
+ *  - a hub repo id (`Qwen/Qwen3-0.6B`) is the static catalog GGUF row pulled from it or its `-GGUF` twin
+ *    (`catalogGgufOfHubRepo`, the same match the adapter's base resolution uses); a repo no row pulls is undefined.
+ * It lives here, not beside the ref grammar, so `ref.ts` depends on no catalog or adapter-base resolution.
+ */
+export function localRefOfBfiModel(name: string, catalog: readonly LocalCatalogModel[]): string | undefined {
+  if (parseLocalModelRef(name)) return canonicalLocalModelRef(name);
+  const tenant = BFI_TENANT_NAME.exec(name);
+  if (tenant) return isSafeArtifactId(tenant[1]) ? tenantModelRef(tenant[1], 'gguf') : undefined;
+  return HUB_REPO_ID.test(name) ? catalogGgufOfHubRepo(name, catalog)?.ref : undefined;
 }
 
 /** Formats with a local engine: which runtime row hosts them and the file it loads. */
@@ -99,11 +118,6 @@ const GIB = 1024 * MIB;
 const WEBGPU_DEFAULT_BINDING_BYTES = 128 * MIB;
 /** A context window when the manifest records none. */
 const DEFAULT_CONTEXT_TOKENS = 32_768;
-
-/** The ONE artifact-id rule: an id names one store folder (`tenant/<id>/`) — a UUID or slug, never a path. */
-export function isSafeArtifactId(id: unknown): id is string {
-  return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
-}
 
 /** The artifact's files when every one stays inside its folder, else null. */
 function safeFiles(artifact: TenantArtifactListing): readonly TenantArtifactFile[] | null {

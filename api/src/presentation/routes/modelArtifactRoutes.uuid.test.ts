@@ -12,7 +12,8 @@ vi.mock('../middleware/authMiddleware', async (importOriginal) => ({
   authMiddleware: async (c: any, next: any) => { c.set('tenantId', 7); c.set('userId', 'u1'); c.set('role', access.role); await next(); },
 }));
 vi.mock('../middleware/trainJobTokenAuth', () => ({
-  trainJobTokenOrSession: () => async (c: any, next: any) => { c.set('tenantId', 7); await next(); },
+  // The session's role, as the real middleware sets it (POST /models/artifacts requires DEVELOPER).
+  trainJobTokenOrSession: () => async (c: any, next: any) => { c.set('tenantId', 7); c.set('role', access.role); await next(); },
   trainJobOf: () => null,
 }));
 const uc = vi.hoisted(() => ({ storeArtifact: vi.fn(), registerArtifact: vi.fn() }));

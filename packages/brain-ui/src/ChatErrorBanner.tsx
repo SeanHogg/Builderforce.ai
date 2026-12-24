@@ -82,6 +82,9 @@ export interface ChatErrorBannerLabels {
   platformRefusedSetting: string;
   /** `adapter_base_missing`: the adapter's base model is not on this device. Must contain the literal `{model}` token. */
   adapterBaseMissing: string;
+  /** `adapter_base_missing` when no download here can fetch the base (only its name is known): never says "Download".
+   *  Must contain the literal `{model}` token. */
+  adapterBaseMissingNoDownload: string;
   /** `model_not_downloaded` naming the model. Must contain the literal `{model}` token. */
   modelNotDownloaded: string;
   /** `model_not_downloaded` when the failure named no model. */
@@ -119,6 +122,7 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   platformRefusedSync: 'Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.',
   platformRefusedSetting: 'One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu.',
   adapterBaseMissing: 'The base model {model} this adapter was trained on is not on this device yet. Download it to continue.',
+  adapterBaseMissingNoDownload: 'The base model {model} this adapter was trained on is not on this device, and it cannot be downloaded here. Install it, then try again.',
   modelNotDownloaded: '{model} is not downloaded on this device yet. Download it to continue.',
   modelNotDownloadedUnnamed: 'This model is not downloaded on this device yet. Download it to continue.',
   downloadModel: 'Download {model}',

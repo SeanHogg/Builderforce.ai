@@ -13,6 +13,8 @@ import { useMyModels, type ModelAction, type MyModelsState } from './useMyModels
 
 export interface MyModelsListProps {
   onOpenJourney?(traceId: string): void;
+  /** The export's Blob threshold (default `BLOB_SAVE_MAX_BYTES`); a test drives the large-file paths with small files. */
+  blobMaxBytes?: number;
 }
 
 const EVAL_KEYS: readonly (keyof EvalMetrics)[] = ['exact', 'rougeL', 'perplexity', 'judge'];
@@ -93,10 +95,10 @@ function ModelRow({ artifact, state, onOpenJourney }: { artifact: ModelArtifactV
   );
 }
 
-export function MyModelsList({ onOpenJourney }: MyModelsListProps) {
+export function MyModelsList({ onOpenJourney, blobMaxBytes }: MyModelsListProps) {
   const { ui } = useStudioHost();
   const t = useStudioT('modelStudio');
-  const state = useMyModels();
+  const state = useMyModels(blobMaxBytes === undefined ? {} : { blobMaxBytes });
 
   return (
     <section aria-labelledby="ms-models-title" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 'clamp(12px, 3vw, 20px)', color: 'var(--text-primary)', minWidth: 0 }}>

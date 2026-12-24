@@ -34,6 +34,7 @@
 import { and, asc, count, desc, eq, getTableColumns, ilike, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { databaseForTable } from '../shared/databaseForTable';
 import {
   bumpCacheVersion,
@@ -308,11 +309,7 @@ export async function countScope(
         });
         return target.execute(sql.join(parts, sql` UNION ALL `));
       }));
-      const list = results.flatMap((rows) =>
-        ((rows as unknown as { rows?: unknown[] }).rows ?? (rows as unknown as unknown[])) as {
-          entity: string;
-          n: number | string;
-        }[]);
+      const list = results.flatMap((rows) => rowsOf<{ entity: string; n: number | string }>(rows));
       const out: Record<string, number> = {};
       for (const def of defs) out[def.name] = 0;
       for (const r of list) out[r.entity] = Number(r.n);

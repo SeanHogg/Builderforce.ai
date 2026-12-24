@@ -25,6 +25,7 @@ export function guardsTurnNote(ctx: PolicyContext): string {
   const s = live ?? new RunGuards(guardLeversOf(ctx.policy.levers), ctx.state.guards);
   const note = s.tailSections().filter((part) => part.trim().length > 0).join("\n\n");
   const cascade = ctx.state.guards.cascade;
-  if (!live && cascade && !cascade.steerShown && s.cascade.steerOnShow) ctx.state.guards = { ...ctx.state.guards, cascade: { ...cascade, steerShown: true } };
+  // Written for a live session too: a tick that ends before the turn's next guard hook still checkpoints that the steer was shown.
+  if (cascade && !cascade.steerShown && s.cascade.steerOnShow) ctx.state.guards = { ...ctx.state.guards, cascade: { ...cascade, steerShown: true } };
   return note;
 }

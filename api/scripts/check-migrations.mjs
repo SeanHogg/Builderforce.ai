@@ -40,6 +40,7 @@ import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { MIGRATION_TRACKS, SIBLING_TRACKS } from './lib/migrationTracks.mjs';
 import { migrationFiles } from './lib/migrationFiles.mjs';
 import { canonicalSqlType, fkTypesCompatible, readColumnReference, splitTopLevelCommas } from './lib/migrationDdl.mjs';
+import { readRenameDirectives } from './lib/schemaDriftRenames.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const migrationsDir = resolve(here, '../migrations');
@@ -282,10 +283,9 @@ function collectMigrationColumns(sqlFiles) {
    * table was retired from the schema (1131).
    */
   function applyRenames(raw, stripped) {
-    for (const d of raw.matchAll(/--\s*@schema-drift-rename-table\s+([a-z_][a-z_0-9]*)\s*->\s*([a-z_][a-z_0-9]*)/gi))
-      renameTable(d[1].toLowerCase(), d[2].toLowerCase());
-    for (const d of raw.matchAll(/--\s*@schema-drift-rename-replace\s+([a-z_][a-z_0-9]*)\s*->\s*([a-z_][a-z_0-9]*)/gi))
-      replaceSubstr(d[1].toLowerCase(), d[2].toLowerCase());
+    const directives = readRenameDirectives(raw);
+    for (const d of directives.tables) renameTable(d.from, d.to);
+    for (const d of directives.replaces) replaceSubstr(d.from, d.to);
     for (const d of stripped.matchAll(/alter\s+table\s+(?:if\s+exists\s+)?["']?(\w+)["']?\s+rename\s+to\s+["']?(\w+)["']?/gi))
       renameTable(d[1].toLowerCase(), d[2].toLowerCase());
     for (const d of stripped.matchAll(/alter\s+table\s+(?:if\s+exists\s+)?["']?(\w+)["']?\s+rename\s+column\s+["']?(\w+)["']?\s+to\s+["']?(\w+)["']?/gi))

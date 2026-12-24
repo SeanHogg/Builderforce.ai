@@ -35,6 +35,8 @@ import { completeUpload } from '../../application/modelArtifacts/chunkedUpload/c
 import { abortUpload } from '../../application/modelArtifacts/chunkedUpload/abortUpload';
 import type { UploadCaller } from '../../application/modelArtifacts/chunkedUpload/uploadSessionPorts';
 import { trainJobOf, trainJobTokenOrSession } from '../middleware/trainJobTokenAuth';
+import { requireRole } from '../middleware/authMiddleware';
+import { TenantRole } from '../../domain/shared/types';
 import { ARTIFACT_FORMAT_IDS, ARTIFACT_STORAGE_NOT_CONFIGURED, artifactCreated, storeFailure } from './artifactHttp';
 import { parseBody, z, zNonEmptyString, zOptionalString, zOptionalTraceId, zOptionalUuid } from './requestBody';
 
@@ -65,8 +67,9 @@ function callerOf(c: Context<HonoEnv>): UploadCaller {
 
 export function createArtifactUploadRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
+  // Every step stores or drops bytes: DEVELOPER (a job token binds it, trainJobTokenAuth); a viewer gets 403.
 
-  router.post('/models/artifacts/uploads', trainJobTokenOrSession(), async (c) => {
+  router.post('/models/artifacts/uploads', trainJobTokenOrSession(), requireRole(TenantRole.DEVELOPER), async (c) => {
     const deps = chunkedUploadServices(c.env as Env, db);
     if (!deps) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
     const body = await parseBody(c, InitBody);
@@ -89,7 +92,7 @@ export function createArtifactUploadRoutes(db: Db): Hono<HonoEnv> {
     return c.json({ uploadId: result.uploadId, artifactId: result.artifactId, partSize: result.partSize, traceId: result.traceId, files: result.files }, 201);
   });
 
-  router.put('/models/artifacts/uploads/:uploadId/parts/:n', trainJobTokenOrSession(), async (c) => {
+  router.put('/models/artifacts/uploads/:uploadId/parts/:n', trainJobTokenOrSession(), requireRole(TenantRole.DEVELOPER), async (c) => {
     const uploadId = zUploadId.safeParse(c.req.param('uploadId'));
     if (!uploadId.success) return c.json(UPLOAD_NOT_FOUND, 404);
     const partNumber = zPartNumber.safeParse(c.req.param('n'));
@@ -114,7 +117,7 @@ export function createArtifactUploadRoutes(db: Db): Hono<HonoEnv> {
     return c.json({ partNumber: result.partNumber, etag: result.etag, sha256: result.sha256 });
   });
 
-  router.post('/models/artifacts/uploads/:uploadId/complete', trainJobTokenOrSession(), async (c) => {
+  router.post('/models/artifacts/uploads/:uploadId/complete', trainJobTokenOrSession(), requireRole(TenantRole.DEVELOPER), async (c) => {
     const uploadId = zUploadId.safeParse(c.req.param('uploadId'));
     if (!uploadId.success) return c.json(UPLOAD_NOT_FOUND, 404);
     const deps = chunkedUploadServices(c.env as Env, db);
@@ -133,7 +136,7 @@ export function createArtifactUploadRoutes(db: Db): Hono<HonoEnv> {
     return artifactCreated(c, deps.store.repo, caller.tenantId, result.artifact);
   });
 
-  router.delete('/models/artifacts/uploads/:uploadId', trainJobTokenOrSession(), async (c) => {
+  router.delete('/models/artifacts/uploads/:uploadId', trainJobTokenOrSession(), requireRole(TenantRole.DEVELOPER), async (c) => {
     const uploadId = zUploadId.safeParse(c.req.param('uploadId'));
     if (!uploadId.success) return c.json(UPLOAD_NOT_FOUND, 404);
     const deps = chunkedUploadServices(c.env as Env, db);

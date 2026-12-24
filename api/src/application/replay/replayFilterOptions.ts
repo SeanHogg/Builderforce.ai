@@ -12,6 +12,7 @@ import { and, desc, eq, gte, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
 import type { ReplayFilterOptionsDto } from '@builderforce/interaction-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { replayRecordings } from '../../infrastructure/database/schema';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import type { ReplayScope } from '../../domain/replay/replayScope';
@@ -89,7 +90,7 @@ export async function filterOptions(
         order by n desc
         limit ${FILTER_OPTIONS_MAX}
       `);
-      return { field, values: toValues((result as unknown as { rows: Row[] }).rows ?? []) };
+      return { field, values: toValues(rowsOf<Row>(result)) };
     }));
   }, { kvTtlSeconds: 600, l1TtlMs: 60_000 });
 }

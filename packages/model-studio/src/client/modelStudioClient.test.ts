@@ -33,6 +33,18 @@ describe('model studio client paths', () => {
     expect(JSON.parse(init!.body as string)).toEqual(request);
   });
 
+  it('regression: imports a classified canvas dataset with ONE JSON POST of the rows, classification and use policy', async () => {
+    const { transport, client } = makeTransport({ json: { id: 'd1' } });
+    const request = { projectId: 3, name: 'sales.csv', examples: [{ instruction: 'i', output: 'o' }], usePolicy: null, sourceObjectId: 'obj-1' };
+    await expect(client.importDataset(request)).resolves.toEqual({ id: 'd1' });
+    expect(transport.json).toHaveBeenCalledTimes(1);
+    const [path, init] = transport.json.mock.calls[0]!;
+    expect(path).toBe('/api/ide/datasets/import');
+    expect(init!.method).toBe('POST');
+    expect(init!.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(JSON.parse(init!.body as string)).toEqual(request);
+  });
+
   it('reads the dataset sources route', async () => {
     const { transport, client } = makeTransport({ json: { sources: [{ id: 'knowledge-pack' }] } });
     expect(await client.listDatasetSources()).toEqual([{ id: 'knowledge-pack' }]);

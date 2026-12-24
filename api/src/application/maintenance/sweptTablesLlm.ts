@@ -3,9 +3,9 @@
  * trace, the billing ledger, ingestion metering, failover/health history and the
  * platform's own exception log. All live on the operational endpoint.
  */
-import { and, isNotNull, lt, or } from 'drizzle-orm';
+import { lt } from 'drizzle-orm';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
-import { boundedDelete } from './boundedPurge';
+import { blankColumns, boundedDelete } from './boundedPurge';
 import { rollUpLlmUsage, LLM_USAGE_ROLLUP_AFTER_DAYS } from './llmUsageRollup';
 import { OPERATIONAL } from './sweptTablesBounded';
 import { ROLLUP_DAYS, type SweptTable } from './sweptTableTypes';
@@ -46,17 +46,7 @@ export const LLM_SWEPT_TABLES: readonly SweptTable[] = [
         + 'COMPLETE as a routing record for its full 30 days at a fraction of the width. '
         + '7d is the window in which anyone opens a body at all — a live incident, or a cascade that '
         + 'misbehaved this week.',
-      run: (db, cutoff) => db.update(llmTraces)
-        .set({ requestBody: null, responseBody: null, attempts: null })
-        .where(acrossTenants(
-          llmTraces, 'scheduled_sweep',
-          and(
-            lt(llmTraces.createdAt, cutoff),
-            // Only rows that still carry a payload, so a re-run is a no-op rather than
-            // rewriting every old row — and its page — on every nightly tick.
-            or(isNotNull(llmTraces.requestBody), isNotNull(llmTraces.responseBody), isNotNull(llmTraces.attempts)),
-          ),
-        )),
+      run: blankColumns(llmTraces, llmTraces.createdAt, { requestBody: llmTraces.requestBody, responseBody: llmTraces.responseBody, attempts: llmTraces.attempts }, llmTraces),
     },
   },
   {

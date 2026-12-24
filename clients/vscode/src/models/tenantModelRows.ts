@@ -24,6 +24,7 @@ import {
 } from "@seanhogg/builderforce-local-inference";
 import type { ArtifactManifest } from "@builderforce/model-artifact";
 import { ttlCache } from "../localFirst/ttlCache";
+import { messageOf } from "../shared/messageOf";
 import { tenantRoutingOf, type TenantModelRoutingView, type TenantRoutingEntry } from "./tenantRouting";
 
 /** The listing routes, relative to the API base. */
@@ -223,7 +224,7 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
         const ready = await deps.status(row.ref).then(
           (s) => s === "ready",
           (e: unknown) => {
-            deps.report(`[models] tenant model ${row.ref}: store unreadable: ${e instanceof Error ? e.message : String(e)}`);
+            deps.report(`[models] tenant model ${row.ref}: store unreadable: ${messageOf(e)}`);
             return false;
           },
         );
@@ -248,7 +249,7 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
         return changed;
       })
       .catch((e: unknown) => {
-        deps.report(`[models] tenant models unreadable; keeping the last list: ${e instanceof Error ? e.message : String(e)}`);
+        deps.report(`[models] tenant models unreadable; keeping the last list: ${messageOf(e)}`);
         return false;
       })
       .finally(() => {

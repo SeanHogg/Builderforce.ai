@@ -23,6 +23,7 @@
 import { sql } from 'drizzle-orm';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 
 /** Days folded per invocation, unless a caller says otherwise. Bounds the work of one
  *  sweep tick; a backlog drains over consecutive ticks rather than in one long
@@ -59,9 +60,7 @@ interface DayFoldSpec {
 /** Rows of `{ tallies, folded }` come back untyped from `db.execute`. Shared because both
  *  fold statements end in the same two-column SELECT. */
 export function readFoldCounts(result: unknown): { tallies: number; folded: number } {
-  const row = (Array.isArray(result) ? result[0] : (result as { rows?: unknown[] })?.rows?.[0]) as
-    | { tallies?: unknown; folded?: unknown }
-    | undefined;
+  const row = rowsOf<{ tallies?: unknown; folded?: unknown }>(result)[0];
   return { tallies: Number(row?.tallies ?? 0), folded: Number(row?.folded ?? 0) };
 }
 
@@ -82,8 +81,7 @@ export async function foldDaysBefore(
      ORDER BY 1
      LIMIT ${maxDays}
   `);
-  const days = (Array.isArray(dayRows) ? dayRows : (dayRows as { rows?: unknown[] }).rows ?? [])
-    .map((r) => String((r as { day: string }).day));
+  const days = rowsOf<{ day: string }>(dayRows).map((r) => String(r.day));
 
   const total: DayFoldResult = { days: 0, folded: 0, tallies: 0, skipped: [] };
   for (const day of days) {

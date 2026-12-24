@@ -9,7 +9,12 @@
  * shared `isSafeArtifactPath` rule) is refused, and the subfolders it names are created. The
  * folder remembers what THIS export created — a new subfolder, a new file — so a failed export's
  * `saveFolderDiscard` removes exactly that and nothing that was there before. (A file that existed
- * is only replaced by a clean close; an aborted one is left as it was.)
+ * is only replaced by a clean close; an aborted one is left as it was.) A completed export
+ * (`saveFolderClose`) is forgotten, so closing the panel later never removes its files.
+ *
+ * A file that opens while its folder is discarded — or while the panel closes — keeps nothing:
+ * after each step it checks the folder is still open, and if not it removes what it created and
+ * aborts its session. Once the sessions are closed, no file opens at all.
  *
  * No `vscode` import: the folder is reached through a {@link SaveFolderPort} the panel binds.
  */
@@ -36,6 +41,10 @@ export interface SaveFolders {
   openFile(folderId: string, path: unknown): Promise<string>;
   /** Abort the folder's open saves, remove what this export created there, and forget the folder. */
   discard(folderId: string): Promise<void>;
+  /** The export completed: forget the folder and keep everything in it. An unknown id is a no-op. */
+  forget(folderId: string): void;
+  /** Discard every folder still exporting (the panel closed); each failure is reported, none stops the rest. */
+  discardAll(): Promise<void>;
 }
 
 export interface SaveFolderOptions {
@@ -71,6 +80,35 @@ export function createSaveFolders(sessions: StreamSaveSessions, options: SaveFol
     if (!folder.created.some((root) => within(rel, root))) folder.created.push(rel);
   };
 
+  /** Abort the open `sessionIds` and remove `rels`, deepest last-created first; each failure is reported and returned. */
+  const abortAndRemove = async (port: SaveFolderPort, sessionIds: Iterable<string>, rels: readonly string[]): Promise<string[]> => {
+    const failures: string[] = [];
+    for (const sessionId of sessionIds) {
+      if (!sessions.isOpen(sessionId)) continue;
+      await sessions.close(sessionId, true).catch((error: unknown) => failures.push(`the save ${sessionId}: ${messageOf(error)}`));
+    }
+    // Deepest last-created first, so nothing is removed from under a removal still to come.
+    for (const rel of [...rels].reverse()) {
+      await port.remove(rel).catch((error: unknown) => failures.push(`${rel}: ${messageOf(error)}`));
+    }
+    for (const line of failures) options.report(`[model-studio] discarding a folder export: ${line}`);
+    return failures;
+  };
+
+  /** Forget `folderId`, abort its open saves and remove what the export created; the reported failure lines. */
+  const discardFolder = async (folderId: string): Promise<string[]> => {
+    const folder = folders.get(folderId);
+    if (!folder) return [];
+    folders.delete(folderId);
+    return abortAndRemove(folder.port, folder.sessions, folder.created);
+  };
+
+  /** A file that opened while its folder went away (or the panel closed): abort its session, remove what it created. */
+  const takeBack = async (folder: Folder, made: readonly string[], sessionId: string | undefined): Promise<void> => {
+    folder.created = folder.created.filter((rel) => !made.includes(rel));
+    await abortAndRemove(folder.port, sessionId ? [sessionId] : [], made);
+  };
+
   return {
     add(port) {
       const folderId = randomUUID();
@@ -81,35 +119,54 @@ export function createSaveFolders(sessions: StreamSaveSessions, options: SaveFol
     async openFile(folderId, path) {
       const folder = folderOf(folderId);
       if (!isSafeArtifactPath(path)) throw new Error(options.unsafePath(String(path)));
-      const segments = path.split("/");
-      for (let depth = 1; depth < segments.length; depth++) {
-        const dir = segments.slice(0, depth).join("/");
-        if (await folder.port.exists(dir)) continue;
-        await folder.port.mkdir(dir);
-        recordCreated(folder, dir);
+      if (sessions.isClosed()) throw new Error(options.unknownFolder());
+      const isLive = (): boolean => folders.get(folderId) === folder && !sessions.isClosed();
+      /** What THIS call created (and its session): taken back if the folder went away meanwhile. */
+      const made: string[] = [];
+      let sessionId: string | undefined;
+      const stillOpen = (): void => {
+        if (!isLive()) throw new Error(options.unknownFolder());
+      };
+      const create = (rel: string): void => {
+        made.push(rel);
+        recordCreated(folder, rel);
+      };
+      try {
+        const segments = path.split("/");
+        for (let depth = 1; depth < segments.length; depth++) {
+          const dir = segments.slice(0, depth).join("/");
+          const exists = await folder.port.exists(dir);
+          stillOpen();
+          if (exists) continue;
+          await folder.port.mkdir(dir);
+          create(dir);
+          stillOpen();
+        }
+        const exists = await folder.port.exists(path);
+        stillOpen();
+        if (!exists) create(path);
+        sessionId = await sessions.open(folder.port.target(path));
+        stillOpen();
+        folder.sessions.add(sessionId);
+        return sessionId;
+      } catch (error) {
+        if (!isLive()) await takeBack(folder, made, sessionId);
+        throw error;
       }
-      if (!(await folder.port.exists(path))) recordCreated(folder, path);
-      const sessionId = await sessions.open(folder.port.target(path));
-      folder.sessions.add(sessionId);
-      return sessionId;
     },
 
     async discard(folderId) {
-      const folder = folders.get(folderId);
-      if (!folder) return;
+      const failures = await discardFolder(folderId);
+      if (failures.length > 0) throw new Error(failures.join("; "));
+    },
+
+    forget(folderId) {
       folders.delete(folderId);
-      const failures: string[] = [];
-      for (const sessionId of folder.sessions) {
-        if (!sessions.isOpen(sessionId)) continue;
-        await sessions.close(sessionId, true).catch((error: unknown) => failures.push(`the save ${sessionId}: ${messageOf(error)}`));
-      }
-      // Deepest last-created first, so nothing is removed from under a removal still to come.
-      for (const rel of [...folder.created].reverse()) {
-        await folder.port.remove(rel).catch((error: unknown) => failures.push(`${rel}: ${messageOf(error)}`));
-      }
-      if (failures.length === 0) return;
-      for (const line of failures) options.report(`[model-studio] discarding a folder export: ${line}`);
-      throw new Error(failures.join("; "));
+    },
+
+    async discardAll() {
+      // Each folder's failures are reported by discardFolder; one failing never stops the rest.
+      for (const folderId of [...folders.keys()]) await discardFolder(folderId);
     },
   };
 }

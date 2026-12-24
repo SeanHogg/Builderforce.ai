@@ -106,7 +106,8 @@ function registerFailure(c: Context<HonoEnv>, result: Extract<RegisterArtifactRe
 export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
-  router.post('/models/artifacts', trainJobTokenOrSession(), async (c) => {
+  // Storing bytes is a developer's act; a job token binds DEVELOPER (trainJobTokenAuth), a viewer gets 403.
+  router.post('/models/artifacts', trainJobTokenOrSession(), requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const services = modelArtifactServices(c.env as Env, db);
     if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
@@ -222,8 +223,11 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
     return c.json({ model: result.model, artifactId: result.artifact.id, ...(promotion ? { promotion } : {}) });
   });
 
-  /** Score an artifact on a dataset's held-out split: in the Worker, or `needs-client-eval`. */
-  router.post('/models/artifacts/:id/evaluate', authMiddleware, async (c) => {
+  /**
+   * Score an artifact on a dataset's held-out split: in the Worker, or `needs-client-eval`. An eval
+   * feeds the promotion gate, so it is a developer's act (SECP-G021), as re-pointing a model is.
+   */
+  router.post('/models/artifacts/:id/evaluate', authMiddleware, requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const services = modelArtifactServices(c.env as Env, db);
     if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
@@ -238,8 +242,11 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
     return c.json(evaluationBody(result));
   });
 
-  /** A client-run eval (bfi / onnx-web / notebook) of the artifact, checked then recorded. */
-  router.post('/models/artifacts/:id/evals', trainJobTokenOrSession(), async (c) => {
+  /**
+   * A client-run eval (bfi / onnx-web / notebook) of the artifact, checked then recorded. DEVELOPER
+   * (SECP-G021): a job token already binds it (`bindTrainJobRun`); a session must hold it.
+   */
+  router.post('/models/artifacts/:id/evals', trainJobTokenOrSession(), requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const services = modelArtifactServices(c.env as Env, db);
     if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);

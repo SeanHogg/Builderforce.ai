@@ -19,7 +19,7 @@ const TEXT: Record<string, () => string> = {
   "projectType.aiExisting.description": () => vscode.l10n.t("Pick a local or your own model, then fine-tune it in the Model Studio."),
   "projectType.aiExisting.finetune": () => vscode.l10n.t("Fine-tune in the Model Studio"),
   "projectType.aiKnowledgePack.label": () => vscode.l10n.t("Knowledge pack"),
-  "projectType.aiKnowledgePack.description": () => vscode.l10n.t("Create a knowledge pack from your code, or load one you already have."),
+  "projectType.aiKnowledgePack.description": () => vscode.l10n.t("Turn your code and documents into a dataset your model trains on."),
   "projectType.aiKnowledgePack.choice": () => vscode.l10n.t("What do you want to do with the knowledge pack?"),
   "projectType.aiKnowledgePack.create": () => vscode.l10n.t("Create a knowledge pack"),
   "projectType.aiKnowledgePack.load": () => vscode.l10n.t("Load a knowledge pack"),

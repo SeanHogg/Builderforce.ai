@@ -24,6 +24,7 @@ import {
   type LocalDeviceSupport,
 } from "@seanhogg/builderforce-local-inference";
 import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
+import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 
 /** Bonsai 4B (572 MB) is the largest row downloaded without being asked. */
@@ -126,7 +127,12 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
       deps.report(cancelled ? { kind: "cancelled", model } : { kind: "failed", model, error: messageOf(e) });
       return cancelled ? "cancelled" : "failed";
     }
-    await deps.onReady();
+    // The file landed: a refresh that rejects is reported on its own and never fails the download.
+    try {
+      await deps.onReady();
+    } catch (e) {
+      hostLog(`[bfi] re-reading the model cache after ${model.ref} downloaded failed: ${messageOf(e)}`);
+    }
     deps.report({ kind: "done", model, ...(onDemand ? { onDemand } : {}) });
     return "downloaded";
   };

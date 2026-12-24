@@ -39,7 +39,6 @@ presentation/routes/emailPreferenceRoutes.ts
 presentation/routes/embedRoutes.ts
 presentation/routes/empFeatureRoutes.ts
 presentation/routes/empMetricsRoutes.ts
-presentation/routes/evermindModelRoutes.ts
 presentation/routes/factsRoutes.ts
 presentation/routes/finopsRoutes.ts
 presentation/routes/forecastRoutes.ts

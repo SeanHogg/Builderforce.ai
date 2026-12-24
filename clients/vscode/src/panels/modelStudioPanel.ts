@@ -31,6 +31,9 @@ export interface OpenModelStudioArgs {
   tab?: string;
 }
 
+/** The refusal of a folder save whose folder is missing or no longer open. */
+const unknownFolderMessage = (): string => vscode.l10n.t("That folder is no longer open for saving. Export again.");
+
 interface ModelStudioInbound extends WebviewInbound {
   filename?: string;
   base64?: string;
@@ -60,7 +63,7 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
   private readonly saveFolders = createSaveFolders(this.streamSaves, {
     report: hostLog,
     unsafePath: (path) => vscode.l10n.t("The file path {0} cannot be saved: it leaves the chosen folder.", path),
-    unknownFolder: () => vscode.l10n.t("That folder is no longer open for saving. Export again."),
+    unknownFolder: unknownFolderMessage,
   });
 
   private constructor(ctx: vscode.ExtensionContext, tab: string | undefined) {
@@ -119,8 +122,14 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
         return;
       case "modelStudio.saveFolderFile":
         await this.answer(msg.id, async () => {
-          if (!msg.folderId) throw new Error(vscode.l10n.t("Nothing to save."));
+          if (!msg.folderId) throw new Error(unknownFolderMessage());
           return { sessionId: await this.saveFolders.openFile(msg.folderId, msg.path) };
+        });
+        return;
+      case "modelStudio.saveFolderClose":
+        await this.answer(msg.id, async () => {
+          if (msg.folderId) this.saveFolders.forget(msg.folderId);
+          return {};
         });
         return;
       case "modelStudio.saveFolderDiscard":
@@ -147,7 +156,8 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
 
   protected onDispose(): void {
     if (ModelStudioPanel.current === this) ModelStudioPanel.current = undefined;
-    void this.streamSaves.abortAll();
+    // Open saves first, then every folder export's files: a half export is never left behind. Each failure is reported.
+    void this.streamSaves.abortAll().then(() => this.saveFolders.discardAll());
   }
 
   /** Respond with `work()`'s answer, or its failure's message. */

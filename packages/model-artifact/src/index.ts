@@ -40,6 +40,7 @@ export {
   ARTIFACT_HEADER_BYTES,
   compositePartDigest,
   fileDigestAlg,
+  isSha256Hex,
   verifyArtifactFile,
   type Sha256,
 } from './digest.js';
@@ -77,8 +78,9 @@ export type {
   EvalSource,
   EvalSummary,
 } from './manifest.js';
-export { isTraceId, manifestWithTrace } from './manifest.js';
-export { MAX_ARTIFACT_PATH_LENGTH, isSafeArtifactPath, isWhitespaceChar } from './artifactPath.js';
+export { downloadTraceOf, isTraceId, manifestWithTrace } from './manifest.js';
+export { isSafeArtifactPath } from './artifactPath.js';
+export { cancelBodyThenThrow, cleanUpThenThrow, reportCleanupFailure, type CancellableBody } from './cleanupThenThrow.js';
 export { artifactBaseOf, type ArtifactBaseFields } from './artifactBase.js';
 export {
   TRAIN_EXECUTORS,

@@ -54,7 +54,7 @@ describe('no second definition of "a public agent"', () => {
   const FILES = [
     'presentation/routes/workforceRoutes.ts',
     'application/workforce/agentDirectory.ts',
-    'presentation/routes/ideRoutes.ts',
+    'application/agent/ideAgentRegistry.ts',
     'application/marketplace/agentCommerce.ts',
     'application/llm/builtin/cloudAgentsTools.ts',
   ];

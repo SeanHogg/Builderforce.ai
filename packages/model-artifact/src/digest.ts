@@ -31,7 +31,12 @@ export function fileDigestAlg(file: Pick<ArtifactFile, 'digestAlg'>): ArtifactDi
   return file.digestAlg ?? 'sha256';
 }
 
-const HEX = /^[0-9a-f]{64}$/;
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** THE one sha256 spelling a manifest, a header or a part digest may carry: 64 LOWERCASE hex characters. */
+export function isSha256Hex(value: unknown): value is string {
+  return typeof value === 'string' && SHA256_HEX.test(value);
+}
 
 function hexToBytes(hex: string): Uint8Array {
   const out = new Uint8Array(hex.length / 2);
@@ -55,7 +60,7 @@ export async function compositePartDigest(partSha256Hex: readonly string[], sha2
   const joined = new Uint8Array(partSha256Hex.length * 32);
   partSha256Hex.forEach((hex, i) => {
     const lower = hex.toLowerCase();
-    if (!HEX.test(lower)) throw new Error(`model-artifact: part ${i + 1} digest is not 64 hex characters`);
+    if (!isSha256Hex(lower)) throw new Error(`model-artifact: part ${i + 1} digest is not 64 hex characters`);
     joined.set(hexToBytes(lower), i * 32);
   });
   return bytesToHex(await sha256(joined));
@@ -67,6 +72,7 @@ export async function compositePartDigest(partSha256Hex: readonly string[], sha2
  */
 export async function fileDigest(bytes: Uint8Array, alg: ArtifactDigestAlg, sha256: Sha256): Promise<string> {
   if (alg === 'sha256') return bytesToHex(await sha256(bytes));
+  if (alg !== 'sha256-parts-32MiB') throw new Error(`model-artifact: unknown digest algorithm ${String(alg)}`);
   const parts: string[] = [];
   for (let at = 0; at < bytes.byteLength || parts.length === 0; at += ARTIFACT_DIGEST_PART_BYTES) {
     parts.push(bytesToHex(await sha256(bytes.subarray(at, at + ARTIFACT_DIGEST_PART_BYTES))));
@@ -74,8 +80,20 @@ export async function fileDigest(bytes: Uint8Array, alg: ArtifactDigestAlg, sha2
   return compositePartDigest(parts, sha256);
 }
 
-/** Whether `bytes` match the manifest entry `file` (its algorithm, its digest, its size). */
+/** The digest algorithms this module can verify; any other `digestAlg` fails verification. */
+const ARTIFACT_DIGEST_ALGS: readonly string[] = ['sha256', 'sha256-parts-32MiB'] satisfies ArtifactDigestAlg[];
+
+/** Whether `alg` is one this module can verify (a manifest may name one this build does not know). */
+export function isArtifactDigestAlg(alg: unknown): alg is ArtifactDigestAlg {
+  return typeof alg === 'string' && ARTIFACT_DIGEST_ALGS.includes(alg);
+}
+
+/**
+ * Whether `bytes` match the manifest entry `file` (its algorithm, its digest, its size). An
+ * unknown `digestAlg` is never treated as a known one: the file does not verify.
+ */
 export async function verifyArtifactFile(file: Pick<ArtifactFile, 'sha256' | 'bytes' | 'digestAlg'>, bytes: Uint8Array, sha256: Sha256): Promise<boolean> {
   if (bytes.byteLength !== file.bytes) return false;
+  if (!isArtifactDigestAlg(fileDigestAlg(file))) return false;
   return (await fileDigest(bytes, fileDigestAlg(file), sha256)) === file.sha256.toLowerCase();
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { tenantCatalogRows, type LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
+import { bindHostLogSink } from "../host/hostLog";
 import { createModelProvisioner, hostModelProvisioner, type ProvisionEvent } from "./provision";
 
 /**
@@ -77,6 +78,23 @@ describe("ensureModel", () => {
     expect(await d.provisioner.ensureModel(TENANT.ref)).toBe("failed");
     expect(d.onReady).not.toHaveBeenCalled();
     expect(d.events.at(-1)).toMatchObject({ kind: "failed", error: "offline" });
+  });
+
+  it("regression: a re-read that rejects after the file landed never fails the download", async () => {
+    const lines: string[] = [];
+    const unbind = bindHostLogSink((line) => lines.push(line));
+    try {
+      const d = deps();
+      d.onReady.mockRejectedValueOnce(new Error("refresh broke"));
+      const pending = d.provisioner.ensureModel(TENANT.ref);
+      await vi.waitFor(() => expect(d.store.download).toHaveBeenCalled());
+      d.release();
+      expect(await pending).toBe("downloaded");
+      expect(d.events.at(-1)).toMatchObject({ kind: "done" });
+    } finally {
+      unbind();
+    }
+    expect(lines).toEqual([expect.stringContaining(`${TENANT.ref} downloaded failed: refresh broke`)]);
   });
 
   it("with no provisioner installed the host answers unavailable", async () => {

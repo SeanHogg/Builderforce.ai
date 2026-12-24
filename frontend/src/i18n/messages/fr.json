@@ -52,7 +52,9 @@
       "projectBlueprintFailed": "Impossible de lire le blueprint d'application du projet (HTTP {detail}).",
       "artifactTooLargeForBrowser": "{detail} est trop volumineux pour être enregistré depuis ce navigateur. Utilisez un navigateur Chromium (Chrome, Edge) ou l'application de bureau pour enregistrer des fichiers aussi volumineux.",
       "artifactExportIncomplete": "L'export s'est arrêté avant que tous les fichiers soient enregistrés. Ces fichiers étaient déjà enregistrés et restent là où vous les avez enregistrés : {detail}.",
-      "artifactPartialFileRemains": "Le téléchargement de {detail} s'est arrêté et son fichier vide n'a pas pu être supprimé. Vous devrez peut-être le supprimer vous-même."
+      "artifactPartialFileRemains": "Le téléchargement de {detail} s'est arrêté et son fichier vide n'a pas pu être supprimé. Vous devrez peut-être le supprimer vous-même.",
+      "artifactDigestMismatch": "{detail} n'a pas pu être vérifié par rapport à son empreinte publiée ; il n'a donc pas été enregistré.",
+      "artifactPathUnsafe": "Le modèle indique un chemin de fichier qui sortirait du dossier choisi ({detail}) ; rien n'y a donc été enregistré."
     },
     "tab": {
       "overview": "Vue d'ensemble",
@@ -14587,6 +14589,7 @@
         "platformRefusedSync": "La synchronisation du compte est désactivée : ceci n’a donc pas pu être enregistré dans votre compte. Activez la synchronisation dans les paramètres de la plateforme, ou continuez en local.",
         "platformRefusedSetting": "L’un de vos paramètres de plateforme a désactivé ce dont cette exécution avait besoin. Modifiez-le dans les paramètres de la plateforme, ou choisissez un autre modèle dans le menu /.",
         "adapterBaseMissing": "Le modèle de base {model} sur lequel cet adaptateur a été entraîné n’est pas encore sur cet appareil. Téléchargez-le pour continuer.",
+        "adapterBaseMissingNoDownload": "Le modèle de base {model} sur lequel cet adaptateur a été entraîné n’est pas sur cet appareil et ne peut pas être téléchargé ici. Installez-le, puis réessayez.",
         "modelNotDownloaded": "{model} n’est pas encore téléchargé sur cet appareil. Téléchargez-le pour continuer.",
         "modelNotDownloadedUnnamed": "Ce modèle n’est pas encore téléchargé sur cet appareil. Téléchargez-le pour continuer."
       }
@@ -14942,6 +14945,7 @@
     "platformRefusedSync": "La synchronisation du compte est désactivée : ceci n’a donc pas pu être enregistré dans votre compte. Activez la synchronisation dans les paramètres de la plateforme, ou continuez en local.",
     "platformRefusedSetting": "L’un de vos paramètres de plateforme a désactivé ce dont cette exécution avait besoin. Modifiez-le dans les paramètres de la plateforme, ou choisissez un autre modèle dans le menu /.",
     "adapterBaseMissing": "Le modèle de base {model} sur lequel cet adaptateur a été entraîné n’est pas encore sur cet appareil. Téléchargez-le pour continuer.",
+    "adapterBaseMissingNoDownload": "Le modèle de base {model} sur lequel cet adaptateur a été entraîné n’est pas sur cet appareil et ne peut pas être téléchargé ici. Installez-le, puis réessayez.",
     "modelNotDownloaded": "{model} n’est pas encore téléchargé sur cet appareil. Téléchargez-le pour continuer.",
     "modelNotDownloadedUnnamed": "Ce modèle n’est pas encore téléchargé sur cet appareil. Téléchargez-le pour continuer.",
     "downloadModel": "Télécharger {model}",

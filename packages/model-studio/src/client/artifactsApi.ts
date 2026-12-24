@@ -5,6 +5,7 @@
  * `telemetryRoutes.ts`.
  */
 import {
+  cancelBodyThenThrow,
   createArtifactDigestVerifier,
   digestAlgSummary,
   expectedArtifactDigest,
@@ -19,6 +20,7 @@ import {
   type OwnModelSpan,
 } from '@builderforce/model-artifact';
 import { Sha256 } from '@seanhogg/builderforce-memory/retrieval';
+import { refusingRole } from '../studioError';
 import { JSON_HEADERS, type StudioTransport } from './transport';
 
 const SPANS_PATH = '/api/telemetry/spans';
@@ -87,16 +89,19 @@ export async function saveVerifiedArtifact<T>(
   let expected: ExpectedArtifactDigest | undefined;
   const metrics = () => ({ host: 'studio', files: 1, bytes: file.bytes, digestAlg: digestAlgSummary(expected ? [expected] : []) });
   return withDownloadSpan(span, metrics, async () => {
-    if (!res.body) throw new Error(`download_failed: HTTP ${res.status}`);
-    expected = expectedArtifactDigest(file, res.headers);
-    resolved?.push(expected);
-    return save(res.body.pipeThrough(verifyingTransform(createArtifactDigestVerifier(expected, () => new Sha256()))));
+    const body = res.body;
+    if (!body) throw new Error(`download_failed: HTTP ${res.status}`);
+    let digest: ExpectedArtifactDigest;
+    try {
+      digest = expectedArtifactDigest(file, res.headers);
+    } catch (e) {
+      // No digest to verify against: nothing will read the body, so it is released first.
+      return cancelBodyThenThrow(res, e);
+    }
+    expected = digest;
+    resolved?.push(digest);
+    return save(body.pipeThrough(verifyingTransform(createArtifactDigestVerifier(digest, () => new Sha256()))));
   });
-}
-
-/** {@link saveVerifiedArtifact} into a Blob: for a small file, or a host with no streaming save. */
-export function verifiedArtifactBlob(res: Response, file: ArtifactFile, span?: DownloadSpanSink): Promise<Blob> {
-  return saveVerifiedArtifact(res, file, (verified) => new Response(verified).blob(), span);
 }
 
 export function createArtifactsApi(transport: StudioTransport) {
@@ -111,11 +116,12 @@ export function createArtifactsApi(transport: StudioTransport) {
     },
 
     evaluateArtifact(artifactId: string, datasetId: string, judge = false): Promise<ArtifactEvaluation> {
-      return transport.json<ArtifactEvaluation>(`/api/models/artifacts/${encodeURIComponent(artifactId)}/evaluate`, {
+      // A Viewer is refused (403): told as `roleRequired`, the same localized sentence on every host.
+      return refusingRole(transport.json<ArtifactEvaluation>(`/api/models/artifacts/${encodeURIComponent(artifactId)}/evaluate`, {
         method: 'POST',
         headers: JSON_HEADERS,
         body: JSON.stringify({ datasetId, ...(judge ? { judge } : {}) }),
-      });
+      }));
     },
 
     /** Point tenant model `slug` at the artifact; with a dataset the promotion gate's verdict is recorded. */
@@ -127,7 +133,7 @@ export function createArtifactsApi(transport: StudioTransport) {
       });
     },
 
-    /** One manifest-listed file, as the raw response: save it only through `verifiedArtifactBlob`. */
+    /** One manifest-listed file, as the raw response: save it only through `saveVerifiedArtifact`. */
     artifactFile(artifactId: string, path: string): Promise<Response> {
       const encoded = path.split('/').map(encodeURIComponent).join('/');
       return transport.stream(`/api/models/artifacts/${encodeURIComponent(artifactId)}/files/${encoded}`);

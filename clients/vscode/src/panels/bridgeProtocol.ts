@@ -261,7 +261,8 @@ export const EVERMIND_HOST_MESSAGES = [
  * `saveFileChunk { sessionId, base64 }` per chunk, then `saveFileClose { sessionId, abort? }` → `{ saved }`.
  * A multi-file export picks ONE folder: `saveFolderOpen` → `{ folderId }` (or `{ cancelled: true }`),
  * then `saveFolderFile { folderId, path }` → `{ sessionId }` per file (streamed as above), and on a
- * failure `saveFolderDiscard { folderId }` removes what the export created.
+ * failure `saveFolderDiscard { folderId }` removes what the export created; once the last file
+ * committed, `saveFolderClose { folderId }` marks the export complete (the panel closing keeps it).
  */
 export const MODEL_STUDIO_HOST_MESSAGES = [
   'modelStudio.teachRows',
@@ -272,6 +273,7 @@ export const MODEL_STUDIO_HOST_MESSAGES = [
   'modelStudio.saveFolderOpen',
   'modelStudio.saveFolderFile',
   'modelStudio.saveFolderDiscard',
+  'modelStudio.saveFolderClose',
 ] as const;
 
 /**

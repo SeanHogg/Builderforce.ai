@@ -36,6 +36,7 @@ function recordingFolder() {
   const folder: SaveFolder = {
     openFile: vi.fn(async (path: string) => { opened.push(path); return recordingTarget().target; }),
     discard: vi.fn(async () => { state.discarded = true; }),
+    finish: vi.fn(async () => undefined),
   };
   return { folder, opened, state };
 }
@@ -123,7 +124,7 @@ describe('saveArtifactFile', () => {
     const { target, state } = recordingTarget();
     const error = await saveArtifactFile(new Response('tampered!!'), entry(10), filesWith({}), target).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(StudioError);
-    expect((error as StudioError).code).toBe('artifactDownloadFailed');
+    expect((error as StudioError).code).toBe('artifactDigestMismatch');
     expect(state.closed).toBe(false);
     expect(state.aborted).toBe(true);
   });

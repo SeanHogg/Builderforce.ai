@@ -40,6 +40,17 @@ export interface LoopGuardState {
   /** A3's forced-turn ladder (a surface that binds `GuardPorts.progress.turns`): the trip a later menu acts on, the deferral, the finish. */
   forced?: ForcedLadderState;
   escalations?: number;           // A3 + D1: moves up the tier ladder this run — §8.2 escalations
+  /** The request asks a question, decided once at the run's first guards build: a resume never re-classifies it. */
+  question?: true;
+  /** D7: what the turn's post-edit checks give the D1 cascade at endTurn, not yet folded in (a tick that ends mid-turn
+   *  carries it): the edits checked and their verifier errors. */
+  turnEdits?: TurnEditsState;
+}
+
+/** The turn's post-edit checks as the D1 code unit's verifier reads them: how many edits were checked, and their errors. */
+export interface TurnEditsState {
+  count: number;
+  errors: import("./policy/guards/sourcePolicy.js").VerifyError[];
 }
 
 /** What the cascade persists across durable ticks (`policy/guards` `CascadeSession`). */

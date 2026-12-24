@@ -40,9 +40,13 @@ vi.mock("vscode", async () => {
       return new Uri(root.scheme, [root.path, ...segments].join("/"), root.scheme === "file" ? nodePath.join(root.fsPath, ...segments) : [root.path, ...segments].join("/"));
     }
   }
-  const notFound = () => Object.assign(new Error("FileNotFound"), { code: "FileNotFound" });
+  class FileSystemError extends Error {
+    constructor(readonly code: string) { super(code); }
+  }
+  const notFound = () => new FileSystemError("FileNotFound");
   return {
     Uri,
+    FileSystemError,
     window: { showSaveDialog: ui.showSaveDialog, showOpenDialog: ui.showOpenDialog },
     workspace: {
       workspaceFolders: undefined,
@@ -202,6 +206,44 @@ describe("Model Studio panel — folder save", () => {
 
     expect((await send("modelStudio.saveFolderDiscard", { folderId })).ok).toBe(true);
     expect(readdirSync(dir)).toEqual(["mine"]);
+  });
+
+  it("regression: closing the panel in the middle of a folder export leaves no half export", async () => {
+    mkdirSync(path.join(dir, "mine"));
+    ui.showOpenDialog.mockResolvedValue([vscode.Uri.file(dir)]);
+    const folderId = (await send("modelStudio.saveFolderOpen")).result!.folderId as string;
+    const done = (await send("modelStudio.saveFolderFile", { folderId, path: "shards/model-00001.gguf" })).result!.sessionId as string;
+    await send("modelStudio.saveFileChunk", { sessionId: done, base64: base64("whole") });
+    await send("modelStudio.saveFileClose", { sessionId: done });
+    const half = (await send("modelStudio.saveFolderFile", { folderId, path: "shards/model-00002.gguf" })).result!.sessionId as string;
+    await send("modelStudio.saveFileChunk", { sessionId: half, base64: base64("half") });
+
+    panel.onDispose();
+    await vi.waitFor(() => expect(readdirSync(dir)).toEqual(["mine"]));
+  });
+
+  it("regression: a completed folder export survives panel close", async () => {
+    ui.showOpenDialog.mockResolvedValue([vscode.Uri.file(dir)]);
+    const folderId = (await send("modelStudio.saveFolderOpen")).result!.folderId as string;
+    for (const [rel, text] of [["shards/model-00001.gguf", "one"], ["shards/model-00002.gguf", "two"]] as const) {
+      const sessionId = (await send("modelStudio.saveFolderFile", { folderId, path: rel })).result!.sessionId as string;
+      await send("modelStudio.saveFileChunk", { sessionId, base64: base64(text) });
+      await send("modelStudio.saveFileClose", { sessionId });
+    }
+    expect((await send("modelStudio.saveFolderClose", { folderId })).ok).toBe(true);
+
+    panel.onDispose();
+    // Let the dispose's abort-then-discard chain settle before looking.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(readFileSync(path.join(dir, "shards", "model-00001.gguf"), "utf8")).toBe("one");
+    expect(readFileSync(path.join(dir, "shards", "model-00002.gguf"), "utf8")).toBe("two");
+  });
+
+  it("regression: a folder file with no folder id answers that the folder is no longer open", async () => {
+    expect(await send("modelStudio.saveFolderFile", { path: "model.gguf" })).toMatchObject({
+      ok: false,
+      error: "That folder is no longer open for saving. Export again.",
+    });
   });
 
   it("a dismissed folder dialog answers cancelled", async () => {

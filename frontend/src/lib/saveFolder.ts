@@ -76,7 +76,7 @@ export function saveFolderOver(root: FolderHandle): SaveFolder {
 
   return {
     async openFile(path) {
-      if (!isSafeArtifactPath(path)) throw new StudioError('artifactDownloadFailed', 'artifact_path_unsafe');
+      if (!isSafeArtifactPath(path)) throw new StudioError('artifactPathUnsafe', path);
       const segments = path.split('/');
       const name = segments.pop()!;
       let dir = root;
@@ -109,5 +109,7 @@ export function saveFolderOver(root: FolderHandle): SaveFolder {
       }
       created.length = 0;
     },
+    // The browser keeps no registry of open exports that a later close could discard: nothing to forget.
+    finish: async () => undefined,
   };
 }

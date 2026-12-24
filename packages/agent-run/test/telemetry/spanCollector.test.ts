@@ -138,6 +138,52 @@ describe("collectSpans", () => {
     expect(old.invocations).toBeUndefined();
   });
 
+  it("regression: a pre-span checkpoint parked at step 0 (resumed, no list) collects nothing either", () => {
+    const old = { ...state(), step: 0 } as RunState;
+    delete old.spans;
+    delete old.invocations;
+    const collection = collectSpans({ emit: () => undefined, workflow: () => undefined }, SCOPE);
+    collection.attach(old, true);
+    void collection.events.workflow!(metric({ step: 0 }));
+    collection.tick();
+    expect(old.spans).toBeUndefined();
+    expect(old.invocations).toBeUndefined();
+  });
+
+  it("regression: a resumed state with a list but no invocation count predates the count: no trace", () => {
+    const old = { ...state(), spans: [span()] } as RunState;
+    delete old.invocations;
+    const collection = collectSpans({ emit: () => undefined, workflow: () => undefined }, SCOPE);
+    collection.attach(old, true);
+    void collection.events.workflow!(metric());
+    expect(old.spans).toEqual([span()]);
+    expect(old.invocations).toBeUndefined();
+  });
+
+  it("regression: a pre-span checkpoint buffers nothing: spans emitted before and after attach are dropped, never held", () => {
+    const collection = collectSpans({ emit: () => undefined, workflow: () => undefined }, SCOPE);
+    void collection.events.workflow!(metric({ stage: "route" }));
+    const old = { ...state(), step: 2 } as RunState;
+    delete old.spans;
+    collection.attach(old, true);
+    for (let i = 0; i < MAX_TRACE_SPANS + 5; i += 1) void collection.events.workflow!(metric({ step: 2 }));
+    // A later attach of a measured state would flush the buffer: it is empty, so nothing from the unmeasured run leaks into it.
+    const fresh = state();
+    collection.attach(fresh);
+    expect(fresh.spans).toEqual([]);
+    expect(old.spans).toBeUndefined();
+  });
+
+  it("a fresh run (not resumed, step 0, no list) is measured", () => {
+    const fresh = state();
+    delete fresh.spans;
+    const collection = collectSpans({ emit: () => undefined, workflow: () => undefined }, SCOPE);
+    collection.attach(fresh, false);
+    void collection.events.workflow!(metric());
+    expect(fresh.spans).toHaveLength(1);
+    expect(fresh.invocations).toBe(1);
+  });
+
   it("forwards the outcome row and events through the wrapped sink", async () => {
     const rows: unknown[] = [];
     const kinds: string[] = [];

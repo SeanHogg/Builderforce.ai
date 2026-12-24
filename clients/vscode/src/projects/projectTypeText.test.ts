@@ -17,6 +17,25 @@ describe("projectTypeText", () => {
     expect(projectTypeText("projectType.aiExisting.finetune")).toBe("Fine-tune in the Model Studio");
   });
 
+  it("regression: the knowledge pack description matches the web's projectType.aiKnowledgePack.description, in every bundle", () => {
+    const text = "Turn your code and documents into a dataset your model trains on.";
+    expect(projectTypeText("projectType.aiKnowledgePack.description")).toBe(text);
+    const web: Record<string, string> = { "": "en", ".de": "de", ".es": "es", ".fr": "fr", ".zh-cn": "zh" };
+    for (const name of bundleNames) {
+      const bundle = JSON.parse(readFileSync(join(__dirname, "..", "..", "l10n", `bundle.l10n${name}.json`), "utf8")) as Record<string, string>;
+      const catalog = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "frontend", "src", "i18n", "messages", `${web[name]}.json`), "utf8")) as {
+        projectType: { aiKnowledgePack: { description: string } };
+      };
+      expect(bundle[text], `${name || "base"} bundle`).toBe(catalog.projectType.aiKnowledgePack.description);
+      expect("Create a knowledge pack from your code, or load one you already have." in bundle).toBe(false);
+      // The walkthrough step says the same sentence, followed by its command link.
+      const nls = JSON.parse(readFileSync(join(__dirname, "..", "..", `package.nls${name}.json`), "utf8")) as Record<string, string>;
+      const walkthrough = nls["walkthrough.aiProject.knowledgePack.description"]!;
+      expect(walkthrough.split("\n")[0], `${name || "base"} package.nls`).toBe(catalog.projectType.aiKnowledgePack.description);
+      expect(walkthrough).not.toContain("Create a knowledge pack from your code");
+    }
+  });
+
   it("returns an unknown key unchanged", () => {
     expect(projectTypeText("projectType.nope")).toBe("projectType.nope");
   });

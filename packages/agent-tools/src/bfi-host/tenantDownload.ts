@@ -14,8 +14,8 @@ import { Readable } from 'node:stream';
 import {
     ArtifactDigestError,
     digestAlgSummary,
+    downloadTraceOf,
     expectedArtifactDigest,
-    isTraceId,
     verifyArtifactStream,
     withDownloadSpan,
     type ArtifactFile,
@@ -82,8 +82,9 @@ function planOf(row: LocalCatalogModel, manifest: ArtifactManifest | undefined):
  * it), else the row's, minting one only when neither carries a trace id.
  */
 function downloadTraceId(row: LocalCatalogModel, manifest: ArtifactManifest | undefined): string {
-    const own = manifest?.traceId;
-    return isTraceId(own) ? own : tenantRowTraceId(row);
+    // The row's own trace, else a fresh one (`tenantRowTraceId`); the manifest's still wins (`downloadTraceOf`, the one rule).
+    const rowTrace = tenantRowTraceId(row);
+    return downloadTraceOf(manifest, rowTrace) ?? rowTrace;
 }
 
 /** Download a tenant row's files through `transfer`, then write its manifest; the span either way (a refusal included). */

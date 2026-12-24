@@ -45,6 +45,7 @@
  */
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import type { Env } from '../../env';
 import {
   executions, managerStallWatch, swimlanes, tasks, ticketParticipants,
@@ -66,6 +67,7 @@ import { loadRecordedRefusalReasons } from './censusRecordedRefusals';
 import { getEffectiveManagerPolicy } from './managerPolicyStore';
 import { managerHoldsReviewGate } from './reviewGateAuthority';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { censusFallback } from './censusFallback';
 import { laneAgentAssignments, laneJoinOn } from '../swimlane/laneAgentAssignments';
 
 const CENSUS_TTL_SECONDS = 120;
@@ -360,13 +362,13 @@ export async function loadCensusFacts(
   const [laneRows, staffRows, streakRows, owedRoles, shared, laneAuthorities, producerSlots] = await Promise.all([
     board
       ? db.select({ id: swimlanes.id, key: swimlanes.key, gate: swimlanes.gate, isTerminal: swimlanes.isTerminal })
-        .from(swimlanes).where(scopedToTenant(swimlanes, args.tenantId, eq(swimlanes.boardId, board.id))).catch(() => [])
+        .from(swimlanes).where(scopedToTenant(swimlanes, args.tenantId, eq(swimlanes.boardId, board.id))).catch(censusFallback([], 'loadCensusFacts.lanes', { tenantId: args.tenantId, boardId: board.id }))
       : Promise.resolve([] as Array<{ id: string; key: string; gate: string; isTerminal: boolean }>),
     board
       ? db.selectDistinct({ swimlaneId: laneAgentAssignments.scopeId })
         .from(laneAgentAssignments)
         .innerJoin(swimlanes, laneJoinOn(swimlanes.id))
-        .where(scopedToTenant(laneAgentAssignments, args.tenantId, eq(swimlanes.boardId, board.id))).catch(() => [])
+        .where(scopedToTenant(laneAgentAssignments, args.tenantId, eq(swimlanes.boardId, board.id))).catch(censusFallback([], 'loadCensusFacts.laneStaffing', { tenantId: args.tenantId, boardId: board.id }))
       : Promise.resolve([] as Array<{ swimlaneId: string }>),
     // Trailing failure streak per ticket, in ONE window query: the count of leading
     // `failed` rows before the first run that is not a failure. Doing this per ticket
@@ -385,13 +387,13 @@ export async function loadCensusFacts(
              -- the aggregate this query already computes rather than a second scan.
              COUNT(*) AS total_runs
       FROM ranked GROUP BY task_id
-    `).catch(() => ({ rows: [] as Array<Record<string, unknown>> })),
+    `).catch(censusFallback({ rows: [] as Array<Record<string, unknown>> }, 'loadCensusFacts.failureStreaks', { tenantId: args.tenantId, projectId: args.projectId })),
     // Not merely unused when the project does not require sign-off — NOT ASKED FOR. This
     // is a full scan of `ticket_participants` for every managed ticket on the board, on a
     // path the dashboard polls, and on such a project its every row is irrelevant by
     // definition (see {@link CensusPolicy}).
     args.policy.requireSignoff
-      ? loadOwedRoles(db, args.tenantId, taskIds).catch(() => new Map<string, string[]>())
+      ? loadOwedRoles(db, args.tenantId, taskIds).catch(censusFallback(new Map<string, string[]>(), 'loadCensusFacts.owedRoles', { tenantId: args.tenantId, projectId: args.projectId }))
       : Promise.resolve(new Map<string, string[]>()),
     args.shared ? Promise.resolve(args.shared) : loadFallbackSignals(db, args.tenantId, taskIds),
     // MANAGED AUTHORITY, board-wide and per-ticket, in a fixed number of queries: the
@@ -409,16 +411,12 @@ export async function loadCensusFacts(
     board?.lifecycleManaged
       ? loadBoardLaneAuthorities(db, { tenantId: args.tenantId, projectId: args.projectId, boardId: board.id, ...(args.env ? { env: args.env } : {}) })
         .catch((error) => {
-          reportCaughtError(error, {
-            source: 'application/manager/stallCensus.ts',
-            operation: 'loadCensusFacts.loadBoardLaneAuthorities',
-            context: { logMessage: '[census] lane authorities failed to load — every managed ticket will report an UNKNOWN producer, not managed_no_role', details: { tenantId: args.tenantId, projectId: args.projectId, boardId: board.id } },
-          });
+          reportCaughtError(error, { source: 'application/manager/stallCensus.ts', operation: 'loadCensusFacts.loadBoardLaneAuthorities', context: { logMessage: '[census] lane authorities failed to load — every managed ticket will report an UNKNOWN producer, not managed_no_role', details: { tenantId: args.tenantId, projectId: args.projectId, boardId: board.id } } });
           return new Map<string, LaneAuthorityInputs>();
         })
       : Promise.resolve(new Map()),
     board?.lifecycleManaged
-      ? loadProducerSlots(db, args.tenantId, taskIds).catch(() => new Map<string, ManagedProducerSlot[]>())
+      ? loadProducerSlots(db, args.tenantId, taskIds).catch(censusFallback(new Map<string, ManagedProducerSlot[]>(), 'loadCensusFacts.producerSlots', { tenantId: args.tenantId, boardId: board.id }))
       : Promise.resolve(new Map<string, ManagedProducerSlot[]>()),
   ]);
 
@@ -430,7 +428,7 @@ export async function loadCensusFacts(
 
   const streakByTask = new Map<number, number>();
   const runCountByTask = new Map<number, number>();
-  for (const r of (streakRows as { rows?: Array<Record<string, unknown>> }).rows ?? []) {
+  for (const r of rowsOf<Record<string, unknown>>(streakRows)) {
     const id = Number(r.task_id);
     if (!Number.isFinite(id)) continue;
     streakByTask.set(id, Number(r.streak) || 0);
@@ -574,14 +572,14 @@ async function loadOwedRoles(db: Db, tenantId: number, taskIds: number[]): Promi
 async function loadFallbackSignals(db: Db, tenantId: number, taskIds: number[]): Promise<SharedCensusSignals> {
   const [ran, live] = await Promise.all([
     db.selectDistinct({ taskId: executions.taskId }).from(executions)
-      .where(scopedToTenant(executions, tenantId, inArray(executions.taskId, taskIds))).catch(() => []),
+      .where(scopedToTenant(executions, tenantId, inArray(executions.taskId, taskIds))).catch(censusFallback([], 'loadFallbackSignals.everRan', { tenantId })),
     db.selectDistinct({ taskId: executions.taskId }).from(executions)
       .where(scopedToTenant(executions, tenantId,
         inArray(executions.taskId, taskIds),
         inArray(executions.status, [
           ExecutionStatus.PENDING, ExecutionStatus.SUBMITTED, ExecutionStatus.RUNNING, ExecutionStatus.PAUSED,
         ]),
-      )).catch(() => []),
+      )).catch(censusFallback([], 'loadFallbackSignals.liveRuns', { tenantId })),
   ]);
   return {
     lastMovedAt: new Map(),
@@ -611,7 +609,7 @@ export async function computeStallCensus(
     .from(managerStallWatch)
     .where(scopedToTenant(managerStallWatch, args.tenantId, eq(managerStallWatch.projectId, args.projectId), isNull(managerStallWatch.resolvedAt)))
     .then((r) => Number(r[0]?.n ?? 0))
-    .catch(() => 0);
+    .catch(censusFallback(0, 'computeStallCensus.deepDiagnosed', { tenantId: args.tenantId, projectId: args.projectId }));
   return summarizeCensus(args.projectId, rows, deepDiagnosed, args.now ? new Date(args.now) : new Date());
 }
 
@@ -646,7 +644,7 @@ export async function getStallCensus(
         // `tasks` is scoped by project, not tenant (it carries no tenant_id column);
         // the caller has already established the project belongs to this tenant.
         .where(and(eq(tasks.projectId, args.projectId), eq(tasks.archived, false)))
-        .catch(() => []);
+        .catch(censusFallback([], 'getStallCensus.tasks', { tenantId: args.tenantId, projectId: args.projectId }));
       return computeStallCensus(db, {
         ...args,
         tasks: rows as CensusTask[],

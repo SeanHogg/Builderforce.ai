@@ -7,8 +7,9 @@
 import type { ReactNode } from 'react';
 import { ModelStudioHostProvider } from '@builderforce/model-studio';
 import { createTrainingWorker } from '@builderforce/model-studio/worker-factory';
-import { downloadBlob, openSaveTarget } from '@/lib/download';
+import { downloadBlob } from '@/lib/download';
 import { openSaveFolder } from '@/lib/saveFolder';
+import { openSaveTarget } from '@/lib/saveTarget';
 import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
 import { useStudioHostKit, type StudioHostBase } from './useStudioHostKit';
 

@@ -21,7 +21,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
-import { resultRows } from '../kernel/metricRollup';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { DAY_MS } from '../../domain/shared/time';
 import { purgeStaleDsrExports } from './dsrExportPurge';
 
@@ -41,7 +41,7 @@ export interface GovernanceAuditorResult {
 
 /** One gap statement: select candidate subjects, upsert them open, reopening a resolved one. */
 async function raise(db: Db, candidates: ReturnType<typeof sql>): Promise<number> {
-  const rows = resultRows(await db.execute(sql`
+  const rows = rowsOf<Record<string, unknown>>(await db.execute(sql`
     INSERT INTO governance_audit_gaps (tenant_id, segment_id, gap_type, subject_ref, control_id, detail)
     ${candidates}
     ON CONFLICT (tenant_id, segment_id, gap_type, subject_ref) DO UPDATE
@@ -94,7 +94,7 @@ export async function runGovernanceAuditor(db: Db, now: Date = new Date(), uploa
   `);
 
   // Close what no longer holds: the scan/review arrived late, or evidence was attached.
-  const closed = resultRows(await db.execute(sql`
+  const closed = rowsOf<Record<string, unknown>>(await db.execute(sql`
     UPDATE governance_audit_gaps g SET status = 'resolved', resolved_at = NOW(), updated_at = NOW()
      WHERE g.status = 'open' AND (
        (g.gap_type = 'merged_pr_unscanned' AND EXISTS (SELECT 1 FROM vulnerability_scans s

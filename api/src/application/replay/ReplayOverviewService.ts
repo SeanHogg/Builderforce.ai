@@ -20,6 +20,7 @@ import { and, desc, eq, gte, sql, type SQL } from 'drizzle-orm';
 import type { ReplayFilter, ReplayOverviewDto, ReplayOverviewTopKey } from '@builderforce/interaction-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import {
   replayBreakdownDaily,
   replayIssueDaily,
@@ -260,7 +261,7 @@ export class ReplayOverviewService {
 
     const top = emptyTop();
     const grouped = new Map<ReplayOverviewTopKey, Array<{ value: unknown; sessions: unknown }>>();
-    for (const row of ((tops as unknown as { rows?: Array<{ key: string; value: unknown; sessions: unknown }> }).rows ?? [])) {
+    for (const row of rowsOf<{ key: string; value: unknown; sessions: unknown }>(tops)) {
       const key = row.key as ReplayOverviewTopKey;
       if (!(key in top)) continue;
       const list = grouped.get(key) ?? [];

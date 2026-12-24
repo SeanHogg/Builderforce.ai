@@ -206,6 +206,21 @@ describe("the terminal settle attaches the trace and its efficiency report", () 
     expect(failedEfficiencyRules(evidence.efficiency)).toEqual([{ ruleId: "efficiency.cardinality-exceeded", location: "route" }]);
   });
 
+  it("regression: the terminal settle emits run.efficiency_findings for an error-severity finding on the run's trace", async () => {
+    const run = host(toolTurns(1));
+    const first = await runAgent({ task: TASK, policy: TEST_POLICY, ports: run.ports, maxSteps: 1 });
+    expect(first.kind).toBe("yielded");
+    // The checkpoint's trace carries a once-per-run stage twice: the settle that ends the run must report it.
+    const resume = run.saved()!;
+    resume.spans = [...(resume.spans ?? []), span({ stage: "route" }), span({ stage: "route", startedAt: 1 })];
+    const outcome = await runAgent({ task: TASK, policy: TEST_POLICY, ports: run.ports, resume, maxSteps: 5 });
+    expect(outcome.kind).toBe("finished");
+    const findings = run.events.filter((e) => e.kind === "run.efficiency_findings");
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ findings: expect.arrayContaining([{ ruleId: "efficiency.cardinality-exceeded", location: "route" }]) });
+    expect(run.rows[0]?.efficiency?.findings.some((f) => f.severity === "error" && f.location === "route")).toBe(true);
+  });
+
   it("regression: a host that measures no spans gets the row it always got (no trace, no efficiency, no event)", async () => {
     const run = host(toolTurns(1), { workflow: false });
     await runAgent({ task: TASK, policy: TEST_POLICY, ports: run.ports });

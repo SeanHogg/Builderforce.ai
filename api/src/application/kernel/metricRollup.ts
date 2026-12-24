@@ -206,9 +206,7 @@ export async function presentTables(db: Db): Promise<PresentTables> {
   const result = await db.execute(sql`
     SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'
   `);
-  const rows = (result as unknown as { rows?: Array<{ table_name?: string }> }).rows
-    ?? (result as unknown as Array<{ table_name?: string }>);
-  return new Set(rows.map((r) => r.table_name).filter((n): n is string => !!n));
+  return new Set(rowsOf<{ table_name?: string }>(result).map((r) => r.table_name).filter((n): n is string => !!n));
 }
 
 /** Run ONE domain's writer. */
@@ -302,11 +300,6 @@ export function rowsTable(
   const defs = sql.raw(columns.map((c) => `${c.name} ${c.type}`).join(', '));
   const payload = JSON.stringify(rows.map((row) => Object.fromEntries(columns.map((c) => [c.name, row[c.name] ?? null]))));
   return sql`jsonb_to_recordset(${payload}::jsonb) AS ${sql.raw(alias)}(${defs})`;
-}
-
-/** The rows of a `db.execute` result, whichever shape the driver returned — THE `rowsOf` (infrastructure/database/resultRows). */
-export function resultRows(result: unknown): Array<Record<string, unknown>> {
-  return rowsOf<Record<string, unknown>>(result);
 }
 
 /**

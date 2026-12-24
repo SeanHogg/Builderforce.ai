@@ -43,7 +43,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
-import { resultRows } from '../kernel/metricRollup';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { bareAddress, canonicalAddress, isAmbiguousMailbox, isE164, splitAddressList } from '../shared/contactAddress';
 
 /** Well under Postgres' 65,535 bind-parameter cap, with room for the domain list. */
@@ -117,7 +117,7 @@ export async function suppressedEmails(db: Db, tenantId: number, contacts: strin
     const batch = unique.slice(i, i + CHUNK);
     const domains = [...new Set(batch.map(domainOf))];
     const list = (values: string[]) => sql.join(values.map((v) => sql`${v}`), sql`, `);
-    const rows = resultRows(await db.execute(sql`
+    const rows = rowsOf<Record<string, unknown>>(await db.execute(sql`
       SELECT 'e' AS k, email AS v FROM marketing_suppressions
        WHERE tenant_id = ${tenantId} AND email IN (${list(batch)})
       UNION ALL

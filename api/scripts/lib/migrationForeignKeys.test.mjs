@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { collectLiveForeignKeys, defaultForeignKeyName, readColumnReference, splitTopLevelCommas } from './migrationDdl.mjs';
-import { foreignKeyStatement, liveMigrationForeignKeys, migrationOnlyForeignKeys, schemaOfStatements } from './migrationOnlyForeignKeys.mjs';
+import { constantExecuteSql, doBlockBody, doBlockTableStatements } from './migrationDoBlocks.mjs';
+import { foreignKeyStatement, liveMigrationForeignKeys, migrationOnlyForeignKeys, primaryKeysOutsideSiblings, schemaOfStatements } from './migrationOnlyForeignKeys.mjs';
+import { readRenameDirectives } from './schemaDriftRenames.mjs';
 
 const live = (...texts) => collectLiveForeignKeys(texts.map((text, i) => ({ file: `000${i}_x.sql`, text }))).foreignKeys;
 const names = (fks) => fks.map((fk) => `${fk.table}.${fk.name}`).sort();
@@ -72,7 +74,7 @@ test('a CREATE TABLE IF NOT EXISTS of an existing table and an ADD COLUMN IF NOT
 });
 
 test('DDL inside a DO block is reported as unparsed, never guessed', () => {
-  const { foreignKeys, unparsed } = collectLiveForeignKeys([{ file: '0001_do.sql', text: "DO $$ BEGIN EXECUTE 'ALTER TABLE b ADD FOREIGN KEY (a_id) REFERENCES a(id)'; END $$;" }]);
+  const { foreignKeys, unparsed } = collectLiveForeignKeys([{ file: '0001_do.sql', text: "DO $$ BEGIN EXECUTE format('ALTER TABLE %I ADD FOREIGN KEY (a_id) REFERENCES a(id)', 'b'); END $$;" }]);
   assert.deepEqual(foreignKeys, []);
   assert.deepEqual(unparsed.map((u) => u.file), ['0001_do.sql']);
 });
@@ -150,4 +152,237 @@ test('regression: the real migrations leave the plain-id references live, under 
     assert.equal(found.refTable, refTable, key);
     assert.equal(found.onDelete, onDelete, key);
   }
+});
+
+// ── DO blocks and rename directives ─────────────────────────────────────────────────────────────
+
+test('a DO block\'s body is read from its dollar quotes, whatever the tag or LANGUAGE clause', () => {
+  assert.equal(doBlockBody('DO $$ BEGIN NULL; END $$'), ' BEGIN NULL; END ');
+  assert.equal(doBlockBody('DO LANGUAGE plpgsql $body$ BEGIN NULL; END $body$;'), ' BEGIN NULL; END ');
+  assert.equal(doBlockBody("DO 'BEGIN NULL; END'"), null);
+  assert.equal(doBlockBody('ALTER TABLE a ADD COLUMN b int'), null);
+});
+
+test('the static table DDL of a DO body is taken from behind its guards, in body order', () => {
+  const { statements, dynamic, unrecognised } = doBlockTableStatements(`
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_b_a'
+                     AND contype = 'f' AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY%') THEN
+        ALTER TABLE b ADD CONSTRAINT fk_b_a FOREIGN KEY (a_id) REFERENCES a(id) ON DELETE CASCADE;
+      END IF;
+      BEGIN
+        ALTER TABLE c ADD COLUMN a_id integer REFERENCES a(id);
+      EXCEPTION WHEN duplicate_column THEN NULL;
+      END;
+      ALTER TYPE spec_status RENAME TO spec_status_old;
+      INSERT INTO settings (feature) SELECT 'x' FROM user_brain_preferences p;
+      UPDATE b SET a_id = NULL;
+    END`);
+  assert.deepEqual(statements, [
+    'ALTER TABLE b ADD CONSTRAINT fk_b_a FOREIGN KEY (a_id) REFERENCES a(id) ON DELETE CASCADE',
+    'ALTER TABLE c ADD COLUMN a_id integer REFERENCES a(id)',
+  ]);
+  // A catalog lookup's 'FOREIGN KEY' literal, a type rename and `…preferences p` are not key DDL.
+  assert.deepEqual(dynamic, []);
+  assert.deepEqual(unrecognised, []);
+});
+
+test('an EXECUTE of one constant literal is static SQL; one built with format or || is dynamic', () => {
+  assert.equal(constantExecuteSql("EXECUTE 'DROP TABLE t'"), 'DROP TABLE t');
+  assert.equal(constantExecuteSql("THEN EXECUTE 'ALTER TABLE t ADD COLUMN n text DEFAULT ''x'''"), "ALTER TABLE t ADD COLUMN n text DEFAULT 'x'");
+  assert.equal(constantExecuteSql('EXECUTE $q$ALTER TABLE t RENAME TO u$q$'), 'ALTER TABLE t RENAME TO u');
+  assert.equal(constantExecuteSql("EXECUTE format('DROP TABLE %I', t)"), null);
+  assert.equal(constantExecuteSql("EXECUTE 'DROP TABLE ' || t"), null);
+
+  const { statements, dynamic } = doBlockTableStatements(`BEGIN
+    EXECUTE 'DROP TABLE gone';
+    FOR r IN SELECT 1 LOOP EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', r.t, r.c); END LOOP;
+    FOR r IN SELECT 1 LOOP EXECUTE format('ALTER TABLE %I RENAME COLUMN %I TO %I', r.t, r.c, r.n); END LOOP;
+  END`);
+  assert.deepEqual(statements, ['DROP TABLE gone']);
+  assert.deepEqual(dynamic.map((d) => d.renameOnly), [false, true]);
+});
+
+test('the rename directives are read from the raw file, table renames and substring replaces apart', () => {
+  assert.deepEqual(
+    readRenameDirectives('-- @schema-drift-rename-table coderclaw_instances -> agent_hosts\n--   @schema-drift-rename-replace CLAW -> agent_host\nSELECT 1;'),
+    { tables: [{ from: 'coderclaw_instances', to: 'agent_hosts' }], replaces: [{ from: 'claw', to: 'agent_host' }] },
+  );
+  assert.deepEqual(readRenameDirectives('SELECT 1;'), { tables: [], replaces: [] });
+});
+
+test('regression: a foreign key a DO block adds behind an IF NOT EXISTS guard is live', () => {
+  const fks = live(
+    'CREATE TABLE a (id serial PRIMARY KEY); CREATE TABLE b (id serial PRIMARY KEY, a_id integer);',
+    `DO $$ BEGIN
+       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_b_a') THEN
+         ALTER TABLE b ADD CONSTRAINT fk_b_a FOREIGN KEY (a_id) REFERENCES a(id) ON DELETE SET NULL;
+       END IF;
+     END $$;`,
+  );
+  assert.deepEqual(fks.map((k) => [k.table, k.name, k.onDelete]), [['b', 'fk_b_a', 'set null']]);
+});
+
+test('regression: a DO block that drops a key and re-adds it with ON DELETE CASCADE leaves the cascade (the 1334 pattern)', () => {
+  const fks = live(
+    'CREATE TABLE tenants (id serial PRIMARY KEY); CREATE TABLE salts (id serial PRIMARY KEY, tenant_id integer NOT NULL REFERENCES tenants(id));',
+    `DO $$ BEGIN
+       ALTER TABLE salts DROP CONSTRAINT IF EXISTS salts_tenant_id_fkey;
+       ALTER TABLE salts ADD CONSTRAINT salts_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE;
+     END $$;`,
+  );
+  assert.deepEqual(fks.map((k) => [k.name, k.onDelete]), [['salts_tenant_id_fkey', 'cascade']]);
+});
+
+test('regression: a guarded ALTER of a table that does not exist yet does not turn its later CREATE TABLE IF NOT EXISTS into a no-op (0056 → 0123)', () => {
+  const fks = live(
+    'CREATE TABLE tenants (id serial PRIMARY KEY); CREATE TABLE segments (id uuid PRIMARY KEY);',
+    "DO $$ BEGIN IF to_regclass('public.agents') IS NOT NULL THEN ALTER TABLE agents ADD COLUMN IF NOT EXISTS segment_id uuid REFERENCES segments(id); END IF; END $$;",
+    'CREATE TABLE IF NOT EXISTS agents (id serial PRIMARY KEY, tenant_id integer REFERENCES tenants(id) ON DELETE CASCADE);',
+  );
+  assert.ok(names(fks).includes('agents.agents_tenant_id_fkey'));
+});
+
+test('regression: a guarded DO-block ADD COLUMN … REFERENCES on a table that does not exist yet adds no key, even once a later CREATE TABLE IF NOT EXISTS makes the column', () => {
+  const fks = live(
+    'CREATE TABLE s (id serial PRIMARY KEY); CREATE TABLE segments (id serial PRIMARY KEY);',
+    "DO $$ BEGIN IF to_regclass('public.agents') IS NOT NULL THEN ALTER TABLE agents ADD COLUMN x int REFERENCES s(id); END IF; END $$;",
+    'CREATE TABLE IF NOT EXISTS agents (id serial PRIMARY KEY, x int, segment_id int);',
+  );
+  assert.deepEqual(fks.filter((k) => k.table === 'agents'), []);
+});
+
+test('regression (L-2): a guarded DO-block ADD CONSTRAINT … FOREIGN KEY on a table that does not exist yet adds no key', () => {
+  const fks = live(
+    'CREATE TABLE s (id serial PRIMARY KEY);',
+    "DO $$ BEGIN IF to_regclass('public.agents') IS NOT NULL THEN ALTER TABLE agents ADD CONSTRAINT agents_x_fk FOREIGN KEY (x) REFERENCES s(id); END IF; END $$;",
+    'CREATE TABLE IF NOT EXISTS agents (id serial PRIMARY KEY, x int);',
+  );
+  assert.deepEqual(fks.filter((k) => k.table === 'agents'), []);
+  // The same statement on a table that DOES exist is read.
+  const known = live(
+    'CREATE TABLE s (id serial PRIMARY KEY); CREATE TABLE agents (id serial PRIMARY KEY, x int);',
+    "DO $$ BEGIN IF to_regclass('public.agents') IS NOT NULL THEN ALTER TABLE agents ADD CONSTRAINT agents_x_fk FOREIGN KEY (x) REFERENCES s(id); END IF; END $$;",
+  );
+  assert.deepEqual(names(known), ['agents.agents_x_fk']);
+});
+
+test('regression (L-3): `tables` names only what the track\'s CREATE TABLE made — an ALTER of another track\'s table never counts', () => {
+  const read = (...texts) => collectLiveForeignKeys(texts.map((text, i) => ({ file: `000${i}_x.sql`, text }))).tables;
+  assert.deepEqual(read(
+    'CREATE TABLE site_pages (id serial PRIMARY KEY);',
+    'ALTER TABLE tenants ADD COLUMN site_count integer;',
+  ), ['site_pages']);
+  // Renamed and dropped tables follow their CREATE.
+  assert.deepEqual(read(
+    'CREATE TABLE a (id serial PRIMARY KEY); CREATE TABLE b (id serial PRIMARY KEY);',
+    'ALTER TABLE a RENAME TO a2; DROP TABLE b;',
+  ), ['a2']);
+  // So a primary-track key into `tenants` survives a sibling that merely ALTERs `tenants`.
+  const key = (table, refTable) => fk({ name: `${table}_${refTable}_fkey`, table, refTable });
+  const sibling = read('CREATE TABLE site_pages (id serial PRIMARY KEY);', 'ALTER TABLE tenants ADD COLUMN site_count integer;');
+  const { foreignKeys } = primaryKeysOutsideSiblings([
+    { track: { sibling: false }, live: { foreignKeys: [key('projects', 'tenants')], unparsed: [] } },
+  ], new Set(sibling));
+  assert.deepEqual(foreignKeys.map((k) => `${k.table}->${k.refTable}`), ['projects->tenants']);
+});
+
+test('regression: ALTER TABLE … RENAME CONSTRAINT renames the live key, so a later DROP of the new name drops it', () => {
+  const renamed = live(
+    'CREATE TABLE a (id serial PRIMARY KEY); CREATE TABLE b (id serial PRIMARY KEY, a_id integer REFERENCES a(id));',
+    'ALTER TABLE b RENAME CONSTRAINT b_a_id_fkey TO fk_b_a;',
+  );
+  assert.deepEqual(names(renamed), ['b.fk_b_a']);
+  const dropped = live(
+    'CREATE TABLE a (id serial PRIMARY KEY); CREATE TABLE b (id serial PRIMARY KEY, a_id integer REFERENCES a(id));',
+    'ALTER TABLE b RENAME CONSTRAINT "b_a_id_fkey" TO "fk_b_a";',
+    'ALTER TABLE b DROP CONSTRAINT IF EXISTS fk_b_a;',
+  );
+  assert.deepEqual(dropped, []);
+});
+
+test('regression: two keys of the same identity are tracked by name — dropping one leaves the other live', () => {
+  const fks = live(
+    'CREATE TABLE a (id serial PRIMARY KEY); CREATE TABLE b (id serial PRIMARY KEY, a_id integer REFERENCES a(id));',
+    'ALTER TABLE b ADD CONSTRAINT fk_b_a FOREIGN KEY (a_id) REFERENCES a(id) ON DELETE CASCADE;',
+    'ALTER TABLE b DROP CONSTRAINT b_a_id_fkey;',
+  );
+  assert.deepEqual(fks.map((k) => [k.table, k.name, k.onDelete]), [['b', 'fk_b_a', 'cascade']]);
+  // While both are live the result still holds one key per identity: the first.
+  const both = live(
+    'CREATE TABLE a (id serial PRIMARY KEY); CREATE TABLE b (id serial PRIMARY KEY, a_id integer REFERENCES a(id));',
+    'ALTER TABLE b ADD CONSTRAINT fk_b_a FOREIGN KEY (a_id) REFERENCES a(id);',
+  );
+  assert.deepEqual(names(both), ['b.b_a_id_fkey']);
+});
+
+test('regression: a primary-track key on (or into) a table a sibling track creates is not live; the sibling\'s own keys are', () => {
+  const key = (table, refTable) => fk({ name: `${table}_${refTable}_fkey`, table, refTable });
+  const { foreignKeys } = primaryKeysOutsideSiblings([
+    { track: { sibling: false }, live: { foreignKeys: [key('child', 'tenants'), key('outcomes', 'tenants'), key('child', 'outcomes')], unparsed: [] } },
+    { track: { sibling: true }, live: { foreignKeys: [key('outcomes', 'runs')], unparsed: [] } },
+  ], new Set(['outcomes', 'runs']));
+  assert.deepEqual(foreignKeys.map((k) => `${k.table}->${k.refTable}`), ['child->tenants', 'outcomes->runs']);
+});
+
+test('regression: the real run_model_outcomes (a transactional-track table) gets no tenants / projects / tasks key from its primary-era DDL', () => {
+  const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
+  const { foreignKeys } = liveMigrationForeignKeys(apiRoot);
+  const outcomes = foreignKeys.filter((k) => k.table === 'run_model_outcomes').map((k) => k.refTable);
+  for (const parent of ['tenants', 'projects', 'tasks']) assert.ok(!outcomes.includes(parent), `run_model_outcomes → ${parent} is not live`);
+});
+
+test('regression: a file\'s rename directives move the keys its dynamic DO block renamed, and its dynamic renames are not unparsed', () => {
+  const { foreignKeys, unparsed } = collectLiveForeignKeys([
+    { file: '0001.sql', text: 'CREATE TABLE coderclaw_instances (id serial PRIMARY KEY); CREATE TABLE tasks (id serial PRIMARY KEY, assigned_claw_id integer REFERENCES coderclaw_instances(id));' },
+    {
+      file: '0002.sql',
+      text: `-- @schema-drift-rename-table coderclaw_instances -> agent_hosts
+-- @schema-drift-rename-replace claw -> agent_host
+DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT table_name, column_name FROM information_schema.columns WHERE column_name LIKE '%claw%' LOOP
+    EXECUTE format('ALTER TABLE %I RENAME COLUMN %I TO %I', r.table_name, r.column_name, replace(r.column_name, 'claw', 'agent_host'));
+  END LOOP;
+END $$;`,
+    },
+  ]);
+  assert.deepEqual(foreignKeys.map((k) => [k.table, k.columns.join(','), k.refTable, k.name]),
+    [['tasks', 'assigned_agent_host_id', 'agent_hosts', 'tasks_assigned_claw_id_fkey']]);
+  assert.deepEqual(unparsed, []);
+});
+
+test('regression: a function body\'s DDL is reported with its file and reason, never read', () => {
+  const { foreignKeys, unparsed } = collectLiveForeignKeys([{
+    file: '0001_fn.sql',
+    text: 'CREATE OR REPLACE FUNCTION f() RETURNS void AS $$ BEGIN ALTER TABLE b ADD FOREIGN KEY (a_id) REFERENCES a(id); END $$ LANGUAGE plpgsql;',
+  }]);
+  assert.deepEqual(foreignKeys, []);
+  assert.equal(unparsed.length, 1);
+  assert.equal(unparsed[0].file, '0001_fn.sql');
+  assert.match(unparsed[0].reason, /function body/);
+});
+
+test('regression: the real migrations\' DO-block keys are live, and only the EXECUTE-built DDL stays unparsed', () => {
+  const apiRoot = fileURLToPath(new URL('../../', import.meta.url));
+  const { foreignKeys, unparsed } = liveMigrationForeignKeys(apiRoot);
+  const byName = new Map(foreignKeys.map((k) => [`${k.table}.${k.name}`, k]));
+  const expected = [
+    ['task_file_changes.fk_task_file_changes_execution', 'executions', 'cascade'], // 0441
+    ['job_applications.fk_job_applications_posting', 'job_postings', 'set null'], // 0983
+    ['brain_chat_messages.brain_chat_messages_author_user_id_fkey', 'users', 'set null'], // 1296
+    ['hiring_ref_salts.hiring_ref_salts_tenant_id_fkey', 'tenants', 'cascade'], // 1334: dropped and re-added with CASCADE
+    ['tenants.tenants_default_claw_fk', 'agent_hosts', 'set null'], // 0009, moved by 0078's directives
+  ];
+  for (const [key, refTable, onDelete] of expected) {
+    const found = byName.get(key);
+    assert.ok(found, `${key} is live`);
+    assert.equal(found.refTable, refTable, key);
+    assert.equal(found.onDelete, onDelete, key);
+  }
+  // Both drop every key INTO a table, found at run time from pg_constraint: `EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', …)`.
+  assert.deepEqual(unparsed.map((u) => u.file).sort(), [
+    'migrations/1085_lane_agents_onto_agent_assignments.sql',
+    'migrations/1265_project_agents_into_agent_assignments.sql',
+  ]);
+  for (const u of unparsed) assert.match(u.reason, /EXECUTE/);
 });

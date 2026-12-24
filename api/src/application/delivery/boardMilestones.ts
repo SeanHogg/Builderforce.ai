@@ -13,6 +13,7 @@
 
 import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { boards, ledgerEntries, productReleases, tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { POINTS } from '../kernel/denominations';
@@ -98,8 +99,7 @@ async function epicDescendants(db: Db, tenantId: number, epicIds: number[]): Pro
     )
     SELECT root_id, id FROM sub
   `);
-  const list = (res as unknown as { rows?: unknown[] }).rows ?? (res as unknown as unknown[]);
-  return (list as Array<{ root_id: number | string; id: number | string }>).map((r) => ({ rootId: Number(r.root_id), id: Number(r.id) }));
+  return rowsOf<{ root_id: number | string; id: number | string }>(res).map((r) => ({ rootId: Number(r.root_id), id: Number(r.id) }));
 }
 
 /** Points earned by each milestone's tickets — batched reads, never one per milestone. */

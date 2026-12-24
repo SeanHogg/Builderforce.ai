@@ -16,6 +16,11 @@ describe('1426 — upload complete claim + eval source (expand only)', () => {
     expect(alters).not.toMatch(/NOT NULL/i);
   });
 
+  it('regression: adds model_artifact_uploads.last_part_at, nullable, the same timestamp type as created_at', () => {
+    const alters = sql.match(/ALTER\s+TABLE\s+model_artifact_uploads\b[^;]*;/gi)?.join('\n') ?? '';
+    expect(alters).toMatch(/ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+last_part_at\s+timestamp\s*;/i);
+  });
+
   it('regression: adds model_evals.source, nullable, and backfills it from the engine idempotently', () => {
     const alters = sql.match(/ALTER\s+TABLE\s+model_evals\b[^;]*;/gi)?.join('\n') ?? '';
     expect(alters).toMatch(/ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+source\s+varchar\(8\)\s*;/i);

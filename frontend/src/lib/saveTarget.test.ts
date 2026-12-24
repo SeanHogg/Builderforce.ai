@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudioError, type SaveTarget } from '@builderforce/model-studio';
-import { openSaveTarget } from './download';
+import { openSaveTarget } from './saveTarget';
 
 const reported = vi.hoisted(() => [] as Array<{ what: string; error: unknown }>);
 vi.mock('@/lib/reportError', () => ({
@@ -34,11 +34,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Moved from `download.stream.test.ts` with `openSaveTarget` (unchanged but for its module and its dropped size hint).
 describe('openSaveTarget', () => {
   it('regression: calls the picker IMMEDIATELY — in the same tick, while the click activation is live', () => {
     const picker = vi.fn(() => new Promise(() => undefined));
     installPicker(picker);
-    void openSaveTarget('model.gguf', 10);
+    void openSaveTarget('model.gguf');
     expect(picker).toHaveBeenCalledWith({ suggestedName: 'model.gguf' });
   });
 
@@ -87,5 +88,24 @@ describe('openSaveTarget', () => {
     expect(await openSaveTarget('model.gguf')).toBeNull();
     installPicker(async () => { throw new DOMException('no activation', 'SecurityError'); });
     expect(await openSaveTarget('model.gguf')).toBeNull();
+  });
+});
+
+describe('openSaveTarget when the picked file cannot be opened for writing', () => {
+  it('regression: the empty file the picker created is removed, and the opening failure surfaces', async () => {
+    const refusal = new DOMException('denied', 'NotAllowedError');
+    const remove = vi.fn(async () => undefined);
+    installPicker(async () => ({ createWritable: async () => { throw refusal; }, remove }));
+    await expect(openSaveTarget('model.gguf')).rejects.toBe(refusal);
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a removal that fails then is reported, and the opening failure still surfaces', async () => {
+    reported.length = 0;
+    const refusal = new DOMException('denied', 'NotAllowedError');
+    const locked = new DOMException('locked', 'NoModificationAllowedError');
+    installPicker(async () => ({ createWritable: async () => { throw refusal; }, remove: async () => { throw locked; } }));
+    await expect(openSaveTarget('model.gguf')).rejects.toBe(refusal);
+    expect(reported).toEqual([{ what: expect.stringContaining('model.gguf'), error: locked }]);
   });
 });

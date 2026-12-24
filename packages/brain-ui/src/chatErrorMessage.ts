@@ -6,7 +6,7 @@
  * sentence of its own replaces the raw sentinel (`no_local_model`, `bfi_engine_crashed`,
  * `platform_send_disabled`, …); anything else keeps the server's own words.
  */
-import type { ChatErrorAction } from '@seanhogg/builderforce-brain-embedded';
+import { adapterBaseName, type ChatErrorAction } from '@seanhogg/builderforce-brain-embedded';
 import type { ChatErrorBannerLabels } from './ChatErrorBanner';
 
 /** The sentence for an on-device engine failure, by its code. */
@@ -54,7 +54,8 @@ export function chatErrorMessage(error: string, action: ChatErrorAction | null, 
     case 'provider_sign_in':
       return labels.providerSignIn.replace('{label}', action.label ?? action.provider ?? '');
     case 'adapter_base_missing':
-      return labels.adapterBaseMissing.replace('{model}', action.model ?? '');
+      // A base no download here can fetch carries only its name (`label`): named, never offered for download.
+      return (action.model ? labels.adapterBaseMissing : labels.adapterBaseMissingNoDownload).replace('{model}', adapterBaseName(action));
     case 'model_not_downloaded':
       return action.model ? labels.modelNotDownloaded.replace('{model}', action.model) : labels.modelNotDownloadedUnnamed;
     default:

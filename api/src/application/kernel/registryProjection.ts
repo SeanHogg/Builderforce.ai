@@ -35,7 +35,8 @@ import { buildDatabase, type Db } from '../../infrastructure/database/connection
 import type { Env } from '../../env';
 import { registeredEntities } from '../domains/entityCatalog';
 import { DOMAINS, isDomain, type Domain } from './ObjectRegistry';
-import { resultRows, rowsTable, type RowsColumn } from './metricRollup';
+import { rowsTable, type RowsColumn } from './metricRollup';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { databaseForTable } from '../shared/databaseForTable';
 import { activityDatabase } from '../activity/activityLog';
 
@@ -140,9 +141,7 @@ export interface ProjectionResult {
  *  has not created yet is skipped, not fatal — the map is written against the
  *  target schema and lands ahead of some of it. */
 async function schemaHas(db: Db, query: ReturnType<typeof sql>): Promise<boolean> {
-  const rows = await db.execute(query);
-  const list = (rows as unknown as { rows?: unknown[] }).rows ?? (rows as unknown as unknown[]);
-  return list.length > 0;
+  return rowsOf<Record<string, unknown>>(await db.execute(query)).length > 0;
 }
 
 async function tableExists(db: Db, table: string): Promise<boolean> {
@@ -175,7 +174,7 @@ async function registrationSource(db: Db, source: Db, p: Projection, titleColumn
       FROM ${sql.raw(p.table)}
      WHERE tenant_id IS NOT NULL`;
   if (source === db) return sql`(${rows}) AS src`;
-  return rowsTable('src', REGISTRATION_COLUMNS, resultRows(await source.execute(rows)));
+  return rowsTable('src', REGISTRATION_COLUMNS, rowsOf<Record<string, unknown>>(await source.execute(rows)));
 }
 
 /** Does a column exist? Guards the title/tenant column, which differs by table. */
@@ -267,7 +266,7 @@ const EVENT_OBJECT_CHUNK = 1000;
  * one lookup of those objects' domains on core, folded to (tenant, domain, day).
  */
 async function writeEventFacts(env: Env, db: Db): Promise<number> {
-  const perObject = resultRows(await activityDatabase(env, db).execute(sql`
+  const perObject = rowsOf<Record<string, unknown>>(await activityDatabase(env, db).execute(sql`
     SELECT tenant_id AS "tenantId", object_id AS "objectId", TO_CHAR(DATE_TRUNC('day', occurred_at), 'YYYY-MM-DD') AS "day", COUNT(*)::int AS "n"
     FROM activity_log
     WHERE tenant_id IS NOT NULL AND object_id IS NOT NULL AND occurred_at >= NOW() - INTERVAL '30 days'
@@ -279,7 +278,7 @@ async function writeEventFacts(env: Env, db: Db): Promise<number> {
   const domainOf = new Map<string, string>();
   for (let i = 0; i < ids.length; i += EVENT_OBJECT_CHUNK) {
     const chunk = ids.slice(i, i + EVENT_OBJECT_CHUNK);
-    const rows = resultRows(await db.execute(sql`SELECT id, domain FROM objects WHERE id IN ${chunk}`)) as unknown as Array<{ id: string; domain: string }>;
+    const rows = rowsOf<{ id: string; domain: string }>(await db.execute(sql`SELECT id, domain FROM objects WHERE id IN ${chunk}`));
     for (const r of rows) domainOf.set(r.id, r.domain);
   }
 

@@ -29,6 +29,7 @@ type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocal
     | 'platformRefusedSync'
     | 'platformRefusedSetting'
     | 'adapterBaseMissing'
+    | 'adapterBaseMissingNoDownload'
     | 'modelNotDownloaded'
     | 'modelNotDownloadedUnnamed'
     | 'downloadModel'
@@ -73,6 +74,7 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
     labels: {
       // A missing adapter base / an undownloaded model: the sentence names the ref, the button downloads it.
       adapterBaseMissing: t('adapterBaseMissing', { model: '{model}' }),
+      adapterBaseMissingNoDownload: t('adapterBaseMissingNoDownload', { model: '{model}' }),
       modelNotDownloaded: t('modelNotDownloaded', { model: '{model}' }),
       modelNotDownloadedUnnamed: t('modelNotDownloadedUnnamed'),
       downloadModel: t('downloadModel', { model: '{model}' }),

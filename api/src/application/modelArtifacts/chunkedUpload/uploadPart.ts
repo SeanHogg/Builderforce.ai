@@ -20,7 +20,7 @@ import { ARTIFACT_HEADER_BYTES } from '@builderforce/model-artifact';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { normaliseArtifactPath } from '../artifactLayout';
 import type { ArtifactStoredPart } from '../artifactRepository';
-import { completeClaimHeld, expectedPartBytes, findOwnedSession } from './chunkedUploadPolicy';
+import { claimStaleBefore, completeClaimHeld, expectedPartBytes, findOwnedSession } from './chunkedUploadPolicy';
 import { chunkedFailureSpan, orphanUploadTrace } from './chunkedUploadSpans';
 import { keepHead } from './keepHead';
 import type { ChunkedUploadDeps, UploadCaller } from './uploadSessionPorts';
@@ -49,7 +49,8 @@ export async function uploadPart(deps: Pick<ChunkedUploadDeps, 'sessions' | 'mul
   const session = await findOwnedSession(deps.sessions, input, input.uploadId);
   if (!session) return fail('upload_not_found', 'Upload not found', orphanUploadTrace(), null);
   // A complete holds the upload: a part now would change bytes it is registering.
-  if (completeClaimHeld(session, (deps.now ?? (() => new Date()))())) {
+  const now = (deps.now ?? (() => new Date()))();
+  if (completeClaimHeld(session, now)) {
     return fail('upload_completing', 'this upload is being completed', session.traceId, session.format);
   }
   const refuse = (reason: string) => fail('invalid_part', reason, session.traceId, session.format);
@@ -73,7 +74,7 @@ export async function uploadPart(deps: Pick<ChunkedUploadDeps, 'sessions' | 'mul
       sha256: stored.sha256,
       bytes: expected,
       header: kept ? kept.head() : null,
-    });
+    }, claimStaleBefore(now));
   } catch (err) {
     reportCaughtError(err, { source: 'modelArtifacts.chunkedUpload', operation: 'uploadPart', context: { uploadId: session.id, partNumber: input.partNumber } });
     return fail('storage_failed', 'the part could not be stored', session.traceId, session.format);

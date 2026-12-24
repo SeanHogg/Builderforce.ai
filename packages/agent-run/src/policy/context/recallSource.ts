@@ -177,23 +177,35 @@ export interface RecallingKnowledgeIndex {
   }>;
 }
 
+/** The default home of an index failure that lands after the run's Stop: a log line, never the run's trace. */
+export function reportIndexFailureAfterStop(error: unknown): void {
+  console.warn("[recall] the knowledge index failed after the run was stopped", error);
+}
+
 /**
  * A host knowledge index as a {@link RecallSource}: the search's own hits (never the one-hop
  * neighbours: they are related, not matched), each read as its card text, else its label.
+ * `reportAfterStop` hears an index failure that lands after the run's Stop: the Stop itself is
+ * the user's and says nothing, but the index breaking is still reported.
  */
 export function indexRecallSource(
   index: RecallingKnowledgeIndex | (() => Promise<RecallingKnowledgeIndex | undefined>),
-  options: { deadlineMs?: number } = {},
+  options: { deadlineMs?: number; reportAfterStop?: (error: unknown) => void } = {},
 ): RecallSource {
   const deadlineMs = options.deadlineMs ?? RECALL_DEADLINE_MS;
+  const reportAfterStop = options.reportAfterStop ?? reportIndexFailureAfterStop;
   return {
     async recall(request) {
       if (request.signal?.aborted || !request.query.trim()) return [];
       const work = searchIndex(index, request);
       const outcome = await raceDeadline(work, deadlineMs, request.signal);
       if (outcome.kind === "done") return outcome.value;
-      // The run's Stop gives no knowledge, silently: the user ended the run.
-      if (outcome.kind === "stopped") return [];
+      // The run's Stop gives no knowledge and no run error: the user ended the run. The abandoned
+      // search's own failure, if one follows, is still reported.
+      if (outcome.kind === "stopped") {
+        void work.then(undefined, reportAfterStop);
+        return [];
+      }
       // Late: no part, never waited on — thrown for the run to trace, its late failure carried along.
       throw new RecallDeadlineError(deadlineMs, work.then(() => undefined, (error: unknown) => error));
     },
@@ -215,9 +227,10 @@ async function raceDeadline<T>(work: Promise<T>, deadlineMs: number, signal?: Ab
     onAbort = () => resolve({ kind: "stopped" });
     signal?.addEventListener("abort", onAbort, { once: true });
   });
-  // Observed here so a loser's rejection is never unhandled; a late one is reported through
-  // `RecallDeadlineError.late`, and one after the run's Stop stays silent with it.
-  work.catch(() => undefined);
+  // Observed here only so a loser's rejection is never unhandled — every outcome reports it: a
+  // winning rejection rejects the race below, a late one travels on `RecallDeadlineError.late`,
+  // and one after the run's Stop goes to `indexRecallSource`'s `reportAfterStop`.
+  void work.then(undefined, () => undefined);
   try {
     return await Promise.race([work.then((value): RaceOutcome<T> => ({ kind: "done", value })), cut]);
   } finally {

@@ -141,6 +141,12 @@ UPDATE tenant_models tm
    AND ma.r2_prefix = btrim(tm.trained_model_ref);
 
 -- ── Backfill 2: uploaded LoRA adapters (ide_training_jobs.r2_artifact_key) ──────────────────────────────────────────────
+--
+-- SECURITY: `ide_training_jobs.r2_artifact_key` was client-supplied too, so `artifacts/<another tenant's project>/…` on a
+-- job of tenant A would make A own tenant B's adapter bytes. The key's layout is `artifacts/<projectId>/<jobId>/<file>`,
+-- so it is adopted ONLY when it has exactly those four segments, its project segment is the JOB's own project (whose
+-- tenant the row is written under), and it holds no empty, whitespace-only, `.` or `..` segment, backslash, `:` or control character. Both statements carry the
+-- same guard (backfill 4 applies the same layout rule to agents).
 
 INSERT INTO model_artifacts (tenant_id, format, base_hf_repo, r2_prefix, manifest, source_job_id, source_dataset_id, created_at)
 SELECT p.tenant_id,
@@ -158,6 +164,13 @@ SELECT p.tenant_id,
  WHERE j.output_artifact_id IS NULL
    AND j.r2_artifact_key IS NOT NULL
    AND j.r2_artifact_key <> ''
+   AND split_part(j.r2_artifact_key, '/', 1) = 'artifacts'
+   AND split_part(j.r2_artifact_key, '/', 2) = j.project_id::text
+   AND split_part(j.r2_artifact_key, '/', 4) <> ''
+   AND split_part(j.r2_artifact_key, '/', 5) = ''
+   AND j.r2_artifact_key !~ '(^|/)\.{0,2}(/|$)'
+   AND j.r2_artifact_key !~ '(^|/)[[:space:]]+(/|$)'
+   AND j.r2_artifact_key !~ '[\\:[:cntrl:]]'
 ON CONFLICT (tenant_id, r2_prefix) DO NOTHING;
 
 UPDATE ide_training_jobs j
@@ -166,11 +179,25 @@ UPDATE ide_training_jobs j
  WHERE j.output_artifact_id IS NULL
    AND j.r2_artifact_key IS NOT NULL
    AND j.r2_artifact_key <> ''
+   AND split_part(j.r2_artifact_key, '/', 1) = 'artifacts'
+   AND split_part(j.r2_artifact_key, '/', 2) = j.project_id::text
+   AND split_part(j.r2_artifact_key, '/', 4) <> ''
+   AND split_part(j.r2_artifact_key, '/', 5) = ''
+   AND j.r2_artifact_key !~ '(^|/)\.{0,2}(/|$)'
+   AND j.r2_artifact_key !~ '(^|/)[[:space:]]+(/|$)'
+   AND j.r2_artifact_key !~ '[\\:[:cntrl:]]'
    AND p.id = j.project_id
    AND ma.tenant_id = p.tenant_id
    AND ma.r2_prefix = 'ide/' || regexp_replace(j.r2_artifact_key, '/[^/]*$', '');
 
 -- ── Backfill 3: Project Evermind → a live tenant_models registration ────────────────────────────────────────────────────
+--
+-- Expand-phase note (backfills 3 and 4): the rows they insert carry `artifact_id` but no `trained_model_ref`. The Worker
+-- that is live while this runs does not read `artifact_id`, so it lists them and resolves them exactly as it resolves a
+-- hand-made model with no trained ref — `base_model` (backfill 4 copies the agent's), else NULL = the plan default. That
+-- is harmless (no foreign bytes, no error) and lasts only until the new Worker, which serves the artifact, is deployed.
+-- They are NOT hidden from the list: a row with neither a ref nor an artifact is a legitimate base-model / persona model
+-- (`createTenantModel` writes one), so a "skip rows with neither" filter would drop real models.
 
 INSERT INTO model_artifacts (tenant_id, format, r2_prefix, manifest, created_at)
 SELECT pe.tenant_id,
@@ -209,8 +236,8 @@ ON CONFLICT DO NOTHING;
 -- ── Backfill 4: workforce agents holding a raw adapter key → a registered model ─────────────────────────────────────────
 --
 -- SECURITY: `ide_agents.r2_artifact_key` was client-supplied, and a model_artifacts row is proof of ownership. The key's
--- layout is `artifacts/<projectId>/<jobId>/<file>`, so it is adopted ONLY when that project is the agent's tenant's (the
--- `projects` join below) and it holds no empty, `.` or `..` segment, backslash, `:` or control character. Every
+-- layout is `artifacts/<projectId>/<jobId>/<file>`, so it is adopted ONLY when it has exactly those four segments, that
+-- project is the agent's tenant's (the `projects` join below), and it holds no empty, whitespace-only, `.` or `..` segment, backslash, `:` or control character. Every
 -- statement of this backfill carries the same join, so a foreign key is never registered or attached.
 
 INSERT INTO model_artifacts (tenant_id, format, base_hf_repo, r2_prefix, manifest, source_job_id, created_at)
@@ -231,7 +258,10 @@ SELECT a.tenant_id,
    AND a.r2_artifact_key IS NOT NULL
    AND a.r2_artifact_key <> ''
    AND split_part(a.r2_artifact_key, '/', 1) = 'artifacts'
+   AND split_part(a.r2_artifact_key, '/', 4) <> ''
+   AND split_part(a.r2_artifact_key, '/', 5) = ''
    AND a.r2_artifact_key !~ '(^|/)\.{0,2}(/|$)'
+   AND a.r2_artifact_key !~ '(^|/)[[:space:]]+(/|$)'
    AND a.r2_artifact_key !~ '[\\:[:cntrl:]]'
 ON CONFLICT (tenant_id, r2_prefix) DO NOTHING;
 
@@ -248,7 +278,10 @@ SELECT a.tenant_id, a.name, 'agent-' || lower(a.id), a.base_model, ma.id, 'tenan
    AND a.r2_artifact_key IS NOT NULL
    AND a.r2_artifact_key <> ''
    AND split_part(a.r2_artifact_key, '/', 1) = 'artifacts'
+   AND split_part(a.r2_artifact_key, '/', 4) <> ''
+   AND split_part(a.r2_artifact_key, '/', 5) = ''
    AND a.r2_artifact_key !~ '(^|/)\.{0,2}(/|$)'
+   AND a.r2_artifact_key !~ '(^|/)[[:space:]]+(/|$)'
    AND a.r2_artifact_key !~ '[\\:[:cntrl:]]'
 ON CONFLICT DO NOTHING;
 
@@ -259,7 +292,10 @@ UPDATE ide_agents a
    AND a.r2_artifact_key IS NOT NULL
    AND a.r2_artifact_key <> ''
    AND split_part(a.r2_artifact_key, '/', 1) = 'artifacts'
+   AND split_part(a.r2_artifact_key, '/', 4) <> ''
+   AND split_part(a.r2_artifact_key, '/', 5) = ''
    AND a.r2_artifact_key !~ '(^|/)\.{0,2}(/|$)'
+   AND a.r2_artifact_key !~ '(^|/)[[:space:]]+(/|$)'
    AND a.r2_artifact_key !~ '[\\:[:cntrl:]]'
    AND p.id::text = split_part(a.r2_artifact_key, '/', 2)
    AND p.tenant_id = a.tenant_id

@@ -38,6 +38,7 @@
  */
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import {
   activityLog,
@@ -229,8 +230,7 @@ export async function getObjectTrail(db: Db, env: Env, tenantId: number, id: str
       )
       SELECT * FROM trail
     `);
-    const list = (rows as unknown as { rows?: ObjectRef[] }).rows ?? (rows as unknown as ObjectRef[]);
-    return [...list].reverse();
+    return [...rowsOf<ObjectRef>(rows)].reverse();
   });
 }
 

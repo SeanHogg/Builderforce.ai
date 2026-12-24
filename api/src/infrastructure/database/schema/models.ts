@@ -170,6 +170,12 @@ export const modelArtifactUploads = pgTable('model_artifact_uploads', {
    * IS NULL`). A concurrent complete finds it set and answers 409 without touching the bytes.
    */
   completingAt:    timestamp('completing_at'),
+  /**
+   * When the newest part landed (1426), written in the SAME statement as the part insert. The stale
+   * sweep judges idleness from `coalesce(last_part_at, created_at)` on this row, so its claim
+   * re-checks a row the part has already written.
+   */
+  lastPartAt:      timestamp('last_part_at'),
 }, (t) => ({
   byTenantCreated: index('idx_model_artifact_uploads_tenant_created').on(t.tenantId, t.createdAt),
 }));

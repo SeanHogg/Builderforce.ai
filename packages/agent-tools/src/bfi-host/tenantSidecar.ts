@@ -12,9 +12,10 @@
  */
 import { promises as fs, readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { isArtifactFormat, isSafeArtifactPath, isTraceId, type ArtifactManifest } from '@builderforce/model-artifact';
+import { isDeepStrictEqual } from 'node:util';
+import { isArtifactFormat, isSafeArtifactPath, isSha256Hex, isTraceId, type ArtifactManifest } from '@builderforce/model-artifact';
 import { isSafeArtifactId, tenantModelRef, tenantRowsOfManifests, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
-import { isMissing, messageOf, sweepOrphanParts, writeThroughPart } from './partFile';
+import { isMissing, messageOf, reportStoreProblem, sweepOrphanParts, writeThroughPart, type RenameRetry } from './partFile';
 
 /** The sidecar file's name inside a tenant artifact's folder (`MANIFEST_FILE` in bfi's `manifest.rs`). */
 export const TENANT_MANIFEST_SIDECAR = 'manifest.json';
@@ -27,7 +28,11 @@ export function tenantDir(dir: string, artifactId: string): string {
 /** A whole number as bfi parses it (`u64`, kept within JS's safe range): a non-negative safe integer. */
 const isWholeCount = (n: unknown): boolean => Number.isSafeInteger(n) && (n as number) >= 0;
 
-const SHA256_HEX = /^[0-9a-f]{64}$/;
+/** A base's Hugging Face repo: one `org/name`, each part starting alphanumeric (bfi's `is_hf_repo`). */
+const HF_REPO = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/** An optional artifact ref (`adapterOf`, `base.artifactId`): absent, null, or a safe artifact id (bfi refuses any other string). */
+const isOptionalArtifactId = (v: unknown): boolean => v === undefined || v === null || isSafeArtifactId(v);
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 /** An optional string field as serde reads `Option<String>`: absent, null, or a string. */
@@ -42,15 +47,20 @@ function metricsProblem(metrics: unknown): string | undefined {
     }
     if (!isWholeCount(rows)) return 'carries metrics whose rows is not a whole number';
     const scores = metrics.metrics;
-    if (!isObject(scores) || Object.values(scores).some((v) => v !== null && typeof v !== 'number')) return 'carries metrics without a numeric metrics object';
+    // Every value a finite number (null reads as absent), known key or not: bfi refuses any other.
+    if (!isObject(scores) || Object.values(scores).some((v) => v !== null && !(typeof v === 'number' && Number.isFinite(v)))) {
+        return 'carries metrics without a numeric metrics object';
+    }
     return undefined;
 }
 
-/** `base` as bfi's `ArtifactBase`: `revision` and `fingerprint` required, `artifactId` / `hfRepo` optional strings. */
+/** `base` as bfi's `ArtifactBase`: `revision` and `fingerprint` required, `artifactId` a safe artifact id and `hfRepo` an `org/name` repo when present. */
 function baseProblem(base: unknown): string | undefined {
     if (!isObject(base)) return 'carries a base that is not an object';
     if (typeof base.revision !== 'string' || typeof base.fingerprint !== 'string') return 'carries a base without revision or fingerprint';
     if (!isOptionalString(base.artifactId) || !isOptionalString(base.hfRepo)) return 'carries a base whose artifactId or hfRepo is not a string';
+    if (!isOptionalArtifactId(base.artifactId)) return `carries a base artifactId ${JSON.stringify(base.artifactId)} that is not an artifact id`;
+    if (typeof base.hfRepo === 'string' && !HF_REPO.test(base.hfRepo)) return `carries a base hfRepo ${JSON.stringify(base.hfRepo)} that is not an org/name repo`;
     return undefined;
 }
 
@@ -58,7 +68,7 @@ function baseProblem(base: unknown): string | undefined {
 function fileProblem(file: unknown): string | undefined {
     if (!isObject(file)) return 'lists a file that is not an object';
     if (!isSafeArtifactPath(file.path)) return `lists a file outside the artifact folder (${JSON.stringify(file.path)})`;
-    if (typeof file.sha256 !== 'string' || !SHA256_HEX.test(file.sha256)) return `lists ${file.path} without a 64-hex sha256`;
+    if (!isSha256Hex(file.sha256)) return `lists ${file.path} without a 64-hex sha256`;
     if (!isWholeCount(file.bytes)) return `lists ${file.path} without a non-negative whole size`;
     if (!isOptionalString(file.digestAlg)) return `lists ${file.path} with a digestAlg that is not a string`;
     return undefined;
@@ -84,6 +94,7 @@ export function tenantManifestProblem(artifactId: string, raw: unknown): string 
         return 'carries provenance whose fields are not strings';
     }
     if (!isOptionalString(m.adapterOf)) return 'carries an adapterOf that is not a string';
+    if (!isOptionalArtifactId(m.adapterOf)) return `carries an adapterOf ${JSON.stringify(m.adapterOf)} that is not an artifact id`;
     if (m.base !== undefined && m.base !== null) {
         const problem = baseProblem(m.base);
         if (problem) return problem;
@@ -157,8 +168,27 @@ export function storedTenantRows(dir: string, report: (line: string) => void = (
     return out;
 }
 
-/** Write `manifest` as its folder's sidecar: the LAST write of a download, once every file is verified. */
-export async function writeTenantManifest(dir: string, manifest: ArtifactManifest): Promise<void> {
+/**
+ * Whether the sidecar text on disk says the same manifest as `text`, compared PARSED — key order
+ * and whitespace do not count. Unparseable text is not the same manifest (reported; the caller's
+ * rename refusal is then the error that surfaces).
+ */
+export function sameManifestText(onDisk: string, text: string, report: (line: string) => void = reportStoreProblem): boolean {
+    let stored: unknown;
+    try {
+        stored = JSON.parse(onDisk);
+    } catch (e) {
+        report(`[bfi] the held-open ${TENANT_MANIFEST_SIDECAR} is not JSON: ${messageOf(e)}`);
+        return false;
+    }
+    return isDeepStrictEqual(stored, JSON.parse(text));
+}
+
+/**
+ * Write `manifest` as its folder's sidecar: the LAST write of a download, once every file is
+ * verified. `retry` is the blocked-rename backoff (`renameOverTarget`), injectable for tests.
+ */
+export async function writeTenantManifest(dir: string, manifest: ArtifactManifest, retry: RenameRetry = {}): Promise<void> {
     const problem = tenantManifestProblem(manifest.id, manifest);
     if (problem || !isSafeArtifactId(manifest.id)) throw new Error(`tenant_manifest_invalid: ${manifest.id}: ${problem ?? 'unsafe id'}`);
     const target = path.join(tenantDir(dir, manifest.id), TENANT_MANIFEST_SIDECAR);
@@ -167,12 +197,16 @@ export async function writeTenantManifest(dir: string, manifest: ArtifactManifes
     // part is an orphan swept here before the next write.
     await sweepOrphanParts(target);
     const text = JSON.stringify(manifest);
-    // A held-open sidecar (EPERM/EBUSY/EACCES on Windows) that already says exactly this stands.
-    const sameText = async (): Promise<boolean> => (await fs.readFile(target, 'utf8').catch((e: unknown) => {
-        if (isMissing(e)) return undefined;
-        throw e;
-    })) === text;
-    await writeThroughPart(target, (part) => fs.writeFile(part, text, { flag: 'wx' }), sameText);
+    // A held-open sidecar (EPERM/EBUSY/EACCES on Windows, still refused after the backoff) that
+    // already says this same manifest — in any key order — stands.
+    const sameManifest = async (): Promise<boolean> => {
+        const onDisk = await fs.readFile(target, 'utf8').catch((e: unknown) => {
+            if (isMissing(e)) return undefined;
+            throw e;
+        });
+        return onDisk !== undefined && sameManifestText(onDisk, text);
+    };
+    await writeThroughPart(target, (part) => fs.writeFile(part, text, { flag: 'wx' }), sameManifest, retry);
 }
 
 /** Whether the tenant artifact `artifactId` has no manifest in `dir` yet (size 0 = absent). ENOENT is missing; any other failure is thrown. */

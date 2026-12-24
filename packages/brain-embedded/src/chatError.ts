@@ -17,6 +17,7 @@
  */
 
 import type { PlatformCapability, PlatformPolicySnapshot } from '@builderforce/local-first';
+import { LOCAL_MODEL_CATALOG, localRefOfBfiModel } from '@seanhogg/builderforce-local-inference';
 
 /** What the user can do about a failed turn. `null` ⇒ nothing but dismiss. */
 export type ChatErrorActionKind =
@@ -180,13 +181,28 @@ export function parseModelNotDownloaded(code: string | undefined, message: strin
   return match?.[1] ? { model: match[1] } : {};
 }
 
+/**
+ * The name an `adapter_base_missing` verdict says the missing base by — THE one reading for every surface
+ * (brain-ui's banner, the VS Code chat participant): the downloadable ref ({@link ChatErrorAction.model}) when a
+ * host download can fetch it, else the base exactly as the refusal named it ({@link ChatErrorAction.label}).
+ */
+export function adapterBaseName(action: Pick<ChatErrorAction, 'model' | 'label'>): string {
+  return action.model ?? action.label ?? '';
+}
+
 export interface ChatErrorAction {
   kind: ChatErrorActionKind;
-  /** For `model_unresponsive`: the model (ref) that is not answering. For `adapter_base_missing` / `model_not_downloaded`: the ref to download. */
+  /**
+   * For `model_unresponsive`: the model (ref) that is not answering. For `adapter_base_missing` / `model_not_downloaded`:
+   * the local ref to download — for a missing base, only when a host download can fetch it ({@link localRefOfBfiModel}).
+   */
   model?: string;
   /** For `provider_sign_in`: the account provider to reconnect (registry `accountProvider`, e.g. `kimi`). */
   provider?: string;
-  /** For `provider_sign_in`: the runtime's display name (e.g. `Kimi Code`). */
+  /**
+   * For `provider_sign_in`: the runtime's display name (e.g. `Kimi Code`). For `adapter_base_missing` with no
+   * downloadable {@link model}: the base exactly as the refusal named it, to say which base is missing (no download).
+   */
   label?: string;
   /** For `local_engine_failed`: which engine failure it was. */
   engineCode?: LocalEngineFailureCode;
@@ -340,7 +356,12 @@ export function chatErrorAction(err: unknown): ChatErrorAction | null {
   if (message === TOOLS_UNSUPPORTED) return { kind: 'model_lacks_tools' };
   if (message === CONTINUATION_TIMED_OUT) return { kind: 'continuation_timed_out' };
   const baseRef = parseAdapterBaseMissing(message);
-  if (baseRef) return { kind: 'adapter_base_missing', model: baseRef };
+  if (baseRef) {
+    // bfi names the base `tenant/<id>` or a hub repo id; this host's own refusal names a local ref. Download is
+    // offered only for a ref this host's download can fetch.
+    const model = localRefOfBfiModel(baseRef, LOCAL_MODEL_CATALOG);
+    return model ? { kind: 'adapter_base_missing', model } : { kind: 'adapter_base_missing', label: baseRef };
+  }
   const notDownloaded = parseModelNotDownloaded(err instanceof BrainRequestError ? err.code : undefined, message);
   if (notDownloaded) {
     // The page engine's bare refusal names no ref; the thrown error may still carry the pinned model.

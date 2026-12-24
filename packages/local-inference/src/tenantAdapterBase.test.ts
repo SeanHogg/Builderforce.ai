@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { LOCAL_MODEL_CATALOG, type LocalCatalogModel } from './catalog.js';
 import {
+  catalogGgufOfHubRepo,
   resolveTenantAdapterBase,
   tenantAdapterArchitectureRefusal,
   tenantAdapterSourceOf,
   TENANT_ADAPTER_ARCHITECTURE_MISMATCH,
 } from './tenantAdapterBase.js';
-import { tenantCatalogRows, type TenantArtifactListing } from './tenantCatalog.js';
+import { readFileSync } from 'node:fs';
+import { localRefOfBfiModel, tenantCatalogRows, tenantModelRef, type TenantArtifactListing } from './tenantCatalog.js';
 
 /**
  * An adapter's base, in bfi's order (`store/tenant.rs` `adapter_model`): `adapterOf`, else
@@ -108,5 +110,57 @@ describe('tenantAdapterArchitectureRefusal', () => {
     const [base] = tenantCatalogRows([gguf('b', 'llama')]);
     expect(tenantAdapterSourceOf(base!)).toBeUndefined();
     expect(tenantAdapterArchitectureRefusal(base!)).toBeUndefined();
+  });
+});
+
+/**
+ * bfi names an adapter's missing base `tenant/<artifactId>` or by its hub repo id (`manifest.rs` `tenant_model_name`,
+ * `store/tenant.rs` `adapter_model`); this host downloads by a `local/…` ref. `localRefOfBfiModel` is the one mapping.
+ */
+describe('localRefOfBfiModel', () => {
+  it("regression: bfi's `tenant/<id>` is that artifact's local GGUF row ref", () => {
+    expect(localRefOfBfiModel('tenant/art_base1', [])).toBe('local/bfi/tenant-art_base1');
+  });
+
+  it('regression: a hub repo id is the catalog GGUF row pulled from it, or from its -GGUF twin, any case', () => {
+    const catalog = [hubRow('Qwen/Qwen3-0.6B-GGUF')];
+    expect(localRefOfBfiModel('Qwen/Qwen3-0.6B', catalog)).toBe('local/bfi/qwen-qwen3-0.6b-gguf');
+    expect(localRefOfBfiModel('qwen/qwen3-0.6b-gguf', catalog)).toBe('local/bfi/qwen-qwen3-0.6b-gguf');
+  });
+
+  it('regression: a hub repo no catalog row pulls has no download here', () => {
+    expect(localRefOfBfiModel('Qwen/Qwen3-0.6B', [hubRow('Other/Model')])).toBeUndefined();
+  });
+
+  it("a local ref (this host's own refusal) stands as it is", () => {
+    expect(localRefOfBfiModel('local/bfi/tenant-b1', [])).toBe('local/bfi/tenant-b1');
+  });
+
+  it("regression: bfi's `tenant/<id>` takes its runtime from the format mapping, never a spelled-out runtime", () => {
+    expect(localRefOfBfiModel('tenant/art_base1', [])).toBe(tenantModelRef('art_base1', 'gguf'));
+  });
+
+  it('regression: the ref grammar depends on no catalog lookup or adapter-base resolution', () => {
+    const refSource = readFileSync(new URL('./ref.ts', import.meta.url), 'utf8');
+    expect(refSource).not.toMatch(/from '\.\/tenantAdapterBase/);
+    expect(refSource).not.toMatch(/from '\.\/catalog/);
+  });
+
+  it('an unsafe tenant id, or any other spelling, maps to nothing', () => {
+    expect(localRefOfBfiModel('tenant/..', [])).toBeUndefined();
+    expect(localRefOfBfiModel('tenant/a b', [])).toBeUndefined();
+    expect(localRefOfBfiModel('hf:acme/base', [hubRow('acme/base')])).toBeUndefined();
+    expect(localRefOfBfiModel('bare-name', [])).toBeUndefined();
+    expect(localRefOfBfiModel('a/b/c', [hubRow('a/b')])).toBeUndefined();
+  });
+});
+
+describe('catalogGgufOfHubRepo', () => {
+  it('takes only a bfi hf-file GGUF row, first in catalog order', () => {
+    const onnx: LocalCatalogModel = { ...hubRow('org/Model'), ref: 'local/webllm/x', format: 'onnx', runtime: 'webllm' };
+    const first: LocalCatalogModel = { ...hubRow('org/Model'), ref: 'local/bfi/first' };
+    const second: LocalCatalogModel = { ...hubRow('org/Model-GGUF'), ref: 'local/bfi/second' };
+    expect(catalogGgufOfHubRepo('org/model', [onnx, first, second])?.ref).toBe('local/bfi/first');
+    expect(catalogGgufOfHubRepo('', [first])).toBeUndefined();
   });
 });

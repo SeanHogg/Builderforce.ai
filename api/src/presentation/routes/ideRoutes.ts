@@ -1,37 +1,24 @@
 /**
- * IDE (Builderforce) routes — project files, datasets, training, workforce agents.
+ * IDE (Builderforce) routes — project files, datasets, training; workforce agents are
+ * `ideAgentRoutes.ts`, mounted here at the same `/agents*` paths.
  * Projects are the unified API projects (projects table). Project files in R2 under ide/projects/{projectId}/.
  */
 import { statusResponse } from '../middleware/errorResponse';
 import { Hono } from 'hono';
-import { and, asc, desc, eq, gt, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt } from 'drizzle-orm';
 import type { Env, HonoEnv } from '../../env';
-import { recordHit, scopedHitKey } from '../../application/counters/hitCounters';
 import { type Db } from '../../infrastructure/database/connection';
 import { requestDb } from '../../application/shared/dbHandle';
 import {
-  agentInferenceLogs,
-  ideAgents,
   ideDatasets,
   ideTrainingJobs,
   ideTrainingLogs,
   projects,
 } from '../../infrastructure/database/schema';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
-import { optionalTenantId } from '../middleware/tenantContext';
-import { getClientIp, getUserAgent } from '../middleware/requestClaims';
 import { TenantRole } from '../../domain/shared/types';
 import { mayWriteProjectFiles } from '../../application/ide/projectWriteAuthority';
 import { invalidateCached, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
-import {
-  type AgentDescriptor,
-  resolveInferenceMode,
-  buildAgentSystemPrompt,
-  applyAgentSystem,
-} from '../../application/agent/agentPrompt';
-import { recallAgentKnowledge, ingestAgentKnowledge } from '../../application/agent/agentKnowledge';
-import { agentModelFailureStatus, candidateArtifactFormat, registerAgentModel } from '../../application/agent/agentTenantModel';
-import { inferenceModeWithMamba, readAgentModelSource } from '../../application/agent/agentModelSource';
 import {
   importRepoToWorkspace,
   commitWorkspaceToRepo,
@@ -39,19 +26,9 @@ import {
   getRepoStatus,
   enableGitHubDeploys,
 } from '../../application/ide/repoBridge';
-import { PUBLIC_LIST_CACHE_KEY } from '../../application/workforce/agentDirectory';
-import { publicAgentScope } from '../../application/marketplace/publicAgentScope';
-import { parseBody, parseOptionalBody, z, zNonEmptyString, zOptionalString, zOptionalUuid, zProjectId } from './requestBody';
+import { parseBody, parseOptionalBody, z, zNonEmptyString, zOptionalString, zProjectId } from './requestBody';
 import { ARTIFACT_STORAGE_NOT_CONFIGURED } from './artifactHttp';
-import {
-  ideProxy,
-  readProxyChoice,
-  newTraceId,
-} from '../../application/llm/LlmProxyService';
-import { logStreamedTrace } from '../../application/llm/traceLogger';
-import { tenantProxyForPlan } from '../../application/llm/tenantProxy';
 import { buildDataset } from '../../application/dataset/buildDataset';
-import { modelArtifactServices } from '../../application/modelArtifacts/modelArtifactServices';
 import { trainingJobRow } from '../../application/training/trainingJobView';
 import { isTerminalTrainingStatus } from '../../application/training/trainingJobPorts';
 import { buildFailureStatus, datasetServicesFor } from './ideDatasetHttp';
@@ -88,7 +65,7 @@ import { listDeployRuns, redeployWorker } from '../../application/deploy/deployR
 import { notePrescriptionPreview } from '../../application/replay/prescriptionReleases';
 import { wildcardPath } from '@builderforce/hono-wildcard-path';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
-import { errorMessageOf } from '../../domain/shared/errors';
+import { createIdeAgentRoutes } from './ideAgentRoutes';
 
 function generateId(): string {
   return crypto.randomUUID();
@@ -127,44 +104,6 @@ const trainingLogRow = {
   created_at: ideTrainingLogs.createdAt,
 };
 
-/** Complete workforce-agent wire projection. Keep the established snake_case API
- * keys while letting Drizzle own every column mapping (including ISO timestamps). */
-const agentRow = {
-  id: ideAgents.id,
-  tenant_id: ideAgents.tenantId,
-  project_id: ideAgents.projectId,
-  job_id: ideAgents.jobId,
-  name: ideAgents.name,
-  builtin_kind: ideAgents.builtinKind,
-  role_keys: ideAgents.roleKeys,
-  title: ideAgents.title,
-  bio: ideAgents.bio,
-  skills: ideAgents.skills,
-  base_model: ideAgents.baseModel,
-  status: ideAgents.status,
-  hire_count: ideAgents.hireCount,
-  runtime_support: ideAgents.runtimeSupport,
-  preferred_runtime: ideAgents.preferredRuntime,
-  runtime_surface: ideAgents.runtimeSurface,
-  psychometric: ideAgents.psychometric,
-  price_cents: ideAgents.priceCents,
-  pricing_model: ideAgents.pricingModel,
-  price_unit: ideAgents.priceUnit,
-  eval_score: ideAgents.evalScore,
-  published: ideAgents.published,
-  lora_rank: ideAgents.loraRank,
-  r2_artifact_key: ideAgents.r2ArtifactKey,
-  tenant_model_id: ideAgents.tenantModelId,
-  resume_md: ideAgents.resumeMd,
-  package_version: ideAgents.packageVersion,
-  mamba_state: ideAgents.mambaState,
-  inference_mode: ideAgents.inferenceMode,
-  request_count: ideAgents.requestCount,
-  last_used_at: ideAgents.lastUsedAt,
-  created_at: ideAgents.createdAt,
-  updated_at: ideAgents.updatedAt,
-} as const;
-
 async function resolveProjectId(db: Db, tenantId: number, param: string): Promise<number> {
   if (UUID_RE.test(param)) {
     const [row] = await db
@@ -200,9 +139,6 @@ async function fetchSeedableProject(db: Db, tenantId: number, id: number): Promi
 // `projectId` arrives as a number OR a numeric string from the different IDE
 // clients; both read as the same positive integer (the rule `parseProjectIdInt`
 // applies to the path param) — the shared `zProjectId` (requestBody.ts).
-/** A key that must be PRESENT (`z.unknown()` alone admits an absent key). */
-const zPresent = z.unknown().refine((v) => v !== undefined, { message: 'Required' });
-
 /** `POST /projects/:projectId/enable-deploys` — an optional body; every field has a default. */
 const EnableDeploysBody = z.object({
   repoId: z.string().nullish(),
@@ -248,44 +184,6 @@ const TrainingLogBody = z.object({
   step: z.number().optional(),
   loss: z.number().optional(),
   message: zNonEmptyString,
-});
-const PublishAgentBody = z.object({
-  project_id: zProjectId,
-  job_id: z.string().optional(),
-  name: zNonEmptyString,
-  title: z.string(),
-  bio: z.string(),
-  skills: z.array(z.string()).optional(),
-  base_model: zNonEmptyString,
-  lora_rank: z.number().optional(),
-  r2_artifact_key: z.string().optional(),
-  /** The training job's stored artifact (`model_artifacts`): registered as the agent's model. */
-  artifact_id: z.string().min(1).optional(),
-  resume_md: z.string().optional(),
-  eval_score: z.number().optional(),
-  mamba_state: z.unknown().optional(),
-  package_version: z.string().optional(),
-});
-const MambaSnapshotBody = z.looseObject({ data: zPresent, dim: zPresent, order: zPresent, channels: zPresent, step: zPresent });
-const AgentChatBody = z.object({
-  messages: z.array(z.object({ role: z.string(), content: z.string() })).min(1),
-  stream: z.boolean().optional(),
-});
-const IngestKnowledgeBody = z.object({
-  text: z.string().optional(),
-  documents: z.array(z.object({ name: z.string().optional(), text: z.string().optional() })).optional(),
-});
-const ValidateAgentBody = z.object({
-  name: zNonEmptyString,
-  title: z.string().optional(),
-  bio: z.string().optional(),
-  skills: z.union([z.array(z.string()), z.string()]).optional(),
-  base_model: zNonEmptyString,
-  r2_artifact_key: z.string().nullable().optional(),
-  /** The candidate's stored artifact (`model_artifacts`); its format sets the inference mode. */
-  artifact_id: zOptionalUuid,
-  mamba_state: z.unknown().optional(),
-  prompt: z.string().optional(),
 });
 
 export function createIdeRoutes(): Hono<HonoEnv> {
@@ -1039,322 +937,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     });
   });
 
-  // ---------- Agents (workforce registry) ----------
-  router.get('/agents', async (c) => {
-    const db = requestDb(c);
-    const rows = await db.select(agentRow).from(ideAgents)
-      // The SAME registry `GET /api/workforce/agents` serves — one predicate, so
-      // the two listings cannot disagree about what "published" means.
-      .where(publicAgentScope(isNotNull(ideAgents.tenantId)))
-      .orderBy(desc(ideAgents.hireCount), desc(ideAgents.createdAt)).limit(LIST_ROW_CAP);
-    return c.json(rows);
-  });
-
-  router.post('/agents', async (c) => {
-    const db = requestDb(c);
-    const tenantId = c.get('tenantId') as number;
-    const body = await parseBody(c, PublishAgentBody);
-    const projectId = body.project_id;
-    if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    const id = generateId();
-    const skillsJson = JSON.stringify(body.skills ?? []);
-    const hasLora = !!body.r2_artifact_key;
-    const hasMamba = !!body.mamba_state;
-    // The training job's artifact becomes the agent's REGISTERED model (`tenant_model_id`).
-    let agentModel: { tenantModelId: string; inferenceMode: 'base' | 'lora' | 'hybrid' } | null = null;
-    if (body.artifact_id) {
-      const services = modelArtifactServices(c.env, db);
-      if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
-      const registered = await registerAgentModel(services.register, {
-        tenantId, createdBy: (c.get('userId') as string | undefined) ?? null, artifactId: body.artifact_id, name: body.name, hasMamba,
-      });
-      if (!registered.ok) return c.json({ error: registered.reason, code: registered.code }, agentModelFailureStatus(registered.code));
-      agentModel = registered;
-    }
-    const inferenceMode = agentModel?.inferenceMode ?? (hasLora && hasMamba ? 'hybrid' : hasLora ? 'lora' : 'base');
-    const packageVersion = body.package_version ?? (hasMamba ? '2.0' : hasLora ? '1.0' : '1.0');
-    const mambaStateJson = hasMamba ? JSON.stringify(body.mamba_state) : null;
-    // `tenant_id` MUST be written: it is what scopes the agent to this workspace.
-    // Omitting it (as this INSERT previously did) left every agent published through
-    // this route with tenant_id = NULL — i.e. owned by no tenant at all.
-    const [row] = await db.insert(ideAgents).values({
-      id, tenantId, projectId, jobId: body.job_id ?? null, name: body.name,
-      title: body.title, bio: body.bio, skills: skillsJson, baseModel: body.base_model,
-      // `r2_artifact_key` is the legacy adapter key: the client sends it only for a job trained
-      // before artifacts existed; a new job sends `artifact_id`, which sets `tenant_model_id` (1422).
-      loraRank: body.lora_rank ?? null, r2ArtifactKey: body.r2_artifact_key ?? null,
-      ...(agentModel ? { tenantModelId: agentModel.tenantModelId } : {}),
-      resumeMd: body.resume_md ?? null, status: 'active', hireCount: 0,
-      evalScore: body.eval_score ?? null, packageVersion,
-      mambaState: mambaStateJson ? JSON.parse(mambaStateJson) : null, inferenceMode,
-    }).returning(agentRow);
-    // Publishing a trained agent (status 'active', carries its eval_score) makes it
-    // appear in the public workforce registry — drop the cached listing so the new
-    // agent and its evaluation score show up immediately.
-    await invalidateCached(c.env as Env, PUBLIC_LIST_CACHE_KEY);
-    return c.json(row!, 201);
-  });
-
-  router.get('/agents/:id', async (c) => {
-    const db = requestDb(c);
-    const [row] = await db.select(agentRow).from(ideAgents)
-      .where(publicAgentScope(eq(ideAgents.id, c.req.param('id')), isNotNull(ideAgents.tenantId)))
-      .limit(1);
-    if (!row) return c.json({ error: 'Agent not found' }, 404);
-    return c.json(row);
-  });
-
-  router.get('/agents/:id/package', async (c) => {
-    const agentId = c.req.param('id');
-    const db = requestDb(c);
-    const [agent] = await db.select(agentRow).from(ideAgents)
-      .where(publicAgentScope(eq(ideAgents.id, agentId), isNotNull(ideAgents.tenantId)))
-      .limit(1);
-    if (!agent) return c.json({ error: 'Agent not found' }, 404);
-    // Buffered, not awaited per request: a pull of a public package is a read, and the
-    // usage counter is applied by the `hit-counters` sweep (request_count + last_used_at).
-    await recordHit(c.env as Env, db, 'agent.package', scopedHitKey(Number(agent.tenant_id), agentId));
-    const skills: string[] = Array.isArray(agent.skills) ? agent.skills : JSON.parse(typeof agent.skills === 'string' ? agent.skills : '[]');
-    const mambaState = agent.mamba_state ?? null;
-    const version = mambaState ? '2.0' : '1.0';
-    const basePkg = {
-      platform: 'builderforce.ai' as const,
-      name: agent.name as string,
-      title: agent.title as string,
-      bio: agent.bio as string,
-      skills,
-      base_model: agent.base_model as string,
-      lora_config: { rank: (agent.lora_rank as number) ?? 8, alpha: ((agent.lora_rank as number) ?? 8) * 2, target_modules: ['q_proj', 'v_proj'] },
-      training_job_id: agent.job_id as string | undefined,
-      r2_artifact_key: agent.r2_artifact_key as string | undefined,
-      // The registered model the gateway serves `workforce-<id>` through (1422); null before registration.
-      tenant_model_id: (agent.tenant_model_id as string | null) ?? undefined,
-      resume_md: agent.resume_md as string | undefined,
-      created_at: agent.created_at.toISOString(),
-    };
-    const pkg = mambaState
-      ? { version: '2.0' as const, ...basePkg, mamba_state: mambaState }
-      : { version: '1.0' as const, ...basePkg };
-    const safeName = (agent.name as string).replace(/\s+/g, '-').toLowerCase().replace(/[^\w-]/g, '').replace(/^-+|-+$/g, '') || 'agent';
-    c.header('Content-Disposition', `attachment; filename="${safeName}-package.json"`);
-    return c.json(pkg);
-  });
-
-  router.get('/agents/:id/mamba-state', async (c) => {
-    const db = requestDb(c);
-    const [agent] = await db.select({ mamba_state: ideAgents.mambaState, package_version: ideAgents.packageVersion })
-      .from(ideAgents)
-      .where(publicAgentScope(eq(ideAgents.id, c.req.param('id')), isNotNull(ideAgents.tenantId)))
-      .limit(1);
-    if (!agent) return c.json({ error: 'Agent not found' }, 404);
-    if (!agent.mamba_state) return c.json({ error: 'No mamba state stored for this agent' }, 404);
-    return c.json(agent.mamba_state);
-  });
-
-  router.put('/agents/:id/mamba-state', async (c) => {
-    const agentId = c.req.param('id');
-    const db = requestDb(c);
-    const tenantId = c.get('tenantId') as number;
-    // Owner-only write: an agent's brain state may only be overwritten by the tenant
-    // whose project owns it (reads stay marketplace-public for hiring/inference).
-    // The same read gives the owner check and the agent's registered artifact, which THE label rule
-    // (`resolveInferenceMode`) reads: an agent registered by artifact id has no raw key and is still `hybrid`.
-    const source = await readAgentModelSource(db, tenantId, agentId);
-    if (!source || !(await projectInTenant(db, tenantId, Number(source.projectId)))) return c.json({ error: 'Agent not found' }, 404);
-    const snapshot = await parseBody(c, MambaSnapshotBody);
-    const [row] = await db.update(ideAgents).set({
-      mambaState: snapshot,
-      packageVersion: '2.0',
-      inferenceMode: inferenceModeWithMamba(source),
-      updatedAt: new Date(),
-    }).where(and(eq(ideAgents.id, agentId), eq(ideAgents.tenantId, tenantId))).returning({
-      id: ideAgents.id,
-      package_version: ideAgents.packageVersion,
-      inference_mode: ideAgents.inferenceMode,
-    });
-    if (!row) return c.json({ error: 'Agent not found' }, 404);
-    return c.json({ ok: true, agent_id: agentId, package_version: row.package_version, inference_mode: row.inference_mode });
-  });
-
-  router.post('/agents/:id/chat', async (c) => {
-    const agentId = c.req.param('id');
-    const db = requestDb(c);
-    const tenantId = c.get('tenantId') as number;
-    const body = await parseBody(c, AgentChatBody);
-    if (!c.env.OPENROUTER_API_KEY?.trim()) {
-      return c.json({ error: 'LLM not configured' }, 503);
-    }
-    const [agent] = await db.select(agentRow).from(ideAgents)
-      .where(publicAgentScope(eq(ideAgents.id, agentId), isNotNull(ideAgents.tenantId)))
-      .limit(1);
-    if (!agent) return c.json({ error: 'Agent not found' }, 404);
-
-    // Recall grounded context from the agent's ingested proprietary knowledge,
-    // keyed on the latest user message. '' when the agent has no knowledge or
-    // nothing is relevant (read-through cached; invalidated on re-ingest).
-    const latestUser = [...body.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
-    const recalledContext = await recallAgentKnowledge(c.env, db, tenantId, agentId, latestUser);
-    const descriptor: AgentDescriptor = {
-      name: agent.name as string,
-      title: agent.title as string,
-      bio: agent.bio as string,
-      skills: agent.skills as string[] | string | null,
-      r2_artifact_key: agent.r2_artifact_key as string | null,
-      mamba_state: agent.mamba_state,
-      recalledContext,
-    };
-    const inferenceMode = (agent.inference_mode as string) ?? resolveInferenceMode(descriptor);
-    const baseMessages = body.messages.map((m) => ({ role: m.role as 'system' | 'user' | 'assistant', content: m.content }));
-    // Persona + recalled-knowledge + Mamba-memory system prompt is built by the
-    // shared lowering (same helper as validate / the gateway).
-    const messages = applyAgentSystem(baseMessages, buildAgentSystemPrompt(descriptor));
-
-    const logId = generateId();
-    const startMs = Date.now();
-    // Workforce/hired-agent inference is the tenant's agent doing its job → run on the
-    // tenant's connected BYO account when present (connected flagship leads), else the
-    // operator pool. No explicit model here, so complete() seeds the BYO flagship.
-    const { proxy: service } = await tenantProxyForPlan(c.env, tenantId);
-    let status = 'ok';
-    let errorMessage: string | null = null;
-    const traceId = newTraceId();
-    try {
-      const streamed = body.stream !== false;
-      const result = await service.complete({ messages, stream: streamed }, undefined, traceId);
-      const latencyMs = Date.now() - startMs;
-      // Diagnostic trace for workforce/hired-agent inference (surface `agent`) so these
-      // runs are as observable in the superadmin trace view as gateway/IDE-chat traffic
-      // — the `agent_inference_logs` row above is the product metric, this is the raw
-      // model/vendor/attempt telemetry keyed to the same traceId.
-      // A streamed turn is written ONCE at stream end with its tokens and completion
-      // body (the shared tee); a non-streamed one (null source) is written now.
-      const tracedStream = logStreamedTrace(c.env, c.executionCtx, {
-        traceId, surface: 'agent',
-        tenantId: optionalTenantId(c),
-        userId: c.get('userId') ?? null,
-        result, streamed,
-        requestIp: getClientIp(c),
-        origin: c.req.header('Origin') ?? null,
-        userAgent: getUserAgent(c),
-        requestBody: { agentId, messages, stream: streamed } as unknown as Record<string, unknown>,
-        responseBody: null, errorMessage: null,
-      }, streamed ? result.response.body : null);
-      await db.insert(agentInferenceLogs).values({
-        id: logId,
-        agentId,
-        modelRef: 'builderforce/workforce-' + agentId,
-        latencyMs,
-        status,
-        inferenceMode,
-        createdAt: sql`NOW()`,
-      });
-      await db.update(ideAgents).set({ requestCount: sql`${ideAgents.requestCount} + 1`, lastUsedAt: new Date() }).where(and(
-        eq(ideAgents.id, agentId),
-        eq(ideAgents.tenantId, Number(agent.tenant_id)),
-      ));
-      if (!result.response.body) return c.json({ error: 'No stream body' }, 502);
-      const responseStream = tracedStream ?? result.response.body;
-      return new Response(responseStream, {
-        headers: {
-          'Content-Type': body.stream !== false ? 'text/event-stream' : 'application/json',
-          'Cache-Control': 'no-cache',
-          'X-Inference-Mode': inferenceMode,
-        },
-      });
-    } catch (err) {
-      status = 'error';
-      errorMessage = errorMessageOf(err);
-      await db.insert(agentInferenceLogs).values({
-        id: logId,
-        agentId,
-        modelRef: 'builderforce/workforce-' + agentId,
-        latencyMs: Date.now() - startMs,
-        status,
-        errorMessage,
-        inferenceMode,
-        createdAt: sql`NOW()`,
-      });
-      return c.json({ error: errorMessage }, 502);
-    }
-  });
-
-  // ── Knowledge ingestion ──────────────────────────────────────────────────
-  // Ingest proprietary documents for a published agent: chunk → store → make
-  // recallable at inference (grounded context). Replace semantics — re-ingesting
-  // supersedes the agent's prior knowledge set. Body: { text?, documents?[] }.
-  router.post('/agents/:id/ingest', async (c) => {
-    const agentId = c.req.param('id');
-    const db = requestDb(c);
-    const tenantId = c.get('tenantId') as number;
-    const [agent] = await db
-      .select({ projectId: ideAgents.projectId })
-      .from(ideAgents)
-      .where(and(eq(ideAgents.id, agentId), eq(ideAgents.tenantId, tenantId)))
-      .limit(1);
-    if (!agent || !(await projectInTenant(db, tenantId, Number(agent.projectId)))) return c.json({ error: 'Agent not found' }, 404);
-    const body = await parseBody(c, IngestKnowledgeBody);
-    const docs = [
-      ...(body.text?.trim() ? [{ text: body.text }] : []),
-      ...((body.documents ?? []).filter((d): d is { name?: string; text: string } => Boolean(d?.text?.trim()))),
-    ];
-    if (docs.length === 0) return c.json({ error: 'text or documents required' }, 400);
-    const chunks = await ingestAgentKnowledge(c.env, db, tenantId, agentId, docs);
-    return c.json({ chunks });
-  });
-
-  // ── Pre-publish validation ───────────────────────────────────────────────
-  // A user validates a freshly-trained model by CALLING it via API before it can
-  // be published to the Workforce Registry. Runs one non-streaming test inference
-  // against the CANDIDATE descriptor (no agent row required yet) and returns the
-  // sample output + latency + resolved inference mode. The publish UI gates the
-  // "Publish" button on a successful response here. Uses the SAME persona/memory
-  // prompt builder as the live chat endpoint, so a green validate predicts live
-  // behaviour rather than testing a different code path.
-  router.post('/agents/validate', async (c) => {
-    const body = await parseBody(c, ValidateAgentBody);
-    if (!c.env.OPENROUTER_API_KEY?.trim()) return c.json({ ok: false, error: 'LLM not configured' }, 503);
-    // The candidate's artifact labels it as it will publish (a LoRA artifact validates as lora).
-    let artifactFormat: string | null = null;
-    if (body.artifact_id) {
-      const services = modelArtifactServices(c.env, requestDb(c));
-      if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
-      artifactFormat = await candidateArtifactFormat(services.store.repo, c.get('tenantId') as number, body.artifact_id);
-      if (!artifactFormat) return c.json({ ok: false, error: 'Artifact not found', code: 'artifact_not_found' }, 404);
-    }
-
-    const descriptor: AgentDescriptor = {
-      name: body.name,
-      title: body.title ?? '',
-      bio: body.bio ?? '',
-      skills: body.skills ?? [],
-      r2_artifact_key: body.r2_artifact_key ?? null,
-      artifact_format: artifactFormat,
-      mamba_state: body.mamba_state,
-    };
-    const inferenceMode = resolveInferenceMode(descriptor);
-    const prompt = body.prompt?.trim() || 'In one sentence, introduce yourself and your single strongest skill.';
-    const messages = applyAgentSystem([{ role: 'user', content: prompt }], buildAgentSystemPrompt(descriptor));
-
-    const startMs = Date.now();
-    try {
-      const result = await ideProxy(c.env).complete({ messages, stream: false });
-      const latencyMs = Date.now() - startMs;
-      const sample = (await readProxyChoice(result)).content;
-      // The validation RAN; an empty/failed model response is a validation result
-      // (ok:false), not a transport error — return 200 so the client reads it
-      // uniformly and the publish gate stays closed.
-      if (!sample) return c.json({ ok: false, error: 'Model returned an empty response', latency_ms: latencyMs });
-      return c.json({
-        ok: true,
-        inference_mode: inferenceMode,
-        latency_ms: latencyMs,
-        model_ref: 'builderforce/workforce-candidate',
-        sample,
-      });
-    } catch (err) {
-      return c.json({ ok: false, error: errorMessageOf(err) });
-    }
-  });
-
+  // ---------- Agents (workforce registry) — ideAgentRoutes.ts, at the same paths ----------
+  router.route('/', createIdeAgentRoutes());
   return router;
 }

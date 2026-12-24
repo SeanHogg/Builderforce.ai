@@ -104,6 +104,7 @@ export {
   TENANT_FILES_PATH,
   tenantFilePath,
   isTenantAdapterRow,
+  localRefOfBfiModel,
   type TenantArtifactListing,
   type TenantArtifactFile,
 } from './tenantCatalog.js';

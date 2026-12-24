@@ -86,7 +86,8 @@ export async function sweepStaleUploads(deps: Pick<ChunkedUploadDeps, 'sessions'
     const stale = await deps.sessions.listStale(tenantId, cutoffs, STALE_SWEEP_LIMIT);
     let dropped = 0;
     for (const session of stale) {
-      if (!(await deps.sessions.claimComplete(tenantId, session.id, cutoffs.claimStaleBefore, now))) continue;
+      // The claim re-judges idleness in the same statement: a part since `listStale` keeps it.
+      if (!(await deps.sessions.claimStale(tenantId, session.id, cutoffs, now))) continue;
       await dropSession(deps, session);
       dropped += 1;
     }

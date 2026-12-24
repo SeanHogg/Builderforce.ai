@@ -52,7 +52,9 @@
       "projectBlueprintFailed": "无法读取项目的应用蓝图（HTTP {detail}）。",
       "artifactTooLargeForBrowser": "{detail} 太大，无法从此浏览器保存。请使用 Chromium 浏览器（Chrome、Edge）或桌面应用来保存这么大的文件。",
       "artifactExportIncomplete": "导出在所有文件保存完成之前停止了。以下文件已保存，并保留在你保存的位置：{detail}。",
-      "artifactPartialFileRemains": "{detail} 的下载已停止，且无法删除其空文件。你可能需要自行删除它。"
+      "artifactPartialFileRemains": "{detail} 的下载已停止，且无法删除其空文件。你可能需要自行删除它。",
+      "artifactDigestMismatch": "{detail} 无法通过其公布的摘要校验，因此未被保存。",
+      "artifactPathUnsafe": "该模型列出的文件路径会超出所选文件夹（{detail}），因此没有在那里保存任何内容。"
     },
     "tab": {
       "overview": "概览",
@@ -14573,6 +14575,7 @@
         "platformRefusedSync": "账户同步已关闭，因此无法保存到你的账户。请在平台设置中开启同步，或继续在本地工作。",
         "platformRefusedSetting": "你的某项平台设置关闭了此次运行所需的功能。请在平台设置中更改，或在 / 菜单中选择其他模型。",
         "adapterBaseMissing": "训练此适配器所用的基础模型 {model} 尚未在此设备上。请下载后继续。",
+        "adapterBaseMissingNoDownload": "训练此适配器所用的基础模型 {model} 不在此设备上，且无法在此处下载。请先安装，然后重试。",
         "modelNotDownloaded": "{model} 尚未下载到此设备。请下载后继续。",
         "modelNotDownloadedUnnamed": "此模型尚未下载到此设备。请下载后继续。"
       }
@@ -14928,6 +14931,7 @@
     "platformRefusedSync": "账户同步已关闭，因此无法保存到你的账户。请在平台设置中开启同步，或继续在本地工作。",
     "platformRefusedSetting": "你的某项平台设置关闭了此次运行所需的功能。请在平台设置中更改，或在 / 菜单中选择其他模型。",
     "adapterBaseMissing": "训练此适配器所用的基础模型 {model} 尚未在此设备上。请下载后继续。",
+    "adapterBaseMissingNoDownload": "训练此适配器所用的基础模型 {model} 不在此设备上，且无法在此处下载。请先安装，然后重试。",
     "modelNotDownloaded": "{model} 尚未下载到此设备。请下载后继续。",
     "modelNotDownloadedUnnamed": "此模型尚未下载到此设备。请下载后继续。",
     "downloadModel": "下载 {model}",

@@ -583,8 +583,10 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
 - **Same trace on every host:**
   - Settle-phase spans of a tick that yields or pauses are dropped, and so is anything recorded between a non-terminal settle and the next tick.
   - Every save is a snapshot.
-  - The in-process host clears the caches a durable resume would not have.
-  - A checkpoint saved before this change delivers no trace. The analysis is then unmeasured, never a partial pass.
+  - The in-process host keeps its per-run caches for the whole invocation. Everything they hold is saved in the checkpoint, so a durable resume rebuilds the same state.
+  - A checkpoint saved before this change delivers no trace, even one paused at step 0. The analysis is then unmeasured, never a partial pass.
+  - A Stop that arrives between ticks, when an alarm starts or while the run is paused, records no trace. The analysis is unmeasured, never zero.
+  - After an eviction, a host that resumes from its store keeps the evicted tick's partial spans, while the cloud runner restarts from the previous cursor. Each trace is consistent on its own, but the two traces differ.
 
 ## 8. Web creation workspace
 

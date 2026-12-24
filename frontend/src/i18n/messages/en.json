@@ -52,7 +52,9 @@
       "projectBlueprintFailed": "Could not read the project's app blueprint (HTTP {detail}).",
       "artifactTooLargeForBrowser": "{detail} is too large to save from this browser. Use a Chromium browser (Chrome, Edge) or the desktop app to save files this large.",
       "artifactExportIncomplete": "The export stopped before every file was saved. These files were already saved and stay where you saved them: {detail}.",
-      "artifactPartialFileRemains": "The download of {detail} stopped, and its empty file could not be removed. You may need to delete it yourself."
+      "artifactPartialFileRemains": "The download of {detail} stopped, and its empty file could not be removed. You may need to delete it yourself.",
+      "artifactDigestMismatch": "{detail} could not be verified against its published digest, so it was not saved.",
+      "artifactPathUnsafe": "The model lists a file path that would leave the chosen folder ({detail}), so nothing was saved there."
     },
     "tab": {
       "overview": "Overview",
@@ -14558,6 +14560,7 @@
         "platformRefusedSync": "Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.",
         "platformRefusedSetting": "One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu.",
         "adapterBaseMissing": "The base model {model} this adapter was trained on is not on this device yet. Download it to continue.",
+        "adapterBaseMissingNoDownload": "The base model {model} this adapter was trained on is not on this device, and it cannot be downloaded here. Install it, then try again.",
         "modelNotDownloaded": "{model} is not downloaded on this device yet. Download it to continue.",
         "modelNotDownloadedUnnamed": "This model is not downloaded on this device yet. Download it to continue."
       }
@@ -14913,6 +14916,7 @@
     "platformRefusedSync": "Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.",
     "platformRefusedSetting": "One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu.",
     "adapterBaseMissing": "The base model {model} this adapter was trained on is not on this device yet. Download it to continue.",
+    "adapterBaseMissingNoDownload": "The base model {model} this adapter was trained on is not on this device, and it cannot be downloaded here. Install it, then try again.",
     "modelNotDownloaded": "{model} is not downloaded on this device yet. Download it to continue.",
     "modelNotDownloadedUnnamed": "This model is not downloaded on this device yet. Download it to continue.",
     "downloadModel": "Download {model}",

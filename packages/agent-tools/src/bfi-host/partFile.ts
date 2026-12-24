@@ -36,14 +36,22 @@ function alive(pid: number): boolean {
     }
 }
 
-/** Part files of `target` beside it; `orphans` = only those whose writer is gone (or the legacy unowned `.part`). */
-export async function partsOf(target: string, orphans: boolean): Promise<string[]> {
+/** The default report of a store step that failed but does not stop the write (stderr: the host's log). */
+export const reportStoreProblem = (line: string): void => console.error(line);
+
+/**
+ * Part files of `target` beside it; `orphans` = only those whose writer is gone (or the legacy
+ * unowned `.part`). A folder that does not exist yet has none; any other readdir failure is
+ * REPORTED (to `report`) and reads as none — the write that follows surfaces a real problem.
+ */
+export async function partsOf(target: string, orphans: boolean, report: (line: string) => void = reportStoreProblem): Promise<string[]> {
     const where = path.dirname(target);
     const name = path.basename(target);
     let entries: string[];
     try {
         entries = await fs.readdir(where);
-    } catch {
+    } catch (e) {
+        if (!isMissing(e)) report(`[bfi] part files of ${target} unreadable: ${messageOf(e)}`);
         return [];
     }
     return entries
@@ -52,25 +60,80 @@ export async function partsOf(target: string, orphans: boolean): Promise<string[
         .map((entry) => path.join(where, entry));
 }
 
+export interface SweepOptions {
+    /**
+     * Also remove the plain unowned `<name>.part` (default true: the store's own folders, where
+     * only the store writes). False in a folder the person chose (Downloads): a plain `.part` there
+     * may be another program's download in progress (a browser's), so only the pid-owned
+     * `<name>.part-<pid>-<nonce>` form this convention writes is ever removed.
+     */
+    includeLegacy?: boolean;
+}
+
 /** Delete `target`'s orphaned part files (a crashed writer's leftovers). */
-export async function sweepOrphanParts(target: string): Promise<void> {
-    await Promise.all((await partsOf(target, true)).map((orphan) => fs.rm(orphan, { force: true })));
+export async function sweepOrphanParts(target: string, { includeLegacy = true }: SweepOptions = {}): Promise<void> {
+    const orphans = (await partsOf(target, true)).filter((orphan) => includeLegacy || PART.test(orphan));
+    await Promise.all(orphans.map((orphan) => fs.rm(orphan, { force: true })));
 }
 
 /** The rename refusals of a target another process holds open (Windows: an engine mapping the weights, a scanner, an indexer). */
 const RENAME_BLOCKED = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
+const isRenameBlocked = (e: unknown): boolean => RENAME_BLOCKED.has((e as NodeJS.ErrnoException)?.code ?? '');
+
 /**
- * Rename `part` over `target`. When the target is held open and the rename is refused
- * (EPERM / EBUSY / EACCES), `targetIsSame()` decides: the file already there IS what the part
- * holds (verified the same way) ⇒ that copy stands and the write is done; else — or with no
- * check — the refusal is rethrown. The caller removes the part either way.
+ * The bounded backoff a blocked rename is retried with on Windows, where a scanner or indexer
+ * holds a fresh file open for moments: 5 tries over about 1 s (100 + 200 + 300 + 400 ms between them).
  */
-export async function renameOverTarget(part: string, target: string, targetIsSame?: () => Promise<boolean>): Promise<void> {
+export const RENAME_RETRY_DELAYS_MS: readonly number[] = [100, 200, 300, 400];
+
+export interface RenameRetry {
+    /** The platform (default `process.platform`): only `win32` retries, unless {@link anyPlatform}. */
+    platform?: NodeJS.Platform;
+    /** Retry a blocked rename on every platform, not only win32 (default false). */
+    anyPlatform?: boolean;
+    /** The waits between tries (default {@link RENAME_RETRY_DELAYS_MS}); one more try than waits. */
+    delays?: readonly number[];
+    /** The wait between tries (default a timer); injectable for tests. */
+    sleep?: (ms: number) => Promise<void>;
+}
+
+const timerSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * THE rename retry: `fs.rename(from, to)`, retried after each of `delays` while it is refused as
+ * blocked (EPERM / EBUSY / EACCES — another process holds the file open) on win32, or on every
+ * platform with `anyPlatform`. Any other refusal, or the last blocked one, is thrown.
+ */
+export async function renameWithRetry(
+    from: string,
+    to: string,
+    { platform = process.platform, anyPlatform = false, delays = RENAME_RETRY_DELAYS_MS, sleep = timerSleep }: RenameRetry = {},
+): Promise<void> {
+    const waits = anyPlatform || platform === 'win32' ? delays : [];
+    for (let attempt = 0; ; attempt++) {
+        try {
+            await fs.rename(from, to);
+            return;
+        } catch (e) {
+            if (!isRenameBlocked(e) || attempt >= waits.length) throw e;
+            await sleep(waits[attempt]!);
+        }
+    }
+}
+
+/**
+ * Rename `part` over `target`. A rename refused as blocked (EPERM / EBUSY / EACCES) is first
+ * retried with a bounded backoff on Windows ({@link RENAME_RETRY_DELAYS_MS}); when it is still
+ * refused, `targetIsSame()` decides: the file already there IS what the part holds (verified the
+ * same way) ⇒ that copy stands and the write is done; else — or with no check — the refusal is
+ * rethrown. The caller removes the part either way.
+ */
+export async function renameOverTarget(part: string, target: string, targetIsSame?: () => Promise<boolean>, retry: RenameRetry = {}): Promise<void> {
     try {
-        await fs.rename(part, target);
+        await renameWithRetry(part, target, retry);
     } catch (e) {
-        if (!targetIsSame || !RENAME_BLOCKED.has((e as NodeJS.ErrnoException)?.code ?? '')) throw e;
+        if (!targetIsSame || !isRenameBlocked(e)) throw e;
         if (!(await targetIsSame())) throw e;
     }
 }
@@ -84,11 +147,12 @@ export async function writeThroughPart(
     target: string,
     write: (part: string) => Promise<void>,
     targetIsSame?: () => Promise<boolean>,
+    retry: RenameRetry = {},
 ): Promise<void> {
     const part = partFileOf(target);
     try {
         await write(part);
-        await renameOverTarget(part, target, targetIsSame);
+        await renameOverTarget(part, target, targetIsSame, retry);
     } finally {
         await fs.rm(part, { force: true });
     }

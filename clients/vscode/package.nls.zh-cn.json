@@ -45,7 +45,7 @@
   "walkthrough.aiProject.existing.description": "选择本地模型或您自己的模型，然后在 Finetune 工作室中对其进行微调。\n[改进已有模型](command:builderforce.newAiProject?%5B%22ai-existing%22%5D)",
   "walkthrough.aiProject.existing.alt": "一支从模型指向改进后模型的箭头",
   "walkthrough.aiProject.knowledgePack.title": "使用知识包",
-  "walkthrough.aiProject.knowledgePack.description": "根据您的代码创建知识包，或加载您已有的知识包。\n[使用知识包](command:builderforce.newAiProject?%5B%22ai-knowledge-pack%22%5D)",
+  "walkthrough.aiProject.knowledgePack.description": "把你的代码和文档变成用于训练模型的数据集。\n[使用知识包](command:builderforce.newAiProject?%5B%22ai-knowledge-pack%22%5D)",
   "walkthrough.aiProject.knowledgePack.alt": "一个封装好的知识包",
   "command.createWorkspace": "BuilderForce：创建 / 切换工作区",
   "command.registerMcpServer": "BuilderForce：注册 MCP 服务器",

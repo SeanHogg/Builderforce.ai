@@ -19,7 +19,7 @@
  * Pure: the incremental sha256 is injected (Node `createHash('sha256')`, the memory package's
  * `Sha256` in a browser) — both satisfy {@link IncrementalHash} as they are.
  */
-import { ARTIFACT_DIGEST_PART_BYTES, bytesToHex, compositePartDigest, fileDigestAlg } from './digest.js';
+import { ARTIFACT_DIGEST_PART_BYTES, bytesToHex, compositePartDigest, fileDigestAlg, isArtifactDigestAlg, isSha256Hex } from './digest.js';
 import type { ArtifactDigestAlg, ArtifactFile } from './manifest.js';
 
 /** The response header carrying a file's digest (lowercase hex). */
@@ -77,9 +77,6 @@ export interface DigestHeaders {
   get(name: string): string | null;
 }
 
-const DIGEST_ALGS: readonly ArtifactDigestAlg[] = ['sha256', 'sha256-parts-32MiB'];
-const SHA256_HEX = /^[0-9a-f]{64}$/;
-
 /**
  * The digest `file` must match. A digest and its algorithm are a PAIR, never mixed across
  * sources: the entry's own `sha256` with the entry's algorithm ({@link fileDigestAlg}: absent =
@@ -96,11 +93,11 @@ export function expectedArtifactDigest(
   const header = headers?.get(ARTIFACT_SHA256_HEADER);
   const pair = own ?? (header ? { sha256: header, alg: headers?.get(ARTIFACT_DIGEST_ALG_HEADER) || 'sha256' } : undefined);
   const sha256 = (pair?.sha256 ?? '').toLowerCase();
-  if (!pair || !SHA256_HEX.test(sha256)) throw new ArtifactDigestError('artifact_digest_missing', file.path);
-  if (!DIGEST_ALGS.includes(pair.alg as ArtifactDigestAlg)) {
+  if (!pair || !isSha256Hex(sha256)) throw new ArtifactDigestError('artifact_digest_missing', file.path);
+  if (!isArtifactDigestAlg(pair.alg)) {
     throw new ArtifactDigestError('artifact_digest_alg_missing', file.path, `unknown ${pair.alg}`);
   }
-  return { path: file.path, sha256, bytes: file.bytes, digestAlg: pair.alg as ArtifactDigestAlg };
+  return { path: file.path, sha256, bytes: file.bytes, digestAlg: pair.alg };
 }
 
 /** The Hugging Face resolve response header carrying an LFS file's sha256 (as a quoted etag). */
@@ -119,7 +116,7 @@ export function lfsSha256OfEtag(etag: string | null | undefined): string | undef
   if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1).trim();
   value = value.toLowerCase();
   if (value.startsWith('sha256:')) value = value.slice('sha256:'.length);
-  return SHA256_HEX.test(value) ? value : undefined;
+  return isSha256Hex(value) ? value : undefined;
 }
 
 const positiveInt = (raw: string | null | undefined): number | undefined => {

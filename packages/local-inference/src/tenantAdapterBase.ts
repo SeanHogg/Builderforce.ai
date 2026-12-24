@@ -53,13 +53,21 @@ export function resolveTenantAdapterBase(
     const listing = byId.get(baseId);
     return listing && listing.format === 'gguf' ? { kind: 'tenant', listing } : null;
   }
-  const repo = adapter.baseHfRepo?.toLowerCase();
-  if (!repo) return null;
-  const wanted = GGUF_REPO_SUFFIXES.map((suffix) => `${repo}${suffix}`);
-  const row = catalog.find(
+  const row = adapter.baseHfRepo ? catalogGgufOfHubRepo(adapter.baseHfRepo, catalog) : undefined;
+  return row ? { kind: 'catalog', row } : null;
+}
+
+/**
+ * The first static catalog `hf-file` GGUF row (catalog order) pulled from hub repo `repo` or
+ * its `-GGUF` twin, case-insensitive: this host's reading of bfi's `pulled_gguf` match.
+ */
+export function catalogGgufOfHubRepo(repo: string, catalog: readonly LocalCatalogModel[]): LocalCatalogModel | undefined {
+  const lower = repo.toLowerCase();
+  if (!lower) return undefined;
+  const wanted = GGUF_REPO_SUFFIXES.map((suffix) => `${lower}${suffix}`);
+  return catalog.find(
     (r) => r.runtime === 'bfi' && r.format === 'gguf' && r.source.kind === 'hf-file' && wanted.includes(r.source.repo.toLowerCase()),
   );
-  return row ? { kind: 'catalog', row } : null;
 }
 
 /** What an adapter row carries about its base (its `tenant` source), or undefined for any other row. */

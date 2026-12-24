@@ -8,9 +8,13 @@
  * reads the third. One reading, so the guards and the bootstrap cannot disagree about what a
  * migration declared.
  *
- * Lexical and forgiving, like every guard here. What it does NOT read is reported, never guessed:
- * DDL issued from a `DO $$ … $$` block or a function body (dynamic SQL) is listed in `unparsed`.
+ * Lexical and forgiving, like every guard here. A `DO $$ … $$` block's static table DDL is read in
+ * place (`migrationDoBlocks.mjs`), and a file's `-- @schema-drift-rename-*` directives
+ * (`schemaDriftRenames.mjs`) stand for the renames its DO block makes dynamically. What it does NOT
+ * read is reported in `unparsed`, never guessed: DDL built with `EXECUTE`, and DDL in a function body.
  */
+import { doBlockBody, doBlockTableStatements, KEY_DDL_RE, withoutComments } from './migrationDoBlocks.mjs';
+import { readRenameDirectives } from './schemaDriftRenames.mjs';
 import { splitSqlStatements } from './splitSqlStatements.mjs';
 
 /**
@@ -138,11 +142,6 @@ function readColumnForeignKey(table, column, rest) {
   return { name: named ?? defaultForeignKeyName(table, [column]), table, columns: [column], ...refs };
 }
 
-/** Comments blanked out of one statement (`--` to end of line, block comments). */
-function withoutComments(statement) {
-  return statement.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, '').trim();
-}
-
 /** The body between the first `(` at or after `from` and its matching `)`; null when unbalanced. */
 function parenBody(text, from) {
   const open = text.indexOf('(', from);
@@ -162,25 +161,29 @@ const fkIdentity = (fk) => `${fk.table}|${fk.columns.join(',')}|${fk.refTable}`;
  * The foreign keys ONE track's migrations leave live, in apply order: inline and table-level
  * `REFERENCES` in `CREATE TABLE`, `ALTER TABLE … ADD [COLUMN] … REFERENCES`, `ADD [CONSTRAINT n]
  * FOREIGN KEY`, minus every `DROP CONSTRAINT`, `DROP COLUMN` and `DROP TABLE` that follows, with
- * `RENAME TO` / `RENAME COLUMN` applied. A `CREATE TABLE IF NOT EXISTS` of a table that already
+ * `RENAME TO` / `RENAME COLUMN` / `RENAME CONSTRAINT` applied. A `CREATE TABLE IF NOT EXISTS` of a table that already
  * exists, and an `ADD COLUMN IF NOT EXISTS` of a known column, are no-ops, as they are in Postgres.
  *
  * @param {{ file: string, text: string }[]} sqlFiles in apply order
- * @returns {{ foreignKeys: Array<{ name: string, table: string, columns: string[], refTable: string, refColumns: string[], onDelete: string, file: string }>, unparsed: Array<{ file: string, reason: string }> }}
+ * @returns {{ foreignKeys: Array<{ name: string, table: string, columns: string[], refTable: string, refColumns: string[], onDelete: string, file: string }>, tables: string[], unparsed: Array<{ file: string, reason: string }> }}
+ *   `tables`: every table the track's own `CREATE TABLE` made and leaves existing once all of it has
+ *   run. An `ALTER` of a table the track never created (another track's) does not count.
  */
 export function collectLiveForeignKeys(sqlFiles) {
   const live = new Map(); // `${table}|${name}` -> fk
-  const columnsOf = new Map(); // table -> Set<column>
+  const columnsOf = new Map(); // table -> Set<column> (also tables only ALTERed here)
+  const created = new Set(); // tables this track's CREATE TABLE made, as renamed / dropped since
   const unparsed = [];
 
   const addColumn = (table, column) => {
     if (!columnsOf.has(table)) columnsOf.set(table, new Set());
     columnsOf.get(table).add(column);
   };
+  // Every constraint is tracked by NAME, even when another of the same identity is live: Postgres
+  // holds both, so a DROP of one name leaves the other. The result collapses each identity to its
+  // first key (`firstPerIdentity`).
   const addForeignKey = (fk, file) => {
     if (!fk) return;
-    const identity = fkIdentity(fk);
-    if ([...live.values()].some((existing) => fkIdentity(existing) === identity)) return;
     const key = `${fk.table}|${fk.name}`;
     if (!live.has(key)) live.set(key, { ...fk, file });
   };
@@ -195,6 +198,7 @@ export function collectLiveForeignKeys(sqlFiles) {
       live.set(`${moved.table}|${moved.name}`, moved);
     }
     if (columnsOf.has(from)) { columnsOf.set(to, columnsOf.get(from)); columnsOf.delete(from); }
+    if (created.delete(from)) created.add(to);
   };
   const renameColumn = (table, from, to) => {
     for (const fk of live.values()) {
@@ -203,6 +207,12 @@ export function collectLiveForeignKeys(sqlFiles) {
     }
     const cols = columnsOf.get(table);
     if (cols?.delete(from)) cols.add(to);
+  };
+  const renameConstraint = (table, from, to) => {
+    const fk = live.get(`${table}|${from}`);
+    if (!fk) return;
+    live.delete(`${table}|${from}`);
+    live.set(`${table}|${to}`, { ...fk, name: to });
   };
 
   /** One `<name> <type> … [REFERENCES …]` column clause of `table`. */
@@ -223,6 +233,7 @@ export function collectLiveForeignKeys(sqlFiles) {
     const body = parenBody(sql, m.index + m[0].length - 1);
     if (body === null) return;
     columnsOf.set(table, new Set());
+    created.add(table);
     for (const clause of splitTopLevelCommas(body)) {
       if (/^(constraint\s+"?\w+"?\s+)?foreign\s+key\b/i.test(clause)) addForeignKey(readTableForeignKey(table, clause), file);
       else if (/^constraint\b/i.test(clause) || CONSTRAINT_CLAUSE_RE.test(clause)) continue;
@@ -230,13 +241,20 @@ export function collectLiveForeignKeys(sqlFiles) {
     }
   };
 
-  const alterTable = (sql, file) => {
+  const alterTable = (sql, file, inBlock) => {
     const m = new RegExp(String.raw`^alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?${IDENT}\s+([\s\S]*)$`, 'i').exec(sql);
     if (!m) return;
     const table = m[1].toLowerCase();
+    // A DO block's guard (`IF to_regclass('public.t') IS NOT NULL`) skips the WHOLE statement when
+    // the table does not exist yet: no column, no key (`ADD CONSTRAINT … FOREIGN KEY` included), and
+    // the table never becomes known — or a later `CREATE TABLE IF NOT EXISTS` of it would read as a
+    // no-op (0056 alters `agents` only if it exists; 0123 creates it).
+    if (inBlock && !columnsOf.has(table)) return;
     const actions = m[2].trim();
     const renameTo = /^rename\s+to\s+"?(\w+)"?\s*$/i.exec(actions);
     if (renameTo) return renameTable(table, renameTo[1].toLowerCase());
+    const renameCon = /^rename\s+constraint\s+"?(\w+)"?\s+to\s+"?(\w+)"?\s*$/i.exec(actions);
+    if (renameCon) return renameConstraint(table, renameCon[1].toLowerCase(), renameCon[2].toLowerCase());
     const renameCol = /^rename\s+(?:column\s+)?"?(\w+)"?\s+to\s+"?(\w+)"?\s*$/i.exec(actions);
     if (renameCol) return renameColumn(table, renameCol[1].toLowerCase(), renameCol[2].toLowerCase());
     for (const action of splitTopLevelCommas(actions)) {
@@ -266,23 +284,82 @@ export function collectLiveForeignKeys(sqlFiles) {
       // The table's own keys go with it; a key INTO it needs CASCADE, which drops that key too.
       dropWhere((fk) => fk.table === table || fk.refTable === table);
       columnsOf.delete(table);
+      created.delete(table);
     }
   };
 
+  /** A `-- @schema-drift-rename-replace a -> b`: every table and column name containing `a`. */
+  const replaceInNames = (from, to) => {
+    const swap = (name) => name.split(from).join(to);
+    for (const [key, fk] of [...live]) {
+      live.delete(key);
+      const moved = { ...fk, table: swap(fk.table), refTable: swap(fk.refTable), columns: fk.columns.map(swap), refColumns: fk.refColumns.map(swap) };
+      live.set(`${moved.table}|${moved.name}`, moved);
+    }
+    for (const [table, cols] of [...columnsOf]) {
+      columnsOf.delete(table);
+      columnsOf.set(swap(table), new Set([...cols].map(swap)));
+    }
+    for (const table of [...created]) { created.delete(table); created.add(swap(table)); }
+  };
+
+  const readStatement = (sql, file, inBlock = false) => {
+    if (/^create\s+(unlogged\s+)?table\b/i.test(sql)) createTable(sql, file);
+    else if (/^alter\s+table\b/i.test(sql)) alterTable(sql, file, inBlock);
+    else if (/^drop\s+table\b/i.test(sql)) dropTable(sql);
+  };
+
+  /** A DO block's static table DDL is read in place; what is built at run time is reported. */
+  const readDoBlock = (sql, file, declaresRenames) => {
+    const body = doBlockBody(sql);
+    if (body === null) {
+      if (KEY_DDL_RE.test(sql)) unparsed.push({ file, reason: `a DO block that is not dollar-quoted is not read: ${excerpt(sql)}` });
+      return;
+    }
+    const block = doBlockTableStatements(body);
+    for (const statement of block.statements) readStatement(statement, file, true);
+    // A dynamic rename its file declares with `@schema-drift-rename-*` directives is read from them.
+    const unread = block.dynamic.filter((d) => !(d.renameOnly && declaresRenames));
+    if (unread.length) unparsed.push({ file, reason: `DDL built with EXECUTE in a DO block cannot be read: ${excerpt(unread[0].text)}` });
+    if (block.unrecognised.length) unparsed.push({ file, reason: `DDL in a DO block in a form this reading does not open: ${excerpt(block.unrecognised[0])}` });
+  };
+
   for (const { file, text } of sqlFiles) {
+    const renames = readRenameDirectives(text);
+    const declaresRenames = renames.tables.length + renames.replaces.length > 0;
     for (const raw of splitSqlStatements(text)) {
       const sql = withoutComments(raw).replace(/;\s*$/, '');
       if (!sql) continue;
-      if (/^(do\b|create\s+(or\s+replace\s+)?(function|procedure)\b)/i.test(sql)) {
-        if (/references\s|foreign\s+key|drop\s+constraint|drop\s+table|rename\s+to/i.test(sql)) {
-          unparsed.push({ file, reason: 'DDL inside a DO block or function body (dynamic SQL) is not read' });
-        }
+      if (/^do\b/i.test(sql)) {
+        readDoBlock(sql, file, declaresRenames);
         continue;
       }
-      if (/^create\s+(unlogged\s+)?table\b/i.test(sql)) createTable(sql, file);
-      else if (/^alter\s+table\b/i.test(sql)) alterTable(sql, file);
-      else if (/^drop\s+table\b/i.test(sql)) dropTable(sql);
+      if (/^create\s+(or\s+replace\s+)?(function|procedure)\b/i.test(sql)) {
+        if (KEY_DDL_RE.test(sql)) unparsed.push({ file, reason: `DDL inside a function body runs only when the function is called, so it is not read: ${excerpt(sql)}` });
+        continue;
+      }
+      readStatement(sql, file);
     }
+    // The directives declare what the file's dynamic DDL renamed; they apply once the file has run.
+    for (const { from, to } of renames.tables) renameTable(from, to);
+    for (const { from, to } of renames.replaces) replaceInNames(from, to);
   }
-  return { foreignKeys: [...live.values()], unparsed };
+  return { foreignKeys: firstPerIdentity([...live.values()]), tables: [...created], unparsed };
+}
+
+/** One key per (table, columns, referenced table): the first one live, in apply order. */
+function firstPerIdentity(foreignKeys) {
+  const seen = new Set();
+  return foreignKeys.filter((fk) => {
+    const identity = fkIdentity(fk);
+    if (seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  });
+}
+
+/** The first words of a statement, whitespace folded, for an `unparsed` reason. */
+function excerpt(sql) {
+  const flat = sql.replace(/\s+/g, ' ').trim();
+  return flat.length > 100 ? `${flat.slice(0, 100)}…` : flat;
 }

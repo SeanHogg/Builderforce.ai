@@ -16,6 +16,8 @@ interface Golden {
     invalid: Array<{ reason: string; folder: string; manifest: unknown }>;
   };
   digestVectors: Array<{ alg: ArtifactDigestAlg; input: { utf8: string } | { byte: number; length: number }; expected: string }>;
+  /** Cases JSON-through-serde cannot carry (lone surrogates), as UTF-16 code units. Rust skips them. */
+  tsOnly: { pathsInvalidUtf16: number[][] };
 }
 
 const golden = JSON.parse(readFileSync(new URL("../../../model-artifact/test-fixtures/manifest-golden.json", import.meta.url), "utf8")) as Golden;
@@ -46,6 +48,13 @@ describe("manifest golden cases", () => {
   it.each(golden.paths.invalid)("regression: refuses the path %j", (p) => {
     expect(isSafeArtifactPath(p)).toBe(false);
   });
+
+  it.each(golden.tsOnly.pathsInvalidUtf16.map((units) => [units.join(","), units] as const))(
+    "regression: refuses the lone-surrogate path [%s]",
+    (_label, units) => {
+      expect(isSafeArtifactPath(String.fromCharCode(...units))).toBe(false);
+    },
+  );
 
   it.each(golden.manifests.valid.map((c) => [c.note ?? c.folder, c] as const))("regression: accepts the manifest %s", (_label, c) => {
     expect(tenantManifestProblem(c.folder, c.manifest)).toBeUndefined();

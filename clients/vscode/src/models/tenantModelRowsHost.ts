@@ -9,6 +9,7 @@
 import type * as vscode from "vscode";
 import { authed } from "../bfApi/transport";
 import { onSessionChange } from "../bfApi/session";
+import { messageOf } from "../shared/messageOf";
 import { createTenantModelRows, installTenantModelRows, type TenantModelRows } from "./tenantModelRows";
 
 export interface TenantModelRowsHost {
@@ -28,12 +29,16 @@ export function installEditorTenantModelRows(
     status: (ref) => host.store.status(ref),
     report,
   });
-  const uninstall = installTenantModelRows(rows);
   let disposed = false;
-  const refresh = async (force: boolean): Promise<void> => {
-    if (await rows.refresh(force)) await host.refresh();
+  /** Re-read the rows; when they changed the host re-reads its cache too. */
+  const refresh = async (force: boolean): Promise<boolean> => {
+    const changed = await rows.refresh(force);
+    if (changed) await host.refresh();
+    return changed;
   };
-  const reportFailure = (e: unknown) => report(`[models] tenant models refresh failed: ${e instanceof Error ? e.message : String(e)}`);
+  // The ONE installed instance: its `refresh` also re-reads the host, so a caller of the slot (the picker) needs no second holder.
+  const uninstall = installTenantModelRows({ ...rows, refresh: (force) => refresh(force ?? false) });
+  const reportFailure = (e: unknown) => report(`[models] tenant models refresh failed: ${messageOf(e)}`);
   // The session moved: the old workspace's rows are not this one's.
   onSessionChange(() => {
     if (disposed) return;
@@ -44,7 +49,7 @@ export function installEditorTenantModelRows(
   void refresh(false).catch(reportFailure);
   return {
     rows,
-    refresh: () => refresh(true).catch(reportFailure),
+    refresh: () => refresh(true).then(() => undefined, reportFailure),
     dispose() {
       disposed = true;
       uninstall();

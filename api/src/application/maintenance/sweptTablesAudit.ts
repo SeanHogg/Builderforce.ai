@@ -2,9 +2,9 @@
  * Swept relations that carry an audit or compliance obligation: the agent tool-audit
  * timeline (and its daily fold) and the activity log, which is the audit trail itself.
  */
-import { and, isNotNull, lt, or } from 'drizzle-orm';
+import { lt } from 'drizzle-orm';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
-import { boundedDelete } from './boundedPurge';
+import { blankColumns, boundedDelete } from './boundedPurge';
 import { rollUpToolAudit, TOOL_AUDIT_ROLLUP_AFTER_DAYS } from './toolAuditRollup';
 import { VISITOR_RETENTION_DAYS, purgeVisitorActivity } from '../marketing/visitorActivity';
 import { OPERATIONAL } from './sweptTablesBounded';
@@ -37,17 +37,7 @@ export const AUDIT_SWEPT_TABLES: readonly SweptTable[] = [
         + 'knob — a fold at 30d drops the whole row first, so redaction at the same boundary would '
         + 'never have found one. 14d is the window in which anyone actually reads a payload: a live '
         + 'run, or a skip reason quoted off the lifecycle ledger.',
-      run: (db, cutoff) => db.update(toolAuditEvents)
-        .set({ args: null, result: null })
-        .where(acrossTenants(
-          toolAuditEvents, 'scheduled_sweep',
-          and(
-            lt(toolAuditEvents.createdAt, cutoff),
-            // Only rows that still carry a payload, so a re-run is a no-op rather than
-            // rewriting every old row — and its page — on every nightly tick.
-            or(isNotNull(toolAuditEvents.args), isNotNull(toolAuditEvents.result)),
-          ),
-        )),
+      run: blankColumns(toolAuditEvents, toolAuditEvents.createdAt, { args: toolAuditEvents.args, result: toolAuditEvents.result }, toolAuditEvents),
     },
     rollup: {
       afterDays: TOOL_AUDIT_ROLLUP_AFTER_DAYS,

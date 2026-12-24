@@ -1,10 +1,11 @@
 /**
  * Drizzle implementation of the `UploadSessionRepository` port: the chunked artifact upload's
  * `model_artifact_uploads` / `model_artifact_upload_parts` (migrations 1425, 1426). Every read of a
- * session is tenant-scoped, and so is the claim. The claim, its release and the part insert are
- * each ONE statement, proven on PGlite (`uploadSessionDbRepository.pglite.test.ts`).
+ * session is tenant-scoped, and so is the claim. The claim, its release and the part insert (which
+ * also stamps the session's `last_part_at`) are each ONE statement, proven on PGlite
+ * (`uploadSessionDbRepository.pglite.test.ts`).
  */
-import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { artifactBaseOf, type ArtifactFormat } from '@builderforce/model-artifact';
 import type { Db } from '../database/connection';
 import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
@@ -50,6 +51,22 @@ export function sessionTraceFallback(uploadId: string): string {
   return uploadId.replace(/-/g, '').toLowerCase();
 }
 
+/**
+ * THE "no live claim holds the upload" predicate: unclaimed, or claimed before `claimStaleBefore`
+ * (a crashed step's claim — `claimStaleBefore` / COMPLETE_CLAIM_STALE_MS in chunkedUploadPolicy.ts are
+ * the one source of that rule). The part insert, every claim and the stale listing test this one SQL.
+ */
+function claimFree(claimStaleBefore: Date) {
+  return or(isNull(modelArtifactUploads.completingAt), lt(modelArtifactUploads.completingAt, claimStaleBefore));
+}
+
+/**
+ * Last activity, read from the SESSION ROW: `last_part_at` (stamped by `putPart` in the same
+ * statement as the part), or the session's own time with no part yet. Never a subquery over the
+ * parts: a claim's re-check sees only the row it updates, so idleness must live on that row.
+ */
+const lastActivity = sql`coalesce(${modelArtifactUploads.lastPartAt}, ${modelArtifactUploads.createdAt})`;
+
 export class UploadSessionDbRepository implements UploadSessionRepository {
   constructor(private readonly db: Db) {}
 
@@ -82,22 +99,32 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
     return row ? recordOf(row) : null;
   }
 
-  async putPart(part: NewUploadPartRecord): Promise<boolean> {
+  async putPart(part: NewUploadPartRecord, claimStaleBefore: Date): Promise<boolean> {
     if (!isUuid(part.uploadId)) return false;
     const headerB64 = part.header ? bytesToBase64(part.header) : null;
-    // ONE statement: the part lands only while no claim holds the upload. `FOR SHARE` locks the
-    // session row, so a concurrent claim either waits for this insert or, having committed first,
-    // makes the re-checked `completing_at IS NULL` false and nothing is inserted.
+    // ONE statement: the part lands only while no LIVE claim holds the upload (`claimFree`, the same
+    // predicate the claim takes — a crashed step's stale claim does not block it, as `uploadPart`'s
+    // up-front check says), AND it stamps the session row's `last_part_at`. Because the part WRITES
+    // the session row, a concurrent claim (complete or stale sweep) serialises on that row in both
+    // orders: if the claim commits first, the locked re-read here sees `completing_at` and inserts
+    // nothing; if this commits first, the claim's re-check sees the fresh `last_part_at` and the
+    // sweep claims nothing. `FOR NO KEY UPDATE` (not `FOR SHARE`) so two parts of one upload queue
+    // on the row instead of deadlocking on a share → exclusive upgrade.
     const result = await this.db.execute(sql`
-      INSERT INTO model_artifact_upload_parts (upload_id, file_path, part_number, etag, sha256, bytes, header_b64)
-      SELECT u.id, ${part.path}::text, ${part.partNumber}::integer, ${part.etag}::text, ${part.sha256}::varchar(64), ${part.bytes}::bigint, ${headerB64}::text
-        FROM model_artifact_uploads u
-       WHERE u.id = ${part.uploadId}::uuid AND u.completing_at IS NULL
-         FOR SHARE OF u
-      ON CONFLICT (upload_id, file_path, part_number) DO UPDATE
-        -- A re-sent part is activity too: the stale sweep reads the newest part's time.
-        SET etag = EXCLUDED.etag, sha256 = EXCLUDED.sha256, bytes = EXCLUDED.bytes, header_b64 = EXCLUDED.header_b64, created_at = now()
-      RETURNING upload_id
+      WITH ins AS (
+        INSERT INTO model_artifact_upload_parts (upload_id, file_path, part_number, etag, sha256, bytes, header_b64)
+        SELECT ${modelArtifactUploads.id}, ${part.path}::text, ${part.partNumber}::integer, ${part.etag}::text, ${part.sha256}::varchar(64), ${part.bytes}::bigint, ${headerB64}::text
+          FROM ${modelArtifactUploads}
+         WHERE ${modelArtifactUploads.id} = ${part.uploadId}::uuid AND ${claimFree(claimStaleBefore)}
+           FOR NO KEY UPDATE OF ${modelArtifactUploads}
+        ON CONFLICT (upload_id, file_path, part_number) DO UPDATE
+          SET etag = EXCLUDED.etag, sha256 = EXCLUDED.sha256, bytes = EXCLUDED.bytes, header_b64 = EXCLUDED.header_b64, created_at = now()
+        RETURNING upload_id
+      )
+      -- A re-sent part is activity too: the stale sweep reads the session row's last_part_at.
+      UPDATE model_artifact_uploads SET last_part_at = now()
+       WHERE id IN (SELECT upload_id FROM ins)
+      RETURNING id
     `);
     return rowsOf(result).length > 0;
   }
@@ -136,12 +163,23 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
   }
 
   async claimComplete(tenantId: number, id: string, claimStaleBefore: Date, now: Date): Promise<Date | null> {
+    return this.claimWhere(tenantId, id, now, claimFree(claimStaleBefore));
+  }
+
+  async claimStale(tenantId: number, id: string, cutoffs: StaleUploadCutoffs, now: Date): Promise<Date | null> {
+    // ONE statement judges idleness AND claims, from the session row alone (`lastActivity`): a part
+    // committed since `listStale` read the session — or while this UPDATE waits on the row it locked —
+    // has stamped `last_part_at` on that very row, so the re-checked predicate is false and the sweep
+    // claims (and so drops) nothing.
+    return this.claimWhere(tenantId, id, now, and(claimFree(cutoffs.claimStaleBefore), sql`${lastActivity} < ${cutoffs.idleBefore}`));
+  }
+
+  private async claimWhere(tenantId: number, id: string, now: Date, condition: SQL | undefined): Promise<Date | null> {
     if (!isUuid(id)) return null;
-    const free = or(isNull(modelArtifactUploads.completingAt), lt(modelArtifactUploads.completingAt, claimStaleBefore));
     const claimed = await this.db
       .update(modelArtifactUploads)
       .set({ completingAt: now })
-      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.tenantId, tenantId), free))
+      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.tenantId, tenantId), condition))
       .returning({ completingAt: modelArtifactUploads.completingAt });
     // The stamp AS STORED, so `releaseClaim`'s equality test compares like with like.
     return claimed.length === 1 ? claimed[0]!.completingAt : null;
@@ -160,15 +198,13 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
   }
 
   async listStale(tenantId: number, cutoffs: StaleUploadCutoffs, limit: number): Promise<UploadSessionRecord[]> {
-    // Last activity = the newest part's time, or the session's own with no parts yet.
-    const lastActivity = sql`coalesce((SELECT max(${modelArtifactUploadParts.createdAt}) FROM ${modelArtifactUploadParts} WHERE ${modelArtifactUploadParts.uploadId} = ${modelArtifactUploads.id}), ${modelArtifactUploads.createdAt})`;
     const rows = await this.db
       .select()
       .from(modelArtifactUploads)
       .where(and(
         eq(modelArtifactUploads.tenantId, tenantId),
         // A live complete holds the session; only a stale (crashed) claim may be swept.
-        or(isNull(modelArtifactUploads.completingAt), lt(modelArtifactUploads.completingAt, cutoffs.claimStaleBefore)),
+        claimFree(cutoffs.claimStaleBefore),
         sql`${lastActivity} < ${cutoffs.idleBefore}`,
       ))
       .orderBy(asc(modelArtifactUploads.createdAt))

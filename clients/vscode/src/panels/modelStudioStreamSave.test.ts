@@ -101,6 +101,70 @@ describe("createStreamSaveSessions — a target that is not a local file", () =>
     expect(readdirSync(tmp)).toEqual([]);
   });
 
+  it("regression: a commit that fails on close, then an abort: the abort resolves false and the commit error is what surfaces", async () => {
+    const tmp = path.join(dir, "tmp");
+    mkdirSync(tmp);
+    const saves = createStreamSaveSessions({ tmpDir: tmp });
+    const id = await saves.open({ kind: "copy", name: "model.gguf", commit: async () => { throw new Error("NoPermissions"); } });
+    const closed = saves.close(id, false);
+    const aborted = saves.close(id, true);
+    await expect(closed).rejects.toThrow("NoPermissions");
+    await expect(aborted).resolves.toBe(false);
+    await expect(saves.close(id, true)).resolves.toBe(false);
+    expect(readdirSync(tmp)).toEqual([]);
+  });
+
+  it("regression: opening a copy save sweeps the orphaned part files a dead writer left in the temp folder", async () => {
+    const tmp = path.join(dir, "tmp");
+    mkdirSync(tmp);
+    // pid 2^31-1 is never a live process: a crashed host's leftover.
+    writeFileSync(path.join(tmp, "model.gguf.part-2147483647-deadbeef"), "orphan");
+    const saves = createStreamSaveSessions({ tmpDir: tmp });
+
+    const remote = await saves.open({ kind: "copy", name: "model.gguf", commit: async () => undefined });
+    expect(readdirSync(tmp)).toEqual([expect.stringMatching(new RegExp(`^model\\.gguf\\.part-${process.pid}-`))]);
+    await saves.close(remote, true);
+  });
+
+  it("regression: a save into a person's folder never deletes another program's <name>.part download", async () => {
+    // Firefox's in-progress download of the same name, in Downloads.
+    writeFileSync(path.join(dir, "model.gguf.part"), "someone else's bytes");
+    const saves = createStreamSaveSessions();
+    const local = await saves.open(path.join(dir, "model.gguf"));
+    expect(readFileSync(path.join(dir, "model.gguf.part"), "utf8")).toBe("someone else's bytes");
+    await saves.close(local, true);
+    expect(readdirSync(dir)).toEqual(["model.gguf.part"]);
+  });
+
+  it("regression: a save into a person's folder sweeps a pid-owned orphan our crashed save left there", async () => {
+    // pid 2^31-1 is never a live process: a crashed host's leftover beside the target; and another program's plain .part.
+    writeFileSync(path.join(dir, "model.gguf.part-2147483647-deadbeef"), "orphan");
+    writeFileSync(path.join(dir, "model.gguf.part"), "someone else's bytes");
+    const saves = createStreamSaveSessions();
+    const local = await saves.open(path.join(dir, "model.gguf"));
+    expect(readdirSync(dir).filter((name) => name.includes("2147483647"))).toEqual([]);
+    expect(readFileSync(path.join(dir, "model.gguf.part"), "utf8")).toBe("someone else's bytes");
+    await saves.close(local, true);
+  });
+
+  it("regression: a sweep that fails is reported and the save still opens", async () => {
+    const tmp = path.join(dir, "tmp");
+    mkdirSync(tmp);
+    writeFileSync(path.join(tmp, "model.gguf.part-2147483647-deadbeef"), "orphan");
+    const report = vi.fn();
+    const saves = createStreamSaveSessions({ tmpDir: tmp, report });
+    const rm = vi.spyOn(fsPromises, "rm").mockRejectedValueOnce(new Error("EBUSY: resource busy"));
+    let id = "";
+    try {
+      id = await saves.open({ kind: "copy", name: "model.gguf", commit: async () => undefined });
+    } finally {
+      rm.mockRestore();
+    }
+    expect(saves.isOpen(id)).toBe(true);
+    expect(report).toHaveBeenCalledWith(expect.stringContaining("EBUSY"));
+    await saves.close(id, true);
+  });
+
   it("a failed copy fails the save and still removes the temp part file", async () => {
     const tmp = path.join(dir, "tmp");
     mkdirSync(tmp);

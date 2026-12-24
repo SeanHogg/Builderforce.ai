@@ -5,6 +5,7 @@
 import { sql } from 'drizzle-orm';
 import type { HonoEnv } from '../../env';
 import { buildDatabase } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { resolveUsageDatabase, usageRequestCountSql } from './usageLedger';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
@@ -73,7 +74,7 @@ async function openRouterModelUsage(env: Env, tenantId: number): Promise<Record<
         GROUP BY model
       `);
       const out: Record<string, ModelUsageRow> = {};
-      for (const raw of (result.rows ?? []) as Array<Record<string, unknown>>) {
+      for (const raw of rowsOf<Record<string, unknown>>(result)) {
         out[String(raw.model)] = {
           requests: Number(raw.requests ?? 0),
           tokens: Number(raw.tokens ?? 0),

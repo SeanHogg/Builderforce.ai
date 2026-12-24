@@ -62,6 +62,8 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.manageLocalModels": t("Manage on-device models"),
     // A missing adapter base / undownloaded model (`adapter_base_missing`, `model_not_downloaded`): `{0}` is handed back as brain-ui's `{model}` token.
     "app.adapterBaseMissing": t("The base model {0} this adapter was trained on is not on this device yet. Download it to continue.", "{model}"),
+    // A base no download here can fetch: the web's sentence, also the native chat's (`downloadModelAction.ts`).
+    "app.adapterBaseMissingNoDownload": t("The base model {0} this adapter was trained on is not on this device, and it cannot be downloaded here. Install it, then try again.", "{model}"),
     "app.modelNotDownloaded": t("{0} is not downloaded on this device yet. Download it to continue.", "{model}"),
     "app.modelNotDownloadedUnnamed": t("This model is not downloaded on this device yet. Download it to continue."),
     "app.downloadModel": t("Download {0}", "{model}"),

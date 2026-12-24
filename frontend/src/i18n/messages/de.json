@@ -52,7 +52,9 @@
       "projectBlueprintFailed": "Der App-Blueprint des Projekts konnte nicht gelesen werden (HTTP {detail}).",
       "artifactTooLargeForBrowser": "{detail} ist zu groß, um in diesem Browser gespeichert zu werden. Verwende einen Chromium-Browser (Chrome, Edge) oder die Desktop-App, um so große Dateien zu speichern.",
       "artifactExportIncomplete": "Der Export wurde abgebrochen, bevor alle Dateien gespeichert waren. Diese Dateien wurden bereits gespeichert und bleiben dort, wo du sie gespeichert hast: {detail}.",
-      "artifactPartialFileRemains": "Der Download von {detail} wurde abgebrochen, und die leere Datei konnte nicht entfernt werden. Eventuell musst du sie selbst löschen."
+      "artifactPartialFileRemains": "Der Download von {detail} wurde abgebrochen, und die leere Datei konnte nicht entfernt werden. Eventuell musst du sie selbst löschen.",
+      "artifactDigestMismatch": "{detail} konnte nicht anhand seiner veröffentlichten Prüfsumme verifiziert werden und wurde daher nicht gespeichert.",
+      "artifactPathUnsafe": "Das Modell nennt einen Dateipfad, der den gewählten Ordner verlassen würde ({detail}), daher wurde dort nichts gespeichert."
     },
     "tab": {
       "overview": "Übersicht",
@@ -14587,6 +14589,7 @@
         "platformRefusedSync": "Die Kontosynchronisierung ist aus, daher konnte dies nicht in deinem Konto gespeichert werden. Schalte die Synchronisierung in deinen Plattformeinstellungen ein oder arbeite lokal weiter.",
         "platformRefusedSetting": "Eine deiner Plattformeinstellungen hat abgeschaltet, was dieser Lauf brauchte. Ändere sie in deinen Plattformeinstellungen oder wähle im /-Menü ein anderes Modell.",
         "adapterBaseMissing": "Das Basismodell {model}, auf dem dieser Adapter trainiert wurde, ist noch nicht auf diesem Gerät. Lade es herunter, um fortzufahren.",
+        "adapterBaseMissingNoDownload": "Das Basismodell {model}, auf dem dieser Adapter trainiert wurde, ist nicht auf diesem Gerät und kann hier nicht heruntergeladen werden. Installiere es und versuche es dann erneut.",
         "modelNotDownloaded": "{model} ist auf diesem Gerät noch nicht heruntergeladen. Lade es herunter, um fortzufahren.",
         "modelNotDownloadedUnnamed": "Dieses Modell ist auf diesem Gerät noch nicht heruntergeladen. Lade es herunter, um fortzufahren."
       }
@@ -14942,6 +14945,7 @@
     "platformRefusedSync": "Die Kontosynchronisierung ist aus, daher konnte dies nicht in deinem Konto gespeichert werden. Schalte die Synchronisierung in deinen Plattformeinstellungen ein oder arbeite lokal weiter.",
     "platformRefusedSetting": "Eine deiner Plattformeinstellungen hat abgeschaltet, was dieser Lauf brauchte. Ändere sie in deinen Plattformeinstellungen oder wähle im /-Menü ein anderes Modell.",
     "adapterBaseMissing": "Das Basismodell {model}, auf dem dieser Adapter trainiert wurde, ist noch nicht auf diesem Gerät. Lade es herunter, um fortzufahren.",
+    "adapterBaseMissingNoDownload": "Das Basismodell {model}, auf dem dieser Adapter trainiert wurde, ist nicht auf diesem Gerät und kann hier nicht heruntergeladen werden. Installiere es und versuche es dann erneut.",
     "modelNotDownloaded": "{model} ist auf diesem Gerät noch nicht heruntergeladen. Lade es herunter, um fortzufahren.",
     "modelNotDownloadedUnnamed": "Dieses Modell ist auf diesem Gerät noch nicht heruntergeladen. Lade es herunter, um fortzufahren.",
     "downloadModel": "{model} herunterladen",

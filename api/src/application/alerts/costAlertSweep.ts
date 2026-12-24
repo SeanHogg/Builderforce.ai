@@ -20,7 +20,7 @@ import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { millicentsToUsd } from '../../domain/shared/money';
 import { usageDatabaseOf } from '../llm/usageLedger';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
-import { resultRows } from '../kernel/metricRollup';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import {
   isRunCostOutlier, runCostOutlierMessage, spendSpikeMessage, spendSpikeVerdict,
   RUN_OUTLIER_MULTIPLIER, SPEND_BASELINE_DAYS,
@@ -44,7 +44,7 @@ interface CostAlertSweepResult {
 
 /** tenant → its previous {@link SPEND_BASELINE_DAYS} daily totals (USD), days with spend only. */
 async function readSpendBaseline(usageDb: Db): Promise<Record<string, number[]>> {
-  const rows = resultRows(await usageDb.execute(sql`
+  const rows = rowsOf<Record<string, unknown>>(await usageDb.execute(sql`
     SELECT tenant_id, (created_at::date)::text AS day, SUM(cost_usd_millicents)::bigint AS mc
       FROM llm_usage_log
      WHERE tenant_id IS NOT NULL
@@ -63,7 +63,7 @@ async function sweepSpendSpikes(env: Env, db: Db, nowMs: number): Promise<{ tena
   const baseline = await getOrSetCached(env, `cost-alerts:baseline:${day}`, () => readSpendBaseline(usageDb), {
     kvTtlSeconds: 26 * 3_600, l1TtlMs: 3_600_000,
   });
-  const today = resultRows(await usageDb.execute(sql`
+  const today = rowsOf<Record<string, unknown>>(await usageDb.execute(sql`
     SELECT tenant_id, SUM(cost_usd_millicents)::bigint AS mc
       FROM llm_usage_log
      WHERE tenant_id IS NOT NULL AND created_at >= CURRENT_DATE
@@ -90,7 +90,7 @@ async function sweepSpendSpikes(env: Env, db: Db, nowMs: number): Promise<{ tena
 }
 
 async function sweepRunOutliers(env: Env, db: Db, nowMs: number): Promise<number> {
-  const rows = resultRows(await runTelemetryDatabase(db).execute(runOutlierStatement(OUTLIER_LOOKBACK_HOURS, OUTLIER_ROW_LIMIT)));
+  const rows = rowsOf<Record<string, unknown>>(await runTelemetryDatabase(db).execute(runOutlierStatement(OUTLIER_LOOKBACK_HOURS, OUTLIER_ROW_LIMIT)));
   let outliers = 0;
   for (const r of rows) {
     const costUsd = millicentsToUsd(Number(r.cost_usd_millicents ?? 0));

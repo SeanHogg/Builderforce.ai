@@ -14,7 +14,7 @@
  * The fetch is injected; the hub API allows CORS, so the browser store uses it too.
  */
 
-import { lfsSha256OfEtag, type DownloadDigestSource, type HubLfsDigest } from '@builderforce/model-artifact';
+import { cancelBodyThenThrow, lfsSha256OfEtag, type DownloadDigestSource, type HubLfsDigest } from '@builderforce/model-artifact';
 import type { ModelFetch } from './download.js';
 
 /** The hub host every `hf-file` row resolves from (`hfResolveUrl`). */
@@ -50,7 +50,8 @@ async function hubTree(repo: string, fetchImpl: ModelFetch, revision: string): P
   for (let page = 0; url; page++) {
     if (page === HUB_TREE_MAX_PAGES) throw new Error(`hub_lfs_lookup_failed: the ${repo} tree has more than ${HUB_TREE_MAX_PAGES} pages`);
     const res = await fetchImpl(url, { credentials: 'omit' });
-    if (!res.ok) throw new Error(`hub_lfs_lookup_failed: HTTP ${res.status} for ${repo}`);
+    // A refused page's body is released before the refusal propagates (nothing will read it).
+    if (!res.ok) await cancelBodyThenThrow(res, new Error(`hub_lfs_lookup_failed: HTTP ${res.status} for ${repo}`));
     const entries: unknown = await res.json();
     if (!Array.isArray(entries)) throw new Error(`hub_lfs_lookup_failed: the ${repo} tree is not a list`);
     for (const entry of entries as Array<{ path?: unknown; size?: unknown; lfs?: { oid?: unknown; sha256?: unknown; size?: unknown } | null }>) {

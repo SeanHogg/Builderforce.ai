@@ -18,6 +18,16 @@ export function formatLocalModelRef(runtime: LocalRuntimeId, model: string): str
   return `${LOCAL_MODEL_PREFIX}${runtime}/${model}`;
 }
 
+/** The ONE artifact-id rule: an id names one store folder (`tenant/<id>/`) — a UUID or slug, never a path. */
+export function isSafeArtifactId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
+}
+
+/** The bare model id a tenant artifact is known by on its engine. */
+export function tenantModelId(artifactId: string): string {
+  return `tenant-${artifactId}`;
+}
+
 /**
  * Split `local/<runtime>/<model>` back apart, or null when `ref` is not a local ref
  * (a gateway catalog id, an Evermind pin, or undefined).

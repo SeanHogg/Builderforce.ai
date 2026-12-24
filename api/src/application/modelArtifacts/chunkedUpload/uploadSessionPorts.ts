@@ -75,12 +75,15 @@ export interface UploadSessionRepository {
   /** Tenant-scoped: another tenant's upload id reads as absent. */
   findForTenant(tenantId: number, id: string): Promise<UploadSessionRecord | null>;
   /**
-   * Insert or replace (a re-sent part replaces the earlier one, as R2 does) ONLY while no claim
+   * Insert or replace (a re-sent part replaces the earlier one, as R2 does) ONLY while no LIVE claim
    * holds the upload — the claim test is inside the one statement (`INSERT … SELECT … WHERE
-   * completing_at IS NULL … FOR SHARE`), so a part can never land after a complete, abort or sweep
-   * claimed the upload. False when it stored nothing (the upload is claimed, or gone).
+   * (completing_at IS NULL OR completing_at < claimStaleBefore) … FOR NO KEY UPDATE`, the predicate
+   * every claim uses), so a part can never land after a complete, abort or sweep claimed the upload,
+   * and a crashed step's stale claim blocks nothing. The same statement stamps the session's
+   * `last_part_at`, so the part writes the row every claim re-checks. False when it stored nothing
+   * (claimed, or gone).
    */
-  putPart(part: NewUploadPartRecord): Promise<boolean>;
+  putPart(part: NewUploadPartRecord, claimStaleBefore: Date): Promise<boolean>;
   /** Every part of the upload, WITHOUT header bytes. */
   listParts(uploadId: string): Promise<UploadPartRecord[]>;
   /** One file's kept header (its part 1), or null when part 1 kept none. */
@@ -96,6 +99,13 @@ export interface UploadSessionRepository {
    */
   claimComplete(tenantId: number, id: string, claimStaleBefore: Date, now: Date): Promise<Date | null>;
   /**
+   * The stale sweep's claim: {@link claimComplete}'s, AND the upload is still idle (the session row's
+   * `coalesce(last_part_at, created_at)` older than `cutoffs.idleBefore`) — judged in the SAME
+   * statement on the row the claim writes, so an upload revived by a part after `listStale` named it,
+   * or while the claim runs, is never claimed (and so never dropped).
+   */
+  claimStale(tenantId: number, id: string, cutoffs: StaleUploadCutoffs, now: Date): Promise<Date | null>;
+  /**
    * Give the claim back (a complete that stopped short of a terminal outcome) — only while it is
    * still THIS claim (`WHERE completing_at = claimedAt`): a claim that went stale and was taken by
    * another caller is never cleared from under it.
@@ -105,8 +115,8 @@ export interface UploadSessionRepository {
   delete(id: string): Promise<void>;
   /**
    * This tenant's abandoned sessions, oldest first (CANDIDATES: the sweep still claims each before
-   * dropping it): no live claim, and the newest part
-   * (or the session itself, with no parts) older than `cutoffs.idleBefore`.
+   * dropping it): no live claim, and the session's
+   * `coalesce(last_part_at, created_at)` older than `cutoffs.idleBefore`.
    */
   listStale(tenantId: number, cutoffs: StaleUploadCutoffs, limit: number): Promise<UploadSessionRecord[]>;
 }

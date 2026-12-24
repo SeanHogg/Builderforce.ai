@@ -8,8 +8,9 @@
  * reported by the provisioner's own UI; only the outcomes it cannot report are said here.
  */
 import * as vscode from "vscode";
-import type { ChatErrorAction } from "@seanhogg/builderforce-brain-embedded/chatError";
+import { adapterBaseName, type ChatErrorAction } from "@seanhogg/builderforce-brain-embedded/chatError";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
+import { messageOf } from "../shared/messageOf";
 
 export const DOWNLOAD_MODEL_COMMAND = "builderforce.downloadModel";
 
@@ -24,10 +25,23 @@ const livePorts: DownloadModelPorts = {
   warn: (message) => void vscode.window.showWarningMessage(message),
 };
 
+/** A provisioner that rejected (rather than answering "failed") is said, never left to escape the button or banner. */
+async function ensureOrWarn(ref: string, ports: DownloadModelPorts): Promise<ProvisionOutcome> {
+  try {
+    return await ports.ensureModel(ref);
+  } catch (error) {
+    ports.warn(vscode.l10n.t("Could not download {0}: {1}", ref, messageOf(error)));
+    return "failed";
+  }
+}
+
 /** What a person reads for the two verdicts - never the raw `adapter_base_missing: <ref>` sentinel. */
-export function downloadModelMessage(action: Pick<ChatErrorAction, "kind" | "model">): string {
+export function downloadModelMessage(action: Pick<ChatErrorAction, "kind" | "model" | "label">): string {
   if (action.kind === "adapter_base_missing") {
-    return vscode.l10n.t("The base model {0} this adapter was trained on is not on this device yet. Download it to continue.", action.model ?? "");
+    // A base no download here can fetch carries only its name (`label`), and no button: never "Download it".
+    return action.model
+      ? vscode.l10n.t("The base model {0} this adapter was trained on is not on this device yet. Download it to continue.", action.model)
+      : vscode.l10n.t("The base model {0} this adapter was trained on is not on this device, and it cannot be downloaded here. Install it, then try again.", adapterBaseName(action));
   }
   return action.model
     ? vscode.l10n.t("{0} is not downloaded on this device yet. Download it to continue.", action.model)
@@ -56,7 +70,7 @@ export async function downloadNamedModel(ref: unknown, ports: DownloadModelPorts
     ports.warn(vscode.l10n.t("No model was named to download."));
     return "invalid";
   }
-  const outcome = await ports.ensureModel(ref);
+  const outcome = await ensureOrWarn(ref, ports);
   const message = downloadOutcomeMessage(outcome, ref);
   if (message) ports.warn(message);
   return outcome;

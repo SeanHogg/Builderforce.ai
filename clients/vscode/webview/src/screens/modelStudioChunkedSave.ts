@@ -20,7 +20,8 @@ export type BridgeRequest = <T>(
     | 'modelStudio.saveFileClose'
     | 'modelStudio.saveFolderOpen'
     | 'modelStudio.saveFolderFile'
-    | 'modelStudio.saveFolderDiscard',
+    | 'modelStudio.saveFolderDiscard'
+    | 'modelStudio.saveFolderClose',
   payload?: Record<string, unknown>,
 ) => Promise<T>;
 
@@ -78,6 +79,8 @@ export function createSaveTargetOpener(request: BridgeRequest) {
  * (`modelStudio.saveFolderOpen`), then each manifest file is a chunked session inside it
  * (`saveFolderFile { folderId, path }`; the host refuses an unsafe path and creates subfolders),
  * and `discard()` asks the host to remove what this export created (`saveFolderDiscard`).
+ * `finish()` — the last file committed — tells the host the export is complete
+ * (`saveFolderClose`), so closing the panel later never removes it.
  */
 export function createSaveFolderOpener(request: BridgeRequest) {
   return async function openSaveFolder(): Promise<SaveFolder | 'cancelled' | null> {
@@ -92,6 +95,9 @@ export function createSaveFolderOpener(request: BridgeRequest) {
       },
       async discard() {
         await request('modelStudio.saveFolderDiscard', { folderId });
+      },
+      async finish() {
+        await request('modelStudio.saveFolderClose', { folderId });
       },
     };
   };

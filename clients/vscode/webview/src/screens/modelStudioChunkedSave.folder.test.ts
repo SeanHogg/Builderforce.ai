@@ -40,6 +40,13 @@ describe('createSaveFolderOpener', () => {
     expect(calls.at(-1)).toEqual({ type: 'modelStudio.saveFolderDiscard', payload: { folderId: 'f1' } });
   });
 
+  it('regression: finish tells the host the folder export is complete', async () => {
+    const { calls, request } = folderBridge();
+    const folder = (await createSaveFolderOpener(request)()) as SaveFolder;
+    await folder.finish();
+    expect(calls.at(-1)).toEqual({ type: 'modelStudio.saveFolderClose', payload: { folderId: 'f1' } });
+  });
+
   it('a dismissed folder dialog answers cancelled', async () => {
     const { request } = folderBridge({ cancelled: true });
     expect(await createSaveFolderOpener(request)()).toBe('cancelled');

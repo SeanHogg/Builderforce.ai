@@ -52,7 +52,16 @@ const SEED = `
     ('AGENT-OWN',     1, 'own',     'artifacts/10/job-a/adapter.bin'),
     ('AGENT-FOREIGN', 1, 'foreign', 'artifacts/20/job-b/adapter.bin'),
     ('AGENT-CLIMB',   1, 'climb',   'artifacts/10/../../artifacts/20/job-b/adapter.bin'),
-    ('AGENT-LOCAL',   1, 'local',   'local://adapter.bin');
+    ('AGENT-LOCAL',   1, 'local',   'local://adapter.bin'),
+    ('AGENT-SHORT',   1, 'short',   'artifacts/10/adapter.bin'),
+    ('AGENT-DEEP',    1, 'deep',    'artifacts/10/job-d/sub/adapter.bin');
+  INSERT INTO ide_training_jobs (id, project_id, r2_artifact_key) VALUES
+    ('JOB-OWN',     10, 'artifacts/10/job-own/adapter.bin'),
+    ('JOB-FOREIGN', 10, 'artifacts/20/job-b/adapter.bin'),
+    ('JOB-CLIMB',   10, 'artifacts/10/../20/job-b/adapter.bin'),
+    ('JOB-BLANK',   10, 'artifacts/10/ /adapter.bin'),
+    ('JOB-SHORT',   10, 'artifacts/10/adapter.bin'),
+    ('JOB-DEEP',    10, 'artifacts/10/job-e/sub/adapter.bin');
 `;
 
 const migration = readFileSync(new URL('../../../migrations/1422_own_model_artifacts.sql', import.meta.url), 'utf8')
@@ -65,6 +74,8 @@ const modelArtifact = async (slug: string) =>
   (await pg.query<{ artifact_id: string | null }>(`SELECT artifact_id FROM tenant_models WHERE tenant_id = 1 AND slug = $1`, [slug])).rows[0]?.artifact_id ?? null;
 const agentModel = async (id: string) =>
   (await pg.query<{ tenant_model_id: string | null }>(`SELECT tenant_model_id FROM ide_agents WHERE id = $1`, [id])).rows[0]?.tenant_model_id ?? null;
+const jobArtifact = async (id: string) =>
+  (await pg.query<{ output_artifact_id: string | null }>(`SELECT output_artifact_id FROM ide_training_jobs WHERE id = $1`, [id])).rows[0]?.output_artifact_id ?? null;
 
 beforeAll(async () => {
   pg = new PGlite();
@@ -115,6 +126,43 @@ describe('1422 backfills adopt only the row\'s own tenant\'s refs (H1)', () => {
       expect(rows.rows).toHaveLength(0);
     },
   );
+
+  it('regression: a job key under the job\'s own project is adopted', async () => {
+    expect(await artifactPrefixes(1)).toContain('ide/artifacts/10/job-own');
+    expect(await jobArtifact('JOB-OWN')).not.toBeNull();
+  });
+
+  it.each(['JOB-FOREIGN', 'JOB-CLIMB', 'JOB-BLANK'])(
+    'regression: a job key naming another tenant\'s project, a `..` or a blank segment (%s) is not adopted',
+    async (id) => {
+      expect(await jobArtifact(id)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['AGENT-SHORT', 'agent'], ['AGENT-DEEP', 'agent'], ['JOB-SHORT', 'job'], ['JOB-DEEP', 'job'],
+  ])('regression (L-1): a key that is not exactly artifacts/<p>/<job>/<file> (%s) is not adopted', async (id, kind) => {
+    if (kind === 'agent') {
+      expect(await agentModel(id)).toBeNull();
+      const rows = await pg.query(`SELECT 1 FROM tenant_models WHERE tenant_id = 1 AND slug = $1`, [`agent-${id.toLowerCase()}`]);
+      expect(rows.rows).toHaveLength(0);
+    } else {
+      expect(await jobArtifact(id)).toBeNull();
+    }
+  });
+
+  it('regression (L-1): no artifact prefix is written for a too-short or too-deep key', async () => {
+    const prefixes = await artifactPrefixes(1);
+    // Too short: `artifacts/10/adapter.bin` would have become the prefix `ide/artifacts/10`.
+    expect(prefixes).not.toContain('ide/artifacts/10');
+    expect(prefixes).not.toContain('ide/artifacts/10/job-d/sub');
+    expect(prefixes).not.toContain('ide/artifacts/10/job-e/sub');
+  });
+
+  it('regression: no tenant is handed another tenant\'s adapter prefix by a job key', async () => {
+    expect(await artifactPrefixes(1)).not.toContain('ide/artifacts/20/job-b');
+    expect(await artifactPrefixes(1)).not.toContain('ide/artifacts/10/ ');
+  });
 
   it('is idempotent: a second run adds nothing', async () => {
     const before = (await pg.query<{ n: number }>('SELECT count(*)::int AS n FROM model_artifacts')).rows[0].n;

@@ -30,17 +30,41 @@ import { MIGRATION_TRACKS } from './migrationTracks.mjs';
  * The keys every migration track leaves live. Every track: a fresh database holds every track's
  * tables (one local database serves them all), and a key only ever joins tables of its own track.
  *
+ * A table a SIBLING track creates (`run_model_outcomes`, `llm_usage_log`, `site_*`, …) lives in that
+ * sibling database in production, so the sibling track's keys are its only keys there. The keys the
+ * PRIMARY track gave it before the split (into `tenants`, `projects`, `tasks`…) cannot exist — a
+ * foreign key never spans two databases — so a primary-track key with either end on a sibling-created
+ * table is not live. The sibling tracks' own keys always are.
+ *
  * @param {string} apiRoot the `api/` directory
  */
 export function liveMigrationForeignKeys(apiRoot) {
+  const tracks = MIGRATION_TRACKS.map((track) => ({ track, live: readTrack(apiRoot, track) })).filter((t) => t.live);
+  // `live.tables` is what each sibling's own CREATE TABLE made — never a table it only ALTERs.
+  const siblingTables = new Set(tracks.filter((t) => t.track.sibling).flatMap((t) => t.live.tables));
+  return primaryKeysOutsideSiblings(tracks, siblingTables);
+}
+
+/** One track's live keys, tables and unparsed DDL; null when the track has no directory. */
+function readTrack(apiRoot, track) {
+  const dir = join(apiRoot, track.dir);
+  if (!existsSync(dir)) return null;
+  const files = migrationFiles(dir).map((f) => ({ file: `${track.dir}/${f}`, text: readFileSync(join(dir, f), 'utf8') }));
+  return collectLiveForeignKeys(files);
+}
+
+/**
+ * Every track's keys, less the primary-track keys that touch a table a sibling track creates.
+ *
+ * @param {Array<{ track: { sibling: boolean }, live: { foreignKeys: any[], unparsed: any[] } }>} tracks
+ * @param {Set<string>} siblingTables
+ */
+export function primaryKeysOutsideSiblings(tracks, siblingTables) {
   const foreignKeys = [];
   const unparsed = [];
-  for (const track of MIGRATION_TRACKS) {
-    const dir = join(apiRoot, track.dir);
-    if (!existsSync(dir)) continue;
-    const files = migrationFiles(dir).map((f) => ({ file: `${track.dir}/${f}`, text: readFileSync(join(dir, f), 'utf8') }));
-    const live = collectLiveForeignKeys(files);
-    foreignKeys.push(...live.foreignKeys);
+  for (const { track, live } of tracks) {
+    const keep = track.sibling ? live.foreignKeys : live.foreignKeys.filter((fk) => !siblingTables.has(fk.table) && !siblingTables.has(fk.refTable));
+    foreignKeys.push(...keep);
     unparsed.push(...live.unparsed);
   }
   return { foreignKeys, unparsed };

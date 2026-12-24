@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MAX_ARTIFACT_PATH_LENGTH, isSafeArtifactPath, isWhitespaceChar } from './artifactPath';
+import { isSafeArtifactPath } from './artifactPath';
 
 const golden = JSON.parse(readFileSync(new URL('../test-fixtures/manifest-golden.json', import.meta.url), 'utf8')) as {
   paths: { valid: string[]; invalid: string[] };
@@ -19,6 +19,11 @@ describe('isSafeArtifactPath — the ONE artifact-path rule', () => {
     for (const bad of ['a\u0000b', 'a\tb', 'a/b\n', 'm\u001f.gguf', 'm\u007f.gguf']) expect(isSafeArtifactPath(bad)).toBe(false);
   });
 
+  it('regression: refuses a lone UTF-16 surrogate, keeps a paired one', () => {
+    for (const bad of ['a\ud800b', 'm\udc00.gguf', 'x/\ud83d', '\ude00/m.gguf']) expect(isSafeArtifactPath(bad)).toBe(false);
+    expect(isSafeArtifactPath('\ud83d\ude00/m.gguf')).toBe(true);
+  });
+
   it('regression: refuses a blank segment of any whitespace, NEL included — never trims', () => {
     for (const bad of [' ', 'a/\u00a0/b', 'a/\u0085', '\u3000/m.gguf', '\ufeff']) expect(isSafeArtifactPath(bad)).toBe(false);
     // Whitespace INSIDE a segment is not blank and not trimmed: the path is taken as written.
@@ -29,16 +34,19 @@ describe('isSafeArtifactPath — the ONE artifact-path rule', () => {
   it('regression: refuses a trailing slash, an empty path and one over the length bound', () => {
     expect(isSafeArtifactPath('a/')).toBe(false);
     expect(isSafeArtifactPath('')).toBe(false);
-    expect(isSafeArtifactPath('x'.repeat(MAX_ARTIFACT_PATH_LENGTH))).toBe(true);
-    expect(isSafeArtifactPath('x'.repeat(MAX_ARTIFACT_PATH_LENGTH + 1))).toBe(false);
+    // The bound is 512 UTF-16 code units (the fixture's MAX_ARTIFACT_PATH_LENGTH rule).
+    expect(isSafeArtifactPath('x'.repeat(512))).toBe(true);
+    expect(isSafeArtifactPath('x'.repeat(513))).toBe(false);
     expect(isSafeArtifactPath(7)).toBe(false);
   });
 
   it('spells the whitespace set out: JS \\s plus U+0085', () => {
-    for (const ws of ['\t', '\n', '\v', '\f', '\r', ' ', '\u0085', '\u00a0', '\u1680', '\u2000', '\u200a', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff']) {
-      expect(isWhitespaceChar(ws)).toBe(true);
+    // Tab, LF, VT, FF and CR are control characters, refused anywhere; the rest only make a segment blank.
+    for (const ws of ['\t', '\n', '\v', '\f', '\r']) expect(isSafeArtifactPath(`a${ws}`)).toBe(false);
+    for (const ws of [' ', '\u0085', '\u00a0', '\u1680', '\u2000', '\u200a', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff']) {
+      expect(isSafeArtifactPath(`a/${ws}`)).toBe(false);
+      expect(isSafeArtifactPath(`a/${ws}b`)).toBe(true);
     }
-    expect(isWhitespaceChar('a')).toBe(false);
-    expect(isWhitespaceChar('\u200b')).toBe(false);
+    expect(isSafeArtifactPath('a/\u200b')).toBe(true);
   });
 });

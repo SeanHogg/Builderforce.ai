@@ -45,7 +45,7 @@
   "walkthrough.aiProject.existing.description": "Elija un modelo local o propio y luego ajústelo en el estudio Finetune.\n[Mejorar un modelo existente](command:builderforce.newAiProject?%5B%22ai-existing%22%5D)",
   "walkthrough.aiProject.existing.alt": "Una flecha de un modelo a un modelo mejorado",
   "walkthrough.aiProject.knowledgePack.title": "Usar un paquete de conocimiento",
-  "walkthrough.aiProject.knowledgePack.description": "Cree un paquete de conocimiento a partir de su código o cargue uno que ya tenga.\n[Usar un paquete de conocimiento](command:builderforce.newAiProject?%5B%22ai-knowledge-pack%22%5D)",
+  "walkthrough.aiProject.knowledgePack.description": "Convierte tu código y tus documentos en un conjunto de datos con el que se entrena tu modelo.\n[Usar un paquete de conocimiento](command:builderforce.newAiProject?%5B%22ai-knowledge-pack%22%5D)",
   "walkthrough.aiProject.knowledgePack.alt": "Un paquete sellado de conocimiento",
   "command.createWorkspace": "BuilderForce: Crear / cambiar de espacio de trabajo",
   "command.registerMcpServer": "BuilderForce: registrar servidor MCP",

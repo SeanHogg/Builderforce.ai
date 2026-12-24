@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import { QA_AGENT_ACCOUNT_TYPE } from '../../domain/tenant/serviceAccount';
 import type { PlanTier } from '@builderforce/spend-contract';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { searchClause, withTotal, type AdminDirectoryPage, type AdminDirectoryResult } from './adminDirectoryPage';
 import { highestWorkspacePlan, type TenantBillingRow } from './adminTenantBilling';
 import { isUsageLimitsExempt } from '../../domain/tenant/usageLimitsExempt';
@@ -83,6 +84,6 @@ export async function listAdminUsers(
     ORDER BY u.created_at DESC
     LIMIT ${page.limit} OFFSET ${page.offset}
   `);
-  const { rows, total } = withTotal((result.rows ?? []) as unknown as UserDirectoryRow[]);
+  const { rows, total } = withTotal(rowsOf<UserDirectoryRow>(result));
   return { total, rows: rows.map((row) => toAdminUserEntry(row, now)) };
 }

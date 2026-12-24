@@ -7,7 +7,13 @@
 --                                          that would delete the winner's bytes. NULL = not being completed. A complete that
 --                                          stops on a retryable refusal (a part still missing) releases the claim.
 --
---   model_evals.source                     who ran the eval: 'server' (an in-Worker engine loaded and scored the bytes) or
+--   model_artifact_uploads.last_part_at    the time the newest part landed, written IN THE SAME STATEMENT as the part
+--                                          insert. The stale sweep judges idleness from coalesce(last_part_at, created_at)
+--                                          on the session row itself, so a part committed while the sweep's claim runs
+--                                          has written the row that claim re-checks, and the claim takes nothing. NULL =
+--                                          no part yet. Same `timestamp` type as created_at, so the two compare directly.
+--
+--   model_evals.source                   who ran the eval: 'server' (an in-Worker engine loaded and scored the bytes) or
 --                                          'client' (a posted EvalSummary — the digest it names proves which bytes it CLAIMS
 --                                          to have scored, not that it scored them). The promotion gate reads a client eval
 --                                          only for a format no server engine can evaluate (`acceptsClientEval`,
@@ -23,6 +29,9 @@ SET LOCAL lock_timeout = '5s';
 ALTER TABLE model_artifact_uploads
   ADD COLUMN IF NOT EXISTS completing_at timestamp;
 
+ALTER TABLE model_artifact_uploads
+  ADD COLUMN IF NOT EXISTS last_part_at timestamp;
+
 ALTER TABLE model_evals
   ADD COLUMN IF NOT EXISTS source varchar(8);
 
@@ -31,4 +40,5 @@ UPDATE model_evals
  WHERE source IS NULL;
 
 COMMENT ON COLUMN model_artifact_uploads.completing_at IS 'Own Model (1426): set by the one complete that claimed the upload; NULL = not being completed.';
+COMMENT ON COLUMN model_artifact_uploads.last_part_at IS 'Own Model (1426): when the newest part landed (same statement as the part); the stale sweep reads coalesce(last_part_at, created_at).';
 COMMENT ON COLUMN model_evals.source IS 'Own Model (1426): server | client. The promotion gate reads a client eval only for a format with no server eval engine.';

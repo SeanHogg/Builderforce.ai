@@ -18,6 +18,10 @@ export interface UnparsedDdl {
   reason: string;
 }
 export function liveMigrationForeignKeys(apiRoot: string): { foreignKeys: LiveForeignKey[]; unparsed: UnparsedDdl[] };
+export function primaryKeysOutsideSiblings(
+  tracks: ReadonlyArray<{ track: { sibling: boolean }; live: { foreignKeys: LiveForeignKey[]; unparsed: UnparsedDdl[] } }>,
+  siblingTables: ReadonlySet<string>,
+): { foreignKeys: LiveForeignKey[]; unparsed: UnparsedDdl[] };
 export function schemaOfStatements(statements: readonly string[]): {
   tables: Map<string, Map<string, string>>;
   uniqueKeys: Map<string, Set<string>>;

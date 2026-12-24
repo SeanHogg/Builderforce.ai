@@ -33,10 +33,6 @@ const lastReasons = new WeakMap<object, string | undefined>();
 export function lastFinishReason(state: object): string | undefined {
   return lastReasons.get(state);
 }
-/** Forget the refused verdict at a tick boundary: it is not in the checkpoint, so a durable resume never has it either. */
-export function forgetFinishReason(state: object): void {
-  lastReasons.delete(state);
-}
 
 /** The optional engine ports a surface binds with {@link createFinishHook}. */
 export interface FinishPorts extends FinishGatePorts {

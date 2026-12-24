@@ -13,6 +13,7 @@
  * binds them), so it is unit tested in the harness.
  */
 import type { ProvisionOutcome } from "../hostBfi/provision";
+import { messageOf } from "../shared/messageOf";
 
 export interface TenantModelOfferDeps {
   /** Ask the person; true when they chose Download. */
@@ -47,7 +48,7 @@ export function createTenantModelOffer(deps: TenantModelOfferDeps): TenantModelO
       if (offered.has(ref)) return;
       offered.add(ref);
       run(ref, name, stage).catch((e: unknown) => {
-        deps.log(`[route] offer to download ${ref} failed: ${e instanceof Error ? e.message : String(e)}`);
+        deps.log(`[route] offer to download ${ref} failed: ${messageOf(e)}`);
       });
     },
   };

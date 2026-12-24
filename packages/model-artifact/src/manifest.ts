@@ -86,6 +86,17 @@ export function isTraceId(value: unknown): value is string {
 }
 
 /**
+ * THE one trace-selection rule of a download span: the manifest's own valid `traceId` (the
+ * artifact's journey, as the API recorded it) wins, else `fallback` when it is a valid trace id
+ * (a listing's, a row's); undefined when neither is — the caller then mints one.
+ */
+export function downloadTraceOf(manifest: Pick<ArtifactManifest, 'traceId'> | null | undefined, fallback: string | null | undefined): string | undefined {
+  const own = manifest?.traceId;
+  if (isTraceId(own)) return own;
+  return isTraceId(fallback) ? fallback : undefined;
+}
+
+/**
  * `manifest` stamped with its journey `traceId`. A manifest is immutable: one that already
  * carries a trace keeps it, and an absent or malformed `traceId` leaves the manifest as it is.
  */

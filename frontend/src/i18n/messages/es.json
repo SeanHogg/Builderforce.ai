@@ -52,7 +52,9 @@
       "projectBlueprintFailed": "No se pudo leer el blueprint de la aplicación del proyecto (HTTP {detail}).",
       "artifactTooLargeForBrowser": "{detail} es demasiado grande para guardarlo desde este navegador. Usa un navegador Chromium (Chrome, Edge) o la aplicación de escritorio para guardar archivos tan grandes.",
       "artifactExportIncomplete": "La exportación se detuvo antes de guardar todos los archivos. Estos archivos ya se guardaron y permanecen donde los guardaste: {detail}.",
-      "artifactPartialFileRemains": "La descarga de {detail} se detuvo y no se pudo eliminar su archivo vacío. Es posible que tengas que borrarlo tú mismo."
+      "artifactPartialFileRemains": "La descarga de {detail} se detuvo y no se pudo eliminar su archivo vacío. Es posible que tengas que borrarlo tú mismo.",
+      "artifactDigestMismatch": "No se pudo verificar {detail} con su huella digital publicada, así que no se guardó.",
+      "artifactPathUnsafe": "El modelo incluye una ruta de archivo que saldría de la carpeta elegida ({detail}), así que no se guardó nada allí."
     },
     "tab": {
       "overview": "Resumen",
@@ -14587,6 +14589,7 @@
         "platformRefusedSync": "La sincronización de la cuenta está desactivada, así que esto no se pudo guardar en tu cuenta. Activa la sincronización en la configuración de la plataforma o sigue trabajando en local.",
         "platformRefusedSetting": "Uno de tus ajustes de la plataforma desactivó lo que esta ejecución necesitaba. Cámbialo en la configuración de la plataforma o elige otro modelo en el menú /.",
         "adapterBaseMissing": "El modelo base {model} con el que se entrenó este adaptador aún no está en este dispositivo. Descárgalo para continuar.",
+        "adapterBaseMissingNoDownload": "El modelo base {model} con el que se entrenó este adaptador no está en este dispositivo y no se puede descargar aquí. Instálalo y vuelve a intentarlo.",
         "modelNotDownloaded": "{model} aún no está descargado en este dispositivo. Descárgalo para continuar.",
         "modelNotDownloadedUnnamed": "Este modelo aún no está descargado en este dispositivo. Descárgalo para continuar."
       }
@@ -14942,6 +14945,7 @@
     "platformRefusedSync": "La sincronización de la cuenta está desactivada, así que esto no se pudo guardar en tu cuenta. Activa la sincronización en la configuración de la plataforma o sigue trabajando en local.",
     "platformRefusedSetting": "Uno de tus ajustes de la plataforma desactivó lo que esta ejecución necesitaba. Cámbialo en la configuración de la plataforma o elige otro modelo en el menú /.",
     "adapterBaseMissing": "El modelo base {model} con el que se entrenó este adaptador aún no está en este dispositivo. Descárgalo para continuar.",
+    "adapterBaseMissingNoDownload": "El modelo base {model} con el que se entrenó este adaptador no está en este dispositivo y no se puede descargar aquí. Instálalo y vuelve a intentarlo.",
     "modelNotDownloaded": "{model} aún no está descargado en este dispositivo. Descárgalo para continuar.",
     "modelNotDownloadedUnnamed": "Este modelo aún no está descargado en este dispositivo. Descárgalo para continuar.",
     "downloadModel": "Descargar {model}",

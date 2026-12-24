@@ -30,6 +30,7 @@ import { eq, sql } from 'drizzle-orm';
 import { deletePrivateObject } from '../assets/tenantAssetStore';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { dataSubjectRequests, dataSuppressionList } from '../../infrastructure/database/schema';
 import { sha256Hex } from '../../domain/shared/hash';
 import { scopedToSegment } from '../../infrastructure/database/tenantScope';
@@ -171,8 +172,7 @@ async function ensureSuppression(
           AND identifier_type = 'email' AND identifier_value = ${email})
     RETURNING id
   `);
-  const rows = (res as { rows?: unknown[] }).rows ?? (res as unknown as unknown[]);
-  return Array.isArray(rows) && rows.length > 0;
+  return rowsOf(res).length > 0;
 }
 
 export async function executeDataSubjectRequest(

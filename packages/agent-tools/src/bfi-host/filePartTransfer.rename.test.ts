@@ -4,7 +4,7 @@ import { promises as fsp } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { transferPart } from "./filePartTransfer.js";
-import { manifestFor, sha256Hex } from "./tenantManifest.testUtil.js";
+import { manifestFor, NO_WAIT_RENAME_RETRY, sha256Hex } from "./tenantManifest.testUtil.js";
 import { TENANT_MANIFEST_SIDECAR, writeTenantManifest } from "./tenantSidecar.js";
 
 /**
@@ -48,7 +48,7 @@ describe("transferPart over a held-open target", () => {
     const dir = tempDir();
     const target = path.join(dir, "model.gguf");
     renameBlocked(code, (from, to) => copyFileSync(from, to));
-    await expect(transferPart(part(target), () => {}, undefined, { entry: ENTRY })).resolves.toBe(6);
+    await expect(transferPart(part(target), () => {}, undefined, { entry: ENTRY }, NO_WAIT_RENAME_RETRY)).resolves.toBe(6);
     expect(readFileSync(target, "utf8")).toBe("WEIGHT");
     expect(leftovers(dir)).toEqual([]);
   });
@@ -57,7 +57,7 @@ describe("transferPart over a held-open target", () => {
     const dir = tempDir();
     const target = path.join(dir, "model.gguf");
     renameBlocked("EPERM", (_from, to) => writeFileSync(to, "WRONG!"));
-    await expect(transferPart(part(target), () => {}, undefined, { entry: ENTRY })).rejects.toMatchObject({ code: "EPERM" });
+    await expect(transferPart(part(target), () => {}, undefined, { entry: ENTRY }, NO_WAIT_RENAME_RETRY)).rejects.toMatchObject({ code: "EPERM" });
     expect(leftovers(dir)).toEqual([]);
   });
 
@@ -65,7 +65,7 @@ describe("transferPart over a held-open target", () => {
     const dir = tempDir();
     const target = path.join(dir, "model.gguf");
     renameBlocked("ENOSPC", (from, to) => copyFileSync(from, to));
-    await expect(transferPart(part(target), () => {}, undefined, { entry: ENTRY })).rejects.toMatchObject({ code: "ENOSPC" });
+    await expect(transferPart(part(target), () => {}, undefined, { entry: ENTRY }, NO_WAIT_RENAME_RETRY)).rejects.toMatchObject({ code: "ENOSPC" });
   });
 });
 
@@ -105,7 +105,7 @@ describe("writeTenantManifest over a held-open sidecar", () => {
     const { dir, sidecar } = sidecarDir();
     writeFileSync(sidecar, JSON.stringify(manifest));
     renameBlocked("EPERM", () => {});
-    await expect(writeTenantManifest(dir, manifest)).resolves.toBeUndefined();
+    await expect(writeTenantManifest(dir, manifest, NO_WAIT_RENAME_RETRY)).resolves.toBeUndefined();
     expect(leftovers(path.dirname(sidecar))).toEqual([]);
   });
 
@@ -113,9 +113,9 @@ describe("writeTenantManifest over a held-open sidecar", () => {
     const { dir, sidecar } = sidecarDir();
     writeFileSync(sidecar, JSON.stringify({ ...manifest, license: "mit" }));
     renameBlocked("EPERM", () => {});
-    await expect(writeTenantManifest(dir, manifest)).rejects.toMatchObject({ code: "EPERM" });
+    await expect(writeTenantManifest(dir, manifest, NO_WAIT_RENAME_RETRY)).rejects.toMatchObject({ code: "EPERM" });
     rmSync(sidecar);
-    await expect(writeTenantManifest(dir, manifest)).rejects.toMatchObject({ code: "EPERM" });
+    await expect(writeTenantManifest(dir, manifest, NO_WAIT_RENAME_RETRY)).rejects.toMatchObject({ code: "EPERM" });
     expect(existsSync(sidecar)).toBe(false);
     expect(leftovers(path.dirname(sidecar))).toEqual([]);
   });

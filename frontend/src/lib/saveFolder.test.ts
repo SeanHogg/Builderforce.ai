@@ -99,6 +99,11 @@ describe('saveFolderOver', () => {
     expect(root.files.size).toBe(0);
   });
 
+  it('regression: an unsafe path fails as artifactPathUnsafe naming the path — never as an HTTP download failure', async () => {
+    const error = await saveFolderOver(new FakeFolder()).openFile('../escape.gguf').catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: 'artifactPathUnsafe', detail: '../escape.gguf' });
+  });
+
   it('regression: discard removes every file and subfolder the export created, and leaves what was already there', async () => {
     const root = new FakeFolder();
     root.files.set('README.md', 'theirs');

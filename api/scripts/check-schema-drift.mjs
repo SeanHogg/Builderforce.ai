@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { parseDrizzleTables } from './lib/drizzleSchema.mjs';
 import { migrationFiles } from './lib/migrationFiles.mjs';
 import { SIBLING_TRACKS } from './lib/migrationTracks.mjs';
+import { readRenameDirectives } from './lib/schemaDriftRenames.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -174,10 +175,9 @@ function replaceSubstr(a, b) {
 function applyRenames(raw, text) {
   // Directives first: explicit table renames (special-cases) before substring
   // replaces, mirroring how such migrations are written.
-  for (const m of raw.matchAll(/--\s*@schema-drift-rename-table\s+([a-z_][a-z_0-9]*)\s*->\s*([a-z_][a-z_0-9]*)/gi))
-    renameTableKey(m[1].toLowerCase(), m[2].toLowerCase());
-  for (const m of raw.matchAll(/--\s*@schema-drift-rename-replace\s+([a-z_][a-z_0-9]*)\s*->\s*([a-z_][a-z_0-9]*)/gi))
-    replaceSubstr(m[1].toLowerCase(), m[2].toLowerCase());
+  const directives = readRenameDirectives(raw);
+  for (const d of directives.tables) renameTableKey(d.from, d.to);
+  for (const d of directives.replaces) replaceSubstr(d.from, d.to);
   // Explicit static rename statements.
   for (const m of text.matchAll(/ALTER TABLE\s+(?:IF EXISTS\s+)?([a-z_][a-z_0-9]*)\s+RENAME TO\s+([a-z_][a-z_0-9]*)/gi))
     renameTableKey(m[1].toLowerCase(), m[2].toLowerCase());

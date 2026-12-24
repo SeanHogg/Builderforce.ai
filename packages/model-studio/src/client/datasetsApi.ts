@@ -5,6 +5,7 @@
  */
 import { readSseDataPayloads } from '@seanhogg/builderforce-memory/wire';
 import type { DatasetRow, TrainMethod } from '@builderforce/model-artifact';
+import type { ColumnClassification, DatasetUsePolicy } from '@builderforce/creation-canvas-contract';
 import type { Dataset } from '../types';
 import { IDE, JSON_HEADERS, type StudioTransport } from './transport';
 import { StudioError } from '../studioError';
@@ -34,6 +35,18 @@ export interface BuildDatasetRequest {
   seed?: string;
   /** Source-specific: `rootIds` (knowledge-pack), `requireMerged` (run-traces), `examples` (canvas-import), `capabilityPrompt` (generate). */
   options?: Record<string, unknown>;
+}
+
+/** A classified canvas dataset to import as a fine-tune corpus ({@link DatasetsApi.importDataset}). */
+export interface ImportDatasetRequest {
+  projectId: number | string;
+  name: string;
+  examples: Array<{ instruction: string; input?: string; output: string }>;
+  capabilityPrompt?: string;
+  classifications?: readonly ColumnClassification[];
+  usePolicy?: DatasetUsePolicy | null;
+  sourceSessionId?: string;
+  sourceObjectId?: string;
 }
 
 /** The 201 body: the dataset row plus its manifest and the journey trace minted for it. */
@@ -88,6 +101,15 @@ export function createDatasetsApi(transport: StudioTransport) {
 
     downloadDataset(datasetId: string): Promise<string> {
       return transport.text(`${IDE}/datasets/${datasetId}/download`);
+    },
+
+    /**
+     * Promote a CLASSIFIED canvas dataset into a fine-tune corpus (`POST /api/ide/datasets/import`):
+     * the rows a person uploaded, sent together with the classification and the use policy authored
+     * on the board — one request, so a corpus is never trainable before it is classified.
+     */
+    importDataset(request: ImportDatasetRequest): Promise<Dataset> {
+      return transport.json<Dataset>(`${IDE}/datasets/import`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(request) });
     },
 
     buildDataset(request: BuildDatasetRequest): Promise<BuiltDataset> {

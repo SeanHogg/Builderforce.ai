@@ -74,7 +74,7 @@ export interface BrowserKnowledgePrefetchOptions {
   calibration?: CalibrationStore;
   /** The Evermind pack selection `knowledge.ask` answers from (the same one the run's recall uses); empty/absent ⇒ every pack. */
   packIds?: readonly string[];
-  /** Told when a selection names no pack of the project any more (every pack is searched instead). */
+  /** Told when a selection names no pack of the project any more (every pack is searched instead); absent ⇒ logged. */
   report?: (error: unknown) => void;
 }
 
@@ -91,6 +91,11 @@ export function newestReviewedRoot(scopes: readonly KnowledgeScopeRecord[]): Kno
 export function focusRoot(scopes: readonly KnowledgeScopeRecord[]): KnowledgeScopeRecord | undefined {
   return newestReviewedRoot(scopes)
     ?? [...scopes].filter((s) => s.kind === 'pack').sort((a, b) => (b.lastReviewedAt ?? '').localeCompare(a.lastReviewedAt ?? ''))[0];
+}
+
+/** Where a stale selection is told when the host passes no `report`: a log line, never silence. */
+export function reportStaleKnowledgeSelection(error: unknown): void {
+  console.warn('[knowledge] stale pack selection', error);
 }
 
 /** The stale selections each report sink has already heard about: an index is built per ask, a selection is reported once. */
@@ -128,7 +133,7 @@ export async function browserKnowledgeIndex(
   const selection = opts.packIds ?? [];
   const known = new Set((await all.list()).map((e) => e.rootId));
   const narrowed = selection.some((id) => known.has(id));
-  if (selection.length > 0 && !narrowed && opts.report) reportStaleSelectionOnce(opts.report, selection);
+  if (selection.length > 0 && !narrowed) reportStaleSelectionOnce(opts.report ?? reportStaleKnowledgeSelection, selection);
   // A selection narrows the packs, so the primary is the reviewed root only - never a pack standing in for it.
   const root = narrowed ? newestReviewedRoot(scopes) : focusRoot(scopes);
   const packs = narrowed ? selectedPackRegistry(all, selection) : all;

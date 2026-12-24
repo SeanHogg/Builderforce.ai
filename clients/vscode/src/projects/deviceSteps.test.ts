@@ -130,13 +130,19 @@ describe('"Try it on this machine"', () => {
     expect(executeCommand).toHaveBeenCalledWith(OPEN_CHAT_COMMAND);
   });
 
-  it("goes on to the Model Studio in the editor, on its train tab, when the person picks fine-tuning", async () => {
+  it("goes on to the studio when the person picks fine-tuning", async () => {
+    executeCommand.mockResolvedValueOnce(true);
+    showQuickPick.mockImplementationOnce(async (items: { label: string }[]) => items[1]);
+    await runProjectTypeActions(existing(), context);
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(executeCommand).not.toHaveBeenCalledWith(OPEN_CHAT_COMMAND);
+  });
+
+  it("regression: the studio opens via builderforce.openModelStudio, on its train tab", async () => {
     executeCommand.mockResolvedValueOnce(true);
     showQuickPick.mockImplementationOnce(async (items: { label: string }[]) => items[1]);
     await runProjectTypeActions(existing(), context);
     expect(executeCommand).toHaveBeenCalledWith("builderforce.openModelStudio", { tab: "train" });
-    expect(openExternal).not.toHaveBeenCalled();
-    expect(executeCommand).not.toHaveBeenCalledWith(OPEN_CHAT_COMMAND);
   });
 
   it("stops when the offer is dismissed", async () => {

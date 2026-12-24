@@ -1,6 +1,7 @@
-import { sql, type SQL } from 'drizzle-orm';
-import type { PgTable } from 'drizzle-orm/pg-core';
+import { and, isNotNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Db } from '../../infrastructure/database/connection';
+import { acrossTenants, type TenantOwnedTable } from '../../infrastructure/database/tenantScope';
 
 /**
  * boundedPurge — how the retention sweep deletes: in BOUNDED statements, sent in as few
@@ -45,6 +46,23 @@ export type PurgeStatement = Parameters<Db['batch']>[0][number];
  */
 export function boundedDelete(db: Db, table: PgTable, expired: SQL): PurgeStatement {
   return db.delete(table).where(sql`ctid = any(array(select ctid from ${table} where ${expired} limit ${PURGE_BATCH_ROWS}))`);
+}
+
+/** The columns a redact blanks, keyed by the TABLE's own property names (a key the table does not have is a type error). */
+export type BlankedColumns<T extends PgTable> = Partial<Record<keyof T['$inferInsert'] & string, PgColumn>>;
+
+/**
+ * THE column-level retention every registry `redact` runs (`SweptTable.redact.run`): null `columns` (keyed by property name) on the
+ * rows aged past the cutoff by `age`, only where one still carries a value, so a re-run is a no-op rather than a rewrite of every
+ * old page. The row itself is kept. `tenanted` declares the sweep's cross-tenant reason when the table owns a `tenantId`.
+ */
+export function blankColumns<T extends PgTable>(table: T, age: PgColumn, columns: BlankedColumns<T>, tenanted?: TenantOwnedTable) {
+  const nulls: Record<string, null> = Object.fromEntries(Object.keys(columns).map((key) => [key, null]));
+  return (db: Db, cutoff: Date) => {
+    const aged = and(lt(age, cutoff), or(...Object.values<PgColumn | undefined>(columns).flatMap((column) => (column ? [isNotNull(column)] : []))));
+    // The keys were checked against `T` above; the statement is built on the table's base type, whose set source takes any column key.
+    return db.update<PgTable>(table).set(nulls).where(tenanted ? acrossTenants(tenanted, 'scheduled_sweep', aged) : aged);
+  };
 }
 
 interface NamedPurge {

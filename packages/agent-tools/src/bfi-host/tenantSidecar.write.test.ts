@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { tenantDir, TENANT_MANIFEST_SIDECAR, writeTenantManifest } from "./tenantSidecar.js";
-import { manifestFor } from "./tenantManifest.testUtil.js";
+import { manifestFor, NO_WAIT_RENAME_RETRY } from "./tenantManifest.testUtil.js";
 
 /** `writeTenantManifest` writes through the store's ONE part-file convention (`partFile.ts`). */
 const dirs: string[] = [];
@@ -35,7 +35,8 @@ describe("writeTenantManifest", () => {
     const folder = tenantDir(dir, "base1");
     // A non-empty DIRECTORY where the manifest goes: the rename onto it fails.
     mkdirSync(path.join(folder, TENANT_MANIFEST_SIDECAR, "x"), { recursive: true });
-    await expect(writeTenantManifest(dir, MANIFEST)).rejects.toThrow();
+    // A rename onto a directory is refused as EPERM on Windows, so it reaches the backoff: no real wait.
+    await expect(writeTenantManifest(dir, MANIFEST, NO_WAIT_RENAME_RETRY)).rejects.toThrow();
     expect(readdirSync(folder)).toEqual([TENANT_MANIFEST_SIDECAR]);
   });
 

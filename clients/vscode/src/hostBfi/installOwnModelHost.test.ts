@@ -32,6 +32,7 @@ vi.mock("../models/tenantModelRowsHost", () => ({
 }));
 vi.mock("../bfApi/transport", () => ({ fetchAuthed: h.fetchAuthed }));
 
+import { installTenantModelRows } from "../models/tenantModelRows";
 import { installOwnModelHost, refreshTenantModelsForPicker } from "./installOwnModelHost";
 
 function context() {
@@ -82,7 +83,7 @@ describe("refreshTenantModelsForPicker", () => {
     const slow = { refresh: () => new Promise<void>(() => undefined) };
     vi.useFakeTimers();
     try {
-      const done = refreshTenantModelsForPicker(slow as never, 50, log);
+      const done = refreshTenantModelsForPicker(50, log, slow as never);
       await vi.advanceTimersByTimeAsync(60);
       await expect(done).resolves.toBeUndefined();
     } finally {
@@ -93,11 +94,23 @@ describe("refreshTenantModelsForPicker", () => {
 
   it("waits for a listing that answers within the budget", async () => {
     const refresh = vi.fn(async () => undefined);
-    await refreshTenantModelsForPicker({ refresh } as never, 1_000, vi.fn());
+    await refreshTenantModelsForPicker(1_000, vi.fn(), { refresh } as never);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("no rows installed: nothing to wait for", async () => {
     await expect(refreshTenantModelsForPicker(undefined)).resolves.toBeUndefined();
+  });
+
+  it("regression: with no argument it force-refreshes THE installed tenant rows, and nothing once uninstalled", async () => {
+    const refresh = vi.fn(async () => true);
+    const uninstall = installTenantModelRows({ refresh } as never);
+    await refreshTenantModelsForPicker();
+    expect(refresh).toHaveBeenCalledWith(true);
+
+    uninstall();
+    refresh.mockClear();
+    await refreshTenantModelsForPicker();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

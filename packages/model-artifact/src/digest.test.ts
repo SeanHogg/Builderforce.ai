@@ -53,4 +53,10 @@ describe('fileDigest / verifyArtifactFile', () => {
   it('a size mismatch never verifies', async () => {
     expect(await verifyArtifactFile({ sha256: SHA_A, bytes: 2 }, enc('a'), sha256)).toBe(false);
   });
+
+  it('regression: an unknown digestAlg never verifies, never falls back to sha256-parts-32MiB', async () => {
+    const md5 = { sha256: COMPOSITE_A, bytes: 1, digestAlg: 'md5' } as unknown as Parameters<typeof verifyArtifactFile>[0];
+    expect(await verifyArtifactFile(md5, enc('a'), sha256)).toBe(false);
+    await expect(fileDigest(enc('a'), 'md5' as never, sha256)).rejects.toThrow(/unknown digest algorithm md5/);
+  });
 });

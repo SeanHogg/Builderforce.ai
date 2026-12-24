@@ -16,9 +16,9 @@ import * as path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { createArtifactDigestVerifier, expectedDownloadDigest, type ArtifactFile, type ExpectedArtifactDigest } from '@builderforce/model-artifact';
+import { cancelBodyThenThrow, createArtifactDigestVerifier, expectedDownloadDigest, type ArtifactFile, type ExpectedArtifactDigest } from '@builderforce/model-artifact';
 import { downloadDigestSourceOf, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
-import { partFileOf, renameOverTarget, sweepOrphanParts } from './partFile';
+import { partFileOf, renameOverTarget, sweepOrphanParts, type RenameRetry } from './partFile';
 import { fileMatches, nodeSha256, verifiedInPlace } from './tenantDownload';
 
 /** One file a model is made of: where it lands and how its bytes are fetched. */
@@ -44,13 +44,15 @@ export interface PartDigestSource {
 /**
  * Fetch `part` and land it, verified. `onBytes(loaded, total)` hears each chunk (`total` 0 = the
  * length is unknown). Resolves with the file's byte count; a short, long or mismatching file
- * rejects and leaves nothing behind.
+ * rejects and leaves nothing behind. `retry` is the rename's Windows backoff (`partFile.ts`
+ * `RenameRetry`), injectable so a test never waits on real timers.
  */
 export async function transferPart(
     part: FilePart,
     onBytes: (loaded: number, total: number) => void,
     signal: AbortSignal | undefined,
     digests: PartDigestSource = {},
+    retry: RenameRetry = {},
 ): Promise<number> {
     const file = part.target;
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -65,17 +67,13 @@ export async function transferPart(
     // body; a hub file takes its LFS sha256, else its size.
     const source = await downloadDigestSourceOf({ artifactFile: digests.entry, hubFile: part.hubFile }, digests.hubDigests, part.fallbackBytes);
     const res = await part.fetch(signal);
-    if (!res.ok || !res.body) {
-        await res.body?.cancel();
-        throw new Error(`download_failed: HTTP ${res.status}`);
-    }
+    // Nothing will read a refused body: it is released before the refusal propagates (`cancelBodyThenThrow`).
+    if (!res.ok || !res.body) return cancelBodyThenThrow(res, new Error(`download_failed: HTTP ${res.status}`));
     let expected: ExpectedArtifactDigest | undefined;
     try {
         expected = expectedDownloadDigest(source, res.headers);
     } catch (e) {
-        // Nothing will read the body: release the connection before the refusal propagates.
-        await res.body.cancel(e);
-        throw e;
+        return cancelBodyThenThrow(res, e);
     }
     if (expected) digests.resolved?.push(expected);
     const verifier = expected ? createArtifactDigestVerifier(expected, nodeSha256) : undefined;
@@ -99,7 +97,7 @@ export async function transferPart(
         // file) is replaced by the bytes just verified, atomically. A target held open (Windows
         // EPERM/EBUSY/EACCES — an engine serving it) that verifies against the same `expected`
         // stands; one that does not is the refusal.
-        await renameOverTarget(tmp, file, expected ? async () => (await fileMatches(file, expected)) === 'match' : undefined);
+        await renameOverTarget(tmp, file, expected ? async () => (await fileMatches(file, expected)) === 'match' : undefined, retry);
         return loaded;
     } finally {
         await fs.rm(tmp, { force: true });

@@ -6,6 +6,7 @@
  * and copied over the target through `vscode.workspace.fs` on a clean close.
  */
 import * as vscode from "vscode";
+import { isFileNotFound } from "../shared/fileSystemErrors";
 import type { SaveFolderPort } from "./modelStudioSaveFolder";
 import type { StreamSaveTarget } from "./modelStudioStreamSave";
 
@@ -24,9 +25,6 @@ export function streamTargetOf(uri: vscode.Uri): StreamSaveTarget {
   };
 }
 
-/** A `vscode.FileSystemError` for a path that is not there (read by its `code`, as every provider sets it). */
-const isNotFound = (error: unknown): boolean => (error as { code?: unknown } | null)?.code === "FileNotFound";
-
 /** The folder `root` the person chose, as the folder save's port. */
 export function saveFolderPortOf(root: vscode.Uri): SaveFolderPort {
   const at = (rel: string): vscode.Uri => vscode.Uri.joinPath(root, ...rel.split("/"));
@@ -36,7 +34,7 @@ export function saveFolderPortOf(root: vscode.Uri): SaveFolderPort {
         await vscode.workspace.fs.stat(at(rel));
         return true;
       } catch (error) {
-        if (isNotFound(error)) return false;
+        if (isFileNotFound(error)) return false;
         throw error;
       }
     },
@@ -47,7 +45,7 @@ export function saveFolderPortOf(root: vscode.Uri): SaveFolderPort {
       try {
         await vscode.workspace.fs.delete(at(rel), { recursive: true, useTrash: false });
       } catch (error) {
-        if (!isNotFound(error)) throw error;
+        if (!isFileNotFound(error)) throw error;
       }
     },
     target: (rel) => streamTargetOf(at(rel)),

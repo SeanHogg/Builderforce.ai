@@ -16,7 +16,7 @@ import { executionLimits, executions, llmUsageLog, runModelOutcomes } from '../.
 import { usageDatabaseOf, usageRequestCountSql } from '../llm/usageLedger';
 import { SERVED_WITHOUT_MODEL_SOURCES } from '../llm/savingsLedger';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
-import { resultRows } from '../kernel/metricRollup';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { finiteOrNull } from '../../domain/shared/numeric';
 import { COST_METRIC_GROUPS, type CostMetricGroupBy } from './costMetricGroups';
 
@@ -117,7 +117,7 @@ export async function readCostMetricRows(db: Db, tenantId: number, window: CostM
      ORDER BY ${sql.raw(g.series ? 't.group_key ASC' : 't.cost_millicents DESC')}
      LIMIT ${COST_METRIC_GROUP_LIMIT}
   `);
-  return resultRows(result).map((r) => ({
+  return rowsOf<Record<string, unknown>>(result).map((r) => ({
     groupKey: String(r.group_key ?? ''),
     arm: String(r.arm ?? ''),
     calls: num(r.calls),
@@ -160,7 +160,7 @@ export async function readServedWithoutModel(db: Db, tenantId: number, window: C
      WHERE u.tenant_id = ${tenantId}
        AND ${windowFilter(window)}
   `);
-  const [r] = resultRows(result);
+  const [r] = rowsOf<Record<string, unknown>>(result);
   return { served: num(r?.served), dispatched: num(r?.dispatched) };
 }
 

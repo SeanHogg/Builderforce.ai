@@ -48,6 +48,16 @@ describe('ChatErrorBanner - Download {model}', () => {
     expect(el.textContent).toContain('bfi:x');
     unmount();
   });
+  it('regression: a base no download here can fetch (label only) is named, with no Download button', () => {
+    const onDownloadModel = vi.fn();
+    const { el, unmount } = mount(
+      <ChatErrorBanner error="adapter_base_missing: NoSuchOrg/NoSuchModel" action={{ kind: 'adapter_base_missing', label: 'NoSuchOrg/NoSuchModel' }} onDismiss={() => {}} onDownloadModel={onDownloadModel} />,
+    );
+    expect(el.textContent).toContain('NoSuchOrg/NoSuchModel');
+    expect(el.textContent).not.toContain('adapter_base_missing');
+    expect(buttons(el).some((t) => t.startsWith('Download'))).toBe(false);
+    unmount();
+  });
   it('regression: an unnamed model_not_downloaded falls back to the host\'s local-model place', () => {
     const onDownloadLocalModel = vi.fn();
     const { el, unmount } = mount(

@@ -23,7 +23,14 @@
  *
  * A file that does not match its digest is never saved, and fails as a coded `StudioError`.
  */
-import { ArtifactDigestError, type ArtifactFile, type DownloadSpanSink, type ExpectedArtifactDigest } from '@builderforce/model-artifact';
+import {
+  ArtifactDigestError,
+  cancelBodyThenThrow,
+  cleanUpThenThrow,
+  type ArtifactFile,
+  type DownloadSpanSink,
+  type ExpectedArtifactDigest,
+} from '@builderforce/model-artifact';
 import { saveVerifiedArtifact } from '../../client';
 import type { SaveFolder, SaveTarget, SaveTargetOpening, StudioFiles } from '../../host/ModelStudioHost';
 import { StudioError } from '../../studioError';
@@ -51,6 +58,12 @@ export interface ArtifactExport {
    * discards every file it created).
    */
   abort(reason: unknown): Promise<void>;
+  /**
+   * The export succeeded: every file committed. A folder export marks its folder finished
+   * (`SaveFolder.finish`), so a later discard by the host never removes it; otherwise a no-op.
+   * Called once, after the last file; never after a failure or an abort.
+   */
+  finish(): Promise<void>;
   /** Whether files saved before a failure stay saved (a per-file export) — a folder export discards them. */
   readonly keepsSaved: boolean;
 }
@@ -70,7 +83,7 @@ export async function openArtifactExport(
   const isLarge = largeOver(blobMaxBytes);
   if (manifestFiles.filter(isLarge).length > 1 && files.openSaveFolder) {
     const folder = await files.openSaveFolder();
-    if (folder === 'cancelled') return { targetOf: async () => 'cancelled', abort: async () => undefined, keepsSaved: true };
+    if (folder === 'cancelled') return { targetOf: async () => 'cancelled', abort: async () => undefined, finish: async () => undefined, keepsSaved: true };
     if (folder) return folderExport(manifestFiles, folder);
     // No folder picker here: a picker per file, below (the answer came back without a network wait).
   }
@@ -78,19 +91,18 @@ export async function openArtifactExport(
 }
 
 /**
- * A target that knows how it ended: `close` marks it saved, `abort` is a no-op once it closed
- * or was aborted — the one abort rule, so no target is ever aborted twice or after its commit.
+ * A target that knows how it ended. `closing` is set BEFORE `close()` is awaited, so an abort can
+ * never land during or after a commit: `abort` reaches only a target that never started closing
+ * and was not aborted already — the one abort rule, so no target is ever aborted twice. A close
+ * that fails has already ended the target on the host; its own error is the one that surfaces.
  */
-function trackedTarget(target: SaveTarget): SaveTarget & { readonly open: boolean } {
-  let state: 'open' | 'closed' | 'aborted' = 'open';
+function trackedTarget(target: SaveTarget): SaveTarget {
+  let state: 'open' | 'closing' | 'aborted' = 'open';
   return {
-    get open() {
-      return state === 'open';
-    },
     write: (chunk) => target.write(chunk),
     async close() {
+      state = 'closing';
       await target.close();
-      state = 'closed';
     },
     async abort(reason) {
       if (state !== 'open') return;
@@ -102,7 +114,11 @@ function trackedTarget(target: SaveTarget): SaveTarget & { readonly open: boolea
 
 const tracked = (opening: SaveTargetOpening): SaveTargetOpening => (isTarget(opening) ? trackedTarget(opening) : opening);
 
-/** Abort every target (each a no-op once settled); every one is tried, and the first refusal is thrown (an empty file left behind). */
+/**
+ * Abort every target (each a no-op once settled); every one is tried, and the first refusal is
+ * thrown (an empty file left behind). A caller that aborts BECAUSE of a failure runs this through
+ * `cleanUpThenThrow`, so a refusal is reported and never replaces that failure.
+ */
 async function abortAll(targets: readonly SaveTargetOpening[], reason: unknown): Promise<void> {
   const results = await Promise.allSettled(targets.filter(isTarget).map((target) => target.abort(reason)));
   const refused = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
@@ -111,17 +127,23 @@ async function abortAll(targets: readonly SaveTargetOpening[], reason: unknown):
 
 /** Every file inside the one chosen folder, at its manifest path. */
 function folderExport(manifestFiles: readonly ArtifactFile[], folder: SaveFolder): ArtifactExport {
-  const targets: Array<ReturnType<typeof trackedTarget>> = [];
+  const targets: SaveTargetOpening[] = [];
   return {
     async targetOf(index) {
       const opening = tracked(await folder.openFile(manifestFiles[index]!.path));
-      if (isTarget(opening)) targets.push(opening as ReturnType<typeof trackedTarget>);
+      targets.push(opening);
       return opening;
     },
     async abort(reason) {
-      await Promise.allSettled(targets.filter((t) => t.open).map((t) => t.abort(reason)));
-      await folder.discard();
+      try {
+        await abortAll(targets, reason);
+      } finally {
+        // Every file the export created goes, the closed ones too: a half export is not kept.
+        await folder.discard();
+      }
     },
+    // After the last file committed: the host forgets the folder, so it is never discarded later.
+    finish: () => folder.finish(),
     keepsSaved: false,
   };
 }
@@ -133,10 +155,8 @@ async function perFileExport(
   isLarge: (file: ArtifactFile) => boolean,
 ): Promise<ArtifactExport> {
   const targets: SaveTargetOpening[] = [];
-  // Only the targets still open: a closed one is a saved file, and stays.
-  const abort = async (reason: unknown) => {
-    await Promise.allSettled(targets.filter(isTarget).map((target) => target.abort(reason)));
-  };
+  // Only the targets still open are aborted (a tracked target ignores the rest): a closed one is a saved file, and stays.
+  const abort = (reason: unknown) => abortAll(targets, reason);
   try {
     for (const file of manifestFiles) {
       if (!isLarge(file)) {
@@ -148,10 +168,11 @@ async function perFileExport(
       targets.push(tracked(opened));
     }
   } catch (error) {
-    await abort(error);
-    throw error;
+    // The pickers already opened are aborted; an abort that fails is reported, never the error shown.
+    await cleanUpThenThrow(error, () => abort(error));
   }
-  return { targetOf: async (index) => targets[index] ?? null, abort, keepsSaved: true };
+  // Each file is its own committed save: nothing to finish.
+  return { targetOf: async (index) => targets[index] ?? null, abort, finish: async () => undefined, keepsSaved: true };
 }
 
 function isTarget(opening: SaveTargetOpening | undefined): opening is SaveTarget {
@@ -170,8 +191,7 @@ async function pipeToTarget(stream: ReadableStream<Uint8Array>, target: SaveTarg
     try {
       await target.write(value);
     } catch (e) {
-      await reader.cancel(e);
-      throw e;
+      await cleanUpThenThrow(e, () => reader.cancel(e));
     }
   }
   await target.close();
@@ -201,12 +221,27 @@ export async function saveArtifactFile(
       await saveVerifiedArtifact(res, file, (verified) => pipeToTarget(verified, target), span, resolved);
       return;
     }
-    if (largeOver(blobMaxBytes)(file)) throw new StudioError('artifactTooLargeForBrowser', savedFileName(file));
+    // Refused before a byte is read: the body nothing will read is released first.
+    if (largeOver(blobMaxBytes)(file)) await cancelBodyThenThrow(res, new StudioError('artifactTooLargeForBrowser', savedFileName(file)));
     const blob = await saveVerifiedArtifact(res, file, (verified) => new Response(verified).blob(), span, resolved);
     await files.saveBlob(blob, savedFileName(file));
   } catch (e) {
-    // A target the verified stream never reached (no body, a refused digest) is aborted too.
-    if (isTarget(target)) await target.abort(e);
-    throw e instanceof ArtifactDigestError ? new StudioError('artifactDownloadFailed', e.code) : e;
+    const failure = studioFailureOf(e, file);
+    // A target the verified stream never reached (no body, a refused digest) is aborted too; an
+    // abort that fails (the empty file stays) is reported, and the real failure is the one shown.
+    if (isTarget(target)) await cleanUpThenThrow(failure, () => target.abort(e));
+    throw failure;
   }
+}
+
+/**
+ * The failure a person is shown: a digest the file does not match (or cannot be checked against)
+ * is `artifactDigestMismatch` naming the file — never an HTTP download failure — with the digest
+ * error kept as its cause, and its code in the machine-readable message (a span's `error`, a
+ * log); any other failure is itself.
+ */
+function studioFailureOf(e: unknown, file: ArtifactFile): unknown {
+  if (!(e instanceof ArtifactDigestError)) return e;
+  const failure = new StudioError('artifactDigestMismatch', savedFileName(file));
+  return Object.assign(failure, { cause: e, message: `${failure.message}: ${e.message}` });
 }

@@ -55,7 +55,8 @@
 
 import { sql } from 'drizzle-orm';
 import type { Db } from '../../../infrastructure/database/connection';
-import { fact, objectRef, resultRows, rowsTable, type DomainRollup, type PresentTables, type RowsColumn } from '../metricRollup';
+import { fact, objectRef, rowsTable, type DomainRollup, type PresentTables, type RowsColumn } from '../metricRollup';
+import { rowsOf } from '../../../infrastructure/database/resultRows';
 
 /** How much history each pass recomputes. Long enough to repair a gap left by a
  *  failed sweep, short enough that the pass stays a bounded scan. */
@@ -79,7 +80,7 @@ const SITE_LEAD_COLUMNS: readonly RowsColumn[] = [
  * cascading FKs) — so the total is the same count the un-joined scan gave.
  */
 async function siteLeadRows(apps: Db) {
-  return resultRows(await apps.execute(sql`
+  return rowsOf<Record<string, unknown>>(await apps.execute(sql`
     SELECT r.tenant_id, s.id AS site_id, s.subdomain, DATE_TRUNC('day', r.created_at) AS bucket_at, COUNT(*) AS n
       FROM site_records r
       JOIN site_collections c ON c.id = r.collection_id
@@ -131,7 +132,7 @@ async function conversionRows(apps: Db, present: PresentTables) {
   const site = present.has('project_sites')
     ? { column: sql`s.subdomain`, join: sql`LEFT JOIN project_sites s ON s.id = x.site_id` }
     : { column: sql`NULL::text`, join: sql`` };
-  return resultRows(await apps.execute(sql`
+  return rowsOf<Record<string, unknown>>(await apps.execute(sql`
     SELECT x.tenant_id, x.site_id, ${site.column} AS subdomain, x.bucket_at, x.kind, COUNT(*) AS n
       FROM (${sql.join(parts, sql` UNION ALL `)}) AS x
       ${site.join}

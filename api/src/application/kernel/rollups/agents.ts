@@ -19,7 +19,8 @@
 
 import { sql } from 'drizzle-orm';
 import type { Db } from '../../../infrastructure/database/connection';
-import { fact, resultRows, rowsTable, type DomainRollup, type RowsColumn } from '../metricRollup';
+import { fact, rowsTable, type DomainRollup, type RowsColumn } from '../metricRollup';
+import { rowsOf } from '../../../infrastructure/database/resultRows';
 import type { RollupSources } from '../metricRollup';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 
@@ -50,7 +51,7 @@ const USAGE_COLUMNS: readonly RowsColumn[] = [
  * the ledger is unreachable: a missing source must skip the metric, not take the
  * sweep down (the honesty rule: no zero-fill).
  */
-const usageScans = new WeakMap<RollupSources, Promise<ReturnType<typeof resultRows> | null>>();
+const usageScans = new WeakMap<RollupSources, Promise<Array<Record<string, unknown>> | null>>();
 
 /** Memoised per sweep (the `sources` object is built once per domain run), so tokens and
  *  cost share ONE scan instead of running the same GROUP BY twice. */
@@ -71,7 +72,7 @@ function usageRows(sources: RollupSources) {
  */
 async function hasUsageFacts(core: Db): Promise<boolean> {
   try {
-    const rows = resultRows(await core.execute(sql`
+    const rows = rowsOf<Record<string, unknown>>(await core.execute(sql`
       SELECT COUNT(DISTINCT metric) AS n
         FROM metric_facts
        WHERE metric IN ('agents.tokens', 'agents.cost_cents')
@@ -87,7 +88,7 @@ async function scanUsage({ usage, core }: RollupSources) {
   try {
     const backfill = !(await hasUsageFacts(core));
     const createdAt = backfill ? usageFromStart : sql`u.created_at >= ${usageSince}`;
-    return resultRows(await usage.execute(sql`
+    return rowsOf<Record<string, unknown>>(await usage.execute(sql`
       SELECT u.tenant_id,
              DATE_TRUNC('day', u.created_at) AS bucket_at,
              COALESCE(u.byo_provider, u.llm_product) AS vendor,

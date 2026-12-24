@@ -29,8 +29,11 @@ export interface SpanCollection {
    * durable host's re-entry for that tick does, so a per-invocation stage (`kernel`) is held to the same count on both hosts.
    */
   tick(): void;
-  /** Bind the run's live state (once per invocation): restores its saved spans, counts the invocation, flushes the buffer. */
-  attach(state: RunState): void;
+  /**
+   * Bind the run's live state (once per invocation): restores its saved spans, counts the invocation, flushes the buffer.
+   * `resumed`: the state came from a checkpoint (`input.resume`), so one that lacks the span fields predates them.
+   */
+  attach(state: RunState, resumed?: boolean): void;
 }
 
 /** One closed metric as a compact span, timed from `origin` (epoch ms); null for an opening or an untimed span. */
@@ -124,8 +127,10 @@ export function collectSpans(events: EventSink, scope: WorkflowScope, now: () =>
   let target: RunState | undefined;
   // The attaching invocation counted itself; its first tick is that invocation, not one more.
   let attachedTick = false;
+  // A checkpoint that predates span collection: nothing is collected, and nothing is buffered either.
+  let disabled = false;
   const record = (metric: WorkflowMetric): void => {
-    if (metric.status === 'running' || !owned(metric)) return;
+    if (disabled || metric.status === 'running' || !owned(metric)) return;
     if (!target) {
       // Only `route` / `start` close before the state exists; the bound keeps a misbehaving caller from growing it.
       if (pending.length < MAX_TRACE_SPANS) pending.push(metric);
@@ -151,10 +156,15 @@ export function collectSpans(events: EventSink, scope: WorkflowScope, now: () =>
       else target.invocations = (target.invocations ?? 0) + 1;
       betweenTicks.delete(target);
     },
-    attach(state) {
-      // A checkpoint written before runs carried spans (it took steps, yet has no list): its earlier steps were never measured,
-      // so a trace of only what follows would look complete and is not. Such a run collects NOTHING and delivers no trace.
-      if (state.spans === undefined && state.step > 0) return;
+    attach(state, resumed = false) {
+      // A checkpoint written before runs carried spans (resumed, or past step 0, yet lacking the list or the invocation count):
+      // what it did before was never measured, so a trace of only what follows would look complete and is not. Such a run collects
+      // NOTHING, buffers nothing more, and delivers no trace (even one parked at step 0).
+      if ((resumed || state.step > 0) && (state.spans === undefined || state.invocations === undefined)) {
+        disabled = true;
+        pending.length = 0;
+        return;
+      }
       // A new invocation: what closes from here on is this tick's, so the between-ticks mark a non-terminal settle left is cleared.
       betweenTicks.delete(state);
       target = state;

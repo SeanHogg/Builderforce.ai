@@ -14,7 +14,7 @@
  *  - `datasetSources`  sources only this host can read (VSIX: Teach recordings → DatasetRow).
  */
 import { createContext, useCallback, useContext, useMemo, type ComponentType, type ReactNode } from 'react';
-import { StudioError } from '../studioError';
+import { StudioError, studioErrorKey } from '../studioError';
 import type { DatasetRow } from '@builderforce/model-artifact';
 import type { ModelStudioClient } from '../client';
 import type { StudioUiKit } from './uiKit';
@@ -60,6 +60,12 @@ export interface SaveFolder {
   openFile(path: string): Promise<SaveTarget>;
   /** Remove every file this export created (an export that failed leaves nothing behind). */
   discard(): Promise<void>;
+  /**
+   * The export finished: every file committed. The host forgets the folder, so nothing it
+   * discards later (a closed panel, a cleared session) ever removes a completed export. Called
+   * once, only after success; never after a failure or an abort (those `discard`).
+   */
+  finish(): Promise<void>;
 }
 
 /** Saving what the Studio downloads: an anchor on the web, the editor's save dialog in VS Code. */
@@ -140,7 +146,7 @@ const HostContext = createContext<ModelStudioHost | null>(null);
  */
 export function studioErrorText(host: Pick<ModelStudioHost, 't' | 'errorText'>): (error: unknown) => string {
   return (error) => (error instanceof StudioError
-    ? host.t(`modelStudio.errors.${error.code}`, { detail: error.detail ?? '' })
+    ? host.t(studioErrorKey(error), { detail: error.detail ?? '' })
     : host.errorText(error));
 }
 
