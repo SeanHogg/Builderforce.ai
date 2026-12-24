@@ -59,6 +59,9 @@ async function presentStart(result: StartResult): Promise<void> {
       return showRunning(result.port);
     case "no-binary":
       return showNoBinary();
+    case "stopped":
+      // Stop was asked for while this start was under way; Stop already said so.
+      return;
     case "failed":
       surfaceError(new Error(result.error), `command:${START_LOCAL_SERVER_COMMAND}`, vscode.l10n.t("Could not start the local model server: {0}", result.error));
       return;

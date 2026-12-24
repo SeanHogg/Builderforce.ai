@@ -2239,5 +2239,7 @@
   "Try it on this machine": "在本机上试用",
   "Chat with the model you picked, running on this machine.": "与你选择的模型聊天，模型在本机上运行。",
   "What do you want to do with the model?": "你想用这个模型做什么？",
-  "Fine-tune in the studio": "在工作室中微调"
+  "Fine-tune in the studio": "在工作室中微调",
+  "Switch back": "切换回去",
+  "Switched to Local only for now: turns run on this machine until you close this window or switch back.": "暂时切换为“仅本地”：在你关闭此窗口或切换回去之前，对话轮次都在本机上运行。"
 }

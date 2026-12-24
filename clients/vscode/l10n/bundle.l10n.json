@@ -2239,5 +2239,7 @@
   "Try it on this machine": "Try it on this machine",
   "Chat with the model you picked, running on this machine.": "Chat with the model you picked, running on this machine.",
   "What do you want to do with the model?": "What do you want to do with the model?",
-  "Fine-tune in the studio": "Fine-tune in the studio"
+  "Fine-tune in the studio": "Fine-tune in the studio",
+  "Switch back": "Switch back",
+  "Switched to Local only for now: turns run on this machine until you close this window or switch back.": "Switched to Local only for now: turns run on this machine until you close this window or switch back."
 }

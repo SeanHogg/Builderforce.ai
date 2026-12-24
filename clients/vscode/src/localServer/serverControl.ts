@@ -42,6 +42,8 @@ export type StartResult =
   | { kind: "no-binary" }
   /** A server is up. `owned` — this editor started it (and stops it on exit). */
   | { kind: "running"; port: number; owned: boolean; started: boolean }
+  /** Stop was asked for while this start was still under way: not a failure. */
+  | { kind: "stopped" }
   | { kind: "failed"; error: string };
 
 export type StopResult =
@@ -70,54 +72,82 @@ function liveAnnouncement(deps: LocalServerDeps): BfiAnnouncement | null {
 
 export function createLocalServerControl(deps: LocalServerDeps): LocalServerControl {
   let child: ServerChild | undefined;
+  /** ONE start at a time: a second Start joins the one under way (else two spawns, one orphaned). */
+  let inflight: Promise<StartResult> | undefined;
+  /** Stop was asked for while a start had not spawned yet. */
+  let stopRequested = false;
+  /** Children this editor stopped on purpose — their exit is a stop, not a failure. */
+  const stoppedByUser = new WeakSet<ServerChild>();
   const ownedChild = (): ServerChild | undefined => (child && !child.exited() ? child : undefined);
+
+  const forget = (spawned: ServerChild): void => {
+    if (child === spawned) child = undefined;
+  };
 
   const waitForAnnouncement = async (spawned: ServerChild): Promise<StartResult> => {
     const deadline = deps.now() + (deps.announceTimeoutMs ?? DEFAULT_ANNOUNCE_TIMEOUT_MS);
     for (;;) {
+      if (stoppedByUser.has(spawned)) {
+        forget(spawned);
+        return { kind: "stopped" };
+      }
       const announcement = deps.readAnnouncement();
       if (announcement && spawned.pid !== undefined && announcement.pid === spawned.pid) {
         return { kind: "running", port: announcement.port, owned: true, started: true };
       }
       const exit = spawned.exited();
       if (exit) {
-        if (child === spawned) child = undefined;
+        forget(spawned);
         const tail = spawned.stderrTail().trim();
         return { kind: "failed", error: exit.error ?? (tail || `exit code ${String(exit.code)}`) };
       }
       if (deps.now() >= deadline) {
         spawned.kill();
-        if (child === spawned) child = undefined;
+        forget(spawned);
         return { kind: "failed", error: "the server did not announce its port in time" };
       }
       await deps.sleep(POLL_MS);
     }
   };
 
+  const startOnce = async (): Promise<StartResult> => {
+    stopRequested = false;
+    const running = ownedChild();
+    const live = liveAnnouncement(deps);
+    if (live) return { kind: "running", port: live.port, owned: Boolean(running && live.pid === running.pid), started: false };
+    if (running) return waitForAnnouncement(running);
+    const binary = await deps.resolveBinary();
+    if (stopRequested) return { kind: "stopped" };
+    if (!binary) return { kind: "no-binary" };
+    let spawned: ServerChild;
+    try {
+      spawned = deps.spawn(binary, SERVE_ARGS);
+    } catch (error) {
+      return { kind: "failed", error: error instanceof Error ? error.message : String(error) };
+    }
+    child = spawned;
+    return waitForAnnouncement(spawned);
+  };
+
   return {
-    async start() {
-      const running = ownedChild();
-      const live = liveAnnouncement(deps);
-      if (live) return { kind: "running", port: live.port, owned: Boolean(running && live.pid === running.pid), started: false };
-      // Ours is up but has not announced yet (a second Start while the first waits).
-      if (running) return waitForAnnouncement(running);
-      const binary = await deps.resolveBinary();
-      if (!binary) return { kind: "no-binary" };
-      let spawned: ServerChild;
-      try {
-        spawned = deps.spawn(binary, SERVE_ARGS);
-      } catch (error) {
-        return { kind: "failed", error: error instanceof Error ? error.message : String(error) };
-      }
-      child = spawned;
-      return waitForAnnouncement(spawned);
+    start() {
+      inflight ??= startOnce().finally(() => {
+        inflight = undefined;
+      });
+      return inflight;
     },
 
     stop() {
       const running = ownedChild();
       if (running) {
+        stoppedByUser.add(running);
         running.kill();
         child = undefined;
+        return { kind: "stopped" };
+      }
+      if (inflight) {
+        // Still resolving the binary: the start ends without spawning.
+        stopRequested = true;
         return { kind: "stopped" };
       }
       const live = liveAnnouncement(deps);
@@ -125,8 +155,13 @@ export function createLocalServerControl(deps: LocalServerDeps): LocalServerCont
     },
 
     dispose() {
-      ownedChild()?.kill();
+      const running = ownedChild();
+      if (running) {
+        stoppedByUser.add(running);
+        running.kill();
+      }
       child = undefined;
+      stopRequested = inflight !== undefined;
     },
   };
 }

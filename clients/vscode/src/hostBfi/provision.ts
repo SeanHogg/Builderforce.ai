@@ -137,9 +137,9 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
   };
 }
 
-/** THE provisioner this extension host installed (`extension.ts`); routes ask it. */
 /** A provisioner without `prepare` (one that only serves turns) answers "unavailable" to it. */
 type InstalledProvisioner = Pick<ModelProvisioner, "ensure"> & Partial<Pick<ModelProvisioner, "prepare">>;
+/** THE provisioner this extension host installed (`extension.ts`); routes ask it. */
 let installed: InstalledProvisioner | undefined;
 
 export const hostModelProvisioner = {
