@@ -37,17 +37,12 @@ export async function refreshRunCreditRouting(
 ): Promise<CloudRouting> {
   const limitsExempt = routing.limitsExempt ?? (deriveLimitsExempt ? await deriveLimitsExempt() : false);
   const admittedPremiumEntitled = routing.admittedPremiumEntitled ?? routing.premiumEntitled;
-  const policy = await tenantCreditPolicy(() => buildDatabase(env), env, {
-    tenantId,
-    effectivePlan: routing.effectivePlan,
-    limitsExempt,
+  const { paidModelsAllowed } = await tenantCreditPolicy(() => buildDatabase(env), env, {
+    tenantId, limitsExempt, effectivePlan: routing.effectivePlan,
     tenantUsageOverride: routing.tenantUsageOverride ?? null,
   }, { routeOnly: true });
   return {
-    ...routing,
-    limitsExempt,
-    admittedPremiumEntitled,
-    paidModelsAllowed: policy.paidModelsAllowed,
-    premiumEntitled: admittedPremiumEntitled && policy.paidModelsAllowed,
+    ...routing, limitsExempt, admittedPremiumEntitled, paidModelsAllowed,
+    premiumEntitled: admittedPremiumEntitled && paidModelsAllowed,
   };
 }

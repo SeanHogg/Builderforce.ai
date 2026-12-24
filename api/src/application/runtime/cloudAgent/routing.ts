@@ -35,8 +35,7 @@ import { assertCloudRunByo, type CloudByoFailure } from '../../llm/cloudByoPolic
 import { MIN_SAMPLES, finestScopeStats, scopeLadder } from '../../llm/routingTable';
 import type { TenantVendorKeys } from '../../llm/tenantProviderKeyService';
 import { recordUsageRow } from '../../llm/usageLedger';
-import { tenantCreditPolicy } from '../../credits/tenantCreditPolicy';
-import { buildDatabase } from '../../../infrastructure/database/connection';
+import { refreshRunCreditRouting } from './runCreditRouting';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { resolveTenantPlan } from '../../tenant/tenantPlanSnapshot';
 import { recordCloudToolEvent } from '../cloudToolEvents';
@@ -398,15 +397,10 @@ export async function resolveCloudRouting(
     // EXEMPTION (`domain/tenant/usageLimitsExempt`), not their superadmin authority.
     // The same policy also closes the run's operator-funded paid overflow (`paidModelsAllowed`):
     // a Free run, or a paid one at zero credits, never falls through onto a paid coder.
-    const policy = await tenantCreditPolicy(() => buildDatabase(env), env, {
-      tenantId, effectivePlan: r.effectivePlan, limitsExempt, tenantUsageOverride: r.tenantUsageOverride,
-    }, { routeOnly: true });
-    const premiumEntitled = premium.entitled && policy.paidModelsAllowed;
-    return {
-      effectivePlan: r.effectivePlan, premiumOverride: r.premiumOverride, premiumEntitled, isSuperadmin,
-      paidModelsAllowed: policy.paidModelsAllowed, limitsExempt, tenantUsageOverride: r.tenantUsageOverride,
-      admittedPremiumEntitled: premium.entitled,
-    };
+    return await refreshRunCreditRouting(env, tenantId, {
+      effectivePlan: r.effectivePlan, premiumOverride: r.premiumOverride, isSuperadmin,
+      premiumEntitled: premium.entitled, limitsExempt, tenantUsageOverride: r.tenantUsageOverride,
+    });
   } catch (error) {
     reportCaughtError(error, { source: "application/runtime/cloudAgentEngine.ts", operation: "resolveCloudRouting", context: { logMessage: '[cloud-routing] tenant plan resolution failed; using free routing', details: { tenantId, error } } });
     return { effectivePlan: 'free', premiumOverride: false, premiumEntitled: false, isSuperadmin: false, paidModelsAllowed: false };

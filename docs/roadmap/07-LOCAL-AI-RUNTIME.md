@@ -285,7 +285,8 @@ priority: P1
 status: in-progress
 arc: run
 source: user-2026-12-23
-dependencies: [AI-15]
+dependencies:
+  - AI-15
 objective: Anyone can download Synapse, the desktop app, pick an AI project type and run a model fitted to their machine offline and unmetered; developers can also install the bfi CLI and server on its own. Synapse is the primary channel, the CLI the secondary one.
 acceptance:
   - Public Synapse release `v<version>` with Windows, macOS (Apple Silicon and Intel) and Linux installers, each bundling bfi at `<appRoot>/bfi/`; `/api/spawn/downloads` returns their URLs and /download links them.

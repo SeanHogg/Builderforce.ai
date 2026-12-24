@@ -28,7 +28,7 @@ The engineering roadmap groups the work into ten programs and records how many e
 
 | Measure | Value | Source |
 |---|---|---|
-| Program entries accepted | **23.2%** (36 of 155). Of the 119 open entries, 50 are in progress, 21 blocked and 48 planned | [ROADMAP › Programs](./ROADMAP.md#programs) |
+| Program entries accepted | **23.1%** (36 of 156). Of the 120 open entries, 51 are in progress, 21 blocked and 48 planned | [ROADMAP › Programs](./ROADMAP.md#programs) |
 | WebContainers program | 85% (17 of 20). The three open entries need deployed SEC-03 enforcement evidence | [01-WEBCONTAINERS](./docs/roadmap/01-WEBCONTAINERS.md) |
 | Idea → Deploy readiness (six modalities) | 55% (46% on 2026-12-02) | [ROADMAP › Idea → Deploy](./ROADMAP.md#idea--deploy-assessment-recorded-2026-12-02) |
 | Zero-cost platform program | 100% coded. Phase 6 finished with migration 1404 (the column drops) on 2026-12-10. The code-size goal was re-baselined on 2026-12-08. Console steps, keys and vendor calibration remain | [zero-cost-platform.md](./docs/specs/zero-cost-platform.md) |

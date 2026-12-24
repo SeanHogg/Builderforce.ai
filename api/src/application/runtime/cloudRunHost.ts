@@ -34,7 +34,7 @@ import {
   CODING_BACKSTOP_MODELS, llmProxyForPlan, pickCloudModel, type LlmProxyService,
 } from '../llm/LlmProxyService';
 import { resolveRunModel } from './strictPinInputs';
-import { assertCloudServable } from '../llm/tenantModelResolution';
+import { assertCloudServable } from '../llm/cloudModelGuard';
 import { buildLiveOrchestration } from './cloudLiveOrchestration';
 import { runProxyOf } from './transportProxy';
 import { resolveAgentPersonaBrief } from '../agent/agentPersonaBrief';
