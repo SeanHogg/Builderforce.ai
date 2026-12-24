@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-24 — The cloud sandbox runs files, jobs and git again (REL-G029)
+
+- `REL-G029` **The container workspace agent failed to load, so Release had been red since 597e22c7f.** `packages/code/src/walk/skipDirs.ts` started importing `ECOSYSTEMS` from `./ecosystems.js`, but `api/scripts/gen-container-shared.mjs` did not bundle `ecosystems.ts` into `api/container/workspaceGlob.mjs`. The generated module referenced an undefined `ECOSYSTEMS`, so every sandbox fs, job and git call returned `ok: false`, and Verify API vitest shards 2–4 failed (containerSandboxFsGuard, containerSandboxJobs, containerSandboxGit, containerWorkspaceAgent, sandboxJobsToolLayer).
+  - Fix: the bundle now includes `walk/ecosystems.ts`, ahead of `skipDirs.ts`.
+  - The generator now refuses to write any bundle whose files import a sibling module the bundle leaves out (`missingSiblingImports`).
+  - Regression tests in `api/scripts/generatedContainerOutputs.test.mjs` cover every bundle and the detector itself.
+
 ## ✅ RESOLVED 2026-12-24 — Synapse and bfi are publicly released, the bfi duplicates are consolidated, and the macOS teaching helper works
 
 - **Synapse, the desktop app, is public** (builderforce-inference release `v2026.12.23`, tag `synapse-v2026.12.23` at d238ad6): Windows setup, macOS Apple Silicon and Intel `.dmg`, Linux `.deb`, each with bfi bundled at `<appRoot>/bfi/` and verified by `app/scripts/check-bundle.mjs`. `/api/spawn/downloads` returns all four URLs and `/download` links them. The bfi CLI is public as `bfi-v2026.12.23` (not marked latest, SHA256SUMS, four targets); CLI tags use `bfi-v*` so the site's `v*` resolver only ever picks Synapse.
