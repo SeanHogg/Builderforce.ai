@@ -289,13 +289,10 @@ dependencies:
   - AI-15
 objective: Anyone can download Synapse, the desktop app, pick an AI project type and run a model fitted to their machine offline and unmetered; developers can also install the bfi CLI and server on its own. Synapse is the primary channel, the CLI the secondary one.
 acceptance:
-  - Public Synapse release `v<version>` with Windows, macOS (Apple Silicon and Intel) and Linux installers, each bundling bfi at `<appRoot>/bfi/`; `/api/spawn/downloads` returns their URLs and /download links them.
-  - Public bfi CLI release `bfi-v<version>` (not marked latest) with SHA256SUMS for all four targets.
   - Installers are signed and notarized (COM-G038) and Synapse updates itself (COM-G039).
   - `@seanhogg/bfi-node` and `@seanhogg/bfi-web` are on npm (COM-G040); the extension is on Open VSX (COM-G041).
   - bfi loads at least the Llama, Gemma, Mistral and Phi GGUF families besides qwen3/qwen35 (COM-G042), each with a greedy-equivalence test against llama.cpp output.
-  - The macOS `bf-teach-helper` compiles and ships (INF-G024).
-  - The launch blog post and release note go live once the Synapse release is public.
 evidence:
   - 2026-12-23: tags `bfi-v2026.12.23` and `synapse-v2026.12.23` pushed at builderforce-inference d238ad6 after a passing Synapse verify run (51481381671) and Release dry run (51482412122).
+  - 2026-12-24: both releases public, downloads live, launch post and release note live, macOS bf-teach-helper shipping (INF-G024); see DONE.md.
 ```
