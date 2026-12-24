@@ -283,7 +283,7 @@ Local host contention differed between batches, including another overlapping ba
 
 ### Repeated-work removal, 24 December 2026
 
-**Status: implemented and verified locally, not yet pushed.** In-process hosts checkpoint after every step, and `openRun` used to replace the run state object after each one. That discarded six per-run caches keyed by object identity, and each step rebuilt them: guard sessions with the request classifier, read coverage, the knowledge recorder, finish reasons, tail tokens and turn causes. One live state object is now kept per host invocation. `checkpointSnapshot` (`runState.ts`) is the single copy handed to `store.save` when a step yields.
+**Status: shipped in 3b072238e.** [Hosted replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51529157151) passed across 34 cells with 0 breaches, 0 new findings and the 12 known findings. Median cell p50/p95 was 9.5/37 ms against 9.5/37.5 at a9c1046b5. Overhead p50/p95 was 6.5/31.5 ms against 6/33.5. Model turns stayed at 82 and tool calls at 85. `bench compare` returned **accept**, and every timing row was within noise. Hosted cells run at most 6 steps, so removing the per-step rebuild falls within noise there. The local gain below was measured at 20 steps. [Run delta reproducibility](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51529157176) passed. In touched files, the duplicate check against 635efddd7 found **0** groups. All 51 groups that remain repo-wide are in other areas: frontend, api, model-artifact and model-studio. The single-execution gate passes. In-process hosts checkpoint after every step, and `openRun` used to replace the run state object after each one. That discarded six per-run caches keyed by object identity, and each step rebuilt them: guard sessions with the request classifier, read coverage, the knowledge recorder, finish reasons, tail tokens and turn causes. One live state object is now kept per host invocation. `checkpointSnapshot` (`runState.ts`) is the single copy handed to `store.save` when a step yields.
 
 Two caches held state that changed decisions and were not saved, so a run resumed from JSON could act differently from an uninterrupted run. A read already answered as covered could be answered again, and the model hand-off could charge a tail of 0. Both are now kept in `RunState`. Three writers changed nested state in place after a checkpoint was saved: the CI-verified flag, the budget notices and the spec-validation slice. They now replace the object instead. Span construction no longer uses a rest spread, and per-span identifier checks remember their last value. `percentile` now has a single home, in `@builderforce/code/measure`.
 
@@ -564,6 +564,27 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
 - **Where the data lives:** the scope of each operation is a `per` field on `WORKFLOW_OPERATIONS`. It is not a second table.
 - **Missing data is never a pass:** a run with no trace, or a host that reports no write count, gets `unmeasured`, not zero findings.
 - **Build order:** first the span collector carried in run state (one bounded, numbers-only span list in the outcome row, with per-span writers deleted), then this rule set on top of it.
+- **Status, 24 December 2026:**
+  - **Built.**
+    - Every host collects spans into `RunState.spans`. The cap is `MAX_TRACE_SPANS`; anything past it is counted in `spansDropped`.
+    - The terminal settle computes the trace and the efficiency report once and delivers them as `outcome.evidence`.
+    - The outcome row carries `trace` and `efficiency`. These are persisted in nullable jsonb columns on `run_model_outcomes` (migrations 1427 and 0041, expand only).
+    - The cloud delivers the settle's own evidence via `CloudRunnerDO.cleanup` → `scoreRunOutcome`.
+    - `POST /v1/run-outcome` has a 1 MiB body limit, and a client drops the evidence whole rather than exceed it.
+    - The `analyze_run_efficiency` tool is offered to the verify role.
+    - The bench reports `efficiencyFindings`, `efficiencyMeasured` and `efficiencyUnmeasured` per cell.
+  - **Not done yet:** the per-span database writers (the cloud's `timelineSink.workflow`, the on-prem `persistSpan`) still run. Removing them needs approval to edit two protected cloud tests.
+- **Scope is counted per attempt, not per ideal step:**
+  - A `step` operation is counted against `max(steps, invocations)`. A parked approval tick or a resumable retry repeats the step's stages without advancing it, so each pause or retry adds one allowed repeat across the run.
+  - `kernel`, `start`, `compose` and `host_settle` are per invocation.
+  - `kernel.model_request` is counted against turns plus retried requests (cascade failover and coder re-ask).
+  - Gate operations (`governance_check`, `guard_check`, `platform_preflight`) are counted against calls dispatched. A call that exits the gates early leaves room for one repeated gate elsewhere.
+  - So the rule catches repeated work within an attempt. It can miss one duplicate per pause, retry or early exit. These are the rule's precision limits; the thresholds are unchanged.
+- **Same trace on every host:**
+  - Settle-phase spans of a tick that yields or pauses are dropped, and so is anything recorded between a non-terminal settle and the next tick.
+  - Every save is a snapshot.
+  - The in-process host clears the caches a durable resume would not have.
+  - A checkpoint saved before this change delivers no trace. The analysis is then unmeasured, never a partial pass.
 
 ## 8. Web creation workspace
 

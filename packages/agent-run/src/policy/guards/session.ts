@@ -26,6 +26,15 @@ export function sessionOf(ctx: PolicyContext, ports: GuardPorts): RunGuards {
 }
 
 /**
+ * Drop the run's live guards session at a tick boundary. Everything it must keep is already in `state.guards` (every hook writes
+ * its snapshot back), and the session's memory-only fields are not in the checkpoint: the next tick rebuilds the session from the
+ * state exactly as a durable resume does.
+ */
+export function forgetGuardsSession(state: object): void {
+  sessions.delete(state);
+}
+
+/**
  * The ports a hook call runs with: the surface's own, with the run's STATE bound in. The model get/set default to
  * `ctx.state.model` (so a surface never needs a live-state side channel) and `features` is handed the state; a model default
  * is bound only when a tier ladder is, because a cascade with no ladder has nothing to move along.

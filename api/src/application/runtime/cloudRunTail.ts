@@ -225,9 +225,15 @@ export async function settleCloudRun(
 }
 
 async function attachTerminalTally(host: CloudRunHost, outcome: RunOutcome, result: CloudLoopResult): Promise<CloudLoopResult> {
+  if (!result.finished) return result;
+  // The run's own trace and its efficiency report: the SAME object the settle computed (`RunOutcome.evidence`), never recomputed
+  // here, so the cloud row and the run's own outcome row cannot disagree. A steered stop keeps it too: the runner hands it to the
+  // cancel's cleanup, so a stopped run's trace is still recorded.
+  const settled = outcome.kind === 'finished' || outcome.kind === 'failed' ? outcome.evidence : undefined;
+  const carried: CloudLoopResult = settled ? { ...result, evidence: settled } : result;
   // A steered stop's tally already rode `RuntimeService.cancel` (it IS that run's terminal transition): only a result the caller
   // lands itself carries it, so there is exactly one path from the tally to the outcome row.
-  if (!result.finished || result.cancelled || !outcome.state.telemetry) return result;
+  if (result.cancelled || !outcome.state.telemetry) return carried;
   const assignment = host.opts.delegation?.spec ? cloudAssignedWork(host) : undefined;
   if (assignment) {
     const wrote = result.ok && outcome.kind === 'finished' && host.writtenHashes.size > 0;
@@ -243,7 +249,8 @@ async function attachTerminalTally(host: CloudRunHost, outcome: RunOutcome, resu
       : []);
   }
   const work = evaluateRunWork(outcome.state);
-  return { ...result, telemetry: { ...outcome.state.telemetry, ...(work ? { work } : {}) } };
+  // The trace rides the SAME terminal result as the tally, to the ONE outcome writer.
+  return { ...carried, telemetry: { ...outcome.state.telemetry, ...(work ? { work } : {}) } };
 }
 
 async function mapOutcome(host: CloudRunHost, outcome: RunOutcome, stash: RunStash, model: CloudModelPort): Promise<CloudLoopResult> {

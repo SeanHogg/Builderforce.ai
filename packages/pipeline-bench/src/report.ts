@@ -8,6 +8,7 @@ import { WORKFLOW_STAGES, type WorkflowMetric, type WorkflowOperation, type Work
 import { stageKey, type BenchMode, type BenchRun, type FirstTokenSource, type RequestDrift, type StageSample } from "./contract.js";
 import { answeredBy, orderedSpans, totalTurns } from "./fingerprint.js";
 import { cellStandardsFails } from "./standardsFails.js";
+import { cellEfficiency } from "./efficiencyFindings.js";
 import { percentile } from "@builderforce/code/measure";
 import type { StopOutcome } from "./stopTrigger.js";
 
@@ -63,6 +64,14 @@ export interface CellReport {
   standardsFails?: number;
   /** The ids behind {@link standardsFails}, first-seen order; present exactly when it is. */
   standardsFailed?: string[];
+  /** Informational: distinct ERROR run-efficiency findings in any repeat's trace (`efficiencyFindings.ts`); absent when no repeat delivered one. */
+  efficiencyFindings?: number;
+  /** The `ruleId@location` behind {@link efficiencyFindings}, first-seen order; present exactly when it is. */
+  efficiencyFailed?: string[];
+  /** Distinct efficiency rules any repeat measured; 0 ⇒ every rule was unmeasured. Present exactly when {@link efficiencyFindings} is. */
+  efficiencyMeasured?: number;
+  /** Distinct efficiency rules some repeat could not measure. Present exactly when {@link efficiencyFindings} is. */
+  efficiencyUnmeasured?: number;
   errors: string[];
 }
 
@@ -193,6 +202,7 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
       unrecorded: drift.filter((d) => d.recorded === undefined).length,
     },
     ...cellStandardsFails(runs),
+    ...cellEfficiency(runs),
     errors: runs.flatMap((r) => (r.error ? [r.error] : [])),
   };
 }

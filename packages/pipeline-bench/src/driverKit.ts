@@ -20,6 +20,7 @@ export const FIXTURE_SHIP_POLICY = Object.freeze({ mode: "leave_uncommitted", me
 import { CONFORMANCE_PROMPT, CONFORMANCE_TOOL, createWorkflowReader, tapEvents, type EventSink, type ModelCompletion, type ModelRequest, type ModelTransport, type RunOutcomeRow, type WorkflowReader } from "@builderforce/agent-run";
 import { BENCH_LANES, SUMMARY_STREAM_ROLE, type BenchModel, type BenchPrompt, type BenchRun, type BenchToolCall, type BenchTurn, type BrainStreamLike, type FirstTokenSource, type ToolRecording } from "./contract.js";
 import { benchWorkdir, type BenchWorkdir } from "./benchWorkdir.js";
+import type { BenchPrepareContext } from "./driverKitBrain.js";
 import { isBlockedResult } from "./driverKitResults.js";
 import { errorNameOf, messageOf } from "./errors.js";
 import { askedTemperature } from "./samplingByRole.js";
@@ -37,6 +38,9 @@ const askedOf = (request: { model?: unknown; strict?: boolean; modelStrict?: boo
 
 export type { BenchWorkdir } from "./benchWorkdir.js";
 export { benchRefusal, isBlockedResult } from "./driverKitResults.js";
+// The Brain-host half of the kit, and the ONE own-span-row count every driver that reads its rows back uses.
+export { benchMemoryRecall, captureAnswer, prepareBrowserWorkspace, type BenchPrepareContext, type BenchRecall, type BenchRecallItem } from "./driverKitBrain.js";
+export { isOwnRunSpan, ownRunSpans, ownSpanRows, type PersistedSpanRow, type ReadBackSpan } from "./spanRows.js";
 /** Drivers read a thrown value the same way the kit does: one leaf, re-exported through the kit's entry. */
 export { messageOf } from "./errors.js";
 
@@ -118,6 +122,8 @@ export interface BenchRecorder {
   /** The run is over: the clock stops now (the span read-back and the verify that follow are never timed). */
   stopClock(): void;
   noteStop(): void;
+  /** Efficiency evidence the HOST read back (a trace rebuilt from persisted spans, the span rows written); informational. */
+  noteEfficiency(evidence: Pick<BenchRun, "trace" | "telemetryWrites">): void;
   /** The run's record: its answer, its outcome row and any failure. */
   finish(end: { outcomeText: string; outcomeRow?: RunOutcomeRow; error?: unknown }): BenchRun;
 }
@@ -137,6 +143,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
   let firstTokenSource: FirstTokenSource | undefined;
   /** Where this run's calls were recorded (`events` wins over the `dispatcher` fallback); unset for `tool`'s read-back. */
   let recording: ToolRecording | undefined;
+  let efficiency: Pick<BenchRun, "trace" | "telemetryWrites"> = {}; // {@link BenchRecorder.noteEfficiency}; empty until noted
 
   const turn = (role: string, ms: number, tokens: { input?: number; output?: number; cacheRead?: number }, error: unknown, asked: AskedOf): void => {
     const errorName = errorNameOf(error);
@@ -243,6 +250,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
     noteStop() {
       if (endedAt === undefined) stoppedAt ??= now();
     },
+    noteEfficiency: ({ trace, telemetryWrites }) => { efficiency = { ...(trace ? { trace } : {}), ...(telemetryWrites !== undefined ? { telemetryWrites } : {}) }; },
     stopClock() {
       endedAt ??= now();
     },
@@ -258,6 +266,7 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
         outcomeText,
         usage,
         ...(outcomeRow ? { outcomeRow } : {}),
+        ...efficiency,
         ...(recording ? { recording } : {}),
         endToEndMs: Math.max(0, end - startedAt),
         ...(stoppedAt !== undefined ? { stopToSettleMs: Math.max(0, end - stoppedAt) } : {}),
@@ -268,46 +277,6 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
     },
   };
   return recorder;
-}
-
-/** A Brain run store's persistence port, as the kit observes it: the rows a chat saves. */
-interface SavesRows { sendMessages(chatId: number, rows: never[]): Promise<unknown> }
-
-/**
- * The surface's persistence with the run's answer read off it: the last assistant row with text it saved (in a chat `ofChat`
- * accepts, when given: a sub-agent's rows land in its own chat). The rows still reach the surface's own port untouched.
- */
-export function captureAnswer<P extends SavesRows>(persistence: P, ofChat?: (chatId: number) => boolean): { persistence: P; answer(): string } {
-  let answer = "";
-  const send = persistence.sendMessages.bind(persistence) as (chatId: number, rows: readonly { role?: unknown; content?: unknown }[]) => Promise<unknown>;
-  return {
-    persistence: {
-      ...persistence,
-      sendMessages: async (chatId: number, rows: readonly { role?: unknown; content?: unknown }[]) => {
-        const saved = await send(chatId, rows);
-        if (!ofChat || ofChat(chatId)) for (const row of rows) if (row.role === "assistant" && typeof row.content === "string" && row.content) answer = row.content;
-        return saved;
-      },
-    } as P,
-    answer: () => answer,
-  };
-}
-
-/** One memory as an Evermind recall returns it (`@seanhogg/builderforce-memory/evermind` `EvermindRecallItem`). */
-export interface BenchRecallItem { id: number; text: string; score: number; tier: "project" }
-/** An Evermind recall (`EvermindRecallResult`): the project's posture plus the recalled memories. */
-export interface BenchRecall { seeded: boolean; version: number; mode: "connected"; items: BenchRecallItem[] }
-
-/**
- * The prompt's `memory`, as a Brain host's memory port takes it (`EvermindRunHooks.recall`): an in-memory project memory that
- * recalls every seeded fact for any ask, as a seeded Evermind recalls a project's decisions. Undefined when the prompt seeds
- * nothing, so the run binds no memory at all (as a signed-out run does). Build it in `prepare`: seeding is off the clock.
- */
-export function benchMemoryRecall(prompt: Pick<BenchPrompt, "memory">): { recall(query: string): Promise<BenchRecall | null> } | undefined {
-  const facts = prompt.memory ?? [];
-  if (facts.length === 0) return undefined;
-  const items: BenchRecallItem[] = facts.map((fact, index) => ({ id: index + 1, text: fact.text, score: 1, tier: "project" }));
-  return { recall: async (query) => (query.trim() ? { seeded: true, version: 1, mode: "connected", items } : null) };
 }
 
 /** What a driver's run ended with: the answer the person saw, the surface's outcome row, and any failure the surface reported. */
@@ -335,27 +304,6 @@ export interface BenchDriveKit<P> {
   workdir: BenchWorkdir | undefined;
   /** What `prepare` returned (the database the run reads, the memory the prompt seeded). */
   prepared: P;
-}
-
-/** What `prepare` is handed: the prompt, and the fixture copy when the driver asked for one. */
-export interface BenchPrepareContext {
-  prompt: BenchPrompt;
-  workdir: BenchWorkdir | undefined;
-}
-
-// Mount a local fixture copy through the browser's read-only attachment port.
-export async function prepareBrowserWorkspace({ prompt, workdir }: BenchPrepareContext) {
-  if (!workdir) throw new Error('A browser attachment requires a fixture workspace');
-  const { readFile, readdir } = await import('node:fs/promises');
-  const { join, relative, sep } = await import('node:path');
-  const workspaceFiles = new Map<string, string>();
-  for (const entry of await readdir(workdir.root, { recursive: true, withFileTypes: true })) {
-    if (entry.isSymbolicLink()) throw new Error('Unexpected link in attached workspace');
-    if (!entry.isFile()) continue;
-    const path = join(entry.parentPath, entry.name);
-    workspaceFiles.set(relative(workdir.root, path).split(sep).join('/'), await readFile(path, 'utf8'));
-  }
-  return { workspaceFiles, memory: benchMemoryRecall(prompt) };
 }
 
 export interface BenchDriverOptions<P> {

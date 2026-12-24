@@ -4,7 +4,7 @@
  * spans: a per-run cache rebuilt every step is visible here only if that rebuild emits a span of its own.
  *
  * The allowed count of a scope: `run` → exactly 1; `invocation` → `trace.invocations` (a durable host re-entering the run);
- * `step` → `trace.steps`; `turn` → `trace.turns`; `call` → `trace.calls`; `unbounded` → no limit. A scope whose count is absent from the trace leaves that
+ * `step` → `trace.stepAttempts` when the host counted them, else `trace.steps`; `turn` → `trace.turns`; `call` → `trace.calls`; `unbounded` → no limit. A scope whose count is absent from the trace leaves that
  * operation UNMEASURED (`count-absent:<scope>`), never passed. An operation with no declared scope is skipped here; it is
  * `efficiency.undeclared-operation`'s finding.
  */
@@ -18,7 +18,7 @@ import { efficiencyFinding } from '../finding.js';
 const ALLOWED: Readonly<Record<OperationScope, (trace: RunTrace) => number | undefined>> = {
     run: () => 1,
     invocation: (t) => t.invocations,
-    step: (t) => t.steps,
+    step: (t) => t.stepAttempts ?? t.steps,
     turn: (t) => t.turns,
     call: (t) => t.calls,
     unbounded: () => Number.POSITIVE_INFINITY,

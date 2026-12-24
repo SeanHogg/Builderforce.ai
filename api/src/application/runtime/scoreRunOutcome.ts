@@ -24,11 +24,14 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import {
   foldsIntoRouting,
   normalizeActionType,
+  parseRunOutcomeEvidence,
   type NormalizedRunOutcome,
   type OutcomeSource,
+  type RunOutcomeEvidence,
   type TerminalStatus,
 } from '@builderforce/learned-routing';
 import { computeOutcomeScore } from './outcomeScore';
+import { runOutcomeTelemetryColumns } from './runOutcomeTelemetryColumns';
 
 // The wire contract owns these two vocabularies (the on-prem host sends them, this
 // scorer records them), so they are DEFINED in `@builderforce/learned-routing` and
@@ -150,7 +153,7 @@ const TERMINAL = EXECUTION_TERMINAL_SET;
  * — it does NOT re-apply the routing increment (the scheduled reconcile repairs any
  * drift). No-ops on a non-terminal/missing execution. Never throws.
  */
-export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: number }): Promise<void> {
+export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: number; evidence?: RunOutcomeEvidence }): Promise<void> {
   try {
     const [exec] = await db
       .select({ status: executions.status, taskId: executions.taskId, tenantId: executions.tenantId, cloudAgentRef: executions.cloudAgentRef, result: executions.result, errorMessage: executions.errorMessage })
@@ -216,6 +219,13 @@ export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: num
     const quotaExhausted = failure === 'quota_exhausted';
 
     const resolvedModel = model || 'unknown';
+    // The run's own trace + efficiency report, when its terminal tick delivered them: validated and bounded by the ONE parse the
+    // client door's body passes (`parseRunOutcomeEvidence`), then mapped by the ONE column mapper it uses, so a cloud row and a
+    // client row carry the same two columns under the same caps. Only these two are taken: every other §8.2 field of a cloud row
+    // is scored here from what the run persisted.
+    const evidence = args.evidence ? parseRunOutcomeEvidence(args.evidence) : undefined;
+    const { trace, efficiency } = runOutcomeTelemetryColumns(evidence ?? {});
+    const evidenceColumns = evidence ? { trace, efficiency } : {};
     const rowValues = {
       tenantId: exec.tenantId,
       projectId,
@@ -249,6 +259,7 @@ export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: num
       answerRelevance: evalScores?.answerRelevance ?? null,
       hallucinationRate: evalScores?.hallucinationRate ?? null,
       evalMethod: evalScores?.method ?? null,
+      ...evidenceColumns,
     };
 
     // Insert-once: a newly inserted row folds into the routing blobs; an existing one
@@ -268,6 +279,9 @@ export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: num
           clientRunId: cloudRunId(args.executionId),
           // Refresh the literal signals on re-score too (a late PR-close / approval lands here).
           toolCalls: toolCounts.toolCalls, toolErrors: toolCounts.toolErrors, humanRejected,
+          // A re-score that carries the run's trace (the terminal tick's own) records it; one that does not (a late PR merge)
+          // leaves the stored trace as it was.
+          ...evidenceColumns,
           // Re-evaluate on re-score too (the deliverable text may have settled).
           ...(evalScores
             ? {

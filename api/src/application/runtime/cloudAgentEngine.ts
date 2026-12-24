@@ -34,6 +34,7 @@ import { initialCloudLimbicState, recordLimbicState } from './cloudLimbic';
 import { isChildDelegation, type CloudRunDelegation } from './cloudRunDelegation';
 import type { RunSandbox } from './sandbox/runSandbox';
 import type { CloudLoopState } from './cloudRunState';
+import type { CloudLoopResult } from './cloudRunOpts';
 
 // The engine's identity and model-routing slices live in their own modules (cloudAgent/agent.ts, routing.ts);
 // re-exported because existing importers reference them through this module.
@@ -114,7 +115,7 @@ type CloudEngineSurface =
   | { kind: 'rehearsal'; maxSteps: number; decorateProvider: (provider: CapabilityProvider) => CapabilityProvider; frozenReadRef?: string };
 
 /** The engine's result: the generic one, plus the run's final tally on a TERMINAL result (`RunState.telemetry`) for the outcome-row writer. */
-type CloudEngineResult = AgentRunResult & { readonly telemetry?: RunTally; readonly noChanges?: boolean; readonly blocker?: RunBlocker };
+type CloudEngineResult = AgentRunResult & { readonly telemetry?: RunTally; readonly evidence?: CloudLoopResult['evidence']; readonly noChanges?: boolean; readonly blocker?: RunBlocker };
 
 /**
  * The cloud agent engine behind the shared {@link AgentEngine} seam — THE current engine (V3).
@@ -163,7 +164,7 @@ export class CloudLimbicEngine implements AgentEngine {
           : {}),
       },
     );
-    return { ok: r.ok, output: r.output, cancelled: r.cancelled, finished: r.finished, awaitingInput: r.awaitingInput, state: r.state, ...(r.telemetry ? { telemetry: r.telemetry } : {}), ...(r.noChanges ? { noChanges: true } : {}), ...(r.blocker ? { blocker: r.blocker } : {}) };
+    return { ok: r.ok, output: r.output, cancelled: r.cancelled, finished: r.finished, awaitingInput: r.awaitingInput, state: r.state, ...(r.telemetry ? { telemetry: r.telemetry } : {}), ...(r.evidence ? { evidence: r.evidence } : {}), ...(r.noChanges ? { noChanges: true } : {}), ...(r.blocker ? { blocker: r.blocker } : {}) };
   }
 
   /** Personality = setpoints (from the assigned personas' psychometric profiles);

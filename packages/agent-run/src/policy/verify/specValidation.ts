@@ -89,7 +89,7 @@ export function resultRecord(value: unknown): Record<string, unknown> {
 
 /**
  * Called only for actual, uncached dispatches after the authorization path. The validation is REPLACED, never written in
- * place: a saved checkpoint shares the live state's nested objects (`checkpointSnapshot`), so the work happens on a copy
+ * place (a saved checkpoint holds its own copy, `checkpointSnapshot`, and the replacement keeps any other holder safe), so the work happens on a copy
  * (its `pending` map copied too, as it is the one nested object written into) that then becomes `state.specValidation`.
  */
 export function observeSpecCheck(state: RunState, call: PolicyToolCall, value: unknown, details: unknown, succeeded: boolean): void {
