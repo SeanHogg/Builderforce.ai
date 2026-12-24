@@ -4,7 +4,7 @@
  * measures, and the options of one engine call. Pure types; re-exported from `contract.ts`.
  */
 
-import type { DimensionId, MetricDelta } from './result.js';
+import type { DimensionId, MetricDelta, PartlyMeasuredFile } from './result.js';
 import type { RuleFinding } from './rules.js';
 
 /** How one analyzer run ended on one side. `skipped`: the tool is not bundled or present here (never started). */
@@ -48,12 +48,18 @@ export interface AnalyzerResult {
      * {@link MeasuredBy} row, so D9.1 credit (leave-one-out) can remove everything a check produced.
      */
     producedBy?: string;
-    /** The languages the analyzer measured (the duplicates analyzer: `js` alone when the host bound no tree-sitter port). Carried onto {@link MeasuredBy}. */
+    /**
+     * The languages the analyzer measured: each had at least one measured file (a partly measured one counts), so a bound
+     * language with no file is not named. The duplicates analyzer always names `js` unless its every file went unmeasured (oxc is
+     * bound on every host); without {@link syntaxBound} that `['js']` means the host bound no tree-sitter port. Carried onto {@link MeasuredBy}.
+     */
     languages?: string[];
+    /** The duplicates analyzer: the host bound the tree-sitter port, so every detector language was measurable. Carried onto {@link MeasuredBy}. */
+    syntaxBound?: true;
     /** Bound languages with files, none of which could be measured (parse failed or grammar did not load). Carried onto {@link MeasuredBy}. */
     unmeasuredLanguages?: string[];
-    /** The languages with at least one measured file: what a summary may name as measured (a bound language with no file is not). Carried onto {@link MeasuredBy}. */
-    languagesWithFiles?: string[];
+    /** Files measured in part (a syntax error skipped some of their code), by path. Carried onto {@link MeasuredBy}. */
+    partialFiles?: PartlyMeasuredFile[];
     findings: AnalyzerFinding[];
     metrics?: AnalyzerMetric[];
 }

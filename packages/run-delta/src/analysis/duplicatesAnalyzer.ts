@@ -12,19 +12,20 @@
 
 import { composeAnchor } from '@seanhogg/builderforce-memory/knowledge';
 import {
-    DUPLICATE_LANGUAGES, duplicateLanguageOf, findDuplicateGroups, JS_ONLY,
+    DUPLICATE_LANGUAGES, duplicateLanguageOf, findDuplicateGroups, JS_LANGUAGE, JS_ONLY,
     type DuplicateGroup, type DuplicateMember, type FileFingerprint, type ParseProgram, type SyntaxParse,
 } from '@builderforce/code/duplicates';
 import { isTestSourcePath } from '@builderforce/code/parse';
-import type { AnalyzerFinding, AnalyzerResult, DeltaPorts } from '../contract.js';
+import { createTimeBudget } from '@builderforce/code/schedule';
+import type { AnalyzerFinding, AnalyzerResult, DeltaPorts, PartlyMeasuredFile } from '../contract.js';
 import { ANALYZER_TOOLS, DUPLICATE_KIND } from '../registry/analyzers.js';
 import { DUPLICATES_VERSION, fingerprintOf, type FingerprintCache } from './duplicateFingerprints.js';
 import { isDuplicateCandidatePath } from './duplicateScope.js';
 
 export { DUPLICATES_VERSION, MAX_DUPLICATE_FILE_BYTES, memoryFingerprintCache, type FingerprintCache } from './duplicateFingerprints.js';
 
-/** The longest the measurement loop runs (ms) before it hands the thread back for one event-loop lap. */
-const YIELD_SLICE_MS = 25;
+/** The longest the duplicates measurement runs (ms) before it hands the thread back for one event-loop lap. */
+const DUPLICATES_YIELD_MS = 25;
 
 type Side = 'before' | 'after';
 
@@ -94,24 +95,33 @@ export function duplicateFindings(groups: readonly DuplicateGroup[], side: Side)
 export const measuredLanguages = (opts: Pick<DuplicatesOptions, 'syntax'>): readonly string[] => (opts.syntax ? DUPLICATE_LANGUAGES : JS_ONLY);
 
 interface LanguageClaim {
-    /** The bound languages, minus every unmeasured one. */
-    claimed: string[];
+    /** JS/TS (the oxc front end is always bound) and every tree-sitter language with at least one measured file, minus `unmeasured`. */
+    languages: string[];
     /** Bound languages with at least one file, every one of which went unmeasured (its parse failed or its grammar did not load). */
     unmeasured: string[];
-    /** Bound languages with at least one measured file (a partly measured one counts): what the summary names as measured. */
-    withFiles: string[];
+    /** The host bound the tree-sitter port (unbound: `languages` is JS/TS alone and the summary says no port was bound). */
+    syntaxBound: boolean;
+    /** The files measured in part, by path. */
+    partialFiles: PartlyMeasuredFile[];
 }
 
 /**
- * The languages a measurement may claim: the bound ones, minus any whose every file went unmeasured (a grammar that did not load
- * makes every file of its language unmeasured; the summary names those as not measured). A partly measured file counts as measured.
+ * What a measurement may claim. A language is named only when one of its files was measured (a partly measured file counts); a
+ * grammar that did not load makes every file of its language unmeasured, and the summary names those as not measured. JS/TS is
+ * named whenever it was not unmeasured: oxc is bound on every host, so it is the measurement's floor.
  */
-function claimedLanguages(bound: readonly string[], prints: readonly FileFingerprint[]): LanguageClaim {
+function claimOf(bound: readonly string[], syntaxBound: boolean, prints: readonly FileFingerprint[]): LanguageClaim {
     const measured = new Set<string>();
     const failed = new Set<string>();
     for (const p of prints) (p.parseErrors === undefined ? measured : failed).add(duplicateLanguageOf(p.path) ?? '');
     const unmeasured = bound.filter((l) => failed.has(l) && !measured.has(l));
-    return { claimed: bound.filter((l) => !unmeasured.includes(l)), unmeasured, withFiles: bound.filter((l) => measured.has(l)) };
+    const languages = bound.filter((l) => !unmeasured.includes(l) && (l === JS_LANGUAGE || measured.has(l)));
+    const partialFiles = prints.flatMap((p): PartlyMeasuredFile[] => (p.partial ? [{
+        path: p.path, errorLine: p.partial.errorLine, skippedUnits: p.partial.skippedUnits,
+        // Code lost outside any unit is not counted in `skippedUnits`, so that count is only a lower bound.
+        ...(p.partial.errorRegions > 0 ? { lowerBound: true as const } : {}),
+    }] : []));
+    return { languages, unmeasured, syntaxBound, partialFiles };
 }
 
 interface Measurement extends LanguageClaim {
@@ -124,29 +134,27 @@ async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Pro
     // Test files never join a group, so they are never read: their parse errors are not this measurement's to report.
     const paths = [...new Set(listed)].filter((path) => isDuplicateCandidatePath(path, languages) && !isTestSourcePath(path)).sort();
     const prints: FileFingerprint[] = [];
-    let sliceStart = Date.now();
+    // A large tree never blocks the host: one event-loop lap (timers, I/O, input) whenever a slice of work has passed.
+    const budget = createTimeBudget({ budgetMs: DUPLICATES_YIELD_MS });
     for (const path of paths) {
         opts.signal?.throwIfAborted();
         const source = await tree.read(side, path, opts.signal);
         const print = source === null ? undefined : await fingerprintOf(path, source, opts);
         if (print) prints.push(print);
-        // A large tree never blocks the host: one event-loop lap (timers, I/O, input) whenever a slice of work has passed.
-        if (Date.now() - sliceStart > YIELD_SLICE_MS) {
-            await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
-            sliceStart = Date.now();
-        }
+        await budget.pause();
     }
     opts.signal?.throwIfAborted();
-    return { findings: duplicateFindings(findDuplicateGroups(prints), side), ...claimedLanguages(languages, prints) };
+    return { findings: duplicateFindings(findDuplicateGroups(prints), side), ...claimOf(languages, opts.syntax !== undefined, prints) };
 }
 
 const result = (
     tool: string, status: AnalyzerResult['status'], reason?: string, findings: AnalyzerFinding[] = [], claim?: LanguageClaim,
 ): AnalyzerResult => ({
     tool, version: status === 'skipped' ? '' : DUPLICATES_VERSION, status, ...(reason ? { reason } : {}),
-    ...(claim ? { languages: [...claim.claimed] } : {}),
+    ...(claim ? { languages: [...claim.languages] } : {}),
+    ...(claim?.syntaxBound ? { syntaxBound: true as const } : {}),
     ...(claim && claim.unmeasured.length > 0 ? { unmeasuredLanguages: [...claim.unmeasured] } : {}),
-    ...(claim ? { languagesWithFiles: [...claim.withFiles] } : {}),
+    ...(claim && claim.partialFiles.length > 0 ? { partialFiles: claim.partialFiles } : {}),
     findings,
 });
 

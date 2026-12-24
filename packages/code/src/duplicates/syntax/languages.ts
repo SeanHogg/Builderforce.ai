@@ -3,6 +3,13 @@
  * name / parameters / body are, which leaves are bindings, literal names, strings, numbers and comments, and how a test unit is
  * recognised. Keyed by the tree-sitter language name, so the file extensions stay `grammars.ts`'s ONE table. JS/TS has no row:
  * it is read by oxc (`fingerprint.ts`). Pure.
+ *
+ * Callees, and why the two front ends reach the same answer by different roads: oxc resolves scopes, so the JS front end keeps a
+ * callee literal exactly when it is unbound or imported (an operation the file did not define) and makes a local one a
+ * placeholder. Tree-sitter has no scope resolution, so each row names its call nodes' callee fields as DATA (`callees`, or
+ * `calleeFirstChildOf` where the grammar has no field) and `syntaxStreams.ts` keeps a bare callee literal unless the unit binds
+ * that name itself (a parameter, a local closure): bound in the unit stays a placeholder. Both say "the operation is part of the
+ * implementation, a renamed local is not", so `vdupq_n_f32(w)` vs `vaddq_f32(w)` is never an exact duplicate in any language.
  */
 
 import { treeSitterLanguageOf } from "../../parse/grammars.js";

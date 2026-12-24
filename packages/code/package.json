@@ -16,6 +16,7 @@
     "./duplicates": "./src/duplicates/index.ts",
     "./hash": "./src/hash/fnv.ts",
     "./cache": "./src/cache/index.ts",
+    "./schedule": "./src/schedule/index.ts",
     "./importGraph": "./src/importGraph/index.ts",
     "./importGraph/node": "./src/importGraph/node/index.ts"
   },

@@ -74,6 +74,7 @@
       "@builderforce/code/measure":["../../../packages/code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../../../packages/code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../../../packages/code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../../../packages/code/src/schedule/index.ts"],
       "@builderforce/code/hash": ["../../../packages/code/src/hash/fnv.ts"],
       "@builderforce/diagnostics-report": ["../../../packages/diagnostics-report/src/index.ts"],
       "@builderforce/format-bytes": ["../../../packages/format-bytes/src/index.ts"],

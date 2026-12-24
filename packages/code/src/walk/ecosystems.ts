@@ -19,8 +19,10 @@ export interface Ecosystem {
   ecosystem: string;
   /** Exact manifest file names: a folder holding one is a package of this ecosystem. */
   manifests: readonly string[];
-  /** A manifest matched by name pattern (`*.csproj`). */
+  /** A manifest matched by name pattern (`*.csproj`, any letter case). */
   manifestPattern?: RegExp;
+  /** The same pattern manifest as a git pathspec glob (`*.csproj`): what a git listing of the manifests asks for. */
+  manifestGlob?: string;
   /** Extra files that identify the ecosystem (for skip rules and listings) but make no package scope. */
   markers?: readonly FileNameRule[];
   /** The duplicate-detector language ids its packages hold. */
@@ -35,6 +37,11 @@ export interface Ecosystem {
   scope?: false;
 }
 
+/** .NET project and solution files by suffix, in any letter case (`App.CSPROJ` is the same project). */
+const CSPROJ = /\.csproj$/i;
+const FSPROJ = /\.fsproj$/i;
+const SLN = /\.sln$/i;
+
 export const ECOSYSTEMS: readonly Ecosystem[] = [
   { ecosystem: "npm", manifests: ["package.json"], languages: ["js"], projectManifests: ["package.json"] },
   { ecosystem: "cargo", manifests: ["Cargo.toml"], languages: ["rust"], skipDirs: [{ names: ["target"] }], projectManifests: ["Cargo.toml"] },
@@ -44,12 +51,16 @@ export const ECOSYSTEMS: readonly Ecosystem[] = [
   },
   { ecosystem: "go", manifests: ["go.mod"], languages: ["go"], skipDirs: [{ names: ["vendor"] }], projectManifests: ["go.mod"] },
   { ecosystem: "maven", manifests: ["pom.xml"], languages: ["java", "kotlin"], skipDirs: [{ names: ["target", "build"] }] },
-  { ecosystem: "gradle", manifests: ["build.gradle", "build.gradle.kts"], languages: ["java", "kotlin"], skipDirs: [{ names: ["build"] }] },
   {
-    ecosystem: "dotnet", manifests: [], manifestPattern: /\.csproj$/i, markers: [/\.sln$/, /\.fsproj$/, "packages.config"], languages: ["c_sharp"],
+    // `target` too (a Gradle build may write it, as the combined Maven/Gradle rule skipped), beside any `build.gradle*` file.
+    ecosystem: "gradle", manifests: ["build.gradle", "build.gradle.kts"], languages: ["java", "kotlin"],
+    skipDirs: [{ names: ["build", "target"], besides: [/^build\.gradle/] }],
+  },
+  {
+    ecosystem: "dotnet", manifests: [], manifestPattern: CSPROJ, manifestGlob: "*.csproj", markers: [SLN, FSPROJ, "packages.config"], languages: ["c_sharp"],
     skipDirs: [
-      { names: ["packages"], besides: ["packages.config", /\.sln$/] },
-      { names: ["bin", "obj"], besides: [/\.sln$/, /\.csproj$/, /\.fsproj$/] },
+      { names: ["packages"], besides: ["packages.config", SLN] },
+      { names: ["bin", "obj"], besides: [SLN, CSPROJ, FSPROJ] },
     ],
   },
   { ecosystem: "composer", manifests: ["composer.json"], languages: ["php"], skipDirs: [{ names: ["vendor"] }] },
@@ -85,6 +96,12 @@ export const SCOPE_MANIFEST_NAMES: readonly string[] = SCOPE_ECOSYSTEMS.flatMap(
 
 /** The name patterns of scope manifests (`*.csproj`). */
 export const SCOPE_MANIFEST_PATTERNS: readonly RegExp[] = SCOPE_ECOSYSTEMS.flatMap((e) => (e.manifestPattern ? [e.manifestPattern] : []));
+
+/**
+ * The git pathspec globs of the pattern scope manifests (`*.csproj`): with {@link SCOPE_MANIFEST_NAMES}, every manifest a git
+ * listing asks for (`scripts/lib/targetRepo.mjs` `manifestPathspecs`).
+ */
+export const SCOPE_MANIFEST_GLOBS: readonly string[] = SCOPE_ECOSYSTEMS.flatMap((e) => (e.manifestGlob ? [e.manifestGlob] : []));
 
 /** The scope ecosystems file `name` is a manifest of (empty when it is none). */
 export const scopeEcosystemsOfManifest = (name: string): readonly Ecosystem[] => SCOPE_ECOSYSTEMS.filter((e) => isManifestOf(e, name));

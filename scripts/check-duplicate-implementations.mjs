@@ -18,8 +18,8 @@
  *
  * --repo <path>: the target git checkout. git, `--base`, listing and reading all go to it; the tools (tsx, run-delta's tsconfig,
  * oxc, tree-sitter) still load from THIS script's repo. Default: this script's repo, exactly as before. Scopes are the changed
- * files' nearest package of any ecosystem (package.json, Cargo.toml, go.mod, pyproject.toml, setup.py, pom.xml,
- * build.gradle(.kts), *.csproj, composer.json, Gemfile, Package.swift); the root manifest never counts.
+ * files' nearest package of every scope ecosystem in `@builderforce/code/walk` `ECOSYSTEMS` (its manifest names and globs, e.g.
+ * package.json, Cargo.toml, *.csproj, CMakeLists.txt / meson.build at the outermost folder); the root manifest never counts.
  *
  * Speed: the before side is read through ONE `git cat-file --batch` process and listed with one `git ls-tree` per scope, and the
  * scope is run-delta's `measuredDirs` (the changed files' nearest package, never the whole repository unless --all).

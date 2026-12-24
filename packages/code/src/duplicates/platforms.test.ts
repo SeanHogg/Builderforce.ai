@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findDuplicateGroups } from "./group.js";
-import { handFile, handSignature, handUnit } from "./handUnits.js";
+import { handFile, handSignature, handUnit } from "./handUnits.fixture.js";
 import { platformOf, platformSplitOf, platformTokens } from "./platforms.js";
 import type { CodeUnit } from "./types.js";
 
@@ -103,5 +103,54 @@ describe("findDuplicateGroups platform alternatives", () => {
   it("regression: warm.c and swing.c are not arm and win, so their near pair stays near", () => {
     const groups = groupsOf(handUnit("src/warm.c", "warm"), handUnit("src/swing.c", "swing"));
     expect(groups.map((g) => g.match)).toEqual(["near"]);
+  });
+
+  it("regression: an exact linux/darwin copy merged with a near windows one stays a failing near group", () => {
+    const linux = handUnit("sys/stat_linux.go", "stat", { hash: "same" });
+    const darwin = handUnit("sys/stat_darwin.go", "stat", { hash: "same" });
+    const windows = handUnit("sys/stat_windows.go", "stat");
+    const groups = groupsOf(linux, darwin, windows);
+    expect(groups.some((g) => g.match === "platform-alternative")).toBe(false);
+    const near = groups.find((g) => g.match === "near");
+    expect(near?.members.map((m) => m.path).sort()).toEqual(["sys/stat_darwin.go", "sys/stat_linux.go", "sys/stat_windows.go"]);
+  });
+
+  it("regression: an exact helper nested in two platform-alternative classes stays its own exact group", () => {
+    const cls = (path: string) => handUnit(path, "FileSystem", { kind: "class", startLine: 1, endLine: 50, hash: `c:${path}` });
+    const helper = (path: string) => handUnit(path, "normalize", {
+      startLine: 10, endLine: 20, hash: "helper", signature: handSignature(9, 0),
+    });
+    const files = ["win/FileSystem.cs", "linux/FileSystem.cs"].map((p) => handFile(p, [cls(p), helper(p)]));
+    const groups = findDuplicateGroups(files);
+    expect(groups.find((g) => g.match === "platform-alternative")?.platform).toEqual({ axis: "os", alternatives: ["linux", "win"] });
+    expect(groups.find((g) => g.match === "exact")).toMatchObject({ anchor: "helper" });
+  });
+});
+
+describe("platform tokens by axis", () => {
+  it("regression: unit names never resolve an OS; path segments and the file stem do", () => {
+    for (const name of ["armTimer", "macAddress", "winGame"]) expect(platformOf({ path: "src/timer.ts", name }, "os")).toBeUndefined();
+    expect(platformOf({ path: "src/kernels.ts", name: "iosFormat" }, "os")).toBeUndefined();
+    expect(platformOf({ path: "src/ios/format.js", name: "format" }, "os")).toBe("mac");
+    expect(platformOf({ path: "src/format_android.js", name: "format" }, "os")).toBe("linux");
+    expect(platformTokens({ path: "src/a_b.ts", name: "macAddress" }, false)).toEqual(new Set(["src", "a_b", "a", "b"]));
+  });
+
+  it("regression: armTimer / macAddress / winGame in plain paths are a duplicate, not platform alternatives", () => {
+    const groups = groupsOf(handUnit("src/a.ts", "armTimer"), handUnit("src/b.ts", "macAddress"), handUnit("src/c.ts", "winGame"));
+    expect(groups.map((g) => g.match)).toEqual(["near"]);
+  });
+
+  it("regression: an ios/ + android/ helper pair is platform alternatives; the same pair named only by its names is a duplicate", () => {
+    const byPath = groupsOf(handUnit("app/ios/format.js", "format"), handUnit("app/android/format.js", "format"));
+    expect(byPath.map((g) => [g.match, g.platform])).toEqual([["platform-alternative", { axis: "os", alternatives: ["linux", "mac"] }]]);
+    const byName = groupsOf(handUnit("app/a.js", "iosFormat"), handUnit("app/b.js", "androidFormat"));
+    expect(byName.map((g) => g.match)).toEqual(["near"]);
+  });
+
+  it("regression: an arch split needs at least one member whose path names its alternative", () => {
+    expect(platformSplitOf([{ path: "src/a.rs", name: "axpy_neon" }, { path: "src/b.rs", name: "axpy_avx2" }])).toBeUndefined();
+    expect(platformSplitOf([{ path: "simd/neon/a.rs", name: "axpy" }, { path: "src/b.rs", name: "axpy_avx2" }]))
+      .toEqual({ axis: "arch", alternatives: ["arm", "x86"] });
   });
 });

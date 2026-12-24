@@ -35,7 +35,7 @@ describe('duplicatesAnalyze with the tree-sitter port', () => {
             'after', ANALYZER_TOOLS.duplicates,
         );
         expect(r.status).toBe('ok');
-        expect(r.languages).toEqual(expect.arrayContaining(['js', 'rust', 'python', 'go']));
+        expect(r.languages).toEqual(['js', 'rust']);
         expect(r.findings.map((f) => [f.params.match, f.identity.members])).toEqual([['exact', ['src/a.rs#sum_rows', 'src/b.rs#fold_items']]]);
     });
 
@@ -68,6 +68,6 @@ describe('the languages a result claims (review regression)', () => {
         );
         expect(r.status).toBe('ok');
         expect(r.languages).not.toContain('rust');
-        expect(r.languages).toEqual(expect.arrayContaining(['js', 'python']));
+        expect(r.languages).toEqual(['js']);
     });
 });

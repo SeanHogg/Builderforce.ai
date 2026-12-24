@@ -24,6 +24,7 @@
       "@builderforce/code/measure": ["../code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../code/src/schedule/index.ts"],
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],
       "@builderforce/agent-run": ["../agent-run/src/index.ts"],
       "@builderforce/agent-run/gateway-transport": ["../agent-run/src/gatewayModelTransport.ts"],

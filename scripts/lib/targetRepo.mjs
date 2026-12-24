@@ -5,6 +5,8 @@
  * `rerunWithTsx` moves the process to `packages/code`.
  */
 import { resolve } from 'node:path';
+// The registry is pure data with no imports, so it loads as plain (type-stripped) TypeScript before and after the tsx re-run.
+import { SCOPE_MANIFEST_GLOBS } from '../../packages/code/src/walk/ecosystems.ts';
 import { git as runGit } from './git.mjs';
 import { listRepoFiles } from './repoFiles.mjs';
 
@@ -45,8 +47,11 @@ export function resolveTargetRepo(repoArg, { invokedCwd, toolRepo, git = runGit 
   }
 }
 
-/** The git pathspecs of every ecosystem's package manifest: run-delta's `SCOPE_MANIFEST_NAMES` plus `*.csproj`. */
-export const manifestPathspecs = (names) => [...names, '*.csproj'].map((name) => `:(glob)**/${name}`);
+/**
+ * The git pathspecs of every ecosystem's package manifest: the exact `names` (run-delta's `SCOPE_MANIFEST_NAMES`) plus the
+ * pattern manifests' `globs` (default: the ecosystem registry's `SCOPE_MANIFEST_GLOBS`, `*.csproj`).
+ */
+export const manifestPathspecs = (names, globs = SCOPE_MANIFEST_GLOBS) => [...names, ...globs].map((name) => `:(glob)**/${name}`);
 
 /** The package manifests of `repo` (root-relative, POSIX), every ecosystem's, filtered by run-delta's `isScopeManifestPath`. */
 export function listScopeManifests(repo, { names, isScopeManifestPath, skipDirs }) {

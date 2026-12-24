@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ECOSYSTEMS, isEcosystemFileName, isScopeManifestName, PROJECT_MANIFEST_NAMES, SCOPE_MANIFEST_NAMES, SCOPE_MANIFEST_PATTERNS, scopeEcosystemsOfManifest,
+  ECOSYSTEMS, isEcosystemFileName, isScopeManifestName, PROJECT_MANIFEST_NAMES, SCOPE_MANIFEST_GLOBS, SCOPE_MANIFEST_NAMES, SCOPE_MANIFEST_PATTERNS, scopeEcosystemsOfManifest,
 } from "./ecosystems.js";
 import { isMarkedSkipDir, MARKED_SKIP_DIRS } from "./skipDirs.js";
 
@@ -48,5 +48,30 @@ describe("the ONE ecosystem registry", () => {
     expect(isMarkedSkipDir("env", ["setup.py"])).toBe(true);
     expect(isMarkedSkipDir("build", ["build.gradle"])).toBe(true);
     expect(isMarkedSkipDir("vendor", ["Cargo.toml"])).toBe(false);
+  });
+
+  it("regression: every pattern manifest has its git glob, and the glob names what the pattern matches (no hand-appended *.csproj)", () => {
+    expect(SCOPE_MANIFEST_GLOBS).toEqual(["*.csproj"]);
+    for (const e of ECOSYSTEMS.filter((row) => row.manifestPattern)) {
+      expect(e.manifestGlob, e.ecosystem).toBeDefined();
+      expect(e.manifestPattern?.test((e.manifestGlob ?? "").replace("*", "App")), e.ecosystem).toBe(true);
+    }
+  });
+
+  it("regression: .sln / .fsproj / .csproj markers match in any letter case", () => {
+    expect(isEcosystemFileName("App.SLN")).toBe(true);
+    expect(isEcosystemFileName("Lib.FsProj")).toBe(true);
+    expect(isScopeManifestName("App.CSPROJ")).toBe(true);
+    expect(isMarkedSkipDir("bin", ["App.Sln"])).toBe(true);
+    expect(isMarkedSkipDir("obj", ["Lib.FSPROJ"])).toBe(true);
+    expect(isMarkedSkipDir("packages", ["All.SLN"])).toBe(true);
+  });
+
+  it("regression: Gradle's target and build are skipped beside any build.gradle* file, as the combined Maven/Gradle rule did", () => {
+    expect(isMarkedSkipDir("target", ["build.gradle"])).toBe(true);
+    expect(isMarkedSkipDir("target", ["build.gradle.kts"])).toBe(true);
+    expect(isMarkedSkipDir("build", ["build.gradle.kts"])).toBe(true);
+    expect(isMarkedSkipDir("target", ["pom.xml"])).toBe(true);
+    expect(isMarkedSkipDir("target", ["settings.gradle"])).toBe(false);
   });
 });

@@ -16,9 +16,19 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'b5ca9b27689b7dabc5a28313f329aeaaa261170c', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 13; the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fix bumps the detector (v13) so every cached non-JS fingerprint is invalidated; the line pins the cache version only.',
+    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerSyntax.test.ts', blob: 'ab0362317fd0eee1105d12782e8edd01630cb1cf', approvedBy: 'planning model',
+    changed: 'Two `languages` assertions: a Rust-only tree claims [js, rust] (not python/go), a grammar that never loads claims [js].',
+    reason: 'The old assertions pinned the review finding itself: a result named languages it had no file of. `languages` now means a measured file.',
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/timeBudgetedYield.runtime.test.ts', blob: '184cc7ebddd59038e9853f67968ee63b0048911e', approvedBy: 'planning model',
+    changed: 'The source-text check reads the lap from its new owner, @builderforce/code/schedule (one path line); its assertions are unchanged.',
+    reason: 'The time-budgeted yield moved to @builderforce/code so run-delta reuses it; agent-tools re-exports it, so the old file holds no code to scan.',
+  },
+  {
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'f195ca588453f3543a3b0092b0b0fd00493ad8a2', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 14; the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fix bumps the detector (v13, then v14 for the grouping and partial-parse fixes) so every cached non-JS fingerprint is invalidated; the line pins the cache version only.',
   },
   {
     file: 'packages/agent-run/test/entry/openRun.test.ts',

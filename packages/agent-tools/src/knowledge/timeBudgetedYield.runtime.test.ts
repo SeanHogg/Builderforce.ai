@@ -56,7 +56,7 @@ const HAND_ROLLED_LAP = /new Promise[^;]*(setImmediate|setTimeout\(\s*\w+\s*,\s*
 
 describe("the ONE event-loop lap", () => {
   it("regression: timeBudgetedYield names no bare setImmediate global (Worker TS2304)", () => {
-    const code = codeOf("./timeBudgetedYield.ts");
+    const code = codeOf("../../../code/src/schedule/timeBudgetedYield.ts");
     // Allowed: a property access (`globalThis….setImmediate`) and the property key of the typed globalThis lookup.
     const bare = code.replace(/\.\s*setImmediate\b/g, "").replace(/\bsetImmediate\s*\?\s*:/g, "");
     expect(bare).not.toMatch(/\bsetImmediate\b/);

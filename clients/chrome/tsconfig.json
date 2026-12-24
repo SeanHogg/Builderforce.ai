@@ -71,6 +71,7 @@
       "@builderforce/code/measure": ["../../packages/code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../../packages/code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../../packages/code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../../packages/code/src/schedule/index.ts"],
       "@builderforce/code/hash": ["../../packages/code/src/hash/fnv.ts"],
       "@builderforce/agent-tools/commit-intent": ["../../packages/agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../../packages/agent-tools/src/sampling.ts"],

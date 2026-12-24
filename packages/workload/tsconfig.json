@@ -14,6 +14,7 @@
     "noEmit": true,
     "paths": {
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
+      "@builderforce/code/schedule": ["../code/src/schedule/index.ts"],
       "@builderforce/code/scan": ["../code/src/scan/index.ts"],
       "@builderforce/code/edit": ["../code/src/edit/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],

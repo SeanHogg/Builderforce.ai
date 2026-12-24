@@ -129,6 +129,7 @@
       "@builderforce/code/measure": ["../../../packages/code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../../../packages/code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../../../packages/code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../../../packages/code/src/schedule/index.ts"],
       "@builderforce/code/hash": ["../../../packages/code/src/hash/fnv.ts"],
       "@builderforce/code/edit": ["../../../packages/code/src/edit/index.ts"],
       "@builderforce/code/scan": ["../../../packages/code/src/scan/index.ts"],

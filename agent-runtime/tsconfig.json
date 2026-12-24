@@ -78,6 +78,7 @@
       "@builderforce/code/measure": ["../packages/code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../packages/code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../packages/code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../packages/code/src/schedule/index.ts"],
       // Exact entry: the glob matcher and `toPosixPath` are imported extensionless (same NodeNext rule as `symbols`).
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],

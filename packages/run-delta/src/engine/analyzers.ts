@@ -78,8 +78,9 @@ function metaOf(r: AnalyzerResult): { tools?: Record<string, string>; failed?: s
 const runOf = (r: AnalyzerResult, side?: 'before' | 'after'): MeasuredBy => ({
     tool: r.tool, version: r.version, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(side ? { side } : {}),
     ...(r.producedBy ? { producedBy: r.producedBy } : {}), ...(r.languages ? { languages: r.languages } : {}),
+    ...(r.syntaxBound ? { syntaxBound: true as const } : {}),
     ...(r.unmeasuredLanguages ? { unmeasuredLanguages: r.unmeasuredLanguages } : {}),
-    ...(r.languagesWithFiles ? { languagesWithFiles: r.languagesWithFiles } : {}),
+    ...(r.partialFiles ? { partialFiles: r.partialFiles } : {}),
 });
 
 /** Whole days from `from` to `to` (ISO dates); NaN when either does not parse. */

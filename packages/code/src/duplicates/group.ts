@@ -2,8 +2,9 @@
  * group.ts - the whole-tree duplicate groups of a set of file fingerprints: exact (equal hash), near (rewritten copy) and
  * same-name (one exported name implemented in several modules). Near-linear: LSH buckets, never all pairs. Pure and
  * deterministic: every list is sorted and every id is `${match}:${anchor}`. A near or same-name group of one implementation
- * per platform (`platforms.ts`) becomes `platform-alternative`; that happens per language part, BEFORE `suppressNested`, so a
- * platform-alternative group still covers (and drops) the groups nested inside its members, as any group does.
+ * per platform (`platforms.ts`) becomes `platform-alternative`; that happens per language part, BEFORE `suppressNested`, which
+ * never lets a platform-alternative group cover (drop) the groups nested inside its members: those stay real findings. An exact
+ * bucket merged into a near component is not emitted on its own; `asPlatformAlternative` keeps such a group near (failing).
  */
 
 import { isTestSourcePath } from "../parse/testPaths.js";

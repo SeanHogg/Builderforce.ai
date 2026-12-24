@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handUnit } from "./handUnits.js";
+import { handUnit } from "./handUnits.fixture.js";
 import { makeGroup, memberName } from "./makeGroup.js";
 
 describe("makeGroup member names", () => {

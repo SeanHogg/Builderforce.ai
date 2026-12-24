@@ -33,6 +33,7 @@
       "@builderforce/code/measure": ["../code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../code/src/schedule/index.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
       "@builderforce/format-bytes": ["../format-bytes/src/index.ts"],

@@ -44,6 +44,7 @@
       "@builderforce/code/measure": ["../../code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../../code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../../code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../../code/src/schedule/index.ts"],
       "@builderforce/agent-tools/commit-intent": ["../../agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../../agent-tools/src/sampling.ts"],
       "@builderforce/code/walk": ["../../code/src/walk/index.ts"],

@@ -12,7 +12,7 @@
  * repo that blows the per-invocation budget surfaces the typed
  * WorkerSubrequestExhaustedError the DO knows how to back off on.
  */
-import { isGeneratedDirName, isInSkippedDir } from '@builderforce/code/walk';
+import { isEcosystemFileName, isGeneratedDirName, isInSkippedDir } from '@builderforce/code/walk';
 import { fetchWithVendorTimeout } from '../../llm/vendors/types';
 import { GitHubRepoSource } from './GitHubRepoSource';
 import { GitLabRepoSource } from './GitLabRepoSource';
@@ -72,8 +72,13 @@ const BINARY_EXT = /\.(png|jpe?g|gif|webp|svg|ico|bmp|tiff?|pdf|zip|gz|tar|7z|ra
 /** Secret-bearing filenames — defense-in-depth even though repos shouldn't track these. */
 const SECRET_PATH = /(^|\/)(\.env(\..*)?|.*\.pem|.*\.key|id_rsa|id_ed25519|.*\.p12|.*\.pfx|.*\.keystore|secrets?\.(ya?ml|json))$/i;
 
-/** Dependency / build manifests — always high-signal for "what is this". */
-const MANIFEST = /(^|\/)(package\.json|tsconfig(\..*)?\.json|requirements\.txt|pyproject\.toml|setup\.py|go\.mod|pom\.xml|build\.gradle(\.kts)?|Cargo\.toml|Gemfile|composer\.json|.*\.csproj|Dockerfile|docker-compose.*\.ya?ml|.*\.tf|wrangler\.toml|serverless\.ya?ml|nx\.json|pnpm-workspace\.yaml|turbo\.json|README(\..*)?|readme(\..*)?)$/i;
+/** Build / deploy / workspace config and READMEs that are no ecosystem manifest — high-signal beside the manifests. */
+const OTHER_HIGH_SIGNAL = /(^|\/)(tsconfig(\..*)?\.json|Dockerfile|docker-compose.*\.ya?ml|.*\.tf|serverless\.ya?ml|nx\.json|pnpm-workspace\.yaml|turbo\.json|README(\..*)?)$/i;
+
+/** Dependency / build manifests — always high-signal for "what is this": every ecosystem's file (`@builderforce/code/walk`) plus {@link OTHER_HIGH_SIGNAL}. */
+export function isManifestPath(path: string): boolean {
+  return isEcosystemFileName(path.slice(path.lastIndexOf('/') + 1)) || OTHER_HIGH_SIGNAL.test(path);
+}
 
 /** Framework / app entrypoints — reveal architecture quickly. */
 const ENTRYPOINT = /(^|\/)(src\/)?(index|main|app|server|bootstrap|cli)\.(ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|rb|php|cs)$/i;
@@ -131,7 +136,7 @@ export function selectEvidence(
   const scored: SelectedFile[] = files.map((e) => {
     const bytes = e.bytes ?? 0;
     let priority: number;
-    if (MANIFEST.test(e.path)) priority = 3;
+    if (isManifestPath(e.path)) priority = 3;
     else if (ENTRYPOINT.test(e.path) || FRAMEWORK_CONFIG.test(e.path)) priority = 2;
     else priority = 1;
     return { path: e.path, bytes, priority };

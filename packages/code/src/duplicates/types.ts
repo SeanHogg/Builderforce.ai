@@ -18,7 +18,8 @@
 // v13: tree-sitter callees are literal unless bound in the unit, a file with a syntax error keeps its clean units (`partial`), C and C++ group
 // together (`c-family`), out-of-line C++ methods are methods named `Box::total`, `f(void)` takes no parameter, Rust test-module files are tests,
 // and a near / same-name group of one function per platform is a `platform-alternative` (reported, never failing).
-export const DETECTOR_VERSION = 13;
+// v14: a partly measured file also counts its `errorRegions` (ERROR spans outside any unit, code `skippedUnits` never counted).
+export const DETECTOR_VERSION = 14;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;
@@ -85,6 +86,11 @@ export interface PartialParse {
   errorLine: number;
   /** Unit nodes left out because they hold an error or sit inside one. */
   skippedUnits: number;
+  /**
+   * Outermost `ERROR` nodes that sit inside no unit and hold none: code the error lost that `skippedUnits` does not count (a
+   * mangled attribute swallowing a function), so with any such region `skippedUnits` is only a lower bound.
+   */
+  errorRegions: number;
 }
 
 export interface FileFingerprint {

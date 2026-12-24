@@ -23,6 +23,8 @@ export interface SyntaxUnit {
 export interface SyntaxUnits {
   units: SyntaxUnit[];
   skipped: number;
+  /** Outermost `ERROR` nodes inside no unit that hold no unit either: lost code `skipped` does not count. */
+  errorRegions: number;
   /** Rust: modules declared test-only without a body (`#[cfg(test)] mod test_blocks;`), by name. */
   testModules: string[];
 }
@@ -109,13 +111,14 @@ function namedWithIndex(children: readonly SyntaxNode[], named: readonly SyntaxN
   return out;
 }
 
-interface Scope { enclosing: string | undefined; inTest: boolean; inError: boolean; siblings: readonly SyntaxNode[]; at: number }
+interface Scope { enclosing: string | undefined; inTest: boolean; inError: boolean; inUnit: boolean; siblings: readonly SyntaxNode[]; at: number }
 
-/** The units of a parsed file, in source order, with the unit nodes an error left out counted. */
+/** The units of a parsed file, in source order, with the unit nodes and the unit-free error regions an error left out counted. */
 export function syntaxUnits(root: SyntaxNode, lang: SyntaxLanguage, source: string): SyntaxUnits {
   const units: SyntaxUnit[] = [];
   const testModules: string[] = [];
   let skipped = 0;
+  let errorRegions = 0;
   const marked = (node: SyntaxNode, name: SyntaxNode | null, scope: Scope): boolean =>
     lang.test?.marker !== undefined && lang.test.marker.test(headerOf(node, name?.startIndex ?? node.startIndex, source, lang, scope.siblings, scope.at));
   const visit = (node: SyntaxNode, scope: Scope): void => {
@@ -145,10 +148,15 @@ export function syntaxUnits(root: SyntaxNode, lang: SyntaxLanguage, source: stri
     }
     const children = node.children;
     const inError = scope.inError || node.type === "ERROR";
+    const inUnit = scope.inUnit || rule !== undefined;
+    // An outermost ERROR outside every unit: a region of lost code unless a unit inside it is counted as skipped.
+    const region = node.type === "ERROR" && !scope.inError && !scope.inUnit;
+    const skippedBefore = skipped;
     for (const [child, at] of namedWithIndex(children, node.namedChildren)) {
-      visit(child, { enclosing: next, inTest: test, inError, siblings: children, at });
+      visit(child, { enclosing: next, inTest: test, inError, inUnit, siblings: children, at });
     }
+    if (region && skipped === skippedBefore) errorRegions += 1;
   };
-  visit(root, { enclosing: undefined, inTest: false, inError: false, siblings: [], at: -1 });
-  return { units, skipped, testModules };
+  visit(root, { enclosing: undefined, inTest: false, inError: false, inUnit: false, siblings: [], at: -1 });
+  return { units, skipped, errorRegions, testModules };
 }

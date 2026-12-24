@@ -12,6 +12,7 @@
     "types": ["node"],
     "paths": {
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
+      "@builderforce/code/schedule": ["../code/src/schedule/index.ts"],
       "@builderforce/document-contract": ["../document-contract/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],

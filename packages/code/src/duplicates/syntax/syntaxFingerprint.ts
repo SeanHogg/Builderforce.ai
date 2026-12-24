@@ -5,7 +5,7 @@
  * Rust unit with a JS one) and `test` when the unit is a test (`#[test]`, `#[cfg(test)] mod`, `def test_*`...).
  *
  * A parse with a syntax error keeps every clean unit (one whose node holds no error and sits inside no `ERROR` node): the
- * fingerprint carries `partial` (the error line and the skipped units), is cacheable, and the cause goes to `onError`
+ * fingerprint carries `partial` (the error line, the skipped units and the unit-free error regions), is cacheable, and the cause goes to `onError`
  * ({@link partialParseError}). A parse whose error leaves NO clean unit, a parser throw, or a grammar that does not load is NOT
  * measured: the cause goes to `onError` and the fingerprint carries `parseErrors`, so no caller ever caches it (the oxc rule).
  */
@@ -24,7 +24,8 @@ import type { SyntaxLanguage, SyntaxNode, SyntaxParse } from "./types.js";
 /** The error a partly measured file reports, on every measurement (a cache hit too: the analyzer calls it with the cached `partial`). */
 export function partialParseError(path: string, language: string, partial: PartialParse): Error {
   return new Error(
-    `${path}: partly measured, the ${language} parser reported a syntax error near line ${partial.errorLine}; ${partial.skippedUnits} unit(s) skipped`,
+    `${path}: partly measured, the ${language} parser reported a syntax error near line ${partial.errorLine}; ${partial.skippedUnits} unit(s) skipped, `
+      + `${partial.errorRegions} error region(s) outside any unit`,
   );
 }
 
@@ -74,12 +75,12 @@ function codeUnitsOf(path: string, source: string, units: readonly SyntaxUnit[],
 type Read = { units: CodeUnit[]; testModules: string[]; partial?: PartialParse } | { errorLine: number };
 
 function readTree(path: string, source: string, root: SyntaxNode, lang: SyntaxLanguage): Read {
-  const { units, skipped, testModules } = syntaxUnits(root, lang, source);
+  const { units, skipped, errorRegions, testModules } = syntaxUnits(root, lang, source);
   if (!root.hasError) return { units: codeUnitsOf(path, source, units, lang), testModules };
   const line = errorLine(root);
   // No unit node came through clean: the file is unmeasured, exactly as before partial reads.
   if (units.length === 0) return { errorLine: line };
-  return { units: codeUnitsOf(path, source, units, lang), testModules, partial: { errorLine: line, skippedUnits: skipped } };
+  return { units: codeUnitsOf(path, source, units, lang), testModules, partial: { errorLine: line, skippedUnits: skipped, errorRegions } };
 }
 
 export async function syntaxFingerprint(

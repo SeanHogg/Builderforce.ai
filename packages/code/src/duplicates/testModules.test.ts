@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findDuplicateGroups } from "./group.js";
-import { handFile, handUnit } from "./handUnits.js";
+import { handFile, handUnit } from "./handUnits.fixture.js";
 import { testModuleFiles, testModulePaths } from "./testModules.js";
 
 describe("testModulePaths", () => {

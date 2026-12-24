@@ -80,12 +80,25 @@ export interface MeasuredBy {
     side?: 'before' | 'after';
     /** Provenance: the dynamic-tier check that produced what this analyzer measured ({@link AnalyzerResult.producedBy}). */
     producedBy?: string;
-    /** The languages the analyzer measured ({@link AnalyzerResult.languages}). */
+    /** The languages with at least one measured file on this side ({@link AnalyzerResult.languages}). */
     languages?: string[];
+    /** The host bound the tree-sitter port ({@link AnalyzerResult.syntaxBound}). */
+    syntaxBound?: true;
     /** The languages it could not measure ({@link AnalyzerResult.unmeasuredLanguages}). */
     unmeasuredLanguages?: string[];
-    /** The languages with at least one measured file ({@link AnalyzerResult.languagesWithFiles}). */
-    languagesWithFiles?: string[];
+    /** The files it measured only in part ({@link AnalyzerResult.partialFiles}). */
+    partialFiles?: PartlyMeasuredFile[];
+}
+
+/** A file measured in part: its parse had a syntax error, so some of its code was skipped and the rest measured. */
+export interface PartlyMeasuredFile {
+    path: string;
+    /** The 1-based line of the first syntax error. */
+    errorLine: number;
+    /** Units left out because the error touched them. */
+    skippedUnits: number;
+    /** The error also lost code outside any unit, which `skippedUnits` does not count: it is a lower bound. */
+    lowerBound?: true;
 }
 
 export interface DimensionResult {
