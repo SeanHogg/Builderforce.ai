@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findDuplicateGroups } from "./group.js";
 import { handFile, handUnit } from "./handUnits.fixture.js";
 import { platformOf } from "./platforms.js";
-import { directorySegments, KMP_SOURCE_SET, osSourceSetOf, sourceSetMatcher } from "./sourceSets.js";
+import { directorySegments, KMP_SOURCE_SET, osSourceSetOf, sourceSetReader } from "./sourceSets.js";
 import type { CodeUnit } from "./types.js";
 
 const matches = (...units: CodeUnit[]) =>
@@ -44,10 +44,10 @@ describe("osSourceSetOf", () => {
   });
 
   it("is built from the shape and the alternatives it is given (the os axis's own data)", () => {
-    const of = sourceSetMatcher(KMP_SOURCE_SET, { hurd: ["hurd"] });
-    expect(of("hurdMain")).toBe("hurd");
-    expect(of("mingwMain")).toBe("win");
-    expect(of("androidMain")).toBeUndefined();
+    const read = sourceSetReader(KMP_SOURCE_SET, { hurd: ["hurd"] });
+    expect(read("hurdMain")?.os).toBe("hurd");
+    expect(read("mingwMain")?.os).toBe("win");
+    expect(read("androidMain")?.os).toBeUndefined();
   });
 
   it("directorySegments drops the file name and reads \\ as /", () => {

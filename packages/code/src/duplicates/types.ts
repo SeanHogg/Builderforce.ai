@@ -37,7 +37,13 @@
 // (os, platform, arch, target, impl): linux_x64 and os_linux name platforms, apple_push / mac_address / windows-store name nothing.
 // File stems and arch-axis unit names keep their full [_.-] split. x64 is an x86 token; mingw / tvos / watchos are os words; KMP
 // source sets add Native and the UnitTest / InstrumentedTest suffixes; the os axis and isPlatformBound share one source-set reader.
-export const DETECTOR_VERSION = 18;
+// v19: v18 split linux_x86_64 into linux / x86 / 64 and named nothing. A directory segment now names a platform when (a) it is a KMP
+// source-set segment and the member is platform-bound code (isPlatformBound): its OS on the os axis, its arch words on the arch axis;
+// or (b) the whole lower-cased segment is a platform word, or its [_.-] parts (adjacent parts that rejoin into a declared compound
+// word such as x86_64 / x86-64 kept whole) are each a platform word or a qualifier (os, platform, arch, target, impl, and the
+// target-triple words unknown, pc, gnu, musl, msvc, eabi, eabihf, none) with at least one platform word. A qualifier-only segment
+// (os_impl, gnu_impl) names nothing. i686 / i386 / x86-64 name x86; mingw / tvos / watchos (OS_ALIASES) name their OS anywhere.
+export const DETECTOR_VERSION = 19;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;

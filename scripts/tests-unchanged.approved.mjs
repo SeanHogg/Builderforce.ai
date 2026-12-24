@@ -16,14 +16,14 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'd1f87654797c67a51a9a9407a624116126942176', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 18; the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fixes bump the detector (v13 … v17, then v18: a directory segment names a platform only as a KMP source set or when every [_.-] part is a platform word or qualifier) so every cached grouping is invalidated; the line pins the cache version only.',
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: '442e8ba7e6ef932d15c3882d47c3f03023690089', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only.',
   },
   {
-    file: 'packages/code/src/duplicates/sourceSets.test.ts', blob: 'cf117be91aefa6fce37e4691eca897f8ed7a63cc', approvedBy: 'planning model',
-    changed: 'androidUnitTest is now a source set, so the non-match list uses androidUnitTests (same count); the iosArm64Main + linuxX64Main pair resolves on the arch axis (arm, x86; arch is tried first) instead of os, and a new iosArm64Main + linuxMain case pins the os split. Cases 11 → 13.',
-    reason: 'Duplicate review 6 (LOW-1): KMP source sets gain Native and the UnitTest / InstrumentedTest suffixes, and a source-set segment yields its arch word on the arch axis.',
+    file: 'packages/code/src/duplicates/sourceSets.test.ts', blob: 'b7221a4b6bf0c07466f0f45b36ff8399d82ac97b', approvedBy: 'planning model',
+    changed: 'Review 6: androidUnitTest → androidUnitTests in the non-match list; the iosArm64Main + linuxX64Main pair resolves on arch; cases 11 → 13. Review 7: the deleted sourceSetMatcher export is replaced by sourceSetReader in the one data-driven case (import line and three expectations read the reader result .os); cases 13.',
+    reason: 'Duplicate reviews 6-7: KMP Native / UnitTest / InstrumentedTest, the source-set arch word, and one source-set reader with no dead matcher export.',
   },
   {
     file: 'packages/code/src/duplicates/platformBound.test.ts', blob: '7230b3ff63e19643184052805cd69b2d5026bb10', approvedBy: 'planning model',

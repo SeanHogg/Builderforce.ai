@@ -1,10 +1,11 @@
 /**
- * sourceSets.ts - the operating systems the duplicate detector knows, and the ONE shape of a Kotlin Multiplatform source-set
- * directory (`androidMain`, `iosArm64Main`, `macosX64Test`, `mingwMain`, `androidUnitTest`) that names one of them. DATA plus
- * ONE reader ({@link kmpSourceSetOf}): `platforms.ts` reads a source-set segment's OS (`os` axis, through {@link osSourceSetOf})
- * and its arch words (`arch` axis), and `languages.ts` (Java / Kotlin are OS-bound only under such a segment) asks the same
- * {@link osSourceSetOf}; here so neither imports the other. Strictly conservative: any other camelCase segment (`ApplePush`,
- * `windowsHelpers`, `macAddress`) names nothing. Pure.
+ * sourceSets.ts - the operating systems the duplicate detector knows ({@link OS_ALTERNATIVES} and {@link OS_ALIASES}, the
+ * `os` axis's words everywhere: directory segments, file stems and source sets), and the ONE shape of a Kotlin Multiplatform
+ * source-set directory (`androidMain`, `iosArm64Main`, `macosX64Test`, `mingwMain`, `androidUnitTest`) that names one of them.
+ * DATA plus ONE reader ({@link kmpSourceSetOf}): `platforms.ts` reads a source-set segment's OS (`os` axis, through
+ * {@link osSourceSetOf}) and its arch words (`arch` axis), and `languages.ts` (Java / Kotlin are OS-bound only under such a
+ * segment) asks the same {@link osSourceSetOf}; here so neither imports the other. Strictly conservative: any other camelCase
+ * segment (`ApplePush`, `windowsHelpers`, `macAddress`) names nothing. Pure.
  */
 
 /** Each operating system and the whole tokens that name it (the `os` axis's alternatives). */
@@ -14,9 +15,15 @@ export const OS_ALTERNATIVES: Readonly<Record<string, readonly string[]>> = {
   linux: ["linux", "unix", "posix", "android"],
 };
 
+/**
+ * Further words that name an operating system, mapped to its alternative (`mingw` → win): the `os` axis's aliases, read the
+ * same way as {@link OS_ALTERNATIVES} wherever they stand (a `mingw/` directory, a `foo_mingw.c` stem, a `mingwX64Main` source set).
+ */
+export const OS_ALIASES: Readonly<Record<string, string>> = { mingw: "win", tvos: "mac", watchos: "mac" };
+
 /** A source-set directory: a lowercase OS word, then any of `archWords`, then one of `suffixes`, nothing else. */
 export interface SourceSetShape {
-  /** Words a source set may start with that are no alternative token themselves, mapped to their alternative (`mingw` → win). */
+  /** Words a source set may start with that are no alternative token themselves, mapped to their alternative ({@link OS_ALIASES}). */
   aliases: Readonly<Record<string, string>>;
   /**
    * The capitalised target words that may follow the OS word (`iosSimulatorArm64Main`), each mapped to the `arch` alternative
@@ -29,7 +36,7 @@ export interface SourceSetShape {
 
 /** Kotlin Multiplatform's source-set names (`<target><Kind>`), the one shape the detector accepts. */
 export const KMP_SOURCE_SET: SourceSetShape = {
-  aliases: { mingw: "win", tvos: "mac", watchos: "mac" },
+  aliases: OS_ALIASES,
   archWords: {
     Simulator: null, Device: null, Hfp: null, Native: null,
     Arm32: "arm", Arm64: "arm", X64: "x86", X86: "x86",
@@ -60,15 +67,6 @@ export function sourceSetReader(
     const arches = (match![2]!.match(wordPattern) ?? []).flatMap((word) => shape.archWords[word] ?? []);
     return { os, arches: [...new Set(arches)] };
   };
-}
-
-/** The OS alternative a directory segment of `shape` names, given `alternatives`; undefined for any other segment. */
-export function sourceSetMatcher(
-  shape: SourceSetShape,
-  alternatives: Readonly<Record<string, readonly string[]>>,
-): (segment: string) => string | undefined {
-  const read = sourceSetReader(shape, alternatives);
-  return (segment) => read(segment)?.os;
 }
 
 /** The ONE Kotlin Multiplatform source-set reader (`iosArm64Main` → mac, [arm]); undefined for any other segment. */
