@@ -13,7 +13,7 @@ export type DuplicationMeasurement = Pick<DuplicationCounts, 'measured' | 'langu
 
 /**
  * A row's `languages` proves each named language had a measured file: a bound row, or one written under {@link LANGUAGES_CLAIM}.
- * A legacy unbound row (a host at ≤ v15, no marker) named `['js']` as a floor whether or not a JS/TS file was measured: it is
+ * A legacy unbound row (stored before v17, LANGUAGES_CLAIM; no marker) named `['js']` as a floor whether or not a JS/TS file was measured: it is
  * still listed, but never hides another side's "JS/TS not measured".
  */
 const provesLanguages = (m: MeasuredBy): boolean => m.syntaxBound === true || m.languagesClaim === LANGUAGES_CLAIM;

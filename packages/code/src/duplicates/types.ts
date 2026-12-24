@@ -31,7 +31,13 @@
 // word or KMP alias, optional arch words, then Main / Test: `androidMain`, `iosArm64Main`, `mingwX64Test`); every other segment is one whole
 // token (`ApplePush`, `macAddress`, `windowsHelpers` name no OS), and Java / Kotlin are OS-bound only under such a segment, never a bare
 // `android/` or `ios/` directory: when unsure, a duplicate fails.
-export const DETECTOR_VERSION = 17;
+// v18: v17 still split a directory segment on [_.-] (apple_push named an OS). Now a directory segment names a platform value only
+// if (a) it is a KMP source-set segment (its OS counts on the os axis, its Arm32/Arm64/X64/X86 words on the arch axis), or (b) the whole
+// lower-cased segment is a platform word, or every [_.-] part is a platform word (an axis token or alias) or a declared qualifier
+// (os, platform, arch, target, impl): linux_x64 and os_linux name platforms, apple_push / mac_address / windows-store name nothing.
+// File stems and arch-axis unit names keep their full [_.-] split. x64 is an x86 token; mingw / tvos / watchos are os words; KMP
+// source sets add Native and the UnitTest / InstrumentedTest suffixes; the os axis and isPlatformBound share one source-set reader.
+export const DETECTOR_VERSION = 18;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;

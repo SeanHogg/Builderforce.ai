@@ -81,7 +81,7 @@ describe("the os axis applies only to OS-bound code", () => {
       .toEqual(OS_LINUX_MAC);
   });
 
-  it("regression: a source-set segment counts on the os axis only (never the arch axis, never the file stem)", () => {
+  it("regression: a source-set segment counts as a directory segment only (a camelCase look-alike or the file stem never does)", () => {
     expect(platformOf({ path: "src/iosMain/Fmt.kt", name: "fmt" }, "os")).toBe("mac");
     expect(platformOf({ path: "src/neonKernels/k.c", name: "k" }, "arch")).toBeUndefined();
     expect(platformOf({ path: "src/fmtAndroid.c", name: "fmt" }, "os")).toBeUndefined();

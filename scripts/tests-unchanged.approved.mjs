@@ -16,14 +16,19 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'bbb83a152a881f9199bc07d972d8fe3a6f25af94', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 17; the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fixes bump the detector (v13 … v16, then v17 for the conservative os axis: only a Kotlin Multiplatform source-set segment names an OS) so every cached grouping is invalidated; the line pins the cache version only.',
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'd1f87654797c67a51a9a9407a624116126942176', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 18; the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13 … v17, then v18: a directory segment names a platform only as a KMP source set or when every [_.-] part is a platform word or qualifier) so every cached grouping is invalidated; the line pins the cache version only.',
   },
   {
-    file: 'packages/code/src/duplicates/platformBound.test.ts', blob: 'f8791fb8a64e381c55f1c4c647317438df79f6e6', approvedBy: 'planning model',
-    changed: 'Session-added cases follow the conservative os axis: bare app/android and app/ios Java, and an AndroidMain segment, are not OS-bound; ANDROIDMAIN stays false; the Java android + windows pair is near (was a platform alternative); nested platform pairs fold (foldedInto) rather than vanish; titles say source-set shape instead of camelCase parts. Cases 13 → 15.',
-    reason: 'Duplicate reviews 4 and 5 (coordinator-approved L-c): when unsure, a duplicate fails. Only the one Kotlin Multiplatform source-set shape (sourceSets.ts) names an OS on a directory, and Java / Kotlin are OS-bound only under it.',
+    file: 'packages/code/src/duplicates/sourceSets.test.ts', blob: 'cf117be91aefa6fce37e4691eca897f8ed7a63cc', approvedBy: 'planning model',
+    changed: 'androidUnitTest is now a source set, so the non-match list uses androidUnitTests (same count); the iosArm64Main + linuxX64Main pair resolves on the arch axis (arm, x86; arch is tried first) instead of os, and a new iosArm64Main + linuxMain case pins the os split. Cases 11 → 13.',
+    reason: 'Duplicate review 6 (LOW-1): KMP source sets gain Native and the UnitTest / InstrumentedTest suffixes, and a source-set segment yields its arch word on the arch axis.',
+  },
+  {
+    file: 'packages/code/src/duplicates/platformBound.test.ts', blob: '7230b3ff63e19643184052805cd69b2d5026bb10', approvedBy: 'planning model',
+    changed: 'One case title: a source-set segment counts as a directory segment only (it now also counts on the arch axis); its assertions are unchanged. Earlier (review 5, L-c): bare android / ios Java and AndroidMain are not OS-bound; the Java android + windows pair is near; nested pairs fold. Cases 15.',
+    reason: 'Duplicate reviews 4-6: when unsure, a duplicate fails; only a KMP source-set segment or an all-platform-word segment names a platform.',
   },
   {
     file: 'packages/run-delta/src/analysis/duplicatesJsClaim.test.ts', blob: 'fea44d763462d6e6a27c09a9b8218ca3b4ba0d17', approvedBy: 'planning model',

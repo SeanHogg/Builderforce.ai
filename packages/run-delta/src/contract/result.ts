@@ -91,7 +91,7 @@ export interface MeasuredBy {
     syntaxBound?: true;
     /**
      * How {@link languages} was claimed ({@link AnalyzerResult.languagesClaim}). {@link LANGUAGES_CLAIM}: every language named had
-     * a measured file, on every host. Absent (a row stored by a host at ≤ v15): an unbound row's `['js']` is a floor, not proof
+     * a measured file, on every host. Absent (a row stored before v17, LANGUAGES_CLAIM): an unbound row's `['js']` is a floor, not proof
      * that a JS/TS file was measured, so it never hides another side's "JS/TS not measured".
      */
     languagesClaim?: typeof LANGUAGES_CLAIM;

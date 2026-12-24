@@ -1,69 +1,87 @@
 /**
  * platforms.ts - platform alternatives as DATA: one function written once per architecture (`axpy_neon` / `axpy_avx2`) or per
  * operating system (`stat_linux.go` / `stat_darwin.go`) is not a duplicate to remove but a set of alternatives. A member
- * resolves to an alternative on an axis from whole tokens (case-insensitive, never a substring: `warm` is not `arm`) of its
- * directory segments and its file stem (split on `_` `-` `.`), plus, on an axis that allows it (`arch` only), its unit name
- * (also split at camelCase): `macAddress` / `winGame` are not OS code. A directory segment is never split at camelCase, with one
- * declared exception: on the `os` axis a segment of the Kotlin Multiplatform source-set shape (`sourceSets.ts`: a lowercase OS
- * word, optional arch words, then `Main` / `Test`: `androidMain`, `iosArm64Main`, `mingwMain`) names its OS. Every other
- * segment is one whole token (`ApplePush`, `WindowsStore`, `macAddress`, `windowsHelpers` name no OS): when unsure, a duplicate
- * fails. A split also needs at least one member whose alternative its PATH names, and no two members that are an exact copy
- * (equal hash). The `os` axis applies only when EVERY member is OS-bound code (`isPlatformBound`: C, C++, Rust, Go, Swift, C#;
- * Java and Kotlin only under a source-set segment of that same shape): a JS / Python / Ruby / PHP copy under `ios/` +
- * `android/` runs on one interpreter everywhere, and a JVM copy under a bare `android/` or `ios/` directory is not known to be
- * OS code either, so both stay duplicates. The `arch` axis applies to all. Pure.
+ * resolves to an alternative on an axis from whole, lower-cased tokens (never a substring: `warm` is not `arm`) mapped through
+ * that axis's words (its alternatives' tokens plus its declared aliases):
+ * - its FILE STEM: the stem and its `_` `-` `.` parts (`stat_linux` → linux; `axpy_avx2` → x86);
+ * - on an axis with `nameTokens` (`arch` only) its UNIT NAME: split at camelCase and `_` `:` `.` `-` (`axpyNeon` → arm), so
+ *   `macAddress` / `winGame` are never OS code;
+ * - each DIRECTORY SEGMENT, never split at camelCase, which names a value only when
+ *   (a) it is a Kotlin Multiplatform source-set segment (`sourceSets.ts`: `androidMain`, `iosArm64Main`, `mingwMain`): its OS
+ *       on the `os` axis (read by `osSourceSetOf`, the same function `isPlatformBound` asks) and its arch words on the `arch`
+ *       axis (`iosArm64Main` → arm, `iosX64Main` → x86, `iosMain` → none); or
+ *   (b) the whole segment is a word of some axis (`linux`, `x86_64`), or, split on `_` `-` `.`, EVERY part is a word of some
+ *       axis or a {@link PLATFORM_QUALIFIERS} word (`linux_x64` → linux on os, x86 on arch; `os_linux`, `win32-impl` → their
+ *       OS). Then each part names its own axis's value.
+ *   Every other segment names nothing: `apple_push`, `mac_address`, `windows-store`, `ApplePush`, `windowsHelpers`.
+ * Two different values on one axis resolve to none. A split also needs at least one member whose alternative its PATH names,
+ * and no two members that are an exact copy (equal hash). The `os` axis applies only when EVERY member is OS-bound code
+ * (`isPlatformBound`: C, C++, Rust, Go, Swift, C#; Java and Kotlin only under a source-set segment): a JS / Python / Ruby / PHP
+ * copy under `ios/` + `android/` runs on one interpreter everywhere, and a JVM copy under a bare `android/` or `ios/` directory
+ * is not known to be OS code either, so both stay duplicates. The `arch` axis applies to all, and is tried first. When unsure,
+ * a duplicate fails. Pure.
  */
 
 import { duplicateLanguageOf, isPlatformBound, splitCamel } from "./languages.js";
-import { directorySegments, KMP_SOURCE_SET, OS_ALTERNATIVES, sourceSetMatcher, type SourceSetShape } from "./sourceSets.js";
+import { archSourceSetOf, directorySegments, KMP_SOURCE_SET, OS_ALTERNATIVES, osSourceSetOf } from "./sourceSets.js";
 import type { CodeUnit, DuplicateGroup, PlatformSplit } from "./types.js";
 
 export interface PlatformAxis {
   axis: string;
   /** Each alternative and the tokens that name it. */
   alternatives: Readonly<Record<string, readonly string[]>>;
+  /** Further words that name an alternative on this axis (`mingw` → win). */
+  aliases?: Readonly<Record<string, string>>;
   /** Unit-name tokens count on this axis too (`axpyNeon`); otherwise only path segments and the file stem do. */
   nameTokens: boolean;
-  /**
-   * A directory segment of this shape names the alternative its leading word does (`iosArm64Main` → mac); no other segment is
-   * split. Absent: segments count only as whole tokens.
-   */
-  sourceSet?: SourceSetShape;
+  /** The alternatives a Kotlin Multiplatform source-set directory segment names on this axis (`iosArm64Main` → mac / arm). */
+  sourceSet: (segment: string) => readonly string[];
   /** The axis splits only OS-bound code: every member must be platform-bound (`isPlatformBound`). */
   boundOnly: boolean;
 }
+
+/** Words that may stand beside a platform word in a directory segment without naming anything (`os_linux`, `win32-impl`). */
+export const PLATFORM_QUALIFIERS: readonly string[] = ["os", "platform", "arch", "target", "impl"];
 
 export const PLATFORM_AXES: readonly PlatformAxis[] = [
   {
     axis: "arch",
     alternatives: {
       arm: ["neon", "aarch64", "arm64", "arm"],
-      x86: ["x86", "x86_64", "amd64", "avx", "avx2", "avx512", "sse", "sse2", "sse4"],
+      x86: ["x86", "x86_64", "x64", "amd64", "avx", "avx2", "avx512", "sse", "sse2", "sse4"],
       wasm: ["wasm", "wasm32", "simd128"],
     },
     nameTokens: true,
+    sourceSet: archSourceSetOf,
     boundOnly: false,
   },
   {
     axis: "os",
     alternatives: OS_ALTERNATIVES,
+    aliases: KMP_SOURCE_SET.aliases,
     nameTokens: false,
-    sourceSet: KMP_SOURCE_SET,
+    sourceSet: (segment) => {
+      const os = osSourceSetOf(segment);
+      return os === undefined ? [] : [os];
+    },
     boundOnly: true,
   },
 ];
 
 const AXES: ReadonlyMap<string, PlatformAxis> = new Map(PLATFORM_AXES.map((a) => [a.axis, a]));
 
-/** Per axis: token → alternative. */
+/** Per axis: word (alternative token or alias) → alternative. */
 const TOKEN_MAPS: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(PLATFORM_AXES.map((a) => [
   a.axis,
-  new Map(Object.entries(a.alternatives).flatMap(([alt, tokens]) => tokens.map((t) => [t, alt] as [string, string]))),
+  new Map([
+    ...Object.entries(a.alternatives).flatMap(([alt, tokens]) => tokens.map((t) => [t, alt] as [string, string])),
+    ...Object.entries(a.aliases ?? {}),
+  ]),
 ]));
 
-/** Per axis with a source-set shape: directory segment → the alternative it names. */
-const SOURCE_SETS: ReadonlyMap<string, (segment: string) => string | undefined> = new Map(PLATFORM_AXES.flatMap((a) =>
-  a.sourceSet ? [[a.axis, sourceSetMatcher(a.sourceSet, a.alternatives)] as const] : []));
+/** Every word of every axis: a directory-segment part must be one of these or a qualifier. */
+const PLATFORM_WORDS: ReadonlySet<string> = new Set([...TOKEN_MAPS.values()].flatMap((m) => [...m.keys()]));
+const QUALIFIERS: ReadonlySet<string> = new Set(PLATFORM_QUALIFIERS);
 
 type Named = Pick<CodeUnit, "path" | "name" | "language">;
 
@@ -73,28 +91,46 @@ const boundCode = (unit: Named): boolean => {
   return language !== undefined && isPlatformBound(language, unit.path);
 };
 
-/** A word and its `_` / `-` / `.` parts, lower-cased (`x86_64` → `x86_64`, `x86`, `64`). */
+/** A word's `_` / `-` / `.` parts, lower-cased (`x86_64` → `x86`, `64`). */
+const wordParts = (lower: string): string[] => lower.split(/[_.-]+/).filter(Boolean);
+
+/** A file stem or unit-name word and all its parts, lower-cased (`stat_linux` → `stat_linux`, `stat`, `linux`). */
 const wordTokens = (word: string): string[] => {
   const lower = word.toLowerCase();
-  return lower ? [lower, ...lower.split(/[_.-]+/).filter(Boolean)] : [];
+  return lower ? [lower, ...wordParts(lower)] : [];
 };
 
-/** A unit's directory segments, whole, and its file stem. */
-function pathWords(path: string): string[] {
-  const file = path.replace(/\\/g, "/").split("/").pop() ?? "";
-  const dot = file.lastIndexOf(".");
-  return [...directorySegments(path), dot > 0 ? file.slice(0, dot) : file];
+/**
+ * A directory segment, whole and lower-cased, plus its parts only when EVERY part is a platform word or a qualifier (rule (b)):
+ * `linux_x64` → `linux_x64`, `linux`, `x64`; `apple_push` → `apple_push` alone, which no axis maps.
+ */
+export function segmentTokens(segment: string): string[] {
+  const lower = segment.toLowerCase();
+  if (!lower) return [];
+  const parts = wordParts(lower);
+  const named = parts.length > 1 && parts.every((p) => PLATFORM_WORDS.has(p) || QUALIFIERS.has(p));
+  return named ? [lower, ...parts] : [lower];
 }
 
-/** Every whole token a unit is named by: directory segments (never split at camelCase), file stem and, unless `withName` is false, unit name. */
+/** A path's file stem. */
+const fileStem = (path: string): string => {
+  const file = path.replace(/\\/g, "/").split("/").pop() ?? "";
+  const dot = file.lastIndexOf(".");
+  return dot > 0 ? file.slice(0, dot) : file;
+};
+
+/** Every whole token a unit is named by: its directory segments ({@link segmentTokens}), file stem and, unless `withName` is false, unit name. */
 export function platformTokens(unit: Named, withName = true): Set<string> {
-  const words = [...pathWords(unit.path), ...(withName ? splitCamel(unit.name).split(/[_:.\s-]+/) : [])];
-  return new Set(words.flatMap(wordTokens));
+  const names = withName ? splitCamel(unit.name).split(/[_:.\s-]+/) : [];
+  return new Set([
+    ...directorySegments(unit.path).flatMap(segmentTokens),
+    ...[fileStem(unit.path), ...names].flatMap(wordTokens),
+  ]);
 }
 
 /**
- * The one alternative `unit` names on `axis`: from its tokens (with its unit name when `withName`) and, on an axis with a
- * source-set shape, from its source-set directory segments; undefined for none, or for two different ones.
+ * The one alternative `unit` names on `axis`: from its tokens (with its unit name when `withName`) and from its source-set
+ * directory segments; undefined for none, or for two different ones.
  */
 function resolve(unit: Named, axis: PlatformAxis, withName: boolean): string | undefined {
   const map = TOKEN_MAPS.get(axis.axis)!;
@@ -103,13 +139,7 @@ function resolve(unit: Named, axis: PlatformAxis, withName: boolean): string | u
     const alt = map.get(token);
     if (alt) found.add(alt);
   }
-  const sourceSetOf = SOURCE_SETS.get(axis.axis);
-  if (sourceSetOf) {
-    for (const segment of directorySegments(unit.path)) {
-      const alt = sourceSetOf(segment);
-      if (alt) found.add(alt);
-    }
-  }
+  for (const segment of directorySegments(unit.path)) for (const alt of axis.sourceSet(segment)) found.add(alt);
   return found.size === 1 ? [...found][0] : undefined;
 }
 

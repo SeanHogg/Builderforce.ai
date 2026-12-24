@@ -30,9 +30,17 @@ describe("osSourceSetOf", () => {
   it("names no OS for any other segment: no OS word, a non-arch word, wrong case, or no Main / Test suffix", () => {
     for (const segment of [
       "commonMain", "jvmMain", "jsTest", "main", "android", "ios", "androidx", "ANDROIDMAIN", "AndroidMain", "androidmain",
-      "ApplePush", "AndroidPush", "ApplePay", "WindowsStore", "macAddress", "unixSocket", "windowsHelpers", "androidUnitTest",
+      "ApplePush", "AndroidPush", "ApplePay", "WindowsStore", "macAddress", "unixSocket", "windowsHelpers", "androidUnitTests",
       "iosFooMain", "Main",
     ]) expect(osSourceSetOf(segment), segment).toBeUndefined();
+  });
+
+  it("regression: reads the Native arch word and the UnitTest / InstrumentedTest kinds", () => {
+    expect(osSourceSetOf("androidNativeArm64Main")).toBe("linux");
+    expect(osSourceSetOf("androidUnitTest")).toBe("linux");
+    expect(osSourceSetOf("androidInstrumentedTest")).toBe("linux");
+    expect(osSourceSetOf("iosX64UnitTest")).toBe("mac");
+    expect(osSourceSetOf("androidNativeMain")).toBe("linux");
   });
 
   it("is built from the shape and the alternatives it is given (the os axis's own data)", () => {
@@ -68,8 +76,13 @@ describe("the os axis splits a directory only at a source-set shape (when unsure
       .toEqual([["platform-alternative", { axis: "os", alternatives: ["linux", "mac"] }]]);
   });
 
-  it("regression: an iosArm64Main + linuxX64Main pair splits on the os axis", () => {
+  it("regression: an iosArm64Main + linuxX64Main pair is a platform alternative (arch, tried first: arm, x86)", () => {
     expect(matches(handUnit("shared/src/iosArm64Main/kotlin/Fmt.kt", "fmt"), handUnit("shared/src/linuxX64Main/kotlin/Fmt.kt", "fmt")))
+      .toEqual([["platform-alternative", { axis: "arch", alternatives: ["arm", "x86"] }]]);
+  });
+
+  it("regression: an iosArm64Main + linuxMain pair splits on the os axis", () => {
+    expect(matches(handUnit("shared/src/iosArm64Main/kotlin/Fmt.kt", "fmt"), handUnit("shared/src/linuxMain/kotlin/Fmt.kt", "fmt")))
       .toEqual([["platform-alternative", { axis: "os", alternatives: ["linux", "mac"] }]]);
   });
 
