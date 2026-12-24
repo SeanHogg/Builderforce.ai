@@ -20,9 +20,9 @@
  */
 import { base64ToBytes } from '../../domain/shared/bytes';
 import { statusResponse } from '../middleware/errorResponse';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { PROJECT_MEMORY_FACT_KIND, readProjectMemoryFact } from '@builderforce/local-first';
-import type { Context } from 'hono';
+import { ARTIFACT_STORAGE_NOT_CONFIGURED } from './artifactHttp';
 import { EvermindModelPackage } from '@seanhogg/builderforce-memory-engine';
 import { requireRole } from '../middleware/authMiddleware';
 import { tenantDoor, type FrontDoor } from '../middleware/frontDoor';
@@ -259,7 +259,7 @@ async function recallCore(env: Env, db: Db, tenantId: number, projectId: number,
 
 async function artifactCore(env: Env, db: Db, tenantId: number, projectId: number, versionQ: string | undefined, file: 'model.evermind' | 'tokenizer.json'): Promise<Response> {
   if (!(await projectInTenantCached(env, db, tenantId, projectId))) return json({ error: 'project not found' }, 404);
-  if (!env.UPLOADS) return json({ error: 'R2 artifact storage not configured' }, 503);
+  if (!env.UPLOADS) return json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
   const head = await getProjectEvermindHead(env, db, tenantId, projectId);
   const qv = Number(versionQ);
   const version = Number.isInteger(qv) && qv > 0 ? qv : head.version;
@@ -437,7 +437,7 @@ export function createProjectEvermindRoutes(db: Db, door: FrontDoor = tenantDoor
     const tenantId = t(c);
     const projectId = pid(c);
     if (!(await projectInTenantCached(c.env as Env, db, tenantId, projectId))) return c.json({ error: 'project not found' }, 404);
-    if (!c.env.UPLOADS) return c.json({ error: 'R2 artifact storage not configured' }, 503);
+    if (!c.env.UPLOADS) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
 
     const body = await parseOptionalBody(c, SeedBody);
     const modelB64 = typeof body.model === 'string' ? body.model : '';
@@ -637,7 +637,7 @@ export function createProjectEvermindRoutes(db: Db, door: FrontDoor = tenantDoor
     const env = c.env as Env;
     if (!(await projectInTenantCached(c.env as Env, db, tenantId, projectId))) return c.json({ error: 'project not found' }, 404);
     const store = env.UPLOADS as ArtifactStore | undefined;
-    if (!store) return c.json({ error: 'R2 artifact storage not configured' }, 503);
+    if (!store) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
     // Reads inherit (an IDE build probes the head it actually serves from).
     const effectiveId = await resolveEffectiveEvermindProjectId(env, db, tenantId, projectId);
     const head = await getProjectEvermindHead(env, db, tenantId, effectiveId);
@@ -698,7 +698,7 @@ export function createProjectEvermindRoutes(db: Db, door: FrontDoor = tenantDoor
     if (!(await projectInTenantCached(c.env as Env, db, tenantId, projectId))) return c.json({ error: 'project not found' }, 404);
     const inheritedBlock = await refuseInheritedWrite(c.env as Env, db, tenantId, projectId);
     if (inheritedBlock) return inheritedBlock;
-    if (!env.UPLOADS) return c.json({ error: 'R2 artifact storage not configured' }, 503);
+    if (!env.UPLOADS) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
 
     const body = await parseOptionalBody(c, SlugNameBody);
     const slug = typeof body.slug === 'string' ? body.slug.trim() : '';

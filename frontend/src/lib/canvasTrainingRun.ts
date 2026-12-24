@@ -27,7 +27,7 @@
  * result nobody measured.
  */
 
-import type { TrainingJob, TrainingLog } from './types';
+import type { TrainingJob, TrainingLog } from '@builderforce/model-studio/types';
 
 /** The canvas-object shape a `trainingRun` carries. Mirrors the spec's field names. */
 export interface TrainingRunFields {

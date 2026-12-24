@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useStudioHost } from '@builderforce/model-studio';
 import { Icon } from '@/components/ui/Icon';
 import { usePanelTask } from '@/hooks/usePanelTask';
 import { isHuggingFaceRepoId, publishModelToHuggingFace } from '@/lib/huggingFacePublish';
@@ -25,6 +26,8 @@ export function HuggingFacePublishForm({ slug, fp16 }: { slug: string; fp16: boo
   const [isPrivate, setIsPrivate] = useState(true);
   const [published, setPublished] = useState<PublishOutcome | null>(null);
   const task = usePanelTask();
+  // The host's own typed transport (web or VS Code webview), not a web-only singleton.
+  const { client } = useStudioHost();
 
   const publish = async () => {
     setPublished(null);
@@ -33,7 +36,7 @@ export function HuggingFacePublishForm({ slug, fp16 }: { slug: string; fp16: boo
       return;
     }
     const outcome = await task.run(
-      () => publishModelToHuggingFace(slug, { repoId, token: token.trim(), private: isPrivate }, fp16),
+      () => publishModelToHuggingFace(client, slug, { repoId, token: token.trim(), private: isPrivate }, fp16),
       { failure: t('error') },
     );
     if (outcome) setPublished(outcome);

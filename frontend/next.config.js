@@ -102,6 +102,19 @@ const knowledgeWorkerFactoryServerAlias = {
 };
 
 /**
+ * The same server/edge swap for the Model Studio's training-worker factory: `createTrainingWorker`
+ * names `training.worker.ts` by URL, so a server bundle that reached it would carry a browser chunk
+ * loader. The stub throws ("The training worker runs only in a browser."); the client keeps the real one.
+ */
+const modelStudioEngineSrc = path.join(__dirname, '../packages/model-studio/src/engine');
+const trainingWorkerFactoryStub = path.join(modelStudioEngineSrc, 'workerFactory.stub.ts');
+const trainingWorkerFactoryServerAlias = {
+  [`${path.join(modelStudioEngineSrc, 'workerFactory')}$`]: trainingWorkerFactoryStub,
+  [`${path.join(modelStudioEngineSrc, 'workerFactory.ts')}$`]: trainingWorkerFactoryStub,
+  '@builderforce/model-studio/worker-factory$': trainingWorkerFactoryStub,
+};
+
+/**
  * ONE copy of the memory packages in every bundle (webpack only).
  *
  * `@seanhogg/builderforce-memory` and `-memory-engine` are dependencies of the
@@ -471,6 +484,8 @@ const nextConfig = {
       // joined path; the extensionless form is what `./workerFactory` produces) plus
       // the bare subpath export.
       ...(isServer ? knowledgeWorkerFactoryServerAlias : {}),
+      // Server AND edge only: the Model Studio training-worker factory becomes its stub (see trainingWorkerFactoryServerAlias).
+      ...(isServer ? trainingWorkerFactoryServerAlias : {}),
       // Server AND edge only: the bundled-Monaco loader becomes its stub (see monacoLoaderServerAlias).
       ...(isServer ? monacoLoaderServerAlias : {}),
       // Server AND edge only: the in-browser inference runtimes become empty modules.

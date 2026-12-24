@@ -6,17 +6,15 @@
  *      reorders of the plan pool, context fit, the caller hint, and the tenant's
  *      connected-account seed merged by shared precedence.
  *   2. `loadSeedCooldowns` — the bounded cooldown prefetch for that seed.
- *   3. `buildCandidateChain` — free twins folded into the seed, then the free-capped
- *      cascade, cooldown-filtered, with the BYO execution boundary applied and each
- *      owner-served vendor capped at `OWNER_SERVED_VENDOR_ATTEMPT_CAP` models.
+ *   3. `buildCandidateChain` (`candidateChain.ts`, re-exported here) — the cascade over
+ *      that seed, inside the BYO execution boundary.
  */
 
 import { routingRandom, type ActionModelRankStat, type RoutingExploration } from '@builderforce/learned-routing';
 import { isCostLeverOn } from '@builderforce/cost-levers';
 import { orderPoolForWorkload } from '@builderforce/model-router';
 import { profileWorkload } from '@builderforce/workload';
-import { tierForModel, vendorForModel, type VendorId } from './vendors';
-import { capOwnerServedPerVendor } from './ownerServedCap';
+import { vendorForModel, type VendorId } from './vendors';
 import {
   inferShape,
   isQualityCriticalUseCase,
@@ -24,29 +22,21 @@ import {
   reorderPoolForCoding,
   reorderPoolForQuality,
 } from './poolRouting';
-import { composeFreeCappedCascade, buildCooldownPredicate } from './cascadeComposer';
 import { loadCooldowns, loadCooledVendors } from '../../infrastructure/auth/cooldownStore';
 import { COOLDOWN_PREFETCH_LIMIT, explicitModelPreemptsByo, resolveStrictPin } from './modelPool';
 import { loadByoDemotedVendors, orderByoSeeds } from './byoSeedOrder';
 import { demoteTenantCooled, type CooledModelInfo } from './byoCooldown';
 import { registryCatalogView, type PriceBook } from './catalogView';
 import { fundedFloorHintDemoted, modelsFittingContext } from './requestFit';
-import { cheaperTwinsOf, orderFreeFirst, preferFreeTwins } from './freeTier';
+import { cheaperTwinsOf, orderFreeFirst } from './freeTier';
 import type { ChatCompletionRequest } from './proxyTypes';
 import type { ProxyRuntime } from './proxyConfig';
 import { pinsPaidModel } from '../credits/paidPin';
-
-/** Round-robin cursor (per-isolate). Boxed in an object so it can be shared
- *  by reference with `composeFreeCappedCascade` — the helper increments it
- *  in place, so chat and image cascades both contribute to the same rotation
- *  on a single Worker isolate (no contention, just a counter). */
-const chatRequestCursor: { value: number } = { value: 0 };
-
-/** How the free cap classifies an owner-served model: any non-FREE tier (see
- *  `buildCandidateChain`). Only the FREE-vs-not split is read there. */
-const OWNER_SERVED_TIER = 'STANDARD' as const;
+import { composeTenantSeed } from './tenantSeedRows';
 
 export { OWNER_SERVED_VENDOR_ATTEMPT_CAP } from './ownerServedCap';
+// The seed's consumers (and their tests) take the whole composition from this module.
+export { buildCandidateChain } from './candidateChain';
 
 /** The routing evidence a caller may thread into seed composition. */
 interface SeedRoutingOptions {
@@ -63,6 +53,8 @@ interface CompletionSeed {
   /** Tenant-cooled BYO models seen while composing — surfaced as `cooled` routing
    *  metadata beside `failovers` (see `byoCooldown.ts`). */
   cooled: CooledModelInfo[];
+  /** The tenant's own models in the seed (`tenantSeedRows.ts`): owner-served at the BYO boundary. */
+  ownTenantModels?: ReadonlySet<string>;
 }
 
 type SeedRuntime = Pick<ProxyRuntime, 'cfg' | 'funding'>;
@@ -151,9 +143,15 @@ export async function composeCompletionSeed(
     inputTokens: opts?.estimatedTokens,
     maxOutputTokens: body.max_tokens,
   });
-  const catalogView = registryCatalogView(opts?.prices);
+  // The tenant's own promoted models for this role join the candidates as rows of the SAME view.
+  const tenantSeed = await composeTenantSeed(cfg.tenantRouting, {
+    role: body.role,
+    strict: !!resolveStrictPin(body as { model?: unknown; modelStrict?: unknown; strict?: unknown }),
+    hasConnectedAccounts: connectedByo.size > 0 || cfg.openRouterConnections.length > 0,
+  }, registryCatalogView(opts?.prices));
+  const catalogView = tenantSeed.view;
   const reorderedPool = reorderPoolByShape(body, orderPoolForWorkload(
-    cfg.modelPool, workload, catalogView,
+    [...tenantSeed.poolCandidates, ...cfg.modelPool], workload, catalogView,
     opts?.roleStats ? { stats: opts.roleStats, ...(explore ? { explore } : {}) } : undefined,
   ));
 
@@ -224,6 +222,7 @@ export async function composeCompletionSeed(
     providerPriorities: cfg.byoProviderPriorities,
     openRouterConnections: cfg.openRouterConnections,
     selectedModels: cfg.byoSelectedModels,
+    tenantModels: tenantSeed.byoCandidates,
   }, {
     agentic: cfg.codingOnly,
     ...(workload.role ? { role: workload.role } : {}),
@@ -280,18 +279,14 @@ export async function composeCompletionSeed(
   // tier — that is the person naming a model, not the gateway choosing one.
   // Owner-served pool models are the tenant's account, not the operator's free tier, so
   // they wait with the connected accounts; the cascade exempts them from the free cap.
-  if (cfg.freeFirst && byoSeeds.length > 0) {
-    const pinHead: readonly string[] = callerLeads ? [callerModel as string] : [];
-    return {
-      seed: orderFreeFirst(pinHead, basePool, byoSeeds, (m) => funding.isOwnerServedModel(m)),
-      seedHead: pinHead,
-      cooled,
-    };
-  }
-  const seed: readonly string[] = seedHead.length > 0
-    ? [...seedHead, ...basePool.filter((m) => !seedHead.includes(m))]
-    : basePool;
-  return { seed, seedHead, cooled };
+  const pinHead: readonly string[] = callerLeads ? [callerModel as string] : [];
+  const freeFirst = cfg.freeFirst && byoSeeds.length > 0;
+  const seed: readonly string[] = freeFirst
+    ? orderFreeFirst(pinHead, basePool, byoSeeds, (m) => funding.isOwnerServedModel(m))
+    : seedHead.length > 0 ? [...seedHead, ...basePool.filter((m) => !seedHead.includes(m))] : basePool;
+  tenantSeed.finish(seed);
+  const own = tenantSeed.ownModels.size > 0 ? { ownTenantModels: tenantSeed.ownModels } : {};
+  return { seed, seedHead: freeFirst ? pinHead : seedHead, cooled, ...own };
 }
 
 /**
@@ -342,66 +337,4 @@ export async function loadSeedCooldowns(
       && !(v === 'openrouter' && cfg.openRouterConnectionModels.size > 0))),
   ]);
   return [cooledSet, cooledVendors];
-}
-
-/**
- * Compose the candidate chain for one request via the shared
- * `composeFreeCappedCascade` helper.
- *
- * Per-model cooldown excludes specific models that recently failed. Per-vendor
- * cooldown is the wider net: when one upstream key is globally throttled
- * (e.g. all OpenRouter free-tier 429s), the vendor itself is cooled and we
- * skip every model owned by that vendor in one pass — instead of walking
- * many models on the saturated key one 429 at a time. See
- * `maybeTripVendorCooldown` in cooldownStore.ts for the trip conditions.
- *
- * The FREE cap is the headline guarantee: regardless of how saturated the
- * upstream free pool is, every cascade tries at most 2 free models before
- * falling through to the premium fallback — so callers always see a
- * successful response instead of `cascade-exhausted` 429s.
- */
-export function buildCandidateChain(
-  { cfg, funding }: SeedRuntime,
-  seed: readonly string[],
-  cooledSet: Set<string>,
-  cooledVendors: Set<VendorId>,
-  pinnedModel?: string,
-  head?: readonly string[],
-): string[] {
-  const isUnavailable = buildCooldownPredicate({
-    cooledModels:  cooledSet,
-    cooledVendors,
-    vendorOf:      vendorForModel,
-    ...(pinnedModel !== undefined ? { pinnedModel } : {}),
-  });
-  const ownerServed = (m: string) => funding.isOwnerServedModel(m);
-  // Same model, cheaper vendor first (`freeTier.ts`): a paid seed entry with a free twin
-  // gets the twin directly ahead of it. Folded into the SEED, before the cascade, so a
-  // FREE twin counts against `freeBudget` like any FREE model and the paid original stays
-  // behind it. Never under the BYO boundary: there the chain is the tenant's own accounts
-  // in the tenant's own order, and "free" (free to the operator) does not apply.
-  const twinSeed = funding.byoStrict ? seed : preferFreeTwins(seed, isUnavailable, ownerServed);
-  const candidates = composeFreeCappedCascade({
-    seed: twinSeed,
-    ...(head && head.length ? { head } : {}),
-    premiumFallback: funding.premiumFallback,
-    freeBudget: cfg.freeBudget,
-    // The free cap protects the OPERATOR's free pool. A model the tenant serves from their
-    // own account is not part of it, even when the catalog tags it FREE (a connected Ollama
-    // Cloud key), so it is never capped out — it keeps its seed position with the paid ones.
-    tierOf: (m) => (ownerServed(m) ? OWNER_SERVED_TIER : tierForModel(m)),
-    isUnavailable,
-    cursor: chatRequestCursor,
-  });
-  // BYO is an execution boundary, not merely a preference. Once at least one
-  // tenant credential resolves, remove every shared/operator-funded vendor from
-  // the chain. Multiple connected providers may still fail over among themselves.
-  const bounded = funding.byoStrict
-    ? candidates.filter((model) =>
-        funding.connectedByoVendors.has(vendorForModel(model))
-        || cfg.openRouterConnectionModels.has(model))
-    : candidates;
-  // Owner-served models answer to no cooldown and no free cap, so a down connected
-  // vendor is bounded HERE — in strict and non-strict chains alike.
-  return capOwnerServedPerVendor(bounded, ownerServed);
 }

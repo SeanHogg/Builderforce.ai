@@ -449,6 +449,7 @@ export type { RunProgress, RepeatedTarget, RepeatStreak } from './runProgress';
 // the CURRENT step instead of only rendering settled ones.
 export { activityTarget, toolActivity, betweenTurnsActivity, shortenTarget, describeLiveStep, midRunNotice } from './runActivity';
 export type { BrainRunActivity, BrainRunPhase } from './runActivity';
+export { TOOL_OBJECT_ARGS, toolObjectIds } from './toolTargetObject';
 export { resumeStateOf, parseResumeState, RESUME_STEPS, RESUME_FILES } from './run/runResumeState';
 export type { RunResumeState, ResumeTraceEvent } from './run/runResumeState';
 // The `composing` phase: a turn streaming a tool call's ARGUMENTS, which is invisible
@@ -852,7 +853,6 @@ export {
   withReadyPageModels,
   MODEL_CATEGORIES,
   DEFAULT_MODEL_CHOICE_LABELS,
-  PROJECT_EVERMIND_MODEL_PREFIX,
   routingModeForSelection,
 } from './modelChoice';
 export type {

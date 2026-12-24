@@ -17,6 +17,10 @@ export default [
   ['check:dotnet-runtime-bundle', '../../scripts/lib/dotnetRuntimeBundle.test.mjs'],
   // One tool side-effect classifier: no second TOOL_SIDE_EFFECT / isMutatingTool / evaluatePolicyGate outside packages/agent-tools.
   ['check:single-tool-classifier', '../../scripts/check-single-tool-classifier.mjs'],
+  // One model-ref grammar: `tenant_model:` / `project_evermind:` are spelled only in packages/model-artifact
+  // (docs/specs/own-model.md §2). Its rules' own test runs next to it (plain node:test).
+  ['check:own-model-ref', '../../scripts/check-own-model-ref.mjs'],
+  ['check:own-model-ref-rules', '../../scripts/lib/ownModelRef.test.mjs'],
   // Also repo-level: a package nobody depends on directly is held at one version by
   // an `overrides` entry per project, and the version itself lives in exactly one
   // file. Without this, the number is copied into a manifest per project and the
@@ -92,6 +96,7 @@ export default [
   // THE migration listing (runner, sequence guard, drift guard, adoption scan, bootstrap ledger) and its apply order. Plain node:test.
   ['check:migration-files', 'lib/migrationFiles.test.mjs'],
   ['check:bootstrap-ddl', 'lib/bootstrapDdl.test.mjs'],
+  ['check:migration-foreign-keys', 'lib/migrationForeignKeys.test.mjs'],
   ['check:strip-comments', '../../scripts/lib/stripComments.test.mjs'],
   ['check:shape-lint', 'check-shape-lint.mjs'],
   ['check:tenant-column', 'check-tenant-column.mjs'],

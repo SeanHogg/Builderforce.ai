@@ -19,7 +19,8 @@ import type { Env } from '../../env';
 import { reportedFallback } from '../observability/caughtErrorReporter';
 import { eachRow, reportedStep } from '../operations/eachRow';
 import { bundlePrefix } from './knowledgeBundles';
-import { drizzleLedger, rowsOf } from './knowledgeLedger';
+import { drizzleLedger } from './knowledgeLedger';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { r2KnowledgeSync } from './sync/knowledgeSyncBlobs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

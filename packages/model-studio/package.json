@@ -1,0 +1,29 @@
+{
+  "name": "@builderforce/model-studio",
+  "version": "2026.12.0",
+  "private": true,
+  "type": "module",
+  "description": "The ONE Model Studio (docs/specs/own-model.md §5, UP-G006): the AI Training, Finetune, Benchmark/Eval, Export, Build dataset, My models and pipeline-timeline panels, their hooks, the typed ModelStudioClient and the browser training engine. Host-agnostic: each host (web workspace, VS Code webview and so Synapse) injects its transport, its translation function, its worker factory and its UI kit through ModelStudioHost. Source-only; peers resolve from the host.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./client": "./src/client/index.ts",
+    "./engine": "./src/engine/index.ts",
+    "./worker-factory": "./src/engine/workerFactory.ts",
+    "./namespaces": "./src/namespaces.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "node ../../frontend/node_modules/vitest/vitest.mjs run --config vitest.config.ts"
+  },
+  "peerDependencies": {
+    "react": "~19.3.1",
+    "@seanhogg/builderforce-memory": "^2026.10.111",
+    "@seanhogg/builderforce-memory-engine": "^2026.10.67",
+    "@seanhogg/builderforce-brain-ui": "*"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.2",
+    "vitest": "^4.1.12"
+  }
+}

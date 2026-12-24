@@ -4,6 +4,7 @@
  * served a run, unresolved BYO providers, failing app diagnostics and the memory-usage summary.
  */
 import { REMEMBER_FACT_TOOLS } from '@builderforce/agent-tools';
+import { isOwnModelRef } from '@builderforce/model-artifact';
 import { STOPPED_TURN_STEP } from './stoppedTurn';
 import { FAILOVER_SEPARATOR } from './runStore/gatewayRoutingTrace';
 import { isFailedToolResult } from './toolFailure';
@@ -156,11 +157,11 @@ export function memoryAnswersInTrace(events: BrainTraceEvent[]): MemoryAnsweredT
 
 /**
  * An `evermind/…` (or project-/tenant-pinned) model id means a tenant's own
- * Evermind artifact answered the turn rather than a stock pool model. Matches the
- * `evermind/` vendor prefix and the `project_evermind:` / `tenant_model:` pin refs.
+ * Evermind artifact answered the turn rather than a stock pool model. The ONE rule is the
+ * ref grammar's `isOwnModelRef` (`@builderforce/model-artifact`); this keeps the Brain's name.
  */
 export function isEvermindModel(model: string): boolean {
-  return /(^|\/)evermind\b|^project_evermind:|^tenant_model:/i.test(model);
+  return isOwnModelRef(model);
 }
 
 /**

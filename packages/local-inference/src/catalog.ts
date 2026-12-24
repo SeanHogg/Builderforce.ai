@@ -17,6 +17,7 @@
  * `functionCallingModelIds` lists.
  */
 
+import { artifactFormat, type ArtifactFormat, type EngineId } from '@builderforce/model-artifact';
 import type { LocalModelUse, WebLlmCatalogEntry } from './catalogEntry.js';
 import { formatLocalModelRef } from './ref.js';
 import type { LocalRuntimeId } from './runtimes.js';
@@ -24,8 +25,21 @@ import { WEBLLM_CATALOG } from './webllmCatalog.generated.js';
 
 export { LOCAL_MODEL_USES, type LocalModelUse } from './catalogEntry.js';
 
-/** Weight file format. The engine is not stored on the row — {@link ENGINE_BY_FORMAT} names it. */
-export type LocalModelFormat = 'gguf' | 'onnx';
+/** Weight file format: the single-file `ArtifactFormat`s a local engine loads. The engine is not
+ *  stored on the row — {@link ENGINE_BY_FORMAT} names it. */
+export type LocalModelFormat = Extract<ArtifactFormat, 'gguf' | 'onnx'>;
+
+const LOCAL_MODEL_FORMATS: readonly LocalModelFormat[] = ['gguf', 'onnx'];
+
+/** The page/host engine name each artifact engine is known by here. */
+const LOCAL_ENGINE_BY_ENGINE_ID: Partial<Record<EngineId, 'bfi' | 'onnx'>> = { bfi: 'bfi', 'onnx-web': 'onnx' };
+
+/** The local engine the shared artifact registry says serves `format` (its first local `runsOn`). */
+function localEngineOf(format: LocalModelFormat): 'bfi' | 'onnx' {
+  const engine = artifactFormat(format).runsOn.map((id) => LOCAL_ENGINE_BY_ENGINE_ID[id]).find((name) => name !== undefined);
+  if (!engine) throw new Error(`local-inference: the artifact registry gives ${format} no local engine`);
+  return engine;
+}
 
 /** One file-backed catalog row: the id the picker and the router share, plus its format. */
 export interface LocalModelEntry {
@@ -34,11 +48,11 @@ export interface LocalModelEntry {
   file: string;
 }
 
-/** gguf stays on bfi; onnx goes to the ONNX engine. One map, both formats. */
-export const ENGINE_BY_FORMAT: Record<LocalModelFormat, 'bfi' | 'onnx'> = {
-  gguf: 'bfi',
-  onnx: 'onnx',
-};
+/** gguf stays on bfi; onnx goes to the ONNX engine. Derived from `ARTIFACT_FORMATS`
+ *  (`@builderforce/model-artifact`), so the upload store, serving and this picker cannot disagree. */
+export const ENGINE_BY_FORMAT: Record<LocalModelFormat, 'bfi' | 'onnx'> = Object.fromEntries(
+  LOCAL_MODEL_FORMATS.map((format) => [format, localEngineOf(format)]),
+) as Record<LocalModelFormat, 'bfi' | 'onnx'>;
 
 /** Where a model's weights come from — the download manager's whole instruction. */
 export type LocalModelSource =
@@ -47,6 +61,27 @@ export type LocalModelSource =
   | { kind: 'hf-file'; repo: string; file: string }
   /** A WebLLM prebuilt — WebLLM downloads and caches it itself. */
   | { kind: 'webllm'; modelId: string }
+  /** A model the TENANT trained and registered (`model_artifacts`): the host streams each
+   *  of `files` (artifact-relative paths; the first is the one the engine loads) from
+   *  `GET /api/models/artifacts/<artifactId>/files/<path>` with its own authenticated API
+   *  client, into `tenant/<artifactId>/` in the machine store. Rows are built at runtime
+   *  by `tenantCatalogRows`, never written into `LOCAL_MODEL_CATALOG`. `traceId` is the
+   *  artifact's journey trace (own-model spec section 4a): the host's `own_model.serve`
+   *  span carries it. `adapterOf` marks a LoRA adapter (`tenantAdapterBase.ts`): the base
+   *  artifact id when the base is one of the tenant's GGUF artifacts, else the base row's
+   *  ref (a catalog `hf-file` GGUF). `baseRef` is the local ref of the base row the engine
+   *  loads the adapter over; `architecture` / `baseArchitecture` are the two sides' declared
+   *  architectures, when known. */
+  | {
+      kind: 'tenant';
+      artifactId: string;
+      files: string[];
+      traceId?: string;
+      adapterOf?: string;
+      baseRef?: string;
+      architecture?: string;
+      baseArchitecture?: string;
+    }
   /** The browser's own built-in model (Gemini Nano / Phi-4-mini): the browser downloads
    *  and caches it, and it cannot be removed from here. Not in `LOCAL_MODEL_CATALOG` —
    *  the vendor is only known at runtime — so the page-engine store builds the row. */

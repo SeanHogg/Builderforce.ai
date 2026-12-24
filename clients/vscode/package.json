@@ -2,7 +2,7 @@
   "name": "builderforce-ai",
   "displayName": "BuilderForce.ai",
   "description": "%extension.description%",
-  "version": "2026.11.325",
+  "version": "2026.11.326",
   "publisher": "builderforce",
   "license": "MIT",
   "author": "Sean Hogg",
@@ -228,8 +228,13 @@
         "category": "BuilderForce"
       },
       {
-        "command": "builderforce.agents.trainPrivateModel",
-        "title": "%command.agents.trainPrivateModel%",
+        "command": "builderforce.openModelStudio",
+        "title": "%command.openModelStudio%",
+        "category": "BuilderForce"
+      },
+      {
+        "command": "builderforce.downloadModel",
+        "title": "%command.downloadModel%",
         "category": "BuilderForce"
       },
       {
@@ -1056,15 +1061,15 @@
           "when": "builderforce.agents.supported"
         },
         {
-          "command": "builderforce.agents.trainPrivateModel",
-          "when": "builderforce.agents.supported"
-        },
-        {
           "command": "builderforce.newAiProject",
           "when": "builderforce.capability.account"
         },
         {
           "command": "builderforce.localWork.setStatus",
+          "when": "false"
+        },
+        {
+          "command": "builderforce.downloadModel",
           "when": "false"
         },
         {
@@ -1613,12 +1618,6 @@
           "default": false,
           "scope": "application",
           "markdownDescription": "%config.agents.phoneApprovals.desc%"
-        },
-        "builderforce.agents.modelFile": {
-          "type": "string",
-          "default": "",
-          "scope": "machine",
-          "markdownDescription": "%config.agents.modelFile.desc%"
         },
         "builderforce.reportErrors": {
           "type": "boolean",

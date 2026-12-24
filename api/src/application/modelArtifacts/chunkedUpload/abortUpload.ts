@@ -1,0 +1,98 @@
+/**
+ * Ending a chunked upload without an artifact: `DELETE /api/models/artifacts/uploads/:id`
+ * ({@link abortUpload}), a refused complete, and the stale sweep ({@link sweepStaleUploads}).
+ * Every R2 multipart upload of the session is aborted, then the session and its parts go.
+ *
+ * The api runs nothing on a clock (no `scheduled()` handler, src/noScheduler.regression.test.ts),
+ * so the stale sweep is event-driven: opening an upload first aborts the tenant's uploads that
+ * received no part for {@link STALE_UPLOAD_MS} and are not held by a live complete (a claim older
+ * than `COMPLETE_CLAIM_STALE_MS` is a crashed complete, so its session is swept too). The abort and
+ * the sweep take the SAME atomic claim a complete takes before they drop anything, so a live
+ * complete refuses an abort (`upload_completing`) and is skipped by the sweep. R2 also expires an incomplete multipart upload on its own (7 days
+ * by default), so an upload nobody returns to cannot hold storage for ever.
+ */
+import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import type { ArtifactMultipartStore } from '../artifactRepository';
+import { STALE_SWEEP_LIMIT, STALE_UPLOAD_MS, claimStaleBefore, findOwnedSession } from './chunkedUploadPolicy';
+import { chunkedFailureSpan } from './chunkedUploadSpans';
+import type { ChunkedUploadDeps, UploadCaller, UploadSessionFile, UploadSessionRecord } from './uploadSessionPorts';
+
+const SOURCE = 'modelArtifacts.chunkedUpload';
+
+/** Abort each file's multipart upload; a failure is reported and the rest still abort. */
+export async function abortMultipartFiles(multipart: Pick<ArtifactMultipartStore, 'abort'>, files: readonly UploadSessionFile[]): Promise<void> {
+  for (const file of files) {
+    try {
+      await multipart.abort(file.key, file.multipartUploadId);
+    } catch (err) {
+      // An upload already completed (or expired by R2) cannot be aborted; nothing is left to free.
+      reportCaughtError(err, { source: SOURCE, operation: 'abortMultipart', context: { key: file.key }, level: 'warning' });
+    }
+  }
+}
+
+/**
+ * Abort every multipart upload of `session` (unless it completed: `abort: false`), then remove the
+ * session and its parts. A failed removal records a `dropSession` span on the upload's trace and
+ * THROWS (the row is left for the stale sweep; the caller's request fails visibly).
+ */
+export async function dropSession(
+  deps: Pick<ChunkedUploadDeps, 'sessions' | 'multipart'> & Partial<Pick<ChunkedUploadDeps, 'store'>>,
+  session: UploadSessionRecord,
+  options: { abort?: boolean } = {},
+): Promise<void> {
+  if (options.abort !== false) await abortMultipartFiles(deps.multipart, session.files);
+  try {
+    await deps.sessions.delete(session.id);
+  } catch (err) {
+    if (deps.store) {
+      const reason = err instanceof Error ? err.message : String(err);
+      await chunkedFailureSpan(deps.store, { tenantId: session.tenantId, traceId: session.traceId, format: session.format, operation: 'dropSession', code: 'storage_failed', reason });
+    }
+    throw err;
+  }
+}
+
+export type AbortUploadResult = { ok: true } | { ok: false; code: 'upload_not_found' | 'upload_completing'; reason: string };
+
+export async function abortUpload(
+  deps: Pick<ChunkedUploadDeps, 'sessions' | 'multipart' | 'now'> & Partial<Pick<ChunkedUploadDeps, 'store'>>,
+  input: UploadCaller & { uploadId: string },
+): Promise<AbortUploadResult> {
+  const session = await findOwnedSession(deps.sessions, input, input.uploadId);
+  if (!session) return { ok: false, code: 'upload_not_found', reason: 'Upload not found' };
+  // The abort takes THE claim first (the same atomic UPDATE a complete takes): while a complete
+  // holds the upload, aborting would delete the bytes it is registering. The claim is never given
+  // back — the session is dropped under it (a failed drop leaves it to go stale for the sweep).
+  const now = (deps.now ?? (() => new Date()))();
+  if (!(await deps.sessions.claimComplete(session.tenantId, session.id, claimStaleBefore(now), now))) {
+    const refusal = { ok: false as const, code: 'upload_completing' as const, reason: 'this upload is being completed' };
+    if (deps.store) await chunkedFailureSpan(deps.store, { tenantId: session.tenantId, traceId: session.traceId, format: session.format, operation: 'abort', code: refusal.code, reason: refusal.reason });
+    return refusal;
+  }
+  await dropSession(deps, session);
+  return { ok: true };
+}
+
+/**
+ * Abort this tenant's abandoned uploads. `listStale` only names candidates: each is CLAIMED (the
+ * same atomic UPDATE) before it is dropped, so a complete that claimed it since is never swept
+ * from under it. Returns how many were dropped. Never fails its caller: a failure is reported.
+ */
+export async function sweepStaleUploads(deps: Pick<ChunkedUploadDeps, 'sessions' | 'multipart' | 'now'> & Partial<Pick<ChunkedUploadDeps, 'store'>>, tenantId: number): Promise<number> {
+  const now = (deps.now ?? (() => new Date()))();
+  try {
+    const cutoffs = { idleBefore: new Date(now.getTime() - STALE_UPLOAD_MS), claimStaleBefore: claimStaleBefore(now) };
+    const stale = await deps.sessions.listStale(tenantId, cutoffs, STALE_SWEEP_LIMIT);
+    let dropped = 0;
+    for (const session of stale) {
+      if (!(await deps.sessions.claimComplete(tenantId, session.id, cutoffs.claimStaleBefore, now))) continue;
+      await dropSession(deps, session);
+      dropped += 1;
+    }
+    return dropped;
+  } catch (err) {
+    reportCaughtError(err, { source: SOURCE, operation: 'sweepStale', context: { tenantId }, level: 'warning' });
+    return 0;
+  }
+}

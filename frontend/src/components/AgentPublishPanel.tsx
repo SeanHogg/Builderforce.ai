@@ -3,7 +3,8 @@ import { Select } from '@/components/Select';
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import type { TrainingJob, AgentProfile, AgentPackage, MambaStateSnapshot } from '@/lib/types';
+import type { TrainingJob } from '@builderforce/model-studio/types';
+import type { AgentProfile, AgentPackage, MambaStateSnapshot } from '@/lib/types';
 import { publishAgent, validateAgent, ingestAgentKnowledge, type ValidateAgentResult } from '@/lib/api';
 import ModelApiSamples from '@/components/ModelApiSamples';
 import { MambaEngine } from '@/lib/mamba-engine';
@@ -11,6 +12,7 @@ import { downloadJson, downloadText } from '@/lib/download';
 import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
 import { faultMessage } from '@/lib/apiClient';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
+import { trainingJobArtifactRef } from '@/lib/trainingJobArtifact';
 const INSTALL_COMMAND = 'iwr -useb https://builderforce.ai/install.ps1 | iex';
 
 interface AgentPublishPanelProps {
@@ -47,7 +49,7 @@ function buildPackage(
       target_modules: ['q_proj', 'v_proj'],
     },
     training_job_id: job?.id,
-    r2_artifact_key: job?.r2_artifact_key,
+    ...trainingJobArtifactRef(job),
     resume_md: profile.resumeMarkdown || undefined,
     created_at: new Date().toISOString(),
   };
@@ -165,7 +167,7 @@ export function AgentPublishPanel({ projectId, completedJobs }: AgentPublishPane
         bio: profile.bio,
         skills: profile.skills,
         base_model: selectedJob?.base_model ?? '',
-        r2_artifact_key: selectedJob?.r2_artifact_key,
+        ...trainingJobArtifactRef(selectedJob),
         mamba_state: includeMamba ? mambaSnapshot ?? undefined : undefined,
       });
       setValidation(result);
@@ -190,7 +192,8 @@ export function AgentPublishPanel({ projectId, completedJobs }: AgentPublishPane
         skills: profile.skills,
         base_model: selectedJob?.base_model ?? '',
         lora_rank: selectedJob?.lora_rank,
-        r2_artifact_key: selectedJob?.r2_artifact_key,
+        // A new job's artifact registers as the agent's model (tenant_model_id); old rows send the legacy key.
+        ...trainingJobArtifactRef(selectedJob),
         resume_md: profile.resumeMarkdown || undefined,
       });
       setPublishedId(agent.id);

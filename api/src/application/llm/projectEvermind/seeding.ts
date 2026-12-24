@@ -9,6 +9,26 @@ import { projectEvermind } from '../../../infrastructure/database/schema';
 import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
 import { getProjectEvermindHead, invalidateProjectEvermindHead, projectEvermindRef, type ProjectEvermindHead } from './head';
+import { modelArtifactServices } from '../../modelArtifacts/modelArtifactServices';
+import { advanceLiveProjectEvermind } from '../../modelArtifacts/advanceLiveEvermind';
+
+/**
+ * Own Model (docs/specs/own-model.md §3): a version the head just advanced to becomes a
+ * `model_artifacts` row and the project's LIVE tenant model moves to it. Best-effort — the
+ * learning loop never fails on the registry — but a failure is REPORTED, never skipped.
+ */
+async function registerLiveVersion(env: Env, db: Db, tenantId: number, projectId: number, version: number, name?: string): Promise<void> {
+  try {
+    const services = modelArtifactServices(env, db);
+    if (!services) return;
+    const result = await advanceLiveProjectEvermind(services.liveEvermind, { tenantId, projectId, version, name: name ?? null });
+    if (!result.ok) {
+      reportCaughtError(new Error(`${result.code}: ${result.reason}`), { source: 'application/llm/projectEvermind/seeding.ts', operation: 'registerLiveVersion', context: { tenantId, projectId, version }, level: 'warning' });
+    }
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/projectEvermind/seeding.ts', operation: 'registerLiveVersion', context: { tenantId, projectId, version } });
+  }
+}
 
 /** Minimal R2 slice we use for writing model versions (keeps this mockable). */
 export interface ArtifactWriteStore {
@@ -83,6 +103,7 @@ export async function seedProjectEvermind(
   }
 
   await invalidateProjectEvermindHead(env, tenantId, projectId);
+  await registerLiveVersion(env, db, tenantId, projectId, 1, name);
   return getProjectEvermindHead(env, db, tenantId, projectId);
 }
 
@@ -121,7 +142,7 @@ export async function reseedProjectEvermind(
   const nextVersion = existing.version + 1;
   await putProjectEvermindVersion(store, tenantId, projectId, nextVersion, params.modelBlob, params.tokenizer);
 
-  await db
+  const advanced = await db
     .update(projectEvermind)
     .set({
       version: nextVersion,
@@ -139,9 +160,11 @@ export async function reseedProjectEvermind(
       // Forward-only, same guard as a merge: a concurrent merge that already advanced
       // past us wins rather than being rolled back.
       sql`${projectEvermind.version} < ${nextVersion}`,
-    ));
+    ))
+    .returning({ id: projectEvermind.id });
 
   await invalidateProjectEvermindHead(env, tenantId, projectId);
+  if (advanced.length > 0) await registerLiveVersion(env, db, tenantId, projectId, nextVersion, params.name?.trim() || existing.name);
   return getProjectEvermindHead(env, db, tenantId, projectId);
 }
 
@@ -247,7 +270,7 @@ export async function recordProjectEvermindMerge(
   newVersion: number,
   mergedCount: number,
 ): Promise<void> {
-  await db
+  const advanced = await db
     .update(projectEvermind)
     .set({
       version: newVersion,
@@ -260,6 +283,9 @@ export async function recordProjectEvermindMerge(
       eq(projectEvermind.projectId, projectId),
       // forward-only: ignore a stale merge that races behind a newer head
       sql`${projectEvermind.version} < ${newVersion}`,
-    ));
+    ))
+    .returning({ id: projectEvermind.id, name: projectEvermind.name });
   await invalidateProjectEvermindHead(env, tenantId, projectId);
+  // A stale merge advanced nothing, so it registers nothing.
+  if (advanced.length > 0) await registerLiveVersion(env, db, tenantId, projectId, newVersion, advanced[0]!.name);
 }

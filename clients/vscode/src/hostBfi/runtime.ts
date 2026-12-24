@@ -28,14 +28,32 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import { createEmbeddingHost, createFileModelStore, loadNativeBfi, nativeAddonPath, type FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
+import {
+  createEmbeddingHost,
+  createFileModelStore,
+  createHubLfsLookup,
+  loadNativeBfi,
+  migrateModelStore,
+  nativeAddonPath,
+  type FileFetch,
+  type FileModelStore,
+} from "@builderforce/agent-tools/node-bfi-host";
+import type { ArtifactManifest, OwnModelSpan } from "@builderforce/model-artifact";
 import { addonFileName, loadBfiNode } from "@seanhogg/bfi-node";
-import { HOST_FALLBACK_RUNTIMES, localCatalogFor, type LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
+import {
+  HOST_FALLBACK_RUNTIMES,
+  defaultModelStoreDir,
+  localCatalogFor,
+  localCatalogModel,
+  type LocalCatalogModel,
+  type LocalDeviceSupport,
+} from "@seanhogg/builderforce-local-inference";
 import { createEngineWorker, type EngineWorkerHandle } from "@seanhogg/builderforce-brain-embedded";
 import { bfiSupportWithoutWasm, createBfiEmbedder, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
-import type { HostBfiWorkerData } from "./protocol";
+import { HOST_BFI_TRACES_FRAME, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
+import { tenantTracesOf, withTenantServeSpans } from "./tenantServeSpans";
 
 export interface HostBfiRuntimeOptions {
   /** The extension's install directory (`context.extensionPath`). */
@@ -52,6 +70,25 @@ export interface HostBfiRuntimeOptions {
   spawn?: (script: string, data: HostBfiWorkerData) => Pick<Worker, "postMessage" | "on" | "terminate">;
   /** Idle teardown (default the lifecycle's five minutes). */
   idleMs?: number;
+  /** The machine model store; default `defaultModelStoreDir(process.env, os.homedir())`. */
+  modelStoreDir?: string;
+  /** Moves the old private folder into the store once (default `migrateModelStore`); injected by tests. */
+  migrate?: (from: string, to: string) => Promise<unknown>;
+  /** The tenant's own rows (`tenantCatalogRows`), read per call; none by default. */
+  tenantRows?: () => readonly LocalCatalogModel[];
+  /** The authenticated API client a tenant row's files download through. */
+  tenantFetch?: FileFetch;
+  /** A tenant artifact's §2 manifest (`TenantModelRows.manifestOf`): its files are verified against it. */
+  tenantManifest?: (artifactId: string) => ArtifactManifest | undefined;
+  /** Receives each `own_model.serve` / `own_model.download` span of a tenant download (`ownModelSpanPoster.ts`). */
+  postSpan?: (span: OwnModelSpan) => void;
+  /** Where a failure that is not a thrown error is reported (default `console.error`). */
+  report?: (line: string) => void;
+}
+
+/** Where this extension kept its models before the shared store (OWN-G006): migrated once. */
+export function legacyModelDir(storagePath: string): string {
+  return path.join(storagePath, "local-models", "bfi");
 }
 
 export interface HostBfiRuntime {
@@ -107,21 +144,79 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   const nativePath = (): string | undefined => (nativeModule() ? addon : undefined);
   const data: HostBfiWorkerData = {
     wasmPath: path.join(out, HOST_BFI_WASM_FILE),
-    modelDir: path.join(options.storagePath, "local-models", "bfi"),
+    // The ONE machine store: what this host downloads, `bfi ls` lists and `bfi serve` serves.
+    modelDir: options.modelStoreDir ?? defaultModelStoreDir(process.env, os.homedir()),
     deviceMemoryBytes: os.totalmem(),
   };
-  const store = options.store ?? createFileModelStore(data.modelDir);
+  const report = options.report ?? ((line: string) => console.error(line));
+  // Once, before the first cache read: the files this host kept in its own folder move into
+  // the shared store (a file already there stays; each failure is reported). An injected
+  // store owns its own directory, so nothing is migrated into it unless asked.
+  const defaultMigrate = (from: string, to: string) =>
+    migrateModelStore(from, to, (e) => report(`[bfi] model store migration: ${e instanceof Error ? e.message : String(e)}`));
+  const migrated = (options.migrate ?? (options.store ? async () => undefined : defaultMigrate))(
+    legacyModelDir(options.storagePath),
+    data.modelDir,
+  ).catch((e: unknown) => report(`[bfi] model store migration failed: ${e instanceof Error ? e.message : String(e)}`));
+  const tenantRows = options.tenantRows ?? (() => []);
+  const baseStore =
+    options.store ??
+    createFileModelStore(data.modelDir, undefined, {
+      rows: tenantRows,
+      spanHost: "vsix",
+      // A catalog GGUF is verified against the hub API's LFS sha256; a failed lookup is reported and falls back.
+      hubDigests: createHubLfsLookup((input, init) => fetch(input, init), (e) => report(`[bfi] hub LFS digest lookup failed: ${e instanceof Error ? e.message : String(e)}`)),
+      ...(options.tenantFetch ? { tenantFetch: options.tenantFetch } : {}),
+      ...(options.tenantManifest ? { manifestOf: options.tenantManifest } : {}),
+      ...(options.postSpan ? { postSpan: options.postSpan } : {}),
+    });
+  const store = options.postSpan
+    ? withTenantServeSpans(baseStore, {
+        rowOf: (ref) => localCatalogModel(ref) ?? tenantRows().find((row) => row.ref === ref),
+        post: options.postSpan,
+      })
+    : baseStore;
   const spawnWorker = options.spawn ?? ((script, workerData) => new Worker(script, { workerData }));
   let detach: (() => void) | undefined;
   let disposed = false;
+  /** The running worker, and the tenant traces it last received (spawn data or a traces frame). */
+  let live: { worker: Pick<Worker, "postMessage">; traces: string } | undefined;
+  /** A tenant row listed after the spawn: hand the worker the new trace map, so its serve span rides the host's trace. */
+  const pushTenantTraces = (): void => {
+    if (!live) return;
+    const tenantTraces = tenantTracesOf(tenantRows());
+    const traces = JSON.stringify(tenantTraces);
+    if (traces === live.traces) return;
+    live.traces = traces;
+    live.worker.postMessage({ type: HOST_BFI_TRACES_FRAME, tenantTraces } satisfies HostBfiTracesFrame);
+  };
 
   const worker = createEngineWorker({
     spawn(events): EngineWorkerHandle {
       const native = nativePath();
-      const w = spawnWorker(path.join(out, HOST_BFI_WORKER_FILE), native ? { ...data, nativePath: native } : data);
-      w.on("message", (message: unknown) => events.onMessage(message));
-      w.on("error", (e: Error) => events.onGone(e.message));
-      w.on("exit", (code: number) => events.onGone(`exit ${code}`));
+      // Each tenant artifact's host-memoized trace, so a row the worker rebuilds from an older
+      // manifest (no trace) serves on the SAME trace as its route and download spans.
+      const spawned: HostBfiWorkerData = { ...data, ...(native ? { nativePath: native } : {}), tenantTraces: tenantTracesOf(tenantRows()) };
+      const w = spawnWorker(path.join(out, HOST_BFI_WORKER_FILE), spawned);
+      const current = { worker: w, traces: JSON.stringify(spawned.tenantTraces) };
+      live = current;
+      const gone = () => {
+        if (live === current) live = undefined;
+      };
+      // A tenant model's first-decode span is the host's to send (the worker holds no
+      // credentials); every other frame is the engine protocol's.
+      w.on("message", (message: unknown) => {
+        if (isHostBfiSpanFrame(message)) options.postSpan?.(message.span);
+        else events.onMessage(message);
+      });
+      w.on("error", (e: Error) => {
+        gone();
+        events.onGone(e.message);
+      });
+      w.on("exit", (code: number) => {
+        gone();
+        events.onGone(`exit ${code}`);
+      });
       return { post: (message) => w.postMessage(message), terminate: () => void w.terminate() };
     },
     onMessage: (message) => options.bridge.receive(message),
@@ -133,9 +228,17 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   const port: PageEnginePort = { post: (message) => worker.port().post(message) };
 
   const run = async (): Promise<void> => {
-    const ready = await store.anyReady(REFS).catch(() => false);
+    await migrated;
+    // A downloaded tenant model attaches the port too; a LoRA adapter reads ready only with its base.
+    const refs = [...REFS, ...tenantRows().filter((row) => row.runtime === "bfi").map((row) => row.ref)];
+    const ready = await store.anyReady(refs).catch((e: unknown) => {
+      report(`[bfi] model cache unreadable: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
+    });
     // Disposed while the cache was being read: attach nothing.
     if (disposed) return;
+    // The rows may have changed since the worker spawned (a refresh follows every change).
+    pushTenantTraces();
     if (ready && !detach) {
       detach = options.bridge.attach(port, {
         runtimes: RUNTIMES,

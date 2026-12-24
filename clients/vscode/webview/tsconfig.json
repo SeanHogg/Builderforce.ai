@@ -61,6 +61,7 @@
       "@seanhogg/builderforce-local-inference": ["../../../packages/local-inference/src/index.ts"],
       "@seanhogg/builderforce-local-inference/model-store": ["../../../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/model-catalog": ["../../../packages/model-catalog/src/index.ts"],
+      "@builderforce/model-artifact": ["../../../packages/model-artifact/src/index.ts"],
       // The composer's Connected accounts section lists, tests and reconnects through it.
       "@builderforce/provider-connect": ["../../../packages/provider-connect/src/index.ts"],
       "@builderforce/provider-connect/accounts": ["../../../packages/provider-connect/src/connectedAccounts.ts"],
@@ -79,6 +80,7 @@
       "@builderforce/knowledge-client": ["../../../packages/knowledge-client/src/index.ts"],
       "@builderforce/knowledge-client/settledThrottle": ["../../../packages/knowledge-client/src/settledThrottle.ts"],
       "@builderforce/knowledge-browser": ["../../../packages/knowledge-browser/src/index.ts"],
+      "@builderforce/model-studio": ["../../../packages/model-studio/src/index.ts"],
       "@builderforce/agent-tools/knowledge-index": ["../../../packages/agent-tools/src/knowledge-index.ts"],
       "@builderforce/agent-tools/prefetch": ["../../../packages/agent-tools/src/prefetch/index.ts"],
       "@builderforce/prefetch": ["../../../packages/prefetch/src/index.ts"],
@@ -134,6 +136,7 @@
       "@builderforce/code/measure": ["../../../packages/code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../../../packages/code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../../../packages/code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../../../packages/code/src/schedule/index.ts"],
       "@builderforce/code/hash": ["../../../packages/code/src/hash/fnv.ts"],
       "@builderforce/agent-tools/commit-intent": ["../../../packages/agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../../../packages/agent-tools/src/sampling.ts"],
@@ -150,7 +153,8 @@
       // tsconfig.canvas.json): they resolve to this package's one install.
       "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
-      "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"]
+      "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],
+      "@seanhogg/builderforce-memory-engine/device": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"]
     }
   },
   // The editor's OWN code, checked strictly. Everything that compiles FRONTEND
@@ -159,5 +163,5 @@
   // against `frontend/tsconfig.json`'s options, and checking them here reported this
   // project's lint preferences as errors in files this package does not own.
   "include": ["src"],
-  "exclude": ["src/canvas", "src/shims", "src/WorkspaceApp.tsx", "src/screens/VoiceMarketplaceScreen.tsx", "src/main.tsx", "src/knowledgeGraph", "src/environments"]
+  "exclude": ["src/canvas", "src/shims", "src/WorkspaceApp.tsx", "src/screens/VoiceMarketplaceScreen.tsx", "src/screens/ModelStudioScreen.tsx", "src/main.tsx", "src/knowledgeGraph", "src/environments"]
 }

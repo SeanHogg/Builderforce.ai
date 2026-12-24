@@ -28,7 +28,7 @@ The engineering roadmap groups the work into ten programs and records how many e
 
 | Measure | Value | Source |
 |---|---|---|
-| Program entries accepted | **23.2%** (36 of 155). Of the 119 open entries, 50 are in progress, 21 blocked and 48 planned | [ROADMAP › Programs](./ROADMAP.md#programs) |
+| Program entries accepted | **23.1%** (36 of 156). Of the 120 open entries, 51 are in progress, 21 blocked and 48 planned | [ROADMAP › Programs](./ROADMAP.md#programs) |
 | WebContainers program | 85% (17 of 20). The three open entries need deployed SEC-03 enforcement evidence | [01-WEBCONTAINERS](./docs/roadmap/01-WEBCONTAINERS.md) |
 | Idea → Deploy readiness (six modalities) | 55% (46% on 2026-12-02) | [ROADMAP › Idea → Deploy](./ROADMAP.md#idea--deploy-assessment-recorded-2026-12-02) |
 | Zero-cost platform program | 100% coded. Phase 6 finished with migration 1404 (the column drops) on 2026-12-10. The code-size goal was re-baselined on 2026-12-08. Console steps, keys and vendor calibration remain | [zero-cost-platform.md](./docs/specs/zero-cost-platform.md) |
@@ -610,9 +610,9 @@ for local code tools, and Evermind serves memory and experience tools.
 │  │ /api/runtime/executions    │      └──────────────────────┘   │
 │  └────────────────────────────┘      ┌──────────────────────┐   │
 │                                       │  CollaborationRoom   │   │
-│  Worker (worker.builderforce.ai)      │  - Yjs CRDT sync     │   │
+│  (same API Worker)                    │  - Yjs CRDT sync     │   │
 │  ┌────────────────────────────┐      │  - cursor presence   │   │
-│  │ /api/projects (IDE files)  │      │  - terminal relay    │   │
+│  │ /api/ide (IDE files)       │      │  - terminal relay    │   │
 │  │ /api/datasets /api/training│      └──────────────────────┘   │
 │  │ /api/agents (Registry)     │                                   │
 │  │ /api/ai/chat (streaming)   │      R2 Buckets                  │
@@ -631,14 +631,9 @@ for local code tools, and Evermind serves memory and experience tools.
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-**Two Cloudflare Workers, one platform:**
-
-| | `api` (api.builderforce.ai) | `worker` (worker.builderforce.ai) |
-|---|---|---|
-| **Purpose** | Auth, tenants, agent hosts, tasks, brain, marketplace, dev analytics | IDE projects, files, datasets, training, collaboration |
-| **Auth** | JWT + tenant isolation | CORS (no auth currently) |
-| **Durable Objects** | AgentHostRelayDO (host mesh relay) | CollaborationRoom (Yjs sync) |
-| **Storage** | R2 `UPLOADS` (brain files, agent-host assets) | R2 `STORAGE` (project files, artifacts, datasets) |
+**One API Worker:** `api` (api.builderforce.ai) serves auth, tenants, agent hosts, tasks, brain, marketplace,
+dev analytics, IDE projects and files, datasets, training and collaboration, behind JWT + tenant isolation.
+The old standalone `worker` package is retired; `worker.builderforce.ai` answers as the API.
 
 ---
 
@@ -654,15 +649,15 @@ cd Builderforce.ai
 pnpm install          # once, at the root: the repo is one pnpm workspace (pnpm-workspace.yaml)
 
 # Configure
-echo "NEXT_PUBLIC_WORKER_URL=http://localhost:8787" > frontend/.env.local
-echo "NEON_DATABASE_URL=postgresql://..." > worker/.env
+echo "NEXT_PUBLIC_AUTH_API_URL=http://localhost:8787" > frontend/.env.local
+echo "NEON_DATABASE_URL=postgresql://..." > api/.dev.vars
 
 # Run migrations
-cd worker && npm run migrate && cd ..
+pnpm --dir api run db:migrate
 
 # Start (in separate terminals)
-cd worker && npx wrangler dev     # :8787
-cd frontend && npm run dev        # :3000
+pnpm --dir api run dev            # :8787
+pnpm --dir frontend run dev       # :3000
 ```
 
 Open [http://localhost:3000](http://localhost:3000). WebGPU training requires Chrome 113+.

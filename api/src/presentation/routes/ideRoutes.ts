@@ -30,6 +30,8 @@ import {
   applyAgentSystem,
 } from '../../application/agent/agentPrompt';
 import { recallAgentKnowledge, ingestAgentKnowledge } from '../../application/agent/agentKnowledge';
+import { agentModelFailureStatus, candidateArtifactFormat, registerAgentModel } from '../../application/agent/agentTenantModel';
+import { inferenceModeWithMamba, readAgentModelSource } from '../../application/agent/agentModelSource';
 import {
   importRepoToWorkspace,
   commitWorkspaceToRepo,
@@ -39,17 +41,21 @@ import {
 } from '../../application/ide/repoBridge';
 import { PUBLIC_LIST_CACHE_KEY } from '../../application/workforce/agentDirectory';
 import { publicAgentScope } from '../../application/marketplace/publicAgentScope';
-import { completeJson } from '../../application/llm/completeJson';
-import { parseBody, parseOptionalBody, z, zNonEmptyString, zOptionalString, zPositiveInt } from './requestBody';
+import { parseBody, parseOptionalBody, z, zNonEmptyString, zOptionalString, zOptionalUuid, zProjectId } from './requestBody';
+import { ARTIFACT_STORAGE_NOT_CONFIGURED } from './artifactHttp';
 import {
   ideProxy,
   readProxyChoice,
   newTraceId,
-  type ChatCompletionRequest,
 } from '../../application/llm/LlmProxyService';
-import { logTrace, logStreamedTrace } from '../../application/llm/traceLogger';
-import { evaluateFinetuneOutputs } from '../../application/finetune/evaluateFinetune';
+import { logStreamedTrace } from '../../application/llm/traceLogger';
 import { tenantProxyForPlan } from '../../application/llm/tenantProxy';
+import { buildDataset } from '../../application/dataset/buildDataset';
+import { modelArtifactServices } from '../../application/modelArtifacts/modelArtifactServices';
+import { trainingJobRow } from '../../application/training/trainingJobView';
+import { isTerminalTrainingStatus } from '../../application/training/trainingJobPorts';
+import { buildFailureStatus, datasetServicesFor } from './ideDatasetHttp';
+import { datasetViewById, datasetViewsForProject } from '../../application/dataset/datasetView';
 import {
   IDE_PREFIX,
   ensureProjectTemplate,
@@ -80,11 +86,6 @@ import { publishPreviewRelease } from '../../application/ide/publishPreviewRelea
 import { listDeployTargets } from '../../application/deploy/deployTargets';
 import { listDeployRuns, redeployWorker } from '../../application/deploy/deployRuns';
 import { notePrescriptionPreview } from '../../application/replay/prescriptionReleases';
-import { validateLoRASafetensors } from '../../domain/training/loraArtifact';
-// The dataset-use gate. Training is the one use that cannot be undone, so the boundary
-// that dispatches it is the boundary that has to ask. See its own header.
-import { evaluateTrainingDataset, trainingGateBody } from '../../application/finetune/trainingDatasetGate';
-import { normalizeClassifications, normalizeUsePolicy } from '@builderforce/creation-canvas-contract';
 import { wildcardPath } from '@builderforce/hono-wildcard-path';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { errorMessageOf } from '../../domain/shared/errors';
@@ -105,54 +106,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * `SELECT *` projections that keep the raw snake_case keys these endpoints expose.
  * Timestamp columns stay typed so JSON serialization uses the API-wide ISO-8601
  * UTC contract; only bigint values that cannot safely be JSON numbers stay text.
+ * (The dataset wire view is read through `application/dataset/datasetView.ts`.)
  */
-/** Ceiling on one promoted corpus. Well above any board a person assembles by hand and
- *  well below a payload that would time the Worker out mid-write; `POST /datasets/generate`
- *  caps itself at 200 for the same reason. */
-const MAX_IMPORTED_EXAMPLES = 5_000;
-
-const datasetRow = {
-  id: ideDatasets.id,
-  project_id: ideDatasets.projectId,
-  name: ideDatasets.name,
-  description: ideDatasets.description,
-  capability_prompt: ideDatasets.capabilityPrompt,
-  r2_key: ideDatasets.r2Key,
-  example_count: ideDatasets.exampleCount,
-  status: ideDatasets.status,
-  // GOVERNANCE (0936). Served so the IDE surface can show what a corpus is allowed to be
-  // BEFORE somebody presses train, rather than discovering it in a 403.
-  classifications: ideDatasets.classifications,
-  use_policy: ideDatasets.usePolicy,
-  source_session_id: ideDatasets.sourceSessionId,
-  source_object_id: ideDatasets.sourceObjectId,
-  created_at: ideDatasets.createdAt,
-  updated_at: ideDatasets.updatedAt,
-};
-
-const trainingJobRow = {
-  id: ideTrainingJobs.id,
-  project_id: ideTrainingJobs.projectId,
-  dataset_id: ideTrainingJobs.datasetId,
-  base_model: ideTrainingJobs.baseModel,
-  lora_rank: ideTrainingJobs.loraRank,
-  epochs: ideTrainingJobs.epochs,
-  batch_size: ideTrainingJobs.batchSize,
-  learning_rate: ideTrainingJobs.learningRate,
-  status: ideTrainingJobs.status,
-  current_epoch: ideTrainingJobs.currentEpoch,
-  current_loss: ideTrainingJobs.currentLoss,
-  r2_artifact_key: ideTrainingJobs.r2ArtifactKey,
-  error_message: ideTrainingJobs.errorMessage,
-  eval_score: ideTrainingJobs.evalScore,
-  eval_code_correctness: ideTrainingJobs.evalCodeCorrectness,
-  eval_reasoning_quality: ideTrainingJobs.evalReasoningQuality,
-  eval_hallucination_rate: ideTrainingJobs.evalHallucinationRate,
-  eval_details: ideTrainingJobs.evalDetails,
-  evaluated_at: ideTrainingJobs.evaluatedAt,
-  created_at: ideTrainingJobs.createdAt,
-  updated_at: ideTrainingJobs.updatedAt,
-};
+// The training job's wire projection is `trainingJobRow` (application/training/trainingJobView),
+// shared with ideTrainingRoutes.
 
 /** Training-log tail bounds — see the `/training/:id/logs/stream` route. */
 const TRAINING_LOG_PAGE = 500;
@@ -197,6 +154,7 @@ const agentRow = {
   published: ideAgents.published,
   lora_rank: ideAgents.loraRank,
   r2_artifact_key: ideAgents.r2ArtifactKey,
+  tenant_model_id: ideAgents.tenantModelId,
   resume_md: ideAgents.resumeMd,
   package_version: ideAgents.packageVersion,
   mamba_state: ideAgents.mambaState,
@@ -238,26 +196,10 @@ async function fetchSeedableProject(db: Db, tenantId: number, id: number): Promi
   };
 }
 
-type DatasetExample = { instruction: string; input: string; output: string };
-
-/** The rows a generated dataset keeps: objects with a non-empty instruction and output. */
-function readDatasetExamples(value: unknown): DatasetExample[] | null {
-  if (!Array.isArray(value)) return null;
-  return value
-    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-    .map((item) => ({
-      instruction: String(item['instruction'] ?? ''),
-      input: String(item['input'] ?? ''),
-      output: String(item['output'] ?? ''),
-    }))
-    .filter((ex) => ex.instruction.length > 0 && ex.output.length > 0);
-}
-
 // ── Body schemas ───────────────────────────────────────────────────────────────
 // `projectId` arrives as a number OR a numeric string from the different IDE
 // clients; both read as the same positive integer (the rule `parseProjectIdInt`
-// applies to the path param).
-const zProjectId = z.union([zPositiveInt, z.string().trim().regex(/^[1-9]\d*$/)]).transform(Number);
+// applies to the path param) — the shared `zProjectId` (requestBody.ts).
 /** A key that must be PRESENT (`z.unknown()` alone admits an absent key). */
 const zPresent = z.unknown().refine((v) => v !== undefined, { message: 'Required' });
 
@@ -301,22 +243,6 @@ const GenerateDatasetBody = z.object({
   name: zNonEmptyString,
   exampleCount: z.number().int().positive().optional(),
 });
-const CreateTrainingBody = z.object({
-  projectId: zProjectId,
-  datasetId: zOptionalString,
-  baseModel: zNonEmptyString,
-  loraRank: z.number().int().positive().optional(),
-  epochs: z.number().int().positive().optional(),
-  batchSize: z.number().int().positive().optional(),
-  learningRate: z.number().positive().optional(),
-});
-const UpdateTrainingBody = z.object({
-  status: z.string().optional(),
-  currentEpoch: z.number().optional(),
-  currentLoss: z.number().optional(),
-  r2ArtifactKey: z.string().optional(),
-  errorMessage: z.string().optional(),
-});
 const TrainingLogBody = z.object({
   epoch: z.number().optional(),
   step: z.number().optional(),
@@ -333,6 +259,8 @@ const PublishAgentBody = z.object({
   base_model: zNonEmptyString,
   lora_rank: z.number().optional(),
   r2_artifact_key: z.string().optional(),
+  /** The training job's stored artifact (`model_artifacts`): registered as the agent's model. */
+  artifact_id: z.string().min(1).optional(),
   resume_md: z.string().optional(),
   eval_score: z.number().optional(),
   mamba_state: z.unknown().optional(),
@@ -354,6 +282,8 @@ const ValidateAgentBody = z.object({
   skills: z.union([z.array(z.string()), z.string()]).optional(),
   base_model: zNonEmptyString,
   r2_artifact_key: z.string().nullable().optional(),
+  /** The candidate's stored artifact (`model_artifacts`); its format sets the inference mode. */
+  artifact_id: zOptionalUuid,
   mamba_state: z.unknown().optional(),
   prompt: z.string().optional(),
 });
@@ -890,18 +820,13 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     if (!raw) return c.json({ error: 'projectId query parameter is required' }, 400);
     const projectId = parseProjectIdInt(raw);
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    const rows = await db
-      .select(datasetRow)
-      .from(ideDatasets)
-      .where(eq(ideDatasets.projectId, projectId))
-      .orderBy(desc(ideDatasets.createdAt)).limit(LIST_ROW_CAP);
-    return c.json(rows);
+    return c.json(await datasetViewsForProject(db, projectId, LIST_ROW_CAP));
   });
 
   router.get('/datasets/:id', async (c) => {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
-    const [row] = await db.select(datasetRow).from(ideDatasets).where(eq(ideDatasets.id, c.req.param('id')));
+    const row = await datasetViewById(db, c.req.param('id'));
     if (!row || !(await projectInTenant(db, tenantId, Number(row.project_id)))) return c.json({ error: 'Dataset not found' }, 404);
     return c.json(row);
   });
@@ -948,38 +873,21 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const body = await parseBody(c, ImportDatasetBody);
     const projectId = body.projectId;
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-
-    const examples = body.examples
-      .filter((row) => row && typeof row.instruction === 'string' && typeof row.output === 'string')
-      .slice(0, MAX_IMPORTED_EXAMPLES)
-      .map((row) => ({ instruction: row.instruction!, input: row.input ?? '', output: row.output! }));
-    if (!examples.length) return c.json({ error: 'No usable examples: each row needs an instruction and an output' }, 400);
-
-    const id = generateId();
-    const r2Key = `datasets/${String(projectId)}/${id}.jsonl`;
-    const bucket = r2(c);
-    if (!bucket) return c.json({ error: 'Object storage is not configured' }, 503);
-    await bucket.put(IDE_PREFIX + r2Key, examples.map((row) => JSON.stringify(row)).join('\n'), {
-      httpMetadata: { contentType: 'application/jsonl' },
-    });
-
-    await db.insert(ideDatasets).values({
-      id,
-      projectId,
-      name: body.name,
-      // A promoted corpus has no capability prompt — it was not generated FROM one. The
-      // column is NOT NULL, so it records what the corpus IS instead of inventing a prompt
-      // nobody wrote.
-      capabilityPrompt: body.capabilityPrompt?.trim() || `Imported from the canvas: ${body.name}`,
-      r2Key,
-      exampleCount: examples.length,
-      status: 'ready',
-      classifications: normalizeClassifications(body.classifications),
-      usePolicy: normalizeUsePolicy(body.usePolicy) ?? undefined,
-      sourceSessionId: body.sourceSessionId ?? null,
-      sourceObjectId: body.sourceObjectId ?? null,
-    });
-    const [dataset] = await db.select(datasetRow).from(ideDatasets).where(eq(ideDatasets.id, id));
+    // The `canvas-import` source (application/dataset/sources/canvasImportSource) owns the rows
+    // and the governance normalisation; buildDataset writes the JSONL, manifest and row.
+    const services = datasetServicesFor(c, db);
+    if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
+    const options = {
+      examples: body.examples,
+      capabilityPrompt: body.capabilityPrompt,
+      classifications: body.classifications,
+      usePolicy: body.usePolicy,
+      sourceSessionId: body.sourceSessionId,
+      sourceObjectId: body.sourceObjectId,
+    };
+    const built = await buildDataset(services, { tenantId, projectId, source: 'canvas-import', name: body.name, options });
+    if (!built.ok) return c.json({ error: built.error, code: built.code, traceId: built.traceId }, buildFailureStatus(built.code));
+    const dataset = await datasetViewById(db, built.datasetId);
     return c.json(dataset!, 201);
   });
 
@@ -989,79 +897,26 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const body = await parseBody(c, GenerateDatasetBody);
     const projectId = body.projectId;
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    const id = generateId();
-    const exampleCount = Math.min(body.exampleCount ?? 50, 200);
-    await db.insert(ideDatasets).values({
-      id,
-      projectId,
-      name: body.name,
-      capabilityPrompt: body.capabilityPrompt,
-      r2Key: '',
-      status: 'generating',
-    });
+    // The `generate` source (application/dataset/sources/generateSource) owns the gateway call;
+    // buildDataset reserves the `generating` row, writes the JSONL + manifest, and marks the
+    // row `ready` (or `error`). This route only streams its progress.
+    const services = datasetServicesFor(c, db);
+    if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
 
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
         const emit = (data: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
-        try {
-          emit({ type: 'status', message: `Generating ${exampleCount} examples` });
-          if (!c.env.OPENROUTER_API_KEY) {
-            emit({ type: 'error', message: 'OPENROUTER_API_KEY not configured' });
-            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-            controller.close();
-            return;
-          }
-          // Dataset generation is the tenant's own training work → prefer their
-          // connected BYO account (connected flagship leads), else the operator pool.
-          const { proxy: service } = await tenantProxyForPlan(c.env, c.get('tenantId') as number);
-          const systemPrompt = `You are an expert AI trainer. Generate instruction-tuning examples. Return ONLY a valid JSON array of objects: {"instruction":"...","input":"...","output":"..."}. No other text.`;
-          const userPrompt = `Generate ${exampleCount} diverse examples for: ${body.capabilityPrompt}. Return ONLY the JSON array.`;
-          const datasetTraceId = newTraceId();
-          const generated = await completeJson(
-            { kind: 'proxy', proxy: service },
-            { system: systemPrompt, user: userPrompt, maxTokens: 4096, useCase: 'dataset_generation', traceId: datasetTraceId },
-            readDatasetExamples,
-          );
-          // Diagnostic trace for dataset generation (surface `dataset-gen`) so training-
-          // data synthesis is attributable in the superadmin trace view alongside chat.
-          const traced = generated.result ?? null;
-          if (traced) {
-            logTrace(c.env, c.executionCtx, {
-              traceId: datasetTraceId, surface: 'dataset-gen',
-              tenantId: optionalTenantId(c),
-              userId: c.get('userId') ?? null,
-              result: traced, streamed: false,
-              requestIp: getClientIp(c),
-              origin: c.req.header('Origin') ?? null,
-              userAgent: getUserAgent(c),
-              requestBody: { system: systemPrompt, user: userPrompt, max_tokens: 4096 },
-              responseBody: null, errorMessage: null,
-            });
-          }
-          if (!generated.ok) {
-            throw new Error(generated.reason === 'gateway'
-              ? `Dataset generation failed: ${generated.detail}`
-              : 'AI response did not contain a valid JSON array');
-          }
-          const examples = generated.value;
-          const jsonl = examples.map(ex => JSON.stringify(ex)).join('\n');
-          const r2Key = `datasets/${String(projectId)}/${id}.jsonl`;
-          const bucket = r2(c);
-          if (bucket) await bucket.put(IDE_PREFIX + r2Key, jsonl, { httpMetadata: { contentType: 'application/jsonl' } });
-          await db
-            .update(ideDatasets)
-            .set({ r2Key, exampleCount: examples.length, status: 'ready', updatedAt: sql`NOW()` })
-            .where(eq(ideDatasets.id, id));
-          const [dataset] = await db.select(datasetRow).from(ideDatasets).where(eq(ideDatasets.id, id));
+        const built = await buildDataset(
+          services,
+          { tenantId, projectId, source: 'generate', name: body.name, options: { capabilityPrompt: body.capabilityPrompt, exampleCount: body.exampleCount } },
+          { onStatus: (message) => emit({ type: 'status', message }) },
+        );
+        if (built.ok) {
+          const dataset = await datasetViewById(db, built.datasetId);
           emit({ type: 'done', dataset });
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : 'Dataset generation failed';
-          await db
-            .update(ideDatasets)
-            .set({ status: 'error', updatedAt: sql`NOW()` })
-            .where(eq(ideDatasets.id, id));
-          emit({ type: 'error', message: msg });
+        } else {
+          emit({ type: 'error', message: built.error });
         }
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         controller.close();
@@ -1088,65 +943,14 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     return c.json(rows);
   });
 
-  router.post('/training', async (c) => {
-    const db = requestDb(c);
-    const tenantId = c.get('tenantId') as number;
-    const body = await parseBody(c, CreateTrainingBody);
-    const projectId = body.projectId;
-    if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    // THE GOVERNANCE GATE, before the job row exists rather than before the run starts:
-    // a queued job is already a decision somebody has to reverse, and a refusal recorded
-    // as a failed run reads as an outage instead of a policy answer.
-    if (body.datasetId) {
-      const verdict = await evaluateTrainingDataset(db as never, body.datasetId);
-      if (verdict.notFound) return c.json({ error: 'Dataset not found' }, 404);
-      if (!verdict.allowed) return c.json(trainingGateBody(verdict), 403);
-    }
-    const id = generateId();
-    await db.insert(ideTrainingJobs).values({
-      id,
-      projectId,
-      datasetId: body.datasetId ?? null,
-      baseModel: body.baseModel,
-      loraRank: body.loraRank ?? 8,
-      epochs: body.epochs ?? 3,
-      batchSize: body.batchSize ?? 4,
-      learningRate: body.learningRate ?? 0.0002,
-    });
-    await db.insert(ideTrainingLogs).values({ id: generateId(), jobId: id, message: 'Training job created' });
-    const [row] = await db.select(trainingJobRow).from(ideTrainingJobs).where(eq(ideTrainingJobs.id, id));
-    return c.json(row!, 201);
-  });
+  // POST /training, PUT /training/:id, /training/:id/artifact, /evaluate, /notebook and /dataset
+  // live in ideTrainingRoutes.ts (mounted before this router): application/training owns them.
 
   router.get('/training/:id', async (c) => {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const [row] = await db.select(trainingJobRow).from(ideTrainingJobs).where(eq(ideTrainingJobs.id, c.req.param('id')));
     if (!row || !(await projectInTenant(db, tenantId, Number(row.project_id)))) return c.json({ error: 'Training job not found' }, 404);
-    return c.json(row);
-  });
-
-  router.put('/training/:id', async (c) => {
-    const body = await parseBody(c, UpdateTrainingBody);
-    const id = c.req.param('id');
-    const db = requestDb(c);
-    const tenantId = c.get('tenantId') as number;
-    if (!(await trainingJobInTenant(db, tenantId, id))) return c.json({ error: 'Training job not found' }, 404);
-    // COALESCE(<param>, <column>) === "leave the column alone when the field was
-    // absent or null", so an omitted key is simply left out of the SET.
-    const [row] = await db
-      .update(ideTrainingJobs)
-      .set({
-        ...(body.status != null ? { status: body.status } : {}),
-        ...(body.currentEpoch != null ? { currentEpoch: body.currentEpoch } : {}),
-        ...(body.currentLoss != null ? { currentLoss: body.currentLoss } : {}),
-        ...(body.r2ArtifactKey != null ? { r2ArtifactKey: body.r2ArtifactKey } : {}),
-        ...(body.errorMessage != null ? { errorMessage: body.errorMessage } : {}),
-        updatedAt: sql`NOW()`,
-      })
-      .where(eq(ideTrainingJobs.id, id))
-      .returning(trainingJobRow);
-    if (!row) return c.json({ error: 'Training job not found' }, 404);
     return c.json(row);
   });
 
@@ -1208,7 +1012,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
           const jobRows = await db.select({ status: ideTrainingJobs.status }).from(ideTrainingJobs).where(eq(ideTrainingJobs.id, jobId));
           const currentJob = jobRows[0];
           if (!currentJob) break;
-          complete = currentJob.status === 'completed' || currentJob.status === 'failed';
+          complete = isTerminalTrainingStatus(currentJob.status);
           // Keep the watermark as the typed timestamp returned by Drizzle so the
           // comparison and the ISO wire serialization share one precise value.
           const logRows = await db
@@ -1235,114 +1039,6 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     });
   });
 
-  router.post('/training/:id/artifact', async (c) => {
-    const jobId = c.req.param('id');
-    const db = requestDb(c);
-    const tenantId = c.get('tenantId') as number;
-    const [job] = await db.select({ projectId: ideTrainingJobs.projectId }).from(ideTrainingJobs).where(eq(ideTrainingJobs.id, jobId));
-    if (!job || !(await projectInTenant(db, tenantId, Number(job.projectId)))) return c.json({ error: 'Training job not found' }, 404);
-    const projectId = Number(job.projectId);
-    const body = await c.req.arrayBuffer();
-    if (!body || body.byteLength === 0) return c.json({ error: 'Empty artifact body' }, 400);
-    const format = c.req.query('format') === 'safetensors' ? 'safetensors' : 'evermind-lora';
-    if (format === 'safetensors') {
-      try {
-        validateLoRASafetensors(body);
-      } catch (error) {
-        return c.json({ error: error instanceof Error ? error.message : 'Invalid LoRA safetensors artifact' }, 400);
-      }
-    }
-    const extension = format === 'safetensors' ? 'safetensors' : 'bin';
-    const contentType = format === 'safetensors' ? 'application/x-safetensors' : 'application/octet-stream';
-    const r2Key = `artifacts/${String(projectId)}/${jobId}/adapter.${extension}`;
-    const bucket = r2(c);
-    if (!bucket) return c.json({ error: 'Storage not configured' }, 503);
-    await bucket.put(IDE_PREFIX + r2Key, body, {
-      httpMetadata: { contentType },
-      customMetadata: {
-        jobId,
-        projectId: String(projectId),
-        format,
-        filename: c.req.header('X-Artifact-Filename') ?? `adapter.${extension}`,
-        baseModel: c.req.header('X-Base-Model') ?? '',
-        loraRank: c.req.header('X-LoRA-Rank') ?? '',
-        loraAlpha: c.req.header('X-LoRA-Alpha') ?? '',
-        uploadedAt: new Date().toISOString(),
-      },
-    });
-    await db
-      .update(ideTrainingJobs)
-      .set({ r2ArtifactKey: r2Key, updatedAt: sql`NOW()` })
-      .where(eq(ideTrainingJobs.id, jobId));
-    await db.insert(ideTrainingLogs).values({ id: generateId(), jobId, message: 'LoRA adapter uploaded: ' + r2Key });
-    return c.json({ r2Key }, 201);
-  });
-
-  router.post('/training/:id/evaluate', async (c) => {
-    const jobId = c.req.param('id');
-    const db = requestDb(c);
-    const tenantId = c.get('tenantId') as number;
-    const [job] = await db.select(trainingJobRow).from(ideTrainingJobs).where(eq(ideTrainingJobs.id, jobId));
-    if (!job || !(await projectInTenant(db, tenantId, Number(job.project_id)))) return c.json({ error: 'Training job not found' }, 404);
-    let examples: { instruction: string; input: string; output: string }[] = [];
-    if (job.dataset_id) {
-      const [ds] = await db.select({ r2Key: ideDatasets.r2Key }).from(ideDatasets).where(eq(ideDatasets.id, job.dataset_id));
-      if (ds?.r2Key) {
-        const bucket = r2(c);
-        const key = IDE_PREFIX + ds.r2Key;
-        const obj = bucket ? await bucket.get(key) : null;
-        if (obj) {
-          const text = await obj.text();
-          examples = text.split('\n').filter(Boolean).slice(0, 10).map(line => {
-            try { return JSON.parse(line) as { instruction: string; input: string; output: string }; } catch { return null; }
-          }).filter((ex): ex is { instruction: string; input: string; output: string } => ex !== null);
-        }
-      }
-    }
-    const service = ideProxy(c.env);
-    const modelOutputs: string[] = [];
-    if (c.env.OPENROUTER_API_KEY && examples.length > 0) {
-      for (const ex of examples) {
-        try {
-          const result = await service.complete({
-            messages: [
-              { role: 'system', content: `You are answering as a fine-tuned agent for: ${job.base_model}. Provide a high-quality output.` },
-              { role: 'user', content: ex.instruction + (ex.input ? `\nContext: ${ex.input}` : '') },
-            ],
-            stream: false,
-            max_tokens: 512,
-          } as ChatCompletionRequest);
-          const { content } = await readProxyChoice(result);
-          modelOutputs.push(content || '(no output)');
-        } catch {
-          modelOutputs.push('(Error generating output)');
-        }
-      }
-    }
-    // Real AI-judge scoring against the dataset's expected outputs (replaces the
-    // fabricated flat 0.85). Persist the full breakdown so it's queryable — the
-    // training panel charts correctness/reasoning/hallucination instead of a log.
-    const evaluated = await evaluateFinetuneOutputs(service, examples, modelOutputs);
-    await db
-      .update(ideTrainingJobs)
-      .set({
-        evalScore: evaluated.score,
-        evalCodeCorrectness: evaluated.code_correctness,
-        evalReasoningQuality: evaluated.reasoning_quality,
-        evalHallucinationRate: evaluated.hallucination_rate,
-        evalDetails: evaluated.details,
-        evaluatedAt: sql`NOW()`,
-        updatedAt: sql`NOW()`,
-      })
-      .where(eq(ideTrainingJobs.id, jobId));
-    await db.insert(ideTrainingLogs).values({
-      id: generateId(),
-      jobId,
-      message: `Evaluation complete — score: ${evaluated.score.toFixed(3)}`,
-    });
-    return c.json({ job_id: jobId, ...evaluated, created_at: new Date().toISOString() });
-  });
-
   // ---------- Agents (workforce registry) ----------
   router.get('/agents', async (c) => {
     const db = requestDb(c);
@@ -1364,7 +1060,18 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const skillsJson = JSON.stringify(body.skills ?? []);
     const hasLora = !!body.r2_artifact_key;
     const hasMamba = !!body.mamba_state;
-    const inferenceMode = hasLora && hasMamba ? 'hybrid' : hasLora ? 'lora' : 'base';
+    // The training job's artifact becomes the agent's REGISTERED model (`tenant_model_id`).
+    let agentModel: { tenantModelId: string; inferenceMode: 'base' | 'lora' | 'hybrid' } | null = null;
+    if (body.artifact_id) {
+      const services = modelArtifactServices(c.env, db);
+      if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
+      const registered = await registerAgentModel(services.register, {
+        tenantId, createdBy: (c.get('userId') as string | undefined) ?? null, artifactId: body.artifact_id, name: body.name, hasMamba,
+      });
+      if (!registered.ok) return c.json({ error: registered.reason, code: registered.code }, agentModelFailureStatus(registered.code));
+      agentModel = registered;
+    }
+    const inferenceMode = agentModel?.inferenceMode ?? (hasLora && hasMamba ? 'hybrid' : hasLora ? 'lora' : 'base');
     const packageVersion = body.package_version ?? (hasMamba ? '2.0' : hasLora ? '1.0' : '1.0');
     const mambaStateJson = hasMamba ? JSON.stringify(body.mamba_state) : null;
     // `tenant_id` MUST be written: it is what scopes the agent to this workspace.
@@ -1373,7 +1080,10 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const [row] = await db.insert(ideAgents).values({
       id, tenantId, projectId, jobId: body.job_id ?? null, name: body.name,
       title: body.title, bio: body.bio, skills: skillsJson, baseModel: body.base_model,
+      // `r2_artifact_key` is the legacy adapter key: the client sends it only for a job trained
+      // before artifacts existed; a new job sends `artifact_id`, which sets `tenant_model_id` (1422).
       loraRank: body.lora_rank ?? null, r2ArtifactKey: body.r2_artifact_key ?? null,
+      ...(agentModel ? { tenantModelId: agentModel.tenantModelId } : {}),
       resumeMd: body.resume_md ?? null, status: 'active', hireCount: 0,
       evalScore: body.eval_score ?? null, packageVersion,
       mambaState: mambaStateJson ? JSON.parse(mambaStateJson) : null, inferenceMode,
@@ -1417,6 +1127,8 @@ export function createIdeRoutes(): Hono<HonoEnv> {
       lora_config: { rank: (agent.lora_rank as number) ?? 8, alpha: ((agent.lora_rank as number) ?? 8) * 2, target_modules: ['q_proj', 'v_proj'] },
       training_job_id: agent.job_id as string | undefined,
       r2_artifact_key: agent.r2_artifact_key as string | undefined,
+      // The registered model the gateway serves `workforce-<id>` through (1422); null before registration.
+      tenant_model_id: (agent.tenant_model_id as string | null) ?? undefined,
       resume_md: agent.resume_md as string | undefined,
       created_at: agent.created_at.toISOString(),
     };
@@ -1445,17 +1157,15 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const tenantId = c.get('tenantId') as number;
     // Owner-only write: an agent's brain state may only be overwritten by the tenant
     // whose project owns it (reads stay marketplace-public for hiring/inference).
-    const [owner] = await db
-      .select({ projectId: ideAgents.projectId })
-      .from(ideAgents)
-      .where(and(eq(ideAgents.id, agentId), eq(ideAgents.tenantId, tenantId)))
-      .limit(1);
-    if (!owner || !(await projectInTenant(db, tenantId, Number(owner.projectId)))) return c.json({ error: 'Agent not found' }, 404);
+    // The same read gives the owner check and the agent's registered artifact, which THE label rule
+    // (`resolveInferenceMode`) reads: an agent registered by artifact id has no raw key and is still `hybrid`.
+    const source = await readAgentModelSource(db, tenantId, agentId);
+    if (!source || !(await projectInTenant(db, tenantId, Number(source.projectId)))) return c.json({ error: 'Agent not found' }, 404);
     const snapshot = await parseBody(c, MambaSnapshotBody);
     const [row] = await db.update(ideAgents).set({
       mambaState: snapshot,
       packageVersion: '2.0',
-      inferenceMode: sql`CASE WHEN ${ideAgents.r2ArtifactKey} IS NOT NULL THEN 'hybrid' ELSE 'lora' END`,
+      inferenceMode: inferenceModeWithMamba(source),
       updatedAt: new Date(),
     }).where(and(eq(ideAgents.id, agentId), eq(ideAgents.tenantId, tenantId))).returning({
       id: ideAgents.id,
@@ -1603,6 +1313,14 @@ export function createIdeRoutes(): Hono<HonoEnv> {
   router.post('/agents/validate', async (c) => {
     const body = await parseBody(c, ValidateAgentBody);
     if (!c.env.OPENROUTER_API_KEY?.trim()) return c.json({ ok: false, error: 'LLM not configured' }, 503);
+    // The candidate's artifact labels it as it will publish (a LoRA artifact validates as lora).
+    let artifactFormat: string | null = null;
+    if (body.artifact_id) {
+      const services = modelArtifactServices(c.env, requestDb(c));
+      if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
+      artifactFormat = await candidateArtifactFormat(services.store.repo, c.get('tenantId') as number, body.artifact_id);
+      if (!artifactFormat) return c.json({ ok: false, error: 'Artifact not found', code: 'artifact_not_found' }, 404);
+    }
 
     const descriptor: AgentDescriptor = {
       name: body.name,
@@ -1610,6 +1328,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
       bio: body.bio ?? '',
       skills: body.skills ?? [],
       r2_artifact_key: body.r2_artifact_key ?? null,
+      artifact_format: artifactFormat,
       mamba_state: body.mamba_state,
     };
     const inferenceMode = resolveInferenceMode(descriptor);

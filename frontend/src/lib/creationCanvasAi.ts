@@ -61,6 +61,7 @@ export async function runCreationCanvasAi(options: CanvasAiOptions): Promise<str
     autoApprove: options.autoApprove ?? (() => false),
     ...(options.evermind ? { evermind: options.evermind } : {}),
     ...(options.prefetch ? { prefetch: options.prefetch } : {}),
+    ...(options.recall ? { recall: options.recall } : {}),
     ...(options.windowSources ? { windowSources: options.windowSources } : {}),
     ...(options.pickFallbackModel ? { pickFallbackModel: options.pickFallbackModel } : {}),
     ...(options.runId ? { runId: options.runId } : {}),

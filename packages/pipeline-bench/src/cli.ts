@@ -1,5 +1,6 @@
 /**
  * `pnpm --dir packages/pipeline-bench bench [--mode replay|record|live] [--surface …] [--prompt …] [--runs N] [--out dir] [--model id] [--update-baseline [--triage]]`
+ * `pnpm --dir packages/pipeline-bench bench compare --before <bench-report.json> --after <bench-report.json> [--remaining N]` (`compareCli.ts`)
  *
  * For each selected surface (rows of `benchTargets.json`, DATA, no branch per surface) the CLI runs that package's OWN vitest on
  * its one-line bench suite with the bench env set, then reads every record the suites wrote and hands them to `analyze`:
@@ -22,6 +23,7 @@ import { analyze, readRecords, type BenchTarget } from "./analyze.js";
 import { updatedBaseline, type Baseline } from "./baseline.js";
 import { BENCH_ENV, CASSETTE_DIR, DEFAULT_RUNS, SUITE_DIR } from "./benchSuiteRunner.js";
 import type { CassetteStaging } from "./cassetteStore.js";
+import { compareMain } from "./compareCli.js";
 import { consistencyRules, type StepOwners, type SurfaceProfile } from "./consistency.js";
 import type { BenchMode, BenchPrompt } from "./contract.js";
 import { acceptanceFailures } from "./fingerprint.js";
@@ -178,6 +180,8 @@ function promoteRecorded(
 
 /** Run the bench; resolves to the process exit code. */
 export async function main(argv: readonly string[], ports: CliPorts): Promise<number> {
+  // `bench compare --before … --after …`: compare two written reports; nothing runs.
+  if (argv[0] === "compare") return compareMain(argv.slice(1), ports);
   const parsed = parseCliArgs(argv, pkg(ports, ".bench-out"));
   const committedCassettes = resolve(ports.cwd, ports.env[BENCH_ENV.cassettes] || CASSETTE_DIR);
   if (parsed.mode === "record" && !parsed.model) throw new Error("--mode record needs --model <id>: a recording is pinned to ONE model");

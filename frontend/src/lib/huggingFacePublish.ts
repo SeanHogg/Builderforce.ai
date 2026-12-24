@@ -12,7 +12,7 @@
 import { unzipSync } from 'fflate';
 import type { ExportResult } from '@seanhogg/builderforce-memory-engine';
 import type { HubClient, HuggingFaceTarget, PublishOutcome } from '@seanhogg/builderforce-memory';
-import { fetchPublishedModelExport } from './studioModelsApi';
+import type { ModelStudioClient } from '@builderforce/model-studio';
 
 /** "owner/name", each part in the Hub's allowed characters. */
 const REPO_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -41,12 +41,14 @@ export function unzipExportBundle(zip: Uint8Array): ExportResult {
   return { format: 'huggingface', files, paramCount: 0 } as ExportResult;
 }
 
+/** `client` is the host's own typed transport (web or VS Code webview) — never a web-only singleton. */
 export async function publishModelToHuggingFace(
+  client: Pick<ModelStudioClient, 'fetchPublishedModelExport'>,
   slug: string,
   target: HuggingFaceTarget,
   fp16 = false,
 ): Promise<PublishOutcome> {
-  const { blob } = await fetchPublishedModelExport(slug, 'huggingface', fp16);
+  const { blob } = await client.fetchPublishedModelExport(slug, 'huggingface', fp16);
   const bundle = unzipExportBundle(new Uint8Array(await blob.arrayBuffer()));
   const [{ publishToHuggingFace }, hub] = await Promise.all([
     import('@seanhogg/builderforce-memory'),

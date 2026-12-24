@@ -283,3 +283,22 @@ export {
 } from "./policy/tools/cacheServedStreak.js";
 
 export { openingAnswer } from "./policy/context/openingAnswer.js";
+
+// THE knowledge recall port every host binds into `ContextSource.recall` (OWN-G010).
+export {
+  AGENT_RECALL_SCOPE_PREFIX,
+  RECALL_HIT_LIMIT,
+  RECALL_HIT_MAX_CHARS,
+  RECALL_TOKEN_BUDGET,
+  RecallDeadlineError,
+  agentRecallScope,
+  indexRecallSource,
+  perRunRecall,
+  recallLine,
+  recallLines,
+  reportingRecall,
+  type RecallHit,
+  type RecallingKnowledgeIndex,
+  type RecallRequest,
+  type RecallSource,
+} from "./policy/context/recallSource.js";

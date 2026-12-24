@@ -1,31 +1,22 @@
 /**
- * Finetune output evaluation — the REAL AI-judge scoring for the IDE-native LoRA
- * pipeline (`POST /ide/training/:id/evaluate`).
+ * The OPTIONAL model judge for a held-out eval (docs/specs/own-model.md §4, Eval).
  *
- * Historically that route generated model outputs (paid gateway calls) and then
- * threw them away, hard-coding `score = 0.85`. This module replaces that with a
- * genuine judge: it asks the gateway to score the fine-tuned outputs against the
- * dataset's expected outputs and parses a structured `{ score, code_correctness,
- * reasoning_quality, hallucination_rate, details }` back out. It mirrors the worker
- * pipeline's `worker/src/services/training.ts` judge (the two Workers can't share
- * runtime code), so both finetune paths score the same way.
+ * `evaluateArtifact` scores deterministically first (exact match, ROUGE-L, perplexity); when
+ * the caller asks for a judge and a gateway key is configured, this asks the gateway to score
+ * the artifact's actual outputs against the dataset's expected outputs and records its verdict
+ * as the `judge` metric. When the judge is unreachable or its reply unreadable the verdict is
+ * `null` — there is no neutral fallback score (the old 0.5 is gone).
  */
 import { completeJson, type JsonProxy } from '../llm/completeJson';
 import { clamp } from '../../domain/shared/numbers';
-
-/** One dataset row: an instruction (+ optional context) and its ideal output. */
-export interface FinetuneExample {
-  instruction: string;
-  input?: string;
-  output: string;
-}
+import type { EvalJudge, JudgedRow } from '../modelArtifacts/evaluateArtifact';
 
 /** Structured judge verdict. Rates 0..1 except `hallucination_rate` (0 = none). */
 export interface FinetuneEvalResult {
   score: number;
-  code_correctness: number;
-  reasoning_quality: number;
-  hallucination_rate: number;
+  code_correctness: number | null;
+  reasoning_quality: number | null;
+  hallucination_rate: number | null;
   details: string;
 }
 
@@ -47,57 +38,49 @@ Return ONLY the JSON object, no other text.`;
 /** How many (example, output) pairs to send the judge — bounds cost + prompt size. */
 const JUDGE_SAMPLE = 5;
 
-const clamp01 = (v: number): number => (Number.isNaN(v) ? 0.5 : clamp(v, 0, 1));
-
-/** Neutral fallback used when the judge is unreachable or returns unparseable text. */
-function defaultResult(): FinetuneEvalResult {
-  return {
-    score: 0.5,
-    code_correctness: 0.5,
-    reasoning_quality: 0.5,
-    hallucination_rate: 0.1,
-    details: 'Evaluation completed with default scores (judge unavailable).',
-  };
+/** A 0..1 rate the judge stated, or null when it stated none (never a made-up default). */
+function rate(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? clamp(n, 0, 1) : null;
 }
 
 /**
- * Shape the judge's parsed reply into a clamped, structured result. Refuses a
- * non-object reply (so the caller falls back to neutral scores); a missing field
- * takes its neutral default rather than failing the whole verdict.
+ * Shape the judge's parsed reply into a clamped, structured result. Refuses a reply that is
+ * not an object or carries no readable overall `score`; a missing sub-score stays null.
  */
 export function readFinetuneEvaluation(value: unknown): FinetuneEvalResult | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const parsed = value as Partial<FinetuneEvalResult>;
+  const parsed = value as Record<string, unknown>;
+  const score = rate(parsed.score);
+  if (score === null) return null;
   return {
-    score: clamp01(Number(parsed.score ?? 0.5)),
-    code_correctness: clamp01(Number(parsed.code_correctness ?? 0.5)),
-    reasoning_quality: clamp01(Number(parsed.reasoning_quality ?? 0.5)),
-    hallucination_rate: clamp01(Number(parsed.hallucination_rate ?? 0.1)),
-    details: String(parsed.details ?? 'No details provided.'),
+    score,
+    code_correctness: rate(parsed.code_correctness),
+    reasoning_quality: rate(parsed.reasoning_quality),
+    hallucination_rate: rate(parsed.hallucination_rate),
+    details: typeof parsed.details === 'string' ? parsed.details : '',
   };
 }
 
 /**
- * Run the AI judge over a sample of (expected, actual) pairs and return the
- * structured verdict. Never throws — a gateway failure yields neutral scores.
+ * Run the judge over a sample of (expected, actual) pairs. Null when there is nothing to judge,
+ * the gateway fails, or the reply is unreadable — the caller then records no `judge` metric.
  */
 export async function evaluateFinetuneOutputs(
   service: FinetuneJudgeService,
-  examples: FinetuneExample[],
-  modelOutputs: string[],
+  rows: readonly JudgedRow[],
   maxTokens = 1024,
-): Promise<FinetuneEvalResult> {
-  if (examples.length === 0 || modelOutputs.length === 0) return defaultResult();
-  const n = Math.min(examples.length, modelOutputs.length, JUDGE_SAMPLE);
-  const sample = examples.slice(0, n);
-  const outs = modelOutputs.slice(0, n);
+): Promise<FinetuneEvalResult | null> {
+  if (rows.length === 0) return null;
+  const sample = rows.slice(0, JUDGE_SAMPLE);
 
   const evaluationPrompt = `Evaluate these model outputs against expected outputs:
 
 ${sample.map((ex, i) => `Example ${i + 1}:
 Instruction: ${ex.instruction}${ex.input ? `\nContext: ${ex.input}` : ''}
-Expected: ${ex.output}
-Actual: ${outs[i] ?? '(no output)'}`).join('\n\n')}
+Expected: ${ex.expected}
+Actual: ${ex.actual || '(no output)'}`).join('\n\n')}
 
 Provide scores for: overall quality (score), code correctness, reasoning quality, and hallucination rate.`;
 
@@ -112,5 +95,15 @@ Provide scores for: overall quality (score), code correctness, reasoning quality
     },
     readFinetuneEvaluation,
   );
-  return out.ok ? out.value : defaultResult();
+  return out.ok ? out.value : null;
+}
+
+/** The judge as `evaluateArtifact`'s optional `EvalJudge` port: its overall score, or null. */
+export function finetuneJudge(service: FinetuneJudgeService): EvalJudge {
+  return {
+    async judge(rows) {
+      const verdict = await evaluateFinetuneOutputs(service, rows);
+      return verdict ? verdict.score : null;
+    },
+  };
 }

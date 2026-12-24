@@ -14,6 +14,7 @@
  * Empty, "Needs setup" and "Ready" are DERIVED (both ways); a status somebody or something
  * chose ("Tested", "Draft", a run state) passes through. Never stored: read it, don't write it.
  */
+import { isTenantModelRef } from '@builderforce/model-artifact';
 import { AGENT_DEFAULT_MODEL, AGENT_TENANT_MODEL } from '@/lib/canvasReplyStyleRule';
 
 export const AGENT_NEEDS_SETUP = 'Needs setup';
@@ -48,7 +49,7 @@ export function agentBaseModel(model: unknown): string | undefined {
 export function resolveAgentModel(data: { model?: unknown }): string {
   if (isAutoModel(data.model)) return AGENT_DEFAULT_MODEL;
   const model = String(data.model).trim();
-  return model.startsWith('tenant_model:') ? AGENT_TENANT_MODEL : model;
+  return isTenantModelRef(model) ? AGENT_TENANT_MODEL : model;
 }
 
 /** The status to show or store for `data`; non-agents and chosen statuses come back as they are. */

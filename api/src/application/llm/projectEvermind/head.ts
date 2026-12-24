@@ -78,9 +78,16 @@ export function projectEvermindRef(tenantId: number, projectId: number, version:
   return `${projectEvermindBase(tenantId, projectId)}/v${version}`;
 }
 
+/**
+ * The cache namespace of a project's Evermind head reads. A cache key, never a model ref: it is spelled
+ * from this constant so the own-model ref guard (`scripts/lib/ownModelRef.mjs`) can flag every ref built
+ * by hand from the bare prefix. The value is unchanged, so no live cache entry is orphaned.
+ */
+export const PROJECT_EVERMIND_CACHE_NS = 'project_evermind';
+
 /** Per-project cache version key — bumped on every seed / merge. */
 export function versionKey(tenantId: number, projectId: number): string {
-  return `project_evermind:${tenantId}:${projectId}`;
+  return `${PROJECT_EVERMIND_CACHE_NS}:${tenantId}:${projectId}`;
 }
 
 /**

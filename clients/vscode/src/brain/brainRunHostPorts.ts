@@ -22,8 +22,9 @@ import { auditToolCatalog } from "../audit/auditToolCatalog";
 import { brainToolCatalog } from "./brainToolCatalog";
 import { agentFlowToolOptions, directivesWithAgentFlow } from "../agents/agentFlowRunPorts";
 import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
-import { localWindowModels, localWindowProbes, onDeviceTasks, onDeviceTasksObserving, resolveRunModelChoice, streamReviewModel } from "../models/modelRouting";
-import type { EffectiveModelChoice } from "../models/modelState";
+import { localWindowModels, localWindowProbes, onDeviceTasks, onDeviceTasksObserving } from "../models/modelRouting";
+import { streamReviewModel } from "../models/reviewModelStream";
+import { resolveEffectiveModelChoice, type EffectiveModelChoice } from "../models/modelState";
 import { refreshPendingChanges } from "../git/gitChanges";
 import { editorRunSetupPorts } from "../run/runSetupPorts";
 import { chatTouchedPathsReader } from "../run/runChatTouchedPaths";
@@ -151,7 +152,8 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     },
     sameModelReview: notifySameModelReview,
     stream: streamForRoute,
-    modelChoice: (personaModel) => resolveRunModelChoice(secrets, personaModel),
+    // The model a RUN asks for, decided once (persona precedence included) and handed to both its request and its transport.
+    modelChoice: (personaModel) => resolveEffectiveModelChoice(secrets, personaModel),
     failoverSettings: () => readFailoverSettings(secrets),
     lastFailoverSettings: lastKnownFailoverSettings,
     localProbes: localWindowProbes,

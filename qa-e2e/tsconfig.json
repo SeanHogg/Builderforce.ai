@@ -12,6 +12,11 @@
     "resolveJsonModule": true,
     "paths": {
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],
+      "@builderforce/model-artifact": ["../packages/model-artifact/src/index.ts"],
+      "@builderforce/model-studio/engine": ["../packages/model-studio/src/engine/index.ts"],
+      "@builderforce/base64-bytes": ["../packages/base64-bytes/src/index.ts"],
+      "@seanhogg/builderforce-memory/wire": ["../frontend/node_modules/@seanhogg/builderforce-memory/dist/wire/index.d.ts"],
+      "@seanhogg/builderforce-memory/retrieval": ["../frontend/node_modules/@seanhogg/builderforce-memory/dist/retrieval/index.d.ts"],
       "@builderforce/code/hash": ["../packages/code/src/hash/fnv.ts"]
     }
   },

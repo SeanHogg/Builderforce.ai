@@ -61,6 +61,9 @@ export interface LocalModelsConfig {
   /** Models the Kimi Code install declares. There is no `/v1/models` to probe — Kimi's
    *  catalog is in its own config, already read, window (`max_context_size`) included. */
   kimiCodeModels?: readonly KimiCodeModel[];
+  /** The signed-in tenant's own models the host bfi engine serves (`tenantModelRows.ts`),
+   *  declared like Kimi's: listed by the platform, never probed. */
+  tenantModels?: readonly LocalModel[];
 }
 
 /** The global fetch, read at CALL time so a harness that swaps it is honoured. */
@@ -97,14 +100,17 @@ export async function listLocalModels(config: LocalModelsConfig, fetchImpl: Fetc
  * `contextTokens` (Kimi's `max_context_size`) — there is no probe that could report it.
  */
 export function declaredLocalModels(config: LocalModelsConfig): LocalModel[] {
-  if (!config.endpoints["kimi-code"]) return [];
-  return (config.kimiCodeModels ?? []).map((entry) => ({
-    ref: formatLocalModelRef("kimi-code", entry.model),
-    provider: "kimi-code" as const,
-    model: entry.model,
-    label: entry.displayName,
-    ...(entry.maxContextSize !== undefined ? { contextTokens: entry.maxContextSize } : {}),
-  }));
+  const kimi = config.endpoints["kimi-code"]
+    ? (config.kimiCodeModels ?? []).map((entry) => ({
+        ref: formatLocalModelRef("kimi-code", entry.model),
+        provider: "kimi-code" as const,
+        model: entry.model,
+        label: entry.displayName,
+        ...(entry.maxContextSize !== undefined ? { contextTokens: entry.maxContextSize } : {}),
+      }))
+    : [];
+  // The tenant's own models: listed by the platform, served by this host's bfi engine.
+  return [...kimi, ...(config.tenantModels ?? [])];
 }
 
 /**

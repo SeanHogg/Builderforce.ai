@@ -13,8 +13,8 @@
 
 /** A step run after the project exists. Discriminated on `kind`. */
 export type ProjectTypeAction =
-  /** Run an editor command. `labelKey` names the option when it sits inside a `choice`. */
-  | { kind: 'command'; command: string; labelKey?: string }
+  /** Run an editor command with its optional `args`. `labelKey` names the option when it sits inside a `choice`. */
+  | { kind: 'command'; command: string; args?: Readonly<Record<string, string>>; labelKey?: string }
   /** Open a web-app path in the browser; `{projectId}` is replaced by the new project's id. */
   | { kind: 'openWeb'; path: string }
   /** Let the person pick the model the project will use. */
@@ -43,11 +43,25 @@ export type ProjectTypeId = 'ai-scratch' | 'ai-existing' | 'ai-knowledge-pack' |
 
 export type ProjectTypeModality = 'evermind' | 'finetune' | 'roblox' | 'video';
 
-export interface CanvasProjectStarter {
+/** A starter that drops a card on the board and opens its surface (the movie timeline). */
+export interface CanvasCardStarter {
   kind: 'video';
   icon: string;
   href: string;
 }
+
+/** A starter that opens the Model Studio for the project, on `tab` (a Model Studio tab id). */
+export interface CanvasModelStudioStarter {
+  kind: 'modelStudio';
+  icon: string;
+  href: string;
+  tab: string;
+}
+
+export type CanvasProjectStarter = CanvasCardStarter | CanvasModelStudioStarter;
+
+/** The command that opens the Model Studio in the editor; its one argument is `{ tab }`. */
+export const OPEN_MODEL_STUDIO_COMMAND = 'builderforce.openModelStudio';
 
 export interface ProjectTypeEntry {
   id: ProjectTypeId;
@@ -62,6 +76,15 @@ export interface ProjectTypeEntry {
 }
 
 const movieStarter = { kind: 'video', icon: '▶', href: '/create/new?starter=movie' } as const;
+
+/** The AI types open the ONE Model Studio on a tab: in the editor through the command, on the web through the starter. */
+function openModelStudio(tab: string): ProjectTypeAction {
+  return { kind: 'command', command: OPEN_MODEL_STUDIO_COMMAND, args: { tab } };
+}
+
+function modelStudioStarter(id: ProjectTypeId, tab: string): CanvasModelStudioStarter {
+  return { kind: 'modelStudio', icon: '◆', href: `/create/new?starter=${id}`, tab };
+}
 
 export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
   {
@@ -85,16 +108,16 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     labelKey: 'projectType.aiScratch.label',
     descriptionKey: 'projectType.aiScratch.description',
     modality: 'evermind',
-    // The Evermind sidebar view; VS Code registers `<viewId>.focus` for every view.
-    firstRun: [{ kind: 'command', command: 'builderforce.evermind.focus' }],
+    canvasStarter: modelStudioStarter('ai-scratch', 'overview'),
+    firstRun: [openModelStudio('overview')],
   },
   {
     id: 'ai-existing',
     labelKey: 'projectType.aiExisting.label',
     descriptionKey: 'projectType.aiExisting.description',
     modality: 'finetune',
-    // `/create/build/<id>` opens the durable project on its canvas board; the project's modality picks the Finetune panels.
-    firstRun: [{ kind: 'pickModel' }, { kind: 'openWeb', path: '/create/build/{projectId}' }],
+    canvasStarter: modelStudioStarter('ai-existing', 'train'),
+    firstRun: [{ kind: 'pickModel' }, openModelStudio('train')],
     deviceSteps: { prepare: true, tryAfterPick: { continueLabelKey: 'projectType.aiExisting.finetune' } },
   },
   {
@@ -102,6 +125,8 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     labelKey: 'projectType.aiKnowledgePack.label',
     descriptionKey: 'projectType.aiKnowledgePack.description',
     modality: 'evermind',
+    canvasStarter: modelStudioStarter('ai-knowledge-pack', 'datasets'),
+    // Build or load the pack, then open the Studio on its datasets, where the pack is a source.
     firstRun: [
       {
         kind: 'choice',
@@ -111,6 +136,7 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
           { kind: 'command', command: 'builderforce.loadKnowledgePack', labelKey: 'projectType.aiKnowledgePack.load' },
         ],
       },
+      openModelStudio('datasets'),
     ],
     // A pack is embedded on this machine by the local engine's Bonsai.
     deviceSteps: { prepare: true },

@@ -2,8 +2,10 @@
  * Evermind model routes — /api/studio/models/*
  *
  * The end of the LLM Studio flow: a user who trained a custom Evermind model
- * PUBLISHES the packaged `.evermind` artifact here, which (1) stores it in R2 and
- * (2) registers a tenant model whose base points at `evermind/<ref>`. From that
+ * PUBLISHES the packaged `.evermind` artifact here, which (1) stores it through the
+ * ONE artifact path (`application/modelArtifacts/storeArtifact` → `model_artifacts` + R2
+ * under `models/<tenantId>/<artifactId>`) and (2) registers it (`registerArtifact`) as a
+ * tenant model whose base points at `evermind/<ref>`. From that
  * moment the model is a first-class, callable LLM:
  *   - via the gateway:  POST /v1/chat/completions  { model: "tenant_model:<slug>" }
  *   - via this surface: POST /api/studio/models/:slug/test   (validate + try it)
@@ -15,32 +17,24 @@
  */
 import { InternalError, errorMessageOf } from '../../domain/shared/errors';
 import { Hono } from 'hono';
-import { downloadResponse } from '../../application/export/exportDownload';
 import { EvermindModelPackage } from '@seanhogg/builderforce-memory-engine';
-import { authMiddleware } from '../middleware/authMiddleware';
+import { authMiddleware, requireRole } from '../middleware/authMiddleware';
+import { TenantRole } from '../../domain/shared/types';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
-import { createTenantModel, resolveTenantModel, updateTenantModel, TENANT_MODEL_REF_PREFIX } from '../../application/llm/tenantModelService';
-import { zipSync, type Zippable } from 'fflate';
-import {
-  EVERMIND_MODEL_ROOT,
-  evermindGenerate,
-  evermindGenerateWithTools,
-  buildEvermindCompletion,
-  benchmarkEvermind,
-  exportEvermindArtifact,
-  EXPORT_FORMATS,
-  type ExportFormat,
-} from '../../application/llm/evermindRuntime';
+import { modelArtifactServices } from '../../application/modelArtifacts/modelArtifactServices';
+import { publishedEvermind } from '../../application/modelArtifacts/publishedEvermind';
+import { rollbackModel, rollbackModelDeps } from '../../application/modelArtifacts/rollbackModel';
+import { publishEvaluatedArtifact, readPublicationGate } from '../../application/modelArtifacts/publishEvaluatedArtifact';
+import { evaluationBody } from './modelEvalHttp';
+import { evermindGenerate, evermindGenerateWithTools, buildEvermindCompletion } from '../../application/llm/evermindRuntime';
 import { evermindGenerateMedia } from '../../application/llm/evermindMedia';
 import { normalizeEvermindTools, resolveEvermindToolChoice } from '@seanhogg/builderforce-memory/evermind';
 import { evermindToolChoiceMinMargin } from '../../application/llm/evermindToolCall';
-import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { base64ToBytes } from '../../domain/shared/bytes';
-import { sha256Hex } from '../../domain/shared/hash';
 import { parseOptionalBody, z } from './requestBody';
-
-const EVERMIND_PIN_PREFIX = 'evermind/';
+import { noPublishedEvermind, registerEvermindArtifactRoutes } from './evermindModelArtifactRoutes';
+import { ARTIFACT_STORAGE_NOT_CONFIGURED } from './artifactHttp';
 
 // Every handler below type-guards its fields one by one (a miss answers its own
 // sentence), so fields stay `unknown`: the schemas refuse only a non-object body.
@@ -51,7 +45,8 @@ const PublishBody = z.object({
   /** Tokenizer descriptor packaged alongside the model: { vocab, merges }. */
   tokenizer: z.unknown().optional(),
   description: z.unknown().optional(),
-  heldOutCorpus: z.unknown().optional(),
+  /** The dataset whose held-out (eval) split gates publication. */
+  datasetId: z.unknown().optional(),
   qualityGate: z.unknown().optional(),
 });
 const RollbackBody = z.object({ targetSlug: z.unknown().optional(), targetEvermindRef: z.unknown().optional() });
@@ -67,7 +62,6 @@ const TestBody = z.object({
 const GenerateMediaBody = z.object({
   prompt: z.unknown().optional(), maxFrames: z.unknown().optional(), maxTokens: z.unknown().optional(), temperature: z.unknown().optional(), seed: z.unknown().optional(),
 });
-const BenchmarkBody = z.object({ corpus: z.unknown().optional(), topK: z.unknown().optional() });
 
 export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -75,13 +69,16 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
 
   /**
    * POST /api/studio/models/publish
-   * Body: { name, model (base64 .evermind), tokenizer: { vocab, merges }, description? }
-   * → stores the artifact in R2, registers a callable tenant model, returns its ref.
+   * Body: { name, model (base64 .evermind), tokenizer: { vocab, merges }, datasetId, description?,
+   *         qualityGate?: { maxPerplexity?, minRougeL? } }
+   * → stores the artifact in R2, evaluates it on the dataset's held-out split (refused unless
+   *   it scored), registers a callable tenant model, returns its ref and the evaluation.
    */
-  router.post('/publish', async (c) => {
+  router.post('/publish', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const userId = c.get('userId') as string | undefined;
-    if (!c.env.UPLOADS) return c.json({ error: 'R2 artifact storage not configured' }, 503);
+    const services = modelArtifactServices(c.env as Env, db);
+    if (!services || !c.env.UPLOADS) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
 
     const body = await parseOptionalBody(c, PublishBody);
     const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -111,40 +108,37 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
       return c.json({ error: 'tokenizer { vocab, merges } is required for text models' }, 400);
     }
 
-    // Immutable, versioned ref so the per-isolate model cache is always coherent.
-    const ref = `${EVERMIND_MODEL_ROOT}/${tenantId}/${crypto.randomUUID()}`;
-    await c.env.UPLOADS.put(`${ref}/model.evermind`, bytes.buffer as ArrayBuffer);
+    // The publication gate is a held-out eval on this dataset's EVAL split, not a pasted corpus.
+    const datasetId = typeof body.datasetId === 'string' ? body.datasetId.trim() : '';
+    if (!datasetId) return c.json({ error: 'datasetId is required: the model is evaluated on its held-out split before publication' }, 400);
+
+    // Stored through the ONE artifact path under an immutable `models/<tenantId>/<artifactId>`
+    // prefix (also the Evermind runtime ref), LOADED and scored on the held-out rows, gated, then
+    // registered; a refused artifact is discarded (publishEvaluatedArtifact).
+    const files = [{ path: 'model.evermind', bytes, contentType: 'application/octet-stream' }];
     if (hasTokenizer) {
-      await c.env.UPLOADS.put(`${ref}/tokenizer.json`, JSON.stringify({ vocab: tokenizer!.vocab, merges: tokenizer!.merges }));
+      files.push({
+        path: 'tokenizer.json',
+        bytes: new TextEncoder().encode(JSON.stringify({ vocab: tokenizer!.vocab, merges: tokenizer!.merges })),
+        contentType: 'application/json',
+      });
     }
-
-    const heldOutCorpus = typeof body.heldOutCorpus === 'string' ? body.heldOutCorpus.trim() : '';
-    if (heldOutCorpus.length < 20) {
-      await Promise.all([c.env.UPLOADS.delete(`${ref}/model.evermind`), c.env.UPLOADS.delete(`${ref}/tokenizer.json`)]);
-      return c.json({ error: 'heldOutCorpus (at least 20 characters) is required before publication' }, 400);
-    }
-    let benchmark;
-    try {
-      benchmark = await benchmarkEvermind(c.env.UPLOADS, ref, heldOutCorpus, { topK: 5 });
-    } catch (err) {
-      await Promise.all([c.env.UPLOADS.delete(`${ref}/model.evermind`), c.env.UPLOADS.delete(`${ref}/tokenizer.json`)]);
-      return c.json({ error: `held-out benchmark failed: ${errorMessageOf(err)}` }, 422);
-    }
-    const gate = body.qualityGate && typeof body.qualityGate === 'object' ? body.qualityGate as { maxPerplexity?: unknown; minTop1Accuracy?: unknown } : {};
-    const maxPerplexity = typeof gate.maxPerplexity === 'number' && Number.isFinite(gate.maxPerplexity) ? gate.maxPerplexity : Number.POSITIVE_INFINITY;
-    const minTop1Accuracy = typeof gate.minTop1Accuracy === 'number' && Number.isFinite(gate.minTop1Accuracy) ? gate.minTop1Accuracy : 0;
-    if (benchmark.perplexity > maxPerplexity || benchmark.top1Accuracy < minTop1Accuracy) {
-      await Promise.all([c.env.UPLOADS.delete(`${ref}/model.evermind`), c.env.UPLOADS.delete(`${ref}/tokenizer.json`)]);
-      return c.json({ error: 'Model did not pass the publication quality gate', benchmark, qualityGate: { maxPerplexity, minTop1Accuracy } }, 422);
-    }
-
-    const model = await createTenantModel(c.env as Env, db, tenantId, userId ?? null, {
-      name,
-      baseModel: `${EVERMIND_PIN_PREFIX}${ref}`,
-      trainedModelRef: ref,
-      visibility: 'tenant',
+    const qualityGate = readPublicationGate(body.qualityGate);
+    const published = await publishEvaluatedArtifact(services, {
+      tenantId, createdBy: userId ?? null, name, format: 'evermind', files, architecture: modality, datasetId, gate: qualityGate,
     });
-    if (!model) throw new InternalError('Failed to register published model');
+    if (!published.ok) {
+      switch (published.code) {
+        case 'dataset_not_found': return c.json({ error: published.reason }, 404);
+        case 'invalid_artifact': return c.json({ error: `invalid .evermind artifact: ${published.reason}` }, 400);
+        case 'storage_failed': throw new InternalError('Failed to store the published model');
+        case 'register_failed': throw new InternalError('Failed to register published model');
+      }
+      const { evaluation } = published;
+      const detail = evaluation.ok ? { evaluation: evaluationBody(evaluation) } : { code: evaluation.code };
+      return c.json({ error: published.reason, ...detail, ...(published.code === 'below_gate' ? { qualityGate } : {}) }, 422);
+    }
+    const { model, evaluation, promotion, r2Prefix: ref } = published;
 
     return c.json(
       {
@@ -156,8 +150,9 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
           model: model.ref, // tenant_model:<slug>
         },
         testEndpoint: `/api/studio/models/${model.slug}/test`,
-        benchmark,
-        qualityGate: { passed: true, maxPerplexity, minTop1Accuracy },
+        evaluation: evaluationBody(evaluation),
+        promotion,
+        qualityGate: { passed: true, ...qualityGate },
       },
       201,
     );
@@ -168,22 +163,25 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
    * Re-point one stable callable model ref at a prior immutable Evermind package.
    * The previous package is retained and returned, so rollback is itself reversible.
    */
-  router.post('/:slug/rollback', async (c) => {
+  router.post('/:slug/rollback', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
-    const current = await resolveTenantModel(c.env as Env, db, tenantId, `${TENANT_MODEL_REF_PREFIX}${c.req.param('slug')}`);
     const body = await parseOptionalBody(c, RollbackBody);
-    const targetSlug = typeof body.targetSlug === 'string' ? body.targetSlug.trim() : '';
-    if (!current || !current.baseModel?.startsWith(EVERMIND_PIN_PREFIX)) return c.json({ error: 'Published Evermind model not found' }, 404);
-    const explicitRef = typeof body.targetEvermindRef === 'string' ? body.targetEvermindRef.trim() : '';
-    const target = targetSlug ? await resolveTenantModel(c.env as Env, db, tenantId, `${TENANT_MODEL_REF_PREFIX}${targetSlug}`) : null;
-    const nextRef = target?.baseModel?.startsWith(EVERMIND_PIN_PREFIX) ? target.baseModel.slice(EVERMIND_PIN_PREFIX.length) : explicitRef;
-    if (!nextRef || !nextRef.startsWith(`${EVERMIND_MODEL_ROOT}/${tenantId}/`)) return c.json({ error: 'A tenant-owned targetSlug or targetEvermindRef is required' }, 400);
-    if (!c.env.UPLOADS || !(await c.env.UPLOADS.head(`${nextRef}/model.evermind`))) return c.json({ error: 'Rollback target artifact not found' }, 404);
-    const previousBaseModel = current.baseModel;
-    const activeBaseModel = `${EVERMIND_PIN_PREFIX}${nextRef}`;
-    const updated = await updateTenantModel(c.env as Env, db, tenantId, current.id, { baseModel: activeBaseModel, trainedModelRef: nextRef });
-    if (!updated) throw new InternalError('Model rollback failed');
-    return c.json({ rolledBack: true, model: updated, previousBaseModel, activeBaseModel, rollbackToken: previousBaseModel.slice(EVERMIND_PIN_PREFIX.length) });
+    const result = await rollbackModel(rollbackModelDeps(c.env as Env, db, tenantId), {
+      tenantId,
+      slug: c.req.param('slug'),
+      targetSlug: typeof body.targetSlug === 'string' ? body.targetSlug : null,
+      targetEvermindRef: typeof body.targetEvermindRef === 'string' ? body.targetEvermindRef : null,
+    });
+    if (!result.ok) {
+      switch (result.code) {
+        case 'model_not_found': return c.json({ error: 'Published Evermind model not found' }, 404);
+        case 'target_required': return c.json({ error: 'A tenant-owned targetSlug or targetEvermindRef is required' }, 400);
+        case 'target_not_found': return c.json({ error: 'Rollback target artifact not found' }, 404);
+        case 'rollback_failed': throw new InternalError('Model rollback failed');
+      }
+    }
+    const { model, previousBaseModel, activeBaseModel, rollbackToken } = result;
+    return c.json({ rolledBack: true, model, previousBaseModel, activeBaseModel, rollbackToken });
   });
 
   /**
@@ -202,13 +200,11 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
   router.post('/:slug/test', async (c) => {
     const tenantId = c.get('tenantId') as number;
     const slug = c.req.param('slug');
-    if (!c.env.UPLOADS) return c.json({ error: 'R2 artifact storage not configured' }, 503);
+    if (!c.env.UPLOADS) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
 
-    const tm = await resolveTenantModel(c.env as Env, db, tenantId, `${TENANT_MODEL_REF_PREFIX}${slug}`);
-    if (!tm || !tm.baseModel?.startsWith(EVERMIND_PIN_PREFIX)) {
-      return c.json({ error: 'No published Evermind model with that slug' }, 404);
-    }
-    const ref = tm.baseModel.slice(EVERMIND_PIN_PREFIX.length);
+    const published = await publishedEvermind(c.env as Env, db, tenantId, slug);
+    if (!published) return noPublishedEvermind(c);
+    const { tm, ref } = published;
 
     const body = await parseOptionalBody(c, TestBody);
     const messages: Array<{ role?: unknown; content?: unknown }> = body.messages
@@ -256,13 +252,11 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
   router.post('/:slug/generate-media', async (c) => {
     const tenantId = c.get('tenantId') as number;
     const slug = c.req.param('slug');
-    if (!c.env.UPLOADS) return c.json({ error: 'R2 artifact storage not configured' }, 503);
+    if (!c.env.UPLOADS) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
 
-    const tm = await resolveTenantModel(c.env as Env, db, tenantId, `${TENANT_MODEL_REF_PREFIX}${slug}`);
-    if (!tm || !tm.baseModel?.startsWith(EVERMIND_PIN_PREFIX)) {
-      return c.json({ error: 'No published Evermind model with that slug' }, 404);
-    }
-    const ref = tm.baseModel.slice(EVERMIND_PIN_PREFIX.length);
+    const published = await publishedEvermind(c.env as Env, db, tenantId, slug);
+    if (!published) return noPublishedEvermind(c);
+    const { tm, ref } = published;
 
     const body = await parseOptionalBody(c, GenerateMediaBody);
 
@@ -280,109 +274,8 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
     }
   });
 
-  /**
-   * POST /api/studio/models/:slug/benchmark
-   * Body: { corpus, topK? }
-   * → scores the user's ACTUAL trained `.evermind` artifact on held-out text
-   *   (perplexity / bits-per-token / top-1 / top-k / throughput + a sample),
-   *   tokenized with the model's OWN persisted tokenizer. Read-through cached on
-   *   the immutable ref + corpus hash (same model + same text ⇒ same score).
-   */
-  router.post('/:slug/benchmark', async (c) => {
-    const tenantId = c.get('tenantId') as number;
-    const slug = c.req.param('slug');
-    if (!c.env.UPLOADS) return c.json({ error: 'R2 artifact storage not configured' }, 503);
-
-    const tm = await resolveTenantModel(c.env as Env, db, tenantId, `${TENANT_MODEL_REF_PREFIX}${slug}`);
-    if (!tm || !tm.baseModel?.startsWith(EVERMIND_PIN_PREFIX)) {
-      return c.json({ error: 'No published Evermind model with that slug' }, 404);
-    }
-    const ref = tm.baseModel.slice(EVERMIND_PIN_PREFIX.length);
-
-    const body = await parseOptionalBody(c, BenchmarkBody);
-    const corpus = typeof body.corpus === 'string' ? body.corpus.trim() : '';
-    if (corpus.length < 20) {
-      return c.json({ error: 'corpus is required — provide held-out text (≥ 20 chars) to score the model on' }, 400);
-    }
-    const topK = typeof body.topK === 'number' && body.topK > 0 ? Math.min(20, Math.floor(body.topK)) : 5;
-
-    try {
-      // ref is immutable (versioned at publish) and the corpus hash makes the key
-      // content-addressed, so (ref, corpus, topK) fully determines the result — no
-      // invalidation needed; it stays cached until a different model/corpus is scored.
-      const result = await getOrSetCached(
-        c.env as Env,
-        `evermind_bench:${ref}:${await sha256Hex(`${topK}\n${corpus}`)}`,
-        () => benchmarkEvermind(c.env.UPLOADS as Parameters<typeof benchmarkEvermind>[0], ref, corpus, { topK }),
-        { kvTtlSeconds: 600 },
-      );
-      return c.json(result);
-    } catch (err) {
-      return c.json({ error: 'Evermind benchmark failed', detail: errorMessageOf(err) }, 502);
-    }
-  });
-
-  /**
-   * GET /api/studio/models/:slug/export?format=<id>&fp16=<bool>
-   * → exports the user's published `.evermind` model to a portable artifact and
-   *   streams it as a download: a single file (safetensors / onnx / gguf) or a
-   *   ZIP of the full Hugging Face repo bundle. No external credential needed —
-   *   pushing the bundle to a hub is a separate, token-gated step.
-   *
-   * Not read-through cached: the artifact bytes are large binary blobs that can
-   * exceed KV value limits; the expensive part (load + deserialize) is already
-   * memoized per-isolate by `loadEvermindModel`, export is deterministic
-   * serialization, and the immutable ref lets the browser/edge cache via headers.
-   */
-  router.get('/:slug/export', async (c) => {
-    const tenantId = c.get('tenantId') as number;
-    const slug = c.req.param('slug');
-    if (!c.env.UPLOADS) return c.json({ error: 'R2 artifact storage not configured' }, 503);
-
-    const tm = await resolveTenantModel(c.env as Env, db, tenantId, `${TENANT_MODEL_REF_PREFIX}${slug}`);
-    if (!tm || !tm.baseModel?.startsWith(EVERMIND_PIN_PREFIX)) {
-      return c.json({ error: 'No published Evermind model with that slug' }, 404);
-    }
-    const ref = tm.baseModel.slice(EVERMIND_PIN_PREFIX.length);
-
-    const formatId = (c.req.query('format') ?? 'huggingface') as ExportFormat;
-    const formatDef = EXPORT_FORMATS.find((f) => f.id === formatId);
-    if (!formatDef) {
-      return c.json({ error: `unknown export format — one of: ${EXPORT_FORMATS.map((f) => f.id).join(', ')}` }, 400);
-    }
-    const fp16 = c.req.query('fp16') === 'true';
-    const safeSlug = slug.replace(/[^a-zA-Z0-9._-]/g, '_');
-
-    try {
-      const result = await exportEvermindArtifact(c.env.UPLOADS as Parameters<typeof exportEvermindArtifact>[0], ref, formatId, {
-        fp16,
-        name: tm.name || slug,
-      });
-      const toBytes = (data: Uint8Array | string): Uint8Array =>
-        typeof data === 'string' ? new TextEncoder().encode(data) : data;
-
-      // Single-file formats stream directly; the multi-file HF repo is zipped.
-      const [single] = result.files;
-      if (result.files.length === 1 && single) {
-        return downloadResponse(toBytes(single.data), {
-          filename: `${safeSlug}${formatDef.ext}`,
-          contentType: single.contentType,
-          // Immutable per published ref, so the browser may keep it for an hour.
-          cacheControl: 'private, max-age=3600',
-        });
-      }
-      const zippable: Zippable = {};
-      for (const file of result.files) zippable[file.path] = toBytes(file.data);
-      const zipped = zipSync(zippable);
-      return downloadResponse(zipped, {
-        filename: `${safeSlug}-evermind-hf.zip`,
-        contentType: 'zip',
-        cacheControl: 'private, max-age=3600',
-      });
-    } catch (err) {
-      return c.json({ error: 'Evermind export failed', detail: errorMessageOf(err) }, 502);
-    }
-  });
+  // The artifact reads — benchmark and export — on the same router (`evermindModelArtifactRoutes.ts`).
+  registerEvermindArtifactRoutes(router, db);
 
   return router;
 }

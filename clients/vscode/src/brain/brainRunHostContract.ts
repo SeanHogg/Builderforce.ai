@@ -28,7 +28,7 @@ import type { RunDeltaCardPayload, RunDeltaSummary } from "@builderforce/run-del
 import type { Prediction } from "@builderforce/run-delta/predict";
 import type { PolicyGate } from "@builderforce/agent-tools";
 import type { FinishedRun } from "@builderforce/agent-run/memory";
-import type { EventSink } from "@builderforce/agent-run";
+import type { EventSink, RecallSource } from "@builderforce/agent-run";
 import type { ToolDef } from "../tools/fileTools";
 import type { NativeRunLabels } from "../native/nativeRunTypes";
 import type { RunDirectives } from "../hooks/runHooks";
@@ -227,6 +227,12 @@ export interface BrainRunHostPorts {
    * every request goes to the model as before.
    */
   prefetch?: PrefetchPort;
+  /**
+   * The run's knowledge recall port (OWN-G010, `BrainRunRequest.recall`): the workspace's knowledge index
+   * with the loaded packs (`contextPack/editorRecallSource.ts`), read into the run's context pack once,
+   * before turn 1. Omitted ⇒ the pack carries the memory capability's recall alone.
+   */
+  recall?: RecallSource;
   /** Record a model call a PreFetch ANSWER avoided, beside the chat's usage ledger. Omitted ⇒ none. */
   recordAvoidedCall?(run: { chatId: number }, call: AvoidedRunCall): Promise<void>;
   /** Every sub-agent's brief, commands and outcome, persisted with its parent run's journal record

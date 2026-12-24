@@ -1,0 +1,226 @@
+{
+  "description": "Golden cases for the §2 tenant ArtifactManifest sidecar (tenant/<artifactId>/manifest.json). Every implementation (TS isSafeArtifactPath / tenantManifestProblem, bfi manifest.rs) must accept every 'valid' entry and refuse every 'invalid' one. A manifest case is checked against the folder it sits in.",
+  "rules": [
+    "This fixture is the parity spec: where an implementation disagrees with it, the implementation changes.",
+    "Paths are '/'-separated and relative. Refused: blank paths; a leading '/'; any ':' (drive or stream); any '\\'; any segment that is empty, '.', '..' or blank; any control character U+0000-U+001F or U+007F.",
+    "Blank means every character is whitespace, where whitespace is Rust char::is_whitespace or U+FEFF: the union of what JS \\s and Rust call whitespace. Both readers implement exactly this set.",
+    "The folder (and so the manifest id) matches ^[A-Za-z0-9_-]+$ and the manifest's id equals it.",
+    "tenantId is a whole number; files is a non-empty list; each file's bytes is a whole number from 0 to 9007199254740991 (JS Number.MAX_SAFE_INTEGER); each sha256 is 64 lowercase hex.",
+    "traceId, when present and not null, is 32 lowercase hex; null reads as absent.",
+    "digestAlg absent means sha256. An unknown digestAlg is valid: the manifest parses and is servable, and only verification fails that file.",
+    "format is one of the contract's formats; provenance, when present, is an object; metrics, when present, has every EvalSummary field with rows a whole number; base, when present, has revision and fingerprint.",
+    "digestVectors: input is either utf8 text or a single byte value repeated length times; expected is the lowercase hex digest under alg."
+  ],
+  "digestVectors": [
+    { "alg": "sha256", "input": { "utf8": "" }, "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+    { "alg": "sha256", "input": { "utf8": "abc" }, "expected": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
+    { "alg": "sha256", "input": { "byte": 97, "length": 1 }, "expected": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb" },
+    { "alg": "sha256-parts-32MiB", "input": { "byte": 97, "length": 1 }, "expected": "bf5d3affb73efd2ec6c36ad3112dd933efed63c4e1cbffcfa88e2759c144f2d8" },
+    { "alg": "sha256-parts-32MiB", "input": { "utf8": "" }, "expected": "5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456" },
+    { "alg": "sha256", "input": { "byte": 0, "length": 33554432 }, "expected": "83ee47245398adee79bd9c0a8bc57b821e92aba10f5f9ade8a5d1fae4d8c4302" },
+    { "alg": "sha256-parts-32MiB", "input": { "byte": 0, "length": 33554432 }, "expected": "7143bc9c1ef7ec6ed281d9aaa13e45f024d61f06bc650121f684f1ae5b9503e0" },
+    { "alg": "sha256-parts-32MiB", "input": { "byte": 97, "length": 33554433 }, "expected": "d9f78b13a34c60af2741997885a2fd4324a1dea0dbb2535e2c059d17a325708c" }
+  ],
+  "paths": {
+    "valid": ["model.gguf", "onnx/model.onnx", "adapter.safetensors", "a/b/c.bin", "weights-00001-of-00002.gguf"],
+    "invalid": [
+      "",
+      "   ",
+      "/abs/model.gguf",
+      "../model.gguf",
+      "a/../b.gguf",
+      "a/./b.gguf",
+      "a//b.gguf",
+      "a/ /b.gguf",
+      "a/\u0085/b.gguf",
+      "a/\uFEFF/b.gguf",
+      "a\u0001b.gguf",
+      "a\u007fb.gguf",
+      "C:/model.gguf",
+      "C:model.gguf",
+      "model.gguf:stream",
+      "a\\b.gguf",
+      "\\\\server\\share\\m.gguf"
+    ]
+  },
+  "manifests": {
+    "valid": [
+      {
+        "folder": "base1",
+        "manifest": {
+          "id": "base1",
+          "tenantId": 1,
+          "format": "gguf",
+          "architecture": "qwen3",
+          "license": "apache-2.0",
+          "provenance": {},
+          "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6, "digestAlg": "sha256" }]
+        }
+      },
+      {
+        "folder": "legacy-1",
+        "manifest": {
+          "id": "legacy-1",
+          "tenantId": 7,
+          "format": "gguf",
+          "architecture": "qwen3",
+          "license": "apache-2.0",
+          "provenance": {},
+          "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 0 }]
+        }
+      },
+      {
+        "folder": "base1",
+        "note": "traceId null reads as absent",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "traceId": null, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "folder": "base1",
+        "note": "an unknown digestAlg parses and is servable; only verification fails the file",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6, "digestAlg": "md5" }] }
+      },
+      {
+        "folder": "base1",
+        "note": "the parts digest with a valid traceId",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "traceId": "0123456789abcdef0123456789abcdef", "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6, "digestAlg": "sha256-parts-32MiB" }] }
+      }
+    ],
+    "invalid": [
+      {
+        "reason": "names another folder",
+        "folder": "evil",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "folder with a dot",
+        "folder": "a.b",
+        "manifest": { "id": "a.b", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "folder with a space",
+        "folder": "a b",
+        "manifest": { "id": "a b", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "unicode folder",
+        "folder": "mod\u00e8le",
+        "manifest": { "id": "mod\u00e8le", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "empty id",
+        "folder": "",
+        "manifest": { "id": "", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "escaping path",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "../evil/model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "blank path",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "  ", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "negative bytes",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": -1 }] }
+      },
+      {
+        "reason": "fractional bytes",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 1.5 }] }
+      },
+      {
+        "reason": "bytes above the safe-integer limit",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 9007199254740992 }] }
+      },
+      {
+        "reason": "bytes as a string",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": "6" }] }
+      },
+      {
+        "reason": "no files",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [] }
+      },
+      {
+        "reason": "missing license",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "tenantId as a string",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": "1", "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "fractional tenantId",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1.5, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "unknown format",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "tflite", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "provenance null",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": null, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "metrics without engine",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "metrics": { "suite": "held-out", "rows": 1, "metrics": {}, "scored": false, "artifactDigest": "sha256:ab" }, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "fractional metrics rows",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "metrics": { "suite": "held-out", "rows": 1.5, "metrics": {}, "scored": false, "engine": "bfi", "artifactDigest": "sha256:ab" }, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "base without fingerprint",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "base": { "hfRepo": "Qwen/Qwen3-0.6B", "revision": "main" }, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "base without revision",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "base": { "hfRepo": "Qwen/Qwen3-0.6B", "fingerprint": "sha256:ab" }, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "malformed traceId",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "traceId": "ABC", "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "uppercase traceId",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "traceId": "0123456789ABCDEF0123456789ABCDEF", "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "non-hex sha256",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg", "bytes": 6 }] }
+      },
+      {
+        "reason": "short sha256",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "abc123", "bytes": 6 }] }
+      },
+      {
+        "reason": "file without sha256",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "bytes": 6 }] }
+      },
+      {
+        "reason": "not an object",
+        "folder": "base1",
+        "manifest": ["base1"]
+      }
+    ]
+  }
+}

@@ -10,6 +10,7 @@ import type { DispatchAttempt, UpstreamDiagnostic, VendorEgress, VendorEnv, Vend
 import type { CooledModelInfo } from './byoCooldown';
 import type { TenantVendorKeys } from './tenantProviderKeyService';
 import type { OpenRouterConnection } from './openRouterConnectionService';
+import type { TenantSeedRouting } from './tenantSeedRows';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
@@ -368,6 +369,10 @@ export interface LlmProxyOptions {
    *  Sourced from {@link TenantLlmCredentials} (`configuredProviders` +
    *  `unresolvedReasons`), the same fields behind `x-builderforce-byo-unresolved`. */
   byoDiagnostics?: ByoDiagnostics;
+  /** The tenant's own promoted, role-opted models for the completion seed, and the route
+   *  span writer (`tenantSeedRows.ts`). Read lazily, only for a non-strict call with a role.
+   *  Absent = no tenant model is ever a candidate. */
+  tenantRouting?: TenantSeedRouting;
 }
 
 /** Configured-vs-resolved BYO state, carried purely so a fail-closed 503 can explain

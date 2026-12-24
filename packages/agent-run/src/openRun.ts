@@ -7,7 +7,7 @@
  *   2. restores the admitted route on resume or decides it from the task and host settings, then seeds the model policy;
  *   3. composes ONE module set from the surface's ports through the existing factories — an absent port is the
  *      module's honest default;
- *   4. calls `runAgent`.
+ *   4. prepares the agent once and drives its checkpoint ticks.
  */
 import { ALL_ENTRY_POINTS } from "@builderforce/learned-routing";
 import type { RunOutcome, RunPolicy, RunTask } from "./contract.js";
@@ -25,8 +25,9 @@ import { createVerifyHook, type VerifyPorts } from "./policy/verify/index.js";
 import { defaultPipelineRouting, routeRun, type RouteDecision, type RouteInput } from "./route/routeRun.js";
 import { currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { localSpendMeter } from "./policy/budget/usd.js";
-import { runAgent } from "./runAgent.js";
+import { prepareAgent, runTick } from "./runAgent.js";
 import { measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
+import { collectSpans } from "./telemetry/spanCollector.js";
 
 export type { RouteDecision, RouteInput } from "./route/routeRun.js";
 export type { PublishGatePort } from "./policy/guards/shipGate.js";
@@ -154,8 +155,12 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
   }
   // A durable host returns after one checkpoint. An in-process host consumes
   // the same checkpoints immediately, keeping the spend ledger for the call.
-  const ports = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
-  const { surface = {}, route: requested, ...rest } = input;
+  const spendPorts = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
+  // The run's span collector is opened BEFORE the route is measured, so the run carries its `route` span too (`prepareAgent` binds it).
+  const spans = collectSpans(spendPorts.events, workflowScope(input));
+  const ports = spans.events === spendPorts.events ? spendPorts : { ...spendPorts, events: spans.events };
+  const { surface = {}, route: requested, ...given } = input;
+  const rest = { ...given, ports };
   const route = requested && "decided" in requested ? requested : {
     request: rest.task.request ?? rest.task.prompt,
     modelStrict: rest.policy.modelStart?.strict ?? rest.policy.modelOptions?.strictPin,
@@ -180,15 +185,21 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
     run.pipeline = pipeline ? { route: pipeline.route, score: pipeline.score } : null;
   }
 
+  const prepared = prepareAgent(run, spans);
   let outcome: RunOutcome;
   let remaining = input.maxSteps ?? Infinity;
+  let tickStart = run.resume?.step ?? 0;
   for (;;) {
     closeOutRan.value = false;
-    outcome = await runAgent({ ...run, maxSteps: remaining }, 1);
+    outcome = await runTick(run, prepared, 1);
     if (outcome.kind !== "yielded") break;
-    const advanced = outcome.state.step - (run.resume?.step ?? 0);
+    // The live state continues (the store was handed its own snapshot, `checkpointSnapshot`), so `run.resume` IS that live
+    // object after the first tick: the step a tick started from is counted here, never read back off the state.
+    const advanced = outcome.state.step - tickStart;
     if (advanced <= 0 || advanced >= remaining) return outcome;
     remaining -= advanced;
+    run.maxSteps = remaining;
+    tickStart = outcome.state.step;
     run.resume = outcome.state;
   }
   // A run that settled without passing the finish gate (failed, paused on a question, stopped by the breaker) still gets the

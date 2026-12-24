@@ -25,9 +25,13 @@ import {
 } from '@builderforce/agent-tools';
 import type { Env } from '../../env';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
-import { ideAgents } from '../../infrastructure/database/schema';
-import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { ideAgents, modelArtifacts, tenantModels } from '../../infrastructure/database/schema';
+import { formatTenantModelRef } from '@builderforce/model-artifact';
+import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { recallAgentKnowledge } from './agentKnowledge';
+import { tenantModelsVersionKey } from '../llm/tenantModelService';
+import { artifactsVersionKey } from '../modelArtifacts/artifactReads';
+import { agentTenantModelJoin, tenantModelArtifactJoin } from './agentModelJoins';
 
 /** OpenAI-standard model id prefix for a published Workforce model. */
 export const WORKFORCE_MODEL_REF_PREFIX = 'builderforce/workforce-';
@@ -37,7 +41,10 @@ export type AgentDescriptor = {
   title: string;
   bio: string;
   skills: string[] | string | null;
+  /** @deprecated (1422) The raw adapter key; read only for an agent with no registered model. */
   r2_artifact_key?: string | null;
+  /** The format of the agent's registered model's artifact (`ide_agents.tenant_model_id`), when it has one. */
+  artifact_format?: string | null;
   mamba_state?: unknown;
   /**
    * Compiled persona directives (system-prompt lines). Optional — when a caller
@@ -68,8 +75,13 @@ function specFromDescriptor(d: AgentDescriptor): AgentSpec {
 
 export type AgentChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
+/** The artifact format a LoRA agent's registered model carries. */
+const LORA_ADAPTER_FORMAT = 'lora-adapter';
+
 export function resolveInferenceMode(d: AgentDescriptor): 'base' | 'lora' | 'hybrid' {
-  const hasLora = !!d.r2_artifact_key;
+  // The registered artifact decides. The raw key is read only for an agent the 1422 backfill
+  // has not given a registered model (removed with the column in the contract push).
+  const hasLora = d.artifact_format ? d.artifact_format === LORA_ADAPTER_FORMAT : !!d.r2_artifact_key;
   const hasMamba = !!d.mamba_state;
   return hasLora && hasMamba ? 'hybrid' : hasLora ? 'lora' : 'base';
 }
@@ -110,6 +122,9 @@ export interface ResolvedWorkforceModel {
    *  psychometric personality, so a caller applies the persona's temperature/reasoning
    *  instead of a hardcoded default. Empty object when the agent has no profile. */
   execParams: AgentExecParams;
+  /** The agent's registered model as a `tenant_model:<slug>` ref, when it has one: the
+   *  caller resolves it through `resolveTenantModel` (an adapter artifact runs on device). */
+  tenantModelRef?: string;
   /** The recalled-knowledge block, when the caller asked for it SEPARATELY
    *  (`recall: 'separate'`) — then `directives` carries none of it. '' when nothing was
    *  recalled; absent when the recall is folded into `directives` (the default). */
@@ -138,7 +153,13 @@ function parseAgentPsychometric(raw: unknown): PsychProfile | undefined {
 /** The published agent's base config — query-INDEPENDENT, so it is read-through
  *  cached by tenant + id (agents change rarely post-publish). Grounded recall is layered on
  *  per request (query-dependent) by {@link resolveWorkforceModel}. */
-type WorkforceAgentBase = { baseModel: string | null; descriptor: AgentDescriptor; inferenceMode: 'base' | 'lora' | 'hybrid' };
+type WorkforceAgentBase = {
+  baseModel: string | null;
+  descriptor: AgentDescriptor;
+  inferenceMode: 'base' | 'lora' | 'hybrid';
+  /** `tenant_model:<slug>` of the agent's registered model; absent when it has none. */
+  tenantModelRef?: string;
+};
 
 /**
  * EXPORTED so the persona-brief resolver (`agentPersonaBrief.ts`) compiles a sub-agent's
@@ -146,10 +167,23 @@ type WorkforceAgentBase = { baseModel: string | null; descriptor: AgentDescripto
  * loader would be a second answer to "who is Ada", and the two would drift the first time
  * a descriptor field is added.
  */
+/**
+ * The resolve cache key. `v2` = the shape with the registered model (1422); an entry the previous
+ * Worker cached is never read as one. It carries the tenant's tenant-model and artifact version
+ * tokens, so re-pointing a model (or storing an artifact) is seen at once, not after the TTL.
+ */
+export function workforceResolveCacheKey(tenantId: number, agentId: string, modelsVersion: string, artifactsVersion: string): string {
+  return `workforce_model:resolve:v2:${tenantId}:${agentId}:m${modelsVersion}:a${artifactsVersion}`;
+}
+
 export async function loadWorkforceAgentBase(env: Env, tenantId: number, agentId: string): Promise<WorkforceAgentBase | null> {
+  const [modelsVersion, artifactsVersion] = await Promise.all([
+    getCacheVersion(env, tenantModelsVersionKey(tenantId)),
+    getCacheVersion(env, artifactsVersionKey(tenantId)),
+  ]);
   return getOrSetCached(
     env,
-    `workforce_model:resolve:${tenantId}:${agentId}`,
+    workforceResolveCacheKey(tenantId, agentId, modelsVersion, artifactsVersion),
     async (): Promise<WorkforceAgentBase | null> => {
       const [a] = await buildDatabase(env)
         .select({
@@ -162,8 +196,13 @@ export async function loadWorkforceAgentBase(env: Env, tenantId: number, agentId
           mamba_state: ideAgents.mambaState,
           inference_mode: ideAgents.inferenceMode,
           psychometric: ideAgents.psychometric,
+          tenant_model_slug: tenantModels.slug,
+          artifact_format: modelArtifacts.format,
         })
         .from(ideAgents)
+        // The agent's registered model and its artifact, both within the agent's tenant (the ONE join).
+        .leftJoin(tenantModels, agentTenantModelJoin)
+        .leftJoin(modelArtifacts, tenantModelArtifactJoin)
         .where(and(eq(ideAgents.tenantId, tenantId), eq(ideAgents.id, agentId)))
         .limit(1);
       if (!a) return null;
@@ -181,6 +220,7 @@ export async function loadWorkforceAgentBase(env: Env, tenantId: number, agentId
         bio: String(a.bio ?? ''),
         skills: (a.skills as string[] | string | null) ?? null,
         r2_artifact_key: (a.r2_artifact_key as string | null) ?? null,
+        artifact_format: a.artifact_format ?? null,
         mamba_state: a.mamba_state,
         ...(compiled && compiled.directives.length ? { personaDirectives: compiled.directives } : {}),
         ...(compiled ? { execParams: compiled.params } : {}),
@@ -188,7 +228,11 @@ export async function loadWorkforceAgentBase(env: Env, tenantId: number, agentId
       return {
         baseModel: (a.base_model as string | null) ?? null,
         descriptor,
-        inferenceMode: (a.inference_mode as 'base' | 'lora' | 'hybrid') ?? resolveInferenceMode(descriptor),
+        // A registered artifact's format is the truth; the stored label is kept only for an agent without one.
+        inferenceMode: a.artifact_format
+          ? resolveInferenceMode(descriptor)
+          : (a.inference_mode as 'base' | 'lora' | 'hybrid') ?? resolveInferenceMode(descriptor),
+        ...(a.tenant_model_slug ? { tenantModelRef: formatTenantModelRef(a.tenant_model_slug) } : {}),
       };
     },
     { kvTtlSeconds: 300, l1TtlMs: 60_000 },
@@ -239,6 +283,7 @@ export async function resolveWorkforceModel(
     directives: systemPrompt,
     inferenceMode: base.inferenceMode,
     execParams,
+    ...(base.tenantModelRef ? { tenantModelRef: base.tenantModelRef } : {}),
     ...(separate ? { recallBlock: recalledKnowledgeBlock(recalledContext) } : {}),
   };
 }

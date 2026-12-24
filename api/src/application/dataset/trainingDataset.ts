@@ -22,6 +22,7 @@
  */
 
 import { and, eq, gte, inArray, isNotNull } from 'drizzle-orm';
+import type { DatasetRow } from '@builderforce/model-artifact';
 import type { Db } from '../../infrastructure/database/connection';
 import { runModelOutcomes, llmUsageLog, llmTraces } from '../../infrastructure/database/schema';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
@@ -235,6 +236,15 @@ export function toDpoRecords(rows: LabeledTrace[], filter: DpoFilter = {}): DpoR
     });
   }
   return out;
+}
+
+/**
+ * SFT records as the Own Model `DatasetRow` (docs/specs/own-model.md §2): the prompt is the
+ * instruction, the completion the output, and the run is the split group, so traces from one
+ * execution never straddle train and eval.
+ */
+export function sftToDatasetRows(records: readonly SftRecord[]): DatasetRow[] {
+  return records.map((r) => ({ instruction: r.prompt, output: r.completion, ...(r.runId ? { group: r.runId } : {}) }));
 }
 
 /** Serialise records as JSONL (one JSON object per line) for any training pipeline. */

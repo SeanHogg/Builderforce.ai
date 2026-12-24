@@ -93,7 +93,7 @@ Defaults:
   3. `gemini` if a Gemini key can be resolved.
   4. `voyage` if a Voyage key can be resolved.
   5. Otherwise memory search stays disabled until configured.
-- Local mode uses node-llama-cpp and may require `pnpm approve-builds`.
+- Local mode runs the on-prem embedder on the bfi engine and needs the native bfi addon for your platform.
 - Uses sqlite-vec (when available) to accelerate vector search inside SQLite.
 
 Remote embeddings **require** an API key for the embedding provider. BuilderForce Agents
@@ -118,8 +118,8 @@ out to QMD for retrieval. Key points:
   a release) and make sure the `qmd` binary is on the gateway’s `PATH`.
 - QMD needs an SQLite build that allows extensions (`brew install sqlite` on
   macOS).
-- QMD runs fully locally via Bun + `node-llama-cpp` and auto-downloads GGUF
-  models from HuggingFace on first use (no separate Ollama daemon required).
+- QMD runs fully locally via Bun and auto-downloads GGUF models from
+  HuggingFace on first use (no separate model daemon required).
 - The gateway runs QMD in a self-contained XDG home under
   `~/.builderforce/agents/<agentId>/qmd/` by setting `XDG_CONFIG_HOME` and
   `XDG_CACHE_HOME`.
@@ -688,9 +688,9 @@ Notes:
 
 ### Local embedding auto-download
 
-- Default local embedding model: `hf:ggml-org/embeddinggemma-300m-qat-q8_0-GGUF/embeddinggemma-300m-qat-Q8_0.gguf` (~0.6 GB).
-- When `memorySearch.provider = "local"`, `node-llama-cpp` resolves `modelPath`; if the GGUF is missing it **auto-downloads** to the cache (or `local.modelCacheDir` if set), then loads it. Downloads resume on retry.
-- Native build requirement: run `pnpm approve-builds`, pick `node-llama-cpp`, then `pnpm rebuild node-llama-cpp`.
+- Default local embedding model: the on-prem embedder (Bonsai), which downloads to the machine model store on first use.
+- When `memorySearch.provider = "local"`, the bfi engine loads the model. A `modelPath` that names a GGUF file on disk is loaded instead of the default; an `hf:` or `https:` value is not fetched and the default model is used. A request made before the model has loaded fails with that reason, and the fallback below applies.
+- Native requirement: the native bfi addon for your platform. Without it local embeddings are unavailable.
 - Fallback: if local setup fails and `memorySearch.fallback = "openai"`, we automatically switch to remote embeddings (`openai/text-embedding-3-small` unless overridden) and record the reason.
 
 ### Custom OpenAI-compatible endpoint example

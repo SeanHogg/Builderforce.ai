@@ -27,8 +27,24 @@ export {
   type HfFetch,
   type HfModelStore,
   type HfModelStoreOptions,
+  type HfLoraAdapterSource,
+  type HfOpenedModel,
 } from './hfModelStore.js';
+export {
+  createHubLfsLookup,
+  downloadDigestSourceOf,
+  hubTreeUrl,
+  type DownloadFileOf,
+  type HubLfsLookup,
+} from './hubLfsDigests.js';
 export { createLocalModelStore } from './localModelStore.js';
+export {
+  BFI_MODELS_DIR_ENV,
+  MODEL_STORE_HOME_SEGMENTS,
+  defaultModelStoreDir,
+  joinStorePath,
+  type ModelStoreEnv,
+} from './storeDir.js';
 export { deferredLocalModelStore } from './deferredLocalModelStore.js';
 export type {
   BuiltInModelEntry,

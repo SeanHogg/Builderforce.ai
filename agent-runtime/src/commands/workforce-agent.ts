@@ -150,7 +150,7 @@ export async function installWorkforceAgent(params: {
     title: pkg.title,
     baseModel: pkg.base_model,
     modelRef,
-    loraArtifactKey: pkg.r2_artifact_key,
+    ...(pkg.tenant_model_id ? { tenantModelId: pkg.tenant_model_id } : {}),
     packageVersion: pkg.version,
     hasMambaState,
     installedAt: new Date().toISOString(),

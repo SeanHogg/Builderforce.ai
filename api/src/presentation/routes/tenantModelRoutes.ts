@@ -7,12 +7,13 @@
  * the ref `tenant_model:<slug>`. All routes are tenant-scoped via the tenant JWT.
  *
  *   GET    /api/llm/models        This tenant's models
- *   POST   /api/llm/models        Create a model
- *   PATCH  /api/llm/models/:id    Update a model
- *   DELETE /api/llm/models/:id    Delete a model
+ *   POST   /api/llm/models        Create a model   (developer)
+ *   PATCH  /api/llm/models/:id    Update a model   (developer)
+ *   DELETE /api/llm/models/:id    Delete a model   (developer)
  */
 import { Hono } from 'hono';
-import { authMiddleware } from '../middleware/authMiddleware';
+import { authMiddleware, requireRole } from '../middleware/authMiddleware';
+import { TenantRole } from '../../domain/shared/types';
 import {
   listTenantModels,
   createTenantModel,
@@ -22,13 +23,19 @@ import {
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
 import { parseBody, z, zNonEmptyString } from './requestBody';
+import { MODEL_ROLES, type ModelRole } from '@builderforce/agent-tools';
 
 /** The editable fields of a tenant model (`TenantModelInput`); create requires `name`. */
 const ModelPatchBody = z.object({
   name: zNonEmptyString.optional(),
   baseModel: z.string().nullable().optional(),
   systemPrompt: z.string().nullable().optional(),
-  params: z.record(z.string(), z.unknown()).nullable().optional(),
+  // Sampling params plus `roles`: the routing roles a promoted model opts into
+  // (`modelArtifacts/tenantRoutingRows.ts`). Any other key passes through unchanged.
+  params: z.object({ roles: z.array(z.enum(MODEL_ROLES as [ModelRole, ...ModelRole[]])).optional() })
+    .catchall(z.unknown())
+    .nullable()
+    .optional(),
   personaId: z.string().nullable().optional(),
   providerKey: z.string().nullable().optional(),
   trainedModelRef: z.string().nullable().optional(),
@@ -46,7 +53,7 @@ export function createTenantModelRoutes(db: Db): Hono<HonoEnv> {
     return c.json({ models });
   });
 
-  router.post('/', async (c) => {
+  router.post('/', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const userId = c.get('userId') as string | undefined;
     const body = await parseBody(c, ModelCreateBody);
@@ -55,7 +62,7 @@ export function createTenantModelRoutes(db: Db): Hono<HonoEnv> {
     return c.json(model, 201);
   });
 
-  router.patch('/:id', async (c) => {
+  router.patch('/:id', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const id = c.req.param('id');
     const body = await parseBody(c, ModelPatchBody);
@@ -64,7 +71,7 @@ export function createTenantModelRoutes(db: Db): Hono<HonoEnv> {
     return c.json(model);
   });
 
-  router.delete('/:id', async (c) => {
+  router.delete('/:id', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const id = c.req.param('id');
     const ok = await deleteTenantModel(c.env as Env, db, tenantId, id);

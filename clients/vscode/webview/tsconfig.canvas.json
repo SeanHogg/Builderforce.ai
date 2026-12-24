@@ -129,6 +129,7 @@
       "@builderforce/code/measure": ["../../../packages/code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../../../packages/code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../../../packages/code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../../../packages/code/src/schedule/index.ts"],
       "@builderforce/code/hash": ["../../../packages/code/src/hash/fnv.ts"],
       "@builderforce/code/edit": ["../../../packages/code/src/edit/index.ts"],
       "@builderforce/code/scan": ["../../../packages/code/src/scan/index.ts"],
@@ -158,6 +159,13 @@
       "@builderforce/knowledge-graph-view/room-designer": ["../../../packages/knowledge-graph-view/src/roomDesigner/index.ts"],
       "@builderforce/knowledge-graph-view/tokens.css": ["../../../packages/knowledge-graph-view/src/tokens.css"],
       "@builderforce/knowledge-browser": ["../../../packages/knowledge-browser/src/index.ts"],
+      // The ONE Model Studio (screens/ModelStudioScreen.tsx), the same package the web workspace mounts.
+      "@builderforce/model-studio": ["../../../packages/model-studio/src/index.ts"],
+      "@builderforce/model-studio/types": ["../../../packages/model-studio/src/types.ts"],
+      "@builderforce/model-studio/client": ["../../../packages/model-studio/src/client/index.ts"],
+      "@builderforce/model-studio/engine": ["../../../packages/model-studio/src/engine/index.ts"],
+      "@builderforce/model-studio/namespaces": ["../../../packages/model-studio/src/namespaces.ts"],
+      "@builderforce/model-studio/worker-factory": ["../../../packages/model-studio/src/engine/workerFactory.ts"],
       "@builderforce/run-delta": ["../../../packages/run-delta/src/index.ts"],
       "@builderforce/code-shield": ["../../../packages/code-shield/src/index.ts"],
       "@builderforce/sarif": ["../../../packages/sarif/src/index.ts"],
@@ -191,7 +199,9 @@
       "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],
+      "@seanhogg/builderforce-memory-engine/device": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
       "@builderforce/model-catalog": ["../../../packages/model-catalog/src/index.ts"],
+      "@builderforce/model-artifact": ["../../../packages/model-artifact/src/index.ts"],
       "@builderforce/model-catalog/premium-cases": ["../../../packages/model-catalog/src/premium.cases.ts"],
       "@builderforce/provider-connect": ["../../../packages/provider-connect/src/index.ts"],
       "@builderforce/pipeline-route": ["../../../packages/pipeline-route/src/index.ts"],
@@ -242,6 +252,8 @@
     // The Voice marketplace host: it mounts the frontend's `<VoiceMarketplace>` through `@/*`
     // and the canvas providers, so it is checked with the canvas (the strict project excludes it).
     "src/screens/VoiceMarketplaceScreen.tsx",
+    // The Model Studio host: it mounts `@builderforce/model-studio` with the frontend's host kit through `@/*`.
+    "src/screens/ModelStudioScreen.tsx",
     // The Knowledge view's host side: it mounts the shared `@builderforce/knowledge-graph-view`
     // (frontend-shaped source and peers), so it is checked with the canvas, not the strict project.
     "src/knowledgeGraph",

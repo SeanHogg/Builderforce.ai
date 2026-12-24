@@ -42,6 +42,10 @@ interface ByoSeedAccounts {
   openRouterConnections: readonly OpenRouterConnection[];
   /** Each vendor's selected models (1165), keyed by dispatch vendor. */
   selectedModels: Readonly<Record<string, readonly string[]>>;
+  /** The tenant's own promoted, role-opted models (`tenantSeedRows.ts`): they join the role
+   *  ranking beside the connected accounts — as in `pickCloudModel.softSeed` — and only when
+   *  something is connected. Absent = the connected accounts alone. */
+  tenantModels?: readonly string[];
 }
 
 /** What this call is, and what is known about the vendors right now. */
@@ -106,7 +110,8 @@ export function orderByoSeeds(accounts: ByoSeedAccounts, call: ByoSeedCall, view
   // rank merge above re-sorts by persisted priority alone, which is how a vendor
   // `byoAutoSeedModels` had demoted for faulting got pulled back to the lead whenever the
   // tenant ranked it first.
-  const ordered = rankConnectedForRole(merged, {
+  const tenantModels = merged.length > 0 ? (accounts.tenantModels ?? []).filter((model) => !merged.includes(model)) : [];
+  const ordered = rankConnectedForRole([...tenantModels, ...merged], {
     ...(call.role ? { role: call.role } : {}),
     ...(call.arcStage ? { arcStage: call.arcStage } : {}),
     demotedVendors: call.demotedVendors,

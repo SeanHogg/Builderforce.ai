@@ -8,6 +8,8 @@ export { googleAiModule }   from './googleai';
 export { nvidiaModule }     from './nvidia';
 export { ollamaModule }     from './ollama';
 export { freetokenModule }  from './freetoken';
+export { bfiServeModule }   from './bfiServe';
+export { createSelfHostedOpenAIVendor, SELF_HOSTED_OPENAI_CHAT_PATH } from './selfHostedOpenAI';
 export {
   normalizeSelfHostedBaseUrl,
   splitSelfHostedSentinel,

@@ -8,7 +8,7 @@ import type {
   RunKey,
   RunWindowSources,
 } from '@seanhogg/builderforce-brain-embedded';
-import type { ChildLineage, EventSink, RunRef } from '@builderforce/agent-run';
+import type { ChildLineage, EventSink, RecallSource, RunRef } from '@builderforce/agent-run';
 import type { PrefetchPort } from '@builderforce/prefetch';
 import type { BrainEffort } from '@/lib/brain';
 import type { CanvasNotices } from '@/lib/canvasNotices';
@@ -61,6 +61,8 @@ export type CanvasAiOptions = {
   evermind?: EvermindRunHooks;
   /** The shared PreFetch port. */
   prefetch?: PrefetchPort;
+  /** The project's knowledge recall (`webKnowledgeRecallSource`), read into the run's context pack once, before turn 1 - the web chat's own. */
+  recall?: RecallSource;
   /** Where the run's window fit learns a model's window (`browserRunWindowSources`) - the web chat's own port. */
   windowSources?: RunWindowSources;
   /** The shared failover selector (`webPickFallbackModel`) - the web chat's own: without it a hand-off rung can never hand off. */

@@ -6,12 +6,12 @@ import { SECRET_KEY } from "../gateway/gateway";
 import { turnLimbicBlock } from "../memory/personalityLimbic";
 import { resolveModelRoute, routeNeedsLocalModel, routeNeedsSpecificModel, routeRequiresSignIn } from "../models/modelRouting";
 import { streamNoLocalModel } from "../models/noLocalModelPrompt";
+import { streamTurnError } from "./turnErrorStream";
 import type { BrainRunHost } from "../brain/brainRunHost";
 import { permissionMode as resolvePermissionMode } from "../platform/permissionMode";
 import { getCurrentUserId, updateBrainChatProject } from "../bfApi";
 import { createNativeProjectAdopter } from "../native/nativeChatProject";
 import { localBrainApplication } from "../localFirst/localFirstStore";
-import { formatChatErrorVerdict } from "../platform/upgradeAction";
 import { getGroundingWithHistory } from "../memory/grounding";
 import { getEditorContextLive } from "../context/editorContext";
 import { getSelectedProject } from "../project/projectState";
@@ -244,16 +244,8 @@ export function createBuilderForceTurn(
         onText: (delta) => stream.markdown(delta),
         onToolStart: (label) => stream.progress(label),
         onToolResult: (label, ok) => stream.markdown(toolResultLine(label, ok)),
-        // An entitlement failure gets the fix appended as a link (Upgrade / Add a card) - the verdict the webview banner renders as a button.
-        onError: (message, action) => {
-          // A turn nothing could take for a reason sign-in won't fix (`no_local_model`, `no_specific_model`) gets its remedies as buttons.
-          if (action?.kind === "no_local_model" || action?.kind === "no_specific_model") {
-            stream.markdown("\n\n");
-            streamNoLocalModel(stream, action.kind);
-            return;
-          }
-          stream.markdown(`\n\n**${vscode.l10n.t("Error:")}** ${formatChatErrorVerdict(message, action)}\n`);
-        },
+        // Remedies as buttons, a "Download {model}" button, or the verdict with an entitlement's fix as a link (`turnErrorStream.ts`).
+        onError: (message, action) => streamTurnError(stream, message, action),
       },
     });
     // The host's run recorded and saved the turn itself (rows, the session note, what it learned): nothing here writes it again.

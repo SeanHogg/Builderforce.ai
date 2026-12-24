@@ -39,27 +39,6 @@ export async function getProjectEvermindContributions(projectId: number): Promis
 }
 
 /**
- * Teach the project's Evermind from raw text (a chat transcript / exemplar). The
- * UNIFIED `/learn-text` producer door: the coordinator adapts + merges in its alarm,
- * so this is a cheap POST. Optional `prompt` is the task the text answered (threaded
- * to the teacher for task→ideal-answer distillation).
- */
-export async function teachProjectEvermindFromText(
-  projectId: number,
-  text: string,
-  prompt?: string,
-): Promise<{ ok: boolean; queued?: number; contributionId?: number }> {
-  return apiRequest<{ ok: boolean; queued?: number; contributionId?: number }>(
-    `/api/projects/${projectId}/evermind/learn-text`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, ...(prompt ? { prompt } : {}) }),
-    },
-  );
-}
-
-/**
  * Seed the project base directly from a freshly-built `.evermind` artifact (the
  * in-browser Workflow Builder "Build" path): base64 model bytes + its tokenizer.
  * Manager-only server-side; validates the artifact before writing version 1.

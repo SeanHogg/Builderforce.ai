@@ -112,7 +112,7 @@ jobs:
           consumers: clients/vscode frontend clients/chrome
 
       # --ignore-scripts above also skipped the native builds pnpm-workspace.yaml allows (onlyBuiltDependencies: node-pty,
-      # koffi, sharp, workerd, node-llama-cpp, …) that agent-runtime and api load. Rebuild exactly those, BY NAME, read
+      # koffi, sharp, workerd, …) that agent-runtime and api load. Rebuild exactly those, BY NAME, read
       # from the workspace's own list: a named rebuild runs only those dependencies' install scripts, never a local
       # package's `prepare` (which would redo the Brain builds prepare-brain just restored).
       - name: Build the allowed native dependencies of agent-runtime and api

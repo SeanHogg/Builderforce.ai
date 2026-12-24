@@ -16,6 +16,7 @@ import { nvidiaModule } from '../nvidia';
 import { ollamaModule } from '../ollama';
 import { ollamaLocalModule } from '../ollamaLocal';
 import { freetokenModule } from '../freetoken';
+import { bfiServeModule } from '../bfiServe';
 import { openRouterModule } from '../openrouter';
 import { openAiCodexModule } from '../openaiCodex';
 import { xaiOAuthModule } from '../xaiOAuth';
@@ -48,7 +49,7 @@ export const MODULES: ReadonlyArray<VendorModule> = [
   // operator- or tenant-configured deployment/credential, explicit
   // `direct/<vendor>/<id>` pin only) — position never affects auto-selected
   // FREE/PRO pool ordering.
-  azureOpenAiModule, amazonBedrockModule, ollamaLocalModule, freetokenModule,
+  azureOpenAiModule, amazonBedrockModule, ollamaLocalModule, freetokenModule, bfiServeModule,
   // `evermind` is autoRoute:false (explicit `evermind/<ref>` pin only), so its
   // position never affects the auto-selected FREE/PRO pool ordering.
   evermindModule,
@@ -65,6 +66,7 @@ export const MODULES_BY_ID: Record<VendorId, VendorModule> = {
   ollama:     ollamaModule,
   'ollama-local': ollamaLocalModule,
   freetoken:  freetokenModule,
+  'bfi-serve': bfiServeModule,
   googleai:   googleAiModule,
   cloudflare: cloudflareModule,
   anthropic:  anthropicModule,

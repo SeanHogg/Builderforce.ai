@@ -2,7 +2,7 @@
 import { useCallback } from 'react';
 import { buildBrowserCreativeArtifact, type CreationDeliverable, type CreativeArtifact, creativeBrief, EVERMIND_CREATIVE_KINDS, evermindMediaArtifact, generateEvermindMedia, generateServerCreativeArtifact, mediaFrameDataUrl, navigableArtifactUrl, SERVER_CREATIVE_KINDS, withCreationDeliverable } from '@/lib/creationDeliverables';
 import { creationSessionsApi } from '@/lib/builderforceApi';
-import { listEvermindModels } from '@/lib/studioModelsApi';
+import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
 import { appendCanvasVideoSource, canvasVideoDuration, type CanvasVideoSource, canvasVideoSourcesFrom, canvasVideoTimelineFrom } from '@builderforce/creation-canvas-contract';
 import { CREATIVE_GENERATOR_KINDS } from '@/lib/creationObjectGroups';
 import { brandForNode, brandViolationsIn } from '@/lib/canvasMarketing';
@@ -32,7 +32,7 @@ export function useCanvasCreativeGeneration() {
     setNodes((current) => current.map((node) => node.id === target.id ? { ...node, data: { ...node.data, status: 'Generating…', deliverables: withCreationDeliverable(node.data, started) } } : node));
     setNotice(t('noticeGeneratingVideo'));
     void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'video.generate', phase: 'started', artifactId: target.id }).catch(reportOutcomeFailure);
-    void listEvermindModels().then((models) => {
+    void webModelStudioClient.listEvermindModels().then((models) => {
       const configured = typeof target.data.modelSlug === 'string' ? target.data.modelSlug : typeof target.data.model === 'string' ? target.data.model : '';
       const model = models.find((candidate) => candidate.slug === configured || candidate.name === configured) ?? models[0];
       if (!model) throw new Error('Publish an Evermind video model before generating this deliverable');
@@ -120,7 +120,7 @@ export function useCanvasCreativeGeneration() {
 
     const generate = async (): Promise<CreativeArtifact> => {
       if (persistence === 'server' && EVERMIND_CREATIVE_KINDS.has(kind)) {
-        const models = await listEvermindModels();
+        const models = await webModelStudioClient.listEvermindModels();
         const configured = typeof target.data.modelSlug === 'string' ? target.data.modelSlug : '';
         const model = models.find((candidate) => candidate.slug === configured || candidate.name === configured) ?? models[0];
         if (!model) throw new Error(t('creativeNoMediaModel'));

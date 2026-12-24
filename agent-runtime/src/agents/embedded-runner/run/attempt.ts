@@ -70,10 +70,8 @@ import {
 import { subscribeEmbeddedSession } from "../../embedded-subscribe.js";
 import { isTimeoutError } from "../../failover-error.js";
 import { resolveImageSanitizationLimits } from "../../image-sanitization.js";
-import { createLlamaStreamFn } from "../../llama-stream.js";
 import { resolveModelAuthMode } from "../../model-auth.js";
 import { resolveDefaultModelForAgent } from "../../model-selection.js";
-import { createOllamaStreamFn, OLLAMA_NATIVE_BASE_URL } from "../../ollama-stream.js";
 import { resolveOnPremLocalBackings } from "../../on-prem-local-backings.js";
 import { resolveSandboxContext } from "../../sandbox.js";
 import { resolveSandboxRuntimeStatus } from "../../sandbox/runtime-status.js";
@@ -868,34 +866,10 @@ export async function runEmbeddedAttempt(
           workspaceDir: params.workspaceDir,
           isSharedContext: !!(params.messageChannel ?? params.messageProvider),
         });
-      } else if (params.model.api === "ollama") {
-        log.info(
-          `[brain-routing] run=${params.runId} api=ollama model=${params.modelId} → Ollama native stream`,
-        );
-        const providerConfig = params.config?.models?.providers?.[params.model.provider];
-        const modelBaseUrl =
-          typeof params.model.baseUrl === "string" ? params.model.baseUrl.trim() : "";
-        const providerBaseUrl =
-          typeof providerConfig?.baseUrl === "string" ? providerConfig.baseUrl.trim() : "";
-        const ollamaBaseUrl = modelBaseUrl || providerBaseUrl || OLLAMA_NATIVE_BASE_URL;
-        activeSession.agent.streamFn = createOllamaStreamFn(ollamaBaseUrl);
-      } else if (params.model.api === "llama") {
-        // In-process GGUF via node-llama-cpp (no server). `buildLlamaProvider` stores
-        // the model path in baseUrl — same resolution order as the Ollama branch.
-        const providerConfig = params.config?.models?.providers?.[params.model.provider];
-        const modelBaseUrl =
-          typeof params.model.baseUrl === "string" ? params.model.baseUrl.trim() : "";
-        const providerBaseUrl =
-          typeof providerConfig?.baseUrl === "string" ? providerConfig.baseUrl.trim() : "";
-        const llamaModelPath = modelBaseUrl || providerBaseUrl;
-        log.info(
-          `[brain-routing] run=${params.runId} api=llama model=${params.modelId} → node-llama-cpp (${llamaModelPath || "no model path"})`,
-        );
-        activeSession.agent.streamFn = createLlamaStreamFn(llamaModelPath, {
-          modelPath: llamaModelPath,
-          contextSize: params.model.contextWindow,
-        });
       } else {
+        // ONE model wire for every remaining model, local ones included (OWN-G011 / INF-G014): bfi serve
+        // (`nativeStreamSimple` reads its discovery file) and an Ollama daemon both speak the OpenAI wire, so there
+        // is no Ollama-native or in-process node-llama-cpp dispatch beside it.
         log.info(
           `[brain-routing] run=${params.runId} localBrain=off api=${params.model.api} model=${params.modelId} → cortex (SDK stream)`,
         );

@@ -52,6 +52,8 @@ export interface CascadeSessionState {
   soft?: boolean;
   /** The steer the next turn shows, until that turn ends. */
   steer?: string;
+  /** The current turn's request already carried {@link steer}: the turn's end clears it (persisted, so a resumed run does the same). */
+  steerShown?: true;
   /** The tenant's prior weak pass rate, read once on the first tick. */
   priorWeakPassRate?: number;
   /** Whether that read happened (a cold tenant has no rate, and must not re-ask). */
@@ -135,6 +137,7 @@ export interface RunState {
   context?: ContextPack;           // the pack built once before turn 1 (§6.10); a resumed tick renders the same turn-context tail from it
   stall?: StallState;              // WS2b: the re-prompt budget, keyed by model
   preparedFor?: string;            // WS2a: the model the last turn's context was prepared for - a change of model is a hand-off
+  tailTokens?: number;             // WS2a: what the last request's volatile tail cost (`turnTail.ts`) - a hand-off charges it; absent = 0
   preflight?: string;              // WS2g: the model preflight's verdict — ok | refreshed | degraded:<reason> (§8.2 modelPreflight)
   downgrades?: string[];           // WS2g: auto-routed models already ANNOUNCED by llm.model_downgrade (once per served model) - the announcement dedupe, not the row's fact
   degradedBy?: string[];           // the served models that were WEAKER than the run asked for (a failover from a requested model onto a worse tier; an auto-routed turn asked for nothing): what makes the row `degraded`
@@ -146,4 +149,10 @@ export interface RunState {
   parkedCalls?: Record<string, string>; // WS2c: the `require-approval` calls the run parked on, by policyGateCallKey → the approval awaiting a decision
   advertisedSignature?: string;    // WS2f: the advertised tool set last reported on the timeline, so it is reported only when it CHANGES
   loadedTools?: string[];          // WS2f: tools a `tool_search` loaded beyond the role core set — they stay advertised for the rest of the run
+  /** The run's own finished workflow spans (`telemetry/spanCollector.ts`): bounded, numbers and registry ids only, carried across every
+   *  checkpoint and delivered ONCE in the final outcome payload. Absent ⇒ the host measures no spans (not measured, never empty). */
+  spans?: import("@builderforce/learned-routing").CompactSpan[];
+  spansDropped?: number;           // spans past the collector's cap: counted, never kept
+  spansStartedAt?: number;         // epoch ms the first span was measured against: each span's `at` is an offset from it
+  invocations?: number;            // ticks this run spanned (a durable host's re-entries, an in-process host's continued ticks), counted with the spans
 }

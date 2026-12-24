@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/model-artifact",
+  "version": "2026.12.23",
+  "private": true,
+  "type": "module",
+  "description": "The ONE vocabulary every Own Model stage shares (docs/specs/own-model.md §2): artifact formats and the engines that serve them as registry data, the magic-byte validators, the artifact manifest and eval summary, train methods and executors as data with the executor pick, the dataset and corpus rows with their JSONL codec and the deterministic train/eval split, and the model-ref grammar (tenant_model:<slug>, reading the legacy project_evermind: and evermind/ spellings), the artifact file digest algorithms (sha256, sha256-parts-32MiB) and the LoRA adapter validator. Pure and I/O-free by contract; its only import is the repo's one FNV-1a (`@builderforce/code/hash`, by source).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  }
+}

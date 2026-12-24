@@ -50,6 +50,7 @@ import {
 } from "@builderforce/run-policy";
 
 import { isModelRole } from "@builderforce/agent-tools";
+import { OWN_MODEL_REF_PREFIXES } from "@builderforce/model-artifact";
 import type { ModelDecision, ModelHook } from "../hooks.js";
 import type { RunPolicy } from "../../contract.js";
 import { recoverProviderFailure } from "./failure.js";
@@ -120,8 +121,10 @@ export function turnRole(delegatedRole: string | null | undefined): TurnRequest[
  * A project's own self-learning head (`evermind/<ref>`) DECLINES a turn it is not
  * competent for with a 400 rather than serving it badly; the policy releases the pin
  * on it, so the run walks the cascade instead of dying on a head that is still learning.
+ * Every spelling of an own model can reach that head (`tenant_model:`, `project_evermind:`,
+ * `evermind/`), so the list is the ref grammar's, not a copy of one prefix.
  */
-const DECLINING_MODEL_PREFIXES: readonly string[] = ["evermind/"];
+const DECLINING_MODEL_PREFIXES: readonly string[] = OWN_MODEL_REF_PREFIXES;
 
 /** The policy options a run start is seeded with — shared by the fresh and resumed paths. */
 function startOptions(

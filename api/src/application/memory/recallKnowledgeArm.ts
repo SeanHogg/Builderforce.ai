@@ -89,8 +89,11 @@ export async function openKnowledgeArm(
   }
 }
 
-/** Whether a hit may reach ranking: the caller's own tenant and project, a live non-fact node, a non-secret source. */
-function admissible(hit: KnowledgeRecallHit, ctx: MemoryScopeContext): boolean {
+/**
+ * Whether a hit may reach ranking: the caller's own tenant and project, a live non-fact node, a non-secret source.
+ * THE rule a knowledge hit is admitted by — the run's knowledge recall port applies it too (`runtime/cloudRecall.ts`).
+ */
+export function isAdmissibleKnowledgeHit(hit: KnowledgeRecallHit, ctx: Pick<MemoryScopeContext, 'tenantId' | 'projectId'>): boolean {
   return hit.tenantId === ctx.tenantId
     && hit.projectId === ctx.projectId
     && hit.kind !== FACT_NODE_KIND
@@ -135,7 +138,7 @@ export async function loadKnowledgeArm(
   }
   if (hits.length === 0) return { rows: [], state: { state: 'empty', ...revision, reason: 'the index returned no candidate' } };
 
-  const rows = hits.filter((hit) => admissible(hit, ctx)).slice(0, perArm).map(toKnowledgeRow);
+  const rows = hits.filter((hit) => isAdmissibleKnowledgeHit(hit, ctx)).slice(0, perArm).map(toKnowledgeRow);
   return { rows, state: { state: 'ok', ...revision } };
 }
 

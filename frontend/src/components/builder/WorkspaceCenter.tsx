@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { CodePane } from '@/components/CodePane';
 import { EvermindStudioPanel } from '@/components/EvermindStudioPanel';
-import { FinetuneStudioPanel } from '@/components/FinetuneStudioPanel';
+import { WebModelStudio } from '@/components/model-studio/WebModelStudio';
 import { ChecksControl } from './ChecksControl';
 import { DatabasePanel } from './database/DatabasePanel';
 import { PaneLayer } from './PaneLayer';
@@ -62,7 +62,7 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, onOp
             {modalityDef.center === 'evermind' ? (
               <EvermindStudioPanel projectId={storageProjectId} />
             ) : (
-              <FinetuneStudioPanel projectId={storageProjectId} files={ws.files} onGoToTab={ws.openRail} onOpenFile={editor.openFile} />
+              <WebModelStudio projectId={storageProjectId} initialTab="overview" files={ws.files} onGoToTab={ws.openRail} onOpenFile={editor.openFile} />
             )}
           </div>
         )

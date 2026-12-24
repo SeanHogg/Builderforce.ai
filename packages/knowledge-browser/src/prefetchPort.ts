@@ -32,10 +32,10 @@ import {
   reviewInViewExecutor, type KnowledgeRowsHost,
 } from '@builderforce/agent-tools/prefetch';
 import {
-  KNOWLEDGE_ASK, KNOWLEDGE_ASK_ROW, knowledgeAskExecutor, searchRecall, withPacks,
+  KNOWLEDGE_ASK, KNOWLEDGE_ASK_ROW, knowledgeAskExecutor, searchRecall, withPacks, type RecallingIndex,
 } from '@builderforce/agent-tools/knowledge-index';
 import type { KnowledgeClient, KnowledgeScopeRecord } from '@builderforce/knowledge-client';
-import { browserPackRegistry, browserPackRetrieval } from './browserPacks';
+import { browserPackRegistry, browserPackRetrieval, selectedPackRegistry } from './browserPacks';
 
 export { knowledgeChipIntent, type KnowledgeChipIntent } from '@builderforce/agent-tools/prefetch';
 
@@ -72,6 +72,10 @@ export interface BrowserKnowledgePrefetchOptions {
   /** The project's knowledge client (the host's authenticated fetch). */
   client: KnowledgeClient;
   calibration?: CalibrationStore;
+  /** The Evermind pack selection `knowledge.ask` answers from (the same one the run's recall uses); empty/absent ⇒ every pack. */
+  packIds?: readonly string[];
+  /** Told when a selection names no pack of the project any more (every pack is searched instead). */
+  report?: (error: unknown) => void;
 }
 
 /** The root a browser question is about: the project's most recently reviewed one (an uploaded pack is not a reviewed folder). */
@@ -87,6 +91,58 @@ export function newestReviewedRoot(scopes: readonly KnowledgeScopeRecord[]): Kno
 export function focusRoot(scopes: readonly KnowledgeScopeRecord[]): KnowledgeScopeRecord | undefined {
   return newestReviewedRoot(scopes)
     ?? [...scopes].filter((s) => s.kind === 'pack').sort((a, b) => (b.lastReviewedAt ?? '').localeCompare(a.lastReviewedAt ?? ''))[0];
+}
+
+/** The stale selections each report sink has already heard about: an index is built per ask, a selection is reported once. */
+const reportedStaleSelections = new WeakMap<(error: unknown) => void, Set<string>>();
+
+/** Report a selection whose packs are all gone — once per (sink, selection), not on every index build. */
+function reportStaleSelectionOnce(report: (error: unknown) => void, selection: readonly string[]): void {
+  const key = [...selection].sort().join('\u0000');
+  const heard = reportedStaleSelections.get(report) ?? new Set<string>();
+  if (heard.has(key)) return;
+  heard.add(key);
+  reportedStaleSelections.set(report, heard);
+  report(new Error(`None of the selected knowledge packs (${selection.join(', ')}) exists any more; recalling every pack of the project.`));
+}
+
+/**
+ * THE browser's knowledge index for a project: the focus root's platform search plus one graph hop
+ * (`searchRecall`), with the project's uploaded packs merged beside it (alone when there is no
+ * reviewed root). Undefined when the project has neither. What `knowledge.ask` answers from, and
+ * what a run's context pack recalls from (`agent-run` `indexRecallSource`, OWN-G010) — one index,
+ * so the answer and the recall cannot disagree.
+ *
+ * `packIds` is the Evermind pack picker's selection (`data.knowledgePacks`): non-empty ⇒ only those packs
+ * answer beside the reviewed root (an unselected pack is never the primary either); empty or absent ⇒ every
+ * pack of the project. A selection whose packs are ALL gone (none of its ids is a pack of the project any more)
+ * falls back to every pack and is REPORTED through `report`, never silently.
+ */
+export async function browserKnowledgeIndex(
+  client: KnowledgeClient,
+  opts: { packIds?: readonly string[] | undefined; report?: ((error: unknown) => void) | undefined } = {},
+): Promise<RecallingIndex | undefined> {
+  // ONE scopes read serves both the newest reviewed root and the pack registry.
+  const scopes = await client.scopes();
+  const all = browserPackRegistry({ scopes: async () => scopes });
+  const selection = opts.packIds ?? [];
+  const known = new Set((await all.list()).map((e) => e.rootId));
+  const narrowed = selection.some((id) => known.has(id));
+  if (selection.length > 0 && !narrowed && opts.report) reportStaleSelectionOnce(opts.report, selection);
+  // A selection narrows the packs, so the primary is the reviewed root only - never a pack standing in for it.
+  const root = narrowed ? newestReviewedRoot(scopes) : focusRoot(scopes);
+  const packs = narrowed ? selectedPackRegistry(all, selection) : all;
+  // The root already answered as the primary is not asked a second time as a pack.
+  const registry = { list: async () => (await packs.list()).filter((e) => e.rootId !== root?.rootId) };
+  if (!root && (await registry.list()).length === 0) return undefined;
+  const primary = root
+    ? searchRecall({
+      search: (q, k) => client.search(root.rootId, q, k),
+      graph: (focus) => client.graph(root.rootId, { focus }),
+    })
+    : undefined;
+  // The project's uploaded packs answer beside the reviewed root (alone when there is none).
+  return withPacks(primary, registry, browserPackRetrieval(client));
 }
 
 /**
@@ -120,25 +176,7 @@ export function createBrowserKnowledgePrefetchPort(opts: BrowserKnowledgePrefetc
     },
   };
 
-  const ask = knowledgeAskExecutor({
-    async index() {
-      // ONE scopes read serves both the newest reviewed root and the pack registry.
-      const scopes = await client.scopes();
-      const root = focusRoot(scopes);
-      // The root already answered as the primary is not asked a second time as a pack.
-      const packs = browserPackRegistry({ scopes: async () => scopes });
-      const registry = { list: async () => (await packs.list()).filter((e) => e.rootId !== root?.rootId) };
-      if (!root && (await registry.list()).length === 0) return undefined;
-      const primary = root
-        ? searchRecall({
-          search: (q, k) => client.search(root.rootId, q, k),
-          graph: (focus) => client.graph(root.rootId, { focus }),
-        })
-        : undefined;
-      // The project's uploaded packs answer beside the reviewed root (alone when there is none).
-      return withPacks(primary, registry, browserPackRetrieval(client));
-    },
-  });
+  const ask = knowledgeAskExecutor({ index: () => browserKnowledgeIndex(client, { packIds: opts.packIds, report: opts.report }) });
 
   return {
     registry: BROWSER_KNOWLEDGE_REGISTRY,

@@ -47,6 +47,7 @@ export * from "./contractModel.js";
 export * from "./contractSpend.js";
 import type { SpendMeter } from "./contractSpend.js";
 import type { SamplingOverride } from "./policy/model/sampling.js";
+import type { RecallSource } from "./policy/context/recallSource.js";
 export { newBrainRunRef, type RunRef } from "./runRef.js";
 
 // The reused types, re-exported so one import gives a consumer the whole contract.
@@ -261,6 +262,11 @@ export interface ContextSource {
   }) => Promise<{ tail: readonly string[] } | null>);
   /** Recall already rendered by the host. Never add these lines to the prompt twice. */
   recalledTexts?: readonly string[];
+  /**
+   * The tenant's BFKP knowledge, the ONE way knowledge reaches `ContextPack.recall` (OWN-G010,
+   * `policy/context/recallSource.ts`). Absent ⇒ the pack carries the memory capability's recall alone.
+   */
+  recall?: RecallSource;
   pack(task: RunTask): Promise<ContextPack> | ContextPack;
   /**
    * Sections the surface adds to EVERY turn's volatile tail, rebuilt per request and never
@@ -382,8 +388,11 @@ export type RunOutcomeKind = 'finished' | 'paused' | 'yielded' | 'failed';
 
 export type { RunBlockerReport } from "./policy/guards/forced/blocker.js";
 
+/** The terminal settle's OWN trace and efficiency report (computed once, at settle): every host delivers this object as it is. */
+type SettledEvidence = { evidence?: import("./telemetry/runTrace.js").RunTraceEvidence };
+
 export type RunOutcome =
-  | { kind: 'finished'; output: string; state: RunState }
+  | ({ kind: 'finished'; output: string; state: RunState } & SettledEvidence)
   | { kind: 'paused'; question: string; approvalId: string; state: RunState }
   | { kind: 'yielded'; state: RunState }          // maxSteps reached; resume later
-  | { kind: 'failed'; reason: string; state: RunState; cause?: unknown; exhausted?: boolean; failureStreak?: number; blocker?: RunBlockerReport };  // cause: a non-transport exception the surface may need to re-throw; exhausted: a budget or breaker ended it; failureStreak: the failed calls in a row that tripped the breaker
+  | ({ kind: 'failed'; reason: string; state: RunState; cause?: unknown; exhausted?: boolean; failureStreak?: number; blocker?: RunBlockerReport } & SettledEvidence);  // cause: a non-transport exception the surface may need to re-throw; exhausted: a budget or breaker ended it; failureStreak: the failed calls in a row that tripped the breaker

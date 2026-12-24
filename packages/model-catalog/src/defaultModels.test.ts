@@ -6,7 +6,7 @@ describe('defaultModelFor', () => {
   it('regression: uses available gateway models for the browser, chat and prompt writer', () => {
     expect(defaultModelFor('browserAgent')).toBe('anthropic/claude-haiku-5.5');
     expect(defaultModelFor('chat')).toBe('openai/gpt-4o-mini');
-    expect(defaultModelFor('adminPromptWriter')).toBe('anthropic/claude-sonnet-5.5');
+    expect(defaultModelFor('adminPromptWriter')).toBe('anthropic/claude-sonnet-5.6');
   });
 
   it('can price every default offline from the shipped provider catalog', () => {

@@ -44,9 +44,10 @@ import {
 import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdvisor';
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
 import { kvCompatibilityOf, planBfiLoad, type BfiLoadOptions } from './bfiKvPlan';
+import { bfiLoadSource } from './bfiLoadSource';
 import { predictedContext } from './bfiContext';
 import { bfiError, crashError, isGpuLoadOutOfMemory } from './bfiErrors';
-import { cancellable, releasing } from './bfiStreams';
+import { releasing } from './bfiStreams';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, restrictBackends } from './bfiSupport';
 import { catalogProbe } from './catalogProbe';
 import { reportPageEngineFailure } from './engineFailure';
@@ -149,9 +150,18 @@ export interface BfiEngineOptions {
   advisor?: BfiBackendAdvisor;
   ttlMs?: number;
   now?: () => number;
+  /** Rows beyond the static catalog this engine serves — the tenant's own models in the host's
+   *  store (`storedTenantRows`). Read per call. A LoRA adapter row loads over its base: the
+   *  store's `open` answers the base GGUF plus `loraAdapter`, passed to `load` as is. */
+  rows?: () => readonly LocalCatalogModel[];
 }
 
 export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
+  /** The row a ref names: the static catalog, then the host's extra rows. */
+  const rowOf = (ref: string): LocalCatalogModel | undefined =>
+    localCatalogModel(ref) ?? options.rows?.().find((row) => row.ref === ref);
+  /** The extra rows a probe may offer (a LoRA adapter's `status` is ready only with its base). */
+  const servableExtraRows = (): LocalCatalogModel[] => (options.rows?.() ?? []).filter((row) => row.runtime === 'bfi');
   const backends = options.backends ?? (['webgpu', 'cpu'] as const);
   const advisor = options.advisor ?? createBfiBackendAdvisor();
   let module: Promise<BfiModule> | undefined;
@@ -287,12 +297,11 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
       engine = await (await bfi()).BfiEngine.create({ backend });
       engines.set(backend, engine);
     }
-    const { stream, bytes } = await options.store.open(row.ref);
-    const source = cancellable(stream);
+    // A tenant LoRA adapter row opens as its base GGUF plus `loraAdapter` (`bfiLoadSource.ts`).
+    const source = bfiLoadSource(await options.store.open(row.ref), planBfiLoad(row, backend, device));
     let info: BfiModelInfo;
     try {
-      const loadOptions = planBfiLoad(row, backend, device);
-      info = await engine.load(source.stream, bytes, undefined, Object.keys(loadOptions).length > 0 ? loadOptions : undefined);
+      info = await engine.load(source.stream, source.bytes, undefined, source.options);
     } finally {
       source.cancel();
     }
@@ -306,7 +315,8 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
 
   const prober = memoizedProbe('bfi', async () => {
     // Look in the store first: with nothing downloaded the wasm is never loaded.
-    const rows = localCatalogFor('bfi');
+    const extra = servableExtraRows();
+    const rows = [...localCatalogFor('bfi'), ...extra];
     const states = await Promise.all(rows.map((row) => options.store.status(row.ref)));
     const ready = new Set(rows.filter((_, i) => states[i] === 'ready').map((row) => row.ref));
     if (ready.size === 0) return null;
@@ -318,6 +328,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
       device,
       async (row) => ready.has(row.ref),
       (row, backend) => served.get(row.ref) ?? predictedContext(BfiEngine, row, device, backend),
+      extra,
     );
   }, options);
 
@@ -325,7 +336,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     body: ChatCompletionsRequest,
     signal?: AbortSignal,
   ): Promise<AsyncIterable<ChatCompletionChunk>> {
-    const row = localCatalogModel(formatLocalModelRef('bfi', typeof body.model === 'string' ? body.model : ''));
+    const row = rowOf(formatLocalModelRef('bfi', typeof body.model === 'string' ? body.model : ''));
     if (!row) throw new PageEngineError(404, 'model_not_found');
     if ((await options.store.status(row.ref)) !== 'ready') throw new PageEngineError(503, 'model_not_downloaded');
     if (signal?.aborted) throw abortReason(signal);

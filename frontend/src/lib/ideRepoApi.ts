@@ -1,4 +1,4 @@
-import { ApiRequestError, isWorkerForFiles } from './apiClient';
+import { ApiRequestError } from './apiClient';
 import { IDE, projectsRequest } from './api';
 
 // ---------------------------------------------------------------------------
@@ -7,8 +7,8 @@ import { IDE, projectsRequest } from './api';
 // ---------------------------------------------------------------------------
 
 /** Project-scoped IDE base (mirrors filesBase, minus the /files segment). */
-function ideProjectBase(projectId: number | string): string {
-  return isWorkerForFiles() ? `/api/projects/${projectId}` : `${IDE}/projects/${projectId}`;
+export function ideProjectBase(projectId: number | string): string {
+  return `${IDE}/projects/${projectId}`;
 }
 
 export interface RepoSyncStatus {

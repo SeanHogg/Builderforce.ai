@@ -42,6 +42,7 @@ import { PERMISSION_MODE_SETTING } from "./platform/permissionMode";
 import { InsightsController } from "./diagnostics/insights";
 import { EvermindViewProvider } from "./panels/evermindView";
 import { registerExperience } from "./experience/registerExperience";
+import { registerModelStudio } from "./panels/modelStudioPanel";
 import { VoiceMarketplaceViewProvider } from "./panels/voiceMarketplaceView";
 import { DiagnosticsController } from "./diagnostics/diagnostics";
 import { clearPlatformToolsCache } from "./platform/platformTools";
@@ -123,7 +124,8 @@ import { configurePolicyGatesPersistence, configurePolicyGatesReporter } from ".
 import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
 import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
-import { installHostBfiRuntime } from "./hostBfi/runtime";
+import { installOwnModelHost, refreshTenantModelsForPicker } from "./hostBfi/installOwnModelHost";
+import type { TenantModelRowsHost } from "./models/tenantModelRowsHost";
 import { configureHostEmbedder } from "@builderforce/agent-tools/knowledge-index";
 import { messageOf } from "./shared/messageOf";
 import { createModelProvisioner, hostModelProvisioner } from "./hostBfi/provision";
@@ -171,6 +173,8 @@ let insights: InsightsController | undefined;
 
 /** The Evermind sidebar console; re-pushed init on project switch + auth change. */
 let evermindView: EvermindViewProvider | undefined;
+/** The tenant's own model rows (the host bfi engine serves them; the picker lists them). */
+let tenantModels: TenantModelRowsHost | undefined;
 let voiceMarketplaceView: VoiceMarketplaceViewProvider | undefined;
 
 /** Security & compliance Diagnostics sidebar; re-fetched on auth/project change. */
@@ -218,14 +222,11 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   // writes a line to the output channel each time a stall crosses the threshold, so a
   // slow host is visible where it can actually be read.
   registerStallDiagnostics(context);
-  // A `local/bfi/…` pin keeps running locally with the chat panel closed: the host's own
-  // bfi worker (CPU backend) joins the page-engine bridge while a model file is cached.
-  const hostBfi = installHostBfiRuntime({
-    extensionPath: context.extensionPath,
-    storagePath: context.globalStorageUri.fsPath,
-    bridge: hostPageEngines,
-  });
-  context.subscriptions.push({ dispose: () => hostBfi.dispose() });
+  // Own Model: the span poster, the host bfi runtime (a `local/bfi/…` pin runs with the chat
+  // panel closed) and the tenant's own model rows (`hostBfi/installOwnModelHost.ts`).
+  const ownModel = installOwnModelHost(context, hostPageEngines, logLine);
+  const hostBfi = ownModel.hostBfi;
+  tenantModels = ownModel.tenantModels;
   // The knowledge index's embedder is the declared chain's Bonsai over this host's native
   // engine (no addon ⇒ none: exact + lexical). Resolved per call, so the addon loads only
   // when the index first asks.
@@ -243,7 +244,9 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
         available: () => hostBfi.native,
         store: hostBfi.store,
         support: () => hostBfi.support(),
-        onReady: () => void hostBfi.refresh(),
+        onReady: () => hostBfi.refresh(),
+        // A tenant model is downloaded on first use through the same transfer and progress UI.
+        rowOf: (ref) => tenantModels?.rows.rows().find((row) => row.ref === ref),
         report: provisionProgressReporter(),
       }),
     ),
@@ -524,7 +527,9 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     vscode.commands.registerCommand("builderforce.refreshEvermind", () => evermindView?.triggerRefresh()),
   );
 
-  registerExperience(context); // Teach-once skills, routines, phone approvals (src/experience)
+  const experience = registerExperience(context); // Teach-once skills, routines, phone approvals (src/experience)
+  // The ONE Model Studio (UP-G006) as an editor panel; Teach recordings are one of its dataset sources (OWN-G008).
+  registerModelStudio(context, () => experience.teachRows());
 
   // Voice marketplace sidebar — browse published voices and add one to your workspace
   // (the SAME <VoiceMarketplace> component the web mounts at /marketplace/voices).
@@ -1636,7 +1641,9 @@ async function pickLocalOnly(rows: ModelPickRow[]): Promise<boolean> {
 /** Resolves true only when a model was picked (a dismissed, failed or signed-out pick is false). */
 async function pickModel(context: vscode.ExtensionContext): Promise<boolean> {
   // Probed FIRST, and outside the try: the gateway lookup below throws when signed out,
-  // and a local runtime must still be offerable in that state.
+  // and a local runtime must still be offerable in that state. The tenant's own models are
+  // re-read first (bounded: a slow listing never holds the picker), so one published since is offered.
+  await refreshTenantModelsForPicker(tenantModels);
   const localModels = await listLocalModels(getLocalModelsConfig());
   const localRows = localModelRows(localModels, modelChoiceLabels());
   try {

@@ -6,8 +6,9 @@
  * here. Every difference between this machine and the cloud or the editor arrives as a
  * port:
  *
- *   model        — the gateway (`gatewayModelTransport`), observed so the portal gets
- *                  its chat and tool-audit frames (`onPremEvents`);
+ *   model        — local first (`onPremLocalFirst`: a model the machine's bfi engine serves runs
+ *                  here, failing over to the gateway), else the gateway (`gatewayModelTransport`),
+ *                  observed so the portal gets its chat and tool-audit frames (`onPremEvents`);
  *   capabilities — node fs + a real shell + memory + delegation (`onPremProvider`);
  *   store        — in memory for the invocation: an on-prem ticket run is one invocation
  *                  and nothing ever resumes it (a late steer starts a NEW follow-up run);
@@ -18,7 +19,8 @@
  *   steering     — the relay's steering queue (`SteeringChannel`): a steer reaches the next
  *                  model call, one that lands during the last turn is taken too, and what
  *                  is still queued when the run settles goes back to the host as a late steer;
- *   context      — the host's pack (empty when it builds none).
+ *   context      — the host's pack (empty when it builds none), its recall filled from the
+ *                  workspace's knowledge index (`onPremRecall`, OWN-G010).
  *
  * Only the relay's ticket path calls {@link runOnPremAgent}. Channels, cron and the CLI
  * run on the same agent through `channelRunPorts.ts` (their own ports: the embedded runner's
@@ -37,6 +39,8 @@ import { onPremHuman } from "./onPremHuman.js";
 import { acknowledgedSteering, observedModel, relayEventSink, type OnPremRunSinks } from "./onPremEvents.js";
 import { EMPTY_PACK, inMemoryStore, onPremPolicy, deliverOnPremRun } from "./onPremRunPorts.js";
 import { buildOnPremProvider } from "./onPremProvider.js";
+import { withOnPremRecall } from "./onPremRecall.js";
+import { onPremLocalFirstTransport } from "./onPremLocalFirst.js";
 import { childRunner } from "./onPremSubagents.js";
 
 export type { OnPremRunSinks } from "./onPremEvents.js";
@@ -183,14 +187,18 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
   let result: OnPremRunResult;
   try {
     const policy = policyOf(params);
+    // Local first: a model this machine's bfi engine serves (a `local/bfi…` ref, a tenant's own GGUF) runs here, failing over
+    // to the gateway (`onPremLocalFirst`, OWN-G011); every other model goes to the gateway as before.
     const transport =
       params.transport ??
-      gatewayModelTransport({
-        baseUrl: params.anthropicBaseUrl,
-        apiKey: params.gatewayAuthKey,
-        ...(params.surface ? { surface: params.surface } : {}),
-        ...(params.executionId !== undefined ? { executionId: params.executionId } : {}),
-        ...(params.window ? { window: params.window } : {}),
+      onPremLocalFirstTransport({
+        gateway: gatewayModelTransport({
+          baseUrl: params.anthropicBaseUrl,
+          apiKey: params.gatewayAuthKey,
+          ...(params.surface ? { surface: params.surface } : {}),
+          ...(params.executionId !== undefined ? { executionId: params.executionId } : {}),
+          ...(params.window ? { window: params.window } : {}),
+        }),
       });
     const model = observedModel(transport, sinks);
     // The provider is built after the ports that need it, so those read it late.
@@ -226,7 +234,8 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
       events,
       human,
       ...(steering ? { steering: steering.source } : {}),
-      context: params.context ?? EMPTY_PACK,
+      // The host's pack (empty when it builds none), recalling the workspace's BFKP knowledge through the ONE port (OWN-G010).
+      context: withOnPremRecall(params.context ?? EMPTY_PACK, params.cwd),
     };
     // The run's system prompt: the tenant model's directives ahead of the assigned block, then the engineering standards when the
     // tools this run is offered, after its policy gates, can change code (the ONE owner-run seam the cloud run applies).

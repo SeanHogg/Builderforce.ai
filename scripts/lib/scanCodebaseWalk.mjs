@@ -1,0 +1,60 @@
+/**
+ * scan-codebase's file selection: which files under --root are scanned. Code extensions come from the ONE grammar registry
+ * (`packages/code/src/parse/grammars.ts` `GRAMMAR_BY_EXT`, keyed without the dot), plus the non-code text formats the
+ * rules read; the walk itself is the shared `collectSourceFiles` with the shared SKIP_DIRS.
+ */
+import { statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { collectSourceFiles } from './collectSourceFiles.mjs';
+import { SKIP_DIRS } from './skipDirs.mjs';
+
+/** Text formats that are not code (no grammar) but that the rules read: config, SQL, shell, markup, env files. */
+export const NON_CODE_TEXT_EXTENSIONS = ['.json', '.yaml', '.yml', '.toml', '.sql', '.sh', '.html', '.css', '.env'];
+
+/** Every scanned extension (with the dot): each grammar's extension, plus {@link NON_CODE_TEXT_EXTENSIONS}. */
+export const textExtensions = (grammarByExt) => new Set([...Object.keys(grammarByExt).map((ext) => `.${ext}`), ...NON_CODE_TEXT_EXTENSIONS]);
+
+export const TEXT_NAMES = new Set(['Dockerfile', '.env', '.npmrc']);
+export const SKIP_FILES = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|bun\.lockb?)$|\.min\.(js|css)$|\.map$/;
+/**
+ * Minified bundle directories, skipped by PATH (relative to --root) because their names ('webview', 'runtime-assets') are
+ * too generic for the shared SKIP_DIRS: a source directory elsewhere may legitimately be called 'webview'.
+ */
+export const SKIP_PATH_PREFIXES = ['clients/vscode/media/webview/', 'frontend/public/runtime-assets/'];
+
+const posix = (p) => p.split(sep).join('/');
+
+/**
+ * The files to scan under `root` (all of it, or only `top`: a top-level directory name, or '.' for the root's own files),
+ * through the shared walker and the shared SKIP_DIRS. Paths are relative to `root` either way.
+ * @param {string} root
+ * @param {string | undefined} top
+ * @param {{ maxBytes: number, textExt: Set<string> }} options
+ */
+export function walk(root, top, { maxBytes, textExt }) {
+  const stats = { oversize: 0, binaryOrOther: 0, unreadable: 0, generated: 0 };
+  const start = top && top !== '.' ? join(root, top) : root;
+  const all = collectSourceFiles(start, {
+    match: () => true,
+    skipDirs: SKIP_DIRS,
+    skip: top === '.' ? () => true : undefined,
+    symlinks: 'skip',
+    sorted: true,
+    tolerateVanished: true,
+  });
+  const files = [];
+  for (const full of all) {
+    const name = full.slice(full.lastIndexOf(sep) + 1);
+    const dot = name.lastIndexOf('.');
+    const ext = dot >= 0 ? name.slice(dot) : '';
+    const rel = posix(relative(root, full));
+    if (SKIP_PATH_PREFIXES.some((prefix) => rel.startsWith(prefix))) { stats.generated += 1; continue; }
+    if (!(textExt.has(ext) || TEXT_NAMES.has(name)) || SKIP_FILES.test(rel)) { stats.binaryOrOther += 1; continue; }
+    let size;
+    try { size = statSync(full).size; } catch { stats.unreadable += 1; continue; }
+    if (size > maxBytes) { stats.oversize += 1; continue; }
+    files.push({ rel, full });
+  }
+  files.sort((a, b) => (a.rel < b.rel ? -1 : 1));
+  return { files, stats };
+}

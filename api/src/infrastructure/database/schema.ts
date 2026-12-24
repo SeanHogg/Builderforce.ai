@@ -14,6 +14,8 @@ export * from './schema/identity';
 export * from './schema/finance';
 export * from './schema/delivery';
 export * from './schema/agents';
+// Own Model registry — tenant models, model artifacts, evals, chunked uploads (0211 / 1422 / 1425).
+export * from './schema/models';
 export * from './schema/canvas';
 export * from './schema/commerce';
 export * from './schema/governance';

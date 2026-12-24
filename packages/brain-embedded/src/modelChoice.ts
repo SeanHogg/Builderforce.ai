@@ -10,6 +10,7 @@
  * on the sentence that told the user who was being billed.
  */
 
+import { isProjectEvermindRef, isTenantModelRef } from '@builderforce/model-artifact';
 import { localCatalogModel, localModelLabel, localRuntime, parseLocalModelRef, runsOnDevice } from '@seanhogg/builderforce-local-inference';
 import {
   DEFAULT_MODEL_IDENTITY,
@@ -19,9 +20,6 @@ import {
 } from './modelIdentity';
 import type { LocalModelRow } from './pageEngines/modelStore';
 
-/** The gateway pin that expands to a project's CURRENT Evermind head at call time.
- *  Mirrors `PROJECT_EVERMIND_MODEL_PREFIX` on the gateway (api/.../projectEvermind.ts). */
-export const PROJECT_EVERMIND_MODEL_PREFIX = 'project_evermind:';
 
 /** What the user picked. `auto` lets the gateway route; `byo_pool` walks the
  *  tenant's connected accounts in their configured priority order; `model` is a
@@ -333,8 +331,14 @@ export function modelInUse(
     // An Evermind pin is a plan FEATURE (the gateway expands it to the project's
     // learned head), not a premium catalog model, so it must be named — and funded —
     // as one rather than shown as a raw pin.
-    if (model.startsWith(PROJECT_EVERMIND_MODEL_PREFIX)) {
+    if (isProjectEvermindRef(model)) {
       return { name: labels.evermindLabel, detail: labels.evermindDetail };
+    }
+    // The canonical own-model ref (`tenant_model:<slug>`) is the user's own published model,
+    // never masked as the routed product: its configured row names it, else it reads as the
+    // project's own model.
+    if (isTenantModelRef(model)) {
+      return item ? { name: item.label, detail: item.detail } : { name: labels.evermindLabel, detail: labels.evermindDetail };
     }
     // An on-device model is the user's own choice on their own hardware — never masked
     // (see `modelIdentity.ts`), and named from the page catalog when no row lists it

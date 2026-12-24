@@ -4,8 +4,9 @@ import type { ExperienceEngine, ExperienceHost } from "@seanhogg/builderforce-me
 import { IDBFactory } from "fake-indexeddb";
 
 /**
- * The experience host (Teach-once episodes, skills, runs, the private model) and the
- * one way this feature remembers a fact.
+ * The experience host (Teach-once episodes, skills and runs, opened on the shared memory
+ * file) and the one way this feature remembers a fact. What the person taught reaches a
+ * private model through the Model Studio dataset rows, not through this host.
  *
  * ## Where the files live
  *
@@ -22,20 +23,19 @@ import { IDBFactory } from "fake-indexeddb";
  * `memory.json` itself.
  */
 
-export interface ExperienceHostProviderOptions {
-  /** The configured private model file (`builderforce.agents.modelFile`), or undefined. */
-  modelFile(): string | undefined;
-}
-
 export interface ExperienceHostProvider {
-  /** The host, opened on first use and re-opened when the model file setting changed. Rejects (naming why) when the engine peer is missing. */
+  /** The host, opened on first use. Rejects (naming why) when the engine peer is missing. */
   get(): Promise<ExperienceHost>;
   /** Remember one fact in the shared memory file. */
   remember(fact: { key: string; content: string; tags: string[]; importance?: number }): Promise<void>;
 }
 
-export function createExperienceHostProvider(opts: ExperienceHostProviderOptions): ExperienceHostProvider {
-  let opened: { modelFile: string | undefined; host: Promise<ExperienceHost> } | undefined;
+/**
+ * The private model is no longer a file this host opens: what the person taught becomes Model
+ * Studio dataset rows (`teachDatasetRows.ts`, OWN-G008), so the host opens on the memory file alone.
+ */
+export function createExperienceHostProvider(): ExperienceHostProvider {
+  let opened: { host: Promise<ExperienceHost> } | undefined;
   let backend: Promise<{ remember?: (input: { key: string; content: string; tags?: string[]; importance?: number }) => Promise<void> }> | undefined;
 
   const memoryFile = async (): Promise<string> => {
@@ -45,14 +45,13 @@ export function createExperienceHostProvider(opts: ExperienceHostProviderOptions
 
   return {
     get() {
-      const modelFile = opts.modelFile();
-      if (!opened || opened.modelFile !== modelFile) {
+      if (!opened) {
         const host = (async () => {
           const { openExperienceHost } = await import("@seanhogg/builderforce-memory-mcp/experience");
           // The bundled engine is handed in: memory-mcp's own indirect import cannot see a bundle.
-          return openExperienceHost({ memoryFile: await memoryFile(), engine: engine as unknown as ExperienceEngine, ...(modelFile ? { modelFile } : {}) });
+          return openExperienceHost({ memoryFile: await memoryFile(), engine: engine as unknown as ExperienceEngine });
         })();
-        opened = { modelFile, host };
+        opened = { host };
         // A failed open must not be cached: the next call tries again.
         host.catch(() => {
           if (opened?.host === host) opened = undefined;

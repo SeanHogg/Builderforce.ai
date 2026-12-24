@@ -17,9 +17,26 @@ import {
 } from './vendors';
 import { CODING_PREMIUM_FALLBACK_MODELS, PREMIUM_FALLBACK_MODELS } from './modelPool';
 import { PROVIDER_VENDOR_MAP, byoVendorIdsFromCredentials, subscriptionVendorIdsFromCredentials, type TenantVendorKeys } from './tenantProviderKeyService';
+import { SUPPORTED_PROVIDERS } from './llmProviderCatalog';
+import { isLocalRuntimeProvider } from './selfHostedCredential';
 import { bareModelId } from './openRouterConnectionService';
 import type { ProxyResult } from './proxyTypes';
 import type { ProxyConfig } from './proxyConfig';
+
+/**
+ * The tenant's stored self-hosted connections as vendor env, one entry per `local_runtime`
+ * provider (`@builderforce/model-catalog`) under its {@link PROVIDER_VENDOR_MAP} env key.
+ * Derived from the shared list, so a runtime added there (FreeToken, Synapse) is dispatchable
+ * without another hand-written line here.
+ */
+export function localRuntimeVendorEnv(keys: TenantVendorKeys): VendorEnv {
+  const env: Record<string, string> = {};
+  for (const provider of SUPPORTED_PROVIDERS) {
+    const value = keys[provider];
+    if (value && isLocalRuntimeProvider(provider)) env[PROVIDER_VENDOR_MAP[provider].envKey] = value;
+  }
+  return env as VendorEnv;
+}
 
 export class ProxyFunding {
   private readonly cfg: ProxyConfig;
@@ -200,10 +217,10 @@ export class ProxyFunding {
       // A tenant BYO Ollama Cloud key overrides the operator OLLAMA_API_KEY (set
       // above) for the `ollama` vendor — tenant-funded → byo, $0 to us.
       ...(this.cfg.tenantVendorKeys.ollama ? { OLLAMA_API_KEY: this.cfg.tenantVendorKeys.ollama } : {}),
-      // A tenant's self-hosted Ollama connection powers the `ollama-local` vendor.
+      // A tenant's self-hosted runtimes (Ollama, FreeToken, Synapse) power their vendors.
       // There is NO operator-level equivalent — this is the ONLY source. Absent →
       // the vendor no-key-skips at dispatch, same as `meta`.
-      ...(this.cfg.tenantVendorKeys['ollama-local'] ? { OLLAMA_LOCAL_CONFIG: this.cfg.tenantVendorKeys['ollama-local'] } : {}),
+      ...localRuntimeVendorEnv(this.cfg.tenantVendorKeys),
     };
   }
 

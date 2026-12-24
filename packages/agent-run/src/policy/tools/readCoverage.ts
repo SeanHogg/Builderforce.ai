@@ -130,6 +130,11 @@ function coveredAnswer(ctx: PolicyContext, call: PolicyToolCall): { data: unknow
   const covered = coverage.coveredRead(call.name, call.args);
   if (!covered) return undefined;
   coverage.record(call.name, call.args);
+  // The covered read is now a repeat for the guard; it is persisted too (with no cache of its own, as the guard holds it), so a
+  // run resumed from JSON answers the same call again exactly as the live run does.
+  const reads = ctx.state.reads;
+  const entry: CoveredRead = { start: covered.start, end: covered.end, cached: null, note: "" };
+  ctx.state.reads = { ...reads, served: { ...reads.served, [servedKey(call.name, call.args)]: entry } };
   if (covered.cached && !stillServed(ctx, covered.cached.anchor)) {
     const served = covered.cached.served ?? covered.cached.result;
     // The REQUESTED window, cut from the covering read — not that read's own window (E1).

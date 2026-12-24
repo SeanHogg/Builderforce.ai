@@ -18,6 +18,7 @@ import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
 import { readChosenCanvasPhase } from '@/lib/canvasPhases';
 import { canvasTurnPersistence } from '@/lib/canvasTurnPersistence';
 import { canvasMemoryPorts } from '@/lib/knowledge/canvasMemoryPorts';
+import { selectedPacksForProject } from '@/lib/knowledge/evermindPackRecall';
 import type { CanvasTurnState } from '@/lib/canvasTurnState';
 import { canvasRunKey } from './canvasRunKey';
 import { safeTraceJson } from '../canvasArtifactExport';
@@ -86,7 +87,8 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   const runKey = canvasRunKey(sessionId);
   const runIdOf = (part: string) => `canvas:${requestMessageId}:${part}`;
   const brain = { kind: 'brain', ref: 'brain', name: 'Brain' } as const;
-  const memory = canvasMemoryPorts({ projectId: evermindProjectId, nodes, persistence, memoryEnabled });
+  // The board Evermind's pack picker narrows the ONE shared knowledge recall; no selection ⇒ every project pack.
+  const memory = canvasMemoryPorts({ projectId: evermindProjectId, persistence, memoryEnabled, packIds: selectedPacksForProject(nodes, evermindProjectId) });
   const scope = { scope: resolvedScopeMode, objectIds: [...scopedNodeIds] };
   const history = canvasTranscriptForModel(timeline);
   const replies: Array<{ name: string; text: string }> = [];
@@ -119,6 +121,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     autoApprove: () => autoApplyRef.current,
     ...(memory.evermind ? { evermind: memory.evermind } : {}),
     ...(memory.prefetch ? { prefetch: memory.prefetch } : {}),
+    ...(memory.recall ? { recall: memory.recall } : {}),
     ...(windowSources ? { windowSources } : {}),
     ...(pickFallbackModel ? { pickFallbackModel } : {}),
     conversation: history,

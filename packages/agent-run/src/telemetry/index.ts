@@ -9,5 +9,9 @@
  */
 
 export { buildOutcomeRow, type OutcomeRowInput } from "./outcomeRow.js";
-export { outcomeSourceOf, outcomeTerminalStatus, runOutcomeRequestOf, type RunOutcomeScope } from "./runOutcomeRequest.js";
-export { freshTally, resumeTally, tallyCall, tallyTurn, tallyVerify, bumpMutations, type RunTally } from "./runTally.js";
+export { outcomeSourceOf, outcomeTerminalStatus, runOutcomeRequestOf, withinRunOutcomeBodyLimit, type RunOutcomeScope } from "./runOutcomeRequest.js";
+export { freshTally, resumeTally, tallyCall, tallyDispatchStarted, tallyRetriedRequest, tallyTurn, tallyTurnAsked, tallyVerify, turnScopeCount, bumpMutations, type RunTally } from "./runTally.js";
+export { appendSpan, collectSpans, compactSpanFrom, type SpanCollection } from "./spanCollector.js";
+export { analyzeRunTrace, failedEfficiencyRules, runEvidenceOf, runTraceOf, stepScopeCount, stepsEntered, type RunTraceEvidence } from "./runTrace.js";
+export { isModelSpan, operationScopeOf } from "./workflowRegistry.js";
+export { runEfficiencyPortOf } from "./efficiencyTool.js";

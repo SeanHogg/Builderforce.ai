@@ -63,7 +63,7 @@ export async function planRoute(
   callerModel: unknown,
   opts?: CompleteOptions,
 ): Promise<RoutePlan> {
-  const { seed, seedHead, cooled } = await composeCompletionSeed(rt, body, callerModel, opts);
+  const { seed, seedHead, cooled, ownTenantModels } = await composeCompletionSeed(rt, body, callerModel, opts);
   const [cooledSet, cooledVendors] = await loadSeedCooldowns(rt, seed);
   // Pinned hint bypasses vendor-level cooldown so a caller-explicit paid model gets tried
   // even when the same vendor's free key has 429'd into vendor cooldown; per-model cooldown
@@ -71,7 +71,7 @@ export async function planRoute(
   // so a deliberately-seeded connected account leads verbatim (see composeFreeCappedCascade).
   const pinnedHint = seedHead.length > 0 ? seedHead[0] : undefined;
   const chain = applyExcludedModels(
-    buildCandidateChain(rt, seed, cooledSet, cooledVendors, pinnedHint, seedHead),
+    buildCandidateChain(rt, seed, cooledSet, cooledVendors, pinnedHint, seedHead, ownTenantModels),
     body.excludeModels,
   );
   if (!rotationGated(body, opts)) {
@@ -81,7 +81,7 @@ export async function planRoute(
   // account is cooled it is simply absent from `chain`; the second account must NOT take its place,
   // so the cut is applied to the uncooled chain and then intersected with what is still available.
   const uncooledChain = applyExcludedModels(
-    buildCandidateChain(rt, seed, new Set<string>(), new Set<VendorId>(), pinnedHint, seedHead),
+    buildCandidateChain(rt, seed, new Set<string>(), new Set<VendorId>(), pinnedHint, seedHead, ownTenantModels),
     body.excludeModels,
   );
   const candidates = firstAccountOnly(uncooledChain, body, opts).filter((m) => chain.includes(m));

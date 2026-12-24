@@ -11,7 +11,7 @@ import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 import { declinedRunFailure, declineTerminalDetail } from './previewFailure';
 
 /** Words a decline code in the person's language (`livePreview.reason.<code>`). */
-export type DeclineWording = (code: string) => string;
+type DeclineWording = (code: string) => string;
 
 /**
  * A declined start, recorded as itself — its code (the card words it) and its own words — never as an Error whose message

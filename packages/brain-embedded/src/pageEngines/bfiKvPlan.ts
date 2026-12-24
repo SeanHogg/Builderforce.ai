@@ -11,6 +11,7 @@
  *    a bounded number of tokens of KV at the dtype the backend really stores.
  */
 import { bytesPerParam, type LocalBackend, type LocalCatalogModel, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
+import type { HfLoraAdapterSource } from '@seanhogg/builderforce-local-inference/model-store';
 import { encodeCompatibilityKey } from '../execution/kvcache/compatibility';
 import { kvBytesPerToken } from '../execution/kvcache/paged';
 import { planQuantization } from '../execution/kvcache/quant';
@@ -25,6 +26,9 @@ export interface BfiLoadOptions {
   prefixCacheBudgetBytes?: number;
   /** KV element width. An `f16` request on an adapter without shader-f16 falls back to `f32` inside the engine. */
   kvDtype?: BfiKvDtype;
+  /** A tenant LoRA adapter merged at load, read BEFORE the primary GGUF (bfi-node / bfi-web
+   *  `BfiLoraAdapter`): what the store's `open` answered for an adapter row. */
+  loraAdapter?: HfLoraAdapterSource;
 }
 
 /** The KV dtypes the engine accepts (Rust `bfi-web` `TS_TYPES` / `bfi-node` `index.d.ts`). */

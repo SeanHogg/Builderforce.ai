@@ -69,6 +69,44 @@ export function initialModelState(policy: RunPolicy): RunPolicyState {
   }).policy;
 }
 
+/**
+ * What every save hands the store: a snapshot the run's later steps (and the host, after a terminal save) never mutate (its own
+ * copy of every collection on the state), while the LIVE state object continues — so every per-run cache keyed on that object (the guards session, the read
+ * coverage, the knowledge recorder) is built once per invocation, not once per step. The ONE place this copy is made.
+ */
+export function checkpointSnapshot(state: RunState): RunState {
+  // EVERY mutable collection is copied, not a hand-picked few: any slice a later step (or the host, after a terminal save) writes in
+  // place — `writtenPaths`, `askedGates`, the read coverage, the model's tried/broken/proven lists, the knowledge recorder's
+  // working-memory lists, the tally, the guards — must never reach the object the store kept. Each field is copied through
+  // {@link copyPlain}, so a slice added to RunState later is covered without a change here.
+  // The two append-only lists keep a shallow copy: a transcript row and a collected span are never mutated once appended, and the
+  // transcript is the one list large enough that copying its rows would cost.
+  const copy = {} as Record<string, unknown>;
+  for (const [key, value] of Object.entries(state)) {
+    copy[key] = key === "messages" || key === "spans" ? (Array.isArray(value) ? value.slice() : value) : copyPlain(value);
+  }
+  return copy as unknown as RunState;
+}
+
+/**
+ * A deep copy of plain JSON-shaped data: arrays and plain objects are rebuilt, anything else (a primitive, a class instance) is kept
+ * as-is. The copy never READS through an accessor: a getter is carried over as the getter, so taking a checkpoint costs no lazy
+ * evaluation (a read-coverage entry's `cached` replay runs when the coverage is rebuilt, never because a snapshot was taken).
+ */
+function copyPlain(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(copyPlain);
+  if (value === null || typeof value !== "object") return value;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return value;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) {
+    const property = Object.getOwnPropertyDescriptor(value, key)!;
+    if ("value" in property) out[key] = copyPlain(property.value);
+    else Object.defineProperty(out, key, property);
+  }
+  return out;
+}
+
 function freshReads(): ReadCoverageState {
   return { served: {}, readsWithoutSpawn: { reads: 0, spawned: false, nudged: false } };
 }

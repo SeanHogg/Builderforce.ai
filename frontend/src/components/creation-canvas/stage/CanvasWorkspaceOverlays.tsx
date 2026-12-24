@@ -5,6 +5,7 @@ import { AITrainingPanel } from '../canvasLazyPanels';
 import { useCanvasFocusSlice, useCanvasGraph } from '../canvasBoardSlices';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { trainingJobArtifactLabel } from '@/lib/trainingJobArtifact';
 import styles from '../styles/stage.module.css';
 
 const TRAINING_BODY_STYLE: CSSProperties = { overflow: 'auto', background: 'var(--bg-elevated)', justifyContent: 'center', padding: 20 };
@@ -37,15 +38,15 @@ export function CanvasWorkspaceOverlays() {
               initialDataMode={trainingFocus.localOnly ? 'local-only' : 'workspace'}
               workspaceEnabled={!trainingFocus.localOnly}
               onJobCompleted={(job) => {
-                setNodes((current) => current.map((node) => node.id === trainingFocus.nodeId ? { ...node, data: { ...node.data, status: 'Adapter trained', trainingJobId: job.id, adapterArtifact: job.r2_artifact_key, model: job.base_model, loraRank: job.lora_rank } } : node));
+                setNodes((current) => current.map((node) => node.id === trainingFocus.nodeId ? { ...node, data: { ...node.data, status: t('statusAdapterTrained'), trainingJobId: job.id, adapterArtifact: trainingJobArtifactLabel(job), model: job.base_model, loraRank: job.lora_rank } } : node));
                 notify(t('adapterTrained'));
               }}
               onLocalArtifactCompleted={(artifact) => {
-                setNodes((current) => current.map((node) => node.id === trainingFocus.nodeId ? { ...node, data: { ...node.data, status: 'Local adapter trained', adapterArtifact: `local://${artifact.filename}`, trainableParams: artifact.trainableParams } } : node));
+                setNodes((current) => current.map((node) => node.id === trainingFocus.nodeId ? { ...node, data: { ...node.data, status: t('statusLocalAdapterTrained'), adapterArtifact: `local://${artifact.filename}`, trainableParams: artifact.trainableParams } } : node));
                 notify(t('localAdapterTrained'));
               }}
               onModelPublished={(model) => {
-                setNodes((current) => current.map((node) => node.id === trainingFocus.nodeId ? { ...node, data: { ...node.data, status: 'Published', model: model.ref, modelSlug: model.slug, evermindRef: model.evermindRef, publishedAt: new Date().toISOString() } } : node));
+                setNodes((current) => current.map((node) => node.id === trainingFocus.nodeId ? { ...node, data: { ...node.data, status: t('statusPublished'), model: model.ref, modelSlug: model.slug, evermindRef: model.evermindRef, publishedAt: new Date().toISOString() } } : node));
                 notify(t('noticeEvermindPublished', { ref: model.ref }));
               }}
             />

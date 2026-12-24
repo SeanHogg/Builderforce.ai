@@ -105,13 +105,15 @@ const HAIKU_4_5_SNAPSHOT = 'claude-haiku-4-5-20251001';
 // (`@builderforce/model-catalog` `ANTHROPIC_RELEASES`) the on-prem runtime reads too, so
 // a release is one edit there and both hosts agree on the line.
 export const CATALOG: ReadonlyArray<AnthropicCatalogEntry> = [
-  { id: currentAnthropicModelId('sonnet'), tier: 'PREMIUM', label: 'Claude Sonnet 5.5 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
+  { id: currentAnthropicModelId('sonnet'), tier: 'PREMIUM', label: 'Claude Sonnet 5.6 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
     supersedes: supersededAnthropicModelIds('sonnet'),
+    request: CLAUDE_5_5_ALWAYS_THINKING_PROFILE },
+  { id: 'claude-sonnet-5-5', tier: 'PREMIUM', label: 'Claude Sonnet 5.5 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
     request: { thinkingOff: 'between_tools', adaptiveThinking: true, forcedToolChoice: false } },
-  { id: currentAnthropicModelId('opus'),   tier: 'ULTRA',   label: 'Claude Opus 5.5 (Anthropic direct)',   brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
+  { id: currentAnthropicModelId('opus'),   tier: 'ULTRA',   label: 'Claude Opus 5.6 (Anthropic direct)',   brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
     supersedes: supersededAnthropicModelIds('opus'),
     request: CLAUDE_5_5_ALWAYS_THINKING_PROFILE },
-  { id: currentAnthropicModelId('fable'),  tier: 'ULTRA',   label: 'Claude Fable 5.1 (Anthropic direct)',  brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
+  { id: currentAnthropicModelId('fable'),  tier: 'ULTRA',   label: 'Claude Fable 5.2 (Anthropic direct)',  brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
     supersedes: supersededAnthropicModelIds('fable'),
     request: CLAUDE_5_5_ALWAYS_THINKING_PROFILE },
   { id: currentAnthropicModelId('haiku'),  tier: 'STANDARD', label: 'Claude Haiku 5.5 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
@@ -119,6 +121,8 @@ export const CATALOG: ReadonlyArray<AnthropicCatalogEntry> = [
     // were stored) under; the release table lists its alias, `claude-haiku-4-5`.
     supersedes: [...supersededAnthropicModelIds('haiku'), HAIKU_4_5_SNAPSHOT],
     request: CLAUDE_5_PROFILE },
+  { id: 'claude-opus-5-5', tier: 'ULTRA', label: 'Claude Opus 5.5 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES, request: CLAUDE_5_5_ALWAYS_THINKING_PROFILE },
+  { id: 'claude-fable-5-1', tier: 'ULTRA', label: 'Claude Fable 5.1 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES, request: CLAUDE_5_5_ALWAYS_THINKING_PROFILE },
   { id: HAIKU_4_5_SNAPSHOT, tier: 'STANDARD', label: 'Claude Haiku 4.5 (Anthropic direct)', brand: 'Anthropic', capabilities: CODER_CAPABILITIES,
     request: { thinkingOff: 'disabled', adaptiveThinking: false, forcedToolChoice: true } },
   { id: 'claude-sonnet-5',   tier: 'PREMIUM', label: 'Claude Sonnet 5 (Anthropic direct)',   brand: 'Anthropic', capabilities: CODER_CAPABILITIES, request: CLAUDE_5_PROFILE },

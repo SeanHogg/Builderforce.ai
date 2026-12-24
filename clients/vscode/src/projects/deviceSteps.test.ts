@@ -87,7 +87,7 @@ describe('"Try it on this machine"', () => {
     showQuickPick.mockImplementationOnce(async (items: { label: string }[]) => items[0]);
     await runProjectTypeActions(existing(), context);
     const labels = (showQuickPick.mock.calls[0]![0] as { label: string }[]).map((item) => item.label);
-    expect(labels).toEqual(["Try it on this machine", "Fine-tune in the studio"]);
+    expect(labels).toEqual(["Try it on this machine", "Fine-tune in the Model Studio"]);
     expect(inferenceModeState().mode).toBe("local-only");
     expect(executeCommand).toHaveBeenCalledWith(OPEN_CHAT_COMMAND);
     expect(openExternal).not.toHaveBeenCalled();
@@ -130,11 +130,12 @@ describe('"Try it on this machine"', () => {
     expect(executeCommand).toHaveBeenCalledWith(OPEN_CHAT_COMMAND);
   });
 
-  it("goes on to the studio when the person picks fine-tuning", async () => {
+  it("goes on to the Model Studio in the editor, on its train tab, when the person picks fine-tuning", async () => {
     executeCommand.mockResolvedValueOnce(true);
     showQuickPick.mockImplementationOnce(async (items: { label: string }[]) => items[1]);
     await runProjectTypeActions(existing(), context);
-    expect(openExternal.mock.calls[0]![0]!.toString()).toBe("https://app.example/create/build/7");
+    expect(executeCommand).toHaveBeenCalledWith("builderforce.openModelStudio", { tab: "train" });
+    expect(openExternal).not.toHaveBeenCalled();
     expect(executeCommand).not.toHaveBeenCalledWith(OPEN_CHAT_COMMAND);
   });
 
@@ -142,6 +143,7 @@ describe('"Try it on this machine"', () => {
     executeCommand.mockResolvedValueOnce(true);
     showQuickPick.mockResolvedValueOnce(undefined);
     await runProjectTypeActions(existing(), context);
+    expect(executeCommand).not.toHaveBeenCalledWith("builderforce.openModelStudio", expect.anything());
     expect(openExternal).not.toHaveBeenCalled();
   });
 

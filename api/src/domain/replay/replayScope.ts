@@ -11,18 +11,15 @@
  * statement, so `check-tenant-scope` sees the tenant predicate in the statement
  * itself rather than behind a helper.
  */
+import { isUuid } from '../shared/uuid';
 
 export interface ReplayScope {
   readonly tenantId: number;
   readonly siteId: string;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Every Insights row id (site, recording, issue) is a uuid. */
-export function isUuid(value: unknown): value is string {
-  return typeof value === 'string' && UUID.test(value);
-}
+/** Every Insights row id (site, recording, issue) is a uuid — the shared check (`domain/shared/uuid`). */
+export { isUuid };
 
 /** A replay site id is a uuid (`replay_sites.id`). */
 export function isReplaySiteId(value: unknown): value is string {

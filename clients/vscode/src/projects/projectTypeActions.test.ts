@@ -29,6 +29,11 @@ describe("runProjectTypeActions", () => {
     expect(executeCommand).toHaveBeenCalledWith("builderforce.evermind.focus");
   });
 
+  it("regression: a command action passes its args, so the Model Studio opens on the type's tab", async () => {
+    await runProjectTypeActions([{ kind: "command", command: "builderforce.openModelStudio", args: { tab: "datasets" } }], context);
+    expect(executeCommand).toHaveBeenCalledWith("builderforce.openModelStudio", { tab: "datasets" });
+  });
+
   it("runs pickModel as the pickModel command, then openWeb with the project id filled in", async () => {
     executeCommand.mockResolvedValueOnce(true as never);
     await runProjectTypeActions([{ kind: "pickModel" }, { kind: "openWeb", path: "/create/build/{projectId}" }], context);

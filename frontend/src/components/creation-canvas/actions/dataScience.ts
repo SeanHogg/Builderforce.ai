@@ -7,7 +7,8 @@ import { runNotebook } from '@/lib/canvasNotebook';
 import { canvasEvidencePatch, sanitizeCreationObjectPatch } from '../creationObjectRegistry';
 import { rowBasis } from '@/lib/canvasDatasetVersion';
 import { canvasProjectId } from '@/lib/canvasProjectRef';
-import { fetchTrainingJob, fetchTrainingLogs, listTrainingJobs } from '@/lib/api';
+import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
+import { recordedFailure } from '@/lib/reportError';
 import { trainingRunFields } from '@/lib/canvasTrainingRun';
 import { compareRuns } from '@/lib/canvasRunComparison';
 import { sampleRows } from '@/lib/canvasLabelSet';
@@ -154,17 +155,17 @@ export function canvasDataScienceActions(ctx: CanvasActionContext): BrainAction[
       const projectId = args.projectId ?? (boardProject != null ? String(boardProject) : undefined);
       if (!args.jobId) {
         if (!projectId) return { error: 'No project is bound to this canvas, so there are no training runs to list. Open this canvas from a project, or pass projectId.' };
-        const jobs = await listTrainingJobs(projectId).catch(() => null);
+        const jobs = await webModelStudioClient.listTrainingJobs(projectId).catch(recordedFailure('Reading the training runs for the canvas', null));
         if (!jobs) return { error: 'Could not read the training runs for this project.' };
         if (!jobs.length) return { runs: [], error: 'This project has no training runs yet. Add a Builder object, choose the "finetune" type, and start a run.' };
         return { runs: jobs.map((job) => ({ jobId: job.id, baseModel: job.base_model, status: job.status, epochs: job.epochs, evalScore: job.eval_score ?? null, createdAt: job.created_at })) };
       }
       if (!canEdit) return { error: 'The current session role cannot edit this canvas' };
-      const job = await fetchTrainingJob(args.jobId).catch(() => null);
+      const job = await webModelStudioClient.fetchTrainingJob(args.jobId).catch(recordedFailure('Reading a training run for the canvas', null));
       if (!job) return { error: `No training run with id ${args.jobId} is readable from this workspace.` };
       // Logs are the loss CURVE; a run without them still places, with the single
       // current-loss point, rather than rendering an empty chart that reads as broken.
-      const logs = await fetchTrainingLogs(args.jobId).catch(() => []);
+      const logs = await webModelStudioClient.fetchTrainingLogs(args.jobId).catch(recordedFailure('Reading the training logs for the canvas', []));
       const lowered = trainingRunFields(job, logs);
 
       const all = stage.nodes();

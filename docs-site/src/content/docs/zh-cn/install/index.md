@@ -79,7 +79,7 @@ SHARP_IGNORE_GLOBAL_LIBVIPS=1 npm install -g @seanhogg/builderforce-agents@lates
 
 ```bash
 pnpm add -g @seanhogg/builderforce-agents@latest
-pnpm approve-builds -g                # 批准 @seanhogg/builderforce-agents、node-llama-cpp、sharp 等
+pnpm approve-builds -g                # 批准 @seanhogg/builderforce-agents、sharp 等
 pnpm add -g @seanhogg/builderforce-agents@latest   # 重新运行以执行 postinstall 脚本
 ```
 

@@ -1,0 +1,167 @@
+/**
+ * The editor's decision point for the tenant's OWN models by role (own-model spec section 4,
+ * "Route"; section 4a `own_model.route`): a run's stage (plan / code / review) that nothing
+ * else named — no `builderforce.models.*` setting, no operator role pin — runs on a tenant
+ * model the tenant opted into that role and whose artifact passed promotion. Eligibility is
+ * the ONE shared predicate (`isRoutableTenantModel`, `@builderforce/model-artifact`) the
+ * cloud run and the gateway seed call too; the candidates are the tenant rows this editor can
+ * run locally (gguf, onnx, LoRA adapters over a local base), in listing order (newest first).
+ *
+ * Only rows already DOWNLOADED are routed; a run's setup never downloads. A promoted, opted-in
+ * model that is not here yet is offered once per session (`tenantModelOffer.ts`) and the stage
+ * runs as it would have. A decision that HAD a ready tenant candidate records an
+ * `own_model.route` span (after the final decision, with the model actually chosen) on the
+ * row's artifact trace, through the host's ONE span poster (`hostBfi/ownModelSpanPoster.ts`) —
+ * once per session per stage and decision: every run resolves its stages, and the same decision
+ * again is not a new routing event. A PICKED tenant model that is only `downloadable` is
+ * downloaded before its first decode (`routeTenantPick`), through the host's ONE provisioner
+ * and its progress notification — never a second downloader.
+ *
+ * Unit tested over its injected deps (the defaults bind the installed instances).
+ */
+import { isRoutableTenantModel, startStage, type OwnModelSpan } from "@builderforce/model-artifact";
+import { tenantRowTraceId } from "@seanhogg/builderforce-local-inference";
+import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
+import { postOwnModelSpan } from "../hostBfi/ownModelSpanPoster";
+import { hostLog } from "../host/hostLog";
+import type { ModelRoute, RouteRequest } from "./modelRoute";
+import { installedTenantModelRows, tenantTraceId } from "./tenantModelRows";
+import type { TenantRoutingEntry } from "./tenantRouting";
+
+/** The candidate list attribute, capped so a long list never bloats a span row (as the cloud caps it). */
+const MAX_CANDIDATES_ATTRIBUTE = 12;
+
+/** Why the stage ran where it did — the cloud span's vocabulary (`TenantRouteDecision.reason`). */
+export type TenantRouteReason = "tenant_model_ranked_first" | "outranked";
+
+export interface TenantRoleDeps {
+  /** The tenant rows' routing facts (`TenantModelRows.routing`). */
+  entries(): readonly TenantRoutingEntry[];
+  /** Whether `ref`'s files are in this machine's store (the row's `state`). Only ready rows are routed. */
+  isReady(ref: string): boolean;
+  /** Offer to download `ref`, which `role` would run on if it were here. At most once per session; never waits. */
+  offer(ref: string, role: string): void;
+  postSpan(span: OwnModelSpan): void;
+  clock?: () => number;
+}
+
+/** Offer through the editor's prompt (loaded on first use: it binds `vscode`). */
+function offerInEditor(ref: string, role: string): void {
+  const rows = installedTenantModelRows();
+  const name = rows?.rows().find((row) => row.ref === ref)?.label ?? ref;
+  import("./tenantModelOfferHost").then(
+    (host) => host.hostTenantModelOffer.offer(ref, name, role),
+    (e: unknown) => hostLog(`[route] cannot offer ${ref}: ${e instanceof Error ? e.message : String(e)}`),
+  );
+}
+
+const defaultDeps: TenantRoleDeps = {
+  entries: () => installedTenantModelRows()?.routing() ?? [],
+  isReady: (ref) => installedTenantModelRows()?.localModels().some((m) => m.ref === ref && m.state === "ready") ?? false,
+  offer: offerInEditor,
+  postSpan: postOwnModelSpan,
+};
+
+/** The decision last recorded per stage, per deps (the defaults: the editor session). */
+const recordedDecisions = new WeakMap<TenantRoleDeps, Map<string, string>>();
+
+/** True the first time `decision` is seen for `role` under `deps`, and whenever it changed since. */
+function decisionChanged(deps: TenantRoleDeps, role: string, decision: string): boolean {
+  let seen = recordedDecisions.get(deps);
+  if (!seen) recordedDecisions.set(deps, (seen = new Map()));
+  if (seen.get(role) === decision) return false;
+  seen.set(role, decision);
+  return true;
+}
+
+/** The tenant rows `role` may run on, by the shared predicate, in listing order. */
+export function tenantCandidatesForRole(entries: readonly TenantRoutingEntry[], role: string): TenantRoutingEntry[] {
+  return entries.filter((entry) => isRoutableTenantModel(entry, role));
+}
+
+/**
+ * The model a stage of `role` asks for: `current` (a setting or an operator pin) when there is
+ * one, else the first routable tenant row. Records the route span when a tenant row was a
+ * candidate and the decision differs from the last one recorded for the stage. Undefined =
+ * nothing named it (the gateway orders it by role, as before).
+ */
+export function decideTenantStageModel(role: string, current: string | undefined, deps: TenantRoleDeps = defaultDeps): string | undefined {
+  const clock = deps.clock ?? Date.now;
+  const timer = startStage("route", "", clock);
+  const routable = tenantCandidatesForRole(deps.entries(), role);
+  // Only rows already on this machine can take the stage; setup never downloads.
+  const candidates = routable.filter((entry) => deps.isReady(entry.ref));
+  if (candidates.length === 0) {
+    // Nothing named the stage and its tenant model is not here yet: offer it (once per session).
+    const missing = routable[0];
+    if (missing && !current) deps.offer(missing.ref, role);
+    return current;
+  }
+  const best = candidates[0]!;
+  const chosen = current ?? best.ref;
+  const reason: TenantRouteReason = chosen === best.ref ? "tenant_model_ranked_first" : "outranked";
+  if (!decisionChanged(deps, role, `${chosen}\u0000${reason}\u0000${best.ref}`)) return chosen;
+  const span = timer.finish(
+    {
+      role,
+      candidates: [...(current && current !== best.ref ? [current] : []), ...candidates.map((c) => c.ref)].slice(0, MAX_CANDIDATES_ATTRIBUTE).join(","),
+      chosen,
+      reason,
+      decisionMs: 0,
+    },
+    undefined,
+    { model: best.ref },
+  );
+  deps.postSpan({
+    ...span,
+    traceId: tenantRowTraceId(
+      { source: { kind: "tenant", artifactId: best.artifactId, files: [], ...(best.traceId ? { traceId: best.traceId } : {}) } },
+      () => tenantTraceId(best.artifactId),
+    ),
+    attributes: { ...span.attributes, decisionMs: span.durationMs, host: "vsix" },
+  });
+  return chosen;
+}
+
+export interface TenantReadyDeps {
+  /** Whether `ref` is one of the tenant's rows (only those are downloaded on first use). */
+  isTenantRef(ref: string): boolean;
+  ensureModel(ref: string): Promise<ProvisionOutcome>;
+}
+
+const defaultReadyDeps: TenantReadyDeps = {
+  isTenantRef: (ref) => (installedTenantModelRows()?.rows() ?? []).some((row) => row.ref === ref),
+  ensureModel: (ref) => hostModelProvisioner.ensureModel(ref),
+};
+
+/**
+ * A tenant model, downloaded before its first decode when it is only `downloadable`. True when
+ * `ref` may be served here now (not a tenant ref — nothing to fetch — or the files are here);
+ * false when the download failed, was cancelled or cannot run on this host: the caller then
+ * drops the pick, exactly as it drops a pin whose runtime is gone.
+ */
+export async function ensureTenantModelReady(ref: string | undefined, deps: TenantReadyDeps = defaultReadyDeps): Promise<boolean> {
+  if (!ref || !deps.isTenantRef(ref)) return true;
+  const outcome = await deps.ensureModel(ref);
+  return outcome === "cached" || outcome === "downloaded";
+}
+
+export interface TenantPickDeps extends TenantReadyDeps {
+  log(line: string): void;
+}
+
+const defaultPickDeps: TenantPickDeps = { ...defaultReadyDeps, log: hostLog };
+
+/**
+ * A PICKED page-runtime model's turn (`modelRouting.resolveChoiceRoute`): a tenant model picked
+ * while it was only `downloadable` is fetched before its first decode; a turn never decodes a
+ * model that is not on disk. Undefined = the pick may run here (or this is not a turn). Not
+ * fetched ⇒ the route the turn takes instead: Hybrid tells the person the pick is unavailable
+ * (`pickUnavailable`, "not downloaded") and answers with Auto; otherwise the choice goes to the
+ * gateway as it stands, like a pin whose runtime is gone.
+ */
+export async function routeTenantPick(choice: ModelRoute, request: RouteRequest, deps: TenantPickDeps = defaultPickDeps): Promise<ModelRoute | undefined> {
+  if (!request.turn || (await ensureTenantModelReady(choice.model, deps))) return undefined;
+  deps.log(`[route] ${choice.model} could not be downloaded to this machine; routing to the gateway.`);
+  return choice.inferenceMode === "hybrid" && choice.model ? { ...choice, pickUnavailable: { model: choice.model, detail: "not downloaded" } } : choice;
+}

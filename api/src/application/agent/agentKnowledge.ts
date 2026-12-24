@@ -3,8 +3,10 @@
  * `memory.recalledContext` field (compile primitive Phase C3, see
  * DONE.md, 2026-10-25 docs-cleanup entry).
  *
- * Ingest: proprietary documents → chunked (shared `chunkText`) → stored in
- * `agent_knowledge_chunks`. Recall: at inference, the agent's chunks are loaded
+ * Ingest: proprietary documents → chunked (shared `chunkText`) → stored as the agent's BFKP
+ * scope `agent:<agentId>` (`knowledge/agentKnowledgeScope.ts`, OWN-G010) when the agent has a
+ * project, else in `agent_knowledge_chunks` (kept, not dropped, for agents with no project until
+ * the contract migration of a later push). Recall: at inference, the agent's chunks are loaded
  * (read-through cached, invalidated on ingest) and ranked against the user's query
  * through the API's one lexical retrieval seam (`retrieveLexical`); the top-K are
  * assembled into a grounded context block that `buildAgentSystemPrompt`/
@@ -21,6 +23,7 @@ import { sha256Hex } from '../../domain/shared/hash';
 import type { Db } from '../../infrastructure/database/connection';
 import { agentKnowledgeChunks, ideAgents } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { agentKnowledgeHome, readAgentScopeFacts, replaceAgentScopeFacts, type AgentKnowledgeHome } from '../knowledge/agentKnowledgeScope';
 
 export interface KnowledgeChunk {
   id: string;
@@ -63,12 +66,27 @@ export function chunkDocuments(docs: ReadonlyArray<{ text: string }>): string[] 
   return docs.flatMap((d) => chunkText(d.text).map((c) => c.text)).filter((t) => t.trim().length > 0);
 }
 
-/** Load an agent's stored chunks, read-through cached (stable until re-ingest). */
+/** The agent's tenant and the knowledge home its project gives it (null: an agent with no project). */
+async function agentHomeOf(db: Db, tenantId: number, agentId: string): Promise<{ tenantId: number; home: AgentKnowledgeHome | null } | null> {
+  const [agent] = await db.select({ tenantId: ideAgents.tenantId, projectId: ideAgents.projectId }).from(ideAgents).where(
+    scopedToTenant(ideAgents, tenantId, eq(ideAgents.id, agentId)),
+  ).limit(1);
+  return agent ? { tenantId: agent.tenantId, home: agentKnowledgeHome(agent.tenantId, agent.projectId) } : null;
+}
+
+/**
+ * Load an agent's stored chunks, read-through cached (stable until re-ingest). An agent with a
+ * project reads its BFKP scope (`agent:<agentId>`, `knowledge/agentKnowledgeScope.ts`); one with
+ * none still reads `agent_knowledge_chunks`, which is kept (not dropped) until the contract
+ * migration of a later push moves those agents too.
+ */
 export async function loadAgentChunks(env: Env, db: Db, tenantId: number, agentId: string): Promise<KnowledgeChunk[]> {
   return getOrSetCached(
     env,
     cacheKey(tenantId, agentId),
     async () => {
+      const agent = await agentHomeOf(db, tenantId, agentId);
+      if (agent?.home) return readAgentScopeFacts(db, agent.home, agentId);
       const rows = await db
         .select({ id: agentKnowledgeChunks.id, chunkText: agentKnowledgeChunks.chunkText })
         .from(agentKnowledgeChunks)
@@ -133,10 +151,15 @@ export async function ingestAgentKnowledge(
   source?: string,
 ): Promise<number> {
   const texts = chunkDocuments(docs);
-  const [agent] = await db.select({ tenantId: ideAgents.tenantId }).from(ideAgents).where(
-    scopedToTenant(ideAgents, tenantId, eq(ideAgents.id, agentId)),
-  ).limit(1);
+  const agent = await agentHomeOf(db, tenantId, agentId);
   if (!agent) throw new Error('agent not found');
+  if (agent.home) {
+    // The BFKP scope is the agent's store (OWN-G010): written through the one knowledge writer.
+    await replaceAgentScopeFacts(env, db, agent.home, agentId, texts);
+    await invalidateCached(env, cacheKey(tenantId, agentId));
+    await bumpCacheVersion(env, versionKey(tenantId, agentId));
+    return texts.length;
+  }
   await db.delete(agentKnowledgeChunks).where(
     scopedToTenant(agentKnowledgeChunks, tenantId, eq(agentKnowledgeChunks.agentId, agentId)),
   );

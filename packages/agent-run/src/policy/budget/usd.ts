@@ -116,8 +116,17 @@ export interface UsdBudget {
 /**
  * The budget for a run, or undefined when it has no cap. A child is held to the tighter of its own cap and its owner's.
  * The tighter cap is read from the meter before EVERY turn (a live view of a shared ledger), never once at start.
+ *
+ * `notices` is the budget's OWN record of what it has said. `persist`, when given, is handed a fresh copy each time that
+ * record changes, so a caller keeping it on the run's state REPLACES `state.budgetNotices` instead of sharing an object with
+ * another holder (a saved checkpoint takes its own copy, `checkpointSnapshot`).
  */
-export function usdBudget(usdCap: number | undefined, meter: SpendMeter, notices: NonNullable<RunState["budgetNotices"]> = {}): UsdBudget | undefined {
+export function usdBudget(
+  usdCap: number | undefined,
+  meter: SpendMeter,
+  notices: NonNullable<RunState["budgetNotices"]> = {},
+  persist?: (notices: NonNullable<RunState["budgetNotices"]>) => void,
+): UsdBudget | undefined {
   const own = runBudgetCapMillicents(usdCap);
   if (own == null) return undefined;
   // Each run of the tree is told once - each is a model that must converge.
@@ -173,6 +182,7 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter, notices
       // `warn: false` is a call that is not a turn (the compaction summary): the one warning is left for the turn that can act on it.
       if (warn && !notices.warned && runBudgetWarnDue(caps, usage)) {
         notices.warned = true;
+        persist?.({ ...notices });
         return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, ...(granted !== undefined ? { maxOutputTokens: granted } : {}) };
       }
       return granted !== undefined ? { kind: "clamp", maxOutputTokens: granted } : undefined;
@@ -182,6 +192,7 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter, notices
       meter.add(priced, usage);
       if (priced !== undefined || notices.unpricedSaid) return false;
       notices.unpricedSaid = true;
+      persist?.({ ...notices });
       return true;
     },
     release() {

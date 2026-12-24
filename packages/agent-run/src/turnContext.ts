@@ -40,7 +40,9 @@ export async function buildContextPack(input: RunAgentInput, hooks: PolicyHooks,
     pack = await hooks.context.prefetch(input.task, pack, input.ports.context, input.signal);
   }
   const built = pack;
-  const once: RunAgentInput = { ...input, ports: { ...input.ports, context: { pack: () => built } } };
+  // The source's knowledge port rides along: the recall hook reads BFKP knowledge through it (`policy/context/recallSource.ts`).
+  const knowledge = input.ports.context.recall;
+  const once: RunAgentInput = { ...input, ports: { ...input.ports, context: { pack: () => built, ...(knowledge ? { recall: knowledge } : {}) } } };
   let recalled: readonly string[] | void = undefined;
   try {
     recalled = await hooks.context.recall(policyContext(once, state, { messages: [], tools: offered }, state.step, 0));

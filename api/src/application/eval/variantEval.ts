@@ -7,12 +7,9 @@
  * it (`resolved_model`). So "did the adapter/fine-tune beat base?" is a two-sample
  * comparison of outcome scores between two model variants for the same action type.
  *
- * This is exactly the gate the (blocked) "Evermind auto-routing eval gate" needs:
- * only promote `evermind/<ft>` into auto-routing once {@link passesPromotionGate}
- * says it beats `evermind/base` by a real margin at a real sample size.
- *
- * Pure statistics (Welch's t-test, unequal variance) so it is fully unit-testable;
- * the DB reader is a thin cached wrapper.
+ * The statistics and the go/no-go rule ({@link passesPromotionGate}) live in ONE place,
+ * `modelArtifacts/promotionGate.ts`, which also applies them to `model_evals` for the Own
+ * Model registry; this module is the run-outcome reader over them (`GET /api/eval/variant-compare`).
  */
 
 import { and, eq, gte, isNotNull } from 'drizzle-orm';
@@ -21,123 +18,20 @@ import { runModelOutcomes } from '../../infrastructure/database/schema';
 import { teachesRouting } from '../shared/codingEvidence';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 import { getOrSetCached, getCacheVersion, outcomesVersionKey } from '../../infrastructure/cache/readThroughCache';
-import { mean, stdev } from './driftMonitor';
 import type { Env } from '../../env';
 import { DAY_MS } from '../../domain/shared/time';
+import { compareVariants, passesPromotionGate, type PromotionDecision, type VariantComparison } from '../modelArtifacts/promotionGate';
 
-export interface VariantSummary {
-  model: string;
-  n: number;
-  meanScore: number;
-  stdev: number;
-}
-
-export type VariantVerdict = 'better' | 'worse' | 'inconclusive';
-
-export interface VariantComparison {
-  base: VariantSummary;
-  candidate: VariantSummary;
-  /** candidate.mean − base.mean. */
-  delta: number;
-  /** delta / |base.mean| (0 when base mean is 0). */
-  relImprovement: number;
-  /** Welch's t statistic (unequal-variance two-sample). */
-  tStat: number;
-  /** Approximate two-sided p-value (normal approximation). */
-  pValue: number;
-  /** |t| ≥ 1.96 AND both samples ≥ minSamples. */
-  significant: boolean;
-  verdict: VariantVerdict;
-}
-
-export interface CompareOptions {
-  /** Minimum n in EACH arm for `significant` to be true. Default 30. */
-  minSamples?: number;
-}
-
-/** Standard-normal CDF via the Abramowitz–Stegun erf approximation. */
-function normalCdf(z: number): number {
-  const t = 1 / (1 + 0.2316419 * Math.abs(z));
-  const d = 0.3989422804014327 * Math.exp(-(z * z) / 2);
-  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-  return z > 0 ? 1 - p : p;
-}
-
-/**
- * Compare two variants' outcome-score samples. `base` = the incumbent model's
- * scores, `candidate` = the fine-tune's scores. Both are 0..1 outcome scores.
- */
-export function compareVariants(
-  baseModel: string,
-  base: number[],
-  candidateModel: string,
-  candidate: number[],
-  opts: CompareOptions = {},
-): VariantComparison {
-  const minSamples = opts.minSamples ?? 30;
-  const nB = base.length;
-  const nC = candidate.length;
-  const meanB = nB > 0 ? mean(base) : 0;
-  const meanC = nC > 0 ? mean(candidate) : 0;
-  const sB = nB > 1 ? stdev(base, meanB) : 0;
-  const sC = nC > 1 ? stdev(candidate, meanC) : 0;
-  const delta = meanC - meanB;
-  const relImprovement = meanB !== 0 ? delta / Math.abs(meanB) : 0;
-
-  const se = Math.sqrt((sB * sB) / Math.max(1, nB) + (sC * sC) / Math.max(1, nC));
-  const tStat = se > 0 ? delta / se : 0;
-  const pValue = se > 0 ? 2 * (1 - normalCdf(Math.abs(tStat))) : 1;
-  const significant = Math.abs(tStat) >= 1.96 && nB >= minSamples && nC >= minSamples;
-
-  let verdict: VariantVerdict = 'inconclusive';
-  if (significant) verdict = delta > 0 ? 'better' : 'worse';
-
-  return {
-    base: { model: baseModel, n: nB, meanScore: meanB, stdev: sB },
-    candidate: { model: candidateModel, n: nC, meanScore: meanC, stdev: sC },
-    delta,
-    relImprovement,
-    tStat,
-    pValue,
-    significant,
-    verdict,
-  };
-}
-
-export interface PromotionGateOptions {
-  /** Candidate must beat base by at least this absolute score margin. Default 0.02. */
-  minDelta?: number;
-  /** Minimum n in each arm. Default 30. */
-  minSamples?: number;
-}
-
-export interface PromotionDecision {
-  promote: boolean;
-  reason: string;
-}
-
-/**
- * The go/no-go gate for promoting a fine-tune into auto-routing. Promote only if
- * the comparison is statistically significant, the candidate wins, and the win
- * clears a minimum practical margin at a minimum sample size.
- */
-export function passesPromotionGate(cmp: VariantComparison, opts: PromotionGateOptions = {}): PromotionDecision {
-  const minDelta = opts.minDelta ?? 0.02;
-  const minSamples = opts.minSamples ?? 30;
-  if (cmp.base.n < minSamples || cmp.candidate.n < minSamples) {
-    return { promote: false, reason: `insufficient samples (base=${cmp.base.n}, candidate=${cmp.candidate.n}, need ≥${minSamples})` };
-  }
-  if (!cmp.significant) {
-    return { promote: false, reason: `not statistically significant (t=${cmp.tStat.toFixed(2)}, p=${cmp.pValue.toFixed(3)})` };
-  }
-  if (cmp.verdict !== 'better') {
-    return { promote: false, reason: `candidate does not beat base (Δ=${cmp.delta.toFixed(3)})` };
-  }
-  if (cmp.delta < minDelta) {
-    return { promote: false, reason: `win below margin (Δ=${cmp.delta.toFixed(3)} < ${minDelta})` };
-  }
-  return { promote: true, reason: `candidate wins by Δ=${cmp.delta.toFixed(3)} (p=${cmp.pValue.toFixed(3)}, n=${cmp.candidate.n})` };
-}
+export {
+  compareVariants,
+  passesPromotionGate,
+  type CompareOptions,
+  type PromotionDecision,
+  type PromotionGateOptions,
+  type VariantComparison,
+  type VariantSummary,
+  type VariantVerdict,
+} from '../modelArtifacts/promotionGate';
 
 // ── Cached DB service ────────────────────────────────────────────────────────
 

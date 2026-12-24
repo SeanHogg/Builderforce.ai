@@ -68,7 +68,6 @@ const STATIC_ROUTES: Record<string, string> = {
   contributors: '/workforce?tab=performance',
   content_manager: '/content-manager',
   agent_worker: '/agent-worker',
-  training: '/training',
   tenants: '/tenants',
   settings: '/settings',
   settings_members: '/workforce',
@@ -85,6 +84,8 @@ const DYNAMIC_ROUTES: Record<string, (id: string | number) => string> = {
   // visible. NOT `/projects/{id}` (that redirects into the IDE).
   project_tasks: (id) => `/projects?tab=tasks&project=${id}`,
   ide_project: (id) => canvasAppPath(id),
+  // Training runs inside a project's workspace (its Train tab, `AITrainingPanel`), never the retired `/training` (a redirect to the dashboard).
+  training: (id) => canvasAppPath(id),
   content_item: (id) => `/content-manager/${id}`,
   persona: (id) => `/personas/${id}`,
   skill: (id) => `/skills/${id}`,

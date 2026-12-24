@@ -53,6 +53,10 @@ export function chatErrorMessage(error: string, action: ChatErrorAction | null, 
       return labels.failoverOff;
     case 'provider_sign_in':
       return labels.providerSignIn.replace('{label}', action.label ?? action.provider ?? '');
+    case 'adapter_base_missing':
+      return labels.adapterBaseMissing.replace('{model}', action.model ?? '');
+    case 'model_not_downloaded':
+      return action.model ? labels.modelNotDownloaded.replace('{model}', action.model) : labels.modelNotDownloadedUnnamed;
     default:
       return error;
   }

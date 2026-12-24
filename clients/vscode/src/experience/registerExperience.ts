@@ -18,7 +18,13 @@ import { explainError } from "./skillsErrors";
 import { SkillsViewProvider } from "./skillsView";
 import { skillsLabels } from "./skillsViewLabels";
 import { createTeachHelper, resolveHelperBinary } from "./teachHelper";
-import { trainPrivateModel } from "./trainPrivateModel";
+import { loadTeachRows } from "./teachRowsSource";
+import type { DatasetRow } from "@builderforce/model-artifact";
+
+/** What the rest of the extension reads from Teach: the recordings as Model Studio dataset rows. */
+export interface ExperienceHandle {
+  teachRows(): Promise<DatasetRow[]>;
+}
 
 /**
  * Self-directed agents (Teach once, run, schedule, phone approvals), wired up in one place:
@@ -85,12 +91,12 @@ function hostUi(gate: ReturnType<typeof createAgentsGate>, secrets: vscode.Secre
   };
 }
 
-export function registerExperience(context: vscode.ExtensionContext): void {
+export function registerExperience(context: vscode.ExtensionContext): ExperienceHandle {
   const report = (error: unknown, operation: string): void => void reportExtensionError(error, { operation });
   const gate = createAgentsGate(context);
   const binary = resolveHelperBinary(context.extensionPath);
   const helper = createTeachHelper({ binary, log: logLine, report });
-  const provider = createExperienceHostProvider({ modelFile: gate.modelFile });
+  const provider = createExperienceHostProvider();
   const ops = createSkillOps(provider);
   const secrets = createSkillSecrets(context.secrets);
   const relay = createPhoneApprovalRelay({
@@ -158,11 +164,11 @@ export function registerExperience(context: vscode.ExtensionContext): void {
       refresh();
     }),
     vscode.commands.registerCommand("builderforce.skills.stop", () => runner.stop()),
-    vscode.commands.registerCommand("builderforce.agents.trainPrivateModel", () => trainPrivateModel(provider, gate.modelFile())),
     gate.watch(refresh),
     { dispose: () => scheduler.dispose() },
     { dispose: () => controller.dispose() },
     { dispose: () => runner.dispose() },
     { dispose: () => helper.dispose() },
   );
+  return { teachRows: () => loadTeachRows(provider) };
 }

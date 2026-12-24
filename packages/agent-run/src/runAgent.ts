@@ -38,13 +38,17 @@
 import { runAgentLoop, type LoopResult } from "@builderforce/agent-loop";
 import { reduceRunPolicy } from "@builderforce/run-policy";
 
-import { RUN_CANCELLED_REASON, type ContextPack, type RunMessage, type RunOutcome } from "./contract.js";
+import { RUN_CANCELLED_REASON, type ContextPack, type EventSink, type RunMessage, type RunOutcome, type RunState } from "./contract.js";
+import { collectSpans, type SpanCollection } from "./telemetry/spanCollector.js";
+import type { RunTally } from "./telemetry/runTally.js";
+import { forgetFinishReason } from "./policy/finish/index.js";
+import { forgetGuardsSession } from "./policy/guards/session.js";
 import { composePolicyHooks } from "./policy/index.js";
 import { turnRouting } from "./policy/model/index.js";
 import { portInterruptWatch } from "./policy/steering/index.js";
 import { announceRow, appendRows, currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { asMessages, freshState, planOpeningWork, newApprovalId } from "./runState.js";
-import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas } from "./runTurn.js";
+import { causeOf, completeTurn, dispatchCall, forgetCause, isResumable, offeredSchemas } from "./runTurn.js";
 import { SYNTHESIS_MAX_TOKENS, synthesizeFinal } from "./runSynthesis.js";
 import { closingSections, tailTokens } from "./turnExtras.js";
 import { grantedReply, holdTurn } from "./kernelBudget.js";
@@ -71,11 +75,55 @@ export type { RunAgentInput } from "./runContext.js";
  * asks each policy hook at the point the PRD names (`kernelHooks.ts`).
  */
 export async function runAgent(input: RunAgentInput, checkpointSteps?: number): Promise<RunOutcome> {
-  const { task, policy, ports, signal } = input;
+  return runTick(input, prepareAgent(input), checkpointSteps);
+}
+
+/** The input with the run's own event sink (the host's, plus the span collector) in its ports. */
+function withEvents(input: RunAgentInput, events: EventSink): RunAgentInput {
+  return input.ports.events === events ? input : { ...input, ports: { ...input.ports, events } };
+}
+
+/**
+ * Restore external data and bind policy once per invocation, including durable resumes. The run's span collector wraps the sink
+ * FIRST, so `start` and `compose` are collected too; `openRun` hands in the collection it already opened for `route`.
+ */
+export function prepareAgent(raw: RunAgentInput, spans: SpanCollection = collectSpans(raw.ports.events, workflowScope(raw))): PreparedAgent {
+  const input = withEvents(raw, spans.events);
+  const { ports, policy } = input;
   const scope = workflowScope(input, input.resume?.step);
   const state = measureWorkflowSync(ports.events, scope, 'start', () => freshState(policy, input.resume));
   const hooks = measureWorkflowSync(ports.events, scope, 'compose', () => workflowHooks(composePolicyHooks(input.modules), input));
-  const resumed = Boolean(input.resume);
+  const messages: RunMessage[] = input.resume ? asMessages(state.messages) : [];
+  const live = { ...state, messages };
+  spans.attach(live);
+  return { state: live, hooks, spans };
+}
+
+/** What {@link prepareAgent} hands {@link runTick}: the live state (its transcript read as rows, its tally present). */
+export interface PreparedAgent {
+  state: RunState & { messages: RunMessage[]; telemetry: RunTally };
+  hooks: ReturnType<typeof workflowHooks>;
+  spans: SpanCollection;
+}
+
+/**
+ * A tick begins on the live state its invocation prepared. Every per-state cache the checkpoint does NOT carry (a resumable cause,
+ * the finish gate's refused verdict, the guards session) is dropped, so an in-process host's next tick sees exactly what a durable
+ * resume of that checkpoint sees, and the span collector re-arms for the tick. Map deletes only: no restore, no compose.
+ */
+export function beginTick(prepared: PreparedAgent): void {
+  forgetCause(prepared.state);
+  forgetFinishReason(prepared.state);
+  forgetGuardsSession(prepared.state);
+  prepared.spans.tick();
+}
+
+export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, checkpointSteps?: number): Promise<RunOutcome> {
+  const input = withEvents(raw, prepared.spans.events);
+  const { task, policy, ports, signal } = input;
+  const { state, hooks } = prepared;
+  beginTick(prepared);
+  const scope = workflowScope(input, state.step);
   if (state.pipeline === undefined && input.pipeline !== undefined) state.pipeline = input.pipeline;
   // The run's counters live on its state, so a resumed tick adds to what earlier ticks counted.
   const tally = state.telemetry;
@@ -83,10 +131,8 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   // The pack is built ONCE, before turn 1, and carried in the state: a resumed tick
   // renders the same per-turn context tail from it rather than rebuilding (or losing) it.
   let pack: ContextPack = state.context ?? EMPTY_PACK;
-  let transcript: RunMessage[];
-  if (resumed) {
-    transcript = asMessages(state.messages);
-  } else {
+  let transcript = state.messages;
+  if (!input.resume) {
     measureWorkflowSync(ports.events, scope, 'work', () => planOpeningWork(state, task),
       (work) => ({ assigned: work.length, criteria: work.reduce((n, item) => n + item.criteria.length, 0) }));
     // Render governing instructions before the host's prepared history or the fresh task.
@@ -106,7 +152,7 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   // The opening events of a run, emitted exactly once — when the run actually starts. A
   // resumed tick is not a start: it continues from the saved state and the trace must
   // read as one run, not as one run per tick. The model preflight answers before turn 1.
-  if (!resumed) {
+  if (!input.resume) {
     await emit(ports.events, { kind: "run.started", step: state.step });
     if (state.pipeline) await emit(ports.events, { kind: "run.routed", step: state.step, route: state.pipeline.route, score: state.pipeline.score });
     // A deterministic answer found before any model call (a PreFetch tool reply) settles the run: no model is asked.
@@ -128,9 +174,10 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
     if (seeded) state.model = seeded;
   }
 
-  const notices = state.budgetNotices ?? {};
-  const budget = usdBudget(policy.budgets.usd, ports.spend ?? localSpendMeter(), notices);
-  if (budget) state.budgetNotices = notices;
+  // The budget keeps its own copy of what it has said and REPLACES the state's record on each change: a saved checkpoint holds
+  // the state's earlier record, which a later tick must never write into.
+  const budget = usdBudget(policy.budgets.usd, ports.spend ?? localSpendMeter(), { ...state.budgetNotices }, (notices) => { state.budgetNotices = notices; });
+  if (budget && !state.budgetNotices) state.budgetNotices = {};
   const run: KernelRun = {
     input,
     state,
@@ -207,7 +254,6 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   else delete state.continuation;
   if (loopResult.failureStreak) state.failureStreak = loopResult.failureStreak;
   else delete state.failureStreak;
-  state.messages = transcript;
   state.reads = { ...state.reads, servedStreak: run.cache.state() };
 
   // A Stop, or a steered stop command: the run settles cancelled, with no further turn.

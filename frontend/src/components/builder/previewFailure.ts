@@ -9,7 +9,7 @@ import { LAST_OUTPUT_HEADING } from './serviceFailures';
  * - `runtime`  the run could not start at all (a {@link RunDeclineCode}: the runtime could not boot, no files…);
  * - `build`    the app's own build or dev server failed — a change broke it.
  */
-export type PreviewFailureKind = 'install' | 'build' | 'runtime';
+type PreviewFailureKind = 'install' | 'build' | 'runtime';
 
 type FailureFacts = Pick<BuildFailure, 'command' | 'message' | 'detail' | 'code' | 'stage'>;
 

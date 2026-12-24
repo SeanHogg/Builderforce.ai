@@ -9,6 +9,7 @@
  * prompt side. Pure; reads the bundled snapshot unless a book is given.
  */
 
+import { ANTHROPIC_RELEASES } from './anthropic.js';
 import { perTokenToPerMillion } from './price.js';
 import { tieredPriceOf, type PriceBook } from './priceBook.js';
 import { snapshotPriceBook } from './snapshotPriceBook.js';
@@ -18,9 +19,9 @@ export type PlanningClass = 'frontier' | 'mid' | 'budget';
 
 /** Catalog ids of the model each class is priced at. */
 export const PLANNING_REFERENCE_MODELS: Readonly<Record<PlanningClass, string>> = Object.freeze({
-  frontier: 'anthropic/claude-opus-5.5',
-  mid: 'anthropic/claude-sonnet-5.5',
-  budget: 'anthropic/claude-haiku-5.5',
+  frontier: `anthropic/claude-opus-${ANTHROPIC_RELEASES.opus[0]}`,
+  mid: `anthropic/claude-sonnet-${ANTHROPIC_RELEASES.sonnet[0]}`,
+  budget: `anthropic/claude-haiku-${ANTHROPIC_RELEASES.haiku[0]}`,
 });
 
 /** Share of an estimate's tokens that are prompt (the rest are completion). */

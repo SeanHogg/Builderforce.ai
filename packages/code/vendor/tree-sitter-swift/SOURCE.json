@@ -1,0 +1,10 @@
+{
+  "why": "npm's tree-sitter-swift (0.7.1) ships no wasm, and the 0.7.1 build in @repomix/tree-sitter-wasms parses `#` constructs (`#if`, `#expect`, macros) cleanly only on the first parse after the grammar loads; every later one fails, even with a fresh Parser. 0.7.3 does not. This is the upstream release asset, byte for byte; TREE_SITTER_GRAMMAR_SOURCES in packages/code/src/parse/grammars.ts pins its owner, tag, sha256 and size, and packages/code/src/parse/node/vendoredGrammars.test.ts holds this file to them.",
+  "grammar": "tree-sitter-swift",
+  "version": "0.7.3",
+  "source": "https://github.com/alex-pinkus/tree-sitter-swift/releases/download/0.7.3/tree-sitter-swift.wasm",
+  "release": "https://github.com/alex-pinkus/tree-sitter-swift/releases/tag/0.7.3",
+  "license": "MIT (LICENSE in this directory)",
+  "bytes": 3825025,
+  "sha256": "0258a7ef17303a8079ffe0748b3583d59656b5c3e8653fca7b6451b3e6689eb2"
+}

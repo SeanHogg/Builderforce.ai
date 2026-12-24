@@ -1,0 +1,20 @@
+// paths: this package imports the repo's one FNV-1a by source (`@builderforce/code/hash`).
+// esbuild (wrangler, the VSIX and agent-runtime bundles) resolves a bare specifier through the
+// NEAREST tsconfig to the importing file, so the mapping must live here, not only in each host's.
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "lib": ["ES2022", "DOM"],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

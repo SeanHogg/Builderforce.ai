@@ -51,6 +51,7 @@ import { pushProjectContextToBuilderforce } from "../infra/project-context-push.
 import { checkAndWarnQuota } from "../infra/quota-monitor.js";
 import { fetchAndLoadSkills } from "../infra/skill-registry.js";
 import { initSsmMemoryService } from "../infra/ssm-memory-service.js";
+import { readSynapseEndpoint } from "../infra/synapse-endpoint.js";
 import { WorkflowPollerService } from "../infra/workflow-poller.js";
 import { flushTelemetry } from "../infra/workflow-telemetry.js";
 import type { loadBuilderForceAgentsPlugins } from "../plugins/loader.js";
@@ -420,6 +421,9 @@ async function startBuilderforceServices(
         workspaceDir: params.defaultWorkspaceDir,
         ...(ollamaLocalOrigin ? { ollamaLocalOrigin } : {}),
         ...(freetokenLocalOrigin ? { freetokenLocalOrigin } : {}),
+        // This machine's own `bfi serve` (the `bfi-serve` BYO runtime): the loopback origin its
+        // discovery file announces, read per request because it rebinds on restart.
+        bfiServeLocalOrigin: async () => (await readSynapseEndpoint())?.baseUrl,
       });
       relay.start();
       params.log.warn(`[builderforce] relay started for agentNode ${agentNodeId}`);

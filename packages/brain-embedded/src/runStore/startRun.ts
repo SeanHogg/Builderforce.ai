@@ -11,7 +11,7 @@ import { chatErrorAction } from '../chatError';
 import { asksForChange } from '@builderforce/agent-stall';
 import { isChildReportText } from '@builderforce/agent-tools';
 import { contentText } from '../localSuccess/turnFeatures';
-import { askedModelOf, codeRunOutcome, completedTurns } from '../runOutcomeReport';
+import { askedModelOf, codeRunOutcome, completedTurns, finalOutcomeBody } from '../runOutcomeReport';
 import { attemptedDelegation, runOutcomeRequestOf, workSupportsRoutingSample, type RunOutcomeRow } from '@builderforce/agent-run';
 import { parseRunOutcomeTelemetry } from '@builderforce/learned-routing';
 import { shippedToBaseBranch } from '../shipVerification';
@@ -208,18 +208,18 @@ export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?:
       // own port, recorded but never taught to routing.
       if (outcome) {
         const routingSignal = workSupportsRoutingSample(agentRow?.work, outcome.terminalStatus === 'completed');
-        void req.reportOutcome!({
-          ...(agentRow ? parseRunOutcomeTelemetry({ ...agentRow }) : {}),
+        // The ONE final-body builder holds every report to the door's body limit (oversize evidence is dropped whole, the grade sends).
+        void req.reportOutcome!(finalOutcomeBody(agentRow ? parseRunOutcomeTelemetry({ ...agentRow }) : {}, {
           ...outcome,
-          ...(routingSignal ? {} : { routingSignal: false }),
-        }).catch(() => undefined);
+          ...(routingSignal ? {} : { routingSignal: false as const }),
+        })).catch(() => undefined);
       } else if (agentRow && req.reportRunRecord) {
         // A run that ended before any model completed (a refusal, a Stop before the first token, a pinned model that broke) has no model on
         // its row but still reports, once, naming the model it asked for.
         const held = agentRow.model?.trim() ? agentRow : { ...agentRow, model: askedModelOf(req.model, trace) };
         const record = runOutcomeRequestOf(held, { clientRunId: c.runId, stopped: aborted, projectId: req.projectId });
         // `steps` is the number the Brain has always reported (its completed model turns, the finishing one included), not the row's own tally.
-        if (record) void req.reportRunRecord({ ...record, steps: completedTurns(trace).length, routingSignal: false }).catch((e: unknown) => unrecorded(c, e));
+        if (record) void req.reportRunRecord(finalOutcomeBody(record, { steps: completedTurns(trace).length, routingSignal: false as const })).catch((e: unknown) => unrecorded(c, e));
       }
       // How the run ended, under the id its calls carry — the route report's other half.
       reportRunEnd(c, req, { aborted, failed: c.error !== '' });

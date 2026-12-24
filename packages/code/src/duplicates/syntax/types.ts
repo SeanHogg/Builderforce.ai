@@ -42,6 +42,13 @@ export interface UnitRule {
   body?: string;
   /** A callable whose nearest enclosing unit is one of these types is a method. */
   methodIn?: readonly string[];
+  /**
+   * A callable whose name chain passes through a node of this type (C++ `qualified_identifier` of `int Box::total()`) is a method
+   * defined out of line: its kind is `method` and that node's text (whitespace dropped) is its `qualifiedName`.
+   */
+  qualifiedBy?: string;
+  /** A parameter list holding exactly one parameter with this text takes no parameter (C's `f(void)`). */
+  emptyParams?: readonly string[];
 }
 
 /** How a test unit is recognised in source (a test FILE is `isTestSourcePath`'s, the one rule for every language). */
@@ -54,10 +61,29 @@ export interface TestRule {
   containers?: ReadonlySet<string>;
 }
 
+/**
+ * Whether a language's code is bound to an operating system, so one copy per OS directory (`ios/` + `android/`, `win/` + `linux/`)
+ * is a set of platform alternatives rather than a duplicate: `true` for always (C, C++, Rust, Go, Swift, C#), `false` for never
+ * (Python, Ruby, PHP: one interpreter runs the same code everywhere), or `"source-set"`: only for a file under a directory
+ * segment of the one Kotlin Multiplatform source-set shape (`sourceSets.ts`: a lowercase OS word, optional arch words, then
+ * `Main` / `Test`: `androidMain`, `iosArm64Main`), never a bare `android/` or `ios/` directory (Java and Kotlin run on a JVM
+ * elsewhere). The `os` axis applies only when every member is OS-bound: when unsure, a duplicate fails.
+ */
+export type PlatformBound = boolean | "source-set";
+
 /** One language's row: DATA only, read by `syntaxUnits.ts` and `syntaxStreams.ts`. */
 export interface SyntaxLanguage {
   /** The tree-sitter language name (`treeSitterLanguageOf`): the grammar table stays the ONE extension table. */
   id: string;
+  /** How a person names the language (`C#`, `C++`); default the id. */
+  label?: string;
+  /**
+   * Languages that share one grouping family compare against each other (C and C++: a `.h` header is read by the C++ grammar, a
+   * `.c` file by the C one); default the id. It leads the exact hash and splits the units for grouping.
+   */
+  groupFamily?: string;
+  /** OS-bound code (`platforms.ts`'s `os` axis applies only to it); default false. The `arch` axis applies to every language. */
+  platformBound?: PlatformBound;
   units: Readonly<Record<string, UnitRule>>;
   /** Leaf types that become positional placeholders (`$0`, `$1`...): locals, parameters, references. */
   bindings: ReadonlySet<string>;
@@ -65,10 +91,20 @@ export interface SyntaxLanguage {
   bindingParents?: ReadonlySet<string>;
   /** Leaf types kept as written: field, type and property names. */
   literals: ReadonlySet<string>;
-  /** A leaf whose parent is one of these types is kept as written (Kotlin's `.member` is `navigation_suffix`). */
+  /** A leaf whose parent is one of these types is kept as written (Swift's `.member` is `navigation_suffix`, a Kotlin type is `user_type`). */
   literalParents?: ReadonlySet<string>;
+  /** Parent types whose LAST child is kept as written (Kotlin's `a.member` is `navigation_expression`: no field, no wrapper). */
+  literalLastChildOf?: ReadonlySet<string>;
   /** Per parent type, the fields whose leaf is kept as written (a macro name, a called member). */
   literalFields?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Per call type, the field holding the callee (`call_expression: ["function"]`). A bare-identifier callee is kept as written (an
+   * intrinsic or free function is the operation: `vdupq_n_f32` vs `_mm256_set1_ps`), unless the unit binds that name itself
+   * (a parameter or a local closure), which stays a placeholder.
+   */
+  callees?: Readonly<Record<string, readonly string[]>>;
+  /** Call types whose FIRST child is the callee (Kotlin and Swift `call_expression` have no field names); same rule as {@link callees}. */
+  calleeFirstChildOf?: ReadonlySet<string>;
   /** Node types read whole as one `STR` token (interpolation included). */
   strings: ReadonlySet<string>;
   numbers: ReadonlySet<string>;

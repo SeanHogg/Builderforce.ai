@@ -69,7 +69,7 @@ export interface RouteRequest {
   /** A chat turn is about to run on the answer — the one caller that may start
    *  provisioning a local model (a panel opening or a workspace scan never does). */
   turn?: boolean;
-  /** The model choice the caller already resolved (`resolveRunModelChoice`): the run decides it ONCE and hands the same one to its request and its transport. Absent ⇒ resolved here. */
+  /** The model choice the caller already resolved (`modelState.resolveEffectiveModelChoice`): the run decides it ONCE and hands the same one to its request and its transport. Absent ⇒ resolved here. */
   choice?: EffectiveModelChoice;
   /** Route a reviewer directly to its own pick while respecting Local only. */
   exactModel?: boolean;

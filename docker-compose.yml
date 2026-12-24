@@ -202,7 +202,6 @@ services:
       dockerfile: Dockerfile.frontend
       target: dev
     environment:
-      NEXT_PUBLIC_WORKER_URL: http://localhost:8787
       NEXT_PUBLIC_API_URL: http://localhost:8787
       # Auth, guest rooms, their WebSocket relay, and meeting ICE all use the
       # canonical auth/API origin. Without this, a localhost UI silently talks to

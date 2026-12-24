@@ -25,8 +25,10 @@ function authedSend(
   return async (path, init) => {
     const send = () => {
       const token = getToken();
+      // A multipart body sets its own Content-Type (with the boundary); everything else is JSON.
+      const multipart = typeof FormData !== 'undefined' && init?.body instanceof FormData;
       const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
+        ...(multipart ? {} : { 'Content-Type': 'application/json' }),
         ...((init?.headers as Record<string, string>) ?? {}),
       };
       if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -54,25 +56,38 @@ export function authedFetch(
 ): AuthedFetch {
   const call = authedSend(baseUrl, getToken, onUnauthorized);
   return async <T>(path: string, init?: RequestInit): Promise<T> => {
-    const res = await call(path, init);
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      // Prefer a structured `{ error }` / `{ message }` payload so a server diagnostic
-      // (e.g. an agent that couldn't reply) surfaces as a sentence, not raw JSON — and
-      // keep the entitlement fields a plan gate sends (`code`/`unlock`/`requiredPlan`)
-      // so the caller can offer Upgrade / Add-a-card. Same error primitive the chat
-      // stream uses, so both paths classify through `chatErrorAction`.
-      try {
-        throw brainRequestError(res.status, JSON.parse(body), res.statusText);
-      } catch (e) {
-        if (e instanceof BrainRequestError) throw e;
-        // Not JSON — fall back to the raw text.
-        throw new Error(body || res.statusText || `HTTP ${res.status}`);
-      }
-    }
+    const res = await throwUnlessOk(await call(path, init));
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
   };
+}
+
+/** The same bearer call, answering the raw `Response` (a stream or a download); a non-2xx still throws. */
+export function authedResponse(
+  baseUrl: string,
+  getToken: () => string | null,
+  onUnauthorized: () => void | Promise<void>,
+): (path: string, init?: RequestInit) => Promise<Response> {
+  const call = authedSend(baseUrl, getToken, onUnauthorized);
+  return async (path, init) => throwUnlessOk(await call(path, init));
+}
+
+/** A non-2xx answer as the thrown error every authed call uses; the response itself otherwise. */
+async function throwUnlessOk(res: Response): Promise<Response> {
+  if (res.ok) return res;
+  const body = await res.text().catch(() => '');
+  // Prefer a structured `{ error }` / `{ message }` payload so a server diagnostic
+  // (e.g. an agent that couldn't reply) surfaces as a sentence, not raw JSON — and
+  // keep the entitlement fields a plan gate sends (`code`/`unlock`/`requiredPlan`)
+  // so the caller can offer Upgrade / Add-a-card. Same error primitive the chat
+  // stream uses, so both paths classify through `chatErrorAction`.
+  try {
+    throw brainRequestError(res.status, JSON.parse(body), res.statusText);
+  } catch (e) {
+    if (e instanceof BrainRequestError) throw e;
+    // Not JSON — fall back to the raw text.
+    throw new Error(body || res.statusText || `HTTP ${res.status}`);
+  }
 }
 
 /**

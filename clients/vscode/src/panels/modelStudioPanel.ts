@@ -1,0 +1,226 @@
+import * as vscode from "vscode";
+import type { DatasetRow } from "@builderforce/model-artifact";
+import { getTenantJwt } from "../bfApi";
+import { getBaseUrl, getWebBaseUrl, SECRET_KEY } from "../gateway/gateway";
+import { authLabels } from "../auth/authLabels";
+import { getSelectedProject } from "../project/projectState";
+import { saveDialogUri } from "../attachments/hostAttachmentDownload";
+import { messageOf } from "../shared/messageOf";
+import { isLightTheme } from "./canvasHostActions";
+import { hostLog } from "../host/hostLog";
+import { createSaveFolders } from "./modelStudioSaveFolder";
+import { saveFolderPortOf, streamTargetOf } from "./modelStudioSaveTargets";
+import { createStreamSaveSessions } from "./modelStudioStreamSave";
+import { WebviewPanelBase, type WebviewInbound } from "./webviewShared";
+
+/**
+ * The Model Studio as an editor panel (docs/specs/own-model.md §5, UP-G006): the SAME
+ * `@builderforce/model-studio` the web workspace mounts, rendered by the bundled webview's
+ * `modelStudio` screen. The webview talks to the gateway over its bearer fetch; the host owns
+ * only what a webview cannot do — mint the token, read the Teach recordings (the
+ * `teach-recordings` dataset source, OWN-G008) and save a download to disk: one file through the
+ * save dialog, or a multi-file export into one folder (`saveFolderOpen` / `saveFolderFile` /
+ * `saveFolderDiscard`), each large file streamed in chunks to any target the editor can write.
+ *
+ * Opened by `builderforce.openModelStudio` (`{ tab? }`), which the AI project types run
+ * (`packages/ide-templates/src/projectTypes.ts`). One panel: a second open reveals it on the tab asked for.
+ */
+
+/** The command's argument. The tab is checked by the webview against the Studio's own tab list. */
+export interface OpenModelStudioArgs {
+  tab?: string;
+}
+
+interface ModelStudioInbound extends WebviewInbound {
+  filename?: string;
+  base64?: string;
+  /** A streamed save's session (`modelStudio.saveFileOpen` / `saveFolderFile` answer it). */
+  sessionId?: string;
+  /** `modelStudio.saveFileClose`: discard the part file, never keep it — the webview's verifier
+   *  failed, the download dropped, or the export was cancelled. */
+  abort?: boolean;
+  /** A folder save's folder (`modelStudio.saveFolderOpen` answers it). */
+  folderId?: string;
+  /** `modelStudio.saveFolderFile`: the manifest path of the file, `/`-separated. */
+  path?: unknown;
+}
+
+export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
+  private static current: ModelStudioPanel | undefined;
+  /** The Teach recordings as rows (`registerExperience`), bound once at activation. */
+  private static teachRows: (() => Promise<DatasetRow[]>) | undefined;
+
+  private tab: string | undefined;
+  /** Streamed saves in flight (a large artifact, chunk by chunk); an abort's failure goes to the host log. */
+  private readonly streamSaves = createStreamSaveSessions({
+    report: hostLog,
+    closedMessage: vscode.l10n.t("The save was cancelled because Model Studio closed."),
+  });
+  /** The folders chosen for multi-file exports, each streaming into {@link streamSaves}. */
+  private readonly saveFolders = createSaveFolders(this.streamSaves, {
+    report: hostLog,
+    unsafePath: (path) => vscode.l10n.t("The file path {0} cannot be saved: it leaves the chosen folder.", path),
+    unknownFolder: () => vscode.l10n.t("That folder is no longer open for saving. Export again."),
+  });
+
+  private constructor(ctx: vscode.ExtensionContext, tab: string | undefined) {
+    super(ctx, { viewType: "builderforce.modelStudio", title: vscode.l10n.t("Model Studio"), htmlTitle: vscode.l10n.t("Model Studio") });
+    this.tab = tab;
+  }
+
+  static useTeachRows(source: () => Promise<DatasetRow[]>): void {
+    ModelStudioPanel.teachRows = source;
+  }
+
+  /** Open (or reveal) the Studio on `args.tab`. */
+  static open(ctx: vscode.ExtensionContext, args?: OpenModelStudioArgs): ModelStudioPanel {
+    const tab = typeof args?.tab === "string" ? args.tab : undefined;
+    const existing = ModelStudioPanel.current;
+    if (existing) {
+      existing.tab = tab ?? existing.tab;
+      existing.panel.reveal();
+      void existing.sendInit();
+      return existing;
+    }
+    ModelStudioPanel.current = new ModelStudioPanel(ctx, tab);
+    return ModelStudioPanel.current;
+  }
+
+  protected async onMessage(msg: ModelStudioInbound): Promise<void> {
+    switch (msg.type) {
+      case "ready":
+        await this.sendInit();
+        return;
+      case "modelStudio.teachRows":
+        await this.answerTeachRows(msg.id);
+        return;
+      case "modelStudio.saveFile":
+        await this.saveFile(msg);
+        return;
+      case "modelStudio.saveFileOpen":
+        await this.answer(msg.id, async () => {
+          const target = await this.pickTarget(msg.filename);
+          if (!target) return { saved: false };
+          // A local file streams into a part file beside it; any other target into a temp part file copied over it on close.
+          return { sessionId: await this.streamSaves.open(streamTargetOf(target)) };
+        });
+        return;
+      case "modelStudio.saveFolderOpen":
+        await this.answer(msg.id, async () => {
+          const picked = await vscode.window.showOpenDialog({
+            canSelectFolders: true,
+            canSelectFiles: false,
+            canSelectMany: false,
+            openLabel: vscode.l10n.t("Save here"),
+          });
+          const folder = picked?.[0];
+          return folder ? { folderId: this.saveFolders.add(saveFolderPortOf(folder)) } : { cancelled: true };
+        });
+        return;
+      case "modelStudio.saveFolderFile":
+        await this.answer(msg.id, async () => {
+          if (!msg.folderId) throw new Error(vscode.l10n.t("Nothing to save."));
+          return { sessionId: await this.saveFolders.openFile(msg.folderId, msg.path) };
+        });
+        return;
+      case "modelStudio.saveFolderDiscard":
+        await this.answer(msg.id, async () => {
+          if (msg.folderId) await this.saveFolders.discard(msg.folderId);
+          return {};
+        });
+        return;
+      case "modelStudio.saveFileChunk":
+        await this.answer(msg.id, async () => {
+          if (!msg.sessionId || typeof msg.base64 !== "string") throw new Error(vscode.l10n.t("Nothing to save."));
+          await this.streamSaves.write(msg.sessionId, new Uint8Array(Buffer.from(msg.base64, "base64")));
+          return {};
+        });
+        return;
+      case "modelStudio.saveFileClose":
+        await this.answer(msg.id, async () => {
+          if (!msg.sessionId) throw new Error(vscode.l10n.t("Nothing to save."));
+          return { saved: await this.streamSaves.close(msg.sessionId, msg.abort === true) };
+        });
+        return;
+    }
+  }
+
+  protected onDispose(): void {
+    if (ModelStudioPanel.current === this) ModelStudioPanel.current = undefined;
+    void this.streamSaves.abortAll();
+  }
+
+  /** Respond with `work()`'s answer, or its failure's message. */
+  private async answer(id: string | undefined, work: () => Promise<unknown>): Promise<void> {
+    try {
+      this.respond(id, true, await work());
+    } catch (error) {
+      this.respond(id, false, undefined, messageOf(error));
+    }
+  }
+
+  /** The person's save target for `filename`, or undefined when they cancel. */
+  private async pickTarget(filename: string | undefined): Promise<vscode.Uri | undefined> {
+    if (!filename) throw new Error(vscode.l10n.t("Nothing to save."));
+    return vscode.window.showSaveDialog({ defaultUri: saveDialogUri(filename), saveLabel: vscode.l10n.t("Save") });
+  }
+
+  private async answerTeachRows(id: string | undefined): Promise<void> {
+    const source = ModelStudioPanel.teachRows;
+    if (!source) {
+      this.respond(id, false, undefined, vscode.l10n.t("Teach recordings are not available in this window."));
+      return;
+    }
+    try {
+      this.respond(id, true, await source());
+    } catch (error) {
+      this.respond(id, false, undefined, messageOf(error));
+    }
+  }
+
+  private async saveFile(msg: ModelStudioInbound): Promise<void> {
+    if (!msg.filename || typeof msg.base64 !== "string") {
+      this.respond(msg.id, false, undefined, vscode.l10n.t("Nothing to save."));
+      return;
+    }
+    const base64 = msg.base64;
+    await this.answer(msg.id, async () => {
+      const target = await this.pickTarget(msg.filename);
+      if (!target) return { saved: false };
+      await vscode.workspace.fs.writeFile(target, new Uint8Array(Buffer.from(base64, "base64")));
+      return { saved: true };
+    });
+  }
+
+  private async sendInit(): Promise<void> {
+    const signedIn = !!(await this.ctx.secrets.get(SECRET_KEY));
+    const token = signedIn ? ((await getTenantJwt(this.ctx.secrets)) ?? null) : null;
+    if (this.isDisposed) return;
+    this.post({
+      type: "init",
+      view: "modelStudio",
+      modelStudioTab: this.tab,
+      baseUrl: getBaseUrl(),
+      token,
+      signedIn,
+      hasWorkspace: !!vscode.workspace.workspaceFolders?.[0],
+      project: getSelectedProject(),
+      webOrigin: getWebBaseUrl(),
+      extensionVersion: this.ctx.extension.packageJSON.version as string,
+      colorTheme: isLightTheme() ? "light" : "dark",
+      canManage: false,
+      tools: [],
+      labels: { ...authLabels(), "canvas.locale": vscode.env.language },
+    });
+  }
+}
+
+/** Register `builderforce.openModelStudio` and bind the Teach recordings source. */
+export function registerModelStudio(context: vscode.ExtensionContext, teachRows: () => Promise<DatasetRow[]>): void {
+  ModelStudioPanel.useTeachRows(teachRows);
+  context.subscriptions.push(
+    vscode.commands.registerCommand("builderforce.openModelStudio", (args?: OpenModelStudioArgs) => {
+      ModelStudioPanel.open(context, args);
+    }),
+  );
+}

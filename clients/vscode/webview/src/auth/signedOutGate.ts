@@ -43,7 +43,7 @@ export function isProjectPageView(view: string | undefined): view is ProjectPage
  * offline and shows a non-blocking strip instead.
  */
 export function gatewayOnlyView(view: string | undefined): boolean {
-  return isProjectPageView(view) || view === 'project360' || view === 'evermind' || view === 'voiceMarketplace';
+  return isProjectPageView(view) || view === 'project360' || view === 'evermind' || view === 'voiceMarketplace' || view === 'modelStudio';
 }
 
 /**

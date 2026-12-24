@@ -1,6 +1,30 @@
-import type { SQL } from 'drizzle-orm';
-import type { PgTable } from 'drizzle-orm/pg-core';
+import { desc, eq, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Db } from '../database/connection';
+
+/** A table every row of which belongs to one tenant and has a creation time. */
+type TenantTimedTable = PgTable & { tenantId: AnyPgColumn; createdAt: AnyPgColumn };
+
+/**
+ * The ONE "a tenant's newest rows, mapped" read the repositories share (`listForTenant`,
+ * `findByTenant`, ...): `WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT $2`. Tenant-scoped by
+ * construction, so no caller can forget the predicate.
+ */
+export async function latestRowsForTenant<T extends TenantTimedTable, E>(
+  db: Db,
+  table: T,
+  tenantId: number,
+  limit: number,
+  toEntity: (row: T['$inferSelect']) => E,
+): Promise<E[]> {
+  const rows = await db
+    .select()
+    .from(table as PgTable)
+    .where(eq(table.tenantId, tenantId))
+    .orderBy(desc(table.createdAt))
+    .limit(limit);
+  return rows.map((row) => toEntity(row as T['$inferSelect']));
+}
 
 /**
  * The ONE "select the first row matching `where`, map it to a domain entity, else null" lookup the

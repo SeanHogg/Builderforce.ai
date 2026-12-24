@@ -15,6 +15,7 @@ import { ParkedWorkspaceNotice } from './auth/ParkedWorkspaceNotice';
 import { VsCodeChatSurface } from './chat/VsCodeChatSurface';
 import { EvermindScreen } from './screens/EvermindScreen';
 import { VoiceMarketplaceScreen } from './screens/VoiceMarketplaceScreen';
+import { ModelStudioScreen } from './screens/ModelStudioScreen';
 import { SkillsScreen } from './skills/SkillsScreen';
 import { codeAnalysisSource } from '@/lib/knowledge/codeAnalysisSource';
 import type { CodeAnalysisComparison, ViewSpec } from '@builderforce/agent-tools';
@@ -97,6 +98,7 @@ export function WorkspaceApp() {
   if (init.view === 'visualization') return <VisualizationScreen init={init} connectionFailure={connectionFailure} />;
   if (init.view === 'evermind') return <EvermindScreen init={init} />;
   if (init.view === 'voiceMarketplace') return <VoiceMarketplaceScreen init={init} />;
+  if (init.view === 'modelStudio') return <ModelStudioScreen init={init} />;
   if (init.view === 'skills') return <SkillsScreen />;
 
   return <WorkspaceScreen init={init} connectionFailure={connectionFailure} />;

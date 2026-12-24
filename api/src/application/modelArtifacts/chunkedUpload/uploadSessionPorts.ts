@@ -1,0 +1,132 @@
+/**
+ * The chunked artifact upload's seams (docs/specs/own-model.md §4, Artifact upload): the session
+ * record an in-flight upload is (`model_artifact_uploads` + `model_artifact_upload_parts`,
+ * migration 1425; the complete claim, 1426), the repository port the use cases in this folder depend on
+ * (`infrastructure/modelArtifacts/uploadSessionDbRepository.ts`), and the one dependency bag
+ * they share. Types only — no behaviour lives here.
+ */
+import type { ArtifactBase, ArtifactFormat } from '@builderforce/model-artifact';
+import type { ArtifactMultipartStore } from '../artifactRepository';
+import type { StoreArtifactDeps } from '../artifactIntake';
+import type { StoreJobArtifactDeps } from '../../training/storeJobArtifact';
+
+/** One declared file of an upload: one R2 multipart upload. Fixed when the upload opens. */
+export interface UploadSessionFile {
+  /** Normalised path inside the artifact. */
+  path: string;
+  /** Declared size; the parts must add up to it exactly. */
+  bytes: number;
+  /** `models/<tenantId>/<artifactId>/<path>`. */
+  key: string;
+  multipartUploadId: string;
+  contentType: string;
+}
+
+export interface UploadSessionRecord {
+  id: string;
+  tenantId: number;
+  /** The id the completed artifact gets (its R2 prefix names it). */
+  artifactId: string;
+  format: ArtifactFormat;
+  /** The notebook job whose token opened it, or null for a person's session. */
+  jobId: string | null;
+  files: UploadSessionFile[];
+  architecture: string | null;
+  license: string | null;
+  adapterOf: string | null;
+  base: ArtifactBase | null;
+  /** The upload's ONE journey trace: the caller's, the job's, or minted at init. Every span of it reuses this. */
+  traceId: string;
+  createdBy: string | null;
+  createdAt: Date;
+  /** Set while a complete holds the claim (migration 1426); null otherwise. */
+  completingAt: Date | null;
+}
+
+export type NewUploadSessionRecord = Omit<UploadSessionRecord, 'createdAt' | 'completingAt'>;
+
+/** One uploaded part, as complete lists it (no header bytes: those are read one file at a time). */
+export interface UploadPartRecord {
+  uploadId: string;
+  path: string;
+  partNumber: number;
+  etag: string;
+  /** sha256 of THIS part's bytes, computed as they streamed to storage; the file's `sha256-parts-32MiB` digest is composed from these. */
+  sha256: string;
+  bytes: number;
+}
+
+/** A part as it is stored. */
+export interface NewUploadPartRecord extends UploadPartRecord {
+  /** Part 1 only: the file's first bytes, for the format validator at complete. */
+  header: Uint8Array | null;
+}
+
+/** Which sessions the stale sweep may drop (see `listStale`). */
+export interface StaleUploadCutoffs {
+  /** No part arrived since (and the session opened before) this instant. */
+  idleBefore: Date;
+  /** A complete claim older than this is a crashed complete: the session is stale too. */
+  claimStaleBefore: Date;
+}
+
+export interface UploadSessionRepository {
+  insert(record: NewUploadSessionRecord): Promise<void>;
+  /** Tenant-scoped: another tenant's upload id reads as absent. */
+  findForTenant(tenantId: number, id: string): Promise<UploadSessionRecord | null>;
+  /**
+   * Insert or replace (a re-sent part replaces the earlier one, as R2 does) ONLY while no claim
+   * holds the upload — the claim test is inside the one statement (`INSERT … SELECT … WHERE
+   * completing_at IS NULL … FOR SHARE`), so a part can never land after a complete, abort or sweep
+   * claimed the upload. False when it stored nothing (the upload is claimed, or gone).
+   */
+  putPart(part: NewUploadPartRecord): Promise<boolean>;
+  /** Every part of the upload, WITHOUT header bytes. */
+  listParts(uploadId: string): Promise<UploadPartRecord[]>;
+  /** One file's kept header (its part 1), or null when part 1 kept none. */
+  readHeader(uploadId: string, path: string): Promise<Uint8Array | null>;
+  /**
+   * THE claim on an upload, taken ATOMICALLY (`UPDATE … SET completing_at = $now WHERE id AND
+   * tenant_id AND (completing_at IS NULL OR completing_at < claimStaleBefore) RETURNING
+   * completing_at`, migration 1426) by every step that ends the upload — complete, abort and the
+   * stale sweep alike: exactly one of any number of concurrent callers gets it. The loser must not
+   * touch the upload (no compensation, no drop). A claim older than `claimStaleBefore` belonged to
+   * a step that crashed, so it may be taken again. Returns the claim's stamp (hand it to
+   * `releaseClaim`), or null when another caller holds the upload.
+   */
+  claimComplete(tenantId: number, id: string, claimStaleBefore: Date, now: Date): Promise<Date | null>;
+  /**
+   * Give the claim back (a complete that stopped short of a terminal outcome) — only while it is
+   * still THIS claim (`WHERE completing_at = claimedAt`): a claim that went stale and was taken by
+   * another caller is never cleared from under it.
+   */
+  releaseClaim(id: string, claimedAt: Date): Promise<void>;
+  /** Removes the session and its parts. */
+  delete(id: string): Promise<void>;
+  /**
+   * This tenant's abandoned sessions, oldest first (CANDIDATES: the sweep still claims each before
+   * dropping it): no live claim, and the newest part
+   * (or the session itself, with no parts) older than `cutoffs.idleBefore`.
+   */
+  listStale(tenantId: number, cutoffs: StaleUploadCutoffs, limit: number): Promise<UploadSessionRecord[]>;
+}
+
+/** Who is acting on an upload: only the opener's kind may continue it. */
+export interface UploadCaller {
+  tenantId: number;
+  /** The job a job token names; null for a person's session. */
+  jobId: string | null;
+}
+
+/** What every chunked-upload use case is bound to (`chunkedUploadServices`). */
+export interface ChunkedUploadDeps {
+  sessions: UploadSessionRepository;
+  multipart: ArtifactMultipartStore;
+  /** The ONE registration path's ports (artifactIntake). */
+  store: StoreArtifactDeps;
+  /** The job-side rules, for an upload a job token opened. */
+  jobArtifacts: Pick<StoreJobArtifactDeps, 'jobs' | 'datasets'>;
+  /** Injected for tests; default crypto.randomUUID / the wall clock. */
+  newId?: () => string;
+  now?: () => Date;
+}

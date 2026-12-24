@@ -6,15 +6,18 @@
 
 import { duplicateLanguageOf, JS_LANGUAGE, JS_ONLY } from '@builderforce/code/duplicates';
 import { isMeasuredCodePath } from '@builderforce/code/measure';
-import { isInSkippedDir, isSkippedDirName } from '@builderforce/code/walk';
+import { type Ecosystem, isInSkippedDir, isScopeManifestName, isSkippedDirName, scopeEcosystemsOfManifest } from '@builderforce/code/walk';
 import { sessionPath } from '../engine/findingFacts.js';
 import { sortedUnique } from '../engine/text.js';
 import type { ConsolidationIntent } from '../intent/consolidationIntent.js';
 
 /** Generated and bundled output a walk may not already skip (editor bundles, media, per-run state). */
 const EXTRA_SKIPPED_DIRS: ReadonlySet<string> = new Set(['.builderforce', 'media', 'webview']);
-/** Generated sources of every ecosystem: JS declarations and bundles, protobuf / gRPC stubs, .NET designer and generated files. */
-const GENERATED_FILE = /\.(?:d\.[cm]?ts|min\.[cm]?js|bundle\.[cm]?js|pb\.(?:go|cc|h|swift)|g\.cs|g\.i\.cs|designer\.cs)$|_pb2(?:_grpc)?\.py$/i;
+/**
+ * Generated sources of every ecosystem: JS declarations and bundles, protobuf / gRPC / grpc-gateway stubs, .NET designer and
+ * generated files, Kubernetes code-generator output (`zz_generated.*`, any extension).
+ */
+const GENERATED_FILE = /\.(?:d\.[cm]?ts|min\.[cm]?js|bundle\.[cm]?js|pb\.(?:go|cc|h|swift)|pb\.gw\.go|g\.cs|g\.i\.cs|designer\.cs)$|_pb2(?:_grpc)?\.py$|(?:^|\/)zz_generated\.[^/]+$/i;
 
 const skippedDir = (name: string): boolean => isSkippedDirName(name) || EXTRA_SKIPPED_DIRS.has(name);
 
@@ -30,20 +33,18 @@ export function isDuplicateCandidatePath(path: string, languages: readonly strin
 }
 
 /**
- * The manifest file names that make a directory a package (a scope), one per ecosystem: npm, Cargo, Go, Python, Maven, Gradle,
- * Composer, Bundler, SwiftPM, CMake, Meson; a `.csproj` by extension. The ROOT manifest never counts (a Cargo workspace's root `Cargo.toml` and a
- * monorepo's root `package.json` alike): the root is the whole repository, never a package.
+ * The manifest file names that make a directory a package (a scope), from the ONE ecosystem registry (`ECOSYSTEMS` in
+ * `@builderforce/code/walk`): npm, Cargo, Go, Python, Maven, Gradle, Composer, Bundler, SwiftPM, CMake, Meson; a `.csproj` by
+ * pattern. The ROOT manifest never counts (a Cargo workspace's root `Cargo.toml` and a monorepo's root `package.json` alike): the
+ * root is the whole repository, never a package.
  */
-export const SCOPE_MANIFEST_NAMES: readonly string[] = [
-    'package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'setup.py', 'pom.xml', 'build.gradle', 'build.gradle.kts',
-    'composer.json', 'Gemfile', 'Package.swift', 'CMakeLists.txt', 'meson.build',
-];
-const MANIFEST_NAME_SET: ReadonlySet<string> = new Set(SCOPE_MANIFEST_NAMES);
+export { SCOPE_MANIFEST_NAMES } from '@builderforce/code/walk';
 
-/** Whether a path is a package manifest of any ecosystem ({@link SCOPE_MANIFEST_NAMES} or a `*.csproj`). */
+const nameOf = (path: string): string => sessionPath(path).split('/').pop() ?? '';
+
+/** Whether a path is a package manifest of any ecosystem (a registry scope manifest, by name or pattern). */
 export function isScopeManifestPath(path: string): boolean {
-    const name = sessionPath(path).split('/').pop() ?? '';
-    return MANIFEST_NAME_SET.has(name) || /\.csproj$/i.test(name);
+    return isScopeManifestName(nameOf(path));
 }
 
 const dirOf = (path: string): string => {
@@ -51,15 +52,41 @@ const dirOf = (path: string): string => {
     return at < 0 ? '' : path.slice(0, at);
 };
 
-/** The nearest directory at or above `dir` holding a manifest (the root manifest does not count), else the top-level folder, else `''`. */
-function scopeOfDir(dir: string, manifestDirs: ReadonlySet<string>): string {
-    for (let d = dir; d !== ''; d = dirOf(d)) if (manifestDirs.has(d)) return d;
-    return dir.split('/')[0] ?? '';
+/** Each non-root directory holding a scope manifest, with the ecosystems those manifests belong to. */
+type ManifestIndex = ReadonlyMap<string, ReadonlySet<Ecosystem>>;
+
+function manifestIndexOf(manifests: readonly string[]): ManifestIndex {
+    const index = new Map<string, Set<Ecosystem>>();
+    for (const manifest of manifests) {
+        const dir = dirOf(sessionPath(manifest));
+        const ecosystems = scopeEcosystemsOfManifest(nameOf(manifest));
+        if (dir === '' || ecosystems.length === 0) continue;
+        const at = index.get(dir) ?? new Set<Ecosystem>();
+        for (const ecosystem of ecosystems) at.add(ecosystem);
+        index.set(dir, at);
+    }
+    return index;
 }
 
-function manifestDirsOf(manifests: readonly string[]): Set<string> {
-    return new Set(manifests.filter(isScopeManifestPath).map((m) => dirOf(sessionPath(m))).filter((d) => d !== ''));
+/**
+ * The scope of `dir` (the root manifest does not count): with a `language`, the nearest directory at or above it holding a
+ * manifest of an ecosystem that holds that language — for an `outermost` ecosystem (CMake, Meson) the OUTERMOST such
+ * directory, so a sub-`CMakeLists.txt` does not split its project; with none (a named folder), the nearest directory holding any
+ * manifest. No such directory: the top-level folder, else `''`.
+ */
+function scopeOfDir(dir: string, index: ManifestIndex, language?: string): string {
+    let outer: string | undefined;
+    for (let d = dir; d !== ''; d = dirOf(d)) {
+        const ecosystems = [...(index.get(d) ?? [])].filter((e) => language === undefined || e.languages.includes(language));
+        if (ecosystems.length === 0) continue;
+        if (language === undefined || (outer === undefined && ecosystems.some((e) => !e.outermost))) return d;
+        if (ecosystems.some((e) => e.outermost)) outer = d;
+    }
+    return outer ?? dir.split('/')[0] ?? '';
 }
+
+/** The scope of a candidate file: its directory's, by the file's detector language. */
+const scopeOfFile = (path: string, index: ManifestIndex): string => scopeOfDir(dirOf(path), index, duplicateLanguageOf(path));
 
 /** Drops a directory contained in another chosen one; `''` (the whole tree) contains everything. */
 function outermost(dirs: readonly string[]): string[] {
@@ -68,13 +95,14 @@ function outermost(dirs: readonly string[]): string[] {
 }
 
 /**
- * The directories one run measures: for each changed candidate path, the nearest directory holding a package manifest of any
- * ecosystem (`manifests`: root-relative paths; only {@link isScopeManifestPath} ones count); with none, the path's top-level folder. `''` (the whole repo)
- * only when a changed path itself sits at the root. Sorted, deduped, a directory inside another chosen one dropped.
+ * The directories one run measures: for each changed candidate path, the nearest directory holding a package manifest of an
+ * ecosystem that holds the path's language (`manifests`: root-relative paths; only {@link isScopeManifestPath} ones count; the
+ * outermost one for CMake / Meson); with none, the path's top-level folder. `''` (the whole repo) only when a changed path itself
+ * sits at the root. Sorted, deduped, a directory inside another chosen one dropped.
  */
 export function duplicateScopes(changed: readonly string[], manifests: readonly string[], languages: readonly string[] = JS_ONLY): string[] {
-    const manifestDirs = manifestDirsOf(manifests);
-    return outermost(changed.map(sessionPath).filter((p) => isDuplicateCandidatePath(p, languages)).map((p) => scopeOfDir(dirOf(p), manifestDirs)));
+    const index = manifestIndexOf(manifests);
+    return outermost(changed.map(sessionPath).filter((p) => isDuplicateCandidatePath(p, languages)).map((p) => scopeOfFile(p, index)));
 }
 
 /**
@@ -93,14 +121,14 @@ export function measuredDirs(
  */
 export function namedDirs(intent: ConsolidationIntent | undefined, manifests: readonly string[], languages: readonly string[] = JS_ONLY): string[] {
     if (!intent?.consolidation) return [];
-    const manifestDirs = manifestDirsOf(manifests);
+    const index = manifestIndexOf(manifests);
     const dirs: string[] = [];
     for (const raw of intent.named) {
         const token = sessionPath(raw).replace(/\/+$/, '');
         // A bare name (`formatDate`, `dates.ts`) locates nothing: widening to the whole repo is never worth it.
         if (!token.includes('/')) continue;
-        if (isDuplicateCandidatePath(token, languages)) dirs.push(scopeOfDir(dirOf(token), manifestDirs));
-        else if (!/\.[A-Za-z0-9]+$/.test(token) && !isInSkippedDir(`${token}/x`, skippedDir)) dirs.push(scopeOfDir(token, manifestDirs));
+        if (isDuplicateCandidatePath(token, languages)) dirs.push(scopeOfFile(token, index));
+        else if (!/\.[A-Za-z0-9]+$/.test(token) && !isInSkippedDir(`${token}/x`, skippedDir)) dirs.push(scopeOfDir(token, index));
     }
     return outermost(dirs);
 }

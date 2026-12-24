@@ -88,7 +88,7 @@ The **installer script** is the recommended way to install BuilderForce Agents. 
       <Tab title="pnpm">
         ```bash
         pnpm add -g @seanhogg/builderforce-agents@latest
-        pnpm approve-builds -g        # approve @seanhogg/builderforce-agents, node-llama-cpp, sharp, etc.
+        pnpm approve-builds -g        # approve @seanhogg/builderforce-agents, sharp, etc.
         builderforce onboard --install-daemon
         ```
 

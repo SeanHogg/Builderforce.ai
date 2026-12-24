@@ -47,6 +47,7 @@ import {
 } from '@builderforce/learned-routing';
 import type { TenantVendorKeys } from './tenantProviderKeyService';
 import type { OpenRouterConnection } from './openRouterConnectionService';
+import type { TenantSeedRouting } from './tenantSeedRows';
 import type { VendorEgress } from './vendors';
 import type { EffectivePlan } from '../../domain/tenant/effectivePlan';
 import { splitVendorReasoning } from '@builderforce/agent-loop';
@@ -216,7 +217,7 @@ export function llmProxyForPlan(
   env: ProxyEnv,
   effectivePlan: EffectivePlan,
   premiumOverride = false,
-  opts?: { tenantId?: number | null; backstopModels?: readonly string[]; disablePaidOverflow?: boolean; autoOnly?: boolean; codingOnly?: boolean; anthropicOAuthToken?: string | null; openaiCodexAuth?: { accessToken: string; accountId: string } | null; xaiOAuthToken?: string | null; tenantVendorKeys?: TenantVendorKeys | null; hostEgress?: VendorEgress | null; vendorCallTimeoutMs?: number; byoVendorPriority?: readonly string[]; byoAlertedVendors?: readonly string[]; byoProviderPriorities?: readonly { vendor: string; priority: number | null }[]; openRouterConnections?: readonly OpenRouterConnection[]; openRouterModelKeys?: Readonly<Record<string, string>>; byoSelectedModels?: Readonly<Record<string, readonly string[]>>; byoRequired?: boolean; allowGatewayAuto?: boolean; freeFirst?: boolean; byoDiagnostics?: ByoDiagnostics },
+  opts?: { tenantId?: number | null; backstopModels?: readonly string[]; disablePaidOverflow?: boolean; autoOnly?: boolean; codingOnly?: boolean; anthropicOAuthToken?: string | null; openaiCodexAuth?: { accessToken: string; accountId: string } | null; xaiOAuthToken?: string | null; tenantVendorKeys?: TenantVendorKeys | null; hostEgress?: VendorEgress | null; vendorCallTimeoutMs?: number; byoVendorPriority?: readonly string[]; byoAlertedVendors?: readonly string[]; byoProviderPriorities?: readonly { vendor: string; priority: number | null }[]; openRouterConnections?: readonly OpenRouterConnection[]; openRouterModelKeys?: Readonly<Record<string, string>>; byoSelectedModels?: Readonly<Record<string, readonly string[]>>; byoRequired?: boolean; allowGatewayAuto?: boolean; freeFirst?: boolean; byoDiagnostics?: ByoDiagnostics; tenantRouting?: TenantSeedRouting },
 ): LlmProxyService {
   // `autoOnly` (the credit policy's Auto route) restricts the pool to the free vendor
   // tiers even for a paid plan; the pool, the coding pool and the timeout all follow it.
@@ -277,6 +278,8 @@ export function llmProxyForPlan(
     // Diagnostics only — lets a fail-closed BYO 503 name the connected providers and
     // the reason each was unusable instead of asserting a bare "none is usable".
     ...(opts?.byoDiagnostics ? { byoDiagnostics: opts.byoDiagnostics } : {}),
+    // The tenant's own promoted models for the completion seed (`tenantSeedRows.ts`).
+    ...(opts?.tenantRouting ? { tenantRouting: opts.tenantRouting } : {}),
   });
 }
 

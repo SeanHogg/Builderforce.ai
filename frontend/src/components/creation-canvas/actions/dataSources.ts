@@ -6,7 +6,7 @@ import { profileTabular, tabularFromObject } from '@/lib/canvasTabularData';
 import { evaluateDatasetUse, normalizeClassifications, normalizeUsePolicy } from '@/lib/canvasDataGovernance';
 import { getStoredTenantToken } from '@/lib/auth';
 import { canvasProjectId } from '@/lib/canvasProjectRef';
-import { importCanvasDataset } from '@/lib/api';
+import { importCanvasDataset } from '@/lib/modelStudio/webModelStudioClient';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { dataSourceApi, type DataSourceSummary, resolveDataSource } from '@/lib/dataSourceApi';
 import { dataModelFromIntrospection, dataModelSummary, validateDataModel } from '@/lib/canvasDataModel';

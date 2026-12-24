@@ -18,11 +18,14 @@
  *
  * --repo <path>: the target git checkout. git, `--base`, listing and reading all go to it; the tools (tsx, run-delta's tsconfig,
  * oxc, tree-sitter) still load from THIS script's repo. Default: this script's repo, exactly as before. Scopes are the changed
- * files' nearest package of any ecosystem (package.json, Cargo.toml, go.mod, pyproject.toml, setup.py, pom.xml,
- * build.gradle(.kts), *.csproj, composer.json, Gemfile, Package.swift); the root manifest never counts.
+ * files' nearest package of every scope ecosystem in `@builderforce/code/walk` `ECOSYSTEMS` (its manifest names and globs, e.g.
+ * package.json, Cargo.toml, *.csproj, CMakeLists.txt / meson.build at the outermost folder); the root manifest never counts.
  *
  * Speed: the before side is read through ONE `git cat-file --batch` process and listed with one `git ls-tree` per scope, and the
  * scope is run-delta's `measuredDirs` (the changed files' nearest package, never the whole repository unless --all).
+ *
+ * --base is verified first (`./lib/gitBase.mjs`: it must name a commit in the target repo, never start with `-`); git then sees
+ * only the resolved sha. Platform alternatives (per-platform copies run-delta reports apart from the survivors) print after them.
  *
  * Exit 1 when run-delta's `failingSurvivors(counts, consolidation)` is not empty, or the measurement did not complete; 0 otherwise.
  * What fails (introduced / grown copies; every copy on a consolidation) is run-delta's decision, never this script's.
@@ -34,7 +37,9 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { allGroupLines, duplicationLines } from './lib/duplicationReport.mjs';
 import { git } from './lib/git.mjs';
+import { verifiedBase } from './lib/gitBase.mjs';
 import { openCatFileBatch } from './lib/gitCatFileBatch.mjs';
 import { gitSideTree } from './lib/gitSideTree.mjs';
 import { rerunWithTsx } from './lib/rerunWithTsx.mjs';
@@ -80,11 +85,19 @@ try {
 }
 const repoGit = (args, opts = {}) => git(args, { cwd: REPO, ...opts });
 const lines = (out) => out.split('\0').filter(Boolean);
+/** The commit `--base` names, verified in the TARGET repo before any git command sees it; `values.base` stays the display name. */
+let BASE;
+try {
+  BASE = verifiedBase(values.base, repoGit);
+} catch (error) {
+  console.error(`duplicate-implementations: ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(1);
+}
 
 // The central audit reuses this before/after measurement. Never export snippets or parameter values.
 const reviewPath = process.env.BF_CHANGE_REVIEW;
 const changed = [...new Set([
-  ...lines(repoGit(['diff', '--name-only', '-z', values.base])),
+  ...lines(repoGit(['diff', '--name-only', '-z', '--end-of-options', BASE, '--'])),
   ...lines(repoGit(['ls-files', '-z', '--others', '--exclude-standard'])),
 ])].filter((path) => isDuplicateCandidatePath(path, languages)).sort();
 
@@ -99,7 +112,7 @@ const manifests = listScopeManifests(REPO, { names: SCOPE_MANIFEST_NAMES, isScop
 const intent = values.task !== undefined ? consolidationIntent(values.task) : { consolidation: values.consolidation, named: [] };
 const dirs = values.all ? [''] : measuredDirs(changed, manifests, intent, languages);
 const tree = gitSideTree({
-  base: values.base, git: repoGit, readWorking: (path) => readFile(join(REPO, path), 'utf8'), openBlobs: () => openCatFileBatch({ cwd: REPO }),
+  base: BASE, git: repoGit, readWorking: (path) => readFile(join(REPO, path), 'utf8'), openBlobs: () => openCatFileBatch({ cwd: REPO }),
 });
 const onError = (error) => console.error(`duplicate-implementations: ${error instanceof Error ? error.message : String(error)}`);
 
@@ -135,17 +148,8 @@ const duplication = report.duplication;
 if (values.json) console.log(JSON.stringify(duplication ?? null, null, 2));
 else if (duplication) {
   console.log(duplicationSummaryLine(duplication));
-  for (const s of duplication.survivors) {
-    const lineage = s.grew ? 'grew' : s.lineage;
-    console.log(`  [${lineage}] ${s.match}${s.name ? ` ${s.name}` : ''} — ${s.members.join(', ')}`);
-  }
-  if (allGroups?.status === 'ok') {
-    console.log(`duplicate-implementations: all ${allGroups.findings.length} duplicate group(s) in the working tree:`);
-    for (const f of allGroups.findings) {
-      const members = f.evidence.map((e) => `${e.path}:${e.line ?? '?'}${e.note ? ` ${e.note}` : ''}`);
-      console.log(`  ${f.params.match}${f.params.name ? ` ${f.params.name}` : ''} — ${members.join(', ')}`);
-    }
-  }
+  for (const line of duplicationLines(duplication)) console.log(line);
+  if (allGroups?.status === 'ok') for (const line of allGroupLines(allGroups.findings)) console.log(line);
 }
 
 const survivors = duplication ? failingSurvivors(duplication, intent.consolidation).length : 0;

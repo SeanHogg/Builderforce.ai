@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareRuns } from './canvasRunComparison';
 import { trainingRunFields } from './canvasTrainingRun';
-import type { TrainingJob } from './types';
+import type { TrainingJob } from '@builderforce/model-studio/types';
 
 const run = (objectId: string, label: string, score: number | null, params: Record<string, number> = {}) => ({
   objectId,

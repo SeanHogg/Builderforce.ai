@@ -107,6 +107,14 @@ export function traceStepFor(event: RunEvent, ts: string): BrainTraceEvent | nul
         args: { step: event.step, hook: event.hook },
         result: `A tool-extension hook (${event.hook}) failed: ${event.reason}. The turn went on without it.`,
       };
+    case 'context.recall_failed':
+      return {
+        ts,
+        category: 'message',
+        label: 'context.recall_failed',
+        args: { step: event.step, source: event.source },
+        result: `The ${event.source} recall failed: ${event.reason}. The run went on without it.`,
+      };
     default:
       return null;
   }

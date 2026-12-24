@@ -3,15 +3,27 @@
  * name / parameters / body are, which leaves are bindings, literal names, strings, numbers and comments, and how a test unit is
  * recognised. Keyed by the tree-sitter language name, so the file extensions stay `grammars.ts`'s ONE table. JS/TS has no row:
  * it is read by oxc (`fingerprint.ts`). Pure.
+ *
+ * Callees, and why the two front ends reach the same answer by different roads: oxc resolves scopes, so the JS front end keeps a
+ * callee literal exactly when it is unbound or imported (an operation the file did not define) and makes a local one a
+ * placeholder. Tree-sitter has no scope resolution, so each row names its call nodes' callee fields as DATA (`callees`, or
+ * `calleeFirstChildOf` where the grammar has no field) and `syntaxStreams.ts` keeps a bare callee literal unless the unit binds
+ * that name itself (a parameter, a local closure): bound in the unit stays a placeholder. Both say "the operation is part of the
+ * implementation, a renamed local is not", so `vdupq_n_f32(w)` vs `vaddq_f32(w)` is never an exact duplicate in any language.
  */
 
-import { treeSitterLanguageOf } from "../../parse/node/grammars.js";
+import { treeSitterLanguageOf } from "../../parse/grammars.js";
 import type { SyntaxLanguage } from "./types.js";
 
 const set = (...items: string[]): ReadonlySet<string> => new Set(items);
 
+// Java and Kotlin are OS-bound only under a Kotlin Multiplatform source-set segment (`src/androidMain/...`, `src/iosArm64Main/...`,
+// `src/androidTest/...`: the one shape in `sourceSets.ts`), never a bare `android/` or `ios/` directory: elsewhere they run on a JVM.
+const KMP_SOURCE_SET_BOUND = "source-set" as const;
+
 const RUST: SyntaxLanguage = {
   id: "rust",
+  platformBound: true,
   units: {
     function_item: { kind: "function", methodIn: ["impl_item", "trait_item"] },
     // `impl<T> Cursor<T>` is named `Cursor`, `impl fmt::Display for io::Bar` is named `Bar`.
@@ -22,11 +34,13 @@ const RUST: SyntaxLanguage = {
   literals: set("field_identifier", "type_identifier", "primitive_type", "lifetime"),
   // A path is API surface (`Self::new`, `std::mem::swap`), and so is a macro's name (`println!`).
   literalFields: { macro_invocation: ["macro"], scoped_identifier: ["path", "name"], scoped_type_identifier: ["path"] },
+  callees: { call_expression: ["function"] },
   strings: set("string_literal", "raw_string_literal", "char_literal"),
   numbers: set("integer_literal", "float_literal"),
   comments: set("line_comment", "block_comment"),
   test: {
-    marker: /#\[\s*(?:cfg\s*\(\s*test\s*\)|(?:[A-Za-z_][\w]*::)*test)\s*\]/,
+    // `#[test]`, `#[tokio::test]`, and a `cfg` gate that requires `test`: `#[cfg(test)]`, `#[cfg(all(test, feature = "x"))]`.
+    marker: /#\[\s*(?:cfg\s*\(\s*(?:all\s*\()?\s*test\b[^\]]*|(?:[A-Za-z_][\w]*::)*test\s*)\]/,
     attributes: set("attribute_item"),
     containers: set("mod_item"),
   },
@@ -34,6 +48,7 @@ const RUST: SyntaxLanguage = {
 
 const PYTHON: SyntaxLanguage = {
   id: "python",
+  platformBound: false,
   units: {
     function_definition: { kind: "function", methodIn: ["class_definition"] },
     class_definition: { kind: "class" },
@@ -41,6 +56,7 @@ const PYTHON: SyntaxLanguage = {
   bindings: set("identifier"),
   literals: set(),
   literalFields: { attribute: ["attribute"], keyword_argument: ["name"] },
+  callees: { call: ["function"] },
   strings: set("string", "concatenated_string"),
   numbers: set("integer", "float"),
   comments: set("comment"),
@@ -49,10 +65,12 @@ const PYTHON: SyntaxLanguage = {
 
 const GO: SyntaxLanguage = {
   id: "go",
+  platformBound: true,
   // Go tests live in `_test.go` files: the path rule excludes them.
   units: { function_declaration: { kind: "function" }, method_declaration: { kind: "method" } },
   bindings: set("identifier"),
   literals: set("field_identifier", "type_identifier", "package_identifier", "label_name"),
+  callees: { call_expression: ["function"] },
   strings: set("interpreted_string_literal", "raw_string_literal", "rune_literal"),
   numbers: set("int_literal", "float_literal", "imaginary_literal"),
   comments: set("comment"),
@@ -60,6 +78,7 @@ const GO: SyntaxLanguage = {
 
 const JAVA: SyntaxLanguage = {
   id: "java",
+  platformBound: KMP_SOURCE_SET_BOUND,
   units: {
     method_declaration: { kind: "method" },
     constructor_declaration: { kind: "method" },
@@ -70,7 +89,7 @@ const JAVA: SyntaxLanguage = {
   bindings: set("identifier"),
   literals: set("type_identifier"),
   literalFields: { method_invocation: ["name"], field_access: ["field"], marker_annotation: ["name"], annotation: ["name"] },
-  strings: set("string_literal", "character_literal", "text_block"),
+  strings: set("string_literal", "character_literal"),
   numbers: set("decimal_integer_literal", "hex_integer_literal", "octal_integer_literal", "binary_integer_literal",
     "decimal_floating_point_literal", "hex_floating_point_literal"),
   comments: set("line_comment", "block_comment"),
@@ -79,6 +98,8 @@ const JAVA: SyntaxLanguage = {
 
 const CSHARP: SyntaxLanguage = {
   id: "c_sharp",
+  platformBound: true,
+  label: "C#",
   units: {
     method_declaration: { kind: "method" },
     constructor_declaration: { kind: "method" },
@@ -90,6 +111,7 @@ const CSHARP: SyntaxLanguage = {
   bindings: set("identifier"),
   literals: set("predefined_type"),
   literalFields: { member_access_expression: ["name"], attribute: ["name"] },
+  callees: { invocation_expression: ["function"] },
   strings: set("string_literal", "verbatim_string_literal", "raw_string_literal", "interpolated_string_expression", "character_literal"),
   numbers: set("integer_literal", "real_literal"),
   comments: set("comment"),
@@ -98,6 +120,7 @@ const CSHARP: SyntaxLanguage = {
 
 const PHP: SyntaxLanguage = {
   id: "php",
+  platformBound: false,
   units: {
     function_definition: { kind: "function" },
     method_declaration: { kind: "method" },
@@ -117,6 +140,7 @@ const PHP: SyntaxLanguage = {
 
 const RUBY: SyntaxLanguage = {
   id: "ruby",
+  platformBound: false,
   units: {
     method: { kind: "function", methodIn: ["class", "module"] },
     singleton_method: { kind: "method" },
@@ -134,26 +158,31 @@ const RUBY: SyntaxLanguage = {
 
 const KOTLIN: SyntaxLanguage = {
   id: "kotlin",
-  // The Kotlin grammar has no field names: every part is a direct child of a known type.
+  platformBound: KMP_SOURCE_SET_BOUND,
+  // The tree-sitter-grammars Kotlin grammar: a declaration's name is its `name` field, its other parts direct children of a
+  // known type. Every name is an `identifier`: a type is one inside `user_type`, a member the last child of `navigation_expression`.
   units: {
     function_declaration: {
-      kind: "function", name: ["simple_identifier"], params: "function_value_parameters", body: "function_body",
+      kind: "function", params: "function_value_parameters", body: "function_body",
       methodIn: ["class_declaration", "object_declaration"],
     },
-    class_declaration: { kind: "class", name: ["type_identifier"], body: "class_body" },
-    object_declaration: { kind: "class", name: ["type_identifier"], body: "class_body" },
+    class_declaration: { kind: "class", body: "class_body" },
+    object_declaration: { kind: "class", body: "class_body" },
   },
-  bindings: set("simple_identifier"),
-  literals: set("type_identifier"),
-  literalParents: set("navigation_suffix"),
+  bindings: set("identifier"),
+  literals: set(),
+  literalParents: set("user_type"),
+  literalLastChildOf: set("navigation_expression"),
+  calleeFirstChildOf: set("call_expression"),
   strings: set("string_literal", "multiline_string_literal", "character_literal"),
-  numbers: set("integer_literal", "long_literal", "real_literal", "hex_literal", "bin_literal", "unsigned_literal"),
-  comments: set("line_comment", "multiline_comment"),
+  numbers: set("number_literal", "float_literal"),
+  comments: set("line_comment", "block_comment"),
   test: { marker: /@Test\b/ },
 };
 
 const SWIFT: SyntaxLanguage = {
   id: "swift",
+  platformBound: true,
   units: {
     function_declaration: { kind: "function", paramItem: "parameter", methodIn: ["class_declaration", "protocol_declaration"] },
     class_declaration: { kind: "class" },
@@ -162,16 +191,23 @@ const SWIFT: SyntaxLanguage = {
   literals: set("type_identifier"),
   // `.member` and an argument label (`median:`) are API surface.
   literalParents: set("navigation_suffix", "value_argument_label"),
+  calleeFirstChildOf: set("call_expression"),
   strings: set("line_string_literal", "multi_line_string_literal", "raw_string_literal"),
   numbers: set("integer_literal", "real_literal", "hex_literal", "oct_literal", "bin_literal"),
   comments: set("comment", "multiline_comment"),
   // XCTest methods live in a test target (`Tests/`, `*Tests.swift`): the one test-path rule.
 };
 
-const C_FUNCTION = { kind: "function", name: ["declarator"], nameRepeat: "declarator", params: "parameter_list" } as const;
+// `int f(void)` takes no parameter.
+const C_FUNCTION = { kind: "function", name: ["declarator"], nameRepeat: "declarator", params: "parameter_list", emptyParams: ["void"] } as const;
+// C and C++ are one grouping family: a `.h` header is read by the C++ grammar and a `.c` file by the C one, so the same C
+// function in both must compare (and hash) alike. Each unit still carries its own `language`.
 const C_LEAVES = {
+  groupFamily: "c-family",
+  platformBound: true,
   bindings: set("identifier"),
   literals: set("field_identifier", "type_identifier", "primitive_type", "statement_identifier", "namespace_identifier"),
+  callees: { call_expression: ["function"] },
   strings: set("string_literal", "char_literal", "system_lib_string", "concatenated_string", "raw_string_literal"),
   numbers: set("number_literal"),
   comments: set("comment"),
@@ -181,8 +217,10 @@ const C: SyntaxLanguage = { id: "c", units: { function_definition: C_FUNCTION },
 
 const CPP: SyntaxLanguage = {
   id: "cpp",
+  label: "C++",
   units: {
-    function_definition: { ...C_FUNCTION, methodIn: ["class_specifier", "struct_specifier"] },
+    // An out-of-line `int Box::total(int f)` is a method, reported as `Box::total`.
+    function_definition: { ...C_FUNCTION, methodIn: ["class_specifier", "struct_specifier"], qualifiedBy: "qualified_identifier" },
     class_specifier: { kind: "class" },
     struct_specifier: { kind: "class" },
   },

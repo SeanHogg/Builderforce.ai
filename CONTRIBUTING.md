@@ -41,18 +41,15 @@ A bare `pnpm install` at the root installs every project in the workspace.
 Local development involves two processes (run them in separate terminals):
 
 ```bash
-# 1. Worker (http://localhost:8787)
-pnpm --dir worker run dev         # invokes `wrangler dev`
+# 1. API Worker (http://localhost:8787)
+pnpm --dir api run dev            # invokes `wrangler dev`
 
 # 2. Frontend (http://localhost:3000)
 pnpm --dir frontend run dev
 ```
 
-You can also deploy the worker at any time with:
-
-```bash
-pnpm --dir worker run deploy     # this runs migrations then wrangler deploy
-```
+Production deploys run from CI (`.github/workflows/release.yml`); `pnpm --dir api run deploy`
+runs the migrations then `wrangler deploy` for the API Worker.
 
 and build the frontend for production with `pnpm --dir frontend run build`.
 
@@ -80,9 +77,9 @@ More generally, keep PRs focused on a single concern, describe what changed and 
 
 ## Releasing / Deploying
 
-Versions are simple date‑based strings (e.g. `2026.3.7`). Before deploying bump `version` in both `frontend/package.json` and `worker/package.json`.
+Versions are simple date‑based strings (e.g. `2026.3.7`). Before deploying bump `version` in both `frontend/package.json` and `api/package.json`.
 
-1. Make sure `worker/.env` (never committed) contains a valid `DATABASE_URL` – migrations run automatically when you deploy the worker.  You can set it with:
+1. Make sure the API Worker has a valid database URL – migrations run automatically when you deploy the API.  You can set it with:
 
     ```bash
     wrangler secret put NEON_DATABASE_URL
@@ -91,10 +88,10 @@ Versions are simple date‑based strings (e.g. `2026.3.7`). Before deploying bum
 
 2. Authenticate Wrangler (`wrangler whoami` should return your account).
 
-3. Deploy the worker:
+3. Deploy the API Worker:
 
     ```bash
-    cd worker && pnpm run deploy   # migrations + wrangler deploy
+    pnpm --dir api run deploy   # migrations + wrangler deploy
     ```
 
 4. Build & deploy the frontend as SSR (Cloudflare Workers):

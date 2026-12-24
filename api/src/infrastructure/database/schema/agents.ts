@@ -415,8 +415,12 @@ export const ideAgents = pgTable('ide_agents', {
   /** Training job this agent was produced by (0022). */
   jobId:            text('job_id').references(() => ideTrainingJobs.id, { onDelete: 'set null' }),
   loraRank:         integer('lora_rank'),
-  /** R2 key of the trained LoRA adapter artifact (0022). */
+  /** R2 key of the trained LoRA adapter artifact (0022). DEPRECATED (1422): replaced by
+   *  `tenantModelId`; dropped in the Own Model contract push. */
   r2ArtifactKey:    text('r2_artifact_key'),
+  /** The registered model this agent runs (1422, docs/specs/own-model.md §3) — never a raw adapter key.
+   *  `tenant_models.id` (models.ts). A plain id: the FK (ON DELETE SET NULL) is declared in migration 1422. */
+  tenantModelId:    uuid('tenant_model_id'),
   resumeMd:         text('resume_md'),
   // ── Local inference pipeline (0036): adapter caching + Mamba state sync ──
   packageVersion:   text('package_version').notNull().default('1.0'),
@@ -1381,6 +1385,8 @@ export const telemetrySpans = pgTable('telemetry_spans', {
   outputTokens:     integer('output_tokens'),
   estimatedCostUsd: integer('estimated_cost_usd_millicents'),       // stored as millicents to avoid floats
   error:            text('error'),
+  /** A stage's metrics, flat scalars (1422, docs/specs/own-model.md §4a). NULL = none sent. */
+  attributes:       jsonb('attributes').$type<Record<string, number | string | boolean>>(),
   ts:               timestamp('ts').notNull(),
   createdAt:        timestamp('created_at').notNull().defaultNow(),
 });
@@ -1725,6 +1731,10 @@ export const runModelOutcomes = pgTable('run_model_outcomes', {
   progressTrips:    jsonb('progress_trips'),
   /** A sub-agent's row: the `client_run_id` of the owner's row (migrations 1285 / 0028); NULL for an owner. */
   parentRunId:      varchar('parent_run_id', { length: 128 }),
+  /** The run's own bounded span trace + counts (learned-routing `RunOutcomeTrace`, migrations 1427 / 0041); NULL = not measured. */
+  trace:            jsonb('trace'),
+  /** The efficiency report the run's settle computed over its trace (run-delta `EfficiencyReport`, migrations 1427 / 0041). */
+  efficiency:       jsonb('efficiency'),
   /** Input + output tokens across the run's turns, as the run counted them. */
   tokens:           integer('tokens'),
   /** Prompt-cache reads across the run's turns. */
@@ -2784,6 +2794,8 @@ export const ideDatasets = pgTable('ide_datasets', {
    *  the CARD a person has to fix rather than an opaque dataset id. */
   sourceSessionId:  text('source_session_id'),
   sourceObjectId:   text('source_object_id'),
+  /** The Own Model journey this dataset starts (1422, own-model.md §4a): minted here, copied onward. */
+  traceId:          varchar('trace_id', { length: 32 }),
   createdAt:        timestamp('created_at').notNull().defaultNow(),
   updatedAt:        timestamp('updated_at').notNull().defaultNow(),
 }, (t) => ({
@@ -2804,7 +2816,20 @@ export const ideTrainingJobs = pgTable('ide_training_jobs', {
   status:                text('status').notNull().default('pending'),
   currentEpoch:          integer('current_epoch').notNull().default(0),
   currentLoss:           real('current_loss'),
+  /** DEPRECATED (1422): replaced by `outputArtifactId`; dropped in the Own Model contract push. */
   r2ArtifactKey:         text('r2_artifact_key'),
+  /** `TrainMethod` (@builderforce/model-artifact registry data): rag-index | lora | cpt | full (1422). */
+  method:                varchar('method', { length: 16 }).notNull().default('lora'),
+  /** `TrainExecutor` (registry data): browser-webgpu | notebook | bfi-local (1422). */
+  executor:              varchar('executor', { length: 24 }).notNull().default('browser-webgpu'),
+  /** `model_artifacts.id` (models.ts). A plain id: the FK (ON DELETE SET NULL) is declared in migration 1422. */
+  baseArtifactId:        uuid('base_artifact_id'),
+  /** `model_artifacts.id` (models.ts). A plain id: the FK (ON DELETE SET NULL) is declared in migration 1422. */
+  outputArtifactId:      uuid('output_artifact_id'),
+  /** `ArtifactFormat` the job was created to write (1425); null on an older row = the registry default. */
+  outputFormat:          varchar('output_format', { length: 24 }),
+  /** The Own Model journey trace, copied from the dataset (1422, own-model.md §4a). */
+  traceId:               varchar('trace_id', { length: 32 }),
   errorMessage:          text('error_message'),
   evalScore:             real('eval_score'),
   evalCodeCorrectness:   real('eval_code_correctness'),
@@ -3160,37 +3185,6 @@ export const importStagedUsers = pgTable('import_staged_users', {
   createdAt:    timestamp('created_at').notNull().defaultNow(),
 });
 
-
-/**
- * tenant_models — the tenant "LLM" object (migration 0211). A reusable, named
- * bundle of { base model + system prompt + params (+ optional persona / BYO key /
- * future trained model) } that any cloud agent, on-prem host, or the Designer can
- * select by ref `tenant_model:<slug>`. `providerKey` names the provider whose BYO
- * key to route through (tenant_llm_provider_keys is keyed by (tenant_id, provider),
- * no surrogate id). `trainedModelRef` is the seam for a future SSM artifact base.
- */
-export const tenantModels = pgTable('tenant_models', {
-  id:              uuid('id').primaryKey().defaultRandom(),
-  tenantId:        integer('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-  name:            varchar('name', { length: 255 }).notNull(),
-  slug:            varchar('slug', { length: 255 }).notNull(),
-  /** A model id from the curated pool; NULL = run on the tenant/plan default base. */
-  baseModel:       text('base_model'),
-  systemPrompt:    text('system_prompt'),
-  /** { temperature?, reasoning?, top_p?, ... } applied at run time. */
-  params:          jsonb('params').notNull().default(sql`'{}'::jsonb`),
-  personaId:       uuid('persona_id').references(() => marketplacePersonas.id, { onDelete: 'set null' }),
-  /** Provider name whose BYO key to route through (e.g. 'anthropic'); NULL = managed. */
-  providerKey:     text('provider_key'),
-  /** Future: a trained SSM model artifact used as the base. */
-  trainedModelRef: text('trained_model_ref'),
-  visibility:      varchar('visibility', { length: 16 }).notNull().default('tenant'),
-  createdBy:       varchar('created_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
-  createdAt:       timestamp('created_at').notNull().defaultNow(),
-  updatedAt:       timestamp('updated_at').notNull().defaultNow(),
-}, (t) => ({
-  uqSlug:   uniqueIndex('uq_tenant_models_slug').on(t.tenantId, t.slug),
-}));
 
 /**
  * The FIXED agent benchmark (migration 1136).

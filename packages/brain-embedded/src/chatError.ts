@@ -84,7 +84,18 @@ export type ChatErrorActionKind =
    * BuilderForce session problem - re-exchanging the BuilderForce token would fix nothing - so it is checked before
    * the generic 401 and offers "Sign in to {label}" (the editor's provider connect), or Settings on the web.
    */
-  | 'provider_sign_in';
+  | 'provider_sign_in'
+  /**
+   * A tenant adapter (a fine-tuned LoRA) is here but the BASE model it was trained on is not on this device
+   * (`adapter_base_missing: <base ref>`). {@link ChatErrorAction.model} is that base ref; offer "Download {model}".
+   */
+  | 'adapter_base_missing'
+  /**
+   * The picked on-device model's weights are not downloaded (`model_not_downloaded[: <ref>]`).
+   * {@link ChatErrorAction.model} is the ref when the failure named one; offer "Download {model}", or the host's
+   * local-model place when it did not.
+   */
+  | 'model_not_downloaded';
 
 /** The `code` a transport gives a hosted runtime's credential refusal (see `localTransport`'s `mapError`). */
 export const PROVIDER_AUTH_REQUIRED = 'provider_auth_required';
@@ -152,9 +163,26 @@ function localEngineCode(code: string | undefined, message: string): LocalEngine
   return LOCAL_ENGINE_CODE_RE.exec(message)?.[1] as LocalEngineFailureCode | undefined;
 }
 
+/** `adapter_base_missing: <base ref>` — the one place the tenant adapter's missing-base message is read. */
+const ADAPTER_BASE_MISSING_RE = /\badapter_base_missing:\s*([^\s"'`,;)]+)/;
+/** `model_not_downloaded` with the ref the store appended (`model_not_downloaded: <ref>`), when it did. */
+const MODEL_NOT_DOWNLOADED_RE = /\bmodel_not_downloaded\b(?::\s*([^\s"'`,;)]+))?/;
+
+/** The base ref a missing-adapter-base failure names, or undefined when it is not that failure. */
+export function parseAdapterBaseMissing(message: string): string | undefined {
+  return ADAPTER_BASE_MISSING_RE.exec(message)?.[1];
+}
+
+/** `{ model }` (ref when named) for a not-downloaded failure; null when it is not that failure. */
+export function parseModelNotDownloaded(code: string | undefined, message: string): { model?: string } | null {
+  const match = MODEL_NOT_DOWNLOADED_RE.exec(message);
+  if (!match && code !== 'model_not_downloaded') return null;
+  return match?.[1] ? { model: match[1] } : {};
+}
+
 export interface ChatErrorAction {
   kind: ChatErrorActionKind;
-  /** For `model_unresponsive`: the model (ref) that is not answering. */
+  /** For `model_unresponsive`: the model (ref) that is not answering. For `adapter_base_missing` / `model_not_downloaded`: the ref to download. */
   model?: string;
   /** For `provider_sign_in`: the account provider to reconnect (registry `accountProvider`, e.g. `kimi`). */
   provider?: string;
@@ -311,6 +339,15 @@ export function chatErrorAction(err: unknown): ChatErrorAction | null {
   if (message === NO_SPECIFIC_MODEL) return { kind: 'no_specific_model' };
   if (message === TOOLS_UNSUPPORTED) return { kind: 'model_lacks_tools' };
   if (message === CONTINUATION_TIMED_OUT) return { kind: 'continuation_timed_out' };
+  const baseRef = parseAdapterBaseMissing(message);
+  if (baseRef) return { kind: 'adapter_base_missing', model: baseRef };
+  const notDownloaded = parseModelNotDownloaded(err instanceof BrainRequestError ? err.code : undefined, message);
+  if (notDownloaded) {
+    // The page engine's bare refusal names no ref; the thrown error may still carry the pinned model.
+    const carried = (err as { model?: unknown } | null)?.model;
+    const model = notDownloaded.model ?? (typeof carried === 'string' && carried ? carried : undefined);
+    return { kind: 'model_not_downloaded', ...(model ? { model } : {}) };
+  }
   const engineCode = localEngineCode(err instanceof BrainRequestError ? err.code : undefined, message);
   if (engineCode) return { kind: 'local_engine_failed', engineCode };
   const refused = platformRefusal(err, message);

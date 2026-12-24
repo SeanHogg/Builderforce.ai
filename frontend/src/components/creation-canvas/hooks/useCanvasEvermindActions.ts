@@ -8,7 +8,7 @@ import type { CreationNodeData, CreationObjectKind } from '../types';
 import { newNode } from '../canvasNodeHelpers';
 import { createFlowStepData } from '@/domains/workflow/domain/flowStepObject';
 import { type Edge, MarkerType, type ReactFlowInstance } from '@xyflow/react';
-import { evaluateModel } from '@/lib/api';
+import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
 import { useCanvasFlowRefs, useCanvasFocusSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
@@ -98,7 +98,7 @@ export function useCanvasEvermindActions() {
       return;
     }
     setTrainingFocus({ nodeId: selectedNode.id, projectId: projectId ?? `local-${sessionId}`, localOnly: persistence === 'local' });
-    setNotice(persistence === 'local' ? 'Local-only adapter studio opened' : t('noticeAdapterStudioOpened'));
+    setNotice(persistence === 'local' ? t('noticeLocalAdapterStudioOpened') : t('noticeAdapterStudioOpened'));
   }, [expandEvermindPipeline, nodes, persistence, selectedNode, sessionId, setNotice, setTrainingFocus, t]);
 
   const evaluateEvermind = useCallback((nodeId?: string) => {
@@ -108,27 +108,30 @@ export function useCanvasEvermindActions() {
     const jobId = typeof target.data.trainingJobId === 'string' ? target.data.trainingJobId : '';
     if (!jobId) { setNotice(t('noticeTrainBeforeEval')); return; }
     setNotice(t('noticeEvaluatingAdapter'));
-    void evaluateModel(jobId).then((result) => {
+    void webModelStudioClient.evaluateModel(jobId).then((result) => {
+      // Nothing scored is reported as such; it never becomes a card with a stand-in score.
+      if (result.status === 'needs-client-eval') { setNotice(t('noticeEvalNeedsClient', { engine: result.engine })); return; }
+      if (!result.scored || result.score === null) { setNotice(t('noticeEvalNotScored')); return; }
+      const score = result.score;
       const existing = nodes.find((node) => node.data.kind === 'evaluation' && node.data.modelEvaluationFor === target.id);
       const evaluation = existing ?? newNode('evaluation', { x: target.position.x + 560, y: target.position.y });
       evaluation.data = {
         ...evaluation.data,
-        title: `${target.data.title} evaluation`,
-        status: 'Evaluated',
+        title: t('evalCardTitle', { title: target.data.title }),
+        status: t('evalStatusEvaluated'),
         modelEvaluationFor: target.id,
-        verdict: result.score >= .8 ? 'Passed' : result.score >= .6 ? 'Review required' : 'Failed',
-        score: result.score,
+        verdict: score >= .8 ? t('evalVerdictPassed') : score >= .6 ? t('evalVerdictReview') : t('evalVerdictFailed'),
+        score,
         content: result.details,
         results: [
-          { label: 'Overall', value: result.score },
-          { label: 'Code correctness', value: result.code_correctness ?? 0 },
-          { label: 'Reasoning quality', value: result.reasoning_quality ?? 0 },
-          { label: 'Hallucination rate', value: result.hallucination_rate ?? 0 },
+          { label: t('evalLabelOverall'), value: score },
+          ...(result.metrics?.rougeL !== undefined ? [{ label: t('evalLabelRougeL'), value: result.metrics.rougeL }] : []),
+          ...(result.metrics?.exact !== undefined ? [{ label: t('evalLabelExact'), value: result.metrics.exact }] : []),
         ],
       };
       setNodes((current) => existing ? current.map((node) => node.id === existing.id ? evaluation : node) : [...current, evaluation]);
-      setEdges((current) => current.some((edge) => edge.source === target.id && edge.target === evaluation.id) ? current : [...current, { id: crypto.randomUUID(), source: target.id, target: evaluation.id, type: 'smoothstep', label: 'evaluated by', animated: true }]);
-      setNotice(t('noticeEvermindEvalComplete', { score: (result.score * 100).toFixed(0) }));
+      setEdges((current) => current.some((edge) => edge.source === target.id && edge.target === evaluation.id) ? current : [...current, { id: crypto.randomUUID(), source: target.id, target: evaluation.id, type: 'smoothstep', label: t('evalEdgeLabel'), animated: true }]);
+      setNotice(t('noticeEvermindEvalComplete', { score: (score * 100).toFixed(0) }));
     }).catch((error) => setNotice(faultText(error, t('noticeEvermindEvalFailed'))));
   }, [nodes, selectedNode, setEdges, setNodes, setNotice, t]);
   return { openEvermindTraining, evaluateEvermind, attachEvermindProject, expandEvermindPipeline };

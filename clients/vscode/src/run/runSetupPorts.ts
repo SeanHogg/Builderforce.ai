@@ -8,6 +8,7 @@
  *     the deterministic pre-search hits appended (`contextPack/preSearchSource.ts`);
  *   - `prefetch`: the deterministic-first PreFetch port (`prefetch/vscodePrefetchPort.ts`) —
  *     "where is X defined?" answered from the symbol index, and every registry row after it;
+ *   - `recall`: the workspace's knowledge recall for the run's context pack (`contextPack/editorRecallSource.ts`);
  *   - `modelPreflight`: the BYO health check, said on the banner before any work;
  *   - `settleRun`: a settled run's background shell jobs are killed (`localShellJobs.ts`).
  */
@@ -22,6 +23,7 @@ import { listProjectRepositories } from "../project/projectRepositories";
 import { CONTEXT_PREFETCH_BUDGET_MS } from "@builderforce/agent-tools/prefetch";
 import { buildContextPack } from "../contextPack/buildContextPack";
 import { preSearchOnce, withPreSearch } from "../contextPack/preSearchSource";
+import { editorRecallSource } from "../contextPack/editorRecallSource";
 import type { CalibrationMemento } from "../prefetch/vscodePrefetchPort";
 import type { LocalModelsConfig } from "../models/localModels";
 import { editorPrefetchPort } from "../prefetch/editorPrefetchPort";
@@ -43,7 +45,7 @@ export function editorRunSetupPorts(
   ownWords?: string,
   /** The files this chat's own runs changed (`runChatTouchedPaths.ts`); absent ⇒ every dirty file reads as pre-existing. */
   chatTouchedPaths?: ChatTouchedPathsReader,
-): Required<Pick<BrainRunHostPorts, "defaultRepo" | "contextPack" | "prefetch" | "modelPreflight" | "settleRun">> {
+): Required<Pick<BrainRunHostPorts, "defaultRepo" | "contextPack" | "prefetch" | "recall" | "modelPreflight" | "settleRun">> {
   return {
     defaultRepo: (input) => resolveRunDefaultRepo({
       root: workspaceRoot(),
@@ -75,6 +77,7 @@ export function editorRunSetupPorts(
       ...(localModels ? { localModels } : {}),
       ...(ownWords !== undefined ? { ownWords } : {}),
     }),
+    recall: editorRecallSource(workspaceRoot, { report: (e: unknown) => logLine(`[recall] knowledge recall failed: ${messageOf(e)}`) }),
     modelPreflight: () => byoPreflight(secrets),
     settleRun: (runKey) => {
       void killRunJobs(runKey).catch((e: unknown) => logLine(`[run ${runKey}] background jobs not all stopped: ${messageOf(e)}`));

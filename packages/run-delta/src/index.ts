@@ -30,6 +30,7 @@ export { analyzerKindTools } from './engine/analyzers.js';
 export { normalizeRunDelta } from './engine/normalizeRunDelta.js';
 export { hasPendingAnalyzers, settlePendingAnalyzers } from './engine/settlePending.js';
 export * from './dynamic/index.js';
+export * from './efficiency/index.js';
 export { MAX_SUMMARY_SURVIVORS, runDeltaStandardsLedger, sessionStandardsLedger, summarizeRunDelta, type RunDeltaSummary, type RunDeltaSummaryMeta, type RunDeltaSurface, type StoredRunDelta } from './summary.js';
 export {
     buildStandardsLedger, ledgerRuleIds, uiFileChanged,

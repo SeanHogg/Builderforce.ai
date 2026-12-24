@@ -1,27 +1,18 @@
 /**
- * REST API client. Projects and IDE files use the worker when NEXT_PUBLIC_WORKER_URL
- * is set (so the IDE can open projects); otherwise they use the auth API (api.builderforce.ai).
- * Auth, datasets, training, AI always use the auth API.
+ * REST API client. Everything — projects, IDE files, auth, datasets, training,
+ * AI — goes to the API (api.builderforce.ai).
  */
 
 import {
   apiRequest,
-  apiRequestText,
   apiRequestStream,
   getProjectsBaseUrl,
-  isWorkerForFiles,
   type RequestOptions,
 } from './apiClient';
 import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
-import { readSseDataPayloads } from '@seanhogg/builderforce-memory/wire';
-import type { ColumnClassification, DatasetUsePolicy } from '@builderforce/creation-canvas-contract';
 import type {
   Project,
   FileEntry,
-  Dataset,
-  TrainingJob,
-  TrainingLog,
-  EvaluationResult,
   PublishedAgent,
   BuiltinAgentEntry,
   AgentPackage,
@@ -32,10 +23,9 @@ import type {
 export const IDE = '/api/ide';
 
 /**
- * Project + IDE-file calls, which target the standalone worker when
- * NEXT_PUBLIC_WORKER_URL is set and the auth API otherwise.
+ * Project + IDE-file calls, on the API.
  *
- * The different ORIGIN used to justify a separate fetch wrapper here; it no
+ * A different ORIGIN (the retired standalone worker) used to justify a separate fetch wrapper here; it no
  * longer does — `apiRequest` takes a `baseUrl`, so these calls get the same
  * headers (emulation, locale), the same 401 redirect and the same error
  * reporting as everything else.
@@ -45,7 +35,7 @@ export function projectsRequest<T>(path: string, opts: RequestOptions = {}): Pro
 }
 
 // ---------------------------------------------------------------------------
-// Projects (worker: /api/projects array | API: /api/projects { projects })
+// Projects (API: /api/projects { projects })
 // ---------------------------------------------------------------------------
 
 // In-flight coalescing: concurrent callers (e.g. the dashboard's stat-card load
@@ -117,13 +107,11 @@ export async function deleteProject(id: number | string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// IDE: Project files (worker: /api/projects/:id/files | API: /api/ide/projects/:id/files)
+// IDE: Project files (API: /api/ide/projects/:id/files)
 // ---------------------------------------------------------------------------
 
 function filesBase(projectId: number | string): string {
-  return isWorkerForFiles()
-    ? `/api/projects/${projectId}/files`
-    : `${IDE}/projects/${projectId}/files`;
+  return `${IDE}/projects/${projectId}/files`;
 }
 
 /**
@@ -271,172 +259,13 @@ export async function restoreFileVersion(
 // IDE: Datasets
 // ---------------------------------------------------------------------------
 
-export async function generateDataset(
-  projectId: number | string,
-  capabilityPrompt: string,
-  name: string,
-  onChunk?: (chunk: string) => void,
-  /** Optional generation model id (e.g. an OpenRouter model). Routed by the gateway; omit for the default pool. */
-  model?: string
-): Promise<Dataset> {
-  const res = await apiRequestStream(`${IDE}/datasets/generate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectId, capabilityPrompt, name, ...(model ? { model } : {}) }),
-  });
-  if (!res.ok) throw new Error('Failed to generate dataset');
-  if (onChunk && res.headers.get('content-type')?.includes('text/event-stream') && res.body) {
-    let finalDataset: Dataset | undefined;
-    for await (const data of readSseDataPayloads(res.body)) {
-      try {
-        const parsed = JSON.parse(data);
-        if (parsed.type === 'chunk' && parsed.content) onChunk(parsed.content);
-        if (parsed.type === 'done') finalDataset = parsed.dataset;
-      } catch {
-        if (data) onChunk(data);
-      }
-    }
-    if (finalDataset) return finalDataset;
-  }
-  return res.json() as Promise<Dataset>;
-}
+// The dataset list, download, generate and build calls are the Model Studio client's
+// (`@builderforce/model-studio/client`, reached on the web through `webModelStudioClient`).
 
-/**
- * Promote a CLASSIFIED canvas dataset into a fine-tune corpus.
- *
- * Distinct from {@link generateDataset}, which synthesises instruction pairs from a
- * prompt: this carries real rows a person uploaded, together with the classification and
- * the use policy authored on the board. Sending them in one call is deliberate — a corpus
- * created in one request and classified in a second is a corpus that can be trained on in
- * between, which is the window the whole gate exists to close.
- */
-export async function importCanvasDataset(input: {
-  projectId: number | string;
-  name: string;
-  examples: Array<{ instruction: string; input?: string; output: string }>;
-  capabilityPrompt?: string;
-  classifications?: readonly ColumnClassification[];
-  usePolicy?: DatasetUsePolicy | null;
-  sourceSessionId?: string;
-  sourceObjectId?: string;
-}): Promise<Dataset> {
-  return apiRequest<Dataset>(`${IDE}/datasets/import`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-}
+// `importCanvasDataset` (classified canvas rows → fine-tune corpus) lives in `modelStudio/webModelStudioClient`.
 
-export async function listDatasets(projectId: number | string): Promise<Dataset[]> {
-  return apiRequest<Dataset[]>(
-    `${IDE}/datasets?projectId=${encodeURIComponent(String(projectId))}`
-  );
-}
-
-export async function downloadDataset(datasetId: string): Promise<string> {
-  return apiRequestText(`${IDE}/datasets/${datasetId}/download`);
-}
-
-// ---------------------------------------------------------------------------
-// IDE: Training
-// ---------------------------------------------------------------------------
-
-export async function createTrainingJob(data: {
-  projectId: number | string;
-  datasetId?: string;
-  baseModel: string;
-  loraRank: number;
-  epochs: number;
-  batchSize: number;
-  learningRate: number;
-}): Promise<TrainingJob> {
-  return apiRequest<TrainingJob>(`${IDE}/training`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-}
-
-export async function listTrainingJobs(
-  projectId: number | string
-): Promise<TrainingJob[]> {
-  return apiRequest<TrainingJob[]>(
-    `${IDE}/training?projectId=${encodeURIComponent(String(projectId))}`
-  );
-}
-
-export async function fetchTrainingJob(jobId: string): Promise<TrainingJob> {
-  return apiRequest<TrainingJob>(`${IDE}/training/${jobId}`);
-}
-
-export async function fetchTrainingLogs(jobId: string): Promise<TrainingLog[]> {
-  return apiRequest<TrainingLog[]>(`${IDE}/training/${jobId}/logs`);
-}
-
-export async function streamTrainingLogs(
-  jobId: string,
-  onLog: (log: TrainingLog) => void
-): Promise<void> {
-  const res = await apiRequestStream(`${IDE}/training/${jobId}/logs/stream`);
-  if (!res.ok) throw new Error('Failed to stream training logs');
-  for await (const data of readSseDataPayloads(res.body)) {
-    try {
-      onLog(JSON.parse(data) as TrainingLog);
-    } catch {
-      /* ignore */
-    }
-  }
-}
-
-export async function evaluateModel(jobId: string): Promise<EvaluationResult> {
-  return apiRequest<EvaluationResult>(`${IDE}/training/${jobId}/evaluate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
-  });
-}
-
-export async function updateTrainingJob(
-  jobId: string,
-  data: {
-    status?: string;
-    currentEpoch?: number;
-    currentLoss?: number;
-    r2ArtifactKey?: string;
-    errorMessage?: string;
-  }
-): Promise<TrainingJob> {
-  return apiRequest<TrainingJob>(`${IDE}/training/${jobId}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-}
-
-export async function uploadArtifact(
-  jobId: string,
-  data: ArrayBuffer,
-  metadata?: {
-    format?: 'safetensors' | 'evermind-lora';
-    filename?: string;
-    baseModel?: string;
-    rank?: number;
-    alpha?: number;
-  },
-): Promise<{ r2Key: string }> {
-  const query = metadata?.format ? `?format=${encodeURIComponent(metadata.format)}` : '';
-  return apiRequest<{ r2Key: string }>(`${IDE}/training/${jobId}/artifact${query}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': metadata?.format === 'safetensors' ? 'application/x-safetensors' : 'application/octet-stream',
-      ...(metadata?.filename ? { 'X-Artifact-Filename': metadata.filename } : {}),
-      ...(metadata?.baseModel ? { 'X-Base-Model': metadata.baseModel } : {}),
-      ...(metadata?.rank != null ? { 'X-LoRA-Rank': String(metadata.rank) } : {}),
-      ...(metadata?.alpha != null ? { 'X-LoRA-Alpha': String(metadata.alpha) } : {}),
-    },
-    body: data,
-  });
-}
+// Training calls (create, list, logs, evaluate, update, artifact upload, notebook) are the Model
+// Studio client's, reached on the web through `webModelStudioClient`; api.ts no longer wraps them.
 
 /** Persist a binary artifact through the same authenticated workspace route. */
 export async function saveBinaryFile(
@@ -464,6 +293,9 @@ export async function publishAgent(data: {
   skills: string[];
   base_model: string;
   lora_rank?: number;
+  /** The job's stored artifact: registered as the agent's model (`tenant_model_id`). */
+  artifact_id?: string;
+  /** Legacy adapter key — sent only for a job trained before artifacts existed. */
   r2_artifact_key?: string;
   resume_md?: string;
   eval_score?: number;
@@ -496,6 +328,7 @@ export async function validateAgent(data: {
   bio?: string;
   skills?: string[];
   base_model: string;
+  artifact_id?: string;
   r2_artifact_key?: string;
   mamba_state?: unknown;
   prompt?: string;

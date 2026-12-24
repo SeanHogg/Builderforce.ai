@@ -3,15 +3,12 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import type { PlanDetail } from "@seanhogg/builderforce-memory/knowledge";
+import { isEcosystemFileName } from "@builderforce/code/walk";
 import { hostLog } from "../host/hostLog";
 import { ensureBuilderforceGitignore } from "../workspace/builderforceGitignore";
 import { routeComplete, type ModelRoute } from "../models/modelRouting";
 import { loadScanKnowledge, type ScanFactSummary } from "./codebaseScanKnowledge";
 
-const MANIFEST_FILES = new Set([
-  "package.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "go.mod",
-  "pom.xml", "build.gradle", "Gemfile", "composer.json", "wrangler.toml",
-]);
 const MAX_DIRS = 3000;
 const MAX_DEPTH = 6;
 const MAX_ROOT_FILES = 200;
@@ -37,9 +34,8 @@ export interface ScanResult {
   overviewStatus?: OverviewStatus;
 }
 
-function isManifest(name: string): boolean {
-  return MANIFEST_FILES.has(name) || name.endsWith(".csproj") || name.endsWith(".sln");
-}
+/** A file the scan lists as a manifest: any ecosystem's manifest or marker file, from the ONE ecosystem registry. */
+const isManifest = isEcosystemFileName;
 
 /** Project one canonical listing without reading any of the source files again. */
 function scanData(plan: PlanDetail): ScanData {

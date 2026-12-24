@@ -15,6 +15,66 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  {
+    file: 'packages/code/src/duplicates/platformSegmentScan.test.ts', blob: '92aecb951fb248136782b4ba2e9844aeae2820e7', approvedBy: 'planning model',
+    changed: 'The linear-time case uses a 4000-part segment under a 1000 ms bound (was 120 parts under 20 ms, which could flake on a loaded CI and might pass on the cubic scan), and two structural cases are added: MAX_COMPOUND_PARTS is 2 for the current data, and x86_x86_x86_64 rejoins its final x86_64. Cases 4 -> 6, none dropped.',
+    reason: 'Review of e9a4b60e5 (LOW): the regression must fail on the old cubic scan and never flake on wall-clock noise; the look-ahead bound and a deep longest-match rejoin are pinned structurally.',
+  },
+  {
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: '442e8ba7e6ef932d15c3882d47c3f03023690089', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 19; the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13 … v18, then v19: declared compound platform words and target-triple qualifiers, the source-set arch gated by isPlatformBound) so every cached grouping is invalidated; the line pins the cache version only.',
+  },
+  {
+    file: 'packages/code/src/duplicates/sourceSets.test.ts', blob: 'b7221a4b6bf0c07466f0f45b36ff8399d82ac97b', approvedBy: 'planning model',
+    changed: 'Review 6: androidUnitTest → androidUnitTests in the non-match list; the iosArm64Main + linuxX64Main pair resolves on arch; cases 11 → 13. Review 7: the deleted sourceSetMatcher export is replaced by sourceSetReader in the one data-driven case (import line and three expectations read the reader result .os); cases 13.',
+    reason: 'Duplicate reviews 6-7: KMP Native / UnitTest / InstrumentedTest, the source-set arch word, and one source-set reader with no dead matcher export.',
+  },
+  {
+    file: 'packages/code/src/duplicates/platformBound.test.ts', blob: '7230b3ff63e19643184052805cd69b2d5026bb10', approvedBy: 'planning model',
+    changed: 'One case title: a source-set segment counts as a directory segment only (it now also counts on the arch axis); its assertions are unchanged. Earlier (review 5, L-c): bare android / ios Java and AndroidMain are not OS-bound; the Java android + windows pair is near; nested pairs fold. Cases 15.',
+    reason: 'Duplicate reviews 4-6: when unsure, a duplicate fails; only a KMP source-set segment or an all-platform-word segment names a platform.',
+  },
+  {
+    file: 'packages/run-delta/src/analysis/duplicatesJsClaim.test.ts', blob: 'fea44d763462d6e6a27c09a9b8218ca3b4ba0d17', approvedBy: 'planning model',
+    changed: 'The unbound-host case claims [] on a tree with no JS file (was its [js] floor) and a new case claims [js] with a JS file; lineOf builds rows with the engine writer runOf (carries the languagesClaim marker). Cases 8 → 10, none dropped.',
+    reason: 'Duplicate reviews 4 (L6) and 5 (L-c, L-d): a result names js only when a JS/TS file was measured on every host, and rows carry the claim marker so a legacy unbound floor is never proof.',
+  },
+  {
+    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerSyntax.test.ts', blob: '2d6f288ff0363532afcce479b4532f42a2515d1f', approvedBy: 'planning model',
+    changed: 'Three `languages` assertions: a Rust-only tree with the port bound claims [rust]; a grammar that never loads on a Rust-only tree claims []; a host without the port on a Rust-only tree claims [] (was its [js] floor). Every other assertion is unchanged.',
+    reason: '`languages` means a measured file. Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
+  },
+  {
+    file: 'packages/run-delta/src/analysis/duplicatesMeasuredLanguages.test.ts', blob: '2532bf27150de033bc8552d84d04ed6a37c541a5', approvedBy: 'planning model',
+    changed: 'Exactly: the first case title says "names rust alone"; two expectations drop `js` ([rust], [rust, python]); the unbound case is retitled and expects [] (was [js]). The PARTIAL_RUST fixture and errorLine are unchanged.',
+    reason: 'Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/timeBudgetedYield.runtime.test.ts', blob: '49d7604aa2be123ed63f8e072c5c786edadb687f', approvedBy: 'planning model',
+    changed: 'The source-text case (retitled "re-exports the ONE lap from @builderforce/code/schedule") asserts only that the file re-exports @builderforce/code/schedule; the bare-setImmediate scan is removed. Cases 5 → 5.',
+    reason: 'The lap moved to @builderforce/code/schedule, whose own source test (packages/code/src/schedule/timeBudgetedYield.source.test.ts) holds the no-bare-setImmediate check; scanning a one-line re-export for it proved nothing.',
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/delta/history/duplicationText.test.ts', blob: '70a963de5777d4a8aa81cf5addc468a7e2e79836', approvedBy: 'planning model',
+    changed: 'The labels literal gains `duplicationPartlyMeasured` (one line); every assertion is unchanged.',
+    reason: 'Duplicate review 4 (L4): `duplicationPartlyMeasured` is a required history label (catalog in en/de/es/fr/zh), with no English fallback in code.',
+  },
+  {
+    file: 'clients/vscode/src/runDelta/analyzers/duplicatesTierLanguages.test.ts', blob: '109646d473c6dff94e21c50db32b580d82a08b0c', approvedBy: 'planning model',
+    changed: 'The after-side `languages` expectation is exactly [rust] (was arrayContaining [js, rust]) on a Rust-only tree.',
+    reason: 'Review MED 1 (third duplicate review): with the tree-sitter port bound, a result names `js` only when a JS/TS file was measured; the old expectation pinned the false claim on a tree with no JS file.',
+  },
+  {
+    file: 'packages/code/src/duplicates/platforms.test.ts', blob: '8a2623a696df8928aee30a73545bda4fb732568d', approvedBy: 'planning model',
+    changed: 'The ios/ + android/ JS helper pair is a near duplicate (was a platform-alternative on the os axis); its title says so. The by-name half is unchanged.',
+    reason: 'Review MED 4: the os axis applies only to OS-bound languages (C, C++, Rust, Go, Swift, C#; Java/Kotlin in an Android source set); a JS copy per OS directory runs on one interpreter and is a real duplicate.',
+  },
+  {
+    file: 'packages/code/src/duplicates/syntax/syntaxPartial.test.ts', blob: '93d0a7718fb01d84f7dc7aa77dc248a91db3dd53', approvedBy: 'planning model',
+    changed: 'The partial-parse expectations carry `errorRegions` (1 for the mangled Rust attribute, 0 for the Swift case) and the error text names the error regions.',
+    reason: 'Review (second duplicate review): an ERROR node outside every unit is lost code `skippedUnits` never counted, so a partly measured file reports it; the old expectations pinned the undercount.',
+  },
   ...[
     ['api/src/application/marketing/growthOps.test.ts', '9812427d1ae9bbe71fda3e5a12cdac239de281bb', 'brandKits'],
     ['api/src/application/sales/revenueIntel.test.ts', 'fb6498a3acb941f65559fd4280bac935aeb3215c', 'riIcps'],
@@ -791,6 +851,11 @@ export const APPROVED_PERMANENT = [
 /** The parity snapshots whose host call log apply-intended-snapshot-change-ticket-listing.mjs reconciled (see the last block). */
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 export const APPROVED_THIS_PUSH = [
+  {
+    file: 'packages/run-delta/src/analysis/duplicatesLanguagesWithFiles.test.ts', approvedBy: 'planning model', cases: 3,
+    changed: 'Deleted (98af1184b) with `languagesWithFiles`, the helper it tested.',
+    reason: 'The analyzer now claims the languages of measured files directly (duplicatesMeasuredLanguages.test.ts, duplicatesJsClaim.test.ts cover that claim); the helper had no other caller.',
+  },
   // Transport fixtures in a5dbc7215. The original assertions and case counts are unchanged.
   ...[
     ['clients/vscode/src/brain/brainRunHost.codeHealth.test.ts', 'b94227a9e54cb1392db685c8cec41b301799d860', 'Use a model request to exercise the workspace stop hook.'],

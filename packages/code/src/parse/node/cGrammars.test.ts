@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GRAMMAR_BY_EXT, grammarOf, isExported, TREE_SITTER_GRAMMAR_WASMS, treeSitterLanguageOf } from "./grammars.js";
+import { GRAMMAR_BY_EXT, grammarOf, isExported, TREE_SITTER_GRAMMAR_WASMS, treeSitterLanguageOf } from "../grammars.js";
 import { treeSitterSymbolExtractor } from "./node-tree-sitter.js";
 
 describe("C and C++ grammar rows", () => {

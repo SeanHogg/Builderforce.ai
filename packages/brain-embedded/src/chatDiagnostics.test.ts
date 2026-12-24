@@ -208,6 +208,10 @@ describe('classifyModelFunding', () => {
     expect(classifyModelFunding('project_evermind:12', surface)).toBe('evermind');
   });
 
+  it('regression: classifies the canonical tenant_model: ref as the same purse as the legacy pin', () => {
+    expect(classifyModelFunding('tenant_model:reviewer', surface)).toBe('evermind');
+  });
+
   it('does not guess when the model surface has not loaded', () => {
     // A null surface means "unknown", and an unpinned model is still auto — but a pinned
     // model must not be labelled `premium` merely because the pool list is missing.

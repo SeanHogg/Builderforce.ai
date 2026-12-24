@@ -16,6 +16,7 @@ import type { ProxyConfig } from './proxyConfig';
 import type { ProxyFunding } from './proxyFunding';
 import { createHeadroomObserver } from './providerHeadroom';
 import type { DispatchAttemptEffects } from './dispatchAttemptEffects';
+import { ownModelRefScopeFor } from '../../infrastructure/modelArtifacts/ownModelRefScopeBinding';
 
 /** Per-dispatch overrides — the backstop's credited env + budget, a caller's abort
  *  signal, and the last-chance probe's cooldown bypass. */
@@ -116,7 +117,9 @@ export async function buildDispatchCallParams(
     ...(overrides?.signal ? { signal: overrides.signal } : {}),
     // Thread the R2 artifact store so the `evermind` vendor can load a
     // published model. Harmless for every other (HTTP) vendor — they ignore it.
-    ...(cfg.env.UPLOADS ? { uploads: cfg.env.UPLOADS } : {}),
+    // With it, the caller's tenant scope: the vendor loads only a prefix this tenant owns
+    // (a tenant-less proxy owns none) and records the cloud serve span.
+    ...(cfg.env.UPLOADS ? { uploads: cfg.env.UPLOADS, ownModelScope: ownModelRefScopeFor(cfg.env, cfg.tenantId) } : {}),
     // Grok's encrypted reasoning between the turns of a tool loop, kept in the platform
     // cache (`vendors/reasoningReplay.ts`). Only the xai-oauth vendor reads it.
     ...(cfg.env.AUTH_CACHE_KV ? { reasoningReplay: reasoningReplayStore(cfg.env) } : {}),

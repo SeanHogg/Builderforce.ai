@@ -11,7 +11,7 @@ import type { Db } from '../database/connection';
 import { EXECUTION_NON_TERMINAL_STATUSES } from '../../domain/shared/terminalStatus';
 import { redactJsonText, redactSecrets } from '../security/redactSecrets';
 import { createRunBlocker } from '@builderforce/run-guards';
-import { findOneMapped } from './rowLookup';
+import { findOneMapped, latestRowsForTenant } from './rowLookup';
 
 /** A run the reaper failed, as its fan-out reads it (snake_case: the shape the read-path repair also speaks). */
 export interface ReapedExecutionRow {
@@ -92,12 +92,7 @@ export class ExecutionRepository implements IExecutionRepository {
   }
 
   async findByTenant(tenantId: TenantId, limit = 50): Promise<Execution[]> {
-    const rows = await this.db
-      .select().from(executionsTable)
-      .where(eq(executionsTable.tenantId, tenantId))
-      .orderBy(desc(executionsTable.createdAt))
-      .limit(limit);
-    return rows.map(toDomain);
+    return latestRowsForTenant(this.db, executionsTable, tenantId, limit, toDomain);
   }
 
   async findBySession(tenantId: TenantId, sessionId: string, limit = 200): Promise<Execution[]> {

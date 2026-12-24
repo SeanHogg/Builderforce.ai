@@ -9,6 +9,7 @@
 import { localCatalogModel, type LocalCatalogModel } from '../catalog.js';
 import { downloadModel, type ModelFetch } from './download.js';
 import { createCacheStorageModelStore } from './cacheStorageModelStore.js';
+import type { HubLfsLookup } from './hubLfsDigests.js';
 import type { ModelStore, ModelStoreFailureSink } from './port.js';
 
 /** Where a published file is fetched from (Hugging Face redirects to its CDN). */
@@ -24,8 +25,28 @@ export interface HfModelStore {
    *  leaves nothing behind. */
   download(ref: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<void>;
   remove(ref: string): Promise<void>;
-  /** The stored file as a byte stream plus its size — what `BfiEngine.load` takes. */
-  open(ref: string): Promise<{ stream: ReadableStream<Uint8Array>; bytes: number }>;
+  /** The stored file as a byte stream plus its size — what `BfiEngine.load` takes. A tenant
+   *  LoRA adapter row opens its BASE's file as `stream`/`bytes` and the adapter as `loraAdapter`
+   *  (the host's file store, `adapterOpen.ts`); a store that serves no adapter rows never sets it. */
+  open(ref: string): Promise<HfOpenedModel>;
+}
+
+/** A LoRA adapter as `BfiEngine.load`'s `loraAdapter` option takes it (bfi-node / bfi-web `BfiLoraAdapter`). */
+export interface HfLoraAdapterSource {
+  /** `adapter_model.safetensors`; the engine reads it BEFORE the primary GGUF. */
+  chunks: ReadableStream<Uint8Array>;
+  totalBytes: number;
+  /** The parsed `adapter_config.json`. */
+  config: Record<string, unknown>;
+  /** The architecture the adapter was trained for, checked by the engine against the GGUF. */
+  architecture?: string;
+}
+
+/** What {@link HfModelStore.open} answers. */
+export interface HfOpenedModel {
+  stream: ReadableStream<Uint8Array>;
+  bytes: number;
+  loraAdapter?: HfLoraAdapterSource;
 }
 
 export interface HfModelStoreOptions {
@@ -34,6 +55,11 @@ export interface HfModelStoreOptions {
   /** Used only when no `store` is given. */
   caches?: CacheStorage;
   fetch?: HfFetch;
+  /**
+   * The hub API's LFS digests (`createHubLfsLookup`): each download's first digest source.
+   * Absent ⇒ the resolve response's `X-Linked-Etag`, else a size check.
+   */
+  hubDigests?: HubLfsLookup;
   /** Told of a lookup that read as a miss and of a refused durable-storage request. */
   onFailure?: ModelStoreFailureSink;
 }
@@ -69,9 +95,10 @@ export function createHfModelStore(options: HfModelStoreOptions = {}): HfModelSt
       await downloadModel(
         store,
         urlOf(ref),
-        { url: urlOf(ref), bytes: hfRow(ref).bytes },
+        { url: urlOf(ref), bytes: hfRow(ref).bytes, hubFile: { repo: hfRow(ref).source.repo, path: hfRow(ref).source.file } },
         {
           ...(options.fetch ? { fetch: options.fetch } : {}),
+          ...(options.hubDigests ? { hubDigests: options.hubDigests } : {}),
           ...(onProgress ? { onProgress } : {}),
           ...(signal ? { signal } : {}),
           ...(options.onFailure ? { onFailure: options.onFailure } : {}),

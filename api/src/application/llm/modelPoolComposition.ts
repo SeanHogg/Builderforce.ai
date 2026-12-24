@@ -7,7 +7,7 @@
  * import back through `LlmProxyService`.
  */
 
-import { DEEPSEEK_V4_FLASH, GEMMA_4_26B_FREE, OPENAI_GPT_4_1, QWEN3_7_PLUS, QWEN4_35B_A3B } from './vendors/openRouterModelIds';
+import { INTELLECT_4_FREE, FLINT_1_1_FREE, PARTICLE_1_FREE, GLM_5_3_FREE, DEEPSEEK_V4_FLASH, GEMMA_4_26B_FREE, OPENAI_GPT_4_1, QWEN3_7_PLUS, QWEN4_35B_A3B } from './vendors/openRouterModelIds';
 import {
   anthropicModule,
   catalogSupersessions,
@@ -152,6 +152,10 @@ export const CODING_MODEL_POOL: readonly string[] = [
   // (`modelDrift.test.ts` is what caught the retirement; it fails the build for the
   // next one rather than letting a dead id sit at the head of the cascade.)
   'nvidia/nemotron-3-ultra-550b-a55b:free',   // free agentic-coding lead — Programming #6, 1M context
+  INTELLECT_4_FREE,
+  FLINT_1_1_FREE,
+  PARTICLE_1_FREE,
+  GLM_5_3_FREE,
   'nvidia/nemotron-3.5-super-vl:free',   // agentic reasoning fallback
   GEMMA_4_26B_FREE,                  // multimodal tools + structured output
   'nvidia/nemotron-3.5-lightning:free',       // compact tool-capable reliability tail

@@ -9,7 +9,9 @@
  * (`dist/bfi-node/`, `scripts/copy-bfi-node-addons.ts`); a source checkout reads the vendored
  * `packages/bfi-node`. The first request configures the host (the addon loads then, never at
  * startup), and when the model file is not cached it is downloaded once in the background to
- * `~/.builderforce/models/bfi` (override `BUILDERFORCE_BFI_MODEL_DIR`; opt out with
+ * the machine store `~/.builderforce/models` (`BFI_MODELS_DIR`, shared with the editor and
+ * `bfi`; a file in the old `~/.builderforce/models/bfi` is moved there once; override
+ * `BUILDERFORCE_BFI_MODEL_DIR`; opt out with
  * `BUILDERFORCE_EMBED_MODEL_DOWNLOAD=0`). Until it lands, and on a machine with no addon, the
  * indexes serve exact + lexical and the reason is logged once (`hostEmbedder`'s report sink),
  * never skipped silently.
@@ -33,14 +35,16 @@ import {
 import {
   createEmbeddingHost,
   createFileModelStore,
+  createHubLfsLookup,
   loadNativeBfi,
+  migrateModelStore,
   nativeAddonPath,
   type BfiEmbedderFactoryOptions,
   type BfiNodeFace,
   withModelFileOverride,
   type FileModelStore,
 } from "@builderforce/agent-tools/node-bfi-host";
-import { formatLocalModelRef } from "@seanhogg/builderforce-local-inference";
+import { defaultModelStoreDir, formatLocalModelRef } from "@seanhogg/builderforce-local-inference";
 import { resolveBuilderForceAgentsPackageRootSync } from "../../../infra/builderforce-root.js";
 import { createSubsystemLogger } from "../../../logging/subsystem.js";
 import { BFI_NODE_DIST_DIR } from "../../bfi-node-dist.js";
@@ -85,8 +89,18 @@ function defaultFace(dirs: string[]): BfiNodeFace<NativeBfi> | undefined {
   return loader ? (createRequire(import.meta.url)(loader) as BfiNodeFace<NativeBfi>) : undefined;
 }
 
-function defaultModelDir(): string {
-  return process.env.BUILDERFORCE_BFI_MODEL_DIR?.trim() || path.join(os.homedir(), ".builderforce", "models", "bfi");
+/** Where this runtime kept the embedding model before the shared store (OWN-G006). */
+function legacyModelDir(): string {
+  return path.join(os.homedir(), ".builderforce", "models", "bfi");
+}
+
+/**
+ * The ONE machine store (`defaultModelStoreDir`: `BFI_MODELS_DIR`, else
+ * `~/.builderforce/models`), shared with the editor and `bfi ls` / `bfi serve`.
+ * `BUILDERFORCE_BFI_MODEL_DIR` still overrides it for this runtime alone.
+ */
+export function onPremModelStoreDir(): string {
+  return process.env.BUILDERFORCE_BFI_MODEL_DIR?.trim() || defaultModelStoreDir(process.env, os.homedir());
 }
 
 /**
@@ -123,8 +137,15 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
   installedModelFile = deps.modelFile;
   const report = deps.report ?? ((e: unknown) => log.warn(`embedder: ${e instanceof Error ? e.message : String(e)}`));
   const dirs = deps.addonDirs ?? defaultAddonDirs;
-  const modelDir = deps.modelDir ?? defaultModelDir();
-  const baseStore = deps.store ?? createFileModelStore(modelDir);
+  const modelDir = deps.modelDir ?? onPremModelStoreDir();
+  // A catalog GGUF is verified against the hub API's LFS sha256; a failed lookup is reported and falls back.
+  const baseStore = deps.store ?? createFileModelStore(modelDir, undefined, { hubDigests: createHubLfsLookup((input, init) => fetch(input, init), report) });
+  // Once per process, into the shared store only: the model this runtime downloaded to its old
+  // private folder moves over instead of being fetched again (each failure is reported).
+  const migrated: Promise<unknown> | undefined =
+    !deps.modelDir && !deps.store && !process.env.BUILDERFORCE_BFI_MODEL_DIR?.trim()
+      ? migrateModelStore(legacyModelDir(), modelDir, report)
+      : undefined;
   const store = deps.modelFile ? withModelFileOverride(baseStore, deps.modelFile) : baseStore;
   const importBfi = deps.importBfi ?? (() => import(BFI_EMBEDDER_MODULE) as ReturnType<NonNullable<OnPremEmbedderDeps["importBfi"]>>);
 
@@ -156,7 +177,7 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
     if (attempted || !mayDownload) return;
     attempted = true;
     log.info(`embedder: downloading the embedding model (${ref}) to ${modelDir}`);
-    store.download(ref).then(
+    (migrated ? migrated.then(() => store.download(ref)) : store.download(ref)).then(
       () => log.info("embedder: the embedding model is cached"),
       (e: unknown) => report(new Error(`embedder_model_download_failed: ${e instanceof Error ? e.message : String(e)}`)),
     );

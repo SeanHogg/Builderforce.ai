@@ -52,6 +52,7 @@
 
 import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import type { Domain } from './ObjectRegistry';
 import { appsDatabaseOf } from '../ide/appsDatabase';
 import { usageDatabaseOf } from '../llm/usageLedger';
@@ -303,10 +304,9 @@ export function rowsTable(
   return sql`jsonb_to_recordset(${payload}::jsonb) AS ${sql.raw(alias)}(${defs})`;
 }
 
-/** The rows of a `db.execute` result, whichever shape the driver returned. */
+/** The rows of a `db.execute` result, whichever shape the driver returned — THE `rowsOf` (infrastructure/database/resultRows). */
 export function resultRows(result: unknown): Array<Record<string, unknown>> {
-  return (result as { rows?: Array<Record<string, unknown>> }).rows
-    ?? (result as Array<Record<string, unknown>>);
+  return rowsOf<Record<string, unknown>>(result);
 }
 
 /**

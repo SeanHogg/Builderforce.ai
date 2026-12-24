@@ -1,7 +1,7 @@
 /**
  * The non-streaming provider cascade — one completion through the CONFIGURED providers
- * (primary first, then fallbacks, then the rest), each over its own wire (Ollama native,
- * OpenAI Chat Completions, OpenAI Responses). A provider that fails or answers nothing
+ * (primary first, then fallbacks, then the rest): Ollama through the one OpenAI-wire client
+ * (`nativeStreamSimple`), OpenAI Chat Completions, OpenAI Responses. A provider that fails or answers nothing
  * hands over to the next; the whole cascade answering nothing is `null`.
  *
  * Callers: the local brain's cortex (`builderforcellm-local-stream.ts`, which puts a
@@ -13,6 +13,9 @@ import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { isLoopbackUrl } from "../gateway/net.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
+import { nativeStreamSimple } from "../builderforce/agent-loop/stream.js";
+import type { AssistantMessage, Context, Model, TextContent, Usage } from "../builderforce/model/types.js";
+import { stripOpenAiWireSuffix } from "./saved-provider-compat.js";
 
 const log = createSubsystemLogger("brain");
 
@@ -34,7 +37,7 @@ function resolveApiKey(configured: string): string | undefined {
  * The bearer an OpenAI-wire target is called with: its configured key, or — for a server
  * on THIS machine (loopback `baseUrl` only) — none, since llama.cpp / vLLM / LM Studio run
  * keyless by default. `null` = not callable (a remote OpenAI-wire provider with no key).
- * Ollama's native wire never takes a key. The ONE rule {@link cascadeTargets} filters by
+ * A local Ollama daemon is called keyless. The ONE rule {@link cascadeTargets} filters by
  * and {@link runProviderCascade} calls with, so a caller that probes the targets
  * (`local_research`) never advertises one the cascade would skip.
  */
@@ -50,9 +53,54 @@ function openAiBearer(cfg: { apiKey?: unknown; baseUrl?: string }): string | nul
 // builderforcellm (proxy) is NOT skipped — it is the cortex when user's primary.
 const SKIP_PROVIDERS = new Set(["builderforcellm-local", "transformers"]);
 
-// ── Non-streaming Ollama call ─────────────────────────────────────────────────
+// ── Ollama over the ONE OpenAI wire ───────────────────────────────────────────
 
-async function callOllama(opts: {
+/** The origin a local Ollama daemon serves on when the provider names none. */
+const OLLAMA_DEFAULT_ORIGIN = "http://127.0.0.1:11434";
+
+const ZERO_USAGE: Usage = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
+/**
+ * The cascade's flat chat messages as the native loop's {@link Context}: system text joins into the
+ * system prompt, user and assistant turns keep their order.
+ */
+export function cascadeContext(messages: Array<{ role: string; content: string }>, modelId: string): Context {
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content);
+  const turns: Context["messages"] = [];
+  for (const m of messages) {
+    if (m.role === "user") {
+      turns.push({ role: "user", content: m.content, timestamp: Date.now() });
+    } else if (m.role === "assistant") {
+      const reply: AssistantMessage = {
+        role: "assistant",
+        content: [{ type: "text", text: m.content }],
+        api: "openai-completions",
+        provider: "ollama",
+        model: modelId,
+        usage: { ...ZERO_USAGE, cost: { ...ZERO_USAGE.cost } },
+        stopReason: "stop",
+        timestamp: Date.now(),
+      };
+      turns.push(reply);
+    }
+  }
+  return { ...(system.length ? { systemPrompt: system.join("\n\n") } : {}), messages: turns };
+}
+
+/**
+ * One non-streaming completion from a local Ollama daemon through `nativeStreamSimple` — the same
+ * OpenAI-wire client the embedded runner streams every model with (Ollama serves
+ * `<origin>/v1/chat/completions`; the client appends `/v1`). The stream is drained to its final text.
+ * A failed or empty turn is reported and answers `null`, so the cascade hands over to the next provider.
+ */
+async function callOllamaWire(opts: {
   baseUrl: string;
   modelId: string;
   messages: Array<{ role: string; content: string }>;
@@ -60,25 +108,39 @@ async function callOllama(opts: {
   temperature: number;
   signal?: AbortSignal;
 }): Promise<string | null> {
-  const base = normalizeBaseUrl(opts.baseUrl.replace(/\/v1\/?$/i, "")) || "http://127.0.0.1:11434";
+  const origin = stripOpenAiWireSuffix(opts.baseUrl) || OLLAMA_DEFAULT_ORIGIN;
+  const model: Model = {
+    id: opts.modelId,
+    name: opts.modelId,
+    api: "openai-completions",
+    provider: "ollama",
+    baseUrl: origin,
+    reasoning: false,
+    input: ["text"],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 0,
+    maxTokens: opts.maxTokens,
+  };
   try {
-    const res = await fetch(`${base}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: opts.modelId,
-        messages: opts.messages,
-        stream: false,
-        options: { num_predict: opts.maxTokens, temperature: opts.temperature },
-      }),
+    const stream = await nativeStreamSimple(model, cascadeContext(opts.messages, opts.modelId), {
+      apiKey: "",
+      maxTokens: opts.maxTokens,
+      temperature: opts.temperature,
       signal: opts.signal ?? AbortSignal.timeout(60_000),
     });
-    if (!res.ok) {
+    const final = await stream.result();
+    if (final.stopReason === "error" || final.stopReason === "aborted") {
+      log.warn(`cortex: ollama model=${opts.modelId} failed: ${final.errorMessage ?? final.stopReason}`);
       return null;
     }
-    const data = (await res.json()) as { message?: { content?: string } };
-    return data.message?.content?.trim() ?? null;
-  } catch {
+    const text = final.content
+      .filter((c): c is TextContent => c.type === "text")
+      .map((c) => c.text)
+      .join("")
+      .trim();
+    return text || null;
+  } catch (err) {
+    log.warn(`cortex: ollama model=${opts.modelId} failed: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
 }
@@ -273,7 +335,7 @@ export async function runProviderCascade(opts: ProviderCascadeOptions): Promise<
     const t0 = Date.now();
 
     if (cfg.api === "ollama") {
-      const r = await callOllama({ baseUrl: cfg.baseUrl, ...callArgs });
+      const r = await callOllamaWire({ baseUrl: cfg.baseUrl, ...callArgs });
       if (r !== null) {
         log.info(`cortex: completed in ${Date.now() - t0}ms (${r.length} chars)`);
         return r;

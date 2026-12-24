@@ -17,6 +17,11 @@
  */
 import { sha256HexBytes } from '@builderforce/read-through-cache';
 
+/** The raw 32-byte SHA-256 of `bytes` (the `Sha256` a package digest helper takes, e.g. `compositePartDigest`). */
+export async function sha256Bytes(bytes: Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+}
+
 export async function sha256Hex(value: string): Promise<string> {
   return sha256HexBytes(new TextEncoder().encode(value));
 }

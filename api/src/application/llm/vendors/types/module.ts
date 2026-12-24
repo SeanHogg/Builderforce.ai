@@ -17,6 +17,9 @@ export type VendorId =
   //    a small bespoke module rather than a `createOpenAICompatibleVendor` call (that
   //    factory bakes in ONE fixed vendor host).
   | 'freetoken'
+  // ── Synapse's `bfi serve`, a tenant's OWN engine on the same OpenAI-wire shape as
+  //    `freetoken` (`selfHostedOpenAI.ts`).
+  | 'bfi-serve'
   // ── ONE operator-configured Azure resource/deployment (OpenAI-wire-compatible
   //    body, but a per-resource URL + `api-key` header — see azureOpenai.ts).
   | 'azure-openai'

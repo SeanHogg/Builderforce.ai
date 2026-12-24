@@ -23,6 +23,8 @@
     "paths": {
       "@builderforce/voice-provenance": ["../voice-provenance/src/index.ts"],
       "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
+      "@builderforce/model-artifact": ["../model-artifact/src/index.ts"],
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/format-bytes": ["../format-bytes/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../local-inference/src/index.ts"],
       "@seanhogg/builderforce-local-inference/model-store": ["../local-inference/src/modelStore/index.ts"],

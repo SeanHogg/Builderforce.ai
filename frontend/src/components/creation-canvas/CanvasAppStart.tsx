@@ -3,6 +3,7 @@
  * from inside the `CreationCanvas` client boundary.
  */
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { StartChoiceCard } from '@/components/creation-sessions/StartChoiceCard';
 import { StarterKitPicker } from '@/components/creation-sessions/StarterKitPicker';
@@ -11,7 +12,7 @@ import { useLocalizedModalities } from '@/lib/useModalityCopy';
 import { useCanvasProjectStarters } from '@/lib/useCanvasProjectStarters';
 import { reportBackgroundFailure } from '@/lib/reportError';
 import { StarterAppNotNeededError } from './hooks/useCanvasSessionApp';
-import type { CanvasProjectStarter } from '@builderforce/ide-templates/project-types';
+import type { CanvasCardStarter } from '@builderforce/ide-templates/project-types';
 import type { ProjectModality } from '@/lib/modality';
 import styles from './styles/surfaces.module.css';
 
@@ -30,10 +31,11 @@ export function CanvasAppStart({ durable, onCreate, onStartProject, onStartKit }
   /** Whether the board has an account behind it. */
   durable: boolean;
   onCreate: (modality: ProjectModality) => Promise<void>;
-  onStartProject?: (kind: CanvasProjectStarter['kind'], title: string) => void;
+  onStartProject?: (kind: CanvasCardStarter['kind'], title: string) => void;
   onStartKit: (kitId: string, title: string) => Promise<void>;
 }) {
   const t = useTranslations('creationCanvas.surface.app.start');
+  const router = useRouter();
   const modalities = useLocalizedModalities().filter((modality) => !modality.comingSoon && (durable || hasCodeWorkspace(modality.id)));
   const projectStarters = useCanvasProjectStarters();
   const [creating, setCreating] = useState<string | null>(null);
@@ -41,10 +43,10 @@ export function CanvasAppStart({ durable, onCreate, onStartProject, onStartKit }
 
   const choices = [
     ...modalities.map((modality) => ({ ...modality, run: () => onCreate(modality.id) })),
-    ...(onStartProject ? projectStarters.map((starter) => ({
-      ...starter,
-      run: () => onStartProject(starter.kind, starter.label),
-    })) : []),
+    // A card starter drops its card on this board; the Model Studio starters open their own page.
+    ...projectStarters.flatMap((starter) => starter.kind === 'video'
+      ? (onStartProject ? [{ ...starter, run: () => onStartProject(starter.kind, starter.label) }] : [])
+      : [{ ...starter, run: () => router.push(starter.href) }]),
   ];
 
   const create = async (choice: { id: string; run: () => void | Promise<void> }) => {

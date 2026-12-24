@@ -276,7 +276,8 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
         const canonical = resolveToolAlias(call.name);
         if (ok && (isWorkingTreeWriteTool(canonical)
           || (canonical === "run_command" && !isReadOnlyShellCall(canonical, call.args)))) {
-          state.finish.ciVerified = false;
+          // Replaced, never written in place (a saved checkpoint holds its own copy, `checkpointSnapshot`; replacing keeps that true for any reader).
+          state.finish = { ...state.finish, ciVerified: false };
           delete tally.verify;
         }
         // `ctx.step` is the kernel's live step; `state.step` lags until the loop returns.

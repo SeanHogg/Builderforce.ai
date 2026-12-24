@@ -11,15 +11,15 @@ const bundleZip = zipSync({
 const hub = vi.hoisted(() => ({ createRepo: vi.fn(async (_args: unknown) => ({})), uploadFiles: vi.fn(async (_args: unknown) => ({})) }));
 const exportFetch = vi.hoisted(() => ({ zip: null as Uint8Array | null }));
 
-vi.mock('./studioModelsApi', () => ({
-  fetchPublishedModelExport: vi.fn(async () => ({ blob: new Blob([exportFetch.zip! as BlobPart]), filename: 'm-evermind-hf.zip' })),
-}));
 vi.mock('@huggingface/hub', () => hub);
 exportFetch.zip = bundleZip;
 const { createRepo, uploadFiles } = hub;
 
-import { fetchPublishedModelExport } from './studioModelsApi';
 import { isHuggingFaceRepoId, publishModelToHuggingFace, unzipExportBundle } from './huggingFacePublish';
+
+// The host's own client is injected — the lib imports no web-only singleton.
+const fetchPublishedModelExport = vi.fn(async () => ({ blob: new Blob([exportFetch.zip! as BlobPart]), filename: 'm-evermind-hf.zip' }));
+const client = { fetchPublishedModelExport };
 
 describe('isHuggingFaceRepoId', () => {
   it('accepts owner/name and rejects anything else', () => {
@@ -44,8 +44,8 @@ describe('unzipExportBundle', () => {
 });
 
 describe('publishModelToHuggingFace', () => {
-  it('pushes the huggingface export bundle to the named repo with the given token', async () => {
-    const outcome = await publishModelToHuggingFace('my-model', { repoId: ' me/my-model ', token: 'hf_x', private: true });
+  it('regression: pushes the huggingface export bundle (fetched through the injected host client) to the named repo with the given token', async () => {
+    const outcome = await publishModelToHuggingFace(client, 'my-model', { repoId: ' me/my-model ', token: 'hf_x', private: true });
 
     expect(fetchPublishedModelExport).toHaveBeenCalledWith('my-model', 'huggingface', false);
     expect(createRepo).toHaveBeenCalledWith({ repo: { type: 'model', name: 'me/my-model' }, accessToken: 'hf_x', private: true });

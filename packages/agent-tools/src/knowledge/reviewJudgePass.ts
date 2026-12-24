@@ -17,13 +17,17 @@ import {
     orderForJudging, pathOfRef, refreshPlan, reviewDirectory,
     type JudgeSignals, type KnowledgeGraph, type PlanDetail, type ReviewArgs, type ReviewProgress, type ReviewReport, type ReviewStep,
 } from '@seanhogg/builderforce-memory/knowledge';
+import { isScopeManifestName } from '@builderforce/code/walk';
 import type { KnowledgeReviewOptions, KnowledgeReviewPorts } from './reviewRunner.js';
 import type { RunHandoff } from './reviewRunLock.js';
 
-/** Manifest-like files that open a folder: judged first. */
-const ENTRY_NAMES: ReadonlySet<string> = new Set([
-    'readme.md', 'agents.md', 'claude.md', 'contributing.md', 'architecture.md', 'index.md', 'package.json', 'cargo.toml', 'pyproject.toml', 'go.mod',
+/** Docs that open a folder (lower-cased): judged first, with every ecosystem's package manifest ({@link isScopeManifestName}). */
+const ENTRY_DOC_NAMES: ReadonlySet<string> = new Set([
+    'readme.md', 'agents.md', 'claude.md', 'contributing.md', 'architecture.md', 'index.md',
 ]);
+
+/** Whether the file called `name` opens a folder: an entry doc, or a package manifest of any ecosystem (`package.json`, `pom.xml`, `App.csproj`, …). */
+const isEntryName = (name: string): boolean => ENTRY_DOC_NAMES.has(name.toLowerCase()) || isScopeManifestName(name, { caseInsensitive: true });
 
 /** The signals pass 2 orders by: entry badges and manifest names, inbound references from the mapped graph, files changed since the last review. */
 export function judgeSignalsOf(
@@ -46,8 +50,8 @@ export function judgeSignalsOf(
     }
     const recent = new Set<string>();
     if (plan) for (const f of plan.files) { const prior = plan.prior.get(f.path); if (prior !== undefined && prior !== f.hash) recent.add(f.path); }
-    const base = (p: string): string => p.slice(p.lastIndexOf('/') + 1).toLowerCase();
-    return { entry: (p) => entryPaths.has(p) || ENTRY_NAMES.has(base(p)), inbound, recent };
+    const base = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
+    return { entry: (p) => entryPaths.has(p) || isEntryName(base(p)), inbound, recent };
 }
 
 export interface JudgePassDeps {

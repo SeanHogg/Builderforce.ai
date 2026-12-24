@@ -139,6 +139,7 @@ describe('vendor modules', () => {
     cloudflare: 'tok::acct',
     'azure-openai': 'key::https://example.invalid/openai/deployments/d/chat/completions?api-version=2024-10-21',
     freetoken: SELF_HOSTED,
+    'bfi-serve': SELF_HOSTED,
     'ollama-local': SELF_HOSTED,
     'openai-codex': JSON.stringify({ accessToken: 'a', accountId: 'b' }),
   };

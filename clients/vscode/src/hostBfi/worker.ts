@@ -18,20 +18,28 @@
 import { readFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 import { createBfiEngine, forgetBfiWeb, loadBfiWeb, serveEngineWorker, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
-import { createFileModelStore, loadNativeBfi } from "@builderforce/agent-tools/node-bfi-host";
+import { createFileModelStore, createHubLfsLookup, loadNativeBfi, storedTenantRows } from "@builderforce/agent-tools/node-bfi-host";
+import { formatLocalModelRef, localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { loadBfiNode } from "@seanhogg/bfi-node";
-import type { HostBfiWorkerData } from "./protocol";
+import { createTenantTraceMap, HOST_BFI_SPAN_FRAME, type HostBfiSpanFrame, type HostBfiWorkerData } from "./protocol";
+import { withTenantDecodeSpans } from "./tenantServeSpans";
 
 const port = parentPort;
 if (!port) throw new Error("bfiHostWorker must run in a worker thread");
 const data = workerData as HostBfiWorkerData;
+// The host's tenant traces: seeded at spawn, replaced whenever the host's tenant rows change.
+const traces = createTenantTraceMap(data.tenantTraces);
 
 const served = serveEngineWorker(
   {
     post: (message) => port.postMessage(message),
     listen: (onMessage) => {
-      port.on("message", onMessage);
-      return () => port.off("message", onMessage);
+      // The traces frame is this worker's own; every other frame is the engine protocol's.
+      const listener = (message: unknown) => {
+        if (!traces.receive(message)) onMessage(message);
+      };
+      port.on("message", listener);
+      return () => port.off("message", listener);
     },
     onUncaught: (listener) => void process.on("unhandledRejection", (reason) => void listener(reason)),
   },
@@ -45,13 +53,36 @@ const native = loadNativeBfi<BfiModule>({ loadBfiNode }, data.nativePath, (error
   console.error("[bfi] the native engine did not load here; the wasm serves instead:", error),
 );
 
-const engine = createBfiEngine({
-  loadBfi: async () => native ?? loadBfiWeb(readFileSync(data.wasmPath)),
-  store: createFileModelStore(data.modelDir),
-  deviceMemoryBytes: data.deviceMemoryBytes,
-  // Native: the GPU (wgpu) and the CPU. Wasm: the CPU only — the webview's worker is the
-  // one that serves WebGPU then.
-  backends: native ? ["webgpu", "cpu"] : ["cpu"],
-  ...(native ? { supportFromEngine: true } : {}),
-  onTrap: (error) => served.fatal(error),
-});
+// The tenant models already in the shared store (`tenant/<artifactId>/` and its manifest.json):
+// a `local/bfi/<tenant ref>` resolves to those files, read per call so a model the host
+// downloads after this worker started serves without a restart.
+const rows = () => storedTenantRows(data.modelDir);
+const rowOf = (ref: string) => localCatalogModel(ref) ?? rows().find((row) => row.ref === ref);
+
+// The first decode of each tenant model posts its `own_model.serve` span to the host, which
+// forwards it to the span ingest (the worker holds no credentials).
+const engine = withTenantDecodeSpans(
+  createBfiEngine({
+    loadBfi: async () => native ?? loadBfiWeb(readFileSync(data.wasmPath)),
+    // `hubDigests`: an `hf-file` download is verified against the hub API's LFS sha256 first —
+    // the same lookup every other store host passes (parity with local-inference's download).
+    store: createFileModelStore(data.modelDir, undefined, {
+      rows,
+      hubDigests: createHubLfsLookup(fetch, (error) => console.error("[bfi] hub LFS digest lookup failed:", error)),
+    }),
+    rows,
+    deviceMemoryBytes: data.deviceMemoryBytes,
+    // Native: the GPU (wgpu) and the CPU. Wasm: the CPU only — the webview's worker is the
+    // one that serves WebGPU then.
+    backends: native ? ["webgpu", "cpu"] : ["cpu"],
+    ...(native ? { supportFromEngine: true } : {}),
+    onTrap: (error) => served.fatal(error),
+  }),
+  {
+    rowOf,
+    ref: (model) => formatLocalModelRef("bfi", model),
+    // An older manifest carries no trace: ride the one the host memoized for the artifact.
+    traceOf: traces.traceOf,
+    post: (span) => port.postMessage({ type: HOST_BFI_SPAN_FRAME, span } satisfies HostBfiSpanFrame),
+  },
+);

@@ -20,13 +20,13 @@ describe('firstRunSteps', () => {
   });
 
   it('offers "Try it on this machine" right after the model pick and before the studio', () => {
-    expect(kinds('ai-existing')).toEqual(['prepareDevice', 'pickModel', 'offerTryOnDevice', 'openWeb']);
+    expect(kinds('ai-existing')).toEqual(['prepareDevice', 'pickModel', 'offerTryOnDevice', 'command']);
     const offer = firstRunSteps(projectTypeById('ai-existing')!).find((step) => step.kind === 'offerTryOnDevice');
     expect(offer).toEqual({ kind: 'offerTryOnDevice', continueLabelKey: 'projectType.aiExisting.finetune' });
   });
 
-  it('keeps the knowledge pack choice after the shared step', () => {
-    expect(kinds('ai-knowledge-pack')).toEqual(['prepareDevice', 'choice']);
+  it('keeps the knowledge pack choice after the shared step, then opens the Model Studio', () => {
+    expect(kinds('ai-knowledge-pack')).toEqual(['prepareDevice', 'choice', 'command']);
   });
 
   it('regression: a type without on-device steps runs its firstRun unchanged (the same array)', () => {

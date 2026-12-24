@@ -54,6 +54,11 @@ export interface VendorCallParams {
    *  it can load a published `.evermind` model. Undefined for all HTTP vendors
    *  (they reach their backend over the network, not R2). */
   uploads?: import('../../evermindRuntime').ArtifactStore;
+  /** The caller tenant's own-model check and cloud serve span, threaded with `uploads` for the
+   *  `evermind` vendor: it loads a prefix only when this scope says the caller's tenant owns it
+   *  (`modelArtifacts/ownModelRefScope.ts`). Dispatch always attaches one where it attaches
+   *  `uploads`; every HTTP vendor ignores it. */
+  ownModelScope?: import('../../../modelArtifacts/ownModelRefScope').OwnModelRefScope;
   /** Where the `xai-oauth` vendor keeps Grok's encrypted reasoning between the turns of
    *  a tool loop (`reasoningReplay.ts`). Every other vendor ignores it; absent when the
    *  platform cache is unbound, which only loses that continuity. */

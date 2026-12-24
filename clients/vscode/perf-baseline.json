@@ -85,6 +85,22 @@
       "max": 200,
       "unit": "ms",
       "why": "The longest single event-loop block inside any explicit scan command (rescan, /scan, open knowledge graph). The 2026-12-13 64k-file plan walk blocked the host for seconds; every chunk of the walk must yield well before a person notices (the time-budgeted yield)."
+    },
+    "duplicatesMaxStallMs": {
+      "exclusive": true,
+      "max": 200,
+      "unit": "ms",
+      "why": "Review 2026-12-23: a CLI duplicates run took 6m17s on a multi-language repo (a quadratic header scan), and the VSIX's measure loop (run-delta duplicatesAnalyze, synchronous wasm tree-sitter parses + walks on the extension host) never yielded, so the whole measurement was one host block. The longest single event-loop block while duplicates.perfBudget.test.ts measures its generated 42-file Rust/Python/Go/C/C++/TS tree must stay below this (the time-budgeted yield after each file). Gated on the second (warm) measurement, grammars already loaded and a fresh fingerprint cache so every file is parsed again: measured 63-83 ms on 2026-12-23 with the yield. The first (cold) measurement's one-time oxc + grammar-wasm load is NOT gated here: it measured 112-250 ms."
+    },
+    "duplicatesMultiLanguageMs": {
+      "max": 20000,
+      "unit": "ms",
+      "why": "Review 2026-12-23: a CLI duplicates run took 6m17s on a multi-language repo (a quadratic header scan). Total wall time of both sides' measurement of the generated 42-file multi-language tree in duplicates.perfBudget.test.ts, grammar loading included (the first, cold measurement); measured 0.9-1.5 s on 2026-12-23, so this is generous for a shared CI runner while a superlinear regression still blows through it."
+    },
+    "wasmGrammarBytes": {
+      "max": 27500000,
+      "unit": "bytes",
+      "why": "Review 2026-12-23: the C and C++ grammars added ~5.4 MB of wasm to the VSIX. Total bytes of the grammar wasms the bundle copies to out/tree-sitter (TREE_SITTER_GRAMMAR_WASMS, located by installedTreeSitterFiles), measured 26,916,506 on 2026-12-23 (tree-sitter-wasms 0.1.13) and 27,232,366 on 2026-12-24 (@repomix/tree-sitter-wasms 0.1.19 with the vendored tree-sitter-rust 0.24.2 and tree-sitter-swift 0.7.3); a new grammar is a written decision that raises this, never a side effect."
     }
   }
 }

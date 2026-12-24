@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/react';
 import { BrainErrorBanner } from './BrainErrorBanner';
 import * as cardValidation from '@/lib/useCardValidation';
+import { downloadBrowserModel } from '@/lib/brain/downloadBrowserModel';
 
 vi.mock('@/lib/useCardValidation');
+vi.mock('@/lib/brain/downloadBrowserModel', () => ({ downloadBrowserModel: vi.fn(async () => undefined) }));
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
@@ -122,6 +124,14 @@ describe('BrainErrorBanner', () => {
     await waitFor(() => expect(onRetry).toHaveBeenCalledTimes(1));
     expect(window.localStorage.getItem('bf_inference_mode_v1')).toBe('hybrid');
     window.localStorage.clear();
+  });
+
+  it('regression: the canvas banner offers Download for adapter_base_missing, downloading that ref', () => {
+    const { getByText } = render(
+      <BrainErrorBanner composerId="test-composer" error="adapter_base_missing: some/base-ref" action={{ kind: 'adapter_base_missing', model: 'some/base-ref' }} onDismiss={vi.fn()} />,
+    );
+    fireEvent.click(getByText(/brain\.downloadModel/));
+    expect(downloadBrowserModel).toHaveBeenCalledWith('some/base-ref');
   });
 
   it('dismisses', () => {

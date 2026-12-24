@@ -13,6 +13,7 @@
 import { sql } from 'drizzle-orm';
 import { bucketDigest, bucketOf, MANIFEST_BUCKETS } from '@seanhogg/builderforce-memory/knowledge/pack';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowCountOf, rowsOf } from '../../infrastructure/database/resultRows';
 
 export interface LeafRow { key: string; digest: string }
 
@@ -47,8 +48,6 @@ export interface BucketsPort {
 }
 
 const json = (value: unknown): string => JSON.stringify(value);
-const rowsOf = <T>(result: unknown): T[] => ((result as { rows?: T[] }).rows ?? (result as T[])) as T[];
-const countOf = (result: unknown): number => (result as { rowCount?: number }).rowCount ?? 0;
 const PAGE = 5000;
 const EMPTY = bucketDigest([]);
 
@@ -130,7 +129,7 @@ export function leavesLedger(db: Db, tenantId: number, projectId: number): Leave
     },
 
     async clear(rootId) {
-      return countOf(await db.execute(sql`DELETE FROM knowledge_sync_leaves WHERE ${scope} AND root_id = ${rootId}`));
+      return rowCountOf(await db.execute(sql`DELETE FROM knowledge_sync_leaves WHERE ${scope} AND root_id = ${rootId}`));
     },
   };
 }

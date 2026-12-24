@@ -308,9 +308,9 @@ export type MemorySearchConfig = {
   fallback?: "openai" | "gemini" | "local" | "voyage" | "none";
   /** Embedding model id (remote) or alias (local). */
   model?: string;
-  /** Local embedding settings (node-llama-cpp). */
+  /** Local embedding settings (the on-prem embedder, run on the bfi engine). */
   local?: {
-    /** GGUF model path or hf: URI. */
+    /** Path to a local GGUF model file; unset (or an hf:/https: value) uses the built-in on-prem embedder. */
     modelPath?: string;
     /** Optional cache directory for local models. */
     modelCacheDir?: string;

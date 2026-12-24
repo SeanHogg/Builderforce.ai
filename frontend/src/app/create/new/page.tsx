@@ -14,6 +14,9 @@ import { modelComparisonCanvasHref, readModelComparison } from '@/lib/modelCompa
 import { CANVAS_PROMPT_MAX } from '@/lib/canvasIntent';
 import { projectTypeById, type ProjectTypeEntry } from '@builderforce/ide-templates/project-types';
 import { startMovieStarter } from '@/lib/canvas/startMovieStarter';
+import { modelStudioStarterHref, modelStudioStarterProject } from '@/lib/canvas/startModelStudioStarter';
+import { WebModelStudio } from '@/components/model-studio/WebModelStudio';
+import { isModelStudioTab, type ModelStudioTab } from '@builderforce/model-studio';
 import { canvasKitById, startAppKit } from '@/lib/canvas/startAppKit';
 import { reportStudioFailure } from '@/lib/pendingWork';
 
@@ -42,6 +45,7 @@ export default function NewCreationSessionPage() {
   const [starter, setStarter] = useState<ProjectTypeEntry>();
   const [kit, setKit] = useState<ReturnType<typeof canvasKitById>>();
   const [projectId, setProjectId] = useState<number>();
+  const [studio, setStudio] = useState<{ projectId: number; tab: ModelStudioTab }>();
 
   // Read the invite BEFORE deciding what this page is: a room link must not be
   // consumed by the ordinary "create a canvas and redirect" path below.
@@ -87,6 +91,23 @@ export default function NewCreationSessionPage() {
         .catch(starterFailed);
       return;
     }
+    // The AI project types open the ONE Model Studio on their tab, for a workspace project.
+    const studioStarter = starter?.canvasStarter?.kind === 'modelStudio' ? starter.canvasStarter : undefined;
+    if (starter && studioStarter) {
+      if (!hasTenant) {
+        setMessage(projectTypeText('modelStudioHost.noProject'));
+        return;
+      }
+      const tab = isModelStudioTab(studioStarter.tab) ? studioStarter.tab : 'overview';
+      void modelStudioStarterProject(starter, projectTypeText(starter.labelKey), projectId)
+        .then((id) => {
+          setMessage('');
+          setStudio({ projectId: id, tab });
+          if (id !== projectId) router.replace(modelStudioStarterHref(studioStarter, id));
+        })
+        .catch(starterFailed);
+      return;
+    }
     if (kit) {
       void startAppKit(kit)
         .then(({ sessionId, nodeId }) => router.replace(canvasSessionPath(sessionId, { surface: 'app', focus: nodeId })))
@@ -114,6 +135,14 @@ export default function NewCreationSessionPage() {
           blurb={t('sharedJoinBlurb')}
           onJoined={() => router.replace(canvasSessionPath(startGuestCreationSession('')))}
         />
+      </main>
+    );
+  }
+
+  if (studio) {
+    return (
+      <main style={{ minHeight: '70vh', display: 'flex', flexDirection: 'column' }}>
+        <WebModelStudio projectId={studio.projectId} initialTab={studio.tab} />
       </main>
     );
   }

@@ -62,8 +62,10 @@ export {
   recordProjectEvermindMerge,
 } from './projectEvermind/seeding';
 
+// The ref grammar's one spelling, straight from the contract package (no local alias).
+export { PROJECT_EVERMIND_PREFIX } from '@builderforce/model-artifact';
+
 export {
-  PROJECT_EVERMIND_MODEL_PREFIX,
   QUARANTINE_FAILURE_STREAK,
   resolveProjectEvermindModelPin,
   resolveProjectInferenceModel,

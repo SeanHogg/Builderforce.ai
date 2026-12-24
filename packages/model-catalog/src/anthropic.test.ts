@@ -13,10 +13,10 @@ import {
 
 describe('anthropic — the one release list', () => {
   it('names the current flagships', () => {
-    expect(currentAnthropicModelId('opus')).toBe('claude-opus-5-5');
-    expect(currentAnthropicModelId('sonnet')).toBe('claude-sonnet-5-5');
+    expect(currentAnthropicModelId('opus')).toBe('claude-opus-5-6');
+    expect(currentAnthropicModelId('sonnet')).toBe('claude-sonnet-5-6');
     expect(currentAnthropicModelId('haiku')).toBe('claude-haiku-5-5');
-    expect(currentAnthropicModelId('fable')).toBe('claude-fable-5-1');
+    expect(currentAnthropicModelId('fable')).toBe('claude-fable-5-2');
   });
 
   it('lists every family newest first, with no duplicate release', () => {
@@ -35,15 +35,16 @@ describe('anthropic — the one release list', () => {
 
   it('derives what each current model supersedes: every older release, newest first', () => {
     expect(supersededAnthropicModelIds('sonnet')).toEqual([
+      'claude-sonnet-5-5',
       'claude-sonnet-5',
       'claude-sonnet-4-6',
       'claude-sonnet-4-5',
       'claude-sonnet-4-0',
     ]);
-    expect(supersededAnthropicModelIds('opus')[0]).toBe('claude-opus-5');
+    expect(supersededAnthropicModelIds('opus')[0]).toBe('claude-opus-5-5');
     expect(supersededAnthropicModelIds('opus').at(-1)).toBe('claude-opus-4-0');
     expect(supersededAnthropicModelIds('haiku')).toEqual(['claude-haiku-4-5']);
-    expect(supersededAnthropicModelIds('fable')).toEqual(['claude-fable-5']);
+    expect(supersededAnthropicModelIds('fable')).toEqual(['claude-fable-5-1', 'claude-fable-5']);
   });
 
   it('resolves the short spelling by rule, even for an unlisted release', () => {

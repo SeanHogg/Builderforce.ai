@@ -19,7 +19,7 @@ import type { ServedRead } from './hostRunContext';
 import type { BrainRunOpening } from './openingSections';
 import type { PackageDirProbe } from '../handOffParallelism';
 import type { PrefetchPort } from '@builderforce/prefetch';
-import type { ChildLineage, DeliveryTurn, EventSink, FinishPorts, LadderRung, ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
+import type { ChildLineage, DeliveryTurn, EventSink, FinishPorts, LadderRung, ModelPreflightResult, RecallSource, RunRef, RunWorkPort } from '@builderforce/agent-run';
 import type { CheckRecord, EvidencePolicy, OutgoingFile, ReviewVerdict, ShipPolicy } from '@builderforce/run-guards';
 
 /** The verifier port every deterministic run gate reads (PRD 45 §4.4). */
@@ -367,6 +367,13 @@ export interface BrainRunRequest {
    * per-turn block. Absent ⇒ the run proceeds as before.
    */
   prefetch?: PrefetchPort;
+  /**
+   * The host's KNOWLEDGE recall port (`@builderforce/agent-run` `RecallSource`, OWN-G010): the
+   * tenant's BFKP knowledge the run's context pack recalls once, before turn 1, local-first — the
+   * web's knowledge index (`indexRecallSource` over `@builderforce/knowledge-browser`
+   * `browserKnowledgeIndex`), the editor's host index. Absent ⇒ the pack carries the memory capability's recall alone.
+   */
+  recall?: RecallSource;
   /**
    * Record a model call the run AVOIDED — a PreFetch ANSWER — beside the host's usage
    * ledger (the device ledger's `deterministic` saving, priced at `model` for a median

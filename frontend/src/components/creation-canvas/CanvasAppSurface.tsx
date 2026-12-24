@@ -13,7 +13,7 @@ import { canvasAppFiles } from '@/lib/canvasApp';
 import { appCardSignature, type SessionApp } from '@/lib/canvasSessionApp';
 import type { ProjectModality } from '@/lib/modality';
 import { CanvasAppStart } from './CanvasAppStart';
-import type { CanvasProjectStarter } from '@builderforce/ide-templates/project-types';
+import type { CanvasCardStarter } from '@builderforce/ide-templates/project-types';
 import type { CanvasSessionAppActions } from './hooks/useCanvasSessionApp';
 import styles from './styles/surfaces.module.css';
 import panelStyles from './stage/objectHost.module.css';
@@ -61,7 +61,7 @@ export interface CanvasAppSurfaceProps {
   /** The lens that opened this surface is creating the board's app (`useCanvasEntryApp`):
    *  say so rather than offering the chooser it is about to make moot. */
   entryAppPending?: boolean;
-  onStartProject?: (kind: CanvasProjectStarter['kind'], title: string) => void;
+  onStartProject?: (kind: CanvasCardStarter['kind'], title: string) => void;
 }
 
 /** Always shown inside the World's object panel (`ObjectPanel`, kept alive by `ObjectKeepAlive`), whose header carries the way back and the controls. */

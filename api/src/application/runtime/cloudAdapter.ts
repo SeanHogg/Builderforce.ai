@@ -15,7 +15,8 @@
  *   events       — the run timeline + the WS6 outcome row (`cloudAdapterPorts`);
  *   human        — the durable pause: park on an approval, `/resume` wakes it;
  *   steering     — the execution's pending steers, drained at every step boundary;
- *   context      — the evolving affect directive, per turn (the prep already inlined the rest);
+ *   context      — the evolving affect directive, per turn (the prep already inlined the rest), and the
+ *                  project's BFKP knowledge as the pack's recall (`cloudRecall`, OWN-G010);
  *   extensions   — the curated platform tools.
  *
  * The finish gates, guards, verify and compaction are bound with the couplings this surface has
@@ -37,6 +38,11 @@ import { openCloudRunHost, type CloudRunHost } from './cloudRunHost';
 import type { CloudLoopOpts, CloudLoopResult } from './cloudRunOpts';
 import { toRunState } from './cloudRunState';
 import { errorMessageOf } from '../../domain/shared/errors';
+import { cloudRecallSource } from './cloudRecall';
+import type { RecallSource } from '@builderforce/agent-run';
+
+/** The context source's knowledge port, when the run has one. */
+const withRecall = (recall: RecallSource | undefined) => (recall ? { recall } : {});
 
 // The run's policy data lives in its own module (`cloudRunPolicy`); re-exported for the callers that read it from the adapter.
 export { policyOf } from './cloudRunPolicy';
@@ -95,7 +101,8 @@ export async function runCloudAgent(
     events: timelineSink(db, refs, () => model.servedModel() ?? host.pick.model),
     human: durableHuman(env, db, refs),
     steering: pendingSteering(db, refs, model.currentStep),
-    context: { pack: () => NO_PACK, turnSections: () => [opts.dynamicSystem ?? '', host.cost.budgetNote(host.declaredLimits, host.writtenPaths.size, host.repoCtx ? 1 : 0)].filter(Boolean) },
+    // The pack starts empty (the prep inlined the rest); the project's BFKP knowledge fills its recall through the ONE port.
+    context: { pack: () => NO_PACK, ...withRecall(cloudRecallSource(env, db, refs.tenantId, refs.projectId)), turnSections: () => [opts.dynamicSystem ?? '', host.cost.budgetNote(host.declaredLimits, host.writtenPaths.size, host.repoCtx ? 1 : 0)].filter(Boolean) },
     extensions: platformTools({
       env, db, tenantId: refs.tenantId, projectId: refs.projectId, meterExecutionId: host.meterExecutionId, executionId: refs.executionId,
       ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}), ...(opts.originatingChatId != null ? { originatingChatId: opts.originatingChatId } : {}),

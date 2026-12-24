@@ -6,7 +6,7 @@
  * Free plan; STANDARD/PREMIUM/ULTRA models extend the Pro plan.
  */
 
-import { QWEN4_35B_A3B } from './openRouterModelIds';
+import { INTELLECT_4_FREE, FLINT_1_1_FREE, PARTICLE_1_FREE, GLM_5_3_FREE, QWEN4_35B_A3B } from './openRouterModelIds';
 import {
   buildOpenAIChatBody,
   executeChatCompletion,
@@ -31,7 +31,7 @@ const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
 const CATALOG: ReadonlyArray<VendorModelEntry> = [
   // ── FREE tier — live zero-priced OpenRouter chat endpoints, strongest first.
-  // Verified against GET /api/v1/models on 2026-08-11. Free availability is
+  // Verified against GET /api/v1/models on 2026-12-23. Free availability is
   // volatile, so keep this list current rather than retaining retired slugs.
   // A retired slug is superseded only by a successor in the SAME family (Gemma 3 →
   // Gemma 4). Older clients still send `qwen/qwen3-coder:free` and friends; those get
@@ -42,6 +42,11 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', tier: 'FREE', label: 'Nemotron 3 Nano Omni 30B Reasoning (Free)', brand: 'NVIDIA' },
   { id: 'google/gemma-4-31b-it:free',                tier: 'FREE', weights: 'gemma-4-31b-it', label: 'Gemma 4 31B (Free)',                  brand: 'Google',    supersedes: ['google/gemma-3-27b-it:free'] },
   { id: 'nvidia/nemotron-3.5-lightning:free',        tier: 'FREE', label: 'Nemotron 3.5 Lightning (Free)',      brand: 'NVIDIA'     },
+  { id: INTELLECT_4_FREE, tier: 'FREE', label: 'INTELLECT-4 (Free)', brand: 'Prime Intellect', capabilities: ['tools', 'structured_output'] },
+  { id: FLINT_1_1_FREE, tier: 'FREE', label: 'Flint 1.1 (Free)', brand: 'Recursive', capabilities: ['tools'] },
+  { id: PARTICLE_1_FREE, tier: 'FREE', label: 'Particle-1 (Free)', brand: 'Particle AI', capabilities: ['tools', 'structured_output', 'vision'] },
+  { id: GLM_5_3_FREE, tier: 'FREE', label: 'GLM 5.3 (Free)', brand: 'Z.AI', capabilities: ['tools', 'structured_output'] },
+  { id: 'liquid/lfm-3-1.7b:free', tier: 'FREE', label: 'LFM3 1.7B (Free)', brand: 'Liquid AI', capabilities: ['tools', 'structured_output'] },
   // Free slugs retired on 2026-10-04 with no free successor (each still exists PAID,
   // and mapping free → paid is a tier change, so they are dropped, not superseded):
   // `openai/gpt-oss-20b:free`, `nvidia/nemotron-3-nano-30b-a3b:free`,
@@ -70,20 +75,20 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
 
   // ── PREMIUM tier — paid coding-grade models
   // Keep the exact live OpenRouter ids — OpenRouter spells versions with a DOT
-  // (`claude-sonnet-5.5`) where Anthropic uses a dash, so the dashed spelling a caller
+  // (`claude-sonnet-5.6`) where Anthropic uses a dash, so the dashed spelling a caller
   // copies from Anthropic's docs is listed in `supersedes` as an alias of the same model.
-  { id: 'anthropic/claude-sonnet-5.5',               tier: 'PREMIUM', label: 'Claude Sonnet 5.5',     brand: 'Anthropic', capabilities: ['vision'],
-    supersedes: ['anthropic/claude-sonnet-5', 'anthropic/claude-sonnet-4-6', 'anthropic/claude-sonnet-4-5', 'anthropic/claude-sonnet-5-5'] },
+  { id: 'anthropic/claude-sonnet-5.6',               tier: 'PREMIUM', label: 'Claude Sonnet 5.6',     brand: 'Anthropic', capabilities: ['vision'],
+    supersedes: ['anthropic/claude-sonnet-5.5', 'anthropic/claude-sonnet-5-6', 'anthropic/claude-sonnet-5', 'anthropic/claude-sonnet-4-6', 'anthropic/claude-sonnet-4-5', 'anthropic/claude-sonnet-5-5'] },
   { id: 'openai/gpt-4.1',                            tier: 'PREMIUM', label: 'GPT-4.1',               brand: 'OpenAI',    capabilities: ['vision'] },
-  { id: 'google/gemini-2.5-pro',                     tier: 'PREMIUM', weights: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro',        brand: 'Google',    capabilities: ['vision'] },
+  { id: 'google/gemini-3.1-pro-preview', tier: 'PREMIUM', supersedes: ['google/gemini-2.5-pro'], label: 'Gemini 3.1 Pro Preview',        brand: 'Google',    capabilities: ['vision'] },
   { id: 'qwen/qwen3.7-plus',                         tier: 'PREMIUM', label: 'Qwen3.7 Plus (agentic + vision)', brand: 'Qwen' },
   { id: 'x-ai/grok-4.20',                            tier: 'PREMIUM', label: 'Grok 4.20',             brand: 'xAI'       },
   { id: 'qwen/qwen3.5-397b-a17b',                    tier: 'PREMIUM', label: 'Qwen 3.5 397B (MoE)',   brand: 'Alibaba'   },
 
   // ── ULTRA, pin-only — recognised (tier, supersession) but never auto-selected: an
   //    Opus-priced model must be asked for, never cascaded onto.
-  { id: 'anthropic/claude-opus-5.5',                 tier: 'ULTRA', label: 'Claude Opus 5.5',         brand: 'Anthropic', autoRoute: false, capabilities: ['vision'],
-    supersedes: ['anthropic/claude-opus-5', 'anthropic/claude-opus-5-5'] },
+  { id: 'anthropic/claude-opus-5.6',                 tier: 'ULTRA', label: 'Claude Opus 5.6',         brand: 'Anthropic', autoRoute: false, capabilities: ['vision'],
+    supersedes: ['anthropic/claude-opus-5.5', 'anthropic/claude-opus-5-6', 'anthropic/claude-opus-5', 'anthropic/claude-opus-5-5'] },
 
   // NOTE: `google/gemini-2.5-flash-lite` is part of the vendor-diverse premium
   // fallback chain (see `PREMIUM_FALLBACK_MODELS` in LlmProxyService) and is
@@ -132,7 +137,7 @@ export const openRouterModule: VendorModule = {
   catalog: CATALOG,
   // The strongest agentic coder on the operator's OpenRouter key — the paid coding
   // pool's Claude rung and the first rung of the coding fallback tail.
-  flagships: { agentic: 'anthropic/claude-sonnet-5.5', chat: 'anthropic/claude-sonnet-5.5' },
+  flagships: { agentic: 'anthropic/claude-sonnet-5.6', chat: 'anthropic/claude-sonnet-5.6' },
   // OpenRouter routes many `:free` ids to Cerebras as upstream, so it inherits
   // Cerebras's strict-mode strip set (metadata-driven — see jsonSchemaSanitize.ts).
   schemaDialect: { stripKeywords: CEREBRAS_STRICT_KEYWORDS },
@@ -143,9 +148,9 @@ export const openRouterModule: VendorModule = {
   // a thinking turn must not inherit the free plan's 15s fast-fail (see attemptTimeout.ts).
   attemptTimeoutMs: {
     byModel: {
-      'anthropic/claude-opus-5.5': 90_000,
-      'anthropic/claude-sonnet-5.5': 90_000,
-      'google/gemini-2.5-pro': 90_000,
+      'anthropic/claude-opus-5.6': 90_000,
+      'anthropic/claude-sonnet-5.6': 90_000,
+      'google/gemini-3.1-pro-preview': 90_000,
     },
   },
   tierFor: tierForOpenRouterModel,

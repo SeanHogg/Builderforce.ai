@@ -1,10 +1,12 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary.
 
 import { useTranslations } from 'next-intl';
-import { modelRemedies, type ChatErrorBannerProps } from '@seanhogg/builderforce-brain-ui';
+import { modelRemedies, requestComposerMenu, type ChatErrorBannerProps } from '@seanhogg/builderforce-brain-ui';
 import { useWebInferenceMode } from '@/lib/localFirst/useWebInferenceMode';
+import { downloadBrowserModel } from '@/lib/brain/downloadBrowserModel';
+import { useToast } from '@/components/ToastProvider';
 
-type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocalModel' | 'onPickModel'> & {
+type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocalModel' | 'onPickModel' | 'onDownloadModel'> & {
   labels: Pick<
     NonNullable<ChatErrorBannerProps['labels']>,
     | 'noLocalModel'
@@ -26,6 +28,10 @@ type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocal
     | 'platformRefusedMode'
     | 'platformRefusedSync'
     | 'platformRefusedSetting'
+    | 'adapterBaseMissing'
+    | 'modelNotDownloaded'
+    | 'modelNotDownloadedUnnamed'
+    | 'downloadModel'
   >;
 };
 
@@ -47,10 +53,29 @@ type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocal
  */
 export function useModelRemedies(onDismiss: () => void, composerId: string, retry?: () => void): Remedies {
   const t = useTranslations('brain');
+  const toast = useToast();
   const inference = useWebInferenceMode();
   return {
-    ...modelRemedies({ mode: inference.value, setMode: inference.onChange, composerId, onDismiss, ...(retry ? { retry } : {}) }),
+    ...modelRemedies({
+      mode: inference.value,
+      setMode: inference.onChange,
+      composerId,
+      onDismiss,
+      // "Download {model}" (`adapter_base_missing` / `model_not_downloaded`): the browser's own model store downloads that
+      // ref, and the Model tab opens so its progress row is in view. The banner is dismissed on click, so a failed
+      // download is said in a toast (it is also reported by `downloadBrowserModel`).
+      downloadModel: async (ref) => {
+        requestComposerMenu(composerId, 'agents', 'coordinator');
+        if (!(await downloadBrowserModel(ref))) toast.error(t('downloadModelFailed', { model: ref }));
+      },
+      ...(retry ? { retry } : {}),
+    }),
     labels: {
+      // A missing adapter base / an undownloaded model: the sentence names the ref, the button downloads it.
+      adapterBaseMissing: t('adapterBaseMissing', { model: '{model}' }),
+      modelNotDownloaded: t('modelNotDownloaded', { model: '{model}' }),
+      modelNotDownloadedUnnamed: t('modelNotDownloadedUnnamed'),
+      downloadModel: t('downloadModel', { model: '{model}' }),
       noLocalModel: t('noLocalModel'),
       switchToHybrid: t('switchToHybrid'),
       downloadLocalModel: t('downloadLocalModel'),

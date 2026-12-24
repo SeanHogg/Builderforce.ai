@@ -28,6 +28,8 @@
  *     header is never echoed into a log line.
  */
 
+import { logCaughtError } from "../logger.js";
+
 const EGRESS_ALLOWED_HOSTS: ReadonlySet<string> = new Set([
   // Kimi Code subscription API. The reason this module exists.
   "api.kimi.com",
@@ -52,6 +54,15 @@ const OLLAMA_LOCAL_EGRESS_PATH = "/api/chat";
  */
 const FREETOKEN_LOCAL_EGRESS_PATH = "/v1/chat/completions";
 
+/**
+ * The ONLY path this machine's own `bfi serve` (Synapse's engine, the `bfi-serve` BYO
+ * runtime) may be called on — see {@link EgressOptions.allowedBfiServeOrigin}. It is the same
+ * OpenAI-compatible route FreeToken serves, because both ride the API's ONE self-hosted
+ * OpenAI vendor module: must agree byte-for-byte with `SELF_HOSTED_OPENAI_CHAT_PATH` in
+ * `api/.../vendors/selfHostedOpenAI.ts`.
+ */
+const BFI_SERVE_LOCAL_EGRESS_PATH = "/v1/chat/completions";
+
 export interface EgressOptions {
   /**
    * The origin (scheme://host[:port]) of THIS machine's own locally-configured Ollama
@@ -71,6 +82,31 @@ export interface EgressOptions {
    * and nothing else. A host that never configured FreeToken never opens this door.
    */
   allowedFreetokenOrigin?: string;
+  /**
+   * The loopback origin of THIS machine's own `bfi serve`, as its discovery file
+   * (`~/.builderforce/bfi.json`, read by `readSynapseEndpoint`) announces it — never from the
+   * cloud request. The same rule as the two carve-outs above: the cloud may ask for
+   * `<origin>{@link BFI_SERVE_LOCAL_EGRESS_PATH}` and nothing else. A machine with no
+   * running `bfi serve` has no announcement, so the door stays closed.
+   */
+  allowedBfiServeOrigin?: string;
+}
+
+/**
+ * The `bfi serve` origin `resolve` reads from the machine's discovery file, or undefined when
+ * there is no resolver, no running server, or the read failed (reported, never thrown: an egress
+ * request must get its reply frame either way, and a missing carve-out only refuses the target).
+ */
+export async function resolveBfiServeOrigin(
+  resolve: (() => Promise<string | undefined>) | undefined,
+): Promise<string | undefined> {
+  if (!resolve) return undefined;
+  try {
+    return await resolve();
+  } catch (err) {
+    logCaughtError("infra", err, "warn", "bfi serve discovery for host egress");
+    return undefined;
+  }
 }
 
 /** Ceiling on a relayed response body. A chat completion is orders of magnitude
@@ -149,6 +185,7 @@ export function rejectEgressTarget(rawUrl: string | undefined, opts: EgressOptio
   if (
     matchesLocalTarget(opts.allowedLocalOrigin, OLLAMA_LOCAL_EGRESS_PATH)
     || matchesLocalTarget(opts.allowedFreetokenOrigin, FREETOKEN_LOCAL_EGRESS_PATH)
+    || matchesLocalTarget(opts.allowedBfiServeOrigin, BFI_SERVE_LOCAL_EGRESS_PATH)
   ) {
     return null;
   }

@@ -4,19 +4,30 @@
  * identifier-bag and shingle functions and the same {@link MIN_UNIT_TOKENS} floor, plus its `language` (so grouping never pairs a
  * Rust unit with a JS one) and `test` when the unit is a test (`#[test]`, `#[cfg(test)] mod`, `def test_*`...).
  *
- * A file the parser rejects (a root with `hasError`), throws on, or whose grammar does not load is NOT measured: the cause goes to `onError`
- * and the fingerprint carries `parseErrors`, so no caller ever caches it (the oxc parse-error rule).
+ * A parse with a syntax error keeps every clean unit (one whose node holds no error and sits inside no `ERROR` node): the
+ * fingerprint carries `partial` (the error line, the skipped units and the unit-free error regions), is cacheable, and the cause goes to `onError`
+ * ({@link partialParseError}). A parse whose error leaves NO clean unit, a parser throw, or a grammar that does not load is NOT
+ * measured: the cause goes to `onError` and the fingerprint carries `parseErrors`, so no caller ever caches it (the oxc rule).
  */
 
-import { grammarOf, isExported } from "../../parse/node/grammars.js";
+import { grammarOf, isExported } from "../../parse/grammars.js";
 import type { ParseErrorSink } from "../fingerprint.js";
 import { hash64 } from "../hash.js";
+import { languageGroup } from "../languages.js";
 import { bagSignature, distinctShingles, minhashSignature } from "../minhash.js";
-import { MIN_UNIT_TOKENS, type CodeUnit, type FileFingerprint } from "../types.js";
+import { MIN_UNIT_TOKENS, type CodeUnit, type FileFingerprint, type PartialParse } from "../types.js";
 import { syntaxLanguageOf } from "./languages.js";
 import { syntaxStreams } from "./syntaxStreams.js";
-import { syntaxUnits } from "./syntaxUnits.js";
+import { syntaxUnits, type SyntaxUnit } from "./syntaxUnits.js";
 import type { SyntaxLanguage, SyntaxNode, SyntaxParse } from "./types.js";
+
+/** The error a partly measured file reports, on every measurement (a cache hit too: the analyzer calls it with the cached `partial`). */
+export function partialParseError(path: string, language: string, partial: PartialParse): Error {
+  return new Error(
+    `${path}: partly measured, the ${language} parser reported a syntax error near line ${partial.errorLine}; ${partial.skippedUnits} unit(s) skipped, `
+      + `${partial.errorRegions} error region(s) outside any unit`,
+  );
+}
 
 /** The 1-based line of the innermost node holding the first syntax error. */
 function errorLine(root: SyntaxNode): number {
@@ -25,11 +36,13 @@ function errorLine(root: SyntaxNode): number {
   return node.startPosition.row + 1;
 }
 
-function unitsOf(path: string, source: string, root: SyntaxNode, lang: SyntaxLanguage): CodeUnit[] {
+function codeUnitsOf(path: string, source: string, units: readonly SyntaxUnit[], lang: SyntaxLanguage): CodeUnit[] {
   const family = grammarOf(path)?.family ?? "oo";
   const lines = source.split("\n");
+  // The grouping family leads the key: two languages' units never share an exact hash, but C and C++ (`c-family`) do.
+  const keyPrefix = `${languageGroup(lang.id)}\n`;
   const out: CodeUnit[] = [];
-  for (const unit of syntaxUnits(root, lang, source)) {
+  for (const unit of units) {
     const { normalized: tokens, near, body, bodyTokens, names } = syntaxStreams(unit.node, unit.nameNode, unit.body, lang);
     if (tokens.length < MIN_UNIT_TOKENS) continue;
     const { node, nameNode } = unit;
@@ -44,8 +57,7 @@ function unitsOf(path: string, source: string, root: SyntaxNode, lang: SyntaxLan
       startLine,
       endLine,
       tokens: tokens.length,
-      // The language leads the key: two languages' units never share an exact hash.
-      hash: hash64(`${lang.id}\n` + tokens.join(" ") + "\n" + body.join(" ")),
+      hash: hash64(keyPrefix + tokens.join(" ") + "\n" + body.join(" ")),
       bodyTokens,
       bodySignature: minhashSignature(body),
       signature: minhashSignature(near),
@@ -54,12 +66,22 @@ function unitsOf(path: string, source: string, root: SyntaxNode, lang: SyntaxLan
       ...(unit.arity !== undefined ? { arity: unit.arity } : {}),
       language: lang.id,
       ...(unit.test ? { test: true as const } : {}),
+      ...(unit.qualifiedName !== undefined ? { qualifiedName: unit.qualifiedName } : {}),
     });
   }
   return out;
 }
 
-type Read = { units: CodeUnit[] } | { errorLine: number };
+type Read = { units: CodeUnit[]; testModules: string[]; partial?: PartialParse } | { errorLine: number };
+
+function readTree(path: string, source: string, root: SyntaxNode, lang: SyntaxLanguage): Read {
+  const { units, skipped, errorRegions, testModules } = syntaxUnits(root, lang, source);
+  if (!root.hasError) return { units: codeUnitsOf(path, source, units, lang), testModules };
+  const line = errorLine(root);
+  // No unit node came through clean: the file is unmeasured, exactly as before partial reads.
+  if (units.length === 0) return { errorLine: line };
+  return { units: codeUnitsOf(path, source, units, lang), testModules, partial: { errorLine: line, skippedUnits: skipped, errorRegions } };
+}
 
 export async function syntaxFingerprint(
   path: string, source: string, contentHash: string, syntax: SyntaxParse, onError?: ParseErrorSink,
@@ -68,8 +90,7 @@ export async function syntaxFingerprint(
   if (!lang) return { path, contentHash, units: [] };
   let read: Read | undefined;
   try {
-    read = await syntax<Read>(path, source, (root) =>
-      root.hasError ? { errorLine: errorLine(root) } : { units: unitsOf(path, source, root, lang) });
+    read = await syntax<Read>(path, source, (root) => readTree(path, source, root, lang));
   } catch (error) {
     // One file the wasm parser traps on is that file unmeasured, never the whole measurement failed.
     onError?.(new Error(`${path}: not measured, the ${lang.id} parser threw: ${error instanceof Error ? error.message : String(error)}`));
@@ -83,5 +104,11 @@ export async function syntaxFingerprint(
     onError?.(new Error(`${path}: not measured, the ${lang.id} parser reported a syntax error near line ${read.errorLine}`));
     return { path, contentHash, units: [], parseErrors: 1 };
   }
-  return { path, contentHash, units: read.units };
+  const print: FileFingerprint = {
+    path, contentHash, units: read.units,
+    ...(read.partial ? { partial: read.partial } : {}),
+    ...(read.testModules.length > 0 ? { testModules: read.testModules } : {}),
+  };
+  if (read.partial) onError?.(partialParseError(path, lang.id, read.partial));
+  return print;
 }

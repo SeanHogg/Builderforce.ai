@@ -246,49 +246,102 @@ Each generated `bench-report.md` now lists the shared stage and operation regist
 
 None of the 16 published step labels was retired. The removed internal operations had no independent timer. Their effect is included in the paired run totals.
 
+### Checkpoint consolidation, 23 December 2026
+
+**Hosted replay** compared [f861b2d19](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51477614762) with [a9c1046b5](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51478192090). Both ran all 34 cells five times, with zero timing breaches and zero new consistency findings. The median of cell p50s fell from **12.5 to 9.5 ms** (24.0%) and the median of cell p95s from **49.5 to 37.5 ms** (24.2%). Median cell overhead fell from 8 to 6 ms at p50 and 42.5 to 33.5 ms at p95. The final two columns in the step table show these CI builds. The same 12 acceptance findings and five cells with standards failures remain. These results describe replay only.
+
+Steps 5 and 6 now run together in `prepareAgent` once per invocation. Both remain individually timed. **Removed from the in-process loop** are the repeated state restore, message validation and policy composition. A process loading a saved checkpoint must still validate external data and bind its own ports. Each tool turn still refreshes the offered schemas, enforces permissions and saves progress.
+
+| Paired offline workload | Before | After | Change |
+|---|---:|---:|---:|
+| Step 5 state preparations | 21 | 1 | −95.2% |
+| Step 6 policy compositions | 21 | 1 | −95.2% |
+| Step 9 model requests | 21 | 21 | unchanged |
+| Step 10 governance checks / dispatches | 20 / 20 | 20 / 20 | unchanged |
+| Step 14 checkpoint saves | 21 | 21 | unchanged |
+| Elapsed p50 | 7.879 ms | 6.339 ms | −19.5% |
+| Elapsed p95 | 13.207 ms | 10.846 ms | −17.9% |
+
+The paired test alternated execution order in one Vitest process with 30 warmups and 200 measured runs per version. Each run used 20 distinct scripted file writes and a terminal text answer, an in-memory store and a workflow event collector. The comparison isolates checkpoint changes against `5a41239d3`. Both variants shared the optimized telemetry sink outside the driver. The earlier prototype measured 12.35 → 11.36 ms p50 and 20.02 → 16.99 ms p95 under different host load. These results measure local orchestration. They do not estimate live inference latency or token savings.
+
+The unchanged duplicate detector found **43 → 0** groups across `frontend`, `packages/brain-ui`, `qa-e2e` and `scripts`. The original 12 exact matches and 31 similar implementations now share helpers or components. The count applies to this scan scope.
+
+The two **Local** columns below cover the same 34 cells × 5 offline replays per build. Each setup span occurred 465 → 235 times (−49.5%). Every other operation count stayed constant, including 425 governance checks, 425 dispatches and 465 saves. The raw timing data includes every restore. For logical path comparison the analyzer recognizes a successful start/compose pair only between a checkpoint save and the next kernel at the same step and run ID. A fresh process incurs this work. Four cloud comparisons originally flagged this transition. Reanalysis of the same records with the checkpoint rule found zero new path differences in both builds.
+
+| End-to-end elapsed ms, pooled p50 / p95 | Before | After |
+|---|---:|---:|
+| VSIX | 159 / 1368 | 73 / 780 |
+| Rovr | 15 / 241 | 12 / 140 |
+| Canvas | 27 / 447 | 19 / 328 |
+| Browser worker | 57 / 276 | 34 / 148 |
+| Cloud | 359 / 1189 | 264 / 675 |
+| On-prem | 383 / 1033 | 154 / 578 |
+| Workforce | 28 / 516 | 10 / 46 |
+| All 170 executions | 136 / 1226 | 44 / 722 |
+
+Local host contention differed between batches, including another overlapping baseline job. Use the alternating paired comparison above for attribution. The full run still exceeded **42 timing budgets** (previously 52), with five cells reporting standards failures and the same 12 recorded acceptance failures. No thresholds, cassettes or paid runs changed. These local measurements supplement the CI baselines.
+
+### Repeated-work removal, 24 December 2026
+
+**Status: shipped in 3b072238e.** [Hosted replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51529157151) passed across 34 cells with 0 breaches, 0 new findings and the 12 known findings. Median cell p50/p95 was 9.5/37 ms against 9.5/37.5 at a9c1046b5. Overhead p50/p95 was 6.5/31.5 ms against 6/33.5. Model turns stayed at 82 and tool calls at 85. `bench compare` returned **accept**, and every timing row was within noise. Hosted cells run at most 6 steps, so removing the per-step rebuild falls within noise there. The local gain below was measured at 20 steps. [Run delta reproducibility](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51529157176) passed. In touched files, the duplicate check against 635efddd7 found **0** groups. All 51 groups that remain repo-wide are in other areas: frontend, api, model-artifact and model-studio. The single-execution gate passes. In-process hosts checkpoint after every step, and `openRun` used to replace the run state object after each one. That discarded six per-run caches keyed by object identity, and each step rebuilt them: guard sessions with the request classifier, read coverage, the knowledge recorder, finish reasons, tail tokens and turn causes. One live state object is now kept per host invocation. `checkpointSnapshot` (`runState.ts`) is the single copy handed to `store.save` when a step yields.
+
+Two caches held state that changed decisions and were not saved, so a run resumed from JSON could act differently from an uninterrupted run. A read already answered as covered could be answered again, and the model hand-off could charge a tail of 0. Both are now kept in `RunState`. Three writers changed nested state in place after a checkpoint was saved: the CI-verified flag, the budget notices and the spec-validation slice. They now replace the object instead. Span construction no longer uses a rest spread, and per-span identifier checks remember their last value. `percentile` now has a single home, in `@builderforce/code/measure`.
+
+| Paired local measurement (7 alternating pairs × 200 runs × 20 steps, same process) | Before | After |
+|---|---:|---:|
+| Median per-pair run p50 | 2.44 ms | 2.18 ms (−11%) |
+| Median per-pair run p95 | 3.77 ms | 3.24 ms (−14%) |
+| Total measured time | 4,791 ms | 3,776 ms (−21%) |
+| Pairs faster after | — | 7 of 7 |
+| Span count per run (route 1, start 1, compose 1, model_request 21, dispatch 20, settle 21, …) | identical | identical |
+
+Logical work is unchanged; only its cost moved. Local replay on this shared machine ran about 8× slower than the hosted runner, so the hosted replay remains the comparison of record and will be added here after push. Targeted tests pass: agent-run 98 files / 742 tests, run-delta 4 / 38, code measure 11 / 53, agent-tools 1 / 3, pipeline-bench 13 / 81.
+
+`bench compare --before <report> --after <report> [--remaining N]` and the sample-aware `evaluate_improvement` make this measure → decide → repeat cycle reusable. Timing rows are decided by run-delta's paired statistics, so a change within noise is not a regression. Missing data reads as `unmeasured`.
+
 ### Measured time per step
 
 For each span the bench sums repeated occurrences in each execution, then pools those totals across cells and takes nearest-rank p50 and p95. Every build column reports **p50 / p95 in milliseconds**. Counts show how many of 170 executions emitted the span in each build. All runs in this table had the same sample counts. A zero is a measured millisecond value. A missing sample is unmeasured. Nested operations overlap, so adding rows overstates elapsed time.
 
-| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 | b591f3a29 (2) | 89c5d4e47 | c6b101f26 | f0def239a | dd5fa270e | 75e852b33 | e52329966 | b4317f58f |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 0 / 2 | 1 / 3 |
-| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 2 | 0 / 3 |
-| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 | 1 / 11 | 1 / 8 | 1 / 7 | 1 / 9 | 1 / 9 | 1 / 9 | 0 / 5 | 1 / 10 |
-| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 1 | 1 / 2 |
-| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 | 1 / 6 | 1 / 4 | 0 / 4 | 1 / 5 | 1 / 5 | 1 / 6 | 1 / 3 | 1 / 6 |
-| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 | 1 / 21 | 1 / 14 | 0 / 14 | 0 / 17 | 1 / 14 | 0 / 18 | 0 / 10 | 0 / 17 |
-| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 1 | 0 / 2 |
-| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 | 0 / 3 | 0 / 3 | 1 / 3 | 0 / 2 | 1 / 2 | 1 / 3 |
-| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 2 | 0 / 1 | 0 / 1 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 1 | 1 / 2 |
-| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 |
-| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 | 0 / 12 | 0 / 9 | 0 / 10 | 0 / 11 | 0 / 11 | 0 / 12 | 0 / 6 | 0 / 12 |
-| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 | 21 / 107 | 15 / 80 | 17 / 83 | 19 / 89 | 19 / 90 | 18 / 85 | 12 / 61 | 21 / 100 |
-| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 | 6 / 31 | 4 / 22 | 4 / 26 | 5 / 29 | 5 / 28 | 5 / 27 | 3 / 16 | 5 / 30 |
-| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 5 | 1 / 3 | 1 / 6 | 1 / 4 | 1 / 4 | 1 / 4 | 1 / 3 | 1 / 6 |
-| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 | 4 / 51 | 3 / 44 | 5 / 41 | 3 / 48 | 4 / 48 | 4 / 42 | 3 / 34 | 4 / 51 |
-| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 7 | 0 / 2 | 0 / 3 | 1 / 3 | 1 / 3 | 1 / 3 | 0 / 2 | 1 / 3 |
-| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 | 6 / 12 | 5 / 12 | 4 / 10 | 6 / 11 | 6 / 12 | 5 / 12 | 4 / 7 | 6 / 12 |
-| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 | 0 / 4 | 0 / 3 | 0 / 3 | 1 / 4 | 0 / 5 | 0 / 4 | 0 / 2 | 0 / 4 |
-| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 | 1 / 3 | 0 / 2 | 0 / 1 | 0 / 3 |
-| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
-| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 | 0 / 11 | 0 / 8 | 0 / 9 | 0 / 10 | 0 / 9 | 0 / 10 | 0 / 5 | 0 / 11 |
-| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 1 / 2 | 0 / 1 | 1 / 2 |
+| Step | Span | n per build | 4d7ef0031 | 937a7f98c | 4dfa8b626 | c2ebdddb4 | b591f3a29 (2) | 89c5d4e47 | c6b101f26 | f0def239a | dd5fa270e | 75e852b33 | e52329966 | b4317f58f | Local before | Local after | f861b2d19 | a9c1046b5 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `surface` | 170 | 1 / 3 | 0 / 2 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 4 | 1 / 3 | 0 / 2 | 1 / 3 | 3 / 14 | 2 / 7 | 1 / 3 | 1 / 3 |
+| 1a | `host_policy_gates` | 70 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 2 | 0 / 3 | 1 / 12 | 1 / 9 | 0 / 3 | 0 / 3 |
+| 1b | `host_directives` | 40 | 1 / 8 | 1 / 6 | 1 / 6 | 1 / 8 | 1 / 11 | 1 / 8 | 1 / 7 | 1 / 9 | 1 / 9 | 1 / 9 | 0 / 5 | 1 / 10 | 5 / 44 | 3 / 17 | 1 / 9 | 1 / 6 |
+| 1c | `host_grounding` | 70 | 1 / 2 | 1 / 2 | 1 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 1 | 1 / 2 | 4 / 11 | 3 / 4 | 1 / 2 | 1 / 1 |
+| 1d | `host_identity_bind` | 70 | 1 / 4 | 1 / 3 | 0 / 4 | 0 / 4 | 1 / 6 | 1 / 4 | 0 / 4 | 1 / 5 | 1 / 5 | 1 / 6 | 1 / 3 | 1 / 6 | 4 / 28 | 1 / 24 | 0 / 5 | 1 / 4 |
+| 1e | `host_tool_catalog` | 70 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 1f | `host_model_setup` | 70 | 0 / 17 | 0 / 14 | 0 / 15 | 0 / 16 | 1 / 21 | 1 / 14 | 0 / 14 | 0 / 17 | 1 / 14 | 0 / 18 | 0 / 10 | 0 / 17 | 1 / 89 | 1 / 67 | 0 / 16 | 0 / 13 |
+| 2 | `route` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 1 | 0 / 2 | 1 / 7 | 0 / 4 | 0 / 2 | 0 / 2 |
+| 3 | `answered_prefetch` | 35 | 0 / 2 | 0 / 1 | 0 / 2 | 0 / 2 | 1 / 3 | 0 / 2 | 0 / 3 | 0 / 3 | 1 / 3 | 0 / 2 | 1 / 2 | 1 / 3 | 1 / 14 | 1 / 5 | 1 / 3 | 0 / 2 |
+| 4 | `answered_memory` | 25 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 2 | 0 / 1 | 0 / 1 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 1 | 1 / 2 | 2 / 8 | 1 / 4 | 0 / 2 | 0 / 1 |
+| 5 | `start` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 5 | `host_journal` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 5 | `host_change_set` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 6 | `compose` | 170 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 7 | `work` | 170 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 8 | `opening` | 170 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 8 | `context_pack` | 170 | 0 / 9 | 0 / 7 | 0 / 9 | 0 / 9 | 0 / 12 | 0 / 9 | 0 / 10 | 0 / 11 | 0 / 11 | 0 / 12 | 0 / 6 | 0 / 12 | 0 / 55 | 0 / 38 | 0 / 11 | 0 / 9 |
+| 9 | `kernel` | 110 | 19 / 90 | 15 / 76 | 17 / 87 | 17 / 85 | 21 / 107 | 15 / 80 | 17 / 83 | 19 / 89 | 19 / 90 | 18 / 85 | 12 / 61 | 21 / 100 | 236 / 1288 | 124 / 748 | 19 / 88 | 15 / 74 |
+| 9 | `model_request` | 110 | 4 / 28 | 4 / 20 | 4 / 24 | 4 / 22 | 6 / 31 | 4 / 22 | 4 / 26 | 5 / 29 | 5 / 28 | 5 / 27 | 3 / 16 | 5 / 30 | 26 / 149 | 13 / 81 | 5 / 28 | 4 / 23 |
+| 9 | `model_synthesis` | 15 | 1 / 4 | 1 / 3 | 1 / 3 | 1 / 3 | 1 / 5 | 1 / 3 | 1 / 6 | 1 / 4 | 1 / 4 | 1 / 4 | 1 / 3 | 1 / 6 | 4 / 29 | 2 / 14 | 1 / 5 | 1 / 4 |
+| 10 | `dispatch` | 110 | 4 / 47 | 3 / 43 | 3 / 41 | 4 / 42 | 4 / 51 | 3 / 44 | 5 / 41 | 3 / 48 | 4 / 48 | 4 / 42 | 3 / 34 | 4 / 51 | 45 / 1404 | 24 / 763 | 5 / 46 | 4 / 36 |
+| 10 | `governance_check` | 110 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 0 | 0 / 1 |
+| 10 | `guard_check` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 10 | `platform_preflight` | 110 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 6 | 1 / 7 | 0 / 2 | 0 / 3 | 1 / 3 | 1 / 3 | 1 / 3 | 0 / 2 | 1 / 3 | 3 / 14 | 2 / 9 | 1 / 3 | 0 / 3 |
+| 11 | `spawn` | 10 | 5 / 11 | 4 / 10 | 4 / 9 | 4 / 10 | 6 / 12 | 5 / 12 | 4 / 10 | 6 / 11 | 6 / 12 | 5 / 12 | 4 / 7 | 6 / 12 | 21 / 376 | 11 / 134 | 5 / 11 | 5 / 9 |
+| 12 | `ledger` | 65 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `finish` | 75 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 13 | `close_out` | 10 | 0 / 3 | 1 / 2 | 0 / 3 | 0 / 3 | 0 / 4 | 0 / 3 | 0 / 3 | 1 / 4 | 0 / 5 | 0 / 4 | 0 / 2 | 0 / 4 | 1 / 15 | 0 / 9 | 0 / 4 | 0 / 3 |
+| 13 | `code_health` | 0 | Not instrumented | Not instrumented | Not instrumented | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 14 | `settle` | 170 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 0 / 2 | 0 / 2 | 0 / 3 | 1 / 3 | 0 / 2 | 0 / 1 | 0 / 3 | 1 / 9 | 1 / 5 | 0 / 3 | 0 / 2 |
+| 14 | `store_save` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 3 | 0 / 2 | 0 / 1 | 0 / 1 |
+| 14 | `memory_consolidate` | 170 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 14 | `memory_commit` | 0 | n/a | n/a | n/a | n/a | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed | Not observed |
+| 14 | `host_settle` | 170 | 0 / 1 | 0 / 0 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 15 | `grade` | 170 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 1 |
+| 16 | `outcome` | 170 | 0 / 8 | 0 / 6 | 0 / 8 | 0 / 8 | 0 / 11 | 0 / 8 | 0 / 9 | 0 / 10 | 0 / 9 | 0 / 10 | 0 / 5 | 0 / 11 | 0 / 45 | 0 / 31 | 0 / 10 | 0 / 8 |
+| ✕ | `user_stop` | 5 | 0 / 2 | 0 / 3 | 1 / 1 | 1 / 2 | 1 / 2 | 1 / 2 | 0 / 2 | 0 / 2 | 0 / 3 | 1 / 2 | 0 / 1 | 1 / 2 | 2 / 7 | 1 / 3 | 1 / 3 | 1 / 2 |
 
 ### Which steps need to run
 
@@ -321,7 +374,7 @@ Live-mode model time is reported for each step and never gated.
 | 3 | outcome · `answered_prefetch` (gate) | Deterministic first: rule/slash → lexical head → local SLM logprob | **0 model turns, 0 tokens** for asks that need no model; prefetch volatile data otherwise | `@builderforce/prefetch runGate` via `prefetchGate.answerDeterministically` (**D3:** lifted into agent-run so every surface has it) | verdict (ANSWER/PREFETCH/LLM), tier reached, confidence, ms | 300 ms (its own budget) | D3: gate lifted into agent-run. `answered_prefetch` span present on cloud, on-prem and workforce; `greeting` = 0 model turns on every surface |
 | 4 | outcome · `answered_memory` | Answers from memory when the answer can be replayed | Repeat questions cost no model call | `runMemory.lookupMemoryAnswer` (**D3:** lifted) | hit/miss, recall ms, items recalled | 2.5 s preflight budget; **P3:** overlaps 8 | D3: memory answer lifted. `memory-recall` = 0 model turns on every surface. P3: overlapped preflight. `surface` + `opening` p95 down by up to ~1.5 s on a gate miss; verdicts unchanged |
 | 5 | start · `host_journal` · `host_change_set` | runId, journal, change-set capture | Durable resume after a crash, undo of edits, and the one door Stop cancels through | `openRun` + `brainRunHostPorts.gated` | ms | 50 ms | none (shared already) |
-| 6 | compose | Composes policy modules: compaction, stall, steering, finish gate, guards, verify, tool selection | **One behaviour on every surface**: a surface supplies ports, never its own policy | `openRun.composeModules` and `runAgent` | ms, module ids (fingerprinted) | 5 ms | D6: one span reader. Module-id set identical across surfaces (compose findings 0) |
+| 6 | compose | Composes policy modules: compaction, stall, steering, finish gate, guards, verify, tool selection | **One behaviour on every surface**: a surface supplies ports, never its own policy | `openRun.composeModules` and `prepareAgent` | ms, module ids (fingerprinted) | 5 ms | D6: one span reader. Module-id set identical across surfaces (compose findings 0) |
 | 7 | work | Loads the run's ticket/work ledger | The finish gate knows what "done" means for this run | `runAgent` work load | ms, assigned/open | 20 ms | none (shared already) |
 | 8 | opening · `context_pack` | Opening rows + context pack: recall, relevant files, prior decisions | Context up front, instead of the model reading its way there turn by turn | `buildContextPack` (one ranker, **D2**) | ms, pack bytes, items, prompt tokens of the opening | 400 ms | D2: context pack ranks with the one ranker (pack items equal across surfaces). P3: recall overlaps context gather (`opening` p95) |
 | 9 | kernel · `model_request` | One model turn: prompt → completion | The reasoning itself; everything else exists to make this step **fewer, shorter and cache-hitting** | `agent-loop` kernel; one sampling table per role (**D4**); `ModelTransport` | **live:** TTFT, turn ms, in/out tokens, cache-read share, model, role. **both:** turns per role, pipeline overhead per turn (turn ms minus model ms) | overhead 30 ms/turn | D4: `ModelRequest.sampling` set per role on every transport. D1: browser worker runs this kernel (worker fingerprint = canvas, 0 findings). D5: model choice equal across repeats |
@@ -491,6 +544,48 @@ The same operation has one name and definition wherever authorized. Execution ho
 
 The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on every push to main that touches `packages/agent-*`, `pipeline-bench`, `brain-embedded`, `device-auth`, `clients/*`, `api/src/application/runtime`, `api/scripts`, `agent-runtime`, `frontend/src/lib/brain`, the canvas bench, `browserRuntime` or `canvas*.ts` (re-enabled at the Phase 0 exit, 2026-12-17, with the recorded cassettes and the triaged baseline). `workflow_dispatch` takes mode, model, surface, prompt, runs, workspace and `update_baseline`.
 
+### Pipeline efficiency analysis (deterministic, every run)
+
+**Status: designed 2026-12-23, not built.** The analysis that found this session's optimizations becomes a rule set in the deterministic engine, and every run executes it, so no one has to rerun it by hand. That analysis covered span counts per step, cache rebuilds on every step, writes per persisted span, orchestration against model time, and CPU hot spots. It reuses the run-delta registry, `RuleFinding`, lineage, baseline ratchet and standards ledger. It adds no second registry, finding type or reporter.
+
+| Rule id | Input | Fails when |
+|---|---|---|
+| `efficiency.cardinality-exceeded` | The run's spans, plus the declared `per` of each operation | An operation runs more often than its scope allows. A `run` operation (start, compose, work planning, opening, context pack, settle, grade, outcome) may run once. A `turn` operation may run once per model turn and a `call` operation once per tool call. This is how start and compose running on every tick showed up before a9c1046b5. |
+| `efficiency.undeclared-operation` | Spans, plus the operation registry | A span names an operation that has no declared `per`. Every operation must be declared. |
+| `efficiency.sink-write-amplification` | The host's count of persisted telemetry writes | A run makes more than one telemetry write per settle. The cloud measured 69 per six-step edit. |
+| `efficiency.orchestration-share` | Span time minus model time | Orchestration p50 exceeds the cell's baseline budget. Budgets come only from `baseline.json`. |
+| `efficiency.hotspot` | CPU profile (bench `profile` sub-command, Node only) | One module's self time exceeds its budget. The measured case was span bookkeeping at 10.5%. |
+
+- **Where it runs:**
+  - In every run. `agent-run` settles each run by analyzing the span collector it carries, the same one that delivers spans in the final payload. The findings go into that run's standards ledger, on all seven hosts.
+  - As the read-only agent tool `analyze_run_efficiency`, through the shared tool registry, for a pasted diagnostics capture.
+  - Per cell in `pipeline-bench`, where new findings fail the replay against the known baseline.
+  - Through `bench profile` in CI.
+- **Where the data lives:** the scope of each operation is a `per` field on `WORKFLOW_OPERATIONS`. It is not a second table.
+- **Missing data is never a pass:** a run with no trace, or a host that reports no write count, gets `unmeasured`, not zero findings.
+- **Build order:** first the span collector carried in run state (one bounded, numbers-only span list in the outcome row, with per-span writers deleted), then this rule set on top of it.
+- **Status, 24 December 2026:**
+  - **Built.**
+    - Every host collects spans into `RunState.spans`. The cap is `MAX_TRACE_SPANS`; anything past it is counted in `spansDropped`.
+    - The terminal settle computes the trace and the efficiency report once and delivers them as `outcome.evidence`.
+    - The outcome row carries `trace` and `efficiency`. These are persisted in nullable jsonb columns on `run_model_outcomes` (migrations 1427 and 0041, expand only).
+    - The cloud delivers the settle's own evidence via `CloudRunnerDO.cleanup` → `scoreRunOutcome`.
+    - `POST /v1/run-outcome` has a 1 MiB body limit, and a client drops the evidence whole rather than exceed it.
+    - The `analyze_run_efficiency` tool is offered to the verify role.
+    - The bench reports `efficiencyFindings`, `efficiencyMeasured` and `efficiencyUnmeasured` per cell.
+  - **Not done yet:** the per-span database writers (the cloud's `timelineSink.workflow`, the on-prem `persistSpan`) still run. Removing them needs approval to edit two protected cloud tests.
+- **Scope is counted per attempt, not per ideal step:**
+  - A `step` operation is counted against `max(steps, invocations)`. A parked approval tick or a resumable retry repeats the step's stages without advancing it, so each pause or retry adds one allowed repeat across the run.
+  - `kernel`, `start`, `compose` and `host_settle` are per invocation.
+  - `kernel.model_request` is counted against turns plus retried requests (cascade failover and coder re-ask).
+  - Gate operations (`governance_check`, `guard_check`, `platform_preflight`) are counted against calls dispatched. A call that exits the gates early leaves room for one repeated gate elsewhere.
+  - So the rule catches repeated work within an attempt. It can miss one duplicate per pause, retry or early exit. These are the rule's precision limits; the thresholds are unchanged.
+- **Same trace on every host:**
+  - Settle-phase spans of a tick that yields or pauses are dropped, and so is anything recorded between a non-terminal settle and the next tick.
+  - Every save is a snapshot.
+  - The in-process host clears the caches a durable resume would not have.
+  - A checkpoint saved before this change delivers no trace. The analysis is then unmeasured, never a partial pass.
+
 ## 8. Web creation workspace
 
 Canvas owns `/create`, `/create/<sessionId>` and `/create/build/<id>`. Middleware and offline navigation redirect retired Studio links. The Studio package supplies embedded components. There is no separate Studio client or benchmark row.
@@ -513,4 +608,6 @@ For VSIX diagnostics, compare settled captures with the same workspace, executor
 - [x] The [duplicate audit](#duplicate-implementation-audit-on-2026-12-22) found zero remaining groups in the eight measured directories with detector v11.
 - [ ] Reach 34/34 accepted cells. The recorded planning, single-edit and child tasks used 4, 6 and 8 turns against limits of 2, 4 and 6. That leaves 12 known findings and 22/34 accepted. Keep the budgets and all cells, then verify zero findings on all seven hosts.
 - [x] Record [live Canvas diagnostics](#live-canvas-capture-on-2026-12-22) and identify the provider failure.
+- [ ] Every host carries spans with the run and delivers them once in the final outcome payload. No host writes a row for each span. Measure telemetry writes per cloud run before and after.
+- [ ] The [pipeline efficiency rules](#pipeline-efficiency-analysis-deterministic-every-run) run in every run's settle step, in the `analyze_run_efficiency` tool and in every bench cell. Report zero new findings on all seven hosts.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).

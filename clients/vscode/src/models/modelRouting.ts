@@ -34,7 +34,6 @@ import type * as vscode from "vscode";
 import {
   completeLocal,
   completeLocalFirst,
-  BrainRequestError,
   type OnDeviceObserver,
   createHostModelStream,
   localFirstApplies,
@@ -49,12 +48,10 @@ import {
 import {
   clientPinOf,
   isServableLocalModel,
-  servedRef,
   localRuntime,
   formatLocalModelRef,
   type ByoOrderQuery,
   type LocalFirstAccounts,
-  type LocalFirstAttemptRecord,
   type LocalModel,
   type LocalRuntimeProbe,
 } from "@seanhogg/builderforce-local-inference";
@@ -71,7 +68,7 @@ import { authorizeLocalEndpoint } from "../auth/localEndpointAuth";
 import { editorAccounts } from "../auth/providerConnect";
 import { logLine } from "../diagnostics/errorReporter";
 import { declaredLocalModels, lastProbedLocalModels, probeLocalFirstRuntimes, probeOnDeviceRuntimes, type LocalModelsConfig } from "./localModels";
-import { resolveEffectiveModelChoice, type EffectiveModelChoice } from "./modelState";
+import { resolveEffectiveModelChoice } from "./modelState";
 import { createNativeStream } from "../native/nativeGatewayStream";
 import { gatewayWorkspaceHeaders } from "../auth/gatewayAuth";
 import { hostModelProvisioner } from "../hostBfi/provision";
@@ -81,18 +78,12 @@ import { assertPlatformCapability, platformFetch, platformPolicy } from "../plat
 import { currentInferenceMode } from "./inferenceModeSetting";
 import { unauthorizedError, type ModelRoute, type RouteRequest } from "./modelRoute";
 import { createOnDeviceTasks } from "../tickets/onDeviceTasks";
+import { routeTenantPick } from "./tenantRoleModels";
+import { logLocalFirstAttempt } from "./localFirstAttemptLog";
 
 export type { ModelRoute, RouteRequest } from "./modelRoute";
 export { routeCatalogEngine } from "./catalogEngine";
 export { onDeviceModelAvailable } from "../tickets/onDeviceTasks";
-
-/**
- * The model a RUN asks for, decided once by the host (`modelState.resolveEffectiveModelChoice`, persona precedence included) and handed
- * to both the run's request and its transport (`resolveModelRoute`'s `choice`).
- */
-export function resolveRunModelChoice(secrets: vscode.SecretStorage, personaModel?: string): Promise<EffectiveModelChoice> {
-  return resolveEffectiveModelChoice(secrets, personaModel);
-}
 
 /**
  * Resolve the route for a turn. Safe to call signed out — every lookup underneath is
@@ -148,14 +139,14 @@ async function resolveChoiceRoute(secrets: vscode.SecretStorage, choice: ModelRo
   // A model the chat webview runs (`local/bfi/…`, `local/webllm/…`) is served over the
   // page-engine bridge: it needs a port for its runtime, not a configured endpoint — the
   // webview, or for a runtime the registry lets fall back to the host (`bfi`) the
-  // extension host's own worker once a model file is cached (`hostBfi/`). With neither,
-  // the turn goes to the gateway rather than failing — exactly like a pin whose runtime
-  // was removed.
+  // extension host's own worker once a model file is cached (`hostBfi/`). With neither, the
+  // turn goes to the gateway rather than failing — like a pin whose runtime was removed.
   // Local only: a runtime that leaves this machine (the registry's `onDevice: false` —
   // Kimi Code) is never dispatched or authorized; the caller routes the turn on-device.
   if (choice.inferenceMode === "local-only" && !localRuntime(pin.provider).onDevice) return choice;
   const page = pageRuntimePin(choice.model);
-  if (page) return hostPageEngines.connected(page.provider) ? { ...choice, local: page } : choice;
+  // A picked tenant model that is not on disk yet is fetched first (`routeTenantPick`).
+  if (page) return (await routeTenantPick(choice, request)) ?? (hostPageEngines.connected(page.provider) ? { ...choice, local: page } : choice);
   // A pin can outlive the thing it points at — an on-device runtime removed from
   // settings. No endpoint means no local route, so the turn falls back to the gateway
   // rather than dispatching at `undefined`. Kimi is the exception: its endpoint comes
@@ -235,7 +226,7 @@ export function routeRequiresSignIn(route: ModelRoute): boolean {
 }
 
 /** Whether this route may never reach the gateway (Local only). */
-function localOnly(route: ModelRoute): boolean {
+export function localOnly(route: ModelRoute): boolean {
   return route.inferenceMode === "local-only";
 }
 
@@ -256,17 +247,6 @@ export function routeNeedsLocalModel(route: ModelRoute): boolean {
  */
 export function routeNeedsSpecificModel(route: ModelRoute): boolean {
   return route.inferenceMode === "specific" && !route.model && !route.local && route.routingMode !== "byo_pool";
-}
-
-/**
- * The extension-host log line for a local-first attempt that did NOT serve. The run's
- * own trace records the same fallback as `llm.local_fallback` (brain-embedded); this
- * line also covers the scanner, which has no run trace.
- */
-function logLocalFirstAttempt(record: LocalFirstAttemptRecord): void {
-  if (record.outcome === "served") return;
-  const target = record.attempt.kind === "local" ? record.attempt.ref : "gateway";
-  console.warn(`BuilderForce local-first: ${target} ${record.outcome}${record.detail ? ` (${record.detail})` : ""}`);
 }
 
 /**
@@ -332,40 +312,13 @@ export function routeStream(
   });
 }
 
-function gatewayStreamForRoute(route: ModelRoute, apiKey: string | undefined): BrainStreamFn | null {
+/** The route's gateway stream, or null where the route may not reach the gateway (also the review retry's, `reviewModelStream.ts`). */
+export function gatewayStreamForRoute(route: ModelRoute, apiKey: string | undefined): BrainStreamFn | null {
   // A run can outlive the gateway setting it captured. Gate each send by its
   // purpose even when the ambient fetch no longer recognizes the old origin.
   return !localOnly(route) && apiKey && platformPolicy().allows("gateway-inference")
     ? createNativeStream(getBaseUrl(), apiKey, (input, init) => platformFetch(input, init, "gateway-inference"), gatewayWorkspaceHeaders)
     : null;
-}
-
-/** A review pick resolves independently of the author's route. */
-export async function streamReviewModel(
-  secrets: vscode.SecretStorage,
-  opts: Parameters<BrainStreamFn>[0],
-  handlers?: Parameters<BrainStreamFn>[1],
-): ReturnType<BrainStreamFn> {
-  const route = await resolveModelRoute(secrets, {
-    choice: { model: opts.model, modelStrict: true },
-    exactModel: true,
-  });
-  opts.signal?.throwIfAborted();
-  if (localOnly(route) && !route.local) throw new Error(NO_LOCAL_MODEL);
-  const apiKey = await getApiKey(secrets);
-  try {
-    return await routeStream(route, apiKey)(opts, handlers);
-  } catch (error) {
-    if (!(error instanceof BrainRequestError) || error.code !== "strict_pin_not_allowed") throw error;
-    const cloud = gatewayStreamForRoute(route, apiKey);
-    if (!cloud) throw error;
-    opts.signal?.throwIfAborted();
-    // Free gateway accounts can use a preferred model with ordinary pool routing.
-    // A substituted model must identify itself before its verdict can be considered.
-    const result = await cloud({ ...opts, modelStrict: false }, handlers);
-    if (!servedRef(result)) throw new Error("The reviewer response did not identify the serving model.");
-    return result;
-  }
 }
 
 /**

@@ -87,7 +87,7 @@ BuilderForce Agents 可以在 `MEMORY.md` 和 `memory/*.md`（以及你选择加
   2. 如果可以解析 OpenAI 密钥，则使用 `openai`。
   3. 如果可以解析 Gemini 密钥，则使用 `gemini`。
   4. 否则记忆搜索保持禁用状态直到配置完成。
-- 本地模式使用 node-llama-cpp，可能需要运行 `pnpm approve-builds`。
+- 本地模式在 bfi 引擎上运行本机嵌入器，需要适用于你所在平台的原生 bfi 插件。
 - 使用 sqlite-vec（如果可用）在 SQLite 中加速向量搜索。
 
 远程嵌入**需要**嵌入提供商的 API 密钥。BuilderForce Agents 从身份验证配置文件、`models.providers.*.apiKey` 或环境变量解析密钥。Codex OAuth 仅涵盖聊天/补全，**不**满足记忆搜索的嵌入需求。对于 Gemini，使用 `GEMINI_API_KEY` 或 `models.providers.google.apiKey`。使用自定义 OpenAI 兼容端点时，设置 `memorySearch.remote.apiKey`（以及可选的 `memorySearch.remote.headers`）。
@@ -380,9 +380,9 @@ agents: {
 
 ### 本地嵌入自动下载
 
-- 默认本地嵌入模型：`hf:ggml-org/embeddinggemma-300M-GGUF/embeddinggemma-300M-Q8_0.gguf`（约 0.6 GB）。
-- 当 `memorySearch.provider = "local"` 时，`node-llama-cpp` 解析 `modelPath`；如果 GGUF 缺失，它会**自动下载**到缓存（或 `local.modelCacheDir`，如果已设置），然后加载它。下载在重试时会续传。
-- 原生构建要求：运行 `pnpm approve-builds`，选择 `node-llama-cpp`，然后运行 `pnpm rebuild node-llama-cpp`。
+- 默认本地嵌入模型：本机嵌入器（Bonsai），首次使用时下载到本机模型存储。
+- 当 `memorySearch.provider = "local"` 时，由 bfi 引擎加载模型。`modelPath` 指向磁盘上的 GGUF 文件时，会加载该文件而不是默认模型；`hf:` 或 `https:` 值不会被下载，而是使用默认模型。模型尚未加载时发出的请求会带着原因失败，并启用下面的回退。
+- 原生要求：适用于你所在平台的原生 bfi 插件。没有它，本地嵌入不可用。
 - 回退：如果本地设置失败且 `memorySearch.fallback = "openai"`，我们自动切换到远程嵌入（`openai/text-embedding-3-small`，除非被覆盖）并记录原因。
 
 ### 自定义 OpenAI 兼容端点示例

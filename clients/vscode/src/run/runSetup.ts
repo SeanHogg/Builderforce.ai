@@ -49,9 +49,9 @@ export interface RunContextInput {
 }
 
 /** The ports the run's context reads — a run host's, or the native participant's subset. */
-type SetupPorts = Pick<BrainRunHostPorts, "contextPack" | "modelPreflight" | "prefetch" | "runContext" | "recentActivity">;
+type SetupPorts = Pick<BrainRunHostPorts, "contextPack" | "modelPreflight" | "prefetch" | "recall" | "runContext" | "recentActivity">;
 
-type RunContextFields = Pick<BrainRunRequest, "augmentSystemPrompt" | "turnContext" | "recallHint" | "servedReads" | "modelPreflight" | "prefetch">;
+type RunContextFields = Pick<BrainRunRequest, "augmentSystemPrompt" | "turnContext" | "recallHint" | "servedReads" | "modelPreflight" | "prefetch" | "recall">;
 
 /**
  * The system-prompt augmentation (the same seam the limbic block uses): the project's
@@ -110,5 +110,7 @@ export function runContextFields(ports: SetupPorts, input: RunContextInput): Run
     // The PreFetch gate: "where is X defined?" adopted instead of a model call, and every
     // registry row after it.
     ...(ports.prefetch ? { prefetch: ports.prefetch } : {}),
+    // The workspace's knowledge recall (OWN-G010): the agent's context hook asks it once, before turn 1.
+    ...(ports.recall ? { recall: ports.recall } : {}),
   };
 }

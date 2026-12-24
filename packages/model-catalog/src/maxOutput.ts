@@ -14,12 +14,15 @@ import { nativeModelId } from './modelId.js';
 const CLAUDE_5_MAX_OUTPUT = 128_000;
 
 const MAX_OUTPUT_BY_RELEASE: Readonly<Record<string, number>> = {
+  'opus:5.6': CLAUDE_5_MAX_OUTPUT,
   'opus:5.5': CLAUDE_5_MAX_OUTPUT,
   'opus:5.0': CLAUDE_5_MAX_OUTPUT,
   'opus:4.8': CLAUDE_5_MAX_OUTPUT,
+  'sonnet:5.6': CLAUDE_5_MAX_OUTPUT,
   'sonnet:5.5': CLAUDE_5_MAX_OUTPUT,
   'sonnet:5.0': CLAUDE_5_MAX_OUTPUT,
   'haiku:5.5': CLAUDE_5_MAX_OUTPUT,
+  'fable:5.2': CLAUDE_5_MAX_OUTPUT,
   'fable:5.1': CLAUDE_5_MAX_OUTPUT,
   'haiku:4.5': 64_000,
 };

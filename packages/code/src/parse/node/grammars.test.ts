@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extOf, GRAMMAR_BY_EXT, grammarOf, isExported, TREE_SITTER_GRAMMAR_WASMS, TREE_SITTER_RUNTIME_WASM, treeSitterLanguageOf,
-} from "./grammars.js";
+} from "../grammars.js";
 
 describe("grammar registry", () => {
   it("names the 11 languages of the native index", () => {
@@ -13,7 +13,7 @@ describe("grammar registry", () => {
 
   it("lists each grammar wasm once, for a bundler to copy", () => {
     expect(new Set(TREE_SITTER_GRAMMAR_WASMS).size).toBe(TREE_SITTER_GRAMMAR_WASMS.length);
-    expect(TREE_SITTER_RUNTIME_WASM).toBe("tree-sitter.wasm");
+    expect(TREE_SITTER_RUNTIME_WASM).toBe("web-tree-sitter.wasm");
   });
 
   it("reads an extension from posix and windows paths alike", () => {

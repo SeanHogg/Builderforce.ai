@@ -40,6 +40,14 @@ describe('gatewayJudge / gatewayIntentRefiner — credit policy', () => {
     expect(lastOptions()).toEqual({ autoOnly: false, disablePaidOverflow: false });
   });
 
+  it('pre-resolved credit flags are used as given — no wallet read per verdict', async () => {
+    const judge = gatewayJudge(env, { tenantId: 4, effectivePlan: 'pro', premiumOverride: false }, { autoOnly: true, disablePaidOverflow: true });
+    await judge('one');
+    await judge('two');
+    expect(lastOptions()).toEqual({ autoOnly: true, disablePaidOverflow: true });
+    expect(h.balance).not.toHaveBeenCalled();
+  });
+
   it('regression: the dashboard intent refiner for a Free tenant closes the paid overflow', async () => {
     await gatewayIntentRefiner(env, { tenantId: 4, effectivePlan: 'free', premiumOverride: false })('how are we doing', ['mrr']);
     expect(lastOptions()).toEqual({ autoOnly: true, disablePaidOverflow: true });

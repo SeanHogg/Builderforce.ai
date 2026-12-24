@@ -41,3 +41,14 @@ describe("preSearchBlock — no search outlives the pack", () => {
     expect(find).toHaveBeenCalledWith("resolveMembership", { limit: 20 });
   });
 });
+
+describe("regression: the pre-search block carries no knowledge (the recall port is the ONE knowledge path)", () => {
+  it("with no folder open there is nothing to search, so no block at all — loaded packs answer through recall", async () => {
+    expect(await preSearchBlock("", "what does the lease say about termination", 1_000)).toBe("");
+  });
+
+  it("the hits block has no knowledge-index section", async () => {
+    const block = await preSearchBlock("/repo", "why does resolveMembership fail?", 20, { symbols: noSymbols });
+    expect(block).not.toContain("## Knowledge index");
+  });
+});

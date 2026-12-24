@@ -2,7 +2,6 @@
   "useClientPages": 21,
   "presentationInfrastructureImports": [],
   "directEngineConstruction": [
-    "components/AITrainingPanel.tsx",
     "components/AgentPublishPanel.tsx",
     "components/AgentStateViewer.tsx"
   ],
@@ -10,7 +9,6 @@
     "app/incidents/IncidentsPageClient.tsx": 1172,
     "app/knowledge/[id]/KnowledgeDocClient.tsx": 1099,
     "app/marketplace/MarketplacePageClient.tsx": 1162,
-    "components/AITrainingPanel.tsx": 992,
     "components/ObservabilityContent.tsx": 1027,
     "components/ProviderKeysSettings.tsx": 1328,
     "components/TaskMgmtContent.tsx": 2657,

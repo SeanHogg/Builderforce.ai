@@ -72,6 +72,9 @@ export const SHARED_HOST_MESSAGES = [
   'setInferenceMode',
   /** Open the model picker's on-device list (the `no_local_model` banner's remedy). */
   'downloadLocalModel',
+  /** Download ONE named model (`ref`) through the host provisioner - the `adapter_base_missing` /
+   *  `model_not_downloaded` banner's "Download {model}". Fire-and-forget; progress is the editor's own. */
+  'downloadModel',
   /** Open "Manage Model Provider Connections" (BYO keys) — the signed-out banner's
    *  "Connect a provider" remedy. Fire-and-forget. */
   'connectProvider',
@@ -251,6 +254,27 @@ export const EVERMIND_HOST_MESSAGES = [
 ] as const;
 
 /**
+ * The Model Studio panel (`panels/modelStudioPanel.ts`, OWN-G008): the Teach recordings as dataset
+ * rows (request → `DatasetRow[]`), and a save of what the Studio downloads (request `{ filename, base64 }`
+ * → `{ saved }`) — a webview cannot write a file. A large artifact is saved STREAMED instead:
+ * `saveFileOpen { filename }` → `{ sessionId }` (or `{ saved: false }` when cancelled), then
+ * `saveFileChunk { sessionId, base64 }` per chunk, then `saveFileClose { sessionId, abort? }` → `{ saved }`.
+ * A multi-file export picks ONE folder: `saveFolderOpen` → `{ folderId }` (or `{ cancelled: true }`),
+ * then `saveFolderFile { folderId, path }` → `{ sessionId }` per file (streamed as above), and on a
+ * failure `saveFolderDiscard { folderId }` removes what the export created.
+ */
+export const MODEL_STUDIO_HOST_MESSAGES = [
+  'modelStudio.teachRows',
+  'modelStudio.saveFile',
+  'modelStudio.saveFileOpen',
+  'modelStudio.saveFileChunk',
+  'modelStudio.saveFileClose',
+  'modelStudio.saveFolderOpen',
+  'modelStudio.saveFolderFile',
+  'modelStudio.saveFolderDiscard',
+] as const;
+
+/**
  * The Skills sidebar view (`experience/skillsView.ts`). Its page also sends `ready`, `run.start`
  * and `run.stop`, which the Brain slice already names; this slice holds the rest. `skills.mounted`
  * is the screen's own "I am listening": the host's `state` frame is only sent after it.
@@ -322,6 +346,7 @@ export const HOST_MESSAGES = [
   ...MODEL_FILE_HOST_MESSAGES,
   ...PROJECT_HOST_MESSAGES,
   ...EVERMIND_HOST_MESSAGES,
+  ...MODEL_STUDIO_HOST_MESSAGES,
   ...SKILLS_HOST_MESSAGES,
   ...AUDIT_HOST_MESSAGES,
   ...CANVAS_HOST_MESSAGES,
@@ -336,6 +361,7 @@ export type BrainHostMessage = (typeof BRAIN_HOST_MESSAGES)[number];
 export type PageEngineHostMessage = (typeof PAGE_ENGINE_HOST_MESSAGES)[number];
 export type ProjectHostMessage = (typeof PROJECT_HOST_MESSAGES)[number];
 export type EvermindHostMessage = (typeof EVERMIND_HOST_MESSAGES)[number];
+export type ModelStudioHostMessage = (typeof MODEL_STUDIO_HOST_MESSAGES)[number];
 export type AuditHostMessage = (typeof AUDIT_HOST_MESSAGES)[number];
 export type CanvasHostMessage = (typeof CANVAS_HOST_MESSAGES)[number];
 

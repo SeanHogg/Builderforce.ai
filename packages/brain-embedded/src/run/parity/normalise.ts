@@ -12,10 +12,11 @@
  *     (`auto`), an empty `metadata`. A DIFFERENT value (16384 against 4096) is not touched.
  *
  *  7. The agent's uniform telemetry (`withoutUniformTelemetry`, approved by the coordinator, PRD 35 section 8.2). On a graded run the
- *     agent's outcome row carries 17 optional fields the stored (old loop) row has no place for: entryPoint, toolCalls, toolErrors, tokens,
+ *     agent's outcome row carries 19 optional fields the stored (old loop) row has no place for: entryPoint, toolCalls, toolErrors, tokens,
  *     cacheReadTokens, compactions, stallRecoveries, escalations, coveredReadStubs, shellFileReads, repoErrors, contextPackTokens,
- *     unkeptReadyClaims, verify, firstSpawnTurn, modelPreflight, progressTrips. They are the agent's own telemetry and exist only on
- *     the agent, so they are dropped from `outcome.reported[]`. Every field the stored row also carries (steps, model, source, merged,
+ *     unkeptReadyClaims, verify, firstSpawnTurn, modelPreflight, progressTrips, trace, efficiency (the run's own span trace and its
+ *     efficiency report, migrations 1427 / 0041). They are the agent's own telemetry and exist only on the agent, so they are
+ *     dropped from `outcome.reported[]`. Every field the stored row also carries (steps, model, source, merged,
  *     terminalStatus, clientRunId, ...) is compared as it is: a wrong `steps` stays a failure.
  *  8. `agentOnly.recorded` (the agent's `reportRunRecord`, for a run with no grade) is not compared with the stored record, which has no such
  *     report; the suites assert instead that no run reports twice (`atMostOneReportPerRun`).
@@ -52,7 +53,7 @@ export function wireEquivalent<T extends Record<string, unknown>>(call: T): T {
 const UNIFORM_TELEMETRY = [
   'entryPoint', 'toolCalls', 'toolErrors', 'tokens', 'cacheReadTokens', 'compactions', 'stallRecoveries', 'escalations',
   'coveredReadStubs', 'shellFileReads', 'repoErrors', 'contextPackTokens', 'unkeptReadyClaims', 'verify', 'firstSpawnTurn',
-  'modelPreflight', 'progressTrips',
+  'modelPreflight', 'progressTrips', 'trace', 'efficiency',
 ] as const;
 
 /** Rule 7: the outcome rows without the agent's uniform telemetry. */

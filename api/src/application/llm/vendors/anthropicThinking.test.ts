@@ -175,6 +175,13 @@ describe('direct-Anthropic structured-output schema sanitization', () => {
   // Production 2026-10-10 (5x): `output_config.format.schema: For 'object' type,
   // 'additionalProperties' must be false` — a caller schema whose NESTED objects
   // (a z.object inside an array / union / $defs) omitted additionalProperties.
+  it.each(['claude-sonnet-5-6', 'claude-opus-5-6'])('sends a valid thinking-off request for %s', async (model) => {
+    const cap = captureBody();
+    await anthropicModule.call({ apiKey: 'sk-ant-test', model, messages: [{ role: 'user', content: 'Hello.' }] });
+    expect(cap.get().thinking).toBeUndefined();
+    expect(cap.get().output_config.effort).toBe('low');
+  });
+
   it('closes every nested object node with additionalProperties:false', async () => {
     const cap = captureBody();
     await anthropicModule.call({

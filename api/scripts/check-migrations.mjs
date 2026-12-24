@@ -39,6 +39,7 @@ import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { SKIP_DIRS } from '../../scripts/lib/skipDirs.mjs';
 import { MIGRATION_TRACKS, SIBLING_TRACKS } from './lib/migrationTracks.mjs';
 import { migrationFiles } from './lib/migrationFiles.mjs';
+import { canonicalSqlType, fkTypesCompatible, readColumnReference, splitTopLevelCommas } from './lib/migrationDdl.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const migrationsDir = resolve(here, '../migrations');
@@ -99,9 +100,6 @@ const ALLOWED_SQL_FILES = new Set([
   // migration runner has a database to connect to. Numbering it would be wrong:
   // it is not a schema change, it is the container that holds the schemas.
   'docker/postgres-init/01-databases.sql',
-  // The standalone `worker/` package owns its own schema and applies it with
-  // worker/scripts/migrate.ts — a different database and a different runner.
-  'worker/schema.sql',
 ]);
 
 /** Fragments INLINED into a generated migration rather than applied on their own.
@@ -193,51 +191,8 @@ if (staleAllowlist.length > 0) {
 // in the same CI step as the rest of the migration guards.
 // ---------------------------------------------------------------------------
 
-/**
- * The type token(s) at the start of a column definition, stopping BEFORE the
- * constraint keywords that follow it (`NOT NULL`, `PRIMARY KEY`, `REFERENCES`,
- * `DEFAULT`…). Handles the multi-word Postgres spellings; everything else is a
- * single identifier.
- */
-const TYPE_TOKEN_RE =
-  /^(character\s+varying|double\s+precision|timestamp\s+with(?:out)?\s+time\s+zone|time\s+with(?:out)?\s+time\s+zone|bit\s+varying|[A-Za-z]\w*)\s*(\([^)]*\))?/i;
-
-/** Postgres type aliases folded to one canonical name, so `INT4`/`INTEGER`/`SERIAL`
- *  and `VARCHAR(36)`/`CHARACTER VARYING` compare as equal rather than as drift. */
-function canonicalSqlType(raw) {
-  const m = TYPE_TOKEN_RE.exec(raw.trim());
-  // Unparseable → return something that can never match, so the caller's
-  // "target not found" path skips it rather than reporting a phantom mismatch.
-  if (!m) return '';
-  const bare = m[1].toLowerCase().replace(/\s+/g, ' ');
-  const ALIASES = {
-    int: 'integer', int4: 'integer', integer: 'integer',
-    serial: 'integer', serial4: 'integer',
-    int8: 'bigint', bigint: 'bigint', bigserial: 'bigint', serial8: 'bigint',
-    int2: 'smallint', smallint: 'smallint', smallserial: 'smallint',
-    varchar: 'varchar', 'character varying': 'varchar', char: 'varchar', 'character': 'varchar',
-    text: 'text',
-    uuid: 'uuid',
-    bool: 'boolean', boolean: 'boolean',
-  };
-  return ALIASES[bare] ?? bare;
-}
-
-/**
- * FK compatibility as Postgres actually enforces it: the types must be comparable.
- * `varchar` vs `text` IS allowed (both are string types with an equality operator);
- * `integer` vs `varchar` is not. Kept deliberately narrow — this guard exists to
- * catch the fatal mismatch, not to police style.
- */
-function fkTypesCompatible(a, b) {
-  if (!a || !b) return true; // unparseable side — never fail on a guess
-  if (a === b) return true;
-  const STRINGY = new Set(['varchar', 'text']);
-  if (STRINGY.has(a) && STRINGY.has(b)) return true;
-  const INTY = new Set(['integer', 'bigint', 'smallint']);
-  if (INTY.has(a) && INTY.has(b)) return true; // Postgres permits int-family FKs
-  return false;
-}
+// Column types are canonicalised and FK sides compared by the shared `canonicalSqlType` and
+// `fkTypesCompatible` (lib/migrationDdl.mjs) — the bootstrap's migration-only FKs judge the same way.
 
 /**
  * Parse every `CREATE TABLE` body across the migrations into
@@ -251,27 +206,8 @@ function collectMigrationColumns(sqlFiles) {
   const columns = new Map(); // table -> Map<column, {type,file}>
   const fks = [];            // { table, column, type, refTable, refColumn, file }
 
-  /**
-   * Split a definition list on TOP-LEVEL commas only, so `NUMERIC(10,2)` stays one
-   * clause. This is what makes both the CREATE-TABLE body and the multi-column
-   * `ALTER TABLE … ADD COLUMN a …, ADD COLUMN b …` form parse correctly — reading
-   * either as "everything up to the next `;`" let one column's `REFERENCES` be
-   * attributed to the previous column, which is a false positive that would block
-   * every deploy.
-   */
-  function splitTopLevelCommas(body) {
-    const out = [];
-    let depth = 0;
-    let start = 0;
-    for (let i = 0; i < body.length; i++) {
-      const ch = body[i];
-      if (ch === '(') depth++;
-      else if (ch === ')') depth--;
-      else if (ch === ',' && depth === 0) { out.push(body.slice(start, i)); start = i + 1; }
-    }
-    out.push(body.slice(start));
-    return out.map((s) => s.trim()).filter(Boolean);
-  }
+  // Definition lists split on TOP-LEVEL commas (`splitTopLevelCommas`, lib/migrationDdl.mjs), so
+  // `NUMERIC(10,2)` stays one clause and one column's `REFERENCES` is never read as the previous one's.
 
   /** Record one `<name> <type> … [REFERENCES t(c)]` clause. */
   function readClause(table, clause, file) {
@@ -284,8 +220,8 @@ function collectMigrationColumns(sqlFiles) {
     if (!type) return;
     if (!columns.has(table)) columns.set(table, new Map());
     if (!columns.get(table).has(column)) columns.get(table).set(column, { type, file });
-    const refM = /references\s+["']?(\w+)["']?\s*\(\s*["']?(\w+)["']?\s*\)/i.exec(clause);
-    if (refM) fks.push({ table, column, type, refTable: refM[1].toLowerCase(), refColumn: refM[2].toLowerCase(), file });
+    const ref = readColumnReference(clause);
+    if (ref) fks.push({ table, column, type, refTable: ref.refTable, refColumn: ref.refColumn, file });
   }
 
   for (const { file, text } of sqlFiles) {
@@ -880,23 +816,10 @@ if (staleDriftAllowlist.length > 0) {
 //     guidance below names it, because that is where the next one comes from.
 // ---------------------------------------------------------------------------
 
-/** Split a definition list on TOP-LEVEL commas, so `NUMERIC(10,2)` stays one
- *  clause and a multi-column `ALTER TABLE … ADD COLUMN a …, ADD COLUMN b …` does
- *  not read as one enormous clause — which is exactly how `0075`'s `tenant_id`
- *  came to look like it carried the NEXT column's `DEFAULT 0`. */
-function splitSeedClauses(body) {
-  const out = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i];
-    if (ch === '(') depth++;
-    else if (ch === ')') depth--;
-    else if (ch === ',' && depth === 0) { out.push(body.slice(start, i)); start = i + 1; }
-  }
-  out.push(body.slice(start));
-  return out.map((s) => s.trim()).filter(Boolean);
-}
+/** Definition lists split on TOP-LEVEL commas (the shared `splitTopLevelCommas`), so a multi-column
+ *  `ALTER TABLE … ADD COLUMN a …, ADD COLUMN b …` does not read as one enormous clause — which is
+ *  exactly how `0075`'s `tenant_id` came to look like it carried the NEXT column's `DEFAULT 0`. */
+const splitSeedClauses = splitTopLevelCommas;
 
 /** Split `(a, b), (c, d)` into `[[a,b],[c,d]]`, respecting nesting. Literals are
  *  already blanked, so a comma inside a seeded JSON string cannot split a tuple. */
@@ -919,15 +842,6 @@ function splitValueTuples(body) {
     }
   }
   return tuples;
-}
-
-/** The `REFERENCES t(c)` a column clause carries, or null. */
-function readColumnReference(clause) {
-  const colM = /^["']?(\w+)["']?\s+([\s\S]+)$/.exec(clause.trim());
-  if (!colM) return null;
-  const ref = /references\s+["']?(\w+)["']?\s*\(\s*["']?(\w+)["']?\s*\)/i.exec(colM[2]);
-  if (!ref) return null;
-  return { column: colM[1].toLowerCase(), refTable: ref[1].toLowerCase(), refColumn: ref[2].toLowerCase() };
 }
 
 /** Columns declared `SERIAL`/`BIGSERIAL`/`SMALLSERIAL` or `GENERATED … AS

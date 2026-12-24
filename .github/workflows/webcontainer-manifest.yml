@@ -19,6 +19,7 @@ on:
       - 'frontend/src/lib/runTarget/**'
       - 'frontend/src/lib/browserRuntime/**'
       - 'frontend/src/lib/training/**'
+      - 'packages/model-studio/src/engine/**'
       - 'packages/app-detect/src/manifest/**'
       - 'packages/ide-templates/src/kits/**'
       - 'clients/vscode/src/composerCommands/**'

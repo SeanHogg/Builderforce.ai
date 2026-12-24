@@ -25,6 +25,11 @@ describe('modelRefusalAction', () => {
     expect(modelRefusalAction(marked)).toEqual({ kind: 'failover_off' });
   });
 
+  it('regression: the canvas banner offers Download for adapter_base_missing (and model_not_downloaded), carrying the ref', () => {
+    expect(modelRefusalAction(new Error('adapter_base_missing: some/base-ref'))).toEqual({ kind: 'adapter_base_missing', model: 'some/base-ref' });
+    expect(modelRefusalAction(new Error('model_not_downloaded: hf:acme/base'))).toEqual({ kind: 'model_not_downloaded', model: 'hf:acme/base' });
+  });
+
   it('regression: an unresponsive model is the banner too', () => {
     const error = Object.assign(new Error('stalled'), { errorAction: { kind: 'model_unresponsive', model: 'or/a' } });
     expect(modelRefusalAction(error)).toEqual({ kind: 'model_unresponsive', model: 'or/a' });

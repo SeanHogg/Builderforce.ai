@@ -204,7 +204,7 @@ export const FIELD_HELP: Record<string, string> = {
   "agents.defaults.memorySearch.remote.batch.timeoutMinutes":
     "Timeout in minutes for batch indexing (default: 60).",
   "agents.defaults.memorySearch.local.modelPath":
-    "Local GGUF model path or hf: URI (node-llama-cpp).",
+    "Path to a local GGUF model file, loaded on the bfi engine (unset or an hf:/https: value uses the built-in on-prem embedder).",
   "agents.defaults.memorySearch.fallback":
     'Fallback provider when embeddings fail ("openai", "gemini", "local", or "none").',
   "agents.defaults.memorySearch.store.path":

@@ -1,0 +1,95 @@
+/**
+ * ModelStudioScreen — the VS Code (and so Synapse) host of the ONE Model Studio
+ * (`@builderforce/model-studio`, docs/specs/own-model.md §5): the SAME container the web
+ * workspace mounts, over this webview's own ports.
+ *
+ *  - transport: the webview bearer fetch (`authedFetch` / `authedResponse`), the same `/api/*`
+ *    contract the web client calls;
+ *  - translations: the web catalogs (`canvasMessages`, trimmed to the Studio's namespaces in
+ *    `vite.config.ts`) through use-intl, so `useStudioHostKit` reads them like the web does;
+ *  - training worker: the package's worker bundle wrapped in the same-origin `blob:` module
+ *    every webview worker uses (`resourceModuleWorker`);
+ *  - saving: the extension host's save dialog (`modelStudio.saveFile`; a large artifact streams in
+ *    chunks, `modelStudio.saveFileOpen/Chunk/Close`), and ONE folder dialog for a multi-file export
+ *    (`modelStudio.saveFolderOpen/File/Discard`);
+ *  - a dataset source only the editor has: the Teach recordings (`modelStudio.teachRows`, OWN-G008).
+ */
+import { useEffect, useMemo } from 'react';
+import { IntlProvider, useTranslations } from 'use-intl';
+import { ModelStudio, ModelStudioHostProvider, createModelStudioClient, isModelStudioTab, type HostDatasetSource } from '@builderforce/model-studio';
+import type { DatasetRow } from '@builderforce/model-artifact';
+import { bytesToBase64 } from '@builderforce/base64-bytes';
+import { filenameFromResponse } from '@/lib/download';
+import { useStudioHostKit } from '@/components/model-studio/useStudioHostKit';
+// The worker bundle's URL (Vite `worker.format: 'es'`), a webview resource URI — as `bfiWorker` in `engines/pageEngines.ts`.
+import trainingWorkerUrl from '../../../../../packages/model-studio/src/engine/training.worker.ts?worker&url';
+import { authedFetch, authedResponse } from '../bridge/authedFetch';
+import { getToken, refreshToken, request, type InitData } from '../bridge/vscodeBridge';
+import { canvasMessages } from '../canvas/CanvasScreenProviders';
+import { resourceModuleWorker } from '../engines/resourceModuleWorker';
+import { createSaveFolderOpener, createSaveTargetOpener } from './modelStudioChunkedSave';
+
+/** A large artifact's save dialog opens from the click, then it streams to the host in chunks (stable reference: the kit memoises on it). */
+const openSaveTarget = createSaveTargetOpener(request);
+/** A multi-file export's ONE folder dialog; each file then streams into it the same way (stable reference too). */
+const openSaveFolder = createSaveFolderOpener(request);
+
+export function ModelStudioScreen({ init }: { init: InitData }) {
+  const { locale, messages } = canvasMessages(init);
+  // The Studio's panels use the board's theme tokens; the editor's theme picks which palette.
+  useEffect(() => {
+    document.documentElement.dataset.theme = init.colorTheme === 'light' ? 'light' : 'dark';
+  }, [init.colorTheme]);
+  return (
+    <IntlProvider locale={locale} messages={messages}>
+      <ModelStudioMount init={init} />
+    </IntlProvider>
+  );
+}
+
+function ModelStudioMount({ init }: { init: InitData }) {
+  const t = useTranslations('modelStudioHost');
+  const client = useMemo(() => {
+    const onUnauthorized = () => refreshToken();
+    const json = authedFetch(init.baseUrl, getToken, onUnauthorized);
+    const raw = authedResponse(init.baseUrl, getToken, onUnauthorized);
+    return createModelStudioClient({
+      transport: {
+        json: (path, requestInit) => json(path, requestInit),
+        text: async (path, requestInit) => (await raw(path, requestInit)).text(),
+        stream: (path, requestInit) => raw(path, requestInit),
+        reportError: (what, error) => console.error(`[builderforce] ${what}`, error),
+      },
+      filenameFromResponse,
+    });
+  }, [init.baseUrl]);
+  const datasetSources = useMemo<readonly HostDatasetSource[]>(() => [{
+    id: 'teach-recordings',
+    label: t('teachRecordings'),
+    description: t('teachRecordingsDescription'),
+    loadRows: () => request<DatasetRow[]>('modelStudio.teachRows'),
+  }], [t]);
+  // PythonTrainingImport reads the blueprint through this client (`fetchProjectBlueprint`), so every slot mounts here.
+  const host = useStudioHostKit({ client, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources });
+
+  const projectId = init.project?.id;
+  if (projectId == null) return <div className="bf-center">{t('noProject')}</div>;
+  const tab = init.modelStudioTab && isModelStudioTab(init.modelStudioTab) ? init.modelStudioTab : 'overview';
+  return (
+    <ModelStudioHostProvider host={host}>
+      {/* Keyed by the requested tab: a second `openModelStudio` with another tab re-opens on it. */}
+      <ModelStudio key={tab} projectId={projectId} initialTab={tab} />
+    </ModelStudioHostProvider>
+  );
+}
+
+/** Saved by the extension host: a webview cannot write a file or follow a download link. */
+async function saveBlob(blob: Blob, filename: string): Promise<void> {
+  const base64 = bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
+  await request<{ saved: boolean }>('modelStudio.saveFile', { filename, base64 });
+}
+
+/** The browser LoRA training worker, one per run. */
+function trainingWorker(): Worker {
+  return resourceModuleWorker(trainingWorkerUrl, 'model-studio-training');
+}

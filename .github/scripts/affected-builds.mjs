@@ -105,7 +105,7 @@ export function affectedBuilds(files, full = false) {
   // These consumers compile source aliases and enforce the shared package registry.
   const builtDirs = builtPackageDirs();
   const sharedSource = full || files.some((file) => isSharedSourcePath(file, builtDirs));
-  const api = sharedBuild || sharedSource || touches('api', 'documents', 'Dockerfile.api', 'infra', 'worker');
+  const api = sharedBuild || sharedSource || touches('api', 'documents', 'Dockerfile.api', 'infra');
   const frontend = sharedBuild || sharedSource || touches('Dockerfile.frontend', ...dependencyDirs(['frontend']));
   const distribution = sharedBuild || touches('distribution', 'server.json');
   const extension = frontend || distribution || touches(...dependencyDirs(['clients/vscode']));

@@ -19,7 +19,7 @@ import { MediaPanel } from './media/MediaPanel';
 // loop, behind ONE tab of this workspace. Statically imported it shipped to
 // every builder who only ever edits files. `ssr: false`: there is no server-side WebGPU.
 const AITrainingPanel = dynamic(
-  () => import('@/components/AITrainingPanel').then((module) => module.AITrainingPanel),
+  () => import('@/components/model-studio/WebAITrainingPanel').then((module) => module.WebAITrainingPanel),
   { ssr: false },
 );
 

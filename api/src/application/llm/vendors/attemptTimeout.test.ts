@@ -43,7 +43,7 @@ describe('declared budgets (vendor DATA)', () => {
     expect(declaredAttemptTimeoutMs(getModule('googleai'), 'gemini-2.5-flash')).toBe(45_000);
     expect(declaredAttemptTimeoutMs(getModule('googleai'), 'gemini-2.5-pro')).toBe(90_000);
     expect(declaredAttemptTimeoutMs(getModule('nvidia'), 'nvidia/nemotron-3-ultra-550b-a55b')).toBe(45_000);
-    expect(declaredAttemptTimeoutMs(getModule('openrouter'), 'anthropic/claude-opus-5.5')).toBe(90_000);
+    expect(declaredAttemptTimeoutMs(getModule('openrouter'), 'anthropic/claude-opus-5.6')).toBe(90_000);
     for (const ms of [90_000, 45_000]) expect(ms).toBeGreaterThan(FREE_VENDOR_CALL_TIMEOUT_MS);
   });
 

@@ -5,8 +5,8 @@
  *   - the pre-search hits block appended to the context pack (below);
  *   - the "where is X defined?" answer the run adopts instead of calling a model.
  *
- * The hits block also carries the knowledge index's part (`knowledgeSource.ts`): recalled
- * beside the searches under the same deadline, minus the files the hits already name.
+ * The hits block carries NO knowledge: the knowledge index reaches the run through ONE path,
+ * the run's recall port (`editorRecallSource.ts`, `BrainRunRequest.recall`).
  *
  * Both are also the PreFetch gate's first registry rows (`prefetch/vscodePrefetchPort.ts`),
  * which ask the SAME memoized computation (`preSearchOnce`, `whereDefinedOnce`).
@@ -27,7 +27,6 @@ import { searchWorkspace } from "@builderforce/agent-tools/node-workspace";
 import { escapeRegex } from "@builderforce/code/parse";
 import { workspaceSymbolIndex } from "../workspace/workspaceSymbols";
 import { REQUEST_SYMBOL_LIMIT } from "./requestSymbols";
-import { knowledgePart, knowledgeRecall, preSearchPaths } from "./knowledgeSource";
 import { withinMs } from "./withinMs";
 
 export interface PreSearchBlockOptions {
@@ -51,8 +50,8 @@ async function searchIdentifier(root: string, query: string, signal: AbortSignal
  *  (or on Stop) every ripgrep the pre-search started is killed — none outlives the pack. */
 export async function preSearchBlock(root: string, request: string, deadlineMs: number, opts: PreSearchBlockOptions = {}): Promise<string> {
   if (!request.trim()) return "";
-  // No folder open: nothing to search, but a loaded knowledge pack still has its part (`knowledgeSource.ts`).
-  if (!root) return knowledgePart(await knowledgeRecall("", request, deadlineMs, opts.signal ? { signal: opts.signal } : {}), new Set());
+  // No folder open: nothing to search (loaded knowledge packs answer through the recall port).
+  if (!root) return "";
   // Aborted the moment the race settles — at the deadline at the latest — or on Stop.
   const stop = new AbortController();
   const onStop = () => stop.abort(opts.signal?.reason);
@@ -60,14 +59,12 @@ export async function preSearchBlock(root: string, request: string, deadlineMs: 
   else opts.signal?.addEventListener("abort", onStop, { once: true });
   try {
     const symbols = opts.symbols ?? workspaceSymbolIndex(root, "snapshot");
-    // The knowledge index's recall starts beside the searches, under the same deadline.
-    const knowledge = knowledgeRecall(root, request, deadlineMs, { signal: stop.signal });
     const work = preSearch(request, {
       findSymbol: (name) => symbols.find(name, { limit: REQUEST_SYMBOL_LIMIT }),
       searchText: query => searchIdentifier(root, query, stop.signal, opts.trackedOnly),
     }, { signal: stop.signal });
-    const [hits, recalled] = await Promise.all([withinMs<PreSearchResult | undefined>(work, deadlineMs, undefined), knowledge]);
-    return [hits?.block ?? "", knowledgePart(recalled, preSearchPaths(hits))].filter(Boolean).join("\n\n");
+    const hits = await withinMs<PreSearchResult | undefined>(work, deadlineMs, undefined);
+    return hits?.block ?? "";
   } finally {
     opts.signal?.removeEventListener("abort", onStop);
     // Done or late, anything still searching is no longer wanted: kill it.

@@ -3,8 +3,32 @@ import { RequestValidationError } from '../../domain/shared/errors';
 import { errorResponseBody as errorResponseFor } from '../middleware/errorResponse';
 import {
   parseBody, parseOptionalBody, parseQuery, z,
-  zBoundedInt, zLimit, zNonEmptyString, zOffset, zOptionalString, zPositiveInt, zQueryInt,
+  zBoundedInt, zLimit, zNonEmptyString, zOffset, zOptionalString, zOptionalUuid, zPositiveInt, zQueryInt,
+  zOptionalTraceId, INVALID_TRACE_ID, zProjectId,
 } from './requestBody';
+
+describe('zProjectId', () => {
+  it('admits a positive integer or its canonical decimal string, as a number; refuses the rest', () => {
+    expect(zProjectId.parse(7)).toBe(7);
+    expect(zProjectId.parse(' 42 ')).toBe(42);
+    for (const bad of [0, -1, 1.5, '0', '07', '-3', 'abc', '', null]) expect(zProjectId.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('zOptionalTraceId', () => {
+  it('regression: admits absent / blank / 32 lowercase hex; refuses anything else with invalid_trace_id', async () => {
+    expect(zOptionalTraceId.parse(undefined)).toBeUndefined();
+    expect(zOptionalTraceId.parse('  ')).toBeUndefined();
+    expect(zOptionalTraceId.parse('a'.repeat(32))).toBe('a'.repeat(32));
+    for (const bad of ['A'.repeat(32), 'a'.repeat(31), 'not-a-trace', 'g'.repeat(32)]) {
+      const result = zOptionalTraceId.safeParse(bad);
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.error.issues[0]!.message).toMatch(new RegExp(`^${INVALID_TRACE_ID}`));
+    }
+    const schema = z.object({ traceId: zOptionalTraceId });
+    await expect(parseBody(bodyCtx({ traceId: 'x' }), schema)).rejects.toBeInstanceOf(RequestValidationError);
+  });
+});
 
 const bodyCtx = (value: unknown) => ({ req: { json: async () => value } });
 const badJsonCtx = { req: { json: async () => { throw new SyntaxError('Unexpected token'); } } };
@@ -58,6 +82,12 @@ describe('shared field schemas', () => {
     for (const absent of ['', '   ', null, undefined]) expect(zOptionalString.parse(absent)).toBeUndefined();
     expect(zOptionalString.parse('  x ')).toBe('x');
     expect(zOptionalString.safeParse(4).success).toBe(false);
+  });
+
+  it('regression: zOptionalUuid reads blank as undefined and refuses a non-uuid before it reaches a uuid column', () => {
+    for (const absent of ['', '  ', null, undefined]) expect(zOptionalUuid.parse(absent)).toBeUndefined();
+    expect(zOptionalUuid.parse(' 7d1f0c1e-3b2a-4c5d-9e8f-0123456789ab ')).toBe('7d1f0c1e-3b2a-4c5d-9e8f-0123456789ab');
+    for (const bad of ['art-1', 'models/7/x', '1', 4]) expect(zOptionalUuid.safeParse(bad).success).toBe(false);
   });
 });
 

@@ -18,10 +18,12 @@ import { projectInTenant } from '../../../application/project/projectOwnership';
 import {
   actionTypeLabel,
   hasCostMean,
+  MAX_RUN_OUTCOME_BODY_BYTES,
   OWN_TENANT_SCOPE_TOKEN,
   parseRunOutcomeRequest,
   type ActionType,
 } from '@builderforce/learned-routing';
+import { bodyLimit } from 'hono/body-limit';
 import { accessOrRefusal } from './access';
 import { CLOUD_RUN_ID_PREFIX, isReservedClientRunId } from '../../../domain/execution/cloudRunId';
 
@@ -98,8 +100,9 @@ export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
   // the gateway but never create a cloud `executions` row, so their
   // (action_type, model)→success signal never reached the learner. This lets such a
   // client report its terminal outcome so the same routing table that cloud runs teach
-  // also learns from them. Idempotent on `clientRunId`; best-effort.
-  router.post('/v1/run-outcome', async (c) => {
+  // also learns from them. Idempotent on `clientRunId`; best-effort. It reads at most MAX_RUN_OUTCOME_BODY_BYTES (a full trace
+  // and report fit): a larger body is refused 413 unread.
+  router.post('/v1/run-outcome', bodyLimit({ maxSize: MAX_RUN_OUTCOME_BODY_BYTES }), async (c) => {
     const access = await accessOrRefusal(c);
     if (access instanceof Response) return access;
     const body = await parseOptionalBody(c, RunOutcomeBody);

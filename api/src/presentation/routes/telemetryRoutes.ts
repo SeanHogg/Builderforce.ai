@@ -5,7 +5,8 @@
  * Spans are forwarded here from the BuilderForce Agents workflow-telemetry module via
  * the X-Trace-Id header.
  *
- * POST /api/telemetry/spans        Ingest a batch of spans (agentHost API key or tenant JWT)
+ * POST /api/telemetry/spans        Ingest a batch of spans (agentHost API key, tenant JWT, or a notebook's
+ *                                  job token for its own job's own_model.* spans)
  * GET  /api/telemetry/spans        Query spans by traceId, workflowId, or date range (JWT auth)
  * GET  /api/telemetry/traces       List distinct traces for a tenant (JWT auth)
  */
@@ -15,9 +16,11 @@ import { and, desc, eq, gte, lte } from 'drizzle-orm';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { telemetrySpans } from '../../infrastructure/database/schema';
 import { resolveCallerTenant } from '../middleware/callerTenant';
+import { TRAIN_JOB_TOKEN_FORBIDDEN, admitTrainJobToken } from '../middleware/trainJobTokenAuth';
 import type { HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { MILLICENTS_PER_USD, usdToMillicents } from '../../domain/shared/money';
+import { MILLICENTS_PER_USD } from '../../domain/shared/money';
+import { SPAN_ATTRIBUTE_STRING_MAX, SPAN_ATTRIBUTES_MAX_KEYS, telemetrySpanRow } from '../../application/telemetry/telemetrySpanRow';
 import { limitParam } from './queryParams';
 import { parseBody, z } from './requestBody';
 
@@ -37,6 +40,17 @@ const SpanBody = z.object({
   error: z.string().nullable().optional(),
   traceId: z.string().nullable().optional(),
   agentHostId: z.string().nullable().optional(),
+  /**
+   * A stage's metrics (docs/specs/own-model.md §4a): flat scalars, at most SPAN_ATTRIBUTES_MAX_KEYS
+   * keys, every key and string value at most SPAN_ATTRIBUTE_STRING_MAX characters.
+   */
+  attributes: z.record(
+    z.string().max(SPAN_ATTRIBUTE_STRING_MAX),
+    z.union([z.number(), z.string().max(SPAN_ATTRIBUTE_STRING_MAX), z.boolean()]),
+  )
+    .refine((o) => Object.keys(o).length <= SPAN_ATTRIBUTES_MAX_KEYS, { message: `at most ${SPAN_ATTRIBUTES_MAX_KEYS} attributes` })
+    .nullable()
+    .optional(),
 });
 /** A batch, or a single span (the relay sends one at a time). */
 const SpansBody = z.union([z.array(SpanBody), SpanBody]);
@@ -49,7 +63,12 @@ export function createTelemetryRoutes(db: Db): Hono<HonoEnv> {
   // Auth: an agent-host API key (bearer + X-AgentHost-Id, or ?agentHostId=&key=)
   // OR a tenant JWT â€” resolved by the shared `resolveCallerTenant`.
   router.post('/spans', async (c) => {
-    const caller = await resolveCallerTenant(db, c);
+    // A notebook's job token may post its own job's `own_model.*` spans (trainJobToken.ts scope).
+    const jobRun = await admitTrainJobToken(c);
+    if (jobRun.kind === 'forbidden') return c.json(TRAIN_JOB_TOKEN_FORBIDDEN, 403);
+    const caller = jobRun.kind === 'admitted'
+      ? { tenantId: jobRun.claims.xt, agentHostId: null }
+      : await resolveCallerTenant(db, c);
     if (!caller) return c.text('Unauthorized', 401);
     const { tenantId, agentHostId: resolvedAgentHostId } = caller;
 
@@ -63,27 +82,7 @@ export function createTelemetryRoutes(db: Db): Hono<HonoEnv> {
     if (spans.length > 500) return c.json({ error: 'Batch too large (max 500 spans)' }, 400);
 
     const now = new Date();
-    const rows = spans.map((span) => ({
-      tenantId,
-      agentHostId:           resolvedAgentHostId,
-      traceId:          span.traceId ?? headerTraceId ?? 'unknown',
-      workflowId:       span.workflowId ?? null,
-      taskId:           span.taskId ?? null,
-      kind:             span.kind,
-      agentRole:        span.agentRole ?? null,
-      description:      span.description ?? null,
-      durationMs:       span.durationMs ?? null,
-      model:            span.model ?? null,
-      inputTokens:      span.inputTokens ?? null,
-      outputTokens:     span.outputTokens ?? null,
-      // Store cost as millicents integer (avoids float precision issues)
-      estimatedCostUsd: span.estimatedCostUsd != null
-        ? usdToMillicents(span.estimatedCostUsd)
-        : null,
-      error:            span.error ?? null,
-      ts:               span.ts ? new Date(span.ts) : now,
-      createdAt:        now,
-    }));
+    const rows = spans.map((span) => telemetrySpanRow(tenantId, resolvedAgentHostId ?? null, span, now, headerTraceId));
 
     await db.insert(telemetrySpans).values(rows);
     return c.json({ inserted: rows.length }, 201);

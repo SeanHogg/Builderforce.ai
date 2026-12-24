@@ -8,6 +8,7 @@
  */
 
 import type { KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { PROJECT_MANIFEST_NAMES } from '@builderforce/code/walk';
 import { cmp } from '../order';
 import { pathOf } from '../graphModel';
 import { fileNodesOf, isArchitectureFile } from './outlineGraph';
@@ -39,7 +40,7 @@ export const appOfNode = (n: KNode): string => (n as Tagged).app ?? '';
 const tailOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1) || path;
 
 const fileModules = new WeakMap<KnowledgeGraph, ReadonlyMap<string, string>>();
-const MODULE_MANIFESTS = new Set(['package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml']);
+const MODULE_MANIFESTS: ReadonlySet<string> = new Set(PROJECT_MANIFEST_NAMES);
 
 /** Module roots from stored app tags, plus package manifests in saved reviews that lack those tags. */
 export function modulesOfFiles(graph: KnowledgeGraph): ReadonlyMap<string, string> {

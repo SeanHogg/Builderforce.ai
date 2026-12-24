@@ -12,8 +12,10 @@ import { useRouter } from 'next/navigation';
 import type { TimelinePrefetch } from '@seanhogg/builderforce-brain-ui';
 import type { BrainRunRequest } from '@seanhogg/builderforce-brain-embedded';
 import {
-  BROWSER_PREFETCH_CALIBRATION_KEY, createBrowserKnowledgePrefetchPort, localStorageCalibration,
+  BROWSER_PREFETCH_CALIBRATION_KEY, browserKnowledgeIndex, createBrowserKnowledgePrefetchPort, localStorageCalibration,
 } from '@builderforce/knowledge-browser';
+import { indexRecallSource, reportingRecall, type RecallSource } from '@builderforce/agent-run';
+import { recordedFailure } from '@/lib/reportError';
 import { usePrefetchLabels } from '@/lib/brain/usePrefetchLabels';
 import { createWebKnowledgeClient } from './webKnowledgeClient';
 import { webChipHref } from './knowledgeChipRoute';
@@ -26,18 +28,42 @@ export interface WebKnowledgePrefetch {
 }
 
 /** THE web PreFetch port for a project: the chat's, and the canvas's (PRD 51 D5), are the same one. */
-export function webKnowledgePrefetchPort(projectId: number | null) {
+export function webKnowledgePrefetchPort(projectId: number | null, packIds?: readonly string[]) {
   return projectId == null ? null : createBrowserKnowledgePrefetchPort({
     client: createWebKnowledgeClient(projectId),
     calibration: localStorageCalibration(BROWSER_PREFETCH_CALIBRATION_KEY),
+    ...(packIds ? { packIds } : {}),
+    report: stalePackSelectionReport,
   });
+}
+
+/** A selection naming no pack of the project any more recalls every pack - REPORTED, never silent. */
+const stalePackSelectionReport = recordedFailure('The selected knowledge packs no longer exist; recalling every pack', undefined);
+
+/**
+ * THE web run's knowledge recall port for a project (OWN-G010): the same browser knowledge index
+ * `knowledge.ask` answers from, read into the run's context pack once, before turn 1. A failed recall is
+ * REPORTED (`recordedFailure` → the background-failure report) and answers no knowledge.
+ * `packIds` (the canvas Evermind's pack picker) narrows the packs the index merges; empty/absent ⇒ every project pack.
+ */
+export function webKnowledgeRecallSource(projectId: number | null, packIds?: readonly string[]): RecallSource | null {
+  if (projectId == null) return null;
+  const client = createWebKnowledgeClient(projectId);
+  return reportingRecall(
+    indexRecallSource(() => browserKnowledgeIndex(client, { packIds, report: stalePackSelectionReport })),
+    recordedFailure('Recalling the project knowledge for the run', undefined),
+  );
 }
 
 export function useWebKnowledgePrefetch(projectId: number | null): WebKnowledgePrefetch {
   const router = useRouter();
   const { labels, labelOf } = usePrefetchLabels();
   const port = useMemo(() => webKnowledgePrefetchPort(projectId), [projectId]);
-  const prepareRun = useCallback(async (): Promise<Partial<BrainRunRequest>> => (port ? { prefetch: port } : {}), [port]);
+  const recall = useMemo(() => webKnowledgeRecallSource(projectId), [projectId]);
+  const prepareRun = useCallback(async (): Promise<Partial<BrainRunRequest>> => ({
+    ...(port ? { prefetch: port } : {}),
+    ...(recall ? { recall } : {}),
+  }), [port, recall]);
   const timelinePrefetch = useMemo<TimelinePrefetch>(() => ({
     labels,
     labelOf,

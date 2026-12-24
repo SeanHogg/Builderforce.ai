@@ -7,6 +7,8 @@
  * which races the download in Safari/Firefox. This is the correct version:
  * append to the document, click, remove, and revoke on the next tick.
  */
+import { StudioError, type SaveTargetOpening } from '@builderforce/model-studio';
+import { recordedFailure } from '@/lib/reportError';
 
 /** Trigger a download of an already-built Blob. */
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -18,6 +20,72 @@ export function downloadBlob(blob: Blob, filename: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** The File System Access save picker, where the browser has one (Chromium). */
+interface SavePickerHandle {
+  createWritable(): Promise<WritableStream<Uint8Array>>;
+  /** Chromium's `FileSystemHandle.remove()`; absent elsewhere. */
+  remove?(): Promise<void>;
+}
+
+interface SavePickerWindow {
+  showSaveFilePicker?(options: { suggestedName?: string }): Promise<SavePickerHandle>;
+}
+
+/**
+ * Open a file the person picks, to be written chunk by chunk (the Model Studio's
+ * `StudioFiles.openSaveTarget`): a multi-GB model is never held in memory. The picker is called
+ * IMMEDIATELY — the caller invokes this from the click, before any fetch, so the click's user
+ * activation is still live. Only `close()` commits the file; `abort()` discards it.
+ *
+ * Answers `'cancelled'` when the person dismisses the picker, and `null` when this browser
+ * cannot stream to disk (no picker, or it refused one): the caller then saves only a small file,
+ * as a Blob.
+ */
+export async function openSaveTarget(filename: string, _sizeHint?: number): Promise<SaveTargetOpening> {
+  const picker = typeof window === 'undefined' ? undefined : (window as unknown as SavePickerWindow).showSaveFilePicker;
+  if (!picker) return null;
+  let handle: SavePickerHandle;
+  try {
+    handle = await picker.call(window, { suggestedName: filename });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
+    if (error instanceof DOMException && error.name === 'SecurityError') return null;
+    throw error;
+  }
+  const writer = (await handle.createWritable()).getWriter();
+  return {
+    write: (chunk) => writer.write(chunk),
+    close: () => writer.close(),
+    abort: async (reason) => {
+      try {
+        await writer.abort(reason);
+      } finally {
+        // The picker already created the (empty) file: an aborted save removes it too.
+        await removeAbandoned(handle, filename);
+      }
+    },
+  };
+}
+
+/**
+ * Remove the file an aborted save left behind. A browser without `FileSystemFileHandle.remove`,
+ * or one that refuses it, leaves the empty file: REPORTED, and the person is told it may remain
+ * (`artifactPartialFileRemains`, a localized Studio error naming the file).
+ */
+async function removeAbandoned(handle: SavePickerHandle, filename: string): Promise<void> {
+  const report = recordedFailure(`Removing the abandoned download ${filename}`, undefined);
+  if (!handle.remove) {
+    report(new Error('this browser cannot remove a picked file'));
+    throw new StudioError('artifactPartialFileRemains', filename);
+  }
+  try {
+    await handle.remove();
+  } catch (error) {
+    report(error);
+    throw new StudioError('artifactPartialFileRemains', filename);
+  }
 }
 
 /** Trigger a download of text content (CSV, markdown, JSON, HTML, …). */

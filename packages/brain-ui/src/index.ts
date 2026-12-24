@@ -210,7 +210,6 @@ export {
   perMillionUsd,
   byoVendorLabel,
   MODEL_CATEGORIES,
-  PROJECT_EVERMIND_MODEL_PREFIX,
   // Model-identity masking: the routed product a viewer is told they run on.
   BUILDERFORCE_PRODUCT_NAME,
   DEFAULT_MODEL_IDENTITY,

@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker.ImportScripts"],
+    "types": [],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "typeRoots": ["../../frontend/node_modules/@types"],
+    "paths": {
+      "@builderforce/model-artifact": ["../model-artifact/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
+      "@builderforce/format-bytes": ["../format-bytes/src/index.ts"],
+      "@builderforce/base64-bytes": ["../base64-bytes/src/index.ts"],
+      "@builderforce/design-system/react": ["../design-system/src/react/index.ts"],
+      "@webdit/torch/autograd": ["../../webdit/torch/src/autograd/index.ts"],
+      "@webdit/torch/webgpu": ["../../webdit/torch/src/backend/webgpu/index.ts"],
+      // Source-only: the peers live in the HOST's install, as `vitest.config.ts` resolves
+      // them, so `tsc -p .` reads them from `frontend/node_modules` too (react through
+      // its `@types/*`). Named one by one: no catch-all `*` for a source package.
+      "@seanhogg/builderforce-memory/*": ["../../frontend/node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
+      "@seanhogg/builderforce-memory-engine": ["../../frontend/node_modules/@seanhogg/builderforce-memory-engine/dist/index.d.ts"],
+      "@seanhogg/builderforce-memory-engine/device": ["../../frontend/node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
+      "@seanhogg/builderforce-brain-ui": ["../../frontend/node_modules/@seanhogg/builderforce-brain-ui/dist/index.d.ts"],
+      "react": ["../../frontend/node_modules/@types/react"],
+      "react/*": ["../../frontend/node_modules/@types/react/*"],
+      "react-dom": ["../../frontend/node_modules/@types/react-dom"],
+      "react-dom/*": ["../../frontend/node_modules/@types/react-dom/*"],
+      "@testing-library/react": ["../../frontend/node_modules/@testing-library/react"],
+      "vitest": ["../../frontend/node_modules/vitest"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules", "dist"]
+}

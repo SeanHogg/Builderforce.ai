@@ -92,6 +92,33 @@ export {
   type OllamaLoadedModel,
 } from './probe.js';
 export { localCatalogView } from './catalogView.js';
+// The machine store's path is pure (no DOM, no Node), so the root carries it too: a Node
+// host reads it without pulling the browser-only `./model-store` adapters.
+export { BFI_MODELS_DIR_ENV, defaultModelStoreDir, joinStorePath, type ModelStoreEnv } from './modelStore/storeDir.js';
+export {
+  tenantCatalogRows,
+  tenantRowsOfManifests,
+  isSafeArtifactId,
+  isSafeArtifactPath,
+  tenantModelRef,
+  TENANT_FILES_PATH,
+  tenantFilePath,
+  isTenantAdapterRow,
+  type TenantArtifactListing,
+  type TenantArtifactFile,
+} from './tenantCatalog.js';
+export { randomTraceId, tenantRowTraceId } from './tenantTrace.js';
+export {
+  resolveTenantAdapterBase,
+  tenantAdapterSourceOf,
+  tenantAdapterArchitectureRefusal,
+  TENANT_ADAPTER_BASE_MISSING,
+  TENANT_ADAPTER_ARCHITECTURE_MISMATCH,
+  TENANT_ADAPTER_CONFIG_FILE,
+  TENANT_ADAPTER_WEIGHTS_FILE,
+  type TenantAdapterBase,
+  type TenantAdapterSource,
+} from './tenantAdapterBase.js';
 export { BFI_CPU_LIMITS } from './bfiLimits.generated.js';
 export {
   ENGINE_BY_FORMAT,

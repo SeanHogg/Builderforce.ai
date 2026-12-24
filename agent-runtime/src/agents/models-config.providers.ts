@@ -20,7 +20,6 @@ import {
   buildCopilotModelDefinition,
   getDefaultCopilotModelIds,
 } from "../providers/github-copilot-models.js";
-import { OLLAMA_NATIVE_BASE_URL } from "./ollama-stream.js";
 import { buildStaticOpenAiProvider } from "./staticOpenAiProvider.js";
 import {
   buildSyntheticModelDefinition,
@@ -33,6 +32,10 @@ import {
   buildTogetherModelDefinition,
 } from "./together-models.js";
 import { discoverVeniceModels, VENICE_BASE_URL } from "./venice-models.js";
+import { normalizeSavedProvider } from "./saved-provider-compat.js";
+import { createSubsystemLogger } from "../logging/subsystem.js";
+
+const compatLog = createSubsystemLogger("models-config");
 
 type ModelsConfig = NonNullable<BuilderForceAgentsConfig["models"]>;
 export type ProviderConfig = NonNullable<ModelsConfig["providers"]>[string];
@@ -113,7 +116,11 @@ const QWEN_PORTAL_DEFAULT_COST = {
   cacheWrite: 0,
 };
 
-const OLLAMA_BASE_URL = OLLAMA_NATIVE_BASE_URL;
+/**
+ * A local Ollama daemon. Its models run through the ONE OpenAI-wire stream (`nativeStreamSimple` →
+ * `<base>/v1/chat/completions`, which Ollama serves); its native chat client is gone (OWN-G011).
+ */
+const OLLAMA_BASE_URL = "http://127.0.0.1:11434";
 const OLLAMA_API_BASE_URL = OLLAMA_BASE_URL;
 const OLLAMA_DEFAULT_CONTEXT_WINDOW = 128000;
 const OLLAMA_DEFAULT_MAX_TOKENS = 8192;
@@ -383,7 +390,18 @@ export async function normalizeProviders(params: {
 
   for (const [key, provider] of Object.entries(providers)) {
     const normalizedKey = key.trim();
-    let normalizedProvider = provider;
+    // Saved-config compatibility: a removed engine is refused (logged, not loaded); a `/v1`-suffixed
+    // Ollama base URL is trimmed so the OpenAI-wire client does not append a second `/v1`.
+    const compat = normalizeSavedProvider(normalizedKey, provider);
+    if (!compat.ok) {
+      compatLog.warn(compat.refusal.message, { code: compat.refusal.code, provider: compat.refusal.providerId });
+      mutated = true;
+      continue;
+    }
+    if (compat.changed) {
+      mutated = true;
+    }
+    let normalizedProvider = compat.provider;
 
     // Fix common misconfig: apiKey set to "${ENV_VAR}" instead of "ENV_VAR".
     if (
@@ -722,39 +740,6 @@ export function buildNvidiaProvider(): ProviderConfig {
   });
 }
 
-// ---------------------------------------------------------------------------
-// llama — local GGUF inference via node-llama-cpp (P3-1)
-// ---------------------------------------------------------------------------
-
-const LLAMA_DEFAULT_CONTEXT_WINDOW = 4096;
-const LLAMA_DEFAULT_MAX_TOKENS = 2048;
-const LLAMA_DEFAULT_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-
-/**
- * Build a llama provider config for a locally-loaded GGUF model.
- * The modelPath is stored as the baseUrl so the model-catalog can surface it.
- * Actual inference is routed through the 'llama' api type via createLlamaStreamFn.
- */
-export function buildLlamaProvider(modelPath: string): ProviderConfig {
-  const modelName = modelPath.split(/[/\\]/).pop() ?? modelPath;
-  return {
-    // baseUrl carries the GGUF file path so callers can extract it
-    baseUrl: modelPath,
-    api: "llama",
-    models: [
-      {
-        id: modelName,
-        name: modelName,
-        reasoning: false,
-        input: ["text"],
-        cost: LLAMA_DEFAULT_COST,
-        contextWindow: LLAMA_DEFAULT_CONTEXT_WINDOW,
-        maxTokens: LLAMA_DEFAULT_MAX_TOKENS,
-      },
-    ],
-  };
-}
-
 export async function resolveImplicitProviders(params: {
   agentDir: string;
   explicitProviders?: Record<string, ProviderConfig> | null;
@@ -913,16 +898,8 @@ export async function resolveImplicitProviders(params: {
     apiKey: "builderforcellm-proxy",
   };
 
-  // llama — local GGUF model via node-llama-cpp.
-  // Opt-in: configure models.providers.llama.modelPath in .builderforce/config.yaml,
-  // or set BUILDERFORCE_AGENTS_LLAMA_MODEL_PATH env var.
-  if (!params.explicitProviders?.llama) {
-    const llamaModelPath = (process.env.BUILDERFORCE_AGENTS_LLAMA_MODEL_PATH ?? "").trim();
-    if (llamaModelPath) {
-      providers.llama = buildLlamaProvider(llamaModelPath);
-    }
-  }
-
+  // A local GGUF runs on the machine's bfi engine (`local/bfi-serve/*`, `local/bfi/tenant-*`, served
+  // through `bfi serve`), never an in-process node-llama-cpp session: that second engine is gone (INF-G014).
   return providers;
 }
 

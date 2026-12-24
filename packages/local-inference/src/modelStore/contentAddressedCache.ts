@@ -64,6 +64,10 @@ export function contentAddressedCache(storage: () => CacheStorage, bucket: strin
           const hashed = body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
             transform(chunk, controller) { hash.update(chunk); controller.enqueue(chunk); },
           }));
+          // A body that errors — short, or not matching its artifact digest (`download.ts`
+          // pipes every artifact file through `verifyingTransform`) — rejects this put, so the
+          // alias below is never published and `collect` drops the stage: an unverified file
+          // never counts as cached.
           await blobs.put(stage, new Response(hashed));
           const digest = hash.hex();
           const address = PREFIX + 'sha256/' + digest;

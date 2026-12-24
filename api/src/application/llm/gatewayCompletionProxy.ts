@@ -17,6 +17,7 @@ import type { VendorEgress } from './vendors';
 import type { ByoRoutingOptions } from './tenantProxy';
 import type { TenantVendorKeys } from './tenantProviderKeyService';
 import type { TenantAccess } from './gatewayAccess';
+import { tenantSeedRouting } from '../../infrastructure/modelArtifacts/tenantRoutingBinding';
 
 /** A completion whose body carries `tools` IS an agentic tool-loop (the VS Code
  *  Brain chat, on-prem hosts, any tool-calling SDK caller) — as opposed to a plain
@@ -137,5 +138,8 @@ export function proxyForCompletion(
     // Diagnostics only — so a fail-closed BYO 503 names the connected providers and
     // why each was unusable, matching `x-builderforce-byo-unresolved`.
     ...(opts.byoDiagnostics ? { byoDiagnostics: opts.byoDiagnostics } : {}),
+    // The tenant's own promoted, role-opted models join the seed for the call's role, and
+    // the decision is recorded as an `own_model.route` span — read lazily (`tenantSeedRows.ts`).
+    tenantRouting: tenantSeedRouting(env, access.tenantId),
   });
 }

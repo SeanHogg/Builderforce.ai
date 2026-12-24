@@ -16,11 +16,52 @@ export type FigureWalkers = Map<string, Walker>;
 export const WorldFiguresContext = createContext<object | null>(null);
 
 const ownerOf = new WeakMap<object, object>();
+/**
+ * Which ONE stage of a shell steps the shared walkers. Two stages can be mounted in one shell at once (the empty lot beside a
+ * city whose site is still idle): both stepping the same walkers toward different targets would jitter them at double speed,
+ * and each would retire the other's agents. The city outranks the lot (`yields`); among equals the newest bound wins.
+ */
+const holderOf = new WeakMap<object, object>();
+const yielding = new WeakSet<object>();
 
-/** Bind a stage's figures to `owner` (the shell's), or back to the stage itself (null). Idempotent; call it as the stage renders. */
-export function shareFigures(stage: object, owner: object | null): void {
-    if (owner) ownerOf.set(stage, owner);
-    else ownerOf.delete(stage);
+/**
+ * Bind a stage's figures to `owner` (the shell's), or back to the stage itself (null). Idempotent; call it as the stage renders.
+ * `yields`: the stage gives way to any other stage of the shell (the empty lot): it reads the shared walkers but never steps
+ * them while another stage holds them, so the city walks on from where the lot left every figure.
+ */
+export function shareFigures(stage: object, owner: object | null, options: { yields?: boolean } = {}): void {
+    if (!owner) {
+        releaseFigures(stage);
+        return;
+    }
+    ownerOf.set(stage, owner);
+    if (options.yields) yielding.add(stage);
+    else yielding.delete(stage);
+    const holder = holderOf.get(owner);
+    if (holder === stage) return;
+    // A yielding stage never takes the walkers from a stage that does not yield.
+    if (holder && options.yields && !yielding.has(holder)) return;
+    holderOf.set(owner, stage);
+}
+
+/** The stage stops sharing (it unmounts, or leaves its shell): the walkers stay with the shell for whichever stage binds next. */
+export function releaseFigures(stage: object): void {
+    const owner = ownerOf.get(stage);
+    if (owner && holderOf.get(owner) === stage) holderOf.delete(owner);
+    ownerOf.delete(stage);
+    yielding.delete(stage);
+}
+
+/**
+ * Whether this stage steps (and retires) its figures' walkers: a stage of its own always does; a shared one only while it
+ * holds them. Walkers no stage holds (their holder unmounted) are taken by the first bound stage that asks.
+ */
+export function stepsFigures(stage: object | null | undefined): boolean {
+    if (!stage) return true;
+    const owner = ownerOf.get(stage);
+    if (!owner) return true;
+    if (!holderOf.has(owner)) holderOf.set(owner, stage);
+    return holderOf.get(owner) === stage;
 }
 
 /** What a stage's figure maps are keyed by: its shell's owner, else the stage. */

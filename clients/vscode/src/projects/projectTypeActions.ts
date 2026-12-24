@@ -36,7 +36,7 @@ export async function runProjectTypeActions(actions: readonly ProjectTypeAction[
 async function runAction(action: ProjectTypeAction, context: ProjectTypeRunContext): Promise<"stop" | undefined> {
   switch (action.kind) {
     case "command":
-      await vscode.commands.executeCommand(action.command);
+      await (action.args ? vscode.commands.executeCommand(action.command, action.args) : vscode.commands.executeCommand(action.command));
       return undefined;
     case "pickModel":
       // `builderforce.pickModel` resolves true only when a model was picked; a dismissed pick ends the sequence.

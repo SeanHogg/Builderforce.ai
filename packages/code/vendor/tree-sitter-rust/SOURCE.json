@@ -1,0 +1,10 @@
+{
+  "why": "The 0.24.0 Rust grammar in @repomix/tree-sitter-wasms reads `&raw` as the start of `&raw const`/`&raw mut`, so a variable named `raw` borrowed as `&raw` is a syntax error (tree-sitter/tree-sitter-rust#277); 0.24.2 parses it. This is the upstream release asset, byte for byte; TREE_SITTER_GRAMMAR_SOURCES in packages/code/src/parse/grammars.ts pins its owner, tag, sha256 and size, and packages/code/src/parse/node/vendoredGrammars.test.ts holds this file to them.",
+  "grammar": "tree-sitter-rust",
+  "version": "0.24.2",
+  "source": "https://github.com/tree-sitter/tree-sitter-rust/releases/download/v0.24.2/tree-sitter-rust.wasm",
+  "release": "https://github.com/tree-sitter/tree-sitter-rust/releases/tag/v0.24.2",
+  "license": "MIT (LICENSE in this directory)",
+  "bytes": 1118099,
+  "sha256": "24c89bd9252255e4aebbcbd7d2d308bd92c86dd95a130fdc80efa49577b8d738"
+}

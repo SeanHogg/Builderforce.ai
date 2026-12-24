@@ -11,6 +11,7 @@
 
 import {
   createHfModelStore as createOwnedHfModelStore,
+  createHubLfsLookup,
   type HfModelStore,
   type HfModelStoreOptions as OwnedHfModelStoreOptions,
 } from '@seanhogg/builderforce-local-inference/model-store';
@@ -23,6 +24,12 @@ export type HfModelStoreOptions = Omit<OwnedHfModelStoreOptions, 'onFailure'>;
 
 export function createHfModelStore(options: HfModelStoreOptions = {}): HfModelStore {
   return createOwnedHfModelStore({
+    // Every download is verified against the hub API's LFS sha256 (the API allows CORS); a failed
+    // lookup is reported here and the download falls back to the header, then a size check.
+    hubDigests: createHubLfsLookup(
+      (input, init) => fetch(input, init),
+      (error) => reportPageEngineFailure('bfi', 'hub_lfs_lookup', error),
+    ),
     ...options,
     onFailure: (stage, error) => reportPageEngineFailure('bfi', stage, error),
   });

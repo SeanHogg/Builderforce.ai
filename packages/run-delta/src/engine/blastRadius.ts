@@ -15,6 +15,7 @@
  * and the reason `insufficient-history` is recorded.
  */
 
+import { nearestRank } from '@builderforce/code/measure';
 import { pageRank, srcRef } from '@seanhogg/builderforce-memory/knowledge';
 import { BLAST_RADIUS_STEP, type RunDelta, type SideFacts } from '../contract.js';
 import { compareStr } from './text.js';
@@ -52,11 +53,6 @@ export function fileCentrality(...sides: readonly SideFacts[]): Map<string, numb
 const quantize = (n: number): number => Math.round(n / BLAST_RADIUS_STEP) * BLAST_RADIUS_STEP;
 const round = (n: number): number => Number(quantize(n).toFixed(3));
 
-/** Nearest-rank percentile of an ascending list. */
-function percentile(sorted: readonly number[], p: number): number {
-    return sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)]!;
-}
-
 export function blastRadius(input: {
     changedFiles: readonly string[];
     entryPoints: readonly string[];
@@ -75,6 +71,7 @@ export function blastRadius(input: {
 
     const past = input.pastScores.filter((s) => Number.isFinite(s)).sort((a, b) => a - b);
     if (past.length < MIN_PAST_SCORES) return { score, band: 'low', formula: 'v1', reasons: ['insufficient-history'] };
-    const band = score < percentile(past, 0.5) ? 'low' : score <= percentile(past, 0.9) ? 'medium' : 'high';
+    // `past` is ascending and all finite: the shared nearest-rank percentile of a sorted sample (p in 0..100).
+    const band = score < nearestRank(past, 50) ? 'low' : score <= nearestRank(past, 90) ? 'medium' : 'high';
     return { score, band, formula: 'v1', reasons: [] };
 }

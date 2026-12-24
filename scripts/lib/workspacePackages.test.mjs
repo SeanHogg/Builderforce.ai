@@ -122,11 +122,12 @@ test('the real root workspace lists the projects CI installs', () => {
   const config = readWorkspaceConfig(repoRoot);
   assert.ok(Array.isArray(config.packages), 'pnpm-workspace.yaml declares packages');
   const dirs = new Set(listWorkspacePackages(repoRoot).map(({ dir }) => dir));
-  for (const dir of ['api', 'frontend', 'worker', 'documents', 'docs-site', 'qa-e2e', 'agent-runtime', 'agent-runtime/ui',
+  for (const dir of ['api', 'frontend', 'documents', 'docs-site', 'qa-e2e', 'agent-runtime', 'agent-runtime/ui',
     'agent-runtime/extensions/a2a', 'clients/chrome', 'clients/vscode', 'packages/brain-embedded', 'webdit/torch']) {
     assert.ok(dirs.has(dir), `${dir} is a workspace project`);
   }
-  for (const dir of ['clients/vscode/analyzers', 'api/container', 'agent-runtime/test/jest-shim-package']) {
+  // regression: the retired standalone `worker/` package is gone from the workspace (worker.builderforce.ai is the API).
+  for (const dir of ['worker', 'clients/vscode/analyzers', 'api/container', 'agent-runtime/test/jest-shim-package']) {
     assert.ok(!dirs.has(dir), `${dir} stays outside the workspace`);
   }
   assert.ok(![...dirs].some((dir) => dir.startsWith('agent-runtime/vendor/')), 'agent-runtime/vendor stays outside');

@@ -1,0 +1,251 @@
+/**
+ * intakeArtifact — the ONE registration path a model artifact's bytes take into the registry
+ * (docs/specs/own-model.md §4, Artifact upload). Both upload doors end here:
+ *
+ *   - `storeArtifact`: a small upload, every byte in this request (the multipart form, the
+ *     Studio publish, the browser trainer);
+ *   - `completeUpload` (chunkedUpload/): a large upload whose bytes are already in R2 as one
+ *     multipart upload per file.
+ *
+ * The steps, the same for both:
+ *
+ *   1. validate each file's header and declared size with the format's registry validator
+ *      (`validateArtifactHeadersLazily`): headers are read through the door's `readHeader` ONE
+ *      file at a time — nothing is registered yet;
+ *   2. an adapter or a fine-tune may only point at an artifact this tenant owns;
+ *   3. the door's {@link ArtifactWriter} puts (or finalises) the bytes under
+ *      `models/<tenantId>/<artifactId>/<path>` and digests each file;
+ *   4. {@link insertArtifactRecord}: the manifest, the `model_artifacts` row, the list-cache bump;
+ *   5. ONE `own_model.artifact` span (§4a), on failure too, with `error` set.
+ *
+ * Atomic from the caller's view: a refusal writes nothing, and a failed write or insert removes
+ * every key the writer had already written. The result is typed, never a thrown string.
+ */
+import {
+  manifestWithTrace,
+  startStage,
+  type ArtifactBase,
+  type ArtifactFile,
+  type ArtifactFormat,
+  type ArtifactManifest,
+  type ArtifactProvenance,
+} from '@builderforce/model-artifact';
+import { bumpCacheVersion, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
+import type { ArtifactBlobStore, ArtifactRecord, ArtifactRepository } from './artifactRepository';
+import { artifactR2Prefix } from './artifactLayout';
+import { artifactsVersionKey } from './artifactReads';
+import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
+import {
+  validateArtifactHeadersLazily,
+  type ArtifactHeaderReader,
+  type ArtifactHeadersVerdict,
+  type ArtifactSizedFile,
+} from './validateArtifactFiles';
+
+export interface StoreArtifactDeps {
+  repo: ArtifactRepository;
+  blobs: ArtifactBlobStore;
+  /** For the list/manifest read-through cache; absent in unit tests. */
+  cache?: CacheEnv;
+  /** Where the stage span goes; absent = not recorded. */
+  spans?: OwnModelSpanSink;
+  /** Injected for tests; default crypto.randomUUID / Date.now. */
+  newId?: () => string;
+  clock?: () => number;
+}
+
+/** What an artifact is registered AS — everything but its bytes. */
+export interface ArtifactDescription {
+  tenantId: number;
+  format: ArtifactFormat;
+  createdBy?: string | null;
+  /** Overrides what validation reads (a GGUF's own header wins when this is absent). */
+  architecture?: string | null;
+  base?: ArtifactBase | null;
+  adapterOf?: string | null;
+  license?: string | null;
+  provenance?: ArtifactProvenance | null;
+  /** The journey this artifact belongs to (copied from the dataset / job); minted when absent. */
+  traceId?: string | null;
+}
+
+export interface ArtifactIntakeInput<F extends ArtifactSizedFile> extends ArtifactDescription {
+  files: readonly F[];
+  /** One file's kept header, read when the validator asks for it (one at a time). */
+  readHeader: ArtifactHeaderReader<F>;
+  /** The per-file size limit of this door. */
+  maxFileBytes: number;
+  /** The artifact id, when the door chose it up front (a chunked upload's keys already name it). */
+  id?: string;
+}
+
+export type StoreArtifactFailureCode = 'invalid_files' | 'invalid_reference' | 'storage_failed';
+
+export type StoreArtifactResult =
+  | { ok: true; artifact: ArtifactRecord }
+  | { ok: false; code: StoreArtifactFailureCode; reason: string; path?: string; traceId: string };
+
+/** What the writer measured, for the span. */
+export interface ArtifactWriteTiming {
+  digestMs: number;
+  uploadMs: number;
+}
+
+/**
+ * How a door's bytes reach R2. `write` returns each file's manifest entry (path, sha256, bytes);
+ * it pushes every key it has written onto `written` AS IT GOES, so a later failure can remove
+ * exactly those, and THROWS on failure.
+ */
+export interface ArtifactWriter<F extends ArtifactSizedFile> {
+  write(r2Prefix: string, files: readonly F[], written: string[], timing: ArtifactWriteTiming, clock: () => number): Promise<ArtifactFile[]>;
+}
+
+const SOURCE = 'modelArtifacts.intakeArtifact';
+
+export async function intakeArtifact<F extends ArtifactSizedFile>(
+  deps: StoreArtifactDeps,
+  input: ArtifactIntakeInput<F>,
+  writer: ArtifactWriter<F>,
+): Promise<StoreArtifactResult> {
+  const clock = deps.clock ?? wallClock;
+  const traceId = input.traceId?.trim() || newOwnModelTraceId();
+  const timer = startStage('artifact', traceId, clock);
+  const metrics = {
+    format: input.format,
+    files: input.files.length,
+    bytes: input.files.reduce((n, f) => n + f.size, 0),
+    validateMs: 0,
+    digestMs: 0,
+    uploadMs: 0,
+  };
+  const fail = async (code: StoreArtifactFailureCode, reason: string, path?: string): Promise<StoreArtifactResult> => {
+    await emitOwnModelSpan(deps.spans, input.tenantId, timer.finish(metrics, `${code}: ${reason}`));
+    return { ok: false, code, reason, ...(path ? { path } : {}), traceId };
+  };
+
+  const t = clock();
+  let verdict: ArtifactHeadersVerdict<F>;
+  try {
+    verdict = await validateArtifactHeadersLazily(input.format, input.files, input.maxFileBytes, input.readHeader);
+  } catch (err) {
+    // A header that could not be READ (the store failed) is not a verdict on the files.
+    metrics.validateMs = clock() - t;
+    reportCaughtError(err, { source: SOURCE, operation: 'readHeader', context: { tenantId: input.tenantId, format: input.format } });
+    return fail('storage_failed', 'the file headers could not be read');
+  }
+  const refs = verdict.ok ? await checkReferences(deps.repo, input) : null;
+  metrics.validateMs = clock() - t;
+  if (!verdict.ok) return fail('invalid_files', verdict.reason, verdict.path);
+  if (refs && !refs.ok) return fail(refs.code, refs.reason);
+
+  const id = input.id ?? (deps.newId ?? (() => crypto.randomUUID()))();
+  const r2Prefix = artifactR2Prefix(input.tenantId, id);
+  const written: string[] = [];
+  const timing: ArtifactWriteTiming = { digestMs: 0, uploadMs: 0 };
+  try {
+    const files = await writer.write(r2Prefix, verdict.files, written, timing, clock);
+    Object.assign(metrics, timing);
+    const artifact = await insertArtifactRecord(deps, {
+      ...input,
+      id,
+      r2Prefix,
+      files,
+      architecture: input.architecture?.trim() || verdict.architecture || '',
+      traceId,
+    });
+    await emitOwnModelSpan(deps.spans, input.tenantId, timer.finish(metrics));
+    return { ok: true, artifact };
+  } catch (err) {
+    Object.assign(metrics, timing);
+    await removeArtifactFiles(deps.blobs, written);
+    reportCaughtError(err, { source: SOURCE, operation: 'store', context: { tenantId: input.tenantId, format: input.format } });
+    return fail('storage_failed', 'the artifact could not be stored');
+  }
+}
+
+type ReferenceCheck = { ok: true } | { ok: false; code: 'invalid_reference' | 'storage_failed'; reason: string };
+
+/**
+ * Step 2: `adapterOf` and `base.artifactId` must each name an artifact this tenant owns. A
+ * lookup that THROWS is reported and refused as `storage_failed`, so the caller still emits
+ * its span and answers a typed result.
+ */
+export async function checkReferences(
+  repo: Pick<ArtifactRepository, 'findById'>,
+  input: Pick<ArtifactDescription, 'tenantId' | 'adapterOf' | 'base'>,
+): Promise<ReferenceCheck> {
+  for (const ref of [input.adapterOf, input.base?.artifactId]) {
+    if (!ref) continue;
+    try {
+      if (!(await repo.findById(input.tenantId, ref))) return { ok: false, code: 'invalid_reference', reason: `artifact ${ref} not found` };
+    } catch (err) {
+      reportCaughtError(err, { source: SOURCE, operation: 'checkReference', context: { tenantId: input.tenantId } });
+      return { ok: false, code: 'storage_failed', reason: 'the referenced artifact could not be looked up' };
+    }
+  }
+  return { ok: true };
+}
+
+/** A registration whose bytes are in R2 and digested. */
+export interface ArtifactRegistration extends ArtifactDescription {
+  id: string;
+  r2Prefix: string;
+  files: ArtifactFile[];
+  architecture: string;
+  traceId: string;
+}
+
+/** The manifest, the `model_artifacts` row and the list-cache bump. THROWS when the insert does. */
+export async function insertArtifactRecord(
+  deps: { repo: Pick<ArtifactRepository, 'insert'>; cache?: CacheEnv },
+  reg: ArtifactRegistration,
+): Promise<ArtifactRecord> {
+  // The journey trace rides IN the manifest, so a host that rebuilds the artifact's row from its
+  // stored `manifest.json` records its download and serve spans on the same journey.
+  const manifest: ArtifactManifest = manifestWithTrace(
+    {
+      id: reg.id,
+      tenantId: reg.tenantId,
+      format: reg.format,
+      architecture: reg.architecture,
+      ...(reg.base ? { base: reg.base } : {}),
+      ...(reg.adapterOf ? { adapterOf: reg.adapterOf } : {}),
+      files: reg.files,
+      license: reg.license?.trim() || '',
+      provenance: reg.provenance ?? {},
+    },
+    reg.traceId,
+  );
+  const artifact = await deps.repo.insert({
+    id: reg.id,
+    tenantId: reg.tenantId,
+    format: reg.format,
+    architecture: reg.architecture || null,
+    baseArtifactId: reg.base?.artifactId ?? null,
+    baseHfRepo: reg.base?.hfRepo ?? null,
+    baseRevision: reg.base?.revision ?? null,
+    baseFingerprint: reg.base?.fingerprint ?? null,
+    adapterOf: reg.adapterOf ?? null,
+    r2Prefix: reg.r2Prefix,
+    manifest,
+    license: manifest.license || null,
+    sourceJobId: reg.provenance?.jobId ?? null,
+    sourceDatasetId: reg.provenance?.datasetId ?? null,
+    datasetDigest: reg.provenance?.datasetDigest ?? null,
+    traceId: reg.traceId,
+    createdBy: reg.createdBy ?? null,
+  });
+  if (deps.cache) await bumpCacheVersion(deps.cache, artifactsVersionKey(reg.tenantId));
+  return artifact;
+}
+
+/** Remove stored files; a failure is reported (the files are orphaned under a prefix no row names), never thrown. */
+export async function removeArtifactFiles(blobs: Pick<ArtifactBlobStore, 'delete'>, keys: readonly string[]): Promise<void> {
+  if (keys.length === 0) return;
+  try {
+    await blobs.delete(keys);
+  } catch (err) {
+    reportCaughtError(err, { source: SOURCE, operation: 'removeFiles', context: { keys: keys.length }, level: 'warning' });
+  }
+}

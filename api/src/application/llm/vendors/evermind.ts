@@ -39,7 +39,15 @@ import {
   type VendorStreamResult,
   type VendorModule,
 } from './types';
-import { evermindGenerate, evermindGenerateWithTools, buildEvermindCompletion } from '../evermindRuntime';
+import {
+  buildEvermindCompletion,
+  evermindGenerate,
+  evermindGenerateWithTools,
+  evermindModelResident,
+  loadEvermindModel,
+} from '../evermindRuntime';
+import { EVERMIND_VENDOR_PREFIX } from '@builderforce/model-artifact';
+import type { FinishOwnModelServe } from '../../modelArtifacts/ownModelRefScope';
 import { isServableText, normalizeEvermindTools, resolveEvermindToolChoice } from '@seanhogg/builderforce-memory/evermind';
 import { evermindToolChoiceMinMargin, logToolChoiceMargin } from '../evermindToolCall';
 import { pseudoStreamFromCall } from './pseudoStream';
@@ -101,7 +109,80 @@ export const evermindModule: VendorModule = {
     // `params.model` has already had the `evermind/` prefix stripped by dispatch,
     // leaving the R2 ref of the published artifact.
     const ref = params.model;
+    const scope = params.ownModelScope;
+    // TENANT CHECK, before a byte is read: the prefix must belong to the caller's tenant
+    // (its own artifact or project Evermind). 422 so a soft pin cascades to a real model
+    // and a hard pin surfaces the refusal; the message never says whose weights they are.
+    // FAIL CLOSED: a call with no scope has no tenant to check against, so it loads nothing.
+    if (!scope || !(await scope.owns(ref))) throw new OwnModelNotOwnedVendorError();
+    const finish = scope?.beginServe?.(ref, `${EVERMIND_VENDOR_PREFIX}${ref}`);
+    if (!finish) return serveEvermind(params, store, ref);
+    return timedServe(finish, store, ref, () => serveEvermind(params, store, ref));
+  },
 
+  /**
+   * Streaming turns reach Evermind too.
+   *
+   * Streaming dispatch SKIPS any vendor without `callStream`, so before this a
+   * streaming surface silently served a different model than the one pinned to the
+   * project — and the pin behaved differently depending on whether the caller asked
+   * for a stream. The generation is synchronous CPU with no token-by-token channel to
+   * expose, so the honest shape is the completed call replayed through the SAME
+   * `pseudoStream` adapter the Responses vendors use, rather than a hand-rolled
+   * replay that would drop `usage` and `model` the way those did.
+   */
+  async callStream(params: VendorCallParams): Promise<VendorStreamResult> {
+    return pseudoStreamFromCall(await evermindModule.call(params), params);
+  },
+};
+
+/** The refusal of a prefix the caller's tenant does not own (`ownModelRefScope.ts`). */
+export class OwnModelNotOwnedVendorError extends VendorFatalError {
+  constructor() {
+    super('evermind', 422, 'model_not_owned: this model is not available to this workspace.');
+  }
+}
+
+/** The engine id an in-Worker Evermind serve reports (`EngineId`). */
+const EVERMIND_CLOUD_ENGINE = 'evermind-cloud';
+
+/**
+ * One serve, timed for the `own_model.serve` span: `loadMs` is the load (0 on a warm isolate,
+ * `cacheHit`), `firstTokenMs` the whole call — the generation is synchronous, so the caller's
+ * first token arrives with the last — and the decode rate is the completion tokens over the
+ * generation time. A failed serve (an incoherent head, a missing artifact) still finishes its
+ * span, with the error, and re-throws.
+ */
+async function timedServe(
+  finish: FinishOwnModelServe,
+  store: NonNullable<VendorCallParams['uploads']>,
+  ref: string,
+  serve: () => Promise<VendorCallResult>,
+): Promise<VendorCallResult> {
+  const startedAt = Date.now();
+  const cacheHit = evermindModelResident(ref);
+  let loadMs = 0;
+  try {
+    await loadEvermindModel(store, ref);
+    loadMs = Date.now() - startedAt;
+    const result = await serve();
+    const totalMs = Date.now() - startedAt;
+    const outputTokens = result.usage?.completion_tokens ?? 0;
+    const decodeMs = Math.max(1, totalMs - loadMs);
+    finish({ engine: EVERMIND_CLOUD_ENGINE, loadMs, firstTokenMs: totalMs, decodeTokensPerSec: (outputTokens * 1000) / decodeMs, cacheHit, outputTokens });
+    return result;
+  } catch (err) {
+    finish({ engine: EVERMIND_CLOUD_ENGINE, loadMs: loadMs || Date.now() - startedAt, cacheHit }, err);
+    throw err;
+  }
+}
+
+/** The generation itself: the tool-bearing path, or prose, each behind its gate. */
+async function serveEvermind(
+  params: VendorCallParams,
+  store: NonNullable<VendorCallParams['uploads']>,
+  ref: string,
+): Promise<VendorCallResult> {
     // ── Tool-bearing request ────────────────────────────────────────────────
     // Served, not refused. The head picks the tool and fills the arguments; the
     // JSON structure comes from the schema, so what comes back is always a
@@ -165,20 +246,4 @@ export const evermindModule: VendorModule = {
       content: gen.content,
       usage: gen.usage,
     };
-  },
-
-  /**
-   * Streaming turns reach Evermind too.
-   *
-   * Streaming dispatch SKIPS any vendor without `callStream`, so before this a
-   * streaming surface silently served a different model than the one pinned to the
-   * project — and the pin behaved differently depending on whether the caller asked
-   * for a stream. The generation is synchronous CPU with no token-by-token channel to
-   * expose, so the honest shape is the completed call replayed through the SAME
-   * `pseudoStream` adapter the Responses vendors use, rather than a hand-rolled
-   * replay that would drop `usage` and `model` the way those did.
-   */
-  async callStream(params: VendorCallParams): Promise<VendorStreamResult> {
-    return pseudoStreamFromCall(await evermindModule.call(params), params);
-  },
-};
+}

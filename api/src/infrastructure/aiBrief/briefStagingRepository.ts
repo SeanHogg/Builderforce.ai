@@ -12,12 +12,7 @@ import type {
 } from '../../application/aiBrief/briefPorts';
 import type { Db } from '../database/connection';
 import { aiBriefCandidates, aiBriefItems, aiBriefSourceRuns } from '../database/schema';
-
-/** Rows of a raw `db.execute` result (the neon driver wraps them in `{ rows }`). */
-export function rowsOf<T>(result: unknown): T[] {
-  if (Array.isArray(result)) return result as T[];
-  return ((result as { rows?: T[] } | null)?.rows ?? []) as T[];
-}
+import { rowsOf } from '../database/resultRows';
 
 export class BriefStagingDbRepository implements BriefStagingRepository {
   constructor(private readonly db: Db) {}

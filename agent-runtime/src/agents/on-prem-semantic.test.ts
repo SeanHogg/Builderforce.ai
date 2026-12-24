@@ -10,6 +10,7 @@ import { catalogConvergedFileTools } from "./converged-coding-tools.js";
 import { catalogNodeCapabilityProvider } from "./node-capability-provider.js";
 import { resolveOnPremSemantic } from "./on-prem-semantic.js";
 import { onPremTreeSitterDir } from "./on-prem-symbol-index.js";
+import { TREE_SITTER_RUNTIME_WASM } from "@builderforce/code/parse/node";
 import { TREE_SITTER_DIST_DIR } from "./tree-sitter-dist.js";
 
 /** A Desktop that is not running: no discovery file, so every probe fails. */
@@ -86,7 +87,7 @@ describe("onPremTreeSitterDir", () => {
   it("points at the shipped dist/tree-sitter when the runtime wasm is there", async () => {
     const wasmDir = join(pkg, "dist", TREE_SITTER_DIST_DIR);
     await mkdir(wasmDir, { recursive: true });
-    await writeFile(join(wasmDir, "tree-sitter.wasm"), "");
+    await writeFile(join(wasmDir, TREE_SITTER_RUNTIME_WASM), "");
     expect(onPremTreeSitterDir(opts())).toBe(wasmDir);
   });
 

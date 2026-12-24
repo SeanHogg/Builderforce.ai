@@ -9,10 +9,10 @@ describe("applyModelDefaults", () => {
       agents: {
         defaults: {
           models: {
-            "anthropic/claude-opus-5-5": {},
-            "anthropic/claude-sonnet-5-5": {},
+            "anthropic/claude-opus-5-6": {},
+            "anthropic/claude-sonnet-5-6": {},
             "anthropic/claude-haiku-5-5": {},
-            "anthropic/claude-fable-5-1": {},
+            "anthropic/claude-fable-5-2": {},
             "openai/gpt-6.2-sol": {},
           },
         },
@@ -20,10 +20,10 @@ describe("applyModelDefaults", () => {
     } satisfies BuilderForceAgentsConfig;
     const next = applyModelDefaults(cfg);
 
-    expect(next.agents?.defaults?.models?.["anthropic/claude-opus-5-5"]?.alias).toBe("opus");
-    expect(next.agents?.defaults?.models?.["anthropic/claude-sonnet-5-5"]?.alias).toBe("sonnet");
+    expect(next.agents?.defaults?.models?.["anthropic/claude-opus-5-6"]?.alias).toBe("opus");
+    expect(next.agents?.defaults?.models?.["anthropic/claude-sonnet-5-6"]?.alias).toBe("sonnet");
     expect(next.agents?.defaults?.models?.["anthropic/claude-haiku-5-5"]?.alias).toBe("haiku");
-    expect(next.agents?.defaults?.models?.["anthropic/claude-fable-5-1"]?.alias).toBe("fable");
+    expect(next.agents?.defaults?.models?.["anthropic/claude-fable-5-2"]?.alias).toBe("fable");
     expect(next.agents?.defaults?.models?.["openai/gpt-6.2-sol"]?.alias).toBe("gpt");
   });
 

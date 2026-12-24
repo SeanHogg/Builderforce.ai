@@ -14,6 +14,7 @@
  */
 
 import type { ToolDefinition } from "./tool.js";
+import { analyzeRunEfficiencyTool } from "./analyzeRunEfficiencyTool.js";
 import { CORE_TOOLS } from "./core-tools.js";
 import { SKILL_TOOLS } from "./skill-tools.js";
 import { SUBAGENT_TOOLS } from "./subagent-tools.js";
@@ -40,6 +41,8 @@ export const REGISTERED_TOOLS: readonly ToolDefinition[] = [
   ...CORE_TOOLS,
   ...SKILL_TOOLS,
   ...SUBAGENT_TOOLS,
+  // Registered by the engine that binds its analyzer (agent-run), not by CORE_TOOLS.
+  analyzeRunEfficiencyTool,
 ];
 
 /** Names in `tools` that have no {@link TOOL_SIDE_EFFECT} entry. */

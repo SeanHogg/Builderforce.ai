@@ -1,7 +1,8 @@
 /**
  * What the extension host hands its `bfi` worker. Every frame between them is
  * brain-embedded's: the page-engine frames and the engine-worker lifecycle's
- * (`engineWorker.invalidate` / `engineWorker.fatal`).
+ * (`engineWorker.invalidate` / `engineWorker.fatal`) — except the two frames below: the span
+ * frame, worker to host only, and the tenant-traces frame, host to worker only.
  *
  * Pure — no Node imports — shared by `runtime.ts` and `worker.ts`.
  */
@@ -12,8 +13,77 @@ export interface HostBfiWorkerData {
   /** Absolute path of the native engine (`out/bfi_node.<platform>-<arch>.node`), when this build ships one
    *  for this platform — preferred over the wasm (`@builderforce/agent-tools/node-bfi-host`). */
   nativePath?: string;
-  /** The host's model file cache (`globalStorageUri/local-models/bfi`). */
+  /** The machine model store shared with `bfi ls` / `bfi serve` (`defaultModelStoreDir`). */
   modelDir: string;
   /** `os.totalmem()` — the worker's wasm cannot read the machine's RAM itself. */
   deviceMemoryBytes: number;
+  /**
+   * Each tenant artifact's journey trace as the host memoized it (`tenantTraceId`), by artifact
+   * id, at spawn (later changes arrive as {@link HostBfiTracesFrame}): a row the worker rebuilds from an older manifest (no `traceId`) rides it, so its
+   * serve span joins the host's route and download spans instead of minting a trace per spawn.
+   */
+  tenantTraces?: Record<string, string>;
+}
+
+/**
+ * The worker's ONE frame of its own beside brain-embedded's: a finished `own_model.serve` span
+ * of a tenant model's first decode (`tenantServeSpans.ts`). The worker has no API client, so
+ * the host posts it (`ownModelSpanPoster.ts`); the host consumes the frame and never hands it to
+ * the page-engine bridge.
+ */
+export const HOST_BFI_SPAN_FRAME = "hostBfi.ownModelSpan";
+
+export interface HostBfiSpanFrame {
+  type: typeof HOST_BFI_SPAN_FRAME;
+  span: import("@builderforce/model-artifact").OwnModelSpan;
+}
+
+/**
+ * The host's ONE frame to its worker beside brain-embedded's: the tenant artifacts' journey
+ * traces, re-sent whenever the tenant rows change after the spawn (a model listed later), so a
+ * row the worker rebuilds from an older manifest still serves on the host's trace. The worker
+ * replaces its whole map with it and never hands it to the engine protocol.
+ */
+export const HOST_BFI_TRACES_FRAME = "hostBfi.tenantTraces";
+
+export interface HostBfiTracesFrame {
+  type: typeof HOST_BFI_TRACES_FRAME;
+  tenantTraces: Record<string, string>;
+}
+
+export function isHostBfiTracesFrame(message: unknown): message is HostBfiTracesFrame {
+  return (
+    !!message &&
+    typeof message === "object" &&
+    (message as { type?: unknown }).type === HOST_BFI_TRACES_FRAME &&
+    typeof (message as { tenantTraces?: unknown }).tenantTraces === "object" &&
+    (message as { tenantTraces?: unknown }).tenantTraces !== null
+  );
+}
+
+/** The worker's trace map: seeded from its spawn data, replaced whole by each {@link HostBfiTracesFrame}. */
+export function createTenantTraceMap(initial: Record<string, string> | undefined): {
+  traceOf(artifactId: string): string | undefined;
+  /** Take `message` when it is a traces frame (true: consumed, not for the engine). */
+  receive(message: unknown): boolean;
+} {
+  let traces: Record<string, string> = { ...initial };
+  return {
+    traceOf: (artifactId) => (Object.prototype.hasOwnProperty.call(traces, artifactId) ? traces[artifactId] : undefined),
+    receive(message) {
+      if (!isHostBfiTracesFrame(message)) return false;
+      traces = { ...message.tenantTraces };
+      return true;
+    },
+  };
+}
+
+export function isHostBfiSpanFrame(message: unknown): message is HostBfiSpanFrame {
+  return (
+    !!message &&
+    typeof message === "object" &&
+    (message as { type?: unknown }).type === HOST_BFI_SPAN_FRAME &&
+    typeof (message as { span?: unknown }).span === "object" &&
+    (message as { span?: unknown }).span !== null
+  );
 }

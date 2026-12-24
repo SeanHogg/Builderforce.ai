@@ -48,7 +48,7 @@ export const VoiceConfigPanel = dynamic(
 );
 
 export const AITrainingPanel = dynamic(
-  () => import('@/components/AITrainingPanel').then((module) => module.AITrainingPanel),
+  () => import('@/components/model-studio/WebAITrainingPanel').then((module) => module.WebAITrainingPanel),
   { ssr: false },
 );
 

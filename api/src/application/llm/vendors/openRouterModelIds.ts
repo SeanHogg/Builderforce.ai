@@ -5,6 +5,10 @@
  * fallback chains and insight heuristics name a model by these constants and never
  * by a string literal (signal G15, `scripts/code-signals.json`).
  */
+export const INTELLECT_4_FREE = 'prime-intellect/intellect-4:free';
+export const FLINT_1_1_FREE = 'recursive/flint-v1.1:free';
+export const PARTICLE_1_FREE = 'particle-ai/particle-1:free';
+export const GLM_5_3_FREE = 'z-ai/glm-5.3:free';
 export const QWEN4_35B_A3B = 'qwen/qwen4-35b-a3b';
 export const QWEN3_7_PLUS = 'qwen/qwen3.7-plus';
 export const DEEPSEEK_V4_FLASH = 'deepseek/deepseek-v4-flash';

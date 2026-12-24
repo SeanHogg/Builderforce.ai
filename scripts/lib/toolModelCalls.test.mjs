@@ -30,13 +30,14 @@ test('only registered paths own tool calls, configuration and plain chat remain 
   assert.equal(check('startRun(key, {tools, stream}); model.complete({messages}); // tools').length, 0);
 });
 
-test('regression: Chrome and webview must use startRun, and the worker is scanned', t => {
+// The retired standalone `worker/` package is no longer a scan root; the API, which now serves its host, is.
+test('regression: Chrome and webview must use startRun, and the API is scanned', t => {
   const folder = mkdtempSync(join(tmpdir(), 'execution-scopes-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const sources = {
     'clients/chrome/src': "import {openRun as run} from '@builderforce/agent-run'",
     'clients/vscode/webview/src': "import {startEngineRun} from '@seanhogg/builderforce-brain-embedded'",
-    'worker/src': 'model.complete({tools})',
+    'api/src': 'model.complete({tools})',
   };
   for (const [dir, code] of Object.entries(sources)) {
     mkdirSync(join(folder, dir), { recursive: true });

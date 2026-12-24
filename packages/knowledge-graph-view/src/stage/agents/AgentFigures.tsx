@@ -24,7 +24,7 @@ import type { ActivityLayout } from './AgentLayer';
 import { figureColour, figurePartColours } from './figureColours';
 import { WalkerFigure } from './WalkerFigure';
 import { agentKey } from '../interaction/affordances';
-import { departedFigures, figureWalkers, retireAbsent, returningFrom } from './figureMotion';
+import { arrivalFrom, departedFigures, figureWalkers, retireAbsent, stepsFigures } from './figureMotion';
 import { StageBusContext } from '../anchor/stageBus';
 import { gateAnchor } from '../world/landmarks';
 import { usePlaceAnchors } from '../world/placeAnchors';
@@ -129,10 +129,11 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
             return { base: new Color(base).lerp(new Color(colors.bg), fade), ring };
         });
         if (body.instanceColor) body.instanceColor.needsUpdate = true;
-        // Agents that left stop walking; their figures go with them, and where each stood is kept for its return.
-        retireAbsent(walkers, departed, new Set(layout.shown.map((agent) => agent.id)));
+        // Agents that left stop walking; their figures go with them, and where each stood is kept for its return. Only the stage
+        // that steps the shared walkers retires them (a lot beside the city never retires the city's agents).
+        if (stepsFigures(stage)) retireAbsent(walkers, departed, new Set(layout.shown.map((agent) => agent.id)));
         invalidate();
-    }, [layout, colors, world, body, invalidate, walkers, departed]);
+    }, [layout, colors, world, body, invalidate, walkers, departed, stage]);
 
     const figuresAt = useMemo(() => new Map<string, Point3>(), []);
     // Each shown agent's draw index, once per layout (the tethers colour by it).
@@ -144,15 +145,17 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
         const at = figuresAt;
         at.clear();
         let animating = false;
+        // A stage that does not hold the shell's walkers (the lot beside the city) draws them where they are, never steps them.
+        const steps = stepsFigures(stage);
         layout.shown.forEach((agent, i) => {
             const pose = layout.frame.poses[i];
             if (!pose) return;
             const target = targetOf(pose);
-            // A returning figure walks on from where it left; a new sub-agent appears at its parent and walks out; a review's
+            // A returning top-level figure walks on from where it left; a new sub-agent appears at its parent and walks out; a review's
             // crew walks in from the gate (M:3658).
-            const previous = walkers.get(agent.id) ?? spawnWalker(target, returningFrom(departed, agent.id) ?? spawnPoint(agent, walkers, gate));
-            const walker = stepWalker(previous, target, dt, { speed: (agent.parentId ? SUB_AGENT_SPEED : WALK_SPEED) * unit, reducedMotion });
-            walkers.set(agent.id, walker);
+            const previous = walkers.get(agent.id) ?? spawnWalker(target, steps ? arrivalFrom(agent, departed, () => spawnPoint(agent, walkers, gate)) : undefined);
+            const walker = steps ? stepWalker(previous, target, dt, { speed: (agent.parentId ? SUB_AGENT_SPEED : WALK_SPEED) * unit, reducedMotion }) : previous;
+            if (steps) walkers.set(agent.id, walker);
             at.set(agent.id, walker);
             const live = liveStateOf(agent);
             const figurePose = poseFor(live, walker, target);

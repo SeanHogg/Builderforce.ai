@@ -33,7 +33,7 @@ export async function noteMemorySearchHealth(cfg: BuilderForceAgentsConfig): Pro
           'Memory search provider is set to "local" but no local model file was found.',
           "",
           "Fix (pick one):",
-          `- Install node-llama-cpp and set a local model path in config`,
+          `- Run the local embedder with bfi (\`bfi serve\`) or the Synapse desktop app and set a local model path in config`,
           `- Switch to a remote provider: ${formatCliCommand("builderforce config set agents.defaults.memorySearch.provider openai")}`,
           "",
           `Verify: ${formatCliCommand("builderforce memory status --deep")}`,

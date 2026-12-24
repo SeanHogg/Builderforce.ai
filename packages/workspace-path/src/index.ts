@@ -1,9 +1,9 @@
 /**
  * Workspace path validation for R2 keys — ONE contract for both edges.
  *
- * `api/src/application/ide/workspaceStore.ts` and `worker/src/lib/workspacePath.ts`
+ * `api/src/application/ide/workspaceStore.ts` and the retired standalone worker
  * each held this function under a "keep them in sync" comment, which is the
- * comment a drift hides behind. One implementation, aliased at source into both.
+ * comment a drift hides behind. One implementation, aliased at source.
  *
  * Rejects anything that could escape the project prefix or produce a key that
  * can never round-trip: empty, absolute (`/x`), backslashes, `.`/`..` segments,

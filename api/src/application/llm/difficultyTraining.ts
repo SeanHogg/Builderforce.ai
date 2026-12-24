@@ -32,8 +32,6 @@ import { DIFFICULTY_HEAD_TTL_SECONDS, DIFFICULTY_TRAINING_DAYS, difficultyHeadKe
 
 const SOURCE = 'application/llm/difficultyTraining.ts';
 
-/** Declared beside the prior that shares the window (`difficultyGate.ts`). */
-export { DIFFICULTY_TRAINING_DAYS };
 /** Newest rows per tenant a head is fitted on. */
 export const DIFFICULTY_ROWS_PER_TENANT = 2_000;
 /** Newest rows (across tenants) the global head is fitted on. */

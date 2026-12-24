@@ -15,8 +15,6 @@ frontend/.next/
 frontend/out/
 .open-next/
 .vercel/
-worker/.next/
-worker/dist/
 **/dist/.build-inputs
 # Rebuilt by their own scripts, never committed: the VS Code webview bundle (vite, emptyOutDir —
 # `vscode:prepublish` rebuilds it before every package), the API bundle-measure metafiles, and
@@ -45,6 +43,7 @@ packages/*/src/**/*.d.ts.map
 .env
 .env.*
 frontend/.env.local
+# The retired worker/ package's local secrets: kept ignored so a leftover local copy is never committed.
 worker/.env
 
 # IDE
@@ -62,7 +61,6 @@ coverage/
 
 # Test
 frontend/test-output/
-worker/test-output/
 
 # Temporary Chrome profile created by local browser automation.
 .tmp-chrome-artifact/

@@ -1,0 +1,65 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import type { ModelArtifactView } from './client';
+import { makeTestHost, renderWithHost } from './testing/testHost.test-util';
+import { ModelStudio, MODEL_STUDIO_TABS, isModelStudioTab } from './ModelStudio';
+
+function tab(id: string): HTMLElement {
+  return screen.getByRole('tab', { name: `modelStudio.tab.${id}` });
+}
+
+const ARTIFACT = {
+  id: 'art-1', format: 'gguf', architecture: 'qwen2', baseArtifactId: null, baseHfRepo: 'Qwen/Qwen2.5-0.5B', adapterOf: null,
+  license: 'apache-2.0', sourceJobId: null, sourceDatasetId: null, traceId: 'trace-1', createdAt: '2026-12-01T10:00:00Z',
+  manifest: { files: [] },
+} as unknown as ModelArtifactView;
+
+describe('isModelStudioTab', () => {
+  it('accepts exactly the registered tabs', () => {
+    for (const id of MODEL_STUDIO_TABS) expect(isModelStudioTab(id)).toBe(true);
+    expect(isModelStudioTab('publish')).toBe(false);
+    expect(isModelStudioTab(3)).toBe(false);
+  });
+});
+
+describe('ModelStudio', () => {
+  it('renders one tab per registry entry and switches the panel', async () => {
+    const listArtifacts = vi.fn().mockResolvedValue([]);
+    renderWithHost(<ModelStudio projectId={9} initialTab="models" />, makeTestHost({ client: { listArtifacts, listDatasets: vi.fn().mockResolvedValue([]), listTrainingJobs: vi.fn().mockResolvedValue([]) } }));
+    expect(screen.getAllByRole('tab')).toHaveLength(MODEL_STUDIO_TABS.length);
+    expect(tab('models').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'modelStudio.models.title' })).not.toBeNull();
+
+    fireEvent.click(tab('overview'));
+    expect(tab('overview').getAttribute('aria-selected')).toBe('true');
+    expect(tab('models').getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByRole('heading', { name: 'finetuneStudio.title' })).not.toBeNull();
+  });
+
+  it('opens the timeline on the journey a model row names', async () => {
+    const listArtifacts = vi.fn().mockResolvedValue([ARTIFACT]);
+    const listTrainingJobs = vi.fn().mockResolvedValue([]);
+    const journeySpans = vi.fn().mockResolvedValue([]);
+    renderWithHost(<ModelStudio projectId={9} initialTab="models" />, makeTestHost({ client: { listArtifacts, listTrainingJobs, journeySpans } }));
+    const open = await screen.findByRole('button', { name: 'modelStudio.models.action.viewPipeline' });
+    fireEvent.click(open);
+    expect(tab('timeline').getAttribute('aria-selected')).toBe('true');
+    await vi.waitFor(() => expect(journeySpans).toHaveBeenCalledWith('trace-1'));
+  });
+
+  it('sends the overview calls to action to its own tabs when the host does not route them', async () => {
+    const client = { listDatasets: vi.fn().mockResolvedValue([]), listTrainingJobs: vi.fn().mockResolvedValue([]), listArtifacts: vi.fn().mockResolvedValue([]) };
+    renderWithHost(<ModelStudio projectId={9} />, makeTestHost({ client }));
+    fireEvent.click(await screen.findByRole('button', { name: 'finetuneStudio.step2.cta' }));
+    expect(tab('train').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('hands the overview calls to action to the host when it routes them', async () => {
+    const onGoToTab = vi.fn();
+    const client = { listDatasets: vi.fn().mockResolvedValue([]), listTrainingJobs: vi.fn().mockResolvedValue([]) };
+    renderWithHost(<ModelStudio projectId={9} onGoToTab={onGoToTab} />, makeTestHost({ client }));
+    fireEvent.click(await screen.findByRole('button', { name: 'finetuneStudio.step4.cta' }));
+    expect(onGoToTab).toHaveBeenCalledWith('publish');
+    expect(tab('overview').getAttribute('aria-selected')).toBe('true');
+  });
+});

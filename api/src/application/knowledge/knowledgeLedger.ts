@@ -23,6 +23,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { inTransaction, type Db } from '../../infrastructure/database/connection';
+import { rowCountOf, rowsOf } from '../../infrastructure/database/resultRows';
 import { bucketsLedger, leavesLedger, type BucketsPort, type LeavesPort } from './knowledgeLedgerLeaves';
 import { KnowledgeSyncError, SYNC_LOCK_RETRY_SECONDS, SYNC_LOCK_TIMEOUT } from './sync/knowledgeSyncPorts';
 
@@ -118,9 +119,6 @@ const isLockTimeout = (error: unknown): boolean => {
   const e = error as { code?: unknown; cause?: { code?: unknown } } | null;
   return e?.code === '55P03' || e?.cause?.code === '55P03';
 };
-/** The rows of a `db.execute` result, whichever driver shape it has. */
-export const rowsOf = <T>(result: unknown): T[] => ((result as { rows?: T[] }).rows ?? (result as T[])) as T[];
-const countOf = (result: unknown): number => (result as { rowCount?: number }).rowCount ?? 0;
 
 export function drizzleLedger(db: Db, tenantId: number, projectId: number): KnowledgeLedgerPort {
   const scope = sql`tenant_id = ${tenantId} AND project_id = ${projectId}`;
@@ -237,7 +235,7 @@ export function drizzleLedger(db: Db, tenantId: number, projectId: number): Know
       },
 
       async clear(rootId) {
-        return countOf(await db.execute(sql`DELETE FROM knowledge_sources WHERE ${scope} AND root_id = ${rootId}`));
+        return rowCountOf(await db.execute(sql`DELETE FROM knowledge_sources WHERE ${scope} AND root_id = ${rootId}`));
       },
     },
 

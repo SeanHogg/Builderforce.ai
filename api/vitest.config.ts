@@ -34,7 +34,8 @@ const API_ROOT = fileURLToPath(new URL('.', import.meta.url));
 // `stage3d` likewise: its DOM tests (`dom/isTypingTarget.test.ts`) need jsdom, which the API never installs; they run in the
 // frontend's guards leg (`pnpm --dir ../packages/stage3d run test`, release.yml).
 // `design-system` likewise: its token reader test (`tokens.test.ts`) runs under jsdom; it runs in the same guards leg.
-const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta', 'documents', 'agent-world', 'stage3d', 'code-editor', 'design-system']);
+// `model-studio` likewise: its panels render React under jsdom and its engine tests need the frontend's engine install; same guards leg.
+const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta', 'documents', 'agent-world', 'stage3d', 'code-editor', 'design-system', 'model-studio']);
 const sourcePackageTests = sourcePackageRoots(REPO_ROOT)
   .filter((root) => !TESTED_BY_THEIR_HOST.has(path.basename(path.dirname(root))))
   .map(

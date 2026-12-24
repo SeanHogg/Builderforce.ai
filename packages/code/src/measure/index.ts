@@ -12,3 +12,4 @@ export * from "./codeSizeScopes.js";
 export * from "./codeSizeScopeRatchet.js";
 export * from "./codeSizeLineBudget.js";
 export * from "./improvement.js";
+export * from "./percentile.js";

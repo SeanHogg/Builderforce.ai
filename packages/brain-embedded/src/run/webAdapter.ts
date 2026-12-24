@@ -96,7 +96,7 @@ export function buildBrainRunPorts(b: BrainRunBinding): RunPorts {
     events: b.events,
     human: brainHumanChannel(),
     steering: b.steering,
-    context: brainContextSource(),
+    context: brainContextSource(req.recall),
   };
 }
 

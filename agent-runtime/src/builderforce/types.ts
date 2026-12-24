@@ -49,6 +49,8 @@ export type AgentPackageV1 = {
   lora_config: LoraConfig;
   training_job_id?: string;
   r2_artifact_key?: string;
+  /** The registered model (`tenant_models.id`) the gateway serves this agent through. */
+  tenant_model_id?: string;
   resume_md?: string;
   created_at: string;
 };
@@ -68,6 +70,8 @@ export type AgentPackageV2 = {
   lora_config: LoraConfig;
   training_job_id?: string;
   r2_artifact_key?: string;
+  /** The registered model (`tenant_models.id`) the gateway serves this agent through. */
+  tenant_model_id?: string;
   resume_md?: string;
   /** Persistent Mamba SSM state serialised at publish time */
   mamba_state?: MambaStateSnapshot;
@@ -95,8 +99,12 @@ export type InstalledWorkforceAgent = {
    * Points to the Builderforce inference endpoint that loads the LoRA adapter.
    */
   modelRef: string;
-  /** R2 key for the LoRA adapter artifact */
-  loraArtifactKey?: string;
+  /**
+   * The agent's registered model (`tenant_models.id`), when it has one. Informational: the
+   * runtime never loads weights itself — `modelRef` goes through the gateway, which resolves
+   * this model (an adapter is refused as device-only, an Evermind artifact is served).
+   */
+  tenantModelId?: string;
   /** Package version ("1.0" or "2.0") */
   packageVersion: "1.0" | "2.0";
   /** Whether this agent carries a Mamba persistent memory state */

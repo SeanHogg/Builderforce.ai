@@ -6,6 +6,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
+// A Model Studio starter opens its own page through the router.
+const routerPush = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPush }) }));
+
 // The workspace (editor, runtime client, panels) is lazy-loaded and covered by its own
 // tests; here it is a marker that says which app the surface handed it.
 vi.mock('next/dynamic', () => ({
@@ -216,6 +220,20 @@ describe('the app surface', () => {
     renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onStartProject={onStartProject} />);
     fireEvent.click(screen.getByRole('button', { name: /Movie or video/ }));
     await waitFor(() => expect(onStartProject).toHaveBeenCalledWith('video', 'Movie or video'));
+    expect(actions.createApp).not.toHaveBeenCalled();
+  });
+
+  it('regression: offers the AI project types as Model Studio starters, which never drop a card on the board', async () => {
+    const actions = session([]);
+    const onStartProject = vi.fn();
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="server" sessionTitle="" onStartProject={onStartProject} />);
+    for (const label of [/Start from scratch/, /Improve an existing model/, /Knowledge pack/]) {
+      expect(screen.getByRole('button', { name: label })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole('button', { name: /Improve an existing model/ }));
+    // Client-side navigation through the router, never a full page load.
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/create/new?starter=ai-existing'));
+    expect(onStartProject).not.toHaveBeenCalled();
     expect(actions.createApp).not.toHaveBeenCalled();
   });
 

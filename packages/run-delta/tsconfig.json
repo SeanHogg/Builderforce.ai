@@ -25,6 +25,7 @@
       "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],
       "@builderforce/code/parse/node": ["../code/src/parse/node/index.ts"],
       "@builderforce/code/cache": ["../code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../code/src/schedule/index.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],

@@ -33,6 +33,7 @@ import { neon, neonConfig } from '@neondatabase/serverless';
 import { loadDotEnv } from './lib/loadDotEnv.mjs';
 import { bootstrapDecision } from './lib/bootstrapDecision.mjs';
 import { bootstrapDdlStatements } from './lib/bootstrapDdl.mjs';
+import { migrationOnlyForeignKeyStatements } from './lib/migrationOnlyForeignKeys.mjs';
 import { migrationFiles } from './lib/migrationFiles.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
 import { tracksBuiltByBootstrap, assertNoLedgerNameCollisions } from './lib/bootstrapLedgerTracks.mjs';
@@ -160,8 +161,22 @@ try {
 }
 
 // Resolve double primary keys, split, and order: one shared preparation (lib/bootstrapDdl.mjs),
-// which the full-schema PGlite test harness applies too.
-const { statements, demoted } = bootstrapDdlStatements(generated);
+// which the full-schema PGlite test harness applies too. Then every foreign key the migrations leave
+// live that the Drizzle schema does not declare (lib/migrationOnlyForeignKeys.mjs), last, as the harness does.
+const prepared = bootstrapDdlStatements(generated);
+const migrationOnly = migrationOnlyForeignKeyStatements(prepared.statements, apiRoot);
+const statements = [...prepared.statements, ...migrationOnly.statements];
+const { demoted } = prepared;
+
+console.log(`🔗  ${migrationOnly.added.length} foreign key(s) from the migrations that the Drizzle schema does not declare.`);
+const unapplied = migrationOnly.skipped.filter((s) => s.reason !== 'absent');
+if (unapplied.length) {
+  console.log(`⚠️   ${unapplied.length} migration foreign key(s) this schema cannot hold (schema drift):`);
+  for (const { fk, reason } of unapplied) console.log(`      ${fk.table}(${fk.columns.join(',')}) → ${fk.refTable} [${reason}] ${fk.file}`);
+}
+if (migrationOnly.unparsed.length) {
+  console.log(`⚠️   ${migrationOnly.unparsed.length} DDL statement(s) inside DO blocks or functions were not read for foreign keys.`);
+}
 
 if (demoted.length) {
   console.log(`⚠️   ${demoted.length} table(s) declare two primary keys; composite demoted to UNIQUE:`);

@@ -9,6 +9,7 @@ import { assertPlatformSocketAllowed, platformPolicyFrame, platformSocketUrl } f
 import { isInferenceMode } from "@builderforce/local-first";
 import { setInferenceMode } from "../models/inferenceModeSetting";
 import { DOWNLOAD_LOCAL_MODEL_COMMAND } from "../models/noLocalModelPrompt";
+import { downloadNamedModel } from "../models/downloadModelAction";
 import { USE_WORKSPACE_COMMAND } from "../bfApi/workspaceParkInit";
 import { awaitHistoryReadable, callLocalPersistence, type LocalPersistenceAnswer } from "../localFirst/localPersistenceDispatch";
 import { createLocalWorkRepository } from "../localWork/localWorkRepository";
@@ -326,6 +327,9 @@ export async function handleSharedHostMessage(
       return true;
     case "downloadLocalModel":
       void vscode.commands.executeCommand(DOWNLOAD_LOCAL_MODEL_COMMAND);
+      return true;
+    case "downloadModel":
+      void downloadNamedModel((msg as WebviewInbound & { ref?: unknown }).ref);
       return true;
     case "connectProvider":
       void vscode.commands.executeCommand("builderforce.manageByoConnections");

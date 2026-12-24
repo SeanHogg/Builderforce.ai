@@ -9,21 +9,13 @@
  * version string is recorded with every baseline so a change to it is attributable.
  */
 
+// The repo's one 32-bit FNV-1a over UTF-16 code units — the same algorithm and output the private
+// copy here had, so every fixture vector (and the version below) is unchanged.
+import { fnv1a32 } from '@builderforce/code/hash';
+
 export const FIXTURE_EMBEDDER_VERSION = 'fixture-bow-v1';
 export const FIXTURE_EMBEDDING_DIMS = 256;
 
-const FNV_OFFSET = 0x811c9dc5;
-const FNV_PRIME = 0x01000193;
-
-/** 32-bit FNV-1a over the token's UTF-16 code units. */
-function fnv1a(token: string): number {
-  let hash = FNV_OFFSET;
-  for (let i = 0; i < token.length; i++) {
-    hash ^= token.charCodeAt(i);
-    hash = Math.imul(hash, FNV_PRIME) >>> 0;
-  }
-  return hash >>> 0;
-}
 
 /** The tokens the embedder counts: lowercase alphanumeric runs. */
 export function fixtureTokens(text: string): string[] {
@@ -34,7 +26,7 @@ export function fixtureTokens(text: string): string[] {
 export function fixtureEmbed(text: string): Float64Array {
   const vector = new Float64Array(FIXTURE_EMBEDDING_DIMS);
   for (const token of fixtureTokens(text)) {
-    const bucket = fnv1a(token) % FIXTURE_EMBEDDING_DIMS;
+    const bucket = fnv1a32(token) % FIXTURE_EMBEDDING_DIMS;
     vector[bucket] = (vector[bucket] ?? 0) + 1;
   }
   let norm = 0;

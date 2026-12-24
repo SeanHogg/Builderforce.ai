@@ -33,8 +33,13 @@ import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import type { TrainingArtifactKey, TrainingArtifactStore } from '@seanhogg/builderforce-webcontainers/app';
 import { TRAINING_HOST_PROJECT_ID } from '@/lib/browserRuntime/previewPythonOptions';
 import { mapBlueprint } from '@/lib/runTarget/blueprintToApplicationSpec';
-import { assertPairedBase, LORA_TARGET_MODULE, packageBrowserLoRAArtifact } from './loraArtifact';
-import type { BrowserLoRAArtifact, TrainingParams } from './protocol';
+import {
+  assertPairedBase,
+  LORA_TARGET_MODULE,
+  packageBrowserLoRAArtifact,
+  type BrowserLoRAArtifact,
+  type TrainingParams,
+} from '@builderforce/model-studio/engine';
 
 export const ADAPTER_WEIGHTS_FILE = 'adapter_model.safetensors';
 export const ADAPTER_CONFIG_FILE = 'adapter_config.json';

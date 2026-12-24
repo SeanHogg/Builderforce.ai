@@ -70,7 +70,7 @@ import {
   type ToolAuditPersister,
 } from "./builderforce-relay-outboxes.js";
 import { resolveCodingSession } from "./coding-session-broker.js";
-import { performHostEgress } from "./host-egress.js";
+import { performHostEgress, resolveBfiServeOrigin } from "./host-egress.js";
 import { getKnowledgeLoop } from "./memory-bridge.js";
 import {
   buildLateSteerReport,
@@ -166,6 +166,13 @@ export type BuilderforceRelayOptions = {
    * configured, which keeps that carve-out closed on every host that does not use one.
    */
   freetokenLocalOrigin?: string;
+  /**
+   * Reads the loopback origin of THIS machine's own `bfi serve` from its discovery file, per
+   * egress request (it rebinds on restart, so a value read at startup goes stale). The third
+   * carve-out with the same rule: the host's own announcement names the origin, never the
+   * cloud request. Absent or resolving to undefined keeps that door closed.
+   */
+  bfiServeLocalOrigin?: () => Promise<string | undefined>;
 };
 
 export class BuilderforceRelayService implements IRelayService {
@@ -1254,28 +1261,31 @@ export class BuilderforceRelayService implements IRelayService {
         if (!requestId) {
           break;
         }
-        void performHostEgress(
-          {
-            requestId,
-            method: typeof msg.method === "string" ? msg.method : "POST",
-            url: typeof msg.url === "string" ? msg.url : undefined,
-            headers:
-              msg.headers && typeof msg.headers === "object" && !Array.isArray(msg.headers)
-                ? (msg.headers as Record<string, string>)
-                : {},
-            body: typeof msg.body === "string" ? msg.body : null,
-          },
-          {
-            ...(this.opts.ollamaLocalOrigin
-              ? { allowedLocalOrigin: this.opts.ollamaLocalOrigin }
-              : {}),
-            ...(this.opts.freetokenLocalOrigin
-              ? { allowedFreetokenOrigin: this.opts.freetokenLocalOrigin }
-              : {}),
-          },
-        ).then((frame) => {
-          this.sendToRelay(frame);
-        });
+        void resolveBfiServeOrigin(this.opts.bfiServeLocalOrigin).then((bfiServeOrigin) =>
+          performHostEgress(
+            {
+              requestId,
+              method: typeof msg.method === "string" ? msg.method : "POST",
+              url: typeof msg.url === "string" ? msg.url : undefined,
+              headers:
+                msg.headers && typeof msg.headers === "object" && !Array.isArray(msg.headers)
+                  ? (msg.headers as Record<string, string>)
+                  : {},
+              body: typeof msg.body === "string" ? msg.body : null,
+            },
+            {
+              ...(this.opts.ollamaLocalOrigin
+                ? { allowedLocalOrigin: this.opts.ollamaLocalOrigin }
+                : {}),
+              ...(this.opts.freetokenLocalOrigin
+                ? { allowedFreetokenOrigin: this.opts.freetokenLocalOrigin }
+                : {}),
+              ...(bfiServeOrigin ? { allowedBfiServeOrigin: bfiServeOrigin } : {}),
+            },
+          ).then((frame) => {
+            this.sendToRelay(frame);
+          }),
+        );
         break;
       }
 

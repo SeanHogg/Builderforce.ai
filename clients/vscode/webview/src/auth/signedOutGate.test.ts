@@ -13,6 +13,9 @@ describe('regression: offline never walls local views', () => {
       expect(gatewayOnlyView(view)).toBe(true);
     }
   });
+  it('regression: the Model Studio reads the gateway, so a missing token walls it like Evermind', () => {
+    expect(gatewayOnlyView('modelStudio')).toBe(true);
+  });
 });
 
 describe('rootGate — signed out is never a wall', () => {

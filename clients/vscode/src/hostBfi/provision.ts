@@ -34,7 +34,8 @@ export type ProvisionEvent =
   /** `cancel` stops the download (the notification's Cancel). */
   | { kind: "start"; model: LocalCatalogModel; cancel: () => void }
   | { kind: "progress"; fraction: number }
-  | { kind: "done"; model: LocalCatalogModel }
+  /** `onDemand`: a model asked for by name (a tenant model on first use), not Hybrid's auto pick. */
+  | { kind: "done"; model: LocalCatalogModel; onDemand?: boolean }
   | { kind: "failed"; model: LocalCatalogModel; error: string }
   | { kind: "cancelled"; model: LocalCatalogModel };
 
@@ -45,9 +46,11 @@ export interface ProvisionDeps {
   store: Pick<FileModelStore, "status" | "download">;
   /** The engine's device record (`HostBfiRuntime.support`). */
   support: () => Promise<LocalDeviceSupport>;
-  /** The file landed: re-read the cache so the host worker attaches. */
-  onReady: () => void;
+  /** The file landed: re-read the cache so the host worker attaches (awaited by {@link ModelProvisioner.ensureModel}). */
+  onReady: () => void | Promise<void>;
   report: (event: ProvisionEvent) => void;
+  /** Rows beyond the static catalog a caller may ask for by ref (the tenant's own models). */
+  rowOf?: (ref: string) => LocalCatalogModel | undefined;
 }
 
 /** How an asked-for preparation ended. */
@@ -73,6 +76,13 @@ export interface ModelProvisioner {
    * second one.
    */
   prepare(): Promise<ProvisionOutcome>;
+  /**
+   * ONE named model, downloaded before its first decode (a tenant model a route or the picker
+   * selected while it was only `downloadable`): the same store transfer and progress UI, awaited.
+   * "cached" when it is already here, "no-fit" when the ref names no row this host knows.
+   * Concurrent asks for one ref share one download (the store joins transfers).
+   */
+  ensureModel(ref: string): Promise<ProvisionOutcome>;
 }
 
 /** The row to provision on a device with `support`, or null when none fits. */
@@ -102,6 +112,11 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
     if (states.includes("ready")) return "cached";
     const model = chooseAutoModel(await deps.support(), rows);
     if (!model) return "no-fit";
+    return download(model, false);
+  };
+
+  /** The ONE download step: progress, cancel, outcome — Hybrid's auto pick and a named model alike. */
+  const download = async (model: LocalCatalogModel, onDemand: boolean): Promise<ProvisionOutcome> => {
     const abort = new AbortController();
     deps.report({ kind: "start", model, cancel: () => abort.abort() });
     try {
@@ -111,9 +126,23 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
       deps.report(cancelled ? { kind: "cancelled", model } : { kind: "failed", model, error: messageOf(e) });
       return cancelled ? "cancelled" : "failed";
     }
-    deps.onReady();
-    deps.report({ kind: "done", model });
+    await deps.onReady();
+    deps.report({ kind: "done", model, ...(onDemand ? { onDemand } : {}) });
     return "downloaded";
+  };
+
+  /** Named downloads in flight, by ref: a second ask joins the first (one progress notification). */
+  const named = new Map<string, Promise<ProvisionOutcome>>();
+  const ensureModel = async (ref: string): Promise<ProvisionOutcome> => {
+    const model = localCatalogFor("bfi").find((row) => row.ref === ref) ?? deps.rowOf?.(ref);
+    if (!model) return "no-fit";
+    if ((await deps.store.status(ref)) === "ready") return "cached";
+    let pending = named.get(ref);
+    if (!pending) {
+      pending = download(model, true).finally(() => named.delete(ref));
+      named.set(ref, pending);
+    }
+    return pending;
   };
 
   /** ONE run at a time: a second caller joins the one under way. */
@@ -134,11 +163,12 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
       attempted = true;
       return start();
     },
+    ensureModel,
   };
 }
 
-/** A provisioner without `prepare` (one that only serves turns) answers "unavailable" to it. */
-type InstalledProvisioner = Pick<ModelProvisioner, "ensure"> & Partial<Pick<ModelProvisioner, "prepare">>;
+/** A provisioner without `prepare` / `ensureModel` (one that only serves turns) answers "unavailable" to them. */
+type InstalledProvisioner = Pick<ModelProvisioner, "ensure"> & Partial<Pick<ModelProvisioner, "prepare" | "ensureModel">>;
 /** THE provisioner this extension host installed (`extension.ts`); routes ask it. */
 let installed: InstalledProvisioner | undefined;
 
@@ -156,5 +186,9 @@ export const hostModelProvisioner = {
   /** "Get this machine ready" — "unavailable" when no provisioner is installed. */
   prepare(): Promise<ProvisionOutcome> {
     return installed?.prepare ? installed.prepare() : Promise.resolve("unavailable");
+  },
+  /** One named model before its first decode — "unavailable" when no provisioner is installed. */
+  ensureModel(ref: string): Promise<ProvisionOutcome> {
+    return installed?.ensureModel ? installed.ensureModel(ref) : Promise.resolve("unavailable");
   },
 };

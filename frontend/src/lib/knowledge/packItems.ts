@@ -4,7 +4,7 @@
  * without a second result type: the memory block is built from the learned memories only, the
  * cards get their own labelled block, and they never count as reconciled learnings.
  *
- * Pure and dependency-free: both `canvasAiEvermind` and `evermindPackRecall` import it.
+ * Pure and dependency-free (`canvasAiEvermind` imports it).
  */
 
 import type { EvermindRecallItem } from '@seanhogg/builderforce-brain-embedded';

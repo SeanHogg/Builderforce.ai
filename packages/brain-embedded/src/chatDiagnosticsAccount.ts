@@ -5,7 +5,7 @@
 import { formatBytes } from '@builderforce/format-bytes';
 import type { SpendSavingsSummary } from './spendSavings';
 import type { ChatDiagnosticsAccount, ChatDiagnosticsMeter } from './chatDiagnosticsTypes';
-import { PROJECT_EVERMIND_MODEL_PREFIX } from './modelChoice';
+import { isProjectEvermindRef, isTenantModelRef } from '@builderforce/model-artifact';
 
 /**
  * WHICH purse funds a model, as a machine key: `auto` (no pin — the gateway routes per
@@ -27,7 +27,8 @@ export function classifyModelFunding(
   // fall-through below used to call it `premium`, which on a free plan raised a
   // "premium model, plan not entitled" warning about a model the user never picked
   // and the gateway serves happily.
-  if (model.startsWith(PROJECT_EVERMIND_MODEL_PREFIX)) return 'evermind';
+  // The canonical own-model ref (`tenant_model:<slug>`) is the same purse as the legacy pin.
+  if (isProjectEvermindRef(model) || isTenantModelRef(model)) return 'evermind';
   const byo = (surface?.byo?.models ?? []).find((m) => m.id === model);
   if (byo?.vendor) return `byo:${byo.vendor}`;
   if ((surface?.data ?? []).some((m) => m.id === model)) return 'plan';

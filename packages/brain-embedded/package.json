@@ -77,7 +77,7 @@
     "node": ">=18"
   },
   "dependencies": {
-    "@mlc-ai/web-llm": "0.2.84",
+    "@mlc-ai/web-llm": "0.2.89",
     "@seanhogg/builderforce-memory": "^2026.10.111",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67"
   },
@@ -96,6 +96,7 @@
     "@builderforce/learned-routing": "workspace:*",
     "@builderforce/local-first": "workspace:*",
     "@seanhogg/builderforce-local-inference": "workspace:*",
+    "@builderforce/model-artifact": "workspace:*",
     "@builderforce/model-catalog": "workspace:*",
     "@builderforce/pipeline-route": "workspace:*",
     "@builderforce/run-guards": "workspace:*",

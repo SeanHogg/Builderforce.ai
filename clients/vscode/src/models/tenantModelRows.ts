@@ -1,0 +1,295 @@
+/**
+ * The signed-in tenant's OWN models as local catalog rows (own-model spec section 4,
+ * "Route"), for the editor: the host bfi runtime serves them (`tenantRows`) and the model
+ * picker lists them beside the other on-device rows.
+ *
+ * Read from the platform's artifact listing (`GET /api/models/artifacts`) and the registered
+ * models (`GET /api/llm/models`, for the names the tenant gave them), then mapped by the ONE
+ * pure projection `tenantCatalogRows`. The answer is cached through the extension's ONE
+ * `ttlCache`; the last answer stays readable synchronously (`rows()`), because the host
+ * store and the picker read rows per call and cannot await. Signed out = no rows. A failed
+ * read is reported and keeps the last answer (a flaky network must not unlist a model that
+ * is already on disk).
+ *
+ * Free of `vscode` (the authenticated reader and the store are injected), so it is unit
+ * tested in the harness.
+ */
+import {
+  formatLocalModelRef,
+  randomTraceId,
+  tenantCatalogRows,
+  type LocalCatalogModel,
+  type LocalModel,
+  type TenantArtifactListing,
+} from "@seanhogg/builderforce-local-inference";
+import type { ArtifactManifest } from "@builderforce/model-artifact";
+import { ttlCache } from "../localFirst/ttlCache";
+import { tenantRoutingOf, type TenantModelRoutingView, type TenantRoutingEntry } from "./tenantRouting";
+
+/** The listing routes, relative to the API base. */
+export const TENANT_ARTIFACTS_PATH = "/api/models/artifacts";
+export const TENANT_MODELS_PATH = "/api/llm/models";
+
+/** Five minutes: a publish forces a refresh, so this only bounds a change made elsewhere. */
+export const TENANT_ROWS_TTL_MS = 5 * 60_000;
+
+/** The part of one artifact view (`artifactView` on the API) a row needs. */
+export interface TenantArtifactView {
+  id?: unknown;
+  format?: unknown;
+  architecture?: unknown;
+  /** A LoRA adapter's base: `adapterOf`, else `baseArtifactId`, else the hub repo `baseHfRepo` (bfi's order). */
+  adapterOf?: unknown;
+  baseArtifactId?: unknown;
+  baseHfRepo?: unknown;
+  traceId?: unknown;
+  /** The §2 `ArtifactManifest`: the store verifies the files against it and writes it as the artifact's `manifest.json`. */
+  manifest?: { id?: unknown; files?: Array<{ path?: unknown; bytes?: unknown; sha256?: unknown; digestAlg?: unknown }> } | null;
+  /** The artifact passed the promotion gate (routing reads it: `tenantRouting.ts`). */
+  promoted?: unknown;
+}
+
+/** The part of one registered model (`tenantModelView`) a row needs: its name, and the roles it opted into. */
+export interface TenantModelView extends TenantModelRoutingView {
+  name?: unknown;
+  artifactId?: unknown;
+}
+
+export interface TenantModelRowsDeps {
+  /** The authenticated JSON read (current workspace); undefined when signed out. */
+  fetchJson<T>(path: string): Promise<T | undefined>;
+  /** Whether a row's files are in the machine store (the host runtime's store). */
+  status(ref: string): Promise<"absent" | "ready">;
+  /** Where a failed read is reported. */
+  report(line: string): void;
+  ttlMs?: number;
+}
+
+export interface TenantModelRows {
+  /** The last answer, synchronously: what the host store and engine serve. */
+  rows(): readonly LocalCatalogModel[];
+  /** The servable rows as picker models (`state` says whether the files are downloaded). */
+  localModels(): readonly LocalModel[];
+  /** Each row's routing facts (roles, promoted), synchronously: what role routing reads. */
+  routing(): readonly TenantRoutingEntry[];
+  /** An artifact's §2 manifest from the last answer, synchronously: what the host store downloads against. */
+  manifestOf(artifactId: string): ArtifactManifest | undefined;
+  /** Re-read when the cached answer is stale, or always with `force` (a publish, a sign-in,
+   *  a workspace switch). Concurrent calls share one read. Resolves true when the rows changed. */
+  refresh(force?: boolean): Promise<boolean>;
+  /**
+   * The store or the listing just changed (a download landed): re-read with a read that STARTS
+   * after this call. A read already in flight began before the change, so it is awaited and a
+   * fresh one follows; concurrent calls share that one follow-up. Resolves true when either read
+   * changed the rows.
+   */
+  refreshAfterChange(): Promise<boolean>;
+  /** Drop the answer (signed out / another workspace): rows read as none until the next refresh. */
+  reset(): void;
+}
+
+const str = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
+
+/** The trace minted for an artifact the API listed without one: ONE per artifact for the session. */
+const mintedTraces = new Map<string, string>();
+
+/** The journey trace of `artifactId`: the listed one, else one minted once and kept, so the route, download and decode spans share it. */
+export function tenantTraceId(artifactId: string, listed?: string): string {
+  if (listed) return listed;
+  let trace = mintedTraces.get(artifactId);
+  if (!trace) mintedTraces.set(artifactId, (trace = randomTraceId()));
+  return trace;
+}
+
+/** One artifact view as the listing `tenantCatalogRows` maps; null when it is not a usable view. */
+export function tenantListingOf(view: TenantArtifactView, names: ReadonlyMap<string, string>): TenantArtifactListing | null {
+  const id = str(view.id);
+  const format = str(view.format);
+  if (!id || !format) return null;
+  const files = (view.manifest?.files ?? []).flatMap((f) => {
+    const path = str(f.path);
+    if (!path || typeof f.bytes !== "number") return [];
+    const sha256 = str(f.sha256);
+    const digestAlg = f.digestAlg === "sha256" || f.digestAlg === "sha256-parts-32MiB" ? f.digestAlg : undefined;
+    return [{ path, bytes: f.bytes, ...(sha256 ? { sha256 } : {}), ...(digestAlg ? { digestAlg } : {}) }];
+  });
+  const label = names.get(id);
+  const architecture = str(view.architecture);
+  const traceId = tenantTraceId(id, str(view.traceId));
+  const baseArtifactId = str(view.baseArtifactId);
+  const adapterOf = str(view.adapterOf);
+  const baseHfRepo = str(view.baseHfRepo);
+  return {
+    id,
+    format,
+    files,
+    ...(label ? { label } : {}),
+    ...(architecture ? { architecture } : {}),
+    traceId,
+    ...(adapterOf ? { adapterOf } : {}),
+    ...(baseArtifactId ? { baseArtifactId } : {}),
+    ...(baseHfRepo ? { baseHfRepo } : {}),
+  };
+}
+
+/** The tenant listing (artifacts plus the names of the registered models over them) as rows. */
+export function tenantRowsOf(artifacts: readonly TenantArtifactView[], models: readonly TenantModelView[]): LocalCatalogModel[] {
+  const names = new Map<string, string>();
+  for (const m of models) {
+    const artifactId = str(m.artifactId);
+    const name = typeof m.name === "string" ? m.name.trim() : "";
+    if (artifactId && name && !names.has(artifactId)) names.set(artifactId, name);
+  }
+  const listings = artifacts.map((a) => tenantListingOf(a, names)).filter((l): l is TenantArtifactListing => l !== null);
+  return tenantCatalogRows(listings);
+}
+
+/** The listing's §2 manifests by artifact id: a view's manifest that names its own artifact (the store checks the rest). */
+export function tenantManifestsOf(artifacts: readonly TenantArtifactView[]): ReadonlyMap<string, ArtifactManifest> {
+  const out = new Map<string, ArtifactManifest>();
+  for (const view of artifacts) {
+    const id = str(view.id);
+    if (id && view.manifest && view.manifest.id === id) out.set(id, view.manifest as unknown as ArtifactManifest);
+  }
+  return out;
+}
+
+/** A row as a picker model. A LoRA adapter is one too: bfi loads it over its base, and `ready`
+ *  (the store's status) holds only when the adapter's files AND its base are downloaded. */
+export function tenantPickerModel(row: LocalCatalogModel, ready: boolean): LocalModel {
+  return {
+    ref: formatLocalModelRef(row.runtime, row.model),
+    provider: row.runtime,
+    model: row.model,
+    label: row.label,
+    tools: row.tools,
+    contextTokens: row.contextTokens,
+    state: ready ? "ready" : "downloadable",
+  };
+}
+
+const sameRefs = (a: readonly { ref: string }[], b: readonly { ref: string }[]): boolean =>
+  a.length === b.length && a.every((row, i) => row.ref === b[i]?.ref);
+
+interface Answer {
+  rows: readonly LocalCatalogModel[];
+  models: readonly LocalModel[];
+  routing: readonly TenantRoutingEntry[];
+  manifests: ReadonlyMap<string, ArtifactManifest>;
+}
+
+const NO_ANSWER: Answer = { rows: [], models: [], routing: [], manifests: new Map() };
+
+const KEY = "tenant";
+
+/** The editor's ONE instance, installed at activation; none (no rows) before that. */
+let installed: TenantModelRows | undefined;
+
+/** Install the editor's instance (activation); returns the uninstall. */
+export function installTenantModelRows(rows: TenantModelRows): () => void {
+  installed = rows;
+  return () => {
+    if (installed === rows) installed = undefined;
+  };
+}
+
+/** The tenant's picker models, synchronously (the settings reader `getLocalModelsConfig` reads this). */
+export function tenantLocalModels(): readonly LocalModel[] {
+  return installed?.localModels() ?? [];
+}
+
+/** The installed instance (role routing reads its rows, models and routing facts); none before activation. */
+export function installedTenantModelRows(): TenantModelRows | undefined {
+  return installed;
+}
+
+export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRows {
+  const cache = ttlCache<string, Answer>(deps.ttlMs ?? TENANT_ROWS_TTL_MS);
+  let last: Answer = NO_ANSWER;
+  let inflight: Promise<boolean> | undefined;
+  let generation = 0;
+
+  const read = async (): Promise<Answer> => {
+    const [artifacts, models] = await Promise.all([
+      deps.fetchJson<{ artifacts?: TenantArtifactView[] }>(TENANT_ARTIFACTS_PATH),
+      deps.fetchJson<{ models?: TenantModelView[] }>(TENANT_MODELS_PATH),
+    ]);
+    // Signed out: the tenant has no models on this machine's pickers.
+    if (!artifacts) return NO_ANSWER;
+    const rows = tenantRowsOf(artifacts.artifacts ?? [], models?.models ?? []);
+    const routing = tenantRoutingOf(rows, artifacts.artifacts ?? [], models?.models ?? []);
+    const picker = await Promise.all(
+      rows.map(async (row) => {
+        const ready = await deps.status(row.ref).then(
+          (s) => s === "ready",
+          (e: unknown) => {
+            deps.report(`[models] tenant model ${row.ref}: store unreadable: ${e instanceof Error ? e.message : String(e)}`);
+            return false;
+          },
+        );
+        return tenantPickerModel(row, ready);
+      }),
+    );
+    return { rows, models: picker, routing, manifests: tenantManifestsOf(artifacts.artifacts ?? []) };
+  };
+
+  const refresh = (force = false): Promise<boolean> => {
+    if (!force && cache.get(KEY)) return Promise.resolve(false);
+    if (inflight) return inflight;
+    const started = generation;
+    const pending: Promise<boolean> = read()
+      .then((answer) => {
+        // A reset while this read was in flight belongs to another session: drop it.
+        if (started !== generation) return false;
+        const changed = !sameRefs(answer.rows, last.rows) || !sameRefs(answer.models, last.models) || answer.models.some((m, i) => m.state !== last.models[i]?.state)
+          || JSON.stringify(answer.routing) !== JSON.stringify(last.routing);
+        last = answer;
+        cache.set(KEY, answer);
+        return changed;
+      })
+      .catch((e: unknown) => {
+        deps.report(`[models] tenant models unreadable; keeping the last list: ${e instanceof Error ? e.message : String(e)}`);
+        return false;
+      })
+      .finally(() => {
+        if (inflight === pending) inflight = undefined;
+      });
+    inflight = pending;
+    return pending;
+  };
+
+  /** The one fresh read queued behind a read that was in flight when a change landed. */
+  let followUp: Promise<boolean> | undefined;
+  const refreshAfterChange = (): Promise<boolean> => {
+    const earlier = inflight;
+    if (!earlier) return refresh(true);
+    if (followUp) return followUp;
+    const started = generation;
+    const queued: Promise<boolean> = earlier
+      .then(async (earlierChanged) => {
+        if (followUp === queued) followUp = undefined;
+        // A reset since: that session's next refresh reads for it, not this one.
+        if (started !== generation) return false;
+        return (await refresh(true)) || earlierChanged;
+      });
+    followUp = queued;
+    return queued;
+  };
+
+  return {
+    rows: () => last.rows,
+    localModels: () => last.models,
+    routing: () => last.routing,
+    manifestOf: (artifactId) => last.manifests.get(artifactId),
+    refresh,
+    refreshAfterChange,
+    reset() {
+      generation++;
+      followUp = undefined;
+      // The next refresh reads afresh rather than joining a read for the session that ended.
+      inflight = undefined;
+      cache.invalidate();
+      last = NO_ANSWER;
+    },
+  };
+}

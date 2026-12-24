@@ -1,3 +1,4 @@
+import { currentAnthropicModelId } from "@builderforce/model-catalog";
 /**
  * The editor's STAGE MODELS and run settings — which model each stage of a run asks
  * for, how runs are routed between the full pipeline and a quick pass, and the per-run
@@ -54,11 +55,11 @@ export type ModelPolicy = "role" | "tip";
  */
 export const TIP_MODELS = {
   /** plan, code and review. */
-  opus: "claude-opus-5-5",
+  opus: currentAnthropicModelId("opus"),
   /** the sub-agent stage — build and test run as sub-agent work. */
-  sonnet: "claude-sonnet-5-5",
+  sonnet: currentAnthropicModelId("sonnet"),
   /** the quick stage — search runs as quick. */
-  haiku: "claude-haiku-5-5",
+  haiku: currentAnthropicModelId("haiku"),
 } as const;
 
 /** The FABLE family — the model TIP's policy swaps for Opus when it is the plan default. */

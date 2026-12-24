@@ -78,6 +78,7 @@
       "@builderforce/code/measure": ["../packages/code/src/measure/index.ts"],
       "@builderforce/code/duplicates": ["../packages/code/src/duplicates/index.ts"],
       "@builderforce/code/cache": ["../packages/code/src/cache/index.ts"],
+      "@builderforce/code/schedule": ["../packages/code/src/schedule/index.ts"],
       // Exact entry: the glob matcher and `toPosixPath` are imported extensionless (same NodeNext rule as `symbols`).
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],
@@ -96,6 +97,7 @@
       "@builderforce/workload": ["../packages/workload/src/index.ts"],
       "@builderforce/pipeline-route": ["../packages/pipeline-route/src/index.ts"],
       "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
+      "@builderforce/model-artifact": ["../packages/model-artifact/src/index.ts"],
       "@builderforce/local-agent-catalog": ["../packages/local-agent-catalog/src/index.ts"],
       "@builderforce/json-schema": ["../packages/json-schema/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
@@ -120,7 +122,7 @@
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       // the tree-sitter extractor (packages/code) loads `web-tree-sitter` lazily; its install lives with
       // packages/code (a declared dependency there), so the types resolve from it.
-      "web-tree-sitter": ["../packages/code/node_modules/web-tree-sitter/tree-sitter-web.d.ts"],
+      "web-tree-sitter": ["../packages/code/node_modules/web-tree-sitter/web-tree-sitter.d.ts"],
       "@builderforce/run-policy": ["../packages/run-policy/src/index.ts"],
       "@builderforce/spend-contract": ["../packages/spend-contract/src/index.ts"],
       "@builderforce/run-context": ["../packages/run-context/src/index.ts"],

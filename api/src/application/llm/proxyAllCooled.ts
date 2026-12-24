@@ -13,7 +13,7 @@ import { vendorForModel, type VendorId } from './vendors';
 import { byoUnavailableResult, exhaustedResponse } from './proxyEnvelopes';
 import { stampFailoverDisabled } from './proxyFailoverDisabled';
 import { storeInResponseCache } from './proxyResponseCache';
-import { buildCandidateChain } from './proxySeed';
+import { buildCandidateChain } from './candidateChain';
 import { applyExcludedModels } from './requestFit';
 import type { ChatCompletionRequest, ProxyResult } from './proxyTypes';
 import type { ProxyRuntime } from './proxyConfig';

@@ -15,7 +15,7 @@ import type { LocalRuntimeId } from '@seanhogg/builderforce-local-inference';
 import { errorMessage } from './types';
 
 /** The step that failed. */
-export type PageEngineFailureStage = 'probe' | 'cache_lookup' | 'support' | 'measure' | 'unload' | 'persist' | 'chunk' | 'load' | 'trap' | 'cancel' | 'tuning' | 'prefix_cache';
+export type PageEngineFailureStage = 'probe' | 'cache_lookup' | 'support' | 'measure' | 'unload' | 'persist' | 'chunk' | 'load' | 'trap' | 'cancel' | 'tuning' | 'prefix_cache' | 'hub_lfs_lookup';
 
 export function reportPageEngineFailure(runtime: LocalRuntimeId, stage: PageEngineFailureStage, error: unknown): void {
   console.warn(`BuilderForce page engine: ${runtime} ${stage} failed (${errorMessage(error)})`);

@@ -24,12 +24,37 @@ export function orderedSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric
   return [...seen.values()].sort((a, b) => a.startedAt - b.startedAt || sequenceOf(a.id) - sequenceOf(b.id));
 }
 
+/**
+ * A durable invocation rebinds policy after a saved checkpoint. Compare its logical
+ * path with an inline continuation only for the complete, same-run restore pair.
+ * Raw spans still drive timings and operation counts.
+ */
+function logicalSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
+  const ordered = orderedSpans(metrics);
+  const path: WorkflowMetric[] = [];
+  for (let i = 0; i < ordered.length; i++) {
+    const m = ordered[i]!;
+    if (m.stage === "start" && !m.operation && m.runId && m.step > 0) {
+      const settle = ordered[i - 2], save = ordered[i - 1], compose = ordered[i + 1], kernel = ordered[i + 2];
+      if (settle?.stage === "settle" && !settle.operation && save?.operation === "store_save"
+        && compose?.stage === "compose" && !compose.operation && kernel?.stage === "kernel" && !kernel.operation
+        && kernel.runId === m.runId && kernel.step === m.step
+        && [settle, save, m, compose].every(s => s.runId === m.runId && s.step === m.step && s.status === "completed")) {
+        i++;
+        continue;
+      }
+    }
+    path.push(m);
+  }
+  return path;
+}
+
 /** `stage` or `stage:operation` per span, timings stripped; a step repeated back to back (one per kernel turn) counts once. */
 export function stagePath(metrics: readonly WorkflowMetric[]): string[] {
   // Concurrent children can interleave differently on each run. Keep every lane
   // and its own ordering, using the same canonical numbering as tool calls.
   const last = new Map<string, string>();
-  return laneSequence(orderedSpans(metrics).flatMap((m, ordinal) => {
+  return laneSequence(logicalSpans(metrics).flatMap((m, ordinal) => {
     const name = stageKey(m.stage, m.operation);
     const lane = (m.depth || m.parentRunId) && m.runId ? m.runId : "";
     if (last.get(lane) === name) return [];

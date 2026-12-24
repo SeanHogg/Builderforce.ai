@@ -1,0 +1,69 @@
+/**
+ * The editor's Own Model wiring at activation (docs/specs/own-model.md §4, §4a), in ONE place:
+ *
+ *  - THE span poster (`ownModelSpanPoster.ts`) — the host's serve spans and the editor's route
+ *    decisions — created and installed;
+ *  - the host `bfi` runtime: a `local/bfi/…` pin keeps running locally with the chat panel closed
+ *    (the host's own worker joins the page-engine bridge while a model file is cached), serving
+ *    the tenant's own rows, whose files download through the signed-in API client and are
+ *    verified against the artifact's manifest from the same listing;
+ *  - the tenant's own model rows (`tenantModelRowsHost.ts`), read through the same session.
+ *
+ * Every install is disposed with the extension. `extension.ts` keeps only the call.
+ */
+import type * as vscode from "vscode";
+import { fetchAuthed } from "../bfApi/transport";
+import { installEditorTenantModelRows, type TenantModelRowsHost } from "../models/tenantModelRowsHost";
+import type { HostPageEngineBridge } from "../panels/pageEngineBridge";
+import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
+import { createOwnModelSpanPoster, installOwnModelSpanPoster } from "./ownModelSpanPoster";
+import { installHostBfiRuntime, type HostBfiRuntime } from "./runtime";
+
+export interface OwnModelHost {
+  hostBfi: HostBfiRuntime;
+  tenantModels: TenantModelRowsHost;
+}
+
+export function installOwnModelHost(
+  context: Pick<vscode.ExtensionContext, "extensionPath" | "globalStorageUri" | "secrets" | "subscriptions">,
+  bridge: HostPageEngineBridge,
+  report: (line: string) => void,
+): OwnModelHost {
+  const ownModelSpans = createOwnModelSpanPoster(report);
+  context.subscriptions.push({ dispose: installOwnModelSpanPoster(ownModelSpans) });
+  // Bound right below; the runtime reads it per call, never during its own install.
+  let tenantModels: TenantModelRowsHost | undefined;
+  const hostBfi = installHostBfiRuntime({
+    extensionPath: context.extensionPath,
+    storagePath: context.globalStorageUri.fsPath,
+    bridge,
+    // The tenant's own models (`tenantModelRows.ts`), read per call.
+    tenantRows: () => tenantModels?.rows.rows() ?? [],
+    // A tenant model's files come through the signed-in API client; its serve span goes to the span ingest.
+    tenantFetch: async (apiPath, init) => {
+      const res = await fetchAuthed(context.secrets, apiPath, init);
+      if (!res) throw new Error("not_signed_in");
+      return res;
+    },
+    // Each file is verified against the artifact's manifest from the same listing, which the
+    // store writes as the artifact's `manifest.json` (what `bfi ls` / `bfi serve` read).
+    tenantManifest: (artifactId) => tenantModels?.rows.manifestOf(artifactId),
+    postSpan: ownModelSpans,
+    report,
+  });
+  context.subscriptions.push({ dispose: () => hostBfi.dispose() });
+  const rows = installEditorTenantModelRows(context.secrets, hostBfi, report);
+  tenantModels = rows;
+  context.subscriptions.push({ dispose: () => rows.dispose() });
+  return { hostBfi, tenantModels: rows };
+}
+
+/**
+ * Re-read the tenant's own models before the model picker lists them (one published since the
+ * last read shows up), but never hold the picker on the network: past `budgetMs` (the run's
+ * {@link START_READ_BUDGET_MS}) the picker opens on the last list and the read lands later.
+ */
+export function refreshTenantModelsForPicker(tenantModels: TenantModelRowsHost | undefined, budgetMs = START_READ_BUDGET_MS, log?: (line: string) => void): Promise<void> {
+  if (!tenantModels) return Promise.resolve();
+  return readOrDegrade("tenant models", () => tenantModels.refresh(), budgetMs, undefined, "the picker lists the last tenant models", log);
+}

@@ -26,6 +26,10 @@ export interface VendorEnv {
    *  `apiKeyFrom` contract is a single string). Populated only from the tenant's stored
    *  `freetoken` provider row; there is no operator-level equivalent. */
   FREETOKEN_CONFIG?: string | null;
+  /** BYO-only: a tenant's own Synapse engine (`bfi serve`), the same three-field sentinel as
+   *  `FREETOKEN_CONFIG` (`bfiServe.ts`). Populated only from the tenant's stored `bfi-serve`
+   *  provider row; there is no operator-level equivalent. */
+  BFI_SERVE_CONFIG?: string | null;
   NVIDIA_API_KEY?: string | null;
   /** Google AI (Gemini) API key — direct call to generativelanguage.googleapis.com.
    *  Powers the gateway's premium fallback at the tail of every cascade. */

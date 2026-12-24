@@ -7,6 +7,7 @@
   "exports": {
     "./parse": "./src/parse/index.ts",
     "./parse/node": "./src/parse/node/index.ts",
+    "./parse/node/testing": "./src/parse/node/testing/installedPackageVersion.ts",
     "./graph": "./src/graph/index.ts",
     "./edit": "./src/edit/index.ts",
     "./walk": "./src/walk/index.ts",
@@ -16,6 +17,7 @@
     "./duplicates": "./src/duplicates/index.ts",
     "./hash": "./src/hash/fnv.ts",
     "./cache": "./src/cache/index.ts",
+    "./schedule": "./src/schedule/index.ts",
     "./importGraph": "./src/importGraph/index.ts",
     "./importGraph/node": "./src/importGraph/node/index.ts"
   },
@@ -24,11 +26,11 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@repomix/tree-sitter-wasms": "^0.1.19",
     "@seanhogg/builderforce-memory": "^2026.10.111",
     "oxc-parser": "0.161.0",
     "oxc-resolver": "11.24.2",
-    "tree-sitter-wasms": "^0.1.11",
-    "web-tree-sitter": "^0.22.6"
+    "web-tree-sitter": "^0.27.3"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

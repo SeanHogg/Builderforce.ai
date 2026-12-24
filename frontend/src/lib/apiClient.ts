@@ -21,8 +21,9 @@ import { flattenApiError } from '@builderforce/api-errors';
  *
  * Adding a header here now reaches every call site, which is the whole point.
  *
- * When NEXT_PUBLIC_WORKER_URL is set, project and IDE file calls use the worker;
- * otherwise they use the auth API. Auth always uses AUTH_API_URL.
+ * Every call, projects and IDE files included, goes to the API (AUTH_API_URL).
+ * The standalone `worker/` origin (NEXT_PUBLIC_WORKER_URL) is retired:
+ * worker.builderforce.ai is served by the API itself.
  */
 
 import {
@@ -31,7 +32,6 @@ import {
   getStoredTenantToken,
   getStoredWebToken,
 } from './auth';
-import { resolveApiBase } from './apiOrigin';
 import { tenantIdFromToken } from './tokenClaims';
 import { planLimitErrorFromResponse } from './planLimitError';
 import { dispatchApiError } from './errors/apiErrorEvent';
@@ -44,32 +44,17 @@ export function getApiBaseUrl(): string {
   return AUTH_API_URL;
 }
 
-/** Builderforce worker URL for IDE FILE storage. Projects no longer route here. */
-export function getWorkerUrl(): string | undefined {
-  const configured = process.env.NEXT_PUBLIC_WORKER_URL;
-  return configured ? resolveApiBase(configured) : undefined;
-}
-
 /**
- * Base URL for project reads/writes: ALWAYS the auth API.
+ * Base URL for project reads/writes and IDE files: ALWAYS the API.
  *
- * It used to be the worker when `NEXT_PUBLIC_WORKER_URL` was set, which meant a
- * second implementation of project CRUD served those deployments — one that read
- * projects with no tenant predicate, dropped `dueDate` on save, and returned no
- * health breakdown. That router is retired (see `worker/src/routes/projects.ts`);
- * projects have one implementation now.
- *
- * IDE FILES still follow the worker when it is configured — see
- * {@link isWorkerForFiles}. That path is R2 storage, which is genuinely the
- * worker's job and is not duplicated anywhere.
+ * It used to be the standalone worker when `NEXT_PUBLIC_WORKER_URL` was set — a
+ * second implementation of project CRUD and IDE file storage that read projects
+ * with no tenant predicate and dropped `dueDate` on save. That package is
+ * deleted; projects and IDE files have one implementation, the API's
+ * (`/api/projects`, `/api/ide/projects/:id/files`).
  */
 export function getProjectsBaseUrl(): string {
   return getApiBaseUrl();
-}
-
-/** True if IDE FILE requests should go to the worker (different path shape). */
-export function isWorkerForFiles(): boolean {
-  return !!getWorkerUrl();
 }
 
 // ---------------------------------------------------------------------------
@@ -146,11 +131,9 @@ export interface RequestOptions extends Omit<RequestInit, 'headers'> {
   /** Which credential to send. Defaults to the workspace (tenant) JWT. */
   auth?: AuthMode;
   /**
-   * Origin to call. Defaults to the auth API. Pass {@link getProjectsBaseUrl} for
-   * project/IDE file calls, which go to the standalone worker when
-   * NEXT_PUBLIC_WORKER_URL is set. This option exists so that "different origin"
-   * never means "different transport" — it was the last remaining excuse for a
-   * separate fetch wrapper.
+   * Origin to call. Defaults to the auth API. This option exists so that a
+   * "different origin" never means "different transport" — it was the last
+   * remaining excuse for a separate fetch wrapper.
    */
   baseUrl?: string;
   /**

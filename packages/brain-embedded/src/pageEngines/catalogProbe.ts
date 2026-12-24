@@ -26,9 +26,12 @@ export async function catalogProbe(
   support: LocalDeviceSupport,
   isReady: (row: LocalCatalogModel) => Promise<boolean>,
   contextOf: (row: LocalCatalogModel, backend: LocalBackend) => number = (row) => row.contextTokens,
+  /** Rows beyond the static catalog this engine also serves (the tenant's own models). */
+  extraRows: readonly LocalCatalogModel[] = [],
 ): Promise<LocalRuntimeProbe | null> {
   // The fit decides — WebGPU, or (for a row that declares one) the engine's CPU backend.
-  const fitting = localCatalogFor(runtime).flatMap((row) => {
+  const rowsOfRuntime = [...localCatalogFor(runtime), ...extraRows.filter((row) => row.runtime === runtime)];
+  const fitting = rowsOfRuntime.flatMap((row) => {
     const fit = localModelFit(row, support);
     return fit.fits ? [{ row, backend: fit.backend }] : [];
   });

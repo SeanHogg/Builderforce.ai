@@ -36,11 +36,16 @@ export interface ModelRemedyPorts {
   downloadLocalModel?: () => void;
   /** Re-send the turn the verdict refused, once the mode has moved. Omitted ⇒ not re-sent. */
   retry?: () => void;
+  /**
+   * Download ONE named model (`adapter_base_missing`'s base ref, `model_not_downloaded`'s model) through this host's own
+   * provisioner. The port reports its own failure. Omitted ⇒ the host has no path, so no "Download {model}" button.
+   */
+  downloadModel?: (ref: string) => void | Promise<void>;
 }
 
-export type ModelRemedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocalModel' | 'onPickModel'>;
+export type ModelRemedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocalModel' | 'onPickModel' | 'onDownloadModel'>;
 
-export function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLocalModel, retry }: ModelRemedyPorts): ModelRemedies {
+export function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLocalModel, retry, downloadModel }: ModelRemedyPorts): ModelRemedies {
   // The Agents tab, on its coordinator: that is where the model list (and the on-device models) now live.
   const openModelTab = () => requestComposerMenu(composerId, 'agents', 'coordinator');
   return {
@@ -53,6 +58,14 @@ export function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLo
             // first, and the re-sent turn reports its own failure if the cloud is still out.
             const resend = () => retry?.();
             void Promise.resolve(setMode('hybrid')).then(resend, resend);
+          },
+        }
+      : {}),
+    ...(downloadModel
+      ? {
+          onDownloadModel: (ref: string) => {
+            void downloadModel(ref);
+            onDismiss();
           },
         }
       : {}),

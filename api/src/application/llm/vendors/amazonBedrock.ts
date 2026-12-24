@@ -39,6 +39,8 @@ interface BedrockCatalogEntry extends VendorModelEntry {
 }
 
 const CATALOG: ReadonlyArray<BedrockCatalogEntry> = [
+  { id: 'global.anthropic.claude-sonnet-5-6', label: 'Claude Sonnet 5.6 (Bedrock)', brand: 'Anthropic', tier: 'PREMIUM', samplingParams: false, supersedes: ['anthropic.claude-sonnet-5-5'] },
+  { id: 'global.anthropic.claude-opus-5-6', label: 'Claude Opus 5.6 (Bedrock)', brand: 'Anthropic', tier: 'ULTRA', samplingParams: false, supersedes: ['anthropic.claude-opus-5-5'] },
   { id: 'anthropic.claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (Bedrock)', brand: 'Anthropic', tier: 'PREMIUM', samplingParams: false,
     supersedes: ['anthropic.claude-3-5-sonnet-20241022-v2:0'] },
   { id: 'anthropic.claude-opus-5-5', label: 'Claude Opus 5.5 (Bedrock)', brand: 'Anthropic', tier: 'ULTRA', samplingParams: false },

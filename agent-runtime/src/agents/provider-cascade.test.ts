@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
-import { cascadeTargets, runProviderCascade } from "./provider-cascade.js";
+import { cascadeContext, cascadeTargets, runProviderCascade } from "./provider-cascade.js";
 
 // One credential rule for targets and calls: a keyless OpenAI-wire server is callable only
 // on loopback, so a caller that probes `cascadeTargets` never advertises one the cascade skips.
@@ -70,5 +70,91 @@ describe("runProviderCascade", () => {
     });
     expect(answer).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+/** An OpenAI-wire SSE body that streams `text` and finishes. */
+function sse(text: string): Response {
+  const frames = [
+    `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text } }] })}\n\n`,
+    `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`,
+    "data: [DONE]\n\n",
+  ];
+  return new Response(frames.join(""), { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
+describe("runProviderCascade — Ollama over the one OpenAI wire", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("regression: an Ollama provider is called at /v1/chat/completions, never the native chat path", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL) => {
+      urls.push(String(url));
+      return sse("from ollama");
+    });
+    const answer = await runProviderCascade({
+      config: config({ ollama: { baseUrl: "http://127.0.0.1:11434", api: "ollama", models: [{ id: "qwen3" }] } }),
+      messages: [
+        { role: "system", content: "be brief" },
+        { role: "user", content: "q" },
+      ],
+      maxTokens: 16,
+      temperature: 0,
+    });
+    expect(answer).toBe("from ollama");
+    expect(urls).toEqual(["http://127.0.0.1:11434/v1/chat/completions"]);
+    expect(urls.some((u) => u.includes("/api/"))).toBe(false);
+  });
+
+  it("regression: a /v1-suffixed Ollama base URL is not doubled", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL) => {
+      urls.push(String(url));
+      return sse("ok");
+    });
+    await runProviderCascade({
+      config: config({ ollama: { baseUrl: "http://127.0.0.1:11434/v1/", api: "ollama", models: [{ id: "qwen3" }] } }),
+      messages: [{ role: "user", content: "q" }],
+      maxTokens: 16,
+      temperature: 0,
+    });
+    expect(urls).toEqual(["http://127.0.0.1:11434/v1/chat/completions"]);
+  });
+
+  it("hands over to the next provider when Ollama fails", async () => {
+    vi.stubGlobal("fetch", async (url: string | URL) =>
+      String(url).includes("11434") ? new Response("down", { status: 500 }) : ok({ choices: [{ message: { content: "fallback" } }] }),
+    );
+    const answer = await runProviderCascade({
+      config: config({
+        ollama: { baseUrl: "http://127.0.0.1:11434", api: "ollama", models: [{ id: "qwen3" }] },
+        local: { baseUrl: "http://127.0.0.1:8000/v1", api: "openai-completions", models: [{ id: "m" }] },
+      }),
+      messages: [{ role: "user", content: "q" }],
+      maxTokens: 16,
+      temperature: 0,
+    });
+    expect(answer).toBe("fallback");
+  });
+});
+
+describe("cascadeContext", () => {
+  it("joins system text into the system prompt and keeps user/assistant order", () => {
+    const ctx = cascadeContext(
+      [
+        { role: "system", content: "a" },
+        { role: "user", content: "u1" },
+        { role: "assistant", content: "r1" },
+        { role: "system", content: "b" },
+        { role: "user", content: "u2" },
+      ],
+      "m",
+    );
+    expect(ctx.systemPrompt).toBe("a\n\nb");
+    expect(ctx.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+  });
+
+  it("omits the system prompt when there is no system text", () => {
+    expect(cascadeContext([{ role: "user", content: "u" }], "m").systemPrompt).toBeUndefined();
   });
 });

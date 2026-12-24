@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { PROJECT_EVERMIND_PREFIX } from "@builderforce/model-artifact";
 import { clientPinOf } from "@seanhogg/builderforce-local-inference";
 import { NOT_SIGNED_IN, routingModeForSelection, type ChatModelSelection } from "@seanhogg/builderforce-brain-embedded";
 import { hostLog } from "../host/hostLog";
@@ -11,15 +12,7 @@ import { getModels, isModelAllowed } from "../gateway/gateway";
 import { getSelectedProject } from "../project/projectState";
 import { explicitRoleModelPin, NATIVE_RUN_ROLE, reviewModelPin, roleModelPin } from "./roleModelPin";
 import { stageModels, type ModelPolicy, type StageModels } from "./stageModels";
-
-/**
- * The gateway pin (`project_evermind:<projectId>`) that expands to a project's
- * CURRENT Evermind head at call time. Sending the pin — rather than a resolved
- * `evermind/<ref>` — means each completion follows the project's latest learned
- * version (pull-on-boundary), even inside a long-lived chat session. Mirrors
- * `PROJECT_EVERMIND_MODEL_PREFIX` on the gateway (api/.../projectEvermind.ts).
- */
-const PROJECT_EVERMIND_PIN = "project_evermind:";
+import { decideTenantStageModel } from "./tenantRoleModels";
 
 export type EffectiveModelChoice = {
   model?: string;
@@ -133,8 +126,10 @@ export async function resolveEffectiveModelChoice(secrets: vscode.SecretStorage,
     // while it clears the coding-quality gate (≥90% of the frontier baseline on the
     // coding eval, for the current head). The gateway enforces the same gate when it
     // expands the pin; checking here keeps the chat from advertising a model it won't get.
+    // The pin (`project_evermind:<projectId>`, the shared ref grammar's spelling) expands to the
+    // project's CURRENT head at call time, so each completion follows its latest learned version.
     if (head?.inferenceEnabled && head.seeded && head.codingGate?.qualified === true) {
-      return { model: `${PROJECT_EVERMIND_PIN}${project.id}` };
+      return { model: `${PROJECT_EVERMIND_PREFIX}${project.id}` };
     }
   }
   // The operator's role pins (ROLE_MODELS / ROLE_MODEL_DEFAULT) are no longer a model
@@ -172,13 +167,27 @@ export async function resolveStageModels(secrets: vscode.SecretStorage): Promise
     subagent: explicitRoleModelPin("subagent"),
     quick: explicitRoleModelPin("quick"),
   });
+  // Entitlement FIRST: a pin the plan cannot use is dropped before routing, so it never blocks
+  // the stage's tenant model, and the route span names the model that actually runs.
   const out: StageModels = {};
   for (const stage of Object.keys(resolved) as Array<keyof StageModels>) {
     const model = await entitled(secrets, resolved[stage]);
     if (model) out[stage] = model;
   }
+  // A stage nothing (entitled) named runs on the tenant's own model for that role, when one is
+  // routable (opted in AND promoted — the shared predicate) and already downloaded: setup never
+  // downloads (a model not here yet is offered once per session). Every decision with a ready
+  // tenant candidate records `own_model.route`. A tenant model is served on this machine, so it
+  // owes the gateway's plan nothing.
+  for (const stage of TENANT_ROUTED_STAGES) {
+    const chosen = decideTenantStageModel(stage, out[stage]);
+    if (chosen) out[stage] = chosen;
+  }
   return out;
 }
+
+/** The stages whose name IS a model role (`ModelRole`): the ones a tenant model can be opted into. */
+const TENANT_ROUTED_STAGES = ["plan", "code", "review"] as const satisfies ReadonlyArray<keyof StageModels>;
 
 /**
  * Drop a pin the tenant's plan can't actually use, falling back to gateway

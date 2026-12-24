@@ -20,7 +20,7 @@ import { WorldModeContext } from '../viewSpec/worldMode';
 import { useRegisterStage } from './stageRegistry';
 import { AgentPlates, agentLayout } from './agents/AgentLayer';
 import { useAgentPlaces } from './agents/agentPlaces';
-import { WorldFiguresContext, shareFigures } from './agents/figureMotion';
+import { WorldFiguresContext, releaseFigures, shareFigures } from './agents/figureMotion';
 import { WorldScene } from './world/WorldScene';
 import { useWorldRig } from './world/useWorldRig';
 import { STAGE_GL, readWorldDevice, worldCanvasProps, worldQuality } from './world/worldQuality';
@@ -250,7 +250,14 @@ export function Stage(p: StageProps) {
     const height = stageHeight(placement?.rig.frame, placement?.bounds, width, p.height);
     const bus = useMemo(() => stageBus(renderer), [renderer]);
     // The figures walk on across a remade stage (a new renderer): their walkers belong to the World shell when there is one.
-    shareFigures(bus, useContext(WorldFiguresContext));
+    // The empty lot yields: beside a city it never steps the city's walkers, and the city walks on from where it left them.
+    // Bound as it renders (its figures read the map in this same commit) and again on mount (a StrictMode re-mount released it).
+    const figuresOwner = useContext(WorldFiguresContext), yields = !!p.emptyLot;
+    shareFigures(bus, figuresOwner, { yields });
+    useEffect(() => {
+        shareFigures(bus, figuresOwner, { yields });
+        return () => releaseFigures(bus);
+    }, [bus, figuresOwner, yields]);
     const keys = useLiveKeys(renderer);
     const box = useRef<HTMLDivElement>(null);
     const captions = useRef<HTMLDivElement>(null);

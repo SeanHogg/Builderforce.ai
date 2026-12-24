@@ -8,7 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { OUTPUTS as CONTAINER_OUTPUTS } from './gen-container-shared.mjs';
+import { BUNDLES, missingSiblingImports, OUTPUTS as CONTAINER_OUTPUTS } from './gen-container-shared.mjs';
 import { OUTPUTS as SANDBOX_OUTPUTS } from './gen-sandbox-core-source.mjs';
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,4 +59,22 @@ test('regression: no --check drift guard remains for generated outputs', () => {
   for (const name of ['check:container-shared', 'check:sandbox-core']) {
     assert.equal(pkg.scripts[name], undefined, `${name} must not exist`);
   }
+});
+
+test('regression: every container bundle inlines each sibling module its files import', () => {
+  // skipDirs.ts gained `import … from "./ecosystems.js"` while ecosystems.ts was not bundled, so the generated
+  // workspaceGlob.mjs referenced an undefined ECOSYSTEMS and the container workspace agent failed every call.
+  for (const bundle of BUNDLES) {
+    const sources = bundle.files.map((file) => [file, readFileSync(join(bundle.srcDir, file), 'utf8').replace(/\r\n/g, '\n')]);
+    assert.deepEqual(missingSiblingImports(bundle, sources), [], `${bundle.out} imports a sibling module it does not bundle`);
+  }
+});
+
+test('missingSiblingImports reports a relative value import whose module is not bundled, and ignores type-only imports', () => {
+  const bundle = { srcDir: '/x', files: ['a/b.ts'] };
+  const sources = [['a/b.ts', 'import { X } from "./c.js";\nimport type { T } from "./d.js";\nimport { type U } from "./e.js";\n']];
+  const missing = missingSiblingImports(bundle, sources);
+  assert.equal(missing.length, 1);
+  assert.equal(missing[0].resolved, 'a/c.ts');
+  assert.deepEqual(missing[0], { file: 'a/b.ts', specifier: './c.js', resolved: 'a/c.ts' });
 });

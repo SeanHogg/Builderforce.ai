@@ -1593,6 +1593,7 @@ jobs:
               "pnpm --dir ../packages/brain-ui run test"
               "pnpm --dir ../packages/knowledge-graph-view run test"
               "pnpm --dir ../packages/knowledge-browser run test"
+              "pnpm --dir ../packages/model-studio run test"
               "pnpm --dir ../packages/agent-world run test"
               "pnpm --dir ../packages/stage3d run test"
               "pnpm --dir ../packages/code-editor run test"

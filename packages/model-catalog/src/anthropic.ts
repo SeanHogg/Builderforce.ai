@@ -15,10 +15,10 @@ export type AnthropicFamily = (typeof ANTHROPIC_FAMILIES)[number];
 
 /** Releases per family, NEWEST FIRST — the head is the family's current model. */
 export const ANTHROPIC_RELEASES: Readonly<Record<AnthropicFamily, readonly string[]>> = {
-  opus: ['5.5', '5', '4.8', '4.7', '4.6', '4.5', '4.1', '4.0'],
-  sonnet: ['5.5', '5', '4.6', '4.5', '4.0'],
+  opus: ['5.6', '5.5', '5', '4.8', '4.7', '4.6', '4.5', '4.1', '4.0'],
+  sonnet: ['5.6', '5.5', '5', '4.6', '4.5', '4.0'],
   haiku: ['5.5', '4.5'],
-  fable: ['5.1', '5'],
+  fable: ['5.2', '5.1', '5'],
 };
 
 type Version = readonly [major: number, minor: number];

@@ -115,7 +115,8 @@ export const FRONTEND_CONTEXTS: readonly FrontendContext[] = [
     // adapter weights. Same word, two meanings, two contexts — so the map spells
     // them apart rather than pretending one term covers both.
     terms: ['Dataset', 'Run', 'Adapter', 'TrainingCheckpoint'],
-    roots: ['components/AITrainingPanel.tsx', 'components/FinetuneStudioPanel.tsx'],
+    // The Studio itself is `packages/model-studio`; these are its web host roots.
+    roots: ['components/model-studio', 'lib/modelStudio'],
     relationships: [
       {
         with: 'agents',

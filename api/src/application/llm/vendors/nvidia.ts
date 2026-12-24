@@ -33,7 +33,6 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   { id: 'moonshotai/kimi-k3.1-pro', tier: 'FREE', label: 'Kimi K3.1 Pro (NIM)', brand: 'Moonshot', supersedes: ['moonshotai/kimi-k3', 'moonshotai/kimi-k2.6'] },
   { id: 'z-ai/glm-5.3-flash', tier: 'FREE', label: 'GLM 5.3 Flash (NIM)', brand: 'Z.AI' },
   { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', tier: 'FREE', label: 'Nemotron 3.5 Lightning 30B (NIM)', brand: 'NVIDIA' },
-  { id: 'mistralai/mistral-large-4-1t-a52b', tier: 'FREE', label: 'Mistral Large 4 (NIM)', brand: 'Mistral', supersedes: ['mistralai/mistral-large-2-instruct'] },
   // RETIRED by NIM in the 2026-10-04 snapshot refresh, no same-family successor served:
   // `openai/gpt-oss-120b` (NIM now serves only 20B — a size downgrade, so no supersession
   // row), `mistralai/mistral-nemotron`, `meta/llama-3.3-70b-instruct`,

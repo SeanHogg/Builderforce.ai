@@ -20,6 +20,8 @@ import { CODING_DEFAULT_MODEL, byoAutoSeedModels } from './modelPool';
 import { decideStrictPin } from './decideStrictPin';
 import { rankConnectedForRole } from './modelRoles';
 import { registryCatalogView, type PriceBook } from './catalogView';
+import { tenantRowsForRole, withTenantRoutingRows, type TenantRoutingRow } from '../modelArtifacts/tenantRoutingRows';
+import { tenantRouteOf, type TenantRouteDecision } from '../modelArtifacts/tenantRouteDecision';
 import { codingModelsForPlan } from './proxyPlanRouting';
 import { modelsFittingContext } from './requestFit';
 
@@ -117,7 +119,17 @@ export interface PickCloudModelOptions {
    * The same flag the run's proxy is built with (`cloudRunCreditRouting`), never a second gate.
    */
   autoOnly?: boolean;
+  /**
+   * The tenant's promoted, role-opted models (`modelArtifacts/tenantRoutingCatalog.ts`). Those
+   * that run in the cloud and opt into this run's `role` join the soft seed's candidates and are
+   * ranked through the SAME view as every other row (`withTenantRoutingRows`); a strict pin
+   * ignores them. Absent = today's selection.
+   */
+  tenantModels?: readonly TenantRoutingRow[];
 }
+
+/** The decision over a run's tenant-model candidates (`modelArtifacts/tenantRouteDecision.ts`). */
+export type { TenantRouteDecision };
 
 export interface PickCloudModelResult {
   model: string;
@@ -130,6 +142,8 @@ export interface PickCloudModelResult {
   seedSamples?: number;
   /** True when the SSM bias map was non-empty and could affect ordering. */
   biasApplied?: boolean;
+  /** Set when a tenant model was a candidate for this run's role. */
+  tenantRoute?: TenantRouteDecision;
 }
 
 /**
@@ -187,7 +201,15 @@ function softSeed(effectivePlan: EffectivePlan, premiumOverride: boolean, opts: 
   // which is why a cloud run could lock turn 1 onto a known-401 account.
   const byoDemoted = opts?.byoAlertedVendors?.length ? new Set(opts.byoAlertedVendors) : undefined;
   const explore = !premiumOverride && opts?.explore ? opts.explore : undefined;
-  const byoCandidates = opts?.preferredRegisteredModel
+  // The tenant's own promoted models for this role, as rows of the SAME view (data, not a branch).
+  const tenantRows = tenantRowsForRole(opts?.tenantModels ?? [], opts?.role, 'cloud');
+  const tenantModels = tenantRows.map((row) => row.model);
+  const view = withTenantRoutingRows(registryCatalogView(opts?.prices), tenantRows);
+  const withRoute = (result: PickCloudModelResult): PickCloudModelResult => {
+    const tenantRoute = tenantRouteOf(opts?.role, result.ranked ?? [result.model], tenantRows);
+    return tenantRoute ? { ...result, tenantRoute } : result;
+  };
+  const connected = opts?.preferredRegisteredModel
     ? [opts.preferredRegisteredModel]
     : byoAutoSeedModels(opts?.byoVendors, {
         agentic: true,
@@ -197,6 +219,7 @@ function softSeed(effectivePlan: EffectivePlan, premiumOverride: boolean, opts: 
         ...(opts?.byoSelectedModels ? { selectedModels: opts.byoSelectedModels } : {}),
         ...(byoDemoted ? { demotedVendors: byoDemoted } : {}),
       });
+  const byoCandidates = connected.length > 0 ? [...tenantModels, ...connected] : connected;
   if (byoCandidates.length > 0) {
     // The SAME ranker the gateway completion seed uses: the role orders by tier, learned
     // `action_type` evidence re-ranks where the role lets the system choose, and health
@@ -211,11 +234,11 @@ function softSeed(effectivePlan: EffectivePlan, premiumOverride: boolean, opts: 
       minSamples: opts?.minSamples,
       bias: byoBias,
       ...(explore ? { explore } : {}),
-    }, registryCatalogView(opts?.prices));
+    }, view);
     const byoSeed = byoRanked[0];
     if (byoSeed) {
       const seedStat = opts?.actionStats?.find((s) => s.model === byoSeed);
-      return { model: byoSeed, strict: false, ranked: byoRanked, seedSamples: seedStat ? qualityEvidence(seedStat) : 0, biasApplied: !!byoBias };
+      return withRoute({ model: byoSeed, strict: false, ranked: byoRanked, seedSamples: seedStat ? qualityEvidence(seedStat) : 0, biasApplied: !!byoBias });
     }
   }
 
@@ -232,10 +255,11 @@ function softSeed(effectivePlan: EffectivePlan, premiumOverride: boolean, opts: 
   // A cost-first role (explore / utility / verify) leads with the cheapest fitting
   // coder by expected cost — the gateway seed's own pool order; any other role keeps
   // the curated order. Learned evidence still re-ranks on top.
+  // The tenant's own role-opted models lead the candidate list; the pool order decides.
   const fitting = orderPoolForWorkload(
-    modelsFittingContext(reachable, opts?.estimatedTokens),
+    [...tenantModels, ...modelsFittingContext(reachable, opts?.estimatedTokens)],
     profileWorkload({ role: opts?.role, arcStage: opts?.arcStage, inputTokens: opts?.estimatedTokens }),
-    registryCatalogView(opts?.prices),
+    view,
   );
   const bias = opts?.bias && Object.keys(opts.bias).length > 0 ? opts.bias : undefined;
   const ranked = rankModelsForAction(fitting, opts?.actionStats, { minSamples: opts?.minSamples, bias, ...(explore ? { explore } : {}) });
@@ -244,5 +268,5 @@ function softSeed(effectivePlan: EffectivePlan, premiumOverride: boolean, opts: 
   // IS a learned seed, and reporting 0 here made the timeline call it "cold-start".
   const seedStat = opts?.actionStats?.find((s) => s.model === seed);
   const seedSamples = seedStat ? qualityEvidence(seedStat) : 0;
-  return { model: seed, strict: false, ranked, seedSamples, biasApplied: !!bias };
+  return withRoute({ model: seed, strict: false, ranked, seedSamples, biasApplied: !!bias });
 }

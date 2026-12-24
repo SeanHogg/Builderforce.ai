@@ -15,7 +15,7 @@
  *
  *   • `container/toolOutputPolicy.mjs` ← `packages/tool-output-policy` (PRD C7: caps,
  *     head+tail cuts, the shell/test summarizer, JSON projection, read_file windows);
- *   • `container/workspaceGlob.mjs` ← `packages/code` `walk/glob.ts` + `walk/skipDirs.ts` and `packages/agent-tools` `workspaceList.ts` (the
+ *   • `container/workspaceGlob.mjs` ← `packages/code` `walk/glob.ts` + `walk/ecosystems.ts` + `walk/skipDirs.ts` and `packages/agent-tools` `workspaceList.ts` (the
  *     workspace agent's `list` walk: the glob matcher, the directory ignore policy and the walk itself
  *     (`walkWorkspace`), so the container lists exactly what the editor, the on-prem agent and the Worker list);
  *
@@ -25,7 +25,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -34,7 +34,7 @@ const REPO_ROOT = resolve(API_ROOT, '..');
 const HASH_TAG = '@source-sha256';
 
 /** Each bundle: its source files in dependency order and the names it exports. */
-const BUNDLES = [
+export const BUNDLES = [
   {
     out: join(API_ROOT, 'container', 'nodeProcess.mjs'),
     srcDir: join(REPO_ROOT, 'packages', 'agent-tools', 'src'),
@@ -56,8 +56,8 @@ const BUNDLES = [
     // The workspace agent's `list` walk: the glob matcher and the directory ignore policy every host shares.
     out: join(API_ROOT, 'container', 'workspaceGlob.mjs'),
     srcDir: join(REPO_ROOT, 'packages'),
-    // `glob.ts` + `skipDirs.ts` are `@builderforce/code/walk`; `workspaceList.ts` (agent-tools) brings `walkWorkspace` (THE breadth-first walk) and `listingResult` / `summarizeDirs` (the big-listing directory summary); its caps come from the sibling policy module.
-    files: ['code/src/walk/glob.ts', 'code/src/walk/skipDirs.ts', 'agent-tools/src/workspaceList.ts'],
+    // `glob.ts` + `ecosystems.ts` + `skipDirs.ts` are `@builderforce/code/walk` (`skipDirs.ts` imports the ecosystem registry from `ecosystems.ts`, so it is inlined first); `workspaceList.ts` (agent-tools) brings `walkWorkspace` (THE breadth-first walk) and `listingResult` / `summarizeDirs` (the big-listing directory summary); its caps come from the sibling policy module.
+    files: ['code/src/walk/glob.ts', 'code/src/walk/ecosystems.ts', 'code/src/walk/skipDirs.ts', 'agent-tools/src/workspaceList.ts'],
     imports: "import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';",
     exports: [
       'matchGlobInScope', 'dirMayContainGlobMatch', 'emptyGlobListingNote', 'normalizeScopeDir', 'toPosixPath',
@@ -79,6 +79,34 @@ function sourceHash(sources) {
   const hash = createHash('sha256');
   for (const [file, text] of sources) hash.update(`${file}\n${text}\n`);
   return hash.digest('hex');
+}
+
+/** Is this import clause erased by the compiler? `import type …`, or named imports that are ALL `type X`. */
+function isTypeOnlyImport(typeKeyword, clause) {
+  if (typeKeyword) return true;
+  const named = /^\{([\s\S]*)\}$/.exec(clause.trim());
+  if (!named) return false;
+  const specs = named[1].split(',').map((spec) => spec.trim()).filter(Boolean);
+  return specs.length > 0 && specs.every((spec) => /^type\s/.test(spec));
+}
+
+/** Every relative VALUE import in a bundle's sources whose module is not one of the bundle's files.
+ *  `flatten` drops sibling imports on the promise that the sibling is inlined in the same output, so
+ *  any import returned here would leave the generated module referencing an undefined name.
+ *  `sources` is `[file, text][]` as `readSources` returns; `resolved` is relative to `bundle.srcDir`, posix. */
+export function missingSiblingImports(bundle, sources) {
+  const bundled = new Set(bundle.files);
+  const missing = [];
+  const importRe = /^import\s+(type\s+)?([^;]*?)\s+from\s+["'](\.{1,2}\/[^"']+)["']/gm;
+  for (const [file, text] of sources) {
+    const dir = posix.dirname(file);
+    for (const [, typeKeyword, clause, specifier] of lf(text).matchAll(importRe)) {
+      if (isTypeOnlyImport(typeKeyword, clause)) continue;
+      const resolved = posix.normalize(posix.join(dir, specifier)).replace(/\.js$/, '.ts');
+      if (!bundled.has(resolved)) missing.push({ file, specifier, resolved });
+    }
+  }
+  return missing;
 }
 
 /** One module, transpiled and flattened: sibling imports dropped (they are inlined in
@@ -117,6 +145,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const ts = (await import('typescript')).default;
   for (const bundle of BUNDLES) {
     const sources = await readSources(bundle);
+    const missing = missingSiblingImports(bundle, sources);
+    if (missing.length > 0) {
+      const list = missing.map(({ file, specifier, resolved }) => `  ${file} imports '${specifier}' (${resolved})`).join('\n');
+      throw new Error(`[gen-container-shared] ${bundle.out}: sibling modules imported but not in the bundle's files (add them in dependency order):\n${list}`);
+    }
     const hash = sourceHash(sources);
     await writeFile(bundle.out, render(bundle, hash, sources.map(([file, text]) => flatten(ts, file, text))));
     console.log(`[gen-container-shared] wrote ${bundle.out}`);

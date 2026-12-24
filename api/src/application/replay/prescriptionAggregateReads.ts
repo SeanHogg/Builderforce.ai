@@ -16,6 +16,7 @@
 
 import { and, desc, eq, gte, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import {
   realizations,
   replayIssues,
@@ -33,7 +34,6 @@ import type {
 } from '../../domain/replay/prescriptions/types';
 
 const num = (value: unknown): number => Number(value ?? 0) || 0;
-const rowsOf = <T>(result: unknown): T[] => (result as { rows?: T[] }).rows ?? [];
 
 /** Kept recordings read for the known-visitor cohorts (newest first). */
 export const KNOWN_SCAN_MAX = 1_000;

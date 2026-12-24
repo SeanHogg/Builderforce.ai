@@ -16,7 +16,7 @@ import {
   QUARANTINE_FAILURE_STREAK,
   reseedProjectEvermind,
   dispatchProjectEvermindLearnText,
-  PROJECT_EVERMIND_MODEL_PREFIX,
+  PROJECT_EVERMIND_PREFIX,
   type ProjectEvermindRecentEntry,
   type EvermindServeReadiness,
 } from './projectEvermind';
@@ -304,7 +304,7 @@ describe('resolveProjectEvermindModelPin (pull-on-boundary)', () => {
       env,
       makeDb({ name: 'PM', version: 4, mode: 'connected', contributions: 0, inferenceEnabled: true }),
       7,
-      `${PROJECT_EVERMIND_MODEL_PREFIX}42`,
+      `${PROJECT_EVERMIND_PREFIX}42`,
     );
     expect(out.matched).toBe(true);
     expect(out.model).toBe('evermind/evermind/project/7/42/v4');
@@ -315,7 +315,7 @@ describe('resolveProjectEvermindModelPin (pull-on-boundary)', () => {
       env,
       makeDb({ name: 'PM', version: 4, mode: 'connected', contributions: 0, inferenceEnabled: false }),
       7,
-      `${PROJECT_EVERMIND_MODEL_PREFIX}42`,
+      `${PROJECT_EVERMIND_PREFIX}42`,
     );
     expect(out.matched).toBe(true);
     expect(out.model).toBeUndefined();
@@ -328,13 +328,13 @@ describe('resolveProjectEvermindModelPin (pull-on-boundary)', () => {
   });
 
   it('returns undefined for an unseeded project (falls back to plan default)', async () => {
-    const out = await resolveProjectEvermindModelPin(env, makeDb(null), 7, `${PROJECT_EVERMIND_MODEL_PREFIX}42`);
+    const out = await resolveProjectEvermindModelPin(env, makeDb(null), 7, `${PROJECT_EVERMIND_PREFIX}42`);
     expect(out.matched).toBe(true);
     expect(out.model).toBeUndefined();
   });
 
   it('returns undefined for a malformed project id', async () => {
-    const out = await resolveProjectEvermindModelPin(env, makeDb(null), 7, `${PROJECT_EVERMIND_MODEL_PREFIX}abc`);
+    const out = await resolveProjectEvermindModelPin(env, makeDb(null), 7, `${PROJECT_EVERMIND_PREFIX}abc`);
     expect(out.matched).toBe(true);
     expect(out.model).toBeUndefined();
   });

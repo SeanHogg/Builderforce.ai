@@ -47,7 +47,7 @@ export default defineConfig({
     // Plus the source-only packages' OWN npm dependencies (stage3d's three / r3f / troika, …), derived from their
     // manifests exactly as the frontend's config does: they resolve from this package's install, declared in package.json.
     // ONLY the ones THIS package declares: a source package's node-side dependency that this package does
-    // not install (web-tree-sitter / tree-sitter-wasms, owned by agent-tools' own install) must keep its own
+    // not install (web-tree-sitter / @repomix/tree-sitter-wasms, owned by agent-tools' own install) must keep its own
     // resolution. Deduping it forced resolution from here, where it is missing, so tree-sitter failed to load
     // and fact extraction silently yielded nothing (factIndex.oracle).
     dedupe: ['react', 'react-dom', ...hostDedupeNames(repoRoot, here)],

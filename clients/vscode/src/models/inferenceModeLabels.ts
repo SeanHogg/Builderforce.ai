@@ -60,6 +60,11 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.engineDetached": t("The on-device model stopped before it finished. Send again to retry."),
     "app.modelKeepsCrashing": t("This model keeps crashing on this device. Remove it, or try another model."),
     "app.manageLocalModels": t("Manage on-device models"),
+    // A missing adapter base / undownloaded model (`adapter_base_missing`, `model_not_downloaded`): `{0}` is handed back as brain-ui's `{model}` token.
+    "app.adapterBaseMissing": t("The base model {0} this adapter was trained on is not on this device yet. Download it to continue.", "{model}"),
+    "app.modelNotDownloaded": t("{0} is not downloaded on this device yet. Download it to continue.", "{model}"),
+    "app.modelNotDownloadedUnnamed": t("This model is not downloaded on this device yet. Download it to continue."),
+    "app.downloadModel": t("Download {0}", "{model}"),
     // The selected model stopped answering (`model_unresponsive`): `{0}` is handed back as brain-ui's `{model}` token.
     "app.modelUnresponsive": t("{0} isn't responding. Choose another model to continue.", "{model}"),
     "app.chooseAnotherModel": t("Choose model"),

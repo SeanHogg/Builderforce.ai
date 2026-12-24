@@ -40,7 +40,7 @@ const baselinePath = join(repoRoot, 'scripts', 'silent-catches.baseline.json');
  * reason — and what remains is pre-existing code (the run store's best-effort
  * backstops, JSON-body fallbacks, stream-cancel settles) to work down, never up.
  */
-const ALL_TARGETS = ['api/src', 'frontend/src', 'agent-runtime/src', 'worker/src', 'packages/brain-embedded/src'];
+const ALL_TARGETS = ['api/src', 'frontend/src', 'agent-runtime/src', 'packages/brain-embedded/src'];
 
 /**
  * `--target <tree>` (repeatable) narrows the sweep so a package's own `npm test`
@@ -68,10 +68,6 @@ const TARGETS = selectedTargets(process.argv.slice(2));
 const EXEMPTIONS = {
   'console-only': [
     'api/src/application/observability/caughtErrorReporter.ts',
-    // The worker's own durable sink, for the same reason: when the insert that
-    // records a caught error is itself what failed, a console line is the only
-    // thing left. Every OTHER worker catch reports through it.
-    'worker/src/lib/reportWorkerError.ts',
   ],
 };
 

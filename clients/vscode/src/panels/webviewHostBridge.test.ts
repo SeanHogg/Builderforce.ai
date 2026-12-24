@@ -62,6 +62,10 @@ vi.mock("../platform/platformCallGate", () => ({
   }),
 }));
 
+// The chat banner's "Download {model}" lands in the ONE host download path; the test reads what it was asked.
+const downloads = vi.hoisted(() => ({ downloadNamedModel: vi.fn(async () => "downloaded") }));
+vi.mock("../models/downloadModelAction", () => downloads);
+
 import { handleSharedHostMessage, watchedWebviewCount, webviewErrorLines } from "./webviewHostBridge";
 import { logLine, reportExtensionError } from "../diagnostics/errorReporter";
 import * as vscode from "vscode";
@@ -308,6 +312,24 @@ describe("the parked-workspace notice's \"Use workspace\" (workspace.use)", () =
       await handleSharedHostMessage(ctx, view.webview, { type: "workspace.use", tenantId } as never, view.owner);
     }
     expect(vscode.commands.executeCommand).not.toHaveBeenCalled();
+    view.dispose();
+  });
+});
+
+describe("the chat banner's \"Download {model}\" (downloadModel)", () => {
+  it("regression: hands the webview's ref to the host download path, and is handled", async () => {
+    const view = surface();
+    downloads.downloadNamedModel.mockClear();
+    expect(await handleSharedHostMessage(ctx, view.webview, { type: "downloadModel", ref: "hf:acme/base" } as never, view.owner)).toBe(true);
+    expect(downloads.downloadNamedModel).toHaveBeenCalledWith("hf:acme/base");
+    view.dispose();
+  });
+
+  it("passes a missing ref through unchanged, so the download path refuses it with its own warning", async () => {
+    const view = surface();
+    downloads.downloadNamedModel.mockClear();
+    await handleSharedHostMessage(ctx, view.webview, { type: "downloadModel" } as never, view.owner);
+    expect(downloads.downloadNamedModel).toHaveBeenCalledWith(undefined);
     view.dispose();
   });
 });

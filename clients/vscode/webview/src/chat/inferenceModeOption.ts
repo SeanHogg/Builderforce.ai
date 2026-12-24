@@ -31,6 +31,8 @@ export function modelRemedies(init: InitData | undefined, composerId: string, on
     composerId,
     onDismiss,
     downloadLocalModel: () => post('downloadLocalModel'),
+    // "Download {model}" (`adapter_base_missing` / `model_not_downloaded`): the host provisioner downloads that ref.
+    downloadModel: (ref) => post('downloadModel', { ref }),
     // "Switch to Hybrid" re-sends the refused turn (`conv.retryLastTurn`) — posted after
     // the mode, so the host applies Hybrid before the run starts.
     ...(retry ? { retry } : {}),

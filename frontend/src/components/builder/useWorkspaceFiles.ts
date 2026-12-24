@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } 
 import { scaffoldForModality, isScaffoldPath } from '@builderforce/ide-templates';
 import { validateFileContentForPath } from '@builderforce/ide-file-contract';
 import { datasetNameForPath, looksLikeDatasetPath, parseJsonlDataset } from '@/lib/datasetFromFile';
-import { importCanvasDataset } from '@/lib/api';
+import { importCanvasDataset } from '@/lib/modelStudio/webModelStudioClient';
 import { recordedWorkspaceFileFailure } from './workspaceFileFailure';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import { subscribeWorkspaceFiles } from '@/lib/workspaceFileEvents';

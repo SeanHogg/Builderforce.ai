@@ -406,27 +406,24 @@ function installAnalyzerBindings(target, bindings, npm) {
  * `out/tree-sitter/` (`out/` ships in the .vsix; activation points the extractor there).
  * The grammar list is IMPORTED from that module (`TREE_SITTER_GRAMMAR_WASMS`, the same
  * constant `agent-runtime/scripts/copy-tree-sitter-wasm.ts` imports), so a grammar added
- * there ships without a second list to remember. Resolved from packages/code, which
- * declares both packages; a machine without them ships the regex extractor, with a warning.
+ * there ships without a second list to remember. Where each file is installed is packages/code's ONE grammar source map
+ * (`installedTreeSitterFiles`); a machine without the packages ships the regex extractor, with a warning.
  */
 async function copyTreeSitterWasm() {
   const codePackage = path.join(repoRoot, "packages", "code");
-  const req = createRequire(path.join(codePackage, "package.json"));
-  const { TREE_SITTER_GRAMMAR_WASMS, TREE_SITTER_RUNTIME_WASM } = await treeSitterManifest(codePackage);
-  let runtimeWasm;
-  let grammarDir;
+  const { TREE_SITTER_GRAMMAR_WASMS, TREE_SITTER_RUNTIME_WASM, installedTreeSitterFiles } = await treeSitterManifest(codePackage);
+  let files;
   try {
-    runtimeWasm = path.join(path.dirname(req.resolve("web-tree-sitter")), TREE_SITTER_RUNTIME_WASM);
-    grammarDir = path.join(path.dirname(req.resolve("tree-sitter-wasms/package.json")), "out");
+    files = installedTreeSitterFiles(codePackage);
   } catch (err) {
     console.warn(`[esbuild] tree-sitter packages not installed (${String(err)}): symbols use the regex extractor.`);
     return;
   }
   const target = path.join("out", "tree-sitter");
   fs.mkdirSync(target, { recursive: true });
-  fs.copyFileSync(runtimeWasm, path.join(target, TREE_SITTER_RUNTIME_WASM));
+  fs.copyFileSync(files.runtime, path.join(target, TREE_SITTER_RUNTIME_WASM));
   for (const file of TREE_SITTER_GRAMMAR_WASMS) {
-    const from = path.join(grammarDir, file);
+    const from = files.grammar(file);
     if (fs.existsSync(from)) fs.copyFileSync(from, path.join(target, file));
     else console.warn(`[esbuild] no tree-sitter grammar ${file}: that language's symbols use the regex extractor.`);
   }

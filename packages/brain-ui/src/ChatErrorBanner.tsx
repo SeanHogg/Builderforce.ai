@@ -80,6 +80,14 @@ export interface ChatErrorBannerLabels {
   /** `platform_refused` by another advanced platform switch (model downloads, direct
    *  providers, external MCP, git remotes). */
   platformRefusedSetting: string;
+  /** `adapter_base_missing`: the adapter's base model is not on this device. Must contain the literal `{model}` token. */
+  adapterBaseMissing: string;
+  /** `model_not_downloaded` naming the model. Must contain the literal `{model}` token. */
+  modelNotDownloaded: string;
+  /** `model_not_downloaded` when the failure named no model. */
+  modelNotDownloadedUnnamed: string;
+  /** The button that downloads the named model. Must contain the literal `{model}` token. */
+  downloadModel: string;
   dismiss: string;
 }
 
@@ -110,6 +118,10 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   platformRefusedMode: 'Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.',
   platformRefusedSync: 'Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.',
   platformRefusedSetting: 'One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu.',
+  adapterBaseMissing: 'The base model {model} this adapter was trained on is not on this device yet. Download it to continue.',
+  modelNotDownloaded: '{model} is not downloaded on this device yet. Download it to continue.',
+  modelNotDownloadedUnnamed: 'This model is not downloaded on this device yet. Download it to continue.',
+  downloadModel: 'Download {model}',
   dismiss: 'Dismiss',
 };
 
@@ -146,6 +158,9 @@ export interface ChatErrorBannerProps {
   /** For the `provider_sign_in` verdict: start that provider's sign-in. Omit where the surface cannot (the web
    *  points at Settings in the message instead) - the button then isn't offered. */
   onProviderSignIn?: (provider: string, label: string) => void;
+  /** For `adapter_base_missing` / `model_not_downloaded` naming a model: download that ref through the host's own
+   *  provisioner. Omit where the host has no download path - the button then isn't offered. */
+  onDownloadModel?: (ref: string) => void;
   labels?: Partial<ChatErrorBannerLabels>;
   /** Extra styles merged into the banner container, for host-specific chrome. */
   style?: React.CSSProperties;
@@ -176,6 +191,7 @@ export function ChatErrorBanner({
   onDownloadLocalModel,
   onPickModel,
   onProviderSignIn,
+  onDownloadModel,
   labels: labelOverrides,
   style,
   className,
@@ -194,6 +210,11 @@ export function ChatErrorBanner({
   const providerSignIn = kind === 'provider_sign_in' && action?.provider && onProviderSignIn
     ? { provider: action.provider, label: action.label ?? action.provider, run: onProviderSignIn }
     : null;
+  // A missing adapter base / undownloaded model that names its ref downloads exactly that ref.
+  const downloadRef = (kind === 'adapter_base_missing' || kind === 'model_not_downloaded') && onDownloadModel ? action?.model : undefined;
+  const downloadModel = downloadRef && onDownloadModel
+    ? { label: labels.downloadModel.replace('{model}', downloadRef), onClick: () => onDownloadModel(downloadRef) }
+    : null;
   // A click passes its event, so the handler is called with no arguments (the section is opt-in, never an event).
   const pickModel = onPickModel ? () => onPickModel() : undefined;
   const primary =
@@ -202,6 +223,11 @@ export function ChatErrorBanner({
           label: labels.signInToProvider.replace('{label}', providerSignIn.label),
           onClick: () => providerSignIn.run(providerSignIn.provider, providerSignIn.label),
         }
+    : downloadModel
+      ? downloadModel
+    // No ref to download (the engine's bare refusal): the host's local-model place is the remedy.
+    : kind === 'model_not_downloaded' && !action?.model && onDownloadLocalModel
+      ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel }
     : kind === 'auth' && onReconnect
       ? { label: labels.reconnect, onClick: onReconnect }
       : kind === 'upgrade' && onUpgrade

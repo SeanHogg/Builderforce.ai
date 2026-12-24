@@ -2,6 +2,7 @@
  * How the `bfi` engine's failures are told to the shim — split out of `bfiEngine.ts`.
  * `bfi-web` rejects with `<code>: <detail>`; the codes that are not a 500 map to a status.
  */
+import { TENANT_ADAPTER_ARCHITECTURE_MISMATCH, TENANT_ADAPTER_BASE_MISSING } from '@seanhogg/builderforce-local-inference';
 import { PageEngineError, errorMessage } from './types';
 
 const BFI_STATUS: Readonly<Record<string, number>> = {
@@ -9,6 +10,12 @@ const BFI_STATUS: Readonly<Record<string, number>> = {
   cpu_memory_exceeded: 503,
   context_exceeded: 413,
   invalid_request: 400,
+  // A tenant LoRA adapter the engine (`adapter_refused:`) or the store refused: the request
+  // names a model that cannot be served as asked. A missing base is a download away: 503.
+  adapter_refused: 422,
+  [TENANT_ADAPTER_ARCHITECTURE_MISMATCH]: 422,
+  adapter_config_invalid: 422,
+  [TENANT_ADAPTER_BASE_MISSING]: 503,
 };
 
 /** A GPU weight allocation refusal during load. The CPU may still serve the model. */

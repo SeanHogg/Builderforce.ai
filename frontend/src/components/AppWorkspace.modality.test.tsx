@@ -9,7 +9,7 @@ import { render, screen, cleanup } from '@testing-library/react';
  * right component per modality:
  *
  *   evermind → <EvermindStudioPanel>    (no active file → the studio panel, not code)
- *   finetune → <FinetuneStudioPanel>    (no active file → the studio panel, not code)
+ *   finetune → <WebModelStudio>         (no active file → the Model Studio, not code)
  *   designer → preview/code view        (the Preview/Code toggle chrome)
  *
  * BuilderWorkspace pulls in in-browser runtime / collaboration / brain / a dozen side panels —
@@ -21,8 +21,8 @@ import { render, screen, cleanup } from '@testing-library/react';
 vi.mock('./EvermindStudioPanel', () => ({
   EvermindStudioPanel: () => <div data-testid="center-evermind-panel" />,
 }));
-vi.mock('./FinetuneStudioPanel', () => ({
-  FinetuneStudioPanel: () => <div data-testid="center-finetune-panel" />,
+vi.mock('./model-studio/WebModelStudio', () => ({
+  WebModelStudio: () => <div data-testid="center-model-studio-panel" />,
 }));
 
 // --- Heavy collaborators, mocked to inert stubs ----------------------------
@@ -100,7 +100,7 @@ vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => vi.fn(async (
 vi.mock('./FileExplorer', () => ({ FileExplorer: () => <div /> }));
 vi.mock('./CodePane', () => ({ CodePane: () => <div data-testid="center-code-pane" /> }));
 vi.mock('./Terminal', () => ({ Terminal: () => <div /> }));
-vi.mock('./AITrainingPanel', () => ({ AITrainingPanel: () => <div /> }));
+vi.mock('./model-studio/WebAITrainingPanel', () => ({ WebAITrainingPanel: () => <div /> }));
 vi.mock('./AgentPublishPanel', () => ({ AgentPublishPanel: () => <div /> }));
 vi.mock('./SitePublishPanel', () => ({ SitePublishPanel: () => <div /> }));
 vi.mock('@/components/builder/VersionsPanel', () => ({ VersionsPanel: () => <div /> }));
@@ -149,12 +149,12 @@ describe('Canvas App workspace center-panel modality switch', () => {
   it('evermind modality (no active file) mounts <EvermindStudioPanel>', () => {
     render(<AppWorkspace project={makeProject('evermind')} initialFiles={[]} />);
     expect(screen.getByTestId('center-evermind-panel')).toBeTruthy();
-    expect(screen.queryByTestId('center-finetune-panel')).toBeNull();
+    expect(screen.queryByTestId('center-model-studio-panel')).toBeNull();
   });
 
-  it('finetune modality (no active file) mounts <FinetuneStudioPanel>', () => {
+  it('finetune modality (no active file) mounts the Model Studio (<WebModelStudio>)', () => {
     render(<AppWorkspace project={makeProject('finetune')} initialFiles={[]} />);
-    expect(screen.getByTestId('center-finetune-panel')).toBeTruthy();
+    expect(screen.getByTestId('center-model-studio-panel')).toBeTruthy();
     expect(screen.queryByTestId('center-evermind-panel')).toBeNull();
   });
 
@@ -163,14 +163,14 @@ describe('Canvas App workspace center-panel modality switch', () => {
   it('legacy llm modality mounts <EvermindStudioPanel>', () => {
     render(<AppWorkspace project={makeProject('llm')} initialFiles={[]} />);
     expect(screen.getByTestId('center-evermind-panel')).toBeTruthy();
-    expect(screen.queryByTestId('center-finetune-panel')).toBeNull();
+    expect(screen.queryByTestId('center-model-studio-panel')).toBeNull();
   });
 
   it('designer modality mounts the preview/code view, not a studio panel', () => {
     previewFixture.url = LIVE_PREVIEW_URL;
     render(<AppWorkspace project={makeProject('designer')} initialFiles={[]} />);
     expect(screen.queryByTestId('center-evermind-panel')).toBeNull();
-    expect(screen.queryByTestId('center-finetune-panel')).toBeNull();
+    expect(screen.queryByTestId('center-model-studio-panel')).toBeNull();
     // The designer center is the Preview frame (default centerView = 'preview').
     expect(screen.getByTestId('center-preview-frame')).toBeTruthy();
     // ...and it has no device slide-out; that belongs to Mobile.

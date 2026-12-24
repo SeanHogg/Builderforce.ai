@@ -20,7 +20,7 @@ tick the checklist before requesting review.
 ## Testing steps
 <!-- How a reviewer can verify this. See CONTRIBUTING.md for command details. -->
 - [ ] Tests pass (`pnpm test` at the root, or the relevant package script)
-- [ ] Worker builds cleanly (`pnpm --filter worker build` / `wrangler dev` does not throw)
+- [ ] API Worker builds cleanly (`pnpm --dir api exec wrangler dev` does not throw)
 - [ ] Frontend builds (`cd frontend && npx next build`) when the frontend changed
 - [ ] Migration created and run locally if the schema changed
 - [ ] Manual smoke check against `localhost:8787` for touched endpoints

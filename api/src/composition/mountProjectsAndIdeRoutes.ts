@@ -5,6 +5,8 @@
  */
 import type { RouteMountContext } from './appServices';
 import { createIdeRoutes } from '../presentation/routes/ideRoutes';
+import { createIdeDatasetBuildRoutes } from '../presentation/routes/ideDatasetBuildRoutes';
+import { createIdeTrainingRoutes } from '../presentation/routes/ideTrainingRoutes';
 import { createCompileRoutes } from '../presentation/routes/compileRoutes';
 import { createDeveloperRoutes } from '../presentation/routes/developerRoutes';
 import { createChallengeRoutes } from '../presentation/routes/challengeRoutes';
@@ -16,6 +18,8 @@ import { createGameRoutes } from '../presentation/routes/gameRoutes';
 import { createIdeProjectRoutes } from '../presentation/routes/ideProjectRoutes';
 import { createIdeAiRoutes } from '../presentation/routes/ideAiRoutes';
 import { createEvermindModelRoutes } from '../presentation/routes/evermindModelRoutes';
+import { createModelArtifactRoutes } from '../presentation/routes/modelArtifactRoutes';
+import { createArtifactUploadRoutes } from '../presentation/routes/artifactUploadRoutes';
 import { createCreativeRoutes } from '../presentation/routes/creativeRoutes';
 import { createProjectEvermindRoutes } from '../presentation/routes/projectEvermindRoutes';
 import { agentHostDoor } from '../presentation/middleware/frontDoor';
@@ -33,6 +37,11 @@ import { createGrowthRoutes } from '../presentation/routes/campaignRoutes';
 export function mountProjectsAndIdeRoutes(
   { app, db, projectService, runtimeService }: RouteMountContext,
 ): void {
+  // Own Model (docs/specs/own-model.md §4): `POST /api/ide/datasets/build` from any dataset source.
+  app.route('/api/ide',       createIdeDatasetBuildRoutes());
+  // Training-job writes, the notebook executor and its job-token doors (application/training).
+  // Mounted BEFORE ideRoutes, whose blanket session gate would refuse a notebook's job token.
+  app.route('/api/ide',       createIdeTrainingRoutes());
   app.route('/api/ide',       createIdeRoutes());
   app.route('/api/compile',   createCompileRoutes(db, runtimeService));
   // The Developer Portal (PRD 24). A publisher registers, ships a versioned
@@ -62,6 +71,11 @@ export function mountProjectsAndIdeRoutes(
   app.route('/api/ide-projects', createIdeProjectRoutes(projectService, db));
   app.route('/api/ai',        createIdeAiRoutes(projectService));
   app.route('/api/studio/models', createEvermindModelRoutes(db));
+  // Own Model (docs/specs/own-model.md §4): artifacts of any format and their registration —
+  // `/models/artifacts*` and `/tenant-models/:slug/artifact`. Auth is per route (mounted at `/api`).
+  app.route('/api',           createModelArtifactRoutes(db));
+  // The chunked door for files too large for one request: `/models/artifacts/uploads*`.
+  app.route('/api',           createArtifactUploadRoutes(db));
   // Creative generation — the generator Canvas's `creative.*` capabilities name.
   // Geometry kinds are authored as a parametric spec and evaluated server-side;
   // text kinds are authored directly and shape-checked. Free pool only.

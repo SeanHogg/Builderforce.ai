@@ -3,6 +3,7 @@
  * toggle, auto-quarantine bookkeeping, and the per-head teacher + learning-mode setters.
  */
 import { and, eq, sql } from 'drizzle-orm';
+import { PROJECT_EVERMIND_PREFIX } from '@builderforce/model-artifact';
 import type { EvermindCoherenceAssessment } from '@seanhogg/builderforce-memory/evermind';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { projectEvermind } from '../../../infrastructure/database/schema';
@@ -32,9 +33,9 @@ async function patchHeadRow(
  * pins `project_evermind:<projectId>` and the gateway expands it to the concrete
  * `evermind/<ref>` of the head version at run time — so each run transparently
  * picks up the latest learned model (pull-on-boundary via immutable per-version
- * refs + the per-isolate model cache).
+ * refs + the per-isolate model cache). The spelling is the ref grammar's
+ * `PROJECT_EVERMIND_PREFIX` (`@builderforce/model-artifact`), used directly.
  */
-export const PROJECT_EVERMIND_MODEL_PREFIX = 'project_evermind:';
 
 /**
  * Expand a `project_evermind:<projectId>` model pin into the concrete
@@ -55,8 +56,8 @@ export async function resolveProjectEvermindModelPin(
   /** `purpose: 'coding'` applies the coding-quality gate (see {@link resolveProjectInferenceModel}). */
   opts: { purpose?: 'coding' } = {},
 ): Promise<{ matched: boolean; model: string | undefined }> {
-  if (!model.startsWith(PROJECT_EVERMIND_MODEL_PREFIX)) return { matched: false, model };
-  const projectId = Number(model.slice(PROJECT_EVERMIND_MODEL_PREFIX.length).trim());
+  if (!model.startsWith(PROJECT_EVERMIND_PREFIX)) return { matched: false, model };
+  const projectId = Number(model.slice(PROJECT_EVERMIND_PREFIX.length).trim());
   if (!Number.isInteger(projectId) || projectId <= 0) return { matched: true, model: undefined };
   const resolved = await resolveProjectInferenceModel(env, db, tenantId, projectId, opts);
   return { matched: true, model: resolved };

@@ -20,7 +20,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { BriefDayLeasePort, BriefLeaseRelease } from '../../application/aiBrief/briefPorts';
 import type { Db } from '../database/connection';
 import { aiBriefDays } from '../database/schema';
-import { rowsOf } from './briefStagingRepository';
+import { rowsOf } from '../database/resultRows';
 
 export class BriefDayLeaseDbRepository implements BriefDayLeasePort {
   constructor(private readonly db: Db) {}

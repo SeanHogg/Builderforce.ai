@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isOperatorFreeRow, textTokenWeightOf, type UsageRowContribution } from './tokenUsage';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
+import { isOperatorFreeRow, sumTenantTextTokens, textTokenWeightOf, type UsageRowContribution } from './tokenUsage';
+import type { Db } from '../../infrastructure/database/connection';
 
 const row = (over: Partial<UsageRowContribution> = {}): UsageRowContribution => ({
   llmProduct: 'builderforceLLM', totalTokens: 60_000, cacheReadTokens: 0, cacheCreationTokens: 0,
@@ -35,5 +38,27 @@ describe('the daily token cap counts operator spend only', () => {
   it('a BYO row is decided by the BYO rule, not this one (cloud BYO still counts)', () => {
     expect(isOperatorFreeRow(row({ byo: true, costUsdMillicents: 0, costSource: 'estimated' }))).toBe(false);
     expect(textTokenWeightOf(row({ byo: true, surface: 'cloud', costUsdMillicents: 0 }))).toBe(60_000);
+  });
+});
+
+/** The window sum's WHERE clause, rendered as Postgres SQL (one-space normalised). */
+async function renderedWhere(): Promise<string> {
+  let where: SQL | undefined;
+  const chain = {
+    from: () => chain,
+    where: (predicate: SQL) => { where = predicate; return Promise.resolve([{ used: 0 }]); },
+  };
+  await sumTenantTextTokens({ select: () => chain } as unknown as Db, 1, new Date(0));
+  return new PgDialect().sqlToQuery(where!).sql.replace(/\s+/g, ' ');
+}
+
+describe('the SQL operator-free predicate (notOperatorFreeRow) mirrors isOperatorFreeRow', () => {
+  it('regression: the window sum excludes platform-funded rows with a KNOWN zero cost off the paid paths', async () => {
+    const sql = await renderedWhere();
+    expect(sql).toMatch(/NOT \( NOT "llm_usage_log"\."byo" AND "llm_usage_log"\."cost_usd_millicents" = 0 AND COALESCE\("llm_usage_log"\."cost_source" IN \('estimated', 'billed'\), false\) AND NOT "llm_usage_log"\."paid_overflow" AND NOT "llm_usage_log"\."premium" \)/);
+  });
+
+  it('a NULL cost_source cannot drop a row: the IN is COALESCEd to false (three-valued logic)', async () => {
+    expect(await renderedWhere()).toContain('COALESCE("llm_usage_log"."cost_source" IN (\'estimated\', \'billed\'), false)');
   });
 });

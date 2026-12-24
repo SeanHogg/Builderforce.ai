@@ -25,6 +25,7 @@
  * `c.req.json` reads per file; it can only fall.
  */
 import { z } from 'zod';
+import { isTraceId } from '@builderforce/model-artifact';
 import { RequestValidationError, type RequestValidationIssue } from '../../domain/shared/errors';
 import { boundedIntParam, limitParam, offsetParam, type BoundedIntOptions } from '../../domain/shared/boundedInt';
 
@@ -127,6 +128,12 @@ export const zPositiveInt = z.number().int().positive();
 /** A positive integer that may arrive as a string (a query param, a form field). */
 export const zQueryInt = z.coerce.number().int().positive();
 
+/**
+ * A project id in a JSON body: a positive integer, or its canonical decimal string (no sign,
+ * no leading zero), parsed to a number. The ONE schema every IDE route's `projectId` uses.
+ */
+export const zProjectId = z.union([zPositiveInt, z.string().trim().regex(/^[1-9]\d*$/)]).transform(Number);
+
 /** A required free-text field: trimmed, non-empty. */
 export const zNonEmptyString = z.string().trim().min(1);
 
@@ -134,9 +141,30 @@ export const zNonEmptyString = z.string().trim().min(1);
  * An optional free-text field: trimmed; `""`, whitespace, `null` and absent all
  * read as `undefined`, so a handler has one absent value to test.
  */
-export const zOptionalString = z.preprocess(
-  (value) => (typeof value === 'string' ? (value.trim() || undefined) : value == null ? undefined : value),
-  z.string().optional(),
+const blankToUndefined = (value: unknown): unknown =>
+  typeof value === 'string' ? (value.trim() || undefined) : value == null ? undefined : value;
+
+export const zOptionalString = z.preprocess(blankToUndefined, z.string().optional());
+
+/**
+ * An optional id that names a uuid column (an artifact id): absent / blank read as `undefined` like
+ * {@link zOptionalString}, anything else must BE a uuid — a non-uuid never reaches a uuid column
+ * (where Postgres would answer 500 instead of "not found").
+ */
+export const zOptionalUuid = z.preprocess(blankToUndefined, z.string().uuid().optional());
+
+/** The code a malformed client-sent journey trace id is refused with. */
+export const INVALID_TRACE_ID = 'invalid_trace_id';
+
+/**
+ * An optional Own Model journey trace id (docs/specs/own-model.md §4a): absent / blank read as
+ * `undefined`; anything else must be the contract's 32 lowercase hex (`isTraceId`), so a client
+ * can never write an arbitrary string onto a trace a telemetry query keys on. The ONE reader of a
+ * client trace id: a JSON body field, or a form field via `.safeParse`.
+ */
+export const zOptionalTraceId = z.preprocess(
+  blankToUndefined,
+  z.string().refine(isTraceId, { message: `${INVALID_TRACE_ID}: a traceId is 32 lowercase hex digits` }).optional(),
 );
 
 /**

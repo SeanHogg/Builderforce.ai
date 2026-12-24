@@ -38,6 +38,7 @@ export const VENDOR_PREFIXES: ReadonlyArray<{ prefix: string; vendor: VendorId }
   { prefix: 'direct/amazon-bedrock/', vendor: 'amazon-bedrock' },
   { prefix: 'direct/ollama-local/', vendor: 'ollama-local' },
   { prefix: 'direct/freetoken/', vendor: 'freetoken' },
+  { prefix: 'direct/bfi-serve/', vendor: 'bfi-serve' },
   // Cloudflare model ids natively start with `@cf/...` so they're
   // self-identifying without a `cloudflare/` URL-style prefix. We still accept
   // `cloudflare/@cf/...` for symmetry with the other vendors — callers who

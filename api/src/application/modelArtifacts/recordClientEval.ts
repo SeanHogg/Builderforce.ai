@@ -1,0 +1,135 @@
+/**
+ * recordClientEval — accept an eval a CLIENT ran (docs/specs/own-model.md §4, Eval): the VSIX
+ * or web `bfi` for GGUF and adapters, `onnx-web`, or a notebook. The client loaded the artifact
+ * and scored the dataset's held-out split; the server checks what it can before recording it:
+ *
+ *   - the artifact is the tenant's, and the posted `artifactDigest` is the one the server
+ *     computes from the manifest. That names which bytes the client CLAIMS it scored; it does
+ *     not prove the client loaded them, so the row is stored `source: 'client'` and the
+ *     promotion gate counts it only for formats no server engine can evaluate;
+ *   - the engine can run or evaluate the artifact's format (`reachableEngines` plus the
+ *     registry's `evalOn`, so the notebook PyTorch, `torch-notebook`, may score its weights);
+ *   - `rows` is no more than the dataset's eval split, so a train row cannot pad the score;
+ *   - `scored` agrees with the metrics: a scored eval carries at least one metric, an unscored
+ *     one carries none (no neutral fallback number rides along).
+ *
+ * Records ONE `model_evals` row and ONE `own_model.eval` span on the artifact's trace; every
+ * refusal (artifact or dataset not found included) emits that span with its error.
+ */
+import { artifactDigest, startStage, type EngineId, type EvalMetrics, type EvalSummary, type MetricValue } from '@builderforce/model-artifact';
+import { sha256Bytes } from '../../domain/shared/hash';
+import { readDatasetSplit, type DatasetSplitDeps } from '../dataset/datasetSplit';
+import type { ArtifactRepository } from './artifactRepository';
+import { engineAllowedFor } from './evalServeAdapters';
+import { round4 } from './evalMetrics';
+import type { ModelEvalRepository } from './modelEvalRepository';
+import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
+
+export interface RecordClientEvalDeps {
+  artifacts: Pick<ArtifactRepository, 'findById'>;
+  datasets: DatasetSplitDeps;
+  evals: Pick<ModelEvalRepository, 'insert'>;
+  spans?: OwnModelSpanSink;
+  clock?: () => number;
+}
+
+/** What the client measured while it ran (the span's performance keys). */
+export interface ClientEvalTiming {
+  loadMs?: number;
+  latencyP50Ms?: number;
+  latencyP95Ms?: number;
+  tokensPerSec?: number;
+}
+
+export interface RecordClientEvalInput {
+  tenantId: number;
+  artifactId: string;
+  datasetId: string;
+  summary: Omit<EvalSummary, 'engine'> & { engine: string };
+  transcriptDigest: string;
+  /** Per-row ROUGE-L, for the promotion gate; optional. */
+  rowScores?: number[];
+  timing?: ClientEvalTiming;
+}
+
+export type RecordClientEvalResult =
+  | { ok: true; evalId: string; traceId: string }
+  | { ok: false; code: 'artifact_not_found' | 'dataset_not_found' | 'invalid_eval'; reason: string };
+
+const METRIC_KEYS: ReadonlyArray<keyof EvalMetrics> = ['exact', 'rougeL', 'perplexity', 'judge'];
+
+function cleanMetrics(metrics: EvalMetrics): EvalMetrics | string {
+  const out: EvalMetrics = {};
+  for (const key of METRIC_KEYS) {
+    const value = metrics[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return `metric ${key} is not a non-negative number`;
+    if (key !== 'perplexity' && value > 1) return `metric ${key} must be between 0 and 1`;
+    out[key] = round4(value);
+  }
+  return out;
+}
+
+type RecordClientEvalFailure = Extract<RecordClientEvalResult, { ok: false }>['code'];
+
+export async function recordClientEval(deps: RecordClientEvalDeps, input: RecordClientEvalInput): Promise<RecordClientEvalResult> {
+  const artifact = await deps.artifacts.findById(input.tenantId, input.artifactId);
+  const traceId = artifact?.traceId || newOwnModelTraceId();
+  const timer = startStage('eval', traceId, deps.clock ?? wallClock);
+  const { summary } = input;
+  const metrics: Record<string, MetricValue> = {
+    engine: summary.engine,
+    rows: summary.rows,
+    scored: summary.scored,
+    loadMs: input.timing?.loadMs ?? 0,
+    latencyP50Ms: input.timing?.latencyP50Ms ?? 0,
+    latencyP95Ms: input.timing?.latencyP95Ms ?? 0,
+    tokensPerSec: input.timing?.tokensPerSec ?? 0,
+  };
+  // EVERY refusal finishes the span with its code — the lookups' too.
+  const fail = async (code: RecordClientEvalFailure, reason: string): Promise<RecordClientEvalResult> => {
+    await emitOwnModelSpan(deps.spans, input.tenantId, timer.finish(metrics, `${code}: ${reason}`));
+    return { ok: false, code, reason };
+  };
+  const refuse = (reason: string) => fail('invalid_eval', reason);
+
+  if (!artifact) return fail('artifact_not_found', `artifact ${input.artifactId} not found`);
+  if (!engineAllowedFor(artifact.format, summary.engine)) return refuse(`engine ${summary.engine} cannot run a ${artifact.format} artifact`);
+  const digest = await artifactDigest(artifact.manifest, sha256Bytes);
+  if (summary.artifactDigest !== digest) return refuse('artifactDigest does not match the stored artifact');
+  if (!input.transcriptDigest.trim()) return refuse('transcriptDigest is required');
+
+  const split = await readDatasetSplit(deps.datasets, input.tenantId, input.datasetId, 'eval');
+  if (!split.ok) return fail('dataset_not_found', `dataset ${input.datasetId}: ${split.code.replace(/_/g, ' ')}`);
+  if (!Number.isInteger(summary.rows) || summary.rows < 0) return refuse('rows must be a non-negative integer');
+  // A CPT (corpus) dataset's held-out side is its corpus rows; an instruction dataset's, its Q/A rows.
+  const evalRows = split.shape === 'corpus' ? split.corpus.length : split.rows.length;
+  if (summary.rows > evalRows) return refuse(`rows (${summary.rows}) exceeds the eval split (${evalRows})`);
+
+  const clean = cleanMetrics(summary.metrics ?? {});
+  if (typeof clean === 'string') return refuse(clean);
+  const hasMetric = Object.keys(clean).length > 0;
+  if (summary.scored && (!hasMetric || summary.rows === 0)) return refuse('a scored eval needs at least one metric over at least one row');
+  if (!summary.scored && hasMetric) return refuse('an unscored eval carries no metrics');
+  const rowScores = (input.rowScores ?? []).filter((v) => Number.isFinite(v) && v >= 0 && v <= 1).slice(0, summary.rows).map(round4);
+
+  const record = await deps.evals.insert({
+    tenantId: input.tenantId,
+    artifactId: artifact.id,
+    datasetId: split.dataset.id,
+    suite: 'held-out',
+    // Checked by engineAllowedFor above.
+    engine: summary.engine as EngineId,
+    // A client's claim: the promotion gate counts it only for formats no server engine can run.
+    source: 'client',
+    scored: summary.scored,
+    rows: summary.rows,
+    metrics: { ...clean, ...(rowScores.length > 0 ? { rowScores } : {}) },
+    artifactDigest: digest,
+    transcriptDigest: input.transcriptDigest.trim(),
+    traceId,
+  });
+  Object.assign(metrics, clean);
+  await emitOwnModelSpan(deps.spans, input.tenantId, timer.finish(metrics));
+  return { ok: true, evalId: record.id, traceId };
+}

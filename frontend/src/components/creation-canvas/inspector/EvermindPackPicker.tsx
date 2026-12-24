@@ -7,8 +7,10 @@ import styles from './EvermindPackPicker.module.css';
 
 /**
  * Which uploaded knowledge packs (PRD 40) this Evermind retrieves from. The choice lives on
- * the Evermind node (`data.knowledgePacks`, root ids), so it travels with the board; the
- * canvas turn reads it back (`lib/knowledge/evermindPackRecall.ts`).
+ * the Evermind node (`data.knowledgePacks`, root ids), so it travels with the board
+ * (`lib/knowledge/evermindPackRecall.ts`). The canvas turn reads it (`selectedPacksForProject`) as the
+ * `packIds` filter of the ONE shared knowledge recall (`lib/knowledge/canvasMemoryPorts.ts`): only the
+ * chosen packs answer; none chosen ⇒ every project pack.
  */
 export function EvermindPackPicker({ projectId, selected, onChange }: {
   projectId: number;

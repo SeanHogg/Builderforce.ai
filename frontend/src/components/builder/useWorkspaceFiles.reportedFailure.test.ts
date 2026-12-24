@@ -9,7 +9,7 @@ vi.mock('@/lib/reportError', () => ({
     return fallback;
   },
 }));
-vi.mock('@/lib/api', () => ({ importCanvasDataset: vi.fn() }));
+vi.mock('@/lib/modelStudio/webModelStudioClient', () => ({ importCanvasDataset: vi.fn() }));
 vi.mock('@/lib/workspaceFileEvents', () => ({ subscribeWorkspaceFiles: () => () => {} }));
 
 import { useWorkspaceFiles } from './useWorkspaceFiles';

@@ -95,6 +95,11 @@ export async function readEvermindTokenizer(store: ArtifactStore, ref: string): 
   return tok;
 }
 
+/** Whether the model at `ref` is already resident in this isolate (the serve span's `cacheHit`). */
+export function evermindModelResident(ref: string): boolean {
+  return MODEL_CACHE.get(ref) !== undefined;
+}
+
 /** Load (and cache) a published model + tokenizer from R2 by its ref. */
 export async function loadEvermindModel(store: ArtifactStore, ref: string): Promise<LoadedModel> {
   const cached = MODEL_CACHE.get(ref);

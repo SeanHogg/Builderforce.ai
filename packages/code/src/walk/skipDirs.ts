@@ -6,6 +6,8 @@
  * — so the same folder gives the same graph on every host. Pure.
  */
 
+import { ECOSYSTEMS, identifyingFilesOf, matchesFileName } from "./ecosystems.js";
+
 /** Version-control stores. */
 const VCS_DIRS: readonly string[] = [".git", ".hg", ".svn"];
 
@@ -52,19 +54,18 @@ const ECOSYSTEM_SKIP_PATTERNS: readonly RegExp[] = [/\.egg-info$/, /^cmake-build
 
 /**
  * Names that are ordinary source folders in other ecosystems (this repo's own `packages/`), skipped only when the
- * ecosystem's marker file sits in the SAME folder as the directory (`siblings` are that folder's entry names).
+ * ecosystem's marker file sits in the SAME folder as the directory (`siblings` are that folder's entry names). Derived from the
+ * ecosystem registry's `skipDirs` rows ({@link ECOSYSTEMS}): a rule's `besides` files, else the ecosystem's identifying files.
  */
-export const MARKED_SKIP_DIRS: ReadonlyArray<{ ecosystem: string; names: readonly string[]; marker: (siblings: readonly string[]) => boolean }> = [
-  { ecosystem: "dotnet-nuget", names: ["packages"], marker: (s) => s.some((n) => n === "packages.config" || n.endsWith(".sln")) },
-  { ecosystem: "dotnet-build", names: ["bin", "obj"], marker: (s) => s.some((n) => n.endsWith(".sln") || n.endsWith(".csproj") || n.endsWith(".fsproj")) },
-  { ecosystem: "python-env", names: ["env"], marker: (s) => s.some((n) => n === "pyproject.toml" || n === "requirements.txt" || n === "setup.py") },
-  { ecosystem: "elixir-deps", names: ["deps"], marker: (s) => s.includes("mix.exs") },
-  { ecosystem: "maven-gradle", names: ["target", "build"], marker: (s) => s.some((n) => n === "pom.xml" || n.startsWith("build.gradle")) },
-  { ecosystem: "go", names: ["vendor"], marker: (s) => s.includes("go.mod") },
-  { ecosystem: "php", names: ["vendor"], marker: (s) => s.includes("composer.json") },
-  { ecosystem: "ruby", names: ["vendor"], marker: (s) => s.includes("Gemfile") },
-  { ecosystem: "rust", names: ["target"], marker: (s) => s.includes("Cargo.toml") },
-];
+export const MARKED_SKIP_DIRS: ReadonlyArray<{ ecosystem: string; names: readonly string[]; marker: (siblings: readonly string[]) => boolean }> =
+  ECOSYSTEMS.flatMap((ecosystem) => (ecosystem.skipDirs ?? []).map((rule) => {
+    const besides = rule.besides ?? identifyingFilesOf(ecosystem);
+    return {
+      ecosystem: ecosystem.ecosystem,
+      names: rule.names,
+      marker: (siblings: readonly string[]) => siblings.some((name) => besides.some((file) => matchesFileName(file, name))),
+    };
+  }));
 
 /** Whether a folder called `name`, in a folder whose entries are `siblings`, is a dependency/build folder by its ecosystem's marker file. */
 export const isMarkedSkipDir = (name: string, siblings: readonly string[]): boolean =>

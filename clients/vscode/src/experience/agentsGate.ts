@@ -16,8 +16,6 @@ export interface AgentsGate {
   /** The setting is on AND consent was given. */
   enabled(): boolean;
   phoneApprovals(): boolean;
-  /** The configured private model file, or undefined. */
-  modelFile(): string | undefined;
   /** Ask for consent if it was never given, then turn the setting on. */
   enable(): Promise<void>;
   setPhoneApprovals(on: boolean): Promise<void>;
@@ -52,7 +50,6 @@ export function createAgentsGate(ctx: Pick<vscode.ExtensionContext, "globalState
   return {
     enabled: () => cfg().get<boolean>("enabled", false) && consented(),
     phoneApprovals: () => cfg().get<boolean>("phoneApprovals", false),
-    modelFile: () => cfg().get<string>("modelFile", "").trim() || undefined,
     async enable() {
       if (await ensureConsent()) await cfg().update("enabled", true, vscode.ConfigurationTarget.Global);
     },

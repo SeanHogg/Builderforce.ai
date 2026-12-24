@@ -20,6 +20,7 @@ import { INFERENCE_MODES, isInferenceMode } from "@builderforce/local-first";
 import { inferenceModeState, onDidChangeInferenceMode, setInferenceMode } from "./inferenceModeSetting";
 import { inferenceModeCopy } from "./inferenceModeLabels";
 import type { TurnSink } from "../chat/turnSink";
+import { registerDownloadModelCommand } from "./downloadModelAction";
 
 export const SET_INFERENCE_MODE_COMMAND = "builderforce.setInferenceMode";
 /** Where a model is picked — and a local one downloaded: the model picker. */
@@ -89,4 +90,5 @@ async function chooseInferenceMode(arg?: unknown): Promise<void> {
 export function registerInferenceModeCommands(context: vscode.ExtensionContext, onChange: () => void): void {
   context.subscriptions.push(vscode.commands.registerCommand(SET_INFERENCE_MODE_COMMAND, chooseInferenceMode));
   context.subscriptions.push(onDidChangeInferenceMode(onChange));
+  registerDownloadModelCommand(context);
 }

@@ -44,6 +44,8 @@ export interface RunDeltaHistoryLabels {
     duplication: string;
     /** The run's duplicates measurement did not run. */
     duplicationNotMeasured: string;
+    /** `{paths}`: the touched files the duplicates check measured only in part (a syntax error), comma-separated. */
+    duplicationPartlyMeasured: string;
     /** `{failing}`: how many engineering standards failed; `{ids}`: one {@link standardsFailingAt} entry per failing standard. */
     standards: string;
     /**
@@ -85,6 +87,7 @@ export const DEFAULT_RUN_DELTA_HISTORY_LABELS: RunDeltaHistoryLabels = {
     openRun: 'Open the run delta from {time}',
     duplication: 'Duplicate implementations {before} → {after} (touched scope {scopeBefore} → {scopeAfter}) · unused exports {unusedBefore} → {unusedAfter}',
     duplicationNotMeasured: 'Duplicate implementations: not measured',
+    duplicationPartlyMeasured: 'partly measured in touched scope: {paths}',
     standards: 'Standards: {failing} failing ({ids})',
     standardsFailingAt: '{id} at {at}[[ +{more} more]]',
     standardsPassing: 'Standards: all passing',

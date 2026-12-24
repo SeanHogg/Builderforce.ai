@@ -124,6 +124,14 @@ describe('modelInUse', () => {
     }
   });
 
+  it('regression: the canonical tenant_model: ref is the user\'s own model on both tiers — its row names it, else it reads as Evermind', () => {
+    const reviewer = items.find((item) => item.key === 'model:tenant_model:reviewer')!;
+    for (const identity of [CHOOSER, FREE]) {
+      expect(modelInUse({ mode: 'auto' }, items, L, 'tenant_model:reviewer', identity)).toEqual({ name: reviewer.label, detail: reviewer.detail });
+      expect(modelInUse({ mode: 'auto' }, items, L, 'tenant_model:unlisted', identity)).toEqual({ name: L.evermindLabel, detail: L.evermindDetail });
+    }
+  });
+
   it('describes the BYO pool', () => {
     expect(modelInUse({ mode: 'byo_pool' }, items, L, undefined, FREE)).toEqual({ name: L.poolLabel, detail: L.poolDetail });
   });

@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-11-25T04:07:51.704Z",
+  "fetchedAt": "2026-12-24T01:25:04.211Z",
   "sources": {
     "openrouter": {
       "vendor": "openrouter",
@@ -21,19 +21,40 @@
         "~deepseek/deepseek-flash-latest": {
           "tools": true
         },
+        "~deepseek/deepseek-flash-latest:tee": {
+          "tools": true
+        },
         "~deepseek/deepseek-pro-latest": {
           "tools": true
         },
         "~deepseek/deepseek-v4-flash-latest": {
           "tools": true
         },
+        "~google/gemini-carbon-latest": {
+          "tools": true
+        },
         "~google/gemini-flash-latest": {
+          "tools": true
+        },
+        "~google/gemini-helium-latest": {
+          "tools": true
+        },
+        "~google/gemini-neon-latest": {
           "tools": true
         },
         "~google/gemini-pro-latest": {
           "tools": true
         },
         "~moonshotai/kimi-latest": {
+          "tools": true
+        },
+        "~moonshotai/kimi-latest:tee": {
+          "tools": true
+        },
+        "~moonshotai/kimi-pro-latest": {
+          "tools": true
+        },
+        "~moonshotai/kimi-pro-latest:tee": {
           "tools": true
         },
         "~openai/gpt-astra-latest": {
@@ -51,7 +72,7 @@
         "~openai/gpt-terra-latest": {
           "tools": true
         },
-        "~unbiased/pareto-latest": {
+        "~recursive/flint-latest:free": {
           "tools": true
         },
         "~x-ai/grok-latest": {
@@ -60,7 +81,16 @@
         "~z-ai/glm-flash-latest": {
           "tools": true
         },
+        "~z-ai/glm-flash-latest:tee": {
+          "tools": true
+        },
         "~z-ai/glm-latest": {
+          "tools": true
+        },
+        "~z-ai/glm-latest:free": {
+          "tools": true
+        },
+        "~z-ai/glm-latest:tee": {
           "tools": true
         },
         "aion-labs/aion-2.0": {
@@ -81,6 +111,15 @@
         "aion-labs/aion-rp-llama-3.1-8b": {
           "tools": false
         },
+        "amazon/ergo-1.0": {
+          "tools": true
+        },
+        "amazon/ergo-1.0:batch": {
+          "tools": true
+        },
+        "amazon/ergo-1.0:tee": {
+          "tools": true
+        },
         "amazon/nova-2-lite-v1": {
           "tools": true
         },
@@ -90,14 +129,8 @@
         "amazon/nova-micro-v1": {
           "tools": true
         },
-        "amazon/nova-premier-v1": {
-          "tools": true
-        },
         "amazon/nova-pro-v1": {
           "tools": true
-        },
-        "anthracite-org/magnum-v4-72b": {
-          "tools": false
         },
         "anthropic/claude-fable-5": {
           "tools": true
@@ -150,6 +183,12 @@
         "anthropic/claude-opus-5.5:batch": {
           "tools": true
         },
+        "anthropic/claude-opus-5.6": {
+          "tools": true
+        },
+        "anthropic/claude-opus-5.6:batch": {
+          "tools": true
+        },
         "anthropic/claude-sonnet-4.5": {
           "tools": true
         },
@@ -165,7 +204,13 @@
         "anthropic/claude-sonnet-5.5:batch": {
           "tools": true
         },
-        "baidu/ernie-5.5-flash-preview:free": {
+        "anthropic/claude-sonnet-5.6": {
+          "tools": true
+        },
+        "anthropic/claude-sonnet-5.6:batch": {
+          "tools": true
+        },
+        "baidu/ernie-5.5-flash-preview": {
           "tools": true
         },
         "baidu/ernie-light-dt-1.0-intl": {
@@ -249,6 +294,18 @@
         "deepseek/deepseek-v4.1-flash-1017:batch": {
           "tools": true
         },
+        "deepseek/deepseek-v4.1-flash-1017:tee": {
+          "tools": true
+        },
+        "deepseek/deepseek-v4.1-flash-1214": {
+          "tools": true
+        },
+        "deepseek/deepseek-v4.1-flash-1214:batch": {
+          "tools": true
+        },
+        "deepseek/deepseek-v4.1-flash-1214:tee": {
+          "tools": true
+        },
         "deepseek/deepseek-v4.1-flash:batch": {
           "tools": true
         },
@@ -258,16 +315,10 @@
         "fireworks/ember-1": {
           "tools": true
         },
-        "google/gemini-2.5-flash": {
-          "tools": true
-        },
         "google/gemini-2.5-flash-image": {
           "tools": false
         },
         "google/gemini-2.5-flash-lite": {
-          "tools": true
-        },
-        "google/gemini-2.5-pro": {
           "tools": true
         },
         "google/gemini-2.5-pro-preview": {
@@ -295,6 +346,9 @@
           "tools": true
         },
         "google/gemini-3.1-flash-lite-image": {
+          "tools": false
+        },
+        "google/gemini-3.1-flash-lite-image:batch": {
           "tools": false
         },
         "google/gemini-3.1-flash-lite-preview": {
@@ -366,7 +420,22 @@
         "google/gemini-4-neon:batch": {
           "tools": true
         },
+        "google/gemini-helium": {
+          "tools": true
+        },
+        "google/gemini-helium:batch": {
+          "tools": true
+        },
         "google/gemini-nano-banana-2.1": {
+          "tools": true
+        },
+        "google/gemini-nano-banana-2.1:batch": {
+          "tools": true
+        },
+        "google/gemini-nano-banana-3": {
+          "tools": true
+        },
+        "google/gemini-nano-banana-3:batch": {
           "tools": true
         },
         "google/gemini-omni-1.1-flash": {
@@ -393,10 +462,16 @@
         "google/gemma-4-26b-a4b-it:free": {
           "tools": true
         },
+        "google/gemma-4-26b-a4b-it:tee": {
+          "tools": true
+        },
         "google/gemma-4-31b-it": {
           "tools": true
         },
         "google/gemma-4-31b-it:free": {
+          "tools": true
+        },
+        "google/gemma-4-31b-it:tee": {
           "tools": true
         },
         "google/lyria-3-clip-preview": {
@@ -405,31 +480,34 @@
         "google/lyria-3-pro-preview": {
           "tools": false
         },
+        "google/lyria-4": {
+          "tools": false
+        },
         "gryphe/mythomax-l2-13b": {
           "tools": false
         },
         "ibm-granite/granite-4.2-8b": {
           "tools": true
         },
-        "inclusionai/ling-3.0-flash": {
-          "tools": true
-        },
-        "inclusionai/ling-3.0-flash-vl": {
-          "tools": true
-        },
-        "inclusionai/ling-3.0-tiny": {
-          "tools": true
-        },
         "inclusionai/ling-3.1-flash": {
           "tools": true
         },
-        "inclusionai/ling-3.2-flash:free": {
+        "inclusionai/ling-3.2-air": {
+          "tools": true
+        },
+        "inclusionai/ling-3.2-flash": {
+          "tools": true
+        },
+        "inclusionai/lingsante-3.1-air-vl": {
           "tools": true
         },
         "inference-net/schematron-v2-small": {
           "tools": false
         },
         "inference-net/schematron-v2-turbo": {
+          "tools": false
+        },
+        "juice/juice-1": {
           "tools": false
         },
         "kt/midm-k-3.0-pro": {
@@ -443,9 +521,6 @@
         },
         "liquid/lfm-3-1.7b:free": {
           "tools": true
-        },
-        "mancer/weaver": {
-          "tools": false
         },
         "meta-llama/llama-3.1-70b-instruct": {
           "tools": true
@@ -471,6 +546,12 @@
         "meta/muse-ember": {
           "tools": true
         },
+        "meta/muse-ember-1.1": {
+          "tools": true
+        },
+        "meta/muse-glimmer-1.5": {
+          "tools": true
+        },
         "meta/muse-glimmer-30b": {
           "tools": true
         },
@@ -483,13 +564,7 @@
         "meta/muse-spark-1.2": {
           "tools": true
         },
-        "meta/muse-spark-1.2-contributor": {
-          "tools": true
-        },
         "meta/muse-spark-1.3": {
-          "tools": true
-        },
-        "meta/muse-spark-1.3-contributor": {
           "tools": true
         },
         "meta/muse-spark-open": {
@@ -516,10 +591,13 @@
         "minimax/minimax-m3.1-flash": {
           "tools": true
         },
+        "minimax/minimax-m4": {
+          "tools": true
+        },
         "mistralai/codestral-2508": {
           "tools": true
         },
-        "mistralai/devstral-2512": {
+        "mistralai/codestral-2508:batch": {
           "tools": true
         },
         "mistralai/ministral-14b-2512": {
@@ -531,13 +609,19 @@
         "mistralai/ministral-8b-2512": {
           "tools": true
         },
-        "mistralai/mistral-large": {
+        "mistralai/ministral-8b-2512:batch": {
           "tools": true
         },
-        "mistralai/mistral-large-2407": {
+        "mistralai/mistral-5-flash": {
+          "tools": true
+        },
+        "mistralai/mistral-5-nano": {
           "tools": true
         },
         "mistralai/mistral-large-2512": {
+          "tools": true
+        },
+        "mistralai/mistral-large-2512:batch": {
           "tools": true
         },
         "mistralai/mistral-large-4-0": {
@@ -552,13 +636,13 @@
         "mistralai/mistral-nemo": {
           "tools": true
         },
-        "mistralai/mistral-saba": {
-          "tools": true
-        },
         "mistralai/mistral-small-24b-instruct-2501": {
           "tools": false
         },
         "mistralai/mistral-small-2603": {
+          "tools": true
+        },
+        "mistralai/mistral-small-2603:batch": {
           "tools": true
         },
         "mistralai/mistral-small-3.1-24b-instruct": {
@@ -567,20 +651,11 @@
         "mistralai/mistral-small-3.2-24b-instruct": {
           "tools": true
         },
-        "mistralai/mixtral-8x22b-instruct": {
-          "tools": true
-        },
         "mistralai/pixtral-large-2502": {
           "tools": false
         },
         "mistralai/voxtral-small-24b-2507": {
           "tools": true
-        },
-        "moondream/moondream3-preview": {
-          "tools": false
-        },
-        "moondream/moondream3.1-9b-a2b": {
-          "tools": false
         },
         "moonshotai/kimi-k2.5": {
           "tools": true
@@ -597,16 +672,19 @@
         "moonshotai/kimi-k3:batch": {
           "tools": true
         },
+        "moonshotai/kimi-k3:tee": {
+          "tools": true
+        },
         "moonshotai/kimi-k3.1-pro": {
           "tools": true
         },
         "moonshotai/kimi-k3.1-pro:batch": {
           "tools": true
         },
-        "morph/morph-v3-fast": {
-          "tools": false
+        "moonshotai/kimi-k3.1-pro:tee": {
+          "tools": true
         },
-        "morph/morph-v3-fast:batch": {
+        "morph/morph-v3-fast": {
           "tools": false
         },
         "morph/morph-v3-large": {
@@ -618,19 +696,7 @@
         "motif-technologies/motif-3": {
           "tools": true
         },
-        "nex-agi/nex-n2.5-mini": {
-          "tools": false
-        },
-        "nex-agi/nex-n2.5-pro": {
-          "tools": true
-        },
-        "nex-agi/nex-n2.6": {
-          "tools": true
-        },
-        "nousresearch/hermes-4-405b": {
-          "tools": false
-        },
-        "nvidia/nemotron-3-nano-30b-a3b": {
+        "nex-agi/nex-ic": {
           "tools": true
         },
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
@@ -644,9 +710,6 @@
         },
         "nvidia/nemotron-3-ultra-550b-a55b:free": {
           "tools": true
-        },
-        "nvidia/nemotron-3.5-content-safety": {
-          "tools": false
         },
         "nvidia/nemotron-3.5-lightning": {
           "tools": true
@@ -662,15 +725,6 @@
         },
         "nvidia/switchyard": {
           "tools": false
-        },
-        "openai/gpt-3.5-turbo-0613": {
-          "tools": true
-        },
-        "openai/gpt-3.5-turbo-16k": {
-          "tools": true
-        },
-        "openai/gpt-4": {
-          "tools": true
         },
         "openai/gpt-4.1": {
           "tools": true
@@ -702,22 +756,10 @@
         "openai/gpt-5": {
           "tools": true
         },
-        "openai/gpt-5-image": {
-          "tools": false
-        },
-        "openai/gpt-5-image-mini": {
-          "tools": false
-        },
         "openai/gpt-5-mini": {
           "tools": true
         },
         "openai/gpt-5-nano": {
-          "tools": true
-        },
-        "openai/gpt-5-nano:batch": {
-          "tools": true
-        },
-        "openai/gpt-5-pro": {
           "tools": true
         },
         "openai/gpt-5.1": {
@@ -885,6 +927,12 @@
         "openai/gpt-6.2-sol:batch": {
           "tools": true
         },
+        "openai/gpt-6.3-astra": {
+          "tools": true
+        },
+        "openai/gpt-6.3-astra:batch": {
+          "tools": true
+        },
         "openai/gpt-audio": {
           "tools": true
         },
@@ -909,12 +957,6 @@
         "openai/gpt-oss-safeguard-20b": {
           "tools": true
         },
-        "openai/o3": {
-          "tools": true
-        },
-        "openai/o3-pro": {
-          "tools": true
-        },
         "openrouter/auto": {
           "tools": true
         },
@@ -923,9 +965,6 @@
         },
         "openrouter/auto-code": {
           "tools": true
-        },
-        "openrouter/bodybuilder": {
-          "tools": false
         },
         "openrouter/free": {
           "tools": true
@@ -963,6 +1002,12 @@
         "perplexity/sonar-reasoning-pro": {
           "tools": false
         },
+        "prime-intellect/intellect-4": {
+          "tools": true
+        },
+        "prime-intellect/intellect-4:free": {
+          "tools": true
+        },
         "prism-ml/ternary-bonsai-2-27b": {
           "tools": true
         },
@@ -985,9 +1030,6 @@
           "tools": true
         },
         "qwen/qwen3-235b-a22b-2507": {
-          "tools": true
-        },
-        "qwen/qwen3-235b-a22b-thinking-2507": {
           "tools": true
         },
         "qwen/qwen3-30b-a3b": {
@@ -1029,6 +1071,9 @@
         "qwen/qwen3.5-27b": {
           "tools": true
         },
+        "qwen/qwen3.5-27b:tee": {
+          "tools": true
+        },
         "qwen/qwen3.5-35b-a3b": {
           "tools": true
         },
@@ -1048,6 +1093,9 @@
           "tools": true
         },
         "qwen/qwen3.6-27b": {
+          "tools": true
+        },
+        "qwen/qwen3.6-27b:tee": {
           "tools": true
         },
         "qwen/qwen3.6-35b-a3b": {
@@ -1080,6 +1128,9 @@
         "qwen/qwen3.8-27b:batch": {
           "tools": true
         },
+        "qwen/qwen3.8-27b:tee": {
+          "tools": true
+        },
         "qwen/qwen3.8-flash": {
           "tools": true
         },
@@ -1098,13 +1149,19 @@
         "qwen/qwen4-35b-a3b": {
           "tools": true
         },
+        "qwen/qwen4-35b-a3b:batch": {
+          "tools": true
+        },
+        "qwen/qwen4-35b-a3b:tee": {
+          "tools": true
+        },
         "qwen/qwen4-max": {
           "tools": true
         },
         "radixark/daisyrose-27b": {
           "tools": true
         },
-        "recursive/flint-v1.0:free": {
+        "recursive/flint-v1.1:free": {
           "tools": true
         },
         "reflection/beam-1.0-501b-a23b": {
@@ -1123,7 +1180,7 @@
           "tools": true
         },
         "ricursiveai/ripple-65b-preview": {
-          "tools": true
+          "tools": false
         },
         "sakana/fugu-max": {
           "tools": true
@@ -1140,19 +1197,25 @@
         "sao10k/l3-lunaris-8b": {
           "tools": false
         },
-        "sao10k/l3.1-euryale-70b": {
-          "tools": false
-        },
         "scaledown/extract": {
           "tools": false
         },
         "scaledown/summarize": {
           "tools": false
         },
+        "scaledown/toolcall-fast": {
+          "tools": true
+        },
+        "scaledown/toolcall:free": {
+          "tools": true
+        },
         "stepfun/step-3.7-flash": {
           "tools": true
         },
-        "stepfun/step-5-preview": {
+        "stepfun/step-5": {
+          "tools": true
+        },
+        "subquadratic/subq-savant-1.5": {
           "tools": true
         },
         "tencent/hy-mt2-1.8b": {
@@ -1164,16 +1227,10 @@
         "tencent/hy-mt2-7b": {
           "tools": false
         },
-        "tencent/hy3": {
-          "tools": true
-        },
         "tencent/hy4": {
           "tools": true
         },
         "tencent/hy4-flash": {
-          "tools": true
-        },
-        "tencent/hy4-preview": {
           "tools": true
         },
         "thedrummer/cydonia-24b-v4.1": {
@@ -1191,7 +1248,13 @@
         "thinkingmachines/inkling-2-mini": {
           "tools": true
         },
+        "thinkingmachines/inkling-2-mini:tee": {
+          "tools": true
+        },
         "thinkingmachines/inkling-2-small": {
+          "tools": true
+        },
+        "thinkingmachines/inkling-2-small:tee": {
           "tools": true
         },
         "thinkingmachines/inkling-small": {
@@ -1200,25 +1263,13 @@
         "thinkingmachines/inkling-small:batch": {
           "tools": true
         },
+        "tngtech/deepseek-r1t2-chimera": {
+          "tools": false
+        },
         "typesafe/jev-router": {
           "tools": true
         },
-        "unbiased/pareto-26.10": {
-          "tools": true
-        },
-        "unbiased/pareto-26.10-preview": {
-          "tools": true
-        },
-        "unbiased/pareto-26.9": {
-          "tools": true
-        },
-        "undi95/remm-slerp-l2-13b": {
-          "tools": false
-        },
         "upstage/solar-mini-4-5": {
-          "tools": true
-        },
-        "upstage/solar-mini4": {
           "tools": true
         },
         "upstage/solar-pro-4-contributor": {
@@ -1269,13 +1320,7 @@
         "xiaomi/mimo-v2.6-pro-ultraspeed": {
           "tools": true
         },
-        "z-ai/glm-4.5": {
-          "tools": true
-        },
         "z-ai/glm-4.5-air": {
-          "tools": true
-        },
-        "z-ai/glm-4.5v": {
           "tools": true
         },
         "z-ai/glm-4.6": {
@@ -1293,16 +1338,13 @@
         "z-ai/glm-5": {
           "tools": true
         },
-        "z-ai/glm-5-turbo": {
-          "tools": true
-        },
         "z-ai/glm-5.1": {
           "tools": true
         },
-        "z-ai/glm-5.2": {
+        "z-ai/glm-5.1:tee": {
           "tools": true
         },
-        "z-ai/glm-5.2:batch": {
+        "z-ai/glm-5.2": {
           "tools": true
         },
         "z-ai/glm-5.3": {
@@ -1312,6 +1354,9 @@
           "tools": true
         },
         "z-ai/glm-5.3-flash:batch": {
+          "tools": true
+        },
+        "z-ai/glm-5.3-flash:tee": {
           "tools": true
         },
         "z-ai/glm-5.3-flashx": {
@@ -1324,6 +1369,15 @@
           "tools": true
         },
         "z-ai/glm-5.3:batch": {
+          "tools": true
+        },
+        "z-ai/glm-5.3:free": {
+          "tools": true
+        },
+        "z-ai/glm-5.3:tee": {
+          "tools": true
+        },
+        "z-ai/glm-5.4": {
           "tools": true
         },
         "z-ai/glm-5v-turbo": {
@@ -1349,9 +1403,6 @@
           "tools": null
         },
         "minimaxai/minimax-m3.1-flash": {
-          "tools": null
-        },
-        "mistralai/mistral-large-4-1t-a52b": {
           "tools": null
         },
         "moonshotai/kimi-k3.1-pro": {
@@ -1390,7 +1441,7 @@
         "nvidia/nemotron-3.5-bolt-e4b": {
           "tools": null
         },
-        "nvidia/nemotron-3.5-content-safety": {
+        "nvidia/nemotron-3.5-decision-8b": {
           "tools": null
         },
         "nvidia/nemotron-3.5-embed-1b": {
@@ -1414,13 +1465,25 @@
         "nvidia/riva-translate-4b-instruct-v2": {
           "tools": null
         },
+        "perplexity-ai/pplx-decider-v1.3": {
+          "tools": null
+        },
         "poolside/laguna-xs-2.1": {
+          "tools": null
+        },
+        "qwen/qwen4-35b-a3b": {
           "tools": null
         },
         "snowflake/arctic-embed-l": {
           "tools": null
         },
         "stepfun-ai/step-5-preview": {
+          "tools": null
+        },
+        "thinkingmachines/inkling-2-mini": {
+          "tools": null
+        },
+        "thinkingmachines/inkling-2-small": {
           "tools": null
         },
         "z-ai/glm-5.3-flash": {
@@ -1434,6 +1497,9 @@
       "reachable": true,
       "models": {
         "gpt-oss-120b": {
+          "tools": true
+        },
+        "inkling-2-small": {
           "tools": true
         },
         "qwen-3.8-27b": {

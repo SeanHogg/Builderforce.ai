@@ -1,0 +1,210 @@
+/**
+ * completeUpload — finish a chunked artifact upload
+ * (`POST /api/models/artifacts/uploads/:uploadId/complete`) through the SAME registration path
+ * as a small upload, `intakeArtifact`: header validation by the one validator → the tenant's
+ * references → the bytes → the `model_artifacts` row → the cache bump → ONE `own_model.artifact`
+ * span. Only the writer differs: the bytes are already in R2, so it completes each file's
+ * multipart upload instead of putting them.
+ *
+ *   0. the complete is CLAIMED atomically (`claimComplete`, migration 1426) before anything else:
+ *      of two concurrent completes exactly one proceeds; the other gets `upload_completing` (409)
+ *      and touches nothing — it never runs the compensation that would delete the winner's bytes.
+ *      The claim is released on every exit that leaves the session (a retryable refusal or a
+ *      throw), and only while it is still this claim; a claim older than `COMPLETE_CLAIM_STALE_MS`
+ *      (a crashed complete) is reclaimable. The claim is stamped with the injected clock (`deps.now`);
+ *   1. every part 1..k of every file is present and the sizes add up to the declared bytes —
+ *      otherwise `incomplete_upload` and the upload stays open so the client can send the rest.
+ *      R2's `InvalidPart` at the first file's multipart complete (a listed part is not the stored
+ *      one) is the same retryable `incomplete_upload`: nothing is aborted, the claim is released;
+ *      Each file's header (part 1) is read by the intake's validator only when its rule asks for
+ *      it — one header in memory at a time, keeping only the cross-file summary;
+ *   2. a job token's upload takes the job's base, provenance and trace (`resolveJobArtifact`),
+ *      never what was declared, and its primary output becomes the job's `output_artifact_id`;
+ *   3. a refusal (bad magic, a reference the tenant does not own, a failed write) aborts every
+ *      multipart upload and drops the session: nothing of it remains.
+ *
+ * DIGEST. A file's manifest digest is `sha256-parts-32MiB` (`ArtifactFile.digestAlg`): sha256 over
+ * the ordered raw digests of its fixed 32 MiB parts (`compositePartDigest`, the package), computed
+ * here in O(parts) from the per-part sha256s `uploadPart` took while streaming each part to R2. No
+ * read-back of the completed object. Every refusal that does not reach the intake emits its own
+ * span (`chunkedFailureSpan`).
+ */
+import { compositePartDigest, type ArtifactFile } from '@builderforce/model-artifact';
+import { sha256Bytes } from '../../../domain/shared/hash';
+import { recordJobArtifact, resolveJobArtifact, type JobArtifactTarget } from '../../training/storeJobArtifact';
+import type { ArtifactRecord, ArtifactUploadedPart } from '../artifactRepository';
+import { intakeArtifact, type ArtifactWriter, type StoreArtifactResult } from '../artifactIntake';
+import type { ArtifactSizedFile } from '../validateArtifactFiles';
+import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import { dropSession } from './abortUpload';
+import { CHUNKED_FILE_MAX_BYTES, claimStaleBefore, findOwnedSession, isInvalidPartError, partCount } from './chunkedUploadPolicy';
+import { chunkedFailureSpan, orphanUploadTrace } from './chunkedUploadSpans';
+import type { ChunkedUploadDeps, UploadCaller, UploadPartRecord, UploadSessionFile, UploadSessionRecord, UploadSessionRepository } from './uploadSessionPorts';
+
+export type CompleteUploadResult =
+  | { ok: true; artifact: ArtifactRecord; uploadId: string }
+  | { ok: false; code: 'upload_not_found' | 'upload_completing'; reason: string }
+  | { ok: false; code: 'incomplete_upload'; reason: string; path?: string }
+  | { ok: false; code: 'job_not_found' | 'format_not_produced'; reason: string }
+  | Extract<StoreArtifactResult, { ok: false }>;
+
+/** A file whose parts are all present; its header is read by the validator, one file at a time. */
+type AssembledFile = ArtifactSizedFile & { file: UploadSessionFile; parts: ArtifactUploadedPart[]; partSha256: string[] };
+type Assembly<F> = { ok: true; files: F[] } | { ok: false; reason: string; path: string };
+
+/** Every part 1..k of every file, sizes adding up. */
+export function assembleParts(session: UploadSessionRecord, parts: readonly UploadPartRecord[]): Assembly<AssembledFile> {
+  const files: AssembledFile[] = [];
+  for (const file of session.files) {
+    const mine = parts.filter((p) => p.path === file.path).sort((a, b) => a.partNumber - b.partNumber);
+    const k = partCount(file.bytes);
+    const missing: number[] = [];
+    for (let n = 1; n <= k; n++) if (!mine.some((p) => p.partNumber === n)) missing.push(n);
+    if (missing.length > 0) return { ok: false, reason: `${file.path} is missing part ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', ...' : ''} of ${k}`, path: file.path };
+    if (mine.length !== k) return { ok: false, reason: `${file.path} has parts beyond its declared ${k}`, path: file.path };
+    const received = mine.reduce((n, p) => n + p.bytes, 0);
+    if (received !== file.bytes) return { ok: false, reason: `${file.path} received ${received} of its declared ${file.bytes} bytes`, path: file.path };
+    files.push({
+      path: file.path,
+      size: file.bytes,
+      contentType: file.contentType,
+      file,
+      parts: mine.map((p) => ({ partNumber: p.partNumber, etag: p.etag })),
+      partSha256: mine.map((p) => p.sha256),
+    });
+  }
+  return { ok: true, files };
+}
+
+/**
+ * Set by the writer when R2 refused a file's complete as `InvalidPart` BEFORE any file was
+ * completed: nothing of the upload is consumed, so the client may re-send the part and retry.
+ * (Once an earlier file completed, the intake's compensation removes it and its multipart upload
+ * is spent: that failure is terminal like any other.)
+ */
+type RetryablePart = { path: string } | null;
+
+/** Completes each file's multipart upload; its digest is composed from the parts' (see DIGEST above). */
+function multipartWriter(multipart: ChunkedUploadDeps['multipart'], retryable: { part: RetryablePart }): ArtifactWriter<AssembledFile> {
+  return {
+    async write(_r2Prefix, files, written, timing, clock) {
+      const out: ArtifactFile[] = [];
+      for (const f of files) {
+        let t = clock();
+        try {
+          await multipart.complete(f.file.key, f.file.multipartUploadId, f.parts);
+          written.push(f.file.key);
+        } catch (err) {
+          if (written.length === 0 && isInvalidPartError(err)) retryable.part = { path: f.path };
+          throw err;
+        } finally {
+          timing.uploadMs += clock() - t;
+        }
+        t = clock();
+        try {
+          const sha256 = await compositePartDigest(f.partSha256, sha256Bytes);
+          out.push({ path: f.path, sha256, bytes: f.size, digestAlg: 'sha256-parts-32MiB' });
+        } finally {
+          timing.digestMs += clock() - t;
+        }
+      }
+      return out;
+    },
+  };
+}
+
+type Refuse = <R extends Extract<CompleteUploadResult, { ok: false }>>(result: R) => Promise<R>;
+
+export async function completeUpload(deps: ChunkedUploadDeps, input: UploadCaller & { uploadId: string }): Promise<CompleteUploadResult> {
+  const now = (deps.now ?? (() => new Date()))();
+  const session = await findOwnedSession(deps.sessions, input, input.uploadId);
+  const refused: Refuse = async (result) => {
+    // No session ⇒ no journey to join: that span stands alone (`orphanUploadTrace`).
+    await chunkedFailureSpan(deps.store, { tenantId: input.tenantId, traceId: session?.traceId ?? orphanUploadTrace(), format: session?.format ?? null, operation: 'complete', code: result.code, reason: result.reason });
+    return result;
+  };
+  if (!session) return refused({ ok: false, code: 'upload_not_found', reason: 'Upload not found' });
+  const claimedAt = await deps.sessions.claimComplete(session.tenantId, session.id, claimStaleBefore(now), now);
+  if (!claimedAt) return refused({ ok: false, code: 'upload_completing', reason: 'this upload is already being completed' });
+
+  // The claim is given back on EVERY exit that leaves the session in place — a retryable
+  // refusal and a throw alike — and kept only once the session is gone (terminal).
+  const state = { settled: false };
+  try {
+    return await completeClaimed(deps, session, refused, state);
+  } finally {
+    if (!state.settled) await releaseClaimReported(deps.sessions, session.id, claimedAt);
+  }
+}
+
+/** Release the claim; a failure is reported (the claim then goes stale and is reclaimable), never masks the outcome. */
+async function releaseClaimReported(sessions: Pick<UploadSessionRepository, 'releaseClaim'>, id: string, claimedAt: Date): Promise<void> {
+  try {
+    await sessions.releaseClaim(id, claimedAt);
+  } catch (err) {
+    reportCaughtError(err, { source: 'modelArtifacts.chunkedUpload', operation: 'releaseClaim', context: { uploadId: id }, level: 'warning' });
+  }
+}
+
+/** Steps 1-3 under a held claim. Sets `state.settled` once the session is dropped (terminal). */
+async function completeClaimed(
+  deps: ChunkedUploadDeps,
+  session: UploadSessionRecord,
+  refused: Refuse,
+  state: { settled: boolean },
+): Promise<CompleteUploadResult> {
+  const drop = async (options?: { abort?: boolean }) => {
+    await dropSession(deps, session, options);
+    state.settled = true;
+  };
+  const assembled = assembleParts(session, await deps.sessions.listParts(session.id));
+  if (!assembled.ok) return refused({ ok: false, code: 'incomplete_upload', reason: assembled.reason, path: assembled.path });
+
+  let job: JobArtifactTarget | null = null;
+  if (session.jobId) {
+    const resolved = await resolveJobArtifact(deps.jobArtifacts, { tenantId: session.tenantId, jobId: session.jobId, format: session.format });
+    if (!resolved.ok) {
+      await drop();
+      return refused(resolved);
+    }
+    job = resolved.target;
+  }
+
+  const retryable: { part: RetryablePart } = { part: null };
+  const result = await intakeArtifact(
+    deps.store,
+    {
+      tenantId: session.tenantId,
+      id: session.artifactId,
+      format: session.format,
+      files: assembled.files,
+      // Part 1's kept header, read when the validator asks for it: ONE header in memory at a time.
+      readHeader: (f) => deps.sessions.readHeader(session.id, f.path),
+      maxFileBytes: CHUNKED_FILE_MAX_BYTES,
+      createdBy: session.createdBy,
+      architecture: session.architecture,
+      license: session.license,
+      base: job ? job.base : session.base,
+      adapterOf: job ? null : session.adapterOf,
+      provenance: job ? job.provenance : null,
+      // The upload's one trace (a job upload's trace IS the job's: init took it from the job).
+      traceId: session.traceId,
+    },
+    multipartWriter(deps.multipart, retryable),
+  );
+  if (!result.ok && retryable.part) {
+    // RETRYABLE: nothing is aborted and the session stays (the claim is released on the way out),
+    // so the client re-sends the part and completes again. The intake already recorded this
+    // attempt's span, so none is added here.
+    return { ok: false, code: 'incomplete_upload', reason: `${retryable.part.path}: a part is not the one stored; re-send it and complete again`, path: retryable.part.path };
+  }
+  if (!result.ok) {
+    // Terminal: the multipart uploads are aborted (a completed one was already removed by the
+    // intake's compensation, which recorded the span) and the session goes.
+    await drop();
+    return result;
+  }
+  await drop({ abort: false });
+  if (job) await recordJobArtifact(deps.jobArtifacts, job, result.artifact);
+  return { ok: true, artifact: result.artifact, uploadId: session.id };
+}

@@ -31,7 +31,7 @@ describe('projectEvermind module split', () => {
       'getProjectEvermindHead', 'invalidateEvermindGrouping', 'resolveEffectiveEvermindProjectId',
       'resolveEvermindTargets', 'isLiveLearnTarget', 'contributeTextToProjectEverminds', 'putProjectEvermindVersion',
       'seedProjectEvermind', 'reseedProjectEvermind', 'generateDefaultEvermindBase', 'ensureProjectEvermindSeeded',
-      'provisionDefaultProjectEvermind', 'recordProjectEvermindMerge', 'PROJECT_EVERMIND_MODEL_PREFIX',
+      'provisionDefaultProjectEvermind', 'recordProjectEvermindMerge', 'PROJECT_EVERMIND_PREFIX',
       'resolveProjectEvermindModelPin', 'resolveProjectInferenceModel', 'QUARANTINE_FAILURE_STREAK',
       'setProjectEvermindInference', 'recordEvermindServeOutcome', 'quarantineProjectEvermind',
       'setProjectEvermindTeacher', 'coordinatorName', 'coordinatorStub', 'dispatchProjectEvermindLearnText',

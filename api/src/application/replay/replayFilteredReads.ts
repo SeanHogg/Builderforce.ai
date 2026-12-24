@@ -18,6 +18,7 @@ import { and, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
 import type { ReplayFilter, ReplayIssueDto, ReplayKpisDto, ReplayPage } from '@builderforce/interaction-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { replayIssues, replayRecordings } from '../../infrastructure/database/schema';
 import type { ReplayScope } from '../../domain/replay/replayScope';
 import { ISSUES_PAGE, toIssueDto, windowDays } from './replayReadModel';
@@ -111,11 +112,6 @@ export async function readKpisEstimated(
     trend,
     estimated: true,
   };
-}
-
-/** Rows of a raw `execute` (the HTTP and pool drivers both answer `{ rows }`). */
-function rowsOf<T>(result: unknown): T[] {
-  return ((result as { rows?: T[] } | null)?.rows ?? []) as T[];
 }
 
 /**

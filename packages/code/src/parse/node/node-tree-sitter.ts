@@ -10,17 +10,17 @@
  *
  * Node-only (it loads wasm from disk). The grammar table is `grammars.ts`, the wasm loading is
  * `wasmLoader.ts`; the wasm files are found in `wasmDir` (the VS Code bundle copies them to
- * `out/tree-sitter`) or, without one, resolved from this package's `web-tree-sitter` / `tree-sitter-wasms`.
+ * `out/tree-sitter`) or, without one, resolved from this package's installs (`treeSitterFiles.ts`).
  */
 
 import { retryingLoad } from "./retryingLoad.js";
-import { CAPTURE_KINDS, grammarOf, isExported, KIND_PRIORITY, treeSitterLanguageOf, type Grammar } from "./grammars.js";
+import { CAPTURE_KINDS, grammarOf, isExported, KIND_PRIORITY, treeSitterLanguageOf, type Grammar } from "../grammars.js";
 import { loadGrammar, wasmLocator, type TreeSitterNode, type TsParser, type TsQuery, type TsTree } from "./wasmLoader.js";
 import { extractSymbols } from "../symbols.js";
 import { MAX_SYMBOLS_PER_FILE, type CodeSymbol, type DefinitionSpan, type SymbolKind } from "../symbolTypes.js";
 
 export interface TreeSitterExtractorOptions {
-  /** Directory holding `tree-sitter.wasm` and the `tree-sitter-<lang>.wasm` grammars. */
+  /** Directory holding `web-tree-sitter.wasm` and the `tree-sitter-<lang>.wasm` grammars. */
   wasmDir?: string;
   /** Larger files are read by the regex extractor — a parse is not worth a generated bundle. */
   maxParseBytes?: number;
@@ -66,7 +66,7 @@ export async function parseSource<T>(
   try {
     parser.setLanguage(loaded.lang);
     tree = parser.parse(content);
-    return read(tree.rootNode, language);
+    return tree ? read(tree.rootNode, language) : undefined;
   } finally {
     tree?.delete();
     parser.delete();
@@ -96,10 +96,9 @@ ${g.query}`, async () => {
       if (!locator) return null;
       const grammar = await loadGrammar(locator, g.wasm);
       if (!grammar) return null;
-      const { Parser, lang } = grammar;
-      const parser = new Parser();
-      parser.setLanguage(lang);
-      return { parser, query: lang.query(g.query) };
+      const parser = new grammar.Parser();
+      parser.setLanguage(grammar.lang);
+      return { parser, query: grammar.query(g.query) };
     });
 
   async function extractSpans(relPath: string, content: string): Promise<DefinitionSpan[]> {
@@ -110,6 +109,7 @@ ${g.query}`, async () => {
     let tree: TsTree | null = null;
     try {
       tree = loaded.parser.parse(content);
+      if (!tree) return extractSymbols(relPath, content);
       const lines = content.split(/\r?\n/);
       const byNode = new Map<string, DefinitionSpan>();
       for (const { name: kind, node } of loaded.query.captures(tree.rootNode)) {

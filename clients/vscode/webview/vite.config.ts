@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canvasPaths, collectCanvasNamespaces } from './src/canvas/messageNamespaces';
+// The Model Studio reads its keys through a `t` port, not `useTranslations('<ns>')`, so its namespaces are named by the package.
+import { MODEL_STUDIO_NAMESPACES } from '../../../packages/model-studio/src/namespaces';
 import { frontendSourceAlias, pinnedInstallVitePlugin, sourcePackageAliases } from '../../../scripts/sourcePackages.mjs';
 // The SAME hash the extension host stamps (see esbuild.mjs), so the two ids are
 // comparable rather than merely both present.
@@ -113,7 +115,11 @@ function canvasMessages(): Plugin {
         // The Agent World shell's texts (`agentWorldShell.*`), read key by key.
         ...collectCanvasNamespaces(path.join(frontendSrc, 'lib/knowledge/useAgentWorldCopy.ts'), frontendSrc),
         // The Voice marketplace view (`voice.marketplace.*`) — the SAME component the web mounts.
-        ...collectCanvasNamespaces(path.join(frontendSrc, 'components/voice/VoiceMarketplace.tsx'), frontendSrc)])];
+        ...collectCanvasNamespaces(path.join(frontendSrc, 'components/voice/VoiceMarketplace.tsx'), frontendSrc),
+        // The Model Studio screen (`screens/ModelStudioScreen.tsx`): the package's namespaces, its host slots, and this host's own copy.
+        ...MODEL_STUDIO_NAMESPACES,
+        ...collectCanvasNamespaces(path.join(frontendSrc, 'components/model-studio/useStudioHostKit.tsx'), frontendSrc),
+        'modelStudioHost'])];
       const bundle: Record<string, Record<string, unknown>> = {};
       for (const locale of LOCALES) {
         const file = path.join(FRONTEND_SRC, `i18n/messages/${locale}.json`);
@@ -230,7 +236,6 @@ export default defineConfig({
     'process.env.NEXT_PUBLIC_BRAIN_VERSION': JSON.stringify(webviewBrainVersion),
     'process.env.NEXT_PUBLIC_RUNTIME_VERSION': JSON.stringify(webviewRuntimeVersion),
     'process.env.NEXT_PUBLIC_AUTH_API_URL': JSON.stringify(process.env.BF_API_URL || 'https://api.builderforce.ai'),
-    'process.env.NEXT_PUBLIC_WORKER_URL': JSON.stringify(''),
     'process.env.NEXT_PUBLIC_APP_URL': JSON.stringify('https://builderforce.ai'),
   },
   plugins: [react(), pinnedInstallVitePlugin(INSTALL_DIR), knowledgeViewPeers(), canvasMessages(), dropWasmAssets(), entryKeepsShellNames(), buildInputsStamp(WEBVIEW_BUILD_ID)],

@@ -43,6 +43,9 @@ type RunEventBody =
   | { kind: 'run.routed'; step: number; route: 'full' | 'quick'; score: number }  // the pipeline route the run was given, once, right after run.started (openRun)
   | { kind: 'finish.close_out_error'; step: number; reason: string }  // the surface's close-out threw before the finish gate; the finish went on
   | { kind: 'run.extension_hook_failed'; step: number; hook: 'requested' | 'dispatching' | 'settled'; reason: string }  // a surface's tool-extension hook threw: reported, the turn went on
+  | { kind: 'context.recall_failed'; step: number; source: 'memory' | 'knowledge'; reason: string }  // a recall source threw before turn 1: reported, the run went on with no lines from it
+  | { kind: 'run.store_save_failed'; step: number; outcome: RunOutcomeKind; reason: string }  // the store could not save the run's state at settle: reported, the state is still returned to the caller
+  | { kind: 'run.efficiency_findings'; step: number; findings: { ruleId: string; location: string }[] }  // the terminal settle's efficiency rules found error-severity waste in the run's own spans (`telemetry/runTrace.ts`)
   | { kind: 'run.recovered'; step: number; fromStep: number }  // a resumed run picked up after its last recorded step (W12 phase 4)
   | { kind: 'turn.finished'; step: number }
   | { kind: 'run.finished'; step: number; outcome: RunOutcomeKind };

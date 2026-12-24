@@ -23,6 +23,8 @@ vi.mock('../evermindRuntime', async (importOriginal) => {
 });
 
 const store = () => fixtureStore('evermind-models/9/vendor-fixture');
+/** The vendor fails closed without a tenant scope (evermind.scope.test.ts); these tests are about generation, so the caller owns the ref. */
+const OWNED = { owns: async () => true };
 const COHERENT = 'The deployment finished successfully and every health check passed on the first attempt.';
 
 beforeEach(() => { generated.content = COHERENT; });
@@ -52,7 +54,7 @@ describe('evermind vendor module', () => {
       model: 'evermind-models/9/vendor-fixture',
       messages: [{ role: 'user', content: 'list the backlog' }],
       tools: [{ type: 'function', function: { name: 'builtin_chats_list_tickets', description: 'List tickets', parameters: { type: 'object', properties: { chatId: { type: 'number' } } } } }],
-      uploads: store(),
+      uploads: store(), ownModelScope: OWNED,
     }).then((r) => ({ ok: true as const, r }), (e: unknown) => ({ ok: false as const, e }));
 
     if (result.ok) {
@@ -83,7 +85,7 @@ describe('evermind vendor module', () => {
         },
       }],
       toolChoice: { type: 'function', function: { name: 'read_file' } },
-      uploads: store(),
+      uploads: store(), ownModelScope: OWNED,
     });
 
     const raw = result.raw as {
@@ -108,7 +110,7 @@ describe('evermind vendor module', () => {
       model: 'evermind-models/9/vendor-fixture',
       messages: [{ role: 'user', content: 'did the deploy work?' }],
       tools: [],
-      uploads: store(),
+      uploads: store(), ownModelScope: OWNED,
     });
     const raw = result.raw as { object: string; choices: Array<{ message: { content: string } }> };
     expect(raw.object).toBe('chat.completion');
@@ -126,7 +128,7 @@ describe('evermind vendor module', () => {
         apiKey: 'local',
         model: 'evermind-models/9/vendor-fixture',
         messages: [{ role: 'user', content: 'summarise the project status' }],
-        uploads: store(),
+        uploads: store(), ownModelScope: OWNED,
       }).then(() => null, (e: unknown) => e);
       expect(err).toBeInstanceOf(VendorFatalError);
       // 400 is what makes a SOFT pin cascade to a real model; a hard pin surfaces it.
@@ -140,7 +142,7 @@ describe('evermind vendor module', () => {
         apiKey: 'local',
         model: 'evermind-models/9/vendor-fixture',
         messages: [{ role: 'user', content: 'what changed?' }],
-        uploads: store(),
+        uploads: store(), ownModelScope: OWNED,
       }).then(() => null, (e: unknown) => e);
       expect(err).toBeInstanceOf(VendorFatalError);
       expect((err as VendorFatalError).status).toBe(400);
@@ -153,7 +155,7 @@ describe('evermind vendor module', () => {
           apiKey: 'local',
           model: 'evermind-models/9/vendor-fixture',
           messages: [{ role: 'user', content: 'explain the architecture' }],
-          uploads: store(),
+          uploads: store(), ownModelScope: OWNED,
         }),
       ).rejects.toThrow(/incoherent/i);
     });
@@ -166,7 +168,7 @@ describe('evermind vendor module', () => {
         apiKey: 'local',
         model: 'evermind-models/9/vendor-fixture',
         messages: [{ role: 'user', content: 'How do Zephyrion, Kalastra, Vorbelis, Trantium, Meridex, Quandrix and Sylvax fit together?' }],
-        uploads: store(),
+        uploads: store(), ownModelScope: OWNED,
       });
       expect(result.content).toContain('Zephyrion');
     });
@@ -192,7 +194,7 @@ describe('evermind — streaming parity and a tunable confidence bar', () => {
       apiKey: 'local',
       model: 'evermind-models/9/vendor-fixture',
       messages: [{ role: 'user', content: 'hello' }],
-      uploads: store(),
+      uploads: store(), ownModelScope: OWNED,
     }).then((r) => ({ ok: true as const, r }), (e: unknown) => ({ ok: false as const, e }));
 
     // A degenerate fixture head may legitimately be refused by the coherence gate;

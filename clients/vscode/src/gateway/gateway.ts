@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { isProjectEvermindRef } from "@builderforce/model-artifact";
 import { localApiKeyEndpoints } from "../auth/localApiKeys";
 import nodeFs from "node:fs";
 import nodeOs from "node:os";
@@ -16,6 +17,7 @@ import {
 } from "@seanhogg/builderforce-local-inference";
 import type { ChatContentPart } from "../chat/chatContent";
 import { type LocalModelsConfig } from "../models/localModels";
+import { tenantLocalModels } from "../models/tenantModelRows";
 import { isKimiCodeInstall, kimiModelOf, loadKimiCodeInstall, type KimiCodeInstallResult, type KimiCodeModel } from "../auth/kimiCodeInstall";
 import { localCredentialSnapshot } from "../auth/localProviderCredentials";
 import { classifyQueue } from "@builderforce/write-outbox";
@@ -144,6 +146,8 @@ export function getLocalModelsConfig(): LocalModelsConfig {
   //     (endpoint + the tenant's chosen model order; the token is resolved per request).
   // A machine with neither contributes no endpoint and no rows.
   const kimi = kimiSource();
+  // The tenant's own models (`tenantModelRows.ts`): the host bfi engine serves them.
+  const tenant = tenantLocalModels();
   const bfiServe = resolveBfiServeEndpoint(
     cfg.get<string>("localModels.bfiServeUrl") || cfg.get<string>("localModels.synapseUrl") || "",
   );
@@ -165,6 +169,7 @@ export function getLocalModelsConfig(): LocalModelsConfig {
       ...(bfiServe ? { "bfi-serve": bfiServe } : {}),
     },
     ...(kimi ? { kimiCodeModels: kimi.models } : {}),
+    ...(tenant.length > 0 ? { tenantModels: tenant } : {}),
   };
 }
 
@@ -431,7 +436,7 @@ export function isModelAllowed(choices: ModelChoices, model: string | undefined)
   // A project-Evermind pin is a plan FEATURE, not a model choice off the catalog:
   // the gateway expands it to the project's own learned head, so it never lands on
   // the premium/frontier gates and stays available on every tier.
-  if (model.startsWith("project_evermind:")) return true;
+  if (isProjectEvermindRef(model)) return true;
   if (!choices.canChooseModel) return false;
   if (choices.configuredModels.some((m) => m.ref === model)) return true;
   if (choices.byo.models.some((m) => m.id === model)) return true;

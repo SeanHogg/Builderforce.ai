@@ -26,6 +26,8 @@ import { renderTaskState } from "./policy/tools/taskState.js";
 import { appendRows, currentView, emit, policyContext, type RunAgentInput, type TurnFacts } from "./runContext.js";
 import { measureTurnTail } from "./turnTail.js";
 import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
+import { tallyRetriedRequest, tallyTurnAsked } from "./telemetry/runTally.js";
+import { runEfficiencyPortOf } from "./telemetry/efficiencyTool.js";
 import { isSpawnTool } from "./policy/subagents/delegationRequest.js";
 import { blocksChildSpawn, CHILD_SPAWN_REFUSAL } from "./policy/subagents/child.js";
 import { withVolatileTail } from "./turnContext.js";
@@ -76,6 +78,10 @@ export function isResumable(input: RunAgentInput, err: unknown): boolean {
 }
 export function causeOf(state: object): unknown {
   return causes.get(state);
+}
+/** A cause belongs to the tick whose turn threw it: an exception object never crosses a checkpoint, so each tick starts without one. */
+export function forgetCause(state: object): void {
+  causes.delete(state);
 }
 
 export { offeredSchemas, ownsCall } from "./runCatalog.js";
@@ -168,6 +174,8 @@ export async function completeTurn(
   let completion: ModelCompletion;
   // When the call that ANSWERED started — re-set before a retry or a re-ask — so the run policy times the serving model alone.
   let startedAt = Date.now();
+  // The turn is asked once here; a cascade retry or a coder re-ask below is another request of the SAME turn.
+  if (state.telemetry) tallyTurnAsked(state.telemetry);
   try {
     completion = await measureModelRequest(input, ctx.step, requestFor(model, firstAsk));
   } catch (err) {
@@ -190,6 +198,7 @@ export async function completeTurn(
     await emit(input.ports.events, { kind: "model.cascade", step: ctx.step, from: routed.from, status: err instanceof ModelTransportError ? err.status ?? null : null, released: routed.released });
     asked = routed.retry.model;
     startedAt = Date.now();
+    if (state.telemetry) tallyRetriedRequest(state.telemetry);
     try {
       completion = await measureModelRequest(input, ctx.step, requestFor(routed.retry.model, routed.retry));
     } catch (err) { return retryFailure(err); }
@@ -201,6 +210,7 @@ export async function completeTurn(
     await emit(input.ports.events, { kind: "model.coder_reask", step: ctx.step, ...(completion.model ? { model: completion.model } : {}) });
     asked = reask.ask.model;
     startedAt = Date.now();
+    if (state.telemetry) tallyRetriedRequest(state.telemetry);
     try {
       completion = await measureModelRequest(input, ctx.step, requestFor(reask.ask.model, reask.ask, reask.brief));
     } catch (err) { return retryFailure(err); }
@@ -289,7 +299,7 @@ async function dispatchCallCore(input: RunAgentInput, state: RunState, call: Par
           return result.data;
         }
         if (!ports.capabilities) return { ok: false, error: "This run has no registry tool provider." };
-        const result = await registryOf(ports).dispatch(name, args as Record<string, unknown>, { caps: ports.capabilities, ...(run ? { signal: run } : {}) });
+        const result = await registryOf(ports).dispatch(name, args as Record<string, unknown>, { caps: ports.capabilities, runEfficiency: runEfficiencyPortOf(state), ...(run ? { signal: run } : {}) });
         box.control = result.control;
         return extension?.shape ? extension.shape(name, result.data) : result.data;
     };

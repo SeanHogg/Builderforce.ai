@@ -13,7 +13,7 @@ import {
   type EvermindRunHooks,
   type RunWindowSources,
 } from '@seanhogg/builderforce-brain-embedded';
-import type { RunRef } from '@builderforce/agent-run';
+import type { RecallSource, RunRef } from '@builderforce/agent-run';
 import type { PrefetchPort } from '@builderforce/prefetch';
 import { brainConfig } from '@/lib/brain/runtime';
 import { guestBrainConfig } from '@/lib/brain/guestRuntime';
@@ -71,6 +71,8 @@ export interface CanvasBrainRequestInput {
   evermind?: EvermindRunHooks;
   /** The shared PreFetch port (D5: on for the canvas). */
   prefetch?: PrefetchPort;
+  /** The project's knowledge recall, the web chat's own (`webKnowledgeRecallSource`): the run's context pack reads it once, before turn 1. */
+  recall?: RecallSource;
   /** Where the run's window fit learns a model's window - the web chat's `browserRunWindowSources`. */
   windowSources?: RunWindowSources;
   /** The shared failover selector (`webPickFallbackModel`), exactly what the web chat passes: the delivery ladder's hand-off rungs need it. */
@@ -156,6 +158,7 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     ...(input.projectId != null ? { projectId: input.projectId } : {}),
     ...(input.evermind ? { evermind: input.evermind } : {}),
     ...(input.prefetch ? { prefetch: input.prefetch } : {}),
+    ...(input.recall ? { recall: input.recall } : {}),
     ...(input.windowSources ? { windowSources: input.windowSources } : {}),
     ...(input.pickFallbackModel ? { pickFallbackModel: input.pickFallbackModel } : {}),
   };

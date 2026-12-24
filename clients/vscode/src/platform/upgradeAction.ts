@@ -1,6 +1,7 @@
 import { chatErrorAction, type ChatErrorAction } from "@seanhogg/builderforce-brain-embedded/chatError";
 import * as vscode from "vscode";
 import { getWebBaseUrl } from "../gateway/gateway";
+import { downloadModelMessage } from "../models/downloadModelAction";
 import { noLocalModelMessage } from "../models/noLocalModelPrompt";
 import { messageOf } from "../shared/messageOf";
 
@@ -76,6 +77,7 @@ export function formatChatError(error: unknown): string {
 export function formatChatErrorVerdict(message: string, action: ChatErrorAction | null): string {
   // The raw `no_local_model` / `no_specific_model` sentinel is never what a person reads.
   if (action?.kind === "no_local_model" || action?.kind === "no_specific_model") return noLocalModelMessage(action.kind);
+  if (action?.kind === "adapter_base_missing" || action?.kind === "model_not_downloaded") return downloadModelMessage(action);
   const cta = upgradeActionForVerdict(action);
   return cta ? `${message}\n\n[${cta.label}](${cta.url})` : message;
 }

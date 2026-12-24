@@ -21,6 +21,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import drizzleConfig from '../../drizzle.config';
 import { bootstrapDdlStatements, STATEMENT_BREAKPOINT } from '../../scripts/lib/bootstrapDdl.mjs';
+import { migrationOnlyForeignKeyStatements } from '../../scripts/lib/migrationOnlyForeignKeys.mjs';
 import type { Db } from '../infrastructure/database/connection';
 import { pgliteCompatibleSql } from './pgliteCompatibleSql';
 import { errorMessageOf } from '../domain/shared/errors';
@@ -49,7 +50,9 @@ export async function fullSchemaStatements(): Promise<string[]> {
   const { generateDrizzleJson, generateMigration } = await import('drizzle-kit/api');
   const generated = await generateMigration(generateDrizzleJson({}), generateDrizzleJson(await configuredSchema()));
   const { statements } = bootstrapDdlStatements(generated.join(`\n${STATEMENT_BREAKPOINT}\n`));
-  return statements.map(pgliteCompatibleSql).filter((s) => s.trim().length > 0);
+  // Every foreign key the migrations leave live that Drizzle does not declare, last — exactly as bootstrap-db appends them.
+  const migrationOnly = migrationOnlyForeignKeyStatements(statements, API_ROOT);
+  return [...statements, ...migrationOnly.statements].map(pgliteCompatibleSql).filter((s) => s.trim().length > 0);
 }
 
 /**

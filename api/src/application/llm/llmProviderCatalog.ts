@@ -42,7 +42,7 @@ export const PROVIDER_VENDOR_MAP: Record<LlmProvider, {
   vendorId: string;
   envKey: 'CLAUDE_API_KEY' | 'OPENAI_API_KEY' | 'GOOGLE_API_KEY' | 'META_API_KEY'
     | 'KIMI_CODE_API_KEY' | 'MOONSHOT_API_KEY' | 'QWEN_API_KEY' | 'MINIMAX_API_KEY' | 'XAI_API_KEY'
-    | 'OLLAMA_API_KEY' | 'OLLAMA_LOCAL_CONFIG' | 'FREETOKEN_CONFIG';
+    | 'OLLAMA_API_KEY' | 'OLLAMA_LOCAL_CONFIG' | 'FREETOKEN_CONFIG' | 'BFI_SERVE_CONFIG';
 }> = {
   anthropic: { vendorId: 'anthropic', envKey: 'CLAUDE_API_KEY' },
   openai:    { vendorId: 'openai',    envKey: 'OPENAI_API_KEY' },
@@ -60,6 +60,7 @@ export const PROVIDER_VENDOR_MAP: Record<LlmProvider, {
   ollama:    { vendorId: 'ollama',    envKey: 'OLLAMA_API_KEY' },
   'ollama-local': { vendorId: 'ollama-local', envKey: 'OLLAMA_LOCAL_CONFIG' },
   freetoken: { vendorId: 'freetoken', envKey: 'FREETOKEN_CONFIG' },
+  'bfi-serve': { vendorId: 'bfi-serve', envKey: 'BFI_SERVE_CONFIG' },
 };
 
 export function isSupportedProvider(p: string): p is LlmProvider {

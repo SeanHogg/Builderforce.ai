@@ -64,8 +64,8 @@ async function fetchOwnAttachment(secrets: vscode.SecretStorage, path: string, n
   );
 }
 
-/** Where the save dialog opens: the first workspace folder, else the home folder. */
-function saveDialogUri(name: string): vscode.Uri {
+/** Where the save dialog opens: the first workspace folder, else the home folder. Shared with the Model Studio save (`panels/modelStudioPanel.ts`). */
+export function saveDialogUri(name: string): vscode.Uri {
   const folder = vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
   return vscode.Uri.joinPath(folder, name);
 }

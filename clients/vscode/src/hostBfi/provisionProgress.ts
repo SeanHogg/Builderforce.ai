@@ -37,7 +37,9 @@ export function provisionProgressReporter(): (event: ProvisionEvent) => void {
       case "done":
         finish?.();
         void vscode.window.showInformationMessage(
-          vscode.l10n.t("{0} is ready. Hybrid now runs turns on this machine first.", event.model.label),
+          event.onDemand
+            ? vscode.l10n.t("{0} is downloaded and runs on this machine.", event.model.label)
+            : vscode.l10n.t("{0} is ready. Hybrid now runs turns on this machine first.", event.model.label),
         );
         return;
       case "cancelled":

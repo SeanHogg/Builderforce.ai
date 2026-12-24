@@ -105,8 +105,6 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     }, { openProgress: fanout.begin }) };
   }, [store]);
   useRunStageNarration(stages, log, setStep);
-  // The ONE place the step resets: a run that is no longer starting (live, stopped, failed, blocked) has no step.
-  useEffect(() => { if (phase !== 'starting') setStep(null); }, [phase]);
   useEffect(() => {
     // A service whose output already streamed to the terminal is not reprinted under its failure.
     const narrate = (failed: ServiceFailureWithOutput[]) => narrateServiceFailures(log, failed, stages.streamed);
@@ -160,7 +158,8 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     setPreviewUrl(undefined);
     setPhase('starting');
     // A new run: whatever the previous one's watchers still report goes quiet (its lines never reach this run's terminal).
-    stages.begin();
+    // ONE owner opens it: a manifest run's launch does (`openProgress`), so this run does not open a second.
+    if (!hasManifest) stages.begin();
     const { progress } = stages;
     // A new run is judged on its own output: the preview's errors and console now go to
     // this workspace, and the previous attempt's are cleared, so a repair turn is never
@@ -359,7 +358,9 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     hasAgents,
     phase,
     previewPhase: manifestPreview ?? phase,
-    step,
+    // The ONE place the step is decided: only a starting run has one — a stage event while the run is live, stopped,
+    // failed or blocked (a service restarting inside a live session) never shows, and never lingers.
+    step: phase === 'starting' ? step : null,
     previewUrl,
     run,
     check,

@@ -14,6 +14,7 @@ import type { VendorEgress } from './vendors';
 import type { ByoDiagnostics, LlmProxyOptions, ProductName, ProxyEnv, ProxyResult } from './proxyTypes';
 import type { ProxyFunding } from './proxyFunding';
 import type { ProxyDispatcher } from './proxyDispatcher';
+import type { TenantSeedRouting } from './tenantSeedRows';
 
 export interface ProxyConfig {
   readonly random?: () => number;
@@ -46,6 +47,7 @@ export interface ProxyConfig {
   readonly allowGatewayAuto: boolean;
   readonly freeFirst: boolean;
   readonly byoDiagnostics: ByoDiagnostics;
+  readonly tenantRouting: TenantSeedRouting | null;
 }
 
 export function resolveProxyConfig(env: ProxyEnv, options?: LlmProxyOptions): ProxyConfig {
@@ -80,6 +82,7 @@ export function resolveProxyConfig(env: ProxyEnv, options?: LlmProxyOptions): Pr
     allowGatewayAuto: options?.allowGatewayAuto ?? false,
     freeFirst: options?.freeFirst ?? false,
     byoDiagnostics: options?.byoDiagnostics ?? {},
+    tenantRouting: options?.tenantRouting ?? null,
   };
 }
 

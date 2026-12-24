@@ -126,10 +126,10 @@ export const RESERVED_SUBDOMAINS: ReadonlySet<string> = new Set([
   'builderforce', 'gateway', 'llm', 'brain', 'ide', 'studio', 'workforce',
   // Spawn, the Roblox game builder — a zone route on the frontend Worker.
   'spawn',
-  // `worker.builderforce.ai` is the builderforce-worker Custom Domain. It was
-  // NOT reserved, so a user could claim `worker` as a published-site subdomain
-  // and shadow a platform hostname — the wildcard route delivers that Host here,
-  // and an unreserved label is served straight from R2.
+  // `worker.builderforce.ai` was the standalone worker's Custom Domain and now
+  // answers as the API. The `worker/` package is deleted, but the label stays
+  // reserved so no tenant can claim it and shadow a platform hostname — the
+  // wildcard route would deliver that Host here and serve it straight from R2.
   'worker',
 ]);
 

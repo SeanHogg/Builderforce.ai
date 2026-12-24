@@ -13,6 +13,7 @@ export const BUDGET_NAMES = [
   "walkExtraFilesVisited", "walkDependencyReads", "planMaxListedFiles", "planHeapAdmitMB",
   "acpLogLinesPer1000", "journalBytesAfterRetention10k", "typingDuringRunP99Ms",
   "eventLoopOverallP99Ms", "activationMaxStallMs", "scanStepP99Ms", "scanMaxStallMs",
+  "duplicatesMaxStallMs", "duplicatesMultiLanguageMs", "wasmGrammarBytes",
 ] as const;
 
 export type BudgetName = typeof BUDGET_NAMES[number];

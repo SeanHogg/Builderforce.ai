@@ -25,6 +25,12 @@
  * ledger, budget, activity publisher and diagnostics. `startEngineRun` stays only for engines that are not the agent; those files are named
  * in ENGINE_ALLOWLIST with the reason. A stale allowlist entry fails too.
  *
+ * A fourth rule closes the model door in agent-runtime (OWN-G011 / INF-G014): every model turn there goes through ONE OpenAI-wire client
+ * (`nativeStreamSimple` / `gatewayModelTransport`, which serve bfi serve and the gateway alike). So a NON-test file under `agent-runtime/`
+ * may not reach `node-llama-cpp` or the `ollama` client package, nor a module named `ollama-stream` / `llama-stream` (an in-process GGUF
+ * engine or an Ollama-native client is a second model-dispatch stack), nor name Ollama's native chat path (`/api/chat`, `/api/generate`)
+ * in a string - except the files in SECOND_STACK_ALLOWLIST, each with its reason. A stale allowlist entry fails too.
+ *
  * It exits 1 on a kernel importer that is not in BASELINE, on any policy reach-in from outside the package, on a second kernel driver
  * inside `packages/agent-run`, and on a BASELINE entry whose file no longer imports the kernel (a slack entry would let a new
  * importer in at that path). BASELINE is empty (the Brain's old loop, its last importer, is deleted) and the checks manifest runs this guard with `--enforce`:
@@ -32,7 +38,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { dirname, posix, resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { collectModuleSources, toPosix } from './lib/moduleImports.mjs';
 import { toolModelCalls } from './lib/toolModelCalls.mjs';
 import { loadParser, moduleReaches } from './lib/oxcParse.mjs';
@@ -42,7 +48,7 @@ const ENFORCE = process.argv.includes('--enforce');
 
 // Every project whose source could host a second loop or reach into the agent's policy.
 const ROOTS = [
-  'packages', 'worker/src', 'api/src', 'api/container', 'api/scripts',
+  'packages', 'api/src', 'api/container', 'api/scripts',
   'agent-runtime/src', 'agent-runtime/extensions', 'agent-runtime/packages', 'agent-runtime/ui',
   'clients/vscode/src', 'clients/vscode/webview/src', 'clients/vscode/harness', 'clients/chrome/src', 'frontend/src',
 ];
@@ -66,6 +72,27 @@ const ENGINE_RUN_NAME = 'startEngineRun';
  * frontend caller and it runs on the shared `startRun`. Add a line here only for an engine that is not the agent (a local ACP agent).
  */
 const ENGINE_ALLOWLIST = new Map([]);
+
+/** The project whose model turns all go through the one OpenAI-wire client (the fourth rule). */
+const MODEL_STACK_ROOT = 'agent-runtime/';
+/** Packages that ARE a second model-dispatch stack: an in-process GGUF engine, an Ollama-native client. */
+const SECOND_STACK_PACKAGES = new Set(['node-llama-cpp', 'ollama']);
+/** A module named after a second stack (the deleted `ollama-stream.ts` / `llama-stream.ts`), reached by any path. */
+const SECOND_STACK_MODULE = /(^|\/)(ollama|llama)-stream(\.[cm]?[jt]s)?$/;
+/** Ollama's native chat paths, named in a string literal. */
+const OLLAMA_NATIVE_PATH = /(['"`])[^'"`\n]*\/api\/(chat|generate)\b/;
+
+/** agent-runtime files allowed to name Ollama's native chat path (path -> why). */
+const SECOND_STACK_ALLOWLIST = new Map([
+  ['agent-runtime/src/infra/host-egress.ts', 'the egress allow-path for the cloud relay to a local daemon; it permits a URL, it calls no model'],
+]);
+
+/** Does this reach bring a second model-dispatch stack in? */
+function reachesSecondStack(reach, file) {
+  if (reach.typeOnly) return false;
+  const pkg = reach.specifier.startsWith('@') ? reach.specifier.split('/').slice(0, 2).join('/') : reach.specifier.split('/')[0];
+  return SECOND_STACK_PACKAGES.has(pkg) || SECOND_STACK_MODULE.test(resolveTarget(reach.specifier, file));
+}
 
 // ONE_EXECUTION_ROOT points the scan at a fixture tree (the rule's tests); the parser always comes from the real repo.
 const scanRoot = process.env.ONE_EXECUTION_ROOT ? resolve(process.env.ONE_EXECUTION_ROOT) : repoRoot;
@@ -113,16 +140,29 @@ const bringsFrontDoor = (reach) => !reach.typeOnly && (reach.names === null || r
 /** Does this reach bring the VALUE `name` with it? Taken by name, or the whole module. */
 const bringsValue = (reach, name) => !reach.typeOnly && (reach.names === null || reach.names.includes(name));
 
-/** @type {{ file: string; kind: 'kernel-loop' | 'inner-loop' | 'policy' | 'run-agent' | 'surface-driver'; specifier: string }[]} */
+/** @type {{ file: string; kind: 'kernel-loop' | 'inner-loop' | 'policy' | 'run-agent' | 'surface-driver' | 'second-stack'; specifier: string }[]} */
 const findings = [];
 const toolCalls = [];
 /** Surface files that import `startEngineRun` (allowlisted or not), so a stale ENGINE_ALLOWLIST entry is found. */
 const engineImporters = new Set();
+/** SECOND_STACK_ALLOWLIST files that still name the native path, so a stale entry is found. */
+const secondStackNamers = new Set();
 for (const root of ROOTS) {
   for (const absolute of collectModuleSources(resolve(scanRoot, root))) {
     const rel = toPosix(absolute).replace(toPosix(scanRoot) + '/', '');
     if (TEST_FILE.test(rel)) continue;
     const text = readFileSync(absolute, 'utf8');
+    if (rel.startsWith(MODEL_STACK_ROOT)) {
+      if (OLLAMA_NATIVE_PATH.test(text)) {
+        if (SECOND_STACK_ALLOWLIST.has(rel)) secondStackNamers.add(rel);
+        else findings.push({ file: rel, kind: 'second-stack', specifier: 'Ollama native chat path' });
+      }
+      if (text.includes('llama')) {
+        for (const reach of moduleReaches(parse(rel, text))) {
+          if (reachesSecondStack(reach, rel)) findings.push({ file: rel, kind: 'second-stack', specifier: reach.specifier });
+        }
+      }
+    }
     // Cheap pre-filter: every route to the kernel or the policy names one of these in its specifier or its bindings.
     const checkTools = text.includes('tools');
     if (!checkTools && !text.includes('brain-embedded') && !text.includes('agent-loop') && !text.includes('agent-run') && !text.includes(KERNEL_NAME) && !text.includes(ENGINE_RUN_NAME)) continue;
@@ -158,6 +198,9 @@ const runAgentImporters = [...new Set(findings.filter((f) => f.kind === 'run-age
 const surfaceDrivers = [...new Set(findings.filter((f) => f.kind === 'surface-driver').map((f) => f.file))].sort();
 const staleEngineEntries = [...ENGINE_ALLOWLIST.keys()].filter((file) => !engineImporters.has(file));
 const innerImporters = [...new Set(findings.filter((f) => f.kind === 'inner-loop').map((f) => f.file))].sort();
+const secondStacks = findings.filter((f) => f.kind === 'second-stack');
+// An entry is stale when its file still exists and no longer names the path (a fixture tree holds neither file).
+const staleSecondStackEntries = [...SECOND_STACK_ALLOWLIST.keys()].filter((file) => existsSync(resolve(scanRoot, file)) && !secondStackNamers.has(file));
 const extra = loopImporters.filter((file) => !BASELINE.includes(file));
 const gone = BASELINE.filter((file) => !loopImporters.includes(file));
 
@@ -184,6 +227,14 @@ if (staleEngineEntries.length > 0) {
   console.log(`  ENGINE_ALLOWLIST entries whose file no longer imports startEngineRun - drop them (${staleEngineEntries.length}):`);
   for (const file of staleEngineEntries) console.log(`    - ${file}`);
 }
+if (secondStacks.length > 0) {
+  console.log(`  Second model-dispatch stacks in agent-runtime (${secondStacks.length}) - every model turn goes through the one OpenAI-wire client:`);
+  for (const f of secondStacks) console.log(`    + ${f.file} -> ${f.specifier}`);
+}
+if (staleSecondStackEntries.length > 0) {
+  console.log(`  SECOND_STACK_ALLOWLIST entries whose file no longer names the Ollama native path - drop them (${staleSecondStackEntries.length}):`);
+  for (const file of staleSecondStackEntries) console.log(`    - ${file}`);
+}
 if (gone.length > 0) {
   console.log(`  Baseline entries whose file no longer imports the kernel - drop them from BASELINE (${gone.length}):`);
   for (const file of gone) console.log(`    - ${file}`);
@@ -193,9 +244,10 @@ console.log('  §3.3: the one execution path is runAgent (packages/agent-run/src
 const kernelViolations = ENFORCE ? loopImporters.length : extra.length;
 const frontDoorViolations = ENFORCE ? runAgentImporters.length : 0;
 for (const {file, line, label} of toolCalls) console.log(`  + ${file}:${line} ${label} passes tools outside a registered model transport`);
-const violations = toolCalls.length + kernelViolations + frontDoorViolations + policyImporters.length + innerImporters.length + gone.length + surfaceDrivers.length + staleEngineEntries.length;
+const secondStackViolations = secondStacks.length + staleSecondStackEntries.length;
+const violations = toolCalls.length + kernelViolations + frontDoorViolations + policyImporters.length + innerImporters.length + gone.length + surfaceDrivers.length + staleEngineEntries.length + secondStackViolations;
 if (violations > 0) {
-  console.log(`  FAIL ${violations} problem(s): ${toolCalls.length} unregistered tool calls, ${kernelViolations} kernel, ${frontDoorViolations} runAgent importer(s) (call openRun), ${policyImporters.length} policy reach-in, ${innerImporters.length} second driver in agent-run, ${surfaceDrivers.length} surface driver(s) (call startRun), ${staleEngineEntries.length} stale engine allowlist entr${staleEngineEntries.length === 1 ? 'y' : 'ies'}, ${gone.length} stale baseline entr${gone.length === 1 ? 'y' : 'ies'}.`);
+  console.log(`  FAIL ${violations} problem(s): ${toolCalls.length} unregistered tool calls, ${kernelViolations} kernel, ${frontDoorViolations} runAgent importer(s) (call openRun), ${policyImporters.length} policy reach-in, ${innerImporters.length} second driver in agent-run, ${surfaceDrivers.length} surface driver(s) (call startRun), ${staleEngineEntries.length} stale engine allowlist entr${staleEngineEntries.length === 1 ? 'y' : 'ies'}, ${gone.length} stale baseline entr${gone.length === 1 ? 'y' : 'ies'}, ${secondStackViolations} second model stack(s) or stale allowlist entr${secondStackViolations === 1 ? 'y' : 'ies'} in agent-runtime.`);
   process.exit(1);
 }
 console.log(`  PASS No importer outside the baseline (${loopImporters.length} of ${BASELINE.length} baseline file(s) remain).`);

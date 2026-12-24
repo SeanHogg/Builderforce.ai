@@ -42,6 +42,7 @@ const MODEL_TYPE = { llm: 0, embedding: 1, vlm: 2 };
  */
 const RECOMMENDED = {
   chat: [
+    'LFM2.5-1.2B-Instruct-q4f16_1-MLC',
     'Llama-3.2-1B-Instruct-q4f16_1-MLC',
     'Llama-3.2-3B-Instruct-q4f16_1-MLC',
     'Qwen3-4B-q4f16_1-MLC',
@@ -64,6 +65,7 @@ const RECOMMENDED = {
 
 /** Parameter counts the id does not spell, or spells too roughly (publishers' cards). */
 const PARAMS = {
+  'gemma-4-E2B-it': 5_100_000_000,
   'Llama-3.2-3B-Instruct': 3_210_000_000,
   'Hermes-3-Llama-3.1-8B': 8_030_000_000,
   'Phi-3.5-mini-instruct': 3_820_000_000,
@@ -89,7 +91,7 @@ const MEASURED_BYTES = {
 const QUANT_BITS = { q4f16_1: 4.5, q4f32_1: 4.5, q3f16_1: 3.5, q0f16: 16, q0f32: 32 };
 
 /** Families the id-before-the-size rule names badly. */
-const FAMILY = { 'snowflake-arctic-embed-m': 'snowflake-arctic-embed', 'snowflake-arctic-embed-s': 'snowflake-arctic-embed' };
+const FAMILY = { 'gemma-4-E2B-it': 'gemma-4', 'snowflake-arctic-embed-m': 'snowflake-arctic-embed', 'snowflake-arctic-embed-s': 'snowflake-arctic-embed' };
 
 /** Words the label title-cases wrongly. */
 const LABEL_WORDS = { it: 'IT', hf: 'HF', jpn: 'JPN', stablelm: 'StableLM', s: 'S', m: 'M' };

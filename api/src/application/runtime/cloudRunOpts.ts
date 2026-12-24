@@ -127,6 +127,12 @@ export interface CloudLoopResult {
   awaitingInput?: { approvalId: string; question: string };
   /** A TERMINAL result carries the run's final tally (`RunState.telemetry`): the terminal transition hands it to the one outcome-row writer. Absent otherwise. */
   telemetry?: RunTally;
+  /**
+   * A TERMINAL result's own trace and the efficiency report over it: the object the run's settle computed (`RunOutcome.evidence`),
+   * never recomputed, delivered beside the tally (a steered stop carries it too) so the outcome scorer writes it through the ONE
+   * parse the client door's body passes (`parseRunOutcomeEvidence`). Absent when the run measured no spans, and on every non-terminal result.
+   */
+  evidence?: import('@builderforce/learned-routing').RunOutcomeEvidence;
   /** MK-09-W5: a terminal, uncancelled run that wrote nothing — the settling surface lands it `no_changes`, never `completed`. */
   noChanges?: boolean;
   /** AE-08: the typed, redacted blocker a terminal failed run ended on; the settling surface lands it with the failure. */

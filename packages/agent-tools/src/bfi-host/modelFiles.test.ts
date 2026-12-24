@@ -118,7 +118,9 @@ describe("createFileModelStore", () => {
     expect(readdirSync(dir).filter((f) => f.includes(".part"))).toEqual([]);
   });
 
-  it("keeps the copy another process finished first, discarding its own", async () => {
+  // H1 (review 2026-12-24): a same-size file already at the target is NOT trusted — it may be stale
+  // or corrupt. The verified part is always renamed over it (atomic; only verified bytes are renamed).
+  it("regression: a same-size file written by someone else never beats the verified download", async () => {
     const dir = tempDir();
     const store = createFileModelStore(dir, async () => {
       writeFileSync(path.join(dir, "Bonsai-1.7B-Q1_0.gguf"), new Uint8Array(1000).fill(1));
@@ -126,7 +128,7 @@ describe("createFileModelStore", () => {
     });
     await store.download(BONSAI);
     expect(readdirSync(dir)).toEqual(["Bonsai-1.7B-Q1_0.gguf"]);
-    expect(readFileSync(path.join(dir, "Bonsai-1.7B-Q1_0.gguf"))[0]).toBe(1);
+    expect(readFileSync(path.join(dir, "Bonsai-1.7B-Q1_0.gguf"))[0]).toBe(9);
   });
 
   it("refuses a ref that is not an hf-file catalog model", async () => {

@@ -26,6 +26,7 @@
  * the VS Code host's `Change model` QuickPick, and the public `/models` catalog page.
  */
 
+import { PROJECT_EVERMIND_PREFIX, TENANT_MODEL_PREFIX } from '@builderforce/model-artifact';
 import type { ProvenanceAccount } from './provenance';
 
 /** The two BuilderForce routing products. A turn with no explicit pin runs on one of
@@ -92,7 +93,7 @@ export function productForPlan(isPaid: boolean): RoutedProduct {
  * hosted API reached with the viewer's own account. Where it runs is the runtime
  * registry's `onDevice` (`runsOnDevice`, read through `servedModelLabel`).
  */
-const USER_CONFIGURED_PREFIXES = ['project_evermind:', 'tenant_model:', 'local/'] as const;
+const USER_CONFIGURED_PREFIXES = [PROJECT_EVERMIND_PREFIX, TENANT_MODEL_PREFIX, 'local/'] as const;
 
 /** True when `model` is a user-configured ref (Evermind head / saved LLM config)
  *  rather than an upstream catalog id. */

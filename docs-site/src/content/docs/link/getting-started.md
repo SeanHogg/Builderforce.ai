@@ -162,7 +162,7 @@ pnpm --dir documents dev
 pnpm --dir frontend dev
 ```
 
-> The root `package.json` has no scripts: each project runs its own, through `pnpm --dir <project>`. The frontend calls the API at `NEXT_PUBLIC_WORKER_URL`, so put `NEXT_PUBLIC_WORKER_URL=http://localhost:8787` in `frontend/.env.local`. For most UI work you only need terminals 1 and 3; terminal 2 is needed only for document rendering and extraction.
+> The root `package.json` has no scripts: each project runs its own, through `pnpm --dir <project>`. The frontend calls the API at `NEXT_PUBLIC_AUTH_API_URL`, so put `NEXT_PUBLIC_AUTH_API_URL=http://localhost:8787` in `frontend/.env.local`. For most UI work you only need terminals 1 and 3; terminal 2 is needed only for document rendering and extraction.
 
 Open **http://localhost:3000** in your browser to see the portal.
 
