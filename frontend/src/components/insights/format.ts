@@ -92,3 +92,17 @@ export function useInsightFormat(): InsightFormatters {
   const fmt = useFormat();
   return useMemo(() => insightFormatters(fmt), [fmt]);
 }
+
+export function ordinal(n: number | null): string {
+  if (n == null) return '—';
+  const v = Math.round(n);
+  const rem100 = v % 100;
+  const rem10 = v % 10;
+  let suffix = 'th';
+  if (rem100 < 11 || rem100 > 13) {
+    if (rem10 === 1) suffix = 'st';
+    else if (rem10 === 2) suffix = 'nd';
+    else if (rem10 === 3) suffix = 'rd';
+  }
+  return `${v}${suffix}`;
+}

@@ -5,7 +5,7 @@
  * it is read by oxc (`fingerprint.ts`). Pure.
  */
 
-import { treeSitterLanguageOf } from "../../parse/node/grammars.js";
+import { treeSitterLanguageOf } from "../../parse/grammars.js";
 import type { SyntaxLanguage } from "./types.js";
 
 const set = (...items: string[]): ReadonlySet<string> => new Set(items);

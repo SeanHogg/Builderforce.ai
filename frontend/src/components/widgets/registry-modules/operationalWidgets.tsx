@@ -144,7 +144,7 @@ function WorkflowHealthCard(_props: ComponentSurfaceProps) {
 /** Chats grouped by where they were created (brainstorm / ide / project). */
 function BrainChatsByOriginCard(_props: ComponentSurfaceProps) {
   const t = useTranslations('components');
-  return <GroupedDonut source={useBrainChats()} empty="op.noChats" title="title.opBrainByOrigin" center="op.chats"
+  return <GroupedDonut source={useBrainChats()} empty="op.noChats" titleKey="title.opBrainByOrigin" center="op.chats"
     group={row => row.origin || t('op.originOther')} />;
 }
 

@@ -14,7 +14,7 @@
  */
 
 import { retryingLoad } from "./retryingLoad.js";
-import { CAPTURE_KINDS, grammarOf, isExported, KIND_PRIORITY, treeSitterLanguageOf, type Grammar } from "./grammars.js";
+import { CAPTURE_KINDS, grammarOf, isExported, KIND_PRIORITY, treeSitterLanguageOf, type Grammar } from "../grammars.js";
 import { loadGrammar, wasmLocator, type TreeSitterNode, type TsParser, type TsQuery, type TsTree } from "./wasmLoader.js";
 import { extractSymbols } from "../symbols.js";
 import { MAX_SYMBOLS_PER_FILE, type CodeSymbol, type DefinitionSpan, type SymbolKind } from "../symbolTypes.js";

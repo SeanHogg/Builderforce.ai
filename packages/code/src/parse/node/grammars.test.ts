@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extOf, GRAMMAR_BY_EXT, grammarOf, isExported, TREE_SITTER_GRAMMAR_WASMS, TREE_SITTER_RUNTIME_WASM, treeSitterLanguageOf,
-} from "./grammars.js";
+} from "../grammars.js";
 
 describe("grammar registry", () => {
   it("names the 11 languages of the native index", () => {

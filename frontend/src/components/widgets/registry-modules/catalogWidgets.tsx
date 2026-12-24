@@ -85,7 +85,7 @@ const SkillsTopInstallsCard = rankedCard(useSkills, {
 
 function SkillsByCategoryCard(_props: ComponentSurfaceProps) {
   const t = useTranslations('components');
-  return <GroupedDonut source={useSkills()} empty="catalog.noData" title="title.catalogSkillsByCategory" center="catalog.skills"
+  return <GroupedDonut source={useSkills()} empty="catalog.noData" titleKey="title.catalogSkillsByCategory" center="catalog.skills"
     group={row => row.category || t('catalog.uncategorized')} ordered />;
 }
 
@@ -112,7 +112,7 @@ const PromptsTopRatedCard = rankedCard(usePrompts, {
 
 function ModelsByProviderCard(_props: ComponentSurfaceProps) {
   const t = useTranslations('components');
-  return <GroupedDonut source={useModels()} empty="catalog.noData" title="title.catalogModelsByProvider" center="catalog.models"
+  return <GroupedDonut source={useModels()} empty="catalog.noData" titleKey="title.catalogModelsByProvider" center="catalog.models"
     group={row => row.provider || t('catalog.unknownProvider')} />;
 }
 
@@ -154,7 +154,7 @@ function MarketplaceTopEvalCard(_props: ComponentSurfaceProps) {
 /** Diagnostics & tools split by category — catalog composition at a glance. */
 function ToolsByCategoryCard(_props: ComponentSurfaceProps) {
   const t = useTranslations('components');
-  return <GroupedDonut source={useTools()} empty="catalog.noData" title="title.catalogToolsByCategory" center="catalog.tools"
+  return <GroupedDonut source={useTools()} empty="catalog.noData" titleKey="title.catalogToolsByCategory" center="catalog.tools"
     group={row => row.category} label={k => t(`catalog.toolCat.${k}`)} />;
 }
 

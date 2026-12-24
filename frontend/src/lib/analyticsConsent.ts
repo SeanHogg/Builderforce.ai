@@ -8,9 +8,8 @@
  * Writes go through `writeConsent`, which announces the change in this tab;
  * other tabs hear it through `storage`.
  */
-import { storageSubscription } from '@/lib/storageSubscription';
 import { useSyncExternalStore } from 'react';
-import { readLocalJson, writeLocalJson } from './storage';
+import { readLocalJson, storageSubscription, writeLocalJson } from './storage';
 
 export interface ConsentChoice {
   version: 1;

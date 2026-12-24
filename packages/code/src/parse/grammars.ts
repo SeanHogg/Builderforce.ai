@@ -6,7 +6,7 @@
  * Adding a language is one query plus one row in {@link GRAMMAR_BY_EXT}; nothing else lists grammars.
  */
 
-import type { SymbolKind } from "../symbolTypes.js";
+import type { SymbolKind } from "./symbolTypes.js";
 
 export type Family = "js" | "python" | "go" | "rust" | "oo" | "c";
 

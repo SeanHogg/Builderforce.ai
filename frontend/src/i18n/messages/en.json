@@ -7782,7 +7782,7 @@
           },
           {
             "question": "Do local models in Synapse cost anything?",
-            "answer": "No. On-device models in Synapse, the desktop app, are free and unmetered on every plan, Free included: local turns run on your computer and do not count against your plan. Training your own model is on Pro and Teams."
+            "answer": "No. You can run models on your computer with the Synapse desktop app, including on the Free plan. Local turns do not count against your plan. Training your own model requires Pro or Teams."
           }
         ],
         "login": [

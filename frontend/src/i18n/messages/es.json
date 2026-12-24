@@ -7811,7 +7811,7 @@
           },
           {
             "question": "¿Cuestan algo los modelos locales en Synapse?",
-            "answer": "No. Los modelos en el dispositivo de Synapse, la aplicación de escritorio, son gratuitos y no se miden en ningún plan, incluido el gratuito: los turnos locales se ejecutan en tu equipo y no cuentan para tu plan. Entrenar tu propio modelo está disponible en Pro y Teams."
+            "answer": "No. Puedes ejecutar modelos en tu equipo con la aplicación de escritorio Synapse, incluso con el plan gratuito. Los turnos locales no consumen la cuota del plan. Entrenar tu propio modelo requiere Pro o Teams."
           }
         ],
         "login": [

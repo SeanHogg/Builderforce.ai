@@ -335,7 +335,7 @@ const BASELINE = {
    *
    * 3101 → 3100 (2026-12-18): slack, not a raise — one fewer literal font size; slack had turned the check red.
    */
-  offScaleFontSizes: 3096,
+  offScaleFontSizes: 3089,
   /**
    * Page-column literals on the PUBLIC surface — a `max-width` (or `width`)
    * typed as a number between 900px and 1500px on a marketing file.

@@ -8,7 +8,7 @@
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { retryingLoad } from "./retryingLoad.js";
-import { TREE_SITTER_RUNTIME_WASM } from "./grammars.js";
+import { TREE_SITTER_RUNTIME_WASM } from "../grammars.js";
 
 /** The structural slice of web-tree-sitter this package uses (0.22 API). Indices are UTF-16 (JS string) offsets. */
 export interface TreeSitterNode {

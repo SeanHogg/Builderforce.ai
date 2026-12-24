@@ -4,7 +4,7 @@
  * detector language; candidate rules and hosts ask here. Pure.
  */
 
-import { grammarOf } from "../parse/node/grammars.js";
+import { grammarOf } from "../parse/grammars.js";
 import { SYNTAX_LANGUAGES, syntaxLanguageOf } from "./syntax/languages.js";
 
 /** JS and TypeScript, every module flavour: the oxc front end. */

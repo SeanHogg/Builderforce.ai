@@ -1,11 +1,9 @@
-import { ordinal } from '@/components/insights/metricFormat';
 import { useTranslations } from 'next-intl';
 import { type BenchmarkRating } from '@/lib/benchmarkingApi';
 import { autonomousHopShare, shareOfCreated } from '@/lib/autonomyApi';
 import { PmEmpty, PmError, StatCard } from '@/components/pm/pmShared';
 import { KpiGrid } from './LensShell';
-import { hrs, pct, days as dDays } from './format';
-import { useInsightFormat } from './format';
+import { hrs, pct, days as dDays, ordinal, useInsightFormat } from './format';
 import {
   useLifecycle, useBottlenecks, useDora, useSpace, useBenchmarking, useAutonomy, useFunnel,
 } from './insightsSources';

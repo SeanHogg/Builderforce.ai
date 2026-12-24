@@ -1,4 +1,4 @@
-import { storageSubscription } from '@/lib/storageSubscription';
+import { storageSubscription } from '@/lib/storage';
 import { useSyncExternalStore } from 'react';
 import { canvasLensDefinition, type CanvasLens } from '@/lib/canvasLens';
 import {

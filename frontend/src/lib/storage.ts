@@ -122,3 +122,18 @@ export const readSessionJson = <T>(key: string): T | null => parseStoredJson<T>(
 export function writeLocalJson(key: string, value: unknown): boolean {
   return writeLocal(key, JSON.stringify(value));
 }
+
+/** Subscribe to writes from this tab and storage changes from other tabs. */
+export function storageSubscription(key: string, eventName: string) {
+  return (onChange: () => void): (() => void) => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === key) onChange();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(eventName, onChange);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(eventName, onChange);
+    };
+  };
+}

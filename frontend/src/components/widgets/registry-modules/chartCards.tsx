@@ -31,8 +31,8 @@ export function rankedCard<T>(useSource: () => Source<T>, options: {
   };
 }
 
-export function GroupedDonut<T>({ source, group, empty, center, title, label, ordered }: {
-  source: Source<T[]>; group: (row: T) => string; empty: string; center: string; title: string;
+export function GroupedDonut<T>({ source, group, empty, center, titleKey, label, ordered }: {
+  source: Source<T[]>; group: (row: T) => string; empty: string; center: string; titleKey: string;
   label?: (key: string) => string; ordered?: boolean;
 }) {
   const { int } = useInsightFormat();
@@ -47,5 +47,5 @@ export function GroupedDonut<T>({ source, group, empty, center, title, label, or
   const entries = [...counts];
   if (!ordered) entries.sort((a, b) => b[1] - a[1]);
   const segments = entries.map(([key, value], i) => ({ key, value, label: label ? label(key) : key, color: colorAt(i) }));
-  return <DonutChart segments={segments} centerValue={int(data.length)} centerLabel={t(center)} formatValue={(v) => int(v)} ariaLabel={t(title)} />;
+  return <DonutChart segments={segments} centerValue={int(data.length)} centerLabel={t(center)} formatValue={(v) => int(v)} ariaLabel={t(titleKey)} />;
 }

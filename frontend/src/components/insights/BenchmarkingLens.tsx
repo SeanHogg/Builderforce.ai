@@ -1,4 +1,4 @@
-import { ordinal } from '@/components/insights/metricFormat';
+import { ordinal } from './format';
 import { useCallback, useEffect, useState } from 'react';
 import type { Formatter } from '@/i18n/format';
 import { useTranslations } from 'next-intl';

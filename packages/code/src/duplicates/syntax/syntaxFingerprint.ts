@@ -8,7 +8,7 @@
  * and the fingerprint carries `parseErrors`, so no caller ever caches it (the oxc parse-error rule).
  */
 
-import { grammarOf, isExported } from "../../parse/node/grammars.js";
+import { grammarOf, isExported } from "../../parse/grammars.js";
 import type { ParseErrorSink } from "../fingerprint.js";
 import { hash64 } from "../hash.js";
 import { bagSignature, distinctShingles, minhashSignature } from "../minhash.js";

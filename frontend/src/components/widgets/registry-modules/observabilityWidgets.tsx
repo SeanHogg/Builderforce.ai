@@ -261,7 +261,7 @@ function IntegrationsConnectedCard(_props: ComponentSurfaceProps) {
 
 /** By-provider mix donut — which tools the workspace is wired into. */
 function IntegrationsByProviderCard(_props: ComponentSurfaceProps) {
-  return <GroupedDonut source={useIntegrations()} empty="obs.noIntegrations" title="title.obsIntegrationsByProvider" center="obs.connected"
+  return <GroupedDonut source={useIntegrations()} empty="obs.noIntegrations" titleKey="title.obsIntegrationsByProvider" center="obs.connected"
     group={row => row.provider} />;
 }
 

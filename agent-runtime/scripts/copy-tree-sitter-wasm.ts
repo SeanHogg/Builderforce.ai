@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import {
   TREE_SITTER_GRAMMAR_WASMS,
   TREE_SITTER_RUNTIME_WASM,
-} from "../../packages/code/src/parse/node/grammars.js";
+} from "../../packages/code/src/parse/grammars.js";
 import { TREE_SITTER_DIST_DIR } from "../src/agents/tree-sitter-dist.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
