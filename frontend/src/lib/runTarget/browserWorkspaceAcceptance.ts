@@ -8,6 +8,7 @@ import { PREVIEW_DEFAULT_EGRESS } from '@seanhogg/builderforce-webcontainers/pre
 import { MANIFEST_READ_PATHS, readResourceBudget, previewNetworkIssue } from '@builderforce/app-detect/manifest';
 import type { VirtualFileSystem } from '@seanhogg/builderforce-webcontainers';
 import { PER_APP_PREVIEW_ORIGINS } from '@/lib/browserRuntime/previewRuntimeOptions';
+import { angularPreviewServices } from './angularPreviewServices';
 import { acceptBlueprintInBrowser, acceptSpecInBrowser, type BrowserAcceptance } from './browserAcceptance';
 import type { RunContext, RunFiles } from './runTarget';
 
@@ -98,7 +99,7 @@ export async function acceptWorkspace(
     }
     const declined = result.declined[0];
     if (declined) return { ok: false, code: 'serviceDeclined', detail: `${declined.id}: ${declined.reason}` };
-    const services = result.spec.services.map((service) => service.runtime === 'python-training'
+    const services = angularPreviewServices(result.spec.services, files).map((service) => service.runtime === 'python-training'
       ? { ...service, runtime: 'python', type: 'training' as const }
       : service);
     const accepted = acceptSpecInBrowser({ ...result.spec, services }, projectFiles, { agentsOnly: agents !== undefined });

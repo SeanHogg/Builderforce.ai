@@ -74,6 +74,33 @@ const context = (loadFiles: () => Promise<RunFiles> = async () => FILES): RunCon
 beforeEach(() => { apps.length = 0; runtime.scripts.length = 0; });
 
 describe('startInBrowser', () => {
+  it.each([
+    ['angular', false, []],
+    ['angular-node', false, ['api']],
+    ['angular', true, ['install-web']],
+    ['react-vite', false, ['install-web']],
+  ] as const)('starts %s with the required web dependencies (custom install %s)', async (kit, custom, expected) => {
+    const { composeKit } = await import('@builderforce/ide-templates/kits');
+    const { files } = composeKit(kit);
+    if (custom) {
+      const pkg = JSON.parse(files['web/package.json']!);
+      pkg.scripts.postinstall = 'node generate.js';
+      files['web/package.json'] = JSON.stringify(pkg);
+    }
+    const start = vi.spyOn(await import('@seanhogg/builderforce-webcontainers/app'), 'startApplicationRuntime');
+    try {
+      const started = await startInBrowser(CANVAS_APP, context(async () => ({ files, unreadable: [] })));
+      expect(started.ok).toBe(true);
+      if (started.ok) await started.session.stop();
+      const services = start.mock.calls[0]![0].services;
+      expect(services.find(s => s.id === 'web')?.dependsOn).toEqual(expected);
+      expect(services.some(s => s.id === 'install-web')).toBe(expected.some(id => id === 'install-web'));
+      expect(files['.builderforce/builderforce.json']).toContain('install-web');
+    } finally {
+      start.mockRestore();
+    }
+  });
+
   it('admits the manifest Redis queue and registers its Valkey provider', async () => {
     const files = {
       'builderforce.json': JSON.stringify({
