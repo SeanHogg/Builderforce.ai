@@ -25,3 +25,10 @@ export function duplicateLanguageOf(path: string): string | undefined {
 
 /** A unit's language: a unit without one is JS/TS (the oxc front end never stamps it, so its fingerprints are unchanged). */
 export const unitLanguage = (unit: { language?: string }): string => unit.language ?? JS_LANGUAGE;
+
+/** The grouping family of a detector language: languages of one family are compared together (C and C++); default itself. */
+export const languageGroup = (language: string): string => SYNTAX_LANGUAGES[language]?.groupFamily ?? language;
+
+/** How a person names a detector language: `JS/TS`, `C#`, `C++`; else its id (`rust`, `python`). */
+export const languageLabel = (language: string): string =>
+  language === JS_LANGUAGE ? "JS/TS" : SYNTAX_LANGUAGES[language]?.label ?? language;

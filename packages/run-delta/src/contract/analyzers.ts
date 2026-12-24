@@ -50,6 +50,10 @@ export interface AnalyzerResult {
     producedBy?: string;
     /** The languages the analyzer measured (the duplicates analyzer: `js` alone when the host bound no tree-sitter port). Carried onto {@link MeasuredBy}. */
     languages?: string[];
+    /** Bound languages with files, none of which could be measured (parse failed or grammar did not load). Carried onto {@link MeasuredBy}. */
+    unmeasuredLanguages?: string[];
+    /** The languages with at least one measured file: what a summary may name as measured (a bound language with no file is not). Carried onto {@link MeasuredBy}. */
+    languagesWithFiles?: string[];
     findings: AnalyzerFinding[];
     metrics?: AnalyzerMetric[];
 }

@@ -1,0 +1,34 @@
+/** The check script's printed lines: survivors, platform alternatives, the --all listing. `node --test`. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { allGroupLines, duplicationLines } from './duplicationReport.mjs';
+
+test('survivor lines are unchanged: lineage (or grew), match, name, members', () => {
+  const lines = duplicationLines({
+    survivors: [
+      { match: 'exact', name: 'add', members: ['a.ts:1', 'b.ts:2'], lineage: 'introduced' },
+      { match: 'renamed', members: ['c.ts'], lineage: 'changed', grew: true },
+    ],
+  });
+  assert.deepEqual(lines, ['  [introduced] exact add — a.ts:1, b.ts:2', '  [grew] renamed — c.ts']);
+});
+
+test('regression: platform alternatives print after the survivors', () => {
+  const lines = duplicationLines({
+    survivors: [{ match: 'exact', name: 'add', members: ['a.ts:1', 'b.ts:2'], lineage: 'persisting' }],
+    alternatives: [{ match: 'platform-alternative', name: 'openUrl', members: ['win/open.ts:3', 'mac/open.ts:3'], lineage: 'persisting' }],
+  });
+  assert.deepEqual(lines, ['  [persisting] exact add — a.ts:1, b.ts:2', '  [platform-alternative] openUrl — win/open.ts:3, mac/open.ts:3']);
+});
+
+test('regression: the --all listing names a platform-alternative group\'s platform', () => {
+  const lines = allGroupLines([
+    { params: { match: 'exact', name: 'add' }, evidence: [{ path: 'a.js', line: 1 }, { path: 'b.js' }] },
+    { params: { match: 'platform-alternative', name: 'openUrl', platform: 'win32' }, evidence: [{ path: 'win/open.ts', line: 3, note: 'win32' }] },
+  ]);
+  assert.deepEqual(lines, [
+    'duplicate-implementations: all 2 duplicate group(s) in the working tree:',
+    '  exact add — a.js:1, b.js:?',
+    '  platform-alternative [win32] openUrl — win/open.ts:3 win32',
+  ]);
+});

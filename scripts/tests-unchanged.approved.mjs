@@ -16,6 +16,11 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'b5ca9b27689b7dabc5a28313f329aeaaa261170c', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 13; the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fix bumps the detector (v13) so every cached non-JS fingerprint is invalidated; the line pins the cache version only.',
+  },
+  {
     file: 'packages/agent-run/test/entry/openRun.test.ts',
     blob: '7805184e773346b632cd263e7253e7a7df84461a',
     approvedBy: 'user',

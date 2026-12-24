@@ -22,11 +22,13 @@ const RUST: SyntaxLanguage = {
   literals: set("field_identifier", "type_identifier", "primitive_type", "lifetime"),
   // A path is API surface (`Self::new`, `std::mem::swap`), and so is a macro's name (`println!`).
   literalFields: { macro_invocation: ["macro"], scoped_identifier: ["path", "name"], scoped_type_identifier: ["path"] },
+  callees: { call_expression: ["function"] },
   strings: set("string_literal", "raw_string_literal", "char_literal"),
   numbers: set("integer_literal", "float_literal"),
   comments: set("line_comment", "block_comment"),
   test: {
-    marker: /#\[\s*(?:cfg\s*\(\s*test\s*\)|(?:[A-Za-z_][\w]*::)*test)\s*\]/,
+    // `#[test]`, `#[tokio::test]`, and a `cfg` gate that requires `test`: `#[cfg(test)]`, `#[cfg(all(test, feature = "x"))]`.
+    marker: /#\[\s*(?:cfg\s*\(\s*(?:all\s*\()?\s*test\b[^\]]*|(?:[A-Za-z_][\w]*::)*test\s*)\]/,
     attributes: set("attribute_item"),
     containers: set("mod_item"),
   },
@@ -41,6 +43,7 @@ const PYTHON: SyntaxLanguage = {
   bindings: set("identifier"),
   literals: set(),
   literalFields: { attribute: ["attribute"], keyword_argument: ["name"] },
+  callees: { call: ["function"] },
   strings: set("string", "concatenated_string"),
   numbers: set("integer", "float"),
   comments: set("comment"),
@@ -53,6 +56,7 @@ const GO: SyntaxLanguage = {
   units: { function_declaration: { kind: "function" }, method_declaration: { kind: "method" } },
   bindings: set("identifier"),
   literals: set("field_identifier", "type_identifier", "package_identifier", "label_name"),
+  callees: { call_expression: ["function"] },
   strings: set("interpreted_string_literal", "raw_string_literal", "rune_literal"),
   numbers: set("int_literal", "float_literal", "imaginary_literal"),
   comments: set("comment"),
@@ -79,6 +83,7 @@ const JAVA: SyntaxLanguage = {
 
 const CSHARP: SyntaxLanguage = {
   id: "c_sharp",
+  label: "C#",
   units: {
     method_declaration: { kind: "method" },
     constructor_declaration: { kind: "method" },
@@ -90,6 +95,7 @@ const CSHARP: SyntaxLanguage = {
   bindings: set("identifier"),
   literals: set("predefined_type"),
   literalFields: { member_access_expression: ["name"], attribute: ["name"] },
+  callees: { invocation_expression: ["function"] },
   strings: set("string_literal", "verbatim_string_literal", "raw_string_literal", "interpolated_string_expression", "character_literal"),
   numbers: set("integer_literal", "real_literal"),
   comments: set("comment"),
@@ -146,6 +152,7 @@ const KOTLIN: SyntaxLanguage = {
   bindings: set("simple_identifier"),
   literals: set("type_identifier"),
   literalParents: set("navigation_suffix"),
+  calleeFirstChildOf: set("call_expression"),
   strings: set("string_literal", "multiline_string_literal", "character_literal"),
   numbers: set("integer_literal", "long_literal", "real_literal", "hex_literal", "bin_literal", "unsigned_literal"),
   comments: set("line_comment", "multiline_comment"),
@@ -162,16 +169,22 @@ const SWIFT: SyntaxLanguage = {
   literals: set("type_identifier"),
   // `.member` and an argument label (`median:`) are API surface.
   literalParents: set("navigation_suffix", "value_argument_label"),
+  calleeFirstChildOf: set("call_expression"),
   strings: set("line_string_literal", "multi_line_string_literal", "raw_string_literal"),
   numbers: set("integer_literal", "real_literal", "hex_literal", "oct_literal", "bin_literal"),
   comments: set("comment", "multiline_comment"),
   // XCTest methods live in a test target (`Tests/`, `*Tests.swift`): the one test-path rule.
 };
 
-const C_FUNCTION = { kind: "function", name: ["declarator"], nameRepeat: "declarator", params: "parameter_list" } as const;
+// `int f(void)` takes no parameter.
+const C_FUNCTION = { kind: "function", name: ["declarator"], nameRepeat: "declarator", params: "parameter_list", emptyParams: ["void"] } as const;
+// C and C++ are one grouping family: a `.h` header is read by the C++ grammar and a `.c` file by the C one, so the same C
+// function in both must compare (and hash) alike. Each unit still carries its own `language`.
 const C_LEAVES = {
+  groupFamily: "c-family",
   bindings: set("identifier"),
   literals: set("field_identifier", "type_identifier", "primitive_type", "statement_identifier", "namespace_identifier"),
+  callees: { call_expression: ["function"] },
   strings: set("string_literal", "char_literal", "system_lib_string", "concatenated_string", "raw_string_literal"),
   numbers: set("number_literal"),
   comments: set("comment"),
@@ -181,8 +194,10 @@ const C: SyntaxLanguage = { id: "c", units: { function_definition: C_FUNCTION },
 
 const CPP: SyntaxLanguage = {
   id: "cpp",
+  label: "C++",
   units: {
-    function_definition: { ...C_FUNCTION, methodIn: ["class_specifier", "struct_specifier"] },
+    // An out-of-line `int Box::total(int f)` is a method, reported as `Box::total`.
+    function_definition: { ...C_FUNCTION, methodIn: ["class_specifier", "struct_specifier"], qualifiedBy: "qualified_identifier" },
     class_specifier: { kind: "class" },
     struct_specifier: { kind: "class" },
   },

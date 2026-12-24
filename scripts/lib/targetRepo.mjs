@@ -11,12 +11,23 @@ import { listRepoFiles } from './repoFiles.mjs';
 /** The env var that carries the invoking directory across the tsx re-run. */
 export const INVOKED_CWD_ENV = 'BUILDERFORCE_INVOKED_CWD';
 
+/** The pid of the process that recorded {@link INVOKED_CWD_ENV}: the stamp a tsx re-run checks against its parent. */
+export const INVOKED_CWD_PID_ENV = 'BUILDERFORCE_INVOKED_CWD_PID';
+
 /**
  * Records the invoking directory (call before `rerunWithTsx`) and returns it. The FIRST run always records its own cwd (a value
  * inherited from a parent process never wins); the tsx re-run (`BUILDERFORCE_TSX=1`, set by `rerunWithTsx`) reads what it recorded.
+ * The recorded value is stamped with the recording pid: it is trusted only by the process that recorded it or by its direct child
+ * (`rerunWithTsx` spawns the re-run itself, so the child's `ppid` is the recorder). An inherited `BUILDERFORCE_TSX=1` with a
+ * grandparent's value (any other stamp, or none) records this process's own cwd instead.
  */
-export function rememberInvokedCwd(env = process.env, cwd = process.cwd()) {
-  if (env.BUILDERFORCE_TSX !== '1' || env[INVOKED_CWD_ENV] === undefined) env[INVOKED_CWD_ENV] = cwd;
+export function rememberInvokedCwd(env = process.env, cwd = process.cwd(), pid = process.pid, ppid = process.ppid) {
+  const stamp = env[INVOKED_CWD_PID_ENV];
+  const trusted = env.BUILDERFORCE_TSX === '1' && env[INVOKED_CWD_ENV] !== undefined && (stamp === String(ppid) || stamp === String(pid));
+  if (!trusted) {
+    env[INVOKED_CWD_ENV] = cwd;
+    env[INVOKED_CWD_PID_ENV] = String(pid);
+  }
   return env[INVOKED_CWD_ENV];
 }
 

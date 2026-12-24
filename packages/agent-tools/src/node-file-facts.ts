@@ -16,14 +16,15 @@
 
 import { contentHash, factsExtractorTag, isBinaryBytes, type ExtractorStamp, type FileFacts } from "@seanhogg/builderforce-memory/knowledge";
 import { cappedFileFacts, FILE_FACTS_LANGUAGES, fileFactsOf } from "./knowledge/facts/fileFactsOf.js";
-import { parseSource, treeSitterLanguageOf, type TreeSitterExtractorOptions } from "@builderforce/code/parse/node";
+import {
+  parseSource, TREE_SITTER_WASMS_VERSION, treeSitterLanguageOf, WEB_TREE_SITTER_VERSION, type TreeSitterExtractorOptions,
+} from "@builderforce/code/parse/node";
 
 /**
- * The grammar package versions the facts are built from. Constants (a bundled host cannot read `package.json` at run
- * time); `node-file-facts.test.ts` holds them to the installed packages, so a dependency bump that forgets them fails.
+ * The grammar package versions the facts are built from: the ONE pair `@builderforce/code`'s grammar table defines
+ * (`parse/grammars.ts`), re-exported under this module's names; `node-file-facts.test.ts` holds them to the installed packages.
  */
-export const TREE_SITTER_WASMS_VERSION = "0.1.13";
-export const WEB_TREE_SITTER_VERSION = "0.22.6";
+export { TREE_SITTER_WASMS_VERSION, WEB_TREE_SITTER_VERSION };
 /** This extractor's revision within memory's FACTS_EXTRACTOR_VERSION: bump when a query changes what it emits. */
 export const FILE_FACTS_REVISION = 1;
 /** Files whose EOL-normalized text is larger than this are not parsed for facts (capped). */

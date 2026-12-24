@@ -1,12 +1,25 @@
 /**
  * The grammar registry, as DATA: which tree-sitter grammar reads which file extension, the
  * definition query each grammar runs, and the visibility rule of its language family. No I/O and
- * no wasm loading here — the loader (`wasmLoader.ts`) and the extractor (`node-tree-sitter.ts`)
- * read this table, and so do the bundlers that copy the wasm files (`TREE_SITTER_GRAMMAR_WASMS`).
+ * no wasm loading here — the loader (`node/wasmLoader.ts`) and the extractor (`node/node-tree-sitter.ts`)
+ * read this table, and so do the runtime-neutral duplicate detector (`/duplicates`) and the bundlers
+ * that copy the wasm files (`TREE_SITTER_GRAMMAR_WASMS`). Runtime-neutral: no `node:` import, so a
+ * Worker or browser host may read it (`node/index.ts` re-exports it for the Node subpath).
  * Adding a language is one query plus one row in {@link GRAMMAR_BY_EXT}; nothing else lists grammars.
  */
 
 import type { SymbolKind } from "./symbolTypes.js";
+
+/**
+ * The grammar package versions every tree-sitter reading is built from. Constants (a bundled host cannot read `package.json`
+ * at run time); `grammars.test.ts` (and agent-tools' `node-file-facts.test.ts`) hold them to the installed packages, so a
+ * dependency bump that forgets them fails. `tree-sitter-wasms` ships EVERY grammar in one package, so its version is every
+ * language's grammar version.
+ */
+export const TREE_SITTER_WASMS_VERSION = "0.1.13";
+export const WEB_TREE_SITTER_VERSION = "0.22.6";
+/** Both versions as one tag: a cache of anything read from a tree-sitter parse keys on it. */
+export const TREE_SITTER_GRAMMAR_VERSION = `tree-sitter-wasms@${TREE_SITTER_WASMS_VERSION}+web-tree-sitter@${WEB_TREE_SITTER_VERSION}`;
 
 export type Family = "js" | "python" | "go" | "rust" | "oo" | "c";
 
@@ -144,6 +157,10 @@ export const GRAMMAR_BY_EXT: Readonly<Record<string, Grammar>> = {
   rb: { wasm: "tree-sitter-ruby.wasm", family: "oo", query: RUBY },
   kt: KOTLIN_GRAMMAR, kts: KOTLIN_GRAMMAR,
   swift: { wasm: "tree-sitter-swift.wasm", family: "oo", query: SWIFT },
+  // C and C++ rows: a DECISION, not a side effect of the duplicate detector. These rows turn on tree-sitter symbol extraction
+  // for C/C++ in EVERY host that reads this table (the code index, the repo map, the duplicate detector). File facts stay off
+  // for them: agent-tools' FILE_FACTS_LANGUAGES lists only JS/TS and Python. Pinned by `node/cGrammars.decision.test.ts` (symbols on)
+  // and agent-tools' `node-file-facts.cFamily.test.ts` (facts off).
   c: { wasm: "tree-sitter-c.wasm", family: "c", query: C },
   // A `.h` header is read as C++: the C++ grammar parses a C header too, the C grammar rejects a class.
   cpp: CPP_GRAMMAR, cc: CPP_GRAMMAR, cxx: CPP_GRAMMAR, hpp: CPP_GRAMMAR, hh: CPP_GRAMMAR, hxx: CPP_GRAMMAR, h: CPP_GRAMMAR,

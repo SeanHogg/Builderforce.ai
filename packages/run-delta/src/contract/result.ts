@@ -82,6 +82,10 @@ export interface MeasuredBy {
     producedBy?: string;
     /** The languages the analyzer measured ({@link AnalyzerResult.languages}). */
     languages?: string[];
+    /** The languages it could not measure ({@link AnalyzerResult.unmeasuredLanguages}). */
+    unmeasuredLanguages?: string[];
+    /** The languages with at least one measured file ({@link AnalyzerResult.languagesWithFiles}). */
+    languagesWithFiles?: string[];
 }
 
 export interface DimensionResult {

@@ -15,7 +15,10 @@
 // v10: template quasis are computed from the literal (`.js` and `.ts` agree), the `constructor` key and every `import('x').A.B` name are literal, and a file with syntax errors contributes no units (never cached).
 // v11: confirm candidates against executable bodies, including embedded template content and imported operations.
 // v12: non-JS languages (Rust, Python, Go, Java, C#, PHP, Ruby, Kotlin, Swift, C, C++) fingerprint through the tree-sitter port; units carry `language` and `test`, and groups never mix languages.
-export const DETECTOR_VERSION = 12;
+// v13: tree-sitter callees are literal unless bound in the unit, a file with a syntax error keeps its clean units (`partial`), C and C++ group
+// together (`c-family`), out-of-line C++ methods are methods named `Box::total`, `f(void)` takes no parameter, Rust test-module files are tests,
+// and a near / same-name group of one function per platform is a `platform-alternative` (reported, never failing).
+export const DETECTOR_VERSION = 13;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;
@@ -72,6 +75,16 @@ export interface CodeUnit {
   language?: string;
   /** A test unit inside a production file (`#[test]`, `#[cfg(test)] mod`, `def test_*`): excluded unless `includeTests`. */
   test?: true;
+  /** The name as written where it is qualified (an out-of-line C++ method `Box::total`): what a group member reports. `name` stays the bare one. */
+  qualifiedName?: string;
+}
+
+/** A file measured in part: its parse had a syntax error, so the units the error touches were skipped and the clean ones kept. */
+export interface PartialParse {
+  /** The 1-based line of the first syntax error. */
+  errorLine: number;
+  /** Unit nodes left out because they hold an error or sit inside one. */
+  skippedUnits: number;
 }
 
 export interface FileFingerprint {
@@ -83,9 +96,27 @@ export interface FileFingerprint {
    * fatal error, which would read every identifier as a literal. A caller never caches such a fingerprint.
    */
   parseErrors?: number;
+  /**
+   * The parse had a syntax error but some units were clean: those are `units`, the rest are counted here. Unlike `parseErrors`
+   * such a fingerprint IS cacheable (its key names the grammar version); every measurement, cache hits included, reports it.
+   */
+  partial?: PartialParse;
+  /**
+   * Rust: the modules this file declares as test-only (`#[cfg(test)] mod test_blocks;`), by name. Grouping resolves each against
+   * the file's path (`types/mod.rs` → `types/test_blocks.rs` or `types/test_blocks/mod.rs`) and reads those files as tests.
+   */
+  testModules?: string[];
 }
 
-export type DuplicateMatch = "exact" | "near" | "same-name";
+export type DuplicateMatch = "exact" | "near" | "same-name" | "platform-alternative";
+
+/** One axis of platform alternatives a group's members split along (`platforms.ts`). */
+export interface PlatformSplit {
+  /** `arch` or `os`. */
+  axis: string;
+  /** The alternative of each member, sorted and distinct (`["arm", "x86"]`). */
+  alternatives: string[];
+}
 
 export interface DuplicateMember {
   path: string;
@@ -106,6 +137,8 @@ export interface DuplicateGroup {
   members: DuplicateMember[];
   /** Duplicated lines: the sum of the members' line spans minus the largest one. */
   lines: number;
+  /** A `platform-alternative` group: the axis and alternatives its members implement (reported, never a failing duplicate). */
+  platform?: PlatformSplit;
 }
 
 export interface DuplicateOptions {

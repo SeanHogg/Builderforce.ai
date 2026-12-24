@@ -3,7 +3,11 @@
  * (`normalize.ts`) gives: the exact stream (bindings as positional placeholders `$0`, `$1`...), the near stream (placeholders
  * collapsed to `ID`) and the body stream (executable tokens; a string contributes its words). A leaf's role comes from the
  * language row (`languages.ts`), never from the tokens around it. Strings read whole as `STR`, numbers as `NUM`, comments vanish;
- * every other leaf (a keyword, an operator, a literal name) is kept as written. Pure.
+ * every other leaf (a keyword, an operator, a literal name) is kept as written.
+ *
+ * A bare callee (`vdupq_n_f32(w)`, `print(x)`) is the operation, so it is kept as written too (the row's `callees` /
+ * `calleeFirstChildOf`), unless the unit binds that same name itself (a parameter, a local closure `let f = |x| …; f(1)`, the
+ * unit's own name in a recursive call): then it is a placeholder like every other use of that binding. Pure.
  */
 
 import { keptWord } from "../normalize.js";
@@ -21,9 +25,75 @@ interface Frame {
   parentType: string;
   /** Inside a field or parent the row keeps as written. */
   kept: boolean;
+  /** The bare callee of a call the row names. */
+  callee: boolean;
 }
 
+/** One token-producing node in stream order: a string, a number, or a leaf with its role read from the row. */
+type Item =
+  | { kind: "str" | "num"; node: SyntaxNode }
+  | { kind: "binding"; node: SyntaxNode; callee: boolean }
+  | { kind: "literal"; node: SyntaxNode; name: boolean };
+
 const fieldKey = (n: SyntaxNode): string => `${n.startIndex}:${n.endIndex}:${n.type}`;
+
+/** The keys of the fields of `node` named in `fields`. */
+const fieldKeys = (node: SyntaxNode, fields: readonly string[] | undefined): Set<string> | undefined =>
+  fields ? new Set(fields.map((f) => node.childForFieldName(f)).filter((c): c is SyntaxNode => c !== null).map(fieldKey)) : undefined;
+
+/** The key of `node`'s callee child, when the row names its call type. */
+function calleeKeys(node: SyntaxNode, lang: SyntaxLanguage): Set<string> | undefined {
+  const keys = fieldKeys(node, lang.callees?.[node.type]);
+  if (!lang.calleeFirstChildOf?.has(node.type)) return keys;
+  const first = node.children[0];
+  return first ? new Set([...(keys ?? []), fieldKey(first)]) : keys;
+}
+
+/** A leaf's role: a binding (the unit's name, a local, a parameter) or a literal (a keyword, an operator, a kept name). */
+function leafItem({ node, parentType, kept, callee }: Frame, name: SyntaxNode, lang: SyntaxLanguage): Item | undefined {
+  const text = node.text;
+  if (text === "") return undefined; // a MISSING node the parser inserted
+  const inName = node.startIndex >= name.startIndex && node.endIndex <= name.endIndex;
+  if (inName && isWord(text)) return { kind: "binding", node, callee: false };
+  // A position the row keeps (a macro name, a member after `.`) wins; then a binding by parent or type; then a literal type.
+  const keptHere = kept || lang.literalParents?.has(parentType) === true;
+  if (!keptHere && isWord(text) && (lang.bindingParents?.has(parentType) || lang.bindings.has(node.type))) return { kind: "binding", node, callee };
+  const literal = keptHere || lang.literals.has(node.type);
+  return { kind: "literal", node, name: literal && isWord(text) }; // a kept `::` or `.` is no identifier
+}
+
+/** The unit's token-producing nodes in source order. */
+function itemsOf(unit: SyntaxNode, name: SyntaxNode, lang: SyntaxLanguage): Item[] {
+  const items: Item[] = [];
+  const stack: Frame[] = [{ node: unit, parentType: unit.parent?.type ?? "", kept: false, callee: false }];
+  while (stack.length > 0) {
+    const frame = stack.pop()!;
+    const { node } = frame;
+    const type = node.type;
+    if (lang.comments.has(type)) continue;
+    if (lang.strings.has(type)) { items.push({ kind: "str", node }); continue; }
+    if (lang.numbers.has(type)) { items.push({ kind: "num", node }); continue; }
+    const children = node.children;
+    if (children.length === 0) {
+      const item = leafItem(frame, name, lang);
+      if (item) items.push(item);
+      continue;
+    }
+    const keptChildren = fieldKeys(node, lang.literalFields?.[type]);
+    const callees = calleeKeys(node, lang);
+    for (let i = children.length - 1; i >= 0; i -= 1) {
+      const child = children[i]!;
+      const key = callees || keptChildren ? fieldKey(child) : "";
+      stack.push({
+        node: child,
+        parentType: type,
+        kept: frame.kept || keptChildren?.has(key) === true,
+        callee: child.children.length === 0 && callees?.has(key) === true,
+      });
+    }
+  }
+  return items;
+}
 
 /** The streams of `unit`; `name` is its name node (always a placeholder, so a renamed copy matches) and `body` its executable part. */
 export function syntaxStreams(unit: SyntaxNode, name: SyntaxNode, body: SyntaxNode | null, lang: SyntaxLanguage): SyntaxStreams {
@@ -50,37 +120,23 @@ export function syntaxStreams(unit: SyntaxNode, name: SyntaxNode, body: SyntaxNo
     names.add(text);
     emit(p, "ID", start);
   };
-  const leaf = ({ node, parentType, kept }: Frame): void => {
-    const text = node.text;
-    if (text === "") return; // a MISSING node the parser inserted
-    const inName = node.startIndex >= name.startIndex && node.endIndex <= name.endIndex;
-    if (inName && isWord(text)) return binding(text, node.startIndex);
-    // A position the row keeps (a macro name, a member after `.`) wins; then a binding by parent or type; then a literal type.
-    const keptHere = kept || lang.literalParents?.has(parentType) === true;
-    if (!keptHere && isWord(text) && (lang.bindingParents?.has(parentType) || lang.bindings.has(node.type))) return binding(text, node.startIndex);
-    const literal = keptHere || lang.literals.has(node.type);
-    if (literal && isWord(text)) names.add(text); // a kept `::` or `.` is no identifier
+  const kept = (text: string, start: number): void => {
     const word = keptWord(text);
-    emit(word, word, node.startIndex);
+    emit(word, word, start);
   };
 
-  const stack: Frame[] = [{ node: unit, parentType: unit.parent?.type ?? "", kept: false }];
-  while (stack.length > 0) {
-    const frame = stack.pop()!;
-    const { node } = frame;
-    const type = node.type;
-    if (lang.comments.has(type)) continue;
-    if (lang.strings.has(type)) { emit("STR", "STR", node.startIndex, node.text); continue; }
-    if (lang.numbers.has(type)) { emit("NUM", "NUM", node.startIndex); continue; }
-    const children = node.children;
-    if (children.length === 0) { leaf(frame); continue; }
-    const fields = lang.literalFields?.[type];
-    const keptChildren = fields
-      ? new Set(fields.map((f) => node.childForFieldName(f)).filter((c): c is SyntaxNode => c !== null).map(fieldKey))
-      : undefined;
-    for (let i = children.length - 1; i >= 0; i -= 1) {
-      const child = children[i]!;
-      stack.push({ node: child, parentType: type, kept: frame.kept || keptChildren?.has(fieldKey(child)) === true });
+  const items = itemsOf(unit, name, lang);
+  // The names the unit binds itself: every binding leaf outside a callee position (its name, a parameter, a local).
+  const bound = new Set(items.filter((it) => it.kind === "binding" && !it.callee).map((it) => it.node.text));
+  for (const item of items) {
+    const { node } = item;
+    if (item.kind === "str") emit("STR", "STR", node.startIndex, node.text);
+    else if (item.kind === "num") emit("NUM", "NUM", node.startIndex);
+    else if (item.kind === "binding" && (!item.callee || bound.has(node.text))) binding(node.text, node.startIndex);
+    else {
+      // A kept name or a free callee joins the identifier bag; a keyword or an operator does not.
+      if (item.kind === "binding" || (item.kind === "literal" && item.name)) names.add(node.text);
+      kept(node.text, node.startIndex);
     }
   }
   return { normalized, near, body: bodyStream, bodyTokens, names: [...names].sort() };

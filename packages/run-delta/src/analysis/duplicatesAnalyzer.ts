@@ -7,38 +7,31 @@
  * A finding's identity names its MEMBERS, one per copy (`path#name`; a group that gains or loses a copy is a different id, so
  * memory's lineage reads it `changed` grew / shrank, never `persisting`), and its anchor names the group (`${match}:${hash}`).
  * Editing one copy in place keeps its members, so memory pairs the two sides as `changed` without growth, which is never fresh.
+ * A `platform-alternative` group (one function per platform) is an `info` finding: reported, never a failing duplicate.
  */
 
-import { composeAnchor, contentHash } from '@seanhogg/builderforce-memory/knowledge';
-import { Lru } from '@builderforce/code/cache';
+import { composeAnchor } from '@seanhogg/builderforce-memory/knowledge';
 import {
-    DETECTOR_VERSION, DUPLICATE_LANGUAGES, duplicateFingerprint, duplicateLanguageOf, findDuplicateGroups, JS_LANGUAGE, JS_ONLY, syntaxFingerprint,
+    DUPLICATE_LANGUAGES, duplicateLanguageOf, findDuplicateGroups, JS_ONLY,
     type DuplicateGroup, type DuplicateMember, type FileFingerprint, type ParseProgram, type SyntaxParse,
 } from '@builderforce/code/duplicates';
+import { isTestSourcePath } from '@builderforce/code/parse';
 import type { AnalyzerFinding, AnalyzerResult, DeltaPorts } from '../contract.js';
-import { normalizeEol } from '../engine/text.js';
 import { ANALYZER_TOOLS, DUPLICATE_KIND } from '../registry/analyzers.js';
+import { DUPLICATES_VERSION, fingerprintOf, type FingerprintCache } from './duplicateFingerprints.js';
 import { isDuplicateCandidatePath } from './duplicateScope.js';
 
-/** The fingerprint cache key's version: the detector's own, so bumping the detector invalidates every cached fingerprint. */
-export const DUPLICATES_VERSION = `duplicates@${DETECTOR_VERSION}`;
+export { DUPLICATES_VERSION, MAX_DUPLICATE_FILE_BYTES, memoryFingerprintCache, type FingerprintCache } from './duplicateFingerprints.js';
 
-/** A file larger than this (normalized text, in bytes) is never fingerprinted, on any host, so counts are identical everywhere. */
-export const MAX_DUPLICATE_FILE_BYTES = 262_144;
+/** The longest the measurement loop runs (ms) before it hands the thread back for one event-loop lap. */
+const YIELD_SLICE_MS = 25;
 
 type Side = 'before' | 'after';
-
-const encoder = new TextEncoder();
 
 export interface SideTree {
     /** Code file paths (root-relative, POSIX) on that side under the given dirs (`''` = whole tree). Non-candidate paths are ignored. */
     list(side: Side, dirs: readonly string[], signal?: AbortSignal): Promise<readonly string[]>;
     read(side: Side, path: string, signal?: AbortSignal): Promise<string | null>;
-}
-
-export interface FingerprintCache {
-    get(key: string): Promise<FileFingerprint | undefined>;
-    set(key: string, fp: FileFingerprint): Promise<void>;
 }
 
 export interface DuplicatesOptions {
@@ -53,8 +46,8 @@ export interface DuplicatesOptions {
     syntax?: SyntaxParse;
     signal?: AbortSignal;
     /**
-     * Told why a measurement failed, and every time a file with syntax errors is measured (that file contributes no units and is
-     * never cached; a failure still reports `failed`: this is where the cause goes).
+     * Told why a measurement failed, and every time a file with syntax errors is measured: a rejected file contributes no units and
+     * is never cached; a partly measured one keeps its clean units, is cached, and is reported on every measurement (hits too).
      */
     onError?: (error: unknown) => void;
 }
@@ -78,6 +71,7 @@ export function memberIdentities(members: readonly DuplicateMember[]): string[] 
 export function duplicateFindings(groups: readonly DuplicateGroup[], side: Side): AnalyzerFinding[] {
     return groups.map((g): AnalyzerFinding => {
         const members = memberIdentities(g.members);
+        const platform = g.match === 'platform-alternative' && g.platform ? `${g.platform.axis}:${g.platform.alternatives.join(',')}` : undefined;
         return {
             kind: DUPLICATE_KIND,
             identity: {
@@ -86,90 +80,82 @@ export function duplicateFindings(groups: readonly DuplicateGroup[], side: Side)
                 anchorKind: 'group',
                 members,
             },
-            severity: 'error',
+            severity: g.match === 'platform-alternative' ? 'info' : 'error',
             confidence: 'measured',
-            params: { match: g.match, members: g.members.length, lines: g.lines, ...(g.name ? { name: g.name } : {}) },
+            params: {
+                match: g.match, members: g.members.length, lines: g.lines, ...(g.name ? { name: g.name } : {}), ...(platform ? { platform } : {}),
+            },
             evidence: g.members.map((m) => ({ side, path: m.path, line: m.startLine, note: m.name })),
         };
     });
 }
 
-/** A count-bounded in-memory {@link FingerprintCache}: the one every host uses unless it persists fingerprints itself. */
-export function memoryFingerprintCache(limit = 4000): FingerprintCache {
-    const entries = new Lru<FileFingerprint>(limit);
-    return {
-        get: async (key) => entries.get(key),
-        set: async (key, fp) => { entries.set(key, fp); },
-    };
-}
-
 /** The detector languages a host binds: every one with the tree-sitter port, else JS/TS only (a result claims only those it measured). */
 export const measuredLanguages = (opts: Pick<DuplicatesOptions, 'syntax'>): readonly string[] => (opts.syntax ? DUPLICATE_LANGUAGES : JS_ONLY);
 
-/** One file through its language's front end: oxc for JS/TS, the tree-sitter port for the rest. */
-function fingerprintFile(path: string, text: string, hash: string, opts: DuplicatesOptions): Promise<FileFingerprint> {
-    if (duplicateLanguageOf(path) === JS_LANGUAGE || !opts.syntax) return duplicateFingerprint(path, text, hash, opts.parse, opts.onError);
-    return syntaxFingerprint(path, text, hash, opts.syntax, opts.onError);
-}
-
-/** The fingerprint of one file: from the cache by content hash (and version), else computed and stored. Undefined for an oversized file. */
-async function fingerprintOf(path: string, source: string, opts: DuplicatesOptions): Promise<FileFingerprint | undefined> {
-    const { cache } = opts;
-    const text = normalizeEol(source);
-    const bytes = encoder.encode(text);
-    if (bytes.length > MAX_DUPLICATE_FILE_BYTES) return undefined;
-    const hash = contentHash(bytes);
-    if (!cache) return fingerprintFile(path, text, hash, opts);
-    // A non-JS key names its language: one text under two grammars (`x.c` and `x.h`) is two fingerprints. JS keys are unchanged.
-    const language = duplicateLanguageOf(path);
-    const key = language === JS_LANGUAGE ? `${hash}:${DUPLICATES_VERSION}` : `${hash}:${language}:${DUPLICATES_VERSION}`;
-    const hit = await cache.get(key);
-    if (hit) return { ...hit, path, units: hit.units.map((u) => ({ ...u, path })) };
-    const fresh = await fingerprintFile(path, text, hash, opts);
-    // A file the parser rejected was NOT measured: caching it would hide the error on every later measurement.
-    if (fresh.parseErrors === undefined) await cache.set(key, fresh);
-    return fresh;
+interface LanguageClaim {
+    /** The bound languages, minus every unmeasured one. */
+    claimed: string[];
+    /** Bound languages with at least one file, every one of which went unmeasured (its parse failed or its grammar did not load). */
+    unmeasured: string[];
+    /** Bound languages with at least one measured file (a partly measured one counts): what the summary names as measured. */
+    withFiles: string[];
 }
 
 /**
  * The languages a measurement may claim: the bound ones, minus any whose every file went unmeasured (a grammar that did not load
- * makes every file of its language unmeasured; the summary then never names it).
+ * makes every file of its language unmeasured; the summary names those as not measured). A partly measured file counts as measured.
  */
-function claimedLanguages(bound: readonly string[], prints: readonly FileFingerprint[]): string[] {
+function claimedLanguages(bound: readonly string[], prints: readonly FileFingerprint[]): LanguageClaim {
     const measured = new Set<string>();
     const failed = new Set<string>();
     for (const p of prints) (p.parseErrors === undefined ? measured : failed).add(duplicateLanguageOf(p.path) ?? '');
-    return bound.filter((l) => measured.has(l) || !failed.has(l));
+    const unmeasured = bound.filter((l) => failed.has(l) && !measured.has(l));
+    return { claimed: bound.filter((l) => !unmeasured.includes(l)), unmeasured, withFiles: bound.filter((l) => measured.has(l)) };
 }
 
-async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Promise<{ findings: AnalyzerFinding[]; languages: string[] }> {
+interface Measurement extends LanguageClaim {
+    findings: AnalyzerFinding[];
+}
+
+async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Promise<Measurement> {
     const listed = await tree.list(side, opts.dirs, opts.signal);
     const languages = measuredLanguages(opts);
-    const paths = [...new Set(listed)].filter((path) => isDuplicateCandidatePath(path, languages)).sort();
+    // Test files never join a group, so they are never read: their parse errors are not this measurement's to report.
+    const paths = [...new Set(listed)].filter((path) => isDuplicateCandidatePath(path, languages) && !isTestSourcePath(path)).sort();
     const prints: FileFingerprint[] = [];
+    let sliceStart = Date.now();
     for (const path of paths) {
         opts.signal?.throwIfAborted();
         const source = await tree.read(side, path, opts.signal);
         const print = source === null ? undefined : await fingerprintOf(path, source, opts);
         if (print) prints.push(print);
+        // A large tree never blocks the host: one event-loop lap (timers, I/O, input) whenever a slice of work has passed.
+        if (Date.now() - sliceStart > YIELD_SLICE_MS) {
+            await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+            sliceStart = Date.now();
+        }
     }
     opts.signal?.throwIfAborted();
-    return { findings: duplicateFindings(findDuplicateGroups(prints), side), languages: claimedLanguages(languages, prints) };
+    return { findings: duplicateFindings(findDuplicateGroups(prints), side), ...claimedLanguages(languages, prints) };
 }
 
 const result = (
-    tool: string, status: AnalyzerResult['status'], reason?: string, findings: AnalyzerFinding[] = [], languages?: readonly string[],
+    tool: string, status: AnalyzerResult['status'], reason?: string, findings: AnalyzerFinding[] = [], claim?: LanguageClaim,
 ): AnalyzerResult => ({
     tool, version: status === 'skipped' ? '' : DUPLICATES_VERSION, status, ...(reason ? { reason } : {}),
-    ...(languages ? { languages: [...languages] } : {}), findings,
+    ...(claim ? { languages: [...claim.claimed] } : {}),
+    ...(claim && claim.unmeasured.length > 0 ? { unmeasuredLanguages: [...claim.unmeasured] } : {}),
+    ...(claim ? { languagesWithFiles: [...claim.withFiles] } : {}),
+    findings,
 });
 
 export function duplicatesAnalyze(tree: SideTree, opts: DuplicatesOptions): NonNullable<DeltaPorts['analyze']> {
     return async (side, tool) => {
         if (tool !== ANALYZER_TOOLS.duplicates) return result(tool, 'skipped', 'not-bound');
         try {
-            const { findings, languages } = await measure(tree, side, opts);
-            return result(tool, 'ok', undefined, findings, languages);
+            const { findings, ...claim } = await measure(tree, side, opts);
+            return result(tool, 'ok', undefined, findings, claim);
         } catch (error) {
             opts.onError?.(error);
             return result(tool, 'failed', opts.signal?.aborted ? 'timeout' : 'analyzer-threw');

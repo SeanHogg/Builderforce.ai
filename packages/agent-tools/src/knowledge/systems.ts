@@ -15,6 +15,7 @@
  * Pure and deterministic: from the file listing plus small manifest reads through a port. No I/O.
  */
 
+import { PROJECT_MANIFEST_NAMES } from '@builderforce/code/walk';
 import { strayFolders } from './systemCopies.js';
 import { baseOf, byDepthThenPath, dirOf, joinPath, rel, slash, within } from './systemPaths.js';
 
@@ -55,8 +56,8 @@ export interface DetectedSystems {
     systemOf(path: string): string | undefined;
 }
 
-/** Manifests that name a project, by file name. */
-export const PROJECT_MANIFESTS: readonly string[] = ['package.json', 'Cargo.toml', 'pyproject.toml', 'go.mod'];
+/** Manifests that name a project, by file name, in precedence order: the ecosystem registry's project manifests. */
+export const PROJECT_MANIFESTS: readonly string[] = PROJECT_MANIFEST_NAMES;
 const MAX_APPS_PER_SYSTEM = 500;
 
 
