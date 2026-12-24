@@ -39,14 +39,9 @@ describe('regression: ONE --bf-* dialect', () => {
   it('no source file in packages/ or frontend/src uses a legacy --bf-* name', () => {
     const offenders = [...sourceFiles(PACKAGES), ...sourceFiles(FRONTEND_SRC)]
       .filter((file) => file !== THIS_FILE)
-      .flatMap((file) => {
-        const text = readFileSync(file, 'utf8');
-        if (!LEGACY.test(text)) return [];
-        return text.split(/\r?\n/).flatMap((line, index) =>
-          LEGACY.test(line) ? [`${path.relative(PACKAGES, file)}:${index + 1}  ${line.trim().slice(0, 100)}`] : []);
-      });
+      .flatMap((file) => readFileSync(file, 'utf8').split(/\r?\n/).flatMap((line, index) => (LEGACY.test(line) ? [`${path.relative(PACKAGES, file)}:${index + 1}  ${line.trim().slice(0, 100)}`] : [])));
     expect(offenders).toEqual([]);
-  }, process.platform === 'win32' ? 240_000 : 30_000);
+  });
 
   it('the canonical names the legacy ones became are defined by the design system', () => {
     for (const name of ['--bf-text-muted', '--bf-success', '--bf-warning', '--bf-danger', '--bf-surface-2', '--bf-on-accent', '--bf-font-mono']) {
