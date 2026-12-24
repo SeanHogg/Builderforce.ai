@@ -1,6 +1,6 @@
 import { fileToolKind, fileToolPath } from '@builderforce/agent-tools';
 import { agentStateFromSnapshot } from '../canvas/agentRunState';
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createAskPort, foldProtocol, initialWorld, type AskDecision, type WorldState } from '@builderforce/agent-world';
 import { canHoldRun, getRunSnapshot, resolveRunConfirm, setRunPaused, useRunSnapshot, type RunKey } from '@seanhogg/builderforce-brain-embedded';
 import { runChildBodies, useRunChildTick } from './worldRunChildren';
@@ -37,14 +37,14 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
   // A run (or a child) held by a Pause stands still and reads "Paused"; its lane keeps each span it was held for, this run's only.
   const held = useMemo(() => runPauseStatuses(agentId, snapshot, snapshot.children ?? []), [agentId, snapshot, childTick]);
   const pauses = usePauseSpans(`${runKey}:${snapshot.turn?.startedAt ?? ''}`, held);
-  // The chat agent STAYS in the World once its run settles: idle where it last worked, until this host unmounts (a figure
-  // that left at every run's end and joined again with the next one vanished and reappeared). It is there once a run of this
-  // key has gone on while mounted. Only ever set, never cleared, while the key stays the same, so writing it in render is safe.
+  // The chat agent STAYS in the World once its run settles: idle where it last worked (a figure that left at every run's end
+  // and joined again with the next one vanished and reappeared). It is there while a run goes on, whenever its run cell holds
+  // a trace (the chat has run, so a World opened afterwards shows it), and once a run of this key went on while the World was
+  // open (a cell whose trace was since cleared keeps its agent until the World closes).
   const inRun = snapshot.running || !!pending;
-  const stayed = useRef<{ key: RunKey | null; ran: boolean }>({ key: runKey, ran: false });
-  if (stayed.current.key !== runKey) stayed.current = { key: runKey, ran: false };
-  if (inRun) stayed.current.ran = true;
-  const present = inRun || stayed.current.ran;
+  const [ranKey, setRanKey] = useState<RunKey | null | undefined>(undefined);
+  useEffect(() => { if (inRun) setRanKey(runKey); }, [inRun, runKey]);
+  const present = inRun || snapshot.trace.length > 0 || (ranKey !== undefined && ranKey === runKey);
   const worldState = useMemo(() => {
     if (runKey === null || !present) return workforce;
     const stamp = { seq: 0, ts: ticket?.ts ?? 0 };

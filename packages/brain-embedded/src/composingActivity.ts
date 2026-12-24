@@ -17,7 +17,8 @@
  * Pure except for the injected sink and clock.
  */
 
-import { streamedObjectId, type BrainRunActivity } from './runActivity';
+import type { BrainRunActivity } from './runActivity';
+import { TOOL_OBJECT_ARGS, firstObjectId, streamedObjectIds, type ToolObjectArg } from './toolTargetObject';
 
 /**
  * How much of a call's arguments before a new fragment is searched again for its `objectId`: enough to hold the whole
@@ -98,7 +99,7 @@ export function createComposingActivity(sink: ComposingSink, opts: ComposingOpti
   let names = new Map<number, string>();
   /** Per stream index: the tail of its arguments still to be searched, and the `objectId` once found. */
   let tails = new Map<number, string>();
-  let objectIds = new Map<number, string>();
+  let objectIds = new Map<number, Partial<Record<ToolObjectArg, string>>>();
   /** The stream index of the call being composed (the last one a fragment arrived for). */
   let current = -1;
   let bytes = 0;
@@ -107,6 +108,12 @@ export function createComposingActivity(sink: ComposingSink, opts: ComposingOpti
    *  recognized as new information rather than folded into the next frame. */
   let published: string | undefined;
 
+  /** The board object the call at `index` names so far, by the shared key order (`toolTargetObject.ts`). */
+  const objectOf = (index: number): string | undefined => {
+    const found = objectIds.get(index);
+    return found ? firstObjectId(found) : undefined;
+  };
+
   const publish = (label: string | undefined, immediate: boolean): void => {
     sink.set({
       phase: 'composing',
@@ -114,7 +121,7 @@ export function createComposingActivity(sink: ComposingSink, opts: ComposingOpti
       step: opts.step,
       bytes,
       ...(label ? { label } : {}),
-      ...(objectIds.has(current) ? { objectId: objectIds.get(current)! } : {}),
+      ...(objectOf(current) ? { objectId: objectOf(current)! } : {}),
     });
     published = label;
     if (immediate) sink.repaint();
@@ -126,12 +133,13 @@ export function createComposingActivity(sink: ComposingSink, opts: ComposingOpti
       if (partial.name) names.set(index, partial.name);
       bytes += utf8ByteLength(partial.argsFragment ?? '');
       current = index;
-      // The board object the call is about, as soon as its `objectId` has streamed in whole (searched once per call).
-      if (partial.argsFragment && !objectIds.has(index)) {
+      // The board object the call is about, as soon as an id under one of the object keys has streamed in whole.
+      if (partial.argsFragment && !objectIds.get(index)?.[TOOL_OBJECT_ARGS[0]]) {
         const tail = (tails.get(index) ?? '') + partial.argsFragment;
-        const found = streamedObjectId(tail);
-        if (found) { objectIds.set(index, found); tails.delete(index); }
-        else tails.set(index, tail.slice(-OBJECT_ID_OVERLAP));
+        // Each key keeps the first id it streamed; the search stops once the first-read key (`objectId`) is in.
+        const found = { ...streamedObjectIds(tail), ...objectIds.get(index) };
+        objectIds.set(index, found);
+        tails.set(index, tail.slice(-OBJECT_ID_OVERLAP));
       }
       // The call currently being composed: this index's name, else the last one named
       // (a provider sends the name once and then bare argument fragments).

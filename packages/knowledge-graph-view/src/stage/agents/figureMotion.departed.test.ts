@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { spawnWalker, stepWalker, type Walker } from '@builderforce/agent-world/stage';
-import { DEPARTED_MEMORY, departedFigures, figureWalkers, retireAbsent, returningFrom, shareFigures } from './figureMotion';
+import { DEPARTED_MEMORY, arrivalFrom, departedFigures, figureWalkers, retireAbsent, returningFrom, shareFigures } from './figureMotion';
 
 const walker = (x: number, z: number): Walker => ({ x, y: 0, z, yaw: 0, phase: 0, moving: false });
 
@@ -58,6 +58,30 @@ describe('a figure that leaves the stage and comes back', () => {
         expect(figureWalkers(stage).has('a')).toBe(false);
         shareFigures(stage, null);
         expect(figureWalkers(stage).has('a')).toBe(true);
+    });
+
+    it('regression: a new turn\'s sub-agent with a reused id still walks out from its parent', () => {
+        const walkers = figureWalkers(null), departed = departedFigures(null);
+        const parent = { x: 0, y: 0, z: 0 };
+        // Turn 1's child 1 worked at a kiosk, then left with its turn.
+        walkers.set('child:7:child:1', walker(12, -3));
+        retireAbsent(walkers, departed, new Set());
+        // Turn 2's child 1: the same id, a different agent. It appears at its parent (M:3658), not at turn 1's kiosk.
+        expect(arrivalFrom({ id: 'child:7:child:1', parentId: 'chat:7' }, departed, () => parent)).toBe(parent);
+        expect(departed.has('child:7:child:1')).toBe(false);
+        // A crew member keeps the gate entrance too.
+        walkers.set('crew:1', walker(5, 5));
+        retireAbsent(walkers, departed, new Set());
+        const gate = { x: 40, y: 0, z: 0 };
+        expect(arrivalFrom({ id: 'crew:1', crew: true }, departed, () => gate)).toBe(gate);
+    });
+
+    it('a returning top-level agent walks on from where it left; a first arrival takes its entrance', () => {
+        const walkers = figureWalkers(null), departed = departedFigures(null);
+        walkers.set('chat:7', walker(2, 3));
+        retireAbsent(walkers, departed, new Set());
+        expect(arrivalFrom({ id: 'chat:7' }, departed, () => undefined)).toEqual({ x: 2, y: 0, z: 3 });
+        expect(arrivalFrom({ id: 'chat:7' }, departed, () => undefined)).toBeUndefined();
     });
 
     it('one departed memory per stage, like its walkers', () => {

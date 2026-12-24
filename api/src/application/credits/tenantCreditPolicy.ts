@@ -2,10 +2,11 @@
  * THE TENANT CREDIT POLICY LOADER — reads what {@link creditPolicy} needs for one tenant
  * (its unmetered status and wallet balance) and returns the decided policy.
  *
- * One loader for every surface that spends operator money on a tenant's behalf: media
- * (`mediaCreditPolicy`), cloud runs (`resolveCloudRouting`) and tenant-scoped proxies
- * (`tenantProxyForPlan`). A failed balance read decides the free tier: never spend platform
- * money on a guess.
+ * One loader for every surface that spends operator money on a tenant's behalf: the gateway
+ * credit gate (`creditGate.gateCredits`), media (`mediaCreditPolicy`), cloud runs
+ * (`resolveCloudRouting`, re-read per tick) and tenant-scoped proxies (`tenantProxyForPlan`).
+ * A failed balance read decides the free tier — never spend platform money on a guess —
+ * unless the caller names a `failOpen` reason (only the gateway gate does).
  */
 import { isPaidPlan, type PlanTier } from '@builderforce/spend-contract';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';

@@ -12,7 +12,7 @@ import { recordedFailure } from '@/lib/reportError';
 import type { RunProgress } from './runProgress';
 import type { RunSession } from './runTarget';
 
-export interface ServiceStageSources {
+interface ServiceStageSources {
   /** The service's command from the application spec, when it has one. */
   commandOf(serviceId: string): string | undefined;
   /** Where a browser reaches the service, when it is shown (the session's `url`). */

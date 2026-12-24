@@ -25,6 +25,26 @@ describe('createRunProgressFanout', () => {
     expect(lines).toEqual(['VITE ready']);
   });
 
+  it('regression: a superseded run\'s late stages and output never reach the new run (nor mark it streamed)', () => {
+    const fanout = createRunProgressFanout();
+    const seen: RunStageEvent[] = [];
+    const lines: string[] = [];
+    fanout.listen({ stage: (event) => seen.push(event), output: (line) => lines.push(line.text) });
+    const old = fanout.begin();
+    old.output({ serviceId: 'web', text: 'old run', at: 1 });
+    expect(fanout.streamed('web')).toBe(true);
+
+    const next = fanout.begin();
+    // The new run starts with nothing streamed; the old run's watcher is still writing after it was disposed.
+    expect(fanout.streamed('web')).toBe(false);
+    old.stage({ stage: 'ready', serviceId: 'web' });
+    old.output({ serviceId: 'web', text: 'late line', at: 2 });
+    expect(fanout.streamed('web')).toBe(false);
+    next.stage({ stage: 'starting', serviceId: 'web' });
+    expect(seen).toEqual([{ stage: 'starting', serviceId: 'web' }]);
+    expect(lines).toEqual(['old run']);
+  });
+
   it('regression: a failure without a step names the step the run was on', () => {
     const fanout = createRunProgressFanout();
     const seen: RunStageEvent[] = [];

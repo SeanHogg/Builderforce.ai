@@ -83,8 +83,9 @@ interface TenantProxyOptions {
   codingOnly?: boolean;
   /** Close the funded paid-overflow path (e.g. tenant hit its overflow $ cap). */
   disablePaidOverflow?: boolean;
-  /** Pre-resolved plan, when the caller already has it (skips the extra DB read). */
-  plan?: { effectivePlan: PlanTier; premiumOverride: boolean };
+  /** Pre-resolved plan, when the caller already has it (skips the extra DB read). Carry the
+   *  usage override too (a `TenantPlanSnapshot` has it): an unlimited override is unmetered. */
+  plan?: { effectivePlan: PlanTier; premiumOverride: boolean; tenantUsageOverride?: number | null };
 }
 
 interface TenantProxyResult {
@@ -131,7 +132,7 @@ export async function tenantProxyForPlan(
 ): Promise<TenantProxyResult> {
   const [planFacts, creds] = await Promise.all([
     opts?.plan
-      ? Promise.resolve({ ...opts.plan, tenantUsageOverride: null as number | null })
+      ? Promise.resolve({ ...opts.plan, tenantUsageOverride: opts.plan.tenantUsageOverride ?? null })
       : resolveTenantPlan(env, tenantId)
           .then((p) => ({ effectivePlan: p.effectivePlan, premiumOverride: p.premiumOverride, tenantUsageOverride: p.tenantUsageOverride }))
           .catch(reportedFallback(

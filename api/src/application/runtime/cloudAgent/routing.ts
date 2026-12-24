@@ -322,21 +322,52 @@ export type CloudRouting = {
   /**
    * `CreditPolicy.paidModelsAllowed` for this run's tenant (paid plan with credits, or
    * unmetered): whether operator-funded paid models (the premium fallback, the paid coding
-   * backstop) may serve it. Read through `cloudRunCreditRouting`. Optional only because a
-   * run resumed from state persisted before the field existed does not carry it.
+   * backstop) may serve it. Read through `cloudRunCreditRouting`; re-read every resumed tick
+   * (`refreshRunCreditRouting`), so a run that drains its credits closes its overflow. Optional
+   * only because state persisted before the field existed does not carry it (read as closed).
    */
   paidModelsAllowed?: boolean;
+  /** The submitter's usage-limit exemption, for the per-tick re-read. Absent on older persisted
+   *  state: re-derived once from the run's submitter at refresh (`runSubmitterLimitsExempt`). */
+  limitsExempt?: boolean;
+  tenantUsageOverride?: number | null;
+  /**
+   * The premium entitlement BEFORE credits narrow it (plan + card + override + superadmin). The
+   * per-tick `premiumEntitled` is always derived from this and the tick's credit route, so a
+   * transient wallet failure or a drain-then-top-up never strips premium for later ticks.
+   * Absent on older persisted state: `premiumEntitled` stands in for it.
+   */
+  admittedPremiumEntitled?: boolean;
 };
+
+/**
+ * The usage-limit exemption of the user who SUBMITTED a run (`executions.submitted_by`), the
+ * same rule `resolveCloudRouting` applies at admission. A failed read is reported and decides
+ * metered — never spend operator money on a guess.
+ */
+export async function runSubmitterLimitsExempt(env: Env, db: Db, tenantId: number, executionId: number): Promise<boolean> {
+  try {
+    const [run] = await db.select({ submittedBy: executions.submittedBy }).from(executions)
+      .where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId))).limit(1);
+    return await resolveUsageLimitsExemptFlag(env, submittingUserId(run?.submittedBy));
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/runtime/cloudAgent/routing.ts', operation: 'runSubmitterLimitsExempt', context: { tenantId, executionId } });
+    return false;
+  }
+}
 
 /** Resolve a tenant's cloud LLM routing, degrading to the free plan if the plan
  *  lookup throws — a background cloud run must never hard-fail on plan I/O.
  *
  *  `submittedBy` is the run's `executions.submitted_by`; omit it for a path with no
- *  execution row and the run resolves as non-superadmin, which is the safe default. */
+ *  execution row and the run resolves as non-superadmin, which is the safe default.
+ *  `known.limitsExempt` is the submitter's exemption when the caller already read it
+ *  (`runSubmitterLimitsExempt`, the cloud run host) — it is then not read again here. */
 export async function resolveCloudRouting(
   env: Env,
   tenantId: number,
   submittedBy?: string | null,
+  known?: { limitsExempt?: boolean },
 ): Promise<CloudRouting> {
   try {
     // `resolveIsSuperadmin` no-ops (and issues no query) for a null/machine subject,
@@ -345,7 +376,7 @@ export async function resolveCloudRouting(
     const [r, isSuperadmin, limitsExempt] = await Promise.all([
       resolveTenantPlan(env, tenantId),
       resolveIsSuperadmin(env, submitter),
-      resolveUsageLimitsExemptFlag(env, submitter),
+      known?.limitsExempt ?? resolveUsageLimitsExemptFlag(env, submitter),
     ]);
     // Premium entitlement is a tenant-FUNDING question, so a comped tenant still gets
     // it via the premium override. A superadmin is folded in as well now that the run
@@ -373,7 +404,8 @@ export async function resolveCloudRouting(
     const premiumEntitled = premium.entitled && policy.paidModelsAllowed;
     return {
       effectivePlan: r.effectivePlan, premiumOverride: r.premiumOverride, premiumEntitled, isSuperadmin,
-      paidModelsAllowed: policy.paidModelsAllowed,
+      paidModelsAllowed: policy.paidModelsAllowed, limitsExempt, tenantUsageOverride: r.tenantUsageOverride,
+      admittedPremiumEntitled: premium.entitled,
     };
   } catch (error) {
     reportCaughtError(error, { source: "application/runtime/cloudAgentEngine.ts", operation: "resolveCloudRouting", context: { logMessage: '[cloud-routing] tenant plan resolution failed; using free routing', details: { tenantId, error } } });

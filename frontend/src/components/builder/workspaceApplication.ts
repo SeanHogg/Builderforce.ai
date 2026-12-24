@@ -25,7 +25,7 @@ const LAZY_MODULES: WorkspaceApplicationModules = {
   manifest: () => import('@seanhogg/builderforce-webcontainers-core/manifest'),
 };
 
-export interface WorkspaceApplicationOptions {
+interface WorkspaceApplicationOptions {
   /** Opens a run's progress reporter, once per launch (`RunProgressFanout.begin`): a superseded run's reporter goes quiet. */
   openProgress?: () => RunProgress;
   /** The lazy loaders (a test injects failing ones). */

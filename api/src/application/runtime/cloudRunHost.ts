@@ -34,6 +34,7 @@ import {
   CODING_BACKSTOP_MODELS, llmProxyForPlan, pickCloudModel, type LlmProxyService,
 } from '../llm/LlmProxyService';
 import { resolveRunModel } from './strictPinInputs';
+import { assertCloudServable } from '../llm/tenantModelResolution';
 import { buildLiveOrchestration } from './cloudLiveOrchestration';
 import { runProxyOf } from './transportProxy';
 import { resolveAgentPersonaBrief } from '../agent/agentPersonaBrief';
@@ -42,9 +43,9 @@ import type { Db } from '../../infrastructure/database/connection';
 import { AGENT_DEFAULT_MODEL_SENTINEL } from './cloudAgent/agent';
 import {
   emitModelSelection, hasVendorKeys, refuseCloudRunWithoutByo, requestedModelForRole, requestedReviewModel, resolveCloudRouting,
-  resolveLearnedRoutingInputs, cloudRunRoleForModelPin, type CloudRouting,
+  resolveLearnedRoutingInputs, cloudRunRoleForModelPin, runSubmitterLimitsExempt, type CloudRouting,
 } from './cloudAgent/routing';
-import { cloudRunCreditRouting } from './cloudAgent/runCreditRouting';
+import { cloudRunCreditRouting, refreshRunCreditRouting } from './cloudAgent/runCreditRouting';
 import { NO_PACK, taskOf } from './cloudTask';
 import { openingAnswer, type RunTask, ownerRunSystemPrompt, turnRole } from '@builderforce/agent-run';
 import { composeRunProvider } from './cloudAgent/runProvider';
@@ -171,6 +172,8 @@ export async function openCloudRunHost(
     resolveRunWritePaths(db, tenantId, executionId),
   ]);
   const { tenantModel } = runModel;
+  // A cloud run cannot execute a device-only artifact (gguf, onnx, an adapter): refuse it typed, never run the plan default.
+  assertCloudServable(tenantModel);
   let effectiveModel = runModel.model;
   // The tenant model's sampling, read by the same seam a host delivery stamps it from (`strictPinnedPayload`).
   const genParams: { temperature?: number; topP?: number; maxTokens?: number } = {
@@ -208,10 +211,14 @@ export async function openCloudRunHost(
   const systemPrompt = ownerRunSystemPrompt(input.systemPrompt, tenantModel?.directives, ownerCatalogOf(cloudTools, opts), rc.standardsOverride);
 
   // Project Evermind consumer: the ONE Evermind coding-pin decision (`evermindCodingPin.ts`), shared with the on-prem dispatch.
-  // Reuse admitted routing across ticks. Resolve credentials afresh for rotation and check BYO before creating the proxy.
+  // Reuse admitted routing across ticks, with its credit route re-read (a run that drains its credits closes its overflow).
+  // Resolve credentials afresh for rotation and check BYO before creating the proxy.
   const [evermind, routing, loopCreds] = await Promise.all([
     resolveEvermindCodingPin(env, db, tenantId, effectiveModel),
-    resume?.routing ?? resolveCloudRouting(env, tenantId),
+    resume?.routing
+      ? refreshRunCreditRouting(env, tenantId, resume.routing, () => runSubmitterLimitsExempt(env, db, tenantId, executionId))
+      // Admission records the submitter's TRUE exemption (one read per run; resumed ticks carry it).
+      : runSubmitterLimitsExempt(env, db, tenantId, executionId).then((limitsExempt) => resolveCloudRouting(env, tenantId, undefined, { limitsExempt })),
     resolveTenantLlmCredentials(env, tenantId),
   ]);
 

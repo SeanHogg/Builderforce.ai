@@ -9,15 +9,17 @@
  */
 import { llmProxyForPlan, readProxyChoice } from '../llm/LlmProxyService';
 import { tenantCreditRouting, type TenantRoutingPlan } from '../credits/tenantCreditPolicy';
+import type { CreditRoutingFlags } from '../credits/creditPolicy';
 import type { EvalJudge } from './semanticEval';
 import type { Env } from '../../env';
 
 /** Build an LLM-as-judge bound to the tenant (its id + the plan snapshot the caller resolved)
  *  and the metered gateway. A judge failure returns '' so {@link evaluateResponse} degrades
- *  to the lexical backend. */
-export function gatewayJudge(env: Env, tenant: TenantRoutingPlan): EvalJudge {
+ *  to the lexical backend. A caller that already resolved the tenant's credit flags for this
+ *  batch (the benchmark sweep) passes them; otherwise each verdict resolves them itself. */
+export function gatewayJudge(env: Env, tenant: TenantRoutingPlan, resolved?: CreditRoutingFlags): EvalJudge {
   return async (prompt: string): Promise<string> => {
-    const credit = await tenantCreditRouting(env, tenant);
+    const credit = resolved ?? await tenantCreditRouting(env, tenant);
     const service = llmProxyForPlan(env, tenant.effectivePlan, tenant.premiumOverride, credit);
     const result = await service.complete({
       // temperature 0 → deterministic, repeatable verdicts.

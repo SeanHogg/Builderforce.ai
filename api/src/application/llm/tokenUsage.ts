@@ -173,10 +173,12 @@ export async function sumTenantTextTokensDayAndMonth(
 
 // ── Per-request cap totals (cached) ─────────────────────────────────────────────────
 //
-// The gateway gates every request on today's text tokens (the daily burst guard). The
-// figures are ONE statement (see {@link sumTenantWindowTotals}), cached per tenant per UTC day, and each
-// logged row adds its own contribution to the ISOLATE-LOCAL copy so a cap trips on the
-// request after the one that crossed it rather than a cache-TTL later.
+// The gateway gates every request on today's BILLABLE text tokens (the daily burst guard,
+// which bounds operator spend): {@link billableRow} leaves out media, own-machine BYO and
+// operator-free pool rows. The figures are ONE statement (see {@link sumTenantWindowTotals}),
+// cached per tenant per UTC day, and each logged row adds its own contribution — weighed by
+// {@link textTokenWeightOf}, the same rule for one row — to the ISOLATE-LOCAL copy so a cap
+// trips on the request after the one that crossed it rather than a cache-TTL later.
 //
 // Drift bound: an increment never writes KV and never extends the entry's life. The
 // value carries `loadedAt`; anything older than TOTALS_MAX_AGE_MS is a miss and reloads

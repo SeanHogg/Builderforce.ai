@@ -64,4 +64,12 @@ describe('tenantProxyForPlan — credit policy', () => {
     await tenantProxyForPlan(env, 3, { disablePaidOverflow: true });
     expect(optionsPassed()).toMatchObject({ disablePaidOverflow: true });
   });
+
+  it('regression: a pre-resolved plan keeps its unlimited usage override (unmetered, no wallet read)', async () => {
+    await tenantProxyForPlan(env, 3, { plan: { effectivePlan: 'free', premiumOverride: false, tenantUsageOverride: -1 } });
+    expect(h.plan).not.toHaveBeenCalled();
+    expect(h.balance).not.toHaveBeenCalled();
+    expect(optionsPassed().autoOnly).toBeUndefined();
+    expect(optionsPassed().disablePaidOverflow).toBeUndefined();
+  });
 });

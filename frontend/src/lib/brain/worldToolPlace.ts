@@ -10,6 +10,7 @@
  */
 
 import { CANVAS_SHELL_TOOLS } from '@builderforce/creation-canvas-contract';
+import { toolObjectIds } from '@seanhogg/builderforce-brain-embedded';
 import { CANVAS_BUILD_TOOLS } from '@/lib/canvasBuildToolNames';
 import { pickCanvasBuild } from '@/lib/canvasBuildPick';
 import { TERMINAL_PLACE_ID, objectPlaceId } from '@/lib/canvas/worldPlaceIds';
@@ -37,19 +38,13 @@ export function idsOfKey(key: string): string[] {
 const SHELL_TOOLS: ReadonlySet<string> = new Set(Object.values(CANVAS_SHELL_TOOLS));
 /** Provisions a build that is not on the board yet: no kiosk to walk to. */
 const CREATE_BUILD = 'canvas_create_build';
-/** The canvas tools' arguments that name the ONE board object a call works on, in the order they are read. */
-const OBJECT_ID_ARGS = ['objectId', 'sourceObjectId', 'sourceId'] as const;
 
 const argsOf = (args: unknown): Record<string, unknown> =>
   args && typeof args === 'object' && !Array.isArray(args) ? args as Record<string, unknown> : {};
 
-/** The board object a canvas tool's arguments name, if it is one the board stands. */
-function namedObject(args: Record<string, unknown>, objectIds: readonly string[]): string | undefined {
-  for (const name of OBJECT_ID_ARGS) {
-    const id = args[name];
-    if (typeof id === 'string' && objectIds.includes(id.trim())) return id.trim();
-  }
-  return undefined;
+/** The board object a canvas tool's arguments name (the ONE reading of them, `toolObjectIds`), if it is one the board stands. */
+function namedObject(args: unknown, objectIds: readonly string[]): string | undefined {
+  return toolObjectIds(args).find((id) => objectIds.includes(id));
 }
 
 /** The World place a tool call works at, or undefined for a call that names no place on this board. */
@@ -62,6 +57,6 @@ export function worldToolPlace(tool: string, args: unknown, places: WorldToolPla
     return 'build' in pick ? objectPlaceId(pick.build.objectId) : undefined;
   }
   if (!tool.startsWith('canvas_')) return undefined;
-  const object = namedObject(given, places.objectIds ?? []);
+  const object = namedObject(args, places.objectIds ?? []);
   return object ? objectPlaceId(object) : undefined;
 }

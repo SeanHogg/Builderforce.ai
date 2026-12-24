@@ -1,3 +1,36 @@
+## ✅ RESOLVED 2026-12-24 — Zero operator cost from non-paying traffic, Canvas app startup in the terminal, and agents that walk
+
+Found in a guest Canvas run ("build a website about christmas") and the follow-up cost audit.
+
+- **Non-paying traffic reached paid models.**
+  - Leaks found and closed:
+    - Guest chat and Free cloud runs fell through to the operator-funded Gemini fallback, the muse-glimmer backstop and the paid coders when the free pool was saturated.
+    - `tenantProxyForPlan`, `gatewayJudge`, `gatewayIntentRefiner`, the agent benchmark sweep and `ideProxy` had the same leak.
+    - A caller model hint, or an agent's `base_model`, was seeded even when overflow was closed.
+    - A strict pin of an in-pool paid coder was honoured at zero credits.
+    - Model picking (soft seed, tier ladder, coding fallback surface) ignored `autoOnly`.
+  - One owner now decides this: `creditPolicy` / `creditRoutingFlags` (guest, unfunded, tenant), with `loadCreditPolicy` as the single loader. It fails closed by default. The gateway's fail-open during a wallet outage is a named option.
+  - `pinsPaidModel` moved to `application/credits/paidPin.ts`.
+  - `ideProxy` is closed by default. Its one opt-in is the superadmin legal-document drafting.
+  - Cloud runs re-read the credit route every tick from the entitlement they were admitted with, so a run that drains to zero closes overflow and regains premium after a top-up. They also record the submitter's real limits exemption at admission.
+- **The daily token cap counted $0 free-pool tokens.** One ~55k-prompt Canvas turn exhausted Free's 10,000 for the day. `billableRow` / `isOperatorFreeRow` now count only operator-paid rows: unknown cost, BYO, overflow and premium still count. The limits themselves are unchanged.
+- **Free-model output ceilings raised (cost $0):** guest tool turns 3,200 → 8,192, Free `maxTokensPerRequest` 4,096 → 8,192.
+- **The terminal was empty while an app started.**
+  - A manifest run's boot stages now stream to the terminal from one stage-event source that also drives the preview card's step list (`runProgress.ts`, `serviceStages.ts`, `runStageNarration.ts`). The stages are: relay host, files mounted, install and dev-server commands with live output, the ready URL, and the failing step.
+  - Child environments stream too, and a failed service's output is not printed twice.
+  - Watchers stop when the session is disposed, and a superseded run's late events are dropped.
+- **"Loading chunk … failed" read as "the runtime could not start".** A stale-deploy chunk error on run start now goes to the one chunk recovery and declines as `staleClient`. It never tries the next target.
+- **World agents vanished and reappeared.**
+  - Walkers persist across stage remakes per World shell, and only one stage moves them.
+  - A returning top-level agent walks on from where it left. Sub-agents and crews keep their entrances.
+  - The chat agent stays idle where it last worked after a run. Opening the World later shows it there.
+  - In-flight build-file calls carry their target object (one key list, `toolTargetObject.ts`), so the agent holds the app's kiosk while writing on a multi-app board.
+- **Checks.**
+  - Tests unchanged: no file in this change flagged.
+  - Layering OK (0 new); source-package graph OK.
+  - Duplicate groups touching this change: 0. The overall count is inflated by a peer's stray `packages/agent-run/zzbefore/` copy.
+  - VSIX 2026.11.326.
+
 ## ✅ RESOLVED 2026-12-23 — Canvas file writes cut off at the output ceiling, and the preview relay's silent failure
 
 Found in a guest Canvas run ("build a website about christmas", client 2042b2a7c). The `prompt_cache_key` 400s did not recur after that fix deployed.

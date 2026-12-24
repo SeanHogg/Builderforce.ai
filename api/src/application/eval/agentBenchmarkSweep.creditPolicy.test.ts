@@ -6,10 +6,11 @@ const h = vi.hoisted(() => ({
   plan: vi.fn(),
   balance: vi.fn(),
   proxyFor: vi.fn((..._args: unknown[]) => ({ complete: async () => ({ resolvedModel: 'm' }) })),
+  judge: vi.fn(),
 }));
 
 vi.mock('../tenant/tenantPlanSnapshot', () => ({ resolveTenantPlan: h.plan }));
-vi.mock('./gatewayJudge', () => ({ gatewayJudge: () => async () => '' }));
+vi.mock('./gatewayJudge', () => ({ gatewayJudge: (...args: unknown[]) => { h.judge(...args); return async () => ''; } }));
 vi.mock('./agentBenchmark', () => ({
   listCases: async () => [{ id: 1, slug: 'a', prompt: 'p1' }],
   recordAttempt: async () => undefined,
@@ -32,7 +33,7 @@ import { runTenantBenchmark } from './agentBenchmarkSweep';
 
 const answerOptions = () => h.proxyFor.mock.calls.at(-1)![3];
 
-beforeEach(() => { h.plan.mockReset(); h.balance.mockReset(); h.proxyFor.mockClear(); });
+beforeEach(() => { h.plan.mockReset(); h.balance.mockReset(); h.proxyFor.mockClear(); h.judge.mockClear(); });
 
 describe('runTenantBenchmark — credit policy', () => {
   it("regression: a Free tenant's benchmark answers never reach the paid overflow", async () => {
@@ -54,5 +55,13 @@ describe('runTenantBenchmark — credit policy', () => {
     h.balance.mockResolvedValue(20);
     await runTenantBenchmark({} as Env, {} as Db, 5);
     expect(answerOptions()).toEqual({ autoOnly: false, disablePaidOverflow: false });
+  });
+
+  it('regression: the judge gets the pass\'s credit flags — the wallet is read once per pass', async () => {
+    h.plan.mockResolvedValue({ effectivePlan: 'pro', premiumOverride: false, tenantUsageOverride: null });
+    h.balance.mockResolvedValue(0);
+    await runTenantBenchmark({} as Env, {} as Db, 5);
+    expect(h.judge).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ tenantId: 5 }), { autoOnly: true, disablePaidOverflow: true });
+    expect(h.balance).toHaveBeenCalledTimes(1);
   });
 });

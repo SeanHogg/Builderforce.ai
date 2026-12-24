@@ -65,8 +65,9 @@ export async function runTenantBenchmark(env: Env, db: Db, tenantId: number): Pr
     if (cases.length === 0) return 0;
     const plan = await resolveTenantPlan(env, tenantId).catch(() => null);
     if (!plan) return 0;
-    const judge = gatewayJudge(env, { tenantId, ...plan });
+    // Resolved ONCE for the pass: the answers and the judge share it (no wallet read per case).
     const credit = await tenantCreditRouting(env, { tenantId, ...plan });
+    const judge = gatewayJudge(env, { tenantId, ...plan }, credit);
 
     // One failed case must not abandon the set — a partial pass is still a
     // comparable series for the cases that did run.
