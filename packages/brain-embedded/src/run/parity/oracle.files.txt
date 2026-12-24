@@ -4,6 +4,7 @@ packages/brain-embedded/src/chatDelivery.test.ts
 packages/brain-embedded/src/config.test.tsx
 packages/brain-embedded/src/crossAdapterConformance.test.ts
 packages/brain-embedded/src/crossSurfaceConformance.test.ts
+packages/brain-embedded/src/finalOutcomeBody.regression.test.ts
 packages/brain-embedded/src/handOffClash.e2e.test.ts
 packages/brain-embedded/src/handOffExecution.e2e.test.ts
 packages/brain-embedded/src/handOffForcedClash.e2e.test.ts

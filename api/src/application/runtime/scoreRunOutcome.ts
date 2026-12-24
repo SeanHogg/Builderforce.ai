@@ -24,16 +24,10 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import {
   foldsIntoRouting,
   normalizeActionType,
-  type NormalizedRunOutcome,
-  type OutcomeSource,
+  parseRunOutcomeEvidence,
   type TerminalStatus,
 } from '@builderforce/learned-routing';
 import { computeOutcomeScore } from './outcomeScore';
-
-// The wire contract owns these two vocabularies (the on-prem host sends them, this
-// scorer records them), so they are DEFINED in `@builderforce/learned-routing` and
-// only re-exported here for the api callers that already import them from this module.
-export type { NormalizedRunOutcome, OutcomeSource, TerminalStatus };
 import { classifyRunFailure } from './runFailureReasons';
 import { applyOutcomeToRoutingTable } from '../llm/routingTable';
 import type { ModelRole } from '@builderforce/agent-tools';
@@ -150,7 +144,7 @@ const TERMINAL = EXECUTION_TERMINAL_SET;
  * — it does NOT re-apply the routing increment (the scheduled reconcile repairs any
  * drift). No-ops on a non-terminal/missing execution. Never throws.
  */
-export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: number }): Promise<void> {
+export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: number; evidence?: unknown }): Promise<void> {
   try {
     const [exec] = await db
       .select({ status: executions.status, taskId: executions.taskId, tenantId: executions.tenantId, cloudAgentRef: executions.cloudAgentRef, result: executions.result, errorMessage: executions.errorMessage })
@@ -216,6 +210,10 @@ export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: num
     const quotaExhausted = failure === 'quota_exhausted';
 
     const resolvedModel = model || 'unknown';
+    // The run's own trace + efficiency report (`trace` / `efficiency` columns), when its terminal tick delivered them: validated
+    // and bounded by the ONE parse the client door's body passes (`parseRunOutcomeEvidence`), so a cloud row and a client row
+    // carry the same two columns under the same caps. A field that is absent or does not hold is not written at all. Only these
+    // two are taken: every other §8.2 field of a cloud row is scored here from what the run persisted.
     const rowValues = {
       tenantId: exec.tenantId,
       projectId,
@@ -249,6 +247,7 @@ export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: num
       answerRelevance: evalScores?.answerRelevance ?? null,
       hallucinationRate: evalScores?.hallucinationRate ?? null,
       evalMethod: evalScores?.method ?? null,
+      ...parseRunOutcomeEvidence(args.evidence),
     };
 
     // Insert-once: a newly inserted row folds into the routing blobs; an existing one
@@ -268,6 +267,9 @@ export async function scoreRunOutcome(env: Env, db: Db, args: { executionId: num
           clientRunId: cloudRunId(args.executionId),
           // Refresh the literal signals on re-score too (a late PR-close / approval lands here).
           toolCalls: toolCounts.toolCalls, toolErrors: toolCounts.toolErrors, humanRejected,
+          // A re-score that carries the run's trace (the terminal tick's own) records it; one that does not (a late PR merge)
+          // leaves the stored trace as it was.
+          ...parseRunOutcomeEvidence(args.evidence),
           // Re-evaluate on re-score too (the deliverable text may have settled).
           ...(evalScores
             ? {

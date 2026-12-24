@@ -30,8 +30,8 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { Capability, CapabilityProvider } from '@builderforce/agent-tools';
 import { createRepoCapabilities } from '@builderforce/agent-tools/workspace';
 import { nodeWorkspaceFs } from '@builderforce/agent-tools/node-workspace';
-import type { BenchDriver, BenchPrompt } from '@builderforce/pipeline-bench/contract';
-import { isBlockedResult, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import type { BenchDriver, BenchPrompt, BenchRun } from '@builderforce/pipeline-bench/contract';
+import { isBlockedResult, nextBenchKey, ownSpanRows, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
 import { WORKFLOW_AUDIT_CATEGORY } from '@builderforce/agent-run';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -206,6 +206,16 @@ export function benchToolCalls(rows: readonly BenchTimelineRow[]): Array<{ name:
     .map((row) => ({ name: row.toolName, blocked: refused(row.result) }));
 }
 
+/**
+ * The cloud run's efficiency evidence. The trace is the one the run's terminal tick DELIVERED (`CloudLoopResult.evidence`, the same
+ * trace the outcome scorer stores); a run that delivered none (it never reached a terminal tick) has no measurement, so its trace is
+ * absent: never rebuilt from the read-back spans, never a zero. `telemetryWrites` = the run's OWN persisted span rows, by the kit's
+ * ONE count (`ownSpanRows`), so the write-amplification rule is measured.
+ */
+export function cloudEfficiencyEvidence(rows: readonly BenchTimelineRow[], trace: BenchRun['trace']) {
+  return { trace, telemetryWrites: ownSpanRows(spanRows(rows)) };
+}
+
 /** Why a tick loop that did not finish stopped: the reason the run is reported failed. */
 function unfinishedReason(result: TickResult | undefined, ticks: number): string {
   if (result?.awaitingInput) return `the run paused awaiting input after ${ticks} tick(s); the bench answers no questions`;
@@ -216,7 +226,10 @@ function unfinishedReason(result: TickResult | undefined, ticks: number): string
 export function cloudBenchDriver(database: () => Promise<CloudBenchDatabase>, options: { now?: () => number } = {}): BenchDriver {
   return {
     surface: 'cloud',
-    start: (prompt, model, signal) => runBenchDriver<SeededBench>('cloud', prompt, signal, ({ recorder, workdir, prepared: { env, db, run, seedError } }) => ({
+    start: (prompt, model, signal) => {
+      /** The trace the run's terminal tick delivered (the last tick's), for its efficiency evidence at read-back. */
+      let delivered: BenchRun['trace'];
+      return runBenchDriver<SeededBench>('cloud', prompt, signal, ({ recorder, workdir, prepared: { env, db, run, seedError } }) => ({
       // The DO's Stop: the execution reads cancelled (`isCancelled`); a tick in flight settles it, and no further tick starts.
       stop: () => undefined,
       async run() {
@@ -239,6 +252,7 @@ export function cloudBenchDriver(database: () => Promise<CloudBenchDatabase>, op
           if (signal.aborted) return { outcomeText: result?.output ?? '' };
           // The DO resolves the engine afresh on every alarm tick.
           result = await resolveAgentEngine(rc).run({ systemPrompt: BENCH_SYSTEM_PROMPT, userContent: prompt.prompt, ...(resume !== undefined ? { resume } : {}) });
+          delivered = result.evidence?.trace;
           if (result.finished || result.awaitingInput || !result.state) { ticks += 1; break; }
           // The cursor keeps the state as JSON between alarm ticks.
           resume = JSON.parse(JSON.stringify(result.state)) as unknown;
@@ -253,7 +267,9 @@ export function cloudBenchDriver(database: () => Promise<CloudBenchDatabase>, op
         const rows = await timelineRows(db, run);
         recorder.reader.readAuditRows(spanRows(rows));
         for (const call of benchToolCalls(rows)) recorder.tool(call.name, call.blocked);
+        recorder.noteEfficiency(cloudEfficiencyEvidence(rows, delivered));
       },
-    }), { prepare: () => seedBench(database, prompt), workdir: true, ...(options.now ? { now: options.now } : {}) }),
+    }), { prepare: () => seedBench(database, prompt), workdir: true, ...(options.now ? { now: options.now } : {}) });
+    },
   };
 }

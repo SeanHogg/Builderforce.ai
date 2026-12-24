@@ -13,9 +13,9 @@
  * `@builderforce/learned-routing`); the host owns the transport. Pure.
  */
 
-import { isRateLimitFailure, isTenantBudgetFailure, type RunOutcomeTelemetry } from '@builderforce/learned-routing';
+import { isRateLimitFailure, isTenantBudgetFailure, type RunOutcomeEvidence, type RunOutcomeTelemetry } from '@builderforce/learned-routing';
 import type { BrainTraceEvent } from './brainTriage';
-import { attemptedDelegation } from '@builderforce/agent-run';
+import { attemptedDelegation, withinRunOutcomeBodyLimit } from '@builderforce/agent-run';
 import { modelScorecard } from './modelScorecard';
 
 export interface BrainRunOutcome extends RunOutcomeTelemetry {
@@ -44,6 +44,16 @@ export interface BrainRunOutcome extends RunOutcomeTelemetry {
   /** The run died on a provider rate limit / capacity ceiling (`isRateLimitFailure`, which already excludes a tenant
    *  budget): an AVAILABILITY fact that demotes the model without calling it a bad coder. Present only when true. */
   rateLimited?: true;
+}
+
+/**
+ * THE final body of every outcome report a Brain run sends: the graded report (`reportOutcome`: VS Code, Rovr, web) and the uniform
+ * record (`reportRunRecord`) alike. `base` is the agent's §8.2 fields (they may carry the run's trace and efficiency report), `added`
+ * what the Brain puts on top; the door's body limit is applied LAST, to the merged object, so no path can send an oversize body:
+ * over the limit the evidence is dropped whole and the report still sends (`withinRunOutcomeBodyLimit`).
+ */
+export function finalOutcomeBody<B extends RunOutcomeEvidence, A extends object>(base: B, added: A): B & A {
+  return withinRunOutcomeBodyLimit({ ...base, ...added });
 }
 
 /** The model turns a run completed, counted from ITS trace: the number the Brain has always reported as `steps` (the finishing turn included). */

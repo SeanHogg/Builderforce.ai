@@ -61,13 +61,7 @@ import { requeueCloudRun } from './reaperCloudRequeue';
 import { failStaleBatch, reapDroppedHandoffs, retryPendingSteers } from './reaperBatchSteps';
 import { reapedRunOf, tsToMs, type HostCandidateRow, type ReapedRow } from './reaperRows';
 
-export {
-  CLOUD_RUNNING_DEADLINE_MS,
-  PAUSED_DEADLINE_MS,
-  QUEUED_DEADLINE_MS,
-  RUNNING_DEADLINE_MS,
-  cloudPastCeiling,
-} from './staleExecutionDeadlines';
+export { QUEUED_DEADLINE_MS, cloudPastCeiling } from './staleExecutionDeadlines';
 
 interface ReapResult {
   failedRunning: number;

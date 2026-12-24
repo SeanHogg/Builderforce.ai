@@ -31,7 +31,6 @@ import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient
 
 /** A parked dispatch older than this is abandoned: the event that wanted it is stale. */
 export const DEFERRED_DISPATCH_WINDOW_MS = 6 * 60 * 60_000;
-export { DEFERRED_DISPATCH_LEASE_SECONDS };
 /** Settled (`done` / `abandoned`) rows are kept this long for diagnosis, then deleted by the sweep. */
 export const DEFERRED_DISPATCH_RETENTION_DAYS = 14;
 /** Settled rows deleted per tick: the delete is bounded so a backlog drains over ticks instead of in one statement. */

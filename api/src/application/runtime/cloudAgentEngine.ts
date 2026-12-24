@@ -41,18 +41,15 @@ export {
   DEFAULT_CLOUD_REF, agentAllowsHostExecution,
   resolveCloudAgent,
 } from './cloudAgent/agent';
-export type { ResolvedCloudAgent } from './cloudAgent/agent';
 export {
   emitCodingModelDegraded, emitModelSelection, isCodingModelDegraded,
 } from './cloudAgent/routing';
-export type { CloudRouting, LearnedRoutingInputs } from './cloudAgent/routing';
 export { recordPrdDirective } from './cloudAgent/prd';
 export { recordCloudToolEvent } from './cloudToolEvents';
 export { recordCloudUsage } from './cloudAgent/cloudLlmTurn';
 export { prepareCloudRun, markCloudExecutionRunning } from './cloudPrepare';
 export { initialCloudLimbicState, evolveCloudLimbicState, recordLimbicState } from './cloudLimbic';
 export type { CloudLoopState } from './cloudRunState';
-export type { CloudLoopOpts, CloudLoopResult } from './cloudRunOpts';
 
 /** The runtime context an engine is constructed with (the surface-specific wiring
  *  that {@link AgentRunInput} deliberately omits). */
@@ -114,7 +111,7 @@ type CloudEngineSurface =
   | { kind: 'rehearsal'; maxSteps: number; decorateProvider: (provider: CapabilityProvider) => CapabilityProvider; frozenReadRef?: string };
 
 /** The engine's result: the generic one, plus the run's final tally on a TERMINAL result (`RunState.telemetry`) for the outcome-row writer. */
-type CloudEngineResult = AgentRunResult & { readonly telemetry?: RunTally; readonly noChanges?: boolean; readonly blocker?: RunBlocker };
+type CloudEngineResult = AgentRunResult & { readonly telemetry?: RunTally; readonly evidence?: import('./cloudRunOpts').CloudLoopResult['evidence']; readonly noChanges?: boolean; readonly blocker?: RunBlocker };
 
 /**
  * The cloud agent engine behind the shared {@link AgentEngine} seam — THE current engine (V3).
@@ -163,7 +160,7 @@ export class CloudLimbicEngine implements AgentEngine {
           : {}),
       },
     );
-    return { ok: r.ok, output: r.output, cancelled: r.cancelled, finished: r.finished, awaitingInput: r.awaitingInput, state: r.state, ...(r.telemetry ? { telemetry: r.telemetry } : {}), ...(r.noChanges ? { noChanges: true } : {}), ...(r.blocker ? { blocker: r.blocker } : {}) };
+    return { ok: r.ok, output: r.output, cancelled: r.cancelled, finished: r.finished, awaitingInput: r.awaitingInput, state: r.state, ...(r.telemetry ? { telemetry: r.telemetry } : {}), ...(r.evidence ? { evidence: r.evidence } : {}), ...(r.noChanges ? { noChanges: true } : {}), ...(r.blocker ? { blocker: r.blocker } : {}) };
   }
 
   /** Personality = setpoints (from the assigned personas' psychometric profiles);

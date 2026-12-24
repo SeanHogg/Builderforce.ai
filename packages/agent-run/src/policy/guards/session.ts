@@ -17,7 +17,9 @@ export const sessions = new WeakMap<object, RunGuards>();
 export function sessionOf(ctx: PolicyContext, ports: GuardPorts): RunGuards {
   let s = sessions.get(ctx.state);
   if (!s) {
-    const question = !ctx.state.specValidation && hasExplicitQuestionIntent(classifyRequest(ctx.task.request ?? ctx.task.prompt));
+    // The verdict is decided once per run and persisted (`state.guards.question`): a resumed run never re-classifies a question.
+    const question = ctx.state.guards?.question === true
+      || (!ctx.state.specValidation && hasExplicitQuestionIntent(classifyRequest(ctx.task.request ?? ctx.task.prompt)));
     s = new RunGuards(guardLeversOf(ctx.policy.levers), ctx.state.guards, ports, question);
     sessions.set(ctx.state, s);
     ctx.state.guards = s.snapshot();

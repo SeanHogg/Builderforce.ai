@@ -29,7 +29,7 @@ import { and, eq, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'driz
 import { alias, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { LEARNING_PRODUCER_KEY_PREFIXES } from '@builderforce/agent-tools';
 import { acrossTenants, type TenantOwnedTable } from '../../infrastructure/database/tenantScope';
-import { boundedDelete } from './boundedPurge';
+import { blankColumns, boundedDelete, type BlankedColumns } from './boundedPurge';
 import type { SweptConnection, SweptTable } from './sweptTableTypes';
 import {
   agentContextContributions,
@@ -104,12 +104,10 @@ const producerKeyMatch = (): SQL =>
 /** Opens the 1238/0018 DELETE gate for the rest of this statement (SET LOCAL equivalent). */
 const retentionGate = sql`set_config('app.retention', 'on', true) = 'on'`;
 
-interface BoundedEntry {
+interface BoundedEntryBase<T extends PgTable> {
   relation: string;
   connections: readonly SweptConnection[];
-  table: PgTable;
-  /** The column the window ages by. Omit when `expired` supplies the whole predicate. */
-  column?: PgColumn;
+  table: T;
   /** Extra conjunct narrowing which aged rows are safe to delete. */
   only?: (cutoff: Date) => SQL | undefined;
   /** Whole predicate, for entries that are not a plain age (sessions, execution limits). */
@@ -128,13 +126,25 @@ interface BoundedEntry {
   rationale: string;
 }
 
-function entry(o: BoundedEntry): SweptTable {
+/**
+ * `column` is the column the window ages by; omit it when `expired` supplies the whole predicate. `blank` is column-level retention
+ * ({@link SweptTable.redact}): these columns (the table's own property names) are nulled past `afterDays` and the row stays; an
+ * entry that blanks declares `column`, since the redact ages its rows by the same column.
+ */
+type BoundedEntry<T extends PgTable> = BoundedEntryBase<T> & (
+  | { column?: PgColumn; blank?: undefined }
+  | { column: PgColumn; blank: { columns: BlankedColumns<T>; afterDays: number; rationale: string } }
+);
+
+function entry<T extends PgTable>(o: BoundedEntry<T>): SweptTable {
   return {
     relation: o.relation,
     connections: o.connections,
     retentionDays: o.days,
     ...(o.floor != null ? { pressureFloorDays: o.floor } : {}),
     ...(o.reclaimable === false ? { reclaimable: false } : {}),
+    // Column-level retention, the registry's ONE redact (`blankColumns`): the row keeps its full window, these columns do not.
+    ...(o.blank !== undefined ? { redact: { afterDays: o.blank.afterDays, rationale: o.blank.rationale, run: blankColumns(o.table, o.column, o.blank.columns, o.tenanted) } } : {}),
     rationale: o.rationale,
     purge: (db, cutoff) => {
       const aged = o.expired
@@ -212,6 +222,8 @@ export const BOUNDED_TELEMETRY_TABLES: readonly SweptTable[] = [
   entry({ relation: 'usage_snapshots', connections: OPERATIONAL, table: usageSnapshots, tenanted: usageSnapshots, column: usageSnapshots.ts, days: 90, floor: 14,
     rationale: 'Host usage gauges and per-run token snapshots; billing reads llm_usage_log.' }),
   entry({ relation: 'run_model_outcomes', connections: OPERATIONAL, table: runModelOutcomes, tenanted: runModelOutcomes, column: runModelOutcomes.createdAt, days: 400, reclaimable: false,
+    blank: { columns: { trace: runModelOutcomes.trace, efficiency: runModelOutcomes.efficiency }, afterDays: 30,
+      rationale: 'The run\'s own span trace and efficiency report (1427 / 0041), the widest columns on the row: read when reviewing recent runs, never by the router, whose signal is the narrow outcome columns.' },
     rationale: 'Learned-routing outcome rows; 400d keeps the full-year signal the router weighs.' }),
   entry({ relation: 'brain_chat_steps', connections: OPERATIONAL, table: brainChatSteps, tenanted: brainChatSteps, column: brainChatSteps.createdAt, days: 30, floor: 14,
     rationale: 'A Brain run\'s tool/LLM/memory steps (written at every tool call — 148 MB when they sat in core\'s transcript). The timeline, diagnostics and prior-research readers use the recent runs; the conversation itself stays in brain_chat_messages.' }),

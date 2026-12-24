@@ -45,7 +45,6 @@
  * shared argument guards. This file composes them and owns the guest boundary.
  */
 
-import type { SeekingMode } from '../career';
 import type { BuiltinTool } from './builtinToolContext';
 import { RESUME_TOOLS } from './careerToolCatalog/resumeTools';
 import { PLANNING_TOOLS } from './careerToolCatalog/careerPlanningTools';
@@ -84,6 +83,3 @@ export const GUEST_SAFE_CAREER_TOOLS: readonly string[] = PURE_TOOLS.map((t) => 
 export function guestCareerTool(tool: string): BuiltinTool | undefined {
   return PURE_TOOLS.find((t) => t.tool === tool);
 }
-
-/** The seeking modes the listing tools accept — re-exported for the route layer. */
-export type { SeekingMode };

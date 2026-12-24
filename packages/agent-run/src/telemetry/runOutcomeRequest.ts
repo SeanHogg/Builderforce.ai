@@ -9,9 +9,11 @@
  */
 
 import {
+  MAX_RUN_OUTCOME_BODY_BYTES,
   parseRunOutcomeTelemetry,
   wireCost,
   type OutcomeSource,
+  type RunOutcomeEvidence,
   type RunOutcomeRequest,
   type TerminalStatus,
 } from "@builderforce/learned-routing";
@@ -56,11 +58,25 @@ export function outcomeTerminalStatus(row: RunOutcomeRow, stopped = false): Term
   return row.terminalStatus === "finished" ? "completed" : "failed";
 }
 
-/** Null when the run has nothing to attribute (no model ever answered). */
+/** The serialized size of a body, in UTF-8 bytes (what the door's body limit counts). */
+const bodyBytes = (body: object): number => new TextEncoder().encode(JSON.stringify(body)).length;
+
+/**
+ * The body as the door will accept it: a body over {@link MAX_RUN_OUTCOME_BODY_BYTES} drops its trace and efficiency report
+ * WHOLE, so the run's evidence is ABSENT (unmeasured), never cut into something that looks complete, and the row itself (a
+ * routing request, a graded report) still sends. Every client body that may carry evidence passes here last.
+ */
+export function withinRunOutcomeBodyLimit<T extends RunOutcomeEvidence>(body: T): T {
+  if ((body.trace === undefined && body.efficiency === undefined) || bodyBytes(body) <= MAX_RUN_OUTCOME_BODY_BYTES) return body;
+  const { trace: _trace, efficiency: _efficiency, ...row } = body;
+  return row as T;
+}
+
+/** Null when the run has nothing to attribute (no model ever answered). Never over the door's body limit (`withinRunOutcomeBodyLimit`). */
 export function runOutcomeRequestOf(row: RunOutcomeRow, scope: RunOutcomeScope): RunOutcomeRequest | null {
   const model = row.model?.trim();
   if (!model || !scope.clientRunId.trim()) return null;
-  return {
+  return withinRunOutcomeBodyLimit({
     ...parseRunOutcomeTelemetry({ ...row, ...(scope.parentClientRunId ? { parentRunId: scope.parentClientRunId } : {}) }),
     ...wireCost(row),
     clientRunId: scope.clientRunId,
@@ -78,5 +94,5 @@ export function runOutcomeRequestOf(row: RunOutcomeRow, scope: RunOutcomeScope):
     ...(scope.taskId != null ? { taskId: scope.taskId } : {}),
     ...(scope.actionType ? { actionType: scope.actionType } : {}),
     ...(scope.routingSignal === false || !workSupportsRoutingSample(row.work, row.terminalStatus === "finished") ? { routingSignal: false } : {}),
-  };
+  });
 }

@@ -103,9 +103,8 @@ export async function resolveApp(env: Env): Promise<Hono<HonoEnv>> {
  * carry a `/gateway` path prefix. The strip itself lives in
  * {@link ./presentation/gatewayPrefix} so BOTH this Worker and the gateway Worker
  * (src/gatewayWorker.ts) share it — `gatewayWorker` serves `/gateway/llm/*`, and
- * without the same strip those paths would not match the `/llm` mounts.
+ * without the same strip those paths would not match the `/llm` mounts. `fetch` below applies it.
  */
-export { GATEWAY_PATH_PREFIX, stripGatewayPrefix } from './presentation/gatewayPrefix';
 
 export default {
   /** Inbound mail for addressed `inbound-email` workflow triggers (see `presentation/workerEntry.ts`). */

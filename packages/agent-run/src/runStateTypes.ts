@@ -40,6 +40,17 @@ export interface LoopGuardState {
   /** A3's forced-turn ladder (a surface that binds `GuardPorts.progress.turns`): the trip a later menu acts on, the deferral, the finish. */
   forced?: ForcedLadderState;
   escalations?: number;           // A3 + D1: moves up the tier ladder this run — §8.2 escalations
+  /** The request asks a question, decided once at the run's first guards build: a resume never re-classifies it. */
+  question?: true;
+  /** D7: what the turn's post-edit checks give the D1 cascade at endTurn, not yet folded in (a tick that ends mid-turn
+   *  carries it): the edits checked and their verifier errors. */
+  turnEdits?: TurnEditsState;
+}
+
+/** The turn's post-edit checks as the D1 code unit's verifier reads them: how many edits were checked, and their errors. */
+export interface TurnEditsState {
+  count: number;
+  errors: import("./policy/guards/sourcePolicy.js").VerifyError[];
 }
 
 /** What the cascade persists across durable ticks (`policy/guards` `CascadeSession`). */
@@ -149,4 +160,10 @@ export interface RunState {
   parkedCalls?: Record<string, string>; // WS2c: the `require-approval` calls the run parked on, by policyGateCallKey → the approval awaiting a decision
   advertisedSignature?: string;    // WS2f: the advertised tool set last reported on the timeline, so it is reported only when it CHANGES
   loadedTools?: string[];          // WS2f: tools a `tool_search` loaded beyond the role core set — they stay advertised for the rest of the run
+  /** The run's own finished workflow spans (`telemetry/spanCollector.ts`): bounded, numbers and registry ids only, carried across every
+   *  checkpoint and delivered ONCE in the final outcome payload. Absent ⇒ the host measures no spans (not measured, never empty). */
+  spans?: import("@builderforce/learned-routing").CompactSpan[];
+  spansDropped?: number;           // spans past the collector's cap: counted, never kept
+  spansStartedAt?: number;         // epoch ms the first span was measured against: each span's `at` is an offset from it
+  invocations?: number;            // ticks this run spanned (a durable host's re-entries, an in-process host's continued ticks), counted with the spans
 }

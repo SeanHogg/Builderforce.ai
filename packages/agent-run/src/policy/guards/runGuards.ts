@@ -10,11 +10,11 @@ import { isProgressBookkeeping } from "@builderforce/agent-tools";
 import { ProgressDetector, progressSteerNote, progressTraceStep, type ProgressAction } from "@builderforce/run-guards";
 import type { DifficultyFeatures } from "@builderforce/difficulty-router";
 import type { TierLadder } from "@builderforce/run-policy";
-import type { LoopGuardState, RunState } from "../../contract.js";
+import type { LoopGuardState, RunState, TurnEditsState } from "../../contract.js";
 import type { GuardsHook, PolicyContext, PolicyToolCall } from "../hooks.js";
 import { CascadeSession } from "./cascade.js";
 import { isAntiPatternRule, verifyAfterEdit, withPostEditNote } from "./postEdit.js";
-import type { VerifyResult } from "./sourcePolicy.js";
+import type { VerifyError } from "./sourcePolicy.js";
 import { isReadOnlyCloudTool } from "./readOnly.js";
 import { LINKED_WORK_OPEN } from "../finish/index.js";
 import type { GuardLevers, GuardPorts } from "./ports.js";
@@ -24,6 +24,13 @@ import { BLOCKER_BRIEF, REPORT_BLOCKER_TOOL } from "./forced/blocker.js";
 
 const QUESTION_TOOL_ROUNDS = 6;
 const ANSWER_DUE_NOTE = "Answer the question now using the evidence collected. State what could not be established. Do not call more tools.";
+
+/** The saved turn's post-edit checks: absent ⇒ none; a checkpoint that saved the whole verdicts (an array) folds to the same pair. */
+function restoreTurnEdits(saved: TurnEditsState | { errors: VerifyError[] }[] | undefined): TurnEditsState {
+  if (!saved) return { count: 0, errors: [] };
+  if (Array.isArray(saved)) return { count: saved.length, errors: saved.flatMap((verdict) => verdict.errors) };
+  return { count: saved.count, errors: [...saved.errors] };
+}
 
 /** A guards session for one run: the levers' state plus the turn's D7 edit verdicts. */
 export class RunGuards {
@@ -40,15 +47,19 @@ export class RunGuards {
   /** A3's `finish`: the next turn offers no tools — the run's final report. */
   private finishDue: boolean;
   private blockerTurn: LoopGuardState["blockerTurn"];
-  /** This turn's post-edit verdicts — the D1 code unit's verifier. */
-  private turnEdits: VerifyResult[] = [];
+  /** This turn's post-edit checks — the D1 code unit's verifier (persisted: a tick that ends mid-turn carries them). */
+  private turnEdits: TurnEditsState;
+  /** The request asks a question (decided at the run's first build, then persisted): its tool rounds are counted. */
+  private readonly question: boolean;
   /** D7: the sandbox checks' failures from the last turn, for the next turn's tail. */
   private checksNote = "";
   /** Moves UP the tier ladder this run (D1's failed verdicts, A3's second trip) — §8.2. */
   private escalations: number;
 
-  constructor(levers: GuardLevers, resume?: LoopGuardState, ports: GuardPorts = {}, private readonly question = false) {
+  constructor(levers: GuardLevers, resume?: LoopGuardState, ports: GuardPorts = {}, question = false) {
     this.levers = levers;
+    this.question = question || resume?.question === true;
+    this.turnEdits = restoreTurnEdits(resume?.turnEdits);
     this.answerTurns = resume?.answerTurns ?? 0;
     this.cascade = new CascadeSession(!!levers.d1_verifier_cascade, resume?.cascade, {
       shouldSkipWeakAttempt: ports.cascade?.shouldSkipWeakAttempt
@@ -132,6 +143,8 @@ export class RunGuards {
       ...(this.forced && Object.keys(this.forced.state).length > 0 ? { forced: { ...this.forced.state } } : {}),
       ...(this.checksNote ? { checksNote: this.checksNote } : {}),
       ...(this.escalations ? { escalations: this.escalations } : {}),
+      ...(this.question ? { question: true as const } : {}),
+      ...(this.turnEdits.count > 0 ? { turnEdits: { count: this.turnEdits.count, errors: [...this.turnEdits.errors] } } : {}),
     };
   }
 
@@ -153,7 +166,7 @@ export class RunGuards {
     // Anti-pattern findings are advisories: they reach the model as a note, never the D1 verifier.
     const advisories = verdict.errors.filter((error) => isAntiPatternRule(error.ruleId));
     const verifierErrors = verdict.errors.filter((error) => !isAntiPatternRule(error.ruleId));
-    if (this.postEdit || this.cascade.on) this.turnEdits.push({ ...verdict, errors: verifierErrors, ok: verifierErrors.length === 0 });
+    if (this.postEdit || this.cascade.on) this.turnEdits = { count: this.turnEdits.count + 1, errors: [...this.turnEdits.errors, ...verifierErrors] };
     if (this.postEdit) return withPostEditNote(data, verdict);
     if (!ports.antiPatternAdvisories) return data;
     return withPostEditNote(data, { ...verdict, errors: advisories, ok: advisories.length === 0 });
@@ -180,9 +193,9 @@ export class RunGuards {
       await this.record(ports, { tool: "answer_due", detail: { turns: this.answerTurns }, result: ANSWER_DUE_NOTE }, step);
       return;
     }
-    if (this.turnEdits.length > 0) {
-      const errors = this.turnEdits.flatMap((v) => v.errors);
-      this.turnEdits = [];
+    if (this.turnEdits.count > 0) {
+      const { errors } = this.turnEdits;
+      this.turnEdits = { count: 0, errors: [] };
       const staticVerdict = errors.length
         ? { passed: false, verifier: "changed_files", reason: errors.slice(0, 5).map((e) => `${e.path}${e.line ? `:${e.line}` : ""} ${e.message}`).join("; ") }
         : { passed: true, verifier: "changed_files" };

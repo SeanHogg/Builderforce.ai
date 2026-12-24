@@ -20,6 +20,7 @@ import { ownsCall } from "./runTurn.js";
 import type { PolicyContext } from "./policy/index.js";
 import { blocksChildSpawn, CHILD_SPAWN_REFUSAL } from "./policy/subagents/child.js";
 import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
+import { tallyDispatchStarted } from "./telemetry/runTally.js";
 import { blockerMessage, INVALID_BLOCKER_TURN, parseRunBlocker, REPORT_BLOCKER_TOOL } from "./policy/guards/forced/blocker.js";
 
 /** What the tool hooks share with the turn hooks of `kernelHooks.ts`. */
@@ -155,6 +156,9 @@ export function toolCallHooks(run: KernelRun, shared: ToolHookShared): Pick<Loop
     /** The decision for one call before it dispatches: an answer of its own (`result`), a rewrite, or nothing (dispatch as asked). */
     beforeDispatch: async (call, ctx) => {
       starts.set(call.id, Date.now());
+      // Counted at the door, before any gate decides: a refused, held, stubbed or run call is ONE call of the `call` scope, the
+      // in-flight one included (an `analyze_run_efficiency` call reading the trace mid-run sees itself and its siblings counted).
+      tallyDispatchStarted(run.tally);
       if (call.name === REPORT_BLOCKER_TOOL.function.name) {
         return { result: { data: { ok: false, error: "A blocker report is only accepted on the offered forced change turn while no child work is running." }, isError: true } };
       }

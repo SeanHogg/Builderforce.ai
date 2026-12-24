@@ -30,4 +30,3 @@ export {
 } from './mergeGrantSettlement';
 export { grantedShipPolicy, cloudRunShipPolicy } from './mergeGrantShipPolicy';
 export { taskHasBoundMergeGrant, prsBoundToLiveGrants, mergeGrantView } from './mergeGrantView';
-export type { MergeGrantView } from './mergeGrantView';

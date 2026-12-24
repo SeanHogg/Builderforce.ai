@@ -38,7 +38,9 @@
 import { runAgentLoop, type LoopResult } from "@builderforce/agent-loop";
 import { reduceRunPolicy } from "@builderforce/run-policy";
 
-import { RUN_CANCELLED_REASON, type ContextPack, type RunMessage, type RunOutcome } from "./contract.js";
+import { RUN_CANCELLED_REASON, type ContextPack, type EventSink, type RunMessage, type RunOutcome, type RunState } from "./contract.js";
+import { collectSpans, type SpanCollection } from "./telemetry/spanCollector.js";
+import type { RunTally } from "./telemetry/runTally.js";
 import { composePolicyHooks } from "./policy/index.js";
 import { turnRouting } from "./policy/model/index.js";
 import { portInterruptWatch } from "./policy/steering/index.js";
@@ -74,21 +76,49 @@ export async function runAgent(input: RunAgentInput, checkpointSteps?: number): 
   return runTick(input, prepareAgent(input), checkpointSteps);
 }
 
-/** Restore external data and bind policy once per invocation, including durable resumes. */
-export function prepareAgent(input: RunAgentInput) {
+/** The input with the run's own event sink (the host's, plus the span collector) in its ports. */
+function withEvents(input: RunAgentInput, events: EventSink): RunAgentInput {
+  return input.ports.events === events ? input : { ...input, ports: { ...input.ports, events } };
+}
+
+/**
+ * Restore external data and bind policy once per invocation, including durable resumes. The run's span collector wraps the sink
+ * FIRST, so `start` and `compose` are collected too; `openRun` hands in the collection it already opened for `route`.
+ */
+export function prepareAgent(raw: RunAgentInput, spans: SpanCollection = collectSpans(raw.ports.events, workflowScope(raw))): PreparedAgent {
+  const input = withEvents(raw, spans.events);
   const { ports, policy } = input;
   const scope = workflowScope(input, input.resume?.step);
   const state = measureWorkflowSync(ports.events, scope, 'start', () => freshState(policy, input.resume));
   const hooks = measureWorkflowSync(ports.events, scope, 'compose', () => workflowHooks(composePolicyHooks(input.modules), input));
   const messages: RunMessage[] = input.resume ? asMessages(state.messages) : [];
-  return { state: { ...state, messages }, hooks };
+  const live = { ...state, messages };
+  spans.attach(live, input.resume !== undefined);
+  return { state: live, hooks, spans };
 }
 
-export async function runTick(input: RunAgentInput, prepared: ReturnType<typeof prepareAgent>, checkpointSteps?: number): Promise<RunOutcome> {
+/** What {@link prepareAgent} hands {@link runTick}: the live state (its transcript read as rows, its tally present). */
+export interface PreparedAgent {
+  state: RunState & { messages: RunMessage[]; telemetry: RunTally };
+  hooks: ReturnType<typeof workflowHooks>;
+  spans: SpanCollection;
+}
+
+/**
+ * A tick begins on the live state its invocation prepared: the last tick's resumable cause is dropped and the span collector
+ * re-arms for the tick. The per-run caches (the guards session among them) are kept: everything they hold is in the checkpoint,
+ * so a durable resume rebuilds the same answer. No restore, no compose.
+ */
+export function beginTick(prepared: PreparedAgent): void {
+  forgetCause(prepared.state);
+  prepared.spans.tick();
+}
+
+export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, checkpointSteps?: number): Promise<RunOutcome> {
+  const input = withEvents(raw, prepared.spans.events);
   const { task, policy, ports, signal } = input;
   const { state, hooks } = prepared;
-  // The live state continues across an invocation's ticks; a resumable exception is the tick's own, as it is after a JSON resume.
-  forgetCause(state);
+  beginTick(prepared);
   const scope = workflowScope(input, state.step);
   if (state.pipeline === undefined && input.pipeline !== undefined) state.pipeline = input.pipeline;
   // The run's counters live on its state, so a resumed tick adds to what earlier ticks counted.

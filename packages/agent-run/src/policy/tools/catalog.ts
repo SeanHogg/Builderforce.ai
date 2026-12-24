@@ -29,7 +29,7 @@ export const ALWAYS_CORE_TOOLS: readonly string[] = [
 export const ROLE_CORE_TOOLS: Readonly<Record<DeferredToolRole, readonly string[]>> = {
   explore: ["repo_map", "memory_recall", "workspace_read", "web_search", "web_fetch"],
   code: ["repo_map", "write_file", "delete_file", "update_prd", "memory_recall", "memory_remember", "claim_resource", "release_resource", "workspace_note"],
-  verify: ["memory_recall", "workspace_read"],
+  verify: ["memory_recall", "workspace_read", "analyze_run_efficiency"],
   plan: ["spawn_agents", "wait_agents", "message_agent", "update_prd", "memory_recall", "memory_remember", "workspace_note", "workspace_read"],
 };
 

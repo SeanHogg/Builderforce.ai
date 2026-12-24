@@ -27,6 +27,7 @@ import { currentView, emit, policyContext, type RunAgentInput } from "./runConte
 import { localSpendMeter } from "./policy/budget/usd.js";
 import { prepareAgent, runTick } from "./runAgent.js";
 import { measureWorkflow, measureWorkflowSync, workflowScope } from "./telemetry/workflowMetrics.js";
+import { collectSpans } from "./telemetry/spanCollector.js";
 
 export type { RouteDecision, RouteInput } from "./route/routeRun.js";
 export type { PublishGatePort } from "./policy/guards/shipGate.js";
@@ -154,8 +155,12 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
   }
   // A durable host returns after one checkpoint. An in-process host consumes
   // the same checkpoints immediately, keeping the spend ledger for the call.
-  const ports = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
-  const { surface = {}, route: requested, ...rest } = input;
+  const spendPorts = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
+  // The run's span collector is opened BEFORE the route is measured, so the run carries its `route` span too (`prepareAgent` binds it).
+  const spans = collectSpans(spendPorts.events, workflowScope(input));
+  const ports = spans.events === spendPorts.events ? spendPorts : { ...spendPorts, events: spans.events };
+  const { surface = {}, route: requested, ...given } = input;
+  const rest = { ...given, ports };
   const route = requested && "decided" in requested ? requested : {
     request: rest.task.request ?? rest.task.prompt,
     modelStrict: rest.policy.modelStart?.strict ?? rest.policy.modelOptions?.strictPin,
@@ -180,7 +185,7 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
     run.pipeline = pipeline ? { route: pipeline.route, score: pipeline.score } : null;
   }
 
-  const prepared = prepareAgent(run);
+  const prepared = prepareAgent(run, spans);
   let outcome: RunOutcome;
   let remaining = input.maxSteps ?? Infinity;
   let tickStart = run.resume?.step ?? 0;

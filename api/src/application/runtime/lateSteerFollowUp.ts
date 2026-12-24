@@ -49,7 +49,6 @@ import { errorMessageOf } from '../../domain/shared/errors';
 
 /** Why the steer missed its run. */
 export type LateSteerReason = 'run_finishing' | 'no_live_run' | 'run_ended';
-export const LATE_STEER_REASONS: readonly LateSteerReason[] = ['run_finishing', 'no_live_run', 'run_ended'];
 
 /** Timeline tool names. `steer.dropped` predates the decision; its rows stay readable. */
 export const STEER_FOLLOWED_UP_EVENT = 'steer.followed_up';

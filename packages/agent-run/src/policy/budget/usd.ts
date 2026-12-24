@@ -118,8 +118,8 @@ export interface UsdBudget {
  * The tighter cap is read from the meter before EVERY turn (a live view of a shared ledger), never once at start.
  *
  * `notices` is the budget's OWN record of what it has said. `persist`, when given, is handed a fresh copy each time that
- * record changes, so a caller keeping it on the run's state REPLACES `state.budgetNotices` instead of sharing an object a
- * saved checkpoint also holds (`checkpointSnapshot`).
+ * record changes, so a caller keeping it on the run's state REPLACES `state.budgetNotices` instead of sharing an object with
+ * another holder (a saved checkpoint takes its own copy, `checkpointSnapshot`).
  */
 export function usdBudget(
   usdCap: number | undefined,

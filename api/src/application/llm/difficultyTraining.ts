@@ -26,14 +26,12 @@ import {
 } from '@builderforce/difficulty-router';
 import type { Db } from '../../infrastructure/database/connection';
 import { setCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
-import { resultRows } from '../kernel/metricRollup';
+import { rowsOf } from '../../infrastructure/database/resultRows';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { DIFFICULTY_HEAD_TTL_SECONDS, DIFFICULTY_TRAINING_DAYS, difficultyHeadKey, type DifficultyHeadScope } from './difficultyGate';
 
 const SOURCE = 'application/llm/difficultyTraining.ts';
 
-/** Declared beside the prior that shares the window (`difficultyGate.ts`). */
-export { DIFFICULTY_TRAINING_DAYS };
 /** Newest rows per tenant a head is fitted on. */
 export const DIFFICULTY_ROWS_PER_TENANT = 2_000;
 /** Newest rows (across tenants) the global head is fitted on. */
@@ -106,7 +104,7 @@ interface OutcomeRow {
 }
 
 async function readRecentOutcomes(db: Db): Promise<{ rows: OutcomeRow[]; skipped: number }> {
-  const raw = resultRows(await db.execute(sql`
+  const raw = rowsOf<Record<string, unknown>>(await db.execute(sql`
     SELECT tenant_id, passed, features
       FROM (
         SELECT tenant_id, passed, features, created_at,
