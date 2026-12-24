@@ -102,9 +102,11 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
         : services.length === 0 ? 'live'
         : services.some(service => service.state === 'failed') ? 'failed'
         : services.some(service => service.state === 'live') ? 'live' : 'starting');
-    }, fanout.progress) };
+    }, { openProgress: fanout.begin }) };
   }, [store]);
   useRunStageNarration(stages, log, setStep);
+  // The ONE place the step resets: a run that is no longer starting (live, stopped, failed, blocked) has no step.
+  useEffect(() => { if (phase !== 'starting') setStep(null); }, [phase]);
   useEffect(() => {
     // A service whose output already streamed to the terminal is not reprinted under its failure.
     const narrate = (failed: ServiceFailureWithOutput[]) => narrateServiceFailures(log, failed, stages.streamed);
@@ -157,6 +159,8 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     setHasAgents(false);
     setPreviewUrl(undefined);
     setPhase('starting');
+    // A new run: whatever the previous one's watchers still report goes quiet (its lines never reach this run's terminal).
+    stages.begin();
     const { progress } = stages;
     // A new run is judged on its own output: the preview's errors and console now go to
     // this workspace, and the previous attempt's are cleared, so a repair turn is never
@@ -255,11 +259,8 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       });
     } finally {
       runningRef.current = false;
-      // A started manifest run is still starting service by service: its step is the run target's stages from here.
-      if (!manifestStarted) {
-        setStep(null);
-        setPhase(live ? 'live' : 'failed');
-      }
+      // A started manifest run is still starting service by service: its phase (and step) is the session's from here.
+      if (!manifestStarted) setPhase(live ? 'live' : 'failed');
     }
   }, [application, serviceFailures, stages, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, tReason, store.id]);
 

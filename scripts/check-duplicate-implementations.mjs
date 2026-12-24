@@ -138,6 +138,13 @@ else if (duplication) {
     const lineage = s.grew ? 'grew' : s.lineage;
     console.log(`  [${lineage}] ${s.match}${s.name ? ` ${s.name}` : ''} — ${s.members.join(', ')}`);
   }
+  if (allGroups?.status === 'ok') {
+    console.log(`duplicate-implementations: all ${allGroups.findings.length} duplicate group(s) in the working tree:`);
+    for (const f of allGroups.findings) {
+      const members = f.evidence.map((e) => `${e.path}:${e.line ?? '?'}${e.note ? ` ${e.note}` : ''}`);
+      console.log(`  ${f.params.match}${f.params.name ? ` ${f.params.name}` : ''} — ${members.join(', ')}`);
+    }
+  }
 }
 
 const survivors = duplication ? failingSurvivors(duplication, intent.consolidation).length : 0;

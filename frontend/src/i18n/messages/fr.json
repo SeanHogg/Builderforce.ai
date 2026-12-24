@@ -10013,7 +10013,7 @@
         "faq": [
           {
             "question": "Builderforce.ai est-il une alternative à GitHub Copilot ?",
-            "answer": "Oui, mais ils couvrent des périmètres différents — comparez-les selon l'orchestration, le choix des modèles, l'hébergement et la gouvernance, et vérifiez les fonctionnalités actuelles du fournisseur. Builderforce.ai est une plateforme multi-agents sous licence MIT dont vous pouvez auto-héberger le runtime d'agents ; elle orchestre sept rôles spécialisés à travers des workflows de planification, de correction de bogues, de refactorisation et de revue contradictoire, fonctionne avec plus de 30 fournisseurs de modèles dont Ollama en local, et ajoute validations, audit et mémoire persistante. Les équipes qui veulent une livraison orchestrée de bout en bout au-delà de la complétion de ligne choisissent Builderforce.ai."
+            "answer": "Oui, mais ils couvrent des périmètres différents — comparez-les selon l'orchestration, le choix des modèles, l'hébergement et la gouvernance, et vérifiez les fonctionnalités actuelles du fournisseur. Builderforce.ai est une plateforme multi-agents sous licence MIT dont vous pouvez auto-héberger le runtime d'agents ; elle orchestre sept rôles spécialisés à travers des workflows de planification, de correction de bogues, de refactorisation et de revue contradictoire, fonctionne avec plus de 30 fournisseurs de modèles dont des modèles sur l’appareil exécutés par bfi, notre propre moteur, et ajoute validations, audit et mémoire persistante. Les équipes qui veulent une livraison orchestrée de bout en bout au-delà de la complétion de ligne choisissent Builderforce.ai."
           },
           {
             "question": "Comment Builderforce.ai se compare-t-il à Cursor et Windsurf ?",
@@ -10033,7 +10033,7 @@
           },
           {
             "question": "Builderforce.ai m'enferme-t-il dans un seul modèle ou un seul IDE ?",
-            "answer": "Non. Builderforce.ai est agnostique vis-à-vis des modèles parmi plus de 30 fournisseurs, dont Anthropic, OpenAI, Bedrock et des modèles locaux sur bfi, notre propre moteur, et il est indépendant de l'IDE, accessible depuis n'importe quel CLI ou canal de discussion. Il n'y a aucun fork d'éditeur à adopter ni aucune exigence de modèle imposé par un fournisseur unique, ce qui constitue une différence fondamentale avec Copilot, Cursor, Windsurf et Claude Code."
+            "answer": "Non. Builderforce.ai est agnostique vis-à-vis des modèles parmi plus de 30 fournisseurs, dont Anthropic, OpenAI, Bedrock et des modèles locaux sur bfi, notre propre moteur, et il est indépendant de l'IDE, accessible depuis n'importe quel CLI ou canal de discussion. Il n'y a aucun éditeur distinct à adopter ni aucune exigence de modèle imposé par un fournisseur unique, ce qui constitue une différence fondamentale avec Copilot, Cursor, Windsurf et Claude Code."
           }
         ]
       },
@@ -38979,7 +38979,7 @@
       },
       {
         "title": "Du contexte pour chaque outil d’IA",
-        "desc": "Un index par dépôt — une carte classée par dépendances, plus `semantic_search` — partagé par l’agent Builderforce dans VS Code, Claude Code, Cursor et tout client MCP. Les souvenirs qui citent du code supprimé sont signalés au lieu d’être suivis."
+        "desc": "Un index par dépôt — une carte classée par dépendances, plus `semantic_search` — partagé par l’agent Builderforce, Claude Code, Cursor et tout client MCP. Les souvenirs qui citent du code supprimé sont signalés au lieu d’être suivis."
       },
       {
         "title": "Discutez avec le Brain",

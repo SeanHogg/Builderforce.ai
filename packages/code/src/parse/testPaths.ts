@@ -9,11 +9,11 @@ const TEST_SOURCE_PATH = /(?:^|\/)(?:__tests__|tests?|spec|e2e)\/|(?:^|\/)(?:tes
 
 /**
  * The test-file names of the ecosystems whose convention is a name suffix or prefix, not a `.test.` infix: Rust `*_test.rs` /
- * `*_tests.rs`, Go `*_test.go`, Python `test_*.py` / `*_test.py`, Ruby `*_spec.rb` / `*_test.rb` / `test_*.rb`, JVM, .NET, PHP and
+ * `*_tests.rs` and a `tests.rs` module file (`mod tests;`), Go `*_test.go`, Python `test_*.py` / `*_test.py`, Ruby `*_spec.rb` / `*_test.rb` / `test_*.rb`, JVM, .NET, PHP and
  * Swift `*Test.*` / `*Tests.*` (and Kotlin `*Spec.kt`), C/C++ `*_test.c*` / `*_unittest.cc`. Case-sensitive: `Test` is a class suffix.
  */
 const LANGUAGE_TEST_FILE = new RegExp([
-  String.raw`_tests?\.rs$`,
+  String.raw`_tests?\.rs$`, String.raw`(?:^|\/)tests\.rs$`,
   String.raw`_test\.go$`,
   String.raw`(?:^|\/)test_[^/]+\.py$`, String.raw`_test\.py$`,
   String.raw`_(?:spec|test)\.rb$`, String.raw`(?:^|\/)test_[^/]+\.rb$`,

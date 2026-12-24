@@ -160,7 +160,8 @@ const SWIFT: SyntaxLanguage = {
   },
   bindings: set("simple_identifier"),
   literals: set("type_identifier"),
-  literalParents: set("navigation_suffix"),
+  // `.member` and an argument label (`median:`) are API surface.
+  literalParents: set("navigation_suffix", "value_argument_label"),
   strings: set("line_string_literal", "multi_line_string_literal", "raw_string_literal"),
   numbers: set("integer_literal", "real_literal", "hex_literal", "oct_literal", "bin_literal"),
   comments: set("comment", "multiline_comment"),

@@ -15,6 +15,7 @@
  */
 
 import { formatBytes } from '@builderforce/format-bytes';
+import { firstObjectId, streamedObjectIds, toolObjectIds } from './toolTargetObject';
 
 /**
  * The phase a run is in. Ordered roughly as a turn moves through them, though a
@@ -154,24 +155,14 @@ export function toolActivity(label: string, args: unknown, step: number, started
   return { phase: 'tool', label, startedAt, step, ...(detail ? { detail } : {}), ...(objectId ? { objectId } : {}) };
 }
 
-/** The `objectId` a call's (parsed) arguments name, if any. */
+/** The board object a call's (parsed) arguments name, if any: the first of `toolObjectIds` (`toolTargetObject.ts`). */
 export function activityObjectId(args: unknown): string | undefined {
-  if (!args || typeof args !== 'object' || Array.isArray(args)) return undefined;
-  const value = (args as Record<string, unknown>).objectId;
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  return toolObjectIds(args)[0];
 }
 
-/**
- * A top-level-looking `"objectId": "…"` in a tool call's arguments as they stream in (a JSON prefix, so no parser can
- * read it yet). An escaped quote (`\"objectId\"`, inside a file's content) is not a match. The id is complete only once
- * its closing quote has arrived, so a half-streamed id is never returned.
- */
-const STREAMED_OBJECT_ID = /(?<!\\)"objectId"\s*:\s*"([^"\\]+)"/;
-
-/** The `objectId` in a streamed-so-far arguments text, once its value is complete. */
+/** The board object a streamed-so-far arguments text names, once an id is complete (`toolTargetObject.ts`). */
 export function streamedObjectId(argsText: string): string | undefined {
-  const id = STREAMED_OBJECT_ID.exec(argsText)?.[1]?.trim();
-  return id || undefined;
+  return firstObjectId(streamedObjectIds(argsText));
 }
 
 /**

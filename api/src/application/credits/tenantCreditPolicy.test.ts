@@ -4,7 +4,7 @@ const h = vi.hoisted(() => ({ balance: vi.fn(), reported: [] as unknown[] }));
 vi.mock('./creditLedger', () => ({ aiCreditsWallet: { balance: h.balance } }));
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: (e: unknown) => { h.reported.push(e); } }));
 
-import { tenantCreditPolicy } from './tenantCreditPolicy';
+import { loadCreditPolicy, tenantCreditPolicy } from './tenantCreditPolicy';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 
@@ -56,6 +56,27 @@ describe('tenantCreditPolicy', () => {
 
   it('an unlimited-usage override is unmetered and never reads the wallet', async () => {
     expect((await tenantCreditPolicy(db, env, access({ effectivePlan: 'free', tenantUsageOverride: -1 }))).paidModelsAllowed).toBe(true);
+    expect(h.balance).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadCreditPolicy', () => {
+  it('regression: a failed balance read fails CLOSED by default', async () => {
+    const outage = new Error('wallet down');
+    const policy = await loadCreditPolicy(async () => { throw outage; }, access());
+    expect(policy).toMatchObject({ balance: 0, paidModelsAllowed: false, disablePaidOverflow: true });
+    expect(h.reported).toEqual([outage]);
+  });
+
+  it('regression: only a named failOpen decides a failed read as funded', async () => {
+    const policy = await loadCreditPolicy(async () => { throw new Error('wallet down'); }, access(), { failOpen: { reason: 'test' } });
+    expect(policy).toMatchObject({ paidModelsAllowed: true, autoOnly: false });
+  });
+
+  it('reads the balance through the injected reader', async () => {
+    const read = vi.fn(async () => 12);
+    expect((await loadCreditPolicy(read, access())).balance).toBe(12);
+    expect(read).toHaveBeenCalledWith(7);
     expect(h.balance).not.toHaveBeenCalled();
   });
 });

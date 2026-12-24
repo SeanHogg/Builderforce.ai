@@ -46,6 +46,7 @@ import { DEFAULT_STAGES, type MenuContext } from './worldMenus';
 import { WorldModeContext } from './worldMode';
 import { WorldNavRail } from './WorldNavRail';
 import { WorldTimeline } from './WorldTimeline';
+import { WorldFiguresContext } from '../stage/agents/figureMotion';
 import { MAX_IMAGE_BYTES } from '../surface/usePinpoint';
 import '../dsButton.css';
 import './agentWorldSurface.css';
@@ -112,6 +113,8 @@ export function AgentWorldSurface({
     const [rig, publishRig] = useState<RigChrome | null>(null);
     // The compass's own store: a turning camera writes it, and only the rail's compass re-renders (`worldHeading.ts`).
     const [headingStore] = useState(createHeadingStore);
+    // The figures' ONE owner for this shell: its lot and its city stage share where every agent stands (`figureMotion.ts`).
+    const [figures] = useState(() => ({}));
     // WP-F's gate-anchored sign: the stage publishes the anchor, and the shell's one SiteSign is portalled into it.
     const [signAnchor, publishSiteSign] = useState<HTMLElement | null>(null);
     const [views, setViews] = useState<HTMLDivElement | null>(null);
@@ -284,12 +287,12 @@ export function AgentWorldSurface({
                 onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
             <WorldModeContext.Provider value={shell.modeValue}><WorldHeadingContext.Provider value={headingStore}>
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
-                <WorkspaceSiteContext.Provider value={worldSite}><ConstructionSiteContext.Provider value={effectiveSite}><WorldActivityContext.Provider value={stageActivity}>
+                <WorldFiguresContext.Provider value={figures}><WorkspaceSiteContext.Provider value={worldSite}><ConstructionSiteContext.Provider value={effectiveSite}><WorldActivityContext.Provider value={stageActivity}>
                     <div className="aw-stage__content"><StageRegistryContext.Provider value={stageRegistry.registry}><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></StageRegistryContext.Provider></div>
                     {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={actOnSite}
                         actionShown={Boolean(actOnSite && visibleSignAction(veilSite, graph?.plan, graph?.diagnostics))} /> : null}
                     {lotShown ? <WorldRigContext.Provider value={publishRig}><EmptyAgentLot labels={stageLabels} /></WorldRigContext.Provider> : null}
-                </WorldActivityContext.Provider></ConstructionSiteContext.Provider></WorkspaceSiteContext.Provider>
+                </WorldActivityContext.Provider></ConstructionSiteContext.Provider></WorkspaceSiteContext.Provider></WorldFiguresContext.Provider>
                 {workforce.overlay}
                 {signAnchor ? createPortal(siteSign, signAnchor) : siteSign}
                 <WorldHud copy={copy} scene={graph ? scene : null} view={viewCrumb} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} needsCount={needsCount} onNeeds={() => choose('needsYou')}

@@ -31,7 +31,8 @@ vi.mock('@seanhogg/builderforce-webcontainers/app', async (importOriginal) => ({
         await new Promise((resolve) => setTimeout(resolve, 0));
         fake.listeners.forEach((l) => l({ serviceId: 'worker', from: 'starting', to: 'ready' }));
       },
-      dispose: async () => { controller.close(); },
+      // The watch may already have let go of the stream (the group's disposer stops it first).
+      dispose: async () => { try { controller.close(); } catch { /* already cancelled by the watcher */ } },
       listServices: () => [],
       getUrl: () => undefined,
       logs: () => logs,

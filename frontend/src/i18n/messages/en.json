@@ -9984,7 +9984,7 @@
         "faq": [
           {
             "question": "Is Builderforce.ai an alternative to GitHub Copilot?",
-            "answer": "Yes, but they solve different scopes — compare them on orchestration, model choice, hosting and governance, and check the vendor's current capabilities. Builderforce.ai is an MIT-licensed multi-agent platform whose agent runtime you can self-host; it orchestrates seven specialist roles through planning, bug-fix, refactor and adversarial-review workflows, runs on 30+ model providers including local Ollama, and adds approvals, audit and persistent memory. Teams that want orchestrated, end-to-end delivery beyond line completion choose Builderforce.ai."
+            "answer": "Yes, but they solve different scopes — compare them on orchestration, model choice, hosting and governance, and check the vendor's current capabilities. Builderforce.ai is an MIT-licensed multi-agent platform whose agent runtime you can self-host; it orchestrates seven specialist roles through planning, bug-fix, refactor and adversarial-review workflows, runs on 30+ model providers including on-device models on bfi, our own engine, and adds approvals, audit and persistent memory. Teams that want orchestrated, end-to-end delivery beyond line completion choose Builderforce.ai."
           },
           {
             "question": "How does Builderforce.ai compare to Cursor and Windsurf?",
@@ -10004,7 +10004,7 @@
           },
           {
             "question": "Does Builderforce.ai lock me into one model or IDE?",
-            "answer": "No. Builderforce.ai is model-agnostic across 30+ providers, including Anthropic, OpenAI, Bedrock and on-device models on bfi, our own engine, and it is IDE-independent, reachable from any CLI or chat channel. There is no editor fork to adopt and no single-vendor model requirement, which is a core difference from Copilot, Cursor, Windsurf and Claude Code."
+            "answer": "No. Builderforce.ai is model-agnostic across 30+ providers, including Anthropic, OpenAI, Bedrock and on-device models on bfi, our own engine, and it is IDE-independent, reachable from any CLI or chat channel. There is no separate editor to adopt and no single-vendor model requirement, which is a core difference from Copilot, Cursor, Windsurf and Claude Code."
           }
         ]
       },
@@ -38237,7 +38237,7 @@
       },
       {
         "title": "Context for every AI tool",
-        "desc": "One index per repository — a map ranked by what the code depends on, plus `semantic_search` — shared by the Builderforce VS Code agent, Claude Code, Cursor and any MCP client. Memories that name deleted code are flagged, not obeyed."
+        "desc": "One index per repository — a map ranked by what the code depends on, plus `semantic_search` — shared by the Builderforce agent, Claude Code, Cursor and any MCP client. Memories that name deleted code are flagged, not obeyed."
       },
       {
         "title": "Chat with the Brain",

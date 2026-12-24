@@ -25,7 +25,7 @@ export function resolveTargetRepo(repoArg, { invokedCwd, toolRepo, git = runGit 
   if (!repoArg) return toolRepo;
   const dir = resolve(invokedCwd, repoArg);
   try {
-    return resolve(git(['rev-parse', '--show-toplevel'], { cwd: dir, trim: true }));
+    return resolve(String(git(['rev-parse', '--show-toplevel'], { cwd: dir, trim: true })).trim());
   } catch (error) {
     throw new Error(`--repo ${repoArg}: ${dir} is not inside a git checkout (${error instanceof Error ? error.message.split('\n')[0] : String(error)})`);
   }

@@ -10,6 +10,7 @@ import type { ApplicationRuntime } from '@seanhogg/builderforce-webcontainers/ap
 import { isInstallOnlyCommand } from '@/lib/browserRuntime/installCommand';
 import { recordedFailure } from '@/lib/reportError';
 import type { RunProgress } from './runProgress';
+import type { RunSession } from './runTarget';
 
 export interface ServiceStageSources {
   /** The service's command from the application spec, when it has one. */
@@ -21,6 +22,27 @@ export interface ServiceStageSources {
    * session lists them under (`childEnvironmentGroup.attach`), so the terminal names which environment printed a line.
    */
   scope?: string;
+}
+
+/**
+ * {@link watchServiceStages} for the run session that wraps `app`: the watch ends when the session stops or is revoked
+ * (its last `onState` reports `stopped()`), even if the application's log stream never closes — and on the returned stop.
+ */
+export function watchSessionStages(
+  session: Pick<RunSession, 'onState' | 'stopped'>,
+  app: Pick<ApplicationRuntime, 'onStateChange' | 'logs'>,
+  progress: RunProgress,
+  sources: ServiceStageSources,
+): () => void {
+  const stopWatching = watchServiceStages(app, progress, sources);
+  let offSession: (() => void) | undefined;
+  const stop = () => {
+    offSession?.();
+    offSession = undefined;
+    stopWatching();
+  };
+  offSession = session.onState(() => { if (session.stopped?.()) stop(); });
+  return stop;
 }
 
 /**

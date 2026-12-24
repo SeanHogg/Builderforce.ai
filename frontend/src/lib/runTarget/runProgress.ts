@@ -46,12 +46,19 @@ export function runStepOf(event: RunStageEvent): RunStep | null {
  * so a `failed` event without a step names the one it stopped at.
  */
 export interface RunProgressFanout {
+  /** The workspace's own narration of the run it is driving (never stale: one `run()` at a time). */
   progress: RunProgress;
+  /**
+   * A new run begins: returns ITS reporter — what a run target's watchers hold for the run's lifetime. Every reporter
+   * handed out before goes quiet (a superseded run's late stage or output line never reaches the new run's terminal or
+   * marks its services as streamed), and the streamed record starts afresh.
+   */
+  begin(): RunProgress;
   /** Listen; returns the unsubscribe. */
   listen(listener: RunProgress): () => void;
   /**
-   * True when a line of `serviceId`'s output reached a listener during this run (a new run — its `preparing/files` or
-   * `preparing/runtime` stage — starts afresh): a failure report need not reprint what is already on screen.
+   * True when a line of `serviceId`'s output reached a listener during this run (a new run — `begin`, or its
+   * `preparing/files` or `preparing/runtime` stage — starts afresh): a failure report need not reprint what is on screen.
    */
   streamed(serviceId: string): boolean;
 }
@@ -60,20 +67,30 @@ export function createRunProgressFanout(): RunProgressFanout {
   const listeners = new Set<RunProgress>();
   const streamed = new Set<string>();
   let step: RunStep = 'preparing';
+  let generation = 0;
+  const progress: RunProgress = {
+    stage(event) {
+      // A child environment's boot (`environment`) is part of the parent's run, not a new one.
+      if (event.stage === 'preparing' && (event.what === 'files' || (event.what === 'runtime' && !event.environment))) streamed.clear();
+      const next = runStepOf(event);
+      if (next) step = next;
+      const told = event.stage === 'failed' && !event.step ? { ...event, step } : event;
+      listeners.forEach((listener) => listener.stage(told));
+    },
+    output(line) {
+      if (listeners.size > 0 && line.source !== 'runtime') streamed.add(line.serviceId);
+      listeners.forEach((listener) => listener.output(line));
+    },
+  };
   return {
-    progress: {
-      stage(event) {
-        // A child environment's boot (`environment`) is part of the parent's run, not a new one.
-        if (event.stage === 'preparing' && (event.what === 'files' || (event.what === 'runtime' && !event.environment))) streamed.clear();
-        const next = runStepOf(event);
-        if (next) step = next;
-        const told = event.stage === 'failed' && !event.step ? { ...event, step } : event;
-        listeners.forEach((listener) => listener.stage(told));
-      },
-      output(line) {
-        if (listeners.size > 0 && line.source !== 'runtime') streamed.add(line.serviceId);
-        listeners.forEach((listener) => listener.output(line));
-      },
+    progress,
+    begin() {
+      const mine = ++generation;
+      streamed.clear();
+      return {
+        stage: (event) => { if (mine === generation) progress.stage(event); },
+        output: (line) => { if (mine === generation) progress.output(line); },
+      };
     },
     listen(listener) {
       listeners.add(listener);

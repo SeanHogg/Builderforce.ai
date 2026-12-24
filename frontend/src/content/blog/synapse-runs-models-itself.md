@@ -8,7 +8,7 @@ author: Sean Hogg
 
 # Synapse now runs models itself
 
-> **Update, 23 December 2026:** the engine now runs inside the desktop app's AI project types: pick one and Synapse fetches a model sized for your machine and runs it offline, unmetered. Read [Your own AI models, on your own machine](/blog/local-models-in-the-desktop-app).
+> **Update, 23 December 2026:** the engine now runs inside the desktop app's AI project types: pick one and Synapse fetches a model sized for your machine and runs it offline, unmetered. Read [Your own AI models, on your own machine](/download).
 
 Synapse now runs models itself. Ollama is not required.
 

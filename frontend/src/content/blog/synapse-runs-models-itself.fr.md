@@ -1,6 +1,6 @@
 # Synapse exécute désormais les modèles lui-même
 
-> **Mise à jour, 23 décembre 2026 :** le moteur fonctionne désormais dans les types de projets IA de l’application de bureau : choisissez-en un, et Synapse télécharge un modèle adapté à votre machine et l’exécute hors ligne, sans décompte. Lire [Vos propres modèles d’IA, sur votre propre machine](/blog/local-models-in-the-desktop-app).
+> **Mise à jour, 23 décembre 2026 :** le moteur fonctionne désormais dans les types de projets IA de l’application de bureau : choisissez-en un, et Synapse télécharge un modèle adapté à votre machine et l’exécute hors ligne, sans décompte. Lire [Vos propres modèles d’IA, sur votre propre machine](/download).
 
 Synapse exécute désormais les modèles lui-même. Ollama n’est pas nécessaire.
 

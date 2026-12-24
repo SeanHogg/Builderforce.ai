@@ -20,10 +20,10 @@ import type { PlanTier } from '@builderforce/spend-contract';
 import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { requestDb } from '../../../application/shared/dbHandle';
-import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
 import { resolveTenantLimits } from '../../../domain/tenant/tenantLimits';
 import { creditBalance, placeCreditHold, releaseCreditHold, type CreditHoldResult } from '../../../application/credits/creditLedger';
-import { creditPolicy, gateAiCredits, holdCreditsFor, type CreditPolicy } from '../../../application/credits/creditPolicy';
+import { gateAiCredits, holdCreditsFor, type CreditPolicy } from '../../../application/credits/creditPolicy';
+import { loadCreditPolicy } from '../../../application/credits/tenantCreditPolicy';
 import { autoWindow, type AutoWindowVerdict } from '../../../application/credits/autoWindowPort';
 import { aiCreditsExhausted, autoWindowExhausted } from '../../../application/credits/creditRefusals';
 import { byoServiceFee } from '../../../application/pricing/apiPriceCard';
@@ -67,9 +67,6 @@ export interface CreditGatePassed {
   pinnedPaidModel: boolean;
 }
 
-/** THE paid-pin rule lives in the application layer (`credits/paidPin`); re-exported for this gate's importers. */
-export { pinsPaidModel };
-
 /** Step 1: the policy, and the 402 for a request the tenant cannot fund. */
 export async function gateCredits(
   access: TenantAccess,
@@ -83,20 +80,19 @@ export async function gateCredits(
   deps: CreditGateDeps,
 ): Promise<{ blocked: Response } | CreditGatePassed> {
   const plan = access.effectivePlan as PlanTier;
-  const unmetered = isUnmeteredAccess(access);
   const pinnedByoModel = request.pinnedModel !== '' && request.byoVendors.has(vendorForModel(request.pinnedModel));
   const pinnedPaidModel = pinsPaidModel(request.pinnedModel, { premiumSelected: request.premiumSelected, pinnedByoModel });
 
-  let balance = 0;
-  if (!unmetered) {
-    try {
-      balance = await deps.balance(access.tenantId);
-    } catch (error) { /* wallet unreadable: fail OPEN for a paid plan — the usage-row debit still settles it */
-      reportCaughtError(error, { source: 'presentation/routes/llm/creditGate.ts', operation: 'gateCredits.balance', context: { tenantId: access.tenantId } });
-      balance = Number.MAX_SAFE_INTEGER;
-    }
-  }
-  const policy = creditPolicy({ plan, balance, unmetered });
+  const policy = await loadCreditPolicy((tenantId) => deps.balance(tenantId), {
+    tenantId: access.tenantId,
+    effectivePlan: plan,
+    limitsExempt: access.limitsExempt,
+    tenantUsageOverride: access.tenantUsageOverride ?? null,
+  }, {
+    // A wallet outage must not 402 paying customers mid-request; the usage-row debit still settles it.
+    failOpen: { reason: 'gateway wallet outage: paying customers keep working, the usage-row debit settles' },
+    reportAs: { source: 'presentation/routes/llm/creditGate.ts', operation: 'gateCredits.balance' },
+  });
   const gated = { policy, pinnedByoModel, pinnedPaidModel };
 
   const refusal = gateAiCredits(policy, { pinnedPaidModel, pinnedByoModel }, byoServiceFee(plan));

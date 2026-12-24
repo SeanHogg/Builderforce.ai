@@ -1,7 +1,7 @@
 import type { ApplicationRuntime } from '@seanhogg/builderforce-webcontainers/app';
 import { bootChildPreviewRuntime, previewRelayHost } from '@/lib/browserRuntime/previewRuntime';
 import type { RunProgress } from './runProgress';
-import { watchServiceStages } from './serviceStages';
+import { watchSessionStages } from './serviceStages';
 import { PER_APP_PREVIEW_ORIGINS } from '@/lib/browserRuntime/previewRuntimeOptions';
 import { recordedFailure } from '@/lib/reportError';
 import { browserRunSession } from './browserRunSession';
@@ -43,17 +43,21 @@ export function childEnvironmentGroup(projectId: string, nodes: ChildEnvironment
       const { session } = browserRunSession(application, undefined, exposed, runtime);
       sessions.set(path, session);
       // Its services' stages and output, as `<path>/<service>` (the ids the parent session lists them under).
-      if (progress) watchServiceStages(application, progress, {
-        scope: path,
-        commandOf: (id) => node.spec.services.find((service) => service.id === id)?.command,
-        urlOf: (id) => session.url(id),
-      });
+      // The watch ends with the session and, explicitly, with the group's disposer (stop, expiry, launch rollback).
+      const stopWatching = progress
+        ? watchSessionStages(session, application, progress, {
+          scope: path,
+          commandOf: (id) => node.spec.services.find((service) => service.id === id)?.command,
+          urlOf: (id) => session.url(id),
+        })
+        : undefined;
       let disposal: Promise<void> | undefined;
       const timer = setTimeout(() => {
         void stopTree(path).catch(recordedFailure('Stopping an expired child environment', undefined));
       }, node.budget.wallSeconds * 1000);
       stops.set(path, () => {
         clearTimeout(timer);
+        stopWatching?.();
         return disposal ??= session.stop().finally(() => runtime.dispose());
       });
       await application.start();

@@ -55,8 +55,10 @@ export function syntaxStreams(unit: SyntaxNode, name: SyntaxNode, body: SyntaxNo
     if (text === "") return; // a MISSING node the parser inserted
     const inName = node.startIndex >= name.startIndex && node.endIndex <= name.endIndex;
     if (inName && isWord(text)) return binding(text, node.startIndex);
-    const literal = kept || lang.literalParents?.has(parentType) === true || lang.literals.has(node.type);
-    if (!literal && (lang.bindingParents?.has(parentType) || lang.bindings.has(node.type))) return binding(text, node.startIndex);
+    // A position the row keeps (a macro name, a member after `.`) wins; then a binding by parent or type; then a literal type.
+    const keptHere = kept || lang.literalParents?.has(parentType) === true;
+    if (!keptHere && isWord(text) && (lang.bindingParents?.has(parentType) || lang.bindings.has(node.type))) return binding(text, node.startIndex);
+    const literal = keptHere || lang.literals.has(node.type);
     if (literal) names.add(text);
     const word = keptWord(text);
     emit(word, word, node.startIndex);

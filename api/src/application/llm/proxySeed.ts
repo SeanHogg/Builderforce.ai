@@ -34,6 +34,7 @@ import { fundedFloorHintDemoted, modelsFittingContext } from './requestFit';
 import { cheaperTwinsOf, orderFreeFirst, preferFreeTwins } from './freeTier';
 import type { ChatCompletionRequest } from './proxyTypes';
 import type { ProxyRuntime } from './proxyConfig';
+import { pinsPaidModel } from '../credits/paidPin';
 
 /** Round-robin cursor (per-isolate). Boxed in an object so it can be shared
  *  by reference with `composeFreeCappedCascade` — the helper increments it
@@ -66,12 +67,31 @@ interface CompletionSeed {
 
 type SeedRuntime = Pick<ProxyRuntime, 'cfg' | 'funding'>;
 
+/** True when a non-strict caller hint names an operator-paid model while paid overflow is
+ *  closed — see `composeCompletionSeed`. Exported for its unit test. */
+export function paidHintRefused(
+  hint: unknown,
+  overflowClosed: boolean,
+  funding: Pick<ProxyRuntime['funding'], 'isOwnerServedModel'>,
+): boolean {
+  if (!overflowClosed || typeof hint !== 'string') return false;
+  const model = hint.trim();
+  if (!model) return false;
+  return pinsPaidModel(model, { premiumSelected: false, pinnedByoModel: funding.isOwnerServedModel(model) });
+}
+
 export async function composeCompletionSeed(
   { cfg, funding }: SeedRuntime,
   body: ChatCompletionRequest,
-  callerModel: unknown,
+  rawCallerModel: unknown,
   opts?: SeedRoutingOptions,
 ): Promise<CompletionSeed> {
+  // With paid overflow CLOSED (the credit policy routes Auto: Free, or a paid plan at zero
+  // credits) a non-strict hint on an operator-paid model is dropped here — not led, not
+  // appended. Otherwise an agent `base_model` / soft pin on a paid model dispatched on
+  // operator keys for a tenant that funds nothing. The tenant's own account still serves
+  // its own models (same `pinsPaidModel` rule as the credit gate and the strict pin).
+  const callerModel = paidHintRefused(rawCallerModel, cfg.disablePaidOverflow, funding) ? undefined : rawCallerModel;
   // A non-strict caller `model` is a HINT, not an override of the tenant's connected
   // account. Honour it at the head ONLY when it PREEMPTS the BYO seed — nothing
   // connected, or the model is itself served by a connected BYO vendor (see

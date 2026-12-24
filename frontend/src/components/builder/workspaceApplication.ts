@@ -11,12 +11,37 @@ import { isGeneratedPath } from '@/lib/workspace/generatedPaths';
 import { readStoreFiles } from '@/lib/workspace/readStoreFiles';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 
+type RunTargetModules = [typeof import('@/lib/runTarget/runTargetRegistry'), typeof import('@/lib/runTarget/runtimeTools/runtimeToolRouter')];
+type ManifestModule = typeof import('@seanhogg/builderforce-webcontainers-core/manifest');
+
+/** Where the application loads the code it runs with — lazily, so the editor's bundle pays nothing until Run. */
+export interface WorkspaceApplicationModules {
+  runTargets(): Promise<RunTargetModules>;
+  manifest(): Promise<ManifestModule>;
+}
+
+const LAZY_MODULES: WorkspaceApplicationModules = {
+  runTargets: () => Promise.all([import('@/lib/runTarget/runTargetRegistry'), import('@/lib/runTarget/runtimeTools/runtimeToolRouter')]),
+  manifest: () => import('@seanhogg/builderforce-webcontainers-core/manifest'),
+};
+
+export interface WorkspaceApplicationOptions {
+  /** Opens a run's progress reporter, once per launch (`RunProgressFanout.begin`): a superseded run's reporter goes quiet. */
+  openProgress?: () => RunProgress;
+  /** The lazy loaders (a test injects failing ones). */
+  modules?: WorkspaceApplicationModules;
+}
+
 /**
  * The ONE owner of a Studio / Canvas App run's lifetime: while it holds a run, that run is published to this tab's
  * agent tools (`activeRun`), served to other tabs' agents (`serveRuntimeToolsFromThisTab`, counted, so a preview
  * serving too is not served twice) and offered for restart (`runRestarts`); a release withdraws all three.
  */
-export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (session: RunSession | undefined) => void, progress?: RunProgress) {
+export function createWorkspaceApplication(
+  store: WorkspaceFileStore,
+  changed: (session: RunSession | undefined) => void,
+  { openProgress, modules: load = LAZY_MODULES }: WorkspaceApplicationOptions = {},
+) {
   const projectId = String(store.id);
   let session: RunSession | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -55,12 +80,9 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
 
   /** Start a run (inside `serialize`). */
   async function launch(requested: number) {
-    let modules: [typeof import('@/lib/runTarget/runTargetRegistry'), typeof import('@/lib/runTarget/runtimeTools/runtimeToolRouter')];
+    let modules: RunTargetModules;
     try {
-      modules = await Promise.all([
-        import('@/lib/runTarget/runTargetRegistry'),
-        import('@/lib/runTarget/runtimeTools/runtimeToolRouter'),
-      ]);
+      modules = await load.runTargets();
     } catch (error) {
       // A chunk of an earlier deploy: the ONE guarded recovery (reload, or the "new version" notice), said as itself.
       const stale = staleClientDecline(error);
@@ -68,6 +90,7 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
       return { ok: false as const, ...stale, declined: [] };
     }
     const [{ startRun, RUN_TARGETS }, { serveRuntimeToolsFromThisTab }] = modules;
+    const progress = openProgress?.();
     const result = await startRun(null, {
       projectId,
       // Only a server workspace is a platform project; a local one has an id the platform would refuse (403).
@@ -120,9 +143,9 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
     status,
     writeManifest(source: string) {
       return serialize(async () => {
-        let manifestModule: typeof import('@seanhogg/builderforce-webcontainers-core/manifest');
+        let manifestModule: ManifestModule;
         try {
-          manifestModule = await import('@seanhogg/builderforce-webcontainers-core/manifest');
+          manifestModule = await load.manifest();
         } catch (error) {
           const stale = staleClientDecline(error);
           if (!stale) throw error;

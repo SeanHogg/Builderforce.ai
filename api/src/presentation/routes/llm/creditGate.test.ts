@@ -12,10 +12,10 @@ vi.mock('../../../application/observability/caughtErrorReporter', () => ({
 import {
   gateCredits,
   holdCreditsForCall,
-  pinsPaidModel,
   releaseHoldInBackground,
   type CreditGateDeps,
 } from './creditGate';
+import { pinsPaidModel } from '../../../application/credits/paidPin';
 
 const PAID_PIN = 'anthropic/claude-sonnet-5.5';
 const access = (over: Partial<TenantAccess> = {}) => ({

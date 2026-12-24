@@ -23,6 +23,7 @@
       "@builderforce/agent-tools/sampling": ["../agent-tools/src/sampling.ts"],
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],
       "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],
+      "@builderforce/code/parse/node": ["../code/src/parse/node/index.ts"],
       "@builderforce/code/cache": ["../code/src/cache/index.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],

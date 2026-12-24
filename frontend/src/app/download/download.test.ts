@@ -95,6 +95,14 @@ describe('stale local-model copy', () => {
     expect(String(at(catalog, 'agents.faq.1.answer'))).not.toContain('Ollama');
     expect(String(at(catalog, 'compare.arenas.agentic.faq.4.answer'))).not.toContain('Ollama');
     expect(String(at(catalog, 'compare.arenas.agentic.faq.5.answer'))).not.toContain('Ollama');
+    expect(String(at(catalog, 'compare.arenas.agentic.faq.0.answer'))).not.toContain('Ollama');
+    expect(String(at(catalog, 'compare.arenas.agentic.faq.0.answer'))).toContain('bfi');
+  });
+
+  it.each(Object.keys(CATALOGS))('regression: %s end-user copy does not name VS Code or an editor fork', (locale) => {
+    const catalog = CATALOGS[locale];
+    expect(String(at(catalog, 'desktopApp.points.1.desc'))).not.toContain('VS Code');
+    expect(String(at(catalog, 'compare.arenas.agentic.faq.5.answer'))).not.toMatch(/fork|分支/i);
   });
 
   it.each(Object.keys(CATALOGS))('regression: %s pricing FAQ says local models are free and training is on Pro and Teams', (locale) => {

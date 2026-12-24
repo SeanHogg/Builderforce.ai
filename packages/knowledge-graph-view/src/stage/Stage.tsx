@@ -20,6 +20,7 @@ import { WorldModeContext } from '../viewSpec/worldMode';
 import { useRegisterStage } from './stageRegistry';
 import { AgentPlates, agentLayout } from './agents/AgentLayer';
 import { useAgentPlaces } from './agents/agentPlaces';
+import { WorldFiguresContext, shareFigures } from './agents/figureMotion';
 import { WorldScene } from './world/WorldScene';
 import { useWorldRig } from './world/useWorldRig';
 import { STAGE_GL, readWorldDevice, worldCanvasProps, worldQuality } from './world/worldQuality';
@@ -248,6 +249,8 @@ export function Stage(p: StageProps) {
     const placement = p.placement && p.placement.generation === p.marks.generation ? p.placement : null;
     const height = stageHeight(placement?.rig.frame, placement?.bounds, width, p.height);
     const bus = useMemo(() => stageBus(renderer), [renderer]);
+    // The figures walk on across a remade stage (a new renderer): their walkers belong to the World shell when there is one.
+    shareFigures(bus, useContext(WorldFiguresContext));
     const keys = useLiveKeys(renderer);
     const box = useRef<HTMLDivElement>(null);
     const captions = useRef<HTMLDivElement>(null);

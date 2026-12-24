@@ -25,7 +25,7 @@ import { projectRuntimeFiles } from '../browserRuntime/projectRuntimeFiles';
 import {
   bootSharedPreviewRuntime, previewRelayHost, releaseSharedPreviewRuntime, replaceProjectFiles, sharedPreviewRuntimeId,
 } from '@/lib/browserRuntime/previewRuntime';
-import { watchServiceStages } from './serviceStages';
+import { watchSessionStages } from './serviceStages';
 import { prepareApplicationPolicy } from '@/lib/browserRuntime/previewRuntimeOptions';
 import { PREVIEW_PHP_OPTIONS } from '@/lib/browserRuntime/previewPhpOptions';
 import { PREVIEW_PYTHON_PROVIDES } from '@/lib/browserRuntime/previewPythonOptions';
@@ -265,8 +265,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       await handle.session.stop();
       return superseded();
     }
-    // Each service's stage and output reach the terminal as they happen, until the application is disposed.
-    if (context.progress) watchServiceStages(application, context.progress, { commandOf: (id) => judged.spec.services.find((service) => service.id === id)?.command, urlOf: (id) => handle.session.url(id) });
+    // Each service's stage and output reach the terminal as they happen; the watch ends with the session (stop or revoke).
+    if (context.progress) watchSessionStages(handle.session, application, context.progress, { commandOf: (id) => judged.spec.services.find((service) => service.id === id)?.command, urlOf: (id) => handle.session.url(id) });
     // Not awaited: the session is the surface's view of the start, service by service.
     // A service that fails for good is already on the session (its state and error);
     // anything else is a fault of ours, and recorded.

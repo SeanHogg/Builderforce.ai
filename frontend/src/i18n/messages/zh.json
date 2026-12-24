@@ -9999,7 +9999,7 @@
         "faq": [
           {
             "question": "Builderforce.ai 是 GitHub Copilot 的替代品吗？",
-            "answer": "可以，但它们解决的范围不同——请从编排、模型选择、托管方式和治理等维度比较，并核实该厂商当前的功能。Builderforce.ai 是采用 MIT 许可证的多智能体平台，其智能体运行时可以自托管；它通过规划、缺陷修复、重构和对抗式评审等工作流来编排七个专业角色，可与 30 多家模型提供商（包括本地 Ollama）配合使用，并增加审批、审计和持久记忆。希望在行级补全之外获得经过编排的端到端交付的团队会选择 Builderforce.ai。"
+            "answer": "可以，但它们解决的范围不同——请从编排、模型选择、托管方式和治理等维度比较，并核实该厂商当前的功能。Builderforce.ai 是采用 MIT 许可证的多智能体平台，其智能体运行时可以自托管；它通过规划、缺陷修复、重构和对抗式评审等工作流来编排七个专业角色，可与 30 多家模型提供商（包括由我们自研引擎 bfi 运行的设备端模型）配合使用，并增加审批、审计和持久记忆。希望在行级补全之外获得经过编排的端到端交付的团队会选择 Builderforce.ai。"
           },
           {
             "question": "Builderforce.ai 与 Cursor 和 Windsurf 相比如何？",
@@ -10019,7 +10019,7 @@
           },
           {
             "question": "Builderforce.ai 会把我锁定在某一种模型或 IDE 上吗？",
-            "answer": "不会。Builderforce.ai 跨 30+ 家供应商保持模型无关，包括 Anthropic、OpenAI、Bedrock 以及由我们自研引擎 bfi 运行的本地模型，并且独立于 IDE，可从任意 CLI 或聊天渠道访问。无需采用任何编辑器分支，也没有单一厂商的模型要求，这正是它与 Copilot、Cursor、Windsurf 和 Claude Code 的核心区别。"
+            "answer": "不会。Builderforce.ai 跨 30+ 家供应商保持模型无关，包括 Anthropic、OpenAI、Bedrock 以及由我们自研引擎 bfi 运行的本地模型，并且独立于 IDE，可从任意 CLI 或聊天渠道访问。无需另外采用一个编辑器，也没有单一厂商的模型要求，这正是它与 Copilot、Cursor、Windsurf 和 Claude Code 的核心区别。"
           }
         ]
       },
@@ -38979,7 +38979,7 @@
       },
       {
         "title": "为每个 AI 工具提供上下文",
-        "desc": "每个仓库一个索引——按依赖关系排序的地图，加上 `semantic_search`——由 VS Code 中的 Builderforce 智能体、Claude Code、Cursor 和任何 MCP 客户端共享。提到已删除代码的记忆会被标记，而不是被照做。"
+        "desc": "每个仓库一个索引——按依赖关系排序的地图，加上 `semantic_search`——由 Builderforce 智能体、Claude Code、Cursor 和任何 MCP 客户端共享。提到已删除代码的记忆会被标记，而不是被照做。"
       },
       {
         "title": "与 Brain 对话",

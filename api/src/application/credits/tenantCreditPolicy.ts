@@ -31,15 +31,25 @@ export interface TenantCreditPolicyOptions {
    * Auto whatever the balance (the reported `balance` is 0).
    */
   routeOnly?: boolean;
+  /**
+   * How a failed balance read decides. Absent = fail CLOSED (balance 0). `failOpen` decides
+   * as if funded and must name why — only the gateway credit gate uses it.
+   */
+  failOpen?: { reason: string };
+  /** Where a failed read is reported from (default: this loader). */
+  reportAs?: { source: string; operation: string };
 }
 
+/** Reads one tenant's wallet balance in credits. */
+export type CreditBalanceReader = (tenantId: number) => Promise<number>;
+
 /**
- * `db` may be a thunk so a caller that usually needs no wallet read (a route-only Free
- * tenant) never opens a handle for nothing; a handle that cannot be built is a failed read.
+ * THE loader: the policy for `access` with the balance read through `readBalance`. Every
+ * surface goes through here — the wallet-bound {@link tenantCreditPolicy} and the gateway
+ * credit gate (whose reader is injected for its tests).
  */
-export async function tenantCreditPolicy(
-  db: Db | (() => Db),
-  env: Env,
+export async function loadCreditPolicy(
+  readBalance: CreditBalanceReader,
   access: TenantCreditAccess,
   opts?: TenantCreditPolicyOptions,
 ): Promise<CreditPolicy> {
@@ -48,12 +58,28 @@ export async function tenantCreditPolicy(
   let balance = 0;
   if (needsBalance) {
     try {
-      balance = await aiCreditsWallet.balance(typeof db === 'function' ? db() : db, env, access.tenantId);
+      balance = await readBalance(access.tenantId);
     } catch (error) {
-      reportCaughtError(error, { source: 'application/credits/tenantCreditPolicy.ts', operation: 'tenantCreditPolicy', context: { tenantId: access.tenantId } });
+      const where = opts?.reportAs ?? { source: 'application/credits/tenantCreditPolicy.ts', operation: 'tenantCreditPolicy' };
+      reportCaughtError(error, { ...where, context: { tenantId: access.tenantId } });
+      balance = opts?.failOpen ? Number.MAX_SAFE_INTEGER : 0;
     }
   }
   return creditPolicy({ plan: access.effectivePlan, balance, unmetered });
+}
+
+/**
+ * {@link loadCreditPolicy} over the AI-credits wallet. `db` may be a thunk so a caller that
+ * usually needs no wallet read (a route-only Free tenant) never opens a handle for nothing;
+ * a handle that cannot be built is a failed read.
+ */
+export async function tenantCreditPolicy(
+  db: Db | (() => Db),
+  env: Env,
+  access: TenantCreditAccess,
+  opts?: TenantCreditPolicyOptions,
+): Promise<CreditPolicy> {
+  return loadCreditPolicy((tenantId) => aiCreditsWallet.balance(typeof db === 'function' ? db() : db, env, tenantId), access, opts);
 }
 
 /** The plan facts a tenant call already holds (a `TenantPlanSnapshot` carries all of them). */
