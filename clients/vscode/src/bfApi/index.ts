@@ -11,6 +11,7 @@ export {
   dropWorkspaceSelection,
   getTenantJwt,
   onEditorKeyRejected,
+  onSessionChange,
   onWorkspaceDropped,
   onWorkspaceParkChange,
   probeEditorKey,
@@ -31,6 +32,7 @@ export type { AuthedInit } from "./transport";
 // Identity and workspaces.
 export {
   activeWorkspaceManager,
+  activeWorkspaceRole,
   bindIdentityCache,
   canManageActiveWorkspace,
   createWorkspace,

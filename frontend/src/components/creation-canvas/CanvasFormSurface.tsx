@@ -14,11 +14,13 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useIsWorkspaceAdmin } from '@/lib/rbac';
 import { useTranslations } from 'next-intl';
 import {
   closeForm, publishForm, summarizeForm, type FormSummary,
 } from '@/lib/founderOpsApi';
-import { growthApi, type Audience } from '@/lib/growthApi';
+import { connectorsApi, type ConnectorConnection } from '@/lib/connectorsApi';
+import { growthApi, validSmsSender, type Audience } from '@/lib/growthApi';
 import { postForm, sendForm } from '@/lib/formDistribution';
 import {
   FORM_AUDIENCE_VALUES, formAudienceOf, formJoinUrl, formPublishBody,
@@ -40,6 +42,7 @@ export interface CanvasFormSurfaceProps {
 }
 
 export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasFormSurfaceProps) {
+  const canSend = useIsWorkspaceAdmin();
   const t = useTranslations('form');
   const card = data as FormCardData & CreationNodeData;
   const questionSetId = typeof card.questionSetId === 'string' ? card.questionSetId : '';
@@ -52,7 +55,18 @@ export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasForm
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [audiences, setAudiences] = useState<Audience[]>([]);
-  const [audienceId, setAudienceId] = useState<number | ''>('');
+  const [audienceId, setAudienceId] = useState<number | ''>(typeof card.marketingAudienceId === 'number' ? card.marketingAudienceId : '');
+  const growth = useTranslations('growth');
+  const [scheduledAt, setScheduledAt] = useState('');
+  const [connections, setConnections] = useState<ConnectorConnection[]>([]);
+  const [twilio, setTwilio] = useState('');
+  const [fromNumber, setFromNumber] = useState('');
+  useEffect(() => {
+    if (!canSend || !questionSetId) return;
+    void connectorsApi.listConnections('twilio')
+      .then((list) => setConnections(list.filter((conn) => conn.enabled))).catch(() => setConnections([]));
+  }, [canSend, questionSetId]);
+
   const [summary, setSummary] = useState<FormSummary | null>(null);
 
   const writeBack = useCallback((patch: Partial<CreationNodeData>) => {
@@ -83,10 +97,9 @@ export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasForm
     void growthApi.listAudiences()
       .then(({ audiences: list }) => {
         setAudiences(list);
-        if (list[0] && audienceId === '') setAudienceId(list[0].id);
       })
       .catch(() => undefined);
-  }, [onEdit]); // eslint-disable-line react-hooks/exhaustive-deps -- load once per edit session
+  }, [onEdit]);
 
   const publish = async () => {
     if (!onEdit) return;
@@ -97,6 +110,7 @@ export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasForm
       const url = formJoinUrl(result.slug);
       onEdit({
         questionSetId: result.questionSetId,
+        ...(result.invitations?.length ? { invitations: result.invitations } : {}),
         shareUrl: url,
         joinUrl: url,
         status: result.status,
@@ -125,7 +139,16 @@ export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasForm
   };
 
   const send = async () => {
-    if (!onEdit || !shareUrl) return;
+    if (!onEdit || !shareUrl || !canSend) return;
+    if (scheduledAt && (!(Date.parse(scheduledAt) > Date.now())
+      || (typeof card.closesAt === 'string' && Date.parse(scheduledAt) >= Date.parse(card.closesAt)))) {
+      setNotice(t('scheduleInvalid'));
+      return;
+    }
+    if (twilio && !validSmsSender(fromNumber)) {
+      setNotice(growth('campaigns.blocker.fromNumber'));
+      return;
+    }
     setBusy(true);
     setNotice(null);
     try {
@@ -135,7 +158,9 @@ export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasForm
         audience: formAudienceOf(card),
         recipients: readFormRecipients(card.recipients),
         invitations: readFormInvitations(card.invitations),
-        marketingAudienceId: typeof card.marketingAudienceId === 'number' ? card.marketingAudienceId : undefined,
+        marketingAudienceId: audienceId || undefined,
+        ...(scheduledAt ? { scheduledAt: new Date(scheduledAt).toISOString() } : {}),
+        ...(twilio ? { sms: { connectorConnectionId: twilio, fromNumber: fromNumber.trim() } } : {}),
       });
       if (!result.ok) {
         if (result.reason === 'unpublished') {
@@ -150,7 +175,9 @@ export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasForm
         return;
       }
       onEdit({ campaignId: result.campaignId } as Partial<CreationNodeData>);
-      setNotice(t('noticeFormSent', { queued: result.queued }));
+      setNotice(result.scheduledAt
+        ? t('scheduled', { time: new Date(result.scheduledAt).toLocaleString() })
+        : t('noticeFormSent', { queued: result.queued }));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : t('sendFailed'));
     } finally {
@@ -243,7 +270,8 @@ export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasForm
           )}
           {onEdit && questionSetId && status !== 'closed' && (
             <>
-              <button type="button" className={styles.secondary} disabled={busy} onClick={() => void send()}>
+              <span className={styles.hint}>{t('suppression')}</span>
+              <button type="button" className={styles.secondary} disabled={busy || !canSend} onClick={() => void send()}>
                 {t('send')}
               </button>
               <button type="button" className={styles.secondary} disabled={busy} onClick={() => void post()}>
@@ -308,6 +336,25 @@ export function CanvasFormSurface({ data, objectId, onExit, onEdit }: CanvasForm
                 />
               </label>
             )}
+            {canSend && shareUrl && status !== 'closed' && <>
+              <label>
+                {growth('composer.schedule')}
+                <input type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} />
+              </label>
+              {connections.length > 0 && (
+                <label>
+                  {growth('composer.transport')}
+                  <select value={twilio} onChange={(event) => setTwilio(event.target.value)}>
+                    <option value="">{t('emailChannel')}</option>
+                    {connections.map((conn) => <option key={conn.id} value={conn.id}>{growth('campaigns.transport.twilio')} · {conn.name}</option>)}
+                  </select>
+                </label>
+              )}
+              {twilio && <label>
+                {growth('composer.fromNumber')}
+                <input type="tel" value={fromNumber} onChange={(event) => setFromNumber(event.target.value)} />
+              </label>}
+            </>}
             <div className={styles.crm}>
               {audiences.length > 0 && (
                 <label>

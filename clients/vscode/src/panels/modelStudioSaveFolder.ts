@@ -9,7 +9,9 @@
  * shared `isSafeArtifactPath` rule) is refused, and the subfolders it names are created. The
  * folder remembers what THIS export created — a new subfolder, a new file — so a failed export's
  * `saveFolderDiscard` removes exactly that and nothing that was there before. (A file that existed
- * is only replaced by a clean close; an aborted one is left as it was.) A completed export
+ * is only replaced by a clean close; an aborted one is left as it was. By design, a pre-existing
+ * file this export already overwrote with a clean close STAYS overwritten when a later file fails:
+ * the discard never removes it and cannot restore its old bytes.) A completed export
  * (`saveFolderClose`) is forgotten, so closing the panel later never removes its files.
  *
  * A file that opens while its folder is discarded — or while the panel closes — keeps nothing:
@@ -28,7 +30,7 @@ export interface SaveFolderPort {
   exists(rel: string): Promise<boolean>;
   /** Create the folder `rel` (its parent exists). */
   mkdir(rel: string): Promise<void>;
-  /** Remove `rel` — a file, or a folder and everything in it. A path already gone is not a failure. */
+  /** Remove `rel` — a file, or an empty folder. A path already gone is not a failure. */
   remove(rel: string): Promise<void>;
   /** Where a stream session writes the file `rel`. */
   target(rel: string): StreamSaveTarget;
@@ -58,13 +60,10 @@ export interface SaveFolderOptions {
 
 interface Folder {
   port: SaveFolderPort;
-  /** What this export created, in creation order; never a path inside one already listed. */
+  /** What this export created, in creation order (children are removed before parents). */
   created: string[];
   sessions: Set<string>;
 }
-
-/** Whether `rel` is `root` or inside it. */
-const within = (rel: string, root: string): boolean => rel === root || rel.startsWith(`${root}/`);
 
 export function createSaveFolders(sessions: StreamSaveSessions, options: SaveFolderOptions): SaveFolders {
   const folders = new Map<string, Folder>();
@@ -73,11 +72,6 @@ export function createSaveFolders(sessions: StreamSaveSessions, options: SaveFol
     const folder = folders.get(folderId);
     if (!folder) throw new Error(options.unknownFolder());
     return folder;
-  };
-
-  /** Record `rel` as created by this export, unless a folder it already created holds it. */
-  const recordCreated = (folder: Folder, rel: string): void => {
-    if (!folder.created.some((root) => within(rel, root))) folder.created.push(rel);
   };
 
   /** Abort the open `sessionIds` and remove `rels`, deepest last-created first; each failure is reported and returned. */
@@ -129,7 +123,7 @@ export function createSaveFolders(sessions: StreamSaveSessions, options: SaveFol
       };
       const create = (rel: string): void => {
         made.push(rel);
-        recordCreated(folder, rel);
+        folder.created.push(rel);
       };
       try {
         const segments = path.split("/");

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { tenantCatalogRows } from "@seanhogg/builderforce-local-inference";
@@ -72,6 +72,42 @@ describe("tenantSidecar", () => {
     expect(storedTenantRows(dir, (line) => reported.push(line))).toEqual([]);
     expect(reported.join("\n")).toContain("unreadable");
     expect(await tenantManifestMissing(dir, "base1")).toBe(true);
+  });
+
+  it("regression: a folder whose name is not an artifact id is reported when it holds a manifest, as bfi refuses it", () => {
+    const dir = tempDir();
+    const odd = path.join(dir, "tenant", "not an id");
+    mkdirSync(odd, { recursive: true });
+    writeFileSync(path.join(odd, TENANT_MANIFEST_SIDECAR), JSON.stringify(MANIFEST));
+    // Without a manifest it is a download in progress, or not an artifact: skipped silently.
+    mkdirSync(path.join(dir, "tenant", "also odd"), { recursive: true });
+    const reported: string[] = [];
+    expect(storedTenantRows(dir, (line) => reported.push(line))).toEqual([]);
+    expect(reported).toEqual([`[bfi] tenant folder "not an id" is not an artifact id ([A-Za-z0-9_-]+); ignored`]);
+  });
+
+  it("regression: a symlinked tenant/<id> folder is refused and reported, as bfi's path_in refuses it", () => {
+    const dir = tempDir();
+    const real = path.join(tempDir(), "elsewhere");
+    mkdirSync(real, { recursive: true });
+    writeFileSync(path.join(real, TENANT_MANIFEST_SIDECAR), JSON.stringify(MANIFEST));
+    mkdirSync(path.join(dir, "tenant"), { recursive: true });
+    // A junction on Windows: no symlink privilege needed, and lstat reports it as a link there too.
+    symlinkSync(real, tenantDir(dir, "base1"), process.platform === "win32" ? "junction" : "dir");
+    const reported: string[] = [];
+    expect(storedTenantRows(dir, (line) => reported.push(line))).toEqual([]);
+    expect(reported).toEqual([`[bfi] tenant folder "base1" is a symlink (an artifact folder never is one); ignored`]);
+  });
+
+  it("regression: a sidecar that is not valid UTF-8 is reported and ignored, never read through U+FFFD", () => {
+    const dir = tempDir();
+    mkdirSync(tenantDir(dir, "base1"), { recursive: true });
+    const text = Buffer.from(JSON.stringify({ ...MANIFEST, license: "X" }));
+    text[text.indexOf("\"X\"") + 1] = 0xff;
+    writeFileSync(path.join(tenantDir(dir, "base1"), TENANT_MANIFEST_SIDECAR), text);
+    const reported: string[] = [];
+    expect(storedTenantRows(dir, (line) => reported.push(line))).toEqual([]);
+    expect(reported.join("\n")).toContain("tenant model base1: manifest.json unreadable");
   });
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("tenantManifestMissing throws an error that is not ENOENT", async () => {

@@ -2,7 +2,7 @@
 
 ## Maintenance
 
-Existing customer obligations and critical defects. No new capability work. Detail is in [GAP-REGISTER.md](./GAP-REGISTER.md) under the `MAINT` prefix.
+Existing customer obligations and critical defects. No new capability work. Detail is in [Roadmap gaps](../../ROADMAP.md#consolidated-gap-register) under the `MAINT` prefix.
 
 | Area | Disposition | Notes |
 |---|---|---|
@@ -20,7 +20,7 @@ The preferred end state for specialized business capabilities is to package them
 
 ## Deferred
 
-No active engineering allocation. Entries stay in [GAP-REGISTER.md](./GAP-REGISTER.md) (prefix `DEFER`, or `MAINT` where a maintenance obligation remains). An item leaves this list only by a stated case under the rules in [00-STRATEGY.md](./00-STRATEGY.md#entry-format).
+No active engineering allocation. Entries stay in [Roadmap gaps](../../ROADMAP.md#consolidated-gap-register) (prefix `DEFER`, or `MAINT` where a maintenance obligation remains). An item leaves this list only by a stated case under the rules in [00-STRATEGY.md](./00-STRATEGY.md#entry-format).
 
 | Area | Disposition |
 |---|---|

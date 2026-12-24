@@ -27,6 +27,7 @@ const SENDGRID_CONNECTOR_KEY = 'sendgrid';
 
 export function CampaignsSection() {
   const t = useTranslations('growth');
+  const form = useTranslations('form');
   const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -36,6 +37,7 @@ export function CampaignsSection() {
   const [senders, setSenders] = useState<SenderIdentity[]>([]);
   const [mailboxes, setMailboxes] = useState<MailboxConnection[]>([]);
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
+  const [twilioConnections, setTwilioConnections] = useState<ConnectorConnection[]>([]);
   const [sendgridConnections, setSendgridConnections] = useState<ConnectorConnection[]>([]);
   const task = usePanelTask();
   const { run: taskRun } = task;
@@ -43,12 +45,13 @@ export function CampaignsSection() {
   const [initialTemplateId, setInitialTemplateId] = useState<number | null>(null);
 
   const reload = useCallback(async () => {
-    const [c, a, s, mbx, tpl, sg] = await Promise.all([
+    const [c, a, s, mbx, tpl, tw, sg] = await Promise.all([
       growthApi.listCampaigns().catch(() => ({ campaigns: [] })),
       growthApi.listAudiences().catch(() => ({ audiences: [] })),
       growthApi.listSenders().catch(() => ({ senders: [] })),
       mailboxApi.providers().catch(() => ({ providers: [], connections: [] })),
       growthApi.listTemplates().catch(() => ({ templates: [] })),
+      connectorsApi.listConnections('twilio').catch(() => []),
       connectorsApi.listConnections(SENDGRID_CONNECTOR_KEY).catch(() => []),
     ]);
     setCampaigns(c.campaigns);
@@ -56,6 +59,7 @@ export function CampaignsSection() {
     setSenders(s.senders);
     setMailboxes(mbx.connections);
     setTemplates(tpl.templates);
+    setTwilioConnections(tw.filter((conn) => conn.enabled));
     setSendgridConnections(sg.filter((conn) => conn.enabled));
   }, []);
 
@@ -90,11 +94,21 @@ export function CampaignsSection() {
     await run(() => growthApi.send(campaign.id), t('campaigns.sent'));
   }, [confirm, run, t]);
 
-  const createCampaign = useCallback((body: CampaignDraftBody) => run(async () => {
-    await growthApi.createCampaign(body);
-    setComposerOpen(false);
-    setInitialTemplateId(null);
-  }, t('campaigns.created')), [run, t]);
+  const createCampaign = useCallback(async (body: CampaignDraftBody) => {
+    if (body.scheduledAt) {
+      const ok = await confirm({
+        title: t('campaigns.confirmSendTitle'),
+        message: form('scheduled', { time: new Date(body.scheduledAt).toLocaleString() }) + ' ' + form('suppression'),
+        confirmLabel: t('campaigns.send'),
+      });
+      if (!ok) return;
+    }
+    await run(async () => {
+      await growthApi.createCampaign(body);
+      setComposerOpen(false);
+      setInitialTemplateId(null);
+    }, t('campaigns.created'));
+  }, [confirm, form, run, t]);
 
   const closeComposer = useCallback(() => {
     setComposerOpen(false);
@@ -127,11 +141,14 @@ export function CampaignsSection() {
                 </div>
                 <div style={{ ...muted, marginTop: 2 }}>
                   {t(`campaigns.transport.${
-                    ['mailbox', 'sendgrid'].includes(campaign.transport) ? campaign.transport : 'platform'
+                    ['mailbox', 'sendgrid', 'twilio'].includes(campaign.transport) ? campaign.transport : 'platform'
                   }`)}
                 </div>
+                {campaign.status === 'draft' && campaign.scheduledAt && (
+                  <p style={muted}>{form('scheduled', { time: new Date(campaign.scheduledAt).toLocaleString() })}</p>
+                )}
                 <button type="button" style={{ ...primary, marginTop: 8 }}
-                  disabled={task.busy || blockers.length > 0}
+                  disabled={task.busy || blockers.length > 0 || !!campaign.scheduledAt}
                   onClick={() => sendCampaign(campaign)}>
                   {t('campaigns.send')}
                 </button>
@@ -165,6 +182,7 @@ export function CampaignsSection() {
         audiences={audiences}
         senders={senders}
         mailboxes={mailboxes}
+        twilioConnections={twilioConnections}
         sendgridConnections={sendgridConnections}
         initialTemplateId={initialTemplateId}
         onCreate={createCampaign}

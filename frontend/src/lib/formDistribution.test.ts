@@ -15,6 +15,7 @@ vi.mock('./growthApi', async (importOriginal) => {
       createAudience: vi.fn(),
       addMembers: vi.fn(),
       listSenders: vi.fn(),
+      updateCampaign: vi.fn(),
       createCampaign: vi.fn(),
       send: vi.fn(),
     },
@@ -77,6 +78,21 @@ describe('sendForm', () => {
     vi.mocked(growthApi.send).mockReset();
     vi.mocked(mailboxApi.providers).mockResolvedValue({ providers: [], connections: [] });
     vi.mocked(growthApi.listSenders).mockResolvedValue({ senders: [sender] });
+  });
+
+  it('schedules a Twilio link without firing the campaign immediately', async () => {
+    vi.mocked(growthApi.listAudiences).mockResolvedValue({ audiences: [audience] });
+    const sms = { connectorConnectionId: 'tw', fromNumber: '+14155551234' };
+    const shareUrl = 'https://example.org/form';
+    const scheduledAt = new Date(Date.now() + 60_000).toISOString();
+    vi.mocked(growthApi.createCampaign).mockResolvedValue({ ...campaign, ...sms, transport: 'twilio', bodyText: shareUrl });
+    const result = await sendForm({
+      title: 'Ask', shareUrl, audience: 'anyoneWithLink', recipients: [], marketingAudienceId: 1, sms, scheduledAt,
+    });
+    expect(result).toMatchObject({ ok: true, scheduledAt });
+    expect(growthApi.createCampaign).toHaveBeenCalledWith(expect.objectContaining({ ...sms, channel: 'sms', bodyText: shareUrl }));
+    expect(growthApi.updateCampaign).toHaveBeenCalledWith(7, { scheduledAt });
+    expect(growthApi.send).not.toHaveBeenCalled();
   });
 
   it('refuses an unpublished form and does not touch the campaign rail', async () => {

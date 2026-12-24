@@ -60,10 +60,8 @@ export function createIdeAgentRoutes(): Hono<HonoEnv> {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const body = await parseBody(c, PublishAgentBody);
-    // SECP-G021: an `artifact_id` REGISTERS a tenant model — a DEVELOPER act, the same gate
-    // `POST /models/tenant-models/:slug/artifact` has. Publishing an agent without one stays open,
-    // as `POST /workforce/agents` is. The ONE gate, run inline because only this body shape needs it.
-    if (body.artifact_id) await requireRole(TenantRole.DEVELOPER)(c, async () => {});
+    // Plain marketplace listings remain open. Publishing weights or state needs the model write role.
+    if (body.artifact_id || body.r2_artifact_key || body.mamba_state) await requireRole(TenantRole.DEVELOPER)(c, async () => {});
     const projectId = body.project_id;
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
     const id = crypto.randomUUID();
@@ -149,7 +147,7 @@ export function createIdeAgentRoutes(): Hono<HonoEnv> {
     return c.json(agent.mamba_state);
   });
 
-  router.put('/agents/:id/mamba-state', async (c) => {
+  router.put('/agents/:id/mamba-state', requireRole(TenantRole.DEVELOPER), async (c) => {
     const agentId = c.req.param('id');
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
@@ -169,7 +167,7 @@ export function createIdeAgentRoutes(): Hono<HonoEnv> {
   // Ingest proprietary documents for a published agent: chunk → store → make
   // recallable at inference (grounded context). Replace semantics — re-ingesting
   // supersedes the agent's prior knowledge set. Body: { text?, documents?[] }.
-  router.post('/agents/:id/ingest', async (c) => {
+  router.post('/agents/:id/ingest', requireRole(TenantRole.DEVELOPER), async (c) => {
     const agentId = c.req.param('id');
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;

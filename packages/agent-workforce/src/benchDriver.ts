@@ -78,6 +78,9 @@ export const workforceBenchDriver: BenchDriver = {
         // Stop pressed before the run had an id: cancel it now that it has one.
         if (stopped) stop();
         const outcome = await host.settled(runId);
+        // The kernel's settled trace (finished / failed carry it), for the efficiency rules.
+        const trace = outcome.kind === "finished" || outcome.kind === "failed" ? outcome.evidence?.trace : undefined;
+        if (trace) recorder.noteEfficiency({ trace });
         const failures = [
           ...(outcome.kind === "failed" && !isRunCancelled(outcome) ? [outcome.reason] : []),
           ...(memoryErrors.length ? [`memory: ${memoryErrors.join("; ")}`] : []),

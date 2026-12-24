@@ -7,7 +7,7 @@
  */
 import type { CSSProperties, ReactElement } from 'react';
 import { TRAIN_METHODS, type TrainMethod } from '@builderforce/model-artifact';
-import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
+import { useStudioHost, useStudioRoleGate, useStudioT } from '../../host/ModelStudioHost';
 import type { BuiltDataset } from '../../client';
 import { SOURCE_FIELDS, parseListField, type SourceField } from './datasetSourceFields';
 import { builtCounts, useDatasetBuild, type DatasetBuildState, type PickerSource } from './useDatasetBuild';
@@ -55,6 +55,8 @@ export function BuildDatasetPanel({ projectId, onBuilt, onOpenJourney }: BuildDa
   const { source } = state;
   const fields = source?.kind === 'api' ? SOURCE_FIELDS[source.id] ?? [] : [];
   const counts = state.built ? builtCounts(state.built) : null;
+  // Building is a Developer action (the server's requireRole): disabled with the role sentence, never hidden.
+  const developerGate = useStudioRoleGate('developer');
 
   const build = async () => {
     const result = await state.build();
@@ -104,7 +106,7 @@ export function BuildDatasetPanel({ projectId, onBuilt, onOpenJourney }: BuildDa
       )}
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <ui.Button variant="primary" onClick={() => void build()} disabled={!source || state.building} loading={state.building}>
+        <ui.Button variant="primary" onClick={() => void build()} disabled={!source || state.building || !developerGate.allowed} title={developerGate.hint} loading={state.building}>
           {state.building ? t('build.building') : t('build.run')}
         </ui.Button>
       </div>

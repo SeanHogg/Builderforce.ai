@@ -28,7 +28,7 @@
 >
 > **Supersedes:** [tasks/task-4785.md](./tasks/task-4785.md) on Neon and KV, though its Containers decision stands.
 >
-> **Related gaps:** HOST-G020, HOST-G021, HOST-G024, HOST-G026, HOST-G027, AUTH-G021, and the walkthrough bugs COM-G030–G034, AI-G022–G025 and HOST-G036–G038 ([GAP-REGISTER](../roadmap/GAP-REGISTER.md)).
+> **Related gaps:** HOST-G020, HOST-G021, HOST-G024, HOST-G026, HOST-G027, AUTH-G021, and the walkthrough bugs COM-G030–G034, AI-G022–G025 and HOST-G036–G038 ([Roadmap gaps](../../ROADMAP.md#consolidated-gap-register)).
 
 ## Implementation status (audit and gap closure 2026-12-07)
 

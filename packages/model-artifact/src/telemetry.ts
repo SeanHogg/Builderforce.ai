@@ -114,7 +114,7 @@ export function mintTraceId(random: () => number): string {
  */
 export function randomTraceId(): string {
   const bytes = new Uint8Array(16);
-  globalThis.crypto.getRandomValues(bytes);
+  crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 

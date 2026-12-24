@@ -132,6 +132,15 @@ export const CAPABILITIES = {
   // Mirrors requireRole(DEVELOPER) on POST …/backend/server-conversion/apply and /agent.
   'backend.convertServer': 'developer',
 
+  // Builder's repo bridge and its CI deploy: importing from / committing to / creating the linked
+  // repo, and committing the GitHub Actions deploy workflow. Mirrors requireRole(DEVELOPER) on
+  // POST /api/ide/projects/:id/import|commit|create-repo and …/enable-deploys.
+  'repo.sync':               'developer',
+  'repo.enableDeploys':      'developer',
+  // Grounding a published workforce agent in ingested knowledge. Mirrors requireRole(DEVELOPER)
+  // on POST /api/ide/agents/:id/ingest.
+  'agents.ingestKnowledge':  'developer',
+
   // Ceremony cadence — create/edit/delete the recurring standup & planning
   // schedules the cron sweep runs. Mirrors the API's requireRole(MANAGER) on the
   // POST/PATCH/DELETE /api/agile/ceremonies/schedules routes (reads are open).

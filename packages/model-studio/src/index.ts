@@ -24,7 +24,7 @@ export type { StudioUiKit } from './host/uiKit';
 export type { MambaMemoryEngine, MambaModelConfig, MambaModelTrainer, OnDeviceBenchmark, StudioEngines, TrainingWorkerFactory } from './host/engines';
 export { createModelStudioClient, type ModelStudioClient } from './client';
 export { MODEL_STUDIO_NAMESPACES } from './namespaces';
-export { StudioError, STUDIO_ERROR_CODES, isStudioErrorCode, type StudioErrorCode } from './studioError';
+export { StudioError, STUDIO_ERROR_CODES, isStudioErrorCode, isRoleRequiredError, type StudioErrorCode } from './studioError';
 export { ModelStudio, MODEL_STUDIO_TABS, isModelStudioTab, type ModelStudioTab } from './ModelStudio';
 export { AITrainingPanel, type AITrainingPanelProps } from './components/training/AITrainingPanel';
 export { FinetuneStudioPanel, type FinetuneStudioPanelProps } from './components/finetune/FinetuneStudioPanel';

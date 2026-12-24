@@ -326,7 +326,16 @@ export async function runCampaignBatch(
     // The CHANNEL picks the address and the body; everything around it — the
     // claim, the attempt ceiling, the requeue rule — is identical either way.
     const isSms = sender.channel === 'sms';
-    const html = isSms ? '' : renderCampaignEmail(campaign.bodyHtml, ctx, recipient);
+    const links: NonNullable<Parameters<typeof renderCampaignEmail>[3]> = {};
+    const html = isSms ? '' : renderCampaignEmail(campaign.bodyHtml, ctx, recipient, links);
+    // Persist the personalized destinations before the provider can deliver the email.
+    if (Object.keys(links).length) {
+      await db.update(marketingCampaignSends).set({ links }).where(and(
+        eq(marketingCampaignSends.id, row.id),
+        eq(marketingCampaignSends.tenantId, tenantId),
+        eq(marketingCampaignSends.status, 'sending'),
+      ));
+    }
     const text = isSms ? renderCampaignSms(campaign.bodyText, recipient) : undefined;
     const to = isSms ? (row.phone ?? '') : row.email;
     // The try covers the PROVIDER call and nothing else. A database error while recording an

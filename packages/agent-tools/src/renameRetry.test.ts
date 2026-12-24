@@ -20,7 +20,7 @@ describe("retryBlockedRename", () => {
     const rename = vi.fn(async () => {
       throw errno("EBUSY");
     });
-    const sleep = vi.fn(async () => undefined);
+    const sleep = vi.fn(async (_ms: number) => undefined);
     await expect(retryBlockedRename(rename, { platform: "win32", sleep })).rejects.toMatchObject({ code: "EBUSY" });
     expect(rename).toHaveBeenCalledTimes(RENAME_RETRY_DELAYS_MS.length + 1);
     expect(sleep.mock.calls.map((call) => call[0])).toEqual([...RENAME_RETRY_DELAYS_MS]);
@@ -32,7 +32,7 @@ describe("retryBlockedRename", () => {
       calls += 1;
       if (calls < 3) throw errno("EPERM");
     });
-    const sleep = vi.fn(async () => undefined);
+    const sleep = vi.fn(async (_ms: number) => undefined);
     await expect(retryBlockedRename(rename, { platform: "linux", anyPlatform: true, delays: [20, 40, 80, 160], sleep })).resolves.toBeUndefined();
     expect(rename).toHaveBeenCalledTimes(3);
     expect(sleep.mock.calls.map((call) => call[0])).toEqual([20, 40]);
@@ -42,7 +42,7 @@ describe("retryBlockedRename", () => {
     const rename = vi.fn(async () => {
       throw errno("EACCES");
     });
-    const sleep = vi.fn(async () => undefined);
+    const sleep = vi.fn(async (_ms: number) => undefined);
     await expect(retryBlockedRename(rename, { platform: "darwin", sleep })).rejects.toMatchObject({ code: "EACCES" });
     expect(rename).toHaveBeenCalledTimes(1);
     expect(sleep).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ describe("retryBlockedRename", () => {
     const rename = vi.fn(async () => {
       throw errno("ENOSPC");
     });
-    const sleep = vi.fn(async () => undefined);
+    const sleep = vi.fn(async (_ms: number) => undefined);
     await expect(retryBlockedRename(rename, { anyPlatform: true, sleep })).rejects.toMatchObject({ code: "ENOSPC" });
     expect(rename).toHaveBeenCalledTimes(1);
     expect(sleep).not.toHaveBeenCalled();

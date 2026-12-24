@@ -4,7 +4,7 @@
  * shown where the corpus is chosen rather than after the run is refused.
  */
 import type { evaluateDatasetUse } from '@builderforce/creation-canvas-contract';
-import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
+import { useStudioHost, useStudioRoleGate, useStudioT } from '../../host/ModelStudioHost';
 import type { Dataset } from '../../types';
 import type { TrainingDataMode } from '../../engine/protocol';
 
@@ -31,6 +31,7 @@ export function TrainingDataFields(props: TrainingDataFieldsProps) {
   const t = useStudioT('aiTraining');
   const { Select, Button, LabelField } = useStudioHost().ui;
   const { dataMode, corpusGate } = props;
+  const developerGate = useStudioRoleGate('developer');
   return (
     <div className="space-y-2">
       <LabelField label={t('dataBoundary')}>
@@ -54,7 +55,8 @@ export function TrainingDataFields(props: TrainingDataFieldsProps) {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="ui-field__label">{t('trainingDataset')}</span>
-            <Button type="button" size="sm" variant="secondary" onClick={props.onGenerate} disabled={props.isGenerating || !props.canGenerate}>
+            {/* Generating writes a workspace dataset — a Developer action, disabled (never hidden) for a role that cannot. */}
+            <Button type="button" size="sm" variant="secondary" onClick={props.onGenerate} disabled={props.isGenerating || !props.canGenerate || !developerGate.allowed} title={developerGate.hint}>
               {props.isGenerating ? t('generating') : t('generate')}
             </Button>
           </div>

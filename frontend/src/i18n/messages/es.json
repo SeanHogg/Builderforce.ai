@@ -28230,6 +28230,7 @@
         "positioning": "Posicionamiento",
         "postMoney": "Post-money",
         "pricingModel": "Modelo de precios",
+        "decisionRule": "Regla de decisión",
         "primaryMetric": "Métrica principal",
         "progress": "Progreso",
         "proofPoints": "Pruebas",
@@ -30101,6 +30102,12 @@
     "noticeIdeaActFailed": "No se pudo completar esa acción de la idea.",
     "noticeIdeaNothingToReveal": "Nombre la entrevista, el experimento o el formulario que puso a prueba esta idea antes de calificarla.",
     "noticeIdeaRevealMissing": "Ninguna de las evidencias nombradas está en este tablero: {refs}.",
+    "ideaDecision": {
+      "pursue": "Continuar",
+      "pivot": "Cambiar de rumbo",
+      "kill": "Descartar"
+    },
+    "noticeIdeaDecision": "Decisión: {verdict}",
     "noticeIdeaRevealMet": "La evidencia respondió. Esta idea está validada.",
     "noticeIdeaRevealMissed": "La evidencia nombrada está en el tablero pero aún no ha respondido. No es un sí — es un fallo hasta que lo haga.",
     "surface": {
@@ -30463,7 +30470,7 @@
         "label": "Ideas",
         "regionLabel": "El bloc de ideas de este lienzo",
         "heading": "Bloc de ideas",
-        "lede": "Anota las ideas en cuanto se te ocurran: escribe una en el campo de abajo e Intro la guarda como tarjeta del tablero. Sigue cada una desde el primer pensamiento hasta algo probado, así Brain puede investigarla y las entrevistas con clientes pueden ponerla a prueba.",
+        "lede": "Guarda ideas y registra lo que aprendes de las entrevistas y los experimentos.",
         "filterLabel": "Mostrar ideas por etapa",
         "filterAll": "Todas las ideas",
         "stageLabel": "Etapa de «{idea}»",
@@ -30479,7 +30486,7 @@
         "count": "{count, plural, =0 {Ninguna idea} one {# idea} other {# ideas}}",
         "empty": {
           "title": "Todavía no hay ideas",
-          "body": "Anota en el campo de abajo la próxima idea que tengas; no importa que esté a medias. Cada una aparece en el tablero como una tarjeta que puedes investigar, probar con entrevistas a clientes y convertir en algo real."
+          "body": "Elige Idea, escribe una idea o petición y pulsa Intro para guardarla como tarjeta."
         },
         "filteredEmpty": "No hay ideas en esta etapa.",
         "row": {
@@ -32752,11 +32759,14 @@
       "blocker": {
         "name": "Añade un nombre de campaña",
         "status": "Ya enviada",
+        "smsBody": "Escribe un mensaje",
+        "schedule": "Elige una hora futura",
+        "fromNumber": "Escribe un número internacional válido",
         "subject": "Añade un asunto",
         "sender": "Verifica una dirección de envío",
         "audience": "La audiencia está vacía",
         "mailbox": "Elige un buzón conectado",
-        "connection": "Elige una conexión de SendGrid"
+        "connection": "Elige una conexión"
       },
       "compose": "Nueva campaña",
       "confirmSendTitle": "¿Enviar esta campaña?",
@@ -32764,6 +32774,7 @@
       "transport": {
         "platform": "Enviada por Builderforce",
         "mailbox": "Enviada desde tu buzón",
+        "twilio": "Twilio SMS",
         "sendgrid": "Enviada vía Twilio SendGrid"
       }
     },
@@ -32834,19 +32845,23 @@
       "transportHint": {
         "platform": "Desde una dirección cuyo dominio verificaste con un registro TXT.",
         "mailbox": "Desde tu cuenta conectada de Microsoft 365 o Gmail, como tú.",
+        "twilio": "Envía SMS mediante Twilio.",
         "sendgrid": "Con tu propia clave de Twilio SendGrid, desde una dirección verificada."
       },
       "mailbox": "Buzón",
       "noMailboxes": "No hay ningún buzón conectado y habilitado para enviar.",
       "sender": "Dirección de envío",
       "noSenders": "Aún no hay ninguna dirección verificada.",
+      "schedule": "Programar envío (hora local, opcional)",
+      "smsBody": "Mensaje SMS",
+      "fromNumber": "Remitente de Twilio (+14155551234)",
       "fromName": "Nombre visible",
       "fromNamePlaceholder": "Equipo Acme",
       "choose": "Elige…",
       "mergeHelp": "Usa '{{name}}', '{{email}}', '{{logo}}' y '{{unsubscribe}}', o cualquier '{{field}}' de tu audiencia.",
       "cancel": "Cancelar",
-      "connection": "Conexión de SendGrid",
-      "noConnections": "No hay ninguna conexión de SendGrid activa. Añade una en Ajustes → Integraciones → Conectores."
+      "connection": "Elige una conexión",
+      "noConnections": "No hay conexión activa para este canal."
     }
   },
   "cookieConsent": {
@@ -35481,7 +35496,7 @@
       "prove": {
         "title": "Probar",
         "question": "¿Qué pregunta estás dispuesto a pagar por responder?",
-        "body": "Ocho formas de hacerlo real, ordenadas frente a tu especificación, de la más barata a la más cara. Cada una encabeza con la pregunta que responde y lleva una condición de parada —el número que detendría el proyecto— fijada antes de construir, no después de ver el resultado.",
+        "body": "Diez formas de hacerlo real, ordenadas frente a tu especificación, de la más barata a la más cara. Cada una encabeza con la pregunta que responde y lleva una condición de parada —el número que detendría el proyecto— fijada antes de construir, no después de ver el resultado.",
         "prompt": "Ordena las formas de hacer real esta idea, de la más barata a la más cara. Para cada una, dime qué pregunta responde y cuánto costaría. Para la que recomiendes, dame la condición de parada: el número que me diría que pare. Mi idea: "
       },
       "build": {
@@ -35505,7 +35520,7 @@
       "admin": "Ajustes."
     },
     "arcNote": "Medir es lo que convierte esto en un bucle y no en una línea: la condición de parada fijada al Probar se evalúa ahí, y la respuesta vuelve a Idea. Una prueba sin una condición que pueda fallar es un lanzamiento con pasos de más.",
-    "proofsHead": "Ocho formas de hacerlo real",
+    "proofsHead": "Diez formas de hacerlo real",
     "proofsLede": "Ordenadas como las ordena el producto: primero las más baratas. La recomendación nunca abre con el sistema completo, porque el fallo caro no es construir lo equivocado despacio. Es construir algo que parece correcto antes de averiguar si alguien lo quería.",
     "proofsNote": "Todas las opciones se ofrecen siempre. Esto es un consejo sobre qué ejecutar primero, no un filtro: ocultar una opción lo convertiría en un veredicto en vez de una recomendación.",
     "liveBadge": "Publica una dirección",
@@ -35529,6 +35544,18 @@
         "question": "¿Alguien quiere esto de verdad?",
         "summary": "Una landing de puerta falsa, una lista de espera y una consola de demanda evaluada frente a un umbral fijado de antemano.",
         "prompt": "Construye una prueba de humo para esta idea: una landing de puerta falsa, una lista de espera y una consola de demanda. Fija el umbral de registros que me diría que pare, antes de empezar. La idea: "
+      },
+      "ab-test": {
+        "name": "Prueba A/B",
+        "question": "¿Qué versión convierte mejor?",
+        "summary": "Divide el tráfico por igual y compara una métrica de conversión.",
+        "prompt": "Crea una tarjeta de experimento A/B con control A y variante B, reparto 50/50 y tasa de registro. Regla de decisión: seguir con B solo si mejora significativamente al menos un 10 % tras 1000 visitas por variante."
+      },
+      "concierge": {
+        "name": "Prueba de conserjería",
+        "question": "¿Pagarán por ayuda personalizada?",
+        "summary": "Atiende personalmente a cinco clientes y registra las compras repetidas.",
+        "prompt": "Crea un experimento de conserjería con cinco clientes atendidos manualmente. Regla: continuar si tres vuelven a pagar, cambiar de rumbo si lo hacen uno o dos y descartar si ninguno repite."
       },
       "wizard-of-oz": {
         "name": "Mago de Oz",
@@ -37340,6 +37367,10 @@
     "closeFailed": "No se pudo cerrar el formulario.",
     "noticeCrmImported": "Contactos CRM: {added} añadidos, {updated} actualizados, {rejected} rechazados.",
     "crmFailed": "No se pudieron importar los contactos CRM.",
+    "emailChannel": "Correo electrónico",
+    "scheduled": "Envío programado para {time}.",
+    "scheduleInvalid": "Elige una hora futura antes del cierre.",
+    "suppression": "Los gerentes pueden enviar. Se omiten los contactos dados de baja o bloqueados.",
     "noticeFormUnpublished": "Publique el formulario antes de enviarlo o cerrarlo.",
     "noticeFormNoAudience": "Enviar requiere una audiencia — añada destinatarios o seleccione una audiencia de marketing.",
     "noticeFormBlocked": "No se puede enviar: {blockers}. Corrígelos antes de volver a intentarlo.",

@@ -5,8 +5,8 @@
  * (`benchWorkdir`), and its tools are the relay's own provider over it (`buildOnPremProvider`: node fs, the real shell, memory
  * and delegation), with ONE narrowing through the adapter's `decorateProvider` seam: the shell runs only the prompt's `verify`
  * command (every other command is refused by the shell's own `authorize` step with the kit's ONE refusal, and background
- * jobs are off). Its sinks are the relay's own (`relayRunSinks`), and its spans are read back from the durable audit rows those
- * sinks persist (`WORKFLOW_AUDIT_CATEGORY`) by the ONE reader (D6). The calls are read off the run's own event stream (the
+ * jobs are off). Its sinks are the relay's own (`relayRunSinks`), and its closed spans are read live off the event port's `onWorkflow`
+ * by the ONE reader (D6); the relay persists none. The calls are read off the run's own event stream (the
  * adapter's `decorateEvents` seam), each blocked from its own result. A sub-agent runs on its own lane of the bench's model
  * (`childTransport`), and its calls are read off ITS event stream (the same seam, handed the child's spawn index) on that lane.
  * Nothing reaches a relay or the gateway: the live frames are dropped and the outcome row is kept here instead of reported.
@@ -23,6 +23,7 @@ import type { RunOutcomeRow } from "@builderforce/agent-run";
 import type { ToolAuditEvent } from "../infra/builderforce-relay-outboxes.js";
 import { runOnPremAgent } from "./onPremAdapter.js";
 import { relayRunSinks } from "./relayRunSinks.js";
+import type { OnPremRunSinks } from "./onPremEvents.js";
 
 /**
  * The real shell, narrowed to the prompt's verify command; no background jobs. Any other command is refused with the kit's ONE
@@ -47,12 +48,19 @@ export const onPremBench: BenchDriver = {
   start: (prompt, model, signal) => runBenchDriver("on-prem", prompt, signal, ({ recorder, workdir }) => {
     const audits: ToolAuditEvent[] = [];
     let outcomeRow: RunOutcomeRow | undefined;
-    const sinks = relayRunSinks({
+    const relay = relayRunSinks({
       sendToRelay: () => undefined,
       emitAudit: (event) => { audits.push(event); },
       persistAudit: (event) => { audits.push(event); },
       reportOutcome: (row) => { outcomeRow = row; },
     });
+    // The relay writes no span rows: the run's closed spans (its own and each sub-agent's) are read live off the event port's `onWorkflow`.
+    const { forChild } = relay;
+    const sinks: OnPremRunSinks = {
+      ...relay,
+      onWorkflow: recorder.closedSpans,
+      ...(forChild ? { forChild: (label: string) => ({ ...forChild(label), onWorkflow: recorder.closedSpans }) } : {}),
+    };
     const abortController = new AbortController();
     return {
       stop: () => abortController.abort(),
@@ -77,8 +85,8 @@ export const onPremBench: BenchDriver = {
         return { outcomeText: result.ok ? result.text : "", ...(outcomeRow ? { outcomeRow } : {}), ...(result.ok || result.cancelled ? {} : { error: result.text }) };
       },
       readSpans: () => {
-        recorder.reader.readAuditRows(audits);
-        // The run's trace rides on its own outcome row; what the host WROTE for it (its own span rows) is counted here.
+        // The run's trace rides on its own outcome row. The write-amplification regression guard: what the host WROTE for it
+        // (its own span rows) is counted here, a measured 0.
         recorder.noteEfficiency({ telemetryWrites: ownSpanRows(audits) });
       },
     };

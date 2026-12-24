@@ -5,7 +5,7 @@
  * host facts a durable tick reuses.
  */
 import type { CloudLoopState } from './cloudRunState';
-import type { ModelTransport, RunTally } from '@builderforce/agent-run';
+import type { ModelTransport, RunTally, WorkflowMetric } from '@builderforce/agent-run';
 import type { RunBlocker, ShipPolicy } from '@builderforce/run-guards';
 import type { ArcStage } from '@builderforce/workload';
 import type { RunSandbox } from './sandbox/runSandbox';
@@ -111,6 +111,8 @@ export interface CloudLoopOpts {
    * and settle stay the cloud's. Never persisted on the cursor; absent (every production caller) ⇒ the plan proxy as before.
    */
   modelTransport?: ModelTransport;
+  /** The run's spans, observed live — set ONLY by the pipeline bench (its span reader); the timeline writes none. Never persisted. */
+  workflow?: (metric: WorkflowMetric) => void;
 }
 export interface CloudLoopResult {
   ok: boolean;

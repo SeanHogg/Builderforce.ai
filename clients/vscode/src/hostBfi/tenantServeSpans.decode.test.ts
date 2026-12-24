@@ -29,7 +29,7 @@ function fakeEngine(stream: unknown[] | Error, midError?: Error): ChatEngine & {
   return engine;
 }
 
-function harness(engine: ChatEngine) {
+function harness<T extends ChatEngine>(engine: T) {
   const spans: OwnModelSpan[] = [];
   let t = 0;
   const wrapped = withTenantDecodeSpans(engine, {

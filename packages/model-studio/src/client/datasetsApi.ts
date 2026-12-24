@@ -8,7 +8,7 @@ import type { DatasetRow, TrainMethod } from '@builderforce/model-artifact';
 import type { ColumnClassification, DatasetUsePolicy } from '@builderforce/creation-canvas-contract';
 import type { Dataset } from '../types';
 import { IDE, JSON_HEADERS, type StudioTransport } from './transport';
-import { StudioError } from '../studioError';
+import { refusingRole, streamFailure } from '../studioError';
 
 /** A dataset source the API's registry accepts (`GET /api/ide/datasets/sources`). */
 export interface DatasetSourceInfo {
@@ -64,7 +64,8 @@ export function rowsBuildRequest(projectId: number | string, name: string, rows:
 
 export function createDatasetsApi(transport: StudioTransport) {
   return {
-    async generateDataset(
+    /** A Developer action (the server's requireRole): a Viewer's 403 is told as `roleRequired`. */
+    generateDataset(
       projectId: number | string,
       capabilityPrompt: string,
       name: string,
@@ -72,27 +73,7 @@ export function createDatasetsApi(transport: StudioTransport) {
       /** Optional generation model id (e.g. an OpenRouter model). Routed by the gateway; omit for the default pool. */
       model?: string,
     ): Promise<Dataset> {
-      const res = await transport.stream(`${IDE}/datasets/generate`, {
-        method: 'POST',
-        headers: JSON_HEADERS,
-        body: JSON.stringify({ projectId, capabilityPrompt, name, ...(model ? { model } : {}) }),
-      });
-      if (!res.ok) throw new StudioError('datasetGenerationFailed', res.status);
-      if (onChunk && res.headers.get('content-type')?.includes('text/event-stream') && res.body) {
-        let finalDataset: Dataset | undefined;
-        for await (const data of readSseDataPayloads(res.body)) {
-          try {
-            const parsed = JSON.parse(data);
-            if (parsed.type === 'chunk' && parsed.content) onChunk(parsed.content);
-            if (parsed.type === 'done') finalDataset = parsed.dataset;
-          } catch {
-            // A payload that is not JSON is the model's raw text: shown as it came.
-            if (data) onChunk(data);
-          }
-        }
-        if (finalDataset) return finalDataset;
-      }
-      return res.json() as Promise<Dataset>;
+      return refusingRole(generate(transport, { projectId, capabilityPrompt, name, ...(model ? { model } : {}) }, onChunk));
     },
 
     listDatasets(projectId: number | string): Promise<Dataset[]> {
@@ -106,14 +87,16 @@ export function createDatasetsApi(transport: StudioTransport) {
     /**
      * Promote a CLASSIFIED canvas dataset into a fine-tune corpus (`POST /api/ide/datasets/import`):
      * the rows a person uploaded, sent together with the classification and the use policy authored
-     * on the board — one request, so a corpus is never trainable before it is classified.
+     * on the board — one request, so a corpus is never trainable before it is classified. A Developer
+     * action (the server's requireRole): a Viewer's 403 is told as `roleRequired`.
      */
     importDataset(request: ImportDatasetRequest): Promise<Dataset> {
-      return transport.json<Dataset>(`${IDE}/datasets/import`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(request) });
+      return refusingRole(transport.json<Dataset>(`${IDE}/datasets/import`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(request) }));
     },
 
+    /** A Developer action (the server's requireRole): a Viewer's 403 is told as `roleRequired`. */
     buildDataset(request: BuildDatasetRequest): Promise<BuiltDataset> {
-      return transport.json<BuiltDataset>(`${IDE}/datasets/build`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(request) });
+      return refusingRole(transport.json<BuiltDataset>(`${IDE}/datasets/build`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(request) }));
     },
 
     /**
@@ -130,6 +113,28 @@ export function createDatasetsApi(transport: StudioTransport) {
       return body?.sources?.length ? body.sources : [...KNOWN_DATASET_SOURCES];
     },
   };
+}
+
+/** The streaming generate door: the SSE chunks to `onChunk`, the dataset the stream ends with. */
+async function generate(transport: StudioTransport, request: Record<string, unknown>, onChunk?: (chunk: string) => void): Promise<Dataset> {
+  const res = await transport.stream(`${IDE}/datasets/generate`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(request) });
+  // The status (and the server's code) ride on the error, so `refusingRole` reads a 403 like a thrown transport error.
+  if (!res.ok) throw await streamFailure('datasetGenerationFailed', res);
+  if (onChunk && res.headers.get('content-type')?.includes('text/event-stream') && res.body) {
+    let finalDataset: Dataset | undefined;
+    for await (const data of readSseDataPayloads(res.body)) {
+      try {
+        const parsed = JSON.parse(data);
+        if (parsed.type === 'chunk' && parsed.content) onChunk(parsed.content);
+        if (parsed.type === 'done') finalDataset = parsed.dataset;
+      } catch {
+        // A payload that is not JSON is the model's raw text: shown as it came.
+        if (data) onChunk(data);
+      }
+    }
+    if (finalDataset) return finalDataset;
+  }
+  return res.json() as Promise<Dataset>;
 }
 
 export type DatasetsApi = ReturnType<typeof createDatasetsApi>;

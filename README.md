@@ -749,7 +749,7 @@ Theme persists to `localStorage('bf-theme')` with an anti-FOUC inline script app
 
 ## Roadmap & Gap Register
 
-Use the [roadmap](./ROADMAP.md) for engineering priorities and acceptance by program. Individual defects live in the [gap register](./docs/roadmap/GAP-REGISTER.md). Maintenance, deferred work and retirements share one [disposition list](./docs/roadmap/DISPOSITIONS.md). Completed work and its evidence move to [DONE.md](./DONE.md).
+Use the [roadmap](./ROADMAP.md) for engineering priorities and acceptance by program. Individual defects live in the [gap register](ROADMAP.md#consolidated-gap-register). Maintenance, deferred work and retirements share one [disposition list](./docs/roadmap/DISPOSITIONS.md). Completed work and its evidence move to [DONE.md](./DONE.md).
 
 ---
 

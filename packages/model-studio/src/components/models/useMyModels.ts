@@ -36,7 +36,7 @@ export interface ModelActionState {
 export type UseMyModelsOptions = BlobThreshold;
 
 export function useMyModels({ blobMaxBytes = BLOB_SAVE_MAX_BYTES }: UseMyModelsOptions = {}) {
-  const { client, files, errorText } = useStudioHost();
+  const { client, files, errorText, downloadHost } = useStudioHost();
   const [artifacts, setArtifacts] = useState<ModelArtifactView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<ModelActionState | null>(null);
@@ -90,33 +90,42 @@ export function useMyModels({ blobMaxBytes = BLOB_SAVE_MAX_BYTES }: UseMyModelsO
 
   const exportFiles = useCallback((artifact: ModelArtifactView) => act(artifact.id, 'export', async () => {
     const manifestFiles = artifact.manifest.files;
-    // FIRST, still inside the click (no await before it): open the export's destination — one
-    // folder for several large files, else a picker per large file — so a browser picker keeps
-    // the click's user activation. Nothing is fetched yet.
-    const destination = await openArtifactExport(manifestFiles, files, { blobMaxBytes });
-    // Only the files actually fetched count: one whose save dialog was dismissed moved no bytes.
+    // Only the files actually fetched count (`files`, `bytes`): one whose save dialog was dismissed
+    // moved no bytes, so a `verified` span names what was verified, never the whole manifest. The
+    // download outcome has only `verified` / `failed`, and the span no skipped-count attribute.
     const fetched: ArtifactFile[] = [];
-    // ONE span for the whole export, verified only when every file was, on the artifact's journey:
-    // the manifest's own trace wins, else the view's (`downloadTraceOf`, the one rule), else a
-    // minted one (the tenantRowTraceId rule). A failure always posts; an export the person
-    // cancelled outright (nothing fetched, nothing failed) downloaded nothing and posts no span —
-    // the download outcome has no `cancelled`, and a "verified" 0-file download would be a lie.
+    // The person dismissed the destination picker by throwing `AbortError`: nothing was downloaded.
+    let dismissed = false;
+    // ONE span for the whole export — opening its destination included — verified only when every
+    // fetched file was, on the artifact's journey: the manifest's own trace wins, else the view's
+    // (`downloadTraceOf`, the one rule), else a minted one (the tenantRowTraceId rule). A failure
+    // always posts, a destination that failed to open too; an export the person cancelled outright
+    // (nothing fetched, nothing failed) downloaded nothing and posts no span — the download outcome
+    // has no `cancelled`, and a "verified" 0-file download would be a lie.
     const span = {
       traceId: downloadTraceOf(artifact.manifest, artifact.traceId) ?? randomTraceId(),
       post: (s: OwnModelSpan) => {
-        if (s.error === undefined && fetched.length === 0) return;
+        if (dismissed || (s.error === undefined && fetched.length === 0)) return;
         void client.postOwnModelSpan(s).catch((e: unknown) => console.warn('model-studio: download span not recorded', errorText(e)));
       },
     };
     const resolved: ExpectedArtifactDigest[] = [];
     const metrics = () => ({
-      host: 'studio',
+      host: downloadHost ?? 'web',
       files: fetched.length,
       bytes: fetched.reduce((sum, file) => sum + file.bytes, 0),
       digestAlg: digestAlgSummary(resolved),
     });
     const saved: string[] = [];
     await withDownloadSpan(span, metrics, async () => {
+      // FIRST, still inside the click (no await before it: `act` and `withDownloadSpan` both call
+      // their work synchronously): open the export's destination — one folder for several large
+      // files, else a picker per large file — so a browser picker keeps the click's user
+      // activation. Nothing is fetched yet.
+      const destination = await openArtifactExport(manifestFiles, files, { blobMaxBytes }).catch((error: unknown) => {
+        dismissed = (error as { name?: unknown } | null)?.name === 'AbortError';
+        throw error;
+      });
       try {
         for (const [index, file] of manifestFiles.entries()) {
           const target = await destination.targetOf(index);
@@ -143,7 +152,7 @@ export function useMyModels({ blobMaxBytes = BLOB_SAVE_MAX_BYTES }: UseMyModelsO
         await cleanUpThenThrow(failure, () => destination.abort(error));
       }
     });
-  }), [act, client, files, errorText, blobMaxBytes]);
+  }), [act, client, files, errorText, blobMaxBytes, downloadHost]);
 
   const notebook = useCallback((artifact: ModelArtifactView) => act(artifact.id, 'notebook', async () => {
     const jobId = artifact.sourceJobId;

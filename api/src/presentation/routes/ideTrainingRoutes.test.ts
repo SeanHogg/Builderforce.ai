@@ -22,6 +22,7 @@ vi.mock('../middleware/authMiddleware', async (importOriginal) => ({
 vi.mock('../middleware/trainJobTokenAuth', () => ({
   trainJobTokenOrSession: () => async (c: any, next: any) => {
     c.set('tenantId', TENANT);
+    c.set('role', access.role);
     c.set('db', {});
     await next();
   },

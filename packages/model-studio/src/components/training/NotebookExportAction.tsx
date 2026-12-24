@@ -14,11 +14,13 @@ const OUTPUTS: ReadonlyArray<{ id: NotebookOutput; label: string }> = [
 
 interface NotebookExportActionProps {
   disabled?: boolean;
+  /** Why the action is disabled (the role sentence), shown as the button's `title`. */
+  title?: string;
   /** Create the notebook job and download its notebook. Resolves when the download started. */
   onExport: (outputs: NotebookOutput[]) => Promise<void>;
 }
 
-export function NotebookExportAction({ disabled = false, onExport }: NotebookExportActionProps) {
+export function NotebookExportAction({ disabled = false, title, onExport }: NotebookExportActionProps) {
   const t = useStudioT('aiTraining');
   const { Button } = useStudioHost().ui;
   const [outputs, setOutputs] = useState<NotebookOutput[]>(['gguf']);
@@ -45,7 +47,7 @@ export function NotebookExportAction({ disabled = false, onExport }: NotebookExp
           </label>
         ))}
       </fieldset>
-      <Button type="button" variant="primary" size="sm" block loading={busy} disabled={disabled || busy} onClick={() => void run()}>
+      <Button type="button" variant="primary" size="sm" block loading={busy} disabled={disabled || busy} title={title} onClick={() => void run()}>
         {busy ? t('notebookPreparing') : t('notebookDownload')}
       </Button>
     </div>

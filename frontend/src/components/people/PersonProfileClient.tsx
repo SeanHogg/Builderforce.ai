@@ -14,6 +14,7 @@ import PersonalitySummary from '@/components/PersonalitySummary';
 import { SectionEmpty, SectionError, SectionLoading } from '@/components/ui/SectionState';
 import { StatTile } from '@/components/ui/StatTile';
 import { peopleApi, type PersonProfileDto } from '@/lib/peopleApi';
+import { avatarSources } from '@/lib/avatarSources';
 
 export default function PersonProfileClient({ userId }: { userId: string }) {
   const t = useTranslations('personProfile');
@@ -41,7 +42,7 @@ export default function PersonProfileClient({ userId }: { userId: string }) {
             {person.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={person.avatarUrl}
+                {...avatarSources(person.avatarUrl, 64)}
                 alt=""
                 width={64}
                 height={64}

@@ -24,7 +24,7 @@
  */
 import { Hono, type Context } from 'hono';
 import { artifactBaseOf } from '@builderforce/model-artifact';
-import type { Db } from '../../infrastructure/database/connection';
+import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import type { Env, HonoEnv } from '../../env';
 import { InternalError } from '../../domain/shared/errors';
 import { chunkedUploadServices } from '../../application/modelArtifacts/chunkedUpload/chunkedUploadServices';

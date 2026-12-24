@@ -57,3 +57,32 @@ export function hasMinRole(actual: string | null | undefined, required: TenantRo
   const have = ROLE_ORDER.indexOf(actual as TenantRole);
   return have >= 0 && have >= ROLE_ORDER.indexOf(required as TenantRole);
 }
+
+/**
+ * The machine-readable code a tenant-role refusal (HTTP 403) answers with, beside its English
+ * `error`. A client recognises THIS, never the prose and never a bare 403: other 403s (a foreign
+ * project, a governance refusal, an emulation guard) say something else and keep their own words.
+ */
+export const ROLE_REQUIRED_CODE = 'role_required';
+
+/** The body fields a role refusal carries: the code, and the role the action needs. */
+export interface RoleRefusalFields {
+  code: typeof ROLE_REQUIRED_CODE;
+  details: { requiredRole: TenantRoleName };
+}
+
+/** What the API adds to a 403 that refuses `requiredRole` (`requireRole`, the project write gate). */
+export function roleRefusalFields(requiredRole: TenantRole | TenantRoleName): RoleRefusalFields {
+  return { code: ROLE_REQUIRED_CODE, details: { requiredRole: requiredRole as TenantRoleName } };
+}
+
+/** The role an answer says is required, or null when it is not a role refusal (any other 403 included). */
+export function refusedRole(status: unknown, code: unknown, details: unknown): TenantRole | null {
+  if (status !== 403 || code !== ROLE_REQUIRED_CODE) return null;
+  return parseTenantRole((details as { requiredRole?: unknown } | null | undefined)?.requiredRole);
+}
+
+/** Is this answer the server refusing an action that needs the Developer role? */
+export function isDeveloperRoleRefusal(status: unknown, code: unknown, details: unknown): boolean {
+  return refusedRole(status, code, details) === TenantRole.DEVELOPER;
+}

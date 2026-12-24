@@ -5,6 +5,7 @@ import { ideRepoApi, type RepoSyncStatus } from '@/lib/ideRepoApi';
 import { integrationsApi, type IntegrationCredential } from '@/lib/builderforceApi';
 import { usePanelTask } from '@/hooks/usePanelTask';
 import { useConfirm } from '@/components/confirmContext';
+import { useDeveloperGate } from '@/lib/useDeveloperGate';
 /**
  * RepoSyncControl — Builder's repo bridge UI. R2 is always the working store; this
  * adds optional git sync on top:
@@ -30,6 +31,8 @@ export function RepoSyncControl({ projectId, onChanged }: { projectId: number; o
   const t = useTranslations('repoSync');
   const tc = useTranslations('common');
   const confirm = useConfirm();
+  // Import, commit and create-repo are Developer writes: disabled (never hidden) with the role hint below that.
+  const gate = useDeveloperGate('repo.sync');
   const [status, setStatus] = useState<RepoSyncStatus | null>(null);
   // `usePanelTask` already reduces a rejection to the reader's-language sentence
   // (`useErrorMessage`), so no call here re-translates it.
@@ -122,10 +125,10 @@ export function RepoSyncControl({ projectId, onChanged }: { projectId: number; o
               : t('notImported')}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" style={btn} onClick={runImport} disabled={busy}>
+            <button type="button" style={btn} onClick={runImport} disabled={busy || !gate.allowed} title={gate.title}>
               {busyAs === 'import' ? t('importing') : t('import')}
             </button>
-            <button type="button" style={btnPrimary} onClick={runCommit} disabled={busy}>
+            <button type="button" style={btnPrimary} onClick={runCommit} disabled={busy || !gate.allowed} title={gate.title}>
               {busyAs === 'commit' ? t('committing') : t('commit')}
             </button>
           </div>
@@ -136,7 +139,7 @@ export function RepoSyncControl({ projectId, onChanged }: { projectId: number; o
             {t('noRepo')}
           </div>
           {!showCreate ? (
-            <button type="button" style={btnPrimary} onClick={() => setShowCreate(true)}>{t('createRepo')}</button>
+            <button type="button" style={btnPrimary} onClick={() => setShowCreate(true)} disabled={!gate.allowed} title={gate.title}>{t('createRepo')}</button>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)' }}>
               <input style={input} placeholder={t('repoNamePlaceholder')} value={repoName} onChange={(e) => setRepoName(e.target.value)} />
@@ -155,7 +158,7 @@ export function RepoSyncControl({ projectId, onChanged }: { projectId: number; o
               </label>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button type="button" style={btn} onClick={() => setShowCreate(false)}>{tc('cancel')}</button>
-                <button type="button" style={btnPrimary} onClick={runCreate} disabled={busy || !repoName.trim() || !credId}>
+                <button type="button" style={btnPrimary} onClick={runCreate} disabled={busy || !repoName.trim() || !credId || !gate.allowed} title={gate.title}>
                   {busyAs === 'create' ? t('creating') : t('createAndPush')}
                 </button>
               </div>

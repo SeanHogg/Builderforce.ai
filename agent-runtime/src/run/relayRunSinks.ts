@@ -10,7 +10,7 @@
  * the owner's chat.
  */
 
-import { workflowAuditRow, type RunOutcomeRow, type WorkflowMetric } from "@builderforce/agent-run";
+import type { RunOutcomeRow } from "@builderforce/agent-run";
 import { reportRunRow, type OutcomeScope } from "./outcomeReporter.js";
 import type { ToolAuditEvent } from "../infra/builderforce-relay-outboxes.js";
 import type { OnPremRunSinks } from "./onPremEvents.js";
@@ -35,11 +35,6 @@ export interface RelayRunSinkDeps {
 export function relayRunSinks(deps: RelayRunSinkDeps): OnPremRunSinks {
   const { executionId } = deps;
   const reportOutcome = deps.reportOutcome ?? ((row: RunOutcomeRow) => reportRunRow(row, deps.outcomeScope));
-  /** A closed span, durable only (an opening one is not kept: its close carries the same fields and the duration). */
-  const persistSpan = (metric: WorkflowMetric, child?: string): void => {
-    const row = workflowAuditRow(metric);
-    if (row) deps.persistAudit({ executionId, toolName: row.toolName, category: row.category, args: child ? { ...row.detail, child } : row.detail });
-  };
   return {
     onAssistantText: (text) => {
       // Live view…
@@ -65,10 +60,8 @@ export function relayRunSinks(deps: RelayRunSinkDeps): OnPremRunSinks {
       deps.emitAudit({ executionId, toolName: "run.outcome", category: "run", args: row });
       reportOutcome(row);
     },
-    // The execution path's hops and their timing: each closed span is one durable timeline row, as on the cloud.
-    onWorkflow: (metric) => persistSpan(metric),
+    // No `onWorkflow`: a span is never a row; the run's spans ride its outcome row (`trace`, reported once by `reportOutcome`).
     forChild: (label) => ({
-      onWorkflow: (metric) => persistSpan(metric, label),
       onAssistantText: () => undefined,
       onToolUse: (toolName, toolCallId, args) => {
         deps.emitAudit({ executionId, toolName, toolCallId, category: "v2-child", args: { child: label, args } });

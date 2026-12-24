@@ -28230,6 +28230,7 @@
         "positioning": "定位",
         "postMoney": "投后估值",
         "pricingModel": "定价模式",
+        "decisionRule": "决策规则",
         "primaryMetric": "主要指标",
         "progress": "进度",
         "proofPoints": "佐证",
@@ -30095,6 +30096,12 @@
     "noticeIdeaActFailed": "该想法操作未能完成。",
     "noticeIdeaNothingToReveal": "先点名测试过这个想法的访谈、实验或表单，再给它打分。",
     "noticeIdeaRevealMissing": "点名的证据都不在这块画板上：{refs}。",
+    "ideaDecision": {
+      "pursue": "继续",
+      "pivot": "转向",
+      "kill": "终止"
+    },
+    "noticeIdeaDecision": "决策：{verdict}",
     "noticeIdeaRevealMet": "证据已作答。这个想法已验证。",
     "noticeIdeaRevealMissed": "点名的证据在画板上，但尚未作答。这不是通过——在作答之前是未达标。",
     "surface": {
@@ -30457,7 +30464,7 @@
         "label": "想法",
         "regionLabel": "此画布的想法草稿本",
         "heading": "想法草稿本",
-        "lede": "想到就记下来——在下方的输入框里写一句，回车就会把它保存为看板上的一张卡片。追踪每个想法从最初的念头到经过验证的全过程，Brain 可以调研它，客户访谈可以检验它。",
+        "lede": "记录新想法，跟踪访谈和实验带来的发现。",
         "filterLabel": "按阶段查看想法",
         "filterAll": "全部想法",
         "stageLabel": "“{idea}”的阶段",
@@ -30473,7 +30480,7 @@
         "count": "{count, plural, =0 {没有想法} other {# 个想法}}",
         "empty": {
           "title": "还没有想法",
-          "body": "在下方的输入框里记下你的下一个想法——不成熟也没关系。每个想法都会成为看板上的一张卡片，你可以调研它、用客户访谈检验它，并把它变成现实。"
+          "body": "选择“构想”，输入想法或需求，按回车键保存为卡片。"
         },
         "filteredEmpty": "此阶段没有想法。",
         "row": {
@@ -32752,11 +32759,14 @@
       "blocker": {
         "name": "请填写广告系列名称",
         "status": "已发送",
+        "smsBody": "请输入消息",
+        "schedule": "请选择未来时间",
+        "fromNumber": "请输入有效的国际号码",
         "subject": "请填写主题",
         "sender": "请验证发件地址",
         "audience": "受众为空",
         "mailbox": "请选择已连接的邮箱",
-        "connection": "请选择 SendGrid 连接"
+        "connection": "选择连接"
       },
       "compose": "新建营销活动",
       "confirmSendTitle": "要发送此营销活动吗？",
@@ -32764,6 +32774,7 @@
       "transport": {
         "platform": "由 Builderforce 发送",
         "mailbox": "从你的邮箱发送",
+        "twilio": "Twilio SMS",
         "sendgrid": "经 Twilio SendGrid 发送"
       }
     },
@@ -32834,19 +32845,23 @@
       "transportHint": {
         "platform": "使用你已通过 TXT 记录验证域名的地址发送。",
         "mailbox": "以本人身份，从你连接的 Microsoft 365 或 Gmail 账户发送。",
+        "twilio": "通过 Twilio 发送短信。",
         "sendgrid": "使用你自己的 Twilio SendGrid 密钥，从已验证的地址发送。"
       },
       "mailbox": "邮箱",
       "noMailboxes": "没有已连接且允许发送的邮箱。",
       "sender": "发件地址",
       "noSenders": "尚无已验证的发件地址。",
+      "schedule": "定时发送（本地时间，可选）",
+      "smsBody": "短信内容",
+      "fromNumber": "Twilio 发送号码 (+14155551234)",
       "fromName": "显示名称",
       "fromNamePlaceholder": "Acme 团队",
       "choose": "请选择…",
       "mergeHelp": "可使用 '{{name}}'、'{{email}}'、'{{logo}}' 和 '{{unsubscribe}}'，或受众中的任意 '{{field}}'。",
       "cancel": "取消",
-      "connection": "SendGrid 连接",
-      "noConnections": "没有已启用的 SendGrid 连接。请在“设置 → 集成 → 连接器”中添加。"
+      "connection": "选择连接",
+      "noConnections": "此渠道没有已启用的连接。"
     }
   },
   "cookieConsent": {
@@ -35481,7 +35496,7 @@
       "prove": {
         "title": "验证",
         "question": "你愿意花钱回答哪一个问题？",
-        "body": "八种把想法变成真实的方式，依据你的规格说明排序，最便宜的排在前面。每一种都先摆出它所回答的问题，并带有一个终止条件——那个会让项目停下来的数字——在构建之前就设定好，而不是等结果出来之后。",
+        "body": "十种把想法变成真实的方式，依据你的规格说明排序，最便宜的排在前面。每一种都先摆出它所回答的问题，并带有一个终止条件——那个会让项目停下来的数字——在构建之前就设定好，而不是等结果出来之后。",
         "prompt": "把让这个想法成真的各种方式按从便宜到昂贵排序。对每一种，说明它回答的是什么问题、大致要付出多少代价。对于你推荐的那一种，给出终止条件——那个会让我叫停的数字。我的想法："
       },
       "build": {
@@ -35505,7 +35520,7 @@
       "admin": "设置。"
     },
     "arcNote": "\"衡量\"正是让这条弧线成为闭环而非直线的原因：在\"验证\"阶段设定的终止条件会在这里被评判，答案再回到\"想法\"。一个没有可能失败条件的验证，不过是多了几个步骤的发布。",
-    "proofsHead": "让想法成真的八种方式",
+    "proofsHead": "让想法成真的十种方式",
     "proofsLede": "排序方式与产品内部一致——最便宜的优先。推荐从不以完整系统开场，因为代价最高的失败不是慢慢地做错东西，而是在弄清是否有人想要之前，就把看起来正确的东西做了出来。",
     "proofsNote": "所有选项始终都会呈现。这是关于\"先做什么\"的建议，而不是过滤器——隐藏选项会把建议变成裁决。",
     "liveBadge": "发布一个地址",
@@ -35529,6 +35544,18 @@
         "question": "真的有人想要这个吗？",
         "summary": "一个\"假门\"落地页、一份等待名单，以及一个按预设阈值评判的需求控制台。",
         "prompt": "为这个想法做一次烟雾测试——一个\"假门\"落地页、一份等待名单和一个需求控制台。在开始之前就设定好那个会让我叫停的注册阈值。想法是："
+      },
+      "ab-test": {
+        "name": "A/B 测试",
+        "question": "哪个版本的转化率更高？",
+        "summary": "平均分配流量，比较一项转化指标。",
+        "prompt": "创建 A/B 实验卡片，对照组 A 和实验组 B 各分配一半流量，以注册率为指标。决策规则：每组达到 1000 次访问后，仅当 B 显著提升至少 10% 时才继续。"
+      },
+      "concierge": {
+        "name": "人工服务测试",
+        "question": "客户愿意为一对一服务付费吗？",
+        "summary": "为五位客户提供人工服务并记录复购情况。",
+        "prompt": "创建人工服务实验卡片，为五位客户提供人工服务。决策规则：三人以上复购就继续，一至两人复购就转向，无人复购就终止。"
       },
       "wizard-of-oz": {
         "name": "绿野仙踪法",
@@ -37368,6 +37395,10 @@
       "open": "开放",
       "closed": "已关闭"
     },
+    "emailChannel": "电子邮件",
+    "scheduled": "已安排在 {time} 发送。",
+    "scheduleInvalid": "请选择问卷关闭前的未来时间。",
+    "suppression": "经理可以发送。系统会跳过已退订或被禁止联系的收件人。",
     "noticeFormUnpublished": "发布表单后再发送或关闭。",
     "noticeFormNoAudience": "发送需要受众——添加收件人或选择营销受众。",
     "noticeFormBlocked": "无法发送：{blockers}。请先修复后再试。",

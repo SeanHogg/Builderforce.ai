@@ -63,7 +63,7 @@ vi.mock("vscode", async () => {
   };
 });
 vi.mock("./webviewShared", () => ({ WebviewPanelBase: base.WebviewPanelBase }));
-vi.mock("../bfApi", () => ({ getTenantJwt: async () => "jwt" }));
+vi.mock("../bfApi", () => ({ getTenantJwt: async () => "jwt", activeWorkspaceRole: async () => undefined }));
 vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api", getWebBaseUrl: () => "https://web", SECRET_KEY: "k" }));
 vi.mock("../auth/authLabels", () => ({ authLabels: () => ({}) }));
 vi.mock("../project/projectState", () => ({ getSelectedProject: () => ({ id: 7, name: "P" }) }));

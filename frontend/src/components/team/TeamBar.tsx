@@ -40,6 +40,7 @@ import { AnchoredPopover, ButtonLink } from '@/components/ui';
 import { isStageRoute } from '@/lib/workbenchPolicy';
 import styles from './TeamBar.module.css';
 import { initialsOf } from '@/lib/initials';
+import { avatarSources } from '@/lib/avatarSources';
 
 /** Identity survives compression; a title does not — the same rule the seat rail
  *  applies to seats, applied to people. */
@@ -94,7 +95,7 @@ function TeammateChip({ member, locallyAvailable = false, compact = false, onBoa
       aria-label={label}
     >
       {member.avatarUrl
-        ? <img className={styles.avatar} src={member.avatarUrl} alt="" width={20} height={20} />
+        ? <img className={styles.avatar} {...avatarSources(member.avatarUrl, 20)} alt="" width={20} height={20} />
         : <span className={styles.initials} aria-hidden="true">{initialsOf(member.seat ?? member.name)}</span>}
       {/* The name and the availability dot are what a BAND has room for. The compact
           strip keeps the accessible name — which already carries both — and drops only

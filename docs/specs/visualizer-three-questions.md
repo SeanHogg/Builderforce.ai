@@ -1,7 +1,7 @@
 # Code Visualizer: three questions, a clear review loop, and the VSIX agent drives the picture
 
 Status: open. Design source: `.builderforce/design/code-visualizer.html` (built from `code-visualizer.src.html`, 2026-11-27).
-Tracked by `AE-G057` in [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md).
+Tracked by `AE-G057` in [Roadmap gaps](../../ROADMAP.md#consolidated-gap-register).
 
 This compares the live visualizer with the design and lists every change it needs. Each item says what exists today
 (with the file that does it), what has to change, and how to check it is done. Paths are relative to `Builderforce.ai/`.

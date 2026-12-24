@@ -64,6 +64,8 @@ export interface ArtifactFormatEntry {
   convertsTo: readonly ArtifactFormat[];
   /** Files a bundle must contain; empty for a single-file artifact. */
   requiredFiles: readonly string[];
+  /** The engine opens the required members in one directory. */
+  colocated?: boolean;
   /**
    * A bundle member checked by a validator stricter than its extension's, by lowercase base name
    * (a LoRA adapter's weights must hold LoRA A/B tensors, not just be safetensors).
@@ -133,6 +135,7 @@ export const ARTIFACT_FORMATS: readonly ArtifactFormatEntry[] = [
     trainable: true,
     mergeableInto: ['evermind', 'safetensors', 'hf-bundle'],
     convertsTo: [],
+    colocated: true,
     requiredFiles: ['adapter_config.json', 'adapter_model.safetensors'],
     memberValidators: { 'adapter_model.safetensors': 'lora-safetensors' },
   },

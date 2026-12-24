@@ -4,7 +4,7 @@ import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
 
 export function useJobEvaluation(appendLog: (message: string) => void) {
   const t = useStudioT('aiTraining');
-  const { client } = useStudioHost();
+  const { client, errorText } = useStudioHost();
   return useCallback(async (jobId: string) => {
     appendLog(t('logEvaluating', { id: jobId }));
     try {
@@ -25,7 +25,8 @@ export function useJobEvaluation(appendLog: (message: string) => void) {
       appendLog(t('logEvalRows', { rows: result.rows ?? 0, engine: result.engine }));
       appendLog(t('logEvalDetails', { details: result.details }));
     } catch (e) {
-      appendLog(t('logEvalFailed', { error: e instanceof Error ? e.message : t('errUnknown') }));
+      // Through the host's errorText: a coded failure (a Viewer's `roleRequired`) is told in the reader's language.
+      appendLog(t('logEvalFailed', { error: errorText(e) || t('errUnknown') }));
     }
-  }, [appendLog, client, t]);
+  }, [appendLog, client, errorText, t]);
 }

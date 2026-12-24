@@ -43,7 +43,7 @@ import { buildTrainingNotebook } from '../../application/training/notebook/build
 import { downloadResponse } from '../../application/export/exportDownload';
 import { InternalError } from '../../domain/shared/errors';
 import { evaluateFailureStatus, evaluationBody } from './modelEvalHttp';
-import { artifactUploadFiles } from './artifactUploadForm';
+import { artifactUploadFiles, readArtifactForm } from './artifactUploadForm';
 import { ARTIFACT_FORMAT_IDS, ARTIFACT_STORAGE_NOT_CONFIGURED, TRAIN_METHOD_IDS } from './artifactHttp';
 import { parseBody, z, zNonEmptyString, zOptionalString, zProjectId } from './requestBody';
 
@@ -112,7 +112,7 @@ export function createIdeTrainingRoutes(): Hono<HonoEnv> {
     return c.json((await readTrainingJobView(db, result.jobId))!, 201);
   });
 
-  router.put('/training/:id', trainJobTokenOrSession(), async (c) => {
+  router.put('/training/:id', trainJobTokenOrSession(), requireRole(TenantRole.DEVELOPER), async (c) => {
     const body = await parseBody(c, UpdateTrainingBody);
     const db = requestDb(c);
     const result = await recordTrainingUpdate(recordTrainingUpdateDeps(db), {
@@ -134,7 +134,7 @@ export function createIdeTrainingRoutes(): Hono<HonoEnv> {
   router.post('/training/:id/artifact', authMiddleware, requireRole(TenantRole.DEVELOPER), async (c) => {
     const deps = storeJobArtifactDeps(c.env as Env, requestDb(c));
     if (!deps) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
-    const form = await c.req.formData().catch(() => null);
+    const form = await readArtifactForm(c);
     if (!form) return c.json({ error: 'multipart/form-data body with the artifact files is required' }, 400);
     const result = await storeJobArtifact(deps, {
       tenantId: tenantOf(c),

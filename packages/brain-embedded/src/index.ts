@@ -315,6 +315,8 @@ export {
   getRunTrace,
   // The run's workflow stage spans (measurement beside the trace) — every report reads them with it.
   getRunWorkflow,
+  // The kernel's settled trace of the chat's last run — what a bench driver hands the efficiency rules.
+  getRunDeliveredTrace,
   // A host measuring work around a run (its setup, the gated start, a local agent's turn) into the run's cell.
   runWorkflowSink,
   clearRunError,

@@ -37,6 +37,19 @@ function boardWith(created: CanvasObject): CardActBoard {
 }
 
 describe('ideaActs', () => {
+  it.each([['pursue', 'validated'], ['pivot', 'exploring'], ['kill', 'dropped']])('applies an evaluated %s verdict', async (verdict, stage) => {
+    const experiment = {
+      id: 'experiment', type: 'creation', position: { x: 0, y: 0 },
+      data: { kind: 'experiment', title: 'Trial', result: '5 responses', verdict },
+    } as CanvasObject;
+    const result = await ideaActs.run({
+      object: idea({ testedBy: ['Trial'] }), action: 'reveal',
+      board: { objects: [experiment], create: () => idea() }, t,
+    });
+    expect(result.patch).toEqual({ stage, verdict });
+    expect(result.ledger?.metadata).toEqual({ verdict });
+  });
+
   it('explore plans an interview, names it on the idea, and moves captured → validating', async () => {
     const created = { id: 'iv-1', position: { x: 0, y: 0 }, data: { kind: 'customerInterview' } } as CanvasObject;
     const result = await ideaActs.run({

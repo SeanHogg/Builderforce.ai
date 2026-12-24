@@ -119,4 +119,4 @@ export { decodeEntities } from "./htmlEntities.js";
 export { parseJsonRecord } from "./jsonRecord.js";
 // THE blocked-rename retry policy (pure; the caller injects the rename): the bfi host's part files and the
 // editor's local-first `renameDurably` both retry through it.
-export { isRenameBlocked, RENAME_RETRY_DELAYS_MS, retryBlockedRename, type RenameRetry } from "./renameRetry.js";
+export { retryBlockedRename, type RenameRetry } from "./renameRetry.js";

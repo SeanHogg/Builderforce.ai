@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ideRepoApi, type RepoSyncStatus } from '@/lib/ideRepoApi';
 import { faultText } from '@/lib/apiClient';
+import { useDeveloperGate } from '@/lib/useDeveloperGate';
 interface GitHubDeployPanelProps {
   projectId: number;
   /** Subdomain the workflow should publish to; falls back to the project's own. */
@@ -23,6 +24,8 @@ interface GitHubDeployPanelProps {
 
 export function GitHubDeployPanel({ projectId, subdomain }: GitHubDeployPanelProps) {
   const t = useTranslations('ide');
+  // Enabling commits a workflow into the repo — a Developer write: disabled (never hidden) with the role hint.
+  const gate = useDeveloperGate('repo.enableDeploys');
   const [repo, setRepo] = useState<RepoSyncStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -90,10 +93,11 @@ export function GitHubDeployPanel({ projectId, subdomain }: GitHubDeployPanelPro
           <button
             type="button"
             onClick={enable}
-            disabled={busy}
+            disabled={busy || !gate.allowed}
+            title={gate.title}
             style={{
               padding: '9px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)',
-              cursor: busy ? 'wait' : 'pointer', background: 'var(--bg-elevated)',
+              cursor: busy ? 'wait' : gate.allowed ? 'pointer' : 'not-allowed', background: 'var(--bg-elevated)',
               color: 'var(--text-primary)', fontWeight: 600, fontSize: 13.5,
               fontFamily: 'var(--font-display)', alignSelf: 'flex-start',
             }}

@@ -8,8 +8,11 @@
  *
  * A manifest path is checked with the shared `isSafeArtifactPath` rule before anything is
  * created. `discard()` — the export failed — aborts open writers and removes every file and
- * subfolder this export CREATED; a file that already existed keeps its old content (an aborted
- * writable never replaces it) and is not removed.
+ * subfolder this export CREATED; a file that already existed is never removed. By design, a
+ * pre-existing file keeps whatever its last CLOSED writer left: one whose own write was aborted
+ * keeps its old content (an aborted writable never replaces it), but one this export already
+ * overwrote with a clean close before a later file failed stays overwritten — the discard does not
+ * restore the old bytes (there is no copy of them to restore).
  */
 import { StudioError, type SaveFolder, type SaveTarget } from '@builderforce/model-studio';
 import { isSafeArtifactPath } from '@seanhogg/builderforce-local-inference';

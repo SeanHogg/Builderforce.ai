@@ -50,6 +50,7 @@ export {
   isLive,
   getRunTrace,
   getRunWorkflow,
+  getRunDeliveredTrace,
   stopRun,
   watchRunStop,
   stopBeforeStart,

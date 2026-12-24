@@ -24,6 +24,10 @@
 -- Worker that is live while this runs still reads them. Backfilled manifests carry no file digests (the bytes are in R2, not
 -- here) and are marked `backfilledBy: '1422'`.
 --
+-- EDITED IN PLACE after its first push (784072a71): backfill 2 gained its guard, backfill 4 its exact-depth and
+-- whitespace rules and its slug fallback. Production never ran the earlier text, so a fresh database gets this safe
+-- version; a dev/staging database that ran the earlier one is corrected by 1429 (which re-uses these guards verbatim).
+--
 -- R2 layouts the backfill reads (all in the UPLOADS bucket):
 --   tenant_models.trained_model_ref   `evermind-models/<tenantId>/<uuid>` → `<ref>/model.evermind` + `<ref>/tokenizer.json`
 --                                     (application/llm/evermindRuntime.ts; the ref IS the prefix).
@@ -258,6 +262,9 @@ SELECT a.tenant_id,
    AND a.r2_artifact_key IS NOT NULL
    AND a.r2_artifact_key <> ''
    AND split_part(a.r2_artifact_key, '/', 1) = 'artifacts'
+   AND (a.job_id IS NULL OR EXISTS (
+         SELECT 1 FROM ide_training_jobs j
+          WHERE j.id = a.job_id AND j.project_id::text = split_part(a.r2_artifact_key, '/', 2)))
    AND split_part(a.r2_artifact_key, '/', 4) <> ''
    AND split_part(a.r2_artifact_key, '/', 5) = ''
    AND a.r2_artifact_key !~ '(^|/)\.{0,2}(/|$)'
@@ -265,8 +272,21 @@ SELECT a.tenant_id,
    AND a.r2_artifact_key !~ '[\\:[:cntrl:]]'
 ON CONFLICT (tenant_id, r2_prefix) DO NOTHING;
 
+-- L3 (edited in place 2026-12-24, see 1429): an agent whose slug `agent-<id>` a tenant already owns for an UNRELATED model
+-- gets the fallback `agent-<id>-adapter` (backfill 3's `<slug>-<what is registered>` convention), so it is still registered
+-- instead of being skipped by the slug index. A slug already holding THIS artifact is a replay: the base slug, then nothing.
 INSERT INTO tenant_models (tenant_id, name, slug, base_model, artifact_id, visibility)
-SELECT a.tenant_id, a.name, 'agent-' || lower(a.id), a.base_model, ma.id, 'tenant'
+SELECT a.tenant_id,
+       a.name,
+       CASE WHEN EXISTS (
+              SELECT 1 FROM tenant_models taken
+               WHERE taken.tenant_id = a.tenant_id
+                 AND taken.slug = 'agent-' || lower(a.id)
+                 AND taken.artifact_id IS DISTINCT FROM ma.id)
+            THEN 'agent-' || lower(a.id) || '-adapter'
+            ELSE 'agent-' || lower(a.id)
+       END,
+       a.base_model, ma.id, 'tenant'
   FROM ide_agents a
   JOIN projects p
     ON p.id::text = split_part(a.r2_artifact_key, '/', 2)
@@ -278,6 +298,9 @@ SELECT a.tenant_id, a.name, 'agent-' || lower(a.id), a.base_model, ma.id, 'tenan
    AND a.r2_artifact_key IS NOT NULL
    AND a.r2_artifact_key <> ''
    AND split_part(a.r2_artifact_key, '/', 1) = 'artifacts'
+   AND (a.job_id IS NULL OR EXISTS (
+         SELECT 1 FROM ide_training_jobs j
+          WHERE j.id = a.job_id AND j.project_id::text = split_part(a.r2_artifact_key, '/', 2)))
    AND split_part(a.r2_artifact_key, '/', 4) <> ''
    AND split_part(a.r2_artifact_key, '/', 5) = ''
    AND a.r2_artifact_key !~ '(^|/)\.{0,2}(/|$)'
@@ -292,6 +315,9 @@ UPDATE ide_agents a
    AND a.r2_artifact_key IS NOT NULL
    AND a.r2_artifact_key <> ''
    AND split_part(a.r2_artifact_key, '/', 1) = 'artifacts'
+   AND (a.job_id IS NULL OR EXISTS (
+         SELECT 1 FROM ide_training_jobs j
+          WHERE j.id = a.job_id AND j.project_id::text = split_part(a.r2_artifact_key, '/', 2)))
    AND split_part(a.r2_artifact_key, '/', 4) <> ''
    AND split_part(a.r2_artifact_key, '/', 5) = ''
    AND a.r2_artifact_key !~ '(^|/)\.{0,2}(/|$)'
@@ -302,7 +328,7 @@ UPDATE ide_agents a
    AND ma.tenant_id = a.tenant_id
    AND ma.r2_prefix = 'ide/' || regexp_replace(a.r2_artifact_key, '/[^/]*$', '')
    AND tm.tenant_id = a.tenant_id
-   AND tm.slug = 'agent-' || lower(a.id)
+   AND tm.slug IN ('agent-' || lower(a.id), 'agent-' || lower(a.id) || '-adapter')
    AND tm.artifact_id = ma.id; -- never adopt an unrelated model that happened to own the slug
 
 -- 3NF: the stored manifest holds only `files` (+ `backfilledBy`); id, tenant, format, base and provenance are derived from

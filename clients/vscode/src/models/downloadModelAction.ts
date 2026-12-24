@@ -49,14 +49,14 @@ export function downloadModelMessage(action: Pick<ChatErrorAction, "kind" | "mod
 }
 
 /** The chat participant's button for a verdict that names a ref; undefined when there is nothing to download. */
-export function downloadModelButton(action: Pick<ChatErrorAction, "model">): { title: string; command: string; arguments: unknown[] } | undefined {
+export function downloadModelButton(action: Pick<ChatErrorAction, "model" | "label">): { title: string; command: string; arguments: unknown[] } | undefined {
   return action.model
     ? { title: vscode.l10n.t("Download {0}", action.model), command: DOWNLOAD_MODEL_COMMAND, arguments: [action.model] }
     : undefined;
 }
 
 /** The sentence for an outcome the provisioner's progress UI never shows; null when it already said it. */
-export function downloadOutcomeMessage(outcome: ProvisionOutcome, ref: string): string | null {
+function downloadOutcomeMessage(outcome: ProvisionOutcome, ref: string): string | null {
   if (outcome === "unavailable") {
     return vscode.l10n.t("This editor cannot download {0} here: on-device models need the desktop engine.", ref);
   }

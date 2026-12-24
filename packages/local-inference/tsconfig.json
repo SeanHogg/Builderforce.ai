@@ -11,6 +11,8 @@
     "lib": ["ES2022", "DOM"],
     "declaration": true,
     "skipLibCheck": true,
+    "types": ["node"],
+    "typeRoots": ["../../frontend/node_modules/@types"],
     "noEmit": true,
     "paths": {
       "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],

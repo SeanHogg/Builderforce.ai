@@ -62,12 +62,18 @@ export async function recordOpen(db: Db, trackToken: string, env?: Env): Promise
 }
 
 /** Record a click and return the destination to redirect to (validated). */
-export async function recordClick(db: Db, trackToken: string, rawUrl: string, env?: Env): Promise<string | null> {
-  // Only ever redirect to an absolute http(s) URL — an open redirect to
-  // `javascript:` or a protocol-relative URL would be a real vulnerability.
+export async function recordClick(db: Db, trackToken: string, linkId: string, env?: Env): Promise<string | null> {
+  if (!/^[1-9]\d{0,8}$/.test(linkId)) return null;
+  const links = marketingCampaignSends.links;
+  const [registered] = await db.update(marketingCampaignSends)
+    .set({ links: sql`jsonb_set(${links}, ARRAY[${linkId}::text, 'clicks'],
+      to_jsonb((${links} -> ${linkId}::text ->> 'clicks')::bigint + 1))` })
+    .where(and(eq(marketingCampaignSends.trackToken, trackToken), sql`${links} ? ${linkId}::text`))
+    .returning({ url: sql<string>`${links} -> ${linkId}::text ->> 'url'` });
+  if (!registered?.url) return null;
   let destination: URL;
   try {
-    destination = new URL(rawUrl);
+    destination = new URL(registered.url);
   } catch {
     return null;
   }

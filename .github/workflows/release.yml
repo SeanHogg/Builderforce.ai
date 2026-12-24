@@ -1058,7 +1058,7 @@ jobs:
               echo "\`\`\`"
               echo
               echo "Needs a token scoped to the \`builderforce.ai\` zone with Zone Settings:Edit + WAF:Edit."
-              echo "Tracked in \`docs/roadmap/GAP-REGISTER.md\` → Infrastructure and cost → *Cloudflare serves a managed challenge to every datacenter caller*."
+              echo "Tracked in \`ROADMAP.md\` → Infrastructure and cost → *Cloudflare serves a managed challenge to every datacenter caller*."
             } >>"$GITHUB_STEP_SUMMARY"
             exit 0
           fi

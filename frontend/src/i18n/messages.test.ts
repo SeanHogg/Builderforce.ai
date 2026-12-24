@@ -591,12 +591,16 @@ describe('message catalogs', () => {
       // <MethodologySection> both read — it used to live under `featuresPage`,
       // where a shared component had no business reaching for it.
       ...STAGES.flatMap((stage) => [`nav.stage.${stage}`, `methodology.arcQuestion.${stage}`]),
-      // Read → Prove → Build, and the eight proof forms, as rendered on
+      // Read → Prove → Build, and the proof forms, as rendered on
       // /features, /about, /pricing and /sell-builderforce.
       // `prompt` included: every card is a link into a canvas seeded with it, so
       // a locale missing one opens a blank board for that language only.
       ...METHOD_STEPS.flatMap((step) => (['title', 'question', 'body', 'prompt'] as const).map((f) => `methodology.${methodStepKey(step, f)}`)),
       ...PROOF_FORMS.flatMap(({ key }) => (['name', 'question', 'summary', 'prompt'] as const).map((f) => `methodology.${proofFormKey(key, f)}`)),
+      'creationCanvas.founder.field.decisionRule',
+      ...['pursue', 'pivot', 'kill'].map((key) => `creationCanvas.ideaDecision.${key}`),
+      'growth.campaigns.transport.twilio', 'growth.composer.transportHint.twilio',
+      'form.suppression', 'form.scheduleInvalid', 'form.emailChannel',
       'methodology.cardAction',
       ...['domains', 'seats', 'destinations', 'features'].map((stat) => `featuresPage.stat.${stat}`),
       ...FOOTER_COLUMNS.map((column) => `footer.${column.titleKey}`),
@@ -630,6 +634,8 @@ describe('message catalogs', () => {
         ]),
       ]),
     ]);
+    expect(t('creationCanvas.noticeIdeaDecision', { verdict: 'PIVOT' })).toContain('PIVOT');
+    expect(t('form.scheduled', { time: '12:34' })).toContain('12:34');
     const missing = [...keys].filter((key) => t(key as never) === key).sort();
     expect(missing).toEqual([]);
   });

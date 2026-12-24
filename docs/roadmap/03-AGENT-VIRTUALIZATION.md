@@ -42,7 +42,7 @@ The 2026-12-09 convergence plan (phases A–F) was retired on 2026-12-17. [DONE.
 | D. Agents in Chat + one Play | Workforce messages on the chat timeline | Partial. Chat delivery shipped. One Play and `@agent` steering remain unverified. | AVR-07, AVR-16, AVR-17 |
 | E. Agents build the canvas | Canvas tools for agents, also on `/mcp` | Shipped (DONE.md, WC-G022) | AVR-06 |
 | F. Paid schedules in the cloud | Per-object schedules in `SessionScheduleDO` | Shipped (DONE.md, WC-G023) | [HOST-11](./06-APPLICATION-HOSTING.md#host-11--scheduled-and-background-workloads) |
-| World P6–P8 | Complete Canvas integration and reviews in the World, retire old renderers and verify performance budgets | Open (`AE-G082`, [GAP-REGISTER.md](./GAP-REGISTER.md)): P6.1 in progress | AVR-17 (full); AVR-04, AVR-06–09 (visual only) |
+| World P6–P8 | Complete Canvas integration and reviews in the World, retire old renderers and verify performance budgets | Open (`AE-G082`, [Roadmap gaps](../../ROADMAP.md#consolidated-gap-register)): P6.1 in progress | AVR-17 (full); AVR-04, AVR-06–09 (visual only) |
 
 The status column covers the work listed here. Each AVR entry has separate acceptance criteria. None of the 19 entries has passed its acceptance test; the World phases do not close AVR-02, 03, 10–15, 18 or 19 ([agent-world.md §7](../specs/agent-world.md#7-what-the-world-does-not-cover)).
 
@@ -436,7 +436,7 @@ evidence:
   - December 8 assessment §7 records F5 and F9 implementation. The three-agent browser fixture, equivalent keyboard and reduced-motion navigation, and event-scope acceptance still need verification.
   - 2026-12-07 the same Agent World (`packages/agent-world`) mounts in Studio and Canvas: the preview panel's Agents view over the workforce launched in the browser run, and cloud agents launch it with `runtime.workforce_launch` (frontend workforce-tool tests and the per-locale label test pass).
   - 2026-12-08 (`4e380bbe5`) an agents-only app (the growth-workforce starter kit, no services) runs in the Studio browser preview, and each agent's station in the Canvas 3D room launches the workforce, reviews and accepts its grants, starts the team and answers that agent's approvals (`AgentWorkforceSection`, `roomWorkforce`; unit tests pass, not yet exercised in a browser).
-  - 2026-12-17: [DONE.md](../../DONE.md) records Agent World P0–P5, the fidelity pass and the shared object panel (AE-G105). `frontend/src/lib/canvas/manifestAgents.ts` projects manifest agents as `manifest:<id>` nodes. P6–P8 remain open under `AE-G082` in [GAP-REGISTER.md](./GAP-REGISTER.md).
+  - 2026-12-17: [DONE.md](../../DONE.md) records Agent World P0–P5, the fidelity pass and the shared object panel (AE-G105). `frontend/src/lib/canvas/manifestAgents.ts` projects manifest agents as `manifest:<id>` nodes. P6–P8 remain open under `AE-G082` in [Roadmap gaps](../../ROADMAP.md#consolidated-gap-register).
 blocker: null
 ```
 

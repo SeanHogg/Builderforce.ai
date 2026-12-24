@@ -79,8 +79,22 @@ describe('renderCampaignEmail', () => {
 
   it('rewrites http(s) links through the click tracker, preserving the destination', () => {
     const html = renderCampaignEmail('<a href="https://shop.example.com/sale">Sale</a>', ctx, recipient);
-    expect(html).toContain(`href="${ORIGIN}/api/campaign-track/click/tok123?u=${encodeURIComponent('https://shop.example.com/sale')}"`);
+    expect(html).toContain(`href="${ORIGIN}/api/campaign-track/click/tok123?link=1"`);
     expect(html).not.toContain('href="https://shop.example.com/sale"');
+  });
+
+  it('keeps separate link counters and decodes HTML query separators', () => {
+    const links = {};
+    const html = renderCampaignEmail(
+      '<a href="https://example.com/?x=1&amp;y=2">One</a><a href="https://example.com/b">Two</a>',
+      ctx, recipient, links,
+    );
+    expect(html).toContain('?link=2');
+    expect(html).not.toContain('?u=');
+    expect(links).toEqual({
+      1: { url: 'https://example.com/?x=1&y=2', clicks: 0 },
+      2: { url: 'https://example.com/b', clicks: 0 },
+    });
   });
 
   it('leaves mailto:, tel: and in-page anchors alone', () => {
@@ -96,7 +110,7 @@ describe('renderCampaignEmail', () => {
   it('does NOT double-wrap its own tracker links on a second render', () => {
     const once = renderCampaignEmail('<a href="https://x.com">X</a>', ctx, recipient);
     const twice = renderCampaignEmail(once, ctx, recipient);
-    expect(twice.match(/campaign-track\/click\/tok123\?u=/g)).toHaveLength(1);
+    expect(twice.match(/campaign-track\/click\/tok123\?link=/g)).toHaveLength(1);
   });
 
   it('substitutes merge fields', () => {
@@ -612,16 +626,11 @@ describe('recordClick', () => {
     expect(db.calls).toHaveLength(0);
   });
 
-  it('records the first click and returns the destination', async () => {
-    const db = fakeDb([[{ campaignId: 1, tenantId: 7 }], []]);
-    await expect(recordClick(db as unknown as Db, 't1', 'https://shop.example.com/x'))
-      .resolves.toBe('https://shop.example.com/x');
-  });
-
-  it('still redirects when the token is unknown — a broken link is worse than a lost stat', async () => {
-    const db = fakeDb([[]]);
-    await expect(recordClick(db as unknown as Db, 'bogus', 'https://shop.example.com/x'))
-      .resolves.toBe('https://shop.example.com/x');
+  it('redirects only to the destination registered on this send', async () => {
+    const db = fakeDb([[{ url: 'https://shop.example.com/x' }], [{ campaignId: 1, tenantId: 7 }], []]);
+    await expect(recordClick(db as unknown as Db, 't1', '1')).resolves.toBe('https://shop.example.com/x');
+    await expect(recordClick(db as unknown as Db, 't1', 'https://other.example')).resolves.toBeNull();
+    await expect(recordClick(fakeDb([[]]) as unknown as Db, 'bogus', '1')).resolves.toBeNull();
   });
 });
 
@@ -643,8 +652,8 @@ describe('engagement counters leave the campaign\'s updated_at alone', () => {
   });
 
   it('a click bumps `clicked` and nothing else', async () => {
-    const db = fakeDb([[{ campaignId: 1, tenantId: 7, email: 'a@x.com' }], []]);
-    await recordClick(db as unknown as Db, 't1', 'https://shop.example.com/x');
+    const db = fakeDb([[{ url: "https://shop.example.com/x" }], [{ campaignId: 1, tenantId: 7, email: 'a@x.com' }], []]);
+    await recordClick(db as unknown as Db, 't1', '1');
     expect(Object.keys(campaignWrite(db)!.payload as object)).toEqual(['clicked']);
   });
 

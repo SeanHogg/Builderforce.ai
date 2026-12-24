@@ -98,7 +98,7 @@ export async function runCloudAgent(
       // A platform eviction is not the run's failure: the Durable Object re-arms it from its cursor.
       isResumable: (err) => isInfrastructureEviction(errorMessageOf(err)),
     },
-    events: timelineSink(db, refs, () => model.servedModel() ?? host.pick.model),
+    events: { ...timelineSink(db, refs, () => model.servedModel() ?? host.pick.model), ...(opts.workflow ? { workflow: opts.workflow } : {}) },
     human: durableHuman(env, db, refs),
     steering: pendingSteering(db, refs, model.currentStep),
     // The pack starts empty (the prep inlined the rest); the project's BFKP knowledge fills its recall through the ONE port.

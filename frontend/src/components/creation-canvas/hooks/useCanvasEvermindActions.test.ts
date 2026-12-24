@@ -35,4 +35,15 @@ describe('useCanvasEvermindActions.evaluateEvermind', () => {
     const setEdges = state.setEdges.mock.calls[0]![0] as (c: unknown[]) => Array<{ label: string }>;
     expect(setEdges([])[0]!.label).toBe('T:evalEdgeLabel');
   });
+
+  it("regression: a Viewer's refused evaluation (roleRequired) shows the shared role sentence, never the bare code", async () => {
+    const { StudioError } = await import('@builderforce/model-studio');
+    state.nodes = [{ id: 'e1', position: { x: 0, y: 0 }, data: { kind: 'evermind', title: 'Bot', trainingJobId: 'j1' } }];
+    state.setNotice.mockClear();
+    evaluateModel.mockRejectedValueOnce(new StudioError('roleRequired'));
+    const { result } = renderHook(() => useCanvasEvermindActions());
+    await act(async () => { result.current.evaluateEvermind(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    expect(state.setNotice).toHaveBeenLastCalledWith('common.requiresDeveloperRole');
+  });
 });

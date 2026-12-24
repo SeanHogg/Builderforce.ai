@@ -134,7 +134,7 @@ describe('cloud adapter conformance — the real port builders', () => {
     const continuous = await drive();
     const stepped = await drive(1);
     for (const run of [continuous, stepped]) {
-      expect(run.timed).toContainEqual(expect.stringMatching(/^workflow\.stage\..+\.completed$/));
+      expect(run.timed).toEqual([]); // regression: no `workflow.stage.*` row is written; the spans ride the outcome's trace
     }
     expect(stepped.trace).toEqual(continuous.trace);
     expect(stepped.requests).toEqual(continuous.requests);

@@ -7,7 +7,7 @@
  * and a Stop pressed BETWEEN ticks ends the loop before the next tick starts, as `CloudRunnerDO` returns early once the
  * execution reads concluded (`isConcluded`). Either way the run is reported cancelled, not failed.
  *
- * Only two things are the bench's, both handed to the engine on its durable surface: the model (`modelTransport`, the bench's
+ * Only three things are the bench's, all handed to the engine on its durable surface: the span reader (`workflow`), the model (`modelTransport`, the bench's
  * `ModelTransport` standing in for the plan proxy) and the repository behind the run's REAL repo tools (`decorateProvider`, the
  * seam rehearsals use): the production `repo.read` / `repo.write` adapters (`createRepoCapabilities`) over a temporary COPY of
  * the prompt's fixture (`nodeWorkspaceFs`), in place of the GitHub provider. The cloud has no shell without a sandbox, so a
@@ -19,8 +19,8 @@
  * The database is the caller's (the bench runs on the full-schema PGlite one, `src/test/pgliteSchema.ts`). Everything that is
  * set-up, not the run, happens BEFORE the clock starts (the kit's `prepare`): the database is built, and the run's own tenant,
  * project, task and execution are seeded in it, with the prompt's memories written through the real memory port. After the
- * run, its spans AND its tool calls are read back from the timeline rows the cloud persists (`tool_audit_events`): the spans
- * (category `workflow`) by the ONE reader (D6), the calls (each dispatched tool's row, in write order) through the recorder.
+ * run, its tool calls are read back from the timeline rows the cloud persists (`tool_audit_events`; each dispatched tool's row,
+ * in write order) through the recorder, and its span rows (category `workflow`: none, the trace rides the outcome) are counted.
  * Measurement only.
  *
  * Not reproduced: the limbic directive the engine composes per tick from the cursor's affective state (`CloudLimbicEngine`;
@@ -137,7 +137,7 @@ async function timelineRows(db: Db, run: SeededRun): Promise<BenchTimelineRow[]>
     .orderBy(asc(toolAuditEvents.id));
 }
 
-/** The rows shaped for the one span reader (the metric is a span row's `args` JSON). */
+/** The rows shaped for the write-amplification count (`ownSpanRows`; the metric is a span row's `args` JSON); spans are read live. */
 function spanRows(rows: readonly BenchTimelineRow[]): Array<{ category: string | null; args: unknown }> {
   // A span row's args are the metric as JSON; any other row's text is kept as-is and the reader validates (and drops) it.
   return rows.map((row) => ({ category: row.category, args: row.category === WORKFLOW_AUDIT_CATEGORY && row.args ? JSON.parse(row.args) : row.args }));
@@ -238,6 +238,7 @@ export function cloudBenchDriver(database: () => Promise<CloudBenchDatabase>, op
           kind: 'durable', maxSteps: DO_TICK_STEPS,
           modelTransport: recorder.transport(model.decorateTransport()),
           decorateProvider: fixtureRepository(workdir!.root),
+          workflow: recorder.closedSpans, // the timeline writes no span rows: closed spans are read live, by the ONE reader
         };
         const rc: CloudEngineContext = {
           env: model.mode === 'replay' ? { ...env, MODEL_PRICE_SOURCE: 'snapshot' } : env,
@@ -261,12 +262,12 @@ export function cloudBenchDriver(database: () => Promise<CloudBenchDatabase>, op
         // A run Stop settled is cancelled, not failed.
         return { outcomeText: result.output, ...(result.ok || result.cancelled ? {} : { error: result.output }) };
       },
-      // The spans and calls persisted before a failure still count.
+      // The calls persisted before a failure still count; the span rows the host wrote are counted (`telemetryWrites`).
       readSpans: async () => {
         if (!run) return;
         const rows = await timelineRows(db, run);
-        recorder.reader.readAuditRows(spanRows(rows));
         for (const call of benchToolCalls(rows)) recorder.tool(call.name, call.blocked);
+        // The write-amplification regression guard: the run's own span rows, counted, are a measured 0 (the timeline writes none).
         recorder.noteEfficiency(cloudEfficiencyEvidence(rows, delivered));
       },
     }), { prepare: () => seedBench(database, prompt), workdir: true, ...(options.now ? { now: options.now } : {}) });

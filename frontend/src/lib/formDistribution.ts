@@ -28,10 +28,12 @@ export interface SendFormInput {
   recipients: Array<{ email: string; name?: string }>;
   invitations?: Array<{ email: string; name?: string; token: string }>;
   marketingAudienceId?: number;
+  scheduledAt?: string;
+  sms?: { connectorConnectionId: string; fromNumber: string };
 }
 
 export type SendFormResult =
-  | { ok: true; campaignId: number; queued: number }
+  | { ok: true; campaignId: number; queued: number; scheduledAt?: string }
   | { ok: false; reason: 'unpublished' | 'noAudience' | 'blocked'; blockers?: CampaignBlocker[]; campaignId?: number };
 
 export interface PostFormInput {
@@ -120,21 +122,35 @@ async function resolveSendIdentity(): Promise<{
 
 export async function sendForm(input: SendFormInput): Promise<SendFormResult> {
   if (!input.shareUrl) return { ok: false, reason: 'unpublished' };
-  const [audience, identity] = await Promise.all([resolveAudience(input), resolveSendIdentity()]);
+  if (input.scheduledAt && !(Date.parse(input.scheduledAt) > Date.now())) {
+    return { ok: false, reason: 'blocked', blockers: ['schedule'] };
+  }
+  const [audience, identity] = await Promise.all([
+    resolveAudience(input), input.sms ? null : resolveSendIdentity(),
+  ]);
   if (!audience) return { ok: false, reason: 'noAudience' };
   const named = (input.invitations?.length ?? 0) > 0
     || (input.audience === 'namedRecipients' && input.recipients.length > 0);
   const campaign: Campaign = await growthApi.createCampaign({
     name: input.title.trim() || 'Form',
     audienceId: audience.id,
-    subject: formCampaignSubject(input.title),
-    bodyHtml: formCampaignBodyHtml({ title: input.title, shareUrl: input.shareUrl, named }),
-    transport: identity.transport,
-    ...(identity.senderIdentityId ? { senderIdentityId: identity.senderIdentityId } : {}),
-    ...(identity.mailboxConnectionId ? { mailboxConnectionId: identity.mailboxConnectionId } : {}),
+    ...(identity ? {
+      subject: formCampaignSubject(input.title),
+      bodyHtml: formCampaignBodyHtml({ title: input.title, shareUrl: input.shareUrl, named }),
+      transport: identity.transport,
+      ...(identity.senderIdentityId ? { senderIdentityId: identity.senderIdentityId } : {}),
+      ...(identity.mailboxConnectionId ? { mailboxConnectionId: identity.mailboxConnectionId } : {}),
+    } : {
+      channel: 'sms', transport: 'twilio', ...input.sms,
+      bodyText: named ? '{{formUrl}}' : input.shareUrl,
+    }),
   });
-  const blockers = campaignBlockers(campaign, identity.senders, [audience], identity.mailboxes);
+  const blockers = campaignBlockers(campaign, identity?.senders ?? [], [audience], identity?.mailboxes ?? []);
   if (blockers.length) return { ok: false, reason: 'blocked', blockers, campaignId: campaign.id };
+  if (input.scheduledAt) {
+    await growthApi.updateCampaign(campaign.id, { scheduledAt: input.scheduledAt });
+    return { ok: true, campaignId: campaign.id, scheduledAt: input.scheduledAt, queued: 0 };
+  }
   const sent = await growthApi.send(campaign.id);
   return { ok: true, campaignId: campaign.id, queued: sent.queued };
 }

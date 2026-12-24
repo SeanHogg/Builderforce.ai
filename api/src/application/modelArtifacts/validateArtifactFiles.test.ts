@@ -32,7 +32,7 @@ describe('validateArtifactHeadersLazily', () => {
     const whole = new Uint8Array(ARTIFACT_HEADER_BYTES + 16);
     whole.set(ggufBytes('llama'));
     const reads: string[] = [];
-    const verdict = await validateArtifactHeadersLazily('gguf', [{ path: 'model.gguf', size: whole.byteLength }], whole.byteLength, async (f) => {
+    const verdict = await validateArtifactHeadersLazily('gguf', [{ path: 'model.gguf', header: whole, size: whole.byteLength }], whole.byteLength, async (f) => {
       reads.push(f.path);
       return whole;
     });

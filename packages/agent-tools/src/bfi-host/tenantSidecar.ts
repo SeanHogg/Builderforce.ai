@@ -10,15 +10,16 @@
  *
  * Node only (fs).
  */
-import { promises as fs, readdirSync, readFileSync } from 'node:fs';
+import { promises as fs, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { isArtifactFormat, isSafeArtifactPath, isSha256Hex, isTraceId, type ArtifactManifest } from '@builderforce/model-artifact';
+import { TENANT_MANIFEST_SIDECAR, isArtifactFormat, isSafeArtifactPath, isSha256Hex, isTraceId, type ArtifactManifest } from '@builderforce/model-artifact';
 import { isSafeArtifactId, tenantModelRef, tenantRowsOfManifests, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import { isMissing, messageOf, reportStoreProblem, sweepOrphanParts, writeThroughPart, type RenameRetry } from './partFile';
+import { manifestJsonProblem, parseManifestBytes } from './tenantManifestJson';
 
 /** The sidecar file's name inside a tenant artifact's folder (`MANIFEST_FILE` in bfi's `manifest.rs`). */
-export const TENANT_MANIFEST_SIDECAR = 'manifest.json';
+export { TENANT_MANIFEST_SIDECAR };
 
 /** A tenant artifact's folder in the store: `tenant/<artifactId>/` (bfi lists it recursively). */
 export function tenantDir(dir: string, artifactId: string): string {
@@ -83,6 +84,9 @@ function fileProblem(file: unknown): string | undefined {
  */
 export function tenantManifestProblem(artifactId: string, raw: unknown): string | undefined {
     if (!isObject(raw)) return 'is not a JSON object';
+    // What serde_json refuses anywhere in the text, used field or not (tenantManifestJson.ts).
+    const jsonProblem = manifestJsonProblem(raw);
+    if (jsonProblem) return jsonProblem;
     const m = raw;
     if (!isSafeArtifactId(artifactId) || m.id !== artifactId) return `names artifact ${String(m.id)}, not this folder`;
     if (typeof m.architecture !== 'string' || typeof m.license !== 'string' || !Number.isSafeInteger(m.tenantId)) {
@@ -112,7 +116,22 @@ export function tenantManifestProblem(artifactId: string, raw: unknown): string 
     return undefined;
 }
 
-/** The manifests in the store, each checked against its folder; a bad one is reported and skipped. */
+/**
+ * Why the store entry `tenant/<id>` (which holds a manifest) is not an artifact folder, or
+ * undefined — as bfi refuses it (`validate::stored`, `ArtifactFile::path_in`): its name is not an
+ * artifact id, or it is a symlink.
+ */
+function tenantFolderProblem(folder: string, id: string): string | undefined {
+    if (!isSafeArtifactId(id)) return 'is not an artifact id ([A-Za-z0-9_-]+)';
+    if (lstatSync(folder).isSymbolicLink()) return 'is a symlink (an artifact folder never is one)';
+    return undefined;
+}
+
+/**
+ * The manifests in the store, each checked against its folder; a bad one, or a folder bfi would
+ * refuse, is reported and skipped. A folder without a manifest (a download in progress) is skipped
+ * silently, as bfi skips it.
+ */
 function storedTenantManifests(dir: string, report: (line: string) => void): ArtifactManifest[] {
     let ids: string[];
     try {
@@ -123,10 +142,16 @@ function storedTenantManifests(dir: string, report: (line: string) => void): Art
     }
     const manifests: ArtifactManifest[] = [];
     for (const id of ids) {
-        if (!isSafeArtifactId(id)) continue;
+        const folder = tenantDir(dir, id);
         let raw: unknown;
         try {
-            raw = JSON.parse(readFileSync(path.join(tenantDir(dir, id), TENANT_MANIFEST_SIDECAR), 'utf8'));
+            const bytes = readFileSync(path.join(folder, TENANT_MANIFEST_SIDECAR));
+            const folderProblem = tenantFolderProblem(folder, id);
+            if (folderProblem) {
+                report(`[bfi] tenant folder ${JSON.stringify(id)} ${folderProblem}; ignored`);
+                continue;
+            }
+            raw = parseManifestBytes(bytes);
         } catch (e) {
             // No manifest yet: a download in progress (or one that never completed).
             if (!isMissing(e)) report(`[bfi] tenant model ${id}: ${TENANT_MANIFEST_SIDECAR} unreadable: ${messageOf(e)}`);

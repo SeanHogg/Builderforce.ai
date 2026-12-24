@@ -105,7 +105,7 @@ export function asMethodStage(stage: Stage | undefined): MethodStage | undefined
  * advice than the product gives.
  */
 export interface ProofForm {
-  key: RealizationKey;
+  key: RealizationKey | 'ab-test' | 'concierge';
   /** 1 = a sketch of the idea, 5 = the thing itself, in production. */
   fidelity: 1 | 2 | 3 | 4 | 5;
   /** 1 = an afternoon, 5 = weeks of real engineering. */
@@ -115,7 +115,7 @@ export interface ProofForm {
 }
 
 /**
- * The eight, in the order a sensible team walks them — cheapest first. That
+ * The proofs, in the order a sensible team walks them — cheapest first. That
  * ordering IS the advice: you do not build the system to find out whether
  * anyone wants it.
  */
@@ -123,6 +123,8 @@ export const PROOF_FORMS: readonly ProofForm[] = [
   { key: 'demo-video', fidelity: 1, effort: 1, live: false },
   { key: 'clickable-prototype', fidelity: 2, effort: 2, live: false },
   { key: 'smoke-test', fidelity: 2, effort: 2, live: true },
+  { key: 'ab-test', fidelity: 2, effort: 2, live: false },
+  { key: 'concierge', fidelity: 3, effort: 2, live: false },
   { key: 'wizard-of-oz', fidelity: 3, effort: 2, live: true },
   { key: 'poc', fidelity: 3, effort: 3, live: true },
   { key: 'pilot', fidelity: 4, effort: 4, live: true },
@@ -148,7 +150,7 @@ export function methodStepKey(step: MethodStep, field: MethodStepField): string 
 }
 
 /** i18n key for a proof form's copy field, under the `methodology` namespace. */
-export function proofFormKey(key: RealizationKey, field: ProofFormField): string {
+export function proofFormKey(key: ProofForm['key'], field: ProofFormField): string {
   return `proof.${key}.${field}`;
 }
 

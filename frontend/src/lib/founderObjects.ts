@@ -618,6 +618,7 @@ export const FOUNDER_OBJECT_SPECS: readonly FounderObjectSpec[] = [
         ...specFlags('founder', 'idea', 'stage'), render: 'stat', label: 'stage',
         hint: `Where the idea is: ${IDEA_STAGES.join(' | ')}. Move it forward only on evidence — \`validated\` means a linked interview or experiment said yes, not that the idea feels good. \`parked\` is "not now", \`dropped\` is "the evidence said no", \`promoted\` is "it became something" (name what in \`promotedTo\`).`,
       },
+      { ...specFlags('founder', 'idea', 'verdict'), render: 'verdict', label: 'verdict', hint: 'pursue | pivot | kill based on the linked experiment decisions.' },
       { ...specFlags('founder', 'idea', 'scratch'), render: 'text', label: 'scratch', hint: 'The idea as it was first written down, in the person\'s own words — half-formed is correct. APPEND new thoughts below rather than rewriting it: the scratch is the record of how the idea started, and the tidied version belongs in `problem` and `summary`.' },
       { ...specFlags('founder', 'idea', 'problem'), render: 'verdict', label: 'problem', hint: 'The problem this solves, as "who is hurting, and how" — specific enough that you could go and find that person this week. An idea with no problem is a feature looking for a customer.' },
       { ...specFlags('founder', 'idea', 'segment'), render: 'stat', label: 'segment', hint: 'Title of the customerSegment this idea is for, verbatim, where one is on the board.' },
@@ -662,6 +663,7 @@ export const FOUNDER_OBJECT_SPECS: readonly FounderObjectSpec[] = [
     actions: ['run', 'evaluate'],
     fields: [
       { ...specFlags('founder', 'experiment', 'hypothesis'), render: 'verdict', label: 'hypothesis', hint: '"If we <change>, then <metric> moves <direction> because <reason>." An experiment without a falsifiable hypothesis is a change.' },
+      { ...specFlags('founder', 'experiment', 'decisionRule'), render: 'text', label: 'decisionRule', hint: 'Before testing, state the threshold and what result warrants pursue, pivot or kill.' },
       { ...specFlags('founder', 'experiment', 'primaryMetric'), render: 'stat', label: 'primaryMetric', hint: 'The ONE metric that decides it. Naming two is how an experiment is declared a success afterwards.' },
       { ...specFlags('founder', 'experiment', 'sampleSize'), render: 'stat', label: 'sampleSize', hint: 'Units observed, as an integer.' },
       { ...specFlags('founder', 'experiment', 'result'), render: 'stat', label: 'result', hint: 'The measured outcome, with its confidence where one was computed.' },
@@ -735,7 +737,7 @@ export const FOUNDER_OBJECT_SPECS: readonly FounderObjectSpec[] = [
           return anyReal ? parts : [specVerdict('significance.nothingYet'), ...parts];
         },
       },
-      { ...specFlags('founder', 'experiment', 'verdict'), render: 'verdict', label: 'verdict', hint: 'shipped | rejected | inconclusive, and the reason. "Inconclusive" is a real and common answer.' },
+      { ...specFlags('founder', 'experiment', 'verdict'), render: 'verdict', label: 'verdict', hint: 'pursue | pivot | kill after applying the decision rule, or inconclusive. "Inconclusive" is a real and common answer.' },
       SUMMARY_FIELD,
       SOURCES_FIELD,
     ],

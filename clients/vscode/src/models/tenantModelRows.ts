@@ -22,7 +22,7 @@ import {
   type LocalModel,
   type TenantArtifactListing,
 } from "@seanhogg/builderforce-local-inference";
-import type { ArtifactManifest } from "@builderforce/model-artifact";
+import type { ArtifactDigestAlg, ArtifactManifest } from "@builderforce/model-artifact";
 import { ttlCache } from "../localFirst/ttlCache";
 import { messageOf } from "../shared/messageOf";
 import { tenantRoutingOf, type TenantModelRoutingView, type TenantRoutingEntry } from "./tenantRouting";
@@ -111,7 +111,9 @@ export function tenantListingOf(view: TenantArtifactView, names: ReadonlyMap<str
     const path = str(f.path);
     if (!path || typeof f.bytes !== "number") return [];
     const sha256 = str(f.sha256);
-    const digestAlg = f.digestAlg === "sha256" || f.digestAlg === "sha256-parts-32MiB" ? f.digestAlg : undefined;
+    // Passed through AS LISTED: an algorithm this build cannot verify must reach `expectedArtifactDigest`,
+    // which refuses it (`artifact_digest_alg_missing`). Dropping it would read as "absent = plain sha256".
+    const digestAlg = str(f.digestAlg) as ArtifactDigestAlg | undefined;
     return [{ path, bytes: f.bytes, ...(sha256 ? { sha256 } : {}), ...(digestAlg ? { digestAlg } : {}) }];
   });
   const label = names.get(id);

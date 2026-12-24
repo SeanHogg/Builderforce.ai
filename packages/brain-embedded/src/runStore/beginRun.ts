@@ -27,6 +27,8 @@ export function beginRun(c: RunCell, outcomeKey?: RunKey, runId?: string): void 
   c.deltaCaptureRefused = false;
   c.deltaTitleCount = null;
   c.runTraceFrom = c.trace.length;
+  // The previous run's settled trace is its own: a reused cell never shows it for this run.
+  c.deliveredTrace = undefined;
   c.codeModel = null;
   c.liveTurn = null;
   c.servedBy = null;

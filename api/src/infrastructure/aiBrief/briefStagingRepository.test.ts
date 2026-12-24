@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { fakeDb } from '../../../test/fakeDb';
 import type { Candidate, SourceRunRecord } from '../../application/aiBrief/briefPorts';
 import { BriefDayLeaseDbRepository } from './briefDayLeaseRepository';
-import { BriefStagingDbRepository, rowsOf } from './briefStagingRepository';
+import { rowsOf } from '../database/resultRows';
+import { BriefStagingDbRepository } from './briefStagingRepository';
 
 const dialect = new PgDialect();
 /** Render a drizzle SQL object (the `db.execute` argument) to its text and params. */

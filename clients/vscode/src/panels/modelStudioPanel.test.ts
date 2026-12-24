@@ -27,7 +27,15 @@ vi.mock("vscode", () => ({
   l10n: { t: (s: string) => s },
 }));
 vi.mock("./webviewShared", () => ({ WebviewPanelBase: base.WebviewPanelBase }));
-vi.mock("../bfApi", () => ({ getTenantJwt: async () => "jwt" }));
+/** The active workspace role the host reads for the role frame (undefined = unknown); `read` overrides it with a pending read. */
+const workspaceRole = vi.hoisted(() => ({ current: undefined as string | undefined, read: undefined as (() => Promise<string | undefined>) | undefined }));
+/** The session-change listeners the panel registered (a workspace switch fires them). */
+const sessionListeners = vi.hoisted(() => [] as Array<(change: string) => void>);
+vi.mock("../bfApi", () => ({
+  getTenantJwt: async () => "jwt",
+  activeWorkspaceRole: async () => (workspaceRole.read ? workspaceRole.read() : workspaceRole.current),
+  onSessionChange: (listener: (change: string) => void) => { sessionListeners.push(listener); },
+}));
 vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api", getWebBaseUrl: () => "https://web", SECRET_KEY: "k" }));
 vi.mock("../auth/authLabels", () => ({ authLabels: () => ({}) }));
 vi.mock("../project/projectState", () => ({ getSelectedProject: () => ({ id: 7, name: "P" }) }));
@@ -43,10 +51,15 @@ const ctx = {
 };
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const ofType = (type: string) => base.state.posted.filter((msg) => (msg as { type?: string }).type === type);
+const lastInit = () => ofType("init").at(-1);
+const lastRole = () => ofType("modelStudio.role").at(-1);
+const currentPanel = () => (ModelStudioPanel as unknown as { current: { onMessage(m: unknown): Promise<void> } }).current;
 
 beforeEach(() => {
   base.state.posted.length = 0;
   base.state.responses.length = 0;
+  workspaceRole.read = undefined;
 });
 
 describe("builderforce.openModelStudio", () => {
@@ -56,9 +69,8 @@ describe("builderforce.openModelStudio", () => {
     expect(open).toBeDefined();
     open!({ tab: "datasets" });
     // The webview's `ready` is what pulls the init frame.
-    const panel = (ModelStudioPanel as unknown as { current: { onMessage(m: unknown): Promise<void> } }).current;
-    await panel.onMessage({ type: "ready" });
-    expect(base.state.posted.at(-1)).toMatchObject({ type: "init", view: "modelStudio", modelStudioTab: "datasets", project: { id: 7 } });
+    await currentPanel().onMessage({ type: "ready" });
+    expect(lastInit()).toMatchObject({ type: "init", view: "modelStudio", modelStudioTab: "datasets", project: { id: 7 } });
   });
 
   it("a second open reveals the same panel on the new tab", async () => {
@@ -68,14 +80,57 @@ describe("builderforce.openModelStudio", () => {
     await flush();
     expect(base.state.created).toBe(created);
     expect(base.state.reveals).toBe(reveals + 1);
-    expect(base.state.posted.at(-1)).toMatchObject({ view: "modelStudio", modelStudioTab: "train" });
+    expect(lastInit()).toMatchObject({ view: "modelStudio", modelStudioTab: "train" });
   });
 
   it("answers modelStudio.teachRows from the bound Teach source", async () => {
     const rows = [{ instruction: "File an expense", input: "Excel", output: "1. Open", group: "sk-1" }];
     ModelStudioPanel.useTeachRows(async () => rows);
-    const panel = (ModelStudioPanel as unknown as { current: { onMessage(m: unknown): Promise<void> } }).current;
-    await panel.onMessage({ type: "modelStudio.teachRows", id: "r1" });
+    await currentPanel().onMessage({ type: "modelStudio.teachRows", id: "r1" });
     expect(base.state.responses.at(-1)).toEqual({ id: "r1", ok: true, result: rows, error: undefined });
+  });
+
+  it("regression: the role frame carries the active workspace role, so the Studio can disable a viewer's Evaluate", async () => {
+    workspaceRole.current = "viewer";
+    await currentPanel().onMessage({ type: "ready" });
+    await flush();
+    expect(lastRole()).toEqual({ type: "modelStudio.role", tenantRole: "viewer" });
+    expect(lastInit()).not.toHaveProperty("tenantRole");
+    workspaceRole.current = undefined;
+  });
+
+  it("regression: an unknown role sends no tenantRole (the Studio leaves Evaluate enabled)", async () => {
+    workspaceRole.current = undefined;
+    await currentPanel().onMessage({ type: "ready" });
+    await flush();
+    expect(lastRole()).toEqual({ type: "modelStudio.role" });
+    expect(lastInit()).not.toHaveProperty("tenantRole");
+  });
+});
+
+describe("the Model Studio role frame", () => {
+  it("regression: init is posted before the role resolves — it never waits on the network", async () => {
+    let resolveRole: (role: string | undefined) => void = () => undefined;
+    workspaceRole.read = () => new Promise((resolve) => { resolveRole = resolve; });
+    await currentPanel().onMessage({ type: "ready" });
+    await flush();
+    expect(lastInit()).toMatchObject({ type: "init", view: "modelStudio" });
+    expect(ofType("modelStudio.role")).toEqual([]);
+
+    resolveRole("viewer");
+    await flush();
+    expect(lastRole()).toEqual({ type: "modelStudio.role", tenantRole: "viewer" });
+    expect(base.state.posted.indexOf(lastInit())).toBeLessThan(base.state.posted.indexOf(lastRole()));
+  });
+
+  it("regression: a workspace switch re-sends the role to the open Studio", async () => {
+    workspaceRole.current = "viewer";
+    expect(sessionListeners.length).toBeGreaterThan(0);
+    workspaceRole.current = "developer";
+    for (const listener of sessionListeners) listener("workspace");
+    await flush();
+    expect(lastRole()).toEqual({ type: "modelStudio.role", tenantRole: "developer" });
+    expect(ofType("init")).toEqual([]);
+    workspaceRole.current = undefined;
   });
 });

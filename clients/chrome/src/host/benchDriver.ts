@@ -20,7 +20,7 @@
  */
 
 import {
-  bindConversationContinuation, buildConversationRequest, getRunSnapshot, getRunWorkflow, launchConversationRun, releaseContinuation, stopRun,
+  bindConversationContinuation, buildConversationRequest, getRunDeliveredTrace, getRunSnapshot, getRunWorkflow, launchConversationRun, releaseContinuation, stopRun,
   type BrainStreamFn,
 } from '@seanhogg/builderforce-brain-embedded';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
@@ -101,7 +101,10 @@ export const rovrBenchDriver: BenchDriver = {
         const error = refusal ?? getRunSnapshot(chatId).error;
         return { outcomeText: answer(), ...(error ? { error } : {}) };
       },
-      readSpans: () => { recorder.reader.readTrace(getRunWorkflow(chatId)); },
+      readSpans: () => {
+        // The cell's spans, and the kernel's settled trace for the efficiency rules.
+        recorder.readBrainRun({ workflow: getRunWorkflow(chatId), trace: getRunDeliveredTrace(chatId) });
+      },
       dispose: () => { if (continuation) releaseContinuation(chatId, continuation); },
     };
   }, { prepare: prepareBrowserWorkspace, workdir: true }),

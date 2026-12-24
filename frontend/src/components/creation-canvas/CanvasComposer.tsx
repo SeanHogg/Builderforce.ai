@@ -110,7 +110,7 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   const signedIn = persistence === 'server';
   const { offered, active, choose } = useComposerIntent(surfaceDef.composerIntents, editable, preferAsk ? 'ask' : undefined);
   const activeDef = canvasComposerIntent(active);
-  const { clarifier, choice, choose: chooseClarifier } = useComposerClarifier(input.value, { hasAppManifest: appAgents?.hasAppManifest ?? false });
+  const { clarifier, choice, choose: chooseClarifier } = useComposerClarifier(active === 'captureIdea' ? '' : input.value, { hasAppManifest: appAgents?.hasAppManifest ?? false });
   const resize = usePromptResize();
   // One of the floating cards a reader can pull clear of the board with its own handle.
   // Only meaningful while it floats: docked, it is a row in the Brain panel's column.
@@ -141,7 +141,7 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   const submit = (line?: string) => {
     const text = (line ?? input.value).trim();
     if (!text) return;
-    (choice ? outcomes[choice.outcome] : compose)(text);
+    (active === 'ask' && choice ? outcomes[choice.outcome] : compose)(text);
   };
   // What a line that is not a `/` command does: the one branch above, read at call time so it is never a render behind.
   const { surface: commands, modelSubmitRef } = composerCommands;

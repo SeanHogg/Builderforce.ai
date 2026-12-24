@@ -79,7 +79,7 @@ export type {
   EvalSummary,
 } from './manifest.js';
 export { downloadTraceOf, isTraceId, manifestWithTrace } from './manifest.js';
-export { isSafeArtifactPath } from './artifactPath.js';
+export { TENANT_MANIFEST_SIDECAR, hasLoneSurrogate, isSafeArtifactPath } from './artifactPath.js';
 export { cancelBodyThenThrow, cleanUpThenThrow, reportCleanupFailure, type CancellableBody } from './cleanupThenThrow.js';
 export { artifactBaseOf, type ArtifactBaseFields } from './artifactBase.js';
 export {

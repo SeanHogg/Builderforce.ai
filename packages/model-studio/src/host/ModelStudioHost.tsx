@@ -16,6 +16,7 @@
 import { createContext, useCallback, useContext, useMemo, type ComponentType, type ReactNode } from 'react';
 import { StudioError, studioErrorKey } from '../studioError';
 import type { DatasetRow } from '@builderforce/model-artifact';
+import { hasMinRole, type TenantRoleName } from '@builderforce/tenant-role';
 import type { ModelStudioClient } from '../client';
 import type { StudioUiKit } from './uiKit';
 import type { StudioEngines } from './engines';
@@ -129,12 +130,19 @@ export interface ModelStudioHost {
   /** A localized message for any thrown value ('' when there is nothing to say, e.g. signed out). */
   errorText(error: unknown): string;
   files: StudioFiles;
+  downloadHost?: 'web' | 'vsix';
   engines: StudioEngines;
   ui: StudioUiKit;
   /** The host's panel-task hook; called once per component render, like any hook. */
   usePanelTask(): StudioTask;
   slots?: StudioSlots;
   datasetSources?: readonly HostDatasetSource[];
+  /**
+   * The person's role in the active workspace (`@builderforce/tenant-role`); absent when the host
+   * cannot tell. A Studio action the role cannot do is DISABLED, never hidden ({@link useStudioRoleGate});
+   * unknown leaves it enabled, and the server's refusal (`refusingRole`) still says why.
+   */
+  role?: TenantRoleName;
 }
 
 const HostContext = createContext<ModelStudioHost | null>(null);
@@ -159,6 +167,26 @@ export function useStudioHost(): ModelStudioHost {
   const host = useContext(HostContext);
   if (!host) throw new Error('Model Studio component rendered outside <ModelStudioHostProvider>.');
   return host;
+}
+
+/** What a role gate answers: whether the action is allowed, and the role hint to show (`title`) when it is not. */
+export interface StudioRoleGate {
+  allowed: boolean;
+  hint: string | undefined;
+}
+
+/** The role hint per required role: the app's own sentence, worded once (the catalogs' `common.*`). */
+const ROLE_HINT_KEYS = { developer: 'common.requiresDeveloperRole' } as const satisfies Partial<Record<TenantRoleName, string>>;
+
+/**
+ * Whether the host's role may do an action that needs `required` — the web RoleGate's rule
+ * (disable + say which role, never hide) over the port. An unknown role is ALLOWED: the server is
+ * the authority, and its 403 still reaches the person as the same sentence.
+ */
+export function useStudioRoleGate(required: keyof typeof ROLE_HINT_KEYS): StudioRoleGate {
+  const { role, t } = useStudioHost();
+  const allowed = role === undefined || hasMinRole(role, required);
+  return { allowed, hint: allowed ? undefined : t(ROLE_HINT_KEYS[required]) };
 }
 
 /**

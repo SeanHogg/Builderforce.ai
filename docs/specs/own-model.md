@@ -1,7 +1,7 @@
 # Own Model — one pipeline from enterprise knowledge to a model agents use
 
 Status: design of the END STATE (2026-12-23). Closes `OWN-G001`–`OWN-G012` in the
-[gap register](../roadmap/GAP-REGISTER.md) and serves roadmap AI-11, AI-12 and AI-13.
+[gap register](../../ROADMAP.md#consolidated-gap-register) and serves roadmap AI-11, AI-12 and AI-13.
 
 ## 1. The rule
 

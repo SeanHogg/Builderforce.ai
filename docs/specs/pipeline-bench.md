@@ -297,7 +297,45 @@ Two caches held state that changed decisions and were not saved, so a run resume
 
 Logical work is unchanged; only its cost moved. Local replay on this shared machine ran about 8× slower than the hosted runner, so the hosted replay remains the comparison of record and will be added here after push. Targeted tests pass: agent-run 98 files / 742 tests, run-delta 4 / 38, code measure 11 / 53, agent-tools 1 / 3, pipeline-bench 13 / 81.
 
+### Span trace in the final outcome, 24 December 2026
+
+**Status: shipped in 3704818cf, with 078fbeb24 removing another session's unlanded import that the commit had picked up.** It relands e5ee05e99, reverted in e451c1bb4, with that build's Release failures fixed. Every host now collects its spans into `RunState.spans`. The terminal settle computes the trace and the efficiency report once, and the host delivers them in the run's final outcome. [Hosted replay](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51660963526) passed across 34 cells:
+
+- Timing: 0 breaches, 0 new findings, the same 12 known findings and 0 closed.
+- Median cell p50/p95: 9.5/36.5 ms, against 9.5/37 at 3b072238e.
+- Overhead p50/p95: 6/31 ms, against 6.5/31.5.
+- Model turns and tool calls per cell are unchanged.
+- [Run delta reproducibility](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51660963516) passed.
+
+| Surface | Cells | Efficiency rules measured / unmeasured | Findings |
+|---|---:|---|---|
+| cloud | 6 | 3 / 2 per cell | `efficiency.sink-write-amplification` in all 6 |
+| on-prem | 7 | 3 / 2 per cell | `efficiency.sink-write-amplification` in all 7 |
+| vscode, canvas, browser-worker, rovr, workforce | 21 | Unmeasured: the bench drivers did not pass the delivered trace to the recorder | — |
+
+The one rule that fires is the per-span database writing the rules were built to find: the cloud's `timelineSink.workflow` and the on-prem `persistSpan` still write one row per closed span. Deleting those writers needs approval to change two protected cloud tests. The five unmeasured surfaces are being wired to hand the delivered trace to `recorder.noteEfficiency`, so every cell is measured.
+
 `bench compare --before <report> --after <report> [--remaining N]` and the sample-aware `evaluate_improvement` make this measure → decide → repeat cycle reusable. Timing rows are decided by run-delta's paired statistics, so a change within noise is not a regression. Missing data reads as `unmeasured`.
+
+### Canvas Ideas and surveys (UX-G004–UX-G007), 24 December 2026
+
+**Canvas sends a larger system block to the shared agent.** The capture and no-data instructions in `canvasAiSystemPrompt.ts` and the experiment fields in `founderObjects.ts` reach `canvasSystemBlock` through `canvasSystemMessages`. This affects unrelated Canvas prompts too. The shared loop, routing policy and budgets are unchanged by this work. The local model store guard excludes non-WebLLM sources from the WebLLM backend. Replay does not load a local model.
+
+On an empty local board, the assembled block grew from **90,964 to 91,664 UTF-8 bytes (+700, 0.77%)** for all three replay prompts and for “Capture an idea for a concierge service”. The latter took 0.428/0.632 ms before and 0.192/0.389 ms after to assemble (p50/p95, 50 warmups and 500 builds per version, empty snapshot and memory). This measures prompt construction only. The user request itself is separate.
+
+| Canvas replay | End to end before → after, p50/p95 ms | Overhead before → after, p50/p95 ms | Model turns / tool calls, both | Acceptance, both |
+|---|---|---|---|---|
+| `greeting` | 14/205 → 10/157 | 14/205 → 10/157 | 0 / 0 | Pass |
+| `memory-recall` | 18/43 → 11/18 | 18/43 → 11/18 | 0 / 0 | Pass |
+| `plan-only` | 147/385 → 106/227 | 42/239 → 31/129 | 4 / 5 | Known miss, 2 turns allowed |
+
+The local comparison used `bench --mode replay --surface canvas --runs 5` per variant (30 executions). A temporary Vitest loader supplied the pre-change Canvas sources and contract from `075e976ea` for the first run. Both used the same working-tree driver, linked runtime, prompts, grants and committed cassettes. `bench compare` returned **accept** with 3 matched cells, 49 paired stage and operation rows within noise, no unmatched rows, zero timing breaches and zero new findings. Median cell p50/p95 moved from 18/205 to 11/157 ms. Concurrent builds and the small sample preclude a speedup claim.
+
+Planning replay reported 21,217 prompt tokens per turn in both versions. All 20 planning requests on each side lacked recorded request fingerprints. Replay reuses recorded usage, so the byte increase above is the direct measurement. Live token cost, model behavior on Ideas requests, survey transport latency and device inference remain unmeasured.
+
+**Separate full-matrix check.** Local replay covered 170 executions across 34 cells. The initial matrix missed VS Code because its linked builds were stale. After rebuilding, the VS Code suite supplied the remaining 40 executions. Running the standard analyzer over the combined records found 22/34 accepted, 12 known acceptance misses, zero new findings and no path differences. **The local timing gate failed** with 33 budget breaches across cloud (12), on-prem (10) and VS Code (11). Canvas had none. The baseline and cassettes remain unchanged.
+
+For context, the previous local report also lacked VS Code. Across the 26 common cells, median cell p50/p95 went from 68/192 to 45/175 ms, within noise. Breaches went from 35 to 22 on those six surfaces. Multiple runtime edits were in progress, so only the separate Canvas comparison above isolates the prompt changes. The single-execution and duplicate implementation checks passed against the starting tree, with zero duplicate groups in touched files.
 
 ### Measured time per step
 
@@ -572,7 +610,7 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
     - The cloud delivers the settle's own evidence via `CloudRunnerDO.cleanup` → `scoreRunOutcome`.
     - `POST /v1/run-outcome` has a 1 MiB body limit, and a client drops the evidence whole rather than exceed it.
     - The `analyze_run_efficiency` tool is offered to the verify role.
-    - The bench reports `efficiencyFindings`, `efficiencyMeasured` and `efficiencyUnmeasured` per cell.
+    - The bench reports `efficiencyFindings`, `efficiencyMeasured` and `efficiencyUnmeasured` per cell. At 3704818cf only the cloud and on-prem cells were measured, and each one reported `efficiency.sink-write-amplification`.
   - **Not done yet:** the per-span database writers (the cloud's `timelineSink.workflow`, the on-prem `persistSpan`) still run. Removing them needs approval to edit two protected cloud tests.
 - **Scope is counted per attempt, not per ideal step:**
   - A `step` operation is counted against `max(steps, invocations)`. A parked approval tick or a resumable retry repeats the step's stages without advancing it, so each pause or retry adds one allowed repeat across the run.

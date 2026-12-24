@@ -15,6 +15,7 @@ import { hostedPackageConfig } from '../../scripts/sourcePackages.mjs';
 
 export default hostedPackageConfig(path.dirname(fileURLToPath(import.meta.url)), {
   environment: 'jsdom',
+  setupFiles: ['./src/testing/cleanup.ts'],
   include: ['src/**/*.test.{ts,tsx}'],
   exclude: ['**/node_modules/**', 'dist/**'],
   testTimeout: 60_000,

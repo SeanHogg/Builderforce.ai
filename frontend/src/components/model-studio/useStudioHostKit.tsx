@@ -10,6 +10,7 @@
  */
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import type { TenantRoleName } from '@builderforce/tenant-role';
 import type {
   HostDatasetSource,
   ModelStudioClient,
@@ -39,6 +40,7 @@ import { PythonTrainingImport } from './PythonTrainingImport';
 /** What differs between the hosts that mount the Studio. */
 export interface StudioHostBase {
   client: ModelStudioClient;
+  downloadHost?: 'web' | 'vsix';
   saveBlob(blob: Blob, filename: string): void | Promise<void>;
   /** Opens a large download's destination from the click (`StudioFiles.openSaveTarget`); a host without one saves Blobs only. */
   openSaveTarget?: StudioFiles['openSaveTarget'];
@@ -46,6 +48,8 @@ export interface StudioHostBase {
   openSaveFolder?: StudioFiles['openSaveFolder'];
   trainingWorker: TrainingWorkerFactory;
   datasetSources?: readonly HostDatasetSource[];
+  /** The person's role in the active workspace (`ModelStudioHost.role`): the web's `useRole()`, the editor's init frame. Absent = unknown. */
+  role?: TenantRoleName;
 }
 
 /** The frontend design-system primitives, structurally the kit's shapes. */
@@ -71,7 +75,7 @@ export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
   const translate = useTranslations();
   const fmt = useFormat();
   const errorText = useErrorText();
-  const { client, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources } = base;
+  const { client, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources, role } = base;
 
   return useMemo<ModelStudioHost>(() => ({
     client,
@@ -79,6 +83,7 @@ export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
     t: (key, values) => (translate as unknown as StudioTranslate)(key, values),
     format: { number: (value, options) => fmt.number(value, options), dateTime: (value) => fmt.dateTime(value) },
     errorText,
+    downloadHost: base.downloadHost ?? 'web',
     files: {
       saveBlob,
       filenameFromResponse,
@@ -90,5 +95,6 @@ export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
     usePanelTask,
     slots: STUDIO_SLOTS,
     ...(datasetSources ? { datasetSources } : {}),
-  }), [client, translate, fmt, errorText, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources]);
+    ...(role ? { role } : {}),
+  }), [base.downloadHost, client, translate, fmt, errorText, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources, role]);
 }

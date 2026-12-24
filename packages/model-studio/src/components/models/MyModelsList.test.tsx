@@ -116,7 +116,7 @@ describe('MyModelsList', () => {
     await vi.waitFor(() => expect(postOwnModelSpan).toHaveBeenCalledTimes(1));
     const span = postOwnModelSpan.mock.calls[0]![0];
     expect(span).toMatchObject({ kind: 'own_model.download', traceId: JOURNEY_TRACE });
-    expect(span.attributes).toMatchObject({ host: 'studio', files: 1, bytes: 10, digestAlg: 'sha256', outcome: 'verified' });
+    expect(span.attributes).toMatchObject({ host: 'web', files: 1, bytes: 10, digestAlg: 'sha256', outcome: 'verified' });
   });
 
   it('regression: an exported file that does not match its digest is never saved and records a failed span', async () => {
@@ -324,5 +324,39 @@ describe('MyModelsList', () => {
     expect(within(row()).queryByRole('button', { name: 'modelStudio.models.action.notebook' })).toBeNull();
     fireEvent.click(within(row()).getByRole('button', { name: 'modelStudio.models.action.viewPipeline' }));
     expect(onOpenJourney).toHaveBeenCalledWith('trace-1');
+  });
+});
+
+describe('MyModelsList Evaluate role gate', () => {
+  const evaluateButton = (): HTMLButtonElement =>
+    within(row()).getByRole('button', { name: 'modelStudio.models.action.evaluate' }) as HTMLButtonElement;
+
+  it('regression: a viewer sees Evaluate disabled (not hidden) with the Developer role sentence, and it never calls the server', async () => {
+    const listArtifacts = vi.fn().mockResolvedValue([artifact()]);
+    const evaluateArtifact = vi.fn().mockResolvedValue({ scored: true });
+    renderWithHost(<MyModelsList />, makeTestHost({ role: 'viewer', client: { listArtifacts, evaluateArtifact } }));
+    await vi.waitFor(() => expect(row()).not.toBeNull());
+    expect(evaluateButton().disabled).toBe(true);
+    expect(evaluateButton().title).toBe('common.requiresDeveloperRole');
+    fireEvent.click(evaluateButton());
+    expect(evaluateArtifact).not.toHaveBeenCalled();
+  });
+
+  it('regression: a developer sees Evaluate enabled, with no role sentence', async () => {
+    const listArtifacts = vi.fn().mockResolvedValue([artifact()]);
+    const evaluateArtifact = vi.fn().mockResolvedValue({ scored: true });
+    renderWithHost(<MyModelsList />, makeTestHost({ role: 'developer', client: { listArtifacts, evaluateArtifact } }));
+    await vi.waitFor(() => expect(row()).not.toBeNull());
+    expect(evaluateButton().disabled).toBe(false);
+    expect(evaluateButton().title).toBe('');
+    fireEvent.click(evaluateButton());
+    await vi.waitFor(() => expect(evaluateArtifact).toHaveBeenCalledWith('art-1', 'ds-1'));
+  });
+
+  it('regression: an unknown role leaves Evaluate enabled (the server refusal still tells)', async () => {
+    const listArtifacts = vi.fn().mockResolvedValue([artifact()]);
+    renderWithHost(<MyModelsList />, makeTestHost({ client: { listArtifacts } }));
+    await vi.waitFor(() => expect(row()).not.toBeNull());
+    expect(evaluateButton().disabled).toBe(false);
   });
 });

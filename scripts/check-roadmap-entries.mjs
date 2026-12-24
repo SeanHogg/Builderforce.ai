@@ -4,8 +4,8 @@
  *
  * ── WHY ──────────────────────────────────────────────────────────────────────────
  * A roadmap that names an entry nobody can find, or depends on one that does not exist,
- * is fiction with a table of contents. ROADMAP.md, the ten program files in
- * docs/roadmap/ and GAP-REGISTER.md are held to one contract:
+ * is fiction with a table of contents. ROADMAP.md and the ten program files in
+ * docs/roadmap/ are held to one contract:
  *
  *   • every ```yaml roadmap block has a unique id whose prefix is its program's;
  *   • priority and status come from a closed set;
@@ -24,6 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { roadmapGaps } from './lib/roadmapGaps.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const roadmapDir = path.join(repoRoot, 'docs', 'roadmap');
@@ -45,7 +46,7 @@ const PROGRAMS = {
   UX: 'execution-experience',
   COM: 'commercialization',
 };
-const AUDIT_GAP_PREFIXES = ['UP', 'MCP', 'CIX', 'INF', 'CHAT', 'SHELL', 'AUTH', 'SECP', 'DEP'];
+const AUDIT_GAP_PREFIXES = ['UP', 'MCP', 'CIX', 'INF', 'OWN', 'CHAT', 'SHELL', 'AUTH', 'SECP', 'DEP'];
 const GAP_PREFIXES = [...Object.keys(PROGRAMS), 'MAINT', 'DEFER', ...AUDIT_GAP_PREFIXES];
 const PRIORITIES = new Set(['P0', 'P1', 'P2']);
 const STATUSES = new Set(['planned', 'in-progress', 'blocked', 'done']);
@@ -239,18 +240,19 @@ if (orderStart < 0) {
 // Every top-level gap line is addressable.
 const gapIds = new Set();
 const gapPrefixPattern = new RegExp(`^- \`(${GAP_PREFIXES.join('|')})-G(\\d{3})\` `);
-const gapText = fs.readFileSync(path.join(roadmapDir, 'GAP-REGISTER.md'), 'utf8');
+const { text: gapText, lineOffset } = roadmapGaps(roadmapText);
 for (const [lineNumber, line] of unfenced(gapText)) {
   if (!line.startsWith('- ')) continue;
   const id = gapPrefixPattern.exec(line);
   if (!id) {
-    fail(`GAP-REGISTER.md:${lineNumber}`, `entry has no \`PROGRAM-Gnnn\` id (${GAP_PREFIXES.join(', ')})`);
+    fail(`ROADMAP.md:${lineOffset + lineNumber}`, `entry has no \`PROGRAM-Gnnn\` id (${GAP_PREFIXES.join(', ')})`);
     continue;
   }
   const key = `${id[1]}-G${id[2]}`;
-  if (gapIds.has(key)) fail(`GAP-REGISTER.md:${lineNumber}`, `duplicate gap id ${key}`);
+  if (gapIds.has(key)) fail(`ROADMAP.md:${lineOffset + lineNumber}`, `duplicate gap id ${key}`);
   gapIds.add(key);
 }
+if (!gapIds.size) fail('ROADMAP.md', 'the Consolidated Gap Register has no entries');
 
 const writeLedger = process.argv.includes(WRITE_LEDGER_FLAG);
 if (!writeLedger) checkLedger();

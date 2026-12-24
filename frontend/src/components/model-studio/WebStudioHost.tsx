@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { ModelStudioHostProvider } from '@builderforce/model-studio';
 import { createTrainingWorker } from '@builderforce/model-studio/worker-factory';
 import { downloadBlob } from '@/lib/download';
+import { useRole } from '@/lib/rbac';
 import { openSaveFolder } from '@/lib/saveFolder';
 import { openSaveTarget } from '@/lib/saveTarget';
 import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
@@ -24,6 +25,8 @@ const WEB_HOST_BASE: StudioHostBase = {
 };
 
 export function WebStudioHostProvider({ children }: { children: ReactNode }) {
-  const host = useStudioHostKit(WEB_HOST_BASE);
+  // The workspace role (`lib/rbac`, the RoleGate's source): the Studio disables what it cannot do, never hides it.
+  const role = useRole();
+  const host = useStudioHostKit(role ? { ...WEB_HOST_BASE, role } : WEB_HOST_BASE);
   return <ModelStudioHostProvider host={host}>{children}</ModelStudioHostProvider>;
 }

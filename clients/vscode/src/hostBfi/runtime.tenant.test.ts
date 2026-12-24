@@ -140,7 +140,7 @@ describe("installHostBfiRuntime — tenant rows", () => {
     const fromDisk = tenantCatalogRows([{ id: "late1", format: "gguf", files: [{ path: "model.gguf", bytes: 10 }] }]);
     const spans: OwnModelSpan[] = [];
     const engine = withTenantDecodeSpans(
-      { chatCompletions: async () => (async function* () { yield { choices: [{ delta: { content: "hi" } }] }; })() },
+      { chatCompletions: async (_request: { model: string }) => (async function* () { yield { choices: [{ delta: { content: "hi" } }] }; })() },
       {
         rowOf: (ref) => fromDisk.find((r) => r.ref === ref),
         ref: (model) => formatLocalModelRef("bfi", model),

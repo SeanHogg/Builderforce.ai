@@ -2,15 +2,16 @@ import { WORKFLOW_AUDIT_CATEGORY, WORKFLOW_EVENT_PREFIX, workflowMetricOf, type 
 
 /**
  * The ONE reader of a run's workflow spans, whatever shape the surface keeps them in (pipeline-bench D6): a live
- * {@link WorkflowSink} (the env host's `events.workflow`, an on-prem relay's `onWorkflow`), the trace-shaped events a Brain run
- * cell holds (`workflow.stage.<id>.<status>` labels, the metric in `args`), and the audit rows the cloud timeline and the on-prem
- * relay persist (category {@link WORKFLOW_AUDIT_CATEGORY}, the metric in `detail` or `args`). Every value is validated by
- * {@link workflowMetricOf}, so no surface parses spans its own way.
+ * {@link WorkflowSink} (the env host's `events.workflow`, the cloud loop's `workflow`, an on-prem run's `onWorkflow`), the
+ * trace-shaped events a Brain run cell holds (`workflow.stage.<id>.<status>` labels, the metric in `args`), and span audit rows
+ * (category {@link WORKFLOW_AUDIT_CATEGORY}, the metric in `detail` or `args`) where a store holds them; no host persists span
+ * rows any more, so its spans are read live. Every value is validated by {@link workflowMetricOf}, so no surface parses spans
+ * its own way.
  */
 
 /** A trace event as a Brain run cell keeps it: the span is its `args`, named by its label. */
 export interface WorkflowTraceEventLike { label: string; args?: unknown }
-/** An audit row as the cloud timeline (`detail`) or the on-prem relay (`args`) persists it. */
+/** A span audit row, its metric in `detail` or `args` (the shapes the cloud timeline and the on-prem relay once persisted). */
 export interface WorkflowAuditRowLike { category?: unknown; detail?: unknown; args?: unknown }
 
 /** The validated spans among trace-shaped events. Gaps between trace timestamps are not spans. */

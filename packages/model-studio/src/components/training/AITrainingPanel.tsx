@@ -151,11 +151,12 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
       setDatasets(prev => [dataset, ...prev]);
       setSelectedDatasetId(dataset.id);
     } catch (e) {
-      appendLog(t('logDatasetFailed', { error: e instanceof Error ? e.message : t('errUnknown') }));
+      // Through the host's errorText: a role refusal reads as the app's role sentence, never "datasetGenerationFailed (403)".
+      appendLog(t('logDatasetFailed', { error: errorText(e) || t('errUnknown') }));
     } finally {
       setIsGenerating(false);
     }
-  }, [client, config.capabilityPrompt, projectId, appendLog, genModel, t]);
+  }, [client, config.capabilityPrompt, projectId, appendLog, genModel, t, errorText]);
 
   /** Hybrid Training — memory pass first, then the behavior pass */
   const handleHybridTraining = useCallback(async () => {
@@ -274,6 +275,7 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
               blocked={runBlocked}
               notebook={setup.executor === 'notebook'}
               notebookNeedsWorkspace={dataMode !== 'workspace'}
+              createsJob={behaviorish && dataMode === 'workspace'}
               status={behavior.status}
               onRun={() => void runMode()}
               onStop={behavior.stop}

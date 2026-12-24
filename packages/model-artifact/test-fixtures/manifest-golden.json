@@ -1,6 +1,7 @@
 {
   "description": "Golden cases for the §2 tenant ArtifactManifest sidecar (tenant/<artifactId>/manifest.json). Every implementation (TS isSafeArtifactPath / tenantManifestProblem, bfi manifest.rs) must accept every 'valid' entry and refuse every 'invalid' one. A manifest case is checked against the folder it sits in.",
   "rules": [
+    "The root name manifest.json is reserved for the completion marker, including case variants and Windows trailing spaces or dots.",
     "This fixture is the parity spec: where an implementation disagrees with it, the implementation changes.",
     "Paths are '/'-separated and relative. Refused: blank paths; a leading '/'; any ':' (drive or stream); any '\\'; any segment that is empty, '.', '..' or blank; any control character U+0000-U+001F or U+007F.",
     "A path is at most 512 UTF-16 code units long (MAX_ARTIFACT_PATH_LENGTH, a JS string's length): 512 is valid, 513 is refused.",
@@ -14,7 +15,10 @@
     "format is one of the contract's formats; provenance, when present, is an object; metrics, when present, is an object with every EvalSummary field, rows a whole number from 0 to 9007199254740991, and metrics an object whose every value is a finite number (null reads as absent), so an unknown numeric metric key is valid and a non-numeric one is not; base, when present, is an object with revision and fingerprint.",
     "adapterOf and base.artifactId, when present and not null, match ^[A-Za-z0-9_-]+$; base.hfRepo, when present and not null, matches ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$.",
     "digestVectors: input is either utf8 text or a single byte value repeated length times; expected is the lowercase hex digest under alg.",
-    "A path holding a lone UTF-16 surrogate (U+D800-U+DFFF unpaired) is refused. JSON text cannot carry one through serde_json, and a Rust String cannot hold one, so those cases live in tsOnly.pathsInvalidUtf16 as arrays of UTF-16 code units: the TS readers build each string with String.fromCharCode and must refuse it; the Rust reader skips tsOnly (Rust rejects such text before any path check runs)."
+    "A path holding a lone UTF-16 surrogate (U+D800-U+DFFF unpaired) is refused. JSON text cannot carry one through serde_json, and a Rust String cannot hold one, so those cases live in tsOnly.pathsInvalidUtf16 as arrays of UTF-16 code units: the TS readers build each string with String.fromCharCode and must refuse it; the Rust reader skips tsOnly (Rust rejects such text before any path check runs).",
+    "manifests.validText and manifests.invalidText are manifests given as the sidecar's raw content, for what a parsed fixture cannot carry: json is the exact text of the file (encoded as UTF-8), bytes the exact byte values. Both readers decode and parse it exactly as they read a sidecar from disk (TS: strict UTF-8 with any byte-order mark kept, then JSON.parse; Rust: serde_json::from_slice), then apply every rule above. Both readers must judge these alike, so they are shared, not tsOnly.",
+    "Refused anywhere in the text, in any field, used or not: invalid UTF-8; a byte-order mark; a lone UTF-16 surrogate escape (\\ud800-\\udfff unpaired) in any string or key; nesting deeper than 127 levels, the top-level object being level 1 (serde_json's recursion limit of 128 refuses the 128th); a number that overflows to infinity (1e400).",
+    "A number token reads as the nearest double, as JS JSON.parse reads it (serde_json with its float_roundtrip feature), so 5.9999999999999999 is the whole number 6 and 1e-400 is 0."
   ],
   "tsOnly": {
     "pathsInvalidUtf16": [
@@ -38,6 +42,7 @@
     "valid": [
       "model.gguf",
       "onnx/model.onnx",
+      "nested/manifest.json",
       "adapter.safetensors",
       "a/b/c.bin",
       "weights-00001-of-00002.gguf",
@@ -47,6 +52,9 @@
       "",
       "   ",
       "/abs/model.gguf",
+      "manifest.json",
+      "Manifest.JSON. ",
+      "MANIFEST.json/payload",
       "../model.gguf",
       "a/../b.gguf",
       "a/./b.gguf",
@@ -326,6 +334,55 @@
         "reason": "a path of 513 characters",
         "folder": "base1",
         "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01234567890123456789012345", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      }
+    ],
+    "validText": [
+      {
+        "note": "5.9999999999999999 as a whole size: the nearest double is exactly 6 (JSON.parse; serde_json with float_roundtrip)",
+        "folder": "base1",
+        "json": "{\"id\":\"base1\",\"tenantId\":1,\"format\":\"gguf\",\"architecture\":\"qwen3\",\"license\":\"apache-2.0\",\"provenance\":{},\"files\":[{\"path\":\"model.gguf\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytes\":5.9999999999999999}]}"
+      },
+      {
+        "note": "nesting 127 levels deep (the top-level object is level 1) in a field neither reader uses",
+        "folder": "base1",
+        "json": "{\"id\":\"base1\",\"tenantId\":1,\"format\":\"gguf\",\"architecture\":\"qwen3\",\"license\":\"apache-2.0\",\"provenance\":{},\"files\":[{\"path\":\"model.gguf\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytes\":6}],\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}"
+      },
+      {
+        "note": "1e-400 in a field neither reader uses underflows to 0 in both",
+        "folder": "base1",
+        "json": "{\"id\":\"base1\",\"tenantId\":1,\"format\":\"gguf\",\"architecture\":\"qwen3\",\"license\":\"apache-2.0\",\"provenance\":{},\"files\":[{\"path\":\"model.gguf\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytes\":6}],\"x\":1e-400}"
+      }
+    ],
+    "invalidText": [
+      {
+        "reason": "a lone UTF-16 surrogate escape (\\ud800) in license",
+        "folder": "base1",
+        "json": "{\"id\":\"base1\",\"tenantId\":1,\"format\":\"gguf\",\"architecture\":\"qwen3\",\"license\":\"\\ud800\",\"provenance\":{},\"files\":[{\"path\":\"model.gguf\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytes\":6}]}"
+      },
+      {
+        "reason": "a lone UTF-16 surrogate escape (\\udc00) in a metrics key",
+        "folder": "base1",
+        "json": "{\"id\":\"base1\",\"tenantId\":1,\"format\":\"gguf\",\"architecture\":\"qwen3\",\"license\":\"apache-2.0\",\"provenance\":{},\"metrics\":{\"suite\":\"s\",\"rows\":1,\"metrics\":{\"\\udc00x\":0.5},\"scored\":true,\"engine\":\"bfi\",\"artifactDigest\":\"sha256:ab\"},\"files\":[{\"path\":\"model.gguf\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytes\":6}]}"
+      },
+      {
+        "reason": "invalid UTF-8 (the byte 0xFF) in license",
+        "folder": "base1",
+        "bytes": [123,34,105,100,34,58,34,98,97,115,101,49,34,44,34,116,101,110,97,110,116,73,100,34,58,49,44,34,102,111,114,109,97,116,34,58,34,103,103,117,102,34,44,34,97,114,99,104,105,116,101,99,116,117,114,101,34,58,34,113,119,101,110,51,34,44,34,108,105,99,101,110,115,101,34,58,34,255,34,44,34,112,114,111,118,101,110,97,110,99,101,34,58,123,125,44,34,102,105,108,101,115,34,58,91,123,34,112,97,116,104,34,58,34,109,111,100,101,108,46,103,103,117,102,34,44,34,115,104,97,50,53,54,34,58,34,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,97,34,44,34,98,121,116,101,115,34,58,54,125,93,125]
+      },
+      {
+        "reason": "nesting 128 levels deep (serde_json's recursion limit) in a field neither reader uses",
+        "folder": "base1",
+        "json": "{\"id\":\"base1\",\"tenantId\":1,\"format\":\"gguf\",\"architecture\":\"qwen3\",\"license\":\"apache-2.0\",\"provenance\":{},\"files\":[{\"path\":\"model.gguf\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytes\":6}],\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}"
+      },
+      {
+        "reason": "1e400 in a field neither reader uses: it overflows to infinity",
+        "folder": "base1",
+        "json": "{\"id\":\"base1\",\"tenantId\":1,\"format\":\"gguf\",\"architecture\":\"qwen3\",\"license\":\"apache-2.0\",\"provenance\":{},\"files\":[{\"path\":\"model.gguf\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytes\":6}],\"x\":1e400}"
+      },
+      {
+        "reason": "a UTF-8 byte-order mark before the object",
+        "folder": "base1",
+        "json": "\ufeff{\"id\":\"base1\",\"tenantId\":1,\"format\":\"gguf\",\"architecture\":\"qwen3\",\"license\":\"apache-2.0\",\"provenance\":{},\"files\":[{\"path\":\"model.gguf\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytes\":6}]}"
       }
     ]
   }

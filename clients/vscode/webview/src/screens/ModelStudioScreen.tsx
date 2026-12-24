@@ -12,7 +12,8 @@
  *  - saving: the extension host's save dialog (`modelStudio.saveFile`; a large artifact streams in
  *    chunks, `modelStudio.saveFileOpen/Chunk/Close`), and ONE folder dialog for a multi-file export
  *    (`modelStudio.saveFolderOpen/File/Discard`);
- *  - a dataset source only the editor has: the Teach recordings (`modelStudio.teachRows`, OWN-G008).
+ *  - a dataset source only the editor has: the Teach recordings (`modelStudio.teachRows`, OWN-G008);
+ *  - the workspace role for the role gates: the host's `modelStudio.role` frame (`modelStudioRole.ts`).
  */
 import { useEffect, useMemo } from 'react';
 import { IntlProvider, useTranslations } from 'use-intl';
@@ -28,6 +29,7 @@ import { getToken, refreshToken, request, type InitData } from '../bridge/vscode
 import { canvasMessages } from '../canvas/CanvasScreenProviders';
 import { resourceModuleWorker } from '../engines/resourceModuleWorker';
 import { createSaveFolderOpener, createSaveTargetOpener } from './modelStudioChunkedSave';
+import { useModelStudioRole } from './modelStudioRole';
 
 /** A large artifact's save dialog opens from the click, then it streams to the host in chunks (stable reference: the kit memoises on it). */
 const openSaveTarget = createSaveTargetOpener(request);
@@ -70,7 +72,9 @@ function ModelStudioMount({ init }: { init: InitData }) {
     loadRows: () => request<DatasetRow[]>('modelStudio.teachRows'),
   }], [t]);
   // PythonTrainingImport reads the blueprint through this client (`fetchProjectBlueprint`), so every slot mounts here.
-  const host = useStudioHostKit({ client, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources });
+  // The host's read of the workspace role, sent after `init` (`modelStudio.role`); unknown until then, so every gate starts enabled.
+  const role = useModelStudioRole();
+  const host = useStudioHostKit({ downloadHost: 'vsix', client, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources, role });
 
   const projectId = init.project?.id;
   if (projectId == null) return <div className="bf-center">{t('noProject')}</div>;

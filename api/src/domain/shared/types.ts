@@ -112,7 +112,7 @@ export enum TenantStatus {
 }
 
 // The tenant role ladder lives in one source-only package shared with the web client.
-export { TenantRole, ROLE_ORDER, isTenantRole, parseTenantRole, hasMinRole } from '@builderforce/tenant-role';
+export { TenantRole, ROLE_ORDER, isTenantRole, parseTenantRole, hasMinRole, roleRefusalFields } from '@builderforce/tenant-role';
 export type { TenantRoleName } from '@builderforce/tenant-role';
 
 export enum TenantPlan {

@@ -64,7 +64,7 @@ flowchart TB
 | UX — Execution Experience | P1 | [09](./09-EXECUTION-EXPERIENCE.md) | Visualize and control environments |
 | COM — Commercialization | P1 | [10](./10-COMMERCIALIZATION.md) | Monetize execution and hosting |
 
-Everything else is in [work outside the programs](./DISPOSITIONS.md). Nothing was deleted: the outstanding technical detail is in [GAP-REGISTER.md](./GAP-REGISTER.md).
+Everything else is in [work outside the programs](./DISPOSITIONS.md). Nothing was deleted: the outstanding technical detail is in [Roadmap gaps](../../ROADMAP.md#consolidated-gap-register).
 
 ## Proposed engineering allocation (next 90 days)
 
@@ -139,7 +139,7 @@ blocker: null
 | [ROADMAP.md](../../ROADMAP.md) | Executive roadmap |
 | [DONE.md](../../DONE.md) | Completed work with evidence |
 | `01`–`10` | One file per program for open capabilities |
-| [GAP-REGISTER.md](./GAP-REGISTER.md) | Detailed outstanding technical work from the previous roadmap |
+| [Roadmap gaps](../../ROADMAP.md#consolidated-gap-register) | Outstanding technical work, status and effort by stage |
 | [BASELINES.md](./BASELINES.md) | Measured values and how to reproduce them |
 | [ACCEPTANCE-GATES.md](./ACCEPTANCE-GATES.md) | Release pipeline stages against the jobs that exist |
 | [DEPENDENCIES.md](./DEPENDENCIES.md) | Entry-to-entry prerequisites |

@@ -36,7 +36,7 @@ const PREREQUISITES = `
     tenant_id integer NOT NULL, project_id integer NOT NULL, name text NOT NULL DEFAULT 'Project Evermind',
     version integer NOT NULL DEFAULT 0);
   INSERT INTO tenants (id) VALUES (1), (2), (12);
-  INSERT INTO projects (id, tenant_id) VALUES (10, 1), (20, 2);
+  INSERT INTO projects (id, tenant_id) VALUES (10, 1), (11, 1), (20, 2);
 `;
 
 /** Tenant 1's legacy rows: one own and several foreign or unsafe refs/keys. */
@@ -62,6 +62,8 @@ const SEED = `
     ('JOB-BLANK',   10, 'artifacts/10/ /adapter.bin'),
     ('JOB-SHORT',   10, 'artifacts/10/adapter.bin'),
     ('JOB-DEEP',    10, 'artifacts/10/job-e/sub/adapter.bin');
+  INSERT INTO ide_agents (id, tenant_id, name, job_id, r2_artifact_key) VALUES
+    ('AGENT-WRONG-PROJECT', 1, 'mismatch', 'JOB-OWN', 'artifacts/11/other/adapter.bin');
 `;
 
 const migration = readFileSync(new URL('../../../migrations/1422_own_model_artifacts.sql', import.meta.url), 'utf8')
@@ -164,10 +166,15 @@ describe('1422 backfills adopt only the row\'s own tenant\'s refs (H1)', () => {
     expect(await artifactPrefixes(1)).not.toContain('ide/artifacts/10/ ');
   });
 
+  it('regression: an associated job must own the key project even within one tenant', async () => {
+    expect(await agentModel('AGENT-WRONG-PROJECT')).toBeNull();
+    expect(await artifactPrefixes(1)).not.toContain('ide/artifacts/11/other');
+  });
+
   it('is idempotent: a second run adds nothing', async () => {
-    const before = (await pg.query<{ n: number }>('SELECT count(*)::int AS n FROM model_artifacts')).rows[0].n;
+    const before = (await pg.query<{ n: number }>('SELECT count(*)::int AS n FROM model_artifacts')).rows[0]!.n;
     await pg.exec(migration);
-    const after = (await pg.query<{ n: number }>('SELECT count(*)::int AS n FROM model_artifacts')).rows[0].n;
+    const after = (await pg.query<{ n: number }>('SELECT count(*)::int AS n FROM model_artifacts')).rows[0]!.n;
     expect(after).toBe(before);
   });
 });

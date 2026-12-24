@@ -32,6 +32,9 @@ import {
   AGENT_WORLD_CONNECT, AGENT_WORLD_GO, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS, AGENT_WORLD_REPLAY_REQUEST,
   AGENT_WORLD_ROOM_MESSAGES, AGENT_WORLD_SELECT_PROJECT,
 } from './agentWorldFrames';
+import { MODEL_FILE_HOST_MESSAGES, MODEL_STUDIO_HOST_MESSAGES } from './bridgeProtocol/modelMessages';
+// The model slices (model-file frames, the Model Studio panel and its role frame) live in their own file.
+export * from './bridgeProtocol/modelMessages';
 
 /** Answered by every surface — see `webviewHostBridge.handleSharedHostMessage`. */
 export const SHARED_HOST_MESSAGES = [
@@ -228,21 +231,6 @@ export const PAGE_ENGINE_HOST_MESSAGES = [
   'pageEngine.alive',
 ] as const;
 
-/**
- * The model-file frames (`pageEngineBridgeProtocol.ts`): the webview's `bfi` model store
- * is a view of the extension host's file cache — the ONE copy of a model in the editor.
- */
-export const MODEL_FILE_HOST_MESSAGES = [
-  'modelFile.status',
-  'modelFile.open',
-  'modelFile.read',
-  'modelFile.remove',
-  'modelFile.download',
-  'modelFile.support',
-  'modelFile.close',
-  'modelFile.cancel',
-] as const;
-
 /** Project 360 and the project pages. */
 export const PROJECT_HOST_MESSAGES = ['p360.action', 'page.action', 'agentWorld.openRecord', 'agentWorld.board', 'agentWorld.place'] as const;
 
@@ -251,29 +239,6 @@ export const EVERMIND_HOST_MESSAGES = [
   'evermind.pickMemory',
   'evermind.compactMemory',
   'evermind.copyText',
-] as const;
-
-/**
- * The Model Studio panel (`panels/modelStudioPanel.ts`, OWN-G008): the Teach recordings as dataset
- * rows (request → `DatasetRow[]`), and a save of what the Studio downloads (request `{ filename, base64 }`
- * → `{ saved }`) — a webview cannot write a file. A large artifact is saved STREAMED instead:
- * `saveFileOpen { filename }` → `{ sessionId }` (or `{ saved: false }` when cancelled), then
- * `saveFileChunk { sessionId, base64 }` per chunk, then `saveFileClose { sessionId, abort? }` → `{ saved }`.
- * A multi-file export picks ONE folder: `saveFolderOpen` → `{ folderId }` (or `{ cancelled: true }`),
- * then `saveFolderFile { folderId, path }` → `{ sessionId }` per file (streamed as above), and on a
- * failure `saveFolderDiscard { folderId }` removes what the export created; once the last file
- * committed, `saveFolderClose { folderId }` marks the export complete (the panel closing keeps it).
- */
-export const MODEL_STUDIO_HOST_MESSAGES = [
-  'modelStudio.teachRows',
-  'modelStudio.saveFile',
-  'modelStudio.saveFileOpen',
-  'modelStudio.saveFileChunk',
-  'modelStudio.saveFileClose',
-  'modelStudio.saveFolderOpen',
-  'modelStudio.saveFolderFile',
-  'modelStudio.saveFolderDiscard',
-  'modelStudio.saveFolderClose',
 ] as const;
 
 /**
@@ -363,7 +328,6 @@ export type BrainHostMessage = (typeof BRAIN_HOST_MESSAGES)[number];
 export type PageEngineHostMessage = (typeof PAGE_ENGINE_HOST_MESSAGES)[number];
 export type ProjectHostMessage = (typeof PROJECT_HOST_MESSAGES)[number];
 export type EvermindHostMessage = (typeof EVERMIND_HOST_MESSAGES)[number];
-export type ModelStudioHostMessage = (typeof MODEL_STUDIO_HOST_MESSAGES)[number];
 export type AuditHostMessage = (typeof AUDIT_HOST_MESSAGES)[number];
 export type CanvasHostMessage = (typeof CANVAS_HOST_MESSAGES)[number];
 

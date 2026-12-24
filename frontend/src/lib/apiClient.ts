@@ -37,6 +37,7 @@ import { planLimitErrorFromResponse } from './planLimitError';
 import { dispatchApiError } from './errors/apiErrorEvent';
 import { fetchWithTransportReport, TRANSPORT_FAILURE_STATUS } from './errors/transportFailure';
 import { signalTermsGate } from './errors/termsGateEvent';
+import { roleRefusalText } from './errors/roleRefusal';
 import { LOCALE_HEADER, readLocaleCookie } from '@/i18n/config';
 import { noteSignedOutRead } from '@/domains/guest/application/guestWall';
 
@@ -300,8 +301,7 @@ function errorMessage(body: ApiErrorBody, res: Response): string {
  * from before the gate shipped. This is the floor underneath it: no credential
  * sent, no ticket filed — for every caller, on every transport, forever.
  *
- * Deliberately narrow. A 401 WITH a token is a real expired session, and a 403
- * is a real permission failure; both still report.
+ * Deliberately narrow. A 401 WITH a token is a real expired session, and a 403 is a real permission failure; both report.
  */
 function isAnonymousUnauthorized(status: number, hadToken: boolean): boolean {
   return status === 401 && !hadToken;
@@ -322,14 +322,12 @@ async function reportApiFailure(
   hadToken: boolean,
 ): Promise<ApiErrorBody> {
   const body = await readErrorBody(res);
-  // Read through the same unwrap as the message: a cascade-exhausted 429 carries
-  // its code and details nested too, so reading them off the top level alone
-  // dropped the one code that explains the failure.
+  // Read through the same unwrap as the message: a cascade-exhausted 429 carries its code and details
+  // nested too, so reading them off the top level alone dropped the one code that explains the failure.
   const { code, details } = flattenApiError(body);
-  // A terms bump is a GATE, not a fault — it routes the user to the acceptance
-  // screen rather than the support-ticket toast. Signalled before the
-  // `expectedErrors` check so the gate heals whichever call happens to hit it
-  // first, including one whose caller opted out of the error surface.
+  // A terms bump is a GATE, not a fault — it routes the user to the acceptance screen rather than the
+  // support-ticket toast. Signalled before the `expectedErrors` check so the gate heals whichever call
+  // happens to hit it first, including one whose caller opted out of the error surface.
   const gated = signalTermsGate(res.status, code);
   if (!gated && !isAnonymousUnauthorized(res.status, hadToken) && !expectedErrors?.includes(res.status)) {
     dispatchApiError({
@@ -337,7 +335,8 @@ async function reportApiFailure(
       url,
       status: res.status,
       code,
-      message: errorMessage(body, res),
+      // A Developer-role refusal toasts as the localized role sentence (`errors/roleRefusal`), never the server's words.
+      message: (await roleRefusalText(res.status, code, details)) ?? errorMessage(body, res),
       details,
       requestId: res.headers.get('x-request-id') ?? undefined,
     });
@@ -354,15 +353,16 @@ async function reportAndThrow(
   hadToken: boolean,
 ): Promise<never> {
   const body = await reportApiFailure(res, url, method, expectedErrors, hadToken);
-  // Through the same unwrap as the toast: a caller that catches this reads the
-  // nested code and details too, and never a raw numeric `code`.
+  // Through the same unwrap as the toast: a caller that catches this reads the nested code and details too.
   const { code, details } = flattenApiError(body);
   const signedOut = isAnonymousUnauthorized(res.status, hadToken);
-  // The one fact a surface needs from a signed-out read — recorded here, where
-  // it is known, so `GuestAccountPrompt` can invite the visitor in without any
-  // surface having to recognise the rejection itself. See guestWall.
+  // The one fact a surface needs from a signed-out read — recorded here, where it is known, so
+  // `GuestAccountPrompt` can invite the visitor in without any surface recognising it. See guestWall.
   if (signedOut) noteSignedOutRead();
-  throw new ApiRequestError(errorMessage(body, res), res.status, code, details, signedOut);
+  const raw = new ApiRequestError(errorMessage(body, res), res.status, code, details, signedOut);
+  // The same role sentence as the toast; the server's own answer stays reachable as the `cause`.
+  const told = await roleRefusalText(res.status, code, details);
+  throw told === null ? raw : Object.assign(new ApiRequestError(told, res.status, code, details, signedOut), { cause: raw });
 }
 
 /**

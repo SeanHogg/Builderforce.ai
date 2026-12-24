@@ -111,8 +111,17 @@ export interface UploadSessionRepository {
    * another caller is never cleared from under it.
    */
   releaseClaim(id: string, claimedAt: Date): Promise<void>;
-  /** Removes the session and its parts. */
-  delete(id: string): Promise<void>;
+  /**
+   * True while the caller's claim is still the upload's (`completing_at = claimedAt`). A complete checks it
+   * before it touches a file, so a holder whose stale claim was retaken never registers.
+   */
+  holdsClaim(id: string, claimedAt: Date): Promise<boolean>;
+  /**
+   * Removes the session and its parts ONLY while the caller's claim is still the upload's
+   * (`WHERE id = $id AND completing_at = $claimedAt`). False when it matched nothing: the claim went stale
+   * and another caller retook it (the upload is theirs), or the session is already gone.
+   */
+  delete(id: string, claimedAt: Date): Promise<boolean>;
   /**
    * This tenant's abandoned sessions, oldest first (CANDIDATES: the sweep still claims each before
    * dropping it): no live claim, and the session's

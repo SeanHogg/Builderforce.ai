@@ -20,7 +20,7 @@ import { Hono } from 'hono';
 import { EvermindModelPackage } from '@seanhogg/builderforce-memory-engine';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
-import type { Db } from '../../infrastructure/database/connection';
+import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import type { Env, HonoEnv } from '../../env';
 import { modelArtifactServices } from '../../application/modelArtifacts/modelArtifactServices';
 import { publishedEvermind } from '../../application/modelArtifacts/publishedEvermind';
@@ -197,7 +197,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
    * `toolChoiceMargin` rides alongside the completion so the confidence the vendor
    * GATES on is visible here rather than only inferable from a 400 in production.
    */
-  router.post('/:slug/test', async (c) => {
+  router.post('/:slug/test', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const slug = c.req.param('slug');
     if (!c.env.UPLOADS) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
@@ -249,7 +249,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
    * → runs a published VIDEO/IMAGE Evermind model and returns base64 frames + shape.
    *   Not cached: a generative call keyed on the request body.
    */
-  router.post('/:slug/generate-media', async (c) => {
+  router.post('/:slug/generate-media', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const slug = c.req.param('slug');
     if (!c.env.UPLOADS) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);

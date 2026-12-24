@@ -53,7 +53,7 @@ describe('hashingTap', () => {
 
 describe('R2ArtifactMultipartStore.uploadPart — one chain, no tee', () => {
   it('regression: R2 receives the chunks in order and the stored sha256 is of those bytes', async () => {
-    vi.stubGlobal('crypto', Object.assign(Object.create(globalThis.crypto), { DigestStream: CollectingDigest, subtle: globalThis.crypto.subtle }));
+    vi.stubGlobal('crypto', { DigestStream: CollectingDigest, subtle: crypto.subtle });
     vi.stubGlobal('FixedLengthStream', class extends TransformStream<Uint8Array, Uint8Array> { constructor(_n: number) { super(); } });
     const received: Uint8Array[] = [];
     const bucket = {

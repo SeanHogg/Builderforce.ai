@@ -1,8 +1,10 @@
 /**
  * The run action for the chosen mode, the stop button and the live status line. Behavior
  * training on the notebook executor has no in-browser run: its action is the notebook export.
+ * Creating a workspace training job (the notebook export, or a run on workspace data) is a
+ * Developer action: a viewer sees it disabled with the role sentence, never hidden.
  */
-import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
+import { useStudioHost, useStudioRoleGate, useStudioT } from '../../host/ModelStudioHost';
 import type { NotebookOutput } from '../../client';
 import type { TrainingMode } from '../../types';
 import { NotebookExportAction } from './NotebookExportAction';
@@ -15,6 +17,8 @@ interface TrainingRunControlsProps {
   notebook: boolean;
   /** The notebook needs a workspace job; local-only data never leaves the browser. */
   notebookNeedsWorkspace: boolean;
+  /** The run creates a workspace training job (the server's Developer-only `POST /training`). */
+  createsJob: boolean;
   status: string | null;
   onRun: () => void;
   onStop: () => void;
@@ -31,18 +35,31 @@ const RUN_LABEL: Record<TrainingMode, string> = {
 export function TrainingRunControls(props: TrainingRunControlsProps) {
   const t = useStudioT('aiTraining');
   const { Button } = useStudioHost().ui;
+  const developerGate = useStudioRoleGate('developer');
   if (props.mode === 'behavior' && props.notebook) {
     return (
       <div className="space-y-1">
-        <NotebookExportAction disabled={props.blocked || props.notebookNeedsWorkspace} onExport={props.onExportNotebook} />
+        <NotebookExportAction
+          disabled={props.blocked || props.notebookNeedsWorkspace || !developerGate.allowed}
+          title={developerGate.hint}
+          onExport={props.onExportNotebook}
+        />
         {props.notebookNeedsWorkspace && <p className="text-xs" style={{ color: 'var(--warning-text)' }}>{t('notebookNeedsWorkspace')}</p>}
       </div>
     );
   }
+  const roleBlocked = props.createsJob && !developerGate.allowed;
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="primary" className="flex-1" onClick={props.onRun} disabled={props.isTraining || props.blocked}>
+        <Button
+          type="button"
+          variant="primary"
+          className="flex-1"
+          onClick={props.onRun}
+          disabled={props.isTraining || props.blocked || roleBlocked}
+          title={roleBlocked ? developerGate.hint : undefined}
+        >
           {props.isTraining ? t('training') : t(RUN_LABEL[props.mode])}
         </Button>
         {props.isTraining && (

@@ -12,8 +12,6 @@ Work only an operator can do: repository settings, secrets, provider accounts an
 | Provide a Cloudflare token scoped to the `builderforce.ai` zone (Zone Settings: Edit, WAF: Edit) | `HOST-G028` | Token |
 | Complete the burnrateos.com provider actions, identity-cutover comms and redirect verification | [Retirement](./DISPOSITIONS.md#retirement) | Provider actions |
 | Review tenant-scoped empty unmapped chat candidates and explicitly authorize deletion of superseded server rows | `AE-G002` | Written approval covering the candidate IDs and tenant |
-| Approve changes to Ideas surface copy, request-shaped Capture and the no-data reply | `UX-G004` | Product go-ahead on the linked mockup and behavior |
-| Choose survey anonymity, close window, publishing and sending roles, and suppression defaults | `UX-G007` | Product decision on the proposed anonymous, 14-day and role-gated defaults |
 | Select the pilot console location and access mechanism for contact data | `UX-G008` | Product decision on authenticated access or time-limited signed access |
 | Confirm the SOC 2 scope and SIEM destination, assign four control owners, approve policies and engage a CPA firm | `SEC-15`, `SEC-G001`, `SEC-G004` | Operator approval and CPA-issued Type I report |
 | ~~Cloudflare for SaaS settings for custom domains~~ — **declined (user, 2026-12-18, $0 platform)**; custom domains are "coming soon" with tracked demand, then a proxy in the customer's own account (HOST-G016) | `HOST-05` | Nothing owed |

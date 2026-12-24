@@ -24,6 +24,9 @@ import { logStreamedTrace } from '../../application/llm/traceLogger';
 import { tenantProxyForPlan } from '../../application/llm/tenantProxy';
 import { modelArtifactServices } from '../../application/modelArtifacts/modelArtifactServices';
 import { errorMessageOf } from '../../domain/shared/errors';
+import { requireRole } from '../middleware/authMiddleware';
+import { TenantRole } from '../../domain/shared/types';
+import { reportServerError } from '../middleware/errorResponse';
 
 const AgentChatBody = z.object({
   messages: z.array(z.object({ role: z.string(), content: z.string() })).min(1),
@@ -45,7 +48,7 @@ const ValidateAgentBody = z.object({
 export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
-  router.post('/agents/:id/chat', async (c) => {
+  router.post('/agents/:id/chat', requireRole(TenantRole.DEVELOPER), async (c) => {
     const agentId = c.req.param('id');
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
@@ -121,7 +124,8 @@ export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
       status = 'error';
       errorMessage = errorMessageOf(err);
       await recordAgentInference(db, { id: logId, agentId, latencyMs: Date.now() - startMs, status, inferenceMode, errorMessage });
-      return c.json({ error: errorMessage }, 502);
+      const errorId = reportServerError(c, err, { source: 'presentation/routes/ideAgentInferenceRoutes.ts', operation: 'agentChat' });
+      return c.json({ error: `The agent call failed. Reference: ${errorId}`, errorId }, 502);
     }
   });
 
@@ -133,7 +137,7 @@ export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
   // "Publish" button on a successful response here. Uses the SAME persona/memory
   // prompt builder as the live chat endpoint, so a green validate predicts live
   // behaviour rather than testing a different code path.
-  router.post('/agents/validate', async (c) => {
+  router.post('/agents/validate', requireRole(TenantRole.DEVELOPER), async (c) => {
     const body = await parseBody(c, ValidateAgentBody);
     if (!c.env.OPENROUTER_API_KEY?.trim()) return c.json({ ok: false, error: 'LLM not configured' }, 503);
     // The candidate's artifact labels it as it will publish (a LoRA artifact validates as lora).
@@ -175,7 +179,10 @@ export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
         sample,
       });
     } catch (err) {
-      return c.json({ ok: false, error: errorMessageOf(err) });
+      // Still a validation RESULT (200, ok:false — the publish gate stays closed), but the failure is reported and
+      // the caller reads a fixed sentence with its reference, never the provider's raw text.
+      const errorId = reportServerError(c, err, { source: 'presentation/routes/ideAgentInferenceRoutes.ts', operation: 'validateAgent' });
+      return c.json({ ok: false, error: `The validation call failed. Reference: ${errorId}`, errorId });
     }
   });
 

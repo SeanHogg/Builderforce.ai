@@ -5,15 +5,18 @@
  *
  * Every chunk goes to a part file (`<file>.part-<pid>-<nonce>`, the store's ONE part-file
  * convention). A LOCAL target's part file sits beside it and a clean close renames it over the
- * target. Any other target (a remote workspace's `vscode-remote:` folder, a virtual file system)
- * cannot be appended to from here, so its part file is under the OS temp folder and a clean close
- * hands it to the target's `commit` (the panel copies it through `vscode.workspace.fs`); the temp
- * file is removed either way. An abort — the webview's verifier failed, or the download dropped —
- * removes the part file, so a file that did not match its digest is never left on disk. Opening a
- * `copy` save first sweeps the orphaned part files a crashed host left for the same name in the
- * temp folder; a failed sweep is reported and never fails the save. A LOCAL target is a folder the
- * person chose (Downloads), where a plain `<name>.part` is another program's download in progress:
- * it is not swept until the sweep can be limited to this host's own `.part-<pid>-<nonce>` files.
+ * target (through THE blocked-rename retry, `renameWithRetry`: a scanner holding the fresh file on
+ * Windows is waited out). Any other target (a remote workspace's `vscode-remote:` folder, a virtual
+ * file system) cannot be appended to from here, so its part file is in the Studio's OWN temp
+ * subfolder ({@link MODEL_STUDIO_TEMP_DIR}, created on open) and a clean close hands it to the
+ * target's `commit` (the panel copies it through `vscode.workspace.fs`); the temp file is removed
+ * either way. An abort — the webview's verifier failed, or the download dropped — removes the part
+ * file, so a file that did not match its digest is never left on disk.
+ *
+ * Opening a save first sweeps the orphaned part files a crashed save of ours left for the same
+ * name — ONLY the pid-owned `<name>.part-<pid>-<nonce>` form, never a plain `<name>.part`: beside a
+ * local target that is another program's download in progress (a browser's, in Downloads), and this
+ * module never wrote the plain form anywhere. A failed sweep is reported and never fails the save.
  *
  * Disposing the panel aborts every open session ({@link StreamSaveSessions.abortAll}) and closes
  * the sessions for good: a save dialog that resolves after that opens nothing, and a part file
@@ -26,15 +29,18 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { partFileOf, sweepOrphanParts } from "@builderforce/agent-tools/node-bfi-host";
+import { partFileOf, renameWithRetry, sweepOrphanParts, type RenameRetry } from "@builderforce/agent-tools/node-bfi-host";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
+
+/** The Studio's own subfolder of the OS temp folder, where a `copy` target's part files are written: never the shared temp root. */
+const MODEL_STUDIO_TEMP_DIR = path.join(tmpdir(), "builderforce-model-studio");
 
 /** Where one streamed save lands. */
 export type StreamSaveTarget =
   /** A file on this host's disk: its part file sits beside it, and a clean close renames it over it. */
   | { kind: "local"; path: string }
-  /** Anything else: a part file under the temp folder, handed to `commit` on a clean close (then removed). */
+  /** Anything else: a part file under the Studio's temp subfolder, handed to `commit` on a clean close (then removed). */
   | { kind: "copy"; name: string; commit(partPath: string): Promise<void> };
 
 export interface StreamSaveSessions {
@@ -58,10 +64,12 @@ export interface StreamSaveSessions {
 export interface StreamSaveOptions {
   /** Where an abort's failure is reported; default the host log. */
   report?(line: string): void;
-  /** The folder a `copy` target's part file is written in; default the OS temp folder. */
+  /** The folder a `copy` target's part file is written in (created on open); default {@link MODEL_STUDIO_TEMP_DIR}. */
   tmpDir?: string;
   /** The error a refused `open` throws (localized by the panel). */
   closedMessage?: string;
+  /** The local commit's blocked-rename retry (default: win32 only, the shared backoff); injectable for tests. */
+  renameRetry?: RenameRetry;
 }
 
 interface Session {
@@ -76,15 +84,10 @@ interface Session {
 const partBaseOf = (target: StreamSaveTarget, tmpDir: string): string =>
   target.kind === "local" ? target.path : path.join(tmpDir, path.basename(target.name) || "download");
 
-/** The part file of `target`: beside a local file, under `tmpDir` for anything else. */
-export function streamPartFileOf(target: StreamSaveTarget, tmpDir: string): string {
-  return partFileOf(partBaseOf(target, tmpDir));
-}
-
 export function createStreamSaveSessions(options: StreamSaveOptions = {}): StreamSaveSessions {
   const sessions = new Map<string, Session>();
   const report = options.report ?? hostLog;
-  const tmp = options.tmpDir ?? tmpdir();
+  const tmp = options.tmpDir ?? MODEL_STUDIO_TEMP_DIR;
   const closedMessage = options.closedMessage ?? "the save was cancelled: the panel closed";
   let disposed = false;
 
@@ -95,7 +98,7 @@ export function createStreamSaveSessions(options: StreamSaveOptions = {}): Strea
   };
 
   const commit = async (session: Session): Promise<void> => {
-    if (session.target.kind === "local") await fs.rename(session.part, session.target.path);
+    if (session.target.kind === "local") await renameWithRetry(session.part, session.target.path, options.renameRetry);
     else await session.target.commit(session.part);
   };
 
@@ -123,10 +126,10 @@ export function createStreamSaveSessions(options: StreamSaveOptions = {}): Strea
       if (disposed) throw new Error(closedMessage);
       const target: StreamSaveTarget = typeof opened === "string" ? { kind: "local", path: opened } : opened;
       const base = partBaseOf(target, tmp);
-      // Our own temp folder: every orphan, the plain `<name>.part` too. A person's folder: only the
-      // pid-owned `<name>.part-<pid>-<nonce>` a crashed save of ours left — a plain `<name>.part`
-      // there belongs to another program (a browser's download). A failed sweep is reported; the save goes on.
-      await sweepOrphanParts(base, { includeLegacy: target.kind === "copy" })
+      if (target.kind === "copy") await fs.mkdir(tmp, { recursive: true });
+      // Only the pid-owned `<name>.part-<pid>-<nonce>` a crashed save of ours left; a plain `<name>.part`
+      // belongs to another program (a browser's download). A failed sweep is reported; the save goes on.
+      await sweepOrphanParts(base, { includeLegacy: false })
         .catch((error: unknown) => report(`[model-studio] sweeping orphaned part files of ${base} failed: ${messageOf(error)}`));
       const part = partFileOf(base);
       const file = await fs.open(part, "wx");

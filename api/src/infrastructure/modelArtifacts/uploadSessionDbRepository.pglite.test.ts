@@ -203,3 +203,31 @@ describe('UploadSessionDbRepository.claimStale (SQL)', () => {
     expect(await repo.claimStale(1, id(1), cutoffs, NOW)).toBeNull();
   });
 });
+
+describe('UploadSessionDbRepository delete / holdsClaim are fenced on the caller\'s claim (SQL, L1)', () => {
+  it('regression: a holder whose stale claim was retaken cannot delete the session; the new holder can', async () => {
+    await repo.insert(session(1));
+    await repo.putPart(part(1), CLAIM_STALE);
+    const first = (await repo.claimComplete(1, id(1), ago(15 * 60_000), ago(HOUR)))!;
+    // The first claim is stale by NOW: a later caller retakes it.
+    const second = (await repo.claimComplete(1, id(1), ago(15 * 60_000), NOW))!;
+
+    expect(await repo.holdsClaim(id(1), first)).toBe(false);
+    expect(await repo.holdsClaim(id(1), second)).toBe(true);
+    expect(await repo.delete(id(1), first)).toBe(false);
+    expect(await repo.findForTenant(1, id(1))).not.toBeNull();
+    expect(await partRows(1)).toHaveLength(1);
+
+    expect(await repo.delete(id(1), second)).toBe(true);
+    expect(await repo.findForTenant(1, id(1))).toBeNull();
+    expect(await partRows(1)).toEqual([]);
+    expect(await repo.delete(id(1), second)).toBe(false);
+  });
+
+  it('regression: an unclaimed session is never deleted by a claim stamp', async () => {
+    await repo.insert(session(1));
+    expect(await repo.holdsClaim(id(1), NOW)).toBe(false);
+    expect(await repo.delete(id(1), NOW)).toBe(false);
+    expect(await repo.findForTenant(1, id(1))).not.toBeNull();
+  });
+});

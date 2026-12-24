@@ -17,7 +17,7 @@
 /** Disposable fixture workspaces have no repository, remote or authority to publish. */
 export const FIXTURE_SHIP_POLICY = Object.freeze({ mode: "leave_uncommitted", merge: "never", review: "none", source: "default" } as const);
 
-import { CONFORMANCE_PROMPT, CONFORMANCE_TOOL, createWorkflowReader, tapEvents, type EventSink, type ModelCompletion, type ModelRequest, type ModelTransport, type RunOutcomeRow, type WorkflowReader } from "@builderforce/agent-run";
+import { CONFORMANCE_PROMPT, CONFORMANCE_TOOL, createWorkflowReader, tapEvents, type EventSink, type ModelCompletion, type ModelRequest, type ModelTransport, type RunOutcomeRow, type WorkflowMetric, type WorkflowReader, type WorkflowTraceEventLike } from "@builderforce/agent-run";
 import { BENCH_LANES, SUMMARY_STREAM_ROLE, type BenchModel, type BenchPrompt, type BenchRun, type BenchToolCall, type BenchTurn, type BrainStreamLike, type FirstTokenSource, type ToolRecording } from "./contract.js";
 import { benchWorkdir, type BenchWorkdir } from "./benchWorkdir.js";
 import type { BenchPrepareContext } from "./driverKitBrain.js";
@@ -89,6 +89,16 @@ type StreamLike = (opts: never, handlers?: never) => Promise<unknown>;
 export interface BenchRecorder {
   /** The ONE span reader: pass it as the surface's workflow sink, or feed it what the surface persisted. */
   readonly reader: WorkflowReader;
+  /**
+   * A host's LIVE span seam (its `workflow` / `onWorkflow` sink): only CLOSED spans reach {@link reader}, so a span that opened
+   * and never closed (Stop, a throw) is not in the run's `workflow`, as when spans were read back from closed-span rows.
+   */
+  closedSpans(metric: WorkflowMetric): void;
+  /**
+   * A Brain run cell's read-back: its trace-shaped spans into {@link reader}, and the trace the kernel delivered noted
+   * ({@link noteEfficiency}) only when there is one: a run that delivered none stays unmeasured, never an empty trace.
+   */
+  readBrainRun(run: { workflow: readonly WorkflowTraceEventLike[]; trace?: BenchRun["trace"] }): void;
   /** A Brain stream, observed: each call is one model turn of the role it asks as (default {@link DEFAULT_TURN_ROLE}). */
   stream<S extends StreamLike>(inner: S, lane?: string): S;
   /** The bench model's Brain stream (`model.decorateStream()`), observed, typed as the surface's own stream (`BrainStreamFn`). */
@@ -192,6 +202,11 @@ export function benchRecorder(surface: string, prompt: BenchPrompt, now: () => n
 
   const recorder: BenchRecorder = {
     reader,
+    closedSpans: (metric) => { if (metric.status !== "running") reader.workflow(metric); },
+    readBrainRun: ({ workflow, trace }) => {
+      reader.readTrace(workflow);
+      if (trace) recorder.noteEfficiency({ trace });
+    },
     stream<S extends StreamLike>(inner: S, lane?: string): S {
       const call = inner as unknown as (o: unknown, h?: unknown) => Promise<{ usage?: StreamUsage; text?: string } | undefined>;
       const observed = (opts: { role?: string; temperature?: number; tools?: unknown } | undefined, handlers?: { onTextDelta?: (text: string) => void }) =>

@@ -633,6 +633,7 @@ export const marketingCampaignSends = pgTable('marketing_campaign_sends', {
   claimedAt:  timestamp('claimed_at'),
   openedAt:   timestamp('opened_at'),
   clickedAt:  timestamp('clicked_at'),
+  links: jsonb('links').$type<Record<string, { url: string; clicks: number }>>().notNull().default({}),
   sentAt:     timestamp('sent_at'),
   createdAt:  timestamp('created_at').notNull().defaultNow(),
 }, (t) => [

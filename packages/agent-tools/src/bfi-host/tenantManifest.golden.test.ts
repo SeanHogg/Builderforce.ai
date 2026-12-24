@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createArtifactDigestVerifier, isSafeArtifactPath, type ArtifactDigestAlg } from "@builderforce/model-artifact";
 import { tenantManifestProblem } from "./tenantSidecar.js";
+import { parseManifestBytes } from "./tenantManifestJson.js";
 import { nodeSha256 } from "./tenantDownload.js";
 
 /**
@@ -14,10 +15,32 @@ interface Golden {
   manifests: {
     valid: Array<{ folder: string; note?: string; manifest: unknown }>;
     invalid: Array<{ reason: string; folder: string; manifest: unknown }>;
+    /** The sidecar's raw content: `json` text (encoded as UTF-8) or `bytes`, read as the store reads a sidecar. */
+    validText: Array<{ note: string } & TextCase>;
+    invalidText: Array<{ reason: string } & TextCase>;
   };
   digestVectors: Array<{ alg: ArtifactDigestAlg; input: { utf8: string } | { byte: number; length: number }; expected: string }>;
   /** Cases JSON-through-serde cannot carry (lone surrogates), as UTF-16 code units. Rust skips them. */
   tsOnly: { pathsInvalidUtf16: number[][] };
+}
+
+type TextCase = { folder: string } & ({ json: string } | { bytes: number[] });
+
+/** A text case's bytes: its `json` as UTF-8, or its `bytes` as written. */
+const textBytes = (c: TextCase): Uint8Array => ("json" in c ? new TextEncoder().encode(c.json) : Uint8Array.from(c.bytes));
+
+/**
+ * The store's verdict on a sidecar's bytes, by the store's own two steps: {@link parseManifestBytes}
+ * (a throw is a refusal), then {@link tenantManifestProblem}.
+ */
+function textProblem(c: TextCase): string | undefined {
+  let raw: unknown;
+  try {
+    raw = parseManifestBytes(textBytes(c));
+  } catch (e) {
+    return `unparseable: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  return tenantManifestProblem(c.folder, raw);
 }
 
 const golden = JSON.parse(readFileSync(new URL("../../../model-artifact/test-fixtures/manifest-golden.json", import.meta.url), "utf8")) as Golden;
@@ -62,6 +85,14 @@ describe("manifest golden cases", () => {
 
   it.each(golden.manifests.invalid.map((c) => [c.reason, c] as const))("regression: refuses the manifest with %s", (_reason, c) => {
     expect(tenantManifestProblem(c.folder, c.manifest)).toEqual(expect.any(String));
+  });
+
+  it.each(golden.manifests.validText.map((c) => [c.note, c] as const))("regression: accepts the sidecar text %s", (_label, c) => {
+    expect(textProblem(c)).toBeUndefined();
+  });
+
+  it.each(golden.manifests.invalidText.map((c) => [c.reason, c] as const))("regression: refuses the sidecar text with %s", (_reason, c) => {
+    expect(textProblem(c)).toEqual(expect.any(String));
   });
 
   it.each(golden.digestVectors.map((v, i) => [i, v.alg, v] as const))(

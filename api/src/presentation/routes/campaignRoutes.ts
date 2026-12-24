@@ -547,7 +547,7 @@ export function createCampaignTrackRoutes(db: Db): Hono<HonoEnv> {
   });
 
   router.get('/click/:token', async (c) => {
-    const target = c.req.query('u') ?? '';
+    const target = c.req.query('link') ?? '';
     const destination = await recordClick(db, c.req.param('token'), target, c.env as Env).catch(() => null);
     // An unresolvable destination must not become an open redirect — fall back
     // to our own origin rather than trusting the query string.

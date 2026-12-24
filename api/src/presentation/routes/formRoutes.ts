@@ -15,7 +15,7 @@
  */
 
 import { Hono, type Context } from 'hono';
-import { authMiddleware } from '../middleware/authMiddleware';
+import { authMiddleware, isManager } from '../middleware/authMiddleware';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import {
@@ -41,15 +41,11 @@ export function createFormRoutes(db: Db): Hono<HonoEnv> {
   const tenant = requireTenantId;
 
   /**
-   * Publish a form, SEND it, and get its address back.
+   * Publish a form and return its address. Only managers may deliver invitations.
    *
-   * The response still carries each named recipient's plaintext token exactly
-   * once — nothing stores it, only its hash is kept — but that is now provenance
-   * rather than the delivery mechanism. Every named recipient is emailed their own
-   * link here, at publish time, because a form whose enforceable audience only
-   * works if a person relays links is not an audience, it is a list.
-   *
-   * The send is AWAITED rather than fired into `waitUntil`: the caller is told how
+   * Publishing returns the invitation tokens so the campaign flow can use them.
+   * Editors can publish without triggering delivery or scheduling reminders.
+   * For managers the send is AWAITED rather than fired into `waitUntil`: the caller is told how
    * many messages actually went out, and a publish that minted ten credentials and
    * delivered none must not report the same thing as one that delivered ten.
    */
@@ -67,7 +63,7 @@ export function createFormRoutes(db: Db): Hono<HonoEnv> {
       closesAt: typeof body.closesAt === 'string' ? body.closesAt : null,
       confirmationMessage: typeof body.confirmationMessage === 'string' ? body.confirmationMessage : null,
       objectId: typeof body.objectId === 'string' ? body.objectId : null,
-      ...(Number.isFinite(body.remindAfterDays) ? { remindAfterDays: Number(body.remindAfterDays) } : {}),
+      ...(isManager(c) && Number.isFinite(body.remindAfterDays) ? { remindAfterDays: Number(body.remindAfterDays) } : {}),
       recipients: Array.isArray(body.recipients)
         ? body.recipients.flatMap((r) => {
             const row = r as { email?: unknown; name?: unknown };
@@ -76,6 +72,7 @@ export function createFormRoutes(db: Db): Hono<HonoEnv> {
         : undefined,
       createdBy: (c.get('userId') as string | undefined) ?? null,
     });
+    if (!isManager(c)) return Response.json({ ...result, delivery: { sent: 0, failed: 0 } });
     const delivery = await deliverFormInvitations(c.env as Env, db, {
       slug: result.slug,
       title: String(body.title ?? ''),

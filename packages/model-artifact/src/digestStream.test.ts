@@ -1,3 +1,4 @@
+import type { ArtifactDigestAlg } from './manifest';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ARTIFACT_DIGEST_PART_BYTES, fileDigest, type Sha256 } from './digest';
@@ -24,7 +25,7 @@ function chunks(bytes: Uint8Array, size: number): Uint8Array[] {
   return out;
 }
 
-async function expectedFor(bytes: Uint8Array, digestAlg: ExpectedArtifactDigest['digestAlg']): Promise<ExpectedArtifactDigest> {
+async function expectedFor(bytes: Uint8Array, digestAlg: ArtifactDigestAlg): Promise<ExpectedArtifactDigest> {
   return { path: 'model.gguf', bytes: bytes.byteLength, digestAlg, sha256: await fileDigest(bytes, digestAlg, sha256) };
 }
 

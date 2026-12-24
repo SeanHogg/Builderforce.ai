@@ -10,6 +10,8 @@
     "noUncheckedIndexedAccess": true,
     "lib": ["ES2022", "DOM"],
     "skipLibCheck": true,
+    "types": ["node"],
+    "typeRoots": ["../../frontend/node_modules/@types"],
     "noEmit": true,
     "paths": {
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"]

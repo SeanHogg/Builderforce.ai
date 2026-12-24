@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ArtifactDigestError, expectedArtifactDigest } from "@builderforce/model-artifact";
 import { TENANT_ARTIFACTS_PATH, createTenantModelRows, tenantListingOf, tenantManifestsOf, type TenantArtifactView } from "./tenantModelRows";
 
 /**
@@ -27,6 +28,20 @@ describe("tenant manifests", () => {
 
   it("regression: a listing file carries its digest algorithm through", () => {
     expect(tenantListingOf(VIEW, new Map())!.files).toEqual([{ path: "model.gguf", bytes: 6, sha256: "f".repeat(64), digestAlg: "sha256-parts-32MiB" }]);
+  });
+
+  it("regression: an unknown digest algorithm is kept as listed and refused downstream, never verified as plain sha256", () => {
+    const view: TenantArtifactView = { id: "art1", format: "gguf", manifest: { ...MANIFEST, files: [{ ...MANIFEST.files[0]!, digestAlg: "blake3" }] } };
+    const [file] = tenantListingOf(view, new Map())!.files;
+    expect(file).toEqual({ path: "model.gguf", bytes: 6, sha256: "f".repeat(64), digestAlg: "blake3" });
+    let refusal: unknown;
+    try {
+      expectedArtifactDigest(file!);
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(ArtifactDigestError);
+    expect(refusal).toMatchObject({ code: "artifact_digest_alg_missing" });
   });
 
   it("regression: the rows answer manifestOf from the last listing, and forget it on reset", async () => {

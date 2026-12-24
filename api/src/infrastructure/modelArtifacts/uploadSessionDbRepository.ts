@@ -192,9 +192,23 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
       .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.completingAt, claimedAt)));
   }
 
-  async delete(id: string): Promise<void> {
-    // The parts go with it (ON DELETE CASCADE).
-    await this.db.delete(modelArtifactUploads).where(eq(modelArtifactUploads.id, id));
+  async holdsClaim(id: string, claimedAt: Date): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: modelArtifactUploads.id })
+      .from(modelArtifactUploads)
+      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.completingAt, claimedAt)))
+      .limit(1);
+    return !!row;
+  }
+
+  async delete(id: string, claimedAt: Date): Promise<boolean> {
+    // Fenced on the caller's claim, like `releaseClaim`: a retaken stale claim is never deleted from under
+    // its new holder. The parts go with the row (ON DELETE CASCADE).
+    const deleted = await this.db
+      .delete(modelArtifactUploads)
+      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.completingAt, claimedAt)))
+      .returning({ id: modelArtifactUploads.id });
+    return deleted.length > 0;
   }
 
   async listStale(tenantId: number, cutoffs: StaleUploadCutoffs, limit: number): Promise<UploadSessionRecord[]> {

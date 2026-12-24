@@ -43,7 +43,7 @@ export function saveFolderPortOf(root: vscode.Uri): SaveFolderPort {
     },
     async remove(rel) {
       try {
-        await vscode.workspace.fs.delete(at(rel), { recursive: true, useTrash: false });
+        await vscode.workspace.fs.delete(at(rel), { recursive: false, useTrash: false });
       } catch (error) {
         if (!isFileNotFound(error)) throw error;
       }

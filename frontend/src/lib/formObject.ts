@@ -166,16 +166,18 @@ export function formFromIdea(
   purpose: string;
   questions: FormQuestion[];
   audience: 'anyoneWithLink';
-  anonymous: false;
+  anonymous: true;
+  closesAt: string;
 } {
   const problem = typeof data.problem === 'string' ? data.problem.trim() : '';
   const ideaTitle = typeof data.title === 'string' ? data.title.trim() : '';
   return {
     title,
     purpose: problem || ideaTitle || title,
-    questions: questionsFromIdea(data),
+    questions: questionsFromIdea(data, true),
     audience: 'anyoneWithLink',
-    anonymous: false,
+    anonymous: true,
+    closesAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
   };
 }
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isSafeArtifactPath } from './artifactPath';
+import { hasLoneSurrogate, isSafeArtifactPath } from './artifactPath';
 
 const golden = JSON.parse(readFileSync(new URL('../test-fixtures/manifest-golden.json', import.meta.url), 'utf8')) as {
   paths: { valid: string[]; invalid: string[] };
@@ -48,5 +48,12 @@ describe('isSafeArtifactPath — the ONE artifact-path rule', () => {
       expect(isSafeArtifactPath(`a/${ws}b`)).toBe(true);
     }
     expect(isSafeArtifactPath('a/\u200b')).toBe(true);
+  });
+});
+
+describe('hasLoneSurrogate — exported once, for every manifest string', () => {
+  it('regression: finds an unpaired surrogate anywhere and passes a paired one', () => {
+    for (const lone of ['\ud800', 'a\ud800b', 'x\udc00', '\udfff', 'ok\ud83d']) expect(hasLoneSurrogate(lone)).toBe(true);
+    for (const fine of ['', 'plain', '\ud83d\ude00', 'a\ud83d\ude00b', '\ufffd']) expect(hasLoneSurrogate(fine)).toBe(false);
   });
 });

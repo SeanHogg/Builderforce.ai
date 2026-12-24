@@ -1,3 +1,57 @@
+## Gap register closures
+
+On 2026-12-24 the code review closed 16 entries and merged two into existing gaps. These are source and design decisions. Deployment checks remain in the [gap register](ROADMAP.md#consolidated-gap-register).
+
+- `DEFER-G031` `gatewayAccess.ts` now resolves live membership or issuer privileges. Creator-less keys have no exemption. The cached flag path is gone.
+- `COM-G009` `ShortlistClient.tsx` mounts `ProposalEvalLensPanel` for the selected job under evaluations.
+- `REL-G011` `packages/code/package.json` places the graph below agent-tools. No source import of agent-tools remains to declare. *Earlier report* — **`packages/repo-map` (now `packages/code` `/graph`) did not declare `agent-tools`.**
+- `AE-G092` All nine frontend guards in the original finding now import `scripts/lib/collectSourceFiles.mjs`. The scan found 22 frontend checks using the helper.
+- `MEM-G124` `clients/vscode/src/bfApi/projectMemory.ts` sends `Idempotency-Key` using the journaled change ID and body digest. See `projectMemory.idempotency.test.ts`. *Earlier report* — **The IDE `rememberProjectFact` POST carries no idempotency key;** a retried write relies on server-side key dedup.
+- `MEM-G125` Offline VS Code recall now applies the memory package’s `relevancePredicate` to keys and content before BM25 ranking and limiting. `projectFactSnapshot.test.ts` covers weak matches, masking pending edits, and multilingual recall.
+  - On December 24 the median paired benchmark went from 0.973 to 0.272 ms per query at p50 and 1.399 to 0.842 ms at p95. Two queries with no relevant facts returned zero results instead of five each. The two positive queries retained all six expected results. Relevance filtering changes the scoring corpus, so ordering among eligible facts can change.
+  - Compared `075e976ea` with the working tree on Node 26.13.0 using the pinned memory package 2026.10.111. Three runs alternated implementations, with 200 warmups and 1,000 measured calls per implementation per run. The synthetic cache had 256 notes, no pending edits and a limit of five. Note 0 contained “deploy window production monday”, odd notes “deploy staging release” and even notes “invoice billing account”, each numbered. Queries cycled through “deploy production window”, “deploy missing token”, “invoice missing refund” and “invoice billing account”. This measures in-memory recall only. Four separate persistence tests failed on Windows directory `fsync` with both revisions.
+- `AVR-G010` `useCanvasBrainSurface.ts` reads the run’s pending turn and serving model. `BrainSurface.tsx` passes both through and `BrainModelStatus.tsx` displays the model.
+- `AVR-G011` `localFirstRetire.ts` retires inactive legacy journals after a safe interval. The snapshot retirement and v4 migration retain files still needed by older windows.
+- `UP-G002` `ide-templates/src/projectTypes.ts` supplies shared project choices. The entry describes delivered behavior and has no remaining requirement.
+- `UP-G021` `WorkspaceApp.tsx` mounts CreationCanvas. The separate editor chat surface is intentional.
+  - Done 2026-12-02: the webview already mounts the web `CreationCanvas` (`clients/vscode/webview/src/WorkspaceApp.tsx`) with every surface, so no new adapter was needed. `builderforce.openAppWorkspace` (BuilderForce: Open App Workspace) opens the `app` surface (files, run, Publish).
+  - The runtime needs no COOP/COEP (`builderforce-webcontainers/packages/browser/src/host.ts:58`: no cross-origin isolation headers, no SharedArrayBuffer), so the earlier risk does not apply.
+  - Decision: `VsCodeChatSurface` stays on purpose, because its runs live in the extension host. This is not a gap.
+- `CIX-G008` Shared TypeScript fusion and the native parity case `rrf_matches_shared_fixture` cover the intended consolidation.
+  - Found 2026-11-29: no TS copy remains outside memory `fusion.ts` (`cloudRepoMap`, `searchService` and `agent-tools` already import it); shared fixture `rrf-fusion.json` added, and Rust `search.rs` mirrors it in `rrf_matches_shared_fixture`. The fixture lives in the memory repo and the Rust test hard-codes the same case, because the two repos cannot read each other's files in CI.
+- `CIX-G016` The comparison in the original audit settled the native-index decision. No migration is scheduled. [Audit §2.5](docs/specs/tasks/platform-duplication-audit.md#25-target-design-one-code-index-every-host)
+- `INF-G025` In builderforce-inference, `6cca6ed` unified adapter attachment and `4868258` shared the test fixture.
+- `INF-G014` `embedded-runner/run/attempt.ts` routes local models through bfi serve and the runtime manifest no longer depends on node-llama-cpp.
+- `OWN-G006` `hostBfi/runtime.ts` uses `defaultModelStoreDir`. `runtime.store.test.ts` covers the machine default, override and migration.
+- `OWN-G015` `tenantSidecar.ts` now writes `manifest.json` under the artifact ID, matching `bfi-runtime/src/store/tenant.rs`.
+
+### Merged entries
+
+- `WC-G001` Merged into AE-G007.
+- `MAINT-G030` Merged into MAINT-G028.
+
+### Avatar delivery
+
+- `COM-G011` Profile, people and team roster images use `avatarSources.ts` to request the smallest supported size for each display density. The client and API now share `AVATAR_WIDTHS`. Other providers and signed URLs keep their original source.
+  - On December 24 the 64 px profile switched from the original 112,645-byte `frontend/public/og-image.png` fixture to requests for 64 px (554 bytes) or 128 px (1,314 bytes). Sizes are from a local Sharp simulation of the API’s square WebP transform at quality 82. An unavailable transform still serves the original. Production verification remains in the register.
+
+## ✅ Implemented 2026-12-24 — Ideas and surveys (UX-G004–UX-G007)
+
+- `UX-G004` The operator approved the revised copy and capture behavior. Ideas saves requests verbatim. Brain resolves references from the board and asks for titles when it needs clarification.
+- `UX-G005` A/B and concierge prompts join the proof registry. Record a decision rule before testing. Reveal uses the evaluated experiment verdict and records it in the proof grade metadata. Conflicting decisions yield pivot.
+- `UX-G006` Surveys support scheduled campaigns, Twilio SMS, CSAT and NPS. Apply `api/migrations/1428_campaign_send_links.sql` before deploying the API. Each send stores the destinations and click counts for its own links. Legacy links containing only `?u=` fall back to the tracking origin.
+- `UX-G007` The operator approved anonymous surveys closing 14 days after card creation. Editors can ask and publish. Campaign sending requires manager access and the form explains suppression before sending.
+
+## ✅ RESOLVED 2026-12-24 — The frontend build no longer ships a stale linked-package dist (REL-G030)
+
+- `REL-G030` **Live `/create` crashed with `TypeError: (0, n.recognitionCtor) is not a function`.** 36610ba1e made `frontend/src/lib/useSpeechCaptions.ts` import `recognitionCtor` from brain-ui, and exported it there without bumping brain-ui's version (`2026.10.38`).
+  - Cause: `resolve.symlinks = false` keeps linked packages under `frontend/node_modules`, and Next marks every `node_modules` path as webpack-managed, which caches a package by name and version only.
+  - So `build-frontend` bundled the old brain-ui module from the restored `frontend/.next/cache`, even though the dist had been rebuilt. In the deployed chunk, `recognitionCtor` was still an unexported internal function.
+  - Fix: `linkedPackageUnmanagedPaths` (`frontend/scripts/linkedSourceAliases.cjs`) builds one RegExp from `linkedWorkspaceClosure` (33 linked packages). `frontend/next.config.js` adds it to `snapshot.unmanagedPaths`, so linked packages are hashed like source.
+  - Editing `next.config.js` changes the webpack cache's build dependencies, so the next build discards the stale cache.
+  - Tests: unit tests and a `regression:` test in `frontend/src/lib/linkedSourceAliases.test.ts`.
+- **Checks.** Fresh Sonnet review: no HIGH or MED findings. Duplicate check `--base 078fbeb24`: 154 → 152, touched files 2 → 0.
+
 ## ✅ RESOLVED 2026-12-24 — The duplicate check measures every language, builderforce-inference included (INF-G022)
 
 - `INF-G022` **The duplicate-implementation check could not measure builderforce-inference.** It read only JS/TS and always looked up `--base` in Builderforce.ai.
@@ -6,7 +60,7 @@
   - Platform alternatives (the same function per OS or CPU) are reported but never fail the gate. A directory names a platform only when it is a Kotlin Multiplatform source set holding Kotlin/Java, or when every `_`/`-`/`.` part is a platform word (compounds such as `x86_64` included) or a declared qualifier (`os`, `impl`, target-triple words) with at least one platform word. When unsure, a duplicate fails.
   - Commits: 597e22c7f (v13), 98af1184b, 42d891c7a, 30fb32e79, c477200e2, 57685e299, c28136964 (DETECTOR_VERSION 19). Each round had a fresh Opus review; the last review (c28136964) found no HIGH or MED issue.
 - **Measured.** `--repo builderforce-inference --all`: 0 → 0 duplicate groups, languages JS/TS + rust, 1 → 1 platform alternative (`codes_tile`, per arch). Builderforce.ai `--base 57685e299`: 0 groups touch the detector's files.
-- **Still open:** INF-G025 (the `new_adapted` pair in another session's uncommitted LoRA work).
+- **Follow-up.** INF-G025 closed in builderforce-inference commit `6cca6ed`.
 
 ## ✅ RESOLVED 2026-12-24 — The cloud sandbox runs files, jobs and git again (REL-G029)
 
@@ -624,7 +678,7 @@ The 2026-12-09 convergence assessment and its six implementation briefs (`docs/r
 - **F, paid schedules:** WC-G023 (per-object schedules folded into `SessionScheduleDO`).
 - **Memory:** WC-G021 (workforce `memory` backed by `agent_memory`).
 
-[`docs/specs/agent-world.md`](docs/specs/agent-world.md) is the World plan (P0–P8). Chat stays in BuilderForce (decision 3). The shared left slide-out panel shipped (AE-G105). [AE-G082](docs/roadmap/GAP-REGISTER.md) still tracks Canvas integration, reviews, renderer retirement and performance checks (P6–P8).
+[`docs/specs/agent-world.md`](docs/specs/agent-world.md) is the World plan (P0–P8). Chat stays in BuilderForce (decision 3). The shared left slide-out panel shipped (AE-G105). [AE-G082](ROADMAP.md#consolidated-gap-register) still tracks Canvas integration, reviews, renderer retirement and performance checks (P6–P8).
 
 ## ✅ RESOLVED 2026-12-16 — WC-G025 the `web` service runs from linked sources in the browser runtime
 
@@ -844,7 +898,7 @@ The published .290 VSIX builds the symbol seed graph in the graph worker. Two in
 
 ## ✅ RESOLVED 2026-12-14 — Agent World P2–P5 (AE-G082)
 
-P2 moved room walking, orbit navigation and model viewing onto the shared stage and camera rig. P3 added the World placement with districts, building interiors, storeys and elevator navigation. P4 added the instanced agent layer, chat visibility and focus, and approval cards backed by the same pending requests as chat. P5 consolidated the web and VS Code hosts onto one Agent World shell with a left drawer, places and timeline. The graph-view suite passed 2,220 tests, with 12 skipped. Browser checks at 360, 760, 1220 and 1600 px in light and dark themes found one canvas, one drawer and no horizontal overflow. The remaining Canvas integration, reviewer workflows and performance work are tracked as P6–P8 in the [gap register](docs/roadmap/GAP-REGISTER.md).
+P2 moved room walking, orbit navigation and model viewing onto the shared stage and camera rig. P3 added the World placement with districts, building interiors, storeys and elevator navigation. P4 added the instanced agent layer, chat visibility and focus, and approval cards backed by the same pending requests as chat. P5 consolidated the web and VS Code hosts onto one Agent World shell with a left drawer, places and timeline. The graph-view suite passed 2,220 tests, with 12 skipped. Browser checks at 360, 760, 1220 and 1600 px in light and dark themes found one canvas, one drawer and no horizontal overflow. The remaining Canvas integration, reviewer workflows and performance work are tracked as P6–P8 in the [gap register](ROADMAP.md#consolidated-gap-register).
 
 ## ✅ RESOLVED 2026-12-14 — Time-budgeted extract writes in 2026.11.289
 

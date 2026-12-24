@@ -122,12 +122,14 @@ describe('parseSpecAnchors', () => {
   });
 });
 
-describe('the real Builderforce.ai/docs/roadmap/GAP-REGISTER.md', () => {
-  const markdown = readFileSync(fileURLToPath(new URL('../../../../docs/roadmap/GAP-REGISTER.md', import.meta.url).href), 'utf8');
+describe('the real Builderforce.ai/ROADMAP.md', () => {
+  const markdown = readFileSync(fileURLToPath(new URL('../../../../ROADMAP.md', import.meta.url).href), 'utf8');
   const gaps = parseGapRegister(markdown);
 
   it('parses every gap with a stage and a summary, under unique ids', () => {
     expect(gaps.length).toBeGreaterThan(50);
+    const lines = markdown.split(/\r?\n/);
+    expect(gaps.map(gap => lines[gap.line - 1])).toEqual(lines.filter(line => /^- `[A-Z]+-G\d{3}` /.test(line)));
     for (const g of gaps) {
       expect(g.stage).toMatch(/^[a-z]+$/);
       expect(g.summary.trim()).not.toBe('');

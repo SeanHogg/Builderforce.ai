@@ -5,7 +5,7 @@
  */
 import { useCallback, useState } from 'react';
 import { formatBytes } from '@builderforce/format-bytes';
-import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
+import { useStudioHost, useStudioRoleGate, useStudioT } from '../../host/ModelStudioHost';
 import type { PublishedEvermindModel, PublishedEvermindResult } from '../../client';
 import type { BrowserTrainedArtifact } from '../../engine/protocol';
 
@@ -35,6 +35,8 @@ export function PublishModelSection({ artifact, defaultName, datasetId, baseMode
   const [benchmarkOutput, setBenchmarkOutput] = useState('');
   const [versions, setVersions] = useState<PublishedEvermindModel[]>([]);
   const [rollbackTarget, setRollbackTarget] = useState('');
+  // Publish and roll back are Developer actions (the server's requireRole): disabled with the role sentence, never hidden.
+  const developerGate = useStudioRoleGate('developer');
 
   const publish = useCallback(async () => {
     if (!name.trim() || !datasetId) return;
@@ -104,7 +106,7 @@ export function PublishModelSection({ artifact, defaultName, datasetId, baseMode
         {t(artifact.rung === 'lora' ? 'runnablePackageReady' : 'runnableModelReady', { size, params })}
       </div>
       <input value={name} onChange={(event) => setName(event.target.value)} aria-label={t('publishedModelNameAria')} className="ui-input" />
-      <Button type="button" variant="primary" size="sm" block onClick={() => void publish()} disabled={isPublishing || !name.trim() || !datasetId}>
+      <Button type="button" variant="primary" size="sm" block onClick={() => void publish()} disabled={isPublishing || !name.trim() || !datasetId || !developerGate.allowed} title={developerGate.hint}>
         {isPublishing ? t('publishing') : published ? t('publishNewVersion') : t('publishCallableModel')}
       </Button>
       {!datasetId && <div className="text-xs" style={{ color: 'var(--warning-text)' }}>{t('publishNeedsDataset')}</div>}
@@ -125,7 +127,7 @@ export function PublishModelSection({ artifact, defaultName, datasetId, baseMode
                   {versions.map((model) => <option key={model.slug} value={model.slug}>{model.name}</option>)}
                 </Select>
               </div>
-              <Button type="button" size="sm" variant="danger" disabled={!rollbackTarget} onClick={() => void rollback()}>{t('rollBack')}</Button>
+              <Button type="button" size="sm" variant="danger" disabled={!rollbackTarget || !developerGate.allowed} title={developerGate.hint} onClick={() => void rollback()}>{t('rollBack')}</Button>
             </div>
           )}
         </div>

@@ -60,7 +60,7 @@ describe('telemetry spans — attributes round trip', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ kind: 'own_model.train', attributes }),
-      });
+      }, { CORS_ORIGINS: '' });
       return { status: res.status, inserts: db.calls.length };
     };
     const longValue = { note: 'x'.repeat(SPAN_ATTRIBUTE_STRING_MAX + 1) };

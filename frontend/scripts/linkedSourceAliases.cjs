@@ -26,6 +26,8 @@
  *   - no `define`, `banner`, injected env or asset loader exists in any of the four builds.
  *
  * Data, not branches: a new export subpath is one row here.
+ *
+ * `linkedPackageUnmanagedPaths` is the one part that applies without BF_LINKED_SOURCE (webpack snapshot freshness).
  */
 
 const fs = require('fs');
@@ -140,6 +142,27 @@ function linkedSourceAliases(frontendDir, env = process.env) {
   return { turbopack, webpack, transpilePackages: linkedWorkspaceClosure(linkedSourceDirs(frontendDir)) };
 }
 
+/**
+ * The webpack `snapshot.unmanagedPaths` for `next.config.js`: one RegExp matching any absolute path under
+ * `node_modules/<name>/` of every workspace-linked package the frontend reaches (`linkedWorkspaceClosure`),
+ * except the frontend itself. Next marks every `node_modules` path "managed" (cached by package.json
+ * name+version only), so a linked package whose dist was rebuilt without a version bump was served stale
+ * from the persistent cache. Unlike `linkedSourceAliases`, this applies ALWAYS (not only under BF_LINKED_SOURCE).
+ * Either path separator matches, also between a scope and its name; `<name>-extra` does not match `<name>`.
+ *
+ * @param {string} frontendDir Absolute path of the frontend (the directory holding `package.json`).
+ * @returns {RegExp[]} One RegExp, or `[]` when nothing is linked.
+ */
+function linkedPackageUnmanagedPaths(frontendDir) {
+  const own = JSON.parse(fs.readFileSync(path.join(frontendDir, 'package.json'), 'utf8')).name;
+  const names = linkedWorkspaceClosure([frontendDir]).filter((name) => name !== own);
+  if (names.length === 0) return [];
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+  const alternatives = names.map((name) => name.split('/').map(escape).join('[\\\\/]'));
+  return [new RegExp(`node_modules[\\\\/](?:${alternatives.join('|')})[\\\\/]`)];
+}
+
 module.exports = {
-  LINKED_SOURCE_ENV, LINKED_SOURCE_PACKAGES, exportSpecifier, linkedSourceAliases, linkedSourceDirs, linkedWorkspaceClosure,
+  LINKED_SOURCE_ENV, LINKED_SOURCE_PACKAGES, exportSpecifier, linkedPackageUnmanagedPaths, linkedSourceAliases, linkedSourceDirs,
+  linkedWorkspaceClosure,
 };

@@ -126,11 +126,12 @@ export function createArtifactsApi(transport: StudioTransport) {
 
     /** Point tenant model `slug` at the artifact; with a dataset the promotion gate's verdict is recorded. */
     registerArtifact(slug: string, artifactId: string, datasetId?: string): Promise<RegisterArtifactResult> {
-      return transport.json<RegisterArtifactResult>(`/api/tenant-models/${encodeURIComponent(slug)}/artifact`, {
+      // A Developer action, like evaluate: a Viewer's 403 is told as `roleRequired`.
+      return refusingRole(transport.json<RegisterArtifactResult>(`/api/tenant-models/${encodeURIComponent(slug)}/artifact`, {
         method: 'POST',
         headers: JSON_HEADERS,
         body: JSON.stringify({ artifactId, ...(datasetId ? { datasetId } : {}) }),
-      });
+      }));
     },
 
     /** One manifest-listed file, as the raw response: save it only through `saveVerifiedArtifact`. */

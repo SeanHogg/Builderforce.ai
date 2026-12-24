@@ -1,6 +1,6 @@
 # Platform duplication audit
 
-Part of the [unified platform review](unified-platform-gap-review.md). Areas are audited one at a time, and each one ends in a single target design plus granular gaps (`MCP-G###`, …) in [GAP-REGISTER.md](../../roadmap/GAP-REGISTER.md).
+Part of the [unified platform review](unified-platform-gap-review.md). Areas are audited one at a time, and each one ends in a single target design plus granular gaps (`MCP-G###`, …) in [Roadmap gaps](../../../ROADMAP.md#consolidated-gap-register).
 
 | # | Area | Status |
 |---|---|---|
@@ -78,7 +78,7 @@ The remaining compatibility surfaces include agent-runtime's legacy GET manifest
 
 ### 1.3 Gap status
 
-MCP consolidation closed on 2026-11-27 with all 24 findings accounted for. The original inventory and migration plan are available in this document's Git history. [MCP gap register](../../roadmap/GAP-REGISTER.md#mcp-consolidation-platform-agents)
+MCP consolidation closed on 2026-11-27 with all 24 findings accounted for. The original inventory and migration plan are available in this document's Git history. [MCP gap register](../../../ROADMAP.md#mcp-consolidation-platform-agents)
 
 ---
 

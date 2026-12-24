@@ -5,7 +5,7 @@ Start with the [stage specifications](./specs/README.md) for the product require
 | If you need | Read |
 |---|---|
 | Engineering strategy, program entries, release gates and baselines | [Engineering strategy](./roadmap/00-STRATEGY.md) and [roadmap artifacts](./roadmap/) |
-| Outstanding defects and work outside the active programs | [Gap register](./roadmap/GAP-REGISTER.md) and [dispositions](./roadmap/DISPOSITIONS.md) |
+| Outstanding defects and work outside the active programs | [Gap register](../ROADMAP.md#consolidated-gap-register) and [dispositions](./roadmap/DISPOSITIONS.md) |
 | Historical ticket PRDs or data-model coverage used by repository checks | [Ticket snapshots and design reviews](./specs/tasks/) and [data-model maps](./specs/data-model/) |
 | Architecture diagrams and Creation Canvas release evidence | [Design artifacts](./design/) |
 | Privacy, accessibility, security reviews or integration requests | [Compliance](./compliance/), [security](./security/) and [partnerships](./partnerships/) |

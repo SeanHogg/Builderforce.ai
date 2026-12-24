@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, promises as fsPromises, readdirSync, readFileSy
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createStreamSaveSessions, streamPartFileOf } from "./modelStudioStreamSave";
+import { createStreamSaveSessions } from "./modelStudioStreamSave";
 
 let dir: string;
 
@@ -175,11 +175,14 @@ describe("createStreamSaveSessions — a target that is not a local file", () =>
   });
 });
 
-describe("streamPartFileOf", () => {
-  it("puts a local target's part file beside it, and any other target's under the temp folder by its base name", () => {
-    expect(streamPartFileOf({ kind: "local", path: path.join(dir, "a.gguf") }, "/tmp")).toMatch(/a\.gguf\.part-\d+-[0-9a-f]+$/);
-    const remote = streamPartFileOf({ kind: "copy", name: "../../evil/b.gguf", commit: async () => undefined }, dir);
-    expect(path.dirname(remote)).toBe(dir);
-    expect(path.basename(remote)).toMatch(/^b\.gguf\.part-/);
+describe("the part file's place", () => {
+  it("puts a local target's part file beside it, and any other target's under the temp folder by its base name", async () => {
+    const saves = createStreamSaveSessions({ tmpDir: dir });
+    const local = await saves.open(path.join(dir, "a.gguf"));
+    expect(readdirSync(dir)).toEqual([expect.stringMatching(/^a\.gguf\.part-\d+-[0-9a-f]+$/)]);
+    await saves.close(local, true);
+    const remote = await saves.open({ kind: "copy", name: "../../evil/b.gguf", commit: async () => undefined });
+    expect(readdirSync(dir)).toEqual([expect.stringMatching(/^b\.gguf\.part-\d+-[0-9a-f]+$/)]);
+    await saves.close(remote, true);
   });
 });

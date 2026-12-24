@@ -62,6 +62,7 @@ function revealIdea(object: CanvasObject, boardObjects: readonly CanvasObject[],
   if (!refs.length) return { notice: t('noticeIdeaNothingToReveal') };
 
   const missing: string[] = [];
+  const decisions = new Set<'pursue' | 'pivot' | 'kill'>();
   let answered = 0;
   for (const ref of refs) {
     const found = evidenceOnBoard(boardObjects, ref);
@@ -69,18 +70,28 @@ function revealIdea(object: CanvasObject, boardObjects: readonly CanvasObject[],
       missing.push(ref);
       continue;
     }
-    if (evidenceAnswered(found.data.kind, found.data as Record<string, unknown>)) answered += 1;
+    const evidence = found.data as Record<string, unknown>;
+    if (!evidenceAnswered(found.data.kind, evidence)) continue;
+    answered += 1;
+    if (found.data.kind === 'experiment') {
+      const decision = cardText(evidence, 'verdict').trim().toLowerCase();
+      if (decision === 'pursue' || decision === 'pivot' || decision === 'kill') decisions.add(decision);
+    }
   }
   if (missing.length === refs.length) {
     return { notice: t('noticeIdeaRevealMissing', { refs: missing.join(', ') }) };
   }
 
-  const met = answered > 0;
+  // A response is evidence, not a decision. Conflicting decisions require another test.
+  const verdict = decisions.size > 1 ? 'pivot' : [...decisions][0];
+  const met = answered > 0 && (!verdict || verdict === 'pursue');
   return {
-    patch: met ? { stage: 'validated' } : {},
-    notice: t(met ? 'noticeIdeaRevealMet' : 'noticeIdeaRevealMissed'),
+    patch: verdict ? { verdict, stage: verdict === 'pursue' ? 'validated' : verdict === 'kill' ? 'dropped' : 'exploring' }
+      : met ? { stage: 'validated' } : {},
+    notice: verdict ? t('noticeIdeaDecision', { verdict: t(`ideaDecision.${verdict}`) }) : t(met ? 'noticeIdeaRevealMet' : 'noticeIdeaRevealMissed'),
     ledger: {
       metricKey: 'proof.grade',
+      ...(verdict ? { metadata: { verdict } } : {}),
       metricValue: met ? 1 : 0,
     },
   };

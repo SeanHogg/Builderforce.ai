@@ -96,7 +96,7 @@ export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?:
   // The run ends in ONE uniform row (§8.2). It is held here, not sent: the report below merges the coder's grade into it
   // so the door hears one outcome per run, carrying the entry point (`req.entryPoint`) the host declared.
   let agentRow: RunOutcomeRow | undefined;
-  const holdRunRow = (row: RunOutcomeRow): void => { agentRow = row; };
+  const holdRunRow = (row: RunOutcomeRow): void => { agentRow = row; c.deliveredTrace = row.trace; };
   const req = withAttachedWorkspace({ ...request, lineage, persistence: runPersistence });
   beginRun(c, chatId, request.runId);
   c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);

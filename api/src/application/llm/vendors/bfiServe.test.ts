@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bfiServeModule } from './bfiServe';
 import { freetokenModule } from './freetoken';
 import type { VendorEnv } from './types';
-import { MODULES_BY_ID, dispatchVendor, parseVendorPrefix, vendorForModel } from './registry';
+import { MODULES_BY_ID } from './registry/modules';
+import { dispatchVendor, parseVendorPrefix, vendorForModel } from './registry';
 import { passthroughEgress } from './__fixtures__/localEgress';
 
 const originalFetch = globalThis.fetch;

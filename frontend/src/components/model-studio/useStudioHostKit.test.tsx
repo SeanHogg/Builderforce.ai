@@ -106,4 +106,9 @@ describe('useStudioHostKit', () => {
     const host = renderKit({ ...makeBase(), datasetSources });
     expect(host.datasetSources).toBe(datasetSources);
   });
+
+  it("regression: the host's workspace role passes through to the port; an unknown one stays absent", () => {
+    expect(renderKit({ ...makeBase(), role: 'viewer' }).role).toBe('viewer');
+    expect(renderKit(makeBase()).role).toBeUndefined();
+  });
 });

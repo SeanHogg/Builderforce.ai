@@ -1,5 +1,5 @@
 import type { ProjectDataSnapshots } from "../localFirst/projectDataSnapshots";
-import { bm25Search, contentTokens } from "@seanhogg/builderforce-memory/retrieval";
+import { bm25Search, contentTokens, relevancePredicate } from "@seanhogg/builderforce-memory/retrieval";
 import type { EntityDestination } from "@builderforce/local-first";
 
 const NAME = "facts";
@@ -96,14 +96,21 @@ export async function discardProjectFact(scope: FactSnapshotScope, id: string): 
 }
 
 export function recallFactSnapshot(snapshot: FactSnapshot, query: string | undefined, limit: number): ProjectFact[] {
+  if (limit <= 0) return [];
   const facts = new Map(snapshot.cached.map((fact) => [fact.key, fact]));
   for (const change of snapshot.pending) {
     facts.delete(change.key);
     if (change.content !== null) facts.set(change.key, { key: change.key, content: change.content });
   }
-  const recent = [...facts.values()].reverse();
-  if (!query?.trim()) return recent.slice(0, limit);
-  return bm25Search(query, recent.map(({ key, content }) => ({ id: key, text: `${key} ${content}` })), { tokenize: contentTokens })
+  if (!query?.trim()) return [...facts.values()].reverse().slice(0, limit);
+  // Index only eligible facts so weak matches neither skew BM25 statistics nor consume result slots.
+  const relevant = relevancePredicate<string>(query, { text: text => text });
+  const candidates = [];
+  for (const { key, content } of facts.values()) {
+    const text = `${key} ${content}`;
+    if (relevant(text)) candidates.push({ id: key, text });
+  }
+  return bm25Search(query, candidates, { tokenize: contentTokens })
     .slice(0, limit).map(({ id }) => facts.get(id)!);
 }
 

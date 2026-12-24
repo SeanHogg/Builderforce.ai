@@ -56,6 +56,7 @@ function backendFor(row: LocalCatalogModel, options: LocalModelStoreOptions): Ba
         }
       : undefined;
   }
+  if (row.source.kind !== 'webllm') return undefined;
   const { modelId } = row.source;
   return webllm
     ? {

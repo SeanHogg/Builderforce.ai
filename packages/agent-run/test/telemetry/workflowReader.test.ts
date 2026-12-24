@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { beginWorkflowStage, workflowAuditRow, workflowEventLabel, type WorkflowMetric } from '../../src/telemetry/workflowMetrics.js';
-import { createWorkflowReader, workflowMetricsOfAuditRows, workflowMetricsOfTrace } from '../../src/telemetry/workflowReader.js';
+import { beginWorkflowStage, workflowEventLabel, type WorkflowMetric } from '../../src/telemetry/workflowMetrics.js';
+import { createWorkflowReader, workflowMetricsOfTrace } from '../../src/telemetry/workflowReader.js';
 
 const scope = { runId: 'run-1', entryPoint: 'vscode', step: 0 };
 
@@ -32,28 +32,10 @@ describe('the one workflow reader', () => {
     expect(reader.spans()).toEqual([expect.objectContaining({ stage: 'kernel', status: 'completed' })]);
   });
 
-  it('reads the cloud (`detail`) and on-prem (`args`) audit rows of the workflow category only', () => {
-    const closed = span('settle', 30)[1]!;
-    const row = workflowAuditRow(closed)!;
-    const rows = [row, { category: row.category, args: { ...closed, id: 'other' } }, { category: 'message', detail: closed }];
-    expect(workflowMetricsOfAuditRows(rows).map((m) => m.id)).toEqual([closed.id, 'other']);
-  });
-
-  it('keeps a span seen live AND read back from its store once, ordered by start', () => {
-    const reader = createWorkflowReader();
-    const late = span('outcome', 50);
-    const early = span('start', 5);
-    late.forEach((m) => reader.workflow(m));
-    reader.readAuditRows(late.flatMap((m) => workflowAuditRow(m) ?? []));
-    early.forEach((m) => reader.workflow(m));
-    expect(reader.spans().map((m) => m.stage)).toEqual(['start', 'outcome']);
-  });
-
   it('regression: a late opening copy (read back from a store after the close was seen live) never reopens the span', () => {
     const reader = createWorkflowReader();
     const [opened, closed] = span('kernel', 60);
     reader.workflow(closed!);
-    reader.readAuditRows([workflowAuditRow(opened!)].flatMap((row) => row ?? []));
     reader.workflow(opened!);
     expect(reader.spans()).toEqual([expect.objectContaining({ stage: 'kernel', status: 'completed' })]);
   });

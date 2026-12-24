@@ -8,6 +8,7 @@
  */
 import { publishedEvermindModels, type TenantModelRow } from '@seanhogg/builderforce-brain-ui';
 import { bytesToBase64 } from '@builderforce/base64-bytes';
+import { refusingRole } from '../studioError';
 import { JSON_HEADERS, type StudioClientDeps } from './transport';
 
 /** A published, callable Evermind model the tenant owns. */
@@ -74,11 +75,12 @@ export function createStudioModelsApi({ transport, filenameFromResponse }: Studi
 
     /** Publish the same validated `.evermind` package the live gateway executes. */
     publishEvermindModel(input: PublishEvermindInput): Promise<PublishedEvermindResult> {
-      return transport.json<PublishedEvermindResult>('/api/studio/models/publish', {
+      // Publish and roll back are Developer actions (the server's requireRole): a Viewer's 403 is told as `roleRequired`.
+      return refusingRole(transport.json<PublishedEvermindResult>('/api/studio/models/publish', {
         method: 'POST',
         headers: JSON_HEADERS,
         body: JSON.stringify({ ...input, model: bytesToBase64(new Uint8Array(input.model)) }),
-      });
+      }));
     },
 
     testPublishedEvermindModel(slug: string, prompt: string): Promise<{ choices?: Array<{ message?: { content?: string } }>; usage?: unknown }> {
@@ -87,7 +89,7 @@ export function createStudioModelsApi({ transport, filenameFromResponse }: Studi
 
     /** Promote a prior immutable package behind an existing callable model slug. */
     rollbackPublishedEvermindModel(slug: string, target: { targetSlug?: string; targetEvermindRef?: string }): Promise<{ rolledBack: true; previousBaseModel: string; activeBaseModel: string; rollbackToken: string }> {
-      return transport.json(`${slugPath(slug)}/rollback`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(target) });
+      return refusingRole(transport.json(`${slugPath(slug)}/rollback`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(target) }));
     },
 
     /** Benchmark a published model against held-out text. */

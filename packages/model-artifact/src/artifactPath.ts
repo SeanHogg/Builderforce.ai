@@ -36,9 +36,11 @@ function isControlCode(code: number): boolean {
 
 /**
  * Whether `text` holds an unpaired UTF-16 surrogate — a string no file system, R2 key or Rust
- * `String` can carry, so the path is refused rather than mangled to U+FFFD.
+ * `String` can carry, so the path is refused rather than mangled to U+FFFD. The ONE check: a
+ * tenant manifest reader holds every string and key of the manifest to it too (bfi's serde_json
+ * refuses a lone surrogate escape anywhere in the text).
  */
-function hasLoneSurrogate(text: string): boolean {
+export function hasLoneSurrogate(text: string): boolean {
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
     if (code >= 0xd800 && code <= 0xdbff) {
@@ -59,10 +61,15 @@ function isBlank(segment: string): boolean {
   return true;
 }
 
+export const TENANT_MANIFEST_SIDECAR = 'manifest.json';
+
 export function isSafeArtifactPath(path: unknown): path is string {
   if (typeof path !== 'string' || path.length === 0 || path.length > MAX_ARTIFACT_PATH_LENGTH) return false;
   if (path.startsWith('/') || path.includes('\\') || path.includes(':')) return false;
   for (let i = 0; i < path.length; i += 1) if (isControlCode(path.charCodeAt(i))) return false;
   if (hasLoneSurrogate(path)) return false;
+  // The root completion marker cannot also be a payload file or a payload directory.
+  const root = path.split('/', 1)[0]!.replace(/[. ]+$/, '').toLowerCase();
+  if (root === TENANT_MANIFEST_SIDECAR) return false;
   return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..' && !isBlank(segment));
 }

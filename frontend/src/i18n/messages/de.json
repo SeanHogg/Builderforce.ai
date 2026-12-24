@@ -28230,6 +28230,7 @@
         "positioning": "Positionierung",
         "postMoney": "Post-Money",
         "pricingModel": "Preismodell",
+        "decisionRule": "Entscheidungsregel",
         "primaryMetric": "Hauptkennzahl",
         "progress": "Fortschritt",
         "proofPoints": "Belege",
@@ -30101,6 +30102,12 @@
     "noticeIdeaActFailed": "Diese Ideenaktion konnte nicht abgeschlossen werden.",
     "noticeIdeaNothingToReveal": "Nennen Sie das Interview, das Experiment oder das Formular, das diese Idee getestet hat, bevor Sie sie bewerten.",
     "noticeIdeaRevealMissing": "Keine der genannten Nachweise ist auf diesem Board: {refs}.",
+    "ideaDecision": {
+      "pursue": "Weiterverfolgen",
+      "pivot": "Kurs ändern",
+      "kill": "Beenden"
+    },
+    "noticeIdeaDecision": "Entscheidung: {verdict}",
     "noticeIdeaRevealMet": "Die Nachweise haben geantwortet. Diese Idee ist validiert.",
     "noticeIdeaRevealMissed": "Die genannten Nachweise sind auf dem Board, haben aber noch nicht geantwortet. Kein Ja — ein Miss, bis sie es tun.",
     "surface": {
@@ -30463,7 +30470,7 @@
         "label": "Ideen",
         "regionLabel": "Der Ideen-Notizblock dieses Canvas",
         "heading": "Ideen-Notizblock",
-        "lede": "Notieren Sie Ideen, sobald sie Ihnen kommen – schreiben Sie eine in das Feld unten, und die Eingabetaste behält sie als Karte auf dem Board. Verfolgen Sie jede vom ersten Gedanken bis zu etwas Getestetem, damit Brain sie recherchieren und Kundeninterviews sie prüfen können.",
+        "lede": "Sammle Ideen und halte fest, was du aus Interviews und Experimenten lernst.",
         "filterLabel": "Ideen nach Phase anzeigen",
         "filterAll": "Alle Ideen",
         "stageLabel": "Phase von „{idea}“",
@@ -30479,7 +30486,7 @@
         "count": "{count, plural, =0 {Keine Ideen} one {# Idee} other {# Ideen}}",
         "empty": {
           "title": "Noch keine Ideen",
-          "body": "Notieren Sie Ihre nächste Idee im Feld unten – halb fertig ist in Ordnung. Jede landet als Karte auf dem Board, die Sie recherchieren, mit Kundeninterviews testen und real werden lassen können."
+          "body": "Wähle Idee, gib eine Idee oder Bitte ein und drücke die Eingabetaste, um eine Karte zu speichern."
         },
         "filteredEmpty": "Keine Ideen in dieser Phase.",
         "row": {
@@ -32752,11 +32759,14 @@
       "blocker": {
         "name": "Kampagnenname hinzufügen",
         "status": "Bereits gesendet",
+        "smsBody": "Nachricht eingeben",
+        "schedule": "Zukünftigen Zeitpunkt wählen",
+        "fromNumber": "Gültige internationale Nummer eingeben",
         "subject": "Betreff hinzufügen",
         "sender": "Absenderadresse verifizieren",
         "audience": "Zielgruppe ist leer",
         "mailbox": "Verbundenes Postfach wählen",
-        "connection": "SendGrid-Verbindung wählen"
+        "connection": "Verbindung wählen"
       },
       "compose": "Neue Kampagne",
       "confirmSendTitle": "Diese Kampagne senden?",
@@ -32764,6 +32774,7 @@
       "transport": {
         "platform": "Von Builderforce gesendet",
         "mailbox": "Aus deinem Postfach gesendet",
+        "twilio": "Twilio SMS",
         "sendgrid": "Über Twilio SendGrid gesendet"
       }
     },
@@ -32834,19 +32845,23 @@
       "transportHint": {
         "platform": "Von einer Adresse, deren Domain du per TXT-Eintrag verifiziert hast.",
         "mailbox": "Aus deinem verbundenen Microsoft-365- oder Gmail-Konto, in eigenem Namen.",
+        "twilio": "SMS über Twilio senden.",
         "sendgrid": "Mit deinem eigenen Twilio-SendGrid-Schlüssel, von einer verifizierten Adresse."
       },
       "mailbox": "Postfach",
       "noMailboxes": "Kein Postfach ist verbunden und zum Senden freigegeben.",
       "sender": "Absenderadresse",
       "noSenders": "Noch keine verifizierte Absenderadresse.",
+      "schedule": "Versand planen (Ortszeit, optional)",
+      "smsBody": "SMS-Text",
+      "fromNumber": "Twilio-Absender (+14155551234)",
       "fromName": "Anzeigename",
       "fromNamePlaceholder": "Acme-Team",
       "choose": "Auswählen…",
       "mergeHelp": "Nutze '{{name}}', '{{email}}', '{{logo}}' und '{{unsubscribe}}' oder jedes '{{field}}' aus deiner Zielgruppe.",
       "cancel": "Abbrechen",
-      "connection": "SendGrid-Verbindung",
-      "noConnections": "Keine aktive SendGrid-Verbindung. Füge eine unter Einstellungen → Integrationen → Konnektoren hinzu."
+      "connection": "Verbindung wählen",
+      "noConnections": "Keine aktive Verbindung für diesen Kanal."
     }
   },
   "cookieConsent": {
@@ -35481,7 +35496,7 @@
       "prove": {
         "title": "Beweisen",
         "question": "Für welche Frage sind Sie bereit, Geld auszugeben?",
-        "body": "Acht Wege, es real zu machen, gegen Ihre Spezifikation sortiert — das Günstigste zuerst. Jeder beginnt mit der Frage, die er beantwortet, und trägt eine Abbruchbedingung: die Zahl, die das Vorhaben stoppen würde, festgelegt vor dem Bau statt nach dem Ergebnis.",
+        "body": "Zehn Wege, es real zu machen, gegen Ihre Spezifikation sortiert — das Günstigste zuerst. Jeder beginnt mit der Frage, die er beantwortet, und trägt eine Abbruchbedingung: die Zahl, die das Vorhaben stoppen würde, festgelegt vor dem Bau statt nach dem Ergebnis.",
         "prompt": "Sortiere die Wege, diese Idee real zu machen, vom günstigsten zum teuersten. Sag mir zu jedem, welche Frage er beantwortet und was er kosten würde. Für den, den du empfiehlst: nenne die Abbruchbedingung – die Zahl, die mir sagen würde aufzuhören. Meine Idee: "
       },
       "build": {
@@ -35505,7 +35520,7 @@
       "admin": "Einstellungen."
     },
     "arcNote": "Messen macht daraus eine Schleife statt einer Linie: Die beim Beweisen gesetzte Abbruchbedingung wird dort bewertet, und die Antwort geht zurück an Idee. Ein Nachweis ohne Bedingung, die scheitern kann, ist ein Launch mit Zwischenschritten.",
-    "proofsHead": "Acht Wege, eine Idee real zu machen",
+    "proofsHead": "Zehn Wege, eine Idee real zu machen",
     "proofsLede": "Sortiert, wie das Produkt sie sortiert: das Günstigste zuerst. Die Empfehlung beginnt nie mit dem ganzen System, denn der teure Fehlschlag ist nicht, langsam das Falsche zu bauen. Er ist, das richtig Aussehende zu bauen, bevor jemand geprüft hat, ob es überhaupt jemand wollte.",
     "proofsNote": "Alle Optionen werden immer angeboten. Das ist ein Rat dazu, was zuerst laufen sollte, kein Filter — eine Option zu verbergen würde daraus ein Urteil statt einer Empfehlung machen.",
     "liveBadge": "Veröffentlicht eine Adresse",
@@ -35529,6 +35544,18 @@
         "question": "Will das überhaupt jemand?",
         "summary": "Eine Fake-Door-Landingpage, eine Warteliste und eine Nachfrage-Konsole, gemessen an einem vorab gesetzten Schwellenwert.",
         "prompt": "Baue einen Rauchtest für diese Idee: eine Fake-Door-Landingpage, eine Warteliste und eine Nachfrage-Konsole. Lege den Anmeldeschwellenwert, der mir sagen würde aufzuhören, vor dem Start fest. Die Idee: "
+      },
+      "ab-test": {
+        "name": "A/B-Test",
+        "question": "Welche Variante erzielt mehr Abschlüsse?",
+        "summary": "Verteile den Traffic gleichmäßig und vergleiche eine Kennzahl.",
+        "prompt": "Erstelle eine A/B-Experimentkarte mit Kontrolle A, Variante B, 50/50-Verteilung und Anmelderate. Entscheidungsregel: B nur bei einer signifikanten Verbesserung von mindestens 10 % nach 1.000 Besuchen pro Variante weiterverfolgen."
+      },
+      "concierge": {
+        "name": "Concierge-Test",
+        "question": "Zahlen Kunden für persönliche Hilfe?",
+        "summary": "Betreue fünf Kunden persönlich und erfasse Folgekäufe.",
+        "prompt": "Erstelle ein Concierge-Experiment für fünf manuell betreute Kunden. Entscheidungsregel: Bei drei Folgekäufen weitermachen, bei einem oder zwei den Kurs ändern, bei keinem aufhören."
       },
       "wizard-of-oz": {
         "name": "Wizard of Oz",
@@ -37340,6 +37367,10 @@
     "closeFailed": "Das Formular konnte nicht geschlossen werden.",
     "noticeCrmImported": "CRM-Kontakte: {added} hinzugefügt, {updated} aktualisiert, {rejected} abgelehnt.",
     "crmFailed": "CRM-Kontakte konnten nicht importiert werden.",
+    "emailChannel": "E-Mail",
+    "scheduled": "Versand geplant für {time}.",
+    "scheduleInvalid": "Wähle einen zukünftigen Zeitpunkt vor Umfrageende.",
+    "suppression": "Manager können senden. Abgemeldete und gesperrte Kontakte werden übersprungen.",
     "noticeFormUnpublished": "Veröffentlichen Sie das Formular, bevor Sie es senden oder schließen.",
     "noticeFormNoAudience": "Senden erfordert eine Zielgruppe — fügen Sie Empfänger hinzu oder wählen Sie eine Marketing-Zielgruppe.",
     "noticeFormBlocked": "Kann nicht gesendet werden: {blockers}. Beheben Sie diese, bevor Sie es erneut versuchen.",

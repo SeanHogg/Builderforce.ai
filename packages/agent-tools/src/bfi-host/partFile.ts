@@ -5,14 +5,15 @@
  * first written to its own part file `<target>.part-<pid>-<nonce>` and only then renamed over
  * the target: a reader never sees a half-written file, and two writers (two processes, or two
  * transfers in one) never share bytes. A part file whose writer process is gone is an orphan,
- * swept by {@link orphanPartsOf} before the next write of the same target.
+ * swept by {@link sweepOrphanParts} (which reads them through {@link partsOf}) before the next
+ * write of the same target.
  *
  * Node only (fs).
  */
 import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { isRenameBlocked, RENAME_RETRY_DELAYS_MS, retryBlockedRename, type RenameRetry } from '../renameRetry.js';
+import { isRenameBlocked, retryBlockedRename, type RenameRetry } from '../renameRetry.js';
 
 /** `<file>.part-<pid>-<nonce>` → the writer's pid. */
 const PART = /\.part-(\d+)-[0-9a-f]+$/;
@@ -64,9 +65,10 @@ export async function partsOf(target: string, orphans: boolean, report: (line: s
 export interface SweepOptions {
     /**
      * Also remove the plain unowned `<name>.part` (default true: the store's own folders, where
-     * only the store writes). False in a folder the person chose (Downloads): a plain `.part` there
-     * may be another program's download in progress (a browser's), so only the pid-owned
-     * `<name>.part-<pid>-<nonce>` form this convention writes is ever removed.
+     * only the store writes — `filePartTransfer.ts`). False in a folder the person chose (Downloads)
+     * and in any temp folder (the editor's streamed Model Studio save uses false everywhere): a plain
+     * `.part` there may be another program's download in progress (a browser's), so only the
+     * pid-owned `<name>.part-<pid>-<nonce>` form this convention writes is ever removed.
      */
     includeLegacy?: boolean;
 }
@@ -77,7 +79,7 @@ export async function sweepOrphanParts(target: string, { includeLegacy = true }:
     await Promise.all(orphans.map((orphan) => fs.rm(orphan, { force: true })));
 }
 
-export { RENAME_RETRY_DELAYS_MS, type RenameRetry };
+export type { RenameRetry };
 
 /**
  * `fs.rename(from, to)` through THE blocked-rename retry policy ({@link retryBlockedRename}):
@@ -91,7 +93,7 @@ export function renameWithRetry(from: string, to: string, retry: RenameRetry = {
 
 /**
  * Rename `part` over `target`. A rename refused as blocked (EPERM / EBUSY / EACCES) is first
- * retried with a bounded backoff on Windows ({@link RENAME_RETRY_DELAYS_MS}); when it is still
+ * retried with a bounded backoff on Windows (`renameRetry.ts` `RENAME_RETRY_DELAYS_MS`); when it is still
  * refused, `targetIsSame()` decides: the file already there IS what the part holds (verified the
  * same way) ⇒ that copy stands and the write is done; else — or with no check — the refusal is
  * rethrown. The caller removes the part either way.

@@ -24,9 +24,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { roadmapGaps } from '../../scripts/lib/roadmapGaps.mjs';
 
-const GAP_REGISTER_FILE = 'GAP-REGISTER.md';
-const GAP_REGISTER = path.resolve('..', 'docs', 'roadmap', GAP_REGISTER_FILE);
+const GAP_REGISTER_FILE = 'ROADMAP.md';
+const GAP_REGISTER = path.resolve('..', GAP_REGISTER_FILE);
 const sourceRoot = path.resolve('src');
 
 const testFiles = collectSourceFiles(sourceRoot, { match: /\.test\.ts$/ });
@@ -47,9 +48,9 @@ for (const filePath of testFiles) {
 
 let roadmap = '';
 try {
-  roadmap = fs.readFileSync(GAP_REGISTER, 'utf8');
-} catch {
-  console.error(`check-pinned-defects: cannot read ${GAP_REGISTER}. The gap register is the ledger for pinned defects.`);
+  roadmap = roadmapGaps(fs.readFileSync(GAP_REGISTER, 'utf8')).text;
+} catch (error) {
+  console.error(`check-pinned-defects: cannot read the gap register in ${GAP_REGISTER}. ${error.message}`);
   process.exit(1);
 }
 

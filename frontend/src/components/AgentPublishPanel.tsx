@@ -1,6 +1,6 @@
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/Select';
-
+import { useDeveloperGate } from '@/lib/useDeveloperGate';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import type { TrainingJob } from '@builderforce/model-studio/types';
@@ -78,7 +78,7 @@ export function AgentPublishPanel({ projectId, completedJobs }: AgentPublishPane
   const [isIngesting, setIsIngesting] = useState(false);
   const [ingestResult, setIngestResult] = useState<{ chunks: number } | null>(null);
   const [ingestError, setIngestError] = useState<string | null>(null);
-
+  const ingestGate = useDeveloperGate('agents.ingestKnowledge'); // a Developer write: disabled with the role hint
   const handleIngestKnowledge = useCallback(async () => {
     if (!publishedId || !knowledgeText.trim()) return;
     setIsIngesting(true);
@@ -467,7 +467,7 @@ export function AgentPublishPanel({ projectId, completedJobs }: AgentPublishPane
                   />
                   <button
                     onClick={handleIngestKnowledge}
-                    disabled={isIngesting || !knowledgeText.trim()}
+                    disabled={isIngesting || !knowledgeText.trim() || !ingestGate.allowed} title={ingestGate.title}
                     className="mt-2 w-full bg-purple-700 hover:bg-purple-600 disabled:opacity-50 text-white px-3 py-2 rounded text-xs font-semibold"
                   >
                     {isIngesting ? tp('knowledgeIngesting') : tp('knowledgeBtn')}

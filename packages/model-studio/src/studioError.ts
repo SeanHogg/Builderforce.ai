@@ -8,6 +8,7 @@
  * Error's own fields do not survive `postMessage`, so the worker sends the code and the trainer
  * rebuilds the StudioError ({@link studioErrorFrom}).
  */
+import { ROLE_REQUIRED_CODE } from '@builderforce/tenant-role';
 
 export const STUDIO_ERROR_CODES = [
   'noEvaluationDataset',
@@ -50,13 +51,26 @@ export class StudioError extends Error {
  * The catalog key a code reads from, where it is not `modelStudio.errors.<code>`: a message the
  * app already words once is reused, never spelled a second time (data, not a branch per code).
  */
-export const STUDIO_ERROR_KEYS: Partial<Record<StudioErrorCode, string>> = {
+const STUDIO_ERROR_KEYS: Partial<Record<StudioErrorCode, string>> = {
   roleRequired: 'common.requiresDeveloperRole',
 };
 
 /** The catalog key `error` is told through. */
 export function studioErrorKey(error: StudioError): string {
   return STUDIO_ERROR_KEYS[error.code] ?? `modelStudio.errors.${error.code}`;
+}
+
+/**
+ * Is `error` the server's role refusal? A 403 whose server code is `role_required`
+ * (`@builderforce/tenant-role`), or a bare 403 from an API that names no code — these calls sit
+ * behind the role gate. A 403 that names ANOTHER code (a governance refusal) is not one. A thrown
+ * transport error carries the server's code as `code`; a {@link StudioError} carries it as `serverCode`.
+ */
+function isServerRoleRefusal(error: unknown): boolean {
+  const e = error as { status?: unknown; code?: unknown; serverCode?: unknown } | null;
+  if (e?.status !== 403) return false;
+  const said = error instanceof StudioError ? e.serverCode : e.code;
+  return said === undefined || said === ROLE_REQUIRED_CODE;
 }
 
 /**
@@ -68,9 +82,23 @@ export async function refusingRole<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
   } catch (error) {
-    if ((error as { status?: unknown } | null)?.status === 403) throw Object.assign(new StudioError('roleRequired'), { cause: error });
+    if (isServerRoleRefusal(error)) throw Object.assign(new StudioError('roleRequired'), { cause: error });
     throw error;
   }
+}
+
+/** Is this the Studio's `roleRequired` — the refusal a surface words as the app's one role sentence? */
+export function isRoleRequiredError(error: unknown): boolean {
+  return error instanceof StudioError && error.code === 'roleRequired';
+}
+
+/**
+ * A streamed call's non-2xx answer as `code`, carrying the status and the server's own code
+ * (`serverCode`, read from a JSON body) so {@link refusingRole} reads it like a thrown transport error.
+ */
+export async function streamFailure(code: StudioErrorCode, res: Response): Promise<StudioError> {
+  const body = await res.clone().json().catch(() => null) as { code?: unknown } | null;
+  return Object.assign(new StudioError(code, res.status), { status: res.status, serverCode: typeof body?.code === 'string' ? body.code : undefined });
 }
 
 /** The StudioError a worker's `error` reply names by code, else a plain Error of its message. */

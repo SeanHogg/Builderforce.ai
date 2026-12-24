@@ -32,18 +32,21 @@ export async function abortMultipartFiles(multipart: Pick<ArtifactMultipartStore
 }
 
 /**
- * Abort every multipart upload of `session` (unless it completed: `abort: false`), then remove the
- * session and its parts. A failed removal records a `dropSession` span on the upload's trace and
- * THROWS (the row is left for the stale sweep; the caller's request fails visibly).
+ * Remove the session and its parts UNDER the caller's claim (`claimedAt`), then abort every multipart
+ * upload of it (unless it completed: `abort: false`). The fenced delete comes first: when it matches
+ * nothing, the claim went stale and another caller retook it, so this caller stops — false, no file
+ * and no row touched. A failed removal records a `dropSession` span on the upload's trace and THROWS
+ * (the row is left for the stale sweep, which aborts its files; the caller's request fails visibly).
  */
 export async function dropSession(
   deps: Pick<ChunkedUploadDeps, 'sessions' | 'multipart'> & Partial<Pick<ChunkedUploadDeps, 'store'>>,
   session: UploadSessionRecord,
+  claimedAt: Date,
   options: { abort?: boolean } = {},
-): Promise<void> {
-  if (options.abort !== false) await abortMultipartFiles(deps.multipart, session.files);
+): Promise<boolean> {
+  let dropped: boolean;
   try {
-    await deps.sessions.delete(session.id);
+    dropped = await deps.sessions.delete(session.id, claimedAt);
   } catch (err) {
     if (deps.store) {
       const reason = err instanceof Error ? err.message : String(err);
@@ -51,6 +54,8 @@ export async function dropSession(
     }
     throw err;
   }
+  if (dropped && options.abort !== false) await abortMultipartFiles(deps.multipart, session.files);
+  return dropped;
 }
 
 export type AbortUploadResult = { ok: true } | { ok: false; code: 'upload_not_found' | 'upload_completing'; reason: string };
@@ -65,12 +70,15 @@ export async function abortUpload(
   // holds the upload, aborting would delete the bytes it is registering. The claim is never given
   // back — the session is dropped under it (a failed drop leaves it to go stale for the sweep).
   const now = (deps.now ?? (() => new Date()))();
-  if (!(await deps.sessions.claimComplete(session.tenantId, session.id, claimStaleBefore(now), now))) {
+  const refuse = async (): Promise<AbortUploadResult> => {
     const refusal = { ok: false as const, code: 'upload_completing' as const, reason: 'this upload is being completed' };
     if (deps.store) await chunkedFailureSpan(deps.store, { tenantId: session.tenantId, traceId: session.traceId, format: session.format, operation: 'abort', code: refusal.code, reason: refusal.reason });
     return refusal;
-  }
-  await dropSession(deps, session);
+  };
+  const claimedAt = await deps.sessions.claimComplete(session.tenantId, session.id, claimStaleBefore(now), now);
+  if (!claimedAt) return refuse();
+  // A claim retaken between the claim and the drop (it went stale) leaves the upload to its new holder.
+  if (!(await dropSession(deps, session, claimedAt))) return refuse();
   return { ok: true };
 }
 
@@ -87,9 +95,9 @@ export async function sweepStaleUploads(deps: Pick<ChunkedUploadDeps, 'sessions'
     let dropped = 0;
     for (const session of stale) {
       // The claim re-judges idleness in the same statement: a part since `listStale` keeps it.
-      if (!(await deps.sessions.claimStale(tenantId, session.id, cutoffs, now))) continue;
-      await dropSession(deps, session);
-      dropped += 1;
+      const claimedAt = await deps.sessions.claimStale(tenantId, session.id, cutoffs, now);
+      if (!claimedAt) continue;
+      if (await dropSession(deps, session, claimedAt)) dropped += 1;
     }
     return dropped;
   } catch (err) {

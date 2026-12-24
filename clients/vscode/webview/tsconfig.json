@@ -81,6 +81,8 @@
       "@builderforce/knowledge-client/settledThrottle": ["../../../packages/knowledge-client/src/settledThrottle.ts"],
       "@builderforce/knowledge-browser": ["../../../packages/knowledge-browser/src/index.ts"],
       "@builderforce/model-studio": ["../../../packages/model-studio/src/index.ts"],
+      // The Studio gates a viewer's actions on the host's role (`ModelStudioHost.role`, `hasMinRole`).
+      "@builderforce/tenant-role": ["../../../packages/tenant-role/src/index.ts"],
       "@builderforce/agent-tools/knowledge-index": ["../../../packages/agent-tools/src/knowledge-index.ts"],
       "@builderforce/agent-tools/prefetch": ["../../../packages/agent-tools/src/prefetch/index.ts"],
       "@builderforce/prefetch": ["../../../packages/prefetch/src/index.ts"],

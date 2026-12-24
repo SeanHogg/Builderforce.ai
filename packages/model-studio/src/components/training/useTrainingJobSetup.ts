@@ -9,6 +9,7 @@ import type { ArtifactFormat, TrainExecutorId } from '@builderforce/model-artifa
 import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
 import type { NotebookOutput } from '../../client';
 import type { TrainingJob } from '../../types';
+import { StudioError } from '../../studioError';
 import { DEFAULT_BROWSER_METHOD, type BrowserTrainMethod } from '../../engine/browserRungs';
 import { checkTarget, executorChoices, resolveExecutor, resolveFormat, type ExecutorChoice, type TargetRefusal } from '../../engine/trainTargets';
 
@@ -52,7 +53,7 @@ export interface TrainingJobBasics {
 
 export function useTrainingJobSetup({ browserFits }: { browserFits: boolean }) {
   const t = useStudioT('aiTraining');
-  const { client, files } = useStudioHost();
+  const { client, files, errorText } = useStudioHost();
   const [method, setMethod] = useState<BrowserTrainMethod>(DEFAULT_BROWSER_METHOD);
   const [wantedExecutor, setExecutor] = useState<TrainExecutorId>('browser-webgpu');
   const [wantedFormat, setFormat] = useState<ArtifactFormat | null>(null);
@@ -71,8 +72,10 @@ export function useTrainingJobSetup({ browserFits }: { browserFits: boolean }) {
   const describeFailure = useCallback((error: unknown): string => {
     const code = refusalCodeOf(error);
     if (code) return t(REFUSAL_KEYS[code]);
+    // A coded Studio failure (e.g. a Viewer's `roleRequired`) reads through the catalogs, never as its code.
+    if (error instanceof StudioError) return errorText(error);
     return error instanceof Error ? error.message : t('errUnknown');
-  }, [t]);
+  }, [t, errorText]);
 
   const createJob = useCallback(async (basics: TrainingJobBasics): Promise<TrainingJob> => {
     if (!executor || !format) throw new Error(t('refusalNoExecutor'));

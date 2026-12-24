@@ -34,6 +34,35 @@ describe('roleRequired', () => {
     await expect(clientRefusing(original).evaluateArtifact('art-1', 'ds-1')).rejects.toBe(original);
   });
 
+  it('regression: a 403 from registerArtifact maps to the roleRequired StudioError', async () => {
+    const cause = refused(403);
+    const error = await clientRefusing(cause).registerArtifact('bot', 'art-1', 'ds-1').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(StudioError);
+    expect(error).toMatchObject({ code: 'roleRequired', cause });
+  });
+
+  it('regression: every other Developer-only call maps its 403 to roleRequired', async () => {
+    const client = clientRefusing(refused(403));
+    const calls: Array<() => Promise<unknown>> = [
+      () => client.createTrainingJob({} as never),
+      () => client.evaluateModel('job-1'),
+      () => client.uploadJobArtifact('job-1', { model: new ArrayBuffer(1), tokenizer: { vocab: {}, merges: [] } }),
+      () => client.buildDataset({} as never),
+      () => client.publishEvermindModel({ model: new ArrayBuffer(1) } as never),
+      () => client.rollbackPublishedEvermindModel('bot', { targetSlug: 'bot-v1' }),
+    ];
+    for (const call of calls) await expect(call()).rejects.toMatchObject({ code: 'roleRequired' });
+  });
+
+  it('regression: a 403 notebook answer maps to roleRequired; another refusal keeps trainingNotebookFailed', async () => {
+    const answering = (status: number) => createModelStudioClient({
+      transport: { json: vi.fn(), text: vi.fn(), stream: vi.fn(async () => new Response('no', { status })), reportError: vi.fn() },
+      filenameFromResponse: (_res: Response, fallback: string) => fallback,
+    } as never);
+    await expect(answering(403).trainingNotebook('job-1', [])).rejects.toMatchObject({ code: 'roleRequired' });
+    await expect(answering(422).trainingNotebook('job-1', [])).rejects.toMatchObject({ code: 'trainingNotebookFailed', detail: 422 });
+  });
+
   it('refusingRole keeps the refusal as the cause, and resolves a success as is', async () => {
     const cause = refused(403);
     const error = await refusingRole(Promise.reject(cause)).catch((e: unknown) => e);

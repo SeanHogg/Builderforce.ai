@@ -3,12 +3,15 @@ const createNextIntlPlugin = require('next-intl/plugin');
 const fs = require('fs');
 const path = require('path');
 const { version } = require('./package.json');
-const { exportSpecifier, linkedSourceAliases } = require('./scripts/linkedSourceAliases.cjs');
+const { exportSpecifier, linkedPackageUnmanagedPaths, linkedSourceAliases } = require('./scripts/linkedSourceAliases.cjs');
 // The page hardening rule + the notebook worker's own CSP (SEC-G019). Pure, so its test never loads this file.
 const { securityHeaderRules } = require('./scripts/securityHeaders.cjs');
 
 /** WebContainer dev only (`BF_LINKED_SOURCE=1`): the built workspace packages resolve to `src`, not git-ignored `dist`. */
 const linkedSource = linkedSourceAliases(__dirname);
+
+/** Workspace-linked packages webpack's snapshot must treat as source, not as version-keyed npm packages. */
+const linkedUnmanagedPaths = linkedPackageUnmanagedPaths(__dirname);
 
 /**
  * Version of a workspace package the frontend actually links, so a diagnostics
@@ -400,6 +403,11 @@ const nextConfig = {
     // declared path's parents — which are inside frontend/node_modules
     // where both packages exist together.
     config.resolve.symlinks = false;
+    // symlinks:false keeps linked packages under node_modules, and Next marks all of node_modules
+    // "managed" (snapshotted by package.json name+version only). An unbumped linked package's rebuilt
+    // dist was therefore served from the restored .next/cache — the 2026-12-24
+    // `recognitionCtor is not a function` crash. Unmanaged = hashed/timestamped like source.
+    config.snapshot = { ...config.snapshot, unmanagedPaths: [...(config.snapshot?.unmanagedPaths ?? []), ...linkedUnmanagedPaths] };
     // Source-only packages with PEER dependencies and no install of their own
     // (`@builderforce/knowledge-graph-view`: react, three, @react-three/*, memory) resolve
     // their bare imports from the frontend's node_modules. Appended, so every module that

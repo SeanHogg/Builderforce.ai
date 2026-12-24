@@ -7,7 +7,7 @@ import { readSseDataPayloads } from '@seanhogg/builderforce-memory/wire';
 import type { ArtifactFormat, TrainExecutorId, TrainMethod } from '@builderforce/model-artifact';
 import type { EvaluationResult, TrainingJob, TrainingLog } from '../types';
 import { IDE, JSON_HEADERS, type StudioTransport } from './transport';
-import { StudioError } from '../studioError';
+import { StudioError, refusingRole, streamFailure } from '../studioError';
 
 export interface CreateTrainingJobInput {
   projectId: number | string;
@@ -53,8 +53,10 @@ export type NotebookOutput = 'gguf' | 'onnx';
 
 export function createTrainingApi(transport: StudioTransport) {
   return {
+    // Creating, evaluating, storing a job's artifact and its notebook are Developer actions (the
+    // server's requireRole): a Viewer's 403 is told as `roleRequired` (`refusingRole`).
     createTrainingJob(data: CreateTrainingJobInput): Promise<TrainingJob> {
-      return transport.json<TrainingJob>(`${IDE}/training`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(data) });
+      return refusingRole(transport.json<TrainingJob>(`${IDE}/training`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(data) }));
     },
 
     listTrainingJobs(projectId: number | string): Promise<TrainingJob[]> {
@@ -87,11 +89,12 @@ export function createTrainingApi(transport: StudioTransport) {
     },
 
     evaluateModel(jobId: string): Promise<EvaluationResult> {
-      return transport.json<EvaluationResult>(`${IDE}/training/${jobId}/evaluate`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({}) });
+      return refusingRole(transport.json<EvaluationResult>(`${IDE}/training/${jobId}/evaluate`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({}) }));
     },
 
+    /** A Developer action (the server's requireRole): a Viewer's 403 is told as `roleRequired`. */
     updateTrainingJob(jobId: string, data: TrainingJobUpdate): Promise<TrainingJob> {
-      return transport.json<TrainingJob>(`${IDE}/training/${jobId}`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(data) });
+      return refusingRole(transport.json<TrainingJob>(`${IDE}/training/${jobId}`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(data) }));
     },
 
     /**
@@ -103,15 +106,17 @@ export function createTrainingApi(transport: StudioTransport) {
       form.append('files', new Blob([files.model], { type: 'application/octet-stream' }), 'model.evermind');
       form.append('files', new Blob([JSON.stringify(files.tokenizer)], { type: 'application/json' }), 'tokenizer.json');
       // No headers: the FormData sets its own multipart boundary.
-      return transport.json<JobArtifactUpload>(`${IDE}/training/${jobId}/artifact`, { method: 'POST', body: form });
+      return refusingRole(transport.json<JobArtifactUpload>(`${IDE}/training/${jobId}/artifact`, { method: 'POST', body: form }));
     },
 
-    /** The Kaggle/Colab `.ipynb` the server generates for a notebook-executor job; throws on a refusal. */
-    async trainingNotebook(jobId: string, outputs: readonly NotebookOutput[]): Promise<Response> {
+    /** The Kaggle/Colab `.ipynb` the server generates for a notebook-executor job; throws on a refusal (a 403 as `roleRequired`). */
+    trainingNotebook(jobId: string, outputs: readonly NotebookOutput[]): Promise<Response> {
       const query = outputs.length > 0 ? `?${new URLSearchParams({ outputs: outputs.join(',') }).toString()}` : '';
-      const res = await transport.stream(`${IDE}/training/${jobId}/notebook${query}`);
-      if (!res.ok) throw new StudioError('trainingNotebookFailed', res.status);
-      return res;
+      return refusingRole(transport.stream(`${IDE}/training/${jobId}/notebook${query}`).then(async (res) => {
+        // The status rides on the error, so `refusingRole` reads a 403 the same way as a thrown transport error.
+        if (!res.ok) throw await streamFailure('trainingNotebookFailed', res);
+        return res;
+      }));
     },
   };
 }

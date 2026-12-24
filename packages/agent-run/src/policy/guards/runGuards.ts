@@ -201,7 +201,10 @@ export class RunGuards {
         : { passed: true, verifier: "changed_files" };
       // With a sandbox the project's own checks also judge the turn: a stronger
       // verifier than the static read of each file.
-      const checks = ports.checks ? await ports.checks().catch(() => null) : null;
+      const checks = ports.checks ? await ports.checks().catch(async (error: unknown) => {
+        await this.record(ports, { tool: "checks_failed", detail: {}, result: String(error) }, step);
+        return null;
+      }) : null;
       if (checks?.steer && this.postEdit) this.checksNote = checks.steer;
       const verdict = checks && !checks.passed && staticVerdict.passed
         ? { passed: false, verifier: checks.verifier, ...(checks.reason ? { reason: checks.reason } : {}) }

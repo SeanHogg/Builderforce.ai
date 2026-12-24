@@ -77,7 +77,7 @@ describe('openArtifactExport', () => {
   });
 
   it('regression: with no folder picker, it falls back to a file picker per large file', async () => {
-    const openSaveTarget = vi.fn(async () => recordingTarget().target);
+    const openSaveTarget = vi.fn(async (_name: string) => recordingTarget().target);
     const destination = await openArtifactExport([entry(LARGE, 'a.gguf'), entry(LARGE, 'b.gguf')], filesWith({ openSaveFolder: async () => null, openSaveTarget }));
     expect(openSaveTarget.mock.calls.map((call) => call[0])).toEqual(['a.gguf', 'b.gguf']);
     expect(await destination.targetOf(1)).not.toBeNull();

@@ -98,7 +98,7 @@ export interface CloudEngineContext {
  *  - `durable`: `maxSteps` per alarm tick; the resume state is handed back instead of
  *    finalizing, and the tick runs under the cursor-held affective state (the DO
  *    evolves it between ticks). No state ⇒ a pre-affect cursor: no directive.
- *    `modelTransport` / `decorateProvider` are the pipeline bench's seams, passed through
+ *    `modelTransport` / `decorateProvider` / `workflow` are the pipeline bench's seams, passed through
  *    to the run options untouched; the DO never sets them, and unset they add nothing.
  *  - `rehearsal`: the real run with every effect shadowed by `decorateProvider`,
  *    nothing finalized, reads optionally pinned to `frozenReadRef`.
@@ -106,7 +106,7 @@ export interface CloudEngineContext {
 type CloudEngineSurface =
   | {
       kind: 'durable'; maxSteps: number; limbicState?: LimbicState; sandbox?: RunSandbox;
-      modelTransport?: ModelTransport; decorateProvider?: (provider: CapabilityProvider) => CapabilityProvider;
+      modelTransport?: ModelTransport; decorateProvider?: (provider: CapabilityProvider) => CapabilityProvider; workflow?: import('./cloudRunOpts').CloudLoopOpts['workflow'];
     }
   | { kind: 'rehearsal'; maxSteps: number; decorateProvider: (provider: CapabilityProvider) => CapabilityProvider; frozenReadRef?: string };
 
@@ -152,6 +152,7 @@ export class CloudLimbicEngine implements AgentEngine {
           ...(surface.sandbox ? { sandbox: surface.sandbox } : {}),
           ...(surface.modelTransport ? { modelTransport: surface.modelTransport } : {}),
           ...(surface.decorateProvider ? { decorateProvider: surface.decorateProvider } : {}),
+          ...(surface.workflow ? { workflow: surface.workflow } : {}),
         } : {}),
         // A child's parent opens the pull request for the whole tree.
         ...(rc.delegation ? { delegation: rc.delegation, ...(isChildDelegation(rc.delegation) ? { suppressFinalize: true } : {}) } : {}),

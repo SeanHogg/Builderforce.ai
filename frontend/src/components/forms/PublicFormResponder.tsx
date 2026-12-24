@@ -27,7 +27,7 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { FormQuestion, PublishedForm } from '@builderforce/creation-canvas-contract';
+import { FEEDBACK_SCALES, type FormQuestion, type PublishedForm } from '@builderforce/creation-canvas-contract';
 import { publicForm, submitPublicForm, type PublicFormView } from '@/lib/founderOpsApi';
 import styles from './PublicFormResponder.module.css';
 import { faultMessage } from '@/lib/apiClient';
@@ -142,7 +142,7 @@ export function PublicFormResponder({ slug, token }: { slug: string; token?: str
 
         {form.questions.map((question) => (
           <div key={question.id} className={styles.field}>
-            <label className={styles.label} htmlFor={`q-${question.id}`}>
+            <label className={styles.label} id={`label-q-${question.id}`} htmlFor={`q-${question.id}`}>
               {question.label}
               {question.required && <span className={styles.required} aria-hidden="true">*</span>}
             </label>
@@ -209,7 +209,7 @@ function QuestionControl({
     case 'multiSelect': {
       const selected = Array.isArray(value) ? value.map(String) : [];
       return (
-        <div className={styles.choices} role="group" aria-labelledby={id}>
+        <div className={styles.choices} role="group" aria-labelledby={`label-${id}`}>
           {(question.options ?? []).map((option) => (
             <label key={option} className={styles.choice}>
               <input
@@ -223,15 +223,17 @@ function QuestionControl({
         </div>
       );
     }
+    case 'csat':
+    case 'nps':
     case 'scale': {
       // Buttons rather than a range input: a slider's value is invisible until
       // it is dragged, so "5 out of 5" and "not answered" look identical — on
       // the one question type whose whole output is an average.
-      const max = question.max ?? 5;
-      const current = Number(value);
+      const { min, max } = question.type === 'scale' ? { min: 1, max: question.max ?? 5 } : FEEDBACK_SCALES[question.type];
+      const current = value == null || value === '' ? null : Number(value);
       return (
-        <div className={styles.scale} role="radiogroup" aria-labelledby={id}>
-          {Array.from({ length: max }, (_, i) => i + 1).map((point) => (
+        <div className={styles.scale} role="radiogroup" aria-labelledby={`label-${id}`}>
+          {Array.from({ length: max - min + 1 }, (_, i) => i + min).map((point) => (
             <button
               key={point}
               type="button"
@@ -248,7 +250,7 @@ function QuestionControl({
     }
     case 'boolean':
       return (
-        <div className={styles.choices} role="radiogroup" aria-labelledby={id}>
+        <div className={styles.choices} role="radiogroup" aria-labelledby={`label-${id}`}>
           {([true, false] as const).map((option) => (
             <label key={String(option)} className={styles.choice}>
               <input

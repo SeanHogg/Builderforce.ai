@@ -3,6 +3,7 @@ import { isManagerRole } from "@seanhogg/builderforce-brain-embedded";
 import { exchangeJwt, onSessionChange, signedInTenantId } from "./session";
 import { notSignedInError } from "./notSignedIn";
 import { authed } from "./transport";
+import { hostLog } from "../host/hostLog";
 
 // The signed-in human's user id (from GET /api/vscode/me), cached for the session so
 // the "assigned to me" task filter doesn't refetch. `null` = resolved-but-unavailable
@@ -131,13 +132,23 @@ export async function canManageActiveWorkspace(secrets: vscode.SecretStorage): P
  * decision that must fail closed rather than read "unknown" as "no" (a held run's release, PRD 41 §12.5).
  */
 export async function activeWorkspaceManager(secrets: vscode.SecretStorage): Promise<boolean | undefined> {
+  const role = await activeWorkspaceRole(secrets);
+  return role === undefined ? undefined : isManagerRole(role);
+}
+
+/**
+ * The signed-in user's role in the active workspace (the workspace list's `role`, a tenant role name). Undefined when
+ * signed out, or the workspace or its role cannot be resolved: a caller reads that as UNKNOWN, never as a role. A
+ * failed read is reported to the host log and answers undefined.
+ */
+export async function activeWorkspaceRole(secrets: vscode.SecretStorage): Promise<string | undefined> {
   try {
     const token = await exchangeJwt(secrets);
     const id = signedInTenantId();
     if (!token || id === undefined) return undefined;
-    const role = (await listWorkspaces(secrets)).find((w) => w.id === id)?.role;
-    return role === undefined ? undefined : isManagerRole(role);
-  } catch {
+    return (await listWorkspaces(secrets)).find((w) => w.id === id)?.role;
+  } catch (error) {
+    hostLog(`[workspace] The active workspace role could not be read: ${error instanceof Error ? error.message : String(error)}`);
     return undefined;
   }
 }

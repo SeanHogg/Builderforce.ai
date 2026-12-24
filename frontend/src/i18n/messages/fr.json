@@ -28230,6 +28230,7 @@
         "positioning": "Positionnement",
         "postMoney": "Post-money",
         "pricingModel": "Modèle tarifaire",
+        "decisionRule": "Règle de décision",
         "primaryMetric": "Métrique principale",
         "progress": "Avancement",
         "proofPoints": "Preuves",
@@ -30101,6 +30102,12 @@
     "noticeIdeaActFailed": "Cette action sur l’idée n’a pas pu aboutir.",
     "noticeIdeaNothingToReveal": "Nommez l’entretien, l’expérience ou le formulaire qui a testé cette idée avant de la noter.",
     "noticeIdeaRevealMissing": "Aucune des preuves nommées n’est sur ce tableau : {refs}.",
+    "ideaDecision": {
+      "pursue": "Poursuivre",
+      "pivot": "Changer de cap",
+      "kill": "Abandonner"
+    },
+    "noticeIdeaDecision": "Décision : {verdict}",
     "noticeIdeaRevealMet": "Les preuves ont répondu. Cette idée est validée.",
     "noticeIdeaRevealMissed": "Les preuves nommées sont sur le tableau mais n’ont pas encore répondu. Ce n’est pas un oui — un échec jusqu’à ce qu’elles le fassent.",
     "surface": {
@@ -30463,7 +30470,7 @@
         "label": "Idées",
         "regionLabel": "Le bloc-notes d’idées de ce canevas",
         "heading": "Bloc-notes d’idées",
-        "lede": "Notez vos idées dès qu’elles vous viennent : écrivez-en une dans le champ ci-dessous et Entrée la conserve comme carte du tableau. Suivez chacune de la première intuition jusqu’à quelque chose de testé, pour que Brain puisse l’étudier et que des entretiens clients puissent la mettre à l’épreuve.",
+        "lede": "Recueillez vos idées et suivez les enseignements des entretiens et des expériences.",
         "filterLabel": "Afficher les idées par étape",
         "filterAll": "Toutes les idées",
         "stageLabel": "Étape de « {idea} »",
@@ -30479,7 +30486,7 @@
         "count": "{count, plural, =0 {Aucune idée} one {# idée} other {# idées}}",
         "empty": {
           "title": "Aucune idée pour l’instant",
-          "body": "Notez dans le champ ci-dessous la prochaine idée qui vous vient — même à moitié formée. Chacune arrive sur le tableau sous forme de carte que vous pouvez étudier, tester par des entretiens clients et rendre concrète."
+          "body": "Choisissez Idée, saisissez une idée ou une demande et appuyez sur Entrée pour créer une fiche."
         },
         "filteredEmpty": "Aucune idée à cette étape.",
         "row": {
@@ -32752,11 +32759,14 @@
       "blocker": {
         "name": "Ajoutez un nom de campagne",
         "status": "Déjà envoyée",
+        "smsBody": "Saisir un message",
+        "schedule": "Choisir une heure future",
+        "fromNumber": "Saisir un numéro international valide",
         "subject": "Ajoutez un objet",
         "sender": "Vérifiez une adresse d'expédition",
         "audience": "L'audience est vide",
         "mailbox": "Choisissez une boîte mail connectée",
-        "connection": "Choisissez une connexion SendGrid"
+        "connection": "Choisir une connexion"
       },
       "compose": "Nouvelle campagne",
       "confirmSendTitle": "Envoyer cette campagne ?",
@@ -32764,6 +32774,7 @@
       "transport": {
         "platform": "Envoyée par Builderforce",
         "mailbox": "Envoyée depuis votre boîte mail",
+        "twilio": "Twilio SMS",
         "sendgrid": "Envoyée via Twilio SendGrid"
       }
     },
@@ -32834,19 +32845,23 @@
       "transportHint": {
         "platform": "Depuis une adresse dont vous avez vérifié le domaine par un enregistrement TXT.",
         "mailbox": "Depuis votre compte Microsoft 365 ou Gmail connecté, en votre nom.",
+        "twilio": "Envoyez des SMS via Twilio.",
         "sendgrid": "Avec votre propre clé Twilio SendGrid, depuis une adresse vérifiée."
       },
       "mailbox": "Boîte mail",
       "noMailboxes": "Aucune boîte mail connectée et autorisée à envoyer.",
       "sender": "Adresse d’expédition",
       "noSenders": "Aucune adresse vérifiée pour l’instant.",
+      "schedule": "Programmer l’envoi (heure locale, facultatif)",
+      "smsBody": "Message SMS",
+      "fromNumber": "Expéditeur Twilio (+14155551234)",
       "fromName": "Nom affiché",
       "fromNamePlaceholder": "Équipe Acme",
       "choose": "Choisir…",
       "mergeHelp": "Utilisez '{{name}}', '{{email}}', '{{logo}}' et '{{unsubscribe}}', ou tout '{{field}}' de votre audience.",
       "cancel": "Annuler",
-      "connection": "Connexion SendGrid",
-      "noConnections": "Aucune connexion SendGrid active. Ajoutez-en une dans Paramètres → Intégrations → Connecteurs."
+      "connection": "Choisir une connexion",
+      "noConnections": "Aucune connexion active pour ce canal."
     }
   },
   "cookieConsent": {
@@ -35481,7 +35496,7 @@
       "prove": {
         "title": "Prouver",
         "question": "À quelle question êtes-vous prêt à payer pour répondre ?",
-        "body": "Huit façons de rendre l’idée réelle, classées face à votre spécification, de la moins chère à la plus chère. Chacune s’ouvre sur la question qu’elle tranche et porte une condition d’arrêt — le chiffre qui stopperait le projet — fixée avant la construction, pas après le résultat.",
+        "body": "Dix façons de rendre l’idée réelle, classées face à votre spécification, de la moins chère à la plus chère. Chacune s’ouvre sur la question qu’elle tranche et porte une condition d’arrêt — le chiffre qui stopperait le projet — fixée avant la construction, pas après le résultat.",
         "prompt": "Classe les façons de rendre cette idée réelle, de la moins chère à la plus chère. Pour chacune, dis-moi à quelle question elle répond et ce qu’elle coûterait. Pour celle que tu recommandes, donne-moi la condition d’arrêt : le chiffre qui me dirait de m’arrêter. Mon idée : "
       },
       "build": {
@@ -35505,7 +35520,7 @@
       "admin": "Paramètres."
     },
     "arcNote": "Mesurer est ce qui fait de cet arc une boucle et non une ligne : la condition d’arrêt fixée au moment de Prouver y est jugée, et la réponse retourne à Idée. Une preuve sans condition capable d’échouer n’est qu’un lancement avec des étapes en plus.",
-    "proofsHead": "Huit façons de rendre une idée réelle",
+    "proofsHead": "Dix façons de rendre une idée réelle",
     "proofsLede": "Classées comme le produit les classe : les moins chères d’abord. La recommandation ne commence jamais par le système complet, car l’échec coûteux n’est pas de construire lentement la mauvaise chose. C’est de construire la chose qui a l’air juste avant d’avoir vérifié que quelqu’un la voulait.",
     "proofsNote": "Toutes les options sont toujours proposées. C’est un conseil sur ce qu’il faut mener en premier, pas un filtre — masquer une option en ferait un verdict plutôt qu’une recommandation.",
     "liveBadge": "Publie une adresse",
@@ -35529,6 +35544,18 @@
         "question": "Est-ce que quelqu’un en veut vraiment ?",
         "summary": "Une landing « fausse porte », une liste d’attente et une console de demande jugée face à un seuil fixé à l’avance.",
         "prompt": "Construis un test de fumée pour cette idée : une landing « fausse porte », une liste d’attente et une console de demande. Fixe le seuil d’inscriptions qui me dirait d’arrêter, avant de commencer. L’idée : "
+      },
+      "ab-test": {
+        "name": "Test A/B",
+        "question": "Quelle version convertit le mieux ?",
+        "summary": "Répartissez le trafic à parts égales et comparez un indicateur de conversion.",
+        "prompt": "Crée une fiche de test A/B avec témoin A et variante B, répartition 50/50 et taux d’inscription. Règle de décision : retenir B uniquement si le gain significatif atteint au moins 10 % après 1 000 visites par variante."
+      },
+      "concierge": {
+        "name": "Test de conciergerie",
+        "question": "Les clients paieront-ils pour une aide personnalisée ?",
+        "summary": "Servez cinq clients manuellement et relevez les achats répétés.",
+        "prompt": "Crée un test de conciergerie pour cinq clients servis manuellement. Règle : poursuivre si trois paient à nouveau, changer de cap si un ou deux reviennent et abandonner si aucun ne revient."
       },
       "wizard-of-oz": {
         "name": "Magicien d’Oz",
@@ -37340,6 +37367,10 @@
     "closeFailed": "Le formulaire n’a pas pu être fermé.",
     "noticeCrmImported": "Contacts CRM : {added} ajoutés, {updated} mis à jour, {rejected} rejetés.",
     "crmFailed": "Les contacts CRM n’ont pas pu être importés.",
+    "emailChannel": "E-mail",
+    "scheduled": "Envoi prévu le {time}.",
+    "scheduleInvalid": "Choisissez une date future avant la clôture.",
+    "suppression": "Les responsables peuvent envoyer. Les contacts désabonnés ou bloqués sont exclus.",
     "noticeFormUnpublished": "Publiez le formulaire avant de l'envoyer ou de le fermer.",
     "noticeFormNoAudience": "L'envoi nécessite une audience — ajoutez des destinataires ou sélectionnez une audience marketing.",
     "noticeFormBlocked": "Impossible d'envoyer : {blockers}. Corrigez-les avant de réessayer.",

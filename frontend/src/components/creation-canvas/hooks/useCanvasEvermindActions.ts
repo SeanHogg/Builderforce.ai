@@ -1,5 +1,7 @@
 /** Evermind objects — attach a project, expand the pipeline, open training, evaluate. */
 import { useCallback } from 'react';
+import { useTranslations } from 'next-intl';
+import { StudioError } from '@builderforce/model-studio';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { getProjectEvermindContributions, getProjectEvermindHead } from '@/lib/projectEvermindApi';
 import { projectEvermindNodePatch } from '../canvasProjectSync';
@@ -12,12 +14,15 @@ import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
 import { useCanvasFlowRefs, useCanvasFocusSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+const isRoleRefusal = (error: unknown): boolean => error instanceof StudioError && error.code === 'roleRequired';
+
 /** Everything is read from context: the board, the session, the Evermind live patch, the training door and the inspector door. */
 export function useCanvasEvermindActions() {
   const { setEvermindLiveByNodeId } = useCanvasViewSlice();
   const { setTrainingFocus } = useCanvasFocusSlice();
   const { openNodeInspector } = useCanvasPanelsSlice();
   const { t } = useCanvasI18nSlice();
+  const tCommon = useTranslations('common');
   const { nodes, setNodes, setEdges } = useCanvasGraph();
   const { selectedNode, setSelectedId, setSelectedIds } = useCanvasSelection();
   const { setNotice } = useCanvasNoticeWriters();
@@ -132,7 +137,10 @@ export function useCanvasEvermindActions() {
       setNodes((current) => existing ? current.map((node) => node.id === existing.id ? evaluation : node) : [...current, evaluation]);
       setEdges((current) => current.some((edge) => edge.source === target.id && edge.target === evaluation.id) ? current : [...current, { id: crypto.randomUUID(), source: target.id, target: evaluation.id, type: 'smoothstep', label: t('evalEdgeLabel'), animated: true }]);
       setNotice(t('noticeEvermindEvalComplete', { score: (score * 100).toFixed(0) }));
-    }).catch((error) => setNotice(faultText(error, t('noticeEvermindEvalFailed'))));
-  }, [nodes, selectedNode, setEdges, setNodes, setNotice, t]);
+    }).catch((error) => setNotice(isRoleRefusal(error)
+      // A Viewer's 403 (the client's `roleRequired`): the app's one role sentence, never the bare code.
+      ? tCommon('requiresDeveloperRole')
+      : faultText(error, t('noticeEvermindEvalFailed'))));
+  }, [nodes, selectedNode, setEdges, setNodes, setNotice, t, tCommon]);
   return { openEvermindTraining, evaluateEvermind, attachEvermindProject, expandEvermindPipeline };
 }

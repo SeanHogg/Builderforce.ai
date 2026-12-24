@@ -88,12 +88,19 @@ export class FakeUploadSessions implements UploadSessionRepository {
     const row = this.rows.get(id);
     if (row?.completingAt && row.completingAt.getTime() === claimedAt.getTime()) row.completingAt = null;
   }
+  /** As the SQL: the caller's claim is still the row's (`completing_at = claimedAt`). */
+  async holdsClaim(id: string, claimedAt: Date): Promise<boolean> {
+    return this.rows.get(id)?.completingAt?.getTime() === claimedAt.getTime();
+  }
   failDelete: Error | null = null;
-  async delete(id: string): Promise<void> {
+  /** As the SQL: removes the session only while `claimedAt` is still its claim. */
+  async delete(id: string, claimedAt: Date): Promise<boolean> {
     if (this.failDelete) throw this.failDelete;
+    if (!(await this.holdsClaim(id, claimedAt))) return false;
     this.rows.delete(id);
     this.lastPartAt.delete(id);
     for (const key of [...this.parts.keys()]) if (key.startsWith(`${id}|`)) this.parts.delete(key);
+    return true;
   }
   async listStale(tenantId: number, cutoffs: StaleUploadCutoffs, limit: number): Promise<UploadSessionRecord[]> {
     return [...this.rows.values()]

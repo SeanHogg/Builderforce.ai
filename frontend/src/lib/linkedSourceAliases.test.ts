@@ -10,9 +10,12 @@ const frontendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const repoRoot = path.resolve(frontendDir, '..');
 
 type Entries = Record<string, string>;
-const { LINKED_SOURCE_ENV, LINKED_SOURCE_PACKAGES, exportSpecifier, linkedSourceAliases, linkedSourceDirs, linkedWorkspaceClosure } =
+const {
+  LINKED_SOURCE_ENV, LINKED_SOURCE_PACKAGES, exportSpecifier, linkedPackageUnmanagedPaths, linkedSourceAliases, linkedSourceDirs, linkedWorkspaceClosure,
+} =
   requireFromHere('../../scripts/linkedSourceAliases.cjs') as {
     LINKED_SOURCE_ENV: string;
+    linkedPackageUnmanagedPaths: (frontendDir: string) => RegExp[];
     LINKED_SOURCE_PACKAGES: Record<string, { dir: string; entries: Entries }>;
     exportSpecifier: (name: string, subpath: string) => string;
     linkedSourceAliases: (
@@ -124,6 +127,53 @@ describe('linkedSourceAliases', () => {
     } finally {
       rmSync(fixture, { recursive: true, force: true });
     }
+  });
+
+  /** A temp frontend dir named `fe`, linking `@scope/pkg` (when `linked`), run through `check`, then removed. */
+  const withFrontendFixture = (linked: boolean, check: (dir: string) => void) => {
+    const fixture = mkdtempSync(path.join(tmpdir(), 'linked-unmanaged-'));
+    try {
+      mkdirSync(path.join(fixture, 'node_modules', '@scope', 'pkg'), { recursive: true });
+      writeFileSync(path.join(fixture, 'node_modules', '@scope', 'pkg', 'package.json'), JSON.stringify({ name: '@scope/pkg' }));
+      writeFileSync(
+        path.join(fixture, 'package.json'),
+        JSON.stringify({ name: 'fe', dependencies: linked ? { '@scope/pkg': 'workspace:*', react: '^19.0.0' } : { react: '^19.0.0' } }),
+      );
+      check(fixture);
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  };
+
+  it('unmanaged paths match a linked package under either separator, and nothing else', () => {
+    withFrontendFixture(true, (dir) => {
+      const [pattern, ...rest] = linkedPackageUnmanagedPaths(dir);
+      expect(rest).toEqual([]);
+      expect(pattern.test('/x/frontend/node_modules/@scope/pkg/dist/index.mjs')).toBe(true);
+      expect(pattern.test('C:\\x\\frontend\\node_modules\\@scope\\pkg\\dist\\index.mjs')).toBe(true);
+      expect(pattern.test('/x/frontend/node_modules/react/index.js')).toBe(false);
+      expect(pattern.test('/x/frontend/node_modules/@scope/pkg-extra/index.js')).toBe(false);
+      expect(pattern.test('/x/frontend/node_modules/other-@scope/pkg/index.js')).toBe(false);
+    });
+  });
+
+  it('unmanaged paths exclude the frontend itself and are empty with no links', () => {
+    withFrontendFixture(true, (dir) => {
+      const [pattern] = linkedPackageUnmanagedPaths(dir);
+      expect(pattern.test('/x/node_modules/fe/index.js')).toBe(false);
+    });
+    withFrontendFixture(false, (dir) => {
+      expect(linkedPackageUnmanagedPaths(dir)).toEqual([]);
+    });
+  });
+
+  // regression: 2026-12-24 `recognitionCtor is not a function` — a rebuilt, version-unbumped brain-ui dist was served
+  // from webpack's persistent cache because Next treats node_modules as version-keyed (managed).
+  it("regression: a workspace-linked package's dist is never version-keyed by webpack's persistent cache", () => {
+    withFrontendFixture(true, (dir) => {
+      const unmanaged = linkedPackageUnmanagedPaths(dir);
+      expect(unmanaged.some((pattern) => pattern.test(path.join(dir, 'node_modules', '@scope', 'pkg', 'dist', 'index.mjs')))).toBe(true);
+    });
   });
 
   it('the transpile closure follows workspace links transitively', () => {

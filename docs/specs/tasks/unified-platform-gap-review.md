@@ -1,6 +1,6 @@
 # Unified platform: gap and consistency review
 
-Reviewed 2026-11-26 against the product vision "one AI-native development and execution environment". Gap entries: `UP-G001`–`UP-G014` in [GAP-REGISTER.md](../../roadmap/GAP-REGISTER.md). The 3D stage and code editor work is already designed in [one-stage-one-editor.md](one-stage-one-editor.md) (`AE-G059`/`AE-G060`).
+Reviewed 2026-11-26 against the product vision "one AI-native development and execution environment". Gap entries: `UP-G001`–`UP-G014` in [Roadmap gaps](../../../ROADMAP.md#consolidated-gap-register). The 3D stage and code editor work is already designed in [one-stage-one-editor.md](one-stage-one-editor.md) (`AE-G059`/`AE-G060`).
 
 ## Verdict
 

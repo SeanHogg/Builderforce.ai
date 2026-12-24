@@ -438,7 +438,7 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
       { ...specFlags('people', 'form', 'anonymous'), render: 'stat', label: 'anonymous', hint: 'true | false. An IDENTITY setting, not a privacy one: when true the response is stored with no respondent reference AT ALL, even for a signed-in responder. Use it for engagement pulses and exit feedback; it makes a policy acknowledgement worthless, so never set it on one.' },
       {
         ...specFlags('people', 'form', 'questions'), render: 'rows', label: 'questions', columns: ['id', 'type', 'label', 'required', 'options'],
-        hint: 'The questions, in order: {id, type, label, required, options}. `type` is one of shortText, longText, email, number, date, select, multiSelect, scale, boolean. `id` is a stable slug — responses are keyed by it, so renaming an id after responses exist orphans every answer already collected.',
+        hint: 'The questions, in order: {id, type, label, required, options}. `type` is one of shortText, longText, email, number, date, select, multiSelect, scale, csat (1–5), nps (0–10), boolean. `id` is a stable slug — responses are keyed by it, so renaming an id after responses exist orphans every answer already collected.',
       },
       { ...specFlags('people', 'form', 'opensAt'), render: 'stat', label: 'opensAt', hint: 'ISO date submissions open. Leave empty to open on publish.' },
       { ...specFlags('people', 'form', 'closesAt'), render: 'stat', label: 'closesAt', hint: 'ISO date submissions close. A form with no close date is one nobody ever chases, because there is no moment at which it is late.' },

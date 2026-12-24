@@ -7,7 +7,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { EvalMetrics } from '@builderforce/model-artifact';
 import type { ModelArtifactView } from '../../client';
-import { useStudioHost, useStudioT, type StudioFormat, type StudioTranslate } from '../../host/ModelStudioHost';
+import { useStudioHost, useStudioRoleGate, useStudioT, type StudioFormat, type StudioTranslate } from '../../host/ModelStudioHost';
 import { metricLabel } from '../timeline/metricLabels';
 import { useMyModels, type ModelAction, type MyModelsState } from './useMyModels';
 
@@ -54,6 +54,9 @@ function ModelRow({ artifact, state, onOpenJourney }: { artifact: ModelArtifactV
   const busyHere = state.busy?.artifactId === artifact.id ? state.busy.action : null;
   const anyBusy = state.busy !== null;
   const label = (action: ModelAction, idle: string) => (busyHere === action ? t('models.working') : t(idle));
+  // Evaluate, Register and the job notebook are Developer actions (the server's requireRole): ONE
+  // gate for all three — a viewer sees them disabled with the role sentence, never hidden.
+  const developerGate = useStudioRoleGate('developer');
 
   return (
     <li data-artifact={artifact.id} style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-surface)', borderRadius: 'var(--radius-lg)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -66,14 +69,20 @@ function ModelRow({ artifact, state, onOpenJourney }: { artifact: ModelArtifactV
       </dl>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <ui.Button size="sm" variant="secondary" disabled={anyBusy || !artifact.sourceDatasetId} title={artifact.sourceDatasetId ? undefined : t('models.noDataset')} onClick={() => void state.evaluate(artifact)}>
+        <ui.Button
+          size="sm"
+          variant="secondary"
+          disabled={anyBusy || !artifact.sourceDatasetId || !developerGate.allowed}
+          title={developerGate.hint ?? (artifact.sourceDatasetId ? undefined : t('models.noDataset'))}
+          onClick={() => void state.evaluate(artifact)}
+        >
           {label('evaluate', 'models.action.evaluate')}
         </ui.Button>
         <ui.Button size="sm" variant="secondary" disabled={anyBusy || artifact.manifest.files.length === 0} onClick={() => void state.exportFiles(artifact)}>
           {label('export', 'models.action.export')}
         </ui.Button>
         {artifact.sourceJobId && (
-          <ui.Button size="sm" variant="secondary" disabled={anyBusy} onClick={() => void state.notebook(artifact)}>
+          <ui.Button size="sm" variant="secondary" disabled={anyBusy || !developerGate.allowed} title={developerGate.hint} onClick={() => void state.notebook(artifact)}>
             {label('notebook', 'models.action.notebook')}
           </ui.Button>
         )}
@@ -84,10 +93,18 @@ function ModelRow({ artifact, state, onOpenJourney }: { artifact: ModelArtifactV
 
       <form
         style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
-        onSubmit={(e) => { e.preventDefault(); if (slug.trim()) void state.register(artifact, slug.trim()); }}
+        onSubmit={(e) => { e.preventDefault(); if (developerGate.allowed && slug.trim()) void state.register(artifact, slug.trim()); }}
       >
-        <input aria-label={t('models.slugLabel')} placeholder={t('models.slugPlaceholder')} value={slug} onChange={(e) => setSlug(e.target.value)} style={inputStyle} />
-        <ui.Button size="sm" variant="primary" type="submit" disabled={anyBusy || !slug.trim()}>
+        <input
+          aria-label={t('models.slugLabel')}
+          placeholder={t('models.slugPlaceholder')}
+          value={slug}
+          onChange={(e) => setSlug(e.target.value)}
+          disabled={!developerGate.allowed}
+          title={developerGate.hint}
+          style={inputStyle}
+        />
+        <ui.Button size="sm" variant="primary" type="submit" disabled={anyBusy || !slug.trim() || !developerGate.allowed} title={developerGate.hint}>
           {label('register', 'models.action.register')}
         </ui.Button>
       </form>

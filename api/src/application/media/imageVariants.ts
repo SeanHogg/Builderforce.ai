@@ -43,7 +43,8 @@
  *  2x: 32/64 for a nav or table row, 128/256 for a talent card, 512 for a profile
  *  header. Add one only with a render site that needs it — every entry is five more
  *  stored objects per avatar across the estate. */
-export const AVATAR_WIDTHS = [32, 64, 128, 256, 512] as const;
+import { AVATAR_WIDTHS } from '@builderforce/asset-limits';
+export { AVATAR_WIDTHS };
 export type AvatarWidth = (typeof AVATAR_WIDTHS)[number];
 
 /**

@@ -63,6 +63,22 @@ describe('POST /ide/agents — registering a model needs DEVELOPER', () => {
     expect(ownership.projectInTenant).not.toHaveBeenCalled();
   });
 
+  it.each([{ r2_artifact_key: 'artifacts/42/job/a.bin' }, { mamba_state: { data: [] } }])(
+    'regression: a viewer cannot publish legacy weights or state (%j)', async (payload) => {
+      caller.role = 'viewer';
+      expect((await publish(payload)).status).toBe(403);
+      expect(ownership.projectInTenant).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['/agents/validate', '/agents/abc/chat'])('regression: a viewer cannot run %s', async (path) => {
+    caller.role = 'viewer';
+    const router = createIdeRoutes();
+    router.onError(errorHandler as never);
+    const response = await router.request(path, { method: 'POST' }, {} as never);
+    expect(response.status).toBe(403);
+  });
+
   it('regression: a developer with an artifact_id passes the gate (reaching the project lookup)', async () => {
     const res = await publish({ artifact_id: '00000000-0000-4000-8000-000000000001' });
     expect(res.status).toBe(404);

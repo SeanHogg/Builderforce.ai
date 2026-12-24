@@ -61,12 +61,18 @@ describe('formFromIdea', () => {
       problem: 'Ops directors lose Fridays to dispatch',
       riskiestAssumptions: ['They will pay $40/seat'],
     };
-    expect(formFromIdea(idea, 'Ask: Scheduler')).toEqual({
+    const start = Date.now();
+    const form = formFromIdea(idea, 'Ask: Scheduler');
+    const created = Date.parse(form.closesAt) - 14 * 86_400_000;
+    expect(created).toBeGreaterThanOrEqual(start);
+    expect(created).toBeLessThanOrEqual(Date.now());
+    expect(form).toEqual({
       title: 'Ask: Scheduler',
       purpose: 'Ops directors lose Fridays to dispatch',
-      questions: questionsFromIdea(idea),
+      questions: questionsFromIdea(idea, true),
       audience: 'anyoneWithLink',
-      anonymous: false,
+      anonymous: true,
+      closesAt: expect.any(String),
     });
   });
 });

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +21,8 @@ function diskPort(dir: string): SaveFolderPort {
   return {
     exists: async (rel) => existsSync(at(rel)),
     mkdir: async (rel) => { mkdirSync(at(rel)); },
-    remove: async (rel) => { rmSync(at(rel), { recursive: true, force: true }); },
+    remove: async (rel) => { if (existsSync(at(rel)) && statSync(at(rel)).isDirectory()) rmdirSync(at(rel));
+      else rmSync(at(rel), { force: true }); },
     target: (rel) => ({ kind: "local", path: at(rel) }),
   };
 }
@@ -84,6 +85,16 @@ describe("createSaveFolders", () => {
     expect(readdirSync(path.join(root, "shards"))).toEqual(["keep.bin"]);
     expect(env.sessions.isOpen(open)).toBe(false);
     expect(env.report).not.toHaveBeenCalled();
+  });
+
+  it("regression: discard never deletes unrelated contents of a new folder", async () => {
+    const env = setup();
+    const id = env.folders.add(diskPort(root));
+    await saveFile(env, id, "fresh/model.gguf", "weights");
+    writeFileSync(path.join(root, "fresh", "outside.txt"), "keep");
+    await expect(env.folders.discard(id)).rejects.toThrow();
+    expect(readdirSync(path.join(root, "fresh"))).toEqual(["outside.txt"]);
+    expect(env.report).toHaveBeenCalled();
   });
 
   it("a file that existed before is never removed by a discard", async () => {

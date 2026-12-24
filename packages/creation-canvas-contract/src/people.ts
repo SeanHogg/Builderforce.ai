@@ -404,8 +404,13 @@ export function mayErase(kind: string, daysElapsed: number): boolean {
  */
 export const FORM_FIELD_TYPES = [
   'shortText', 'longText', 'email', 'number', 'date',
-  'select', 'multiSelect', 'scale', 'boolean',
+  'select', 'multiSelect', 'scale', 'boolean', 'csat', 'nps',
 ] as const;
+export const FEEDBACK_SCALES = {
+  csat: { min: 1, max: 5 },
+  nps: { min: 0, max: 10 },
+} as const;
+
 export type FormFieldType = typeof FORM_FIELD_TYPES[number];
 
 export function isFormFieldType(value: unknown): value is FormFieldType {

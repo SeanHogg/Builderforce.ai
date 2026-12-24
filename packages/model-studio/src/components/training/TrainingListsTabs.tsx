@@ -1,5 +1,5 @@
 /** The training panel's Datasets and Jobs tabs: what has been generated, and every job with its progress and evaluation. */
-import { useStudioHost, useStudioT } from '../../host/ModelStudioHost';
+import { useStudioHost, useStudioRoleGate, useStudioT } from '../../host/ModelStudioHost';
 import type { StudioBadgeTone } from '../../host/uiKit';
 import type { Dataset, TrainingJob } from '../../types';
 
@@ -47,6 +47,8 @@ function percent(value: number | null | undefined): string {
 export function JobsTab({ jobs, onEvaluate }: { jobs: TrainingJob[]; onEvaluate: (jobId: string) => void }) {
   const t = useStudioT('aiTraining');
   const { Badge, Button } = useStudioHost().ui;
+  // Evaluating a job is a Developer action: a viewer sees it disabled with the role sentence, never hidden.
+  const developerGate = useStudioRoleGate('developer');
   return (
     <div className="p-3 space-y-2">
       <div className="text-xs mb-2" style={MUTED}>{t('jobsCount', { count: jobs.length })}</div>
@@ -66,7 +68,7 @@ export function JobsTab({ jobs, onEvaluate }: { jobs: TrainingJob[]; onEvaluate:
           </div>
           <div className="text-xs" style={MUTED}>{t('jobParams', { rank: job.lora_rank, lr: job.learning_rate, bs: job.batch_size })}</div>
           {job.status === 'completed' && (
-            <Button type="button" size="sm" onClick={() => onEvaluate(job.id)}>
+            <Button type="button" size="sm" disabled={!developerGate.allowed} title={developerGate.hint} onClick={() => onEvaluate(job.id)}>
               {job.eval_score != null ? t('reEvaluate') : t('evaluate')}
             </Button>
           )}

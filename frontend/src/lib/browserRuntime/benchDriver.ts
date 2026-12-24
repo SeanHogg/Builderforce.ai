@@ -1,5 +1,5 @@
 /** Browser queue boundary over the real tab tool host, shared trace and event stream. */
-import { getRunWorkflow, stopRun, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
+import { getRunDeliveredTrace, getRunWorkflow, stopRun, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
 import type { ModelTransport } from '@builderforce/agent-run';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
 import { nextBenchKey, prepareBrowserWorkspace, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
@@ -30,7 +30,8 @@ export const browserWorkerBenchDriver: BenchDriver = {
       async run() {
         await runOnce(transport, {
           tools, workspaceFiles, stream: recorder.brainStream<BrainStreamFn>(model),
-          readWorkflow: runKey => recorder.reader.readTrace(getRunWorkflow(runKey)),
+          // The cell's spans, and the kernel's settled trace for the efficiency rules (read before the cell is dropped).
+          readWorkflow: runKey => recorder.readBrainRun({ workflow: getRunWorkflow(runKey), trace: getRunDeliveredTrace(runKey) }),
           decorateEvents: events => recorder.events(events),
         });
         return {

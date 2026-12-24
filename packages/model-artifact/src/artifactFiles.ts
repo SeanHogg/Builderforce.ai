@@ -95,9 +95,16 @@ function* bundleSteps(entry: ArtifactFormatEntry, files: readonly ArtifactFileRe
   const names = new Set(files.map((file) => baseName(file.path)));
   const missing = entry.requiredFiles.filter((file) => !names.has(file));
   if (missing.length > 0) return refuse(`${entry.id}: missing ${missing.join(', ')}`);
+  if (entry.colocated) {
+    const members = files.filter((f) => entry.requiredFiles.includes(baseName(f.path)));
+    const parents = new Set(members.map((f) => f.path.slice(0, f.path.lastIndexOf('/') + 1)));
+    if (parents.size !== 1 || members.length !== entry.requiredFiles.length) {
+      return refuse(entry.id + ': required files must occur exactly once in one directory');
+    }
+  }
   // A PEFT adapter declares its type in the config beside the weights, not in their header:
   // that one field is the summary every weight file is judged against.
-  const configIndex = files.findIndex((file) => baseName(file.path).toLowerCase() === ADAPTER_CONFIG);
+  const configIndex = files.findIndex((file) => baseName(file.path) === ADAPTER_CONFIG);
   let peftType: string | null = null;
   if (configIndex >= 0) {
     const configHead: Uint8Array = yield configIndex;

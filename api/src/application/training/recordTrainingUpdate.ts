@@ -53,7 +53,7 @@ export function trainSpanMetrics(job: TrainingJobRecord, status: string, measure
   for (const key of ownModelStage('train').requiredMetrics) {
     if (JOB_OWNED_KEYS.has(key)) continue;
     const value = measured[key];
-    if (typeof value === 'number' ? Number.isFinite(value) : typeof value === 'string' || typeof value === 'boolean') out[key] = value;
+    if ((typeof value === 'number' && Number.isFinite(value)) || typeof value === 'string' || typeof value === 'boolean') out[key] = value;
   }
   return out;
 }

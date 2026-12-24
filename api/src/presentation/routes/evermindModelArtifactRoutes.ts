@@ -8,17 +8,20 @@
  * (application/modelArtifacts/publishedEvermind.ts), the ONE resolution every `:slug` handler of
  * the Studio models surface shares.
  */
+import { requireRole } from '../middleware/authMiddleware';
+import { TenantRole } from '../../domain/shared/types';
 import type { Context, Hono } from 'hono';
 import { zipSync, type Zippable } from 'fflate';
-import { errorMessageOf } from '../../domain/shared/errors';
+import { statusResponse } from '../middleware/errorResponse';
 import { downloadResponse } from '../../application/export/exportDownload';
-import type { Db } from '../../infrastructure/database/connection';
+import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import type { Env, HonoEnv } from '../../env';
 import { exportEvermindArtifact, EXPORT_FORMATS, type ExportFormat } from '../../application/llm/evermindRuntime';
 import { cachedEvermindBenchmark, publishedEvermind } from '../../application/modelArtifacts/publishedEvermind';
 import { ARTIFACT_STORAGE_NOT_CONFIGURED } from './artifactHttp';
 import { parseOptionalBody, z } from './requestBody';
 
+const SOURCE = 'presentation/routes/evermindModelArtifactRoutes.ts';
 const BenchmarkBody = z.object({ corpus: z.unknown().optional(), topK: z.unknown().optional() });
 
 /** The 404 every `:slug` read answers when no published Evermind model has that slug. */
@@ -34,7 +37,7 @@ export function registerEvermindArtifactRoutes(router: Hono<HonoEnv>, db: Db): v
    *   tokenized with the model's OWN persisted tokenizer. Read-through cached on
    *   the immutable ref + corpus hash (same model + same text ⇒ same score).
    */
-  router.post('/:slug/benchmark', async (c) => {
+  router.post('/:slug/benchmark', requireRole(TenantRole.DEVELOPER), async (c) => {
     const tenantId = c.get('tenantId') as number;
     const slug = c.req.param('slug');
     if (!c.env.UPLOADS) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
@@ -54,7 +57,8 @@ export function registerEvermindArtifactRoutes(router: Hono<HonoEnv>, db: Db): v
       const result = await cachedEvermindBenchmark(c.env as Env, c.env.UPLOADS as Parameters<typeof cachedEvermindBenchmark>[1], ref, corpus, topK);
       return c.json(result);
     } catch (err) {
-      return c.json({ error: 'Evermind benchmark failed', detail: errorMessageOf(err) }, 502);
+      // Reported with the cause; the caller reads a fixed sentence and the error reference, never the raw text.
+      return statusResponse(c, { error: 'Evermind benchmark failed.' }, 502, { source: SOURCE, operation: 'benchmark', context: { slug } }, err);
     }
   });
 
@@ -114,7 +118,7 @@ export function registerEvermindArtifactRoutes(router: Hono<HonoEnv>, db: Db): v
         cacheControl: 'private, max-age=3600',
       });
     } catch (err) {
-      return c.json({ error: 'Evermind export failed', detail: errorMessageOf(err) }, 502);
+      return statusResponse(c, { error: 'Evermind export failed.' }, 502, { source: SOURCE, operation: 'export', context: { slug, format: formatId } }, err);
     }
   });
 }

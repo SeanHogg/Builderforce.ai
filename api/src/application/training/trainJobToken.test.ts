@@ -37,7 +37,7 @@ const ART_OTHER = '00000000-0000-4000-8000-00000000a002';
 
 describe('the notebook job token', () => {
   it('names one job of one tenant for 24 hours, and is no session', async () => {
-    const now = new Date('2026-12-23T00:00:00Z');
+    const now = new Date();
     const token = await mintTrainJobToken(ENV, { tenantId: 7, jobId: 'job-1' }, now);
     const claims = await readContainerRunToken(ENV, bearer(token), TRAIN_JOB_TOKEN_TYPE);
     expect(claims).toMatchObject({ typ: TRAIN_JOB_TOKEN_TYPE, xt: 7, rid: 'job-1' });

@@ -34,6 +34,15 @@ function send(path: string, body: unknown) {
 }
 
 describe('Studio models writes — role', () => {
+  it.each(['test', 'generate-media', 'benchmark'])('regression: a viewer cannot run %s on a published model', async (operation) => {
+    access.role = 'viewer';
+    try {
+      expect((await send('/bot/' + operation, { prompt: 'hello', corpus: 'a held-out sample for evaluation' })).status).toBe(403);
+    } finally {
+      access.role = 'developer';
+    }
+  });
+
   it('regression: a viewer cannot publish or roll back a model (403); no use case runs', async () => {
     access.role = 'viewer';
     try {

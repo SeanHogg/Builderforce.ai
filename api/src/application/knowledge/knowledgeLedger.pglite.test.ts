@@ -15,7 +15,8 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bucketOf, manifestTree, parseRelationLeafKey, relationLeafKey } from '@seanhogg/builderforce-memory/knowledge/pack';
 import type { Db } from '../../infrastructure/database/connection';
-import { drizzleLedger, entrylessRef, rowsOf, type ExtractedLoc, type KnowledgeLedgerPort } from './knowledgeLedger';
+import { rowsOf } from '../../infrastructure/database/resultRows';
+import { drizzleLedger, entrylessRef, type ExtractedLoc, type KnowledgeLedgerPort } from './knowledgeLedger';
 import { ensureBuckets, recomputeBuckets } from './knowledgeBuckets';
 
 // PGlite boots a WASM Postgres and applies three migrations: slower than the default 10 s hook / 5 s test budgets.

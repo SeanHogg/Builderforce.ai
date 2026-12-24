@@ -11,7 +11,10 @@
  *      and touches nothing — it never runs the compensation that would delete the winner's bytes.
  *      The claim is released on every exit that leaves the session (a retryable refusal or a
  *      throw), and only while it is still this claim; a claim older than `COMPLETE_CLAIM_STALE_MS`
- *      (a crashed complete) is reclaimable. The claim is stamped with the injected clock (`deps.now`);
+ *      (a crashed complete) is reclaimable. The claim is stamped with the injected clock (`deps.now`).
+ *      A holder whose stale claim WAS retaken is fenced out: the claim is re-checked before any file is
+ *      completed (`holdsClaim`) and every drop deletes only under it (`delete(id, claimedAt)`), so the
+ *      original holder stops with `upload_completing` and never registers or deletes;
  *   1. every part 1..k of every file is present and the sizes add up to the declared bytes —
  *      otherwise `incomplete_upload` and the upload stays open so the client can send the rest.
  *      R2's `InvalidPart` at the first file's multipart complete (a listed part is not the stored
@@ -43,9 +46,11 @@ import type { ChunkedUploadDeps, UploadCaller, UploadPartRecord, UploadSessionFi
 
 export type CompleteUploadResult =
   | { ok: true; artifact: ArtifactRecord; uploadId: string }
-  | { ok: false; code: 'upload_not_found' | 'upload_completing'; reason: string }
+  | { ok: false; code: 'upload_not_found'; reason: string }
+  | { ok: false; code: 'upload_completing'; reason: string }
   | { ok: false; code: 'incomplete_upload'; reason: string; path?: string }
-  | { ok: false; code: 'job_not_found' | 'format_not_produced'; reason: string }
+  | { ok: false; code: 'job_not_found'; reason: string }
+  | { ok: false; code: 'format_not_produced'; reason: string }
   | Extract<StoreArtifactResult, { ok: false }>;
 
 /** A file whose parts are all present; its header is read by the validator, one file at a time. */
@@ -131,7 +136,7 @@ export async function completeUpload(deps: ChunkedUploadDeps, input: UploadCalle
   // refusal and a throw alike — and kept only once the session is gone (terminal).
   const state = { settled: false };
   try {
-    return await completeClaimed(deps, session, refused, state);
+    return await completeClaimed(deps, session, claimedAt, refused, state);
   } finally {
     if (!state.settled) await releaseClaimReported(deps.sessions, session.id, claimedAt);
   }
@@ -146,16 +151,29 @@ async function releaseClaimReported(sessions: Pick<UploadSessionRepository, 'rel
   }
 }
 
-/** Steps 1-3 under a held claim. Sets `state.settled` once the session is dropped (terminal). */
+/** What a holder whose stale claim another caller retook answers: it touched nothing, the upload is theirs. */
+const CLAIM_LOST = { ok: false, code: 'upload_completing', reason: 'this upload was taken over by another complete' } as const;
+
+/**
+ * Steps 1-3 under a held claim. Sets `state.settled` once the session is dropped (terminal), or once the claim
+ * is found lost. Every drop is fenced on `claimedAt`, and the claim is re-checked before a file is touched, so a
+ * holder whose claim went stale and was retaken stops there: no file, no session, no registration.
+ */
 async function completeClaimed(
   deps: ChunkedUploadDeps,
   session: UploadSessionRecord,
+  claimedAt: Date,
   refused: Refuse,
   state: { settled: boolean },
 ): Promise<CompleteUploadResult> {
-  const drop = async (options?: { abort?: boolean }) => {
-    await dropSession(deps, session, options);
+  const drop = async (options?: { abort?: boolean }): Promise<boolean> => {
+    const dropped = await dropSession(deps, session, claimedAt, options);
     state.settled = true;
+    return dropped;
+  };
+  const lost = () => {
+    state.settled = true;
+    return refused(CLAIM_LOST);
   };
   const assembled = assembleParts(session, await deps.sessions.listParts(session.id));
   if (!assembled.ok) return refused({ ok: false, code: 'incomplete_upload', reason: assembled.reason, path: assembled.path });
@@ -163,13 +181,12 @@ async function completeClaimed(
   let job: JobArtifactTarget | null = null;
   if (session.jobId) {
     const resolved = await resolveJobArtifact(deps.jobArtifacts, { tenantId: session.tenantId, jobId: session.jobId, format: session.format });
-    if (!resolved.ok) {
-      await drop();
-      return refused(resolved);
-    }
+    if (!resolved.ok) return (await drop()) ? refused(resolved) : lost();
     job = resolved.target;
   }
 
+  // The register step's session check: the claim must still be this caller's before a byte is completed or a row written.
+  if (!(await deps.sessions.holdsClaim(session.id, claimedAt))) return lost();
   const retryable: { part: RetryablePart } = { part: null };
   const result = await intakeArtifact(
     deps.store,
@@ -200,10 +217,11 @@ async function completeClaimed(
   }
   if (!result.ok) {
     // Terminal: the multipart uploads are aborted (a completed one was already removed by the
-    // intake's compensation, which recorded the span) and the session goes.
-    await drop();
-    return result;
+    // intake's compensation, which recorded the span) and the session goes — under this claim only.
+    return (await drop()) ? result : lost();
   }
+  // Registered: the bytes and the row are this caller's either way, so a drop that finds the claim
+  // retaken leaves that session to its holder (whose complete then finds its multipart spent).
   await drop({ abort: false });
   if (job) await recordJobArtifact(deps.jobArtifacts, job, result.artifact);
   return { ok: true, artifact: result.artifact, uploadId: session.id };

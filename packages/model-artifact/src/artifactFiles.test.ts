@@ -60,6 +60,13 @@ describe('validateArtifactFiles', () => {
     expect(validateArtifactFiles('onnx', [{ path: 'm.onnx', bytes: enc('GGUF') }])).toMatchObject({ ok: false, path: 'm.onnx' });
   });
 
+  it('regression: refuses adapter members in different folders before validating bytes', () => {
+    expect(validateArtifactFiles('lora-adapter', [
+      { path: 'a/adapter_config.json', bytes: enc('{}') },
+      { path: 'b/adapter_model.safetensors', bytes: enc('weights') },
+    ])).toEqual({ ok: false, reason: 'lora-adapter: required files must occur exactly once in one directory' });
+  });
+
   // The weights are held to the LoRA rule now (lora.ts, ported from the deleted loraArtifact.ts),
   // so the fixture is a real PEFT adapter: peft_type in the config, lora_A/lora_B tensors in bounds.
   it('a LoRA adapter bundle needs its config and weights, each checked', () => {

@@ -30,7 +30,7 @@
  */
 
 import { and, asc, count, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
-import { isFormAudience, isFormFieldType, isFormStatus, type FormAudience, type FormQuestion, type FormStatus, type PublishedForm } from '@builderforce/creation-canvas-contract';
+import { FEEDBACK_SCALES, isFormAudience, isFormFieldType, isFormStatus, type FormAudience, type FormQuestion, type FormStatus, type PublishedForm } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import { formRecipients, questionSets, responses } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -544,6 +544,12 @@ export async function submitFormResponse(
     if (question.required && missing) {
       throw new FormError(`"${question.label}" is required.`, 400);
     }
+    if (!missing && (question.type === 'csat' || question.type === 'nps')) {
+      const { min, max } = FEEDBACK_SCALES[question.type];
+      if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < min || raw > max) {
+        throw new FormError(`"${question.label}" (${min}–${max})`, 400);
+      }
+    }
     return { question, raw, missing };
   }).filter((entry) => !entry.missing);
 
@@ -607,6 +613,8 @@ function answerColumns(question: FormQuestion, raw: unknown): {
 } {
   switch (question.type) {
     case 'number':
+    case 'csat':
+    case 'nps':
     case 'scale': {
       const n = typeof raw === 'number' ? raw : Number(String(raw));
       return { valueText: null, valueNumber: Number.isFinite(n) ? String(n) : null, valueJson: null };

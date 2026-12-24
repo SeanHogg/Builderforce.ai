@@ -27,7 +27,7 @@ afterEach(() => {
 const BYTES = new Uint8Array(1000).fill(9);
 const SHA = createHash("sha256").update(BYTES).digest("hex");
 const answer = (bytes: Uint8Array, etag?: string) => async () =>
-  new Response(bytes, { headers: { "content-length": String(bytes.byteLength), ...(etag ? { [HF_LINKED_ETAG_HEADER]: etag } : {}) } });
+  new Response(bytes.slice(), { headers: { "content-length": String(bytes.byteLength), ...(etag ? { [HF_LINKED_ETAG_HEADER]: etag } : {}) } });
 
 describe("createFileModelStore — Hugging Face file digest", () => {
   it("regression: an LFS file whose etag matches lands and reads ready", async () => {

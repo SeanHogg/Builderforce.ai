@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { promises as fsp } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { partsOf, RENAME_RETRY_DELAYS_MS, renameOverTarget } from "./partFile.js";
+import { RENAME_RETRY_DELAYS_MS } from "../renameRetry.js";
+import { partsOf, renameOverTarget } from "./partFile.js";
 
 /** The store's rename (bounded backoff on a blocked Windows rename) and its part-file listing (reports, never swallows). */
 

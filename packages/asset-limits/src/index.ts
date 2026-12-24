@@ -1,6 +1,9 @@
 export const ASSET_MAX_BYTES = 10 * 1024 * 1024;
 export const ASSET_MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
+/** Closed set of avatar derivatives that the API can cache for each upload. */
+export const AVATAR_WIDTHS = [32, 64, 128, 256, 512] as const;
+
 export function assetMaxBytes(mime: string): number {
   return mime.startsWith('video/') ? ASSET_MAX_VIDEO_BYTES : ASSET_MAX_BYTES;
 }

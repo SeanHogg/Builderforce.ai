@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { DatasetRow } from "@builderforce/model-artifact";
-import { getTenantJwt } from "../bfApi";
+import { activeWorkspaceRole, getTenantJwt, onSessionChange } from "../bfApi";
 import { getBaseUrl, getWebBaseUrl, SECRET_KEY } from "../gateway/gateway";
 import { authLabels } from "../auth/authLabels";
 import { getSelectedProject } from "../project/projectState";
@@ -12,6 +12,7 @@ import { createSaveFolders } from "./modelStudioSaveFolder";
 import { saveFolderPortOf, streamTargetOf } from "./modelStudioSaveTargets";
 import { createStreamSaveSessions } from "./modelStudioStreamSave";
 import { WebviewPanelBase, type WebviewInbound } from "./webviewShared";
+import { MODEL_STUDIO_ROLE_FRAME, type ModelStudioRoleFrame } from "./bridgeProtocol";
 
 /**
  * The Model Studio as an editor panel (docs/specs/own-model.md §5, UP-G006): the SAME
@@ -73,6 +74,11 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
 
   static useTeachRows(source: () => Promise<DatasetRow[]>): void {
     ModelStudioPanel.teachRows = source;
+  }
+
+  /** The open Studio (if any) re-reads and re-sends its workspace role (a workspace switch or a sign-out moved it). */
+  static refreshOpenRole(): void {
+    void ModelStudioPanel.current?.sendRole();
   }
 
   /** Open (or reveal) the Studio on `args.tab`. */
@@ -202,6 +208,24 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
     });
   }
 
+  /**
+   * The person's role in the active workspace as a `modelStudio.role` frame: the Studio disables
+   * (never hides) what the role cannot do, e.g. Evaluate or Register for a viewer; unknown ⇒ absent ⇒ enabled.
+   * A network read, so it FOLLOWS `init` and never delays it. A failed read is reported and sends unknown.
+   */
+  private async sendRole(): Promise<void> {
+    let tenantRole: string | undefined;
+    try {
+      const signedIn = !!(await this.ctx.secrets.get(SECRET_KEY));
+      tenantRole = signedIn ? await activeWorkspaceRole(this.ctx.secrets) : undefined;
+    } catch (error) {
+      hostLog(`[model-studio] The workspace role could not be read: ${messageOf(error)}`);
+    }
+    if (this.isDisposed) return;
+    const frame: ModelStudioRoleFrame = { type: MODEL_STUDIO_ROLE_FRAME, ...(tenantRole ? { tenantRole } : {}) };
+    this.post(frame);
+  }
+
   private async sendInit(): Promise<void> {
     const signedIn = !!(await this.ctx.secrets.get(SECRET_KEY));
     const token = signedIn ? ((await getTenantJwt(this.ctx.secrets)) ?? null) : null;
@@ -222,12 +246,16 @@ export class ModelStudioPanel extends WebviewPanelBase<ModelStudioInbound> {
       tools: [],
       labels: { ...authLabels(), "canvas.locale": vscode.env.language },
     });
+    // The role follows as its own frame once read: `init` never waits on the network.
+    void this.sendRole();
   }
 }
 
 /** Register `builderforce.openModelStudio` and bind the Teach recordings source. */
 export function registerModelStudio(context: vscode.ExtensionContext, teachRows: () => Promise<DatasetRow[]>): void {
   ModelStudioPanel.useTeachRows(teachRows);
+  // A workspace switch (or a sign-out) moves the role: an open Studio re-reads it, so its gates follow.
+  onSessionChange(() => ModelStudioPanel.refreshOpenRole());
   context.subscriptions.push(
     vscode.commands.registerCommand("builderforce.openModelStudio", (args?: OpenModelStudioArgs) => {
       ModelStudioPanel.open(context, args);

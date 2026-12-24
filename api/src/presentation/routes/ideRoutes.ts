@@ -16,7 +16,7 @@ import {
   projects,
 } from '../../infrastructure/database/schema';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
-import { TenantRole } from '../../domain/shared/types';
+import { TenantRole, roleRefusalFields } from '../../domain/shared/types';
 import { mayWriteProjectFiles } from '../../application/ide/projectWriteAuthority';
 import { invalidateCached, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import {
@@ -210,7 +210,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
    * Write gate for a project's files — developer+, or an editor of a canvas linked
    * to the project (application/ide/projectWriteAuthority). Reads stay open to any
    * member: `project:read` is a viewer permission and a canvas renders its Builder
-   * objects from them. Runs AFTER `projectInTenant`, so a foreign id is still a 404.
+   * objects from them. Runs AFTER `projectInTenant`, so a foreign id is still a 404. Its refusal carries the role code.
    */
   const canWriteFiles = (
     c: { get(key: 'userId'): unknown; get(key: 'role'): unknown },
@@ -218,7 +218,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     tenantId: number,
     projectId: number,
   ) => mayWriteProjectFiles(db, tenantId, c.get('userId') as string | undefined, c.get('role') as string | undefined, projectId);
-  const WRITE_REFUSED = 'Writing project files requires the developer role, or edit access to a canvas linked to this project';
+  const WRITE_REFUSED = { error: 'Writing project files requires the developer role, or edit access to a canvas linked to this project', ...roleRefusalFields(TenantRole.DEVELOPER) };
 
   /** Ownership gate for a training job (and its logs), via its project's tenant. */
   const trainingJobInTenant = async (db: Db, tenantId: number, jobId: string): Promise<boolean> => {
@@ -336,7 +336,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const bucket = r2(c);
     if (!bucket) return c.json({ error: 'Storage not configured' }, 503);
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json({ error: WRITE_REFUSED }, 403);
+    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json(WRITE_REFUSED, 403);
     // The store enforces the path + structural-content contracts, so no caller
     // (editor, agent, script) can persist a traversal path or another file's
     // content (JSON into .js, source into .html) — 400/422 with the reason.
@@ -361,7 +361,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const bucket = r2(c);
     if (!bucket) return c.json({ error: 'Storage not configured' }, 503);
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json({ error: WRITE_REFUSED }, 403);
+    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json(WRITE_REFUSED, 403);
     await deleteWorkspaceFile(bucket, projectId, path);
     await onCanvasWrite(c.env, projectId, path);
     return c.json({ success: true });
@@ -391,7 +391,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const bucket = r2(c);
     if (!bucket) return c.json({ error: 'Storage not configured' }, 503);
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json({ error: WRITE_REFUSED }, 403);
+    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json(WRITE_REFUSED, 403);
     const { path, at } = await parseBody(c, RestoreVersionBody);
     const result = await restoreWorkspaceVersion(bucket, projectId, path, at);
     if (!result.ok) return c.json({ error: result.reason }, result.status);
@@ -420,7 +420,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const bucket = r2(c);
     if (!bucket) return c.json({ error: 'Storage not configured' }, 503);
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json({ error: WRITE_REFUSED }, 403);
+    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json(WRITE_REFUSED, 403);
     const body = await parseBody(c, CreateCheckpointBody);
     return c.json(await createCheckpoint(bucket, projectId, body), 201);
   });
@@ -432,7 +432,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const bucket = r2(c);
     if (!bucket) return c.json({ error: 'Storage not configured' }, 503);
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json({ error: WRITE_REFUSED }, 403);
+    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json(WRITE_REFUSED, 403);
     const outcome = await restoreCheckpoint(bucket, projectId, Number(c.req.param('checkpointId')));
     if (!outcome) return c.json({ error: 'That version is no longer available.' }, 404);
     for (const path of [...outcome.restored, ...outcome.removed]) await onCanvasWrite(c.env, projectId, path);
@@ -505,7 +505,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
   });
 
   // POST import — pull a repo's files into the R2 workspace so it opens in the IDE.
-  router.post('/projects/:projectId/import', async (c) => {
+  router.post('/projects/:projectId/import', requireRole(TenantRole.DEVELOPER), async (c) => {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
@@ -518,7 +518,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
   });
 
   // POST commit — push R2 workspace edits back to the repo as a branch + PR.
-  router.post('/projects/:projectId/commit', async (c) => {
+  router.post('/projects/:projectId/commit', requireRole(TenantRole.DEVELOPER), async (c) => {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
@@ -531,7 +531,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
   });
 
   // POST create-repo — make a clean remote repo, bind it, push the workspace.
-  router.post('/projects/:projectId/create-repo', async (c) => {
+  router.post('/projects/:projectId/create-repo', requireRole(TenantRole.DEVELOPER), async (c) => {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
@@ -549,15 +549,14 @@ export function createIdeRoutes(): Hono<HonoEnv> {
   // switching this project from "build in the browser and upload" to "GitHub
   // builds every push and deploys". Returns the committed workflow so the UI can
   // show exactly what was added.
-  router.post('/projects/:projectId/enable-deploys', async (c) => {
+  router.post('/projects/:projectId/enable-deploys', requireRole(TenantRole.DEVELOPER), async (c) => {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
     const body = await parseOptionalBody(c, EnableDeploysBody);
 
-    // Default to the repo already bound to this project, so the common case
-    // needs no argument at all.
+    // Default to the repo already bound to this project: the common case needs no argument.
     const repoId = body.repoId
       ?? (await getRepoStatus(c.env as Env, tenantId, projectId)).repoId;
     if (!repoId) {
@@ -592,6 +591,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     if (!bucket) return c.json({ error: 'Storage not configured' }, 503);
     const project = await loadProjectInTenant(db, tenantId, projectId, { name: projects.name });
     if (!project) return c.json({ error: 'Project not found' }, 404);
+    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json(WRITE_REFUSED, 403);
 
     const form = await c.req.formData();
     const target = String(form.get('target') ?? '');
@@ -670,6 +670,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
       .limit(1);
     if (!proj) return c.json({ error: 'Project not found' }, 404);
     if (Number(proj.tenantId) !== tenantId) return c.json({ error: 'Forbidden' }, 403);
+    if (!(await canWriteFiles(c, db, tenantId, projectId))) return c.json(WRITE_REFUSED, 403);
 
     const form = await c.req.formData();
 
@@ -765,7 +766,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
    * than trusted — an unreadable `pii` silently read as `none` would turn a refusal into a
    * permission.
    */
-  router.post('/datasets/import', async (c) => {
+  router.post('/datasets/import', requireRole(TenantRole.DEVELOPER), async (c) => {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const body = await parseBody(c, ImportDatasetBody);
@@ -789,7 +790,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     return c.json(dataset!, 201);
   });
 
-  router.post('/datasets/generate', async (c) => {
+  router.post('/datasets/generate', requireRole(TenantRole.DEVELOPER), async (c) => {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const body = await parseBody(c, GenerateDatasetBody);
@@ -841,8 +842,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     return c.json(rows);
   });
 
-  // POST /training, PUT /training/:id, /training/:id/artifact, /evaluate, /notebook and /dataset
-  // live in ideTrainingRoutes.ts (mounted before this router): application/training owns them.
+  // POST /training, PUT /training/:id, /artifact, /evaluate, /notebook, /dataset: ideTrainingRoutes.ts (mounted first).
 
   router.get('/training/:id', async (c) => {
     const db = requestDb(c);
@@ -864,7 +864,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     return c.json(rows);
   });
 
-  router.post('/training/:id/logs', async (c) => {
+  router.post('/training/:id/logs', requireRole(TenantRole.DEVELOPER), async (c) => {
     const body = await parseBody(c, TrainingLogBody);
     const jobId = c.req.param('id');
     const db = requestDb(c);

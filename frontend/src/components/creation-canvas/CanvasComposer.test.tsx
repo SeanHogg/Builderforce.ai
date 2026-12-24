@@ -290,6 +290,16 @@ describe('the one composer, read from context (AE-G089)', () => {
 
   /** "An agent" on a board whose app has a manifest could mean a teammate or a feature of
    *  the app; choosing the feature sends the line to the declaration form, not to Brain. */
+  it('captures a feature request verbatim even when the app can define agents', () => {
+    const value = 'Add an agent that triages issues';
+    const { onCaptureIdea } = renderComposer({
+      appAgents: { hasAppManifest: true, onDefine: vi.fn() },
+      input: { value, onChange: vi.fn() },
+    });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(onCaptureIdea).toHaveBeenCalledWith(value);
+  });
+
   it('hands an agent request to the app declaration when the reader picks the feature', () => {
     const onDefine = vi.fn();
     const { onAsk } = renderComposer({

@@ -12,6 +12,7 @@ import {
   type CampaignBlocker,
   type CampaignTransport,
   type EmailTemplate,
+  validSmsSender,
   type SenderIdentity,
 } from '@/lib/growthApi';
 import type { MailboxConnection } from '@/lib/mailboxApi';
@@ -21,6 +22,9 @@ import { button, input, muted, optionStyle, primary, selectStyle } from './growt
 /** A draft campaign as the composer holds it before it becomes a row. */
 interface Draft {
   name: string;
+  fromNumber: string;
+  bodyText: string;
+  scheduledAt: string;
   subject: string;
   bodyHtml: string;
   audienceId: number | null;
@@ -33,7 +37,7 @@ interface Draft {
 }
 
 const EMPTY_DRAFT: Draft = {
-  name: '', subject: '', bodyHtml: '', audienceId: null, templateId: null,
+  fromNumber: '', bodyText: '', scheduledAt: '', name: '', subject: '', bodyHtml: '', audienceId: null, templateId: null,
   transport: 'platform', senderIdentityId: null, mailboxConnectionId: null,
   connectorConnectionId: null, fromName: '',
 };
@@ -41,6 +45,10 @@ const EMPTY_DRAFT: Draft = {
 export interface CampaignDraftBody {
   name: string;
   audienceId: number;
+  channel?: 'email' | 'sms';
+  scheduledAt?: string;
+  fromNumber?: string;
+  bodyText?: string;
   subject?: string;
   bodyHtml?: string;
   senderIdentityId?: number;
@@ -59,6 +67,7 @@ interface CampaignComposerProps {
   audiences: Audience[];
   senders: SenderIdentity[];
   mailboxes: MailboxConnection[];
+  twilioConnections?: ConnectorConnection[];
   sendgridConnections: ConnectorConnection[];
   /** A template picked from the Templates tab, carried over via `?template=`. */
   initialTemplateId: number | null;
@@ -66,7 +75,7 @@ interface CampaignComposerProps {
 }
 
 export function CampaignComposer({
-  open, onClose, busy, templates, audiences, senders, mailboxes, sendgridConnections,
+  open, onClose, busy, templates, audiences, senders, mailboxes, sendgridConnections, twilioConnections = [],
   initialTemplateId, onCreate,
 }: CampaignComposerProps) {
   const t = useTranslations('growth');
@@ -101,6 +110,8 @@ export function CampaignComposer({
     }));
   }, [templates]);
 
+  const sms = draft.transport === 'twilio';
+  const connections = sms ? twilioConnections : sendgridConnections;
   const sendableMailboxes = mailboxes.filter((m) => m.allowSending && m.status === 'connected');
   const verifiedSenders = senders.filter((s) => s.status === 'verified');
 
@@ -114,13 +125,16 @@ export function CampaignComposer({
   const draftBlockers = (() => {
     const blockers: CampaignBlocker[] = [];
     if (!draft.name.trim()) blockers.push('name');
-    if (!draft.subject.trim()) blockers.push('subject');
+    if (draft.scheduledAt && !(Date.parse(draft.scheduledAt) > Date.now())) blockers.push('schedule');
+    if (sms && !validSmsSender(draft.fromNumber)) blockers.push('fromNumber');
+    if (sms && !draft.bodyText.trim()) blockers.push('smsBody');
+    if (!sms && !draft.subject.trim()) blockers.push('subject');
     if (draft.audienceId == null) blockers.push('audience');
     if (draft.transport === 'mailbox' && draft.mailboxConnectionId == null) blockers.push('mailbox');
-    if (draft.transport !== 'mailbox' && draft.senderIdentityId == null) blockers.push('sender');
+    if (!sms && draft.transport !== 'mailbox' && draft.senderIdentityId == null) blockers.push('sender');
     // SendGrid enforces its own sender verification, so it needs BOTH a verified
     // identity (above) and the key to deliver through.
-    if (draft.transport === 'sendgrid' && !draft.connectorConnectionId) blockers.push('connection');
+    if ((sms || draft.transport === 'sendgrid') && !draft.connectorConnectionId) blockers.push('connection');
     return blockers;
   })();
 
@@ -160,11 +174,11 @@ export function CampaignComposer({
 
         <fieldset style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: 12 }}>
           <legend style={{ ...muted, padding: '0 4px' }}>{t('composer.transport')}</legend>
-          {(['platform', 'mailbox', 'sendgrid'] as const).map((transport) => (
+          {(['platform', 'mailbox', 'sendgrid', 'twilio'] as const).map((transport) => (
             <label key={transport} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 6 }}>
               <input type="radio" name="transport" value={transport} disabled={busy}
                 checked={draft.transport === transport}
-                onChange={() => setDraft((d) => ({ ...d, transport }))} />
+                onChange={() => setDraft((d) => ({ ...d, transport, connectorConnectionId: null }))} />
               <span>
                 <span>{t(`campaigns.transport.${transport}`)}</span>
                 <span style={{ ...muted, display: 'block' }}>{t(`composer.transportHint.${transport}`)}</span>
@@ -173,7 +187,13 @@ export function CampaignComposer({
           ))}
         </fieldset>
 
-        {draft.transport === 'mailbox' ? (
+        {sms ? (
+          <label style={{ display: 'grid', gap: 4 }}>
+            {t('composer.fromNumber')}
+            <input type="tel" style={input} value={draft.fromNumber} disabled={busy}
+              onChange={(e) => setDraft({ ...draft, fromNumber: e.target.value })} />
+          </label>
+        ) : draft.transport === 'mailbox' ? (
           <label style={{ display: 'grid', gap: 4 }}>
             <span style={muted}>{t('composer.mailbox')}</span>
             <select style={selectStyle} value={draft.mailboxConnectionId ?? ''} disabled={busy}
@@ -199,20 +219,32 @@ export function CampaignComposer({
           </label>
         )}
 
-        {draft.transport === 'sendgrid' && (
+        {(sms || draft.transport === 'sendgrid') && (
           <label style={{ display: 'grid', gap: 4 }}>
             <span style={muted}>{t('composer.connection')}</span>
             <select style={selectStyle} value={draft.connectorConnectionId ?? ''} disabled={busy}
               onChange={(e) => setDraft((d) => ({ ...d, connectorConnectionId: e.target.value || null }))}>
               <option value="" style={optionStyle}>{t('composer.choose')}</option>
-              {sendgridConnections.map((connection) => (
+              {connections.map((connection) => (
                 <option key={connection.id} value={connection.id} style={optionStyle}>{connection.name}</option>
               ))}
             </select>
-            {sendgridConnections.length === 0 && <span style={muted}>{t('composer.noConnections')}</span>}
+            {connections.length === 0 && <span style={muted}>{t('composer.noConnections')}</span>}
           </label>
         )}
 
+        <label style={{ display: 'grid', gap: 4 }}>
+          {t('composer.schedule')}
+          <input type="datetime-local" style={input} disabled={busy} value={draft.scheduledAt}
+            onChange={(e) => setDraft({ ...draft, scheduledAt: e.target.value })} />
+        </label>
+        {sms ? (
+          <label style={{ display: 'grid', gap: 4 }}>
+            {t('composer.smsBody')}
+            <textarea style={input} disabled={busy} value={draft.bodyText}
+              onChange={(e) => setDraft({ ...draft, bodyText: e.target.value })} />
+          </label>
+        ) : <>
         <label style={{ display: 'grid', gap: 4 }}>
           <span style={muted}>{t('composer.fromName')}</span>
           <input style={input} value={draft.fromName} disabled={busy}
@@ -235,20 +267,23 @@ export function CampaignComposer({
             placeholder={t('campaigns.bodyPlaceholder')} />
           <span style={muted}>{t('composer.mergeHelp')}</span>
         </label>
+        </>}
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" style={primary} disabled={busy || draftBlockers.length > 0}
             onClick={() => onCreate({
               name: draft.name,
               audienceId: draft.audienceId!,
-              subject: draft.subject,
-              bodyHtml: draft.bodyHtml,
               transport: draft.transport,
-              ...(draft.templateId != null ? { templateId: draft.templateId } : {}),
-              ...(draft.senderIdentityId != null ? { senderIdentityId: draft.senderIdentityId } : {}),
-              ...(draft.mailboxConnectionId != null ? { mailboxConnectionId: draft.mailboxConnectionId } : {}),
+              ...(draft.scheduledAt ? { scheduledAt: new Date(draft.scheduledAt).toISOString() } : {}),
+              ...(sms ? { channel: 'sms', fromNumber: draft.fromNumber.trim(), bodyText: draft.bodyText } : {
+                channel: 'email', subject: draft.subject, bodyHtml: draft.bodyHtml,
+              }),
+              ...(!sms && draft.templateId != null ? { templateId: draft.templateId } : {}),
+              ...(!sms && draft.senderIdentityId != null ? { senderIdentityId: draft.senderIdentityId } : {}),
+              ...(!sms && draft.mailboxConnectionId != null ? { mailboxConnectionId: draft.mailboxConnectionId } : {}),
               ...(draft.connectorConnectionId ? { connectorConnectionId: draft.connectorConnectionId } : {}),
-              ...(draft.fromName.trim() ? { fromName: draft.fromName.trim() } : {}),
+              ...(!sms && draft.fromName.trim() ? { fromName: draft.fromName.trim() } : {}),
             })}>
             {t('campaigns.add')}
           </button>

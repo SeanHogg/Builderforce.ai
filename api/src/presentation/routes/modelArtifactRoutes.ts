@@ -27,7 +27,7 @@ import { wildcardPath } from '@builderforce/hono-wildcard-path';
 import { artifactBaseOf, isArtifactFormat } from '@builderforce/model-artifact';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
-import type { Db } from '../../infrastructure/database/connection';
+import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import type { Env, HonoEnv } from '../../env';
 import { InternalError } from '../../domain/shared/errors';
 import { modelArtifactServices } from '../../application/modelArtifacts/modelArtifactServices';
@@ -35,7 +35,7 @@ import { ARTIFACT_STORAGE_NOT_CONFIGURED, artifactCreated, storeFailure } from '
 import { storeJobArtifact } from '../../application/training/storeJobArtifact';
 import { storeJobArtifactDeps } from '../../application/training/trainingServices';
 import { trainJobOf, trainJobTokenOrSession } from '../middleware/trainJobTokenAuth';
-import { artifactUploadFiles } from './artifactUploadForm';
+import { artifactUploadFiles, readArtifactForm } from './artifactUploadForm';
 import { storeArtifact } from '../../application/modelArtifacts/storeArtifact';
 import { registerArtifact, type RegisterArtifactResult } from '../../application/modelArtifacts/registerArtifact';
 import { getArtifact, listArtifacts, readArtifactFile } from '../../application/modelArtifacts/artifactReads';
@@ -112,7 +112,7 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
     const services = modelArtifactServices(c.env as Env, db);
     if (!services) return c.json(ARTIFACT_STORAGE_NOT_CONFIGURED, 503);
 
-    const form = await c.req.formData().catch(() => null);
+    const form = await readArtifactForm(c);
     if (!form) return c.json({ error: 'multipart/form-data body is required' }, 400);
     const format = formText(form, 'format');
     if (!isArtifactFormat(format)) return c.json({ error: 'format is required and must be a known artifact format' }, 400);

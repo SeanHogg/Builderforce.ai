@@ -145,7 +145,7 @@ describe('trainLoRAOnEngine metrics', () => {
 
   it('reports on failure too', async () => {
     const h = hooks();
-    await expect(trainLoRAOnEngine(cpu, { modelId: 'metrics-fail', params: params('lora'), examples: ['   '], modelConfig: MODEL_CONFIG }, h)).rejects.toThrow(/No training text/);
+    await expect(trainLoRAOnEngine(cpu, { modelId: 'metrics-fail', params: params('lora'), examples: ['   '], modelConfig: MODEL_CONFIG }, h)).rejects.toMatchObject({ name: 'StudioError', code: 'noTrainingText' });
     expect(h.measured).toHaveLength(1);
     expect(h.measured[0]!.steps).toBe(0);
     expect(h.measured[0]!.cancelled).toBe(false);

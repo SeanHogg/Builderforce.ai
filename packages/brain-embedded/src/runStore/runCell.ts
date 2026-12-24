@@ -18,6 +18,7 @@ import type { PendingGateOutcome } from './prefetchGate';
 import type { RunClaim } from './runClaim';
 import type { PublishHold } from './publishHold';
 import type { RequestContext } from '@builderforce/agent-stall';
+import type { RunOutcomeTrace } from '@builderforce/learned-routing';
 import { DEFAULT_SHIP_POLICY, type ReviewVerdict, type ShipPolicy } from '@builderforce/run-guards';
 import { createPauseGate, type PauseGate } from '@builderforce/agent-loop';
 
@@ -63,6 +64,8 @@ export interface RunCell {
   trace: BrainTraceEvent[];
   /** Workflow stage spans of the chat's runs (`pushWorkflowSpan`): measurement beside the trace, never persisted as steps. */
   workflow: BrainTraceEvent[];
+  /** The kernel's settled trace of THIS run (its outcome row's `trace`), read back by a bench driver; cleared as a run begins. */
+  deliveredTrace?: RunOutcomeTrace | undefined;
   running: boolean;
   streamingText: string;
   error: string;

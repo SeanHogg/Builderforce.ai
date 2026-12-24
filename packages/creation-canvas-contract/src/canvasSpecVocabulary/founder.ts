@@ -40,7 +40,7 @@ export const FOUNDER_SPEC_FLAGS: Readonly<Record<FounderObjectKind, SpecKindFlag
     switchOffer: F.none, doNotSay: F.none, summary: COMMON.summary, sources: COMMON.sources,
   },
   idea: {
-    stage: F.bookkeeping, scratch: F.none, problem: F.none, segment: F.none, riskiestAssumptions: F.none, nextStep: F.none, testedBy: F.none,
+    stage: F.bookkeeping, verdict: F.none, scratch: F.none, problem: F.none, segment: F.none, riskiestAssumptions: F.none, nextStep: F.none, testedBy: F.none,
     evidence: F.computed,
     promotedTo: F.none, capturedAt: F.bookkeeping, summary: COMMON.summary, sources: COMMON.sources,
   },
@@ -49,7 +49,7 @@ export const FOUNDER_SPEC_FLAGS: Readonly<Record<FounderObjectKind, SpecKindFlag
     summary: COMMON.summary, sources: COMMON.sources,
   },
   experiment: {
-    hypothesis: F.none, primaryMetric: F.none, sampleSize: F.none, result: F.none, abTestKey: F.bookkeeping, trafficAllocation: F.derived,
+    hypothesis: F.none, decisionRule: F.none, primaryMetric: F.none, sampleSize: F.none, result: F.none, abTestKey: F.bookkeeping, trafficAllocation: F.derived,
     variants: F.none, evidence: F.computed, significance: F.computed, verdict: F.none, summary: COMMON.summary, sources: COMMON.sources,
   },
   decision: {

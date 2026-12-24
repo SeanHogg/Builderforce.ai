@@ -26,6 +26,7 @@ import { getStoredUser, getStoredWebToken } from '@/lib/auth';
 import { profileApi } from '@/lib/auth/session';
 import { uploadMyAvatar } from '@/lib/freelance/talentProfile';
 import { initialsOf } from '@/lib/initials';
+import { avatarSources } from '@/lib/avatarSources';
 import { faultText } from '@/lib/apiClient';
 /** Initials are the fallback identity — legible at any size, unlike a title. */
 const initials = initialsOf;
@@ -49,7 +50,7 @@ export function ProfileAvatar({ displayName, avatarUrl, size = 64 }: {
     border: '1px solid var(--border-subtle)',
   };
   // eslint-disable-next-line @next/next/no-img-element
-  if (avatarUrl) return <img src={avatarUrl} alt="" width={size} height={size} style={common} />;
+  if (avatarUrl) return <img {...avatarSources(avatarUrl, size)} alt="" width={size} height={size} style={common} />;
   return (
     <div
       style={{

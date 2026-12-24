@@ -200,7 +200,7 @@ export interface SenderIdentity {
  *   mailbox   the tenant's own connected Microsoft 365 / Gmail account
  *   sendgrid  the tenant's Twilio SendGrid connection
  */
-export type CampaignTransport = 'platform' | 'mailbox' | 'sendgrid';
+export type CampaignTransport = 'platform' | 'mailbox' | 'sendgrid' | 'twilio';
 
 export interface EmailTemplate {
   id: number;
@@ -239,6 +239,9 @@ export interface MarketingAsset {
 }
 
 export interface Campaign {
+  channel?: 'email' | 'sms'; fromNumber?: string | null;
+  bodyText?: string;
+  scheduledAt?: string | null;
   id: number;
   name: string;
   subject: string;
@@ -275,7 +278,7 @@ export const growthApi = {
 
   addMembers: (
     audienceId: number,
-    members: Array<{ email: string; name?: string; attributes?: Record<string, unknown> }>,
+    members: Array<{ email: string; name?: string; phone?: string; attributes?: Record<string, unknown> }>,
   ): Promise<{ added: number; updated: number; rejected: number }> =>
     apiRequest(`${GROWTH}/audiences/${audienceId}/members`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ members }),
@@ -300,6 +303,7 @@ export const growthApi = {
   listCampaigns: (): Promise<{ campaigns: Campaign[] }> => apiRequest(`${GROWTH}/campaigns`),
 
   createCampaign: (body: {
+    channel?: 'email' | 'sms'; fromNumber?: string | null; scheduledAt?: string | null; bodyText?: string;
     name: string; audienceId: number; subject?: string; bodyHtml?: string;
     senderIdentityId?: number; projectId?: number; templateId?: number;
     transport?: CampaignTransport; mailboxConnectionId?: number;
@@ -312,6 +316,7 @@ export const growthApi = {
   updateCampaign: (
     campaignId: number,
     patch: {
+      channel?: 'email' | 'sms'; fromNumber?: string | null; scheduledAt?: string | null; bodyText?: string;
       name?: string; subject?: string; bodyHtml?: string; senderIdentityId?: number | null;
       audienceId?: number; templateId?: number | null; transport?: CampaignTransport;
       mailboxConnectionId?: number | null; connectorConnectionId?: string | null; fromName?: string;
@@ -393,14 +398,17 @@ export const growthApi = {
     apiRequest(`${GROWTH}/assets/${assetId}`, { method: 'DELETE' }),
 };
 
+export const validSmsSender = (number?: string | null) => /^\+[1-9]\d{7,14}$/.test(number?.trim() ?? '');
+
 /**
  * Every reason a campaign cannot be sent — the ONE list, because the labels are
  * looked up as `growth.campaigns.blocker.<blocker>` at runtime. A value added
  * here without its five catalog entries fails `messages.test.ts`, which is the
  * only guard that can see a key assembled from a suffix.
  */
+
 export const CAMPAIGN_BLOCKERS = [
-  'status', 'name', 'subject', 'sender', 'audience', 'mailbox', 'connection',
+  'status', 'name', 'subject', 'sender', 'audience', 'mailbox', 'connection', 'smsBody', 'schedule', 'fromNumber',
 ] as const;
 
 export type CampaignBlocker = (typeof CAMPAIGN_BLOCKERS)[number];
@@ -426,9 +434,14 @@ export function campaignBlockers(
 ): CampaignBlocker[] {
   const blockers: CampaignBlocker[] = [];
   if (campaign.status !== 'draft') blockers.push('status');
-  if (!campaign.subject.trim()) blockers.push('subject');
+  const sms = campaign.transport === 'twilio';
+  if (!sms && !campaign.subject.trim()) blockers.push('subject');
 
-  if (campaign.transport === 'mailbox') {
+  if (sms) {
+    if (!validSmsSender(campaign.fromNumber)) blockers.push('fromNumber');
+    if (!campaign.bodyText?.trim()) blockers.push('smsBody');
+    if (!campaign.connectorConnectionId) blockers.push('connection');
+  } else if (campaign.transport === 'mailbox') {
     const mailbox = mailboxes.find((m) => m.id === campaign.mailboxConnectionId);
     if (!mailbox || mailbox.status !== 'connected' || !mailbox.allowSending) blockers.push('mailbox');
   } else {

@@ -35,6 +35,7 @@ describe('regression: the terminal tick\'s delivered trace reaches the bench run
     const delivered = terminal?.evidence?.trace;
     expect(delivered).toBeDefined();
     expect(run.trace).toEqual(delivered);
-    expect(run.telemetryWrites).toBeGreaterThan(0);
+    // regression: the cloud writes no per-span row — a MEASURED zero (the trace rides the outcome), never unmeasured.
+    expect(run.telemetryWrites).toBe(0);
   });
 });

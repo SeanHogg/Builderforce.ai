@@ -27488,6 +27488,7 @@
         "positioning": "Positioning",
         "postMoney": "Post-money",
         "pricingModel": "Pricing model",
+        "decisionRule": "Decision rule",
         "primaryMetric": "Primary metric",
         "progress": "Progress",
         "proofPoints": "Proof points",
@@ -29359,6 +29360,12 @@
     "noticeIdeaActFailed": "That idea action could not be completed.",
     "noticeIdeaNothingToReveal": "Name the interview, experiment or form that tested this idea before grading it.",
     "noticeIdeaRevealMissing": "None of the named evidence is on this board: {refs}.",
+    "ideaDecision": {
+      "pursue": "Pursue",
+      "pivot": "Pivot",
+      "kill": "Kill"
+    },
+    "noticeIdeaDecision": "Decision: {verdict}",
     "noticeIdeaRevealMet": "The evidence answered. This idea is validated.",
     "noticeIdeaRevealMissed": "The named evidence is on the board but has not answered yet. Not a grade of yes — a miss until it does.",
     "surface": {
@@ -29721,7 +29728,7 @@
         "label": "Ideas",
         "regionLabel": "This canvas’s idea scratchpad",
         "heading": "Idea scratchpad",
-        "lede": "Write ideas down the moment you have them — jot one in the prompt below and Enter keeps it as a card on the board. Track each one from a first thought to something tested, so Brain can research it and customer interviews can test it.",
+        "lede": "Collect early ideas and track what you learn from interviews and experiments.",
         "filterLabel": "Show ideas by stage",
         "filterAll": "All ideas",
         "stageLabel": "Stage of “{idea}”",
@@ -29737,7 +29744,7 @@
         "count": "{count, plural, =0 {No ideas} one {# idea} other {# ideas}}",
         "empty": {
           "title": "No ideas yet",
-          "body": "Jot the next idea you have in the prompt below — half-formed is fine. Each one lands on the board as a card you can research, test with customer interviews, and turn into something real."
+          "body": "Choose Idea, type an idea or a request, then press Enter to save it as a card."
         },
         "filteredEmpty": "No ideas at this stage.",
         "row": {
@@ -32010,11 +32017,14 @@
       "blocker": {
         "name": "Add a campaign name",
         "status": "Already sent",
+        "smsBody": "Enter a message",
+        "schedule": "Choose a future time",
+        "fromNumber": "Enter a valid international number",
         "subject": "Add a subject",
         "sender": "Verify a From address",
         "audience": "Audience is empty",
         "mailbox": "Choose a connected mailbox",
-        "connection": "Choose a SendGrid connection"
+        "connection": "Choose a connection"
       },
       "compose": "New campaign",
       "confirmSendTitle": "Send this campaign?",
@@ -32022,6 +32032,7 @@
       "transport": {
         "platform": "Sent by Builderforce",
         "mailbox": "Sent from your mailbox",
+        "twilio": "Twilio SMS",
         "sendgrid": "Sent via Twilio SendGrid"
       }
     },
@@ -32092,19 +32103,23 @@
       "transportHint": {
         "platform": "From an address whose domain you verified with a TXT record.",
         "mailbox": "From your connected Microsoft 365 or Gmail account, as yourself.",
+        "twilio": "Text recipients through your Twilio connection.",
         "sendgrid": "Through your own Twilio SendGrid key, from a verified address."
       },
       "mailbox": "Mailbox",
       "noMailboxes": "No mailbox is connected and enabled for sending.",
       "sender": "From address",
       "noSenders": "No verified From address yet.",
+      "schedule": "Schedule send (local time, optional)",
+      "smsBody": "SMS message",
+      "fromNumber": "Twilio sender (+14155551234)",
       "fromName": "Display name",
       "fromNamePlaceholder": "Acme Team",
       "choose": "Choose…",
       "mergeHelp": "Use '{{name}}', '{{email}}', '{{logo}}' and '{{unsubscribe}}', or any '{{field}}' from your audience.",
       "cancel": "Cancel",
-      "connection": "SendGrid connection",
-      "noConnections": "No enabled SendGrid connection. Add one in Settings → Integrations → Connectors."
+      "connection": "Choose a connection",
+      "noConnections": "No enabled connection for this channel."
     }
   },
   "cookieConsent": {
@@ -34739,7 +34754,7 @@
       "prove": {
         "title": "Prove",
         "question": "Which question are you willing to spend money answering?",
-        "body": "Eight ways to make it real, ranked against your specification, cheapest first. Each leads with the question it answers and carries a kill condition — the number that would stop the project — set before it is built rather than after the result is in.",
+        "body": "Ten ways to make it real, ranked against your specification, cheapest first. Each leads with the question it answers and carries a kill condition — the number that would stop the project — set before it is built rather than after the result is in.",
         "prompt": "Rank the ways to make this idea real, cheapest first. For each, tell me the question it answers and what it would cost. For the one you recommend, give me the kill condition — the number that would tell me to stop. My idea: "
       },
       "build": {
@@ -34763,7 +34778,7 @@
       "admin": "Settings."
     },
     "arcNote": "Measure is what makes this a loop rather than a line: the kill condition set during Prove is graded there, and the answer goes back to Idea. A proof with no condition that could fail is a launch with extra steps.",
-    "proofsHead": "Eight ways to make it real",
+    "proofsHead": "Ten ways to make it real",
     "proofsLede": "Ordered the way the product orders them — cheapest first. The recommendation never opens with the whole system, because the expensive failure is not building the wrong thing slowly. It is building the right-looking thing before finding out whether anyone wanted it.",
     "proofsNote": "Every option is always offered. This is advice about what to run first, not a filter — hiding an option would make it a verdict instead of a recommendation.",
     "liveBadge": "Publishes an address",
@@ -34787,6 +34802,18 @@
         "question": "Does anyone actually want this?",
         "summary": "A fake-door landing page, a waitlist, and a demand console judged against a pre-set threshold.",
         "prompt": "Build a smoke test for this idea — a fake-door landing page, a waitlist and a demand console. Set the signup threshold that would tell me to stop before we start. The idea: "
+      },
+      "ab-test": {
+        "name": "A/B test",
+        "question": "Which version converts better?",
+        "summary": "Split traffic evenly and compare one conversion metric.",
+        "prompt": "Create an A/B experiment card with control A and variant B, a 50/50 split and signup rate as the metric. Set a decision rule before launch: pursue B only with a significant improvement of at least 10% after 1,000 visits per arm."
+      },
+      "concierge": {
+        "name": "Concierge test",
+        "question": "Will customers pay for hands-on help?",
+        "summary": "Deliver the service manually to five customers and record repeat purchases.",
+        "prompt": "Create a concierge experiment card. Serve five customers manually. Set the decision rule to pursue if three pay again, pivot if one or two do, and kill if none do."
       },
       "wizard-of-oz": {
         "name": "Wizard of Oz",
@@ -36598,6 +36625,10 @@
     "closeFailed": "The form could not be closed.",
     "noticeCrmImported": "CRM contacts: {added} added, {updated} updated, {rejected} rejected.",
     "crmFailed": "CRM contacts could not be imported.",
+    "emailChannel": "Email",
+    "scheduled": "Scheduled for {time}.",
+    "scheduleInvalid": "Choose a future time before the survey closes.",
+    "suppression": "Managers can send. Unsubscribed and suppressed contacts are skipped.",
     "noticeFormUnpublished": "Publish the form before collecting, sending, or closing it.",
     "noticeFormNoAudience": "Sending requires an audience — add recipients or select a marketing audience.",
     "noticeFormBlocked": "Cannot send: {blockers}. Fix these before trying again.",

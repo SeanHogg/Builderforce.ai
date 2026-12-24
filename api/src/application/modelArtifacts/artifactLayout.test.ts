@@ -1,3 +1,4 @@
+import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ARTIFACT_CONTENT_TYPE_FALLBACK, artifactContentType, artifactFileKey, artifactR2Prefix, isTenantEvermindRef, normaliseArtifactPath } from './artifactLayout';

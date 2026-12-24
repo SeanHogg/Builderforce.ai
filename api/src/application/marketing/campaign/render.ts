@@ -146,6 +146,7 @@ export function renderCampaignEmail(
   bodyHtml: string,
   ctx: RenderContext,
   recipient: CampaignRecipient,
+  links: Record<string, { url: string; clicks: number }> = {},
 ): string {
   const urls = trackingUrls(ctx);
 
@@ -158,11 +159,14 @@ export function renderCampaignEmail(
 
   // Rewrite only http(s) hrefs. mailto:, tel: and anchors are left alone, and
   // the tracker's own links are skipped so a second render cannot double-wrap.
+  let index = 0;
   const tracked = merged.replace(
     /href\s*=\s*"(https?:\/\/[^"]+)"/gi,
     (whole, url: string) => {
       if (url.startsWith(urls.click) || url.startsWith(urls.unsubscribe)) return whole;
-      return `href="${urls.click}?u=${encodeURIComponent(url)}"`;
+      const id = String(++index);
+      links[id] = { url: url.replace(/&amp;/gi, "&"), clicks: 0 };
+      return `href="${urls.click}?link=${id}"`;
     },
   );
 

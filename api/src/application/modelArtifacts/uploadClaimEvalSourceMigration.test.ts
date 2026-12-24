@@ -31,7 +31,7 @@ describe('1426 — upload complete claim + eval source (expand only)', () => {
   it('regression: the backfill\'s server engines are exactly SERVER_EVAL_ENGINES (L6: SQL cannot import the constant)', () => {
     const backfill = sql.match(/UPDATE model_evals\s+SET source = CASE WHEN engine\s*(=\s*'[^']*'|IN\s*\(([^)]*)\))/i);
     expect(backfill).not.toBeNull();
-    const literals = (backfill![2] ?? backfill![1]).match(/'([^']*)'/g)?.map((l) => l.slice(1, -1)) ?? [];
+    const literals = (backfill![2] ?? backfill![1]!).match(/'([^']*)'/g)?.map((l) => l.slice(1, -1)) ?? [];
     expect([...literals].sort()).toEqual([...SERVER_EVAL_ENGINES].sort());
   });
 

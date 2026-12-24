@@ -9,6 +9,7 @@
 
 import type { BrainMessage } from '../types';
 import type { BrainTraceEvent } from '../brainTriage';
+import type { RunOutcomeTrace } from '@builderforce/learned-routing';
 import { forgetResolvedModels } from '../lastResolvedModel';
 import { toolActivity } from '../runActivity';
 import { EMPTY_SNAPSHOT } from './runCell';
@@ -142,6 +143,12 @@ export function getRunTrace(chatId: RunKey | null): BrainTraceEvent[] {
 export function getRunWorkflow(chatId: RunKey | null): BrainTraceEvent[] {
   if (chatId == null) return [];
   return cells.get(chatId)?.workflow ?? [];
+}
+
+/** The kernel's settled trace of a chat's LAST run (its outcome row's `trace`) — what a bench driver hands the efficiency rules. Undefined until a run settles one. */
+export function getRunDeliveredTrace(chatId: RunKey | null): RunOutcomeTrace | undefined {
+  if (chatId == null) return undefined;
+  return cells.get(chatId)?.deliveredTrace;
 }
 
 /**
