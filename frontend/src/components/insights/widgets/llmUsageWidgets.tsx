@@ -16,7 +16,7 @@
  */
 
 import { useTranslations } from 'next-intl';
-import { WidgetStat as Stat, WidgetMuted as Muted, useSourceState } from '@/components/widgets/widgetBody';
+import { sourceStat, WidgetStat as Stat, WidgetMuted as Muted, useSourceState } from '@/components/widgets/widgetBody';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { BarChart } from '@/components/charts/BarChart';
@@ -28,7 +28,6 @@ import { useLlmUsage, useLlmBySource } from '../insightsSources';
 const DRILL: ComponentDrill = { kind: 'panel', hub: 'ai', panel: 'llm-usage' };
 /** Cost-bearing cards are a manager surface — gated like the finance lens. */
 const FINANCE_CAP = 'insights.finance' as const;
-
 
 // ── Card-body wrappers: own loading / error so each widget needn't repeat it ────
 
@@ -81,12 +80,9 @@ function LlmTokensCard(_props: ComponentSurfaceProps) {
   );
 }
 
-function LlmRequestsCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const { data, state, t } = useUsageBody();
-  if (!data) return state;
-  return <Stat value={int(data.totalRequests)} sub={t('llmUsage.requestsSub')} />;
-}
+const LlmRequestsCard = sourceStat(useUsageBody, (data, t, { int }) => ({
+  value: int(data.totalRequests), sub: t('llmUsage.requestsSub'),
+}));
 
 function LlmByModelCard(_props: ComponentSurfaceProps) {
   const { compactTokens } = useInsightFormat();
@@ -101,12 +97,9 @@ function LlmByModelCard(_props: ComponentSurfaceProps) {
   return <BarChart data={bars} maxRows={6} formatValue={(v) => compactTokens(v)} ariaLabel={t('llmUsage.byModel')} />;
 }
 
-function LlmSpendCard(_props: ComponentSurfaceProps) {
-  const { usd } = useInsightFormat();
-  const { data, state, t } = useSourceBody();
-  if (!data) return state;
-  return <Stat value={usd(data.totals.estimatedCostUsd)} sub={t('llmUsage.spendSub')} />;
-}
+const LlmSpendCard = sourceStat(useSourceBody, (data, t, { usd }) => ({
+  value: usd(data.totals.estimatedCostUsd), sub: t('llmUsage.spendSub'),
+}));
 
 /** Translation key per source bucket — the catalogs own the wording. */
 const SOURCE_LABEL_KEY: Record<'cloud' | 'on-prem' | 'web', string> = {

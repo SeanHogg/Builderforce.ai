@@ -26,6 +26,7 @@
  * exactly as `adsApi` documents.
  */
 
+import { query } from '@/lib/adsQuery';
 import { apiRequest } from './apiClient';
 import type { AdNetwork, AdObjective, AdStatus } from './adsApi';
 
@@ -154,15 +155,6 @@ export interface AdCreative {
 export interface AdAccountRef {
   connectionId?: string;
   network?: AdNetwork;
-}
-
-function query(params: Record<string, string | undefined>): string {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value) search.set(key, value);
-  }
-  const qs = search.toString();
-  return qs ? `?${qs}` : '';
 }
 
 export const adSetsApi = {

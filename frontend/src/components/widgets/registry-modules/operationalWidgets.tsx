@@ -12,6 +12,8 @@
  * Mirrors coreWidgets.tsx / catalogWidgets.tsx exactly.
  */
 
+import { GroupedDonut, rankedCard, topBars } from './chartCards';
+import { latestTs } from '@/components/widgets/registry-modules/latestTs';
 import { useTranslations } from 'next-intl';
 import {
   workflowDefinitions,
@@ -27,7 +29,6 @@ import { InsightStat } from '@/components/dashboard/InsightStat';
 import { formatRecency } from '@/components/dashboard/metricFormat';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
 import { DonutChart } from '@/components/charts/DonutChart';
-import { BarChart, type BarDatum } from '@/components/charts/BarChart';
 import { colorAt } from '@/components/charts/chartColors';
 import { useInsightFormat } from '@/components/insights/format';
 
@@ -44,24 +45,6 @@ function useBrainChats() {
 }
 
 /** Most-recent ISO timestamp across a list (drives the "last activity Xh ago" badge). */
-function latestTs(times: Array<string | null | undefined>): number | null {
-  let max = -Infinity;
-  for (const t of times) {
-    if (!t) continue;
-    const ms = Date.parse(t);
-    if (Number.isFinite(ms) && ms > max) max = ms;
-  }
-  return max === -Infinity ? null : max;
-}
-
-/** Top-N descending bars over a value accessor, dropping zero/empty values. */
-function topBars<T>(items: T[], value: (t: T) => number, label: (t: T) => string, key: (t: T) => string, n = 8): BarDatum[] {
-  return items
-    .filter((it) => value(it) > 0)
-    .sort((a, b) => value(b) - value(a))
-    .slice(0, n)
-    .map((it, i) => ({ key: key(it), label: label(it), value: value(it), color: colorAt(i) }));
-}
 
 // ── Tasks board (`/tasks`, group: 'tasks') ─────────────────────────────────────
 
@@ -120,16 +103,10 @@ function TasksWipCard(_props: ComponentSurfaceProps) {
 // ── Workflows (`/workflows`, group: 'workflows') ───────────────────────────────
 
 /** Which workflows have run the most — surfaces the busy vs dormant automations. */
-function WorkflowRunsCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = useWorkflows();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  const bars = topBars(data, (w) => w.runCount ?? 0, (w) => w.name, (w) => w.id);
-  if (!bars.length) return <Muted>{t('op.noRuns')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.opWorkflowRuns')} />;
-}
+const WorkflowRunsCard = rankedCard(useWorkflows, {
+  empty: 'op.noRuns', title: 'title.opWorkflowRuns',
+  bars: data => topBars(data, (w) => w.runCount ?? 0, (w) => w.name, (w) => w.id),
+});
 
 /** Last-run outcome mix across all workflows — spot the failing/stale ones. */
 function WorkflowHealthCard(_props: ComponentSurfaceProps) {
@@ -166,29 +143,9 @@ function WorkflowHealthCard(_props: ComponentSurfaceProps) {
 
 /** Chats grouped by where they were created (brainstorm / ide / project). */
 function BrainChatsByOriginCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
   const t = useTranslations('components');
-  const { data, error } = useBrainChats();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  if (data.length === 0) return <Muted>{t('op.noChats')}</Muted>;
-  const counts = new Map<string, number>();
-  for (const c of data) {
-    const o = c.origin || t('op.originOther');
-    counts.set(o, (counts.get(o) ?? 0) + 1);
-  }
-  const segments = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([k, v], i) => ({ key: k, label: k, value: v, color: colorAt(i) }));
-  return (
-    <DonutChart
-      segments={segments}
-      centerValue={int(data.length)}
-      centerLabel={t('op.chats')}
-      formatValue={(v) => int(v)}
-      ariaLabel={t('title.opBrainByOrigin')}
-    />
-  );
+  return <GroupedDonut source={useBrainChats()} empty="op.noChats" title="title.opBrainByOrigin" center="op.chats"
+    group={row => row.origin || t('op.originOther')} />;
 }
 
 /** Total active threads with the most-recent-activity recency badge. */

@@ -1,3 +1,4 @@
+import { canonicalMetadata } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
@@ -8,17 +9,7 @@ import styles from './Method.module.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('method');
-  return {
-    title: t('seo.title'),
-    description: t('seo.description'),
-    alternates: { canonical: 'https://builderforce.ai/method' },
-    openGraph: {
-      title: t('seo.title'),
-      description: t('seo.description'),
-      url: 'https://builderforce.ai/method',
-      type: 'website',
-    },
-  };
+  return canonicalMetadata(t('seo.title'), t('seo.description'), 'https://builderforce.ai/method');
 }
 
 /**

@@ -15,7 +15,7 @@ import { RecordingLead } from '@/components/replay/RecordingLead';
 import { EraseVisitorAction } from '@/components/replay/EraseVisitorAction';
 import { funnelLevelId } from '@/components/replay/funnels/funnelLevel';
 import type { InsightPanelKindProps } from '../panelKinds';
-import { PanelPending as Pending } from './PanelPending';
+import { panelResult, PanelPending as Pending } from './PanelPending';
 
 function useRecording(siteId: string, id: string) {
   return useAdminData<ReplayRecordingDto>(() => replayApi.getRecording(siteId, id), [siteId, id]);
@@ -53,7 +53,5 @@ export function RecordingJourneyTab({ siteId, id, push }: InsightPanelKindProps)
 }
 
 export function RecordingLeadTab({ siteId, id }: InsightPanelKindProps) {
-  const { data, loading, error } = useRecording(siteId, id);
-  if (!data) return <Pending loading={loading} error={error} />;
-  return <RecordingLead recording={data} />;
+  return panelResult(useRecording(siteId, id), (data) => <RecordingLead recording={data} />);
 }

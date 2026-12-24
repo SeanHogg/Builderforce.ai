@@ -12,6 +12,8 @@
  * backend endpoint where the surface already fetches the signal.
  */
 
+import { GroupedDonut } from './chartCards';
+import { latestTs } from '@/components/widgets/registry-modules/latestTs';
 import { useTranslations } from 'next-intl';
 import {
   alertsApi,
@@ -39,15 +41,6 @@ import { useInsightFormat } from '@/components/insights/format';
 // ── Shared helpers ─────────────────────────────────────────────────────────────
 
 /** Most-recent ISO timestamp across a list (drives the "last activity Xh ago" badge). */
-function latestTs(times: Array<string | null | undefined>): number | null {
-  let max = -Infinity;
-  for (const t of times) {
-    if (!t) continue;
-    const ms = Date.parse(t);
-    if (Number.isFinite(ms) && ms > max) max = ms;
-  }
-  return max === -Infinity ? null : max;
-}
 
 /**
  * Bucket ISO timestamps into a per-UTC-day count series spanning the last `days`
@@ -156,7 +149,6 @@ function AlertRuleHealthCard(_props: ComponentSurfaceProps) {
 
 /** Event-volume trend from the tenant activity rollup's daily series. */
 function LogVolumeTrendCard({ days }: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
   const t = useTranslations('components');
   const { data, error } = useActivityRollup(days);
   if (error) return <Muted>{error}</Muted>;
@@ -164,16 +156,7 @@ function LogVolumeTrendCard({ days }: ComponentSurfaceProps) {
   if (!data.daily.length) return <Muted>{t('obs.noEvents')}</Muted>;
   const labels = data.daily.map((d) => d.date.slice(5));
   const values = data.daily.map((d) => d.count);
-  return (
-    <TrendChart
-      labels={labels}
-      series={[{ key: 'events', label: t('obs.eventsPerDay'), values, color: colorAt(0) }]}
-      height={180}
-      area
-      formatValue={(v) => int(v)}
-      ariaLabel={t('title.obsLogVolume')}
-    />
-  );
+  return <DailyTrend labels={labels} values={values} seriesKey="events" label={t('obs.eventsPerDay')} color={colorAt(0)} title={t('title.obsLogVolume')} />;
 }
 
 /** Event-type mix donut (commit / review / deploy / …) from the rollup's byType. */
@@ -278,26 +261,8 @@ function IntegrationsConnectedCard(_props: ComponentSurfaceProps) {
 
 /** By-provider mix donut — which tools the workspace is wired into. */
 function IntegrationsByProviderCard(_props: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = useIntegrations();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('loading')}</Muted>;
-  if (data.length === 0) return <Muted>{t('obs.noIntegrations')}</Muted>;
-  const counts = new Map<string, number>();
-  for (const i of data) counts.set(i.provider, (counts.get(i.provider) ?? 0) + 1);
-  const segments = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([k, v], i) => ({ key: k, label: k, value: v, color: colorAt(i) }));
-  return (
-    <DonutChart
-      segments={segments}
-      centerValue={int(data.length)}
-      centerLabel={t('obs.connected')}
-      formatValue={(v) => int(v)}
-      ariaLabel={t('title.obsIntegrationsByProvider')}
-    />
-  );
+  return <GroupedDonut source={useIntegrations()} empty="obs.noIntegrations" title="title.obsIntegrationsByProvider" center="obs.connected"
+    group={row => row.provider} />;
 }
 
 // ── Content Manager (`/content-manager`, group: 'content') ──────────────────────
@@ -348,7 +313,6 @@ function ContentByKindCard(_props: ComponentSurfaceProps) {
 
 /** Ceremonies-run cadence per day + completion-rate sub-line. */
 function CeremonyCadenceCard({ days }: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
   const t = useTranslations('components');
   const { data, error } = useCeremonyRollup(days);
   if (error) return <Muted>{error}</Muted>;
@@ -356,16 +320,7 @@ function CeremonyCadenceCard({ days }: ComponentSurfaceProps) {
   if (data.totals.sessions === 0) return <Muted>{t('obs.noCeremonies')}</Muted>;
   const labels = data.series.map((d) => d.day.slice(5));
   const values = data.series.map((d) => d.sessions);
-  return (
-    <TrendChart
-      labels={labels}
-      series={[{ key: 'sessions', label: t('obs.ceremoniesPerDay'), values, color: colorAt(3) }]}
-      height={180}
-      area
-      formatValue={(v) => int(v)}
-      ariaLabel={t('title.obsCeremonyCadence')}
-    />
-  );
+  return <DailyTrend labels={labels} values={values} seriesKey="sessions" label={t('obs.ceremoniesPerDay')} color={colorAt(3)} title={t('title.obsCeremonyCadence')} />;
 }
 
 /** Talk-time balance donut: human vs AI-agent share of ceremony speaking time. */
@@ -426,3 +381,11 @@ export const OBSERVABILITY_COMPONENTS: ComponentDef[] = [
   { id: 'obs.ceremony-cadence', group: 'ceremonies', titleKey: 'obsCeremonyCadence', size: 'md', capability: 'insights.engineering', Surface: CeremonyCadenceCard, drill: CEREMONIES_DRILL },
   { id: 'obs.ceremony-balance', group: 'ceremonies', titleKey: 'obsCeremonyBalance', size: 'md', capability: 'insights.engineering', Surface: CeremonyBalanceCard, drill: CEREMONIES_DRILL },
 ];
+
+function DailyTrend({ labels, values, seriesKey, label, color, title }: {
+  labels: string[]; values: number[]; seriesKey: string; label: string; color: string; title: string;
+}) {
+  const { int } = useInsightFormat();
+  return <TrendChart labels={labels} series={[{ key: seriesKey, label, values, color }]}
+    height={180} area formatValue={(v) => int(v)} ariaLabel={title} />;
+}

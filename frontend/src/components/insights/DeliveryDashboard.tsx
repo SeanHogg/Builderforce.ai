@@ -23,17 +23,15 @@
  * three collectors are shared with the tiles beside it instead of re-fetched.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { WidgetGrid } from '@/components/widgets/WidgetGrid';
-import { DaysWindowSelect } from './LensShell';
+import { WindowedDashboard } from './WindowedDashboard';
 import { ExportMenu } from './ExportMenu';
 import { useDeliveryPanel } from './DeliveryPanelProvider';
 import { isDeliveryPanelId, type DeliveryPanelId } from './deliveryPanels';
 import { DELIVERY_HUB_WIDGET_IDS } from './widgets/hubWidgets';
 
 export function DeliveryDashboard() {
-  const [days, setDays] = useState(30);
   const { open } = useDeliveryPanel();
   const searchParams = useSearchParams();
 
@@ -45,13 +43,5 @@ export function DeliveryDashboard() {
     if (isDeliveryPanelId(panelParam)) open(panelParam as DeliveryPanelId);
   }, [panelParam, open]);
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <ExportMenu days={days} />
-        <DaysWindowSelect value={days} onChange={setDays} />
-      </div>
-      <WidgetGrid ids={DELIVERY_HUB_WIDGET_IDS} days={days} />
-    </div>
-  );
+  return <WindowedDashboard ids={DELIVERY_HUB_WIDGET_IDS} actions={(days) => <ExportMenu days={days} />} />;
 }

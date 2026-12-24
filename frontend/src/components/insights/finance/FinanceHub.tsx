@@ -14,6 +14,7 @@
  * redirects deep-link straight into a panel.
  */
 
+import { DrillButton } from '../DrillButton';
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { getAuditReport, type AuditReport } from '@/lib/finopsApi';
@@ -24,23 +25,6 @@ import { pct, hrs } from '@/components/insights/format';
 import { useInsightFormat } from '@/components/insights/format';
 import { useFinancePanel } from './FinancePanelProvider';
 import { isFinancePanelId, type FinancePanelId } from './financePanels';
-
-/** "Open the full lens" affordance, shared by every section header (DRY). */
-function DrillLink({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        fontSize: '0.82rem', fontWeight: 600, padding: '6px 12px', borderRadius: 'var(--radius-md)',
-        border: '1px solid var(--border-subtle)', background: 'transparent',
-        color: 'var(--coral-bright)', cursor: 'pointer', whiteSpace: 'nowrap',
-      }}
-    >
-      {label} →
-    </button>
-  );
-}
 
 export function FinanceHub({ initialDrill }: { initialDrill?: string }) {
   const { usd, int } = useInsightFormat();
@@ -56,7 +40,7 @@ export function FinanceHub({ initialDrill }: { initialDrill?: string }) {
   if (error) return <PmError message={error} />;
   if (!data) return <PmEmpty message={t('loading')} />;
 
-  const drill = (id: FinancePanelId) => <DrillLink label={t('finhub.viewDetails')} onClick={() => open(id)} />;
+  const drill = (id: FinancePanelId) => <DrillButton coral label={t('finhub.viewDetails')} onClick={() => open(id)} />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

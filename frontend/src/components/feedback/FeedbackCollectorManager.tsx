@@ -16,7 +16,7 @@ import { AUTH_API_URL } from '@/lib/auth';
 import { useProjectScope } from '@/lib/ProjectScopeContext';
 import { feedbackApi, type FeedbackCollector, type CreateFeedbackCollectorResult } from '@/lib/feedbackApi';
 import { FeedbackWebhookSettings } from './FeedbackWebhookSettings';
-import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
+import { CopyBlock } from './CopyBlock';
 import { useFormat } from "@/i18n/useFormat";
 import { faultMessage } from '@/lib/apiClient';
 const ingestBase = `${AUTH_API_URL}/api/feedback-ingest`;
@@ -25,7 +25,7 @@ const card: React.CSSProperties = { background: 'var(--bg-base)', border: '1px s
 const input: React.CSSProperties = { padding: '8px 12px', fontSize: 13, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'var(--bg-deep)', color: 'var(--text-primary)', width: '100%', boxSizing: 'border-box' };
 const btnPrimary: React.CSSProperties = { padding: '8px 14px', fontSize: 13, fontWeight: 600, background: 'var(--coral-bright)', color: 'var(--text-on-accent)', border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer' };
 const btnSubtle: React.CSSProperties = { padding: '6px 10px', fontSize: 12, fontWeight: 600, background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', cursor: 'pointer' };
-const pre: React.CSSProperties = { background: 'var(--bg-deep)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: 12, fontSize: 12, color: 'var(--text-primary)', overflowX: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' };
+
 const sectionTitle: React.CSSProperties = { fontWeight: 600, fontSize: 14, marginBottom: 8 };
 
 export function FeedbackCollectorManager() {
@@ -172,8 +172,8 @@ function CollectorPanel({ collector, createdKey, projName, onChanged, setError }
         </div>
 
         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 10 }}>{t('setup.snippetNote')}</div>
-        <CopyBlock label={t('setup.snippet')} value={snippet} />
-        <CopyBlock label={t('setup.endpoint')} value={`${ingestBase}/submit`} />
+        <CopyBlock btnSubtle={btnSubtle} label={t('setup.snippet')} value={snippet} />
+        <CopyBlock btnSubtle={btnSubtle} label={t('setup.endpoint')} value={`${ingestBase}/submit`} />
       </div>
 
       {/* The snippet is not the only door: a team already collecting requests in
@@ -251,25 +251,8 @@ function CreatedKeyPanel({ created, onDismiss }: { created: CreateFeedbackCollec
         <button type="button" style={btnSubtle} onClick={onDismiss}>{t('setup.dismiss')}</button>
       </div>
       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{t('setup.keyOnce')}</div>
-      <CopyBlock label={t('setup.ingestKey')} value={created.ingestKey} />
-      <CopyBlock label={t('setup.curlSnippet')} value={curl} />
-    </div>
-  );
-}
-
-function CopyBlock({ label, value }: { label: string; value: string }) {
-  const t = useTranslations('feedback');
-  // 1500ms confirmation, owned by the shared hook. Was a bare `.then()` with no
-  // `.catch()`, so a denied clipboard became an unhandled rejection.
-  const { copied, copy: copyValue } = useCopyToClipboard(1500);
-  const copy = () => { void copyValue(value); };
-  return (
-    <div style={{ marginTop: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{label}</span>
-        <button type="button" style={btnSubtle} onClick={copy} aria-label={t('setup.copy')}>{copied ? '✓' : '⧉'}</button>
-      </div>
-      <pre style={pre}>{value}</pre>
+      <CopyBlock btnSubtle={btnSubtle} label={t('setup.ingestKey')} value={created.ingestKey} />
+      <CopyBlock btnSubtle={btnSubtle} label={t('setup.curlSnippet')} value={curl} />
     </div>
   );
 }

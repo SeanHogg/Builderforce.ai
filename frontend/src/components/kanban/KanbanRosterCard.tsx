@@ -5,6 +5,7 @@
  * tickets from the per-ticket role/diagnostic audit. Self-contained: fetches its own
  * data and decides its own visibility for manager-only actions.
  */
+import { chip } from '@/components/ui/chipStyle';
 import { Icon } from '@/components/ui/Icon';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -16,10 +17,6 @@ import { RoleAssigneePicker, useAssignableWorkforce } from '@/components/workfor
 import { Select } from '@/components/Select';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 import { useKanbanTemplateCheckout } from '@/lib/useKanbanTemplateCheckout';
-const chip = (bg: string, fg: string): React.CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 8px', borderRadius: 'var(--radius-full)',
-  fontSize: 11, fontWeight: 600, background: bg, color: fg,
-});
 
 export function KanbanRosterCard({ projectId }: { projectId: number }) {
   const errorMessage = useErrorMessage();

@@ -4,6 +4,7 @@ import { statusColor } from '@/lib/statusTone';
 import {
   DEADLINE_TONE,
   daysBetween,
+  monthSegments,
   formatShort,
   parseDate,
   scheduledItems,
@@ -56,22 +57,6 @@ const BAR_H = 20;
  *  that a short bar still has a draggable middle. */
 const GRIP_W = 8;
 const DAY_MS = 86_400_000;
-
-/** Month segments [{ label, days }] covering [start, end] inclusive, for the axis. */
-function monthSegments(start: Date, end: Date): Array<{ label: string; days: number }> {
-  const segments: Array<{ label: string; days: number }> = [];
-  let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
-  const last = startOfDay(end);
-  const fmt = new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit' });
-  while (cursor <= last) {
-    const monthStart = cursor < startOfDay(start) ? startOfDay(start) : cursor;
-    const monthEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
-    const segEnd = monthEnd > last ? last : monthEnd;
-    segments.push({ label: fmt.format(cursor), days: daysBetween(monthStart, segEnd) + 1 });
-    cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
-  }
-  return segments;
-}
 
 export function ScheduleGantt<T extends Schedulable & { id: string | number }>({
   items,

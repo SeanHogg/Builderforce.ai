@@ -17,6 +17,9 @@ export interface PageSeo {
   type?: 'website' | 'article';
   /** Override the OG/Twitter title when the social headline should differ. */
   ogTitle?: string;
+  ogDescription?: string;
+  twitterTitle?: string;
+  twitterDescription?: string;
 }
 
 /**
@@ -40,6 +43,9 @@ export interface SeoKeys {
   description?: string;
   /** The key of the social headline; absent means the social title is the page title. */
   ogTitle?: string;
+  ogDescription?: string;
+  twitterTitle?: string;
+  twitterDescription?: string;
 }
 
 /**
@@ -52,18 +58,25 @@ export async function catalogPageMetadata(namespace: string, path: string, keys:
     title: t(keys.title ?? 'title'),
     description: t(keys.description ?? 'description'),
     path,
+    ogDescription: keys.ogDescription && t(keys.ogDescription),
+    twitterTitle: keys.twitterTitle && t(keys.twitterTitle),
+    twitterDescription: keys.twitterDescription && t(keys.twitterDescription),
     ...(keys.ogTitle ? { ogTitle: t(keys.ogTitle) } : {}),
   });
 }
 
-export function pageMetadata({ title, description, path, type = 'website', ogTitle }: PageSeo): Metadata {
+export function pageMetadata({ title, description, path, type = 'website', ogTitle, ogDescription, twitterTitle, twitterDescription }: PageSeo): Metadata {
   const url = `${BRAND.url}${path}`;
   const socialTitle = ogTitle ?? title;
   return {
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { title: socialTitle, description, url, type, images: [OG_IMAGE] },
-    twitter: { title: socialTitle, description, images: [BRAND.ogImage] },
+    openGraph: { title: socialTitle, description: ogDescription ?? description, url, type, images: [OG_IMAGE] },
+    twitter: { title: twitterTitle ?? socialTitle, description: twitterDescription ?? description, images: [BRAND.ogImage] },
   };
+}
+
+export function canonicalMetadata(title: string, description: string, url: string): Metadata {
+  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, type: 'website' } };
 }

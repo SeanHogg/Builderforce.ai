@@ -7,6 +7,7 @@
  * has to remember to filter a pending review out of a public list — the mistake
  * that would publish an unapproved claim about a named company.
  */
+import { tenantSearch } from './tenantSearch';
 import { apiRequestStream } from './apiClient';
 import { jsonOrThrow } from './apiEnvelope';
 
@@ -88,10 +89,7 @@ export interface ReviewDraft {
 }
 
 export async function fetchEmployers(query = '', limit = 50): Promise<EmployerCard[]> {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (query) params.set('q', query);
-  const res = await apiRequestStream(`/api/employers?${params}`, { auth: 'tenant' });
-  return (await jsonOrThrow<{ rows: EmployerCard[] }>(res, 'Failed to load employers')).rows;
+  return tenantSearch('/api/employers', query, limit, 'Failed to load employers');
 }
 
 export async function fetchEmployer(id: number): Promise<EmployerDetail> {

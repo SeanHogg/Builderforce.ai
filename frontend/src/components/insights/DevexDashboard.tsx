@@ -14,6 +14,7 @@
  * summary reacts to the shared time-window selector.
  */
 
+import { DrillButton } from './DrillButton';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -22,23 +23,6 @@ import { RoleGate } from '@/components/RoleGate';
 import { DaysWindowSelect } from './LensShell';
 import { useDevexPanel } from './DevexPanelProvider';
 import { DEVEX_PANELS, DEVEX_PANEL_IDS, isDevexPanelId, type DevexPanelId } from './devexPanels';
-
-/** The "open the full lens" affordance, shared by every dashboard section. */
-function DrillButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        padding: '6px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)',
-        background: 'transparent', color: 'var(--accent)', cursor: 'pointer',
-        fontWeight: 600, fontSize: '0.82rem', whiteSpace: 'nowrap',
-      }}
-    >
-      {label} →
-    </button>
-  );
-}
 
 export function DevexDashboard() {
   const t = useTranslations('insights.devexhub');

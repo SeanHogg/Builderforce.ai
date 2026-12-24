@@ -1,3 +1,4 @@
+import { formatBits } from './qrFormat';
 /**
  * A QR encoder, for getting a published game onto a phone.
  *
@@ -274,17 +275,6 @@ function penalty(matrix: Matrix): number {
   score += Math.floor(Math.abs(percent - 50) / 5) * 10;
 
   return score;
-}
-
-/** BCH(15,5)-encoded format information for level M and a mask. */
-function formatBits(mask: number): number {
-  // 0b00 is level M. The five data bits are the level then the mask.
-  const data = (0b00 << 3) | mask;
-  let remainder = data << 10;
-  for (let i = 4; i >= 0; i--) {
-    if (remainder & (1 << (i + 10))) remainder ^= 0b10100110111 << i;
-  }
-  return ((data << 10) | remainder) ^ 0b101010000010010;
 }
 
 function writeFormat(matrix: Matrix, mask: number): void {

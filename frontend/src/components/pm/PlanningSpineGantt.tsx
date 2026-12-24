@@ -5,7 +5,7 @@ import { pmoApi, type SpineNode, type SpineResult } from '@/lib/builderforceApi'
 import { usePmData } from '@/lib/pm/usePmData';
 import { usePmScope } from '@/lib/pm/scope';
 import { COST_CLASS_COLORS, formatUsd } from '@/lib/pm/costClass';
-import { parseDate, startOfDay, formatShort } from '@/lib/schedule';
+import { daysBetween, monthSegments, parseDate, startOfDay, formatShort } from '@/lib/schedule';
 import { downloadText } from '@/lib/download';
 import { PmEmpty, PmError } from './pmShared';
 import { decompositionSourceBadge, planWarnings, windowState, windowStateLabelKey } from '@/lib/pm/planning';
@@ -36,10 +36,6 @@ const KIND_ICON: Record<SpineNode['kind'], string> = {
   portfolio: '📁', objective: '🎯', initiative: '🚩', epic: '🧩', task: '▫️', roadmap: '📍',
 };
 
-function daysBetween(a: Date, b: Date): number {
-  return Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / DAY_MS);
-}
-
 interface NodeWindow {
   start: Date | null;
   end: Date | null;
@@ -59,21 +55,6 @@ function nodeWindow(node: SpineNode): NodeWindow {
   const end = parseDate(node.endDate);
   if (!start && !end) return { start: null, end: null, milestone: false };
   return { start: start ?? end, end: end ?? start, milestone: !start || !end };
-}
-
-function monthSegments(start: Date, end: Date): Array<{ label: string; days: number }> {
-  const segments: Array<{ label: string; days: number }> = [];
-  let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
-  const last = startOfDay(end);
-  const fmt = new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit' });
-  while (cursor <= last) {
-    const monthStart = cursor < startOfDay(start) ? startOfDay(start) : cursor;
-    const monthEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
-    const segEnd = monthEnd > last ? last : monthEnd;
-    segments.push({ label: fmt.format(cursor), days: daysBetween(monthStart, segEnd) + 1 });
-    cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
-  }
-  return segments;
 }
 
 export function PlanningSpineGantt() {

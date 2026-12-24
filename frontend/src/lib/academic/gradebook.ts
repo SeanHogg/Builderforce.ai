@@ -20,6 +20,7 @@
  * and an exam board needs the second in week 14.
  */
 
+import { number } from '@/lib/academic/parseNumber';
 import { toCsv } from '../download';
 import {
   gradeFor, passMark,
@@ -269,10 +270,6 @@ export function gradebookCsv(matrix: GradebookMatrix, stats: GradebookStats): st
 
 const text = (value: unknown, limit = 300): string =>
   typeof value === 'string' ? value.trim().slice(0, limit) : typeof value === 'number' ? String(value) : '';
-const number = (value: unknown): number | null => {
-  const parsed = typeof value === 'number' ? value : Number(String(value ?? '').replace(/[^0-9.-]/g, ''));
-  return Number.isFinite(parsed) && String(value ?? '').trim() !== '' ? parsed : null;
-};
 
 /** Read a cohort object's roster. */
 export function learnersFromCohort(data: Readonly<Record<string, unknown>>): readonly GradebookLearner[] {

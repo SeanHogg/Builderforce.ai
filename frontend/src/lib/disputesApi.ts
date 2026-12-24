@@ -97,11 +97,7 @@ export async function listWorkspaceDisputes(): Promise<{
 }
 
 export async function raiseClientDispute(milestoneId: string, reason: string, detail?: string): Promise<Dispute> {
-  const res = await apiRequestStream(`/api/engagements/milestones/${milestoneId}/dispute`, {
-    method: 'POST', auth: 'tenant', body: JSON.stringify({ reason, detail: detail ?? null }),
-  });
-  const body = await jsonOrThrow<{ dispute: Dispute }>(res, 'That dispute was refused');
-  return body.dispute;
+  return postDispute(`/api/engagements/milestones/${milestoneId}/dispute`, 'tenant', { reason, detail: detail ?? null }, 'That dispute was refused');
 }
 
 export async function fileClientStatement(
@@ -110,11 +106,7 @@ export async function fileClientStatement(
   evidence: DisputeEvidence[],
   asMediator = false,
 ): Promise<Dispute> {
-  const res = await apiRequestStream(`/api/disputes/${disputeId}/statement`, {
-    method: 'POST', auth: 'tenant', body: JSON.stringify({ position, evidence, asMediator }),
-  });
-  const body = await jsonOrThrow<{ dispute: Dispute }>(res, 'Failed to file that position');
-  return body.dispute;
+  return postDispute(`/api/disputes/${disputeId}/statement`, 'tenant', { position, evidence, asMediator }, 'Failed to file that position');
 }
 
 export async function startMediation(disputeId: number): Promise<Dispute> {
@@ -164,11 +156,7 @@ export async function listMyDisputes(): Promise<Dispute[]> {
 }
 
 export async function raiseMyDispute(milestoneId: string, reason: string, detail?: string): Promise<Dispute> {
-  const res = await apiRequestStream(`/api/engagements/mine/milestones/${milestoneId}/dispute`, {
-    method: 'POST', auth: 'web', body: JSON.stringify({ reason, detail: detail ?? null }),
-  });
-  const body = await jsonOrThrow<{ dispute: Dispute }>(res, 'That dispute was refused');
-  return body.dispute;
+  return postDispute(`/api/engagements/mine/milestones/${milestoneId}/dispute`, 'web', { reason, detail: detail ?? null }, 'That dispute was refused');
 }
 
 export async function fileMyStatement(
@@ -176,11 +164,7 @@ export async function fileMyStatement(
   position: string,
   evidence: DisputeEvidence[],
 ): Promise<Dispute> {
-  const res = await apiRequestStream(`/api/engagements/mine/disputes/${disputeId}/statement`, {
-    method: 'POST', auth: 'web', body: JSON.stringify({ position, evidence }),
-  });
-  const body = await jsonOrThrow<{ dispute: Dispute }>(res, 'Failed to file your position');
-  return body.dispute;
+  return postDispute(`/api/engagements/mine/disputes/${disputeId}/statement`, 'web', { position, evidence }, 'Failed to file your position');
 }
 
 export async function withdrawMyDispute(disputeId: number): Promise<Dispute> {
@@ -189,4 +173,9 @@ export async function withdrawMyDispute(disputeId: number): Promise<Dispute> {
   });
   const body = await jsonOrThrow<{ dispute: Dispute }>(res, 'Failed to withdraw that dispute');
   return body.dispute;
+}
+
+async function postDispute(path: string, auth: 'web' | 'tenant', payload: object, fallback: string): Promise<Dispute> {
+  const res = await apiRequestStream(path, { method: 'POST', auth, body: JSON.stringify(payload) });
+  return (await jsonOrThrow<{ dispute: Dispute }>(res, fallback)).dispute;
 }

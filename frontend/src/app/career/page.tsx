@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import PageContainer from '@/components/PageContainer';
+import { ReadablePage } from '@/components/ui/ReadablePage';
 import CareerAiClient from '@/app/career/CareerAiClient';
 import { routeTeaserMetadata } from '@/lib/routeTeaserMetadata';
 
@@ -18,17 +18,5 @@ export async function generateMetadata() {
 
 export default async function CareerPage() {
   const t = await getTranslations('careerAi');
-  return (
-    <PageContainer width="readable" style={{ padding: '40px 24px 72px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <h1 style={{ margin: 0, fontSize: 'var(--font-size-page-title)', fontWeight: 700, color: 'var(--text-primary)' }}>
-          {t('title')}
-        </h1>
-        <p style={{ margin: 0, fontSize: 'var(--font-size-lede)', color: 'var(--text-secondary)', maxWidth: '60ch' }}>
-          {t('lede')}
-        </p>
-      </header>
-      <CareerAiClient />
-    </PageContainer>
-  );
+  return <ReadablePage title={t('title')} lede={t('lede')}><CareerAiClient /></ReadablePage>;
 }

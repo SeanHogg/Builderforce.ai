@@ -22,6 +22,7 @@
  * approved accommodation, so the deadline a learner sees IS their deadline.
  */
 
+import { number } from '@/lib/academic/parseNumber';
 import { ASSESSMENT_MODES, isAssessmentMode, type AssessmentMode } from '@builderforce/creation-canvas-contract';
 
 export { ASSESSMENT_MODES, isAssessmentMode };
@@ -29,10 +30,6 @@ export type { AssessmentMode };
 
 const text = (value: unknown, limit = 300): string =>
   typeof value === 'string' ? value.trim().slice(0, limit) : '';
-const number = (value: unknown): number | null => {
-  const parsed = typeof value === 'number' ? value : Number(String(value ?? '').replace(/[^0-9.-]/g, ''));
-  return Number.isFinite(parsed) && String(value ?? '').trim() !== '' ? parsed : null;
-};
 
 /** The mode an object declares, defaulting to `open` — every existing board is open,
  *  and a silent upgrade to a restricted mode would break them. */

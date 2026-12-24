@@ -18,11 +18,8 @@ import type { PostingAttachment } from './postings';
 // blob store, and there is deliberately no direct-to-bucket URL: an attachment is served
 // only after its id has been found on a row the caller is entitled to read.
 
-export async function uploadJobAttachment(jobId: string, file: File): Promise<{ attachment: PostingAttachment; attachments: PostingAttachment[] }> {
-  const fd = new FormData();
-  fd.append('file', file);
-  const res = await apiRequestStream(`/api/jobs/${jobId}/attachments`, { method: 'POST', auth: 'tenant', body: fd });
-  return jsonOrThrow(res, 'Failed to attach file');
+export async function uploadJobAttachment(jobId: string, file: File) {
+  return uploadAttachment(`/api/jobs/${jobId}/attachments`, 'tenant', file);
 }
 
 /**
@@ -60,11 +57,8 @@ export async function deleteJobAttachment(jobId: string, attachmentId: string): 
   return jsonOrThrow(res, 'Failed to remove attachment');
 }
 
-export async function uploadProposalAttachment(proposalId: string, file: File): Promise<{ attachment: PostingAttachment; attachments: PostingAttachment[] }> {
-  const fd = new FormData();
-  fd.append('file', file);
-  const res = await apiRequestStream(`/api/jobs/proposals/${proposalId}/attachments`, { method: 'POST', auth: 'web', body: fd });
-  return jsonOrThrow(res, 'Failed to attach file');
+export async function uploadProposalAttachment(proposalId: string, file: File) {
+  return uploadAttachment(`/api/jobs/proposals/${proposalId}/attachments`, 'web', file);
 }
 
 export async function deleteProposalAttachment(proposalId: string, attachmentId: string): Promise<{ attachments: PostingAttachment[] }> {
@@ -72,3 +66,9 @@ export async function deleteProposalAttachment(proposalId: string, attachmentId:
   return jsonOrThrow(res, 'Failed to remove attachment');
 }
 
+async function uploadAttachment(path: string, auth: 'web' | 'tenant', file: File): Promise<{ attachment: PostingAttachment; attachments: PostingAttachment[] }> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await apiRequestStream(path, { method: 'POST', auth, body: fd });
+  return jsonOrThrow(res, 'Failed to attach file');
+}

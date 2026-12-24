@@ -21,7 +21,7 @@ import { RoleGate } from '@/components/RoleGate';
 import { Select } from '@/components/Select';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { AUTH_API_URL } from '@/lib/auth';
-import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
+import { CopyBlock } from './CopyBlock';
 import { useFormat } from '@/i18n/useFormat';
 import {
   feedbackApi,
@@ -43,11 +43,7 @@ const btnSubtle: React.CSSProperties = {
   color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)',
   borderRadius: 'var(--radius-md)', cursor: 'pointer',
 };
-const pre: React.CSSProperties = {
-  background: 'var(--bg-deep)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)',
-  padding: 12, fontSize: 'var(--font-size-small)', color: 'var(--text-primary)', overflowX: 'auto',
-  whiteSpace: 'pre-wrap', wordBreak: 'break-all',
-};
+
 const sectionTitle: React.CSSProperties = { fontWeight: 600, fontSize: 'var(--font-size-card-title)', marginBottom: 8 };
 const selectStyle: React.CSSProperties = {
   padding: '7px 10px', fontSize: 'var(--font-size-body)', borderRadius: 'var(--radius-md)',
@@ -224,7 +220,7 @@ function IntegrationRow({ integration, label, busy, onRotate, onToggle, onDiscon
         </div>
       )}
 
-      <CopyBlock label={t('webhooks.url')} value={absoluteWebhookUrl(integration.webhookUrl)} />
+      <CopyBlock btnSubtle={btnSubtle} label={t('webhooks.url')} value={absoluteWebhookUrl(integration.webhookUrl)} />
     </div>
   );
 }
@@ -246,23 +242,8 @@ function RevealedSecret({ revealed, label, onDismiss }: {
       <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', marginTop: 4 }}>
         {t('webhooks.secretOnce', { header: revealed.signatureHeader })}
       </div>
-      <CopyBlock label={t('webhooks.secret')} value={revealed.secret} />
-      <CopyBlock label={t('webhooks.url')} value={absoluteWebhookUrl(revealed.webhookUrl)} />
-    </div>
-  );
-}
-
-function CopyBlock({ label, value }: { label: string; value: string }) {
-  const t = useTranslations('feedback');
-  const { copied, copy: copyValue } = useCopyToClipboard(1500);
-  const copy = () => { void copyValue(value); };
-  return (
-    <div style={{ marginTop: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
-        <span style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, color: 'var(--text-secondary)' }}>{label}</span>
-        <button type="button" style={btnSubtle} onClick={copy} aria-label={t('setup.copy')}>{copied ? '✓' : '⧉'}</button>
-      </div>
-      <pre style={pre}>{value}</pre>
+      <CopyBlock btnSubtle={btnSubtle} label={t('webhooks.secret')} value={revealed.secret} />
+      <CopyBlock btnSubtle={btnSubtle} label={t('webhooks.url')} value={absoluteWebhookUrl(revealed.webhookUrl)} />
     </div>
   );
 }

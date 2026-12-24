@@ -8,6 +8,7 @@
  * manager-gated (the EMP reads are MANAGER+ on the API), mirroring workforceWidgets.
  */
 
+import { rankedCard, topBars } from './chartCards';
 import { useTranslations } from 'next-intl';
 import {
   empMetricsApi,
@@ -21,7 +22,7 @@ import {
 import { useSharedSource } from '@/lib/widgets/sharedSource';
 import { WidgetMuted as Muted } from '@/components/widgets/widgetBody';
 import type { ComponentSurfaceProps, ComponentDef, ComponentDrill } from '@/lib/components/types';
-import { BarChart, type BarDatum } from '@/components/charts/BarChart';
+import { BarChart } from '@/components/charts/BarChart';
 import { DonutChart } from '@/components/charts/DonutChart';
 import { colorAt } from '@/components/charts/chartColors';
 import { pct } from '@/components/insights/format';
@@ -37,14 +38,6 @@ const useDocs = () => useSharedSource<DocActivityResult>('emp:docs', () => empMe
 const useLabor = () => useSharedSource<LaborCostResult>('emp:labor', () => empMetricsApi.laborCost(30));
 const useTiers = () => useSharedSource<PerformerTiersResult>('emp:tiers', () => empMetricsApi.performerTiers(30));
 const useInitiatives = () => useSharedSource<MemberInitiativeAllocResult>('emp:init', () => empMetricsApi.initiativeAllocation(30));
-
-function topBars<T>(items: T[], value: (t: T) => number, label: (t: T) => string, key: (t: T) => string, color?: (t: T, i: number) => string, n = 8): BarDatum[] {
-  return items
-    .filter((it) => value(it) > 0)
-    .sort((a, b) => value(b) - value(a))
-    .slice(0, n)
-    .map((it, i) => ({ key: key(it), label: label(it), value: value(it), color: color ? color(it, i) : colorAt(i) }));
-}
 
 // ── EMP-12 — over-allocation (WIP utilization; over-allocated bars in red) ──────
 function OverAllocatedCard(_p: ComponentSurfaceProps) {
@@ -64,40 +57,22 @@ function OverAllocatedCard(_p: ComponentSurfaceProps) {
 }
 
 // ── EMP-14 — collaboration score ────────────────────────────────────────────────
-function CollabScoreCard(_p: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = useCollaboration();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('emp.loading')}</Muted>;
-  const bars = topBars(data.members, (m) => m.collaborationScore, (m) => m.name, (m) => `${m.memberKind}:${m.memberRef}`);
-  if (!bars.length) return <Muted>{t('emp.noData')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.empCollabScore')} />;
-}
+const CollabScoreCard = rankedCard(useCollaboration, {
+  empty: 'emp.noData', title: 'title.empCollabScore', loading: 'emp.loading',
+  bars: data => topBars(data.members, (m) => m.collaborationScore, (m) => m.name, (m) => `${m.memberKind}:${m.memberRef}`),
+});
 
 // ── EMP-17 — top documentation contributors ──────────────────────────────────────
-function DocAuthorsCard(_p: ComponentSurfaceProps) {
-  const { int } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = useDocs();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('emp.loading')}</Muted>;
-  const bars = topBars(data.members, (m) => m.score, (m) => m.name, (m) => m.memberRef);
-  if (!bars.length) return <Muted>{t('emp.noData')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => int(v)} ariaLabel={t('title.empDocAuthors')} />;
-}
+const DocAuthorsCard = rankedCard(useDocs, {
+  empty: 'emp.noData', title: 'title.empDocAuthors', loading: 'emp.loading',
+  bars: data => topBars(data.members, (m) => m.score, (m) => m.name, (m) => m.memberRef),
+});
 
 // ── EMP-19 — labour cost by project ──────────────────────────────────────────────
-function LaborByProjectCard(_p: ComponentSurfaceProps) {
-  const { usd } = useInsightFormat();
-  const t = useTranslations('components');
-  const { data, error } = useLabor();
-  if (error) return <Muted>{error}</Muted>;
-  if (!data) return <Muted>{t('emp.loading')}</Muted>;
-  const bars = topBars(data.byProject, (p) => p.costUsd, (p) => p.name, (p) => p.id);
-  if (!bars.length) return <Muted>{t('emp.noData')}</Muted>;
-  return <BarChart data={bars} formatValue={(v) => usd(v)} ariaLabel={t('title.empLaborByProject')} />;
-}
+const LaborByProjectCard = rankedCard(useLabor, {
+  empty: 'emp.noData', title: 'title.empLaborByProject', loading: 'emp.loading', unit: 'usd',
+  bars: data => topBars(data.byProject, (p) => p.costUsd, (p) => p.name, (p) => p.id),
+});
 
 // ── EMP-16 — performer tiers (donut) ─────────────────────────────────────────────
 function PerformerTiersCard(_p: ComponentSurfaceProps) {
