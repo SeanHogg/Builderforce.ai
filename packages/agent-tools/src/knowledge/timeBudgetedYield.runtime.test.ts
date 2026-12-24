@@ -56,11 +56,11 @@ const HAND_ROLLED_LAP = /new Promise[^;]*(setImmediate|setTimeout\(\s*\w+\s*,\s*
 
 describe("the ONE event-loop lap", () => {
   it("regression: timeBudgetedYield names no bare setImmediate global (Worker TS2304)", () => {
-    const code = codeOf("../../../code/src/schedule/timeBudgetedYield.ts");
+    const code = codeOf("./timeBudgetedYield.ts");
     // Allowed: a property access (`globalThis….setImmediate`) and the property key of the typed globalThis lookup.
     const bare = code.replace(/\.\s*setImmediate\b/g, "").replace(/\bsetImmediate\s*\?\s*:/g, "");
     expect(bare).not.toMatch(/\bsetImmediate\b/);
-    expect(code).toMatch(/globalThis as \{\s*setImmediate\?:/);
+    expect(code).toMatch(/export \* from '@builderforce\/code\/schedule'/);
   });
 
   it("regression: mapYielding and the legacy migration use the shared lap, not a hand-rolled one", () => {

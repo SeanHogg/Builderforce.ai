@@ -4,9 +4,12 @@
  * resolves to an alternative on an axis from whole tokens (case-insensitive, never a substring: `warm` is not `arm`) of its
  * directory segments and its file stem (split on `_` `-` `.`), plus, on an axis that allows it (`arch` only), its unit name
  * (also split at camelCase): `macAddress` / `winGame` are not OS code. A split also needs at least one member whose
- * alternative its PATH names, and no two members that are an exact copy (equal hash). Pure.
+ * alternative its PATH names, and no two members that are an exact copy (equal hash). The `os` axis applies only to OS-bound
+ * code (`isPlatformBound`: C, C++, Rust, Go, Swift, C#; Java and Kotlin in an Android source set): a JS / Python / Ruby / PHP
+ * copy under `ios/` + `android/` runs on one interpreter everywhere, so it stays a duplicate. The `arch` axis applies to all. Pure.
  */
 
+import { duplicateLanguageOf, isPlatformBound } from "./languages.js";
 import type { CodeUnit, DuplicateGroup, PlatformSplit } from "./types.js";
 
 export interface PlatformAxis {
@@ -15,6 +18,8 @@ export interface PlatformAxis {
   alternatives: Readonly<Record<string, readonly string[]>>;
   /** Unit-name tokens count on this axis too (`axpyNeon`); otherwise only path segments and the file stem do. */
   nameTokens: boolean;
+  /** The axis splits only OS-bound code: at least one member must be platform-bound (`isPlatformBound`). */
+  boundOnly: boolean;
 }
 
 export const PLATFORM_AXES: readonly PlatformAxis[] = [
@@ -26,6 +31,7 @@ export const PLATFORM_AXES: readonly PlatformAxis[] = [
       wasm: ["wasm", "wasm32", "simd128"],
     },
     nameTokens: true,
+    boundOnly: false,
   },
   {
     axis: "os",
@@ -35,6 +41,7 @@ export const PLATFORM_AXES: readonly PlatformAxis[] = [
       linux: ["linux", "unix", "posix", "android"],
     },
     nameTokens: false,
+    boundOnly: true,
   },
 ];
 
@@ -46,7 +53,13 @@ const TOKEN_MAPS: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(PLA
   new Map(Object.entries(a.alternatives).flatMap(([alt, tokens]) => tokens.map((t) => [t, alt] as [string, string]))),
 ]));
 
-type Named = Pick<CodeUnit, "path" | "name">;
+type Named = Pick<CodeUnit, "path" | "name" | "language">;
+
+/** A member is OS-bound code by its language (stamped, else read from its path) and, for Java / Kotlin, its path. */
+const boundCode = (unit: Named): boolean => {
+  const language = unit.language ?? duplicateLanguageOf(unit.path);
+  return language !== undefined && isPlatformBound(language, unit.path);
+};
 
 /** A word and its `_` / `-` / `.` parts, lower-cased (`x86_64` → `x86_64`, `x86`, `64`). */
 const wordTokens = (word: string): string[] => {
@@ -95,12 +108,14 @@ const pathPlatformOf = (unit: Named, map: ReadonlyMap<string, string>): string |
 
 /**
  * The axis the units split along, one distinct alternative per unit (at least two) and at least one of them named by its path:
- * the first axis of {@link PLATFORM_AXES} where that holds. Undefined when two units share an alternative, one has none, or
- * only unit names carry the alternatives: then the group is a real duplicate.
+ * the first axis of {@link PLATFORM_AXES} where that holds (an OS-bound-only axis also needs an OS-bound member). Undefined when
+ * two units share an alternative, one has none, only unit names carry the alternatives, or no member is OS code on the `os`
+ * axis: then the group is a real duplicate.
  */
 export function platformSplitOf(units: readonly Named[]): PlatformSplit | undefined {
   if (units.length < 2) return undefined;
-  for (const { axis } of PLATFORM_AXES) {
+  for (const { axis, boundOnly } of PLATFORM_AXES) {
+    if (boundOnly && !units.some(boundCode)) continue;
     const alts = units.map((u) => platformOf(u, axis));
     if (alts.some((a) => a === undefined)) continue;
     const distinct = new Set(alts as string[]);
@@ -117,7 +132,7 @@ export function platformSplitOf(units: readonly Named[]): PlatformSplit | undefi
  * anchor, members and lines); any other group, `exact` always, unchanged. A group with two members of one hash keeps its match:
  * an exact copy inside it (`stat_linux.go` == `stat_darwin.go`) is a real duplicate, whatever the platforms.
  */
-export function asPlatformAlternative(group: DuplicateGroup, units: readonly Pick<CodeUnit, "path" | "name" | "hash">[]): DuplicateGroup {
+export function asPlatformAlternative(group: DuplicateGroup, units: readonly Pick<CodeUnit, "path" | "name" | "hash" | "language">[]): DuplicateGroup {
   if (group.match !== "near" && group.match !== "same-name") return group;
   if (new Set(units.map((u) => u.hash)).size !== units.length) return group;
   const platform = platformSplitOf(units);

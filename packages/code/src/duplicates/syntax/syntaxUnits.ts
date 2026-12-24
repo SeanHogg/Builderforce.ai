@@ -23,7 +23,10 @@ export interface SyntaxUnit {
 export interface SyntaxUnits {
   units: SyntaxUnit[];
   skipped: number;
-  /** Outermost `ERROR` nodes inside no unit that hold no unit either: lost code `skipped` does not count. */
+  /**
+   * Outermost `ERROR` nodes inside no unit that hold lost code `skipped` does not count: no skipped unit at all, or named code
+   * outside the skipped units they hold. A unit-typed node whose name cannot be read is no unit: an error inside it is a region.
+   */
   errorRegions: number;
   /** Rust: modules declared test-only without a body (`#[cfg(test)] mod test_blocks;`), by name. */
   testModules: string[];
@@ -119,6 +122,8 @@ export function syntaxUnits(root: SyntaxNode, lang: SyntaxLanguage, source: stri
   const testModules: string[] = [];
   let skipped = 0;
   let errorRegions = 0;
+  // Named leaves inside an error region but outside every unit: code the region lost that no skipped unit stands for.
+  let lostLeaves = 0;
   const marked = (node: SyntaxNode, name: SyntaxNode | null, scope: Scope): boolean =>
     lang.test?.marker !== undefined && lang.test.marker.test(headerOf(node, name?.startIndex ?? node.startIndex, source, lang, scope.siblings, scope.at));
   const visit = (node: SyntaxNode, scope: Scope): void => {
@@ -126,9 +131,10 @@ export function syntaxUnits(root: SyntaxNode, lang: SyntaxLanguage, source: stri
     const rule = lang.units[node.type];
     let test = scope.inTest;
     let next = scope.enclosing;
+    let named: UnitName | null = null;
     if (rule) {
       next = node.type;
-      const named = nameNodeOf(node, rule);
+      named = nameNodeOf(node, rule);
       if (named && (scope.inError || node.hasError)) skipped += 1;
       else if (named) {
         test = scope.inTest || marked(node, named.node, scope);
@@ -148,14 +154,17 @@ export function syntaxUnits(root: SyntaxNode, lang: SyntaxLanguage, source: stri
     }
     const children = node.children;
     const inError = scope.inError || node.type === "ERROR";
-    const inUnit = scope.inUnit || rule !== undefined;
-    // An outermost ERROR outside every unit: a region of lost code unless a unit inside it is counted as skipped.
+    // Only a unit with a name is counted (kept or skipped): an error inside an unnamed one is lost code of its region.
+    const inUnit = scope.inUnit || named !== null;
+    if (scope.inError && !inUnit && node.type !== "ERROR" && node.namedChildren.length === 0 && !lang.comments.has(node.type)) lostLeaves += 1;
+    // An outermost ERROR outside every unit: a region of lost code unless the units skipped inside it stand for all of it.
     const region = node.type === "ERROR" && !scope.inError && !scope.inUnit;
     const skippedBefore = skipped;
+    const lostBefore = lostLeaves;
     for (const [child, at] of namedWithIndex(children, node.namedChildren)) {
       visit(child, { enclosing: next, inTest: test, inError, inUnit, siblings: children, at });
     }
-    if (region && skipped === skippedBefore) errorRegions += 1;
+    if (region && (skipped === skippedBefore || lostLeaves > lostBefore)) errorRegions += 1;
   };
   visit(root, { enclosing: undefined, inTest: false, inError: false, inUnit: false, siblings: [], at: -1 });
   return { units, skipped, errorRegions, testModules };

@@ -12,7 +12,7 @@
 
 import { composeAnchor } from '@seanhogg/builderforce-memory/knowledge';
 import {
-    DUPLICATE_LANGUAGES, duplicateLanguageOf, findDuplicateGroups, JS_LANGUAGE, JS_ONLY,
+    DUPLICATE_LANGUAGES, duplicateLanguageOf, findDuplicateGroups, JS_ONLY,
     type DuplicateGroup, type DuplicateMember, type FileFingerprint, type ParseProgram, type SyntaxParse,
 } from '@builderforce/code/duplicates';
 import { isTestSourcePath } from '@builderforce/code/parse';
@@ -95,7 +95,10 @@ export function duplicateFindings(groups: readonly DuplicateGroup[], side: Side)
 export const measuredLanguages = (opts: Pick<DuplicatesOptions, 'syntax'>): readonly string[] => (opts.syntax ? DUPLICATE_LANGUAGES : JS_ONLY);
 
 interface LanguageClaim {
-    /** JS/TS (the oxc front end is always bound) and every tree-sitter language with at least one measured file, minus `unmeasured`. */
+    /**
+     * Port bound: every language (JS/TS included) with at least one measured file. Unbound: JS/TS, the host's floor (its only
+     * language, named with no `syntaxBound` so the summary says no port was bound), unless JS/TS went unmeasured.
+     */
     languages: string[];
     /** Bound languages with at least one file, every one of which went unmeasured (its parse failed or its grammar did not load). */
     unmeasured: string[];
@@ -107,15 +110,16 @@ interface LanguageClaim {
 
 /**
  * What a measurement may claim. A language is named only when one of its files was measured (a partly measured file counts); a
- * grammar that did not load makes every file of its language unmeasured, and the summary names those as not measured. JS/TS is
- * named whenever it was not unmeasured: oxc is bound on every host, so it is the measurement's floor.
+ * grammar that did not load makes every file of its language unmeasured, and the summary names those as not measured. With the
+ * port bound, JS/TS is claimed only when a JS/TS file was measured (a Rust-only tree never claims it); unbound, `['js']` is the
+ * host's floor (see {@link LanguageClaim.languages}).
  */
 function claimOf(bound: readonly string[], syntaxBound: boolean, prints: readonly FileFingerprint[]): LanguageClaim {
     const measured = new Set<string>();
     const failed = new Set<string>();
     for (const p of prints) (p.parseErrors === undefined ? measured : failed).add(duplicateLanguageOf(p.path) ?? '');
     const unmeasured = bound.filter((l) => failed.has(l) && !measured.has(l));
-    const languages = bound.filter((l) => !unmeasured.includes(l) && (l === JS_LANGUAGE || measured.has(l)));
+    const languages = bound.filter((l) => !unmeasured.includes(l) && (!syntaxBound || measured.has(l)));
     const partialFiles = prints.flatMap((p): PartlyMeasuredFile[] => (p.partial ? [{
         path: p.path, errorLine: p.partial.errorLine, skippedUnits: p.partial.skippedUnits,
         // Code lost outside any unit is not counted in `skippedUnits`, so that count is only a lower bound.

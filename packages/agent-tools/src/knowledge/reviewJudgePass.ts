@@ -27,7 +27,7 @@ const ENTRY_DOC_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** Whether the file called `name` opens a folder: an entry doc, or a package manifest of any ecosystem (`package.json`, `pom.xml`, `App.csproj`, …). */
-const isEntryName = (name: string): boolean => ENTRY_DOC_NAMES.has(name.toLowerCase()) || isScopeManifestName(name);
+const isEntryName = (name: string): boolean => ENTRY_DOC_NAMES.has(name.toLowerCase()) || isScopeManifestName(name, { caseInsensitive: true });
 
 /** The signals pass 2 orders by: entry badges and manifest names, inbound references from the mapped graph, files changed since the last review. */
 export function judgeSignalsOf(

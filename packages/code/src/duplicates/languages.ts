@@ -29,6 +29,17 @@ export const unitLanguage = (unit: { language?: string }): string => unit.langua
 /** The grouping family of a detector language: languages of one family are compared together (C and C++); default itself. */
 export const languageGroup = (language: string): string => SYNTAX_LANGUAGES[language]?.groupFamily ?? language;
 
+/**
+ * Whether `path`, read as `language`, is OS-bound code (its row's `platformBound`): one copy per OS directory is then a set of
+ * platform alternatives. JS/TS (no row) and a language without the flag are not: an `ios/` + `android/` JS copy is a duplicate.
+ */
+export function isPlatformBound(language: string, path: string): boolean {
+  const bound = SYNTAX_LANGUAGES[language]?.platformBound;
+  if (typeof bound !== "object") return bound === true;
+  const dirs = new Set(path.replace(/\\/g, "/").split("/").slice(0, -1).map((d) => d.toLowerCase()));
+  return bound.underSegments.some((segment) => dirs.has(segment.toLowerCase()));
+}
+
 /** How a person names a detector language: `JS/TS`, `C#`, `C++`; else its id (`rust`, `python`). */
 export const languageLabel = (language: string): string =>
   language === JS_LANGUAGE ? "JS/TS" : SYNTAX_LANGUAGES[language]?.label ?? language;

@@ -42991,6 +42991,7 @@
       "openRun": "Lauf-Delta vom {time} öffnen",
       "duplication": "Doppelte Implementierungen {before} → {after} (betroffener Bereich {scopeBefore} → {scopeAfter}) · ungenutzte Exporte {unusedBefore} → {unusedAfter}",
       "duplicationNotMeasured": "Doppelte Implementierungen: nicht gemessen",
+      "duplicationPartlyMeasured": "im berührten Bereich nur teilweise gemessen: {paths}",
       "standards": "Standards: {failing} nicht erfüllt ({ids})",
       "standardsFailingAt": "{id} in {at}[[ +{more} weitere]]",
       "standardsPassing": "Standards: alle erfüllt",

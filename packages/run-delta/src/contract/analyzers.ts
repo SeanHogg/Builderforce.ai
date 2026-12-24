@@ -50,8 +50,9 @@ export interface AnalyzerResult {
     producedBy?: string;
     /**
      * The languages the analyzer measured: each had at least one measured file (a partly measured one counts), so a bound
-     * language with no file is not named. The duplicates analyzer always names `js` unless its every file went unmeasured (oxc is
-     * bound on every host); without {@link syntaxBound} that `['js']` means the host bound no tree-sitter port. Carried onto {@link MeasuredBy}.
+     * language with no file is not named. The duplicates analyzer with {@link syntaxBound} names `js` only when a JS/TS file was
+     * measured; without it, `['js']` is the host's floor (it bound no tree-sitter port), named unless every JS/TS file went
+     * unmeasured, so it is not proof a JS/TS file was measured. Carried onto {@link MeasuredBy}.
      */
     languages?: string[];
     /** The duplicates analyzer: the host bound the tree-sitter port, so every detector language was measurable. Carried onto {@link MeasuredBy}. */

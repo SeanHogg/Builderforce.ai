@@ -18,8 +18,13 @@
 // v13: tree-sitter callees are literal unless bound in the unit, a file with a syntax error keeps its clean units (`partial`), C and C++ group
 // together (`c-family`), out-of-line C++ methods are methods named `Box::total`, `f(void)` takes no parameter, Rust test-module files are tests,
 // and a near / same-name group of one function per platform is a `platform-alternative` (reported, never failing).
-// v14: a partly measured file also counts its `errorRegions` (ERROR spans outside any unit, code `skippedUnits` never counted).
-export const DETECTOR_VERSION = 14;
+// v14: a partly measured file also counts its `errorRegions` (ERROR spans outside any unit, code `skippedUnits` never counted); an exact
+// copy is never relabelled a platform alternative, a platform-alternative group covers (drops) no nested group, and platform tokens are
+// whole path tokens (directory segments and file stem; a unit name counts on the `arch` axis only).
+// v15: the `os` platform axis splits only OS-bound code (C, C++, Rust, Go, Swift, C#; Java / Kotlin in an Android source set), a
+// nested platform pair folds into its platform-alternative parent, and `errorRegions` also counts an ERROR that loses code beside a
+// skipped unit or inside an unnamed unit node.
+export const DETECTOR_VERSION = 15;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;
@@ -87,8 +92,9 @@ export interface PartialParse {
   /** Unit nodes left out because they hold an error or sit inside one. */
   skippedUnits: number;
   /**
-   * Outermost `ERROR` nodes that sit inside no unit and hold none: code the error lost that `skippedUnits` does not count (a
-   * mangled attribute swallowing a function), so with any such region `skippedUnits` is only a lower bound.
+   * Outermost `ERROR` nodes inside no named unit that lose code `skippedUnits` does not count: one holding no unit (a mangled
+   * attribute swallowing a function), or one holding skipped units plus code outside them. With any such region `skippedUnits`
+   * is only a lower bound.
    */
   errorRegions: number;
 }

@@ -22,18 +22,19 @@ const rust = (name: string): string => `pub fn ${name}(rows: &[u32], factor: u32
 `;
 
 /** The repack.rs shape: the 0.1.13 Rust grammar reads the multi-line inner attribute as an ERROR outside every unit. */
-const PARTIAL_RUST = `#![cfg_attr(\n    feature = "nightly",\n    feature(portable_simd)\n)]\n\n${rust('sum_rows')}`;
+// An ERROR outside any unit (a stray token run), then a clean function: the file is partly measured.
+const PARTIAL_RUST = `@@@ ;\n\n${rust('sum_rows')}`;
 
 describe('the languages a duplicates result names: each had a measured file (review regression, MED 2)', () => {
-    it('regression: a Rust-only tree with the port bound names JS/TS and rust, never every bound language', async () => {
+    it('regression: a Rust-only tree with the port bound names rust alone, never every bound language', async () => {
         const r = await analyzeAfter({ 'src/a.rs': rust('sum_rows') }, true);
-        expect(r.languages).toEqual(['js', 'rust']);
+        expect(r.languages).toEqual(['rust']);
         expect(r.syntaxBound).toBe(true);
     });
 
     it('regression: a partly measured file counts as measured', async () => {
         const r = await analyzeAfter({ 'src/lib.rs': PARTIAL_RUST, 'main.py': 'x = 1\n' }, true);
-        expect(r.languages).toEqual(['js', 'rust', 'python']);
+        expect(r.languages).toEqual(['rust', 'python']);
     });
 
     it('regression: a host without the port names JS/TS alone and does not claim the port', async () => {
@@ -46,7 +47,7 @@ describe('the languages a duplicates result names: each had a measured file (rev
 describe('partly measured files reach the result (review regression, MED 1)', () => {
     it('regression: a file whose error lies outside every unit is listed, its skipped count marked a lower bound', async () => {
         const r = await analyzeAfter({ 'src/lib.rs': PARTIAL_RUST, 'src/ok.rs': rust('fold_items') }, true);
-        expect(r.partialFiles).toEqual([{ path: 'src/lib.rs', errorLine: 2, skippedUnits: 0, lowerBound: true }]);
+        expect(r.partialFiles).toEqual([{ path: 'src/lib.rs', errorLine: 1, skippedUnits: 0, lowerBound: true }]);
     });
 
     it('regression: absent when every file parsed cleanly', async () => {

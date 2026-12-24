@@ -77,7 +77,7 @@ const OTHER_HIGH_SIGNAL = /(^|\/)(tsconfig(\..*)?\.json|Dockerfile|docker-compos
 
 /** Dependency / build manifests — always high-signal for "what is this": every ecosystem's file (`@builderforce/code/walk`) plus {@link OTHER_HIGH_SIGNAL}. */
 export function isManifestPath(path: string): boolean {
-  return isEcosystemFileName(path.slice(path.lastIndexOf('/') + 1)) || OTHER_HIGH_SIGNAL.test(path);
+  return isEcosystemFileName(path.slice(path.lastIndexOf('/') + 1), { caseInsensitive: true }) || OTHER_HIGH_SIGNAL.test(path);
 }
 
 /** Framework / app entrypoints — reveal architecture quickly. */

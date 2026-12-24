@@ -74,4 +74,17 @@ describe("the ONE ecosystem registry", () => {
     expect(isMarkedSkipDir("target", ["pom.xml"])).toBe(true);
     expect(isMarkedSkipDir("target", ["settings.gradle"])).toBe(false);
   });
+
+  it("regression: caseInsensitive matches exact names and name patterns in any letter case; the default stays exact", () => {
+    for (const name of ["Package.JSON", "CARGO.TOML", "Build.Gradle.KTS", "requirements.TXT"]) {
+      expect(isEcosystemFileName(name, { caseInsensitive: true }), name).toBe(true);
+      expect(isEcosystemFileName(name), name).toBe(false);
+    }
+    expect(isScopeManifestName("Package.JSON", { caseInsensitive: true })).toBe(true);
+    expect(isScopeManifestName("CARGO.TOML", { caseInsensitive: true })).toBe(true);
+    expect(isScopeManifestName("CARGO.TOML")).toBe(false);
+    expect(scopeEcosystemsOfManifest("POM.XML", { caseInsensitive: true }).map((e) => e.ecosystem)).toEqual(["maven"]);
+    expect(isMarkedSkipDir("target", ["BUILD.GRADLE"])).toBe(false); // skip rules keep exact names
+    for (const name of ["package.json.bak", "README.md", "Cargo.lock"]) expect(isEcosystemFileName(name, { caseInsensitive: true }), name).toBe(false);
+  });
 });

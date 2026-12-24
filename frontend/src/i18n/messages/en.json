@@ -42062,6 +42062,7 @@
       "openRun": "Open the run delta from {time}",
       "duplication": "Duplicate implementations {before} → {after} (touched scope {scopeBefore} → {scopeAfter}) · unused exports {unusedBefore} → {unusedAfter}",
       "duplicationNotMeasured": "Duplicate implementations: not measured",
+      "duplicationPartlyMeasured": "partly measured in touched scope: {paths}",
       "standards": "Standards: {failing} failing ({ids})",
       "standardsFailingAt": "{id} at {at}[[ +{more} more]]",
       "standardsPassing": "Standards: all passing",

@@ -17,8 +17,12 @@ import type { SyntaxLanguage } from "./types.js";
 
 const set = (...items: string[]): ReadonlySet<string> => new Set(items);
 
+// Java and Kotlin are OS-bound only in an Android source set (`app/android/...`, `src/androidMain/...`); elsewhere they run on a JVM.
+const ANDROID_SOURCE_SET = { underSegments: ["android", "androidMain"] } as const;
+
 const RUST: SyntaxLanguage = {
   id: "rust",
+  platformBound: true,
   units: {
     function_item: { kind: "function", methodIn: ["impl_item", "trait_item"] },
     // `impl<T> Cursor<T>` is named `Cursor`, `impl fmt::Display for io::Bar` is named `Bar`.
@@ -43,6 +47,7 @@ const RUST: SyntaxLanguage = {
 
 const PYTHON: SyntaxLanguage = {
   id: "python",
+  platformBound: false,
   units: {
     function_definition: { kind: "function", methodIn: ["class_definition"] },
     class_definition: { kind: "class" },
@@ -59,6 +64,7 @@ const PYTHON: SyntaxLanguage = {
 
 const GO: SyntaxLanguage = {
   id: "go",
+  platformBound: true,
   // Go tests live in `_test.go` files: the path rule excludes them.
   units: { function_declaration: { kind: "function" }, method_declaration: { kind: "method" } },
   bindings: set("identifier"),
@@ -71,6 +77,7 @@ const GO: SyntaxLanguage = {
 
 const JAVA: SyntaxLanguage = {
   id: "java",
+  platformBound: ANDROID_SOURCE_SET,
   units: {
     method_declaration: { kind: "method" },
     constructor_declaration: { kind: "method" },
@@ -90,6 +97,7 @@ const JAVA: SyntaxLanguage = {
 
 const CSHARP: SyntaxLanguage = {
   id: "c_sharp",
+  platformBound: true,
   label: "C#",
   units: {
     method_declaration: { kind: "method" },
@@ -111,6 +119,7 @@ const CSHARP: SyntaxLanguage = {
 
 const PHP: SyntaxLanguage = {
   id: "php",
+  platformBound: false,
   units: {
     function_definition: { kind: "function" },
     method_declaration: { kind: "method" },
@@ -130,6 +139,7 @@ const PHP: SyntaxLanguage = {
 
 const RUBY: SyntaxLanguage = {
   id: "ruby",
+  platformBound: false,
   units: {
     method: { kind: "function", methodIn: ["class", "module"] },
     singleton_method: { kind: "method" },
@@ -147,6 +157,7 @@ const RUBY: SyntaxLanguage = {
 
 const KOTLIN: SyntaxLanguage = {
   id: "kotlin",
+  platformBound: ANDROID_SOURCE_SET,
   // The Kotlin grammar has no field names: every part is a direct child of a known type.
   units: {
     function_declaration: {
@@ -168,6 +179,7 @@ const KOTLIN: SyntaxLanguage = {
 
 const SWIFT: SyntaxLanguage = {
   id: "swift",
+  platformBound: true,
   units: {
     function_declaration: { kind: "function", paramItem: "parameter", methodIn: ["class_declaration", "protocol_declaration"] },
     class_declaration: { kind: "class" },
@@ -189,6 +201,7 @@ const C_FUNCTION = { kind: "function", name: ["declarator"], nameRepeat: "declar
 // function in both must compare (and hash) alike. Each unit still carries its own `language`.
 const C_LEAVES = {
   groupFamily: "c-family",
+  platformBound: true,
   bindings: set("identifier"),
   literals: set("field_identifier", "type_identifier", "primitive_type", "statement_identifier", "namespace_identifier"),
   callees: { call_expression: ["function"] },

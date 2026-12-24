@@ -141,9 +141,9 @@ describe("platform tokens by axis", () => {
     expect(groups.map((g) => g.match)).toEqual(["near"]);
   });
 
-  it("regression: an ios/ + android/ helper pair is platform alternatives; the same pair named only by its names is a duplicate", () => {
+  it("regression: an ios/ + android/ JS helper pair is a duplicate (JS is not OS-bound); so is the same pair named only by its names", () => {
     const byPath = groupsOf(handUnit("app/ios/format.js", "format"), handUnit("app/android/format.js", "format"));
-    expect(byPath.map((g) => [g.match, g.platform])).toEqual([["platform-alternative", { axis: "os", alternatives: ["linux", "mac"] }]]);
+    expect(byPath.map((g) => [g.match, g.platform])).toEqual([["near", undefined]]);
     const byName = groupsOf(handUnit("app/a.js", "iosFormat"), handUnit("app/b.js", "androidFormat"));
     expect(byName.map((g) => g.match)).toEqual(["near"]);
   });

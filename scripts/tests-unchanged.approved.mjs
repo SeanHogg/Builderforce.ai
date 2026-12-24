@@ -16,19 +16,39 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
-    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerSyntax.test.ts', blob: 'ab0362317fd0eee1105d12782e8edd01630cb1cf', approvedBy: 'planning model',
-    changed: 'Two `languages` assertions: a Rust-only tree claims [js, rust] (not python/go), a grammar that never loads claims [js].',
-    reason: 'The old assertions pinned the review finding itself: a result named languages it had no file of. `languages` now means a measured file.',
+    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerSyntax.test.ts', blob: '10e27b1ab7db2676ac38422973ab02e50297e410', approvedBy: 'planning model',
+    changed: 'Two `languages` assertions: a Rust-only tree with the port bound claims [rust] (not js, python or go); a grammar that never loads on a Rust-only tree claims [].',
+    reason: '`languages` means a measured file. Review MED 1 (third duplicate review): with the tree-sitter port bound, a result names `js` only when a JS/TS file was measured; the old expectation pinned the false claim on a tree with no JS file.',
   },
   {
-    file: 'packages/agent-tools/src/knowledge/timeBudgetedYield.runtime.test.ts', blob: '184cc7ebddd59038e9853f67968ee63b0048911e', approvedBy: 'planning model',
-    changed: 'The source-text check reads the lap from its new owner, @builderforce/code/schedule (one path line); its assertions are unchanged.',
-    reason: 'The time-budgeted yield moved to @builderforce/code so run-delta reuses it; agent-tools re-exports it, so the old file holds no code to scan.',
+    file: 'packages/agent-tools/src/knowledge/timeBudgetedYield.runtime.test.ts', blob: '70014ce5a9c206ff2a2e240f1b7325f56885ebc3', approvedBy: 'planning model',
+    changed: 'The source-text case reads its own ./timeBudgetedYield.ts again and asserts it re-exports @builderforce/code/schedule (one line); the no-bare-setImmediate assertion is unchanged.',
+    reason: 'The lap moved to @builderforce/code/schedule; its full source-text check moved with it (packages/code/src/schedule/timeBudgetedYield.source.test.ts), and this file checks what a re-export can satisfy.',
   },
   {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'f195ca588453f3543a3b0092b0b0fd00493ad8a2', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 14; the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fix bumps the detector (v13, then v14 for the grouping and partial-parse fixes) so every cached non-JS fingerprint is invalidated; the line pins the cache version only.',
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'f41707484494eaa56ca561f9a636469317a6e0d1', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 15; the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13, v14, then v15 for the OS-bound platform axis, nested platform folding and error-region counts) so every cached fingerprint grouping is invalidated; the line pins the cache version only.',
+  },
+  {
+    file: 'packages/run-delta/src/analysis/duplicatesMeasuredLanguages.test.ts', blob: '05187712d3a159bb8b21411dad9e7bb7d40cc03d', approvedBy: 'planning model',
+    changed: 'One case title and two `languages` expectations drop `js` on trees with no JS/TS file ([rust], [rust, python]).',
+    reason: 'Review MED 1 (third duplicate review): with the tree-sitter port bound, a result names `js` only when a JS/TS file was measured; the old expectation pinned the false claim on a tree with no JS file.',
+  },
+  {
+    file: 'clients/vscode/src/runDelta/analyzers/duplicatesTierLanguages.test.ts', blob: '109646d473c6dff94e21c50db32b580d82a08b0c', approvedBy: 'planning model',
+    changed: 'The after-side `languages` expectation is exactly [rust] (was arrayContaining [js, rust]) on a Rust-only tree.',
+    reason: 'Review MED 1 (third duplicate review): with the tree-sitter port bound, a result names `js` only when a JS/TS file was measured; the old expectation pinned the false claim on a tree with no JS file.',
+  },
+  {
+    file: 'packages/code/src/duplicates/platforms.test.ts', blob: '8a2623a696df8928aee30a73545bda4fb732568d', approvedBy: 'planning model',
+    changed: 'The ios/ + android/ JS helper pair is a near duplicate (was a platform-alternative on the os axis); its title says so. The by-name half is unchanged.',
+    reason: 'Review MED 4: the os axis applies only to OS-bound languages (C, C++, Rust, Go, Swift, C#; Java/Kotlin in an Android source set); a JS copy per OS directory runs on one interpreter and is a real duplicate.',
+  },
+  {
+    file: 'packages/code/src/duplicates/syntax/syntaxPartial.test.ts', blob: '93d0a7718fb01d84f7dc7aa77dc248a91db3dd53', approvedBy: 'planning model',
+    changed: 'The partial-parse expectations carry `errorRegions` (1 for the mangled Rust attribute, 0 for the Swift case) and the error text names the error regions.',
+    reason: 'Review (second duplicate review): an ERROR node outside every unit is lost code `skippedUnits` never counted, so a partly measured file reports it; the old expectations pinned the undercount.',
   },
   {
     file: 'packages/agent-run/test/entry/openRun.test.ts',
@@ -813,6 +833,11 @@ export const APPROVED_PERMANENT = [
 /** The parity snapshots whose host call log apply-intended-snapshot-change-ticket-listing.mjs reconciled (see the last block). */
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 export const APPROVED_THIS_PUSH = [
+  {
+    file: 'packages/run-delta/src/analysis/duplicatesLanguagesWithFiles.test.ts', approvedBy: 'planning model', cases: 3,
+    changed: 'Deleted (98af1184b) with `languagesWithFiles`, the helper it tested.',
+    reason: 'The analyzer now claims the languages of measured files directly (duplicatesMeasuredLanguages.test.ts, duplicatesJsClaim.test.ts cover that claim); the helper had no other caller.',
+  },
   // Transport fixtures in a5dbc7215. The original assertions and case counts are unchanged.
   ...[
     ['clients/vscode/src/brain/brainRunHost.codeHealth.test.ts', 'b94227a9e54cb1392db685c8cec41b301799d860', 'Use a model request to exercise the workspace stop hook.'],

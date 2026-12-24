@@ -41,7 +41,7 @@ describe("the editor's duplicates measurement in other languages", () => {
     const { after } = await duplicatesResults(ctx, ["crates/a/src/two.rs"], new AbortController().signal);
     expect(after.status).toBe("ok");
     expect(after.tool).toBe(ANALYZER_TOOLS.duplicates);
-    expect(after.languages).toEqual(expect.arrayContaining(["js", "rust"]));
+    expect(after.languages).toEqual(["rust"]);
     expect(after.findings.map((f) => f.identity.members)).toEqual([["crates/a/src/one.rs#sum_rows", "crates/a/src/two.rs#fold_items"]]);
   });
 });

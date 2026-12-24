@@ -6,9 +6,10 @@
  * (introduced, persisting, changed, present). Scope = the findings touching the session's paths.
  */
 
-import { JS_LANGUAGE, languageLabel, type DuplicateMatch } from '@builderforce/code/duplicates';
-import type { DeltaFinding, MeasuredBy, PartlyMeasuredFile, RunDelta } from '../contract.js';
+import type { DuplicateMatch } from '@builderforce/code/duplicates';
+import type { DeltaFinding, PartlyMeasuredFile, RunDelta } from '../contract.js';
 import { ANALYZER_TOOLS, DUPLICATE_KIND } from '../registry/analyzers.js';
+import { measurementNotes, measurementOf, partialInScopeOf } from './duplicationMeasured.js';
 import { filesOf, grewOf, sessionPath } from './findingFacts.js';
 
 /** The match a `platform-alternative` group carries: one function per platform, reported and never a failing duplicate. */
@@ -54,6 +55,11 @@ export interface DuplicationCounts {
     unmeasuredLanguages?: string[];
     /** The files measured in part on either side, one per path (the first row's entry); absent when there are none. */
     partialFiles?: PartlyMeasuredFile[];
+    /**
+     * The paths of {@link partialFiles} inside the touched scope (only when a scope is given); absent when there are none. Such a
+     * file can hide a duplicate in its skipped code, so the summary names it; it never fails the gate on its own.
+     */
+    partialInScope?: string[];
     /** Whole-tree `platform-alternative` groups, before and after; present only when either side has one. Never failing. */
     platformAlternatives?: { before: number; after: number };
     /** After-side platform alternatives touching the scope (or named by the task): reported, never survivors. */
@@ -124,23 +130,6 @@ export function failingSurvivors(counts: DuplicationCounts, consolidation: boole
     return consolidation ? duplicates : duplicates.filter((s) => s.lineage === 'introduced' || s.grew === true);
 }
 
-type Measurement = Pick<DuplicationCounts, 'measured' | 'languages' | 'syntaxBound' | 'unmeasuredLanguages' | 'partialFiles'>;
-
-/** What the duplicates analyzer's `ok` rows (one per side, or one for both) say together: each list is their union, first seen first. */
-function measurementOf(rows: readonly MeasuredBy[]): Measurement {
-    const out: Measurement = { measured: rows.length > 0 };
-    const said = rows.filter((m) => m.languages !== undefined);
-    if (said.length > 0) out.languages = [...new Set(said.flatMap((m) => m.languages!))];
-    if (rows.some((m) => m.syntaxBound)) out.syntaxBound = true;
-    // Measured on the other side: not a language this run failed to measure.
-    const unmeasured = [...new Set(rows.flatMap((m) => m.unmeasuredLanguages ?? []))].filter((l) => !out.languages?.includes(l));
-    if (unmeasured.length > 0) out.unmeasuredLanguages = unmeasured;
-    const partial = new Map<string, PartlyMeasuredFile>();
-    for (const f of rows.flatMap((m) => m.partialFiles ?? [])) if (!partial.has(f.path)) partial.set(f.path, f);
-    if (partial.size > 0) out.partialFiles = [...partial.values()];
-    return out;
-}
-
 /**
  * `paths` scopes the touched-file counts. `named`: what a consolidation task names; an after-side duplicate group named that way
  * is a survivor even when it lies outside the touched files. Named tokens are read as session paths (`.\a\b.ts` is `a/b.ts`).
@@ -153,6 +142,8 @@ export function duplicationCounts(delta: RunDelta, paths?: readonly string[], na
         measured: false, before: emptySide(), after: emptySide(), scopeBefore: emptySide(), scopeAfter: emptySide(), survivors: [],
     };
     Object.assign(out, measurementOf(delta.dimensions.flatMap((d) => d.measuredBy).filter((m) => m.tool === DUPLICATES_TOOL && m.status === 'ok')));
+    const partialInScope = partialInScopeOf(out.partialFiles, wanted);
+    if (partialInScope.length > 0) out.partialInScope = partialInScope;
     const platform = { before: 0, after: 0 };
     const alternatives: DuplicationSurvivor[] = [];
     for (const f of delta.dimensions.flatMap((d) => d.findings)) {
@@ -196,22 +187,8 @@ export function duplicationSummaryLine(c: DuplicationCounts): string {
     return `Duplicate implementations in measured packages: ${arrow(c.before.groups, c.after.groups)} (touched files ${arrow(c.scopeBefore.groups, c.scopeAfter.groups)}); `
         + `copy-paste clones ${arrow(c.before.cloneGroups, c.after.cloneGroups)}; `
         + `unused exports ${arrow(c.before.unusedExports, c.after.unusedExports)}; `
-        + `unused files ${arrow(c.before.unusedFiles, c.after.unusedFiles)}.` + languagesNote(c.languages, c.syntaxBound === true)
-        + (c.unmeasuredLanguages && c.unmeasuredLanguages.length > 0
-            ? ` Not measured: ${c.unmeasuredLanguages.map(languageLabel).join(', ')} (parse failed or grammar did not load).`
-            : '')
-        + (c.partialFiles && c.partialFiles.length > 0 ? ` Partly measured: ${c.partialFiles.length} file(s).` : '')
+        + `unused files ${arrow(c.before.unusedFiles, c.after.unusedFiles)}.` + measurementNotes(c)
         + (c.platformAlternatives
             ? ` Platform alternatives (reported, not failing): ${arrow(c.platformAlternatives.before, c.platformAlternatives.after)}.`
             : '');
-}
-
-/**
- * The languages a measurement covered (each had a measured file), never silent: JS/TS alone from a host that bound no tree-sitter
- * port says so. Empty without a list.
- */
-function languagesNote(languages: readonly string[] | undefined, syntaxBound: boolean): string {
-    if (!languages) return '';
-    if (!syntaxBound && languages.length === 1 && languages[0] === JS_LANGUAGE) return ' Languages measured: JS/TS only (no tree-sitter port bound).';
-    return ` Languages measured: ${languages.length > 0 ? languages.map(languageLabel).join(', ') : 'none (no candidate file)'}.`;
 }

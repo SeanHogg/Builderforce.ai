@@ -72,12 +72,30 @@ export const ECOSYSTEMS: readonly Ecosystem[] = [
   { ecosystem: "cloudflare", manifests: ["wrangler.toml"], languages: [], scope: false },
 ];
 
-/** Whether file `name` passes `rule`. */
-export const matchesFileName = (rule: FileNameRule, name: string): boolean => (typeof rule === "string" ? rule === name : rule.test(name));
+/** How a file name is compared: exactly (the default; a local walk), or in any letter case (`Package.JSON` from a hosted tree). */
+export interface FileNameMatchOptions {
+  caseInsensitive?: boolean;
+}
+
+const CASE_INSENSITIVE = new WeakMap<RegExp, RegExp>();
+/** `rule` with the `i` flag (itself when it already has it), built once per rule. */
+const caseInsensitiveOf = (rule: RegExp): RegExp => {
+  if (rule.flags.includes("i")) return rule;
+  let folded = CASE_INSENSITIVE.get(rule);
+  if (!folded) CASE_INSENSITIVE.set(rule, (folded = new RegExp(rule.source, `${rule.flags}i`)));
+  return folded;
+};
+
+/** Whether file `name` passes `rule` (in any letter case with `caseInsensitive`). */
+export const matchesFileName = (rule: FileNameRule, name: string, options: FileNameMatchOptions = {}): boolean => {
+  if (typeof rule !== "string") return (options.caseInsensitive ? caseInsensitiveOf(rule) : rule).test(name);
+  return options.caseInsensitive ? rule.toLowerCase() === name.toLowerCase() : rule === name;
+};
 
 /** Whether `name` is one of `ecosystem`'s package manifests (by exact name or pattern). */
-export const isManifestOf = (ecosystem: Ecosystem, name: string): boolean =>
-  ecosystem.manifests.includes(name) || (ecosystem.manifestPattern?.test(name) ?? false);
+export const isManifestOf = (ecosystem: Ecosystem, name: string, options: FileNameMatchOptions = {}): boolean =>
+  ecosystem.manifests.some((manifest) => matchesFileName(manifest, name, options))
+  || (ecosystem.manifestPattern !== undefined && matchesFileName(ecosystem.manifestPattern, name, options));
 
 /** Every file rule that identifies `ecosystem`: its manifests, its manifest pattern and its markers. */
 export const identifyingFilesOf = (ecosystem: Ecosystem): readonly FileNameRule[] => [
@@ -85,8 +103,8 @@ export const identifyingFilesOf = (ecosystem: Ecosystem): readonly FileNameRule[
 ];
 
 /** Whether `name` identifies any ecosystem (a manifest, a manifest pattern or a marker): what a codebase scan lists. */
-export const isEcosystemFileName = (name: string): boolean =>
-  ECOSYSTEMS.some((ecosystem) => identifyingFilesOf(ecosystem).some((rule) => matchesFileName(rule, name)));
+export const isEcosystemFileName = (name: string, options: FileNameMatchOptions = {}): boolean =>
+  ECOSYSTEMS.some((ecosystem) => identifyingFilesOf(ecosystem).some((rule) => matchesFileName(rule, name, options)));
 
 /** The ecosystems whose manifests make a package scope. */
 export const SCOPE_ECOSYSTEMS: readonly Ecosystem[] = ECOSYSTEMS.filter((e) => e.scope !== false && (e.manifests.length > 0 || e.manifestPattern !== undefined));
@@ -104,10 +122,11 @@ export const SCOPE_MANIFEST_PATTERNS: readonly RegExp[] = SCOPE_ECOSYSTEMS.flatM
 export const SCOPE_MANIFEST_GLOBS: readonly string[] = SCOPE_ECOSYSTEMS.flatMap((e) => (e.manifestGlob ? [e.manifestGlob] : []));
 
 /** The scope ecosystems file `name` is a manifest of (empty when it is none). */
-export const scopeEcosystemsOfManifest = (name: string): readonly Ecosystem[] => SCOPE_ECOSYSTEMS.filter((e) => isManifestOf(e, name));
+export const scopeEcosystemsOfManifest = (name: string, options: FileNameMatchOptions = {}): readonly Ecosystem[] =>
+  SCOPE_ECOSYSTEMS.filter((e) => isManifestOf(e, name, options));
 
 /** Whether file `name` is a scope manifest of any ecosystem. */
-export const isScopeManifestName = (name: string): boolean => scopeEcosystemsOfManifest(name).length > 0;
+export const isScopeManifestName = (name: string, options: FileNameMatchOptions = {}): boolean => scopeEcosystemsOfManifest(name, options).length > 0;
 
 /** The manifests whose content names a project, in precedence order (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`). */
 export const PROJECT_MANIFEST_NAMES: readonly string[] = ECOSYSTEMS.flatMap((e) => e.projectManifests ?? []);

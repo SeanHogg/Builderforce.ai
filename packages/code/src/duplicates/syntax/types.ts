@@ -61,6 +61,14 @@ export interface TestRule {
   containers?: ReadonlySet<string>;
 }
 
+/**
+ * Whether a language's code is bound to an operating system, so one copy per OS directory (`ios/` + `android/`, `win/` + `linux/`)
+ * is a set of platform alternatives rather than a duplicate: `true` for always (C, C++, Rust, Go, Swift, C#), `false` for never
+ * (Python, Ruby, PHP: one interpreter runs the same code everywhere), or only for a file under one of these directory segments
+ * (case-insensitive; Java and Kotlin are OS code in an Android source set).
+ */
+export type PlatformBound = boolean | { readonly underSegments: readonly string[] };
+
 /** One language's row: DATA only, read by `syntaxUnits.ts` and `syntaxStreams.ts`. */
 export interface SyntaxLanguage {
   /** The tree-sitter language name (`treeSitterLanguageOf`): the grammar table stays the ONE extension table. */
@@ -72,6 +80,8 @@ export interface SyntaxLanguage {
    * `.c` file by the C one); default the id. It leads the exact hash and splits the units for grouping.
    */
   groupFamily?: string;
+  /** OS-bound code (`platforms.ts`'s `os` axis applies only to it); default false. The `arch` axis applies to every language. */
+  platformBound?: PlatformBound;
   units: Readonly<Record<string, UnitRule>>;
   /** Leaf types that become positional placeholders (`$0`, `$1`...): locals, parameters, references. */
   bindings: ReadonlySet<string>;

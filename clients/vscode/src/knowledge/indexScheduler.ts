@@ -9,6 +9,7 @@
  * resumes it.
  */
 
+import { yieldToEventLoop } from "@builderforce/code/schedule";
 import { nextSliceSize, type Clock } from "./indexBudget";
 import type { IndexPauseReason } from "./indexLevels";
 
@@ -63,7 +64,7 @@ export interface SliceRunnerDeps {
   /** Told when a drain stops for a pause. */
   onPaused?(reason: IndexPauseReason): void;
   onError?(error: unknown): void;
-  /** Hands the event loop back between slices; default a macrotask on `clock`. */
+  /** Hands the event loop back between slices; default the ONE event-loop lap (`@builderforce/code/schedule` `yieldToEventLoop`). */
   yieldTurn?(): Promise<void>;
   /**
    * The host heap gate (`hostHeapBudget.ts` `admitHeavy`): false ⇒ the pass is deferred — nothing is taken from the queue, the
@@ -107,7 +108,7 @@ export class SliceRunner {
   }
 
   private yieldTurn(): Promise<void> {
-    return this.deps.yieldTurn ? this.deps.yieldTurn() : new Promise<void>((resolve) => { this.deps.clock.setTimeout(resolve, 0); });
+    return this.deps.yieldTurn ? this.deps.yieldTurn() : yieldToEventLoop();
   }
 
   private async drain(): Promise<void> {

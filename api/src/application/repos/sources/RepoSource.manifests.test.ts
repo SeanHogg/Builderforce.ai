@@ -21,6 +21,10 @@ describe('isManifestPath (every ecosystem file from @builderforce/code/walk, plu
     for (const path of ['src/index.ts', 'package.json.bak', 'lib/setup.py.orig']) expect(isManifestPath(path), path).toBe(false);
   });
 
+  it('regression: an ecosystem file in any letter case is a manifest, as the /i list matched', () => {
+    for (const path of ['web/Package.JSON', 'CARGO.TOML', 'svc/GO.MOD', 'App/App.CSPROJ', 'Requirements.txt']) expect(isManifestPath(path), path).toBe(true);
+  });
+
   it('selectEvidence ranks a newly recognised manifest in the top tier', () => {
     const tree: RepoTreeEntry[] = [
       { path: 'Package.swift', type: 'file', bytes: 100 },

@@ -49,11 +49,20 @@ export function resolveTargetRepo(repoArg, { invokedCwd, toolRepo, git = runGit 
 
 /**
  * The git pathspecs of every ecosystem's package manifest: the exact `names` (run-delta's `SCOPE_MANIFEST_NAMES`) plus the
- * pattern manifests' `globs` (default: the ecosystem registry's `SCOPE_MANIFEST_GLOBS`, `*.csproj`).
+ * pattern manifests' `globs` (default: the ecosystem registry's `SCOPE_MANIFEST_GLOBS`, `*.csproj`). With `caseInsensitiveGlobs`
+ * the pattern globs are `:(glob,icase)` pathspecs, so git lists `App.CSPROJ` as the registry's `/i` pattern matches it; exact
+ * names stay case-sensitive (`package.json` is the only spelling its tool reads).
+ * @param {readonly string[]} names
+ * @param {readonly string[]} [globs]
+ * @param {{ caseInsensitiveGlobs?: boolean }} [options]
  */
-export const manifestPathspecs = (names, globs = SCOPE_MANIFEST_GLOBS) => [...names, ...globs].map((name) => `:(glob)**/${name}`);
+export const manifestPathspecs = (names, globs = SCOPE_MANIFEST_GLOBS, { caseInsensitiveGlobs = false } = {}) => [
+  ...names.map((name) => `:(glob)**/${name}`),
+  ...globs.map((glob) => `:(${caseInsensitiveGlobs ? 'glob,icase' : 'glob'})**/${glob}`),
+];
 
 /** The package manifests of `repo` (root-relative, POSIX), every ecosystem's, filtered by run-delta's `isScopeManifestPath`. */
 export function listScopeManifests(repo, { names, isScopeManifestPath, skipDirs }) {
-  return listRepoFiles(repo, { pathspecs: manifestPathspecs(names), skipDirs, tolerateVanished: true }).filter(isScopeManifestPath);
+  const pathspecs = manifestPathspecs(names, SCOPE_MANIFEST_GLOBS, { caseInsensitiveGlobs: true });
+  return listRepoFiles(repo, { pathspecs, skipDirs, tolerateVanished: true }).filter(isScopeManifestPath);
 }
