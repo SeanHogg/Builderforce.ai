@@ -13,7 +13,8 @@ import type { ConsolidationIntent } from '../intent/consolidationIntent.js';
 
 /** Generated and bundled output a walk may not already skip (editor bundles, media, per-run state). */
 const EXTRA_SKIPPED_DIRS: ReadonlySet<string> = new Set(['.builderforce', 'media', 'webview']);
-const GENERATED_FILE = /\.(?:d\.[cm]?ts|min\.[cm]?js|bundle\.[cm]?js)$/i;
+/** Generated sources of every ecosystem: JS declarations and bundles, protobuf / gRPC stubs, .NET designer and generated files. */
+const GENERATED_FILE = /\.(?:d\.[cm]?ts|min\.[cm]?js|bundle\.[cm]?js|pb\.(?:go|cc|h|swift)|g\.cs|g\.i\.cs|designer\.cs)$|_pb2(?:_grpc)?\.py$/i;
 
 const skippedDir = (name: string): boolean => isSkippedDirName(name) || EXTRA_SKIPPED_DIRS.has(name);
 
@@ -30,12 +31,12 @@ export function isDuplicateCandidatePath(path: string, languages: readonly strin
 
 /**
  * The manifest file names that make a directory a package (a scope), one per ecosystem: npm, Cargo, Go, Python, Maven, Gradle,
- * Composer, Bundler, SwiftPM; a `.csproj` by extension. The ROOT manifest never counts (a Cargo workspace's root `Cargo.toml` and a
+ * Composer, Bundler, SwiftPM, CMake, Meson; a `.csproj` by extension. The ROOT manifest never counts (a Cargo workspace's root `Cargo.toml` and a
  * monorepo's root `package.json` alike): the root is the whole repository, never a package.
  */
 export const SCOPE_MANIFEST_NAMES: readonly string[] = [
     'package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'setup.py', 'pom.xml', 'build.gradle', 'build.gradle.kts',
-    'composer.json', 'Gemfile', 'Package.swift',
+    'composer.json', 'Gemfile', 'Package.swift', 'CMakeLists.txt', 'meson.build',
 ];
 const MANIFEST_NAME_SET: ReadonlySet<string> = new Set(SCOPE_MANIFEST_NAMES);
 

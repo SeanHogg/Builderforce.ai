@@ -44,27 +44,39 @@ function nameNodeOf(node: SyntaxNode, rule: UnitRule): SyntaxNode | null {
     if (!n) return null;
   }
   if (rule.nameRepeat) {
-    for (let next = part(n, rule.nameRepeat); next; next = part(n, rule.nameRepeat)) n = next;
+    // A wrapper with no such field (C++ `reference_declarator` of `T& get()`, a parenthesized one) holds the next declarator as its one named child.
+    const step = (d: SyntaxNode): SyntaxNode | null =>
+      part(d, rule.nameRepeat!) ?? d.namedChildren.find((c) => c.type.endsWith("_declarator")) ?? null;
+    for (let next = step(n); next; next = step(n)) n = next;
     // `ns::Box::total` names `total`.
     for (let inner = n.childForFieldName("name"); inner && n.namedChildren.length > 0; inner = n.childForFieldName("name")) n = inner;
   }
   return n;
 }
 
-/** The unit's header: its contiguous preceding attribute / comment siblings, then its own text up to `until` (its name). */
-function headerOf(node: SyntaxNode, until: number, source: string, attributes: ReadonlySet<string> | undefined): string {
-  let start = node.startIndex;
+/**
+ * The unit's header: the text of its contiguous preceding `attributes` siblings (comments in between are walked over, and read
+ * only when the row lists them: a PHP `@test` docblock is a marker, a Rust `/// see #[test]` doc line is not), then its own text up
+ * to `until` (its name).
+ */
+function headerOf(node: SyntaxNode, until: number, source: string, lang: SyntaxLanguage): string {
+  const attributes = lang.test?.attributes;
+  const parts: string[] = [];
   const siblings = node.parent?.children ?? [];
   const at = siblings.findIndex((s) => sameNode(s, node));
-  for (let i = at - 1; i >= 0 && attributes?.has(siblings[i]!.type); i -= 1) start = siblings[i]!.startIndex;
-  return source.slice(start, Math.max(until, node.startIndex));
+  for (let i = at - 1; i >= 0; i -= 1) {
+    const sibling = siblings[i]!;
+    if (attributes?.has(sibling.type)) parts.unshift(sibling.text);
+    else if (!lang.comments.has(sibling.type)) break;
+  }
+  parts.push(source.slice(node.startIndex, Math.max(until, node.startIndex)));
+  return parts.join("\n");
 }
 
 function isTestUnit(lang: SyntaxLanguage, node: SyntaxNode, name: SyntaxNode | null, source: string): boolean {
   const rule = lang.test;
   if (!rule) return false;
-  if (rule.name && name && rule.name.test(name.text)) return true;
-  return rule.marker !== undefined && rule.marker.test(headerOf(node, name?.startIndex ?? node.startIndex, source, rule.attributes));
+  return rule.marker !== undefined && rule.marker.test(headerOf(node, name?.startIndex ?? node.startIndex, source, lang));
 }
 
 function arityOf(node: SyntaxNode, rule: UnitRule, body: SyntaxNode | null, lang: SyntaxLanguage): number | undefined {

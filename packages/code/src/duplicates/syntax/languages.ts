@@ -27,7 +27,7 @@ const RUST: SyntaxLanguage = {
   comments: set("line_comment", "block_comment"),
   test: {
     marker: /#\[\s*(?:cfg\s*\(\s*test\s*\)|(?:[A-Za-z_][\w]*::)*test)\s*\]/,
-    attributes: set("attribute_item", "line_comment", "block_comment"),
+    attributes: set("attribute_item"),
     containers: set("mod_item"),
   },
 };
@@ -44,8 +44,7 @@ const PYTHON: SyntaxLanguage = {
   strings: set("string", "concatenated_string"),
   numbers: set("integer", "float"),
   comments: set("comment"),
-  // pytest collects `test_*` functions and `Test*` classes.
-  test: { name: /^(?:test(?:_|$)|Test)/, attributes: set("decorator", "comment") },
+  // pytest reads test FILES (`test_*.py`, `*_test.py`, `tests/`): the one test-path rule. A `test_` name in production code is not a test.
 };
 
 const GO: SyntaxLanguage = {
@@ -75,7 +74,7 @@ const JAVA: SyntaxLanguage = {
   numbers: set("decimal_integer_literal", "hex_integer_literal", "octal_integer_literal", "binary_integer_literal",
     "decimal_floating_point_literal", "hex_floating_point_literal"),
   comments: set("line_comment", "block_comment"),
-  test: { marker: /@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b/, attributes: set("line_comment", "block_comment") },
+  test: { marker: /@(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b/ },
 };
 
 const CSHARP: SyntaxLanguage = {
@@ -94,7 +93,7 @@ const CSHARP: SyntaxLanguage = {
   strings: set("string_literal", "verbatim_string_literal", "raw_string_literal", "interpolated_string_expression", "character_literal"),
   numbers: set("integer_literal", "real_literal"),
   comments: set("comment"),
-  test: { marker: /\[\s*(?:[\w.]*\.)?(?:Test|TestMethod|TestCase|Fact|Theory|TestClass|TestFixture)\b/, attributes: set("comment") },
+  test: { marker: /\[\s*(?:[\w.]*\.)?(?:Test|TestMethod|TestCase|Fact|Theory|TestClass|TestFixture)\b/ },
 };
 
 const PHP: SyntaxLanguage = {
@@ -112,7 +111,8 @@ const PHP: SyntaxLanguage = {
   strings: set("string", "encapsed_string", "heredoc", "nowdoc"),
   numbers: set("integer", "float"),
   comments: set("comment"),
-  test: { name: /^test(?:[A-Z_]|$)/, marker: /@test\b|#\[\s*(?:\\?PHPUnit\\Framework\\Attributes\\)?Test\b/, attributes: set("comment") },
+  // PHPUnit: an `@test` docblock or a `#[Test]` attribute (a `test*` method lives in a `*Test.php` file, the path rule).
+  test: { marker: /@test\b|#\[\s*(?:\\?PHPUnit\\Framework\\Attributes\\)?Test\b/, attributes: set("comment") },
 };
 
 const RUBY: SyntaxLanguage = {
@@ -129,7 +129,7 @@ const RUBY: SyntaxLanguage = {
   strings: set("string", "delimited_symbol", "heredoc_body", "regex", "character"),
   numbers: set("integer", "float"),
   comments: set("comment"),
-  test: { name: /^test_/ },
+  // Minitest and RSpec live in `*_test.rb` / `*_spec.rb` / `test/` files: the one test-path rule.
 };
 
 const KOTLIN: SyntaxLanguage = {
@@ -149,7 +149,7 @@ const KOTLIN: SyntaxLanguage = {
   strings: set("string_literal", "multiline_string_literal", "character_literal"),
   numbers: set("integer_literal", "long_literal", "real_literal", "hex_literal", "bin_literal", "unsigned_literal"),
   comments: set("line_comment", "multiline_comment"),
-  test: { marker: /@Test\b/, attributes: set("line_comment", "multiline_comment") },
+  test: { marker: /@Test\b/ },
 };
 
 const SWIFT: SyntaxLanguage = {
@@ -165,8 +165,7 @@ const SWIFT: SyntaxLanguage = {
   strings: set("line_string_literal", "multi_line_string_literal", "raw_string_literal"),
   numbers: set("integer_literal", "real_literal", "hex_literal", "oct_literal", "bin_literal"),
   comments: set("comment", "multiline_comment"),
-  // XCTest runs every `test*` method.
-  test: { name: /^test[A-Z_]/ },
+  // XCTest methods live in a test target (`Tests/`, `*Tests.swift`): the one test-path rule.
 };
 
 const C_FUNCTION = { kind: "function", name: ["declarator"], nameRepeat: "declarator", params: "parameter_list" } as const;

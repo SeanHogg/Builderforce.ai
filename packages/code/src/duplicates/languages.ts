@@ -4,12 +4,11 @@
  * detector language; candidate rules and hosts ask here. Pure.
  */
 
+import { grammarOf } from "../parse/node/grammars.js";
 import { SYNTAX_LANGUAGES, syntaxLanguageOf } from "./syntax/languages.js";
 
 /** JS and TypeScript, every module flavour: the oxc front end. */
 export const JS_LANGUAGE = "js";
-
-const JS_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/i;
 
 /** What a host measures when it binds no tree-sitter port. */
 export const JS_ONLY: readonly string[] = [JS_LANGUAGE];
@@ -19,7 +18,8 @@ export const DUPLICATE_LANGUAGES: readonly string[] = [JS_LANGUAGE, ...Object.ke
 
 /** The detector language of `path`, undefined for a file it cannot read. */
 export function duplicateLanguageOf(path: string): string | undefined {
-  if (JS_EXTENSION.test(path)) return JS_LANGUAGE;
+  // The JS rows of the ONE grammar table (`.ts .tsx .js .jsx .mjs .cjs .mts .cts`) are oxc's.
+  if (grammarOf(path)?.family === "js") return JS_LANGUAGE;
   return syntaxLanguageOf(path)?.id;
 }
 

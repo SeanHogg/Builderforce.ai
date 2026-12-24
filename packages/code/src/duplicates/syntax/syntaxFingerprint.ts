@@ -4,7 +4,7 @@
  * identifier-bag and shingle functions and the same {@link MIN_UNIT_TOKENS} floor, plus its `language` (so grouping never pairs a
  * Rust unit with a JS one) and `test` when the unit is a test (`#[test]`, `#[cfg(test)] mod`, `def test_*`...).
  *
- * A file the parser rejects (a root with `hasError`) or whose grammar does not load is NOT measured: the cause goes to `onError`
+ * A file the parser rejects (a root with `hasError`), throws on, or whose grammar does not load is NOT measured: the cause goes to `onError`
  * and the fingerprint carries `parseErrors`, so no caller ever caches it (the oxc parse-error rule).
  */
 
@@ -66,8 +66,15 @@ export async function syntaxFingerprint(
 ): Promise<FileFingerprint> {
   const lang = syntaxLanguageOf(path);
   if (!lang) return { path, contentHash, units: [] };
-  const read = await syntax<Read>(path, source, (root) =>
-    root.hasError ? { errorLine: errorLine(root) } : { units: unitsOf(path, source, root, lang) });
+  let read: Read | undefined;
+  try {
+    read = await syntax<Read>(path, source, (root) =>
+      root.hasError ? { errorLine: errorLine(root) } : { units: unitsOf(path, source, root, lang) });
+  } catch (error) {
+    // One file the wasm parser traps on is that file unmeasured, never the whole measurement failed.
+    onError?.(new Error(`${path}: not measured, the ${lang.id} parser threw: ${error instanceof Error ? error.message : String(error)}`));
+    return { path, contentHash, units: [], parseErrors: 1 };
+  }
   if (read === undefined) {
     onError?.(new Error(`${path}: not measured, the ${lang.id} tree-sitter grammar could not load`));
     return { path, contentHash, units: [], parseErrors: 1 };

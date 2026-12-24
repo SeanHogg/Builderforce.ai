@@ -116,7 +116,8 @@ try {
     undefined,
     { ...(reviewPath ? { limit: ALL_SESSION_FINDINGS } : {}), analyze, analyzerTools: [ANALYZER_TOOLS.duplicates], named: intent.named },
   );
-  // Every fingerprint is cached by now, so this re-reads the working tree and groups; it never re-parses.
+  // Every measured fingerprint is cached by now, so this re-reads the working tree and groups. A file that did not parse is never
+  // cached, so it is parsed (and reported) again.
   if (values.all && !values.json) allGroups = await analyze('after', ANALYZER_TOOLS.duplicates);
 } finally {
   tree.close();

@@ -103,7 +103,7 @@ export function memoryFingerprintCache(limit = 4000): FingerprintCache {
     };
 }
 
-/** The detector languages a host measures: every one when it binds the tree-sitter port, else JS/TS only. */
+/** The detector languages a host binds: every one with the tree-sitter port, else JS/TS only (a result claims only those it measured). */
 export const measuredLanguages = (opts: Pick<DuplicatesOptions, 'syntax'>): readonly string[] => (opts.syntax ? DUPLICATE_LANGUAGES : JS_ONLY);
 
 /** One file through its language's front end: oxc for JS/TS, the tree-sitter port for the rest. */
@@ -120,7 +120,9 @@ async function fingerprintOf(path: string, source: string, opts: DuplicatesOptio
     if (bytes.length > MAX_DUPLICATE_FILE_BYTES) return undefined;
     const hash = contentHash(bytes);
     if (!cache) return fingerprintFile(path, text, hash, opts);
-    const key = `${hash}:${DUPLICATES_VERSION}`;
+    // A non-JS key names its language: one text under two grammars (`x.c` and `x.h`) is two fingerprints. JS keys are unchanged.
+    const language = duplicateLanguageOf(path);
+    const key = language === JS_LANGUAGE ? `${hash}:${DUPLICATES_VERSION}` : `${hash}:${language}:${DUPLICATES_VERSION}`;
     const hit = await cache.get(key);
     if (hit) return { ...hit, path, units: hit.units.map((u) => ({ ...u, path })) };
     const fresh = await fingerprintFile(path, text, hash, opts);
@@ -129,7 +131,18 @@ async function fingerprintOf(path: string, source: string, opts: DuplicatesOptio
     return fresh;
 }
 
-async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Promise<AnalyzerFinding[]> {
+/**
+ * The languages a measurement may claim: the bound ones, minus any whose every file went unmeasured (a grammar that did not load
+ * makes every file of its language unmeasured; the summary then never names it).
+ */
+function claimedLanguages(bound: readonly string[], prints: readonly FileFingerprint[]): string[] {
+    const measured = new Set<string>();
+    const failed = new Set<string>();
+    for (const p of prints) (p.parseErrors === undefined ? measured : failed).add(duplicateLanguageOf(p.path) ?? '');
+    return bound.filter((l) => measured.has(l) || !failed.has(l));
+}
+
+async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Promise<{ findings: AnalyzerFinding[]; languages: string[] }> {
     const listed = await tree.list(side, opts.dirs, opts.signal);
     const languages = measuredLanguages(opts);
     const paths = [...new Set(listed)].filter((path) => isDuplicateCandidatePath(path, languages)).sort();
@@ -141,7 +154,7 @@ async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Pro
         if (print) prints.push(print);
     }
     opts.signal?.throwIfAborted();
-    return duplicateFindings(findDuplicateGroups(prints), side);
+    return { findings: duplicateFindings(findDuplicateGroups(prints), side), languages: claimedLanguages(languages, prints) };
 }
 
 const result = (
@@ -155,7 +168,8 @@ export function duplicatesAnalyze(tree: SideTree, opts: DuplicatesOptions): NonN
     return async (side, tool) => {
         if (tool !== ANALYZER_TOOLS.duplicates) return result(tool, 'skipped', 'not-bound');
         try {
-            return result(tool, 'ok', undefined, await measure(tree, side, opts), measuredLanguages(opts));
+            const { findings, languages } = await measure(tree, side, opts);
+            return result(tool, 'ok', undefined, findings, languages);
         } catch (error) {
             opts.onError?.(error);
             return result(tool, 'failed', opts.signal?.aborted ? 'timeout' : 'analyzer-threw');

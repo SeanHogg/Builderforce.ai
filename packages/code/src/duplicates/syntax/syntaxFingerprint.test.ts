@@ -53,8 +53,7 @@ describe.each(ALL)("tree-sitter front end: $language", (fx) => {
   });
 
   it("a test unit is excluded by default and grouped only with includeTests", async () => {
-    const names = fx.asTest.rename ? fx.asTest.rename(NAMES_B) : NAMES_B;
-    const unit = fx.asTest.mark ? fx.asTest.mark(fx.impl(names)) : fx.impl(names);
+    const unit = fx.asTest.mark ? fx.asTest.mark(fx.impl(NAMES_B)) : fx.impl(NAMES_B);
     const testPath = fx.asTest.path ? fx.asTest.path(b) : b;
     const prints = [await fp(a, implA()), await fp(testPath, fileText(fx, [unit, fx.other("pad")], "B"))];
     expect(findDuplicateGroups(prints)).toEqual([]);
@@ -106,5 +105,35 @@ describe("tree-sitter front end: files it does not measure", () => {
     expect((await syntaxFingerprint("src/a.ts", "export const a = 1;\n", "h", counting)).units).toEqual([]);
     expect((await syntaxFingerprint("README.md", "# x\n", "h", counting)).units).toEqual([]);
     expect(calls).toBe(0);
+  });
+});
+
+describe("tree-sitter front end: review regressions", () => {
+  const cpp = FIXTURES_B.find((f) => f.language === "cpp")!;
+  const rust = FIXTURES_A.find((f) => f.language === "rust")!;
+  const python = FIXTURES_A.find((f) => f.language === "python")!;
+
+  it("regression: a C++ function returning a reference is named by its identifier, not its whole declarator", async () => {
+    const source = cpp.impl(NAMES_A).replace(/^Summary /, "Summary& Box::");
+    const unit = (await fp("src/box.cpp", source)).units[0]!;
+    expect(unit.name).toBe(NAMES_A.fn);
+  });
+
+  it("regression: a Rust doc comment that mentions #[test] does not make a production fn a test", async () => {
+    const print = await fp("src/lib.rs", `/// Called from the #[test] helpers too.\n${rust.impl(NAMES_A)}`);
+    expect(print.units.find((u) => u.name === NAMES_A.fn)?.test).toBeUndefined();
+  });
+
+  it("regression: a production Python function named test_* is measured (pytest reads test FILES)", async () => {
+    const print = await fp("src/health.py", python.impl({ ...NAMES_A, fn: "test_connection" }));
+    expect(print.units.find((u) => u.name === "test_connection")?.test).toBeUndefined();
+  });
+
+  it("regression: a parser throw is reported and the file is unmeasured, never a failed analyzer", async () => {
+    const errors: unknown[] = [];
+    const throwing: SyntaxParse = async () => { throw new Error("wasm trap"); };
+    const print = await syntaxFingerprint("src/a.rs", "fn a() {}\n", "h", throwing, (e) => errors.push(e));
+    expect(print.parseErrors).toBe(1);
+    expect(String(errors[0])).toContain("src/a.rs: not measured, the rust parser threw: wasm trap");
   });
 });

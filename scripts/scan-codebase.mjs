@@ -54,9 +54,7 @@ const OUT = resolve(process.env.SCAN_CWD, values.out);
 const MAX_BYTES = Number(values['max-bytes']);
 const started = Date.now();
 
-const TEXT_EXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.yaml', '.yml', '.toml', '.sql', '.sh', '.py', '.rs', '.html', '.css', '.env',
-  // Every other language the duplicate detector reads through tree-sitter.
-  '.go', '.java', '.cs', '.php', '.rb', '.kt', '.kts', '.swift', '.c', '.h', '.cc', '.cpp', '.cxx', '.hh', '.hpp', '.hxx']);
+const TEXT_EXT = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.yaml', '.yml', '.toml', '.sql', '.sh', '.py', '.rs', '.html', '.css', '.env', /* tree-sitter */ '.go', '.java', '.cs', '.php', '.rb', '.kt', '.kts', '.swift', '.c', '.h', '.cc', '.cpp', '.cxx', '.hh', '.hpp', '.hxx']);
 const TEXT_NAMES = new Set(['Dockerfile', '.env', '.npmrc']);
 const SKIP_FILES = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|bun\.lockb?)$|\.min\.(js|css)$|\.map$/;
 /**
@@ -300,8 +298,7 @@ async function runRunDelta() {
   const rd = await import(source('../packages/run-delta/src/index.ts'));
   const { computeRunDelta, defaultDimensionRegistry, duplicatesAnalyze, memoryFingerprintCache, ANALYZER_TOOLS } = rd;
   const { parseSync } = await import(pathToFileURL(createRequire(join(REPO, 'packages', 'code', 'package.json')).resolve('oxc-parser')).href);
-  // Non-JS languages (Rust, Python, Go, ...) through the ONE Node tree-sitter binding.
-  const { duplicateSyntaxPort } = await import(source('../packages/code/src/parse/node/index.ts'));
+  const { duplicateSyntaxPort } /* non-JS languages: the ONE Node tree-sitter binding */ = await import(source('../packages/code/src/parse/node/index.ts'));
 
   const registry = defaultDimensionRegistry();
   const sha = (text) => createHash('sha256').update(text).digest('hex');
