@@ -1,3 +1,4 @@
+import { recordedFailure } from '@/lib/reportError';
 import { useEffect, useState } from 'react';
 import { getTeamRoster, type TeamRosterMember } from '@/lib/kernel/kernelApi';
 import { useViewerSession } from '@/lib/viewerSession';
@@ -37,7 +38,7 @@ function load(audience: Audience): Promise<TeamRosterMember[]> {
 export function invalidateTeamRoster(): void {
   const audience: Audience = readClientCached(`${CACHE_PREFIX}tenant`) ? 'tenant' : 'guest';
   invalidateClientCache(CACHE_PREFIX);
-  void load(audience).catch(() => undefined);
+  void load(audience).catch(recordedFailure('Refreshing the team roster', undefined));
 }
 
 export function useTeamRoster(): { members: TeamRosterMember[]; loading: boolean } {

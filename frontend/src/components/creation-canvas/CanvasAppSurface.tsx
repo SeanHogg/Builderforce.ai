@@ -3,6 +3,7 @@
  * already declares the boundary, so a directive would mark a second entry point that does
  * not exist — and `check-frontend-architecture` counts directives, not components.
  */
+import { recordedFailure } from '@/lib/reportError';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
@@ -135,7 +136,7 @@ function SessionAppWorkspace({ app, apps, onSelectApp, active }: { app: SessionA
   const t = useTranslations('creationCanvas.surface.app');
   // Fetch the workspace chunk alongside the file list. The dynamic boundary
   // handles a failed import when it renders.
-  useEffect(() => { void import('./CanvasAppWorkspace').catch(() => undefined); }, []);
+  useEffect(() => { void import('./CanvasAppWorkspace').catch(recordedFailure('Preloading the canvas app workspace', undefined)); }, []);
   const { files, error } = useStoreFiles(app.store, t('loadFailed'));
   if (error) return <div className={styles.appEmpty} role="alert"><strong>{error}</strong></div>;
   if (!files) return <AppLoading />;
