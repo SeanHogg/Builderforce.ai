@@ -36,6 +36,8 @@ export interface DuplicationSurvivor {
     lineage: 'introduced' | 'changed' | 'persisting';
     /** A `changed` group that gained a copy. */
     grew?: true;
+    /** A platform alternative nested in another one (`params.foldedInto`): that parent's group id. Listed, never counted. */
+    foldedInto?: string;
 }
 
 export interface DuplicationCounts {
@@ -60,9 +62,12 @@ export interface DuplicationCounts {
      * file can hide a duplicate in its skipped code, so the summary names it; it never fails the gate on its own.
      */
     partialInScope?: string[];
-    /** Whole-tree `platform-alternative` groups, before and after; present only when either side has one. Never failing. */
+    /**
+     * Whole-tree `platform-alternative` groups, before and after, not counting a group folded into its platform-alternative parent
+     * (`params.foldedInto`: one split counts once); present only when either side has one. Never failing.
+     */
     platformAlternatives?: { before: number; after: number };
-    /** After-side platform alternatives touching the scope (or named by the task): reported, never survivors. */
+    /** After-side platform alternatives touching the scope (or named by the task), folded ones included: reported, never survivors. */
     alternatives?: DuplicationSurvivor[];
 }
 
@@ -112,11 +117,12 @@ const isPlatformAlternative = (f: DeltaFinding): boolean => f.ruleId === DUPLICA
 
 /** An after-side duplicate group as the run left it. */
 function survivorOf(f: DeltaFinding): DuplicationSurvivor {
-    const name = f.params.name;
+    const { name, foldedInto } = f.params;
     return {
         match: String(f.params.match ?? 'unknown'), ...(name !== undefined ? { name: String(name) } : {}), members: memberRefs(f),
         lineage: f.lineage === 'introduced' || f.lineage === 'changed' ? f.lineage : 'persisting',
         ...(grewOf(f) ? { grew: true as const } : {}),
+        ...(typeof foldedInto === 'string' ? { foldedInto } : {}),
     };
 }
 
@@ -149,9 +155,11 @@ export function duplicationCounts(delta: RunDelta, paths?: readonly string[], na
     for (const f of delta.dimensions.flatMap((d) => d.findings)) {
         const inScope = touching(f);
         if (isPlatformAlternative(f)) {
-            if (BEFORE_LINEAGES.has(f.lineage)) platform.before += 1;
+            // A group folded into its platform-alternative parent is part of that one split: listed, not counted.
+            const counted = typeof f.params.foldedInto !== 'string' ? 1 : 0;
+            if (BEFORE_LINEAGES.has(f.lineage)) platform.before += counted;
             if (AFTER_LINEAGES.has(f.lineage)) {
-                platform.after += 1;
+                platform.after += counted;
                 if (inScope || namedBy(f, nameSet)) alternatives.push(survivorOf(f));
             }
             continue;

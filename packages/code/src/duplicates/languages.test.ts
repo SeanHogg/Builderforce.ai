@@ -60,6 +60,6 @@ describe("the JS/TS front end", () => {
     }
     // Captured from the v11 detector (before the tree-sitter front end) on these exact fixtures.
     expect(digests).toEqual({ "src/a.ts": "3b837e302ce45355", "src/a.tsx": "61d5ad06734e26cd" });
-    expect(DETECTOR_VERSION).toBe(15);
+    expect(DETECTOR_VERSION).toBe(16);
   });
 });

@@ -80,7 +80,7 @@ export interface MeasuredBy {
     side?: 'before' | 'after';
     /** Provenance: the dynamic-tier check that produced what this analyzer measured ({@link AnalyzerResult.producedBy}). */
     producedBy?: string;
-    /** The languages with at least one measured file on this side; without {@link syntaxBound}, `['js']` is a floor ({@link AnalyzerResult.languages}). */
+    /** The languages with at least one measured file on this side, bound or not ({@link AnalyzerResult.languages}). */
     languages?: string[];
     /** The host bound the tree-sitter port ({@link AnalyzerResult.syntaxBound}). */
     syntaxBound?: true;

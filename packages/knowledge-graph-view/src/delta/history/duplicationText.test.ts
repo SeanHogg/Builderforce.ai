@@ -5,6 +5,7 @@ import { duplicationText } from './duplicationText';
 const labels = {
     duplication: 'Duplicate implementations {before} → {after} (touched scope {scopeBefore} → {scopeAfter}) · unused exports {unusedBefore} → {unusedAfter}',
     duplicationNotMeasured: 'Duplicates not measured',
+    duplicationPartlyMeasured: 'partly measured in touched scope: {paths}',
 };
 const side = (groups: number, unusedExports = 0): DuplicationSide => ({
     groups, members: 0, byMatch: { exact: 0, near: 0, 'same-name': 0 }, cloneGroups: 0, unusedExports, unusedFiles: 0,

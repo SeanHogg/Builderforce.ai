@@ -24,7 +24,10 @@
 // v15: the `os` platform axis splits only OS-bound code (C, C++, Rust, Go, Swift, C#; Java / Kotlin in an Android source set), a
 // nested platform pair folds into its platform-alternative parent, and `errorRegions` also counts an ERROR that loses code beside a
 // skipped unit or inside an unnamed unit node.
-export const DETECTOR_VERSION = 15;
+// v16: OS directory segments also split at camelCase (`androidMain` → android, `iosMain` → ios; never the stem or a unit name), the
+// `os` axis needs EVERY member OS-bound (Java / Kotlin in an `android` / `ios` source set), and a nested platform-alternative pair is
+// kept, marked `foldedInto` its parent (listed, never counted).
+export const DETECTOR_VERSION = 16;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;
@@ -151,6 +154,12 @@ export interface DuplicateGroup {
   lines: number;
   /** A `platform-alternative` group: the axis and alternatives its members implement (reported, never a failing duplicate). */
   platform?: PlatformSplit;
+  /**
+   * A `platform-alternative` group nested in another platform-alternative group (the methods of two platform classes): the id of
+   * the outermost such parent. The group is still listed but is part of that one split, so it is not counted as a split of its
+   * own. Absent on every other group (an exact / near / same-name parent drops a nested group instead).
+   */
+  foldedInto?: string;
 }
 
 export interface DuplicateOptions {

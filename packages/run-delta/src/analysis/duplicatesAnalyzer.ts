@@ -84,7 +84,7 @@ export function duplicateFindings(groups: readonly DuplicateGroup[], side: Side)
             severity: g.match === 'platform-alternative' ? 'info' : 'error',
             confidence: 'measured',
             params: {
-                match: g.match, members: g.members.length, lines: g.lines, ...(g.name ? { name: g.name } : {}), ...(platform ? { platform } : {}),
+                match: g.match, members: g.members.length, lines: g.lines, ...(g.name ? { name: g.name } : {}), ...(platform ? { platform } : {}), ...(g.foldedInto ? { foldedInto: g.foldedInto } : {}),
             },
             evidence: g.members.map((m) => ({ side, path: m.path, line: m.startLine, note: m.name })),
         };
@@ -96,8 +96,8 @@ export const measuredLanguages = (opts: Pick<DuplicatesOptions, 'syntax'>): read
 
 interface LanguageClaim {
     /**
-     * Port bound: every language (JS/TS included) with at least one measured file. Unbound: JS/TS, the host's floor (its only
-     * language, named with no `syntaxBound` so the summary says no port was bound), unless JS/TS went unmeasured.
+     * Every language with at least one measured file, bound or not: an unbound host (JS/TS only, no `syntaxBound`, so the summary
+     * says no port was bound) names `js` only when a JS/TS file was measured, never as a floor.
      */
     languages: string[];
     /** Bound languages with at least one file, every one of which went unmeasured (its parse failed or its grammar did not load). */
@@ -110,16 +110,15 @@ interface LanguageClaim {
 
 /**
  * What a measurement may claim. A language is named only when one of its files was measured (a partly measured file counts); a
- * grammar that did not load makes every file of its language unmeasured, and the summary names those as not measured. With the
- * port bound, JS/TS is claimed only when a JS/TS file was measured (a Rust-only tree never claims it); unbound, `['js']` is the
- * host's floor (see {@link LanguageClaim.languages}).
+ * grammar that did not load makes every file of its language unmeasured, and the summary names those as not measured. The claim is
+ * exact on every host: JS/TS is claimed only when a JS/TS file was measured (a Rust-only tree never claims it, port bound or not).
  */
 function claimOf(bound: readonly string[], syntaxBound: boolean, prints: readonly FileFingerprint[]): LanguageClaim {
     const measured = new Set<string>();
     const failed = new Set<string>();
     for (const p of prints) (p.parseErrors === undefined ? measured : failed).add(duplicateLanguageOf(p.path) ?? '');
     const unmeasured = bound.filter((l) => failed.has(l) && !measured.has(l));
-    const languages = bound.filter((l) => !unmeasured.includes(l) && (!syntaxBound || measured.has(l)));
+    const languages = bound.filter((l) => measured.has(l));
     const partialFiles = prints.flatMap((p): PartlyMeasuredFile[] => (p.partial ? [{
         path: p.path, errorLine: p.partial.errorLine, skippedUnits: p.partial.skippedUnits,
         // Code lost outside any unit is not counted in `skippedUnits`, so that count is only a lower bound.

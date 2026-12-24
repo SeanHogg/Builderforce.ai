@@ -42991,7 +42991,7 @@
       "openRun": "Ouvrir l'écart de l'exécution du {time}",
       "duplication": "Implémentations en double {before} → {after} (périmètre touché {scopeBefore} → {scopeAfter}) · exports inutilisés {unusedBefore} → {unusedAfter}",
       "duplicationNotMeasured": "Implémentations en double : non mesurées",
-      "duplicationPartlyMeasured": "mesuré en partie seulement dans la portée modifiée : {paths}",
+      "duplicationPartlyMeasured": "mesuré en partie seulement dans le périmètre touché : {paths}",
       "standards": "Normes : {failing} non respectées ({ids})",
       "standardsFailingAt": "{id} dans {at}[[ +{more} autres]]",
       "standardsPassing": "Normes : toutes respectées",

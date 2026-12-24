@@ -21,6 +21,14 @@ test('regression: platform alternatives print after the survivors', () => {
   assert.deepEqual(lines, ['  [persisting] exact add — a.ts:1, b.ts:2', '  [platform-alternative] openUrl — win/open.ts:3, mac/open.ts:3']);
 });
 
+test('regression: a platform alternative folded into its parent is listed with "(in <parent>)"', () => {
+  const lines = duplicationLines({
+    survivors: [],
+    alternatives: [{ match: 'platform-alternative', name: 'read', members: ['win/fs.cs:10', 'linux/fs.cs:10'], lineage: 'persisting', foldedInto: 'platform-alternative:h1' }],
+  });
+  assert.deepEqual(lines, ['  [platform-alternative] read — win/fs.cs:10, linux/fs.cs:10 (in platform-alternative:h1)']);
+});
+
 test('regression: the --all listing names a platform-alternative group\'s platform', () => {
   const lines = allGroupLines([
     { params: { match: 'exact', name: 'add' }, evidence: [{ path: 'a.js', line: 1 }, { path: 'b.js' }] },

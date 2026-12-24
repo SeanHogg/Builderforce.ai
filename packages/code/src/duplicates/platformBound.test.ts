@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findDuplicateGroups } from "./group.js";
 import { handFile, handSignature, handUnit } from "./handUnits.fixture.js";
 import { isPlatformBound } from "./languages.js";
-import { platformSplitOf } from "./platforms.js";
+import { platformOf, platformSplitOf } from "./platforms.js";
 import type { CodeUnit } from "./types.js";
 
 const groupsOf = (...units: CodeUnit[]) => findDuplicateGroups(units.map((u) => handFile(u.path, [u])));
@@ -18,10 +18,18 @@ describe("isPlatformBound", () => {
   it("is true for Java and Kotlin only under an Android source set directory (case-insensitive)", () => {
     expect(isPlatformBound("java", "app/android/src/Format.java")).toBe(true);
     expect(isPlatformBound("kotlin", "shared/src/androidMain/kotlin/Format.kt")).toBe(true);
-    expect(isPlatformBound("kotlin", "shared\\src\\ANDROIDMAIN\\Format.kt")).toBe(true);
+    expect(isPlatformBound("kotlin", "shared\\src\\AndroidMain\\Format.kt")).toBe(true);
     expect(isPlatformBound("java", "app/windows/Format.java")).toBe(false);
     // The file stem is not a source set: only directory segments are.
     expect(isPlatformBound("java", "app/src/android.java")).toBe(false);
+  });
+
+  it("regression: Kotlin Multiplatform source sets match by their camelCase parts (androidMain, iosMain), not by substring", () => {
+    expect(isPlatformBound("kotlin", "shared/src/iosMain/kotlin/Fmt.kt")).toBe(true);
+    expect(isPlatformBound("java", "app/ios/Fmt.java")).toBe(true);
+    expect(isPlatformBound("kotlin", "shared/src/commonMain/kotlin/Fmt.kt")).toBe(false);
+    expect(isPlatformBound("kotlin", "shared/src/androidx/Fmt.kt")).toBe(false);
+    expect(isPlatformBound("kotlin", "shared/src/ANDROIDMAIN/Fmt.kt")).toBe(false);
   });
 });
 
@@ -39,10 +47,27 @@ describe("the os axis applies only to OS-bound code", () => {
       .toEqual([["platform-alternative", OS_LINUX_MAC]]);
   });
 
-  it("regression: Java splits on the os axis only when a member is in an Android source set", () => {
-    expect(matches(handUnit("app/android/Format.java", "format"), handUnit("app/windows/Format.java", "format")))
-      .toEqual([["platform-alternative", { axis: "os", alternatives: ["linux", "win"] }]]);
+  it("regression: Java splits on the os axis only when EVERY member is in a mobile source set", () => {
+    expect(matches(handUnit("app/android/Format.java", "format"), handUnit("app/windows/Format.java", "format"))).toEqual([["near", undefined]]);
     expect(matches(handUnit("app/linux/Format.java", "format"), handUnit("app/windows/Format.java", "format"))).toEqual([["near", undefined]]);
+  });
+
+  it("regression: app/android/Util.java + desktop/windows/Util.java (one member not OS-bound) stays a failing near group", () => {
+    expect(matches(handUnit("app/android/Util.java", "util"), handUnit("desktop/windows/Util.java", "util"))).toEqual([["near", undefined]]);
+    expect(platformSplitOf([{ path: "app/android/Util.java", name: "util" }, { path: "desktop/windows/Util.java", name: "util" }])).toBeUndefined();
+  });
+
+  it("regression: a Kotlin androidMain/ + iosMain/ near pair is a platform alternative (os: linux, mac)", () => {
+    expect(matches(handUnit("shared/src/androidMain/kotlin/Fmt.kt", "fmt"), handUnit("shared/src/iosMain/kotlin/Fmt.kt", "fmt")))
+      .toEqual([["platform-alternative", OS_LINUX_MAC]]);
+    expect(platformSplitOf([{ path: "shared/src/androidMain/kotlin/Fmt.kt", name: "fmt" }, { path: "shared/src/iosMain/kotlin/Fmt.kt", name: "fmt" }]))
+      .toEqual(OS_LINUX_MAC);
+  });
+
+  it("regression: camelCase segments count on the os axis only (never the arch axis, never the file stem)", () => {
+    expect(platformOf({ path: "src/iosMain/Fmt.kt", name: "fmt" }, "os")).toBe("mac");
+    expect(platformOf({ path: "src/neonKernels/k.c", name: "k" }, "arch")).toBeUndefined();
+    expect(platformOf({ path: "src/fmtAndroid.c", name: "fmt" }, "os")).toBeUndefined();
   });
 
   it("regression: a stamped language wins over the path's (a unit read as JS stays not OS-bound)", () => {
@@ -62,13 +87,16 @@ describe("nested pairs of a platform-alternative parent", () => {
     kind: "method", startLine, endLine: startLine + 10, hash: `m:${path}:${name}`, signature: handSignature(5, 0),
   });
 
-  it("regression: the near methods of two platform classes fold into the one class split (counted once)", () => {
+  it("regression: the near methods of two platform classes are listed, folded into the one class split (counted once)", () => {
     const files = ["win/FileSystem.cs", "linux/FileSystem.cs"].map((p) => handFile(p, [cls(p), method(p, "read", 10)]));
     const groups = findDuplicateGroups(files);
     const platform = groups.filter((g) => g.match === "platform-alternative");
-    expect(platform).toHaveLength(1);
-    expect(platform[0]!.members.map((m) => m.name)).toEqual(["FileSystem", "FileSystem"]);
-    expect(groups.filter((g) => g.members.some((m) => m.name === "read"))).toEqual([]);
+    expect(platform).toHaveLength(2);
+    const parent = platform.find((g) => g.members.every((m) => m.name === "FileSystem"))!;
+    const nested = platform.find((g) => g.members.every((m) => m.name === "read"))!;
+    expect(parent.foldedInto).toBeUndefined();
+    expect(nested.foldedInto).toBe(parent.id);
+    expect(platform.filter((g) => g.foldedInto === undefined)).toEqual([parent]);
   });
 
   it("regression: a near pair inside ONE platform class (no split of its own) stays a failing near group", () => {

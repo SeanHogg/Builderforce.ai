@@ -12,20 +12,14 @@ import { sessionPath } from './findingFacts.js';
 export type DuplicationMeasurement = Pick<DuplicationCounts, 'measured' | 'languages' | 'syntaxBound' | 'unmeasuredLanguages' | 'partialFiles'>;
 
 /**
- * Whether a row's claim of `language` proves a file of it was measured. A row with the port bound claims only measured languages;
- * an unbound row's `['js']` is the host's floor (named even when the side has no JS/TS file), so it proves nothing.
- */
-const proves = (row: MeasuredBy, language: string): boolean => row.syntaxBound === true || language !== JS_LANGUAGE;
-
-/**
  * What the duplicates analyzer's `ok` rows (one per side, or one for both) say together: each list is their union, first seen
- * first. A language unmeasured on one side is dropped only when the other side PROVES it measured a file of it, so a real "JS/TS
- * not measured" is never hidden behind an unbound row's floor; a language left unmeasured is not also named measured.
+ * first. A row names only languages it measured a file of (bound or not), so a language unmeasured on one side and measured on
+ * the other is not a language this run failed to measure; a language left unmeasured is not also named measured.
  */
 export function measurementOf(rows: readonly MeasuredBy[]): DuplicationMeasurement {
     const out: DuplicationMeasurement = { measured: rows.length > 0 };
     if (rows.some((m) => m.syntaxBound)) out.syntaxBound = true;
-    const proven = new Set(rows.flatMap((m) => (m.languages ?? []).filter((l) => proves(m, l))));
+    const proven = new Set(rows.flatMap((m) => m.languages ?? []));
     const unmeasured = [...new Set(rows.flatMap((m) => m.unmeasuredLanguages ?? []))].filter((l) => !proven.has(l));
     if (unmeasured.length > 0) out.unmeasuredLanguages = unmeasured;
     const said = rows.filter((m) => m.languages !== undefined);

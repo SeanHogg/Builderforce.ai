@@ -3,13 +3,15 @@
  * operating system (`stat_linux.go` / `stat_darwin.go`) is not a duplicate to remove but a set of alternatives. A member
  * resolves to an alternative on an axis from whole tokens (case-insensitive, never a substring: `warm` is not `arm`) of its
  * directory segments and its file stem (split on `_` `-` `.`), plus, on an axis that allows it (`arch` only), its unit name
- * (also split at camelCase): `macAddress` / `winGame` are not OS code. A split also needs at least one member whose
- * alternative its PATH names, and no two members that are an exact copy (equal hash). The `os` axis applies only to OS-bound
- * code (`isPlatformBound`: C, C++, Rust, Go, Swift, C#; Java and Kotlin in an Android source set): a JS / Python / Ruby / PHP
- * copy under `ios/` + `android/` runs on one interpreter everywhere, so it stays a duplicate. The `arch` axis applies to all. Pure.
+ * (also split at camelCase): `macAddress` / `winGame` are not OS code. On the `os` axis a directory segment is also split at
+ * camelCase (`androidMain` → `android`, `iosMain` → `ios`: Kotlin Multiplatform source sets); the file stem never is. A split
+ * also needs at least one member whose alternative its PATH names, and no two members that are an exact copy (equal hash). The
+ * `os` axis applies only when EVERY member is OS-bound code (`isPlatformBound`: C, C++, Rust, Go, Swift, C#; Java and Kotlin in
+ * an Android or iOS source set): a JS / Python / Ruby / PHP copy under `ios/` + `android/` runs on one interpreter everywhere,
+ * and a JVM copy beside an Android one is not OS code either, so both stay duplicates. The `arch` axis applies to all. Pure.
  */
 
-import { duplicateLanguageOf, isPlatformBound } from "./languages.js";
+import { camelSegmentWords, duplicateLanguageOf, isPlatformBound, splitCamel } from "./languages.js";
 import type { CodeUnit, DuplicateGroup, PlatformSplit } from "./types.js";
 
 export interface PlatformAxis {
@@ -18,7 +20,9 @@ export interface PlatformAxis {
   alternatives: Readonly<Record<string, readonly string[]>>;
   /** Unit-name tokens count on this axis too (`axpyNeon`); otherwise only path segments and the file stem do. */
   nameTokens: boolean;
-  /** The axis splits only OS-bound code: at least one member must be platform-bound (`isPlatformBound`). */
+  /** Directory segments are also split at camelCase on this axis (`androidMain` → `android`); the file stem never is. */
+  camelSegments: boolean;
+  /** The axis splits only OS-bound code: every member must be platform-bound (`isPlatformBound`). */
   boundOnly: boolean;
 }
 
@@ -31,6 +35,7 @@ export const PLATFORM_AXES: readonly PlatformAxis[] = [
       wasm: ["wasm", "wasm32", "simd128"],
     },
     nameTokens: true,
+    camelSegments: false,
     boundOnly: false,
   },
   {
@@ -41,6 +46,7 @@ export const PLATFORM_AXES: readonly PlatformAxis[] = [
       linux: ["linux", "unix", "posix", "android"],
     },
     nameTokens: false,
+    camelSegments: true,
     boundOnly: true,
   },
 ];
@@ -67,21 +73,21 @@ const wordTokens = (word: string): string[] => {
   return lower ? [lower, ...lower.split(/[_.-]+/).filter(Boolean)] : [];
 };
 
-/** camelCase boundaries become `_` (`axpyNeon` → `axpy_Neon`, `sumNEONFast` → `sum_NEON_Fast`). */
-const splitCamel = (name: string): string =>
-  name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2");
-
-/** The whole tokens of a unit's directory segments and file stem. */
-function pathWords(path: string): string[] {
+/** A unit's directory segments (each also split at camelCase when `camelSegments`) and its file stem. */
+function pathWords(path: string, camelSegments: boolean): string[] {
   const segments = path.replace(/\\/g, "/").split("/");
   const file = segments.pop() ?? "";
   const dot = file.lastIndexOf(".");
-  return [...segments, dot > 0 ? file.slice(0, dot) : file];
+  const dirs = camelSegments ? segments.flatMap(camelSegmentWords) : segments;
+  return [...dirs, dot > 0 ? file.slice(0, dot) : file];
 }
 
-/** Every whole token a unit is named by: directory segments, file stem and, unless `withName` is false, unit name. */
-export function platformTokens(unit: Named, withName = true): Set<string> {
-  const words = [...pathWords(unit.path), ...(withName ? splitCamel(unit.name).split(/[_:.\s-]+/) : [])];
+/**
+ * Every whole token a unit is named by: directory segments (also split at camelCase when `camelSegments`), file stem and, unless
+ * `withName` is false, unit name.
+ */
+export function platformTokens(unit: Named, withName = true, camelSegments = false): Set<string> {
+  const words = [...pathWords(unit.path, camelSegments), ...(withName ? splitCamel(unit.name).split(/[_:.\s-]+/) : [])];
   return new Set(words.flatMap(wordTokens));
 }
 
@@ -99,30 +105,30 @@ function resolve(tokens: Iterable<string>, map: ReadonlyMap<string, string>): st
 export function platformOf(unit: Named, axis: string): string | undefined {
   const map = TOKEN_MAPS.get(axis);
   if (!map) return undefined;
-  return resolve(platformTokens(unit, AXES.get(axis)!.nameTokens), map);
+  const { nameTokens, camelSegments } = AXES.get(axis)!;
+  return resolve(platformTokens(unit, nameTokens, camelSegments), map);
 }
 
 /** The alternative `unit`'s path alone (segments and stem) names on `axis`. */
-const pathPlatformOf = (unit: Named, map: ReadonlyMap<string, string>): string | undefined =>
-  resolve(platformTokens(unit, false), map);
+const pathPlatformOf = (unit: Named, axis: PlatformAxis): string | undefined =>
+  resolve(platformTokens(unit, false, axis.camelSegments), TOKEN_MAPS.get(axis.axis)!);
 
 /**
  * The axis the units split along, one distinct alternative per unit (at least two) and at least one of them named by its path:
- * the first axis of {@link PLATFORM_AXES} where that holds (an OS-bound-only axis also needs an OS-bound member). Undefined when
- * two units share an alternative, one has none, only unit names carry the alternatives, or no member is OS code on the `os`
- * axis: then the group is a real duplicate.
+ * the first axis of {@link PLATFORM_AXES} where that holds (an OS-bound-only axis also needs every member OS-bound). Undefined
+ * when two units share an alternative, one has none, only unit names carry the alternatives, or some member is not OS code on
+ * the `os` axis: then the group is a real duplicate.
  */
 export function platformSplitOf(units: readonly Named[]): PlatformSplit | undefined {
   if (units.length < 2) return undefined;
-  for (const { axis, boundOnly } of PLATFORM_AXES) {
-    if (boundOnly && !units.some(boundCode)) continue;
-    const alts = units.map((u) => platformOf(u, axis));
+  for (const axis of PLATFORM_AXES) {
+    if (axis.boundOnly && !units.every(boundCode)) continue;
+    const alts = units.map((u) => platformOf(u, axis.axis));
     if (alts.some((a) => a === undefined)) continue;
     const distinct = new Set(alts as string[]);
     if (distinct.size !== units.length) continue;
-    const map = TOKEN_MAPS.get(axis)!;
-    if (!units.some((u) => pathPlatformOf(u, map) !== undefined)) continue;
-    return { axis, alternatives: [...distinct].sort() };
+    if (!units.some((u) => pathPlatformOf(u, axis) !== undefined)) continue;
+    return { axis: axis.axis, alternatives: [...distinct].sort() };
   }
   return undefined;
 }

@@ -43,7 +43,7 @@ describe('duplicatesAnalyze with the tree-sitter port', () => {
         const r = await duplicatesAnalyze(treeOf({ 'src/a.rs': rust('sum_rows', 'rows'), 'src/b.rs': rust('fold_items', 'items') }), { dirs: [''], parse })(
             'after', ANALYZER_TOOLS.duplicates,
         );
-        expect([r.status, r.languages, r.findings]).toEqual(['ok', ['js'], []]);
+        expect([r.status, r.languages, r.findings]).toEqual(['ok', [], []]);
         expect(measuredLanguages({})).toEqual(['js']);
     });
 

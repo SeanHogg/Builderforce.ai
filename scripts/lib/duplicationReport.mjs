@@ -6,8 +6,12 @@
 /** One surviving group: `  [<lineage|grew>] <match> <name> — <members>`. */
 export const survivorLine = (s) => `  [${s.grew ? 'grew' : s.lineage}] ${s.match}${s.name ? ` ${s.name}` : ''} — ${s.members.join(', ')}`;
 
-/** One platform alternative (a group of per-platform copies, reported apart from the survivors): `  [platform-alternative] <name> — <members>`. */
-export const alternativeLine = (a) => `  [platform-alternative] ${a.name ?? a.match} — ${a.members.join(', ')}`;
+/**
+ * One platform alternative (a group of per-platform copies, reported apart from the survivors):
+ * `  [platform-alternative] <name> — <members>`, plus ` (in <parent id>)` for one folded into its platform-alternative parent.
+ */
+export const alternativeLine = (a) =>
+  `  [platform-alternative] ${a.name ?? a.match} — ${a.members.join(', ')}${a.foldedInto ? ` (in ${a.foldedInto})` : ''}`;
 
 /** The lines under the summary: every survivor, then every platform alternative (when run-delta reports them). */
 export function duplicationLines(duplication) {

@@ -48,8 +48,15 @@ describe('JS/TS is claimed only when a JS/TS file was measured (review regressio
         expect(r.languages).toEqual(['js', 'rust']);
     });
 
-    it('regression: an unbound host keeps its JS/TS floor, and the line says no port was bound', async () => {
+    it('regression: an unbound host on a tree with no JS/TS file claims nothing, and the line says no port was bound (L6)', async () => {
         const r = await analyze({ 'src/a.rs': RUST }, false);
+        expect(r.languages).toEqual([]);
+        expect(r.syntaxBound).toBeUndefined();
+        expect(lineOf(r, r)).toContain(' Languages measured: none (no tree-sitter port bound).');
+    });
+
+    it('regression: an unbound host claims js once a JS/TS file is measured, and still says no port was bound (L6)', async () => {
+        const r = await analyze({ 'src/a.rs': RUST, 'src/a.ts': 'export const k = 1;\n' }, false);
         expect(r.languages).toEqual(['js']);
         expect(r.syntaxBound).toBeUndefined();
         expect(lineOf(r, r)).toContain(' Languages measured: JS/TS only (no tree-sitter port bound).');
@@ -63,7 +70,7 @@ describe('JS/TS is claimed only when a JS/TS file was measured (review regressio
         expect(lineOf(before, after)).toContain(' Languages measured: rust. Not measured: JS/TS (parse failed or grammar did not load).');
     });
 
-    it('regression: nor by an unbound side whose JS/TS claim is only its floor', async () => {
+    it('regression: nor by an unbound side that measured no JS/TS file', async () => {
         const before = await analyze({ 'src/a.rs': RUST }, false, 'before');
         const after = await analyze({ 'src/b.ts': BROKEN_JS }, false);
         expect(lineOf(before, after)).toContain(' Languages measured: none (no tree-sitter port bound). Not measured: JS/TS (parse failed or grammar did not load).');

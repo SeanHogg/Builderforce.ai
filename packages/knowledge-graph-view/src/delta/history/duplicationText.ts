@@ -7,12 +7,9 @@
 
 import type { DuplicationCounts } from '@builderforce/run-delta';
 import { fillTemplate } from '../../template';
-import { DEFAULT_RUN_DELTA_HISTORY_LABELS, type RunDeltaHistoryLabels } from './historyLabels';
+import type { RunDeltaHistoryLabels } from './historyLabels';
 
-type DuplicationLabels = Pick<RunDeltaHistoryLabels, 'duplication' | 'duplicationNotMeasured'> & {
-    /** `{paths}`: the touched files measured only in part, comma-separated. */
-    duplicationPartlyMeasured?: string;
-};
+type DuplicationLabels = Pick<RunDeltaHistoryLabels, 'duplication' | 'duplicationNotMeasured' | 'duplicationPartlyMeasured'>;
 
 export function duplicationText(
     labels: DuplicationLabels,
@@ -31,5 +28,5 @@ export function duplicationText(
     });
     const partly = duplication.partialInScope ?? [];
     if (partly.length === 0) return line;
-    return `${line} · ${fillTemplate(labels.duplicationPartlyMeasured ?? DEFAULT_RUN_DELTA_HISTORY_LABELS.duplicationPartlyMeasured, { paths: partly.join(', ') })}`;
+    return `${line} · ${fillTemplate(labels.duplicationPartlyMeasured, { paths: partly.join(', ') })}`;
 }

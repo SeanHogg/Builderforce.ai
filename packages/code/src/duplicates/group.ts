@@ -3,8 +3,9 @@
  * same-name (one exported name implemented in several modules). Near-linear: LSH buckets, never all pairs. Pure and
  * deterministic: every list is sorted and every id is `${match}:${anchor}`. A near or same-name group of one implementation
  * per platform (`platforms.ts`; the `os` axis only for OS-bound languages) becomes `platform-alternative`; that happens per
- * language part, BEFORE `suppressNested`, where a platform-alternative group folds in only the platform-alternative groups nested
- * in its members (one split, counted once): an exact or near group nested inside stays a real finding. An exact bucket merged
+ * language part, BEFORE `suppressNested`. There an exact, near or same-name group drops the groups nested in its members, while a
+ * platform-alternative group drops none: a platform-alternative group nested in it is still listed but marked `foldedInto` it (one
+ * split, counted once), and an exact or near group nested inside stays a real finding. An exact bucket merged
  * into a near component is not emitted on its own; `asPlatformAlternative` keeps such a group near (failing).
  */
 

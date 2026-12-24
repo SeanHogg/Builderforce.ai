@@ -16,24 +16,29 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
-    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerSyntax.test.ts', blob: '10e27b1ab7db2676ac38422973ab02e50297e410', approvedBy: 'planning model',
-    changed: 'Two `languages` assertions: a Rust-only tree with the port bound claims [rust] (not js, python or go); a grammar that never loads on a Rust-only tree claims [].',
-    reason: '`languages` means a measured file. Review MED 1 (third duplicate review): with the tree-sitter port bound, a result names `js` only when a JS/TS file was measured; the old expectation pinned the false claim on a tree with no JS file.',
+    file: 'packages/run-delta/src/analysis/duplicatesAnalyzerSyntax.test.ts', blob: '2d6f288ff0363532afcce479b4532f42a2515d1f', approvedBy: 'planning model',
+    changed: 'Three `languages` assertions: a Rust-only tree with the port bound claims [rust]; a grammar that never loads on a Rust-only tree claims []; a host without the port on a Rust-only tree claims [] (was its [js] floor). Every other assertion is unchanged.',
+    reason: '`languages` means a measured file. Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
   },
   {
-    file: 'packages/agent-tools/src/knowledge/timeBudgetedYield.runtime.test.ts', blob: '70014ce5a9c206ff2a2e240f1b7325f56885ebc3', approvedBy: 'planning model',
-    changed: 'The source-text case reads its own ./timeBudgetedYield.ts again and asserts it re-exports @builderforce/code/schedule (one line); the no-bare-setImmediate assertion is unchanged.',
-    reason: 'The lap moved to @builderforce/code/schedule; its full source-text check moved with it (packages/code/src/schedule/timeBudgetedYield.source.test.ts), and this file checks what a re-export can satisfy.',
+    file: 'packages/run-delta/src/analysis/duplicatesMeasuredLanguages.test.ts', blob: '2532bf27150de033bc8552d84d04ed6a37c541a5', approvedBy: 'planning model',
+    changed: 'Exactly: the first case title says "names rust alone"; two expectations drop `js` ([rust], [rust, python]); the unbound case is retitled and expects [] (was [js]). The PARTIAL_RUST fixture and errorLine are unchanged.',
+    reason: 'Duplicate reviews 3 (MED 1) and 4 (L6): a result names `js` only when a JS/TS file was measured, port bound or not (no floor); the old expectations pinned the false claim on trees with no JS file.',
   },
   {
-    file: 'packages/code/src/duplicates/languages.test.ts', blob: 'f41707484494eaa56ca561f9a636469317a6e0d1', approvedBy: 'planning model',
-    changed: 'The pinned DETECTOR_VERSION moves 12 → 15; the JS/TS digest assertion it guards is unchanged.',
-    reason: 'The multi-language review fixes bump the detector (v13, v14, then v15 for the OS-bound platform axis, nested platform folding and error-region counts) so every cached fingerprint grouping is invalidated; the line pins the cache version only.',
+    file: 'packages/code/src/duplicates/languages.test.ts', blob: '31b9f2bb9227854339a1a413fa7b33bb9260fac3', approvedBy: 'planning model',
+    changed: 'The pinned DETECTOR_VERSION moves 12 → 16; the JS/TS digest assertion it guards is unchanged.',
+    reason: 'The multi-language review fixes bump the detector (v13, v14, v15, then v16 for camelCase OS source sets, every-member OS binding and folded nested platform groups) so every cached grouping is invalidated; the line pins the cache version only.',
   },
   {
-    file: 'packages/run-delta/src/analysis/duplicatesMeasuredLanguages.test.ts', blob: '05187712d3a159bb8b21411dad9e7bb7d40cc03d', approvedBy: 'planning model',
-    changed: 'One case title and two `languages` expectations drop `js` on trees with no JS/TS file ([rust], [rust, python]).',
-    reason: 'Review MED 1 (third duplicate review): with the tree-sitter port bound, a result names `js` only when a JS/TS file was measured; the old expectation pinned the false claim on a tree with no JS file.',
+    file: 'packages/agent-tools/src/knowledge/timeBudgetedYield.runtime.test.ts', blob: '49d7604aa2be123ed63f8e072c5c786edadb687f', approvedBy: 'planning model',
+    changed: 'The source-text case (retitled "re-exports the ONE lap from @builderforce/code/schedule") asserts only that the file re-exports @builderforce/code/schedule; the bare-setImmediate scan is removed. Cases 5 → 5.',
+    reason: 'The lap moved to @builderforce/code/schedule, whose own source test (packages/code/src/schedule/timeBudgetedYield.source.test.ts) holds the no-bare-setImmediate check; scanning a one-line re-export for it proved nothing.',
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/delta/history/duplicationText.test.ts', blob: '70a963de5777d4a8aa81cf5addc468a7e2e79836', approvedBy: 'planning model',
+    changed: 'The labels literal gains `duplicationPartlyMeasured` (one line); every assertion is unchanged.',
+    reason: 'Duplicate review 4 (L4): `duplicationPartlyMeasured` is a required history label (catalog in en/de/es/fr/zh), with no English fallback in code.',
   },
   {
     file: 'clients/vscode/src/runDelta/analyzers/duplicatesTierLanguages.test.ts', blob: '109646d473c6dff94e21c50db32b580d82a08b0c', approvedBy: 'planning model',

@@ -42996,7 +42996,7 @@
       "openRun": "打开 {time} 的运行变化",
       "duplication": "重复实现 {before} → {after}（涉及范围 {scopeBefore} → {scopeAfter}）· 未使用的导出 {unusedBefore} → {unusedAfter}",
       "duplicationNotMeasured": "重复实现：未测量",
-      "duplicationPartlyMeasured": "触及范围内仅部分测量：{paths}",
+      "duplicationPartlyMeasured": "涉及范围内仅部分测量：{paths}",
       "standards": "工程规范：{failing} 项未通过（{ids}）",
       "standardsFailingAt": "{id}：{at}[[ 等另外 {more} 处]]",
       "standardsPassing": "工程规范：全部通过",
