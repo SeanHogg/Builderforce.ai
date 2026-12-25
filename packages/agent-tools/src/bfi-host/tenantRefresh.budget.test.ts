@@ -61,7 +61,7 @@ describe("a 100-model refresh — fs budget", () => {
     const states = await Promise.all(rows().map((row) => store.status(row.ref)));
     expect(states.filter((state) => state === "ready")).toHaveLength(GGUFS + ADAPTERS);
     const counts = { ...sync, asyncLstat: lstat.mock.calls.length, manifestReads: readFile.mock.calls.length, realpath: realpath.mock.calls.length };
-    // An adapter's status reads its base too: 120 readiness reads for 100 models.
-    expect(counts).toEqual({ readdir: 1, lstat: 201, open: 100, asyncLstat: 960, manifestReads: 120, realpath: 0 });
+    // An adapter's status checks its base too: 120 checks of 7 lstats, but one manifest read per model.
+    expect(counts).toEqual({ readdir: 1, lstat: 201, open: 100, asyncLstat: 840, manifestReads: 100, realpath: 0 });
   }, 60_000);
 });

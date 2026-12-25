@@ -126,17 +126,24 @@ export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps
         status,
         open,
         download,
-        /** A model whose files cannot be read is reported and counts as not ready: it never hides the others. */
+        /**
+         * A model whose files cannot be read is reported and never hides a ready one. With none ready
+         * the answer is unknown, not "no": the first read failure is thrown.
+         */
         async anyReady(refs) {
+            const failures: unknown[] = [];
             const states = await Promise.all(
                 refs.map((ref) =>
                     status(ref).catch((e: unknown) => {
-                        reportStoreProblem(`[bfi] model ${ref} unreadable: ${messageOf(e)}; skipped`);
-                        return 'absent' as const;
+                        reportStoreProblem(`[bfi] model ${ref} unreadable: ${messageOf(e)}`);
+                        failures.push(e);
+                        return undefined;
                     }),
                 ),
             );
-            return states.includes('ready');
+            if (states.includes('ready')) return true;
+            if (failures.length > 0) throw failures[0];
+            return false;
         },
     };
 }

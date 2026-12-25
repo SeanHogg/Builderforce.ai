@@ -27,6 +27,12 @@ const tsconfigPaths = Object.fromEntries(
  */
 const sourceAliases = sourcePackageAliasMap(path.resolve(root, '../..'));
 
+/**
+ * This dist is loaded by browsers, but esbuild resolves a package's `#` imports with the `node` condition. agent-tools'
+ * `#performance-parser` is tree-sitter over Node builtins there, so this build names its Node-free half.
+ */
+const browserAliases = { '#performance-parser': path.resolve(root, '../agent-tools/src/no-performance-parser.ts') };
+
 // @seanhogg/bfi-web is a built package (not source-only) with types in its root.
 // It's not picked up by sourcePackageAliasMap, so add it manually for the dts build.
 const bfiWebPath = path.resolve(root, '../bfi-web');
@@ -91,7 +97,7 @@ export default defineConfig(libraryConfig({
   external: [...REACT_EXTERNALS, '@seanhogg/bfi-web', '@seanhogg/builderforce-memory', '@seanhogg/builderforce-memory-engine'],
   extra: {
     esbuildOptions(options: { alias?: Record<string, string> }) {
-      options.alias = { ...(options.alias ?? {}), ...sourceAliases };
+      options.alias = { ...(options.alias ?? {}), ...sourceAliases, ...browserAliases };
     },
   },
 }));
