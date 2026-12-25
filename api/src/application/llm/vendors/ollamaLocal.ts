@@ -22,57 +22,14 @@
  * catalog id (mirrors Azure's `splitSentinel` pattern exactly).
  */
 
-import {
-  buildOllamaChatBody,
-  parseOllamaResponse,
-} from './ollama';
-import {
-  normalizeSelfHostedBaseUrl,
-  splitSelfHostedSentinel,
-} from './selfHostedSentinel';
-import {
-  executeChatCompletion,
-  forwardCallOpts,
-  type VendorCallParams,
-  type VendorCallResult,
-  type VendorEnv,
-  type VendorModelEntry,
-  type VendorModule,
-} from './types';
+import { buildOllamaChatBody, parseOllamaResponse } from './ollama';
+import { createSelfHostedOpenAIVendor } from './selfHostedOpenAI';
 
-const CATALOG: ReadonlyArray<VendorModelEntry> = [
-  { id: 'default', label: 'Configured model (self-hosted Ollama)', brand: 'Ollama', tier: 'FREE' },
-];
-
-export const ollamaLocalModule: VendorModule = {
+export const ollamaLocalModule = createSelfHostedOpenAIVendor({
   id: 'ollama-local',
-  catalog: CATALOG,
-  tierFor: () => 'FREE',
-  // A tenant's own runtime is not a reliable cloud coding backend — reachable ONLY
-  // via an explicit `direct/ollama-local/default` pin, exactly like `ollama` (cloud)
-  // and `azure-openai`.
-  autoRoute: false,
-  apiKeyFrom(env: VendorEnv): string | null {
-    return env.OLLAMA_LOCAL_CONFIG ?? null;
-  },
-  async call(params: VendorCallParams): Promise<VendorCallResult> {
-    const { apiKey, baseUrl, model } = splitSelfHostedSentinel('ollama-local', params.apiKey);
-    // The native path the on-prem host's egress fence allows — see the module header.
-    const endpoint = `${normalizeSelfHostedBaseUrl(baseUrl)}/api/chat`;
-    return executeChatCompletion({
-      vendorId: 'ollama-local',
-      endpoint,
-      apiKey,
-      model,
-      // The configured model is fixed per connection (like Azure's one deployment) —
-      // build the body off the CONFIGURED model id, not the requested catalog id.
-      body: buildOllamaChatBody({ ...params, model }),
-      parseResponse: parseOllamaResponse,
-      ...forwardCallOpts(params),
-    });
-  },
-  // No callStream — same native-NDJSON reason as `ollama` (cloud).
-  requiresLocalEgress: true,
-  // The tenant's own Ollama instance (their host or LAN): no provider cloud, no per-token price.
-  runsOnDevice: true,
-};
+  brand: 'Ollama',
+  envKey: 'OLLAMA_LOCAL_CONFIG',
+  // The native path the on-prem host's egress fence allows (see the module header). No
+  // streaming: same native-NDJSON reason as `ollama` (cloud).
+  wire: { path: '/api/chat', body: buildOllamaChatBody, parseResponse: parseOllamaResponse },
+});

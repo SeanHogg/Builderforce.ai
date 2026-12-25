@@ -24,7 +24,7 @@ import {
   type ActionType,
 } from '@builderforce/learned-routing';
 import { bodyLimit } from 'hono/body-limit';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 import { CLOUD_RUN_ID_PREFIX, isReservedClientRunId } from '../../../domain/execution/cloudRunId';
 
 export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
@@ -32,10 +32,7 @@ export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
   // Reads the SAME cached `routing:v2:<scope>` KV blob the router reads (one source) — so
   // it's O(1) and DB-free on a warm cache; a cold scope reconciles once from the
   // durable outcomes table. Tenant-scoped.
-  router.get('/v1/model-analytics', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.get('/v1/model-analytics', withAccess(async (c, access) => {
     const rawScope = c.req.query('scope') ?? OWN_TENANT_SCOPE_TOKEN;
     // `tenant` resolves to the caller's own tenant id (a client cannot know it, so the
     // shared contract spells that token once); `global` and `project:<id>` pass
@@ -84,17 +81,15 @@ export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
         })),
       }));
     return c.json({ scope: scopeToken(scope), updatedAt: table.updatedAt, byAction });
-  });
+  }));
 
   // Warm a browser's LOCAL SSM recall memory from the tenant's recently-scored outcomes
   // (PRD 13 §6.6) — see `application/llm/recallSeed`.
-  router.get('/v1/recall-seed', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/v1/recall-seed', withAccess(async (c, access) => {
     const limit = limitParam(c.req.query('limit'), 50, 200);
     const seed = await getRecallSeed(c.env, requestDb(c), access.tenantId, limit);
     return c.json({ memories: seed });
-  });
+  }));
 
   // Write-back for NON-cloud runs. IDE-native, on-prem, and external-SDK runs go through
   // the gateway but never create a cloud `executions` row, so their
@@ -102,9 +97,7 @@ export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
   // client report its terminal outcome so the same routing table that cloud runs teach
   // also learns from them. Idempotent on `clientRunId`; best-effort. It reads at most MAX_RUN_OUTCOME_BODY_BYTES (a full trace
   // and report fit): a larger body is refused 413 unread.
-  router.post('/v1/run-outcome', bodyLimit({ maxSize: MAX_RUN_OUTCOME_BODY_BYTES }), async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.post('/v1/run-outcome', bodyLimit({ maxSize: MAX_RUN_OUTCOME_BODY_BYTES }), withAccess(async (c, access) => {
     const body = await parseOptionalBody(c, RunOutcomeBody);
 
     // Validation + normalization is the SHARED contract (`@builderforce/learned-routing`),
@@ -119,5 +112,5 @@ export function mountLearnedRoutingRoutes(router: Hono<HonoEnv>): void {
     // The use case scopes the report to the caller's tenant (a foreign project or ticket id is dropped) and records it.
     await acceptClientRunOutcome(c.env, requestDb(c), access.tenantId, parsed.outcome);
     return c.json({ ok: true });
-  });
+  }));
 }

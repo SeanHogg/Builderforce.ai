@@ -20,13 +20,11 @@ import { isApiBilled, releaseApiHoldInBackground } from './apiWalletGate';
 import { runPreDispatchGates } from './preDispatchGates';
 import type { ApiCallRecord } from '../../../application/apiWallet/apiCallPricing';
 import type { UsageCreditRoute } from '../../../application/credits/usageCreditDebit';
-import { accessOrRefusal, type TenantAccess } from './access';
+import type { TenantAccess } from './access';
+import { withAccess } from './withAccess';
 
 export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
-  router.post('/v1/embeddings', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.post('/v1/embeddings', withAccess(async (c, access) => {
     // Per-plan OpenRouter key (primary vendor) + Voyage failover key. The
     // embeddings cascade tries OpenRouter first, then falls over to Voyage if
     // OpenRouter's endpoint is down — so a single-vendor outage no longer fails
@@ -126,7 +124,7 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
       }
       throw err;
     }
-  });
+  }));
 }
 
 /** What the gate settled for an embedding: the hold to settle and, for a `bfk_*` key, the API wallet's facts. */

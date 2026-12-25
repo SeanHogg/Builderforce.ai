@@ -45,6 +45,7 @@ import {
   evermindGenerateWithTools,
   evermindModelResident,
   loadEvermindModel,
+  type EvermindGeneration,
 } from '../evermindRuntime';
 import { EVERMIND_VENDOR_PREFIX } from '@builderforce/model-artifact';
 import type { FinishOwnModelServe } from '../../modelArtifacts/ownModelRefScope';
@@ -228,22 +229,18 @@ async function serveEvermind(
       }
       // `auto` and the head chose prose: fall through to the SAME coherence gate a
       // tool-less turn gets, rather than returning ungated text on the tools path.
-      assertServable(planned.content, params.messages);
-      return {
-        raw: buildEvermindCompletion({ content: planned.content, usage: planned.usage }, `evermind/${ref}`),
-        content: planned.content,
-        usage: planned.usage,
-      };
+      return servedText(planned, params, ref);
     }
 
     const gen = await evermindGenerate(store, ref, params.messages, {
       maxTokens: params.maxTokens,
       temperature: params.temperature,
     });
-    assertServable(gen.content, params.messages);
-    return {
-      raw: buildEvermindCompletion(gen, `evermind/${ref}`),
-      content: gen.content,
-      usage: gen.usage,
-    };
+    return servedText(gen, params, ref);
+}
+
+/** A generated text answer, once it clears the coherence bar. */
+function servedText(gen: Pick<EvermindGeneration, 'content' | 'usage'>, params: VendorCallParams, ref: string): VendorCallResult {
+  assertServable(gen.content, params.messages);
+  return { raw: buildEvermindCompletion(gen, `evermind/${ref}`), content: gen.content, usage: gen.usage };
 }

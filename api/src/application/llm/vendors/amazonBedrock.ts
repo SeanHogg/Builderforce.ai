@@ -29,6 +29,7 @@
 
 import { signAwsRequest, canonicalUri } from './awsSigV4';
 import { catalogById } from '../catalogIndex';
+import { joinSentinel } from '../vendorSentinel';
 import { VendorFatalError, VendorRetryableError, throwWithUpstreamDiagnostic, type VendorCallParams, type VendorCallResult, type VendorEnv, type VendorModelEntry, type VendorModule } from './types';
 
 /** `samplingParams: false` — the model 400s on `temperature` / `topP` (Claude 5.x removed
@@ -106,11 +107,7 @@ export const amazonBedrockModule: VendorModule = {
   tierFor: (modelId) => CATALOG_BY_ID.get(modelId)?.tier ?? 'PREMIUM',
   autoRoute: false,
   apiKeyFrom(env: VendorEnv): string | null {
-    const accessKeyId = env.AWS_BEDROCK_ACCESS_KEY_ID ?? null;
-    const secretAccessKey = env.AWS_BEDROCK_SECRET_ACCESS_KEY ?? null;
-    const region = env.AWS_BEDROCK_REGION ?? null;
-    if (!accessKeyId || !secretAccessKey || !region) return null;
-    return `${accessKeyId}::${secretAccessKey}::${region}`;
+    return joinSentinel(env.AWS_BEDROCK_ACCESS_KEY_ID, env.AWS_BEDROCK_SECRET_ACCESS_KEY, env.AWS_BEDROCK_REGION);
   },
   async call(params: VendorCallParams): Promise<VendorCallResult> {
     const { accessKeyId, secretAccessKey, region } = splitSentinel(params.apiKey);

@@ -19,8 +19,7 @@ import {
   type VideoStepResult,
   type VideoVendorModule,
 } from './types';
-import { catalogById } from '../catalogIndex';
-import type { ModelTier } from '@builderforce/model-catalog';
+import { tierLookup } from '../catalogIndex';
 
 const ENDPOINT_BASE = 'https://gen.pollinations.ai/video/';
 
@@ -32,8 +31,6 @@ const CATALOG: ReadonlyArray<VideoModelEntry> = [
   // ~0.08–0.1 pollen/s, 1080p, 4/6/8s.
   { id: 'google/veo-3.1-fast',           tier: 'PREMIUM',  label: 'Veo 3.1 Fast (Pollinations)',          brand: 'Google',    durations: [4, 6, 8] },
 ];
-
-const CATALOG_BY_ID = catalogById(CATALOG);
 
 /** The full request URL — prompt in the path, everything else as query params. */
 export function pollinationsVideoUrl(params: VideoStartParams): string {
@@ -52,7 +49,7 @@ export function pollinationsVideoUrl(params: VideoStartParams): string {
 export const pollinationsVideoModule: VideoVendorModule = {
   id: 'pollinations',
   catalog: CATALOG,
-  tierFor: (modelId: string): ModelTier => CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE',
+  tierFor: tierLookup(CATALOG, 'FREE'),
   apiKeyFrom(env) { return env.POLLINATIONS_API_KEY ?? null; },
   async start(params: VideoStartParams): Promise<VideoStepResult> {
     const { bytes, mimeType } = await fetchVideoBytes({

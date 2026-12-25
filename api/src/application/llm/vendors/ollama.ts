@@ -10,14 +10,11 @@
  */
 
 import { finiteNumber } from '@seanhogg/builderforce-memory/wire';
-import { catalogById } from '../catalogIndex';
+import { tierLookup } from '../catalogIndex';
 import {
-  executeChatCompletion,
-  forwardCallOpts,
-  type AiModelTier,
+  chatVendorCalls,
   type ResponseParser,
   type VendorCallParams,
-  type VendorCallResult,
   type VendorModelEntry,
   type VendorModule,
   type VendorUsage,
@@ -38,12 +35,6 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   { id: 'qwen3-coder-next',        tier: 'FREE', label: 'Qwen 3 Coder (Ollama · code)',        brand: 'Ollama' },
   { id: 'ministral-3',             tier: 'FREE', label: 'Ministral 3 (Ollama · small/fast)',   brand: 'Ollama' },
 ];
-
-const CATALOG_BY_ID = catalogById(CATALOG);
-
-function tierForOllamaModel(modelId: string): AiModelTier {
-  return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';
-}
 
 export const parseOllamaResponse: ResponseParser = (raw) => {
   const r = raw as { message?: { content?: unknown }; prompt_eval_count?: unknown; eval_count?: unknown };
@@ -93,7 +84,7 @@ export function buildOllamaChatBody(params: VendorCallParams): Record<string, un
 export const ollamaModule: VendorModule = {
   id: 'ollama',
   catalog: CATALOG,
-  tierFor: tierForOllamaModel,
+  tierFor: tierLookup(CATALOG, 'FREE'),
   // Local/self-hosted-style runtime: never auto-cascade a (cloud) run onto it.
   // Ollama emits a non-OpenAI shape, ships no streaming, and rejects some tool
   // payloads with a vendor-specific 400 ("Value looks like object…") — so a cloud
@@ -102,16 +93,11 @@ export const ollamaModule: VendorModule = {
   // excluded from the FREE/PRO failover pools by `autoRoutableModelsByTier`.
   autoRoute: false,
   apiKeyFrom(env) { return env.OLLAMA_API_KEY ?? null; },
-  async call(params: VendorCallParams): Promise<VendorCallResult> {
-    return executeChatCompletion({
-      vendorId: 'ollama',
-      endpoint: ENDPOINT,
-      apiKey: params.apiKey,
-      model: params.model,
-      body: buildOllamaChatBody(params),
-      parseResponse: parseOllamaResponse,
-      ...forwardCallOpts(params),
-    });
-  },
+  call: chatVendorCalls({
+    vendorId: 'ollama',
+    connect: ({ apiKey }) => ({ endpoint: ENDPOINT, apiKey }),
+    body: buildOllamaChatBody,
+    parseResponse: parseOllamaResponse,
+  }).call,
   // No callStream — Ollama emits NDJSON not SSE; orchestrator will skip during streaming dispatch.
 };

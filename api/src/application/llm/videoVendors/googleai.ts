@@ -24,10 +24,9 @@ import {
   type VideoStepResult,
   type VideoVendorModule,
 } from './types';
-import { catalogById } from '../catalogIndex';
+import { tierLookup } from '../catalogIndex';
 import { fetchWithVendorTimeout } from '../vendors/types';
 import { base64ToBytes, bytesToBase64 } from '../../../domain/shared/bytes';
-import type { ModelTier } from '@builderforce/model-catalog';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -38,8 +37,6 @@ const CATALOG: ReadonlyArray<VideoModelEntry> = [
   // Omni accepts whole seconds 3-15; we keep the 4/6/8s lengths the billing and cost table were built on.
   { id: GOOGLE_VIDEO_MODEL_ID, tier: 'PREMIUM', label: 'Gemini Omni Flash (Google)', brand: 'Google', durations: [4, 6, 8] },
 ];
-
-const CATALOG_BY_ID = catalogById(CATALOG);
 
 /** The default 720p: the price the cost table carries. */
 const OMNI_RESOLUTION = '720p';
@@ -135,7 +132,7 @@ async function advanceHostedFile(uri: string, apiKey: string, model: string): Pr
 export const googleVideoModule: VideoVendorModule = {
   id: 'googleai',
   catalog: CATALOG,
-  tierFor: (modelId: string): ModelTier => CATALOG_BY_ID.get(modelId)?.tier ?? 'PREMIUM',
+  tierFor: tierLookup(CATALOG, 'PREMIUM'),
   apiKeyFrom(env) { return env.GOOGLE_API_KEY ?? null; },
   async start(params: VideoStartParams): Promise<VideoStepResult> {
     const body = buildOmniBody(params, await inlineImage(params));

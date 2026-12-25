@@ -17,18 +17,15 @@
  */
 
 import {
-  executeImageGeneration,
   imageResultFromBase64,
   noImageError,
   parseImageSize,
   type ImageBody,
   type ImageGenParams,
   type ImageGenResult,
-  type ImageModelTier,
   type ImageVendorModelEntry,
-  type ImageVendorModule,
 } from './types';
-import { catalogById } from '../catalogIndex';
+import { singleCallImageVendor } from './singleCallImageVendor';
 
 const ENDPOINT_BASE = 'https://gen.pollinations.ai/image/';
 
@@ -37,12 +34,6 @@ const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'tongyi-mai/z-image-turbo',          tier: 'FREE', label: 'Z-Image Turbo (Pollinations)',   brand: 'Tongyi-MAI' },
   { id: 'lykon/dreamshaper-8-lcm',           tier: 'FREE', label: 'DreamShaper 8 LCM (Pollinations)', brand: 'Lykon' },
 ];
-
-const CATALOG_BY_ID = catalogById(CATALOG);
-
-function tierForPollinationsModel(modelId: string): ImageModelTier {
-  return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';
-}
 
 /** The full request URL — prompt in the path, everything else as query params. */
 export function pollinationsImageUrl(params: ImageGenParams): string {
@@ -69,22 +60,11 @@ export function parsePollinationsImageBody(
   throw noImageError('pollinations', model, 'returned JSON instead of image bytes');
 }
 
-export const pollinationsImageModule: ImageVendorModule = {
+export const pollinationsImageModule = singleCallImageVendor({
   id: 'pollinations',
   catalog: CATALOG,
-  tierFor: tierForPollinationsModel,
-  apiKeyFrom(env) { return env.POLLINATIONS_API_KEY ?? null; },
-  async generate(params: ImageGenParams): Promise<ImageGenResult> {
-    return executeImageGeneration({
-      vendorId: 'pollinations',
-      endpoint: pollinationsImageUrl(params),
-      apiKey: params.apiKey,
-      model: params.model,
-      body: {},
-      method: 'GET',
-      binary: true,
-      ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
-      parseResponse: (raw) => parsePollinationsImageBody(params.model, raw as ImageBody, params.responseFormat),
-    });
-  },
-};
+  defaultTier: 'FREE',
+  apiKeyFrom: (env) => env.POLLINATIONS_API_KEY ?? null,
+  request: (params) => ({ endpoint: pollinationsImageUrl(params), body: {}, method: 'GET', binary: true }),
+  parse: (model, raw, responseFormat) => parsePollinationsImageBody(model, raw as ImageBody, responseFormat),
+});

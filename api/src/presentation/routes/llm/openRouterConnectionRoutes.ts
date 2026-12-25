@@ -25,7 +25,8 @@ import { probeOpenRouterConnection } from '../../../application/llm/byoCredentia
 import { reportedFallback } from '../../../application/observability/caughtErrorReporter';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { evaluatePremiumModelAccess, premiumModelGateBody } from '../../../domain/tenant/planFeatures';
-import { accessOrRefusal, type TenantAccess } from './access';
+import type { TenantAccess } from './access';
+import { withAccess } from './withAccess';
 
 /**
  * Premium entitlement for the OpenRouter connection surface. Creating, editing and
@@ -44,9 +45,7 @@ function requireOpenRouterEntitlement(c: Context<HonoEnv>, access: TenantAccess)
 }
 
 export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
-  router.get('/openrouter-connections', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/openrouter-connections', withAccess(async (c, access) => {
     const connections = await listOpenRouterConnections(c.env, access.tenantId);
     // Attach the rejected-account notice for the same reason the provider LIST does: a
     // registration whose key was revoked or ran out of credit looks identical to a healthy
@@ -72,11 +71,9 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
       })),
       usageWindowDays: USAGE_WINDOW_DAYS,
     });
-  });
+  }));
 
-  router.post('/openrouter-connections', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.post('/openrouter-connections', withAccess(async (c, access) => {
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const body = await parseOptionalBody(c, OpenRouterConnectionBody);
@@ -90,11 +87,9 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
       return c.json({ error: result.reason, code: result.reason }, status);
     }
     return c.json(result.connection, 201);
-  });
+  }));
 
-  router.put('/openrouter-connections/:id', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.put('/openrouter-connections/:id', withAccess(async (c, access) => {
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const id = Number(c.req.param('id'));
@@ -116,7 +111,7 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
     // telling the operator to fix something they just fixed.
     await clearConnectionAuthAlert(c.env, access.tenantId, id);
     return c.json(result.connection);
-  });
+  }));
 
   // Test ONE registration by actually dispatching a tiny strict-pinned request down its own
   // model list, on its own key when it has one. The provider cards have had this since the
@@ -124,9 +119,7 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
   // is exactly as capable of being silently broken (a rotated OpenRouter key, a model id
   // that OpenRouter retired), and until now nothing on this surface could tell an operator
   // so. Same verdict shape, same probe module — see `probeOpenRouterConnection`.
-  router.post('/openrouter-connections/:id/test', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.post('/openrouter-connections/:id/test', withAccess(async (c, access) => {
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const id = Number(c.req.param('id'));
@@ -165,16 +158,14 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
       ...(probe.diagnostic ? { diagnostic: probe.diagnostic } : {}),
       details: { connectionId: probe.connectionId, model: probe.model, upstreamStatus: probe.upstreamStatus },
     });
-  });
+  }));
 
-  router.delete('/openrouter-connections/:id', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.delete('/openrouter-connections/:id', withAccess(async (c, access) => {
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'invalid connection id' }, 400);
     const deleted = await deleteOpenRouterConnection(c.env, access.tenantId, id);
     // Nothing left to fix — retire the alert with the registration.
     if (deleted) await clearConnectionAuthAlert(c.env, access.tenantId, id);
     return deleted ? c.json({ ok: true }) : c.json({ error: 'not_found' }, 404);
-  });
+  }));
 }

@@ -24,13 +24,10 @@ import { requestDb } from '../../../application/shared/dbHandle';
 import { logTrace, imageTraceResult } from '../../../application/llm/traceLogger';
 import { logFailovers, logUsage } from '../../../application/llm/gatewayUsageLog';
 import { resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 
 export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
-  router.post('/v1/images/generations', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.post('/v1/images/generations', withAccess(async (c, access) => {
     // Loose: the whole body is handed to the image proxy (size, n, response_format, extras…).
     const parsed = await parseGatewayBody(c, ImageGenerationBody);
     if (parsed instanceof RequestValidationError) {
@@ -164,5 +161,5 @@ export function mountImageGenerationRoutes(router: Hono<HonoEnv>): void {
         ...(c.req.header('x-request-id') ? { requestId: c.req.header('x-request-id') } : {}),
       },
     });
-  });
+  }));
 }

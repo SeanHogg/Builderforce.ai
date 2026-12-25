@@ -4,7 +4,8 @@
  * additive counter table with no visitor in it, so an age window is the whole policy.
  */
 import { lt } from 'drizzle-orm';
-import { acrossTenants } from '../../infrastructure/database/tenantScope';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { acrossTenants, type TenantOwnedTable } from '../../infrastructure/database/tenantScope';
 import { boundedDelete } from './boundedPurge';
 import { OPERATIONAL } from './sweptTablesBounded';
 import { DAY_MS, MINUTE_MS } from '../../domain/shared/time';
@@ -24,39 +25,21 @@ import {
 const utcDay = (at: Date): string => at.toISOString().slice(0, 10);
 const ROLLUP_RATIONALE = 'Insights daily rollup (13 months, D3): additive counts per route x day x release x device, with no visitor in them; nothing reads a day older than the 13-month comparison window.';
 
+/** One tenant-owned daily counter table, aged by its `day` column. */
+const dailyRollup = (relation: string, table: PgTable & TenantOwnedTable & { day: PgColumn }): SweptTable => ({
+  relation,
+  connections: OPERATIONAL,
+  retentionDays: ROLLUP_DAYS,
+  pressureFloorDays: 90,
+  rationale: ROLLUP_RATIONALE,
+  purge: (db, cutoff) => boundedDelete(db, table, acrossTenants(table, 'scheduled_sweep', lt(table.day, utcDay(cutoff)))),
+});
+
 export const INSIGHTS_SWEPT_TABLES: readonly SweptTable[] = [
-  {
-    relation: 'replay_route_daily',
-    connections: OPERATIONAL,
-    retentionDays: ROLLUP_DAYS,
-    pressureFloorDays: 90,
-    rationale: ROLLUP_RATIONALE,
-    purge: (db, cutoff) => boundedDelete(db, replayRouteDaily, acrossTenants(replayRouteDaily, 'scheduled_sweep', lt(replayRouteDaily.day, utcDay(cutoff)))),
-  },
-  {
-    relation: 'replay_breakdown_daily',
-    connections: OPERATIONAL,
-    retentionDays: ROLLUP_DAYS,
-    pressureFloorDays: 90,
-    rationale: ROLLUP_RATIONALE,
-    purge: (db, cutoff) => boundedDelete(db, replayBreakdownDaily, acrossTenants(replayBreakdownDaily, 'scheduled_sweep', lt(replayBreakdownDaily.day, utcDay(cutoff)))),
-  },
-  {
-    relation: 'replay_heat_daily',
-    connections: OPERATIONAL,
-    retentionDays: ROLLUP_DAYS,
-    pressureFloorDays: 90,
-    rationale: ROLLUP_RATIONALE,
-    purge: (db, cutoff) => boundedDelete(db, replayHeatDaily, acrossTenants(replayHeatDaily, 'scheduled_sweep', lt(replayHeatDaily.day, utcDay(cutoff)))),
-  },
-  {
-    relation: 'replay_vitals_daily',
-    connections: OPERATIONAL,
-    retentionDays: ROLLUP_DAYS,
-    pressureFloorDays: 90,
-    rationale: ROLLUP_RATIONALE,
-    purge: (db, cutoff) => boundedDelete(db, replayVitalsDaily, acrossTenants(replayVitalsDaily, 'scheduled_sweep', lt(replayVitalsDaily.day, utcDay(cutoff)))),
-  },
+  dailyRollup('replay_route_daily', replayRouteDaily),
+  dailyRollup('replay_breakdown_daily', replayBreakdownDaily),
+  dailyRollup('replay_heat_daily', replayHeatDaily),
+  dailyRollup('replay_vitals_daily', replayVitalsDaily),
   {
     relation: 'replay_issue_daily',
     connections: OPERATIONAL,

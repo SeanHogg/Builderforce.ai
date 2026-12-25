@@ -14,17 +14,14 @@
  */
 
 import {
-  executeImageGeneration,
   imageResultFromBase64,
   noImageError,
   sizeToAspectRatio,
   type ImageGenParams,
   type ImageGenResult,
-  type ImageModelTier,
   type ImageVendorModelEntry,
-  type ImageVendorModule,
 } from './types';
-import { catalogById } from '../catalogIndex';
+import { singleCallImageVendor } from './singleCallImageVendor';
 
 /** The one spelling of the Gemini 3 Pro Image id (the cost table imports it). The -preview id was shut down 2026-06-25 (https://aistudio.google.com/docs/deprecations). */
 export const GOOGLE_PRO_IMAGE_MODEL_ID = 'gemini-3-pro-image';
@@ -33,12 +30,6 @@ const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'gemini-2.5-flash-image',     tier: 'STANDARD', label: 'Gemini 2.5 Flash Image (Google)', brand: 'Google' },
   { id: GOOGLE_PRO_IMAGE_MODEL_ID,    tier: 'PREMIUM',  label: 'Gemini 3 Pro Image (Google)',     brand: 'Google' },
 ];
-
-const CATALOG_BY_ID = catalogById(CATALOG);
-
-function tierForGoogleImageModel(modelId: string): ImageModelTier {
-  return CATALOG_BY_ID.get(modelId)?.tier ?? 'STANDARD';
-}
 
 /** Gemini accepts the shared ladder except the tall 9:21 — clamp it to 9:16. */
 function geminiAspectRatio(size?: string): string {
@@ -76,22 +67,16 @@ export function parseGoogleImageResponse(
   throw noImageError('googleai', model, reason ? `returned no image (finishReason=${reason})` : undefined);
 }
 
-export const googleImageModule: ImageVendorModule = {
+export const googleImageModule = singleCallImageVendor({
   id: 'googleai',
   catalog: CATALOG,
-  tierFor: tierForGoogleImageModel,
-  apiKeyFrom(env) { return env.GOOGLE_API_KEY ?? null; },
-  async generate(params: ImageGenParams): Promise<ImageGenResult> {
-    return executeImageGeneration({
-      vendorId: 'googleai',
-      endpoint: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.model)}:generateContent`,
-      apiKey: params.apiKey,
-      model: params.model,
-      body: buildGoogleImageBody(params),
-      authorization: null,
-      headers: { 'x-goog-api-key': params.apiKey },
-      ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
-      parseResponse: (raw) => parseGoogleImageResponse(params.model, raw, params.responseFormat),
-    });
-  },
-};
+  defaultTier: 'STANDARD',
+  apiKeyFrom: (env) => env.GOOGLE_API_KEY ?? null,
+  request: (params) => ({
+    endpoint: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.model)}:generateContent`,
+    body: buildGoogleImageBody(params),
+    authorization: null,
+    headers: { 'x-goog-api-key': params.apiKey },
+  }),
+  parse: parseGoogleImageResponse,
+});

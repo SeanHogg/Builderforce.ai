@@ -25,9 +25,7 @@ import { createIsolateMemo } from '../../../infrastructure/cache/isolateMemo';
 import {
   AUTH_STATUSES,
   buildOpenAIChatBody,
-  executeChatCompletion,
-  executeChatCompletionStream,
-  forwardCallOpts,
+  chatVendorCalls,
   VendorFatalError,
   VendorRetryableError,
   type AiModelTier,
@@ -258,8 +256,12 @@ export function createOpenAICompatibleVendor(opts: OpenAICompatibleVendorOptions
   // ordered `altBaseUrls` list across its three platforms.
   const alternates: string[] = altBaseUrls ?? (altBaseUrl ? [altBaseUrl] : []);
   const bodyOpts = { maxTokensField, transformExtra, providerSampling, acceptsPromptCacheKey };
-  const buildBody = (params: VendorCallParams): Record<string, unknown> =>
-    buildOpenAIChatBody(params, bodyOpts);
+  const callsAt = (endpoint: string) => chatVendorCalls({
+    vendorId: id,
+    connect: ({ apiKey }) => ({ endpoint, apiKey, headers }),
+    body: (params) => buildOpenAIChatBody(params, bodyOpts),
+    sendsStreamFalse: true,
+  });
 
   const mod: VendorModule = {
     id,
@@ -277,16 +279,7 @@ export function createOpenAICompatibleVendor(opts: OpenAICompatibleVendorOptions
       return (env[apiKeyEnv] as string | null | undefined) ?? null;
     },
     async call(params: VendorCallParams): Promise<VendorCallResult> {
-      return resolveRegionalEndpoint(id, params.apiKey, baseUrl, alternates, (endpoint) =>
-        executeChatCompletion({
-          vendorId: id,
-          endpoint,
-          apiKey: params.apiKey,
-          model: params.model,
-          body: { ...buildBody(params), stream: false },
-          ...(headers ? { headers } : {}),
-          ...forwardCallOpts(params),
-        }));
+      return resolveRegionalEndpoint(id, params.apiKey, baseUrl, alternates, (endpoint) => callsAt(endpoint).call(params));
     },
   };
 
@@ -298,16 +291,7 @@ export function createOpenAICompatibleVendor(opts: OpenAICompatibleVendorOptions
       pseudoStreamFromCall(await mod.call(params), params);
   } else if (!noStream) {
     mod.callStream = async (params: VendorCallParams): Promise<VendorStreamResult> =>
-      resolveRegionalEndpoint(id, params.apiKey, baseUrl, alternates, (endpoint) =>
-        executeChatCompletionStream({
-          vendorId: id,
-          endpoint,
-          apiKey: params.apiKey,
-          model: params.model,
-          body: buildBody(params),
-          ...(headers ? { headers } : {}),
-          ...forwardCallOpts(params),
-        }));
+      resolveRegionalEndpoint(id, params.apiKey, baseUrl, alternates, (endpoint) => callsAt(endpoint).callStream(params));
   }
 
   if (opts.listsModels) {

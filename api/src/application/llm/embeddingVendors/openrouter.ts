@@ -7,14 +7,7 @@
  * before building the vendor env).
  */
 
-import {
-  executeEmbeddings,
-  parseOpenAIEmbeddings,
-  type EmbeddingGenParams,
-  type EmbeddingGenResult,
-  type EmbeddingVendorModelEntry,
-  type EmbeddingVendorModule,
-} from './types';
+import { openAIEmbeddingVendor, type EmbeddingVendorModelEntry } from './types';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/embeddings';
 
@@ -34,29 +27,11 @@ const CATALOG: ReadonlyArray<EmbeddingVendorModelEntry> = [
 
 const HEADERS = { 'HTTP-Referer': 'https://builderforce.ai' };
 
-function buildBody(params: EmbeddingGenParams): Record<string, unknown> {
-  return {
-    model: params.model,
-    input: params.input,
-    ...(params.extraBody ?? {}),
-  };
-}
-
-export const openRouterEmbeddingModule: EmbeddingVendorModule = {
+export const openRouterEmbeddingModule = openAIEmbeddingVendor({
   id: 'openrouter',
+  endpoint: ENDPOINT,
+  headers: HEADERS,
   catalog: CATALOG,
   defaultModel: DEFAULT_EMBEDDING_MODEL,
-  apiKeyFrom(env) { return env.OPENROUTER_API_KEY ?? null; },
-  async embed(params: EmbeddingGenParams): Promise<EmbeddingGenResult> {
-    return executeEmbeddings({
-      vendorId: 'openrouter',
-      endpoint: ENDPOINT,
-      apiKey: params.apiKey,
-      model: params.model,
-      body: buildBody(params),
-      headers: HEADERS,
-      ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
-      parseResponse: (raw) => parseOpenAIEmbeddings('openrouter', params.model, raw),
-    });
-  },
-};
+  apiKeyFrom: (env) => env.OPENROUTER_API_KEY ?? null,
+});

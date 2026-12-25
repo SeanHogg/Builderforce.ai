@@ -9,15 +9,11 @@
 import { INTELLECT_4_FREE, FLINT_1_1_FREE, PARTICLE_1_FREE, GLM_5_3_FREE, QWEN4_35B_A3B } from './openRouterModelIds';
 import {
   buildOpenAIChatBody,
-  executeChatCompletion,
-  executeChatCompletionStream,
-  forwardCallOpts,
+  chatVendorCalls,
   type AiModelTier,
   type VendorCallParams,
-  type VendorCallResult,
   type VendorModelEntry,
   type VendorModule,
-  type VendorStreamResult,
 } from './types';
 import { isFreeModelId } from '@builderforce/model-catalog';
 import { CEREBRAS_STRICT_KEYWORDS, sanitizeExtraBodyForVendor } from '../jsonSchemaSanitize';
@@ -155,26 +151,9 @@ export const openRouterModule: VendorModule = {
   },
   tierFor: tierForOpenRouterModel,
   apiKeyFrom(env) { return env.OPENROUTER_API_KEY ?? null; },
-  async call(params: VendorCallParams): Promise<VendorCallResult> {
-    return executeChatCompletion({
-      vendorId: 'openrouter',
-      endpoint: ENDPOINT,
-      apiKey: params.apiKey,
-      model: params.model,
-      body: buildBody(params),
-      headers: HEADERS,
-      ...forwardCallOpts(params),
-    });
-  },
-  async callStream(params: VendorCallParams): Promise<VendorStreamResult> {
-    return executeChatCompletionStream({
-      vendorId: 'openrouter',
-      endpoint: ENDPOINT,
-      apiKey: params.apiKey,
-      model: params.model,
-      body: buildBody(params),
-      headers: HEADERS,
-      ...forwardCallOpts(params),
-    });
-  },
+  ...chatVendorCalls({
+    vendorId: 'openrouter',
+    connect: ({ apiKey }) => ({ endpoint: ENDPOINT, apiKey, headers: HEADERS }),
+    body: buildBody,
+  }),
 };

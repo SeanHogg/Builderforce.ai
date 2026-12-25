@@ -21,29 +21,23 @@ import type { Env, HonoEnv } from '../../../env';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { exportLibrarySkill, skillLibraryCatalog } from '../../../application/skills/skillLibrary';
 import { listHostSkills } from '../../../application/skills/hostSkillListing';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 
 export function mountSkillLibraryRoutes(router: Hono<HonoEnv>): void {
-  router.get('/v1/skills', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/v1/skills', withAccess(async (c, access) => {
     const skills = await skillLibraryCatalog(c.env as Env, requestDb(c), access.tenantId);
     return c.json({ skills });
-  });
+  }));
 
-  router.get('/v1/skills/host', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/v1/skills/host', withAccess(async (c, access) => {
     if (access.agentHostId == null) return c.json({ error: 'This listing is for an agent host; authenticate with its agent-host key.' }, 403);
     const skills = await listHostSkills(c.env as Env, requestDb(c), access.tenantId, access.agentHostId);
     return c.json({ skills });
-  });
+  }));
 
-  router.get('/v1/skills/:name/package', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/v1/skills/:name/package', withAccess<'/v1/skills/:name/package'>(async (c, access) => {
     const folder = await exportLibrarySkill(c.env as Env, requestDb(c), access.tenantId, c.req.param('name'));
     if (!folder) return c.json({ error: `No skill named "${c.req.param('name')}" is available to this workspace.` }, 404);
     return c.json(folder);
-  });
+  }));
 }

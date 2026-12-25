@@ -19,6 +19,7 @@
  *   classifiers  — failed-body classifiers and the shared 4xx throw
  *   transport    — per-call timeout / abort / network classification
  *   execute      — OpenAI-compatible body builder and the shared HTTP transports
+ *   chatVendorCalls — a vendor's `call`/`callStream` pair over those transports
  */
 
 export * from './types/module';
@@ -29,4 +30,5 @@ export * from './types/diagnostics';
 export * from './types/classifiers';
 export * from './types/transport';
 export * from './types/execute';
+export * from './types/chatVendorCalls';
 export * from './types/promptCacheKey';
