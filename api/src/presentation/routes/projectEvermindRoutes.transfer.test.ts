@@ -17,7 +17,7 @@ vi.mock('../middleware/authMiddleware', () => ({
   requireRole: () => async (_c: any, next: any) => next(),
 }));
 vi.mock('../middleware/featureGate', () => ({ requireFrontierAccess: vi.fn(async () => null) }));
-vi.mock('../../application/project/projectOwnership', () => ({ projectInTenantCached: mocks.owned }));
+vi.mock('../../application/project/projectOwnership', () => ({ projectInTenant: vi.fn(), projectInTenantCached: mocks.owned }));
 vi.mock('../../application/llm/evermindLearningPipeline', () => ({ transferLearningCandidate: mocks.transfer }));
 vi.mock('../../application/llm/evermindRecipes', () => ({}));
 vi.mock('../../application/llm/evermindRuntime', () => ({}));

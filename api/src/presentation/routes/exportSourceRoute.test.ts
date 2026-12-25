@@ -116,7 +116,7 @@ describe('exportSourceHandler — role refusal body', () => {
     seen.length = 0;
     const r = new Hono<HonoEnv>();
     r.onError(errorHandler);
-    r.use('*', async (c, next) => { c.set('role', 'developer' as never); await next(); });
+    r.use('*', async (c, next) => { c.set('role', 'developer' as never); c.set('db', {} as never); await next(); });
     r.get('/x', exportSourceHandler(tenantSource));
     const res = await r.request('/x', {}, {});
     expect(res.status).toBe(403);

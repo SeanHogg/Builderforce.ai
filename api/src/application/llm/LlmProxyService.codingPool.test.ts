@@ -30,6 +30,14 @@ const OPUS_FLAGSHIP = vendorFlagship('anthropic', true)!;
 const SONNET_FLAGSHIP = vendorFlagship('anthropic', false)!;
 const OPENROUTER_CODER = vendorFlagship('openrouter', true)!;
 
+/**
+ * A Bedrock cross-region inference profile (`global.` / `us.` / `eu.` / `apac.`) is a ROUTING
+ * prefix on the SAME vendor's model id — `anthropic.claude-opus-5-5` and
+ * `global.anthropic.claude-opus-5-6` are both Anthropic on Bedrock. Only that known prefix is
+ * dropped, and only ahead of a vendor segment; the vendor segment itself (`anthropic.` vs `meta.`) still counts.
+ */
+const withoutBedrockProfile = (id: string) => id.replace(/(^|\/)(global|us|eu|apac)\.(?=[a-z]+\.[^/]*$)/, '$1');
+
 // ---------------------------------------------------------------------------
 // Drift guard for the curated coding pool. The capability-reorder + the cloud-
 // agent model picker + the runtime default all read from CODING_MODEL_POOL, so a
@@ -255,19 +263,44 @@ describe('canonicalModelId (superseded → live successor)', () => {
     // OpenRouter for it — so asserting on the source's resolved vendor would demand that
     // every stale id map to an OpenRouter model, the exact swap this guards against.
     // A bare `claude-*` must map to a bare `claude-*`; `anthropic/x` to `anthropic/y`.
+    // A Bedrock inference-profile prefix is the same vendor ({@link withoutBedrockProfile}).
     const namespaceOf = (id: string) => (id.includes('/') ? id.slice(0, id.indexOf('/')) : '');
     // The FAMILY is the model name with its version / size / date tokens removed —
     // `claude-opus-4-8` → `claude-opus`, `glm-5.2` → `glm`, `deepseek-v4-flash-0731` →
     // `deepseek-flash`, `granite-4.1-8b` → `granite`, `kimi-k2.6` → `kimi` (Kimi spells its
     // version `k<n>`). So opus → sonnet still fails, while a version bump inside one family
     // passes whatever the vendor's naming shape.
-    // Release-tier / stage / sizing tokens (`pro`, `flash`, `instruct`, `preview`, active-params `a52b`) are not a family:
-    // `kimi-k3.1-pro` stays in `kimi`, `gemini-3.1-pro-preview` in `gemini`, `mistral-large-4-1t-a52b` in `mistral-large`. A different family (VL vs text, opus vs sonnet) still differs and still fails.
-    const familyOf = (id: string) => id.split('/').pop()!.split('-').filter((t) => !/^[vk]?\d/.test(t) && !/^(pro|flash|instruct|preview|a\d+[bm])$/.test(t)).join('-');
-    for (const [from, to] of Object.entries(SUPERSEDED_MODEL_IDS)) {
-      expect(namespaceOf(to), `${from} → ${to} must stay in one namespace`).toBe(namespaceOf(from));
-      expect(familyOf(to), `${from} → ${to} must stay in one model family`).toBe(familyOf(from));
+    // Release-tier / sizing tokens (`pro`, `flash`, `instruct`, active-params `a52b`) are not a family:
+    // `kimi-k3.1-pro` stays in `kimi`, `mistral-large-4-1t-a52b` in `mistral-large`. A different family (VL vs text, opus vs sonnet) still differs and still fails.
+    const familyOf = (id: string) => id.split('/').pop()!.split('-').filter((t) => !/^[vk]?\d/.test(t) && !/^(pro|flash|instruct|a\d+[bm])$/.test(t)).join('-');
+    // GA → PREVIEW supersessions are refused (a stable pin must not silently land on a preview
+    // build) — except the ones accepted BY NAME here. Accepted 2026-12: the OpenRouter catalog
+    // replaces Gemini 2.5 Pro with the 3.1 Pro preview. Any other GA → preview fails.
+    // Keyed by the MODEL name (the last path segment), so every route spelling of it — `google/…`,
+    // `openrouter/google/…` — is the same accepted pair, and nothing else is.
+    const ACCEPTED_GA_TO_PREVIEW = new Set(['gemini-2.5-pro → gemini-3.1-pro-preview']);
+    const modelName = (id: string) => id.split('/').pop()!;
+    const isPreview = (id: string) => modelName(id).split('-').includes('preview');
+    for (const [rawFrom, rawTo] of Object.entries(SUPERSEDED_MODEL_IDS)) {
+      const label = `${rawFrom} → ${rawTo}`;
+      const from = withoutBedrockProfile(rawFrom);
+      const to = withoutBedrockProfile(rawTo);
+      expect(namespaceOf(to), `${label} must stay in one namespace`).toBe(namespaceOf(from));
+      expect(familyOf(to.replace(/-preview$/, '')), `${label} must stay in one model family`).toBe(familyOf(from.replace(/-preview$/, '')));
+      if (isPreview(to) && !isPreview(from)) {
+        expect(ACCEPTED_GA_TO_PREVIEW.has(`${modelName(from)} → ${modelName(to)}`), `${label} moves a GA pin onto a preview build`).toBe(true);
+      }
     }
+  });
+
+  it('regression: the namespace rule drops only a Bedrock inference-profile prefix, never a vendor', () => {
+    expect(withoutBedrockProfile('global.anthropic.claude-opus-5-6')).toBe('anthropic.claude-opus-5-6');
+    expect(withoutBedrockProfile('us.meta.llama-4')).toBe('meta.llama-4');
+    // The routed spelling: the profile sits on the model segment, after the route path.
+    expect(withoutBedrockProfile('direct/amazon-bedrock/global.anthropic.claude-sonnet-5-6')).toBe('direct/amazon-bedrock/anthropic.claude-sonnet-5-6');
+    // A vendor segment is never stripped: anthropic.* → meta.* still differs.
+    expect(withoutBedrockProfile('anthropic.claude-opus-5-5')).toBe('anthropic.claude-opus-5-5');
+    expect(withoutBedrockProfile('global.anthropic.claude-opus-5-6')).not.toBe(withoutBedrockProfile('global.meta.llama-4'));
   });
 
   it('rewrites a fully-retired id that is no longer in the catalog at all', () => {
