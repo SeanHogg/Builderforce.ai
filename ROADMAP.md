@@ -195,12 +195,12 @@ No longer drive the main roadmap. Contractual obligations, security issues, data
 | Stage | Open | Blocked | Partial | Verify | Unconfirmed | Total |
 |---|---:|---:|---:|---:|---:|---:|
 | Idea | 0 | 0 | 0 | 1 | 0 | 1 |
-| Make | 21 | 25 | 21 | 23 | 4 | 94 |
+| Make | 20 | 25 | 21 | 22 | 4 | 92 |
 | Run | 4 | 8 | 0 | 5 | 2 | 19 |
 | Measure | 4 | 2 | 1 | 0 | 1 | 8 |
 | Reach | 5 | 19 | 1 | 9 | 1 | 35 |
 | Other | 68 | 58 | 75 | 54 | 16 | 271 |
-| **Total** | 102 | 112 | 98 | 92 | 24 | 428 |
+| **Total** | 101 | 112 | 98 | 91 | 24 | 426 |
 
 **How to read the estimates.** Each label gives remaining hands-on work for one engineer, including focused tests and review. A day is one working day. The bands are ≤1, 2–5, 6–15 and 16+ days. Split the largest items before scheduling. External wait time is excluded. Overlapping entries such as MAINT-G055 and MAINT-G065 share work, so adding the estimates would overstate the backlog.
 
