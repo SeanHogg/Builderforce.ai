@@ -1,3 +1,14 @@
+## ✅ RESOLVED 2026-12-24 — The memory MCP server starts without the npm registry (MEM-G131)
+
+- `MEM-G131` **The installed memory MCP server could miss Claude Code's 30 s connect timeout.** The installer registered an unversioned `npx -y -p @seanhogg/builderforce-memory-mcp -p …` launch, so every session start queried the npm registry before the server ran.
+  - Measured on a loaded Windows machine: `node -e 1` 2.3 s, one `npm view` 9 s, the server's own `initialize` 4–6 s. Together they exceeded the timeout (`CONNECT_TIMEOUT`), and the session had no memory tools.
+  - Fix (builderforce-memory 0eccb8c, `@seanhogg/builderforce-memory-mcp@2026.10.113`): `builderforce-memory-install` installs the server into `~/.builderforce-memory/server` (`installLocalRuntime`, `packages/memory-mcp/src/install/local-runtime.ts`) and registers `node <bin>`. Re-running it updates the install; `--runtime-dir` picks the folder and `--npx` keeps npx.
+  - A failed local install is reported and falls back to a version-pinned `npx --prefer-offline` spec. The Claude Code plugin manifest uses the same pinned form.
+  - Tests: `packages/memory-mcp/tests/local-runtime.test.mjs`, including `regression: the installed launch never queries the registry at startup` and a check that the runtime bin path matches the package's published `bin`.
+  - This machine: the user MCP entry now runs `node` on a local install directly; `initialize` answered in 6.6 s.
+- **Checks.** Fresh Sonnet review: no HIGH findings. Duplicate check `--repo builderforce-memory --base 58f8ea8`: 0 → 0. CI and Release green (run 51703268359); npm serves 2026.10.113.
+- **Known limit:** `--prefer-offline` helps only once the npx cache is warm, so a cold first plugin launch still downloads. The installer's local runtime is the path that removes the registry from startup.
+
 ## ✅ RESOLVED 2026-12-24: one span trace per run, no per-span writes, green Release install
 
 - `AE-G112` Per-span writes removed. The run's whole span trace is delivered once in its final outcome.
