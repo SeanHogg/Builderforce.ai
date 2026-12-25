@@ -11,8 +11,10 @@
     "lib": ["ES2022", "DOM"],
     "declaration": true,
     "skipLibCheck": true,
+    // Node's types come from this package's own @types/node devDependency: the npm package job
+    // installs only this package and its `sources`, so frontend's node_modules is not there.
     "types": ["node"],
-    "typeRoots": ["../../frontend/node_modules/@types"],
+    "typeRoots": ["./node_modules/@types", "../../frontend/node_modules/@types"],
     "noEmit": true,
     "paths": {
       "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
