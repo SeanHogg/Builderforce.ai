@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readCoverage } from './knowledge/codeCoverage.js';
 import { walkKnowledgeTree } from './knowledge/knowledgeWalk.js';
 import { walkSymbolFiles } from './symbolWalk.js';
 
@@ -25,6 +26,20 @@ describe('directory walks read a wide queue in order without moving it', () => {
             for await (const batch of walkKnowledgeTree(port)) seen.push(...batch);
         });
         expect(seen).toEqual(names(folders).map((n) => `${n}/a.ts`));
+        expect(moved).toBe(0);
+    });
+
+    it.each([10, 100, 1_000])('regression: readCoverage over %i folders', async (folders) => {
+        const visited: string[] = [];
+        const moved = await shifted(async () => {
+            const readDirectory = async (dir: string): Promise<Array<[string, 'file' | 'dir']>> => {
+                visited.push(dir);
+                return dir === '/r' ? names(folders).map((n) => [n, 'dir']) : [];
+            };
+            const fs = { readDirectory } as unknown as Parameters<typeof readCoverage>[0]['fs'];
+            await readCoverage({ rootPath: '/r', fs });
+        });
+        expect(visited).toEqual(['/r', ...names(folders).map((n) => `/r/${n}`)]);
         expect(moved).toBe(0);
     });
 

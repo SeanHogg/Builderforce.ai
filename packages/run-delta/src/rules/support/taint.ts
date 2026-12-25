@@ -22,7 +22,9 @@
 
 import type { RuleInput } from '../../contract.js';
 import { compileEntries, type EntryHit, type EntryScanner } from './entryForms.js';
-import { firstAtOrAfter, matchClose, matchOpen, perInput, type TextView } from './files.js';
+import { bindingNames } from './bindings.js';
+import { firstAtOrAfter, matchClose, perInput, type TextView } from './files.js';
+import { arrowBodies } from './functions.js';
 
 export interface TaintRegistry {
     sources: EntryScanner;
@@ -65,9 +67,7 @@ const MAX_RHS = 2000;
 export const MAX_PATHS_PER_FILE = 200;
 /** Assignments replayed per sink, at most (the nearest ones in scope); bounds the work per sink. */
 const MAX_REPLAY_DEFS = 400;
-const CONTROL = new Set(['if', 'for', 'while', 'switch', 'catch', 'with']);
 const CONTINUES = /^[.?:+\-*/|&]/;
-const IDENT = /^[A-Za-z_$][\w$]*$/;
 const PATH = String.raw`[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*`;
 const DEF = new RegExp(String.raw`(?<![\w$.])(?:(?:const|let|var)\s+)?(${PATH}|\{[^{}]*\}|\[[^[\]]*\])\s*(?::\s*[^=;\n]{1,80}?)?(\+?=)(?![=>])`, 'g');
 const PATH_USE = new RegExp(String.raw`(?<![\w$.])${PATH}`, 'g');
@@ -135,12 +135,8 @@ export function callSpanAt(live: string, from: number): [number, number] | undef
 interface Def { offset: number; names: string[]; additive: boolean; rhsStart: number; rhsEnd: number }
 
 function boundNames(pattern: string): string[] {
-    if (!pattern.startsWith('{') && !pattern.startsWith('[')) return KEYWORDS.has(pattern) ? [] : [pattern];
-    return pattern.slice(1, -1).split(',').map((part) => {
-        let p = part.trim().replace(/^\.\.\./, '');
-        if (p.includes(':')) p = p.slice(p.indexOf(':') + 1);
-        return p.split('=')[0]!.trim();
-    }).filter((p) => IDENT.test(p) && !KEYWORDS.has(p));
+    const names = /^[{[]/.test(pattern) ? bindingNames(pattern).map((b) => b.name) : [pattern];
+    return names.filter((name) => !KEYWORDS.has(name));
 }
 
 function defsOf(view: TextView, live: string): Def[] {
@@ -177,32 +173,10 @@ function scopeStacks(view: TextView, live: string, offsets: readonly number[]): 
 }
 
 function fnBlocks(view: TextView, live: string): Array<[number, number]> {
-    return view.memo('taint:fnBlocks', () => {
-        const fns: Array<[number, number]> = [];
-        const stack: number[] = [];
-        for (let i = 0; i < live.length; i++) {
-            const ch = live[i]!;
-            if (ch === '{') stack.push(i);
-            else if (ch === '}') {
-                const open = stack.pop();
-                if (open !== undefined && isFunctionBody(live, open)) fns.push([open, i]);
-            }
-        }
-        return fns.sort((a, b) => a[0] - b[0]);
-    });
-}
-
-function isFunctionBody(live: string, open: number): boolean {
-    let k = open - 1;
-    while (k >= 0 && /\s/.test(live[k]!)) k--;
-    if (k >= 1 && live[k] === '>' && live[k - 1] === '=') return true;
-    if (live[k] !== ')') return false;
-    let o = matchOpen(live, k) - 1;
-    if (o < -1) return false;
-    while (o >= 0 && /\s/.test(live[o]!)) o--;
-    let w = o;
-    while (w >= 0 && /[\w$]/.test(live[w]!)) w--;
-    return !CONTROL.has(live.slice(w + 1, o + 1));
+    return view.memo('taint:fnBlocks', () => arrowBodies(live)
+        .filter((body) => live[body.from] === '{')
+        .map((body): [number, number] => [body.from, body.to - 1])
+        .sort((a, b) => a[0] - b[0]));
 }
 
 /** A tainted value: where it came from, how it travelled, and the sink kinds it was sanitized for. */

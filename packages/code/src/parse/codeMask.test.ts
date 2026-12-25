@@ -35,6 +35,12 @@ describe('maskSource', () => {
     expect(maskSource("<b>n</b>{'if (a)'}<i>x</i>", 'js').bare).not.toContain('if (a)');
   });
 
+  it('regression: a regex that starts with a space and ends in "{$" is a regex', () => {
+    const { bare, regexes } = maskSource("if (/ {$/.test(l)) { use('if (a)'); }", 'js', { regexes: true });
+    expect(regexes).toEqual([[4, 9]]);
+    expect(bare).not.toContain('if (a)');
+  });
+
   it('keeps a division a division: a string after it is still a string', () => {
     const { bare } = maskSource("const x = a / b + 'if (q)' + c / d;", 'js');
     expect(bare).not.toContain('if (q)');

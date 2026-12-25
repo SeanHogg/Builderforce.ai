@@ -120,7 +120,7 @@ function regexEnd(text: string, at: number): number {
         if (ch === '\\') { i++; continue; }
         if (ch === '[') inClass = true;
         else if (ch === ']') inClass = false;
-        else if (ch === '{' && spaced && !inClass && /[A-Za-z_$(]/.test(text[i + 1] ?? '') && !/\\[pPu]$/.test(text.slice(i - 2, i))) return -1;
+        else if (ch === '{' && spaced && !inClass && /[A-Za-z_(]/.test(text[i + 1] ?? '') && !/\\[pPu]$/.test(text.slice(i - 2, i))) return -1;
         else if (ch === '/' && !inClass) {
             let end = i + 1;
             while (end < text.length && /[a-z]/i.test(text[end]!)) end++;

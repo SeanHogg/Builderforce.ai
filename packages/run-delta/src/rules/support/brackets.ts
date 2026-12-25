@@ -8,20 +8,22 @@ import type { TextView } from './files.js';
 /** Offset → the offset of its partner bracket; -1 where there is no bracket, or none closes it. */
 export type BracketPairs = Int32Array;
 
-const OPENER: Readonly<Record<string, string>> = { ')': '(', ']': '[', '}': '{' };
+/** `(`, `[` and `{`, and the opener of `)`, `]` and `}`, by char code: compared once per char of the source. */
+const OPENS = [40, 91, 123] as const;
+const openerOf = (code: number): number => (code === 41 ? 40 : code === 93 ? 91 : code === 125 ? 123 : 0);
 
 /** The pairs `matchClose` / `matchOpen` would find: a closer that does not fit leaves every open bracket unpaired. */
 export function bracketPairs(bare: string): BracketPairs {
     const pairs = new Int32Array(bare.length).fill(-1);
     let open: number[] = [];
     for (let i = 0; i < bare.length; i++) {
-        const ch = bare[i]!;
-        if (ch === '(' || ch === '[' || ch === '{') { open.push(i); continue; }
-        const opener = OPENER[ch];
-        if (opener === undefined) continue;
+        const code = bare.charCodeAt(i);
+        if (code === OPENS[0] || code === OPENS[1] || code === OPENS[2]) { open.push(i); continue; }
+        const opener = openerOf(code);
+        if (opener === 0) continue;
         const at = open.pop();
         if (at === undefined) continue;
-        if (bare[at] !== opener) { open = []; continue; }
+        if (bare.charCodeAt(at) !== opener) { open = []; continue; }
         pairs[at] = i;
         pairs[i] = at;
     }

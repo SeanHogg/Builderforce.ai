@@ -151,8 +151,9 @@ explicit options: `colourLiterals(text, { hex: 'painting' })` and `findHardcoded
   and empties from its front (`.shift()`, `.splice(0, 1)`). `prepend`: a list built with `.unshift(x)`. `rebuild`: a lookup
   `Map`/`Set` built again per element. Precision over recall. Not reported: anything read from the loop element or a
   name bound in the loop body, constant-size collections (looped over or worked on), string `.concat`, sliding windows,
-  fixed-shape record copies, a set copied to be changed, work done once (memoised, or followed by an unconditional `return`,
-  `throw` or `break`) or sitting in a nested function, generated files and tests. A name is read by its own declaration, so
+  fixed-shape record copies, a set copied to be changed, work done once (memoised or kept in a cache, or followed by an
+  unconditional `return`, `throw` or `break`) or sitting in a nested function, generated files and tests, and a `sort`,
+  `prepend` or `rebuild` in a `while` or counting loop, whose number of turns its text does not tell. A name is read by its own declaration, so
   another function that uses the same name never makes an unchanged line new.
 
 Overrides (`kindSwitch`, `presentational`, `ui`, `regressionPrefix` in `.builderforce/delta.json`) can WIDEN a rule but

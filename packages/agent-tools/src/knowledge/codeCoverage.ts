@@ -168,9 +168,9 @@ async function coverageFolders(root: CoverageRoot): Promise<string[]> {
     const base = slashPath(root.rootPath);
     const found: string[] = [];
     const queue: Array<{ dir: string; depth: number }> = [{ dir: '', depth: 0 }];
-    let visited = 0;
-    while (queue.length > 0 && visited++ < MAX_DIRS) {
-        const { dir, depth } = queue.shift()!;
+    // Read by position: taking from the front would move every folder still waiting.
+    for (let at = 0; at < queue.length && at < MAX_DIRS; at++) {
+        const { dir, depth } = queue[at]!;
         let entries: Array<[string, 'file' | 'dir']>;
         try { entries = await root.fs.readDirectory(dir ? `${base}/${dir}` : base); } catch { continue; }
         for (const [name, kind] of [...entries].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
