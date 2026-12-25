@@ -1,3 +1,22 @@
+## ✅ RESOLVED 2026-12-24: one span trace per run, no per-span writes, green Release install
+
+- `AE-G112` Per-span writes removed. The run's whole span trace is delivered once in its final outcome.
+  - **Writers removed:** in 26fd213db, the cloud `timelineSink.workflow` became a no-op hook and the on-prem `persistSpan` was deleted from `relayRunSinks.ts`.
+  - **Drivers:** bench drivers observe closed spans through `recorder.closedSpans`. The brain hosts deliver the settled trace through `getRunDeliveredTrace`.
+  - **Helpers:** the unused `workflowAuditRow`, `readAuditRows` and `workflowMetricsOfAuditRows` helpers are deleted.
+  - **Measured:** [replay at 5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118) shows 0 efficiency findings on all seven hosts and 0 timing breaches. Before the change, `efficiency.sink-write-amplification` fired in all 13 cloud and on-prem cells at 3704818cf.
+  - **Retry:** the first attempt's 17 ms against 15 on cloud planning `host_model_setup` measured 12 ms on an unchanged retry. No budget was changed.
+  - **Evidence:** see `docs/specs/pipeline-bench.md`.
+- `AE-G113` `packages/agent-tools/src/worker-safety.test.ts` treats a subpath nested under a node-only one (`./parse/node/testing`) as node-only through one `isNodeOnlySubpath` rule.
+  - Both the import check and the export check use that rule.
+  - A regression case pins nested and look-alike subpaths.
+  - This clears the Release failures in "Verify kernel package (agent-tools)" and "Verify API (vitest 2/4)" that began with 895f7ef0a.
+- **Stale protected-test approvals:** three protected tests changed in 784072a71 for the Model Studio project types and no longer matched their recorded hashes.
+  - Each change was reviewed and re-bound in `scripts/tests-unchanged.approved.mjs`: `projectTypeActions.test.ts`, `canvasAppSurface.test.tsx` and `projectTypes.test.ts`.
+  - All three add regression cases. The one replaced case in `projectTypes.test.ts` is covered by stronger ones.
+- **Release install:** every Release job failed at `pnpm install --frozen-lockfile` after c43e557c6. The lockfile recorded `@types/node ^26.6.6` for `packages/local-inference`, and its `package.json` did not.
+  - The `package.json` now declares it.
+
 ## Gap register closures
 
 On 2026-12-24 the code review closed 16 entries and merged two into existing gaps. These are source and design decisions. Deployment checks remain in the [gap register](ROADMAP.md#consolidated-gap-register).

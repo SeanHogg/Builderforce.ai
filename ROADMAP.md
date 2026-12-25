@@ -190,7 +190,7 @@ No longer drive the main roadmap. Contractual obligations, security issues, data
 
 ### Review — 2026-12-24
 
-**428 outstanding entries.** 102 are open, 98 partly implemented, 112 blocked, 92 awaiting verification and 24 unconfirmed. Start with `AE-G113` (reproduced release test failure) and `SEC-G008` (three statements above the tenant-scope baseline). The largest changes to the backlog are in model training, runtime integration and local storage.
+**426 outstanding entries.** 101 are open, 98 partly implemented, 112 blocked, 91 awaiting verification and 24 unconfirmed. Start with `SEC-G008` (three statements above the tenant-scope baseline). The largest changes to the backlog are in model training, runtime integration and local storage.
 
 | Stage | Open | Blocked | Partial | Verify | Unconfirmed | Total |
 |---|---:|---:|---:|---:|---:|---:|
@@ -214,7 +214,7 @@ No longer drive the main roadmap. Contractual obligations, security issues, data
 
 **Evidence and limits.** The review used the working tree at `075e976ea`, the 3,044 commits reachable in the September 26–December 24 window, and local inference, memory, Spawn and WebContainers sources. It matched gap IDs, paths and symbols to source, fixtures and history, then checked changed behavior and selected tests. Source inspection cannot establish live tenant state, a published package, production performance or console settings. Dated measurements and incident descriptions below are historical. The leading assessment supersedes earlier reports. No deployment or production data change was performed.
 
-**Checks that affect planning.** The worker-safety suite reproduced the unexpected `./parse/node/testing` export (one of eight tests failed). The API tenant-scope guard flagged campaign tracking and model upload statements for review. The guard alone cannot establish a data leak. The frontend architecture guard flagged engine construction and `founderObjects.ts` growth. The design-scale guard requested a tighter colour baseline (144 vs 148). The API layering, migration-numbering, model-coverage and table-adoption checks passed with existing exceptions. The bfi-web vendor check verified the pinned build.
+**Checks that affect planning.** The worker-safety suite's failure on the `./parse/node/testing` export is fixed (AE-G113, see DONE.md). The API tenant-scope guard flagged campaign tracking and model upload statements for review. The guard alone cannot establish a data leak. The frontend architecture guard flagged engine construction and `founderObjects.ts` growth. The design-scale guard requested a tighter colour baseline (144 vs 148). The API layering, migration-numbering, model-coverage and table-adoption checks passed with existing exceptions. The bfi-web vendor check verified the pinned build.
 
 **Tracking.** Keep IDs stable for [roadmap](#programs) references and `scripts/check-roadmap-entries.mjs`. Move completed and merged entries to [DONE.md](./DONE.md#gap-register-closures) with their IDs and evidence. Keep outstanding verification here. `api/scripts/check-pinned-defects.mjs` requires every `it.fails` file here until the fix is recorded in [DONE.md](./DONE.md). See the [December 2 review](./DONE.md#-resolved-2026-12-02--gap-register-accuracy-review) for earlier closures.
 
@@ -242,18 +242,6 @@ The implementation notes for UX-G004–007 moved to [DONE.md](./DONE.md). One ro
 ## 🔨 Make — Build
 
 ### Cloud and IDE agent runs `[agents]`
-
-- `AE-G112` **Verify · ≤1d** The working tree removes individual span writes in `cloudAdapterPorts.ts` and `relayRunSinks.ts`. Verify one final trace per run and rerun the host checks against the changes following `3704818cf`. The original acceptance criteria follow.
-  - **What's wrong:** the cloud's `timelineSink.workflow` and the on-prem `persistSpan` still write one row per closed span, even though the run already delivers its whole span trace in the final outcome (3704818cf).
-  - **Measured:** the hosted bench at 3704818cf ([run 51660963526](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51660963526)) reports `efficiency.sink-write-amplification` in all 13 cloud and on-prem cells.
-  - **Status:** in flight. Deleting the writers changes two protected tests, `api/src/application/runtime/cloudAdapterPorts.test.ts` (the closed-span row test) and `cloudAdapter.conformance.test.ts:137`. The user approved those edits on 2026-12-24.
-  - **What fixing it unblocks:** the spec's "no host writes a row for each span" Done-when item in `docs/specs/pipeline-bench.md`, and zero efficiency findings on all seven hosts.
-
-- `AE-G113` **Open · ≤1d** The `./parse/node/testing` export in `packages/code/package.json` is absent from `CODE_NODE_ONLY` in `worker-safety.test.ts`. Align the export boundary and rerun both jobs. *Earlier report* — **Release has been red on main since 895f7ef0a (the tree-sitter upgrade).**
-  - **What's wrong:** the upgrade added the export `./parse/node/testing` → `./src/parse/node/testing/installedPackageVersion.ts` to `packages/code/package.json`. `packages/agent-tools/src/worker-safety.test.ts` ("exports its node-only folders only through their own node-only subpaths") allows only `./parse/node` and `./importGraph/node` to point into a node-only folder.
-  - **Where it fails:** Release jobs "Verify kernel package (agent-tools)" and "Verify API (vitest 2/4)", on [run 51661110728](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51661110728) and every later main commit.
-  - **Owner:** the session doing the tree-sitter upgrade, whose package files are still in flight. The fix is one of: declare the testing subpath node-only in that test (a protected change), or serve the helper from the existing `./parse/node` entry.
-  - **What fixing it unblocks:** a green Release for every push to main.
 
 - `AE-G001` **Verify · ≤1d** `pipelineAcceptance.ts` defines the checks. Capture one real nested spawn. *Earlier report* — **Capture PRD 50 evidence from the updated host builds (MK-50-PIPELINE).** Rule revised 2026-12-17: one **Copy diagnostics** paste from a current Web or VSIX build is enough, because both run the one `openRun → runAgent → runAgentLoop` path. The capture's `pipeline.acceptance` section must report `accepted: true` (build, route, stages, child, nestedSpawn all `pass`), and the run must spawn at least one sub-agent. On-prem and cloud are covered by the same `openRun` path plus their conformance suites, so they no longer need separate reconstructed runs. [make.md › PRD 50](./docs/specs/make.md#prd-50--one-pipeline-validation-and-diagnostic-gaps)
 

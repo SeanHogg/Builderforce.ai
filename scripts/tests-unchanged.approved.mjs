@@ -15,6 +15,31 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  // pipeline-bench, user-approved 2026-12-24: the per-span DB writers (cloud timelineSink.workflow, on-prem persistSpan) are deleted, since
+  // every host delivers its span trace once in the run's final outcome. The tests that asserted a row per span now assert none, and the
+  // helpers left with only test callers (workflowAuditRow, readAuditRows, workflowMetricsOfAuditRows) are retired with their cases.
+  {
+    file: 'agent-runtime/src/run/relayRunSinks.test.ts',
+    blob: 'c241cbc1d6a8f74685d7229c699503c924a7562e',
+    changed: 'The two cases asserting a closed span persists one `workflow` audit row (owner, and a sub-agent row tagged with its label) become regression cases asserting no span row is written and that neither the sinks nor forChild expose onWorkflow; a third asserts the event port still carries a workflow hook, so spans are still collected for the outcome trace.',
+    reason: 'User-approved 2026-12-24: the on-prem relay no longer writes a row per span (efficiency.sink-write-amplification fired in every on-prem bench cell). The trace rides the outcome row.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/telemetry/workflowReader.test.ts',
+    blob: '84a7a1e6130db64415a6d65af52d6ea728204a62',
+    cases: 2,
+    changed: 'Removed the readAuditRows cases (cloud detail / on-prem args audit rows; a span seen live and read back from its store kept once). The late-opening-copy regression case is kept minus its readAuditRows line.',
+    reason: 'User-approved 2026-12-24: readAuditRows / workflowMetricsOfAuditRows are deleted, since no host persists span rows. Start ordering stays covered by the two-runs case.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/telemetry/workflowMetrics.test.ts',
+    blob: '5ccf72c81bc402399b3dddf343a94667c26959a9',
+    changed: 'The span-label case drops its two workflowAuditRow assertions (renamed "labels a span for every reader"); the label assertion is unchanged.',
+    reason: 'User-approved 2026-12-24: workflowAuditRow is deleted, since no host writes a row per span.',
+    approvedBy: APPROVED_BY,
+  },
   {
     file: 'clients/vscode/src/runDelta/analyzers/duplicates.perfBudget.test.ts', blob: 'de4634c21da5468e0fd774fb8203485b2480b603', approvedBy: 'planning model',
     changed: 'The grammarWasmBytes helper sums the grammar files installedTreeSitterFiles locates (was one tree-sitter-wasms out/ directory); the budget assertions are unchanged.',
@@ -136,9 +161,9 @@ export const APPROVED_PERMANENT = [
     ['api/src/application/shared/trustedReturnUrl.test.ts', 'ee35f5f7a53953a9b8cdf47967f222f9b48f6b89', 'Return-URL cases that used the studio origin/path use the canvas route; the trust decision asserted is unchanged.'],
     ['api/src/domain/marketing/GuestPrompt.test.ts', '44dbdf32483c57564a43e965a6c5f1b32343cbc5', 'A studio guest prompt now resolves to the canvas surface; one regression case pins the legacy studio value mapping to canvas.'],
     ['api/src/presentation/middleware/cors.test.ts', 'c3dd0316729917846ffeb946be37599964082531', 'The removed studio origin is expected to be refused instead of allowed; the other origins are unchanged.'],
-    ['clients/vscode/src/projects/projectTypeActions.test.ts', 'f7df408b80468e5b491755b65b1aa2a263510147', 'The project-type action opens the canvas route instead of /studio.'],
+    ['clients/vscode/src/projects/projectTypeActions.test.ts', 'cc03151bdec3b4d395f644b9a1a78925b5fe701d', 'The project-type action opens the canvas route instead of /studio. Re-bound 2026-12-24 (Model Studio in the editor, 784072a71): one added regression case pins that a command action passes its args (builderforce.openModelStudio { tab }); no existing assertion changed.'],
     ['frontend/src/components/TopBar.test.tsx', '06405b2f8afb122eb48b29b5fa5ea9b2289f73d9', 'The expected canvas link is the canvas route constant. Re-bound 2026-12-19 (board header slot): one case added (workspace controls move into the mounted board toolbar slot and come back when it closes); no existing assertion changed.'],
-    ['frontend/src/components/creation-canvas/canvasAppSurface.test.tsx', '8bcb423ddaa4b9a43f547533c17ac90eb7e99e6b', "The app link expected is the canvas app path instead of the studio one. Earlier approval kept: in \"the panel's own X closes the surface\" the surface lookup is screen.getByTestId (useKeepAliveSlot positions the kept-alive host over the slot instead of reparenting it into the dialog). Re-approved for AE-G105 (2026-12-16): the panel cases render through the shared ObjectPanel (InPanel harness) and close via its X (AGENT_WORLD_COPY_EN.close); see the APPROVED_THIS_PUSH entry. Re-bound 2026-12-16 (Agent World review): import-only, ObjectPanel now comes from the package's /testing entry (it is a host-test export, not part of the public index). Re-bound 2026-12-16 (World App picker): the session() fixture also carries startingNew: false and startNewApp, which the session app shape now requires; no assertion changes."],
+    ['frontend/src/components/creation-canvas/canvasAppSurface.test.tsx', 'aaeea8e80228f8c2ce94155173cdc7916640c733', "The app link expected is the canvas app path instead of the studio one. Earlier approval kept: in \"the panel's own X closes the surface\" the surface lookup is screen.getByTestId (useKeepAliveSlot positions the kept-alive host over the slot instead of reparenting it into the dialog). Re-approved for AE-G105 (2026-12-16): the panel cases render through the shared ObjectPanel (InPanel harness) and close via its X (AGENT_WORLD_COPY_EN.close); see the APPROVED_THIS_PUSH entry. Re-bound 2026-12-16 (Agent World review): import-only, ObjectPanel now comes from the package's /testing entry (it is a host-test export, not part of the public index). Re-bound 2026-12-16 (World App picker): the session() fixture also carries startingNew: false and startNewApp, which the session app shape now requires; no assertion changes. Re-bound 2026-12-24 (Model Studio starters, 784072a71): next/navigation's useRouter is mocked and one added regression case pins that the AI project types are Model Studio starters that navigate client-side and never drop a card; no existing assertion changed."],
     ['frontend/src/components/creation-canvas/canvasCommandBar.test.tsx', '86d05a7c87fd20422984f4d64378ec37fc2f3f8b', 'Re-bound 2026-12-18 (World landing): a canvas with no deep link lands on the World with no object open (CANVAS_LANDING_SURFACE), so every CreationCanvas render opens the Board with initialSurface="graph" (its ?surface=graph deep link), the state these cases were written against; no assertion changes. Re-bound 2026-12-17 (Board in the World panel): the two quick-add cases are async and find canvas-quick-add with findByTestId (it rides the Board\'s World object panel bar, drawn once the lazy World loads); no assertion changes. One expected href is the canvas route. Re-bound 2026-12-16 (Only the World): the switcher assertions go with the switcher (no Board tab, no \'Canvas view\' group) and \'takes its add-object button away on a surface with no board\' is deleted; see the APPROVED_THIS_PUSH entry.'],
     ['frontend/src/components/creation-canvas/hooks/useCounterBrainDockSide.test.ts', '6df2a315e0dfa9748ebeffdc6641f1d6f7b59545', 'A /studio pathname case is dropped: that route no longer renders (it redirects to the canvas, which is still covered).'],
     ['frontend/src/components/creation-canvas/testing/canvasContextReads.test.tsx', '4a58e656e3a822b60e3ff7e43247b8c92d806040', 'Surface names and paths read studio -> canvas.'],
@@ -152,7 +177,7 @@ export const APPROVED_PERMANENT = [
     ['frontend/src/lib/serviceWorkerOffline.test.ts', '99ab28a2ea6fba4569d8d8cc744c5b458f2f14e1', 'Studio shell cases become canvas device-shell cases, plus regressions that an offline legacy /studio bookmark opens the canvas shell and an online one reaches the server redirect.'],
     ['frontend/src/lib/shellRouting.test.ts', '7a9d0ad7aa5d5e8bdcddc688a8ea0f3ceea3eddd', 'Studio shell-routing cases are removed or retargeted to the canvas route.'],
     ['frontend/src/middleware.test.ts', '4adb3e6bae669d2f6dd33f4c65296a019409d519', 'One expected redirect target changes; regressions added for the /studio permanent redirects (query order, malformed escapes, same-origin, matcher) and /ide decoding.'],
-    ['packages/ide-templates/src/projectTypes.test.ts', '8914fe2ef457d7ae2627a1d07bdfb7a876bb5395', 'The project-type launch path expected is the canvas route; a regression case pins that no type opens /studio.'],
+    ['packages/ide-templates/src/projectTypes.test.ts', '2bc0c19e8d4a77a6355280b0a3f29f3f2f82ab64', 'The project-type launch path expected is the canvas route; a regression case pins that no type opens /studio. Re-bound 2026-12-24 (Model Studio in the editor, 784072a71): ai-existing now opens the Model Studio by command, so its first run is [pickModel, command]; the /create/build regression case is replaced by stronger ones (every AI type opens the Model Studio on its tab, none uses openWeb or the Evermind sidebar, each registers a modelStudio canvas starter, the movie stays the one card starter).'],
     ['api/src/application/creation/boardSnapshotWriter.test.ts', '6356c5e062962137dd48a228601ad93b281aad2e', 'One assertion reads the written preview through writtenPreview() (rendered SQL) instead of objectContaining on the payload, plus that import line; the preview now keeps the row frontier atomically in SQL.'],
     ['api/src/application/creation/creationGraphWriter.perEdit.test.ts', 'bbd4f9196e96cd274561ea0a7cfcca38eadf3274', 'Line 78 splits: canvasRevision/viewport stay asserted on the payload, objectCount is asserted on writtenPreview() of the rendered preview SQL; plus that import line.'],
   ].map(([file, blob, changed]) => ({
@@ -1271,9 +1296,9 @@ export const APPROVED_THIS_PUSH = [
   },
   {
     file: 'api/src/application/runtime/cloudAdapter.conformance.test.ts',
-    blob: '536a43bb37358e5bc23dde3bd4b8ef84bcc17b95',
+    blob: 'db01515e8f2a3d083a1180259a22c32eead1ed9f',
     changed: "The `../llm/vendors/registry` vi.mock factory spreads the real module (importOriginal) and overrides only `catalogEntry: () => null` (was a factory exporting catalogEntry alone); the original mock repair preserved its expectations. The conformance comparison now checks measured spans separately from deterministic semantic events.",
-    reason: "Mock repair, no behaviour change: modules on the cloud adapter's import path now read the registry at load (llm/vendors/modelTwins.ts calls getCatalog, llm/modelPoolComposition.ts calls autoRoutableModelsByTier), so the catalogEntry-only factory failed the suite before any case ran ('No \"getCatalog\" export is defined on the mock'). The fake the cases depend on (no catalog entry for the fake model) is kept. User-approved 2026-12-14: cloud timing spans have per-execution IDs and resumed ticks measure additional setup. Both runs must write completed timing spans and have identical ordered semantic events and model requests.",
+    reason: "Mock repair, no behaviour change: modules on the cloud adapter's import path now read the registry at load (llm/vendors/modelTwins.ts calls getCatalog, llm/modelPoolComposition.ts calls autoRoutableModelsByTier), so the catalogEntry-only factory failed the suite before any case ran ('No \"getCatalog\" export is defined on the mock'). The fake the cases depend on (no catalog entry for the fake model) is kept. User-approved 2026-12-14: cloud timing spans have per-execution IDs and resumed ticks measure additional setup. Both runs must write completed timing spans and have identical ordered semantic events and model requests. Re-bound 2026-12-24 (user-approved: delete the per-span DB writers): line 137 now asserts NO `workflow.stage.*` timeline row is written for either run (`timed` is empty); the spans ride the run\'s outcome trace (migrations 1427 / 0041). Every other assertion is unchanged.",
     approvedBy: APPROVED_BY,
   },
   ...[

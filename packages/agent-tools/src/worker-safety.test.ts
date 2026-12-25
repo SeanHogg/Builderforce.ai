@@ -33,6 +33,9 @@ const CODE_SRC = join(SRC, "..", "..", "code", "src");
 const CODE_NODE_ONLY = { "./parse/node": join(CODE_SRC, "parse", "node"), "./importGraph/node": join(CODE_SRC, "importGraph", "node") } as const;
 const CODE_NODE_ONLY_DIRS = Object.values(CODE_NODE_ONLY);
 const inNodeOnlyDir = (file: string): boolean => CODE_NODE_ONLY_DIRS.some((dir) => isWithin(dir, file));
+/** A node-only subpath, or one nested under it (`./parse/node/testing` is as node-only as `./parse/node`). */
+const isNodeOnlySubpath = (subpath: string): boolean =>
+  Object.keys(CODE_NODE_ONLY).some((sub) => subpath === sub || subpath.startsWith(`${sub}/`));
 
 function codeSourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -58,12 +61,19 @@ describe("worker safety: @builderforce/code", () => {
     for (const file of codeSourceFiles(CODE_SRC)) {
       if (inNodeOnlyDir(file)) continue;
       for (const specifier of codeImports(file)) {
-        const usesNodeParser = Object.keys(CODE_NODE_ONLY).some((sub) => specifier === `@builderforce/code${sub.slice(1)}`)
+        const usesNodeParser = (specifier.startsWith("@builderforce/code/") && isNodeOnlySubpath(`.${specifier.slice("@builderforce/code".length)}`))
           || (specifier.startsWith(".") && inNodeOnlyDir(resolve(dirname(file), specifier)));
         if (isBuiltin(specifier) || usesNodeParser) offenders.push(`${file}: ${specifier}`);
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("regression: a subpath nested under a node-only one is node-only too, and a look-alike sibling is not", () => {
+    expect(isNodeOnlySubpath("./parse/node/testing")).toBe(true);
+    expect(isNodeOnlySubpath("./parse/node")).toBe(true);
+    expect(isNodeOnlySubpath("./parse/nodeish")).toBe(false);
+    expect(isNodeOnlySubpath("./parse")).toBe(false);
   });
 
   it("imports nothing from agent-tools, workspace-mcp or a host (it sits below them)", () => {
@@ -83,7 +93,7 @@ describe("worker safety: @builderforce/code", () => {
     const pkg = JSON.parse(readFileSync(join(CODE_SRC, "..", "package.json"), "utf8")) as { exports: Record<string, string> };
     for (const sub of Object.keys(CODE_NODE_ONLY)) expect(Object.keys(pkg.exports)).toContain(sub);
     for (const [subpath, target] of Object.entries(pkg.exports)) {
-      if (subpath in CODE_NODE_ONLY) continue;
+      if (isNodeOnlySubpath(subpath)) continue;
       for (const sub of Object.keys(CODE_NODE_ONLY)) expect(target.startsWith(`./src${sub.slice(1)}/`), subpath).toBe(false);
     }
   });

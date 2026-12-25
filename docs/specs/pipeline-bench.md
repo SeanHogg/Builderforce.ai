@@ -313,7 +313,25 @@ Logical work is unchanged; only its cost moved. Local replay on this shared mach
 | on-prem | 7 | 3 / 2 per cell | `efficiency.sink-write-amplification` in all 7 |
 | vscode, canvas, browser-worker, rovr, workforce | 21 | Unmeasured: the bench drivers did not pass the delivered trace to the recorder | — |
 
-The one rule that fires is the per-span database writing the rules were built to find: the cloud's `timelineSink.workflow` and the on-prem `persistSpan` still write one row per closed span. Deleting those writers needs approval to change two protected cloud tests. The five unmeasured surfaces are being wired to hand the delivered trace to `recorder.noteEfficiency`, so every cell is measured.
+The one rule that fired was the per-span database writing the rules were built to find: the cloud's `timelineSink.workflow` and the on-prem `persistSpan` wrote one row per closed span.
+
+**Per-span writers removed, shipped in 26fd213db and checked on 5dd9d6d1a.** The cloud `timelineSink` keeps a no-op `workflow` hook, because `collectSpans` collects only when a workflow port exists. The on-prem relay sinks no longer persist spans. The bench drivers observe closed spans through `recorder.closedSpans` instead of reading audit rows back. The five in-process hosts hand their delivered trace to the recorder: brain hosts through `getRunDeliveredTrace` and workforce through `RunOutcome.evidence`. The retired helpers (`workflowAuditRow`, `readAuditRows`, `workflowMetricsOfAuditRows`) are deleted. The user approved the protected-test edits on 2026-12-24.
+
+[Hosted replay at 5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118):
+
+- **First attempt:** failed one budget. Cloud planning `surface:host_model_setup` p50 was 17 ms against 15 allowed, and `host_identity_bind` rose from 3 to 5 in the same cell.
+- **Unchanged retry:** passed with that cell at 12/20 ms and `host_identity_bind` at 4/4. The breach was runner variation, and no budget was changed.
+- **Retry results across 34 cells:** 0 breaches, 0 new findings, the same 12 known findings, 0 closed and 0 suite failures.
+- **Median cell p50/p95:** 9.5/35.5 ms, against 9.5/36.5 at 3704818cf.
+- **Overhead p50/p95:** 7/31 ms, against 6/31.
+
+| Surface | Cells | Efficiency rules measured / unmeasured | Findings |
+|---|---:|---|---|
+| cloud | 6 | 3 / 2 per cell | 0 |
+| on-prem | 7 | 3 / 2 per cell | 0 |
+| vscode, canvas, browser-worker, rovr, workforce | 21 | 2 / 3 per cell | 0 |
+
+Before the change, `efficiency.sink-write-amplification` fired in all 13 cloud and on-prem cells. After it, the rule is measured with zero findings, and `benchDriver.deliveredTrace.test.ts` asserts zero telemetry writes per cloud run. The in-process hosts never had a per-span writer. They report no write count, so that rule and two others stay `unmeasured` there and are not counted as zero.
 
 `bench compare --before <report> --after <report> [--remaining N]` and the sample-aware `evaluate_improvement` make this measure → decide → repeat cycle reusable. Timing rows are decided by run-delta's paired statistics, so a change within noise is not a regression. Missing data reads as `unmeasured`.
 
@@ -648,6 +666,6 @@ For VSIX diagnostics, compare settled captures with the same workspace, executor
 - [x] The [duplicate audit](#duplicate-implementation-audit-on-2026-12-22) found zero remaining groups in the eight measured directories with detector v11.
 - [ ] Reach 34/34 accepted cells. The recorded planning, single-edit and child tasks used 4, 6 and 8 turns against limits of 2, 4 and 6. That leaves 12 known findings and 22/34 accepted. Keep the budgets and all cells, then verify zero findings on all seven hosts.
 - [x] Record [live Canvas diagnostics](#live-canvas-capture-on-2026-12-22) and identify the provider failure.
-- [ ] Every host carries spans with the run and delivers them once in the final outcome payload. No host writes a row for each span. Measure telemetry writes per cloud run before and after.
-- [ ] The [pipeline efficiency rules](#pipeline-efficiency-analysis-deterministic-every-run) run in every run's settle step, in the `analyze_run_efficiency` tool and in every bench cell. Report zero new findings on all seven hosts.
+- [x] Every host carries spans with the run and delivers them once in the final outcome payload. No host writes a row for each span. Telemetry writes per cloud run went from one per closed span (`sink-write-amplification` in all 13 cloud and on-prem cells at 3704818cf) to a measured 0 at [5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118).
+- [x] The [pipeline efficiency rules](#pipeline-efficiency-analysis-deterministic-every-run) run in every run's settle step, in the `analyze_run_efficiency` tool and in every bench cell. [Replay at 5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118) reports zero findings on all seven hosts. Three rules are measured per cloud and on-prem cell and two per in-process cell; the rest are reported as `unmeasured`.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).

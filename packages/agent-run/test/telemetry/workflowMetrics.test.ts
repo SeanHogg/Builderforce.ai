@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MAX_SUBAGENT_DEPTH } from '@builderforce/agent-loop';
 import { readFileSync } from 'node:fs';
 import { WORKFLOW_STAGES } from '../../src/telemetry/workflowMetrics.js';
-import { beginWorkflowStage, measureWorkflow, recordWorkflowSpan, summarizeWorkflow, WORKFLOW_EVENT_PREFIX, WORKFLOW_OPERATIONS, workflowAuditRow, workflowEventLabel, workflowMetricOf, workflowScope, type WorkflowMetric } from '../../src/telemetry/workflowMetrics.js';
+import { beginWorkflowStage, measureWorkflow, recordWorkflowSpan, summarizeWorkflow, WORKFLOW_EVENT_PREFIX, WORKFLOW_OPERATIONS, workflowEventLabel, workflowMetricOf, workflowScope, type WorkflowMetric } from '../../src/telemetry/workflowMetrics.js';
 import { tapEvents } from '../../src/tapEvents.js';
 import { openRun } from '../../src/openRun.js';
 import type { RunPorts } from '../../src/contract.js';
@@ -141,11 +141,9 @@ describe('execution-path operations and identifiers', () => {
     expect(metrics[1]).toMatchObject({ stage: 'outcome', operation: 'answered_prefetch', executor: 'answered:prefetch', status: 'completed', startedAt: 100, endedAt: 160, durationMs: 60 });
   });
 
-  it('labels a span for every reader, and makes one audit row per CLOSED span', () => {
+  it('labels a span for every reader', () => {
     const closed = workflowMetricOf({ schemaVersion: 1, ...scope, id: '5:1', stage: 'kernel', operation: 'model_request', status: 'completed', startedAt: 5, endedAt: 9, durationMs: 4 })!;
     expect(workflowEventLabel(closed)).toBe(`${WORKFLOW_EVENT_PREFIX}.5:1.completed`);
-    expect(workflowAuditRow({ ...closed, status: 'running' })).toBeNull();
-    expect(workflowAuditRow(closed)).toEqual({ toolName: 'workflow.stage.5:1.completed', category: 'workflow', detail: closed, durationMs: 4 });
   });
 
   it('copies a sub-agent\'s owner and depth from its dispatch onto every span, and drops invalid lineage when read back', () => {

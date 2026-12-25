@@ -62,16 +62,11 @@ export const WORKFLOW_EVENT_PREFIX = 'workflow.stage';
 export function workflowEventLabel(metric: Pick<WorkflowMetric, 'id' | 'status'>): string {
   return `${WORKFLOW_EVENT_PREFIX}.${metric.id}.${metric.status}`;
 }
-/** The audit category a span is written under where a surface keeps spans as audit rows (cloud, on-prem). */
-export const WORKFLOW_AUDIT_CATEGORY = 'workflow';
 /**
- * The one audit row a CLOSED span becomes on a surface that persists spans (the cloud timeline, the on-prem relay).
- * An opening (`running`) span is not written: its close carries the same fields plus the duration, so one row per span.
+ * The audit category a span row would carry. No host writes span rows any more (spans ride the run's outcome trace); the bench
+ * counts rows of this category as write amplification, so any regression that writes one again is measured.
  */
-export function workflowAuditRow(metric: WorkflowMetric): { toolName: string; category: string; detail: WorkflowMetric; durationMs?: number } | null {
-  if (metric.status === 'running') return null;
-  return { toolName: workflowEventLabel(metric), category: WORKFLOW_AUDIT_CATEGORY, detail: metric, ...(metric.durationMs !== undefined ? { durationMs: metric.durationMs } : {}) };
-}
+export const WORKFLOW_AUDIT_CATEGORY = 'workflow';
 // A host can load the source package alongside the bundled Brain. Both emit into
 // the same trace and must assign same-millisecond spans one order and unique ids.
 const sequenceKey = Symbol.for('builderforce.workflow.sequence');

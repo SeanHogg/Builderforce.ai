@@ -41,6 +41,7 @@
     "@seanhogg/builderforce-memory": "^2026.10.111"
   },
   "devDependencies": {
+    "@types/node": "^26.6.6",
     "fake-indexeddb": "^6.0.0",
     "tsup": "^8.5.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
