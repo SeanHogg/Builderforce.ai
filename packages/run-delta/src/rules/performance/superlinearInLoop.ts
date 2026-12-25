@@ -1,5 +1,5 @@
 /**
- * rules/performance/superlinearInLoop.ts — `superlinear-in-loop` (performance, warn; C6.1): superlinear work a
+ * rules/performance/superlinearInLoop.ts — `superlinear-in-loop` (performance, info; C6.1): superlinear work a
  * changed non-test JS/TS file repeats inside a loop, beyond the scans and same-collection loops
  * `nested-iteration` reports. {@link PATTERNS} is the DATA table, one row per shape:
  *
@@ -209,6 +209,6 @@ export const superlinearInLoop: DeltaRule = {
     dimension: 'performance',
     reads: ['content'],
     derive(input) {
-        return stateSides(superlinearInLoop, { files: (p) => isJsPath(p) && !isTestPath(p), hits: hitsOf, severity: 'warn' }, input);
+        return stateSides(superlinearInLoop, { files: (p) => isJsPath(p) && !isTestPath(p), hits: hitsOf, severity: 'info' }, input);
     },
 };

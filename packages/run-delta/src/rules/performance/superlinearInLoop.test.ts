@@ -68,7 +68,7 @@ const EMPTY: Files = { 'src/a.ts': 'export {};\n' };
 
 describe('superlinear-in-loop', () => {
     it.each(HITS)('regression: reports %s', async (_name, body, key) => {
-        expect(await introduced(EMPTY, { 'src/a.ts': inFunction(body) })).toEqual([`warn ${key}`]);
+        expect(await introduced(EMPTY, { 'src/a.ts': inFunction(body) })).toEqual([`info ${key}`]);
     });
 
     it.each(MISSES)('regression: does not report %s', async (_name, body) => {
