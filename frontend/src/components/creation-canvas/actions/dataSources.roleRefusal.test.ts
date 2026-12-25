@@ -32,7 +32,8 @@ function promote(tenantRole?: string) {
   return action.run({ datasetId: 'ds-1', instructionColumn: 'q', outputColumn: 'a', projectId: 4 });
 }
 
-beforeEach(() => importCanvasDataset.mockReset());
+// Braces matter: vitest runs a function returned from beforeEach as cleanup, and mockReset() returns the mock.
+beforeEach(() => { importCanvasDataset.mockReset(); });
 
 describe('canvas_promote_dataset_to_corpus — the workspace role', () => {
   it('regression: the server\'s role refusal comes back as the clear tool error, not the raw text', async () => {
