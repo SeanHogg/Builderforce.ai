@@ -22,9 +22,10 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const from = path.resolve(projectRoot, "..", "packages", "bfi-node");
 const to = path.join(projectRoot, "dist", BFI_NODE_DIST_DIR);
 
-const addons = copyBfiAddons({ from, to, target: process.env.BFI_NATIVE_TARGET, withFace: true });
-// The published package carries the engine, so it carries the engine's licence notices.
-copyBfiNotices({ from, to });
+const target = process.env.BFI_NATIVE_TARGET;
+const addons = copyBfiAddons({ from, to, target, withFace: true });
+// The published package carries the engine, so it carries the licence notices of each addon in it.
+if (addons.length > 0) copyBfiNotices({ from, to, target });
 if (addons.length === 0) {
   console.warn("[copy-bfi-node-addons] no bfi-node addon vendored: the knowledge index serves exact + lexical only.");
 } else {

@@ -15,34 +15,26 @@
  * liability, so `packages/bfi-web/SOURCE.json` records the source commit and the sha256
  * of every file this script copied.
  *
- *   node scripts/vendor-bfi-web.mjs               rebuild the default artifact (stable), copy, record
- *   node scripts/vendor-bfi-web.mjs --threads     … and the threaded one (pinned nightly)
- *   node scripts/vendor-bfi-web.mjs --no-build    copy the sibling's existing `pkg/` (with
- *                                                 --threads also `pkg-threads/`) as is — only
- *                                                 when the inference tree is clean and that
- *                                                 output's build stamp names HEAD
- *   node scripts/vendor-bfi-web.mjs --notices     re-vendor LICENSE and THIRD_PARTY_NOTICES only, no build
- *   node scripts/vendor-bfi-web.mjs --check       the vendored files match SOURCE.json and were
- *                                                 built from a clean tree (CI)
+ *   node scripts/vendor-bfi-web.mjs --run <id>    vendor one run of the inference repo's `bfi-web` workflow: both
+ *                                                 artifacts, and the licence notices of the toolchains that
+ *                                                 built them (needs `gh`, logged in). A local build cannot be
+ *                                                 vendored: only the workflow makes the notices of a build
+ *   node scripts/vendor-bfi-web.mjs --check       the vendored files match SOURCE.json and come from
+ *                                                 the recorded run (CI)
  *   node scripts/vendor-bfi-web.mjs --check-build rebuild and compare to the vendored copy
  *                                                 (threads/ too whenever SOURCE.json records
  *                                                 a threadsBuild)
  *
- * The threaded artifact is OPTIONAL to re-vendor: without `--threads` the default one
- * re-vendors on stable alone and an existing `threads/` is kept, recorded with the commit
- * it was built from (`threadsCommit`). `--check` holds EVERY file under `threads/` to
- * SOURCE.json, and requires `threadsBuild` whenever `threads/` exists.
+ * `--check` holds EVERY file under `threads/` to SOURCE.json, and requires `threadsBuild` whenever
+ * `threads/` exists.
  *
  * The CPU backend's planning constants (Rust `kv_plan`, printed by the `bfi-models`
  * example `cpu_limits`) are written to `packages/local-inference/src/bfiLimits.generated.ts`
  * on every vendor and recorded under `generated`, so the TypeScript fit cannot drift.
  *
- * A build from uncommitted sources is recorded `dirty` — every input of the wasm counts
- * (`SOURCE_INPUTS`), not only the bfi-web crate — and `--check` FAILS on such a record
- * (`dirty`, or a `threadsCommit` marked `(dirty)`): vendored bytes must trace to a commit.
- * Every build this script runs writes a stamp (`.bfi-build-stamp.json`: the commit and
- * whether the tree was dirty) into its output directory, so `--no-build` can prove the
- * `pkg/` it copies was built from the HEAD it is about to record.
+ * The CI run builds a clean commit. The planning constants come from the sibling checkout, so `--run` needs it clean
+ * (`SOURCE_INPUTS`) and at the run's commit. `--check` FAILS on a record marked `dirty`: vendored bytes must trace
+ * to a commit.
  *
  * `--check` is the registered guard (api/scripts/checks.manifest.mjs): it needs no Rust,
  * so it runs everywhere. `--check-build` is the stronger, local-only proof — a fresh
@@ -55,7 +47,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from './lib/collectSourceFiles.mjs';
-import { diffAgainst, hashFile, noticeProblems, noticeSourceProblems, noticesRecord, requireStampedBuild as requireStamped, revendorNotices, sourceRepository, writeBuildStamp } from './lib/vendoredBuild.mjs';
+import { diffAgainst, hashFile, noticeProblems, REPOSITORY, runNotices, sourceRepository, vendorNotices, withCiRun } from './lib/vendoredBuild.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const vendorDir = join(repoRoot, 'packages', 'bfi-web');
@@ -111,29 +103,20 @@ function fail(message) {
 }
 
 function readRecord() {
-  if (!existsSync(sourceRecordPath)) fail(`${sourceRecordPath} is missing — run \`node scripts/vendor-bfi-web.mjs\`.`);
+  if (!existsSync(sourceRecordPath)) fail(`${sourceRecordPath} is missing — run \`node scripts/vendor-bfi-web.mjs --run <id>\`.`);
   return JSON.parse(readFileSync(sourceRecordPath, 'utf8'));
 }
 
 const source = sourceRepository(sourceRepo);
-const git = source.git;
-/** The inference tree now: HEAD, and whether any input of the wasm differs from it. */
-const sourceState = () => source.state(SOURCE_INPUTS);
-/** `--no-build`: refuse unless the tree is clean and `dir` was built from HEAD. */
-const requireStampedBuild = (dir, state) => requireStamped(dir, state, { sourceRepo, fail });
-
 function wasmPackBuild(withThreads) {
   if (!existsSync(join(sourceRepo, ...crate.split('/')))) fail(`no ${crate} under ${sourceRepo} — set BFI_REPO to the builderforce-inference checkout.`);
-  const state = sourceState();
   console.log(`[bfi-web] wasm-pack ${BUILD_ARGS.join(' ')}  (in ${sourceRepo})`);
   const run = spawnSync('wasm-pack', BUILD_ARGS, { cwd: sourceRepo, stdio: 'inherit', shell: process.platform === 'win32' });
   if (run.status !== 0) fail('wasm-pack build failed (is the Rust toolchain + wasm-pack installed?).');
-  writeBuildStamp(pkgDir, state);
   if (!withThreads) return;
   // The threaded artifact: its own script pins the nightly it needs.
   const threads = spawnSync('node', [join(...crate.split('/'), 'build-threads.mjs')], { cwd: sourceRepo, stdio: 'inherit' });
   if (threads.status !== 0) fail('the threaded bfi-web build failed (see crates/bfi-web/build-threads.mjs for the pinned nightly).');
-  writeBuildStamp(threadsPkgDir, state);
 }
 
 /** The CPU planning constants from Rust, written as the generated TypeScript module. */
@@ -143,7 +126,7 @@ function generateLimits() {
     encoding: 'utf8',
     shell: process.platform === 'win32',
   });
-  if (run.status !== 0) fail(`cargo run --example cpu_limits failed:\n${run.stderr}`);
+  if (run.status !== 0) throw new Error(`cargo run --example cpu_limits failed:\n${run.stderr}`);
   const limits = JSON.parse(run.stdout.trim());
   const body = Object.entries(limits)
     .map(([key, value]) => `  ${key}: ${Number(value)},`)
@@ -172,11 +155,11 @@ if (args.has('--check')) {
   const files = record.files ?? {};
   const threaded = vendoredThreadFiles();
   const problems = diffAgainst(vendorDir, files, [...VENDORED_FILES, ...new Set([...threaded, ...Object.keys(files).filter((n) => n.startsWith(`${THREADS_DIR}/`))])]);
-  problems.push(...noticeProblems(vendorDir, record), ...noticeSourceProblems(source, record));
+  problems.push(...noticeProblems({ name: 'bfi-web', vendorDir, record, source }));
   if (threaded.length && !record.threadsBuild) problems.push('threads/ is vendored but SOURCE.json records no threadsBuild');
   // Bytes from uncommitted sources trace to no commit: re-vendor from a clean tree.
   if (record.dirty) problems.push(`SOURCE.json records a dirty build of ${record.commit ?? 'unknown'} — commit the inference changes and re-vendor`);
-  if (String(record.threadsCommit ?? '').endsWith('(dirty)')) problems.push(`threads/ was built from a dirty tree (${record.threadsCommit}) — re-vendor with --threads from a clean tree`);
+  if (String(record.threadsCommit ?? '').endsWith('(dirty)')) problems.push(`threads/ was built from a dirty tree (${record.threadsCommit}) — re-vendor`);
   const generated = record.generated?.[LIMITS_KEY];
   if (!existsSync(LIMITS_FILE)) problems.push(`${LIMITS_KEY}: missing`);
   else if (!generated) problems.push(`${LIMITS_KEY}: not recorded in SOURCE.json (generated)`);
@@ -184,7 +167,7 @@ if (args.has('--check')) {
   if (problems.length) {
     fail(
       `packages/bfi-web differs from SOURCE.json (${record.commit ?? 'unknown commit'}):\n  - ${problems.join('\n  - ')}\n` +
-        '   Re-vendor with `node scripts/vendor-bfi-web.mjs` instead of editing the build by hand.',
+        '   Re-vendor with `node scripts/vendor-bfi-web.mjs --run <id>` instead of editing the build by hand.',
     );
   }
   console.log(
@@ -193,14 +176,8 @@ if (args.has('--check')) {
   process.exit(0);
 }
 
-if (args.has('--notices')) {
-  revendorNotices(source, { sourceRepo, vendorDir, recordPath: sourceRecordPath, fail });
-  process.exit(0);
-}
-
 if (args.has('--check-build')) {
-  // threads/ is held whenever it is recorded, not only when asked for.
-  const withThreads = args.has('--threads') || Boolean(readRecord().threadsBuild);
+  const withThreads = Boolean(readRecord().threadsBuild);
   wasmPackBuild(withThreads);
   const fresh = {
     ...Object.fromEntries(VENDORED_FILES.filter((name) => existsSync(join(pkgDir, name))).map((name) => [name, hashFile(join(pkgDir, name))])),
@@ -214,65 +191,51 @@ if (args.has('--check-build')) {
   process.exit(0);
 }
 
-const withThreads = args.has('--threads');
-const previous = existsSync(sourceRecordPath) ? JSON.parse(readFileSync(sourceRecordPath, 'utf8')) : {};
-if (args.has('--no-build')) {
-  const state = sourceState();
-  requireStampedBuild(pkgDir, state);
-  if (withThreads) requireStampedBuild(threadsPkgDir, state);
-} else wasmPackBuild(withThreads);
-for (const name of VENDORED_FILES) {
-  if (!existsSync(join(pkgDir, name))) fail(`${join(pkgDir, name)} is missing — the build did not produce it.`);
-  copyFileSync(join(pkgDir, name), join(vendorDir, name));
-}
-if (withThreads) {
-  const threaded = threadFiles(threadsPkgDir);
-  if (!threaded.includes('bfi_web_bg.wasm')) fail(`${relative(sourceRepo, threadsPkgDir)} is missing — run crates/bfi-web/build-threads.mjs.`);
+/** Vendors the artifacts of one run; throws before the package changes when one is missing. */
+function vendorRun({ dir, run, commit }) {
+  const [pkg, pkgThreads] = ['pkg', 'pkg-threads'].map((name) => join(dir, 'bfi-web', name));
+  for (const file of [...VENDORED_FILES, 'package.json']) if (!existsSync(join(pkg, file))) throw new Error(`run ${run} has no pkg/${file}`);
+  const threaded = threadFiles(pkgThreads);
+  if (!threaded.includes('bfi_web_bg.wasm')) throw new Error(`run ${run} has no pkg-threads/bfi_web_bg.wasm`);
+  const notices = runNotices(dir, ['web']);
+  const state = source.state(SOURCE_INPUTS);
+  if (state.commit !== commit || state.dirty) {
+    throw new Error(`run ${run} is of ${commit}, but ${sourceRepo} is at ${state.commit || 'no commit'}${state.dirty ? ' with uncommitted changes' : ''}: check out the run's commit, or set BFI_REPO`);
+  }
+  const license = source.committed('LICENSE', commit);
+  generateLimits();
+
+  for (const name of VENDORED_FILES) copyFileSync(join(pkg, name), join(vendorDir, name));
   rmSync(join(vendorDir, THREADS_DIR), { recursive: true, force: true });
   for (const name of threaded) {
     const to = join(vendorDir, THREADS_DIR, ...name.split('/'));
     mkdirSync(dirname(to), { recursive: true });
-    copyFileSync(join(threadsPkgDir, ...name.split('/')), to);
+    copyFileSync(join(pkgThreads, ...name.split('/')), to);
   }
+  // The version follows the crate's; everything else in the manifest is ours.
+  const { version } = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
+  const manifestPath = join(vendorDir, 'package.json');
+  writeFileSync(manifestPath, `${JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), version }, null, 2)}\n`);
+  const record = {
+    repository: REPOSITORY,
+    crate,
+    commit,
+    run,
+    version,
+    build: `wasm-pack ${BUILD_ARGS.join(' ')}`,
+    threadsBuild: `node ${crate}/build-threads.mjs`,
+    threadsCommit: commit,
+    files: Object.fromEntries([...VENDORED_FILES, ...vendoredThreadFiles()].map((name) => [name, hashFile(join(vendorDir, ...name.split('/')))])),
+    ...vendorNotices({ vendorDir, license, notices }),
+    generated: { [LIMITS_KEY]: hashFile(LIMITS_FILE) },
+  };
+  writeFileSync(sourceRecordPath, `${JSON.stringify(record, null, 2)}\n`);
+  console.log(`[bfi-web] vendored ${VENDORED_FILES.join(', ')} + ${threaded.length} threads/ file(s) from run ${run} (${commit.slice(0, 7)}) → packages/bfi-web`);
 }
-generateLimits();
 
-// The version follows the crate's; everything else in the manifest is ours.
-const builtManifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
-const manifestPath = join(vendorDir, 'package.json');
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-manifest.version = builtManifest.version ?? manifest.version;
-writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-
-const commit = git(['rev-parse', 'HEAD']);
-// Dirty = ANY input of the wasm differs from the commit — never a clean record for bytes
-// that commit does not produce.
-const dirty = git(['status', '--porcelain', '--', ...SOURCE_INPUTS]) !== '';
-const threadedNow = vendoredThreadFiles();
-const record = {
-  repository: 'SeanHogg/builderforce-inference',
-  crate,
-  commit: commit || 'unknown',
-  ...(dirty ? { dirty: true } : {}),
-  version: manifest.version,
-  build: `wasm-pack ${BUILD_ARGS.join(' ')}`,
-  ...(threadedNow.length
-    ? {
-        threadsBuild: `node ${crate}/build-threads.mjs`,
-        // Rebuilt now, or kept from the vendor that built it.
-        threadsCommit: withThreads
-          ? `${commit || 'unknown'}${dirty ? ' (dirty)' : ''}`
-          : (previous.threadsCommit ?? `${previous.commit ?? 'unknown'}${previous.dirty ? ' (dirty)' : ''}`),
-      }
-    : {}),
-  files: Object.fromEntries([
-    ...VENDORED_FILES.map((name) => [name, hashFile(join(vendorDir, name))]),
-    ...threadedNow.map((name) => [name, hashFile(join(vendorDir, ...name.split('/')))]),
-  ]),
-  ...noticesRecord(source, sourceRepo, vendorDir),
-  generated: { [LIMITS_KEY]: hashFile(LIMITS_FILE) },
-};
-writeFileSync(sourceRecordPath, `${JSON.stringify(record, null, 2)}\n`);
-console.log(
-  `[bfi-web] vendored ${VENDORED_FILES.join(', ')} + ${threadedNow.length} threads/ file(s)${withThreads ? '' : ' (kept)'} from ${record.commit.slice(0, 7)}${dirty ? ' (dirty)' : ''} → packages/bfi-web`,
-);
+try {
+  const argv = process.argv.slice(2);
+  withCiRun({ id: args.has('--run') ? argv[argv.indexOf('--run') + 1] : undefined, workflow: 'bfi-web', artifacts: ['bfi-web', 'notices-web'] }, vendorRun);
+} catch (error) {
+  fail(error.message);
+}
