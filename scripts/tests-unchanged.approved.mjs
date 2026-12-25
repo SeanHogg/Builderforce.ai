@@ -1673,10 +1673,10 @@ export const APPROVED_THIS_PUSH = [
   },
   {
     file: 'api/src/application/llm/agentAssignmentToolCatalog.test.ts',
-    blob: 'bc670b2a0a935a00cd056e5660d0194a17319bdc',
-    changed: "'leaves a role-less (agent/server) caller to its run, as every builtin tool does' becomes 'regression: a role-less (agent/server) caller fails closed on a configurable scope ...': agent_assignments.assign on the workspace scope without a role now rejects (/manager/) and svc.assign is not called (was: assign called). Every other case is unchanged.",
-    reason: "Security review L2: mayWriteAssignmentScope returned true for an undefined role, contradicting builtinToolAuthority (a role-less caller fails closed). The old case pinned the superseded behaviour.",
-    approvedBy: APPROVED_BY,
+    blob: '70e5f4d25acfb463281c91918a294105ff67ba32',
+    changed: "'leaves a role-less (agent/server) caller to its run, as every builtin tool does' becomes 'regression: a role-less (agent/server) caller fails closed on a configurable scope ...': agent_assignments.assign on the workspace scope without a role now rejects (/manager/) and svc.assign is not called (was: assign called). Every other case is unchanged. Then (2026-12-25): one case is added, 'regression: a tool refusal is THE shared Manager role refusal ...'; no existing case is edited.",
+    reason: "Security review L2: mayWriteAssignmentScope returned true for an undefined role, contradicting builtinToolAuthority (a role-less caller fails closed). The old case pinned the superseded behaviour. Then: tool refusals now carry the shared role_required code and requiredRole, and the added case pins that.",
+    approvedBy: 'planning model',
   },
   // MEM-G117 (2026-12-18): one memory tool contract everywhere. The user decided: no transition aliases, a breaking change.
   {
