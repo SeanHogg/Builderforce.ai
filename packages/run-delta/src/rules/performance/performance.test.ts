@@ -76,6 +76,24 @@ describe('performance rules (C6.1, WS9)', () => {
         expect(keys(d, 'nested-iteration')).toEqual(['map>find:ys']);
     });
 
+    it('regression: a closing JSX tag before a regex on the same line does not break the loops of the file', async () => {
+        const after = [
+            "export const list = (ms) => <ul>{ms.map((m) => <li key={m.id}><b>{ms.indexOf(m)}</b><i>{m.t.replace(/^\\d+/, '')}</i></li>)}</ul>;",
+            'export async function load(xs, ys, u, out) {',
+            "    for (const x of xs) { out.push(<p><b>n</b>{x.t.replace(/^a+/, '')}</p>); }",
+            '    const r = await fetch(u);',
+            '    return [r, ys.filter((y) => y.on)];',
+            '}',
+            "export const rows = (xs) => xs.map((x) => <li><b>n</b>{x.t.replace(/(/, '')}<Row style={{ a: 1 }} /></li>);",
+            'export const after = () => <Row style={{ a: 1 }} />;',
+            '',
+        ].join('\n');
+        const d = await run({ 'src/n.tsx': 'export {};\n' }, { 'src/n.tsx': after });
+        expect(keys(d, 'nested-iteration')).toEqual(['map>indexOf:ms']);
+        expect(keys(d, 'io-in-loop')).toEqual([]);
+        expect(keys(d, 'render-hot')).toEqual(['inline-prop:style', 'missing-key:li']);
+    });
+
     it('regex-redos: nested quantifiers and overlapping alternation; a disjoint alternation is safe', async () => {
         const after = String.raw`export const r = /(a+)+$/;
 export const s = /(?:\\.|[^"])*/;

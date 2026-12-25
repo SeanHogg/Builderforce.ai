@@ -69,12 +69,17 @@ const IDENT_PART = /[A-Za-z0-9_]/;
 /** Keywords after which a `/` starts a regex literal. */
 const REGEX_AFTER_WORD: ReadonlySet<string> = EXPRESSION_OR_OPERATOR_KEYWORDS;
 
+/** Chars a `/` right after which never starts a regex literal: it divides, or belongs to a JSX tag. */
+const NO_REGEX_AFTER: ReadonlySet<string> = new Set([')', ']', '}', '"', "'", '`', '<']);
+
 /** The longest {@link REGEX_AFTER_WORD} entry: a longer word before a `/` is never one of them. */
 const MAX_REGEX_WORD = 10;
 
 /**
  * Whether a `/` after what was emitted so far (`out`, the masked `code` as chunks) starts a regex literal
- * rather than a division. Walks back over the chunks: whitespace, then the previous char or word.
+ * rather than a division or a JSX tag's slash. Walks back over the chunks: whitespace, then the previous char or
+ * word. After a string it divides or closes a tag (`<b a="x" />`); after `<` it closes one (`</b>`); after a `>`
+ * that does not end an arrow it is markup too.
  */
 function startsRegex(out: readonly string[]): boolean {
     let word = '';
@@ -88,7 +93,9 @@ function startsRegex(out: readonly string[]): boolean {
                 if (word.length > MAX_REGEX_WORD) return false;
                 continue;
             }
-            return word !== '' ? REGEX_AFTER_WORD.has(word) : !(ch === ')' || ch === ']' || ch === '}');
+            if (word !== '') return REGEX_AFTER_WORD.has(word);
+            if (ch === '>') return (k > 0 ? chunk[k - 1] : out[c - 1]?.at(-1)) === '=';
+            return !NO_REGEX_AFTER.has(ch);
         }
     }
     return word === '' || REGEX_AFTER_WORD.has(word);
@@ -100,11 +107,12 @@ const spaces = (len: number): string => (len <= SPACES.length ? SPACES.slice(0, 
 /** A run blanked to spaces, line breaks kept. A run without line breaks (most) skips the regex. */
 const blankRun = (s: string): string => (s.indexOf('\n') < 0 && s.indexOf('\r') < 0 ? spaces(s.length) : s.replace(/[^\n\r]/g, ' '));
 
-/** Whether the `/` at `at` belongs to a JSX tag (`</b>`, `<b a="x" />`): what follows it is markup, not a regex body. */
-const inJsxTag = (text: string, at: number): boolean => text[at - 1] === '<' || text[at + 1] === '>';
-
-/** The end index (exclusive) of the regex literal opening at `at`, or -1 when none closes on its line. */
+/**
+ * The end index (exclusive) of the regex literal opening at `at`, or -1 when none closes on its line, or when it is
+ * a slash in JSX text: spaced, with an expression after it (`{done}, / {total} / 3`; a regex brace holds a count).
+ */
 function regexEnd(text: string, at: number): number {
+    const spaced = /\s/.test(text[at + 1] ?? '');
     let inClass = false;
     for (let i = at + 1; i < text.length; i++) {
         const ch = text[i]!;
@@ -112,6 +120,7 @@ function regexEnd(text: string, at: number): number {
         if (ch === '\\') { i++; continue; }
         if (ch === '[') inClass = true;
         else if (ch === ']') inClass = false;
+        else if (ch === '{' && spaced && !inClass && /[A-Za-z_$(]/.test(text[i + 1] ?? '') && !/\\[pPu]$/.test(text.slice(i - 2, i))) return -1;
         else if (ch === '/' && !inClass) {
             let end = i + 1;
             while (end < text.length && /[a-z]/i.test(text[end]!)) end++;
@@ -197,7 +206,7 @@ export function maskSource(text: string, language?: string, options?: MaskOption
         if (jsLike && ch === '/' && startsRegex(code)) {
             const end = regexEnd(text, i);
             if (end > 0) {
-                if (!inJsxTag(text, i)) regexes?.push([i, end]);
+                regexes?.push([i, end]);
                 keep(i, end);
                 i = end;
                 continue;

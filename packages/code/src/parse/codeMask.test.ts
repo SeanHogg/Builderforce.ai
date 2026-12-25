@@ -25,6 +25,16 @@ describe('maskSource', () => {
     expect(maskSource('/a/', 'js').regexes).toBeUndefined();
   });
 
+  it('regression: a JSX tag or JSX text slash never hides the regex after it', () => {
+    const spans = (text: string): string[] => maskSource(text, 'js', { regexes: true }).regexes!.map(([from, to]) => text.slice(from, to));
+    expect(spans("<li><b>{n}</b><i>{t.replace(/^\\d+/, '')}</i></li>")).toEqual(['/^\\d+/']);
+    expect(spans("<p><b a=\"x\" />{t.replace(/(/g, '')}</p>")).toEqual(['/(/g']);
+    expect(spans('<b>{m.n}, / {m.total} / 3</b>')).toEqual([]);
+    expect(spans("s.replace(/</g, '&lt;').replace(/>/g, '&gt;'); const f = (s) => />/.test(s);")).toEqual(['/</g', '/>/g', '/>/']);
+    expect(spans('t.split(/ {2,}/).filter((x) => / \\p{L}/u.test(x));')).toEqual(['/ {2,}/', '/ \\p{L}/u']);
+    expect(maskSource("<b>n</b>{'if (a)'}<i>x</i>", 'js').bare).not.toContain('if (a)');
+  });
+
   it('keeps a division a division: a string after it is still a string', () => {
     const { bare } = maskSource("const x = a / b + 'if (q)' + c / d;", 'js');
     expect(bare).not.toContain('if (q)');
