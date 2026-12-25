@@ -72,7 +72,7 @@ flowchart TB
 | 11 | spawn | Start sub-agents | unchanged | 5 / 11 | 5 / 12 |
 | 12 | ledger | Open-work check before finishing | unchanged | 0 / 1 | 0 / 1 |
 | 13 | finish · close_out | Deterministic finish, with no model turn where possible | on all hosts through agent-run | 0 / 3 | 1 / 3 |
-| 14 | settle · store_save | Persist state, consolidate memory | checkpoint saves unchanged (6 per run); span rows: one per closed span → 0 | 0 / 2 | 1 / 3 |
+| 14 | settle · store_save | Persist state, consolidate memory | a deep-copied checkpoint is saved every step (20 in a 20-step run), and 5 of the 7 hosts' stores discard it (being removed, A2 below); span rows: one per closed span → 0 | 0 / 2 | 1 / 3 |
 | 15 | grade | Build the outcome row | trace and efficiency report computed once, at settle | 0 / 1 | 0 / 1 |
 | 16 | outcome | Deliver the answer | delivers the trace once in the final payload | 0 / 8 | 0 / 6 |
 | ✕ | user_stop | Stop from any step; the whole tree settles | unchanged | 0 / 2 | 1 / 2 |
@@ -87,6 +87,66 @@ flowchart TB
 | Re-render the context on a provider retry or coder hand-off | 1 per extra request | removed |
 | Write one telemetry row per closed span (cloud `timelineSink`, on-prem `persistSpan`) | 1 per span | 0 |
 | Parse the trace separately for the path and the summary | 2 passes | 1 pass |
+
+### Do we need 16 steps? No: six phases
+
+The 16 labels are spans in `packages/agent-run/src/telemetry/workflowRegistry.ts`. They do not count passes the run makes. Eight of them wrap trivial synchronous calls, or record work that already ran:
+- `route`
+- `start`
+- `compose`
+- `work`
+- `opening`
+- `grade`
+- the two `answered_*` labels
+
+Underneath, the code does six real phases, plus Stop. Other coding agents have about the same set of concerns. Goose has more steps than we do, so the number of steps is not the cost. The cost is work repeated inside each phase.
+
+| Agent | What one turn does | Count |
+|---|---|---|
+| Codex CLI (`codex-rs/core/src/session/turn.rs`) | Admission, pre-sampling compact, input hooks, skills, a sampling loop with approval inside tool execution, follow-up or auto-compact, stop hooks, rollout persistence | ~9 |
+| OpenHands (`conversation/impl/local_conversation.py`, `agent/agent.py`) | Status, stop hooks, stuck detector, confirmation, condenser, model call, security check, execute, per-event persistence | ~9 |
+| Aider (`aider/coders/base_coder.py`) | Format messages with the repo map, token check, send, apply edits, auto-commit, lint, test, reflection | ~8 |
+| Cline (`sdk/packages/agents/src/agent-runtime.ts`) | Init once, beforeRun hooks, prepare the turn with compaction, stream with retry, record, completion guard, tool approval, execute | ~9 |
+| Goose (`state_machine_builder.rs`) | About 25 ordered operations, then inference | ~26 |
+| Claude Agent SDK (`agent-sdk/agent-loop`) | Receive, evaluate, execute tools (permissions and hooks; read-only tools in parallel), repeat, result | 5 + hooks |
+
+**What every agent has:**
+- context building or compaction before the model call;
+- a model call with retry;
+- tool approval inline before each tool;
+- read-only tools run in parallel;
+- a completion check;
+- a turn or budget limit;
+- per-event or per-step persistence.
+
+**What only we have:** the `route` step and the deterministic and memory answers. Grade has a near counterpart only in Aider's lint-and-test reflection.
+
+**The six phases, and the repeated work each one still contains:**
+
+| Phase | Steps it absorbs | Repeated work found (file:line) | Fix |
+|---|---|---|---|
+| Admit | 1, 2, 5, 6, 7, opening | 4 synchronous spans around trivial calls | One `prepare` span. This is labels only and saves almost nothing, so it comes last. |
+| Context | 8, 3, 4 | A greeting waits for the context pack and host reads 2–6 (`openingAnswer.ts:42` runs after `runAgent.ts:137`) | A8: run the task-only greeting check first, after the policy gates |
+| Turn | 9, 9a–c | The tail block is rendered twice per turn (`turnExtras.ts:39`, `runTurn.ts:154`) — A3. The tools policy can be asked 3 times per turn (`kernelSelection.ts:30`) — A6. In-process hosts re-enter the kernel every step (`openRun.ts:194`) — A1 | A3: render once. A6: memoize. A1: in-process hosts loop continuously |
+| Dispatch | 10, 11 | The full tool selection is recomputed on every tool call (`policy/tools/index.ts:127`) | A5: read the turn's own selection |
+| Finish check | 12, 13 | The surface close-out can run twice in one finish attempt (`openRun.ts:86-95`; the `ran` flag is never checked) | A7: once per attempt |
+| Settle | 14, 15, 16 | A deep-copied checkpoint is saved every step to stores that discard it (`runSettle.ts:119`; no-op `save` on cloud, Brain/VSIX, agent reply, on-prem session and the env child) | A2: skip it on non-persisting stores |
+
+**What must stay separate:**
+- Policy gates first, failing closed.
+- Governance before every tool call.
+- A durable checkpoint before the outcome on hosts that persist.
+- Cancellation at every boundary.
+- The cross-surface parity check.
+
+**Status, 25 December 2026.** A2, A3, A5/A6, A7 and A8 are being implemented as separate changes. Each one carries a `regression:` equivalence test and the before/after performance table. The kernel's `tokenMemo` caches are in review. A1 follows A2, and the `prepare` span merge comes last.
+
+**Kernel review with the deterministic tools.** `bench performance` analysed 37 kernel files:
+- 0 failed;
+- 278 review findings;
+- both probes passed.
+
+The flagged nesting in `runAgentLoop` is linear in the total number of tool calls, so it is not a real O(n³). The real structural item is the per-step checkpoint copy (A2 above, and incremental checkpoints after that).
 
 ## 3. Results
 
