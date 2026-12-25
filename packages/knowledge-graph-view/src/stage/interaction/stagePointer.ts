@@ -16,8 +16,8 @@ const CLICK_SLOP_PX = 5;
 export interface StagePointerPorts {
     /** The place object or agent under a client point on the canvas. */
     objectAt(clientX: number, clientY: number): Target | null;
-    /** True when the stage's own picker has something (a mark, a link) at a point of the box: that click is the stage's. */
-    stageHit(x: number, y: number): boolean;
+    /** What the stage's own picker has at a point of the box: a click on a mark is the stage's, and a link is not empty ground. */
+    stageHit(x: number, y: number): 'mark' | 'link' | null;
     /** The target a long press at a point of the box picks. */
     pressAt(x: number, y: number): Target | null;
     /** Walking: nothing is picked or let go by a click. */
@@ -50,10 +50,10 @@ export function bindStagePointer(box: HTMLElement, canvas: HTMLElement, ports: (
         const from = press;
         press = null;
         if (!from || from.dragged || e.target !== canvas || ports().walking()) return;
-        const at = boxPoint(e);
-        if (ports().stageHit(at.x, at.y)) return;
+        const at = boxPoint(e), stage = ports().stageHit(at.x, at.y);
+        if (stage === 'mark') return;
         const t = ports().objectAt(e.clientX, e.clientY);
-        if (t) ports().onPick(t); else ports().onLetGo();
+        if (t) ports().onPick(t); else if (!stage) ports().onLetGo();
     };
     const longPress = (e: Event) => {
         // The finger lifting after a long press is not a click too: it would let go of what the press just picked.
