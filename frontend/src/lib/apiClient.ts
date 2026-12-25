@@ -37,9 +37,17 @@ import { planLimitErrorFromResponse } from './planLimitError';
 import { dispatchApiError } from './errors/apiErrorEvent';
 import { fetchWithTransportReport, TRANSPORT_FAILURE_STATUS } from './errors/transportFailure';
 import { signalTermsGate } from './errors/termsGateEvent';
-import { roleRefusalText } from './errors/roleRefusal';
+import type { roleRefusalText as RoleRefusalText } from './errors/roleRefusal';
 import { LOCALE_HEADER, readLocaleCookie } from '@/i18n/config';
 import { noteSignedOutRead } from '@/domains/guest/application/guestWall';
+
+/**
+ * The localized Developer-role sentence for a refusal (`errors/roleRefusal`). Loaded on the
+ * first non-ok answer, never statically: this transport is on every route's first paint and a
+ * refusal is not (`check-root-closure.mjs`).
+ */
+const roleRefusalText: typeof RoleRefusalText = async (status, code, details) =>
+  (await import('./errors/roleRefusal')).roleRefusalText(status, code, details);
 
 export function getApiBaseUrl(): string {
   return AUTH_API_URL;
