@@ -164,6 +164,12 @@ On 2026-12-24 the code review closed 16 entries and merged two into existing gap
   - Editing `next.config.js` changes the webpack cache's build dependencies, so the next build discards the stale cache.
   - Tests: unit tests and a `regression:` test in `frontend/src/lib/linkedSourceAliases.test.ts`.
 - **Checks.** Fresh Sonnet review: no HIGH or MED findings. Duplicate check `--base 078fbeb24`: 154 → 152, touched files 2 → 0.
+- **Live 2026-12-25.** Deployed by Release run 51725047462 (90519328f). Checked in the live bundles: the brain-ui chunk `e8ea0d52-186966b8c6ec00cd.js` exports the function (as `wo3`) and the `/create` chunk `33776.b82a5f223175e0c0.js` calls that export. The crashing chunk `e8ea0d52-1f20eaab5d99ce60.js` had no such export. Not exercised in a browser.
+- **What had blocked the deploy** (the frontend deploys only from a run whose API and frontend checks all pass):
+  - Canvas chat (0a3b3c76a): an empty chat had lost its `role="log"` history region. `BrainSurface.tsx` now keeps the one region mounted and shows the starters inside it, with a `regression:` test.
+  - Kernel telemetry test (0a3b3c76a): it now expects one `kernel` span per tick.
+  - `dataSources.roleRefusal.test.ts` (0a3b3c76a, 24b3c0fc1): its `@/lib/auth` mock keeps the real exports, and its `beforeEach` no longer returns the mock, which vitest ran as a cleanup callback.
+  - Gateway code size (3a2fce8ad) was fixed by another session, as was agent-runtime packaging (90519328f), which did not block the frontend.
 
 ## ✅ RESOLVED 2026-12-24 — One adapter-attach path for the qwen3 streaming loaders (INF-G025)
 
