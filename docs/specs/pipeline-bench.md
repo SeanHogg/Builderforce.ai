@@ -335,6 +335,27 @@ Before the change, `efficiency.sink-write-amplification` fired in all 13 cloud a
 
 `bench compare --before <report> --after <report> [--remaining N]` and the sample-aware `evaluate_improvement` make this measure → decide → repeat cycle reusable. Timing rows are decided by run-delta's paired statistics, so a change within noise is not a regression. Missing data reads as `unmeasured`.
 
+### Where the kernel time goes, 24 December 2026
+
+The `kernel` stage was the largest cost: 2,298 ms across 110 samples at 5dd9d6d1a. `model_request` accounted for only 686 ms of that. Three per-turn operations now time the kernel's preparation of each turn: `tool_selection`, `turn_compaction` and `turn_decision` (rows 9a–9c). They shipped in 0e96c9f70 with registry rows, owners and a regression test. A second test checks that they never add into the `kernel` row.
+
+[Hosted replay at 55869e0ce](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51710144006) is the first run with these spans. It covered 34 cells: 0 breaches, 0 new findings, the same 12 known findings and 0 efficiency findings. Totals across 110 turns:
+
+| Kernel part | p50 ms | p95 ms | Total ms |
+|---|---:|---:|---:|
+| `kernel` (the whole loop, including dispatch and spawn) | 19 | 76 | 3,108 |
+| `dispatch` (tool calls, inside `kernel`) | 4 | 48 | 1,541 |
+| `kernel:model_request` | 4 | 24 | 793 |
+| `kernel:tool_selection` | 1 | 4 | 142 |
+| `kernel:turn_compaction` | 0 | 2 | 57 |
+| `kernel:turn_decision` | 0 | 1 | 33 |
+
+**What this rules out.** Compaction, the suspected cost, is 57 ms across 110 turns, so caching its token recount would save almost nothing. The largest share is tool execution (`dispatch`). Tool selection is the largest preparation step, and it costs most on vscode (45 ms) and cloud (44 ms).
+
+**Next.** Measure inside `dispatch`, split into gate time and tool time, before changing it.
+
+**Caveat.** This run's medians were 12.5/39.5 ms per cell, against 9.5/35.5 at 5dd9d6d1a. `dispatch` rose too, and the span change did not touch it, so the likely cause is a slower runner. That is unconfirmed: the paired `bench compare` of the two reports produced no output. So no speed-up or slowdown is claimed from this run.
+
 ### Canvas Ideas and surveys (UX-G004–UX-G007), 24 December 2026
 
 **Canvas sends a larger system block to the shared agent.** The capture and no-data instructions in `canvasAiSystemPrompt.ts` and the experiment fields in `founderObjects.ts` reach `canvasSystemBlock` through `canvasSystemMessages`. This affects unrelated Canvas prompts too. The shared loop, routing policy and budgets are unchanged by this work. The local model store guard excludes non-WebLLM sources from the WebLLM backend. Replay does not load a local model.
