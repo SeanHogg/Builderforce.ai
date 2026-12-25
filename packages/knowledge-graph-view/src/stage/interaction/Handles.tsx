@@ -11,7 +11,8 @@ import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { fillTemplate } from '../../template';
 import type { StageBus } from '../anchor/stageBus';
 import { AFFORD, verbLabel, type ActionPorts, type Target } from './affordances';
-import { fitHandles, PLATE_CLEAR_PX, type HandleSpot } from './handleLayout';
+import { plateHeightOf } from '../world/signs/plateHeights';
+import { fitHandles, plateClearance, type HandleSpot } from './handleLayout';
 import { screenOf, useStageFrame } from './project';
 import { badgeAnchorOf } from './targets';
 

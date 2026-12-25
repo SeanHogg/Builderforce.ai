@@ -25,7 +25,7 @@ import { tenantProxyForPlan } from '../../application/llm/tenantProxy';
 import { tenantChatMeter } from '../../application/llm/tenantChatMeter';
 import { modelArtifactServices } from '../../application/modelArtifacts/modelArtifactServices';
 import { errorMessageOf } from '../../domain/shared/errors';
-import { requireRole } from '../middleware/authMiddleware';
+import { requestActor, requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
 import { reportServerError } from '../middleware/errorResponse';
 
@@ -96,7 +96,7 @@ export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
       const result = await service.complete({ messages, stream: streamed }, undefined, traceId);
       const latencyMs = Date.now() - startMs;
       const meter = tenantChatMeter(c.env, c.executionCtx, {
-        tenantId, userId: c.get('userId') ?? null, useCase: 'workforce_agent_chat', traceId, streamed, result,
+        tenantId, userId: requestActor(c).actorUserId ?? null, useCase: 'workforce_agent_chat', traceId, streamed, result,
         autoOnly: plan.autoOnly, agentRef: agentId,
       });
       // Diagnostic trace for workforce/hired-agent inference (surface `agent`) so these

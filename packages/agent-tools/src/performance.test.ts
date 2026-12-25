@@ -87,3 +87,23 @@ it("counts fixed miss workloads including index construction", async () => {
     indexed:[32,128,512].map(operations => ({operations})),
   });
 });
+
+it("catches growth hidden by startup costs using the tightest prior sample", () => {
+  const samples = [10000,100,1000].map(size => ({size,operations:1000000 + size**2}));
+  expect(measurePerformance({samples,limits:{operations:{growth:"linear"}}})).toMatchObject({
+    status:"fail", checks:[{breaches:[{baseSize:1000,size:10000,value:101000000}]}],
+  });
+});
+
+it("requires a 10x range and positive earlier values while retaining hard ceilings", () => {
+  const check = (sizes:number[], counts:number[], max = 1000) => measurePerformance({
+    samples:sizes.map((size,i) => ({size,operations:counts[i]})), limits:{operations:{growth:"constant",max}},
+  }).status;
+  expect(check([10,20,99],[1,1,1])).toBe("unmeasured");
+  expect(check([10,20,100],[0,1,1])).toBe("unmeasured");
+  expect(check([10,20,100],[1,0,1])).toBe("unmeasured");
+  expect(check([10,20,100],[0,1,2],1)).toBe("fail");
+  expect(check([10,20,100],[100,100,116])).toBe("pass");
+  expect(check([10,20,100],[100,100,117])).toBe("fail");
+  expect(check([10,20,100],[100,100,0])).toBe("pass");
+});

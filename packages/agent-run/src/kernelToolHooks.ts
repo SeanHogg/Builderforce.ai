@@ -13,6 +13,7 @@ import { isReviewRole, requiredDelegationRole, resolveToolAlias, roleMayEdit, SP
 
 import { RUN_CANCELLED_REASON, type RunMessage } from "./contract.js";
 import { ASK_TOOLS, asLoopControl } from "./kernelHelpers.js";
+import { menuIndex } from "./kernelMenu.js";
 import type { KernelRun } from "./kernelHooks.js";
 import type { steeringTakers } from "./kernelSteering.js";
 import { emit, toPolicyCall } from "./runContext.js";
@@ -129,7 +130,7 @@ export function toolCallHooks(run: KernelRun, shared: ToolHookShared): Pick<Loop
         await callExtension(run, ctx.step, "requested", (extensions) => extensions.requested?.(asked));
       }
       const menu = run.selection?.tools;
-      if (menu?.includes(REPORT_BLOCKER_TOOL)) {
+      if (menu && menuIndex(menu).blocker) {
         if (calls.some((call) => ASK_TOOLS.has(call.name) || resolveToolAlias(call.name) === "finish")) {
           return stopBefore(ctx.step, { action: "stop", ok: false, output: INVALID_BLOCKER_TURN });
         }

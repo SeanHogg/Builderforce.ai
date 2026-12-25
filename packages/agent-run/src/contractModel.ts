@@ -6,6 +6,7 @@
 import type { ToolSchema } from "@builderforce/agent-tools";
 import type { ModelFallbackSurface } from "@builderforce/agent-stall";
 import type { TurnInterruption } from "./surface.js";
+import type { ComputeUse } from "./computeUse.js";
 
 /** One row of the run's transcript, in the agent's own shape. */
 export interface RunMessage {
@@ -137,6 +138,12 @@ export interface ModelCompletion {
   parts?: RunPart[];
   /** The answer's message-level fields, kept on the row it becomes (`RunMessage.meta`). */
   meta?: Readonly<Record<string, unknown>>;
+  /**
+   * What an ON-DEVICE model's request used (device, offload, GPU busy share, peak memory, prefill / decode speed), as the engine
+   * reported it (`parseComputeUse`). Set only by a transport that served a local model and was told; `measureModelRequest`
+   * records it on the turn's request span. Absent ⇒ not measured (never zeros).
+   */
+  compute?: ComputeUse;
 }
 
 /** Where the model runs. The ONE thing an entry point supplies about the model. */

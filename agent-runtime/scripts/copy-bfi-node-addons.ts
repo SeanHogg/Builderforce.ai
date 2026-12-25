@@ -13,17 +13,18 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyBfiNotices } from "../../scripts/lib/bfiNotices.mjs";
 import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
 import { BFI_NODE_DIST_DIR } from "../src/agents/bfi-node-dist.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const addons = copyBfiAddons({
-  from: path.resolve(projectRoot, "..", "packages", "bfi-node"),
-  to: path.join(projectRoot, "dist", BFI_NODE_DIST_DIR),
-  target: process.env.BFI_NATIVE_TARGET,
-  withFace: true,
-});
+const from = path.resolve(projectRoot, "..", "packages", "bfi-node");
+const to = path.join(projectRoot, "dist", BFI_NODE_DIST_DIR);
+
+const addons = copyBfiAddons({ from, to, target: process.env.BFI_NATIVE_TARGET, withFace: true });
+// The published package carries the engine, so it carries the engine's licence notices.
+copyBfiNotices({ from, to });
 if (addons.length === 0) {
   console.warn("[copy-bfi-node-addons] no bfi-node addon vendored: the knowledge index serves exact + lexical only.");
 } else {

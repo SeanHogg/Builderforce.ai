@@ -17,7 +17,7 @@
  * orchestration is tested whole.
  */
 
-import { analyzePerformance } from '@builderforce/agent-tools';
+import { performanceMain } from "./performanceMain.js";
 import { parseArgs } from "node:util";
 import { join, resolve } from "node:path";
 import { analyze, readRecords, type BenchTarget } from "./analyze.js";
@@ -181,17 +181,7 @@ function promoteRecorded(
 
 /** Run the bench; resolves to the process exit code. */
 export async function main(argv: readonly string[], ports: CliPorts): Promise<number> {
-  if (argv[0] === "performance") {
-    try {
-      const { values } = parseArgs({ args: argv.slice(1), options: { input: { type: "string" } } });
-      const result = await analyzePerformance(values.input === undefined ? {} : ports.readJson(resolve(ports.cwd, values.input)));
-      ports.log(JSON.stringify(result));
-      return result.status === "pass" ? 0 : result.status === "fail" ? 1 : 2;
-    } catch (error) {
-      ports.log(JSON.stringify({ status: "invalid", error: String(error) }));
-      return 2;
-    }
-  }
+  if (argv[0] === "performance") return performanceMain(argv.slice(1),ports);
   // `bench compare --before … --after …`: compare two written reports; nothing runs.
   if (argv[0] === "compare") return compareMain(argv.slice(1), ports);
   const parsed = parseCliArgs(argv, pkg(ports, ".bench-out"));

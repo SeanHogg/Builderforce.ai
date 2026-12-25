@@ -15,7 +15,8 @@ const THIN = 1e-3;
 
 interface Hit { target: Target; box: Box3; volume: number; distance: number }
 
-const point = new Vector3();
+/** This runs on every pointer move: a target the ray misses allocates nothing (only a hit keeps a box of its own). */
+const scratch = new Box3(), point = new Vector3();
 
 function volumeOf(t: Target): number {
     return Math.max(THIN, t.max[0] - t.min[0]) * Math.max(THIN, t.max[1] - t.min[1]) * Math.max(THIN, t.max[2] - t.min[2]);
@@ -29,8 +30,9 @@ export function hoverTargetOn(ray: Ray, targets: readonly Target[]): Target | nu
     const hits: Hit[] = [];
     for (const t of targets) {
         if (t.source === 'mark') continue;
-        const box = new Box3(new Vector3(...t.min), new Vector3(...t.max));
-        if (ray.intersectBox(box, point)) hits.push({ target: t, box, volume: volumeOf(t), distance: point.distanceTo(ray.origin) });
+        scratch.min.set(t.min[0], t.min[1], t.min[2]);
+        scratch.max.set(t.max[0], t.max[1], t.max[2]);
+        if (ray.intersectBox(scratch, point)) hits.push({ target: t, box: scratch.clone(), volume: volumeOf(t), distance: point.distanceTo(ray.origin) });
     }
     let best = nearestOf(hits);
     // Step inward: each step is to a strictly smaller box, so it ends.

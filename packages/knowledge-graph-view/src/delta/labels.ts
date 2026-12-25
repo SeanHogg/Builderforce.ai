@@ -312,6 +312,7 @@ export const DEFAULT_RUN_DELTA_LABELS: RunDeltaLabels = {
         unboundedQuery: 'Query without a row limit',
         cacheBypass: 'Cached read bypasses the cache',
         nestedIteration: 'Nested loop over a collection (quadratic)',
+        superlinearInLoop: 'Sort, copy or rebuild repeated inside a loop',
         regexRedos: 'Regex prone to catastrophic backtracking',
         bundleWeight: 'Heavy server package in client code',
         renderHot: 'Avoidable re-render',

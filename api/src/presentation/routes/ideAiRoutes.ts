@@ -7,7 +7,7 @@
 import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
 import type { ProjectService } from '../../application/project/ProjectService';
-import { authMiddleware } from '../middleware/authMiddleware';
+import { authMiddleware, requestActor } from '../middleware/authMiddleware';
 import { optionalTenantId } from '../middleware/tenantContext';
 import { getClientIp, getUserAgent } from '../middleware/requestClaims';
 import { ideProxy, newTraceId } from '../../application/llm/LlmProxyService';
@@ -127,7 +127,7 @@ export function createIdeAiRoutes(projectService: ProjectService): Hono<HonoEnv>
     const result = await (tenantRoute?.proxy ?? ideProxy(c.env)).complete(requestBody, undefined, traceId);
     // The turn is the workspace's spend: recorded like a gateway chat, when the stream ends.
     const meter = tenantRoute ? tenantChatMeter(c.env, c.executionCtx, {
-      tenantId: ideChatTenantId, userId: c.get('userId') ?? null, useCase: 'ide_chat', traceId, streamed: true, result,
+      tenantId: ideChatTenantId, userId: requestActor(c).actorUserId ?? null, useCase: 'ide_chat', traceId, streamed: true, result,
       autoOnly: tenantRoute.plan.autoOnly, projectId: contextProjectId,
     }) : undefined;
 

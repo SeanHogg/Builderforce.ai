@@ -15,6 +15,15 @@ const REPO = resolve(PACKAGE, '..', '..');
 process.env.TSX_TSCONFIG_PATH ??= join(PACKAGE, 'tsconfig.json');
 rerunWithTsx(import.meta.url, { repoRoot: REPO });
 
+// Performance checks do not need cassette staging, model drivers or the full runtime.
+const cwd = process.env.INIT_CWD || process.cwd();
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const log = (line) => console.log(line);
+if (process.argv[2] === 'performance') {
+  const { performanceMain } = await import('../src/performanceMain.ts');
+  process.exit(await performanceMain(process.argv.slice(3), { cwd, readJson, log }));
+}
+
 const { main } = await import(pathToFileURL(join(PACKAGE, 'src', 'cli.ts')).href);
 const { fileCassetteStaging } = await import(pathToFileURL(join(PACKAGE, 'src', 'cassetteStore.ts')).href);
 const { messageOf } = await import(pathToFileURL(join(PACKAGE, 'src', 'errors.ts')).href);
@@ -32,14 +41,14 @@ const run = (command, args, { cwd, env }) => new Promise((done) => {
 const ports = {
   repoRoot: REPO,
   // Where the person ran the command (pnpm --dir changes cwd to this package; INIT_CWD keeps theirs).
-  cwd: process.env.INIT_CWD || process.cwd(),
+  cwd,
   env: process.env,
   run,
-  readJson: (file) => JSON.parse(readFileSync(file, 'utf8')),
+  readJson,
   writeText: (file, text) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, text); },
   resetDir: (dir) => { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); },
   stageRecording: (root) => fileCassetteStaging(root),
-  log: (line) => console.log(line),
+  log,
 };
 
 try {

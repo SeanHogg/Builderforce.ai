@@ -115,8 +115,15 @@ export const ENGINEERING_STANDARDS: readonly EngineeringStandard[] = [
   {
     id: "no-io-in-loops",
     section: "correctness",
-    text: "No I/O (HTTP, query, file read) in loops: batch (bulk query, eager load, Promise.all), paginate, cache read-heavy paths through the shared cache, no unbounded fetch-then-filter in memory; compute hot-path work once, keep async to real I/O boundaries and slow work (over ~2 s) off the request path.",
-    decidedBy: { kind: "rules", ruleIds: ["io-in-loop", "nested-iteration", "unbounded-query", "cache-bypass"] },
+    text: "No I/O (HTTP, query, file read) in loops: batch (bulk query, eager load, Promise.all), paginate, cache read-heavy paths through the shared cache, no unbounded fetch-then-filter in memory; keep async to real I/O boundaries and slow work (over ~2 s) off the request path.",
+    decidedBy: { kind: "rules", ruleIds: ["io-in-loop", "unbounded-query", "cache-bypass"] },
+  },
+  {
+    // The measured criteria and target classes behind this line: `docs/specs/pipeline-bench.md` §5.
+    id: "complexity",
+    section: "correctness",
+    text: "Lowest practical complexity per operation: keyed lookup and membership through a Map/Set, never a scan; one pass per collection; sort once, outside loops; no recomputation of unchanged state; bounded results and memory; remove the work entirely where possible.",
+    decidedBy: { kind: "rules+review", ruleIds: ["nested-iteration", "superlinear-in-loop"] },
   },
   {
     id: "dead-code",

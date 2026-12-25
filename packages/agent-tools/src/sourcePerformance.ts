@@ -1,5 +1,4 @@
 import { inspectSource } from "./jsPerformance.js";
-import { inspectSql } from "./sqlPerformance.js";
 
 export type Operation = { scope: string; line: number; operation: string; cost: string; iterations: number };
 export type Finding = { scope: string; line: number; rule: string; advice: string };
@@ -28,7 +27,10 @@ const registry: Analyzer[] = [
   { language:"javascript",extensions:["js","jsx","mjs","cjs"],engine:"babel",inspect:inspectSource },
   tree("rust",["rs"]), tree("php",["php","phtml"]), tree("python",["py","pyi"]),
   tree("csharp",["cs","csx"],["c#",".net","dotnet"]),
-  { language:"sql",extensions:["sql"],engine:"sql-structural",inspect:inspectSql },
+  { language:"sql",extensions:["sql"],engine:"sql-structural",async inspect(source) {
+    const { inspectSql } = await import("./sqlPerformance.js");
+    return inspectSql(source);
+  } },
   tree("java",["java"]), tree("go",["go"],["golang"]),
   tree("c",["c"]), tree("cpp",["cpp","cc","cxx","h","hpp","hh","hxx"],["c++"]),
 ];

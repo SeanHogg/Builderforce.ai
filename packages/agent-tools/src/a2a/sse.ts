@@ -67,21 +67,25 @@ export function createSseFrameParser(): SseFrameParser {
     // `id:` and `retry:` carry no meaning for a single request/response exchange.
   }
 
+  /** The line ending at `end`: a slice, unless earlier chunks hold its beginning. */
+  function takeLine(text: string, start: number, end: number): string {
+    const tail = text.slice(start, end);
+    if (partial.length === 0) return tail;
+    partial.push(tail);
+    const line = partial.join("");
+    partial = [];
+    return line;
+  }
+
   function drain(incoming: string, final: boolean): SseFrame[] {
     const out: SseFrame[] = [];
-    let text = heldCr + incoming;
+    let text = heldCr === "" ? incoming : heldCr + incoming;
     heldCr = "";
     if (!started && text.length > 0) {
       started = true;
       if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     }
     let pos = 0;
-    const takeLine = (end: number): string => {
-      partial.push(text.slice(pos, end));
-      const line = partial.join("");
-      partial = [];
-      return line;
-    };
     // Each terminator is searched for again only once passed, so neither scan repeats.
     let cr = text.indexOf("\r");
     let lf = text.indexOf("\n");
@@ -89,21 +93,23 @@ export function createSseFrameParser(): SseFrameParser {
       if (cr !== -1 && (lf === -1 || cr < lf)) {
         // A trailing `\r` may be the first half of a `\r\n` split across chunks.
         if (cr === text.length - 1 && !final) break;
-        processLine(takeLine(cr), out);
+        processLine(takeLine(text, pos, cr), out);
         pos = text[cr + 1] === "\n" ? cr + 2 : cr + 1;
       } else {
-        processLine(takeLine(lf), out);
+        processLine(takeLine(text, pos, lf), out);
         pos = lf + 1;
       }
       if (cr !== -1 && cr < pos) cr = text.indexOf("\r", pos);
       if (lf !== -1 && lf < pos) lf = text.indexOf("\n", pos);
     }
     if (cr !== -1) heldCr = "\r";
-    partial.push(text.slice(pos, text.length - heldCr.length));
+    const rest = text.length - heldCr.length;
     if (final) {
-      const last = takeLine(pos);
+      const last = takeLine(text, pos, rest);
       if (last !== "") processLine(last, out);
       dispatch(out);
+    } else if (pos < rest) {
+      partial.push(text.slice(pos, rest));
     }
     return out;
   }

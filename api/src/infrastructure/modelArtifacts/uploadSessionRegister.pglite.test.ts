@@ -166,12 +166,28 @@ describe('a chunked upload ends as an artifact with its files, or as nothing', (
     expect(await state(u)).toEqual(NOTHING);
   });
 
-  it('regression: an insert that committed but answered an error keeps the artifact and its files', async () => {
+  it('regression: an insert that committed but answered an error is found by its prefix, and the complete succeeds with it', async () => {
     const u = await uploaded();
     const register = u.sessions.registerArtifact.bind(u.sessions);
     u.sessions.registerArtifact = async (...args) => { await register(...args); throw new Error('connection lost'); };
-    expect(await completeUpload(u.deps, u.ask)).toMatchObject({ ok: false });
+    expect(await completeUpload(u.deps, u.ask)).toMatchObject({ ok: true, artifact: { id: u.opened.artifactId, r2Prefix: `models/7/${u.opened.artifactId}` } });
     expect(await state(u)).toEqual({ artifacts: 1, sessions: 0, objects: [...u.keys].sort() });
+  });
+
+  it('regression: an insert whose answer AND lookup were lost still keeps the artifact and its files', async () => {
+    const u = await uploaded();
+    const register = u.sessions.registerArtifact.bind(u.sessions);
+    u.sessions.registerArtifact = async (...args) => { await register(...args); throw new Error('connection lost'); };
+    vi.spyOn(u.deps.store.repo, 'findByPrefix').mockRejectedValue(new Error('connection lost'));
+    expect(await completeUpload(u.deps, u.ask)).toMatchObject({ ok: false, code: 'upload_completing' });
+    expect(await state(u)).toEqual({ artifacts: 1, sessions: 0, objects: [...u.keys].sort() });
+  });
+
+  it('the lookup is paid only when the insert did not answer an artifact', async () => {
+    const u = await uploaded();
+    const lookup = vi.spyOn(u.deps.store.repo, 'findByPrefix');
+    expect(await completeUpload(u.deps, u.ask)).toMatchObject({ ok: true });
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it('regression: a session left behind by a registration made in two steps is dropped without its artifact\'s files', async () => {

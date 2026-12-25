@@ -25,6 +25,9 @@ export * from "./conformanceTask.js";
 // The order a batch's spawns dispatch in (a review after the writer it reviews): hosts' tests drive the same rule the kernel applies.
 export { orderSpawnCalls } from "./kernelToolHooks.js";
 export * from "./telemetry/workflowMetrics.js";
+// The ONE parser of an on-device request's compute use (`usage.compute`), and how it rides and is summarized from the request span.
+export * from "./computeUse.js";
+export * from "./telemetry/computeSpan.js";
 // The ONE reader of a run's spans, whatever a surface keeps them in (a live sink, a run cell's trace, audit rows): pipeline-bench D6.
 export * from "./telemetry/workflowReader.js";
 export { tapEvents, type EventTap } from "./tapEvents.js";

@@ -22,6 +22,8 @@
     "index.js",
     "index.d.ts",
     "bfi_node.*.node",
-    "SOURCE.json"
+    "SOURCE.json",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
   ]
 }

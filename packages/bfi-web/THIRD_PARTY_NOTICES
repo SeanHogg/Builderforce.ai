@@ -1,0 +1,93 @@
+Third-party notices for builderforce-inference
+==============================================
+
+Parts of this repository are ported from the projects below, or follow their data layouts and
+algorithms. The code is Rust, but the files listed here derive from upstream source, so the
+upstream notices apply to them and to every binary built from them. All of these projects are
+MIT-licensed, and their notices are reproduced in full as that license requires.
+
+Any copy of this repository, or of a binary built from it, must keep this file and LICENSE.
+
+Files that port from them (crates/); scripts/notices.test.mjs holds this list to the headers:
+- bfi-core/src/simd/act.rs              block_q8_K / block_q8_0 layout and rounding (ggml)
+- bfi-core/src/simd/mod.rs              the vec_dot_*_q8_* integer-dot scheme (ggml)
+- bfi-core/src/simd/repack.rs           q8_0_r8 / q4_k_r8-style 8-row interleaved repacks (ik_llama.cpp)
+- bfi-core/src/simd/x86/q8.rs           Q8_0 / Q1_0 / PQ2_0 / PTQ1_0 integer dots (ggml, PrismML fork)
+- bfi-core/src/simd/x86/kquant.rs       Q4_K / Q5_K / Q6_K integer dots (ggml), multi-token tiles (ik_llama.cpp)
+- bfi-core/src/simd/x86/group.rs        8-row interleaved GEMM tiles (ik_llama.cpp _r8 kernels)
+- bfi-core/src/simd/x86/decode_rows.rs  the Q8_0 byte dot, eight rows at a time (ggml)
+- bfi-core/src/simd/neon/q8.rs          as x86/q8.rs, NEON (ggml, PrismML fork)
+- bfi-core/src/simd/neon/kquant.rs      as x86/kquant.rs, NEON (ggml, ik_llama.cpp)
+- bfi-core/src/simd/neon/group.rs       as x86/group.rs, NEON (ik_llama.cpp)
+- bfi-gguf/src/types/mod.rs             the GGML type table: ids, block sizes (ggml, PrismML fork)
+- bfi-gguf/src/types/codes.rs           per-block signed codes and K-quant unpacking (ggml, PrismML fork)
+- bfi-gguf/src/types/k_scale.rs         K-quant 6-bit scale/min unpacking (ggml)
+- bfi-gguf/src/types/q1_0.rs            Q1_0 block format and quantizer (PrismML fork)
+- bfi-gguf/src/types/pq2_0.rs           PQ2_0 block format (PrismML fork)
+- bfi-gguf/src/types/ptq1_0.rs          PTQ1_0 block format (PrismML fork)
+- bfi-gguf/src/types/q4_0.rs            Q4_0 block format (ggml)
+- bfi-gguf/src/types/q4_k.rs            Q4_K block format (ggml)
+- bfi-gguf/src/types/q5_k.rs            Q5_K block format (ggml)
+- bfi-gguf/src/types/q6_k.rs            Q6_K block format (ggml)
+- bfi-gguf/src/types/q8_0.rs            Q8_0 block format (ggml)
+- bfi-models/src/host_ops.rs            GeGLU through the fp16 GELU table, sliding-window mask (ggml, llama.cpp)
+- bfi-runtime/src/tokenize/pretok.rs    BPE pre-tokenizer regex table (llama.cpp)
+- bfi-runtime/src/tokenize/specials.rs  special-token matching (llama.cpp)
+- bfi-runtime/src/tokenize/spm.rs       SentencePiece merge algorithm (llama.cpp)
+
+
+------------------------------------------------------------------------------
+ggml and llama.cpp — https://github.com/ggml-org/ggml, https://github.com/ggml-org/llama.cpp
+and PrismML's fork of llama.cpp — https://github.com/PrismML-Eng/llama.cpp (same notice)
+------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+------------------------------------------------------------------------------
+ik_llama.cpp — https://github.com/ikawrakow/ik_llama.cpp
+------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2023-2024 The ggml authors (https://github.com/ggml-org/ggml/blob/master/AUTHORS)
+Copyright (c) 2023-2024 The llama.cpp authors (https://github.com/ggml-org/llama.cpp/blob/master/AUTHORS)
+Copyright (c) 2024-2025 The ik_llama.cpp authors (https://github.com/ikawrakow/ik_llama.cpp/blob/main/AUTHORS)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

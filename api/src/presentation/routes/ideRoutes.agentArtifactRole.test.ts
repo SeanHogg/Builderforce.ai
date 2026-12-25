@@ -71,7 +71,7 @@ describe('POST /ide/agents — registering a model needs DEVELOPER', () => {
     },
   );
 
-  it.each(['/agents/validate', '/agents/abc/chat'])('regression: a viewer cannot run %s', async (path) => {
+  it.each(['/agents/validate'])('regression: a viewer cannot run %s', async (path) => {
     caller.role = 'viewer';
     const router = createIdeRoutes();
     router.onError(errorHandler as never);

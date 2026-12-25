@@ -1,7 +1,7 @@
 /**
- * The role gates on the agent inference routes: chatting with an agent and validating a candidate
- * model both spend model calls, so both are Developer actions — a Viewer is refused with the
- * shared role refusal before any model call.
+ * The role gates on the agent inference routes: any signed-in member of the workspace may CHAT with
+ * an agent, a Viewer included; VALIDATING a candidate model is a Developer action, refused with
+ * the shared role refusal before any model call.
  */
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,7 @@ const models = vi.hoisted(() => ({
   validateComplete: vi.fn(async () => ({ response: new Response('{}') })),
 }));
 vi.mock('../../application/llm/tenantProxy', () => ({
-  tenantProxyForPlan: async () => ({ proxy: { complete: models.chatComplete } }),
+  tenantProxyForPlan: async () => ({ proxy: { complete: models.chatComplete }, plan: { autoOnly: true } }),
 }));
 // The trace write is the shared tee's concern (and needs a database); a non-streamed turn has no stream to tee.
 vi.mock('../../application/llm/traceLogger', () => ({ logStreamedTrace: () => null }));
@@ -52,17 +52,8 @@ const post = (role: string, path: string, body: unknown) => appAs(role).request(
 }, { OPENROUTER_API_KEY: 'k' } as never, { waitUntil: () => {}, passThroughOnException: () => {} } as never);
 
 describe('agent inference role gates', () => {
-  const chat = { messages: [{ role: 'user', content: 'hi' }], stream: false };
-
-  it('regression: a Viewer chatting with an agent gets the role refusal (developer), and no model call', async () => {
-    const res = await post('viewer', '/agents/agent-1/chat', chat);
-    expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({ code: 'role_required', details: { requiredRole: 'developer' } });
-    expect(models.chatComplete).not.toHaveBeenCalled();
-  });
-
-  it('a Developer can chat with an agent — the model is called', async () => {
-    const res = await post('developer', '/agents/agent-1/chat', chat);
+  it.each(['viewer', 'developer'])('regression: a %s can chat with an agent — the model is called', async (role) => {
+    const res = await post(role, '/agents/agent-1/chat', { messages: [{ role: 'user', content: 'hi' }], stream: false });
     expect(res.status).toBe(200);
     expect(models.chatComplete).toHaveBeenCalledTimes(1);
   });

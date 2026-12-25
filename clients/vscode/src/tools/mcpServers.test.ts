@@ -39,6 +39,7 @@ vi.mock("../bfApi", () => ({
 vi.mock("../platform/platformTools", () => ({ clearPlatformToolsCache: vi.fn() }));
 vi.mock("../gateway/gateway", () => ({ getWebBaseUrl: () => "https://builderforce.example" }));
 
+import { roleRefusalError } from "../bfApi/roleRefusal";
 import { manageMcpServers } from "./mcpServers";
 
 beforeEach(() => {
@@ -72,6 +73,30 @@ it("opens the native MCP manager when the tenant catalog is unavailable", async 
   await manageMcpServers({} as never, async () => false);
 
   expect(stubs.command).toHaveBeenCalledWith("workbench.mcp.listServer");
+});
+
+/** The refusal the transport really throws at a non-owner: a localized sentence naming no status, with `status: 403` beside it. */
+const ownerRefusal = () => roleRefusalError(403, { error: "Requires at least 'owner' role, caller has 'viewer'", code: "role_required", details: { requiredRole: "owner" } })!;
+const OWNER_SENTENCE = "BuilderForce: only a workspace owner can manage MCP servers.";
+
+it("regression: a non-owner whose server list is refused reads the owner sentence", async () => {
+  expect(ownerRefusal().message).not.toMatch(/403/);
+  stubs.listRemote.mockRejectedValueOnce(ownerRefusal());
+  await manageMcpServers({} as never, async () => false);
+  expect(stubs.showError).toHaveBeenCalledWith(OWNER_SENTENCE);
+});
+
+it("regression: a non-owner refused inside an action reads the owner sentence", async () => {
+  stubs.listCatalog.mockRejectedValueOnce(ownerRefusal());
+  stubs.pick.mockImplementationOnce(async (picks: Array<{ action: string }>) => picks.find((pick) => pick.action === "catalog"));
+  await manageMcpServers({} as never, async () => true);
+  expect(stubs.showError).toHaveBeenCalledWith(OWNER_SENTENCE);
+});
+
+it("another failure still reads as could-not-load, whatever number its message holds", async () => {
+  stubs.listRemote.mockRejectedValueOnce(Object.assign(new Error("HTTP 500 after 403 retries"), { status: 500 }));
+  await manageMcpServers({} as never, async () => false);
+  expect(stubs.showError).toHaveBeenCalledWith("BuilderForce: could not load MCP servers ({0}).");
 });
 
 it("lists HTTP configurations without merging credential contexts or including their credentials in the picker", async () => {

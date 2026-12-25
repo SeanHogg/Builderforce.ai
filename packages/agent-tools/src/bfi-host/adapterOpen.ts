@@ -26,12 +26,22 @@ import {
 } from '@seanhogg/builderforce-local-inference';
 import type { HfOpenedModel } from '@seanhogg/builderforce-local-inference/model-store';
 import type { FileModelStore } from './modelFiles.js';
+import { messageOf, reportStoreProblem } from './partFile.js';
 
 export interface TenantAdapterStoreDeps {
     /** The row a ref names (the static catalog, then the tenant rows). */
     rowOf(ref: string): LocalCatalogModel | undefined;
+    /** The store's own open of a row already looked up: opening an adapter looks its two rows up ONCE. */
+    openRow(row: LocalCatalogModel): Promise<HfOpenedModel>;
     /** The absolute store path of one artifact-relative file of a tenant row. */
     pathOf(row: LocalCatalogModel, file: string): Promise<string>;
+}
+
+/** An adapter row with the base it loads over; `baseRow` is absent when this store does not know the base. */
+interface AdapterRows {
+    row: LocalCatalogModel;
+    baseRef: string;
+    baseRow: LocalCatalogModel | undefined;
 }
 
 /** The parsed `adapter_config.json`: a JSON object, or a typed `adapter_config_invalid`. */
@@ -40,40 +50,38 @@ async function readAdapterConfig(ref: string, file: string): Promise<Record<stri
     try {
         parsed = JSON.parse(await fs.readFile(file, 'utf8'));
     } catch (e) {
-        throw new Error(`adapter_config_invalid: ${ref}: ${e instanceof Error ? e.message : String(e)}`);
+        throw new Error(`adapter_config_invalid: ${ref}: ${messageOf(e)}`);
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`adapter_config_invalid: ${ref}: not a JSON object`);
     return parsed as Record<string, unknown>;
 }
 
-/** `store` with tenant adapter rows opened, checked and downloaded over their base. */
-export function withTenantAdapters(store: FileModelStore, deps: TenantAdapterStoreDeps): FileModelStore {
+/** `store` with tenant adapter rows opened, checked and downloaded over their base, and the one `anyReady` over both kinds. */
+export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps: TenantAdapterStoreDeps): FileModelStore {
     /** The adapter row a ref names with its base, or undefined for any other row. */
-    const adapterOf = (ref: string): { row: LocalCatalogModel; baseRef: string } | undefined => {
+    const adapterOf = (ref: string): AdapterRows | undefined => {
         const row = deps.rowOf(ref);
-        const adapter = row ? tenantAdapterSourceOf(row) : undefined;
-        return row && adapter ? { row, baseRef: adapter.baseRef } : undefined;
+        const baseRef = row && tenantAdapterSourceOf(row)?.baseRef;
+        return row && baseRef !== undefined ? { row, baseRef, baseRow: deps.rowOf(baseRef) } : undefined;
     };
     /** Whether the base is a row this store knows AND is downloaded. */
-    const baseReady = async (baseRef: string): Promise<boolean> =>
-        deps.rowOf(baseRef) !== undefined && (await store.status(baseRef)) === 'ready';
+    const baseReady = async ({ baseRef, baseRow }: AdapterRows): Promise<boolean> => baseRow !== undefined && (await store.status(baseRef)) === 'ready';
 
     const status: FileModelStore['status'] = async (ref) => {
         const adapter = adapterOf(ref);
         if (!adapter) return store.status(ref);
-        const [own, base] = await Promise.all([store.status(ref), baseReady(adapter.baseRef)]);
+        const [own, base] = await Promise.all([store.status(ref), baseReady(adapter)]);
         return own === 'ready' && base ? 'ready' : 'absent';
     };
 
     const open = async (ref: string): Promise<HfOpenedModel> => {
         const adapter = adapterOf(ref);
         if (!adapter) return store.open(ref);
-        const { row, baseRef } = adapter;
+        const { row, baseRef, baseRow } = adapter;
         const mismatch = tenantAdapterArchitectureRefusal(row);
         if (mismatch) throw new Error(mismatch);
-        if (!(await baseReady(baseRef))) {
+        if (!baseRow || !(await baseReady(adapter))) {
             // A base unsafe to follow reads absent too, but downloading it cannot help: `pathOf` refuses it as what it is.
-            const baseRow = deps.rowOf(baseRef);
             if (baseRow?.source.kind === 'tenant') for (const file of baseRow.source.files) await deps.pathOf(baseRow, file);
             throw new Error(`${TENANT_ADAPTER_BASE_MISSING}: ${baseRef}`);
         }
@@ -84,10 +92,10 @@ export function withTenantAdapters(store: FileModelStore, deps: TenantAdapterSto
         if (!files.includes(configPath)) throw new Error(`adapter_config_invalid: ${ref}: missing ${configPath}`);
         const config = await readAdapterConfig(ref, await deps.pathOf(row, configPath));
         // The row's first file is its safetensors weights (`tenantCatalogRows`): the store's own open reads it.
-        const weights = await store.open(ref);
+        const weights = await deps.openRow(row);
         let base: HfOpenedModel;
         try {
-            base = await store.open(baseRef);
+            base = await deps.openRow(baseRow);
         } catch (e) {
             await weights.stream.cancel().catch((cancelError: unknown) => console.error(`[bfi] adapter ${ref}: weights stream not closed: ${String(cancelError)}`));
             throw e;
@@ -103,11 +111,10 @@ export function withTenantAdapters(store: FileModelStore, deps: TenantAdapterSto
     const download: FileModelStore['download'] = async (ref, onProgress, signal) => {
         const adapter = adapterOf(ref);
         if (!adapter) return store.download(ref, onProgress, signal);
-        const baseRow = deps.rowOf(adapter.baseRef);
-        if (!baseRow) throw new Error(`${TENANT_ADAPTER_BASE_MISSING}: ${adapter.baseRef}`);
+        if (!adapter.baseRow) throw new Error(`${TENANT_ADAPTER_BASE_MISSING}: ${adapter.baseRef}`);
         const total = Math.max(1, adapter.row.bytes);
-        const baseShare = Math.min(1, baseRow.bytes / total);
-        if ((await store.status(adapter.baseRef)) !== 'ready') {
+        const baseShare = Math.min(1, adapter.baseRow.bytes / total);
+        if (!(await baseReady(adapter))) {
             await store.download(adapter.baseRef, onProgress ? (f) => onProgress(Math.min(1, f * baseShare)) : undefined, signal);
         }
         // The adapter's own files report a fraction of the row's bytes (base plus adapter): after the base's share.
@@ -119,8 +126,16 @@ export function withTenantAdapters(store: FileModelStore, deps: TenantAdapterSto
         status,
         open,
         download,
+        /** A model whose files cannot be read is reported and counts as not ready: it never hides the others. */
         async anyReady(refs) {
-            const states = await Promise.all(refs.map((ref) => status(ref)));
+            const states = await Promise.all(
+                refs.map((ref) =>
+                    status(ref).catch((e: unknown) => {
+                        reportStoreProblem(`[bfi] model ${ref} unreadable: ${messageOf(e)}; skipped`);
+                        return 'absent' as const;
+                    }),
+                ),
+            );
             return states.includes('ready');
         },
     };

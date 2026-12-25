@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { BFI_NOTICES } from './bfiNotices.mjs';
 
 /** Written into each build output: what the bytes were built from. */
 export const BUILD_STAMP = '.bfi-build-stamp.json';
@@ -48,6 +49,20 @@ export function diffAgainst(dir, expected, names) {
   }
   return problems;
 }
+
+/** Copies the engine's notices from the inference checkout with LF endings (the package is `-text`): name → sha256 for `notices`. */
+export function vendorNotices(sourceRepo, vendorDir) {
+  return Object.fromEntries(
+    BFI_NOTICES.map((name) => {
+      const file = join(vendorDir, name);
+      writeFileSync(file, readFileSync(join(sourceRepo, name), 'utf8').replace(/\r\n/g, '\n'));
+      return [name, hashFile(file)];
+    }),
+  );
+}
+
+/** `--check`: problems with the vendored notices against SOURCE.json's `notices`. */
+export const noticeProblems = (vendorDir, record) => diffAgainst(vendorDir, record.notices ?? {}, BFI_NOTICES);
 
 /** The sibling inference checkout: git queries against it. */
 export function sourceRepository(sourceRepo) {

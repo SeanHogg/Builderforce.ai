@@ -33,7 +33,8 @@ import * as esbuild from 'esbuild';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pinnedInstallResolve, sourcePackageAliasMap, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
+import { copyBfiNotices } from '../../scripts/lib/bfiNotices.mjs';
+import { pinnedInstallResolve,sourcePackageAliasMap, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
@@ -171,6 +172,9 @@ fs.copyFileSync(path.join(here, 'static', 'sidepanel.html'), path.join(outDir, '
 const bfiWasm = path.join(repoRoot, 'packages', 'bfi-web', 'bfi_web_bg.wasm');
 if (!fs.existsSync(bfiWasm)) throw new Error(`[rovr] ${path.relative(repoRoot, bfiWasm)} is missing — run \`node scripts/vendor-bfi-web.mjs\``);
 fs.copyFileSync(bfiWasm, path.join(outDir, 'bfi_web_bg.wasm'));
+// Our licence for the extension, and the engine's own notices in `bfi/` (`package.mjs` refuses a zip without them).
+fs.copyFileSync(path.join(here, 'LICENSE'), path.join(outDir, 'LICENSE'));
+copyBfiNotices({ from: path.dirname(bfiWasm), to: path.join(outDir, 'bfi') });
 
 // The brand mark the web app already ships (no second icon pipeline): Chrome downscales
 // it for the toolbar, the side panel header and the extensions page.

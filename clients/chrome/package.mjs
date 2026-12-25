@@ -10,6 +10,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
+import { BFI_NOTICES } from '../../scripts/lib/bfiNotices.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, 'dist', 'extension');
@@ -35,5 +36,11 @@ function collect(dir, files = {}) {
   return files;
 }
 
-fs.writeFileSync(target, zipSync(collect(root), { level: 9 }));
+const files = collect(root);
+const missing = ['LICENSE', ...BFI_NOTICES.map((name) => `bfi/${name}`)].filter((name) => !files[name]);
+if (missing.length) {
+  console.error(`[rovr] dist/extension lacks ${missing.join(', ')} — every copy must carry the licence notices; run \`node build.mjs --production\` again.`);
+  process.exit(1);
+}
+fs.writeFileSync(target, zipSync(files, { level: 9 }));
 console.log(`[rovr] packaged ${path.relative(here, target)}`);

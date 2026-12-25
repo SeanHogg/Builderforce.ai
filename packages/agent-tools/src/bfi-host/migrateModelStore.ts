@@ -51,7 +51,7 @@ export async function migrateModelStore(from: string, to: string, report: (error
   try {
     entries = await fs.readdir(from, { withFileTypes: true });
   } catch (e) {
-    if (!isMissing(e)) report(new Error(`model_store_migration_failed: cannot read ${from}: ${messageOf(e)}`));
+    if (!isMissingDir(e)) report(new Error(`model_store_migration_failed: cannot read ${from}: ${messageOf(e)}`));
     return result;
   }
   const files = entries.filter((entry) => entry.isFile() && !isPartFileName(entry.name));

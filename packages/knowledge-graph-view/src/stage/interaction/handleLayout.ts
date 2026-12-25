@@ -4,8 +4,7 @@
  * up, then shrinks, then hides; one off the stage hides. Pure: the DOM writes what this returns.
  */
 
-import { U } from '../../compute/tasks/placement/levelGeometry';
-import { ZOOM_BANDS } from '../world/signs/keepOnStage';
+import { cameraDistance, ZOOM_BANDS } from '../world/signs/keepOnStage';
 
 export type HandleMode = 'verb' | 'icon' | 'dot';
 
@@ -44,22 +43,21 @@ const VERB_HEIGHT = 24;
 /** Badges sit this far above the object's top, and try these extra steps up before they shrink. */
 const LIFT = 10, STEPS = [0, 26, 52] as const;
 const EDGE = 4, GAP = 2;
-/**
- * Closer than this many px per world unit: icons; closer than NEAR: the nearest few show their verb too. The mockup's
- * camera distances (rig.r 58 and 40, M:3020-3021) in the overlays' ONE zoom reading (`ZOOM_BANDS`, px per mockup metre):
- * the old 1.2 / 4 left every place a bare dot at the mockup's own opening view.
- */
-export const FAR_PX = ZOOM_BANDS.handleIcon / U, NEAR_PX = ZOOM_BANDS.handleVerbs / U;
-/** A place's badge pins on its name plate's anchor and stands this far up, clear of a one-row plate (`.aw-place-plate`). */
-export const PLATE_CLEAR_PX = 30;
+/** A one-row plate's height (`.aw-place-plate`): what a badge clears until its plate has been measured. */
+const ONE_ROW_PLATE_PX = 25;
+const PLATE_GAP_PX = 5;
+/** How far up a place's badge stands from its plate's anchor (the plate's bottom): clear of the plate's measured height. */
+export const plateClearance = (plateHeight: number = ONE_ROW_PLATE_PX): number => plateHeight + PLATE_GAP_PX;
+/** This many of the nearest badges show their verb once the camera is close (M:3021). */
 const NEAR_VERBS = 3;
 
 const hit = (a: Rect, b: Rect) => a.x0 < b.x1 + GAP && a.x1 > b.x0 - GAP && a.y0 < b.y1 + GAP && a.y1 > b.y0 - GAP;
 
-/** The modes a badge may take, best first. */
+/** The modes a badge may take, best first, by the camera's distance alone (M:3020-3021), whatever the stage's height. */
 export function modesFor(view: HandleView, asked: boolean, nearRank: number): readonly HandleMode[] {
-    if (asked || (view.pxPerWorld >= NEAR_PX && nearRank < NEAR_VERBS)) return ['verb', 'icon', 'dot'];
-    return view.pxPerWorld >= FAR_PX ? ['icon', 'dot'] : ['dot'];
+    const distance = cameraDistance(view);
+    if (asked || (distance < ZOOM_BANDS.handleVerbs && nearRank < NEAR_VERBS)) return ['verb', 'icon', 'dot'];
+    return distance > ZOOM_BANDS.handleIcon ? ['dot'] : ['icon', 'dot'];
 }
 
 /** Places the badges: asked ones first, then by distance from the stage's centre (the nearest win the room). */

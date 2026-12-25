@@ -133,5 +133,5 @@ it('regression: an upload of more parts than a complete can read is refused when
     files: [...Array.from({ length: whole }, (_, i) => ({ path: `model-${i}.safetensors`, bytes: CHUNKED_FILE_MAX_BYTES })), ...extra],
   });
   expect(await open([])).toMatchObject({ ok: true });
-  expect(await open([{ path: 'config.json', bytes: 1 }])).toMatchObject({ ok: false, code: 'invalid_files' });
+  expect(await open([{ path: 'config.json', bytes: 1 }])).toMatchObject({ ok: false, code: 'invalid_files', reason: 'an upload holds at most 32768 parts of 33554432 bytes' });
 });

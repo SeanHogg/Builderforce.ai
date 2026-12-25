@@ -42,14 +42,12 @@ export async function gitDirAbove(
     env: NodeJS.ProcessEnv = process.env,
 ): Promise<boolean> {
     if (GIT_LOCATION_ENV.some((name) => env[name])) return true;
-    const asked = new Set<string>();
     const real = await realpath(rootPath).catch(() => undefined);
-    for (const start of real && resolve(real) !== resolve(rootPath) ? [rootPath, real] : [rootPath]) {
-        for (const dir of selfAndAncestors(start)) {
-            if (asked.has(dir)) continue;
-            asked.add(dir);
-            if (await stat(join(dir, '.git')).then(() => true, (err: unknown) => !isAbsent(err))) return true;
-        }
+    // One list, each folder once (at most 2 × path depth): the lexical chain, then the real chain's folders not already in it.
+    // Serial on purpose: the nearest `.git` ends the walk, so most calls in a repo stat one folder.
+    const folders = new Set([...selfAndAncestors(rootPath), ...(real ? selfAndAncestors(real) : [])]);
+    for (const dir of folders) {
+        if (await stat(join(dir, '.git')).then(() => true, (err: unknown) => !isAbsent(err))) return true;
     }
     return false;
 }

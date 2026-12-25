@@ -8,6 +8,10 @@
     "index.js": "c4aafadf908067dccb8da029603032c396f1d08cb1e7ded51c961f8c117d7484",
     "index.d.ts": "0f2bacab39c6936d59720b97369845ea087d65fb138a4182b8c351c51dc8885e"
   },
+  "notices": {
+    "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",
+    "THIRD_PARTY_NOTICES": "835b44a9bf4858b2fabf69aa927baa911245d5b42cca6ec58ec2ff338b14290c"
+  },
   "platforms": {
     "darwin-arm64": {
       "commit": "2b4378558bff0265ce2ca205af8513d70fd26ca0",

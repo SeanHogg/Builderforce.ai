@@ -27,7 +27,7 @@ const sampleSchema = { type: "array", minItems: 1, maxItems: maxSamples, items: 
 
 export const performanceSchema = {
   type: "object", additionalProperties: false,
-  description: "Use {} for fixed registry probes, {current:true,limits:{modelTurns:{max:4}}} for live counters, or samples and limits for measured workloads. Growth compares each point to the smallest size. Missing evidence is unmeasured.",
+  description: "Use {} for fixed registry probes, {current:true,limits:{modelTurns:{max:4}}} for live counters, or samples and limits for measured workloads. Growth checks all pairs at 3+ sizes spanning 10x with positive bases, 15% slack and +1 for counts. Missing evidence is unmeasured.",
   properties: {
     membership: { type: "boolean", description: "Use true to compare scan, binary search and Set membership on fixed misses." },
     current: { type: "boolean" },
@@ -85,18 +85,28 @@ function evaluate(samples: (PerformanceCounters & { size?: number })[], limits: 
     }
     const { max, growth } = rule as Limit;
     if (max === undefined && growth === undefined) throw new Error("Empty limit");
-    const first = samples[0]!;
-    const base = first[metric];
-    let incomplete = !!growth && samples.length < 3;
+    const first = samples[0]!, last = samples[samples.length - 1]!;
+    const incomplete = samples.some(sample => !amount(sample[metric])) ||
+      (!!growth && (samples.length < 3 || last.size! < first.size! * 10 ||
+        samples.slice(0,-1).some(sample => sample[metric] === 0)));
     const breaches = [];
+    // The minimum earlier value/f(size) gives the tightest of all pairwise
+    // ceilings. Keep its size so callers can reproduce the offending pair.
+    let minimum = Infinity;
+    let baseSize: number | undefined;
     for (const sample of samples) {
       const value = sample[metric];
-      if (!amount(value)) { incomplete = true; continue; }
-      const ceiling = growth && base !== undefined && sample.size !== undefined && first.size !== undefined
-        ? base * (curves[growth](sample.size) / curves[growth](first.size)) : Infinity;
+      if (!amount(value)) continue;
+      const scale = growth && !incomplete ? curves[growth](sample.size!) : 1;
+      const ceiling = minimum * scale * 1.15 + (metric === "latencyMs" ? 0 : 1);
       const allowed = Math.min(max ?? Infinity, ceiling);
       if ((max !== undefined && value > max) || (value > ceiling && value - ceiling > Number.EPSILON * value * 4)) {
-        breaches.push({ ...(current ? {} : { size: sample.size }), value, allowed });
+        breaches.push({ ...(current ? {} : { size: sample.size }), value, allowed,
+          ...(ceiling === allowed && baseSize !== undefined ? {baseSize} : {}) });
+      }
+      if (growth && !incomplete && value / scale < minimum) {
+        minimum = value / scale;
+        baseSize = sample.size;
       }
     }
     checks.push({ metric, max, growth, breaches, status: breaches.length ? "fail" : incomplete ? "unmeasured" : "pass" });

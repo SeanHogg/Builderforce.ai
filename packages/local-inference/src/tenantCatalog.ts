@@ -173,20 +173,51 @@ function tenantRow(artifact: TenantArtifactListing): LocalCatalogModel | null {
   };
 }
 
+/** Where a listing problem that costs an artifact its row is reported by default. */
+const reportListingProblem = (line: string): void => console.warn(line);
+
+/**
+ * The adapter's weights among its files, whatever their listing order: `adapter_model.safetensors` at the
+ * root, else the ONE file of that name in a folder (a PEFT bundle), else the ONE safetensors file. Several
+ * candidates (a training run's `checkpoint-*` folders) are ambiguous: the reason comes back instead of a
+ * file, for a guess would load another checkpoint without a word. Null when no safetensors file is listed.
+ */
+function adapterWeights(files: readonly TenantArtifactFile[]): TenantArtifactFile | { ambiguous: string } | null {
+  const named: TenantArtifactFile[] = [];
+  const tensors: TenantArtifactFile[] = [];
+  for (const file of files) {
+    if (file.path === TENANT_ADAPTER_WEIGHTS_FILE) return file;
+    if (file.path.endsWith(`/${TENANT_ADAPTER_WEIGHTS_FILE}`)) named.push(file);
+    if (file.path.toLowerCase().endsWith(ADAPTER_EXT)) tensors.push(file);
+  }
+  const candidates = named.length > 0 ? named : tensors;
+  if (candidates.length > 1) return { ambiguous: `lists ${candidates.length} possible weights files (${candidates[0]!.path}, ${candidates[1]!.path}) and no root ${TENANT_ADAPTER_WEIGHTS_FILE}` };
+  return candidates[0] ?? null;
+}
+
 /**
  * A LoRA adapter's row: a `bfi` row loaded over its base (`resolveTenantAdapterBase`, bfi's
- * order), or null when it has no base or no safetensors weights (bfi's
- * `adapter_model.safetensors` first when listed; the config is read at open). The
+ * order), or null when it has no base or no weights of its own ({@link adapterWeights}, an
+ * ambiguous listing reported; the config is read at open). The
  * base's shape (window, KV shape, params, requirements) is the row's; `bytes` is what the
  * engine holds, base plus adapter, as bfi sizes it. `adapterOf` is the base artifact id for a
- * tenant base, the base row's ref for a catalog base.
+ * tenant base, the base row's ref for a catalog base. `rowOf` is the base listing's own row.
  */
-function adapterRow(artifact: TenantArtifactListing, byId: ReadonlyMap<string, TenantArtifactListing>): LocalCatalogModel | null {
+function adapterRow(
+  artifact: TenantArtifactListing,
+  byId: ReadonlyMap<string, TenantArtifactListing>,
+  rowOf: (listing: TenantArtifactListing) => LocalCatalogModel | null,
+  report: (line: string) => void,
+): LocalCatalogModel | null {
   const files = safeFiles(artifact);
-  const weights = files?.find((f) => f.path.split('/').pop() === TENANT_ADAPTER_WEIGHTS_FILE) ?? files?.find((f) => f.path.toLowerCase().endsWith(ADAPTER_EXT));
+  const weights = files && adapterWeights(files);
   if (!files || !weights) return null;
+  if ('ambiguous' in weights) {
+    report(`[local-inference] adapter ${artifact.id} ${weights.ambiguous}; it has no local row`);
+    return null;
+  }
   const resolved = resolveTenantAdapterBase(artifact, byId, LOCAL_MODEL_CATALOG);
-  const base = resolved?.kind === 'tenant' ? tenantRow(resolved.listing) : resolved?.row;
+  const base = resolved?.kind === 'tenant' ? rowOf(resolved.listing) : resolved?.row;
   if (!resolved || !base) return null;
   const adapterBytes = totalBytes(files);
   const model = tenantModelId(artifact.id);
@@ -225,11 +256,23 @@ function adapterRow(artifact: TenantArtifactListing, byId: ReadonlyMap<string, T
   };
 }
 
-/** The tenant's artifacts as local catalog rows: only formats a local engine runs, in listing order. */
-export function tenantCatalogRows(artifacts: readonly TenantArtifactListing[]): LocalCatalogModel[] {
+/**
+ * The tenant's artifacts as local catalog rows: only formats a local engine runs, in listing order.
+ * `report` hears why an adapter with ambiguous weights has no row.
+ */
+export function tenantCatalogRows(artifacts: readonly TenantArtifactListing[], report: (line: string) => void = reportListingProblem): LocalCatalogModel[] {
   const byId = new Map(artifacts.map((a) => [a.id, a]));
+  // Each listing's row is built once, however many adapters load over it.
+  const built = new Map<TenantArtifactListing, LocalCatalogModel | null>();
+  const rowOf = (listing: TenantArtifactListing): LocalCatalogModel | null => {
+    const known = built.get(listing);
+    if (known !== undefined) return known;
+    const row = tenantRow(listing);
+    built.set(listing, row);
+    return row;
+  };
   return artifacts
-    .map((a) => (a.format === ADAPTER_FORMAT ? adapterRow(a, byId) : tenantRow(a)))
+    .map((a) => (a.format === ADAPTER_FORMAT ? adapterRow(a, byId, rowOf, report) : rowOf(a)))
     .filter((row): row is LocalCatalogModel => row !== null);
 }
 
@@ -243,7 +286,7 @@ export function tenantCatalogRows(artifacts: readonly TenantArtifactListing[]): 
  * does: the label is the artifact id, the window the default. An adapter resolves its base
  * among the same manifests (or the catalog), in bfi's order.
  */
-export function tenantRowsOfManifests(manifests: readonly ArtifactManifest[]): LocalCatalogModel[] {
+export function tenantRowsOfManifests(manifests: readonly ArtifactManifest[], report?: (line: string) => void): LocalCatalogModel[] {
   return tenantCatalogRows(
     manifests.map((m) => ({
       id: m.id,

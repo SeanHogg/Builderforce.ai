@@ -21,7 +21,11 @@
 import type { LocalCatalogModel } from './catalog.js';
 import type { TenantArtifactListing } from './tenantCatalog.js';
 
-/** The adapter's weights and config, at the artifact's root (bfi's `ADAPTER_WEIGHTS_FILE` / `ADAPTER_CONFIG_FILE`). */
+/**
+ * The adapter's weights and config file names (bfi's `ADAPTER_WEIGHTS_FILE` / `ADAPTER_CONFIG_FILE`). They sit
+ * side by side, at the artifact's root or in one folder of it; `tenantCatalog.ts` picks the weights, and the
+ * config is read beside them.
+ */
 export const TENANT_ADAPTER_WEIGHTS_FILE = 'adapter_model.safetensors';
 export const TENANT_ADAPTER_CONFIG_FILE = 'adapter_config.json';
 

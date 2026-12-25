@@ -11,8 +11,8 @@ import {
 } from "./renderStandards.js";
 
 describe("ENGINEERING_STANDARDS", () => {
-  it("holds the 18 standards, each with a unique kebab-case id", () => {
-    expect(ENGINEERING_STANDARDS).toHaveLength(18);
+  it("holds the 19 standards, each with a unique kebab-case id", () => {
+    expect(ENGINEERING_STANDARDS).toHaveLength(19);
     const ids = ENGINEERING_STANDARDS.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
@@ -25,6 +25,13 @@ describe("ENGINEERING_STANDARDS", () => {
     expect(oneSystem?.text).toContain(
       "names match the domain language already in the code; a business rule lives in the domain or service that owns its concept, never in UI or controllers; entities guard their own invariants; domain concepts are types, not bare primitives; another domain is reached through its service, by id.",
     );
+  });
+
+  it("regression: complexity is its own row, decided by its rules and the reviewer, and no-io-in-loops keeps only I/O", () => {
+    const row = (id: string) => ENGINEERING_STANDARDS.find((s) => s.id === id)!;
+    expect(row("complexity").decidedBy).toEqual({ kind: "rules+review", ruleIds: ["nested-iteration", "superlinear-in-loop"] });
+    expect(row("complexity").section).toBe("correctness");
+    expect(standardRuleIds(row("no-io-in-loops"))).toEqual(["io-in-loop", "unbounded-query", "cache-bypass"]);
   });
 
   it("places every standard in a known section", () => {

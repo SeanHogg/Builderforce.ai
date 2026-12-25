@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Count every process the module starts, while still running the real one.
+// Count every process the modules start, while still running the real one.
 const spawned = vi.hoisted(() => ({ args: [] as string[][] }));
 vi.mock("node:child_process", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:child_process")>();
@@ -16,9 +16,12 @@ vi.mock("node:child_process", async (importOriginal) => {
   };
 });
 
-const { gitIgnoredMatcher, gitIgnoredSubset, mayHaveGitWorkTree } = await import("./node-git-ignore.js");
+const { gitIgnoredMatcher, gitIgnoredSubset } = await import("./node-git-ignore.js");
+const { gitDirAbove } = await import("./node-git-discovery.js");
 
-describe("mayHaveGitWorkTree", () => {
+const GIT_LOCATION_ENV = ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"] as const;
+
+describe("gitDirAbove (the one in-process git discovery)", () => {
   let base: string;
   beforeEach(async () => {
     base = await mkdtemp(join(tmpdir(), "bf-gitdisc-"));
@@ -28,56 +31,70 @@ describe("mayHaveGitWorkTree", () => {
     await rm(base, { recursive: true, force: true });
   });
 
-  it("is false for a folder with no .git on its path", async () => {
-    expect(await mayHaveGitWorkTree(base, {})).toBe(false);
+  it("is false for a folder with no .git on its path", async (ctx) => {
+    if (await gitDirAbove(tmpdir(), undefined, {})) ctx.skip(); // a .git above the temp folder: the precondition does not hold here
+    expect(await gitDirAbove(base, undefined, {})).toBe(false);
   });
 
   it("finds a .git folder at the root or any ancestor", async () => {
     await mkdir(join(base, ".git"));
     await mkdir(join(base, "a", "b"), { recursive: true });
-    expect(await mayHaveGitWorkTree(base, {})).toBe(true);
-    expect(await mayHaveGitWorkTree(join(base, "a", "b"), {})).toBe(true);
+    expect(await gitDirAbove(base, undefined, {})).toBe(true);
+    expect(await gitDirAbove(join(base, "a", "b"), undefined, {})).toBe(true);
   });
 
   it("finds the .git FILE a linked worktree or submodule has", async () => {
     await writeFile(join(base, ".git"), "gitdir: /elsewhere/.git/worktrees/x\n");
-    expect(await mayHaveGitWorkTree(base, {})).toBe(true);
+    expect(await gitDirAbove(base, undefined, {})).toBe(true);
   });
 
-  it("defers to git when the environment names the repository", async () => {
-    for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"]) {
-      expect(await mayHaveGitWorkTree(base, { [name]: "/some/repo" })).toBe(true);
+  it("defers to git when the environment names the repository (GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR), without a stat", async () => {
+    const stat = vi.fn(async (): Promise<never> => { throw Object.assign(new Error("ENOENT"), { code: "ENOENT" }); });
+    for (const name of GIT_LOCATION_ENV) {
+      expect(await gitDirAbove(base, stat, { [name]: "/some/repo" })).toBe(true);
+    }
+    expect(stat).not.toHaveBeenCalled();
+  });
+
+  it("regression: a stat that fails for another reason than absent (EACCES, EPERM, EBUSY, EIO, ELOOP) answers true, never 'no repo'", async () => {
+    for (const code of ["EACCES", "EPERM", "EBUSY", "EIO", "ETIMEDOUT", "ELOOP"]) {
+      const failing = async (): Promise<never> => { throw Object.assign(new Error(code), { code }); };
+      expect(await gitDirAbove(base, failing, {})).toBe(true);
     }
   });
 
-  it("walks the real path of a symlinked root too", async () => {
+  it("walks the real path of a symlinked root too", async (ctx) => {
     const repo = join(base, "repo");
     await mkdir(join(repo, ".git"), { recursive: true });
     await mkdir(join(repo, "pkg"));
     const outside = join(base, "outside");
     await mkdir(outside);
     const link = join(outside, "link");
-    try {
-      await symlink(join(repo, "pkg"), link, "junction");
-    } catch {
-      return; // A host that cannot make links has nothing to judge here.
-    }
-    expect(await mayHaveGitWorkTree(link, {})).toBe(true);
+    const linked = await symlink(join(repo, "pkg"), link, "junction").then(() => true, () => false);
+    if (!linked) ctx.skip(); // this host cannot make links
+    expect(await gitDirAbove(link, undefined, {})).toBe(true);
   });
 
-  it("starts no process itself", async () => {
-    await mayHaveGitWorkTree(base, {});
+  it("asks each folder once and starts no process", async () => {
+    const asked: string[] = [];
+    const missing = async (p: string): Promise<never> => { asked.push(p); throw Object.assign(new Error("ENOENT"), { code: "ENOENT" }); };
+    expect(await gitDirAbove(join(base, "a", "b"), missing, {})).toBe(false);
+    expect(new Set(asked).size).toBe(asked.length);
     expect(spawned.args).toEqual([]);
   });
 });
 
 describe("regression: ignore matching outside a git work tree starts no git process", () => {
   let outside: string;
-  beforeEach(async () => {
+  beforeEach(async (ctx) => {
+    for (const name of GIT_LOCATION_ENV) vi.stubEnv(name, undefined);
     outside = await mkdtemp(join(tmpdir(), "bf-nogit-spawn-"));
     spawned.args.length = 0;
+    // A host with a .git above its temp folder cannot show the fast path: skipped visibly, never passed vacuously.
+    if (await gitDirAbove(outside)) ctx.skip();
   });
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await rm(outside, { recursive: true, force: true });
   });
 

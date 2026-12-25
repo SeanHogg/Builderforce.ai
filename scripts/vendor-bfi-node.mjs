@@ -33,7 +33,7 @@ import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } fr
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addonFileName, addonTagOf, assertAddonFile } from './lib/nativeAddonFormat.mjs';
-import { diffAgainst, hashFile, sourceRepository } from './lib/vendoredBuild.mjs';
+import { diffAgainst, hashFile, noticeProblems, sourceRepository, vendorNotices } from './lib/vendoredBuild.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const vendorDir = join(repoRoot, 'packages', 'bfi-node');
@@ -91,6 +91,7 @@ if (args.includes('--check')) {
     ...Object.fromEntries(Object.entries(record.platforms ?? {}).map(([platform, p]) => [fileOf(platform), p.sha256])),
   };
   const problems = diffAgainst(vendorDir, expected, [...FACE_FILES, ...new Set([...addons, ...Object.keys(record.platforms ?? {}).map(fileOf)])]);
+  problems.push(...noticeProblems(vendorDir, record));
   if (record.dirty) problems.push(`the JS face was vendored from a dirty tree (${record.commit}) — commit the inference changes and re-vendor`);
   for (const [platform, p] of Object.entries(record.platforms ?? {})) {
     if (p.dirty) problems.push(`${fileOf(platform)} was built from a dirty tree (${p.commit}) — re-vendor it from a clean one`);
@@ -158,6 +159,7 @@ const record = {
   version: manifest.version,
   build: `node ${crate}/build.mjs [--target <rust triple>]`,
   files: Object.fromEntries(FACE_FILES.map((name) => [name, hashFile(join(vendorDir, name))])),
+  notices: vendorNotices(sourceRepo, vendorDir),
   platforms: Object.fromEntries(Object.entries(platforms).sort(([a], [b]) => a.localeCompare(b))),
 };
 writeFileSync(sourceRecordPath, `${JSON.stringify(record, null, 2)}\n`);

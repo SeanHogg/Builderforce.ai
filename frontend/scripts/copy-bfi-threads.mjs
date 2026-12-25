@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyBfiNotices } from '../../scripts/lib/bfiNotices.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FROM = path.join(ROOT, '..', 'packages', 'bfi-web', 'threads');
@@ -28,3 +29,5 @@ if (!fs.existsSync(path.join(FROM, 'bfi_web.js'))) {
   fs.cpSync(FROM, OUT, { recursive: true, filter: (src) => !src.endsWith('.d.ts') });
   console.log(`[bfi-threads] published ${path.relative(ROOT, OUT)}`);
 }
+// The site serves the engine with or without threads/ (webpack emits the default wasm), so its notices always go out.
+copyBfiNotices({ from: path.dirname(FROM), to: OUT });

@@ -16,6 +16,10 @@
     "threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js": "ea9b3e16cef0500d99d5aed177f72e7dc84762e78fa915c628f7aa460cd26ea0",
     "threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.no-bundler.js": "91c38c810291e74887036a1eb1a0d599c3af5cb2cb28b62e396e27e661e21228"
   },
+  "notices": {
+    "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",
+    "THIRD_PARTY_NOTICES": "835b44a9bf4858b2fabf69aa927baa911245d5b42cca6ec58ec2ff338b14290c"
+  },
   "generated": {
     "packages/local-inference/src/bfiLimits.generated.ts": "812ca418fc706169470eb40107091fef32c892e9ec0f3060fef212e933420980"
   }

@@ -19,7 +19,7 @@ import { byoProviderStamp } from './usageLedger';
 
 export interface TenantChatCall {
   tenantId: number;
-  /** The person (or machine subject) the call acts for. */
+  /** The person the call acts for; null for a machine caller, as on a gateway row. */
   userId: string | null;
   /** The ledger's `use_case`, e.g. `workforce_agent_chat`. */
   useCase: string;

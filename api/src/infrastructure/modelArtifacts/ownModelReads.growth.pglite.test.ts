@@ -17,6 +17,12 @@ import { TenantRoutingCandidateDbReader } from './tenantRoutingBinding';
 import { UploadSessionDbRepository } from './uploadSessionDbRepository';
 import { ownModelDatabase, type RecordedQuery } from './ownModelDatabase.testUtil';
 
+const reported = vi.hoisted(() => [] as unknown[]);
+vi.mock('../../application/observability/caughtErrorReporter', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../application/observability/caughtErrorReporter')>()),
+  reportCaughtError: (_err: unknown, details: unknown) => void reported.push(details),
+}));
+
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 120_000 });
 
 const COUNTS = [100, 1_000, 10_000] as const;
@@ -29,7 +35,10 @@ let db: Db;
 let queries: RecordedQuery[];
 beforeAll(async () => { ({ pg, db, queries } = await ownModelDatabase()); });
 afterAll(() => pg.close());
-beforeEach(() => __clearL1CacheForTests());
+beforeEach(() => {
+  __clearL1CacheForTests();
+  reported.length = 0;
+});
 
 /** The uuid of row `n` (SQL). */
 const uuid = (n: string) => `('00000000-0000-4000-8000-' || lpad((${n})::text, 12, '0'))::uuid`;
@@ -136,14 +145,40 @@ describe('reads of a tenant with 100, 1 000 and 10 000 rows', () => {
     });
     expect(costs.map((c) => c.queries)).toEqual([2, 2, 2]);
     expect(slugs).toEqual(Array.from({ length: TENANT_ROUTING_LIMIT }, (_, i) => `m${i + 1}`));
-    // At most 1 000 recent models and their artifacts, then per candidate its newest eval and the format.
-    expectBounded(costs, 2 * 1_000 + 2 * TENANT_ROUTING_LIMIT, 'idx_tenant_models_artifact_updated', 'idx_model_evals_latest');
+    // A model and its artifact (one more than the limit, to know it was cut), then per candidate its newest eval and the format.
+    expectBounded(costs, 2 * (TENANT_ROUTING_LIMIT + 1) + 2 * TENANT_ROUTING_LIMIT, 'idx_tenant_models_routable', 'idx_model_evals_latest');
+    // Each load past the limit says so once, with the tenant and the counts: here at 1 000 and at 10 000.
+    const cut = { source: 'modelArtifacts/tenantRoutingCatalog.ts', operation: 'routingLimit', context: { tenantId: 7, found: TENANT_ROUTING_LIMIT + 1, kept: TENANT_ROUTING_LIMIT }, level: 'warning' };
+    expect(reported).toEqual([cut, cut]);
   });
 
-  it('a model with no roles, or whose artifact has no dataset, takes no place in the routing limit', async () => {
-    await seed(artifacts(3), `UPDATE model_artifacts SET source_dataset_id = NULL WHERE r2_prefix = 'models/7/2'`,
+  it('regression: a role-opted model updated before 10 000 others still routes, and reading it costs no row of theirs', async () => {
+    await seed(artifacts(10_001), evals(10_001, 10_001),
+      `INSERT INTO tenant_models (tenant_id, name, slug, params, artifact_id, updated_at)
+       SELECT 7, 'm' || g, 'm' || g, CASE WHEN g = 10001 THEN '{"roles":["code"]}'::jsonb ELSE '{"temperature":1}'::jsonb END, ${uuid('g')}, now() - g * interval '1 minute' FROM generate_series(1, 10001) g`);
+    const candidates = new TenantRoutingCandidateDbReader(db);
+    const cost = await costOf(async () => {
+      expect((await loadTenantRoutingRows({ cache: CACHE, candidates, evals: new ModelEvalDbRepository(db) }, 7)).map((row) => row.slug)).toEqual(['m10001']);
+    });
+    expect(cost.rowsRead).toBe(4);
+    expect(reported).toEqual([]);
+  });
+
+  it('regression: during a rolling deploy the previous release\'s verdict query is served by the new index', async () => {
+    await seed(artifacts(1_000), evals(10_000, 1_000));
+    const { rows } = await pg.query<{ 'QUERY PLAN': string }>(`EXPLAIN SELECT DISTINCT ON (e.artifact_id, e.dataset_id) e.* FROM model_evals e
+      JOIN model_artifacts a ON a.id = e.artifact_id WHERE e.tenant_id = 7 AND e.artifact_id IN (${uuid('5')}) AND e.dataset_id IN ('ds')
+      ORDER BY e.artifact_id, e.dataset_id, e.created_at DESC`);
+    expect(rows.map((r) => r['QUERY PLAN']).join('\n')).toContain('idx_model_evals_latest');
+    // The cascade from model_artifacts asks by artifact alone: the new index's first column.
+    const cascade = await pg.query<{ 'QUERY PLAN': string }>(`EXPLAIN DELETE FROM model_evals WHERE artifact_id = ${uuid('5')}`);
+    expect(cascade.rows.map((r) => r['QUERY PLAN']).join('\n')).toContain('idx_model_evals_latest');
+  });
+
+  it('the candidates are the role-opted models, whichever way their params were stored', async () => {
+    await seed(artifacts(3),
       `INSERT INTO tenant_models (tenant_id, name, slug, params, artifact_id) VALUES
-        (7, 'a', 'no-roles', '{}', ${uuid('1')}), (7, 'b', 'no-dataset', '{"roles":["code"]}', ${uuid('2')}), (7, 'c', 'routes', '{"roles":["code"]}', ${uuid('3')})`,
+        (7, 'a', 'no-roles', '{}', ${uuid('1')}), (7, 'b', 'no-artifact', '{"roles":["code"]}', NULL), (7, 'c', 'routes', '{"roles":["code"]}', ${uuid('3')})`,
       `INSERT INTO tenant_models (tenant_id, name, slug, params, artifact_id) VALUES (7, 'd', 'string-params', to_jsonb('{"roles":["code"]}'::text), ${uuid('3')})`);
     expect((await new TenantRoutingCandidateDbReader(db).candidatesFor(7, 10)).map((c) => c.slug).sort()).toEqual(['routes', 'string-params']);
   });

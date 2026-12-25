@@ -196,7 +196,10 @@ export function recordWorkflowSpan(sink: WorkflowSink | undefined, scope: Workfl
   })(status);
 }
 
-function finishMeasurement<T>(done: ReturnType<typeof beginWorkflowStage>, value: T, verdict?: (value: T) => Exclude<WorkflowStatus, 'running'>, counters?: (value: T) => Record<string, number>): void {
+/** A span's numeric facts, derived from the measured value once it closes; `undefined` ⇒ the span carries no counters. */
+export type WorkflowCounters<T> = (value: T) => Record<string, number> | undefined;
+
+function finishMeasurement<T>(done: ReturnType<typeof beginWorkflowStage>, value: T, verdict?: (value: T) => Exclude<WorkflowStatus, 'running'>, counters?: WorkflowCounters<T>): void {
   try { done(verdict?.(value) ?? 'completed', counters?.(value)); }
   catch { done('completed'); } // A derived diagnostic fact must not replace a successful operation with an exception.
 }

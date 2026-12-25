@@ -17,6 +17,7 @@ import { analyzerBindingSpecs, bindingMismatches } from "./scripts/analyzer-bind
 import { bundleResolution } from "./scripts/bundleResolution.mjs";
 import { hostChunkOptions, hostChunkFiles } from "./scripts/hostChunks.mjs";
 import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
+import { copyBfiNotices } from "../../scripts/lib/bfiNotices.mjs";
 
 const watch = process.argv.includes("--watch");
 const production = process.argv.includes("--production");
@@ -272,6 +273,8 @@ async function copyBfiWasm() {
   const wasm = createRequire(import.meta.url).resolve("@seanhogg/bfi-web/bfi_web_bg.wasm");
   fs.mkdirSync("out", { recursive: true });
   fs.copyFileSync(wasm, path.join("out", "bfi_web_bg.wasm"));
+  // Licence notices for every engine copy in the .vsix: this wasm, the webview's and the native addons.
+  copyBfiNotices({ from: path.dirname(wasm), to: path.join("out", "bfi") });
   copyBfiNative();
   copyTeachHelper();
   await copyTreeSitterWasm();
