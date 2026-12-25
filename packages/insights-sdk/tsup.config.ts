@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsup';
 import { libraryConfig } from '../../scripts/tsup.base.mjs';
 import { sourcePackageAliasMap } from '../../scripts/sourcePackages.mjs';
+import { LICENSE_BANNER } from './scripts/license-banner.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 /** Source-only shared packages (`@builderforce/interaction-contract`, `write-outbox`), derived from their manifests. */
@@ -41,6 +42,7 @@ function iife({ entryName, entryFile, globalName, ext, minify, sourcemap, define
     clean: false,
     outDir: 'dist',
     platform: 'browser' as const,
+    banner: { js: LICENSE_BANNER },
     ...(define ? { define } : {}),
     outExtension() {
       return { js: ext };

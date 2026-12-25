@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Writable } from 'node:stream';
+import { LICENSE_BANNER } from './license-banner.mjs';
 
 const root = dirname(fileURLToPath(new URL('.', import.meta.url)));
 const assets = join(root, 'dist', 'assets');
@@ -85,6 +86,11 @@ if (!pageKit || typeof pageKit !== 'object') fail('manifest.pageKit missing — 
 const pageKitMatch = /^https:\/\/cdn\.builderforce\.ai\/(replay\/r\/pagekit\.[0-9a-f]{10,}\.js)$/.exec(pageKit.url ?? '');
 if (!pageKitMatch) fail(`manifest.pageKit.url is ${pageKit.url}`);
 if (!existsSync(join(assets, pageKitMatch[1]))) fail(`manifest.pageKit.url names missing ${pageKitMatch[1]}`);
+
+// Every script file is served without a LICENSE beside it, so each carries the notice itself.
+for (const file of [loader, embed, recorder, join(assets, new URL(player.url).pathname), join(assets, pageKitMatch[1])]) {
+  if (!readFileSync(file, 'utf8').startsWith(LICENSE_BANNER)) fail(`${file} does not start with the licence comment`);
+}
 
 const loaderGz = await gzipBytes(loader);
 const recorderGz = await gzipBytes(recorder);
