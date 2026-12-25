@@ -54,20 +54,29 @@ function packageOfSource(source, dir) {
   return { name: names.find((name) => name === sibling || name.endsWith(`/${sibling}`)) ?? sibling, rest };
 }
 
-const byName = (entries) => [...entries].sort(([a], [b]) => (a < b ? -1 : 1));
+/** Whether a source that names no package stays inside the package, so it is that package's own file. */
+function isOwnSource(source, file, dir) {
+  if (/^[a-z][\w+.-]*:/i.test(source)) return false;
+  const own = resolve(dir);
+  return resolve(dirname(file), source).startsWith(join(own, '/'));
+}
+
+const byName =(entries) => [...entries].sort(([a], [b]) => (a < b ? -1 : 1));
 
 /**
  * @param {{ outputs: Record<string, { inputs: Record<string, { bytesInOutput: number }> }> }} metafile
  * @param {string} workingDir  The directory the metafile's paths are relative to.
- * @returns {{ packages: Map<string, string | null>, direct: Map<string, string | null>, unmapped: string[] }}
+ * @returns {{ packages: Map<string, string | null>, direct: Map<string, string | null>, unmapped: string[], unrecognised: string[] }}
  *   `packages`: name → its installed directory (`null`: only found inside another bundle), by name.
  *   `direct`: the ones esbuild itself read → their installed version. Only these are known to be the version bundled.
  *   `unmapped`: the packages with a bundled file whose contents no source map names, so nothing inside it was looked for.
+ *   `unrecognised`: `<package>: <source>` for each source outside its package that names no package this file can tell.
  */
 export function bundleContents(metafile, workingDir) {
   const packages = new Map();
   const direct = new Map();
   const unmapped = new Set();
+  const unrecognised = new Set();
   const seen = new Set();
   const visit = (file, name, dir) => {
     if (dir !== null || !packages.has(name)) packages.set(name, dir);
@@ -77,6 +86,7 @@ export function bundleContents(metafile, workingDir) {
     if (sources === null) unmapped.add(name);
     for (const source of sources ?? []) {
       const inner = packageOfSource(source, dir);
+      if (inner === null && !isOwnSource(source, file, dir)) unrecognised.add(`${name}: ${source}`);
       if (inner === null || inner.name === name) continue;
       const innerDir = installedDir(inner.name, dir);
       visit(join(innerDir ?? inner.name, inner.rest), inner.name, innerDir);
@@ -93,7 +103,7 @@ export function bundleContents(metafile, workingDir) {
       visit(real, owner.name, dir);
     }
   }
-  return { packages: new Map(byName(packages)), direct: new Map(byName(direct)), unmapped: [...unmapped].sort() };
+  return { packages: new Map(byName(packages)), direct: new Map(byName(direct)), unmapped: [...unmapped].sort(), unrecognised: [...unrecognised].sort() };
 }
 
 /** Only the `packages` of {@link bundleContents}. */

@@ -48,6 +48,16 @@ test('regression: a package whose bundled file has no usable source map is repor
   assert.deepEqual([...contents('node_modules/bare/index.js').direct], [['bare', '3.2.1']]);
 });
 
+test('regression: a source outside its package that names no known package is reported', () => {
+  // regression: such a path was skipped, so a differently laid out upstream repository hid what it bundled.
+  put('node_modules/odd/dist/odd.js', '');
+  put('node_modules/odd/dist/odd.js.map', { sources: ['../src/own.ts', 'own2.ts', '../../x/src/a.ts', 'webpack://odd/./lib/b.js', '../../../node_modules/tiny/index.mjs'] });
+  assert.deepEqual(
+    bundleContents(metafile({ 'node_modules/odd/dist/odd.js': { bytesInOutput: 1 } }), root).unrecognised,
+    ['odd: ../../x/src/a.ts', 'odd: webpack://odd/./lib/b.js'],
+  );
+});
+
 test('regression: a notice title gives each of its packages a version', () => {
   // regression: names alone were compared, so an upgraded package kept the notice of the old one.
   const versions = noticedVersions(`${RULE}\na, @b/c 2.1.7 — u\n${RULE}\n\n${RULE}\nd 1.0.0, e 4.2.2 — u\n${RULE}\n\n${RULE}\nf (copied, inside e) — u\n${RULE}\n`);

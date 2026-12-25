@@ -17,7 +17,7 @@ export const LICENSE_BANNER =
  * sha256 of THIRD_PARTY_NOTICES. The upstream licences are pinned: a changed line fails the build. After an rrweb
  * upgrade, take the texts from the versions it bundles, look for code copied into its own sources, and set the new hash.
  */
-export const NOTICES_SHA256 = '6ee40cd3a05bf590ecf69eda4164d47b8aeb4fc0f35e649efddb4fabe9ed91ab';
+export const NOTICES_SHA256 = '3e19f90ad4bf6d473353672a320283f1832a11ae7802ce3306a8358895f3be4b';
 
 /** Its path on the CDN. The hash is in the name, so a pinned older recorder keeps naming the notices it shipped with. */
 export const NOTICES_KEY = `replay/r/THIRD_PARTY_NOTICES.${NOTICES_SHA256.slice(0, 12)}.txt`;

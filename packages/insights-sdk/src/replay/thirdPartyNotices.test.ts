@@ -10,7 +10,7 @@ import {
   noticesProblem,
   readNotices,
 } from '../../scripts/license-banner.mjs';
-import { WITHOUT_SOURCE_MAP, thirdPartyNotices, thirdPartyProblems } from '../../scripts/third-party-plugin.mjs';
+import { OWN_SOURCES, WITHOUT_SOURCE_MAP,thirdPartyNotices, thirdPartyProblems } from '../../scripts/third-party-plugin.mjs';
 
 // `testPath`, not `import.meta.url`: see emitAssets.test.ts.
 const root = path.resolve(path.dirname(expect.getState().testPath!), '../..');
@@ -32,6 +32,7 @@ const UPSTREAM = {
   'parse-srcset': 'Copyright (c) 2014 Alex Bell',
   'postcss-pseudo-classes': 'Copyright 2015-present Giuseppe Gurgone',
   '@sentry/utils': 'Copyright (c) 2019, Sentry',
+  'mark.js': 'Copyright (c) 2014–2016 Julian Motz',
 };
 
 /** Every package inside rrweb 2.1.7, found through its source maps. */
@@ -81,7 +82,9 @@ describe('third-party notices', () => {
     expect(thirdPartyProblems({ ...bundle, direct: new Map([['rrweb', '2.1.7']]), unmapped: ['postcss'] })).toEqual([]);
     expect(thirdPartyProblems({ ...bundle, direct: new Map([['rrweb', '2.2.2']]) }).join()).toMatch(/bundles rrweb 2\.2\.2, but THIRD_PARTY_NOTICES is for 2\.1\.7/);
     expect(thirdPartyProblems({ ...bundle, unmapped: ['rrweb'] }).join()).toMatch(/rrweb has no source map/);
-    for (const reason of Object.values(WITHOUT_SOURCE_MAP)) expect(reason).toBeTruthy();
+    expect(thirdPartyProblems({ ...bundle, unrecognised: ['rrweb: webpack://x/a.js'] }).join()).toMatch(/cannot tell which package the source "rrweb: webpack:\/\/x\/a\.js"/);
+    expect(thirdPartyProblems({ ...bundle, unrecognised: Object.keys(OWN_SOURCES) })).toEqual([]);
+    for (const reason of Object.values({ ...WITHOUT_SOURCE_MAP, ...OWN_SOURCES })) expect(reason).toBeTruthy();
   });
 
   it('regression: a declared bundle gets the banner that names the notices, another keeps its own', () => {
