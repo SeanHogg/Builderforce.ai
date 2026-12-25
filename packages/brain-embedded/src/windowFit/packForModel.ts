@@ -20,11 +20,12 @@
  * `createLocalFirstStream` (its public name is kept: every host lends it by that name).
  */
 
-import { defaultEstimateTokens, handoffBudget, packHandoff, type HandoffMessage, type HandoffPack } from '@seanhogg/builderforce-memory/handoff';
+import { handoffBudget, packHandoff, type HandoffMessage, type HandoffPack } from '@seanhogg/builderforce-memory/handoff';
 import { formatEvermindMemoryBlock, type EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
 import { isCostLeverOn } from '@builderforce/cost-levers';
 import { priceTierBoundary } from '@builderforce/model-catalog';
-import { handoffReserveTokens, handoffTokenBudget, toolSchemaTokens as schemaTokens } from '@builderforce/run-policy';
+import { handoffReserveTokens, handoffTokenBudget } from '@builderforce/run-policy';
+import { toolsTokensOf } from '@builderforce/agent-run';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import { summarizeMiddle, type SummaryStreamFn } from '../transcriptSummarizer';
 import type { LocalAttemptFit } from '../localFirstTransport';
@@ -79,9 +80,12 @@ export interface PackForModelResult {
   pack: HandoffPack;
 }
 
-/** Estimated tokens the advertised tool schemas cost, by the packer's own estimate. */
+/**
+ * Estimated tokens the advertised tool schemas cost, by the packer's own estimate (`defaultEstimateTokens(JSON.stringify(tools))`,
+ * 0 for none): the agent's one per-schema count (`toolsTokensOf`), so a schema already seen is not serialized again.
+ */
 export function toolSchemaTokens(tools: readonly unknown[] | undefined): number {
-  return schemaTokens(tools, defaultEstimateTokens);
+  return toolsTokensOf(tools);
 }
 
 /**

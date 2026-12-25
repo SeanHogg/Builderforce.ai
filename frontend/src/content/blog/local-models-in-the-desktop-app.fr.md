@@ -20,7 +20,7 @@ Cet écart est comblé. Synapse, l’application de bureau, exécute les modèle
 }
 ```
 
-Les familles de modèles sont Qwen3 et la famille hybride Bonsai. Sur une machine plus modeste, Synapse télécharge l’un des petits modèles Bonsai 1 bit, de 248 Mo, 572 Mo ou 1,16 Go, selon ce que votre appareil peut contenir. Vous ne choisissez pas de quantification et ne lisez aucun tableau de mémoire. L’application fait le calcul avant de télécharger quoi que ce soit.
+Les familles de modèles sont Qwen3 et Bonsai 1 bit. Sur une machine plus modeste, Synapse télécharge l’un des petits modèles Bonsai 1 bit, de 248 Mo, 572 Mo ou 1,16 Go, selon ce que votre appareil peut contenir. Vous ne choisissez pas de quantification et ne lisez aucun tableau de mémoire. L’application fait le calcul avant de télécharger quoi que ce soit.
 
 Vous pouvez discuter avec un modèle sur l’appareil sans compte. Créer un projet nécessite un compte gratuit.
 

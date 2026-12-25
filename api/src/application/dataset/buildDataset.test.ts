@@ -42,8 +42,8 @@ describe('buildDataset — knowledge-pack (OWN-G002)', () => {
     const parsed = parseDatasetJsonl(blobs.objects.get('datasets/3/ds-1.jsonl')!.text);
     expect(parsed.errors).toEqual([]);
     expect(parsed.rows).toEqual([
-      { instruction: 'What does the Handbook knowledge say about policies/refunds.md?', output: 'Refunds are issued within 14 days.', group: 'docs::policies/refunds.md' },
-      { instruction: 'What does the Handbook knowledge say about Billing?', output: 'Billing runs on the first of each month.', group: 'docs::policies/billing.md' },
+      { instruction: 'What does the Handbook knowledge say about policies/refunds.md?', output: 'Refunds are issued within 14 days.', group: 'policies/refunds.md' },
+      { instruction: 'What does the Handbook knowledge say about Billing?', output: 'Billing runs on the first of each month.', group: 'policies/billing.md' },
     ]);
     const manifest = JSON.parse(blobs.objects.get(datasetManifestKey('datasets/3/ds-1.jsonl'))!.text);
     expect(manifest).toMatchObject({ version: 1, datasetId: 'ds-1', source: 'knowledge-pack', shape: 'instruction', rows: 2, seed: 'ds-1', evalRatio: 0.1, traceId: TRACE });

@@ -9,12 +9,18 @@ import { defaultEstimateTokens } from "./policy/compaction/pack.js";
 import type { PolicyContext, PolicyHooks } from "./policy/index.js";
 import type { RunAgentInput } from "./runContext.js";
 import { specValidationSection } from "./policy/verify/specValidation.js";
-import { turnContextBlock } from "./turnContext.js";
+import { turnContextBlock, type RenderedTail } from "./turnContext.js";
 import { assignedWorkSection } from "./workPlan.js";
 
 export interface TurnExtras {
   brief: string | null;
   sections: readonly string[];
+  /**
+   * The tail rendered from THIS pack, brief and sections, once for the turn (`prepareTurn`): the hold, the request and the hand-off
+   * figure reuse it. Absent where nothing prepared the turn (a host's admission, the closing turn, an unprepared `completeTurn`),
+   * which render it themselves.
+   */
+  rendered?: RenderedTail;
 }
 
 /** The sections riding a turn's volatile tail: the surface's own, the assigned work, the spec validation, then a forced menu's. ONE assembly for the kernel's turn and for a host's admission of its first turn. */
@@ -35,8 +41,9 @@ export function closingSections(input: RunAgentInput, state: RunState): string[]
   return [...(input.ports.context.turnSections?.() ?? []), ...(validation ? [validation] : [])];
 }
 
-/** The tokens the volatile tail (context pack, brief, sections) adds to a request, by the compaction's own estimator. */
+/** The tokens the volatile tail (context pack, brief, sections) adds to a request, by the compaction's own estimator: the turn's own render when it was made. */
 export function tailTokens(pack: ContextPack, extras: TurnExtras): number {
+  if (extras.rendered) return extras.rendered.blockTokens;
   const block = turnContextBlock(pack, extras.brief, extras.sections);
   return block ? defaultEstimateTokens(block) : 0;
 }

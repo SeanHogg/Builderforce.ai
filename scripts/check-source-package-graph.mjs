@@ -74,10 +74,12 @@
  *
  * Run: `node scripts/check-source-package-graph.mjs` from anywhere in the repo.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from './lib/collectSourceFiles.mjs';
+import { createDirLister } from './lib/dirLister.mjs';
+import { openImportFactsCache } from './lib/importFactsCache.mjs';
 import { collectModuleSources, createImportScanner, loadParser, packageRoot, toPosix } from './lib/moduleImports.mjs';
 import { stripComments } from './lib/stripComments.mjs';
 import {
@@ -98,8 +100,12 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const failures = [];
 
 const ts = loadParser(repoRoot);
-const scanner = createImportScanner({ ts, repoRoot });
-const graph = await sourcePackageGraph(repoRoot, ts);
+// One listing, one scanner and one cache for the whole run: the projects and rules below overlap heavily, so each
+// directory is read once and each file parsed once, and a file unchanged since the last run is not even read.
+const lister = createDirLister();
+const cache = openImportFactsCache(repoRoot);
+const scanner = createImportScanner({ ts, repoRoot, lister, cache });
+const graph = await sourcePackageGraph(repoRoot, ts, scanner);
 const specifiers = [...graph.bySpecifier.keys()];
 
 // The specifier families rules 3–4 govern: the whole `@builderforce/` scope, plus
@@ -150,7 +156,16 @@ for (const cycle of graph.cycles()) {
 
 // ── Rules 2–4: every project that touches these packages ─────────────────────
 const projects = [];
-for (const project of findTsconfigProjects(repoRoot)) {
+// A config nobody can read is a project nobody checked, so it is a finding of its own.
+const onUnreadable = (file, error) => {
+  const atFault = error.file && error.file !== file ? `${toPosix(relative(repoRoot, error.file))}, which it extends,` : 'it';
+  failures.push({
+    rule: 'every project is read',
+    detail: `${toPosix(relative(repoRoot, file))} was not checked, because ${atFault} ${error.reason ?? `could not be used: ${error.message}`}`,
+    remedy: 'Make that file readable JSON (comments and trailing commas are fine), or delete it if nothing uses it.',
+  });
+};
+for (const project of findTsconfigProjects(repoRoot, { listDir: lister.list, onUnreadable })) {
   const declaredHere = Object.keys(project.paths).filter((key) => specifiers.includes(key));
   const linked = linkedPackageNames(nearestManifest(project.dir, repoRoot));
   // One scanner across every project: `frontend/tsconfig.json` and the VS Code
@@ -165,6 +180,9 @@ for (const project of findTsconfigProjects(repoRoot)) {
   const imported = sites.map((site) => site.specifier).filter((specifier) => graph.bySpecifier.has(specifier));
   projects.push({ ...project, declaredHere, linked, imported: [...new Set(imported)].sort() });
 }
+
+cache.save();
+for (const note of cache.notes) console.warn(note);
 
 const relevant = projects.filter(
   (project) =>
@@ -303,7 +321,7 @@ for (const root of sidecarRoots) {
     const key = `${current}|${root.recursive}`;
     if (visited.has(key) || visited.has(`${current}|true`)) continue;
     visited.add(key);
-    const entries = readdirSync(current, { withFileTypes: true });
+    const entries = lister.list(current);
     const names = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name));
     for (const entry of entries) {
       if (entry.isDirectory()) {
@@ -350,7 +368,7 @@ for (const [owner, files] of sidecars) {
 const CONFIG_FILE = /(?:^|[\\/])(?:vite|vitest|rollup|webpack|tsup|esbuild)(?:\.[^\\/]+)?\.config\.[cm]?[jt]s$|(?:^|[\\/])esbuild\.mjs$/;
 const QUOTED_SPECIFIER = /['"]@builderforce\/[^'"]+['"]/;
 
-for (const file of collectModuleSources(repoRoot)) {
+for (const file of collectModuleSources(repoRoot, undefined, lister.list)) {
   if (!CONFIG_FILE.test(file)) continue;
   const code = stripComments(readFileSync(file, 'utf8'));
   if (!QUOTED_SPECIFIER.test(code)) continue;
@@ -389,7 +407,8 @@ for (const consumer of publishedConsumers(repoRoot, graph)) {
   for (const file of declarations) {
     const text = readFileSync(file, 'utf8');
     for (const specifier of specifiers) {
-      if (!new RegExp(`from ['"]${specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`).test(text)) continue;
+      // The plain search first: it settles nearly every pair, and building a pattern for each cost seconds.
+      if (!text.includes(specifier) || !new RegExp(`from ['"]${specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`).test(text)) continue;
       failures.push({
         rule: 'published surface is self-contained',
         detail: `${toPosix(relative(repoRoot, file))} re-exports from '${specifier}', a source-only package that ships no dist and that ${consumer.name}'s consumers never install.`,

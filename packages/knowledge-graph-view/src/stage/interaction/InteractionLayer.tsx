@@ -7,8 +7,8 @@
  *
  * It builds no picker and no selection of its own kind: marks are picked by the stage's own picker (`bus.pick`, the hover
  * slot) and selected through their a11y proxies (`markPort`); places through the shell's `openPlace`; agents through the
- * activity's `selectAgent`. The picked key is shared with the other layers (`worldSelection`). A touch long press (the
- * rig's `STAGE_LONG_PRESS`) picks what is under the finger and opens its bar. Camera: Follow hands the stage's rig
+ * activity's `selectAgent`. The picked key is shared with the other layers (`worldSelection`). The pointer on the canvas
+ * (hover, click, a click on empty ground letting go, the touch long press) is `stagePointer.ts`. Camera: Follow hands the stage's rig
  * (`rigOf(bus)`) the agent's figure as a moving target (`rig.follow`), read each frame from the ONE walker-position source
  * (`figureMotion`), so the camera tracks the figure as it walks, not the stop it walks to.
  */

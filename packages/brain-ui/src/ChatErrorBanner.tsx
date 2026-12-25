@@ -55,6 +55,10 @@ export interface ChatErrorBannerLabels {
   engineDetached: string;
   /** The model trapped repeatedly and is refused this session — replaces `model_keeps_crashing`. */
   modelKeepsCrashing: string;
+  /** The GPU went away and the model does not fit the CPU - replaces `gpu_lost`. */
+  gpuLost: string;
+  /** The model file holds a weight type no backend here runs - replaces `bfi_unsupported_type`. */
+  modelFormatUnsupported: string;
   /** A continuation took too long - replaces `continuation_timed_out`; the words are kept and read with the next message. */
   continuationTimedOut: string;
   /** The selected model is not answering - replaces the raw interruption. Must contain the literal `{model}` token. */
@@ -110,6 +114,8 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   engineCrashed: 'The on-device model crashed. Send again to restart it.',
   engineDetached: 'The on-device model stopped before it finished. Send again to retry.',
   modelKeepsCrashing: 'This model keeps crashing on this device. Remove it, or try another model.',
+  gpuLost: "The GPU stopped working, and this model can't run without it. Restart the app to use the GPU again, or pick another model.",
+  modelFormatUnsupported: "This model file uses a number format that can't run on this device. Pick another model.",
   continuationTimedOut: 'That took too long. Your message is kept and will be read with your next message.',
   modelUnresponsive: "{model} isn't responding. Choose another model to continue.",
   chooseAnotherModel: 'Choose model',

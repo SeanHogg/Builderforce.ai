@@ -23,12 +23,25 @@ import { KNOWLEDGE_IDLE_MS, debouncedIdle } from './idle.js';
 export const HOST_EMBEDDER_NO_ENGINE = 'embedder_no_native_bfi';
 /** The engine is there, but the embedding model's file is not cached on this host. */
 export const HOST_EMBEDDER_NO_MODEL = 'embedder_model_not_cached';
+/** The embedder changed, so an index is embedding its cards again; exact + lexical only until it ends (`embedderRebuild.ts`). */
+export const HOST_EMBEDDER_REBUILDING = 'embedder_rebuild_running';
+/** That rebuild ended: the index searches by vector again. */
+export const HOST_EMBEDDER_REBUILT = 'embedder_rebuild_done';
+/** The stored vectors are a newer embedding revision's than this host's engine: they are kept, and this host does not use them. */
+export const HOST_EMBEDDER_OLDER_ENGINE = 'embedder_older_than_index';
+/** The engine's embedding recipe could not be read, or is not one this app accepts. */
+export const HOST_EMBEDDER_RECIPE_REFUSED = 'embedder_recipe_refused';
 
 export interface HostEmbedderConfig {
     /** The host's embedding engine, or null where it has none (no native addon). */
     engine(): BfiTextEmbedder | null;
     /** The model file as `<path>@<save time>`, or undefined when it is not cached. */
     stamp(): string | undefined;
+    /**
+     * The recipe revision the engine states (`createEmbeddingHost(...).revision`): undefined where it cannot be asked (no
+     * addon), a rejection where its recipe is refused. It labels vectors; it never says that the engine can embed.
+     */
+    revision?(): Promise<string | undefined>;
     /** Told why there is no embedder, and why a model load failed. */
     report?(error: unknown): void;
     /** The scheduler the load waits for; default the index's own debounce. Injected by tests. */
@@ -51,10 +64,15 @@ export function hostEmbedderConfigured(): boolean {
     return config !== undefined;
 }
 
+/** Hands `reason` to the host's `report` sink: the one place a user reads why vector search is off, or when it is back. */
+export function reportHostEmbedder(reason: Error): void {
+    try { config?.report?.(reason); } catch { /* a failing sink must not break a search */ }
+}
+
 function tell(code: string, message: string): void {
     if (told.has(code)) return;
     told.add(code);
-    try { config?.report?.(new Error(`${code}: ${message}`)); } catch { /* a failing sink must not break a search */ }
+    reportHostEmbedder(new Error(`${code}: ${message}`));
 }
 
 function bonsaiSource(): WarmEmbedderSource | undefined {
@@ -73,9 +91,23 @@ function bonsaiSource(): WarmEmbedderSource | undefined {
             return stamp;
         },
         idle: config.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS),
+        stated: async () => config?.revision?.(),
         ...(config.report ? { report: config.report } : {}),
     });
     return source;
+}
+
+/**
+ * The revision of the vectors this host's engine makes, for a store that keys them itself (the agent runtime's memory
+ * index); undefined ⇒ unknown, so nothing may be labelled. A refused recipe is reported once and reads as unknown.
+ */
+export async function hostEmbeddingRevision(): Promise<string | undefined> {
+    try {
+        return await config?.revision?.();
+    } catch (e) {
+        tell(HOST_EMBEDDER_RECIPE_REFUSED, e instanceof Error ? e.message : String(e));
+        return undefined;
+    }
 }
 
 /** The warm embedder right now; undefined ⇒ exact + lexical only. */

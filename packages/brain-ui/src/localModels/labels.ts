@@ -41,6 +41,8 @@ export interface LocalModelLabels {
   /** Runs without a GPU only on a device with more memory than this one has. */
   localReasonMemory: string;
   localReasonEngine: string;
+  /** The engine loads no model of this family (a tenant's own GGUF, or an adapter over one). */
+  localReasonArchitecture: string;
   /** Badge on a `bfi` row saying where it runs here: on the GPU (WebGPU) or the CPU. */
   localBackendGpu: string;
   localBackendCpu: string;
@@ -75,6 +77,7 @@ export const DEFAULT_LOCAL_MODEL_LABELS: LocalModelLabels = {
   localReasonVram: 'Needs more GPU memory than this device has.',
   localReasonMemory: 'Needs more memory than this device has to run without a GPU.',
   localReasonEngine: 'This engine is not available here yet.',
+  localReasonArchitecture: "This model's type isn't supported by the local engine yet.",
   localBackendGpu: 'GPU',
   localBackendCpu: 'CPU',
   localGroupTools: 'Agents & tools',
@@ -111,6 +114,7 @@ export const LOCAL_UNSUPPORTED_LABEL: Record<NonNullable<LocalModelRow['reason']
   vram_too_small: 'localReasonVram',
   memory_insufficient: 'localReasonMemory',
   engine_unavailable: 'localReasonEngine',
+  architecture_unsupported: 'localReasonArchitecture',
 };
 
 /** Where a row runs → its badge. A registry, so a new backend is one entry here. */

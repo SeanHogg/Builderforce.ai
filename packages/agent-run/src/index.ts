@@ -170,6 +170,10 @@ export {
   resolveCompactionReserveTokensFloor,
 } from "./policy/compaction/reserve.js";
 export { HOLD_INPUT_SAFETY, IMAGE_CHAR_ESTIMATE, runRowHandoff, toRunRow, turnSizeOf, type TurnSizeInput } from "./policy/compaction/rows.js";
+// The per-row memo and the per-schema JSON length a surface's own transcript/wire caches share (`brain-embedded` wire rows, the
+// gateway's catalog fit), so no surface keeps a second copy of either.
+export { rowMemo } from "./rowMemo.js";
+export { jsonListChars } from "./jsonListChars.js";
 export { firstTurnReplyTokens, replyTokensFor } from "./replySize.js";
 export { firstTurnSize, turnHoldSize, type TurnHoldInput } from "./firstTurnSize.js";
 export { packForModelHandoff, type HandoffAccessor, type ModelHandoffInput, type ModelHandoffResult } from "./policy/compaction/handoff.js";
@@ -285,7 +289,7 @@ export {
   type ServedStreakState,
 } from "./policy/tools/cacheServedStreak.js";
 
-export { openingAnswer } from "./policy/context/openingAnswer.js";
+export { greetingAnswer, openingAnswer } from "./policy/context/openingAnswer.js";
 
 // THE knowledge recall port every host binds into `ContextSource.recall` (OWN-G010).
 export {

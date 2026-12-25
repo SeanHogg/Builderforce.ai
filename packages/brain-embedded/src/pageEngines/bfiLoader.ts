@@ -26,7 +26,7 @@ import { webGpuSupport } from './webgpu';
 
 export { createBfiEngine, type BfiEngineOptions, type BfiModule, type BfiPageEngine } from './bfiEngine';
 export { createBfiEmbedder, type BfiEmbedder, type BfiEmbedderOptions, type BfiEmbedding } from './bfiEmbedder';
-export { bfiSupportWithoutWasm } from './bfiSupport';
+export { bfiSupportWithoutWasm, withGpuRefused } from './bfiSupport';
 export { hfResolveUrl, type HfModelStore } from './hfModelStore';
 export { runBfiWorker, type RunBfiWorkerOptions } from './bfiWorker';
 export { servePageEngines, type PageEngineServerIo } from './remote/serve';

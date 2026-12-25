@@ -57,7 +57,7 @@ describe('host knowledge index — persist', () => {
     });
 
     it('names the file after the root id, collision-free', () => {
-        expect(indexFileName('repo')).toMatch(/^repo-[0-9a-f]{10}\.idx$/);
+        expect(indexFileName('repo', ['r1'])).toMatch(/^repo-[0-9a-f]{10}\.idx$/);
         expect(indexFileName('a/b')).not.toBe(indexFileName('a_b'));
     });
 

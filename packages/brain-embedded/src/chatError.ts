@@ -151,9 +151,10 @@ export const TOOLS_UNSUPPORTED = 'tools_unsupported';
  * The page-engine failure codes the banner names (brain-embedded `pageEngines/`): the
  * engine crashed (a wasm trap — it restarts on the next send), the engine serving the
  * model went away or went silent mid-answer, and the circuit breaker refusing a model
- * that trapped twice within ten minutes on this device.
+ * that trapped twice within ten minutes on this device; a model that needs the GPU after
+ * the GPU went away; and a model file with a weight type no backend here runs.
  */
-export const LOCAL_ENGINE_FAILURE_CODES = ['bfi_engine_crashed', 'page_engine_detached', 'model_keeps_crashing'] as const;
+export const LOCAL_ENGINE_FAILURE_CODES = ['bfi_engine_crashed', 'page_engine_detached', 'model_keeps_crashing', 'gpu_lost', 'bfi_unsupported_type'] as const;
 export type LocalEngineFailureCode = (typeof LOCAL_ENGINE_FAILURE_CODES)[number];
 
 const LOCAL_ENGINE_CODE_RE = new RegExp(`\\b(${LOCAL_ENGINE_FAILURE_CODES.join('|')})\\b`);

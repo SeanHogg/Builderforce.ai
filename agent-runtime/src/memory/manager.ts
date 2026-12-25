@@ -16,6 +16,7 @@ import { resolveMemorySearchConfig } from "../agents/memory-search.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { logCaughtError, logRejection } from "../logger.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
+import { queryComparable } from "./embedding-revision.js";
 import {
   createEmbeddingProvider,
   type EmbeddingProvider,
@@ -333,7 +334,13 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       ? await this.searchKeyword(cleaned, candidates).catch(() => [])
       : [];
 
-    const queryVec = await this.embedQueryWithTimeout(cleaned);
+    // Vectors of another embedding revision wait for the sync that replaces them; until then the text matches answer.
+    const comparable = await queryComparable(
+      this.provider.engine,
+      (revision) => this.computeProviderKey(revision),
+      this.readMeta()?.providerKey,
+    );
+    const queryVec = comparable ? await this.embedQueryWithTimeout(cleaned) : [];
     const hasVector = queryVec.some((v) => v !== 0);
     const vectorResults = hasVector
       ? await this.searchVector(queryVec, candidates).catch(() => [])

@@ -1,6 +1,6 @@
 /**
  * Reads `general.architecture` from a GGUF header, so serving can refuse an architecture
- * bfi does not run (qwen3 / qwen35 today) up front, with a typed reason, instead of after a
+ * bfi does not run (`loadableArchitectures.ts`) up front, with a typed reason, instead of after a
  * download. Only the first chunk is needed: the key is written first by every converter we
  * know of, but the reader walks the KV list until it finds it or runs out of bytes.
  */

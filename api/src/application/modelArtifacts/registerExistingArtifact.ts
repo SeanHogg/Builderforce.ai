@@ -7,16 +7,17 @@
  *
  * It reads each file back, checks it with the format's registry validator and digests it, so
  * the manifest is as honest as an upload's. Idempotent by prefix: a second call for the same
- * prefix returns the existing row. Emits ONE `own_model.artifact` span (§4a) — on failure too.
+ * prefix returns the existing row, also when the two run at once. Emits ONE `own_model.artifact` span
+ * (§4a) per row it creates, and per typed failure.
  */
 import { startStage, type ArtifactFile, type ArtifactFormat } from '@builderforce/model-artifact';
 import { sha256HexBytes } from '../../domain/shared/hash';
 import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import type { ArtifactBlobStore, ArtifactRecord, ArtifactRepository } from './artifactRepository';
-import { artifactFileKey } from './artifactLayout';
+import { artifactFileKey, isForeignArtifactPrefix } from './artifactLayout';
 import { insertArtifactRecord } from './artifactIntake';
 import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
-import { validateArtifactFiles, type ArtifactUploadFile } from './validateArtifactFiles';
+import { storedArchitecture, validateArtifactFiles, type ArtifactUploadFile } from './validateArtifactFiles';
 
 export interface RegisterExistingArtifactDeps {
   repo: Pick<ArtifactRepository, 'findByPrefix' | 'insert'>;
@@ -59,6 +60,9 @@ export async function registerExistingArtifact(deps: RegisterExistingArtifactDep
     return { ok: false, code, reason };
   };
 
+  // The prefix is unique per tenant only, so the database would take a second tenant's row over these files.
+  if (isForeignArtifactPrefix(input.tenantId, input.r2Prefix)) return fail('missing_file', `${input.r2Prefix} is not in this tenant's storage`);
+
   const files: ArtifactUploadFile[] = [];
   for (const path of input.paths) {
     const blob = await deps.blobs.get(artifactFileKey(input.r2Prefix, path));
@@ -79,16 +83,19 @@ export async function registerExistingArtifact(deps: RegisterExistingArtifactDep
   metrics.digestMs = clock() - t;
 
   // The same manifest + row + cache bump as an upload (artifactIntake), over the existing prefix.
+  const id = (deps.newId ?? (() => crypto.randomUUID()))();
   const artifact = await insertArtifactRecord(deps, {
-    id: (deps.newId ?? (() => crypto.randomUUID()))(),
+    id,
     tenantId: input.tenantId,
     format: input.format,
     r2Prefix: input.r2Prefix,
     files: digested,
-    architecture: input.architecture?.trim() || verdict.architecture || '',
+    architecture: storedArchitecture(verdict.architecture, input.architecture),
     license: input.license ?? null,
     traceId,
   });
+  // Another caller of this tenant registered the prefix since the read above: the row is theirs, and so is its span.
+  if (artifact.id !== id) return { ok: true, artifact, created: false };
   await emitOwnModelSpan(deps.spans, input.tenantId, timer.finish(metrics));
   return { ok: true, artifact, created: true };
 }

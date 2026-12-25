@@ -10,6 +10,7 @@
  */
 import { normalizeClassifications, normalizeUsePolicy } from '@builderforce/creation-canvas-contract';
 import type { DatasetRow } from '@builderforce/model-artifact';
+import { readDatasetGroup } from '../datasetGroup';
 import { optionText, type DatasetSourceEntry } from './datasetSource';
 
 /** Ceiling on one promoted corpus. Well above any board a person assembles by hand and
@@ -19,21 +20,51 @@ export const MAX_IMPORTED_EXAMPLES = 5_000;
 
 export const NO_USABLE_EXAMPLES = 'No usable examples: each row needs an instruction and an output';
 
-/** The rows an import keeps: `instruction` and `output` strings; `input` defaults to ''. */
+/** A row whose `group` breaks the rule (`datasetGroup.ts`): the import is refused, naming the row. */
+export class MalformedGroupError extends Error {}
+
+/**
+ * The rows an import keeps: `instruction` and `output` strings; `input` defaults to ''. A row's `group` (a Teach
+ * recording's id) is kept, so the rows that share one are split together; a malformed one throws {@link MalformedGroupError}.
+ * Only the rows kept are checked: a row that is not used cannot refuse the import, on either route.
+ */
 export function importedRows(examples: unknown): DatasetRow[] {
   if (!Array.isArray(examples)) return [];
   return examples
-    .filter((row): row is { instruction: string; input?: unknown; output: string } =>
-      !!row && typeof row === 'object' && typeof (row as { instruction?: unknown }).instruction === 'string' && typeof (row as { output?: unknown }).output === 'string')
+    .map((row: unknown, index) => ({ row, index }))
+    .filter((kept): kept is { row: { instruction: string; input?: unknown; output: string; group?: unknown }; index: number } => {
+      const row = kept.row as { instruction?: unknown; output?: unknown } | null;
+      return !!row && typeof row === 'object' && typeof row.instruction === 'string' && typeof row.output === 'string';
+    })
     .slice(0, MAX_IMPORTED_EXAMPLES)
-    .map((row) => ({ instruction: row.instruction, input: typeof row.input === 'string' ? row.input : '', output: row.output }));
+    .map(({ row, index }) => {
+      const read = readDatasetGroup(row.group);
+      if (!read.ok) throw new MalformedGroupError(`examples.${index}: ${read.reason}`);
+      return {
+        instruction: row.instruction,
+        input: typeof row.input === 'string' ? row.input : '',
+        output: row.output,
+        ...(read.group !== undefined ? { group: read.group } : {}),
+      };
+    });
+}
+
+/** {@link importedRows}, or why they are refused. */
+function rowsOrRefusal(examples: unknown): DatasetRow[] | string {
+  try {
+    return importedRows(examples);
+  } catch (error) {
+    if (error instanceof MalformedGroupError) return error.message; // the caller's mistake: answered as its 400
+    throw error;
+  }
 }
 
 export const canvasImportSource: DatasetSourceEntry = {
   id: 'canvas-import',
   reservesRow: false,
   async collect(input) {
-    const rows = importedRows(input.options.examples);
+    const rows = rowsOrRefusal(input.options.examples);
+    if (typeof rows === 'string') return { ok: false, code: 'invalid_group', error: rows };
     if (rows.length === 0) return { ok: false, code: 'empty', error: NO_USABLE_EXAMPLES };
     const name = input.name?.trim() || 'Canvas import';
     return {

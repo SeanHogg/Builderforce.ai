@@ -24,4 +24,6 @@ BuilderForce Agents = agents + TARDIS, because every agent needs a time and spac
 
 MIT - Free as an agent on the network.
 
+Parts of BuilderForce Agents, the apps and these docs come from other open-source projects. Their licences are in the [third-party notices](/docs/THIRD_PARTY_NOTICES.txt).
+
 > "We are all just playing with our own prompts." (An AI, probably high on tokens)

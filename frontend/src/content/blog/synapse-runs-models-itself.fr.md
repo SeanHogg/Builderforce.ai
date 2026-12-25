@@ -1,5 +1,7 @@
 # Synapse exécute désormais les modèles lui-même
 
+> **Mise à jour, 25 décembre 2026 :** Bonsai 2, y compris le modèle 27B cité plus bas, n’est pas pris en charge dans la version actuelle. Le moteur lit ses formats de fichier, mais la prise en charge du modèle lui-même est encore en cours de développement et de test. Nous mettrons cet article à jour une fois les tests réussis.
+
 > **Mise à jour, 23 décembre 2026 :** le moteur fonctionne désormais dans les types de projets IA de l’application de bureau : choisissez-en un, et Synapse télécharge un modèle adapté à votre machine et l’exécute hors ligne, sans décompte. Lire [Vos propres modèles d’IA, sur votre propre machine](/blog/local-models-in-the-desktop-app).
 
 Synapse exécute désormais les modèles lui-même. Ollama n’est pas nécessaire.

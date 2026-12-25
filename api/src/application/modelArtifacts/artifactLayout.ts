@@ -48,6 +48,20 @@ export function isTenantEvermindRef(tenantId: number, ref: string): boolean {
   return TENANT_KEYED_ROOTS.some((root) => ref.startsWith(`${root}/${tenantId}/`));
 }
 
+/** Every root of the layout: the tenant-keyed ones, and the backfilled one keyed by project (`ide/artifacts/<projectId>/…`). */
+const ARTIFACT_ROOTS: readonly string[] = [...TENANT_KEYED_ROOTS, 'ide/artifacts'];
+
+/**
+ * Whether `ref` cannot be one artifact's folder of `tenantId`: it is no safe path, it is a root of the
+ * layout or a parent of one (every tenant's files lie under it), or it lies under a tenant-keyed root and
+ * names another tenant, or none. A legacy prefix that carries no tenant id is not refused here.
+ */
+export function isForeignArtifactPrefix(tenantId: number, ref: string): boolean {
+  if (normaliseArtifactPath(ref) !== ref) return true;
+  if (ARTIFACT_ROOTS.some((root) => `${root}/`.startsWith(`${ref}/`))) return true;
+  return TENANT_KEYED_ROOTS.some((root) => ref.startsWith(`${root}/`)) && !isTenantEvermindRef(tenantId, ref);
+}
+
 /**
  * A file path inside an artifact, as written, or null when it is unsafe — THE shared rule
  * (`isSafeArtifactPath`, `@builderforce/model-artifact`): empty, absolute, a `.`/`..`, empty or

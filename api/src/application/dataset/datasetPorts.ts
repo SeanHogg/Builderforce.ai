@@ -42,6 +42,8 @@ export interface DatasetRepository {
 export interface DatasetBlobStore {
   putText(key: string, text: string, contentType: string): Promise<void>;
   getText(key: string): Promise<string | null>;
+  /** Is the object there? Its body is not read. */
+  exists(key: string): Promise<boolean>;
 }
 
 /** What the JSONL holds: `DatasetRow` (instruction tuning) or `CorpusRow` (continued pre-training). */

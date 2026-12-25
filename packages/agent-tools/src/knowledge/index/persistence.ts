@@ -9,11 +9,17 @@
  *     failed) is told apart ({@link readStoredIndexOutcome}): it may still hold a good index,
  *     so the host never writes over it from what it built in its place;
  *   - write: keyed by digest — an unchanged digest writes nothing — and atomic (a temp
- *     file, then a rename), so a crash mid-write leaves the previous index whole.
+ *     file, then a rename), so a crash mid-write leaves the previous index whole;
+ *   - generations: an app installed before `r2` rebuilds any index whose vectors are not `r1`'s, so sharing one file with it
+ *     would re-embed every card at each change of app. Each embedding generation has its own file: `<rootId>.idx` for `r1`,
+ *     `<rootId>.r2.idx` for `r2` ({@link indexFileName}). An app with no file of its own yet starts from the older one, cards
+ *     and review claims included ({@link olderIndexPaths}, `hostIndexStore.ts`), and never writes to it. ACCEPTED LIMIT: after
+ *     that first import, claims an older app saves do not reach the newer file.
  */
 
-import { loadKnowledgeIndex, sha256Hex, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import { EMBEDDER_CHAIN, loadKnowledgeIndex, sha256Hex, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeIndexFiles } from './contract.js';
+import { acceptedRevisions } from './embeddingRevisions.js';
 
 /** The directory under a workspace root that holds every root's index. */
 export const KNOWLEDGE_INDEX_DIR = '.builderforce/knowledge';
@@ -29,9 +35,21 @@ export function rootFileStem(rootId: string): string {
     return `${readable}-${sha256Hex(rootId).slice(0, 10)}`;
 }
 
+/**
+ * The index file's names for a root id, one per embedding generation, newest first. The first revision of `revisions` (oldest
+ * first) keeps the plain name; a later one is in it. The list is this BUILD's (what its engine may report), not the engine's
+ * answer, so every app of this build shares one file whether or not it has an engine.
+ */
+function indexFileNames(rootId: string, revisions: readonly string[]): string[] {
+    const stem = rootFileStem(rootId);
+    return revisions.map((revision, i) => `${stem}${i === 0 ? '' : `.${revision}`}${KNOWLEDGE_INDEX_EXT}`).reverse();
+}
+
+const buildRevisions = (): readonly string[] => acceptedRevisions(EMBEDDER_CHAIN[0]!);
+
 /** The index file's name for a root id. */
-export function indexFileName(rootId: string): string {
-    return `${rootFileStem(rootId)}${KNOWLEDGE_INDEX_EXT}`;
+export function indexFileName(rootId: string, revisions: readonly string[] = buildRevisions()): string {
+    return indexFileNames(rootId, revisions)[0]!;
 }
 
 const join = (dir: string, name: string): string => `${dir.replace(/[\\/]+$/, '')}/${name}`;
@@ -42,8 +60,13 @@ export function knowledgeIndexDir(workspaceRoot: string): string {
 }
 
 /** The absolute index path for `rootId` under `workspaceRoot`. */
-export function knowledgeIndexPath(workspaceRoot: string, rootId: string): string {
-    return join(knowledgeIndexDir(workspaceRoot), indexFileName(rootId));
+export function knowledgeIndexPath(workspaceRoot: string, rootId: string, revisions?: readonly string[]): string {
+    return join(knowledgeIndexDir(workspaceRoot), indexFileName(rootId, revisions));
+}
+
+/** The absolute paths apps of earlier embedding generations keep this root's index at, newest first; none while there is one generation. */
+export function olderIndexPaths(workspaceRoot: string, rootId: string, revisions: readonly string[] = buildRevisions()): string[] {
+    return indexFileNames(rootId, revisions).slice(1).map((name) => join(knowledgeIndexDir(workspaceRoot), name));
 }
 
 export type LoadedIndex = ReturnType<typeof loadKnowledgeIndex>;
@@ -80,6 +103,11 @@ export async function readStoredIndexOutcome(files: KnowledgeIndexFiles, path: s
 export async function readStoredIndex(files: KnowledgeIndexFiles, path: string, embedder: EmbedderPort | undefined): Promise<LoadedIndex | undefined> {
     const read = await readStoredIndexOutcome(files, path, embedder);
     return read.kind === 'loaded' ? read.index : undefined;
+}
+
+/** Deletes `path`. A host that cannot delete empties it: every reader here takes an empty file for an absent one. */
+export async function deleteIndexFile(files: KnowledgeIndexFiles, path: string): Promise<void> {
+    await (files.remove ? files.remove(path) : files.write(path, new Uint8Array()));
 }
 
 /** Write `bytes` to `path` atomically: a sibling temp file, then a rename over it. */

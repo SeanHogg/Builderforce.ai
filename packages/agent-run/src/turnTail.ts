@@ -9,14 +9,24 @@
 
 import { defaultEstimateTokens, isVolatileTail, messageTokens } from "./policy/compaction/pack.js";
 import type { RunMessage } from "./contract.js";
+import type { RenderedTail } from "./turnContext.js";
 
 /** Record the volatile tail of a request just built (none ⇒ 0), and hand the request back. */
 export function measureTurnTail(state: { tailTokens?: number }, request: RunMessage[]): RunMessage[] {
   const last = request.at(-1);
-  const tokens = last !== undefined && isVolatileTail(last) ? messageTokens(last, defaultEstimateTokens) : 0;
+  recordTurnTail(state, last !== undefined && isVolatileTail(last) ? messageTokens(last, defaultEstimateTokens) : 0);
+  return request;
+}
+
+/** Record the tail the turn already rendered and measured (`prepareTurn`), and hand its rows back: the same figure, never re-estimated. */
+export function preparedTail(state: { tailTokens?: number }, rendered: RenderedTail): readonly RunMessage[] {
+  recordTurnTail(state, rendered.rowTokens);
+  return rendered.rows;
+}
+
+function recordTurnTail(state: { tailTokens?: number }, tokens: number): void {
   if (tokens > 0) state.tailTokens = tokens;
   else delete state.tailTokens;
-  return request;
 }
 
 /** The tokens the volatile tail of the run's latest request cost (0 before the first request). */

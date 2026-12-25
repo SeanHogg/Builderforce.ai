@@ -23,6 +23,8 @@ export function brainRunStorePort(c: RunCell, opts: BrainRunStoreOptions): RunSt
   return {
     load: () => undefined,
     save: () => undefined,
+    // Nothing reads a saved state back: the run's live state is returned in its outcome. Only the terminal settle checkpoints.
+    durable: false,
     appended(row) {
       if (row.role === 'system') return;
       const wire = toStreamMessage(row);

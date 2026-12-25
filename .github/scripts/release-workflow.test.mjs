@@ -193,6 +193,10 @@ test('regression: the plan job runs the single-workspace guard', () => {
   assert.match(jobBlock('plan'), /run: node scripts\/check-single-workspace\.mjs/);
 });
 
+test('regression: the plan job runs the licence guard, for every change and before any publish', () => {
+  assert.match(jobBlock('plan'), /run: node scripts\/check-license-files\.mjs/);
+});
+
 test('regression: jobs whose Brain dist comes from prepare-brain install with --ignore-scripts first', () => {
   for (const id of ['prepare-brain', 'verify-extension', 'package-extension', 'package-rovr', 'verify-frontend', 'build-frontend']) {
     const block = jobBlock(id);

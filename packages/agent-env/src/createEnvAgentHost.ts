@@ -169,6 +169,8 @@ function redactingStore(store: RunStore): RunStore {
   return {
     load: () => store.load(),
     save: (state) => store.save(redactDeep(state)),
+    // The host's store says whether it keeps what it is handed; the wrapper must not turn a non-durable store durable.
+    ...(store.durable === false ? { durable: false as const } : {}),
     ...(store.commitMemory ? { commitMemory: (consolidated: unknown) => store.commitMemory!(redactDeep(consolidated)) } : {}),
     ...(store.appended ? { appended: (row: Parameters<NonNullable<RunStore["appended"]>>[0]) => store.appended!(redactDeep(row)) } : {}),
     ...(store.isResumable ? { isResumable: (err: unknown) => store.isResumable!(err) } : {}),

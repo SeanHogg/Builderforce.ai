@@ -43,3 +43,28 @@ const subscribe = storageSubscription(CONSENT_STORAGE_KEY, CONSENT_CHANGED_EVENT
 export function useAnalyticsConsent(): boolean {
   return useSyncExternalStore(subscribe, hasAnalyticsConsent, () => false);
 }
+
+/** Whether the consent card is on screen now. NOT "consent unanswered": with no card mounted it is false. */
+let consentPromptOpen = false;
+const promptListeners = new Set<() => void>();
+
+/** Published by the consent card; surfaces that would cover it wait while it is true. */
+export function setConsentPromptOpen(open: boolean): void {
+  if (consentPromptOpen === open) return;
+  consentPromptOpen = open;
+  promptListeners.forEach((listener) => listener());
+}
+
+/** The live value, for an effect whose rendered value may predate the card's first publish. */
+export function isConsentPromptOpen(): boolean {
+  return consentPromptOpen;
+}
+
+function subscribePrompt(listener: () => void): () => void {
+  promptListeners.add(listener);
+  return () => { promptListeners.delete(listener); };
+}
+
+export function useConsentPromptOpen(): boolean {
+  return useSyncExternalStore(subscribePrompt, isConsentPromptOpen, () => false);
+}

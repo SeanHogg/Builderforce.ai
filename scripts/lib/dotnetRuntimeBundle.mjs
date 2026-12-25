@@ -10,7 +10,7 @@
  * again, so its bytes never change and it can be cached `immutable`.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { EXACT_VERSION } from './pnpmLockfile.mjs';
 
@@ -33,6 +33,19 @@ export const DOTNET_BUNDLE_FORMAT = 2;
 export function bundleObjectKey(version, relativePath) {
   if (!EXACT_VERSION.test(version)) throw new Error(`Not an exact version: ${version}`);
   return `${DOTNET_BUNDLE_R2_PREFIX}${version}/${relativePath.split('\\').join('/')}`;
+}
+
+/** Our licence and the upstream licence texts the bundle's pack step writes beside the manifest, which does not list them. */
+export function bundleLicenseFiles(dir) {
+  const texts = existsSync(join(dir, 'licenses')) ? readdirSync(join(dir, 'licenses')).sort() : [];
+  return [...(existsSync(join(dir, 'LICENSE')) ? ['LICENSE'] : []), ...texts.map((name) => `licenses/${name}`)];
+}
+
+/** Which licence texts the bundle in `dir` lacks: no copy of it may ship without them. */
+export function bundleLicenseProblems(dir) {
+  const files = bundleLicenseFiles(dir);
+  const missing = [...(files.includes('LICENSE') ? [] : ['LICENSE']), ...(files.some((file) => file !== 'LICENSE') ? [] : ['licenses/'])];
+  return missing.map((name) => `${name} is missing: the .NET bundle needs the licence texts its pack step writes (builderforce-webcontainers, after 2026.11.72)`);
 }
 
 /** Upload order: every file the manifest lists, then the manifest itself LAST (it is what says "this version is here"). */

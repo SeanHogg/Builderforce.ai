@@ -60,7 +60,8 @@
 /* WP-F's gate-anchored site sign: the stage positions the anchor; the sign flows inside it. */
 .aw-sign-anchor > .aw-sign { position:static; max-width:min(16rem,60vw); box-shadow:var(--stage-shadow,none); }
 
-.aw-coach { position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:12px; background:color-mix(in srgb,var(--stage-bg,var(--bf-surface)) 55%,transparent); }
+/* Above the drawer: an open panel never hides part of the first-run card. */
+.aw-coach { position:absolute; inset:0; z-index:calc(var(--bf-z-overlay,20) + 1); display:flex; align-items:center; justify-content:center; padding:12px; background:color-mix(in srgb,var(--stage-bg,var(--bf-surface)) 55%,transparent); }
 .aw-coach__card { width:min(600px,100%); box-sizing:border-box; padding:16px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:12px; box-shadow:var(--stage-shadow,none); }
 .aw-coach__card h4 { margin:0 0 10px; font-size:14px; }
 .aw-coach__steps { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:0 0 12px; padding:0; list-style:none; }

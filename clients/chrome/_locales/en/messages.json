@@ -639,6 +639,10 @@
     "message": "This engine is not available here yet.",
     "description": "Why a model cannot run: engine missing"
   },
+  "lmReasonArchitecture": {
+    "message": "This model's type isn't supported by the local engine yet.",
+    "description": "Why a model cannot run: the local engine loads no model of this family"
+  },
   "lmReasonVram": {
     "message": "Needs more GPU memory than this device has.",
     "description": "Why a model cannot run: not enough GPU memory"
@@ -1894,6 +1898,10 @@
   "connErrFailed": {
     "message": "Could not reconnect.",
     "description": "Composer Status tab, Connected accounts: errFailed"
+  },
+  "connErrManagerRequired": {
+    "message": "Requires Manager role",
+    "description": "Composer Status tab, Connected accounts: errManagerRequired"
   },
   "tabKnowledge": {
     "message": "Knowledge",

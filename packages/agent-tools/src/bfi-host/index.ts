@@ -1,5 +1,6 @@
 export { nativeAddonPath, loadNativeBfi, type AddonLookup, type BfiNodeFace } from './native.js';
 export { createFileModelStore, fileStamp, modelFileStamp, withModelFileOverride, type FileFetch, type FileModelStore, type FileModelStoreOptions } from './modelFiles.js';
+export { anyModelReady } from './anyReady.js';
 export { storedTenantRows, storedTenantRowsReader } from './tenantSidecar.js';
 // The ONE write-beside-then-rename part-file name, its orphan sweep and THE blocked-rename retry; the editor's
 // streamed Model Studio save uses the first two, the local-first journal's `renameDurably` the retry.

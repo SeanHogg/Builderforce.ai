@@ -10,7 +10,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
-  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_R2_PREFIX, WEBCONTAINERS_PACKAGE, bundleObjectKey, bundleProblems, uploadOrder,
+  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_R2_PREFIX, WEBCONTAINERS_PACKAGE, bundleLicenseFiles, bundleLicenseProblems,
+  bundleObjectKey, bundleProblems, uploadOrder,
 } from './dotnetRuntimeBundle.mjs';
 import { lockedImporterVersion } from './pnpmLockfile.mjs';
 
@@ -93,6 +94,34 @@ test('accepts a bundle whose files match the manifest, and names every mismatch'
   } finally {
     rmSync(old.dir, { recursive: true, force: true });
   }
+});
+
+test('regression: a bundle without our licence or the upstream texts is refused, and the mirror uploads them', () => {
+  // regression: the manifest lists neither, so the mirror left them out and the VSIX shipped a bundle without any.
+  const { dir } = bundle({ '_framework/dotnet.js': 'js' });
+  try {
+    assert.equal(bundleLicenseProblems(dir).length, 2);
+    mkdirSync(join(dir, 'licenses'));
+    writeFileSync(join(dir, 'LICENSE'), 'ours');
+    assert.match(bundleLicenseProblems(dir).join(), /^licenses\/ is missing/);
+    writeFileSync(join(dir, 'licenses/b.txt'), 'b');
+    writeFileSync(join(dir, 'licenses/a.txt'), 'a');
+    assert.deepEqual(bundleLicenseProblems(dir), []);
+    assert.deepEqual(bundleLicenseFiles(dir), ['LICENSE', 'licenses/a.txt', 'licenses/b.txt']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const mirror = readFileSync(join(root, '.github/scripts/publish-dotnet-runtime.mjs'), 'utf8');
+  assert.match(mirror, /\.\.\.bundleLicenseProblems\(dir\)/);
+  assert.match(mirror, /order = \[\.\.\.bundleLicenseFiles\(dir\), \.\.\.uploadOrder\(/);
+});
+
+test('regression: both ways the preview action gets the bundle need its licence texts', () => {
+  // regression: a repaired bundle was handed on straight from the build, which writes no licence texts.
+  const action = readFileSync(join(root, '.github/actions/preview-dotnet-bundle/action.yml'), 'utf8').replaceAll('\r\n', '\n');
+  const repaired = action.slice(action.indexOf("MATCHED === 'true'"), action.indexOf('process.exit(0)'));
+  assert.match(repaired, /pack-dotnet-runtime\.mjs[\s\S]*requireLicenses\(dir, [\s\S]*console\.log\('dir='/);
+  assert.match(action.slice(action.indexOf('process.exit(0)')), /requireLicenses\(dir, spec\);\n\s*console\.log\('dir='/);
 });
 
 test('the API route reads the same bucket prefix', () => {

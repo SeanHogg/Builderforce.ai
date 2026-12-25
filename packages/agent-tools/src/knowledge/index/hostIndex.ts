@@ -9,67 +9,40 @@
  *     as ONE revision (`hostIndexCommit.ts`): the cards are staged while reads go on, then committed behind the read gate
  *     (`readGate.ts`) — reads wait for the commit and it waits for the reads already running — and a commit that fails part-way
  *     restores the revision before it, so none sees a half-written index; the graph's edges are kept for one-hop recall expansion;
- *   - IDLE: a changed embedder fingerprint (a warm model appeared, or another one) ⇒
- *     rebind, and `compact()` re-embeds every card — the engine never mixes fingerprints;
- *     churn over 10% since the last compaction ⇒ `compact()`; then persist when the digest
- *     moved (atomic) — and only over a file the live engine succeeds (`hostIndexStore.ts`: never from a stand-in for a file
- *     that could not be read). Queries wait only for the rebind + compaction (behind the read gate), never for the idle schedule or the write;
+ *   - IDLE: a changed embedder fingerprint (a warm model appeared, or another one) ⇒ rebind; where the stored vectors are not
+ *     that embedder's, every card is embedded again BESIDE the live index (`embedderRebuild.ts`), which goes on answering from
+ *     its exact and lexical tiers and taking writes — the engine never mixes fingerprints;
+ *     churn over 10% since the last compaction ⇒ `compact()` (it embeds nothing: a written card has its vector already);
+ *     then persist when the digest moved (atomic) — and only over a file the live engine succeeds (`hostIndexStore.ts`: never
+ *     from a stand-in for a file that could not be read). Queries wait only for a swap or that compaction (behind the read
+ *     gate), never for an embedding of the whole index, the idle schedule or the write;
  *   - a write nothing re-derives (a review's graph, a review's retire) is acknowledged only where it can be persisted: on a
  *     stand-in for an unreadable file it first retires the stand-in if the file reads now, else it is refused
  *     ({@link HostIndex.persistable}) — the seed's own writes are re-derived by every load, so the stand-in still takes them.
  */
 
 import {
-    createKnowledgeIndex, fileRefOf, loadKnowledgeIndex, pathOfRef,
-    type EmbedderPort, type GraphNeighbours, type IndexDoc, type IndexHit, type IndexParams, type KnowledgeGraph, type NodeRef, type SimilarPair,
+    createKnowledgeIndex, loadKnowledgeIndex,
+    type EmbedderPort, type IndexDoc, type IndexHit, type KnowledgeGraph, type SimilarPair,
 } from '@seanhogg/builderforce-memory/knowledge';
-import type { HitMeta, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit, StagedGraph } from './contract.js';
+import type { HostKnowledgeIndexCore, Recall, StagedGraph } from './contract.js';
 import { upsertBudget } from './cooperativeUpsert.js';
 import { commitCards, stageCards, type CommitTarget } from './hostIndexCommit.js';
-import { clearRecords, forgetRecords, graphNeighbours, recordStoredSignatures, type Edge, type GraphRecords } from './hostIndexGraph.js';
+import { EmbedderRebuild, lacksVectors } from './embedderRebuild.js';
+import { cardsOfFiles, clearRecords, forgetRecords, recalledHits, recordStoredSignatures, type GraphRecords } from './hostIndexGraph.js';
+import type { HostIndexOptions } from './hostIndexOptions.js';
+import { NEAR_DUPLICATE_MAX_PAIRS, NEAR_DUPLICATE_MIN, pairsTouching } from './hostIndexPairs.js';
 import { PersistedIndexStore } from './hostIndexStore.js';
 import type { LoadedIndex } from './persistence.js';
-import { ReadGate, type ReadGateOptions } from './readGate.js';
+import { ReadGate } from './readGate.js';
 import { SeedRunner } from './seedRunner.js';
 
+export type { HostIndexOptions } from './hostIndexOptions.js';
 export { META_TEXT_EXCERPT } from './hostIndexGraph.js';
+export { NEAR_DUPLICATE_MAX_PAIRS, NEAR_DUPLICATE_MIN, SIMILAR_PAIRS_PER_ID } from './hostIndexPairs.js';
 
 /** Churn share since the last compaction that triggers the next one. */
 export const COMPACT_CHURN = 0.1;
-/** The Duplication lens's default near-duplicate floor (design: "Consumers"). */
-export const NEAR_DUPLICATE_MIN = 0.92;
-/** Most pairs one similar-pairs pass returns. */
-export const NEAR_DUPLICATE_MAX_PAIRS = 2_000;
-/** Most pairs `similar` keeps for any one claim it was asked about (best first). */
-export const SIMILAR_PAIRS_PER_ID = 20;
-
-export interface HostIndexOptions {
-    rootId: string;
-    /** The index file; absent (or no `files`) ⇒ in memory only. */
-    path?: string;
-    files?: KnowledgeIndexFiles;
-    /** The warm embedder right now (`resolveWarmEmbedder`); undefined ⇒ exact + lexical only. */
-    embedder?: () => Promise<EmbedderPort | undefined>;
-    idle: IdleScheduler;
-    /** Fills the root on first use (the workspace repository: the code pack). Runs in the background. */
-    seed?: (index: HostKnowledgeIndexCore) => Promise<void>;
-    /** A review must publish after the workspace seed it supersedes. Reads can use the current index throughout. */
-    waitForSeed?: () => Promise<void> | undefined;
-    params?: Partial<IndexParams>;
-    onError?: (e: unknown) => void;
-    /**
-     * The yield of a graph upsert's card build and slices (asked after every card), and of the load-time signature recording
-     * of a stored index (asked after every stored card, `recordStoredSignatures`). Default: a fresh time budget per upsert and
-     * per load (`upsertBudget`). Tests inject one.
-     */
-    pause?: () => Promise<void>;
-    /** How long a write waits for running reads, and its timer (`readGate.ts`). Tests inject them. */
-    readDrain?: Pick<ReadGateOptions, 'drainTimeoutMs' | 'timer'>;
-}
-
-const prefixOf = (id: string): string => id.slice(0, id.indexOf(':') + 1);
-/** The file ref of an index card id: every card is stored under its node ref, so the string the engine lists is one. */
-const fileOfCardId = (id: string): string => fileRefOf(id as NodeRef);
 
 class HostIndex implements HostKnowledgeIndexCore {
     private index: LoadedIndex | undefined;
@@ -79,16 +52,18 @@ class HostIndex implements HostKnowledgeIndexCore {
     /** The file and whether the engine may be saved over it (`hostIndexStore.ts`); the seed, never two at once (`seedRunner.ts`). */
     private readonly store: PersistedIndexStore;
     private readonly seeds: SeedRunner | undefined;
+    private readonly rebuild: EmbedderRebuild;
+    /** The live index keeps stored vectors, and holds cards written while they could not be extended: those have none yet. */
+    private unembedded = false;
     private churn = 0;
     private chain: Promise<unknown> = Promise.resolve();
-    private readonly hashes = new Map<string, string>();
-    private readonly meta = new Map<string, HitMeta>();
-    private readonly adjacency = new Map<string, Edge[]>();
-    /** The three maps above, as `hostIndexGraph.ts` writes them. */
+    private readonly hashes: GraphRecords['hashes'] = new Map();
+    private readonly meta: GraphRecords['meta'] = new Map();
+    private readonly adjacency: GraphRecords['adjacency'] = new Map();
     private readonly records: GraphRecords = { hashes: this.hashes, meta: this.meta, adjacency: this.adjacency };
     private nearDup: SimilarPair[] | undefined;
     private mutating = false;
-    /** Every engine mutation (upsert slices, removes, `similar`'s cards, the idle pass's rebind + compaction) runs behind this, after running reads drain ({@link read}). */
+    /** Every engine mutation (upsert slices, removes, `similar`'s cards, the idle pass's compaction) and every swap of the engine runs behind this, after running reads drain ({@link read}). */
     private readonly gate: ReadGate;
     /**
      * Cards `similar` added for a review's new claims before the graph (and so a node) backs
@@ -101,7 +76,23 @@ class HostIndex implements HostKnowledgeIndexCore {
 
     constructor(private readonly o: HostIndexOptions) {
         this.gate = new ReadGate({ ...o.readDrain, onDrainTimeout: (e) => o.onError?.(e) });
-        this.store = new PersistedIndexStore(o.files, o.path, (e) => o.onError?.(e));
+        this.store = new PersistedIndexStore(o.files, o.path, (e) => o.onError?.(e), o.olderPaths);
+        this.rebuild = new EmbedderRebuild({
+            rootId: o.rootId, onError: (e) => o.onError?.(e),
+            ...(o.files ? { files: o.files } : {}), ...(o.path ? { path: o.path } : {}), ...(o.notice ? { notice: o.notice } : {}),
+            host: {
+                live: () => this.index!,
+                bound: () => this.bound,
+                unembedded: () => this.unembedded,
+                exclusive: (work) => this.exclusive(work),
+                swap: async (next) => {
+                    await this.gate.write(async () => { this.index = next; });
+                    this.churn = 0;
+                    this.unembedded = false;
+                },
+                persist: () => this.persist(),
+            },
+        });
         const seed = o.seed;
         this.seeds = seed ? new SeedRunner(() => seed(this), (e) => o.onError?.(e)) : undefined;
     }
@@ -126,9 +117,11 @@ class HostIndex implements HostKnowledgeIndexCore {
         const index = stored ?? createKnowledgeIndex({ ...(embedder ? { embedder } : {}), ...(this.o.params ? { params: this.o.params } : {}) });
         // What the stored index holds, so churn after the load counts only real changes (`hostIndexCommit.ts`). Cooperatively.
         if (stored) await recordStoredSignatures(this.records, stored, upsertBudget(this.o.pause));
+        this.unembedded = !!stored && index.storage().nodes > 0 && await this.store.hasUnembedded();
         this.index = index;
         this.bound = embedder?.fingerprint;
-        if (embedder && index.size() > 0 && !index.tiers().includes('dense')) this.scheduleIdle();
+        // An index an earlier generation's file held is saved under this one's name as soon as it is quiet.
+        if ((embedder && (this.unembedded || lacksVectors(index))) || this.store.imported) this.scheduleIdle();
         this.seeds?.request();
     }
 
@@ -170,14 +163,22 @@ class HostIndex implements HostKnowledgeIndexCore {
     }
 
     private scheduleIdle(): void {
-        this.o.idle(() => this.flush());
+        this.o.idle(async () => {
+            const rebuilt = await this.pass();
+            if (!this.o.detachRebuild) await rebuilt.done;
+        });
     }
 
-    /** A query noticed the warm embedder differs from the bound one: re-embed on idle. */
+    /** Cards were just written to `index`: without its vector tier they got no vector, which matters where it keeps stored ones. */
+    private noteUnembedded(index: LoadedIndex): void {
+        if (lacksVectors(index) && index.storage().nodes > 0) this.unembedded = true;
+    }
+
+    /** A query noticed the warm embedder differs from the bound one (or a rebuild failed a while ago): re-embed on idle. */
     private async noticeEmbedder(): Promise<void> {
         if (!this.o.embedder) return;
         const now = await this.warmEmbedder();
-        if (now?.fingerprint !== this.bound && (now || this.bound)) this.scheduleIdle();
+        if (now?.fingerprint !== this.bound || (now && this.rebuild.retryDue())) this.scheduleIdle();
     }
 
     async search(q: string, k = 10): Promise<IndexHit[]> {
@@ -191,40 +192,33 @@ class HostIndex implements HostKnowledgeIndexCore {
         const k = opts.k ?? 8;
         return this.read(async (index) => {
             void this.noticeEmbedder();
-            const hits = (await index.search(q, { k })).filter((h) => !this.provisional.has(h.id));
-            const own = new Set(hits.map((h) => h.id));
-            const expanded = index.expand(hits, this.neighbours, { hops: opts.hops ?? 1 }).slice(0, k * 2);
-            const out: RecalledHit[] = expanded.map((h) => {
-                const path = pathOfRef(h.id);
-                const meta = this.meta.get(h.id);
-                return { ...h, ...(path ? { path } : {}), ...(meta ? { meta } : {}), ...(own.has(h.id) ? {} : { expanded: true }) };
-            });
-            return { hits: out, tiers: index.tiers(), digest: index.digest() };
+            const found = (await index.search(q, { k })).filter((h) => !this.provisional.has(h.id));
+            return { hits: recalledHits(this.records, index, found, opts.hops ?? 1, k * 2), tiers: index.tiers(), digest: index.digest() };
         });
     }
-
-    private readonly neighbours: GraphNeighbours = graphNeighbours(this.records);
 
     /**
      * Near-duplicate pairs touching `ids`: between them and everything already in the index,
      * and among them. A claim a review has just written is not in the index yet (hosts index
      * the graph after the review), so `texts` carries the text of those: they are added to the
      * index under their own ids (the graph's next upsert replaces them) and the index is
-     * compacted once, so the pairs come from the index's own embeddings and scoring.
+     * compacted once, so the pairs come from the index's own embeddings and scoring. While the index waits for its vectors
+     * under a changed embedder, this waits for that rebuild (searches do not); where it failed, there is nothing to pair with.
      */
     async similar(ids: string[], texts: ReadonlyMap<string, string> = new Map()): Promise<SimilarPair[]> {
         await this.ready();
-        const wanted = new Set(ids);
         const fresh: IndexDoc[] = ids.filter((id) => texts.has(id)).map((id) => ({ id, text: texts.get(id)! }));
-        const out: SimilarPair[] = [];
-        await this.exclusive(async () => {
+        if (fresh.length > 0 && this.bound && this.index && lacksVectors(this.index)) await this.flush().catch((e: unknown) => this.o.onError?.(e));
+        return this.exclusive(async () => {
             // The idle pass may have swapped the index since `ready()`.
             const index = this.index!;
             // A claim an earlier run already indexed keeps its card (label + sections, entity keys): upsert replaces by id, and the raw claim text is the poorer card.
             const unseen = fresh.filter((d) => !index.has(d.id));
             if (unseen.length > 0) await this.gate.write(async () => {
-                const before = this.bound ? index.digest() : undefined;
+                // Never a compaction that would embed the whole index here, behind the gate.
+                const before = this.bound && !lacksVectors(index) ? index.digest() : undefined;
                 await index.upsert(unseen);
+                this.noteUnembedded(index);
                 for (const doc of unseen) this.provisional.add(doc.id);
                 if (before !== undefined && index.digest() !== before) {
                     await index.compact();
@@ -232,19 +226,8 @@ class HostIndex implements HostKnowledgeIndexCore {
                     this.scheduleIdle();
                 }
             });
-            // The index caps a pass at its best pairs overall, which could be none of ours: take
-            // them all, keep the ones that touch the ids asked about, and cap per asked id.
-            const perId = new Map<string, number>();
-            for (const idPrefix of [...new Set(ids.map(prefixOf))].sort()) {
-                for (const p of index.similarPairs({ minSimilarity: NEAR_DUPLICATE_MIN, maxPairs: Number.MAX_SAFE_INTEGER, ...(idPrefix ? { idPrefix } : {}) })) {
-                    const mine = [p.a, p.b].filter((id) => wanted.has(id));
-                    if (mine.length === 0 || mine.every((id) => (perId.get(id) ?? 0) >= SIMILAR_PAIRS_PER_ID)) continue;
-                    for (const id of mine) perId.set(id, (perId.get(id) ?? 0) + 1);
-                    out.push(p);
-                }
-            }
+            return pairsTouching(index, ids);
         });
-        return out.sort((x, y) => (x.a < y.a ? -1 : x.a > y.a ? 1 : x.b < y.b ? -1 : x.b > y.b ? 1 : 0));
     }
 
     /**
@@ -294,6 +277,7 @@ class HostIndex implements HostKnowledgeIndexCore {
         this.loading = undefined;
         this.bound = undefined;
         this.store.forget();
+        this.unembedded = false;
         this.churn = 0;
         this.nearDup = undefined;
         clearRecords(this.records);
@@ -336,7 +320,9 @@ class HostIndex implements HostKnowledgeIndexCore {
             const staged = await stageCards(batch, this.o.pause);
             await this.gate.write(async () => {
                 const phantoms = settle ? [...this.provisional].filter((id) => !settle.has(id)) : [];
-                this.churn += await commitCards(this.commitTarget, staged, [...removeIds, ...phantoms], this.o.pause);
+                const changed = await commitCards(this.commitTarget, staged, [...removeIds, ...phantoms], this.o.pause);
+                this.churn += changed;
+                if (changed > 0) this.noteUnembedded(this.index!);
                 if (settle) this.provisional.clear();
             });
         });
@@ -365,17 +351,10 @@ class HostIndex implements HostKnowledgeIndexCore {
 
     removeSources(fileRefs: readonly string[]): void {
         if (fileRefs.length === 0) return;
-        const gone = new Set(fileRefs);
         void this.exclusive(async () => {
             // A review's retire: nothing re-derives it either.
             await this.persistable();
-            // The engine's own ids by prefix (ids only): the section cards of EVERY session go with their file's, not just the ones
-            // this session upserted. A prefix also matches a sibling path (`a.ts` / `a.tsx`): `fileRefOf` keeps only the retired files'.
-            // The live engine is always the shipped one (`LoadedIndex`), which always lists its ids: no fallback.
-            const index = this.index!;
-            const ids = new Set(fileRefs);
-            for (const ref of gone) for (const id of index.ids(ref)) if (gone.has(fileOfCardId(id))) ids.add(id);
-            await this.removeNow(ids);
+            await this.removeNow(cardsOfFiles(this.index!, fileRefs));
         }).then(() => this.scheduleIdle(), (e: unknown) => this.o.onError?.(e));
     }
 
@@ -388,32 +367,49 @@ class HostIndex implements HostKnowledgeIndexCore {
     }
 
     async flush(): Promise<void> {
-        await this.exclusive(() => this.idlePass());
+        await (await this.pass()).done;
     }
 
-    private async idlePass(): Promise<void> {
+    /** One idle pass. `done` settles with the rebuild it started or joined, if any (wrapped: an async function would wait for a bare promise). */
+    private async pass(): Promise<{ done: Promise<void> }> {
+        const embedder = await this.exclusive(() => this.idlePass());
+        return { done: embedder ? this.rebuild.run(embedder) : Promise.resolve() };
+    }
+
+    /** Rebinds, compacts on churn and saves. Returns the embedder the index's cards still need vectors of, if any. */
+    private async idlePass(): Promise<EmbedderPort | undefined> {
         // Fetched before the gate: the embedder port may itself read the index (the read rule, `readGate.ts`).
         const embedder = await this.warmEmbedder();
-        await this.gate.write(async () => {
-            let index = this.index!;
-            if (embedder?.fingerprint !== this.bound) {
-                // Rebind: the stored state under the embedder warm now. A different
-                // fingerprint leaves the dense tier absent until the compaction below.
-                index = this.index = loadKnowledgeIndex(index.serialize(), embedder);
+        if (embedder?.fingerprint !== this.bound) {
+            // Rebind: the stored state under the embedder warm now. A different fingerprint leaves the dense tier absent until
+            // the rebuild lands. Loaded before the gate: no write can come in between (the exclusive section).
+            const rebound = loadKnowledgeIndex(this.index!.serialize(), embedder);
+            await this.gate.write(async () => {
+                this.index = rebound;
                 this.bound = embedder?.fingerprint;
-            }
-            const size = index.size();
-            const mismatch = !!embedder && size > 0 && !index.tiers().includes('dense');
-            if (embedder && size > 0 && (mismatch || this.churn > size * COMPACT_CHURN)) {
-                await index.compact();
-                this.churn = 0;
-            }
-        });
+            });
+        }
+        const index = this.index!;
+        const needed = !!embedder && (this.unembedded || lacksVectors(index));
+        if (embedder && !needed && this.churn > index.size() * COMPACT_CHURN) {
+            await this.gate.write(() => index.compact());
+            this.churn = 0;
+        }
+        const saved = await this.persist();
+        if (saved && embedder && !needed && index.size() > 0) await this.rebuild.settled();
+        return needed && this.index ? embedder : undefined;
+    }
+
+    /** Inside the exclusive section: saves the live index where it may be. Whether the file holds it now. */
+    private async persist(): Promise<boolean> {
         // Claims a review is still comparing are not knowledge yet: nothing is saved until they are written or dropped.
-        if (this.provisional.size > 0) return;
+        if (this.provisional.size > 0) return false;
         // A stand-in for a file that could not be read is never saved over it; once the file reads, the next use loads it.
-        if (await this.store.readableAgain()) return this.dropEngine();
-        await this.store.save(this.index!);
+        if (await this.store.readableAgain()) {
+            this.dropEngine();
+            return false;
+        }
+        return this.store.save(this.index!, this.unembedded);
     }
 }
 

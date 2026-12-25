@@ -45,6 +45,28 @@ describe('tenantCatalogRows — LoRA adapters', () => {
     expect(tenantCatalogRows([BASE, { ...ADAPTER, files: [{ path: 'adapter_config.json', bytes: 1 }] }]).some((r) => r.model === 'tenant-lora1')).toBe(false);
   });
 
+  /** The adapter's row when it lists `paths`, and what was reported about it. */
+  const listing = (...paths: string[]) => {
+    const lines: string[] = [];
+    const files = ['adapter_config.json', ...paths].map((path) => ({ path, bytes: 1 }));
+    const row = tenantCatalogRows([BASE, { ...ADAPTER, files }], (line) => lines.push(line)).find((r) => r.model === 'tenant-lora1');
+    return { weights: row?.source.kind === 'tenant' ? row.source.files[0] : undefined, lines };
+  };
+
+  it('regression: the root weights file wins over a nested one listed before it', () => {
+    expect(listing('checkpoint-10/adapter_model.safetensors', 'adapter_model.safetensors')).toEqual({ weights: 'adapter_model.safetensors', lines: [] });
+  });
+
+  it('regression: a single nested weights file is the adapter', () => {
+    expect(listing('peft/adapter_model.safetensors')).toEqual({ weights: 'peft/adapter_model.safetensors', lines: [] });
+  });
+
+  it('regression: two nested weights files and no root one are never guessed between: no row, and the reason is reported', () => {
+    const { weights, lines } = listing('checkpoint-10/adapter_model.safetensors', 'checkpoint-20/adapter_model.safetensors');
+    expect(weights).toBeUndefined();
+    expect(lines).toEqual([expect.stringMatching(/adapter lora1 lists 2 possible weights files \(checkpoint-10\/.*checkpoint-20\/.*no root adapter_model\.safetensors/)]);
+  });
+
   it('regression: the adapter refusals are stable machine codes (the unsupported refusal is retired)', () => {
     expect(TENANT_ADAPTER_BASE_MISSING).toBe('adapter_base_missing');
     expect(TENANT_ADAPTER_ARCHITECTURE_MISMATCH).toBe('adapter_architecture_mismatch');

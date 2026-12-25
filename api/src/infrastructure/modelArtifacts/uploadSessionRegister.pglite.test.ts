@@ -7,6 +7,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../database/connection';
+import { pgErrorOf } from '../database/uniqueViolation';
 import type { NewArtifactRecord } from '../../application/modelArtifacts/artifactRepository';
 import { evermindBytes, jsonBytes } from '../../application/modelArtifacts/modelArtifactFakes.testUtil';
 import { abortUpload, sweepStaleUploads } from '../../application/modelArtifacts/chunkedUpload/abortUpload';
@@ -181,6 +182,28 @@ describe('a chunked upload ends as an artifact with its files, or as nothing', (
     vi.spyOn(u.deps.store.repo, 'findByPrefix').mockRejectedValue(new Error('connection lost'));
     expect(await completeUpload(u.deps, u.ask)).toMatchObject({ ok: false, code: 'upload_completing' });
     expect(await state(u)).toEqual({ artifacts: 1, sessions: 0, objects: [...u.keys].sort() });
+  });
+
+  it('control: an insert the database refuses leaves no artifact, no session and no file', async () => {
+    const u = await uploaded();
+    const register = u.sessions.registerArtifact.bind(u.sessions);
+    // No such user: the foreign key refuses the row, and the statement's delete of the session with it.
+    let refusal: unknown;
+    u.sessions.registerArtifact = (id, claimedAt, row) => register(id, claimedAt, { ...row, createdBy: 'nobody' }).catch((err: unknown) => { refusal = err; throw err; });
+    expect(await completeUpload(u.deps, u.ask)).toMatchObject({ ok: false, code: 'storage_failed' });
+    expect(pgErrorOf(refusal)?.code).toBe('23503');
+    expect(await state(u)).toEqual(NOTHING);
+  });
+
+  it('control: an insert that lands after its upload was dropped registers nothing', async () => {
+    const u = await uploaded();
+    const register = u.sessions.registerArtifact.bind(u.sessions);
+    let land: () => Promise<unknown> = async () => 'never sent';
+    u.sessions.registerArtifact = async (...args) => { land = () => register(...args); throw new Error('fetch failed'); };
+    expect(await completeUpload(u.deps, u.ask)).toMatchObject({ ok: false, code: 'storage_failed' });
+    expect(await state(u)).toEqual(NOTHING);
+    expect(await land()).toBeNull();
+    expect(await state(u)).toEqual(NOTHING);
   });
 
   it('the lookup is paid only when the insert did not answer an artifact', async () => {

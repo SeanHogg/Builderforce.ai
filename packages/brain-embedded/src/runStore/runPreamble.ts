@@ -6,7 +6,8 @@
 
 import type { RunPolicyState } from '@builderforce/run-policy';
 import { deviceLeverOn } from './deviceLevers';
-import { measureWorkflowSync } from '@builderforce/agent-run';
+import { greetingAnswer, measureWorkflowSync } from '@builderforce/agent-run';
+import { brainKernelTask } from '../run/webAdapter';
 import { brainEventSink } from '../run/eventSink';
 import { brainWorkflowScope } from './runWorkflow';
 import { memoryReplayable } from '@builderforce/agent-stall';
@@ -136,9 +137,16 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     if (probe && !await probe) return null;
     return remaining() > 1 ? lookup() : null;
   });
-  const { hint, context } = gatherHostRunContext(c, req, !!evermind?.recall);
+  // A standalone greeting is answered by the kernel from the task alone (agent-run's ONE `greetingAnswer`, over the same task the
+  // run hands `openRun`, `brainKernelTask`): it reads no recall, so neither the recall nor its hint read is made for it. The
+  // request's words are asked first, alone; only words that could be a greeting build the whole task (the transcript as run rows).
+  const request = latestUserText(convo);
+  const greeting = greetingAnswer({ prompt: request, dispatch: { source: 'chat' } }) !== undefined
+    && greetingAnswer(brainKernelTask({ req, request }, convo)) !== undefined;
+  const recallHooks = greeting ? undefined : evermind;
+  const { hint, context } = gatherHostRunContext(c, req, !!recallHooks?.recall);
   const [host, recall, memoryCandidate, gate] = await Promise.all([
-    context, recallForRun(c, convo, evermind, hint, remaining), memoryAnswer, gatePending,
+    context, recallForRun(c, convo, recallHooks, hint, remaining), memoryAnswer, gatePending,
   ]);
   const { recalled, block: recallBlock, blockTokens: recallBlockTokens } = recall;
   if (evermind?.recall || evermind?.answer || req.modelPreflight || req.turnContext || req.servedReads) {

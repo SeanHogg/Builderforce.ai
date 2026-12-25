@@ -12,9 +12,11 @@
  *   • memory       recall the caller says it injected. A SUBSET of system/history,
  *                  reported beside them, never added to them.
  *
- * Pure: no env, no I/O.
+ * Pure: no env, no I/O, except that a value JSON cannot write is reported (`reportedFallback`) as it counts 0.
  */
 import { estimateTokensFromChars } from '@builderforce/workload';
+import { jsonListChars } from '@builderforce/agent-run';
+import { reportedFallback } from '../observability/caughtErrorReporter';
 
 /** The metadata key the breakdown rides under on `llm_usage_log.metadata`. */
 export const CONTEXT_CATEGORIES_KEY = 'context';
@@ -36,15 +38,20 @@ export interface TurnInput {
   memoryTokens?: number | null;
 }
 
+/** What JSON cannot write (a cycle, a bigint) counts 0 chars, as it always has, and the failure is REPORTED, never dropped. */
+const unserializable = (operation: string) => reportedFallback(0, { source: 'application/costMetrics/contextCategories.ts', operation });
+
 const charsOf = (v: unknown): number => {
   if (v == null) return 0;
   if (typeof v === 'string') return v.length;
-  try { return JSON.stringify(v)?.length ?? 0; } catch { return 0; }
+  try { return JSON.stringify(v)?.length ?? 0; } catch (error) { return unserializable('charsOf')(error); }
 };
 
 /** Estimated tokens the advertised tool schemas cost on one call. 0 for none. */
 export function toolSchemaTokens(tools: readonly unknown[] | null | undefined): number {
-  return tools && tools.length > 0 ? estimateTokensFromChars(charsOf(tools)) : 0;
+  if (!tools || tools.length === 0) return 0;
+  // `JSON.stringify(tools).length`, summed per schema (`jsonListChars`); an unserializable list counts 0, as `charsOf` does.
+  try { return estimateTokensFromChars(jsonListChars(tools)); } catch (error) { return unserializable('toolSchemaTokens')(error); }
 }
 
 /** Split one turn's input into the A1 categories. */

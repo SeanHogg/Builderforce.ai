@@ -10,6 +10,24 @@ import type { IdleScheduler } from './contract.js';
 /** The default quiet period before the idle pass. */
 export const KNOWLEDGE_IDLE_MS = 5_000;
 
+/**
+ * One scheduler shared by several owners (a registry's indexes). A scheduler keeps only the last task it was given, so a
+ * second owner's request would drop the first's: here each `key` keeps its own last task, and the quiet period runs them all,
+ * one after another. A task that fails is reported and does not stop the ones after it.
+ */
+export function idlePerKey(idle: IdleScheduler, onError: (e: unknown) => void): (key: string) => IdleScheduler {
+    const pending = new Map<string, () => Promise<void>>();
+    const runAll = async (): Promise<void> => {
+        const tasks = [...pending.values()];
+        pending.clear();
+        for (const task of tasks) await task().catch(onError);
+    };
+    return (key) => (task) => {
+        pending.set(key, task);
+        idle(runAll);
+    };
+}
+
 export function debouncedIdle(delayMs: number = KNOWLEDGE_IDLE_MS, onError?: (e: unknown) => void): IdleScheduler {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let running: Promise<void> | undefined;

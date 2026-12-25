@@ -16,6 +16,7 @@
  */
 import {
   formatLocalModelRef,
+  localArchitectureRefusal,
   randomTraceId,
   tenantCatalogRows,
   type LocalCatalogModel,
@@ -158,8 +159,10 @@ export function tenantManifestsOf(artifacts: readonly TenantArtifactView[]): Rea
 }
 
 /** A row as a picker model. A LoRA adapter is one too: bfi loads it over its base, and `ready`
- *  (the store's status) holds only when the adapter's files AND its base are downloaded. */
+ *  (the store's status) holds only when the adapter's files AND its base are downloaded. A row of
+ *  a family bfi cannot load is `unsupported` with the reason, even when its files are here. */
 export function tenantPickerModel(row: LocalCatalogModel, ready: boolean): LocalModel {
+  const reason = localArchitectureRefusal(row);
   return {
     ref: formatLocalModelRef(row.runtime, row.model),
     provider: row.runtime,
@@ -167,7 +170,7 @@ export function tenantPickerModel(row: LocalCatalogModel, ready: boolean): Local
     label: row.label,
     tools: row.tools,
     contextTokens: row.contextTokens,
-    state: ready ? "ready" : "downloadable",
+    ...(reason ? { state: "unsupported", reason } : { state: ready ? "ready" : "downloadable" }),
   };
 }
 
@@ -204,6 +207,20 @@ export function tenantLocalModels(): readonly LocalModel[] {
 /** The installed instance (role routing reads its rows, models and routing facts); none before activation. */
 export function installedTenantModelRows(): TenantModelRows | undefined {
   return installed;
+}
+
+const installedRow = (ref: string): LocalCatalogModel | undefined => installed?.rows().find((row) => row.ref === ref);
+
+/** Whether `ref` is a tenant model of a family the local engine cannot load: never downloaded, never decoded. */
+export function isUnsupportedTenantModel(ref: string): boolean {
+  const row = installedRow(ref);
+  return row !== undefined && localArchitectureRefusal(row) !== undefined;
+}
+
+/** The row a download of `ref` fetches; none for a model that could never run here ({@link isUnsupportedTenantModel}). */
+export function downloadableTenantRow(ref: string): LocalCatalogModel | undefined {
+  const row = installedRow(ref);
+  return row && !localArchitectureRefusal(row) ? row : undefined;
 }
 
 export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRows {

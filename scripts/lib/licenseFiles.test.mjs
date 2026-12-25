@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { a2uiLibraries, a2uiNoticeProblems } from './a2uiLibraries.mjs';
 import { EXCEPTIONS, licenseFileProblems, licenseTextProblems } from './licenseFiles.mjs';
 
 const LICENSE = readFileSync(new URL('../../LICENSE', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -86,8 +87,44 @@ test('regression: a package in a ported tree also carries the upstream notices',
   assert.deepEqual(run({ 'r/THIRD_PARTY_NOTICES': 'n\n', 'r/e/THIRD_PARTY_NOTICES': 'n\r\n' }), []);
 });
 
+test('regression: a package in a ported tree whose files list omits the notice fails', () => {
+  // regression: npm packs a notice only when `files` names it, and the guard looked at the directory alone.
+  const run = (files) => check(
+    { LICENSE, 'r/THIRD_PARTY_NOTICES': 'n\n', 'r/e/package.json': JSON.stringify({ license: 'MIT', files }), 'r/e/LICENSE': LICENSE, 'r/e/THIRD_PARTY_NOTICES': 'n\n' },
+    { portedTrees: ['r/'] },
+  ).problems;
+  assert.deepEqual(run(['dist']), ['r/e/: "files" does not name THIRD_PARTY_NOTICES']);
+  assert.deepEqual(run(['dist', 'THIRD_PARTY_NOTICES']), []);
+  assert.deepEqual(run(undefined), []);
+});
+
 test('regression: the published agent runtime names the OpenClaw notice in its files', () => {
   const runtime = new URL('../../agent-runtime/', import.meta.url);
   assert.ok(JSON.parse(readFileSync(new URL('package.json', runtime), 'utf8')).files.includes('THIRD_PARTY_NOTICES'));
   assert.match(readFileSync(new URL('THIRD_PARTY_NOTICES', runtime), 'utf8'), /^Copyright \(c\) 2025 Peter Steinberger\r?$/m);
+});
+
+test('regression: the agent runtime notice covers every library inside a2ui.bundle.js', () => {
+  // regression: the bundle shipped A2UI, Lit and markdown-it without their licences.
+  const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+  const notices = read('agent-runtime/THIRD_PARTY_NOTICES');
+  const bundle = read('agent-runtime/src/canvas-host/a2ui/a2ui.bundle.js');
+  const inputs = {
+    lockText: read('pnpm-lock.yaml'),
+    renderer: JSON.parse(read('agent-runtime/vendor/a2ui/renderers/lit/package.json')),
+    bootstrap: read('apps/shared/BuilderforceKit/Tools/CanvasA2UI/bootstrap.js'),
+  };
+  const libraries = a2uiLibraries(inputs);
+  assert.deepEqual(a2uiNoticeProblems(libraries, notices, bundle), []);
+  // regression: the libraries were a hand-written list, so a new or updated one failed nothing.
+  const updated = { ...inputs, lockText: inputs.lockText.replaceAll('mdurl: 2.1.0', 'mdurl: 2.2.0') };
+  assert.deepEqual(a2uiNoticeProblems(a2uiLibraries(updated), notices, bundle), ['mdurl is 2.2.0, the notice says 2.1.0']);
+  assert.deepEqual(a2uiNoticeProblems(new Map([...libraries, ['new-lib', ['1.0.0']]]), notices, bundle), ['new-lib 1.0.0 has no notice']);
+  assert.equal(a2uiNoticeProblems(libraries, notices, `${bundle}ArgumentParser`).length, 1);
+  // signal-utils' object, array, map and set say they are based on tracked-built-ins; no package names it.
+  assert.match(bundle, /based of tracked-built-ins'/);
+  assert.match(notices, /\ntracked-built-ins \(/);
+  for (const line of ['Copyright 2025 Google LLC', 'Copyright 2024 Bloomberg Finance L.P.', 'Apache License', 'BSD 3-Clause License']) {
+    assert.ok(notices.includes(line), line);
+  }
 });

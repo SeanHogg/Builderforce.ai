@@ -3,7 +3,7 @@
  * consistency findings (new or known, and the known ones now closed) and budget breaches. Rendering only: every number comes from `report.ts`.
  */
 
-import { WORKFLOW_OPERATIONS, WORKFLOW_STAGES } from "@builderforce/agent-run";
+import { COMPUTE_NUMERIC_FIELDS, WORKFLOW_OPERATIONS, WORKFLOW_STAGES, formatComputeDevice, formatComputeField, type ComputeUseSummary } from "@builderforce/agent-run";
 import { stageKey } from "./contract.js";
 import type { Baseline, BudgetBreach } from "./baseline.js";
 import type { ConsistencyFinding } from "./consistency.js";
@@ -30,6 +30,13 @@ const pct = (share: number): string => `${Math.round(share * 100)}%`;
 /** Failed engineering standards (informational): the count and the ids, `0` when none failed, `—` when no ledger was stored. */
 const standards = (c: CellReport): string => (c.standardsFails === undefined ? "—"
   : c.standardsFails ? `${c.standardsFails} (${(c.standardsFailed ?? []).join(", ")})` : "0");
+
+/** A cell's on-device compute use: the device split, then each field's p50 or `unmeasured` (a replay cell, or a report that predates it). */
+export function computeLine(compute: ComputeUseSummary | undefined): string {
+  let line = `device ${compute ? formatComputeDevice(compute.device) : "unmeasured"}`;
+  for (const field of COMPUTE_NUMERIC_FIELDS) line += ` · ${field} ${compute ? formatComputeField(compute.fields[field]) : "unmeasured"}`;
+  return line;
+}
 
 function summaryRow(c: CellReport): (string | number)[] {
   const w = c.waste;
@@ -111,6 +118,7 @@ export function renderMarkdown(report: BenchReport, findings: readonly Consisten
     const cache = c.catalogCache;
     if (cache) parts.push("", `Tool catalog p50 / p95 ms · ${cache.hits} hits (${ms(cache.hitMs)}) · ${cache.misses} misses (${ms(cache.missMs)})`);
     if (c.efficiencyFindings !== undefined) parts.push("", `Efficiency findings (informational) · ${efficiencySummary(c)}`);
+    parts.push("", `Compute use (p50) · ${computeLine(c.compute)}`);
     if (c.errors.length) parts.push("", ...c.errors.map((e) => `- error: ${e}`));
   }
   return `${parts.join("\n")}\n`;

@@ -190,6 +190,7 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
       if (!stamp && host.embedder()) startDownload();
       return stamp;
     },
+    revision: () => host.revision(),
     report,
     idle: deps.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, (e) => log.debug(`embedder idle pass failed: ${String(e)}`)),
   });

@@ -17,7 +17,7 @@ vi.mock("node:child_process", async (importOriginal) => {
 });
 
 const { gitIgnoredMatcher, gitIgnoredSubset } = await import("./node-git-ignore.js");
-const { gitDirAbove } = await import("./node-git-discovery.js");
+const { gitDirAbove } = await import("./node-knowledge/gitDiscovery.js");
 
 const GIT_LOCATION_ENV = ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"] as const;
 

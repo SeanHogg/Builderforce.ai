@@ -22,7 +22,7 @@
 
 import { replayTextOf } from '@builderforce/agent-loop';
 import { isVolatileContent, volatileTail } from '@seanhogg/builderforce-memory/handoff';
-import { samplingFields, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
+import { rowMemo, samplingFields, type ModelCompletion, type ModelRequest, type ModelTransport, type RunMessage } from '@builderforce/agent-run';
 import { streamWithCatalog } from '../streamChatCompletion';
 import type { ChatCompletionMessage, CompletionMetadata, StreamChatOptions, StreamChatResult, StreamHandlers } from '../streamChatCompletion';
 import { completionInterruption } from '../finishReason';
@@ -112,19 +112,21 @@ function withTail(messages: ChatCompletionMessage[], sections: readonly string[]
   return tail ? [...history, tail] : history;
 }
 
-const wired = new WeakMap<RunMessage, { content: string; parts: RunMessage['parts']; toolCalls: RunMessage['toolCalls']; wire: ChatCompletionMessage }>();
+/** Built on first use, not at import: a test that replaces `@builderforce/agent-run` wholesale can still import this module. */
+let wired: ((message: RunMessage) => ChatCompletionMessage) | undefined;
 
 /**
- * A row's wire shape, the SAME object every request while the row is unchanged. The window fit's memo of its last pack
- * (`windowFit/packMemo.ts`) recognises the history a pack was made from by object identity (the Brain's own transcript IS its
- * wire rows); rows rebuilt per request would re-pack and re-summarise a small-window model every turn.
+ * A row's wire shape, the SAME object every request while the row is unchanged: kept per row while every field `toStreamMessage`
+ * reads is the same value (the agent's one `rowMemo`). The window fit's memo of its last pack (`windowFit/packMemo.ts`) recognises
+ * the history a pack was made from by object identity (the Brain's own transcript IS its wire rows); rows rebuilt per request would
+ * re-pack and re-summarise a small-window model every turn.
  */
 export function wireRowOf(message: RunMessage): ChatCompletionMessage {
-  const hit = wired.get(message);
-  if (hit && hit.content === message.content && hit.parts === message.parts && hit.toolCalls === message.toolCalls) return hit.wire;
-  const wire = toStreamMessage(message);
-  wired.set(message, { content: message.content, parts: message.parts, toolCalls: message.toolCalls, wire });
-  return wire;
+  wired ??= rowMemo<RunMessage, ChatCompletionMessage>(
+    (r, k) => r.role === k.role && r.content === k.content && r.parts === k.parts && r.toolCalls === k.toolCalls && r.toolCallId === k.toolCallId,
+    toStreamMessage,
+  );
+  return wired(message);
 }
 
 // Some models paste literal line breaks and tabs into JSON strings containing
@@ -171,6 +173,8 @@ export function toCompletion(result: StreamChatResult, requested?: string): Mode
     ...(interruption ? { interrupted: interruption } : {}),
     // The kernel's `run.retry` step names the vendor's reason for the cut-off.
     ...(interruption && result.finishReason ? { finishReason: result.finishReason } : {}),
+    // An on-device engine's compute use: the kernel records it on the turn's request span (`measureModelRequest`).
+    ...(result.compute ? { compute: result.compute } : {}),
   };
 }
 

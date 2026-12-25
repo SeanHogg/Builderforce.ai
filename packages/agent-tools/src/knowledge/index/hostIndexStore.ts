@@ -18,7 +18,10 @@
 
 import type { EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeIndexFiles } from './contract.js';
-import { readStoredIndexOutcome, writeIndexAtomic, type LoadedIndex } from './persistence.js';
+import { deleteIndexFile, readStoredIndexOutcome, writeIndexAtomic, type LoadedIndex } from './persistence.js';
+
+/** Beside the index at `path`: present while it holds cards without a vector ({@link PersistedIndexStore.save}). */
+export const unembeddedMarkerPath = (path: string): string => `${path}.unembedded`;
 
 /** A write nothing re-derives was refused: the live engine is a stand-in for a stored index that cannot be read (`cause`). */
 export class IndexUnreadableError extends Error {
@@ -35,13 +38,21 @@ export class PersistedIndexStore {
     private successor = false;
     /** Why the file last failed to read (an unreadable load, or a {@link readableAgain} that still failed). */
     private unreadable: unknown;
+    /** The marker is on disk, as far as this session knows. */
+    private marked = false;
+    /** The file the live engine was loaded from: `path`, or an earlier generation's. */
+    private source: string | undefined;
 
     constructor(
         private readonly files: KnowledgeIndexFiles | undefined,
         private readonly path: string | undefined,
         /** Told when the stored index could not be read (the stand-in is then served, never saved). */
         private readonly onUnreadable: (e: unknown) => void = () => {},
-    ) {}
+        /** Earlier generations' files for this root, newest first: read while `path` holds no index, never written or deleted. */
+        private readonly olderPaths: readonly string[] = [],
+    ) {
+        this.source = path;
+    }
 
     /** The stored index bound to `embedder`, or undefined (the caller builds a fresh one); settles whether that may be saved. */
     async load(embedder: EmbedderPort | undefined): Promise<LoadedIndex | undefined> {
@@ -50,16 +61,26 @@ export class PersistedIndexStore {
             this.successor = true;
             return undefined;
         }
-        const read = await readStoredIndexOutcome(this.files, this.path, embedder);
-        this.successor = read.kind !== 'unreadable';
-        if (read.kind === 'unreadable') {
-            this.unreadable = read.error;
-            this.onUnreadable(read.error);
-            return undefined;
+        this.source = this.path;
+        for (const path of [this.path, ...this.olderPaths]) {
+            const read = await readStoredIndexOutcome(this.files, path, embedder);
+            this.successor = read.kind !== 'unreadable';
+            if (read.kind === 'unreadable') {
+                this.unreadable = read.error;
+                this.onUnreadable(read.error);
+                return undefined;
+            }
+            if (read.kind === 'none') continue;
+            this.source = path;
+            if (!this.imported) this.persisted = read.index.digest();
+            return read.index;
         }
-        if (read.kind === 'none') return undefined;
-        this.persisted = read.index.digest();
-        return read.index;
+        return undefined;
+    }
+
+    /** The live engine came from an earlier generation's file: `path` does not hold it until the next {@link save}. */
+    get imported(): boolean {
+        return this.source !== this.path;
     }
 
     /** Whether the live engine may be saved over the file (a write on it can be persisted). */
@@ -85,7 +106,8 @@ export class PersistedIndexStore {
     async readableAgain(): Promise<boolean> {
         if (this.successor || !this.files || !this.path) return false;
         try {
-            await this.files.read(this.path);
+            // As far as the next load will read: an earlier generation's file only while the one before it holds nothing.
+            for (const path of [this.path, ...this.olderPaths]) if ((await this.files.read(path))?.byteLength) break;
             return true;
         } catch (error) {
             this.unreadable = error;
@@ -93,12 +115,44 @@ export class PersistedIndexStore {
         }
     }
 
-    /** Writes `index` over the file (atomically) when it is a successor of it and its digest moved; otherwise writes nothing. */
-    async save(index: LoadedIndex): Promise<void> {
-        if (!this.files || !this.path || !this.successor) return;
+    /**
+     * Writes `index` over the file (atomically) when it is a successor of it and its digest moved; otherwise writes nothing.
+     * Whether the file holds `index` now. `unembedded`: some of its cards were written while its stored vectors could not be
+     * extended (no embedder, or another revision's), which the file itself does not say: a marker beside it does, written
+     * before it and deleted once an index without such cards is saved ({@link hasUnembedded}).
+     */
+    async save(index: LoadedIndex, unembedded: boolean): Promise<boolean> {
+        if (!this.files || !this.path || !this.successor) return false;
         const digest = index.digest();
-        if (digest === this.persisted) return;
-        await writeIndexAtomic(this.files, this.path, index.serialize(), digest);
-        this.persisted = digest;
+        if (unembedded && !this.marked) await this.mark(this.files, this.path, true);
+        if (digest !== this.persisted) {
+            await writeIndexAtomic(this.files, this.path, index.serialize(), digest);
+            this.persisted = digest;
+            this.source = this.path;
+        }
+        if (!unembedded && this.marked) await this.mark(this.files, this.path, false);
+        return true;
+    }
+
+    /** Whether an earlier session, or another app on the same file, saved cards that have no vector yet (see {@link save}). */
+    async hasUnembedded(): Promise<boolean> {
+        if (!this.files || !this.source || !this.successor) return false;
+        try {
+            const found = !!(await this.files.read(unembeddedMarkerPath(this.source)))?.byteLength;
+            // An earlier generation's marker is read like its file: never this one's to delete.
+            this.marked = found && !this.imported;
+            return found;
+        } catch (error) {
+            this.onUnreadable(error);
+            return false;
+        }
+    }
+
+    private async mark(files: KnowledgeIndexFiles, path: string, on: boolean): Promise<void> {
+        const marker = unembeddedMarkerPath(path);
+        if (on) await writeIndexAtomic(files, marker, Uint8Array.of(1), 'marker');
+        // Another app on the same index may have deleted it already.
+        else if ((await files.read(marker))?.byteLength) await deleteIndexFile(files, marker);
+        this.marked = on;
     }
 }

@@ -29,21 +29,42 @@ export async function prefetchContext(task: RunTask, pack: ContextPack, source: 
   return pack;
 }
 
-type OpeningAnswer = { text: string; source: "prefetch" | "memory" };
+export type OpeningAnswer = { text: string; source: "prefetch" | "memory" };
+
+/** The request of a FRESH conversation (no media, work, delegation or earlier exchange), or undefined when the run is not one. */
+function freshRequest(task: RunTask): string | undefined {
+  if (hasMedia(task) || task.assignedWork?.length || task.dispatch.parentRunId !== undefined ||
+      task.dispatch.source === "subagent" || task.transcript?.some(row => row.role === "assistant" || row.role === "tool")) return;
+  // A second user row is a follow-up: counted without copying the transcript, stopping at the second.
+  let users = 0;
+  for (const row of task.transcript ?? []) if (row.role === "user" && ++users > 1) return;
+  return (task.request ?? task.prompt).trim();
+}
+
+/** A standalone greeting, answered in kind. */
+function greetingOf(request: string): OpeningAnswer | undefined {
+  const greeting = /^(hi|hello|hola|bonjour|hallo|olá|你好|こんにちは)[!.]?$/iu.exec(request);
+  if (!greeting) return;
+  const word = greeting[1]!;
+  return { text: word.charAt(0).toUpperCase() + word.slice(1) + "!", source: "prefetch" };
+}
+
+/**
+ * The greeting answer, read off the TASK alone: no pack, no recall, no host read. The kernel asks this BEFORE it builds the
+ * context pack, so a standalone greeting never waits on (or pays for) work its answer does not use. Same text as `openingAnswer`.
+ */
+export function greetingAnswer(task: RunTask): OpeningAnswer | undefined {
+  const request = freshRequest(task);
+  return request === undefined ? undefined : greetingOf(request);
+}
 
 /** Only a standalone greeting or an unambiguous recorded decision can end a fresh conversation. */
 export function openingAnswer(task: RunTask, pack: ContextPack, memories: readonly string[] = []): OpeningAnswer | undefined {
   if (pack.prefetch?.answer) return { text: pack.prefetch.answer, source: "prefetch" };
-  if (hasMedia(task) || task.assignedWork?.length || task.dispatch.parentRunId !== undefined ||
-      task.dispatch.source === "subagent" || task.transcript?.some(row => row.role === "assistant" || row.role === "tool")) return;
-  const users = task.transcript?.filter(row => row.role === "user") ?? [];
-  if (users.length > 1) return;
-  const request = (task.request ?? task.prompt).trim();
-  const greeting = /^(hi|hello|hola|bonjour|hallo|olá|你好|こんにちは)[!.]?$/iu.exec(request);
-  if (greeting) {
-    const word = greeting[1]!;
-    return { text: word.charAt(0).toUpperCase() + word.slice(1) + "!", source: "prefetch" };
-  }
+  const request = freshRequest(task);
+  if (request === undefined) return;
+  const greeting = greetingOf(request);
+  if (greeting) return greeting;
 
   const question = /^what did we decide about (?:the )?([\p{L}\p{N} -]{2,100})\??$/iu.exec(request);
   if (!question) return;

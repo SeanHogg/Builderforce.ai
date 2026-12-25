@@ -11,7 +11,7 @@ import { IdeDatasetDbRepository } from '../../infrastructure/dataset/ideDatasetD
 import { R2DatasetBlobStore } from '../../infrastructure/dataset/r2DatasetBlobStore';
 import { OwnModelSpanDbSink } from '../../infrastructure/modelArtifacts/ownModelSpanDbSink';
 import { knowledgePortsFor } from '../knowledge/knowledgeComposition';
-import { listKnowledgeFacts, listKnowledgeScopes } from '../knowledge/listKnowledge';
+import { listKnowledgeFactsOfRoots, listKnowledgeScopes } from '../knowledge/listKnowledge';
 import { buildSftDataset } from './trainingDataset';
 import type { BuildDatasetDeps } from './buildDataset';
 import type { DatasetSplitDeps } from './datasetSplit';
@@ -25,7 +25,7 @@ export function datasetSourcePorts(env: Env, db: Db, request: GenerationRequestC
   return {
     knowledge: {
       scopes: async (tenantId, projectId) => listKnowledgeScopes(knowledgePortsFor(env, db, tenantId, projectId).graph),
-      facts: async (tenantId, projectId, rootId) => listKnowledgeFacts(knowledgePortsFor(env, db, tenantId, projectId).graph, rootId),
+      facts: async (tenantId, projectId, rootIds) => listKnowledgeFactsOfRoots(knowledgePortsFor(env, db, tenantId, projectId).graph, rootIds),
     },
     runTraces: { sft: (tenantId, filter) => buildSftDataset(env, db, tenantId, filter) },
     generator: gatewayExampleGenerator(env, request),

@@ -60,6 +60,11 @@ describe('the left panel overlays a full-bleed stage', () => {
         expect(declarationsOf(surfaceCss, '.aw-stage__content')).toMatch(/inset:\s*0 0 0 28px/);
     });
 
+    it('regression: the first-run card is layered above the drawer, so an open panel never hides its steps', () => {
+        expect(declarationsOf(surfaceCss, '.aw-drawer')).toMatch(/z-index:\s*var\(--bf-z-overlay, 20\)/);
+        expect(declarationsOf(read('worldHud.css'), '.aw-coach')).toMatch(/z-index:\s*calc\(var\(--bf-z-overlay,20\) \+ 1\)/);
+    });
+
     it('regression: an open drawer casts the theme shadow over the world and slides, except under reduced motion', () => {
         expect(declarationsOf(surfaceCss, '.aw-drawer[data-open=true]')).toMatch(/box-shadow:\s*var\(--stage-shadow\)/);
         expect(surfaceCss).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.aw-drawer\[data-open=true\]\s*\{\s*animation:aw-drawer-in \.22s ease;\s*\}/);

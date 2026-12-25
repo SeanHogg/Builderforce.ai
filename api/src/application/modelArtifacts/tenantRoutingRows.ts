@@ -7,11 +7,12 @@
  *
  *   evermind artifact  → `evermind/<r2Prefix>`, vendor `evermind`, residency `cloud`
  *   gguf / onnx        → the local catalog ref (`local/bfi/tenant-<id>`), residency `local`
- *   anything else      → no row (it runs nowhere without conversion)
+ *   anything else      → no row (it runs nowhere without conversion), nor for a gguf whose
+ *                        family the local engine cannot load
  *
  * Pure: rows in, rows / a view / an ordered candidate list out.
  */
-import { EVERMIND_VENDOR_PREFIX, isRoutableTenantModel } from '@builderforce/model-artifact';
+import { EVERMIND_VENDOR_PREFIX, isRoutableTenantModel, localEngineRefusal } from '@builderforce/model-artifact';
 import type { CatalogView, ModelResidency, ModelTier } from '@builderforce/model-catalog';
 import { isModelRole, type ModelRole } from '@builderforce/agent-tools';
 import { tenantModelRef } from '@seanhogg/builderforce-local-inference';
@@ -37,7 +38,8 @@ export interface TenantRoutingInput {
   params: Record<string, unknown>;
   /** The promotion gate's verdict on the artifact (`evaluatePromotion`). */
   promoted: boolean;
-  artifact: { id: string; format: string; r2Prefix: string; traceId: string | null };
+  /** `architecture`: a GGUF's family; absent or null = unknown, never refused. */
+  artifact: { id: string; format: string; r2Prefix: string; traceId: string | null; architecture?: string | null };
 }
 
 /** A tenant model's own models are mid-strength until evals say more: the tier Evermind declares. */
@@ -50,11 +52,12 @@ export function tenantModelRoles(params: Record<string, unknown>): ModelRole[] {
   return [...new Set(raw.filter(isModelRole))];
 }
 
-/** Where each format runs, as routing data. */
+/** Where each format runs, as routing data; nowhere when the local engine cannot load the family (`localEngineRefusal`). */
 function placementOf(artifact: TenantRoutingInput['artifact']): Pick<TenantRoutingRow, 'model' | 'vendor' | 'residency'> | null {
   if (artifact.format === 'evermind') {
     return { model: `${EVERMIND_VENDOR_PREFIX}${artifact.r2Prefix}`, vendor: 'evermind', residency: 'cloud' };
   }
+  if (localEngineRefusal(artifact)) return null;
   const local = tenantModelRef(artifact.id, artifact.format);
   return local ? { model: local, vendor: 'bfi', residency: 'local' } : null;
 }

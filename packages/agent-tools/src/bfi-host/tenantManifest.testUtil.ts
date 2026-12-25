@@ -38,6 +38,21 @@ export function manifestFor(listing: TenantArtifactListing, contents: Record<str
 /** `manifestOf` over a set of manifests (the `FileModelStoreOptions` reader). */
 export const manifestsOf = (...manifests: ArtifactManifest[]) => (artifactId: string) => manifests.find((m) => m.id === artifactId);
 
+/** A downloaded artifact of `contents` in the store: its files, then its manifest. */
+export function storeArtifact(dir: string, listing: Omit<TenantArtifactListing, "files">, contents: Record<string, string>): void {
+  const files = Object.entries(contents).map(([file, text]) => ({ path: file, bytes: text.length }));
+  storeManifest(dir, manifestFor({ ...listing, files }, contents));
+  for (const [file, text] of Object.entries(contents)) writeFileSync(path.join(dir, "tenant", listing.id, file), text);
+}
+
+/** A store of `ggufs` models `m0…` and `adapters` adapters `lora0…`, each over the model of its number; two files each. */
+export function storeModels(dir: string, ggufs: number, adapters: number): void {
+  for (let i = 0; i < ggufs; i++) storeArtifact(dir, { id: `m${i}`, format: "gguf" }, { "model.gguf": "WEIGHT", "tokenizer.json": "TOKS" });
+  for (let i = 0; i < adapters; i++) {
+    storeArtifact(dir, { id: `lora${i}`, format: "lora-adapter", adapterOf: `m${i}` }, { "adapter_model.safetensors": "LORA", "adapter_config.json": '{"r":8}' });
+  }
+}
+
 /** Write `manifest` as its store folder's sidecar, as a completed download does. */
 export function storeManifest(dir: string, manifest: ArtifactManifest): void {
   const folder = path.join(dir, "tenant", manifest.id);

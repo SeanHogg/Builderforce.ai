@@ -138,6 +138,20 @@ export function bucketEmbedder(fingerprint = 'bucket-v1', dims = 16): EmbedderPo
     return port;
 }
 
+/** {@link bucketEmbedder} that records every text it embedded and first runs `before` (a park, a failure), when one is set. */
+export function scriptedEmbedder(fingerprint: string): EmbedderPort & { texts: string[]; before?: (texts: string[]) => Promise<void> | void } {
+    const base = bucketEmbedder(fingerprint);
+    const port: ReturnType<typeof scriptedEmbedder> = {
+        fingerprint, dims: base.dims, texts: [],
+        async embed(texts) {
+            await port.before?.(texts);
+            port.texts.push(...texts);
+            return base.embed(texts);
+        },
+    };
+    return port;
+}
+
 const fn = (name: string, line = 1) => ({ name, kind: 'function' as const, line, exported: true });
 
 export const WORKSPACE_FILES: SymbolFile[] = [

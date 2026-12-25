@@ -13,6 +13,7 @@ import type { RunMessage } from "../../contract.js";
 import { compactMessages, type CompactOptions, type CompactResult, type CompactionSummarizer } from "./compact.js";
 import type { PackMessage } from "./pack.js";
 import { toPackRow, toRunRow } from "./rows.js";
+import { rowMemo } from "../../rowMemo.js";
 
 /** What a fold stands for: the memory note written for the dropped middle, and how many rows it covers. */
 export interface FoldMark {
@@ -41,8 +42,11 @@ export function foldOf(before: readonly PackMessage[], after: readonly PackMessa
 /** A fold: the compaction's result, the folded rows in the run's shape, and (when rows were dropped) what the fold stands for. */
 export interface FoldResult {
   result: CompactResult;
-  /** The folded transcript. Present whatever the result says; only meaningful to keep when `result.compacted`. */
-  messages: RunMessage[];
+  /**
+   * The folded transcript, converted back to the run's shape when this is first READ (a getter): a caller that only needs it when
+   * `result.compacted` reads it after that check, so a turn whose transcript fits converts nothing. Present whatever the result says.
+   */
+  readonly messages: RunMessage[];
   fold?: FoldMark;
 }
 
@@ -51,29 +55,15 @@ function isRunRow(row: RunMessage | PackMessage): row is RunMessage {
   return typeof row.content === "string" && !("tool_calls" in row) && !("tool_call_id" in row);
 }
 
-interface PackRowMemo {
-  role: RunMessage["role"];
-  content: string;
-  task: RunMessage["task"];
-  parts: RunMessage["parts"];
-  meta: RunMessage["meta"];
-  toolCalls: RunMessage["toolCalls"];
-  toolCallId: RunMessage["toolCallId"];
-  row: PackMessage;
-}
-
-/** The packer row of each run row, kept while every field `toPackRow` reads is the same value, so an unchanged row is not rebuilt each turn. */
-const PACK_ROWS = new WeakMap<RunMessage, PackRowMemo>();
-
-/** `toPackRow(row)`, built once per unchanged row. The packer never mutates its input rows, so the kept row is safe to hand again. */
-export function packRowOf(row: RunMessage): PackMessage {
-  const seen = PACK_ROWS.get(row);
-  if (seen && seen.role === row.role && seen.content === row.content && seen.task === row.task && seen.parts === row.parts
-    && seen.meta === row.meta && seen.toolCalls === row.toolCalls && seen.toolCallId === row.toolCallId) return seen.row;
-  const packed = toPackRow(row);
-  PACK_ROWS.set(row, { role: row.role, content: row.content, task: row.task, parts: row.parts, meta: row.meta, toolCalls: row.toolCalls, toolCallId: row.toolCallId, row: packed });
-  return packed;
-}
+/**
+ * `toPackRow(row)`, built once per unchanged row: kept while every field `toPackRow` reads is the same value (`rowMemo`). The packer
+ * never mutates its input rows, so the kept row is safe to hand again.
+ */
+export const packRowOf: (row: RunMessage) => PackMessage = rowMemo<RunMessage, PackMessage>(
+  (r, k) => r.role === k.role && r.content === k.content && r.task === k.task && r.parts === k.parts && r.meta === k.meta
+    && r.toolCalls === k.toolCalls && r.toolCallId === k.toolCallId,
+  toPackRow,
+);
 
 /** Fold `rows` to the budget `options` name, summarising the dropped middle through `summarize`. */
 export async function foldRows(
@@ -86,7 +76,8 @@ export async function foldRows(
   const packed = rows.map((row) => (isRunRow(row) ? packRowOf(row) : toPackRow(toRunRow(row))));
   const result = await compactMessages(packed as unknown as Array<Record<string, unknown>>, options, summarize);
   const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages as unknown as PackMessage[]) : undefined;
-  // The rows back in the run's shape are built when read: a turn whose transcript already fits never reads them.
+  // The rows back in the run's shape are built on the first read of `messages`, never here: the compaction hook reads them only
+  // after its `budgetExceeded` and `!compacted` returns, so a turn whose transcript already fits converts none of them.
   let messages: RunMessage[] | undefined;
   return {
     result,

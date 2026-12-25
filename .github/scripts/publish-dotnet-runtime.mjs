@@ -9,7 +9,8 @@
 // 2. Already mirrored (its manifest is in the bucket)? Done — a version path is never written twice.
 // 3. Not on npm as @seanhogg/builderforce-webcontainers-dotnet@<version> (a release before bundles were
 //    published, or still publishing)? A warning, exit 0: `dotnet` commands decline cleanly until it is.
-// 4. `npm pack` it, check every file against the manifest's SHA-256, upload every file, manifest LAST.
+// 4. `npm pack` it, check every file against the manifest's SHA-256 and that the licence texts are there, upload every
+//    file, manifest LAST.
 //
 // Needs `wrangler` on PATH. Env: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID (wrangler; R2 edit), CDN_R2_BUCKET (default
 // builderforce-cdn), DRY_RUN=1 (same as --dry-run: prints the uploads, writes nothing).
@@ -19,7 +20,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_PACKAGE, WEBCONTAINERS_PACKAGE, bundleObjectKey, bundleProblems, uploadOrder,
+  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_PACKAGE, WEBCONTAINERS_PACKAGE, bundleLicenseFiles, bundleLicenseProblems,
+  bundleObjectKey, bundleProblems, uploadOrder,
 } from '../../scripts/lib/dotnetRuntimeBundle.mjs';
 import { lockedImporterVersion } from '../../scripts/lib/pnpmLockfile.mjs';
 
@@ -102,9 +104,9 @@ try {
     execFileSync('tar', ['-xzf', join(work, tarball), '-C', work]);
     dir = join(work, 'package');
   }
-  const problems = bundleProblems(dir);
-  if (problems.length > 0) throw new Error(`${DOTNET_BUNDLE_PACKAGE}@${version} does not match its manifest:\n  ${problems.join('\n  ')}`);
-  const order = uploadOrder(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')));
+  const problems = [...bundleProblems(dir), ...bundleLicenseProblems(dir)];
+  if (problems.length > 0) throw new Error(`${DOTNET_BUNDLE_PACKAGE}@${version} cannot be mirrored:\n  ${problems.join('\n  ')}`);
+  const order = [...bundleLicenseFiles(dir), ...uploadOrder(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')))];
   const manifest = order.pop();
   await upload(dir, order);
   await upload(dir, [manifest]); // LAST: the manifest says "this version is complete"

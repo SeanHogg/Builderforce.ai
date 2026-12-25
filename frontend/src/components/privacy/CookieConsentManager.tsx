@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { readConsent, writeConsent, type ConsentChoice as Consent } from '@/lib/analyticsConsent';
+import { readConsent, setConsentPromptOpen, writeConsent, type ConsentChoice as Consent } from '@/lib/analyticsConsent';
 
 const GTM_ID = 'GTM-5Q488PKG';
 
@@ -22,6 +22,11 @@ function enableAnalytics() {
   layer.push({ 'gtm.start': Date.now(), event: 'gtm.js', consent_source: 'explicit_opt_in' });
 }
 
+/** `undefined` = the saved choice is not read yet; `null` = none saved. */
+function isCardVisible(consent: Consent | null | undefined, customizing: boolean): boolean {
+  return consent !== undefined && (consent === null || customizing);
+}
+
 /** A compact, non-modal consent surface. Optional tracking defaults off and a
  * browser GPC signal always overrides an older opt-in. */
 export function CookieConsentManager() {
@@ -29,13 +34,20 @@ export function CookieConsentManager() {
   const [consent, setConsent] = useState<Consent | null | undefined>(undefined);
   const [customizing, setCustomizing] = useState(false);
   const [analytics, setAnalytics] = useState(false);
+  const visible = isCardVisible(consent, customizing);
 
-  useEffect(() => {
+  useLayoutEffect(() => { setConsentPromptOpen(visible); }, [visible]);
+  useLayoutEffect(() => () => setConsentPromptOpen(false), []);
+
+  // Declared after the publish above, and a layout effect: the first decision is published here directly,
+  // because passive effects of this commit (the tour offer) run before the re-render that `setConsent` causes.
+  useLayoutEffect(() => {
     const gpc = hasGpc();
     const saved = readConsent();
     const effective = saved ? { ...saved, analytics: gpc ? false : saved.analytics, marketing: gpc ? false : saved.marketing, gpc } : null;
     if (effective && JSON.stringify(effective) !== JSON.stringify(saved)) writeConsent(effective);
     setConsent(effective);
+    setConsentPromptOpen(isCardVisible(effective, false));
     setAnalytics(effective?.analytics ?? false);
     if (effective?.analytics) enableAnalytics();
   }, []);
@@ -60,7 +72,7 @@ export function CookieConsentManager() {
     if (next.analytics) enableAnalytics();
   };
 
-  if (consent === undefined || (consent && !customizing)) return null;
+  if (!visible) return null;
   const gpc = typeof navigator !== 'undefined' && hasGpc();
 
   return (

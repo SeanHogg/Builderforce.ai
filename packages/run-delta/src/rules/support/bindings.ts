@@ -3,6 +3,7 @@
  * body of a callback, by one linear scan over masked source (shared by `iteration.ts` and `loopScope.ts`).
  *
  * `{ items: rows }` binds `rows`, not `items`; a type annotation, a default value and a computed key bind nothing.
+ * A pattern that is assigned to may hold a path (`[state.rows, n] = …`), which is read whole.
  */
 
 import { matchClose } from './files.js';
@@ -18,13 +19,14 @@ export interface Binding {
 /** Longest parameter list or return type read (bounds the work per match). */
 const MAX_HEAD = 2000;
 const IDENT_AT = /[A-Za-z_$][\w$]*/y;
+const PATH_AT = /[A-Za-z_$][\w$]*(?:\.[\w$]+)*/y;
 /** Words that lead a binding without being one. */
 const LEADERS: ReadonlySet<string> = new Set(['const', 'let', 'var', 'await', 'async', 'function', 'of', 'in', 'public', 'private', 'protected', 'readonly']);
 
-/** The identifier starting exactly at `at`. */
-function identAt(text: string, at: number): string | undefined {
-    IDENT_AT.lastIndex = at;
-    return IDENT_AT.exec(text)?.[0];
+/** The identifier (or path) starting exactly at `at`. */
+function identAt(text: string, at: number, form = IDENT_AT): string | undefined {
+    form.lastIndex = at;
+    return form.exec(text)?.[0];
 }
 
 /** From just after a bound name (its annotation, its default): the `,`, `;` or closer that ends it, or the text's end. */
@@ -72,7 +74,7 @@ export function bindingNames(text: string): Binding[] {
             i = elementEnd(text, i + 1);
             continue;
         }
-        const name = identAt(text, i);
+        const name = identAt(text, i, PATH_AT);
         if (name === undefined) { i++; continue; }
         const end = i + name.length;
         const renamed = key && /^\s*:/.test(text.slice(end, end + 40));

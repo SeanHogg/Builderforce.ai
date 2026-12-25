@@ -10,6 +10,8 @@
  */
 import type { CorpusRow, DatasetRow } from '@builderforce/model-artifact';
 import type { StoredFact } from '@seanhogg/builderforce-memory/knowledge';
+import { pathKey } from '../../llm/projectFactsCodemap';
+import { writtenGroup } from '../datasetGroup';
 import type { DatasetSourceEntry } from './datasetSource';
 
 /** One build reads at most this many facts (the import ceiling, for the same reason). */
@@ -26,9 +28,16 @@ export function factSubject(fact: StoredFact): string {
   return fact.fileAnchors[0]?.path || fact.source || fact.key;
 }
 
-/** The split group: the document the fact came from, inside its root. */
-export function factGroup(rootId: string, fact: StoredFact): string {
-  return `${rootId}::${fact.fileAnchors[0]?.path || fact.source || fact.key}`;
+/**
+ * The split group: the document of the fact's FIRST anchor, by the identity the store matches roots with (`pathKey`: slashes,
+ * `./` and case ignored). The root is left out, because a fact is read under whichever chosen root names ANY of its anchors, so
+ * one document's facts can come through two roots; same-named files of unrelated roots sharing a group does no harm.
+ *
+ * The limit: a fact anchored to two documents belongs to the first one only, so facts of its second document may be held out
+ * while it is trained on. Merging documents that share a fact is not the answer: chains of them could make one group of everything.
+ */
+export function factGroup(fact: StoredFact): string {
+  return writtenGroup(pathKey(fact.fileAnchors[0]?.path ?? '') || fact.source || fact.key);
 }
 
 export function factQuestion(scopeTitle: string, subject: string): string {
@@ -44,7 +53,7 @@ export function knowledgeRows(scope: { rootId: string; title: string }, facts: r
     const text = fact.content.trim();
     if (!text || seen.has(fact.key)) continue;
     seen.add(fact.key);
-    const group = factGroup(scope.rootId, fact);
+    const group = factGroup(fact);
     rows.push({ instruction: factQuestion(title, factSubject(fact)), output: text, group });
     corpus.push({ text, group });
   }
@@ -74,9 +83,10 @@ export const knowledgePackSource: DatasetSourceEntry = {
     const rows: DatasetRow[] = [];
     const corpus: CorpusRow[] = [];
     let sourceItems = 0;
+    const factsOf = await ports.knowledge.facts(input.tenantId, input.projectId, chosen.map((s) => s.rootId));
     for (const scope of chosen) {
       if (rows.length >= MAX_KNOWLEDGE_ROWS) break;
-      const facts = (await ports.knowledge.facts(input.tenantId, input.projectId, scope.rootId)) ?? [];
+      const facts = factsOf.get(scope.rootId) ?? [];
       sourceItems += facts.length;
       const out = knowledgeRows(scope, facts, seen);
       rows.push(...out.rows);

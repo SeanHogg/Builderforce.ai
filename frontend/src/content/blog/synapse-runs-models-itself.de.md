@@ -1,3 +1,5 @@
+> **Update, 25. Dezember 2026:** Bonsai 2, einschließlich des unten genannten 27B-Modells, wird in der aktuellen Version nicht unterstützt. Die Engine liest die Dateiformate, aber die Unterstützung für das Modell selbst wird noch entwickelt und getestet. Wir aktualisieren diesen Beitrag, sobald die Tests bestanden sind.
+
 > **Update, 23. Dezember 2026:** Die Engine läuft jetzt in den KI-Projekttypen der Desktop-App: Wählen Sie einen aus, und Synapse lädt ein Modell passend zu Ihrem Rechner und führt es offline und ohne Verbrauchsabrechnung aus. Mehr dazu: [Ihre eigenen KI-Modelle, auf Ihrem eigenen Rechner](/blog/local-models-in-the-desktop-app).
 
 Synapse führt Modelle jetzt selbst aus. Ollama ist nicht erforderlich.

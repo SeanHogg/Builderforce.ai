@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { scaffoldForModality, isScaffoldPath } from '@builderforce/ide-templates';
 import { validateFileContentForPath } from '@builderforce/ide-file-contract';
+import { ApiRequestError } from '@/lib/apiClient';
 import { datasetNameForPath, looksLikeDatasetPath, parseJsonlDataset } from '@/lib/datasetFromFile';
 import { importCanvasDataset } from '@/lib/modelStudio/webModelStudioClient';
 import { recordedWorkspaceFileFailure } from './workspaceFileFailure';
@@ -185,7 +186,11 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
               capabilityPrompt: `Written into the workspace as ${path}`,
             })
               .then(() => setDatasetsRegistered((n) => n + 1))
-              .catch(recordedWorkspaceFileFailure('Registering a created workspace file as a dataset'));
+              .catch((e: unknown) => {
+                recordedWorkspaceFileFailure('Registering a created workspace file as a dataset')(e);
+                // The file is kept; say why it is not in the dataset picker.
+                refLog.error(e instanceof ApiRequestError && e.code === 'invalid_group' ? 'datasetGroupInvalid' : 'datasetNotRegistered', { path });
+              });
           }
         }
         void refreshFiles();
@@ -196,7 +201,7 @@ export function useWorkspaceFiles({ store, modality, setFiles, fileContents, set
       })
       .catch(recordedWorkspaceFileFailure('Creating a workspace file'));
     return { ok: true };
-  }, [store, refreshFiles, openFiles, pushToPreview, setFileContents]);
+  }, [store, refreshFiles, openFiles, pushToPreview, setFileContents, refLog]);
 
   return {
     openFiles,

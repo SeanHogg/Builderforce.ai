@@ -162,13 +162,31 @@ function snapshotDependencyKeys(entry) {
  * @returns {Array<[string, string | null]>}
  */
 export function reachableSnapshots(lockText, importers) {
+  const roots = [...new Set(importers)].flatMap((importer) => importerSnapshotKeys(importerBlock(lockText, importer) ?? ''));
+  return snapshotClosure(lockText, roots);
+}
+
+/**
+ * {@link reachableSnapshots}, but only from `names`, dependencies of the one `importer`: what those libraries install.
+ *
+ * @param {string} lockText
+ * @param {string} importer
+ * @param {string[]} names  Throws for one the importer does not lock as a registry version.
+ */
+export function dependencySnapshots(lockText, importer, names) {
+  const keys = importerSnapshotKeys(importerBlock(lockText, importer) ?? '');
+  return snapshotClosure(lockText, names.map((name) => {
+    const key = keys.find((candidate) => candidate.startsWith(`${name}@`));
+    if (!key) throw new Error(`${importer} does not lock ${name}`);
+    return key;
+  }));
+}
+
+/** The entries `roots` reach, as `[key, entry]` sorted by key. */
+function snapshotClosure(lockText, roots) {
   const entries = snapshotEntries(lockText);
   const seen = new Set();
-  const queue = [];
-  for (const importer of new Set(importers)) {
-    const block = importerBlock(lockText, importer);
-    if (block !== null) queue.push(...importerSnapshotKeys(block));
-  }
+  const queue = [...roots];
   while (queue.length) {
     const key = queue.pop();
     if (seen.has(key)) continue;

@@ -21,7 +21,7 @@
  * a new labeled run re-materializes the dataset (the scorer bumps the token).
  */
 
-import { and, eq, gte, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
 import type { DatasetRow } from '@builderforce/model-artifact';
 import type { Db } from '../../infrastructure/database/connection';
 import { runModelOutcomes, llmUsageLog, llmTraces } from '../../infrastructure/database/schema';
@@ -266,6 +266,9 @@ function clampLimit(n: number | undefined, dflt: number): number {
  * operational database in production, a separate Neon account. They are read in two
  * steps and matched by execution id; the single join this replaced ran against the core
  * database, whose copy of the ledger stopped receiving rows at the split.
+ *
+ * Both reads are cut at `limit`, so both name a total order (the row id breaks ties): the newest runs, then the
+ * calls of the newest executions. The same ledger always answers the same rows.
  */
 async function readLabeledTraces(
   db: Db,
@@ -292,6 +295,8 @@ async function readLabeledTraces(
     })
     .from(runModelOutcomes)
     .where(and(...conds))
+    // Served by idx_run_model_outcomes_tenant_created, read backwards; only runs of one instant are sorted.
+    .orderBy(desc(runModelOutcomes.createdAt), desc(runModelOutcomes.id))
     .limit(where.limit);
   const outcomeByExecution = new Map(outcomes.flatMap((o) => (o.executionId == null ? [] : [[o.executionId, o] as const])));
   if (outcomeByExecution.size === 0) return [];
@@ -310,6 +315,8 @@ async function readLabeledTraces(
       inArray(llmUsageLog.executionId, [...outcomeByExecution.keys()]),
       eq(llmTraces.success, true),
     ))
+    // Served by idx_tx_llm_usage_execution; a trace id is unique, so the usage row's id orders every joined row.
+    .orderBy(desc(llmUsageLog.executionId), desc(llmUsageLog.id))
     .limit(where.limit);
 
   return traces.flatMap((t) => {

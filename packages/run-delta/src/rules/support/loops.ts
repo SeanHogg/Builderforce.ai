@@ -1,7 +1,7 @@
 /**
  * rules/support/loops.ts — loop bodies of one JS/TS source by brace/paren matching over masked text
  * (strings, comments and regex bodies blanked): `for (…) {…}` / `for (…) stmt;`, `while (…)`, `do {…} while`, and
- * the callback span of `.map(`, `.flatMap(`, `.forEach(`, `.reduce(`.
+ * the callback span of `.map(`, `.flatMap(`, `.forEach(`, `.reduce(`, `.reduceRight(`.
  */
 
 import { bracketsOf, type BracketPairs } from './brackets.js';
@@ -9,7 +9,7 @@ import type { TextView } from './files.js';
 import { glued } from './statements.js';
 
 export interface LoopSpan {
-    kind: 'for' | 'while' | 'do' | 'map' | 'flatMap' | 'forEach' | 'reduce';
+    kind: 'for' | 'while' | 'do' | 'map' | 'flatMap' | 'forEach' | 'reduce' | 'reduceRight';
     /** Body span `[from, to)` in the masked text. */
     from: number;
     to: number;
@@ -23,7 +23,7 @@ export const TYPE_ARGUMENTS = '(?:<[^();]{0,200}>\\s*)?';
 // Literal-led (no leading lookbehind, so the engine can skip to the literal); the preceding char is checked after.
 const KEYWORD_LOOP = /(for|while)(?:\s+await)?\s*\(/g;
 const DO_LOOP = /do\s*\{/g;
-const CALL_LOOP = new RegExp(`\\.\\s*(map|flatMap|forEach|reduce)\\s*${TYPE_ARGUMENTS}\\(`, 'g');
+const CALL_LOOP = new RegExp(`\\.\\s*(map|flatMap|forEach|reduce|reduceRight)\\s*${TYPE_ARGUMENTS}\\(`, 'g');
 
 /** The end (exclusive) of the statement starting at `at`: its block, or up to the `;`/newline at depth 0. */
 function statementEnd(bare: string, pairs: BracketPairs, at: number): number {

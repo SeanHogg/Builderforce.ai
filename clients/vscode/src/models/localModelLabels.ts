@@ -18,6 +18,9 @@ import type { LocalModelLabels } from "@seanhogg/builderforce-brain-ui";
 /** The bundle key a list field travels under — read back by the webview's `chatLabels.ts`. */
 const localModelBundleKey = (field: keyof LocalModelLabels): string => `app.${field}`;
 
+/** Why a tenant model of a family the local engine cannot load does not run: the pickers, a refused download and a refused pick say this one sentence. */
+export const architectureUnsupportedText = (): string => vscode.l10n.t("This model's type isn't supported by the local engine yet.");
+
 export function localModelLabels(): Record<string, string> {
   const t = vscode.l10n.t;
   const copy: LocalModelLabels = {
@@ -39,6 +42,7 @@ export function localModelLabels(): Record<string, string> {
     localReasonVram: t("Needs more GPU memory than this device has."),
     localReasonMemory: t("Needs more memory than this device has to run without a GPU."),
     localReasonEngine: t("This engine is not available here yet."),
+    localReasonArchitecture: architectureUnsupportedText(),
     localBackendGpu: t("GPU"),
     localBackendCpu: t("CPU"),
     localGroupTools: t("Agents & tools"),

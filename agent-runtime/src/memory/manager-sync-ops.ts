@@ -17,7 +17,9 @@ import { resolveUserPath } from "../utils.js";
 import {
   memoryEmbeddingFingerprint,
   memoryIndexFingerprintStale,
+  type EmbeddingIdentity,
 } from "./embedding-fingerprint.js";
+import { settleEmbeddingRevision, type SettledRevision } from "./embedding-revision.js";
 import { hostedDefaultModel } from "./embeddings-hosted.js";
 import {
   createEmbeddingProvider,
@@ -120,7 +122,12 @@ export abstract class MemoryManagerSyncOps {
 
   protected abstract readonly cache: { enabled: boolean; maxEntries?: number };
   protected abstract db: DatabaseSync;
-  protected abstract computeProviderKey(): string;
+  protected abstract computeProviderKey(revision?: string): string;
+  /** What the running sync labels its vectors with (`embedding-revision.ts`); settled before anything is read or written. */
+  protected embeddingRevision: Omit<SettledRevision, "providerKey"> = {
+    revision: undefined,
+    held: false,
+  };
   protected abstract sync(params?: {
     reason?: string;
     force?: boolean;
@@ -699,17 +706,22 @@ export abstract class MemoryManagerSyncOps {
     }
     const vectorReady = await this.ensureVectorReady();
     const meta = this.readMeta();
-    const needsFullReindex =
+    const changed =
       params?.force ||
       !meta ||
       meta.scopeKey !== this.scopeKey ||
       (this.provider && meta.model !== this.provider.model) ||
       (this.provider && meta.provider !== this.provider.id) ||
-      meta.providerKey !== this.providerKey ||
-      memoryIndexFingerprintStale(meta.fingerprint, this.provider, meta.vectorDims) ||
       meta.chunkTokens !== this.settings.chunking.tokens ||
       meta.chunkOverlap !== this.settings.chunking.overlap ||
       (vectorReady && !meta?.vectorDims);
+    // Before the key is compared or used: it carries the revision the local engine states.
+    await this.settleEmbeddingRevision(changed ? undefined : meta?.providerKey);
+    const needsFullReindex =
+      changed ||
+      meta?.providerKey !== this.providerKey ||
+      (!this.embeddingRevision.held &&
+        memoryIndexFingerprintStale(meta?.fingerprint, this.identity(), meta?.vectorDims));
     try {
       if (needsFullReindex) {
         if (
@@ -853,10 +865,43 @@ export abstract class MemoryManagerSyncOps {
     this.openAi = fallbackResult.openAi;
     this.gemini = fallbackResult.gemini;
     this.voyage = fallbackResult.voyage;
-    this.providerKey = this.computeProviderKey();
+    await this.settleEmbeddingRevision();
     this.batch = this.resolveBatchConfig();
     log.warn(`memory embeddings: switched to fallback provider (${fallback})`, { reason });
     return true;
+  }
+
+  /** Settles this sync's embedding revision and provider key (`embedding-revision.ts`). */
+  private async settleEmbeddingRevision(storedKey?: string): Promise<void> {
+    const { providerKey, ...settled } = await settleEmbeddingRevision(
+      this.provider?.engine,
+      (revision) => this.computeProviderKey(revision),
+      storedKey,
+    );
+    this.providerKey = providerKey;
+    this.embeddingRevision = settled;
+  }
+
+  /** What labels the vectors of this sync. */
+  private identity(): EmbeddingIdentity | null {
+    const { revision } = this.embeddingRevision;
+    return this.provider && { ...this.provider, ...(revision ? { revision } : {}) };
+  }
+
+  /** The record of an index just rebuilt under the current settings, provider and embedding revision. */
+  private reindexedMeta(): MemoryIndexMeta {
+    const dims = this.vector.available ? this.vector.dims : undefined;
+    const identity = this.identity();
+    return {
+      model: this.provider?.model ?? FTS_ONLY_MODEL,
+      provider: this.provider?.id ?? "none",
+      providerKey: this.providerKey!,
+      scopeKey: this.scopeKey,
+      chunkTokens: this.settings.chunking.tokens,
+      chunkOverlap: this.settings.chunking.overlap,
+      ...(dims ? { vectorDims: dims } : {}),
+      ...(dims && identity ? { fingerprint: memoryEmbeddingFingerprint(identity, dims) } : {}),
+    };
   }
 
   private async runSafeReindex(params: {
@@ -902,8 +947,6 @@ export abstract class MemoryManagerSyncOps {
     this.fts.loadError = undefined;
     this.ensureSchema();
 
-    let nextMeta: MemoryIndexMeta | null = null;
-
     try {
       this.seedEmbeddingCache(originalDb);
       const shouldSyncMemory = this.sources.has("memory");
@@ -927,25 +970,7 @@ export abstract class MemoryManagerSyncOps {
         this.sessionsDirty = false;
       }
 
-      nextMeta = {
-        model: this.provider?.model ?? FTS_ONLY_MODEL,
-        provider: this.provider?.id ?? "none",
-        providerKey: this.providerKey!,
-        scopeKey: this.scopeKey,
-        chunkTokens: this.settings.chunking.tokens,
-        chunkOverlap: this.settings.chunking.overlap,
-      };
-      if (!nextMeta) {
-        throw new Error("Failed to compute memory index metadata for reindexing.");
-      }
-
-      if (this.vector.available && this.vector.dims) {
-        nextMeta.vectorDims = this.vector.dims;
-        if (this.provider) {
-          nextMeta.fingerprint = memoryEmbeddingFingerprint(this.provider, this.vector.dims);
-        }
-      }
-
+      const nextMeta = this.reindexedMeta();
       this.writeMeta(nextMeta);
       this.pruneEmbeddingCacheIfNeeded?.();
 
@@ -960,7 +985,7 @@ export abstract class MemoryManagerSyncOps {
       this.vector.available = null;
       this.vector.loadError = undefined;
       this.ensureSchema();
-      this.vector.dims = nextMeta?.vectorDims;
+      this.vector.dims = nextMeta.vectorDims;
     } catch (err) {
       try {
         this.db.close();
@@ -1003,22 +1028,7 @@ export abstract class MemoryManagerSyncOps {
       this.sessionsDirty = false;
     }
 
-    const nextMeta: MemoryIndexMeta = {
-      model: this.provider?.model ?? FTS_ONLY_MODEL,
-      provider: this.provider?.id ?? "none",
-      providerKey: this.providerKey!,
-      scopeKey: this.scopeKey,
-      chunkTokens: this.settings.chunking.tokens,
-      chunkOverlap: this.settings.chunking.overlap,
-    };
-    if (this.vector.available && this.vector.dims) {
-      nextMeta.vectorDims = this.vector.dims;
-      if (this.provider) {
-        nextMeta.fingerprint = memoryEmbeddingFingerprint(this.provider, this.vector.dims);
-      }
-    }
-
-    this.writeMeta(nextMeta);
+    this.writeMeta(this.reindexedMeta());
     this.pruneEmbeddingCacheIfNeeded?.();
   }
 

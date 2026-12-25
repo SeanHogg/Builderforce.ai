@@ -119,11 +119,10 @@ export interface CompactResult {
 /** THE estimator — gate, packer and reporting all count with it (the packer's own). */
 const estimateTokens = defaultEstimateTokens;
 
-/** Tokens the advertised tool schemas cost. A list of the same schemas is serialized once (`toolListTokens`). */
+/** Tokens the advertised tool schemas cost. A schema already seen is never serialized again (`toolListTokens`), list or not. */
 export function toolsTokensOf(tools: unknown): number {
-  if (tools == null) return 0;
-  if (Array.isArray(tools)) return tools.length === 0 ? 0 : toolListTokens(tools);
-  return estimateTokens(JSON.stringify(tools) ?? '');
+  if (tools == null || (Array.isArray(tools) && tools.length === 0)) return 0;
+  return toolListTokens(tools);
 }
 
 /** Tokens the messages cost, counted exactly as the packer counts them; an unchanged row is counted once (`packRowsTokens`). */

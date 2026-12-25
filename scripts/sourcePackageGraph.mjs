@@ -55,10 +55,10 @@ import { createImportScanner, loadParser, packageRoot } from './lib/moduleImport
  *
  * @param {string} repoRoot
  * @param {(file: string, text: string) => import('./lib/oxcParse.mjs').ParsedModule} [ts] The oxc parser, injected by callers that already loaded it.
- * @returns {SourcePackageGraph}
+ * @param {ReturnType<typeof createImportScanner>} [scanner] The caller's scanner, so a file both read is read once.
+ * @returns {Promise<SourcePackageGraph>}
  */
-export async function sourcePackageGraph(repoRoot, ts = loadParser(repoRoot)) {
-  const scanner = createImportScanner({ ts, repoRoot });
+export async function sourcePackageGraph(repoRoot, ts = loadParser(repoRoot), scanner = createImportScanner({ ts, repoRoot })) {
   const entries = readSourcePackages(repoRoot);
 
   /** @type {Map<string, SourcePackageNode>} */

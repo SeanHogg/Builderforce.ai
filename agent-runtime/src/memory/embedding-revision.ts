@@ -1,0 +1,72 @@
+/**
+ * Which embedding revision a memory sync works under, where this machine's own engine makes the vectors (OWN-G035). The
+ * index's provider key (and with it every embedding-cache row) carries the revision the ENGINE states, so vectors of two
+ * revisions never share a key. Two states are told apart from a changed revision, because neither may start a rebuild:
+ *
+ *   - the revision is UNKNOWN (the native addon did not load): nothing can be embedded, and nothing is labelled by a guess;
+ *   - the engine states another revision but cannot embed now (model not loaded, no usable backend).
+ *
+ * In both the stored index stays under its own key for that sync, and no text is embedded ({@link SettledRevision.held}).
+ * A hosted provider has no engine here: its key and label are what they were.
+ */
+
+import { acceptedRevisions, defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+
+/** The local engine behind a provider. */
+export interface EmbeddingEngine {
+  /** The embedding revision it states; undefined when it cannot be asked. */
+  revision(): Promise<string | undefined>;
+  /** Whether it can embed right now. */
+  warm(): Promise<boolean>;
+}
+
+/** Labels what is written while the revision is unknown: no vector ever carries it, since none is made. */
+export const UNKNOWN_REVISION = "unknown";
+
+export interface SettledRevision {
+  /** The revision this sync's vectors have; undefined for a provider without an engine here. */
+  revision: string | undefined;
+  providerKey: string;
+  /** Embed nothing in this sync. */
+  held: boolean;
+}
+
+type KeyFor = (revision: string | undefined) => string;
+
+/**
+ * Settles the revision and key of one sync. `storedKey` is the stored index's, given only when nothing but its revision
+ * could ask for a rebuild: the index is then kept while the engine cannot make the vectors a rebuild needs.
+ */
+export async function settleEmbeddingRevision(
+  engine: EmbeddingEngine | undefined,
+  keyFor: KeyFor,
+  storedKey: string | undefined,
+): Promise<SettledRevision> {
+  if (!engine) {
+    return { revision: undefined, providerKey: keyFor(undefined), held: false };
+  }
+  const stated = await engine.revision();
+  const revision = stated ?? UNKNOWN_REVISION;
+  const providerKey = keyFor(revision);
+  const other =
+    storedKey === providerKey
+      ? undefined
+      : acceptedRevisions(defaultEmbedderLink()).find((accepted) => keyFor(accepted) === storedKey);
+  if (storedKey && other !== undefined && (stated === undefined || !(await engine.warm()))) {
+    return { revision: other, providerKey: storedKey, held: true };
+  }
+  return { revision, providerKey, held: stated === undefined };
+}
+
+/** Whether a query embedded now can be compared with the vectors stored under `storedKey` (undefined: nothing stored yet). */
+export async function queryComparable(
+  engine: EmbeddingEngine | undefined,
+  keyFor: KeyFor,
+  storedKey: string | undefined,
+): Promise<boolean> {
+  if (!engine || !storedKey) {
+    return true;
+  }
+  const revision = await engine.revision();
+  return revision !== undefined && keyFor(revision) === storedKey;
+}

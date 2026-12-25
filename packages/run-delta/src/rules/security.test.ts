@@ -73,6 +73,20 @@ describe('taint-path (C5.2)', () => {
         expect(of(d, 'taint-path').map((f) => [f.params['sink'], f.params['source'], f.evidence[0]!.line])).toEqual([['sql-raw', 'http-request', 3]]);
     });
 
+    it('regression: a tainted name in another function with a return type does not leak', async () => {
+        const text = 'function a(req): void { cmd = req.query.c; }\nfunction b(cmd): void { exec(cmd); }\n';
+        const d = await run({ 'api/t.ts': 'export {};\n' }, { 'api/t.ts': text });
+        expect(of(d, 'taint-path')).toEqual([]);
+        const own = await run({ 'api/t.ts': 'export {};\n' }, { 'api/t.ts': text.replace('exec(cmd)', 'cmd = req.query.c; exec(cmd)') });
+        expect(of(own, 'taint-path')).toHaveLength(1);
+    });
+
+    it('regression: a path out of a `case f(x): try {` block is found', async () => {
+        const text = 'function a(req) { let cmd;\n  switch (true) { case isX(req): try { cmd = req.query.c; } catch { return; }\n    exec(cmd); } }\n';
+        const d = await run({ 'api/t.ts': 'export {};\n' }, { 'api/t.ts': text });
+        expect(of(d, 'taint-path')).toHaveLength(1);
+    });
+
     it('innerHTML assignment from webview message data is a warn (tampering)', async () => {
         const d = await run(
             { 'webview/v.ts': 'export {};\n' },

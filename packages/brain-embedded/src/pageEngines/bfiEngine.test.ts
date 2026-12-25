@@ -4,8 +4,8 @@ import { localTransport } from '../localFirstTransport';
 import { streamChatCompletion } from '../streamChatCompletion';
 import type { BfiBackendAdvisor, BfiPlacement } from './bfiBackendAdvisor';
 import { createBfiEngine, type BfiContextShape, type BfiEngineInstance, type BfiModule } from './bfiEngine';
+import { BONSAI, fakeBfi, fakeStore, gpu, streaming } from '../test/fakeBfi';
 import { pageEnginesFetch } from './fetchShim';
-import type { HfModelStore } from './hfModelStore';
 
 /**
  * The WebGPU `bfi` engine against a fake `bfi-web` (PRD 34 §3.1). Load-bearing:
@@ -18,38 +18,6 @@ import type { HfModelStore } from './hfModelStore';
  */
 
 const CHAT_URL = `${BFI_ENGINE_BASE_URL}/v1/chat/completions`;
-const BONSAI = 'bonsai-1.7b-q1_0';
-const gpu: LocalDeviceSupport = { supported: true, f16: false, maxBufferBytes: 2 ** 28 };
-
-function fakeStore(ready: string[]): Pick<HfModelStore, 'status' | 'open'> & { open: ReturnType<typeof vi.fn> } {
-  return {
-    status: vi.fn(async (ref: string) => (ready.includes(ref) ? ('ready' as const) : ('absent' as const))),
-    open: vi.fn(async () => ({ stream: new ReadableStream<Uint8Array>(), bytes: 42 })),
-  };
-}
-
-function fakeBfi(chat: BfiEngineInstance['chat'], create?: BfiModule['BfiEngine']['create']) {
-  const instance: BfiEngineInstance & { load: ReturnType<typeof vi.fn> } = {
-    load: vi.fn(async () => ({ arch: 'qwen3', contextTokens: 8192, vocab: 151669, params: 1.7e9 })),
-    chat: vi.fn(chat),
-    unload: vi.fn(),
-  };
-  const module: BfiModule = {
-    BfiEngine: {
-      create: vi.fn(create ?? (async () => instance)),
-      support: vi.fn(async () => gpu),
-      contextFor: vi.fn((shape: BfiContextShape) => (shape.f16 ? 18688 : 9216)),
-    },
-  };
-  return { module, instance };
-}
-
-const streaming: BfiEngineInstance['chat'] = async (_json, onChunk) => {
-  onChunk(JSON.stringify({ choices: [{ index: 0, delta: { content: 'Hel' }, finish_reason: null }] }));
-  onChunk(JSON.stringify({ choices: [{ index: 0, delta: { content: 'lo' }, finish_reason: null }] }));
-  return JSON.stringify({ choices: [{ finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 2 } });
-};
-
 const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
 
 describe('bfi probe', () => {

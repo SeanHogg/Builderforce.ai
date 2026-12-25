@@ -20,12 +20,12 @@
  * Unit tested over its injected deps (the defaults bind the installed instances).
  */
 import { isRoutableTenantModel, startStage, type OwnModelSpan } from "@builderforce/model-artifact";
-import { tenantRowTraceId } from "@seanhogg/builderforce-local-inference";
+import { tenantRowTraceId, type LocalModel } from "@seanhogg/builderforce-local-inference";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
 import { postOwnModelSpan } from "../hostBfi/ownModelSpanSink";
 import { hostLog } from "../host/hostLog";
 import type { ModelRoute, RouteRequest } from "./modelRoute";
-import { installedTenantModelRows, tenantTraceId } from "./tenantModelRows";
+import { installedTenantModelRows, isUnsupportedTenantModel, tenantLocalModels, tenantTraceId } from "./tenantModelRows";
 import type { TenantRoutingEntry } from "./tenantRouting";
 
 /** The candidate list attribute, capped so a long list never bloats a span row (as the cloud caps it). */
@@ -55,9 +55,21 @@ function offerInEditor(ref: string, role: string): void {
   );
 }
 
+/** The ready refs of each model list, built once per list: a refresh answers a NEW list, never edits the last one. */
+const readyRefsByList = new WeakMap<readonly LocalModel[], ReadonlySet<string>>();
+
+function readyRefsOf(models: readonly LocalModel[]): ReadonlySet<string> {
+  let refs = readyRefsByList.get(models);
+  if (!refs) {
+    refs = new Set(models.flatMap((m) => (m.state === "ready" ? [m.ref] : [])));
+    readyRefsByList.set(models, refs);
+  }
+  return refs;
+}
+
 const defaultDeps: TenantRoleDeps = {
   entries: () => installedTenantModelRows()?.routing() ?? [],
-  isReady: (ref) => installedTenantModelRows()?.localModels().some((m) => m.ref === ref && m.state === "ready") ?? false,
+  isReady: (ref) => readyRefsOf(tenantLocalModels()).has(ref),
   offer: offerInEditor,
   postSpan: postOwnModelSpan,
 };
@@ -148,20 +160,30 @@ export async function ensureTenantModelReady(ref: string | undefined, deps: Tena
 
 export interface TenantPickDeps extends TenantReadyDeps {
   log(line: string): void;
+  /** The localized reason the local engine can never load `ref`; undefined = it can, or nobody knows. */
+  refusal?(ref: string): Promise<string | undefined>;
 }
 
-const defaultPickDeps: TenantPickDeps = { ...defaultReadyDeps, log: hostLog };
+const defaultPickDeps: TenantPickDeps = {
+  ...defaultReadyDeps,
+  log: hostLog,
+  // Loaded on first use: the copy binds `vscode`.
+  refusal: async (ref) => (isUnsupportedTenantModel(ref) ? (await import("./localModelLabels")).architectureUnsupportedText() : undefined),
+};
 
 /**
  * A PICKED page-runtime model's turn (`modelRouting.resolveChoiceRoute`): a tenant model picked
  * while it was only `downloadable` is fetched before its first decode; a turn never decodes a
  * model that is not on disk. Undefined = the pick may run here (or this is not a turn). Not
  * fetched ⇒ the route the turn takes instead: Hybrid tells the person the pick is unavailable
- * (`pickUnavailable`, "not downloaded") and answers with Auto; otherwise the choice goes to the
+ * (`pickUnavailable`: "not downloaded", or why the engine can never load it) and answers with Auto; otherwise the choice goes to the
  * gateway as it stands, like a pin whose runtime is gone.
  */
 export async function routeTenantPick(choice: ModelRoute, request: RouteRequest, deps: TenantPickDeps = defaultPickDeps): Promise<ModelRoute | undefined> {
-  if (!request.turn || (await ensureTenantModelReady(choice.model, deps))) return undefined;
-  deps.log(`[route] ${choice.model} could not be downloaded to this machine; routing to the gateway.`);
-  return choice.inferenceMode === "hybrid" && choice.model ? { ...choice, pickUnavailable: { model: choice.model, detail: "not downloaded" } } : choice;
+  if (!request.turn) return undefined;
+  // A family the engine cannot load is refused before any download is asked for.
+  const refusal = choice.model ? await deps.refusal?.(choice.model) : undefined;
+  if (!refusal && (await ensureTenantModelReady(choice.model, deps))) return undefined;
+  deps.log(`[route] ${choice.model} ${refusal ? "is of a type the local engine cannot load" : "could not be downloaded to this machine"}; routing to the gateway.`);
+  return choice.inferenceMode === "hybrid" && choice.model ? { ...choice, pickUnavailable: { model: choice.model, detail: refusal ?? "not downloaded" } } : choice;
 }

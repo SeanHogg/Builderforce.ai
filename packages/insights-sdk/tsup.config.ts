@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsup';
 import { libraryConfig } from '../../scripts/tsup.base.mjs';
 import { sourcePackageAliasMap } from '../../scripts/sourcePackages.mjs';
-import { LICENSE_BANNER, THIRD_PARTY_BANNER, THIRD_PARTY_BUNDLES } from './scripts/license-banner.mjs';
+import { LICENSE_BANNER, THIRD_PARTY_BUNDLES } from './scripts/license-banner.mjs';
 import { thirdPartyNotices } from './scripts/third-party-plugin.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -33,7 +33,6 @@ interface IifeOptions {
 
 /** One browser IIFE bundle: `dist/<entryName><ext>`, assigning `globalName` on `window`. */
 function iife({ entryName, entryFile, globalName, ext, minify, sourcemap, define }: IifeOptions) {
-  const thirdParty = THIRD_PARTY_BUNDLES.includes(entryName);
   return {
     entry: { [entryName]: entryFile },
     format: ['iife' as const],
@@ -45,9 +44,9 @@ function iife({ entryName, entryFile, globalName, ext, minify, sourcemap, define
     outDir: 'dist',
     platform: 'browser' as const,
     banner: { js: LICENSE_BANNER },
-    ...(thirdParty ? { banner: { js: THIRD_PARTY_BANNER } } : {}),
-    // Fails the build when what esbuild bundled is not what the banner and THIRD_PARTY_NOTICES say.
-    esbuildPlugins: [thirdPartyNotices({ root, entryName, declared: thirdParty })],
+    // Fails the build when what esbuild bundled is not what THIRD_PARTY_NOTICES says, and names that file in the
+    // banner of the bundles that contain third-party code.
+    esbuildPlugins: [thirdPartyNotices({ root, entryName, declared: THIRD_PARTY_BUNDLES.includes(entryName) })],
     ...(define ? { define } : {}),
     outExtension() {
       return { js: ext };
@@ -85,6 +84,7 @@ export default defineConfig([
       },
     }),
     ...bundleSourcePackages,
+    esbuildPlugins: [thirdPartyNotices({ root, entryName: 'npm esm/cjs', declared: false })],
   },
   // `<script>` snippets for unpkg / jsdelivr: dist/errors.global.js, replay.global.js, feedback.global.js.
   snippet('errors', 'src/errors/index.ts', 'BuilderforceQuality'),

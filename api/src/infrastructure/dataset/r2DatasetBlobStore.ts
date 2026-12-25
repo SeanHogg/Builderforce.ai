@@ -16,4 +16,8 @@ export class R2DatasetBlobStore implements DatasetBlobStore {
     const obj = await this.bucket.get(IDE_PREFIX + key);
     return obj ? obj.text() : null;
   }
+
+  async exists(key: string): Promise<boolean> {
+    return (await this.bucket.head(IDE_PREFIX + key)) !== null;
+  }
 }

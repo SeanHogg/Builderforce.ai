@@ -81,6 +81,26 @@ describe("createModelProvisioner", () => {
     expect(d.events).toEqual([]);
   });
 
+  it("regression: a model file that cannot be read hides no other, and is never downloaded over", async () => {
+    const unreadable = "local/bfi/bonsai-4b-q1_0";
+    const failing = (cached: string[]) => {
+      const d = deps(cached);
+      const status = d.store.status.getMockImplementation()!;
+      d.store.status.mockImplementation(async (ref) => {
+        if (ref === unreadable) throw new Error("EIO: i/o error");
+        return status(ref);
+      });
+      return d;
+    };
+    const oneReady = failing(["local/bfi/bonsai-1.7b-q1_0"]);
+    const noneReady = failing([]);
+    for (const d of [oneReady, noneReady]) {
+      createModelProvisioner(d).ensure();
+      await flush();
+      expect(d.store.download).not.toHaveBeenCalled();
+    }
+  });
+
   it("does nothing on a host without the native engine — and asks only when a turn ensures", async () => {
     const d = deps();
     d.available.mockReturnValue(false);

@@ -8,7 +8,17 @@ import type { ModelFallbackSurface } from "@builderforce/agent-stall";
 import type { TurnInterruption } from "./surface.js";
 import type { ComputeUse } from "./computeUse.js";
 
-/** One row of the run's transcript, in the agent's own shape. */
+/**
+ * One row of the run's transcript, in the agent's own shape.
+ *
+ * THE NO-MUTATION CONTRACT. The objects a row holds — its `toolCalls` list and each call in it, its `parts` list and each part, its
+ * `meta` — and every tool schema object (and the step menu array that lists them) are never edited in place: a change REPLACES the
+ * object (a new list, a new part, a new schema). A row's own fields may be reassigned (`rewriteRow` sets a tool row's `content`);
+ * that is a replacement of the field's value and is seen. The per-row and per-schema memos rely on this: `rowMemo` keeps a count,
+ * a packer row or a wire row while each field it read is the SAME value (`===`), `jsonListChars` keeps a schema's serialized length,
+ * and `menuIndex` keeps a menu's names. An in-place edit of a held object is not seen by any of them. Pinned by
+ * `test/compaction/noMutationContract.regression.test.ts`.
+ */
 export interface RunMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;

@@ -24,7 +24,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { gitDirAbove } from "./node-git-discovery.js";
+import { gitDirAbove } from "./node-knowledge/gitDiscovery.js";
 import { gitStartTurn } from "./node-git-start-gate.js";
 
 /** A full walk's verdict for a root-relative POSIX path (file or directory). */

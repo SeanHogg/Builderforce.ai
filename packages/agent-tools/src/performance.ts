@@ -1,5 +1,6 @@
 import { inspectDiagnostics, inspectPlan } from "./performanceEvidence.js";
 import { compareSource } from "./sourcePerformance.js";
+import type { SourceTreeParse } from "./treePerformance.js";
 import { measureEvents } from "./performanceMeter.js";
 import { ToolRegistry } from "./registry.js";
 import { defineTool } from "./tool.js";
@@ -156,8 +157,8 @@ export function measurePerformance(input: unknown, counters?: () => PerformanceC
   return { source: "supplied", samples, ...evaluate(samples, request.limits) };
 }
 
-/** Shared async entry for the runtime and pipeline bench. */
-export async function analyzePerformance(input: unknown, counters?: () => PerformanceCounters | undefined) {
+/** Shared async entry for the runtime and pipeline bench. `parse` is the host's tree parser (see `compareSource`). */
+export async function analyzePerformance(input: unknown, counters?: () => PerformanceCounters | undefined, parse?: SourceTreeParse) {
   if (!input || typeof input !== "object") return measurePerformance(input,counters);
   if ("plan" in input) return inspectPlan(object(input,["plan"]).plan);
   if ("diagnostics" in input) return inspectDiagnostics(object(input,["diagnostics"]).diagnostics);
@@ -170,7 +171,7 @@ export async function analyzePerformance(input: unknown, counters?: () => Perfor
     if (path !== undefined && (typeof path !== "string" || path.length > 1024)) throw new Error("Invalid path");
     if (language !== undefined && typeof language !== "string") throw new Error("Invalid language");
     if (typeof source !== "string" || (before !== undefined && typeof before !== "string")) throw new Error("Invalid source");
-    return compareSource(source,before,path,language);
+    return compareSource(source,before,path,language,parse);
   }
   if ("events" in input) {
     const { events,limits } = object(input,["events","limits"]);

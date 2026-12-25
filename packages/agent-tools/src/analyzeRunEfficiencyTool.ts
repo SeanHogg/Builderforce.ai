@@ -66,7 +66,7 @@ export const analyzeRunEfficiencyTool = defineTool({
     try {
       if (performance !== undefined) {
         if (trace !== undefined || budgets !== undefined) throw new Error("Use performance separately from trace and budgets");
-        const result = await analyzePerformance(performance, () => port.counters?.());
+        const result = await analyzePerformance(performance, () => port.counters?.(), ctx.caps.sourceTreeParse);
         return { data: { ok: result.status === "pass", ...result } };
       }
       report = port.analyze(trace, budgets);

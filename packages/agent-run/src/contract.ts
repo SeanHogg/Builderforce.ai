@@ -182,6 +182,14 @@ export interface RunStore {
   load(): Promise<RunState | undefined> | RunState | undefined;
   /** Persist the state at a step boundary, so a later tick resumes from it. */
   save(state: RunState): Promise<void> | void;
+  /**
+   * `false`: the store keeps nothing it is handed. Its `save` discards the state and nothing reads it back, because the host holds
+   * the run's state through the returned outcome. A settle that does NOT end the run (a yield, a pause, a resumable exception)
+   * then takes no checkpoint and makes no save, so it records no `store_save` span. The terminal settle saves as it does on every
+   * store. Absent ⇒ durable: every settle hands the store its own checkpoint. Declare it ONLY on a store whose saved states
+   * nobody reads, never on one that keeps the last state it was handed.
+   */
+  durable?: false;
   /** The run-end write-back: the consolidated memory the run produced. */
   commitMemory?(consolidated: unknown): Promise<void> | void;
   /**

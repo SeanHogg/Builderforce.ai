@@ -127,6 +127,9 @@ export interface LocalCatalogModel {
     /** May run on the engine's CPU backend (no GPU) on a device with at least this much
      *  RAM. Absent = WebGPU only. */
     cpu?: { minDeviceMemoryBytes: number };
+    /** The GGUF family (`general.architecture`) the engine must be able to load; a LoRA
+     *  adapter's is its base's. Absent = unknown, never refused (`localArchitectureRefusal`). */
+    architecture?: string;
   };
 }
 

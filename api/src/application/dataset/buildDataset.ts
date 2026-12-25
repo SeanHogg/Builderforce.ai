@@ -56,7 +56,7 @@ export interface BuildDatasetHooks {
   onStatus?: (message: string) => void;
 }
 
-export type BuildDatasetFailureCode = 'unknown_source' | 'invalid_options' | 'empty' | 'source_failed' | 'storage_failed';
+export type BuildDatasetFailureCode = 'unknown_source' | 'invalid_options' | 'invalid_group' | 'empty' | 'source_failed' | 'storage_failed';
 
 export type BuildDatasetResult =
   | { ok: true; datasetId: string; traceId: string; manifest: DatasetManifest }

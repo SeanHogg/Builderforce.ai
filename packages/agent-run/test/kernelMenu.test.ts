@@ -31,3 +31,23 @@ describe('menuIndex', () => {
     expect(grown.names.has('run_checks')).toBe(true);
   });
 });
+
+describe('menuIndex staleness', () => {
+  it('regression: a schema swapped for another at the same length is indexed again, never answered stale', () => {
+    const menu = [schema('edit_file'), REPORT_BLOCKER_TOOL];
+    const first = menuIndex(menu);
+    expect(first.names.has('edit_file')).toBe(true);
+    menu[0] = schema('run_command');
+    const swapped = menuIndex(menu);
+    expect(swapped.names.has('run_command')).toBe(true);
+    expect(swapped.names.has('edit_file')).toBe(false);
+    expect(swapped.blocker).toBe(true);
+    menu[1] = schema('read_file');
+    const unblocked = menuIndex(menu);
+    expect(unblocked.blocker).toBe(false);
+    expect(unblocked.names.has(REPORT_BLOCKER_TOOL.function.name)).toBe(false);
+    // A fresh menu of other schemas at the same length answers its own names.
+    const fresh = [schema('write_file'), REPORT_BLOCKER_TOOL];
+    expect([...menuIndex(fresh).names]).toEqual(['write_file', REPORT_BLOCKER_TOOL.function.name]);
+  });
+});

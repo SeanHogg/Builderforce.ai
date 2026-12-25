@@ -19,6 +19,13 @@ export {
   type ValidatorId,
 } from './formats.js';
 export {
+  LOADABLE_GGUF_ARCHITECTURES,
+  MODEL_ARCHITECTURE_UNSUPPORTED,
+  isLoadableArchitecture,
+  localEngineRefusal,
+  type EngineArtifact,
+} from './loadableArchitectures.js';
+export {
   readGgufArchitecture,
   validateArtifactFile,
   validateMagic,

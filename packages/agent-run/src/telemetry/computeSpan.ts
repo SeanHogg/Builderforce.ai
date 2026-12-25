@@ -10,7 +10,7 @@
  * `unmeasured` when none did (a replay cell, a gateway model): never 0. PURE.
  */
 import { nearestRank } from '@builderforce/code/measure';
-import { COMPUTE_NUMERIC_FIELDS, type ComputeNumericField, type ComputeUse } from '../computeUse.js';
+import { COMPUTE_NUMERIC_FIELDS, offloadedExceedsTotal, readComputeNumber, type ComputeNumericField, type ComputeUse } from '../computeUse.js';
 import { isModelSpan } from './workflowRegistry.js';
 import type { WorkflowMetric } from './workflowMetrics.js';
 
@@ -55,14 +55,19 @@ export interface ComputeUseSummary {
   fields: Record<ComputeNumericField, ComputeFieldSummary>;
 }
 
-const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-
 /**
- * The compute use of every CLOSED model-request span among `metrics` (one pass), each field's p50 over the spans that carry it.
+ * The compute use of every CLOSED model-request span among `metrics`, each field's p50 over the spans that carry it.
  * A span with no compute counters (a gateway model, a replay) contributes nothing, so a cell of such spans is all `unmeasured`.
+ * CONTRACT: `metrics` are ATTEMPTS, already deduplicated (`workflowAttempts(...)`, `runId:entryPoint:id`) — this function does
+ * not dedupe, and a caller that concatenates several runs must dedupe PER RUN so runs can never merge. Each counter is
+ * re-validated with the write-side rules (`readComputeNumber`, and offloaded layers never exceed the total); one that fails is
+ * unmeasured.
  */
 export function summarizeComputeUse(metrics: Iterable<WorkflowMetric>): ComputeUseSummary {
-  const samples = Object.fromEntries(COMPUTE_NUMERIC_FIELDS.map((f) => [f, [] as number[]])) as Record<ComputeNumericField, number[]>;
+  // One list per field. The per-span field loop below is bounded by the contract's eight fields, not by the span count, so the
+  // summary is O(S) over S spans plus one sort of each field's own samples.
+  const samples = {} as Record<ComputeNumericField, number[]>;
+  for (const field of COMPUTE_NUMERIC_FIELDS) samples[field] = [];
   let gpu = 0;
   let cpu = 0;
   for (const metric of metrics) {
@@ -71,9 +76,11 @@ export function summarizeComputeUse(metrics: Iterable<WorkflowMetric>): ComputeU
     const onGpu = counters[COMPUTE_ON_GPU_COUNTER];
     if (onGpu === 1) gpu += 1;
     else if (onGpu === 0) cpu += 1;
+    const total = readComputeNumber('layersTotal', counters[COMPUTE_COUNTER_KEYS.layersTotal]);
     for (const field of COMPUTE_NUMERIC_FIELDS) {
-      const value = counters[COMPUTE_COUNTER_KEYS[field]];
-      if (finite(value)) samples[field].push(value);
+      const valid = readComputeNumber(field, counters[COMPUTE_COUNTER_KEYS[field]]);
+      if (valid === null || (field === 'layersOffloaded' && offloadedExceedsTotal(valid, total))) continue;
+      samples[field].push(valid);
     }
   }
   const fields = {} as Record<ComputeNumericField, ComputeFieldSummary>;

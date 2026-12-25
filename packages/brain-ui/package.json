@@ -23,7 +23,8 @@
   },
   "files": [
     "dist",
-    "styles.css"
+    "styles.css",
+    "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
     "build": "tsup --config tsup.config.ts",

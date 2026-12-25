@@ -25,6 +25,7 @@ export function ConnectToggleButton({
   onConnect,
   onDisconnect,
   disabled = false,
+  title,
 }: {
   connected: boolean;
   /** Display name of the integration — a brand, used for the accessible label. */
@@ -34,6 +35,8 @@ export function ConnectToggleButton({
   /** Run the disconnect, confirm included. Resolve without throwing when cancelled. */
   onDisconnect: () => Promise<void>;
   disabled?: boolean;
+  /** Why it is disabled (the role it needs), as its tooltip. */
+  title?: string | undefined;
 }) {
   const t = useTranslations('common.connectToggle');
   const toast = useToast();
@@ -58,6 +61,7 @@ export function ConnectToggleButton({
     <button
       type="button"
       disabled={disabled || busy}
+      title={title}
       aria-label={connected ? t('disconnectAria', { name }) : t('connectAria', { name })}
       // The card behind this button opens a panel on click; without both of these, connecting
       // or disconnecting would also open it.

@@ -1,0 +1,90 @@
+/**
+ * Moving a model to the CPU when the GPU will not take it: whether that is ours to do, how long it is
+ * remembered, and what is said about it. One table for every host, desktop and browser alike.
+ *
+ * An engine opened with `backend: 'auto'` moves a model by itself, from the build that lists its
+ * `weightTypes` on, and says so in `load()`'s `fallback`; having no GPU at all is one such reason, and
+ * no problem. It never moves one for a GPU out of memory. `bfiEngine.ts` retries the rest.
+ */
+import type { LocalBackend, LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
+import { now } from '../execution/clock';
+import { bfiErrorCode, isGpuLoadOutOfMemory } from './bfiErrors';
+import { reportPageEngineDecision, reportPageEngineFailure } from './engineFailure';
+
+/** Why an engine opened on `auto` runs a model on the CPU. `code` is a stable word, which a newer
+ *  engine may add to; `detail` is for a person. */
+export interface BfiLoadFallback {
+  code: string;
+  detail: string;
+}
+
+interface GpuRefusal {
+  /** Whether a load that FAILS with this code is ours to try on the CPU: always, only where the engine
+   *  does not do it itself, or never (the CPU would fail the same way, or the GPU is what is asked for). */
+  retry: 'always' | 'unless_engine_does' | 'never';
+  /** What the GPU lacks for this model's file it lacks for good; anything else may pass. */
+  remember: 'for_good' | 'for_a_while';
+  /** A model on the CPU for this reason is a failure to report, a decision to log, or nothing to say. */
+  say: 'failure' | 'decision' | 'nothing';
+}
+
+const GPU_OUT_OF_MEMORY = 'gpu_out_of_memory';
+
+const GPU_REFUSALS: Readonly<Record<string, GpuRefusal>> = {
+  unsupported_type: { retry: 'unless_engine_does', remember: 'for_good', say: 'failure' },
+  gpu_buffer_limit: { retry: 'unless_engine_does', remember: 'for_good', say: 'failure' },
+  [GPU_OUT_OF_MEMORY]: { retry: 'always', remember: 'for_a_while', say: 'failure' },
+  unsupported_architecture: { retry: 'never', remember: 'for_good', say: 'failure' },
+  adapter_refused: { retry: 'never', remember: 'for_good', say: 'failure' },
+  load_failed: { retry: 'never', remember: 'for_good', say: 'failure' },
+  gpu_unavailable: { retry: 'never', remember: 'for_a_while', say: 'failure' },
+  no_gpu: { retry: 'never', remember: 'for_a_while', say: 'nothing' },
+};
+/** A code of a later engine: a move like any other, logged with its detail. */
+const OTHER: GpuRefusal = { retry: 'never', remember: 'for_a_while', say: 'decision' };
+
+const refusalOf = (code: string): GpuRefusal => (Object.hasOwn(GPU_REFUSALS, code) ? GPU_REFUSALS[code]! : OTHER);
+
+/** The code of a failed load. An engine from before `gpu_out_of_memory` says it in `load_failed`'s words. */
+export const gpuFailureCode = (e: unknown): string => (isGpuLoadOutOfMemory(e) ? GPU_OUT_OF_MEMORY : (bfiErrorCode(e) ?? ''));
+
+/** Whether the failed load `e` of an engine opened on `asked` is ours to try on the CPU. Once no
+ *  older engine is in use and the page engine opens `auto`, only `retry: 'always'` is left. */
+export function cpuRetryIsOurs(e: unknown, asked: LocalBackend | 'auto', device: LocalDeviceSupport): boolean {
+  if (asked === 'cpu') return false;
+  const { retry } = refusalOf(gpuFailureCode(e));
+  const engineDoes = asked === 'auto' && device.backends?.cpu?.weightTypes !== undefined;
+  return retry === 'always' || (retry === 'unless_engine_does' && !engineDoes);
+}
+
+/** Say that a model runs on the CPU because of `code`, whoever moved it there. */
+export function reportCpuMove(code: string, why: string): void {
+  const { say } = refusalOf(code);
+  if (say === 'nothing') return;
+  const line = `${why}; it runs on the CPU`;
+  if (say === 'failure') reportPageEngineFailure('bfi', 'load', new Error(line));
+  else reportPageEngineDecision('bfi', 'backend', [line]);
+}
+
+/** How long a passing refusal keeps the GPU from being asked again: other programs' memory comes and
+ *  goes, and each attempt reloads the weights. */
+export const GPU_RETRY_MS = 5 * 60_000;
+
+/** The models the GPU did not take, each for as long as its code's row says. */
+export function createGpuRefusals(onRefused?: (ref: string) => void, clock: () => number = now) {
+  const forGood = new Set<string>();
+  const until = new Map<string, number>();
+  return {
+    forGood: forGood as ReadonlySet<string>,
+    add(ref: string, code: string): void {
+      if (refusalOf(code).remember === 'for_a_while') {
+        until.set(ref, clock() + GPU_RETRY_MS);
+        return;
+      }
+      forGood.add(ref);
+      onRefused?.(ref);
+    },
+    /** The models refused a moment ago for a reason that may pass. */
+    forNow: (): string[] => [...until].filter(([, end]) => clock() < end).map(([ref]) => ref),
+  };
+}

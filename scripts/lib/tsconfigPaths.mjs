@@ -55,17 +55,40 @@ function stripJsonc(text) {
 }
 
 /**
+ * One config file's own JSON. What it throws carries `file`, the config at fault (which may be a parent of the one a
+ * caller asked for), and `reason`, what is wrong with it.
+ */
+function parseConfigFile(file) {
+  const unusable = (reason, cause) => Object.assign(new Error(`${file} ${reason}`, { cause }), { file, reason });
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    throw unusable(`could not be read: ${error.message}`, error);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(stripJsonc(text.replace(/^\uFEFF/, ''))); // tsc accepts a byte order mark; `JSON.parse` does not
+  } catch (error) {
+    throw unusable(`is not valid JSON: ${error.message}`, error);
+  }
+  if (parsed === null || typeof parsed !== 'object') throw unusable('does not hold a JSON object');
+  return parsed;
+}
+
+/**
  * Parse a tsconfig, following `extends` so an inherited `paths` block counts.
  *
  * @param {string} file Absolute path to a tsconfig.
  * @param {Set<string>} [seen] Cycle guard, supplied by the recursion.
- * @returns {{ compilerOptions: Record<string, any>, include: string[], exclude: string[] }}
+ * @returns {{ compilerOptions: Record<string, any>, include: string[], exclude: string[] }} Throws what `parseConfigFile`
+ *   throws, for this file or a parent.
  */
 export function readTsconfig(file, seen = new Set()) {
   if (seen.has(file)) return { compilerOptions: {}, include: [], exclude: [] };
   seen.add(file);
 
-  const parsed = JSON.parse(stripJsonc(readFileSync(file, 'utf8')));
+  const parsed = parseConfigFile(file);
   const own = {
     compilerOptions: parsed.compilerOptions ?? {},
     include: parsed.include ?? [],
@@ -242,17 +265,25 @@ export function aliasedSourceDirs(tsconfigFile, config, repoRoot) {
  * Every tsconfig in the repository, with its effective `paths` and source dirs.
  *
  * @param {string} repoRoot
+ * @param {{
+ *   listDir?: (dir: string) => import('node:fs').Dirent[],
+ *   onUnreadable?: (file: string, error: Error & { file?: string, reason?: string }) => void,
+ * }} [options] `listDir`: see `collectSourceFiles`. `onUnreadable`: told of each config that cannot be used, which is
+ *   then left out of the result; `error.file` is the one at fault, the config itself or one it extends. Without it the
+ *   first one throws: a project is never dropped in silence.
  * @returns {TsconfigProject[]} Sorted by path, so guard output is stable.
  */
-export function findTsconfigProjects(repoRoot) {
+export function findTsconfigProjects(repoRoot, { listDir, onUnreadable } = {}) {
   /** @type {TsconfigProject[]} */
   const projects = [];
-  for (const full of collectSourceFiles(repoRoot, { match: /^tsconfig(\..+)?\.json$/, skipDirs: SKIP_DIRS })) {
+  for (const full of collectSourceFiles(repoRoot, { match: /^tsconfig(\..+)?\.json$/, skipDirs: SKIP_DIRS, listDir })) {
     let config;
     try {
       config = readTsconfig(full);
-    } catch {
-      continue; // Unparseable configs are not this guard's business to report.
+    } catch (error) {
+      if (!onUnreadable) throw new Error(`could not use ${full}: ${error.message}`, { cause: error });
+      onUnreadable(full, error);
+      continue;
     }
     projects.push({
       file: full,

@@ -2,8 +2,8 @@
  * rules/support/iteration.ts — every COLLECTION iteration of one JS/TS file, by text over masked
  * source (WS4 tree-sitter body facts replace this), for `nested-iteration` and `superlinear-in-loop` (C6.1):
  *
- *  - loops from {@link loopSpans}: `for (… of|in xs)`, index loops bounded by `xs.length`, and the
- *    `.map` / `.flatMap` / `.forEach` / `.reduce` callbacks (`while` / `do` are not collection loops);
+ *  - loops from {@link loopsOf}: `for (… of|in xs)`, index loops bounded by `xs.length`, and the
+ *    `.map` / `.flatMap` / `.forEach` / `.reduce` / `.reduceRight` callbacks (`while` / `do` are not collection loops);
  *  - linear scans: `.find` / `.findIndex` / `.findLast` / `.filter` / `.some` / `.every` (array-only:
  *    they take a callback) and `.includes` / `.indexOf` / `.lastIndexOf` (also string methods, so the
  *    rule only counts them on a receiver known to be a collection).
@@ -16,10 +16,11 @@
 import { bindingNames, callbackOf } from './bindings.js';
 import { bracketsOf, type BracketPairs } from './brackets.js';
 import { squash, type TextView } from './files.js';
+import { isControlHead } from './functions.js';
 import { loopsOf, TYPE_ARGUMENTS } from './loops.js';
 
 export interface Iteration {
-    /** `for-of`, `for-in`, `for-index`, `map`, `flatMap`, `forEach`, `reduce`, or a scan name (`find`, `includes`, …). */
+    /** `for-of`, `for-in`, `for-index`, `map`, `flatMap`, `forEach`, `reduce`, `reduceRight`, or a scan name (`find`, `includes`, …). */
     kind: string;
     /** Where the construct starts (the `for` keyword or the receiver): the evidence offset. */
     offset: number;
@@ -53,10 +54,6 @@ function linkEnd(bare: string, i: number): number {
     return at;
 }
 
-/** Whether the paren at `open` heads a statement (`if (…)`, `for (…)`) rather than a call, a function or a method. */
-export const isControlHead = (bare: string, open: number): boolean =>
-    /(?<![\w$.])(?:if|for|while|switch|catch|with|await)\s*$/.test(bare.slice(Math.max(0, open - 20), Math.max(0, open)));
-
 /** Start of the receiver expression ending just before the `.` at `dot` (identifier chains, calls, indexing, `!` and `?.`). */
 export function receiverStart(bare: string, pairs: BracketPairs, dot: number): number {
     let i = linkEnd(bare, dot - 1), start = dot;
@@ -73,6 +70,7 @@ export function receiverStart(bare: string, pairs: BracketPairs, dot: number): n
         let j = i;
         while (j >= 0 && /[\w$]/.test(bare[j]!)) j--;
         if (j === i) break;
+        if (bare[j] === '#') j--; // `this.#rows`
         start = j + 1;
         i = skipBack(bare, j);
         if (bare[i] !== '.') break;
@@ -87,7 +85,7 @@ export const receiverText = (bare: string, start: number, dot: number): string =
 const namesIn = (pattern: string): string[] => bindingNames(pattern).map((b) => b.name);
 
 function rootOf(expr: string): string {
-    const m = /^\s*(?:this\s*\.\s*)?([A-Za-z_$][\w$]*)/.exec(expr);
+    const m = /^\s*(?:this\s*\.\s*#?)?([A-Za-z_$][\w$]*)/.exec(expr);
     return m && !/^(?:new|await)$/.test(m[1]!) ? m[1]! : '';
 }
 

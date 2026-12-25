@@ -14,25 +14,28 @@
  * Precision over recall. Not reported: an expression naming the loop's element or anything bound in its body, a
  * collection of constant size, a call whose result is unknown, a string's `.concat`, a sliding window, a
  * fixed-shape record copy, a set copied to be changed, work done once (memoised, or followed by leaving the
- * loop), work in a nested function, and generated files.
+ * loop), work in a nested function, and generated files. A `sort`, `prepend` or `rebuild` in a `while`, `do` or
+ * counting loop is left out on purpose: how often such a loop turns is not known from its text (a retry, a fixed
+ * point), so nothing says that the work repeats per element.
  *
  * Heuristic: text-level, no types; WS4 tree-sitter body facts replace it.
  */
 
 import { isInSkippedDir } from '@builderforce/code/walk';
 import type { DeltaRule } from '../../contract.js';
+import { isArrayPath, isArrayValue } from '../support/arrayOrigin.js';
 import { bracketsOf, type BracketPairs } from '../support/brackets.js';
-import { escapeRegex, isJsPath, isTestPath, squash, type TextView } from '../support/files.js';
-import { innermostEnclosing, isControlHead, receiverStart, receiverText } from '../support/iteration.js';
-import { declarationAt, freeNames, freeUses, initializerOf, isConstantSize, isKnownSource, loopScopes, namesOf, within, type LoopScope } from '../support/loopScope.js';
+import { declarationAt, freeNames, freeUses, namesOf, PATH, pathOf, within } from '../support/declarations.js';
+import { isJsPath, isTestPath, squash, type TextView } from '../support/files.js';
+import { innermostEnclosing, receiverStart, receiverText } from '../support/iteration.js';
+import { isConstantSize, isKnownSource, loopScopes, type LoopScope } from '../support/loopScope.js';
 import { stateSides, type Hit } from '../support/stateRule.js';
-import { startsStatement, topLevelArgs } from '../support/statements.js';
+import { topLevelArgs } from '../support/statements.js';
+import { guardsOf, lead, NEARBY, runsOnce } from './runsOnce.js';
 
 /** Longest expression a pattern reads; a longer one is not reported (bounds the work per match). */
 const MAX_EXPR = 600;
-/** How far before and after an occurrence its surroundings are read. */
-const NEARBY = 160;
-const MAX_REST = 1000;
+const WHOLE_PATH = new RegExp(`^${PATH}$`);
 
 /** One occurrence of a pattern: its span `[offset, to)`, and the collection expression it works on. */
 interface Site {
@@ -41,8 +44,10 @@ interface Site {
     collection: string;
     /** Where its identity ends when not at `to`: editing a call's arguments does not make the call new. */
     named?: number;
-    /** An object copy's other entries, each as it would stand in a literal (`[k]: v`, `...more`). */
-    added?: string[];
+    /** An object copy's other entries, as they stand in a literal (`[k]: v`, `...more`). */
+    added?: Array<readonly [from: number, to: number]>;
+    /** Whether other whole objects are copied in with it. */
+    merges?: boolean;
 }
 
 interface Pattern {
@@ -93,22 +98,29 @@ function readLastSpread(_bare: string, pairs: BracketPairs, m: RegExpExecArray):
 /** An object literal opening with a spread, with the entries that follow it. */
 function readObjectSpread(bare: string, pairs: BracketPairs, m: RegExpExecArray): Site | undefined {
     const site = readSpread(bare, pairs, m);
-    return site && { ...site, added: topLevelArgs(bare, site.offset, site.to - 1).slice(1).map(([from, to]) => bare.slice(from, to)) };
+    if (!site) return undefined;
+    const added = topLevelArgs(bare, site.offset, site.to - 1).slice(1);
+    return { ...site, added, merges: added.some(([from, to]) => /^\s*\.\.\.\s*[^\s(]/.test(bare.slice(from, to))) };
 }
 
 /** `Object.assign({}, acc, …)`: the same copy, its later arguments read as the entries of a literal. */
 function readAssign(bare: string, pairs: BracketPairs, m: RegExpExecArray): Site | undefined {
     const open = m.index + m[0].indexOf('('), close = closeOf(pairs, open);
     if (close < 0) return undefined;
-    const [, copied, ...more] = topLevelArgs(bare, open, close).map(([from, to]) => bare.slice(from, to).trim());
-    if (!copied || !/^[\w$.]+$/.test(copied)) return undefined;
-    return { offset: m.index, to: close + 1, collection: copied, added: more.map((arg) => (arg.startsWith('{') ? arg.slice(1) : `...${arg}`)) };
+    const [, copied, ...more] = topLevelArgs(bare, open, close);
+    const collection = copied ? bare.slice(copied[0], copied[1]).trim() : '';
+    if (!WHOLE_PATH.test(collection)) return undefined;
+    const literals = more.map(([from, to]) => from + /^\s*/.exec(bare.slice(from, to))![0].length).filter((at) => bare[at] === '{');
+    return {
+        offset: m.index, to: close + 1, collection, merges: literals.length < more.length,
+        added: literals.flatMap((at) => (pairs[at]! < 0 ? [] : topLevelArgs(bare, at, pairs[at]!))),
+    };
 }
 
 /** `new Map(…)` / `new Set<T>(…)` over an argument: the argument is the collection. */
 function readConstruction(bare: string, pairs: BracketPairs, m: RegExpExecArray): Site | undefined {
     const at = m.index + m[0].length;
-    const head = /^\s*(?:<[^()]*>\s*)?\(/.exec(bare.slice(at, at + 200));
+    const head = /^\s*(?:<(?:[^()]|\([^()]*\))*>\s*)?\(/.exec(bare.slice(at, at + 200));
     if (!head) return undefined;
     const open = at + head[0].length - 1, close = closeOf(pairs, open);
     const arg = close < 0 ? undefined : topLevelArgs(bare, open, close)[0];
@@ -116,9 +128,6 @@ function readConstruction(bare: string, pairs: BracketPairs, m: RegExpExecArray)
 }
 
 // ── deciding: is it the same collection every time ───────────────────────────────────────────────────────
-
-/** The text just before a site. */
-const lead = (view: TextView, site: Site, length = NEARBY): string => view.structure.slice(Math.max(0, site.offset - length), site.offset);
 
 /** Whether `name`, read at `at`, is bound inside the loop (or cannot be told), outside the site itself. */
 function isBoundInLoop(view: TextView, name: string, at: number, site: Site, loop: LoopScope): boolean {
@@ -131,77 +140,115 @@ function isBoundInLoop(view: TextView, name: string, at: number, site: Site, loo
 /** `state.rows.items` → `state`, `state.rows`, `state.rows.items`: giving any of them a new value changes what is read. */
 const prefixes = (path: string): string[] => path.split('.').map((_, k, parts) => parts.slice(0, k + 1).join('.'));
 
-/** Whether the work would be the same outside the loop: nothing it reads is bound or assigned by the loop, nor (unless `mayChange`) changed in place. */
-function isLoopInvariant(view: TextView, site: Site, loop: LoopScope, mayChange: boolean): boolean {
+const PATH_AT = new RegExp(PATH, 'y');
+
+/** Whether the text `[from, to)` of a site reads anything the loop binds or assigns, or (unless `mayChange`) changes in place. */
+function readsLoop(view: TextView, from: number, to: number, site: Site, loop: LoopScope, mayChange: boolean): boolean {
     const { assigned, changed } = namesOf(view);
-    const expr = view.structure.slice(site.offset, site.to);
-    return ![...freeUses(expr)].some(([name, at]) => isBoundInLoop(view, name, site.offset + at, site, loop)
-        || prefixes(/^[\w$.]+/.exec(expr.slice(at, at + NEARBY))![0]).some((path) =>
-            (mayChange ? [assigned] : [assigned, changed]).some((index) => within(index, path, loop.from, site.offset) || within(index, path, site.to, loop.to))));
+    const expr = view.structure.slice(from, to), indexes = mayChange ? [assigned] : [assigned, changed];
+    for (const [name, at] of freeUses(expr)) {
+        if (isBoundInLoop(view, name, from + at, site, loop)) return true;
+        PATH_AT.lastIndex = at;
+        const paths = prefixes(pathOf(PATH_AT.exec(expr)![0]));
+        if (paths.some((path) => indexes.some((index) => within(index, path, loop.from, site.offset) || within(index, path, site.to, loop.to)))) return true;
+    }
+    return false;
 }
 
 /** A growable collection from outside the loop. */
 const isOuterCollection = (view: TextView, site: Site, loop: LoopScope, mayChange = false): boolean =>
-    isKnownSource(site.collection) && isLoopInvariant(view, site, loop, mayChange) && !isConstantSize(view, site.collection, site.offset);
+    isKnownSource(site.collection) && !readsLoop(view, site.offset, site.to, site, loop, mayChange) && !isConstantSize(view, site.collection, site.offset);
 
 // ── deciding: an accumulator grown by copying ────────────────────────────────────────────────────────────
 
 /** `name = <site>`: the assignment that puts the grown copy back. */
 function isAssignedBack(view: TextView, site: Site): boolean {
-    let head = lead(view, site, 200).trimEnd();
+    const head = lead(view, site).trimEnd();
     if (!head.endsWith('=')) return false;
-    head = head.slice(0, -1).trimEnd();
-    return head.endsWith(site.collection) && !/[\w$.]/.test(head.charAt(head.length - site.collection.length - 1));
+    let from = head.length - 1;
+    while (from > 0 && /[\w$.?!#\s]/.test(head[from - 1]!)) from--;
+    const name = pathOf(head.slice(from, -1)), path = pathOf(site.collection);
+    return name === path || (name.endsWith(path) && /[\s;]$/.test(head.slice(from, -1).trimEnd().slice(0, -path.length)));
 }
 
 const rootOf = (path: string): string => path.split('.', 1)[0]!;
-const isReduced = (site: Site, loop: LoopScope): boolean => loop.kind === 'reduce' && loop.bindings[0] === site.collection;
+const isReduced = (site: Site, loop: LoopScope): boolean => loop.kind.startsWith('reduce') && loop.bindings[0] === site.collection;
 
 /** The copied value is what the loop accumulates into: assigned back to an outer name, or the `reduce` accumulator. */
 function growsAccumulator(view: TextView, site: Site, loop: LoopScope): boolean {
     if (/^\s*\)?\s*\.\s*(?:slice|splice)\b/.test(view.structure.slice(site.to, site.to + 40))) return false;
-    return isReduced(site, loop) || (isAssignedBack(view, site) && !isBoundInLoop(view, rootOf(site.collection), site.offset, site, loop));
+    return isReduced(site, loop) || (isAssignedBack(view, site) && !isBoundInLoop(view, rootOf(site.collection), site.offset, site, loop)
+        && !isLimitedByHeader(view, site, loop));
 }
 
-/** The end of a `reduce` call: its initial value. */
-const initialValue = (view: TextView, site: Site, loop: LoopScope): string => view.structure.slice(Math.max(site.to, loop.to - NEARBY), loop.to);
+/** The last argument of a `reduce` call, its initial value; `''` when it is longer than {@link MAX_EXPR}. */
+function initialValue(view: TextView, loop: LoopScope): string {
+    const bare = view.structure, pairs = bracketsOf(view);
+    let end = loop.to;
+    while (end > loop.from && /[\s,]/.test(bare[end - 1]!)) end--;
+    for (let i = end - 1, angles = 0; i >= Math.max(loop.from, end - MAX_EXPR); i--) {
+        const ch = bare[i]!;
+        if (pairs[i]! >= 0 && pairs[i]! < i) i = pairs[i]!;
+        else if (ch === '>' && bare[i - 1] !== '=') angles++; // the commas of `{} as Record<string, X>` separate no arguments
+        else if (ch === '<' && angles > 0) angles--;
+        else if (ch === ',' && angles === 0) return bare.slice(i + 1, end);
+    }
+    return '';
+}
 
 /**
- * An object grows by a computed key, or (a `reduce` that starts from `{}`) by a second whole object. A record that
- * starts with its fields keeps its shape, and so does one that spreads a choice between literals.
+ * An object grows by a computed key that differs per turn, or (a `reduce` that starts from `{}`) by a second whole
+ * object. A record that starts with its fields keeps its shape, and so does one that spreads a choice between literals.
  */
 function addsKeys(view: TextView, site: Site, loop: LoopScope): boolean {
-    const added = site.added ?? [];
-    if (added.some((entry) => /^\s*\[/.test(entry))) return true;
-    return isReduced(site, loop) && added.some((entry) => /^\s*\.\.\.\s*[^\s(]/.test(entry))
-        && /,\s*\{\s*\}\s*(?:(?:as|satisfies)\b[^{}()]*)?,?\s*$/.test(initialValue(view, site, loop));
+    const bare = view.structure, pairs = bracketsOf(view);
+    for (const [from, to] of site.added ?? []) {
+        const open = from + /^\s*/.exec(bare.slice(from, to))![0].length, close = pairs[open]!;
+        if (bare[open] !== '[' || close < 0) continue;
+        // A call or a template may give another key each time; a constant or an outer name is the same key.
+        if (/[(`]/.test(bare.slice(open, close)) || readsLoop(view, open + 1, close, site, loop, true)) return true;
+    }
+    return isReduced(site, loop) && !!site.merges && /^\s*\{\s*\}\s*(?:(?:as|satisfies)\b[^{}()]*)?$/.test(initialValue(view, loop));
 }
 
-/** Strings have `.concat` too, so its accumulator must start as an array: in its declaration, or as `reduce`'s initial value. */
-function startsAsArray(view: TextView, site: Site, loop: LoopScope): boolean {
-    const declaration = declarationAt(view, rootOf(site.collection), site.offset);
-    const start = isReduced(site, loop) ? initialValue(view, site, loop) : declaration ? initializerOf(view, declaration) ?? '' : '';
-    return /\[|\bArray\b/.test(start);
-}
+/** Strings have `.concat` too, so its accumulator must be known as an array: by what the file gives it, or by `reduce`'s initial value. */
+const startsAsArray = (view: TextView, site: Site, loop: LoopScope): boolean =>
+    (isReduced(site, loop) && isArrayValue(initialValue(view, loop))) || isArrayPath(view, site.collection, site.offset);
 
 // ── deciding: a queue, a window, a lookup ────────────────────────────────────────────────────────────────
 
 /** The loop fills what it empties, so the queue can grow with the input: arguments, path parts and a caller's list only shrink. */
 const isFilledInLoop = (view: TextView, site: Site, loop: LoopScope): boolean =>
-    within(namesOf(view).changed, site.collection, loop.from, loop.to, ['push', 'unshift']);
+    within(namesOf(view).changed, pathOf(site.collection), loop.from, loop.to, ['push', 'unshift']);
 
-/** A window drops what is too many (`xs.length > LIMIT`) or too old (`if (xs[0].at < start)`): it stays as small as its limit. */
-function isWindow(view: TextView, site: Site, loop: LoopScope): boolean {
-    const before = lead(view, site);
-    // `for (…; … && xs.length < LIMIT; …)` stops at the limit instead.
+/** `for (…; … && xs.length < LIMIT; …)`, `while (xs.length < n)`: the loop stops when the collection reaches a size. */
+function isLimitedByHeader(view: TextView, site: Site, loop: LoopScope): boolean {
     const header = view.structure.slice(Math.max(0, loop.from - NEARBY), Math.min(site.offset, loop.from + NEARBY));
-    if (new RegExp(`(?<![\\w$.])${escapeRegex(site.collection)}\\.length\\s*<`).test(header)) return true;
+    const path = pathOf(site.collection);
+    return header.includes('<') && [...header.matchAll(SIZE_BELOW)].some((m) => pathOf(m[1]!) === `${path}.length`);
+}
+
+/**
+ * A window drops what is too many (`xs.length > LIMIT`), too old (`if (xs[0].at < start)`) or over some other limit
+ * (`if (sum > cap)`): it stays as small as its limit.
+ */
+function isWindow(view: TextView, site: Site, loop: LoopScope): boolean {
+    if (isLimitedByHeader(view, site, loop)) return true;
+    const guard = guardsOf(view, site, loop).pop();
+    if (guard && LIMIT.test(guard.condition.replace(NOT_EMPTY, ''))) return true;
+    const before = lead(view, site);
     const length = `${site.collection}.length`, sized = before.lastIndexOf(length);
     const limit = sized < 0 ? null : /^\s*(>=?|===?)\s*([\w$.]+)/.exec(before.slice(sized + length.length));
     if (limit && limit[2] !== '0' && !(limit[1] === '>=' && limit[2] === '1')) return true;
     const front = before.lastIndexOf(`${site.collection}[0]`);
     return front >= 0 && /\b(?:if|while)\s*\([^;{}]*$/.test(before.slice(0, front));
 }
+
+const SIZE_BELOW = new RegExp(`(?<![\\w$.])(${PATH})\\s*(?=<)`, 'g');
+/** A comparison of two amounts. */
+const LIMIT = /[\w$)\]]\s*[<>]=?\s*[\w$(+-]/;
+/** `queue.length > 0`: that something is left limits nothing. */
+const NOT_EMPTY = /\.\s*(?:length|size)\s*(?:>\s*0|>=\s*1)\b/g;
 
 /** The built collection only answers lookups: queried on the spot, or held in a name the loop queries and never changes. */
 function isLookup(view: TextView, site: Site, loop: LoopScope): boolean {
@@ -212,62 +259,6 @@ function isLookup(view: TextView, site: Site, loop: LoopScope): boolean {
     return within(queried, name, site.to, loop.to) && !within(changed, name, site.to, loop.to);
 }
 
-// ── deciding: does it run once ───────────────────────────────────────────────────────────────────────────
-
-/** `sorted ??= …`, `sorted = sorted ?? …`, or `if (!sorted) sorted = …`: only the first turn does the work. */
-function isMemoised(view: TextView, site: Site): boolean {
-    const before = lead(view, site);
-    if (/(?:\?\?|\|\|)=\s*$/.test(before)) return true;
-    const [, name, again] = /(?<![\w$.])([\w$.]+)\s*=\s*(?:([\w$.]+)\s*(?:\?\?|\|\|)\s*)?$/.exec(before) ?? [];
-    if (!name) return false;
-    return again === name || [...before.matchAll(/\bif\s*\(\s*(!?)\s*([\w$.]+)\s*(={2,3}\s*(?:undefined|null)\b)?/g)]
-        .some((guard) => guard[2] === name && (guard[1] === '!' || guard[3] !== undefined));
-}
-
-/** Whether the statement keyword at `at` runs whenever its block does: not `if (…) return`, not `else return`. */
-function isUnconditional(bare: string, pairs: BracketPairs, at: number): boolean {
-    const before = bare.slice(Math.max(0, at - NEARBY), at).trimEnd();
-    const close = Math.max(0, at - NEARBY) + before.length - 1;
-    if (before.endsWith(')') && pairs[close]! >= 0 && isControlHead(bare, pairs[close]!)) return false;
-    return startsStatement(bare, at);
-}
-
-/** The closing brace of the block around `from`, when it is a `switch` body; -1 otherwise. */
-function switchEnd(bare: string, pairs: BracketPairs, from: number, limit: number): number {
-    for (let i = from; i < limit; i++) {
-        const partner = pairs[i]!;
-        if (partner > i) { i = partner; continue; }
-        if (partner < 0) continue;
-        return /\bswitch\s*\([^{}]*\)\s*$/.test(bare.slice(Math.max(0, partner - NEARBY), partner)) ? i : -1;
-    }
-    return -1;
-}
-
-/** Whether the turn that does the work is the loop's last: it returns or throws the result, or always leaves after it. */
-function leavesLoop(view: TextView, site: Site, loop: LoopScope): boolean {
-    const bare = view.structure, pairs = bracketsOf(view);
-    if ((loop.keyword ? /\b(?:return|throw)\b[^;}]*$/ : /\bthrow\b[^;}]*$/).test(lead(view, site))) return true;
-    const limit = Math.min(loop.to, site.to + MAX_REST);
-    const next = /[([{]|\b(?:break|continue|return|throw)\b/g;
-    next.lastIndex = site.to;
-    for (let m = next.exec(bare); m && m.index < limit; m = next.exec(bare)) {
-        const word = m[0];
-        if (word.length === 1) { // a nested block or call: whether it runs is not known
-            const close = pairs[m.index]!;
-            if (close < 0) return false;
-            next.lastIndex = close + 1;
-            continue;
-        }
-        if (!isUnconditional(bare, pairs, m.index)) continue;
-        if (word === 'break') {
-            const end = switchEnd(bare, pairs, m.index, limit);
-            if (end >= 0) { next.lastIndex = end + 1; continue; }
-        }
-        return word === 'throw' || (loop.keyword && word !== 'continue');
-    }
-    return false;
-}
-
 // ── the table ────────────────────────────────────────────────────────────────────────────────────────────
 
 const PATTERNS: readonly Pattern[] = [
@@ -275,10 +266,10 @@ const PATTERNS: readonly Pattern[] = [
         key: 'sort', re: /\.\s*(?:sort|toSorted)\s*\(/g, read: readSort,
         repeats: (view, site, loop) => loop.collection && isOuterCollection(view, site, loop),
     },
-    { key: 'copy', re: /\[\s*\.\.\.\s*([A-Za-z_$][\w$.]*)\s*,/g, read: readSpread, repeats: growsAccumulator },
-    { key: 'copy', re: /,\s*\.\.\.\s*([A-Za-z_$][\w$.]*)\s*\]/g, read: readLastSpread, repeats: growsAccumulator },
+    { key: 'copy', re: new RegExp(`\\[\\s*\\.\\.\\.\\s*(${PATH})\\s*,`, 'g'), read: readSpread, repeats: growsAccumulator },
+    { key: 'copy', re: new RegExp(`,\\s*\\.\\.\\.\\s*(${PATH})\\s*\\]`, 'g'), read: readLastSpread, repeats: growsAccumulator },
     {
-        key: 'copy', re: /\{\s*\.\.\.\s*([A-Za-z_$][\w$.]*)\s*,/g, read: readObjectSpread,
+        key: 'copy', re: new RegExp(`\\{\\s*\\.\\.\\.\\s*(${PATH})\\s*,`, 'g'), read: readObjectSpread,
         repeats: (view, site, loop) => growsAccumulator(view, site, loop) && addsKeys(view, site, loop),
     },
     {
@@ -297,7 +288,7 @@ const PATTERNS: readonly Pattern[] = [
         // A list also cut in the loop is a window kept to a size.
         key: 'prepend', re: /\.\s*unshift\s*\(/g, read: readReceiver,
         repeats: (view, site, loop) => loop.collection && isOuterCollection(view, site, loop, true) && !isWindow(view, site, loop)
-            && !within(namesOf(view).changed, site.collection, loop.from, loop.to, ['pop', 'shift', 'splice']),
+            && !within(namesOf(view).changed, pathOf(site.collection), loop.from, loop.to, ['pop', 'shift', 'splice', 'length']),
     },
     {
         key: 'rebuild', re: /(?<![\w$.])new\s+(?:Map|Set)\b/g, read: readConstruction,
@@ -318,7 +309,7 @@ function hitsOf(view: TextView): Hit[] {
     const hits: Hit[] = [];
     for (const [site, loop] of innermostEnclosing(found, loopScopes(view))) {
         const { key, repeats } = site.pattern;
-        if (loop.kind === 'function' || !repeats(view, site, loop) || isMemoised(view, site) || leavesLoop(view, site, loop)) continue;
+        if (loop.kind === 'function' || !repeats(view, site, loop) || runsOnce(view, site, loop)) continue;
         hits.push({
             offset: site.offset, length: (site.named ?? site.to) - site.offset,
             key: `${loop.kind}>${key}:${freeNames(site.collection)[0] ?? ''}`,

@@ -104,9 +104,9 @@ describe('storeArtifact', () => {
     expect(repo.rows.size).toBe(0);
   });
 
-  it('regression: a failed insert removes every stored file', async () => {
+  it('regression: an insert the database refused removes every stored file', async () => {
     const { repo, blobs, deps } = harness();
-    repo.failInsert = new Error('db down');
+    repo.failInsert = Object.assign(new Error('violates foreign key constraint'), { code: '23503' });
     const result = await storeArtifact(deps, { tenantId: 7, format: 'gguf', files: [{ path: 'model.gguf', bytes: ggufBytes('qwen3') }] });
     expect(result).toMatchObject({ ok: false, code: 'storage_failed' });
     expect(blobs.objects.size).toBe(0);

@@ -267,6 +267,7 @@ formats are unchanged. The CDN snippet URLs are unchanged.
 ```
 replay/v1/loader.js            loader (≤ 2 KB gzip)
 replay/r/recorder.<hash>.js    recorder incl. rrweb (≤ 80 KB gzip), immutable
+replay/r/THIRD_PARTY_NOTICES.<hash>.txt   licences of the third-party code in the recorder and player, immutable
 replay/manifest.json           { "latest": { "version", "url", "hash", "builtAt" } }
 embed/v1.js                    unified embed rail (boots replay from data-site)
 ```

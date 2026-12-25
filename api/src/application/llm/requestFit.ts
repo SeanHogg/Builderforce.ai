@@ -8,6 +8,7 @@
 import { catalogEntry } from './vendors';
 import { canonicalModelId, isPaidOverflowModel } from './modelPool';
 import { estimateTokensFromChars } from './tokenUsage';
+import { jsonListChars } from '@builderforce/agent-run';
 
 /** Headroom over the prompt estimate to reserve for the model's OUTPUT tokens +
  *  estimate error, when checking whether a context window fits. */
@@ -61,20 +62,13 @@ function requestTokens(messages: unknown, toolChars: number): number {
   return estimateTokensFromChars(JSON.stringify(messages ?? '').length + toolChars);
 }
 
-// Only immutable registry schemas share sizes. Dynamic descriptions produce new objects.
-const schemaChars = new WeakMap<object, number>();
-
-/** Bind the admitted catalog once for opening selection and every subsequent turn. */
+/**
+ * Bind the admitted catalog once for opening selection and every subsequent turn. The catalog's JSON length is the agent's one
+ * per-schema count (`jsonListChars`: each schema's kept length, plus brackets and commas), the same figure the compaction estimator
+ * charges the tools at. Only immutable registry schemas share sizes; dynamic descriptions produce new objects.
+ */
 export function catalogTokenEstimator(schemas: readonly object[]) {
-  let chars = 2 + Math.max(0, schemas.length - 1); // JSON brackets and commas
-  for (const schema of schemas) {
-    let size = schemaChars.get(schema);
-    if (size === undefined) {
-      size = JSON.stringify(schema).length;
-      schemaChars.set(schema, size);
-    }
-    chars += size;
-  }
+  const chars = jsonListChars(schemas);
   return (messages: unknown) => requestTokens(messages, chars);
 }
 

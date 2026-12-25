@@ -61,6 +61,7 @@ import { beginWorkflowStage, measureWorkflow, measureWorkflowSync, workflowScope
 import { workflowHooks } from "./telemetry/workflowHooks.js";
 import { localSpendMeter, usdBudget } from "./policy/budget/usd.js";
 import { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
+import type { OpeningAnswer } from "./policy/context/openingAnswer.js";
 
 export type { RunAgentInput } from "./runContext.js";
 
@@ -97,6 +98,11 @@ export function prepareAgent(raw: RunAgentInput, spans: SpanCollection = collect
   return { state: live, hooks, spans };
 }
 
+/** Whether an opening answer may settle the run before turn 1: not stopped, no assigned work, no spec to validate. */
+function mayAnswerOpening(input: RunAgentInput, state: RunState): boolean {
+  return !input.signal?.aborted && !state.work?.length && !state.specValidation;
+}
+
 /** What {@link prepareAgent} hands {@link runTick}: the live state (its transcript read as rows, its tally present). */
 export interface PreparedAgent {
   state: RunState & { messages: RunMessage[]; telemetry: RunTally };
@@ -128,13 +134,19 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
   // renders the same per-turn context tail from it rather than rebuilding (or losing) it.
   let pack: ContextPack = state.context ?? EMPTY_PACK;
   let transcript = state.messages;
+  let greeting: OpeningAnswer | undefined;
+  // Explicit false turns the opening shortcuts (the greeting and the opening answer) off for a model-only session.
+  const shortcuts = ports.context.prefetch !== false;
   if (!input.resume) {
     measureWorkflowSync(ports.events, scope, 'work', () => planOpeningWork(state, task),
       (work) => ({ assigned: work.length, criteria: work.reduce((n, item) => n + item.criteria.length, 0) }));
     // Render governing instructions before the host's prepared history or the fresh task.
     transcript = measureWorkflowSync(ports.events, scope, 'opening', () => openingRows(task, policy.approvalGates), (rows) => ({ messages: rows.length }));
     state.messages = transcript;
-    pack = await measureWorkflow(ports.events, { ...scope, operation: 'context_pack' }, 'opening', () => buildContextPack(input, hooks, state, offered), undefined, input.signal);
+    // A standalone greeting is answered from the TASK alone, under the same conditions as every opening answer below: its run
+    // builds no context pack and makes no recall, neither of which its answer reads. Anything else builds the pack as before.
+    greeting = shortcuts && mayAnswerOpening(input, state) ? hooks.context.openingGreeting?.(task) : undefined;
+    pack = greeting ? EMPTY_PACK : await measureWorkflow(ports.events, { ...scope, operation: 'context_pack' }, 'opening', () => buildContextPack(input, hooks, state, offered), undefined, input.signal);
     state.context = pack;
   }
 
@@ -154,8 +166,8 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
     // A deterministic answer found before any model call (a PreFetch tool reply) settles the run: no model is asked.
     const reply = pack.answer
       ? { text: pack.answer, source: "context_pack" as const }
-      : ports.context.prefetch !== false && hooks.context.openingAnswer?.(task, pack, ports.context.recalledTexts);
-    if (reply && !input.signal?.aborted && !state.work?.length && !state.specValidation) {
+      : greeting ?? (shortcuts && hooks.context.openingAnswer?.(task, pack, ports.context.recalledTexts));
+    if (reply && mayAnswerOpening(input, state)) {
       const { text: answer, source } = reply;
       appendRows(input, transcript, { role: "assistant", content: answer });
       state.messages = transcript;

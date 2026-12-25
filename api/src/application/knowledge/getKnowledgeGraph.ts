@@ -26,7 +26,7 @@ import {
 } from '@seanhogg/builderforce-memory/knowledge';
 import { analysisToExtracted, buildCodeGraph, knowledgePacks, repoGraphToExtracted, sourcePathOf, type CodeAnalysisSnapshot } from '@builderforce/agent-tools';
 import { getOrSetCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
-import type { AnalysisSnapshotPort, ExtractedCachePort, KnowledgeStorePort, RepoGraphPort } from './knowledgePorts';
+import type { AnalysisSnapshotPort, ExtractedCachePort, KnowledgeScope, KnowledgeStorePort, LinkedRepoRoot, RepoGraphPort } from './knowledgePorts';
 
 /** A cached graph lives a day at most in KV; its key already changes with every write. */
 export const GRAPH_KV_TTL_SECONDS = 86_400;
@@ -78,7 +78,8 @@ const focusHashOf = (focus: readonly string[]): string =>
 /** A root's CURRENT perception: the digest its cached reads key on, and how to read it. */
 export interface RootPerception {
   scopeDigest: string;
-  perceive(): Promise<Extracted[]>;
+  /** `readRoot` reads the root's extracted output; a read of many roots passes its batched reader. */
+  perceive(readRoot?: (rootId: string) => Promise<Extracted[]>): Promise<Extracted[]>;
 }
 
 /**
@@ -88,14 +89,21 @@ export interface RootPerception {
  */
 export async function currentPerception(deps: KnowledgeGraphDeps, rootId: string): Promise<RootPerception | null> {
   const [scope, linked] = await Promise.all([deps.store.scope(rootId), deps.repo.linked()]);
+  return perceptionOf(deps, rootId, scope, linked);
+}
+
+/** {@link currentPerception} over a scope and a linked repository already read: no query of its own. */
+export async function perceptionOf(
+  deps: Pick<KnowledgeGraphDeps, 'extracted' | 'analysis'>, rootId: string, scope: KnowledgeScope | null, linked: LinkedRepoRoot | null,
+): Promise<RootPerception | null> {
   const repo = linked?.rootId === rootId ? linked : null;
   if (!scope && !repo) return null;
 
   const sha = repo ? await repo.sha() : null;
   return {
     scopeDigest: sha256Hex(`${scope?.lastDigest ?? '-'}@${sha ?? '-'}`).slice(0, 24),
-    async perceive() {
-      const extracted: Extracted[] = [...(await deps.extracted.rootExtracted(rootId))];
+    async perceive(readRoot = (id) => deps.extracted.rootExtracted(id)) {
+      const extracted: Extracted[] = [...(await readRoot(rootId))];
       if (repo) {
         const graph = await repo.graph();
         if (graph) extracted.push(...await repoGraphToExtracted(graph, rootId));

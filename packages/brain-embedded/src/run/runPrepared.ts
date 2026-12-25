@@ -24,9 +24,8 @@ import { verificationOf } from './brainCloseOut';
 import { openLinkedWorkHold } from '../runStore/openLinkedWorkHold';
 import { specTicketCoverageGate } from '../runStore/specTicketCoverageGate';
 import { discardAnswered, brainTurnObserver } from './brainTurn';
-import { toRunMessage } from './runMessages';
 import { withoutUncallableTurns } from './brainModelRules';
-import { brainRunPolicy, brainRunTask, buildBrainRunPorts, type BrainRunBinding } from './webAdapter';
+import { brainKernelTask, brainRunPolicy, buildBrainRunPorts, type BrainRunBinding } from './webAdapter';
 import { brainWorkflowScope } from '../runStore/runWorkflow';
 import { decidedRoute } from '../runStore/runRoute';
 
@@ -79,14 +78,12 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
     ...(spend ? { spend } : {}),
     store: brainRunStorePort(c, { toolRowAppended: platform.toolRowAppended, personSteer: people.take }),
   };
-  const transcript = run.convo.map(toRunMessage);
-  // The TASK is the person's request: compaction pins it, whatever conversation comes before it.
-  const request = transcript.map((row) => row.role).lastIndexOf('user');
-  if (request >= 0) transcript[request] = { ...transcript[request]!, task: true };
+  // The TASK is the person's request: compaction pins it, whatever conversation comes before it (`brainKernelTask`).
+  const { transcript, ...task } = brainKernelTask(binding, run.convo);
   const ports = buildBrainRunPorts(binding);
   const signal = c.abort?.signal;
   const outcome = await openRun({
-    task: { ...brainRunTask(binding), runId: c.runId, persona: run.systemPrompt, transcript },
+    task: { ...task, runId: c.runId, persona: run.systemPrompt, transcript },
     policy: brainRunPolicy(binding),
     ports: {
       ...ports,

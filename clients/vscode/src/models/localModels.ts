@@ -38,6 +38,7 @@ import {
   type LocalRuntimeId,
   type LocalRuntimeProbe,
 } from "@seanhogg/builderforce-local-inference";
+import { MODEL_ARCHITECTURE_UNSUPPORTED } from "@builderforce/model-artifact";
 import { hostPageEngines } from "../panels/pageEngineBridge";
 import type { KimiCodeModel } from "../auth/kimiCodeInstall";
 
@@ -168,14 +169,18 @@ export function lastProbedLocalModels(): readonly LocalModel[] {
 /**
  * On-device models in the shape the SHARED model-list builder takes — the one conversion
  * between "what the runtimes reported" and "a row in the list", for both the composer's
- * `/` menu and the `Pick Model` QuickPick.
+ * `/` menu and the `Pick Model` QuickPick. `unsupportedText` is the localized reason an
+ * `unsupported` row (a tenant model the engine cannot load) is listed with instead of
+ * being selectable (its code, for a caller that passes no copy).
  */
 export function localModelOptions(
   models: readonly LocalModel[],
-): Array<{ id: string; label: string; runtime: string }> {
+  unsupportedText: string = MODEL_ARCHITECTURE_UNSUPPORTED,
+): Array<{ id: string; label: string; runtime: string; unavailable?: string }> {
   return models.map((entry) => ({
     id: entry.ref,
     label: entry.label ?? entry.model,
     runtime: localRuntime(entry.provider).label,
+    ...(entry.state === "unsupported" ? { unavailable: unsupportedText } : {}),
   }));
 }

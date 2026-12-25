@@ -14,7 +14,7 @@ import { formatModelScorecard, formatModelTurnLog } from './modelScorecard';
 import { formatRoutingByRole } from './routingByRole';
 import { formatStaffingSummary, workFiledNotStaffedVerdict } from './staffingSummary';
 import { MAX_TOOL_RESULT_CHARS } from './toolResultBudget';
-import { formatWorkflowDiagnostics } from './workflowDiagnostics';
+import { formatComputeDiagnostics, formatWorkflowDiagnostics } from './workflowDiagnostics';
 import { formatExecutionPath } from './executionPath';
 import { formatBytes } from '@builderforce/format-bytes';
 import { providerFailureVerdict } from './providerFailureCause';
@@ -243,5 +243,6 @@ export function formatBrainDiagnostics(d: BrainDiagnostics): string[] {
   }
   if (d.executionPath) lines.push(...formatExecutionPath(d.executionPath));
   if (d.workflow) lines.push(...formatWorkflowDiagnostics(d.workflow));
+  if (d.compute) lines.push(...formatComputeDiagnostics(d.compute));
   return lines;
 }

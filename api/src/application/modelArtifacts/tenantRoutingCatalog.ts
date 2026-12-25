@@ -25,12 +25,27 @@ export interface TenantRoutingCandidate extends Omit<TenantRoutingInput, 'promot
   datasetId: string | null;
 }
 
-/** The most role-opted models one tenant's routing judges: the last updated win, and a cut is reported. */
+/** The most models one tenant routes (promoted, with a place to run): the last updated win, and a cut is reported. Also the page size. */
 export const TENANT_ROUTING_LIMIT = 200;
 
-/** The read of a tenant's ROLE-OPTED models that name an artifact, the last updated first (the port the edge implements). */
+/** The most pages (so 1 000 role-opted models) one load judges to find them: the bound on its reads, whatever the tenant holds. */
+export const TENANT_ROUTING_MAX_PAGES = 5;
+
+/** Where a page ended: the last model's update time, as the database prints it, and the ids already read at that time. */
+export interface TenantRoutingCursor {
+  updatedAt: string;
+  ids: string[];
+}
+
+export interface TenantRoutingPage {
+  candidates: TenantRoutingCandidate[];
+  /** Where the next page starts; null when there is no further model. */
+  next: TenantRoutingCursor | null;
+}
+
+/** The read of a tenant's ROLE-OPTED models that name an artifact, the last updated first, `limit` at a time (the port the edge implements). */
 export interface TenantRoutingCandidateReader {
-  candidatesFor(tenantId: number, limit: number): Promise<TenantRoutingCandidate[]>;
+  candidatesFor(tenantId: number, limit: number, after?: TenantRoutingCursor | null): Promise<TenantRoutingPage>;
 }
 
 export interface TenantRoutingPorts {
@@ -62,17 +77,32 @@ export async function promotedRoutingRows(
   return rows;
 }
 
-/** At most {@link TENANT_ROUTING_LIMIT} candidates. One more is asked for, so a model that stops routing is reported, never silent. */
-async function boundedCandidates(candidates: TenantRoutingCandidateReader, tenantId: number): Promise<TenantRoutingCandidate[]> {
-  const found = await candidates.candidatesFor(tenantId, TENANT_ROUTING_LIMIT + 1);
-  if (found.length <= TENANT_ROUTING_LIMIT) return found;
-  reportCaughtError(new Error(`tenant ${tenantId} has more than ${TENANT_ROUTING_LIMIT} role-opted models; the ones updated longest ago do not route`), {
-    source: 'modelArtifacts/tenantRoutingCatalog.ts',
-    operation: 'routingLimit',
-    context: { tenantId, found: found.length, kept: TENANT_ROUTING_LIMIT },
-    level: 'warning',
-  });
-  return found.slice(0, TENANT_ROUTING_LIMIT);
+/**
+ * The tenant's first {@link TENANT_ROUTING_LIMIT} rows. The limit counts models that ROUTE, so one that is
+ * unpromoted or has no dataset takes no place: candidates are judged a page at a time (the gate decides, not
+ * the query) until the limit is met, no model is left, or {@link TENANT_ROUTING_MAX_PAGES} were read.
+ * Usually one page. Stopping with models left over is reported once per load, never silent.
+ */
+async function boundedRoutingRows({ candidates, evals }: TenantRoutingPorts, tenantId: number): Promise<TenantRoutingRow[]> {
+  const rows: TenantRoutingRow[] = [];
+  let next: TenantRoutingCursor | null = null;
+  let pages = 0;
+  do {
+    const page: TenantRoutingPage = await candidates.candidatesFor(tenantId, TENANT_ROUTING_LIMIT, next);
+    rows.push(...await promotedRoutingRows(tenantId, page.candidates, evals));
+    pages += 1;
+    next = page.next;
+  } while (next && rows.length < TENANT_ROUTING_LIMIT && pages < TENANT_ROUTING_MAX_PAGES);
+  const kept = rows.slice(0, TENANT_ROUTING_LIMIT);
+  if (next || kept.length < rows.length) {
+    reportCaughtError(new Error(`tenant ${tenantId} has more role-opted models than one load routes or judges; the ones updated longest ago do not route`), {
+      source: 'modelArtifacts/tenantRoutingCatalog.ts',
+      operation: 'routingLimit',
+      context: { tenantId, pages, kept: kept.length },
+      level: 'warning',
+    });
+  }
+  return kept;
 }
 
 export async function loadTenantRoutingRows(ports: TenantRoutingPorts, tenantId: number): Promise<TenantRoutingRow[]> {
@@ -83,7 +113,7 @@ export async function loadTenantRoutingRows(ports: TenantRoutingPorts, tenantId:
   return getOrSetCached(
     ports.cache,
     `tenant_routing_rows:${tenantId}:m${models}:a${artifacts}`,
-    async () => promotedRoutingRows(tenantId, await boundedCandidates(ports.candidates, tenantId), ports.evals),
+    () => boundedRoutingRows(ports, tenantId),
     // A new eval moves no version token; a short TTL bounds how long a fresh pass waits to route.
     { kvTtlSeconds: 120 },
   );

@@ -1,9 +1,10 @@
 import fsSync from "node:fs";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
-import { defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+import { defaultEmbedderLink, hostEmbeddingRevision } from "@builderforce/agent-tools/knowledge-index.js";
 import { onPremEmbedder } from "../agents/knowledge/index/onPremEmbedder.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { resolveUserPath } from "../utils.js";
+import type { EmbeddingEngine } from "./embedding-revision.js";
 import {
   createGeminiEmbeddingProvider,
   createOpenAiEmbeddingProvider,
@@ -29,6 +30,8 @@ export type EmbeddingProvider = {
   maxInputTokens?: number;
   embedQuery: (text: string) => Promise<number[]>;
   embedBatch: (texts: string[]) => Promise<number[][]>;
+  /** This machine's engine, where it makes the vectors: its revision is part of their key and label. */
+  engine?: EmbeddingEngine;
 };
 
 export type EmbeddingProviderId = "openai" | "local" | "gemini" | "voyage";
@@ -118,6 +121,14 @@ function createLocalEmbeddingProvider(options: EmbeddingProviderOptions): Embedd
     model: modelFile ?? defaultEmbedderLink().model,
     embedQuery: async (text) => (await embed([text]))[0] ?? [],
     embedBatch: embed,
+    engine: {
+      // Asking for the embedder configures the host onto this model file; it never loads the model on this path.
+      revision: async () => {
+        await onPremEmbedder(modelFile);
+        return hostEmbeddingRevision();
+      },
+      warm: async () => (await onPremEmbedder(modelFile)) !== undefined,
+    },
   };
 }
 

@@ -67,12 +67,10 @@ function planOf(row: LocalCatalogModel, manifest: ArtifactManifest | undefined):
     const { artifactId, files } = row.source;
     if (!manifest) throw new Error(`tenant_manifest_unavailable: ${row.ref}`);
     const problem = tenantManifestProblem(artifactId, manifest);
-    if (problem) throw new Error(`tenant_manifest_invalid: ${row.ref}: ${problem}`);
+    if (problem) throw new Error(`tenant_manifest_invalid: ${problem} (${row.ref})`);
     const byPath = new Map(manifest.files.map((f) => [f.path, f]));
     const rowFiles = new Set(files);
-    if (byPath.size !== manifest.files.length || rowFiles.size !== files.length) {
-        throw new Error(`tenant_manifest_invalid: duplicate file in ${row.ref}`);
-    }
+    if (rowFiles.size !== files.length) throw new Error(`tenant_manifest_invalid: duplicate file in ${row.ref}`);
     const entries = files.map((file) => byPath.get(file));
     const unlisted = files.find((_, i) => !entries[i]);
     if (unlisted !== undefined) throw new Error(`tenant_manifest_invalid: ${row.ref}: ${unlisted} is not in the manifest`);

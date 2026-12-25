@@ -41,7 +41,8 @@ export interface BuildDatasetRequest {
 export interface ImportDatasetRequest {
   projectId: number | string;
   name: string;
-  examples: Array<{ instruction: string; input?: string; output: string }>;
+  /** A row's `group` keeps the rows that share it on one side of the train/eval split. */
+  examples: DatasetRow[];
   capabilityPrompt?: string;
   classifications?: readonly ColumnClassification[];
   usePolicy?: DatasetUsePolicy | null;

@@ -110,6 +110,8 @@ export interface ExtractedCachePort {
   setSource(sourceRef: NodeRef, hash: string): Promise<void>;
   /** Every extracted entry the root's source objects name, current hashes only. */
   rootExtracted(rootId: string): Promise<Extracted[]>;
+  /** `rootExtracted` for each root named, given to `visit` as it is read (in any order, a few at a time) and not kept; queries are shared by roots. */
+  eachRoot?(rootIds: readonly string[], visit: (rootId: string, extracted: Extracted[]) => Promise<void>): Promise<void>;
   /**
    * Deletes the root's source objects (and its bundle) by listing their key prefix, paged —
    * no extracted lookup, so a source whose extracted blob is gone is removed too. Returns how many.

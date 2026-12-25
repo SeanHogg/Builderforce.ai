@@ -17,16 +17,23 @@ const input = (text: string) => ({
     changed: [{ path: 'src/a.ts' }], before: new Map(), after: new Map([['src/a.ts', { path: 'src/a.ts', text }]]),
 }) as unknown as Parameters<typeof superlinearInLoop.derive>[0];
 
-/** The characters `run` copies out of strings: a count of its reading work that does not depend on the machine. */
-function charsRead(run: () => void): number {
-    const slice = String.prototype.slice;
+/**
+ * The characters `run` copies out of strings and the elements it puts on lists (a bracket matcher puts every bracket it
+ * passes on its stack): a count of its reading work that does not depend on the machine.
+ */
+function workDone(run: () => void): number {
+    const slice = String.prototype.slice, push = Array.prototype.push;
     let read = 0;
+    Array.prototype.push = function (this: unknown[], ...items: unknown[]): number {
+        read += items.length;
+        return push.apply(this, items);
+    };
     String.prototype.slice = function (this: string, from?: number, to?: number): string {
         const cut = slice.call(this, from, to);
         read += cut.length;
         return cut;
     };
-    try { run(); } finally { String.prototype.slice = slice; }
+    try { run(); } finally { String.prototype.slice = slice; Array.prototype.push = push; }
     return read;
 }
 
@@ -55,6 +62,7 @@ const MISSES: Array<[string, string]> = [
     ['a sort of a collection read through the element', 'for (const x of xs) { const rows = byId[x]; rows.sort(); }'],
     ['an element\'s row sorted by index', 'for (let i = 0; i < rows.length; i++) { rows[i].sort(); }'],
     ['a comparator that reads the element', 'for (const x of xs) { use([...ys].sort((a, b) => x.rank(a) - x.rank(b))); }'],
+    ['a sort in a `while`, left out on purpose', 'while (more()) { ys.sort(); }'],
     ['a sort outside the loop', 'ys.sort(); for (const x of xs) { use(x, ys); }'],
     ['a constant collection', "const KINDS = ['a', 'b']; for (const x of xs) { use(x, [...KINDS].sort()); }"],
     ['a literal collection', "const kinds = ['b', 'a']; for (const x of xs) { use(x, kinds.toSorted()); }"],
@@ -95,12 +103,12 @@ const PAIRS: Array<[string, string, string, string]> = [
         'for (const [, { rows: list }] of m) { list.sort(); }'],
     ['H2: a default value that calls', 'return groups.map(({ kids = rows() }) => use(kids, rows.sort()));', 'map>sort:rows',
         'return groups.map(({ rows = list() }) => rows.sort());'],
-    ['H2: a name destructured in the body', 'const { rows } = load(); for (const x of xs) { const { g } = x; use(g, rows.sort()); }', 'for-of>sort:rows',
+    ['H2: a name destructured in the body', 'const { rows } = load(); for (const x of xs) { const { rows: g } = x; use(g, rows.sort()); }', 'for-of>sort:rows',
         'for (const x of xs) { const { before: rows } = load(x); use(new Map(rows.map((r) => [r.key, r])).get(x)); }'],
     ['H3: a bracket inside a regex literal', 'for (const l of xs) { if (/\\(/.test(l)) use(l, ys.sort()); }', 'for-of>sort:ys',
-        'for (const l of xs) { if (/\\(/.test(l)) use(l); }\n  return ys.sort();'],
+        'for (const l of xs) { if (/\\(/.test(l)) use(l); }\n  use(ys.sort());'],
     ['H3: a bracket class inside a regex literal', 'for (const l of xs) { const m = /^\\[T:([^\\]]+)\\]/.exec(l); use(m, [...ys].sort()); }', 'for-of>sort:ys',
-        'for (const l of xs) { const m = /^\\[T:([^\\]]+)\\]/.exec(l); use(m); }\n  return [...ys].sort();'],
+        'for (const l of xs) { const m = /^\\[T:([^\\]]+)\\]/.exec(l); use(m); }\n  use([...ys].sort());'],
     ['H5: a queue the loop also fills', 'while (queue.length) { const n = queue.shift(); for (const c of n.kids) queue.push(c); }', 'while>drain:queue',
         'const args = process.argv.slice(2); while (args.length) { const a = args.shift(); use(a); }'],
     ['H5: a front read outside a condition', 'while (queue.length) { const n = queue[0]; queue.shift(); queue.push(...n.kids); }', 'while>drain:queue',
@@ -136,7 +144,7 @@ const PAIRS: Array<[string, string, string, string]> = [
     ['M5: a bounded best-of list', 'const top = load(); for (const x of xs) { use(x, top.sort()); }', 'for-of>sort:top',
         'const top = []; for (const x of xs) { if (top.length < 3 || x > top[2]) { top.push(x); top.sort(); if (top.length > 3) top.pop(); } }'],
     ['M6: a function expression', 'xs.forEach(function (x) { ys.sort(); use(x); });', 'forEach>sort:ys',
-        'for (const x of xs) { reg[x] = function () { return 1 + ys.sort().length; }; }'],
+        'for (const x of xs) { reg[x] = function () { ys.sort(); }; }'],
     ['M6: an object method', 'return xs.map((x) => ({ x, top: ys.sort()[0] }));', 'map>sort:ys',
         'return xs.map((x) => ({ x, open() { ys.sort(); } }));'],
     ['M7: `length !== 0`', 'while (queue.length !== 0) { queue.push(...queue.shift().kids); }', 'while>drain:queue',
@@ -145,8 +153,8 @@ const PAIRS: Array<[string, string, string, string]> = [
         'for (const x of xs) { recent.push(x); if (recent.length >= 5) recent.shift(); }'],
     ['M7: a reduce with type arguments', 'return xs.reduce<Record<string, X>>((acc, x) => { return { ...acc, [x.id]: x }; }, {});', 'reduce>copy:acc',
         'return xs.reduce<Totals>((acc, x) => { return { ...acc, total: acc.total + x }; }, { total: 0 });'],
-    ['M7: a lookup map with type arguments', 'for (const x of xs) { const m = new Map<string, Y>(ys.map((y) => [y.id, y])); use(m.get(x)); }', 'for-of>rebuild:ys',
-        'for (const x of xs) { const m = new Map<string, Y>(x.ys.map((y) => [y.id, y])); use(m.get(x)); }'],
+    ['M7: a lookup map with type arguments', 'for (const x of xs) { const m = new Map<string, () => void>(ys.map((y) => [y.id, y])); use(m.get(x)); }', 'for-of>rebuild:ys',
+        'for (const x of xs) { const m = new Map<string, () => void>(x.ys.map((y) => [y.id, y])); use(m.get(x)); }'],
     ['M7: an array copied to prepend', 'let acc = []; for (const x of xs) { acc = [x, ...acc]; }', 'for-of>copy:acc',
         'for (const x of xs) { const path = [x, ...base]; use(path); }'],
     ['M7: an unshift per element', 'const acc = []; for (const x of xs) { acc.unshift(x); }', 'for-of>prepend:acc',
@@ -161,6 +169,36 @@ const PAIRS: Array<[string, string, string, string]> = [
         "for (const x of xs) { table.sort('name'); use(x); }"],
     ['Low: text inside a regex literal', 'for (const x of xs) { use(/ys/, ys.sort()); }', 'for-of>sort:ys',
         'for (const x of xs) { use(x, /ys.sort()/); }'],
+    ['a change through `?.` or `!.`', 'for (const x of xs) { ys.sort(); zs?.push(x); }', 'for-of>sort:ys',
+        'for (const x of xs) { ys!.push(x); ys.sort(); }'],
+    ['a queue filled through `!.`', 'while (queue.length) { const n = queue.shift(); queue!.push(...n.kids); }', 'while>drain:queue',
+        'while (queue.length) { const n = queue.shift(); other!.push(...n.kids); }'],
+    ['a list cut by its length', 'for (const x of xs) { acc.unshift(x); }', 'for-of>prepend:acc',
+        'for (const x of xs) { acc.unshift(x); acc.length = 5; }'],
+    ['a destructuring assignment', 'let rows = load(), n; for (const x of xs) { [n] = next(x); use(n, rows.sort()); }', 'for-of>sort:rows',
+        'let rows, n; for (const x of xs) { ({ rows, n } = next(x)); use(n, rows.sort()); }'],
+    ['a destructuring assignment to a property', 'for (const x of xs) { [state.n] = next(x); state.rows.sort(); }', 'for-of>sort:state',
+        'for (const x of xs) { [state.rows] = next(x); state.rows.sort(); }'],
+    ['a catch parameter', 'for (const x of xs) { try { x(); } catch (e) { use(e, ys.sort()); } }', 'for-of>sort:ys',
+        'for (const x of xs) { try { x(); } catch ({ errors }) { errors.sort(); } }'],
+    ['a window kept to a total', 'while (more()) { w.push(next()); if (ready) sum -= w.shift(); }', 'while>drain:w',
+        'for (const x of xs) { w.push(x); sum += x; if (sum > cap) sum -= w.shift(); }'],
+    ['a queue that is only checked for being empty', 'while (more()) { w.push(next()); if (w.length > 0) use(w.shift()); }', 'while>drain:w',
+        'while (more()) { w.push(next()); if (sum > cap) { n--; sum -= w.shift(); } }'],
+    ['a string concat whose first value holds a bracket', 'let s = load().map(id); for (const x of xs) { s = s.concat(x); }', 'for-of>copy:s',
+        'let s = names[0]; for (const x of xs) { s = s.concat(x); }'],
+    ['a reduce over strings', 'return xs.reduce((s, x) => s.concat(x.ids), [] as string[]);', 'reduce>copy:s',
+        'return xs.reduce((s, x) => s.concat(x), names[0]);'],
+    ['a constant computed key', 'let acc = {}; for (const x of xs) { acc = { ...acc, [x.id]: x }; }', 'for-of>copy:acc',
+        'let acc = {}; for (const x of xs) { acc = { ...acc, [LAST]: x }; }'],
+    ['a sort kept in a cache', 'for (const x of xs) { if (!seen.has(x)) { seen.add(x); use([...ys].sort()); } }', 'for-of>sort:ys',
+        'for (const x of xs) { if (!cache.has(x.k)) { cache.set(x.k, [...ys].sort()); } }'],
+    ['a length limit that is not the number of turns', 'while (queue.length > 0 && out.length < 500) { const n = queue.shift(); queue.push(...n.kids); }', 'while>drain:queue',
+        'for (let i = 0; i < 500 && queue.length > 0; i++) { const n = queue.shift(); queue.push(...n.kids); }'],
+    ['a copy that stops at its own length', 'let acc = []; while (out.length < 5) { acc = [...acc, next()]; }', 'while>copy:acc',
+        'let acc = []; while (acc.length < 5) { acc = [...acc, next()]; }'],
+    ['a reduceRight', 'return xs.reduceRight((acc, x) => [...acc, x.id], []);', 'reduceRight>copy:acc',
+        'return xs.reduceRight((acc, x) => ({ ...acc, total: acc.total + x }), { total: 0 });'],
 ];
 
 const inFunction = (body: string): string => `export function f(xs, ys, queue) {\n  ${body}\n}\n`;
@@ -199,6 +237,16 @@ describe('superlinear-in-loop', () => {
         expect(await introduced({ [path]: 'export {};\n' }, { [path]: inFunction('for (const x of xs) { ys.sort(); use(x); }') })).toEqual([]);
     });
 
+    it.each([
+        ['a field', 'private rows = [];', 'this.rows = this.rows.concat(x);'],
+        ['a typed field', 'rows: Row[];', 'this.rows = this.rows.concat(x);'],
+        ['a private field', '#rows = [];', 'this.#rows = [...this.#rows, x];'],
+    ])('regression: a copy into %s of a class is reported, and one into a string field is not', async (_name, field, body) => {
+        const file = (declared: string): string => `export class A {\n  ${declared}\n  f(xs) {\n    for (const x of xs) { ${body} }\n  }\n}\n`;
+        expect(await introduced(EMPTY, { 'src/a.ts': file(field) })).toEqual(['info for-of>copy:this']);
+        expect(await introduced(EMPTY, { 'src/a.ts': file("rows = '';").replace(/\[\.\.\.(this\.#rows), x\]/, '$1.concat(x)') })).toEqual([]);
+    });
+
     it('regression: the work per line does not grow with the file, whatever its shape', () => {
         const shapes: Array<(n: number) => string> = [
             (n) => `for (const x of xs) {\n${')].sort();\n'.repeat(n)}`,
@@ -206,7 +254,7 @@ describe('superlinear-in-loop', () => {
             (n) => `for (const x of xs) {\n${'{ const q = [...ys].sort(); q.push(x); }\n'.repeat(n)}}\n`,
         ];
         for (const shape of shapes) {
-            const [small, large] = [200, 2000].map((n) => charsRead(() => superlinearInLoop.derive(input(shape(n)))));
+            const [small, large] = [200, 2000].map((n) => workDone(() => superlinearInLoop.derive(input(shape(n)))));
             expect(large!).toBeLessThan(small! * 20);
         }
     });

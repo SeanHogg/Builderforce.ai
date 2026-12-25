@@ -30,7 +30,7 @@ That gap is closed now. Synapse, the desktop app, runs models on bfi, our own en
 }
 ```
 
-The model families are Qwen3 and the Bonsai hybrid. On a smaller machine, Synapse fetches one of the small Bonsai 1-bit models, at 248 MB, 572 MB or 1.16 GB, whichever your device can hold. You do not choose a quantization or read a memory table. The app does the arithmetic before it downloads anything.
+The model families are Qwen3 and Bonsai 1-bit. On a smaller machine, Synapse fetches one of the small Bonsai 1-bit models, at 248 MB, 572 MB or 1.16 GB, whichever your device can hold. You do not choose a quantization or read a memory table. The app does the arithmetic before it downloads anything.
 
 You can chat with an on-device model without an account. Creating a project needs a free account.
 

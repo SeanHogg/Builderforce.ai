@@ -7,6 +7,10 @@ import type { CSSProperties } from 'react';
  * so both themes are covered.
  */
 
+export const cardStyle: CSSProperties = {
+  background: 'var(--bg-base)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: 20,
+};
+
 export const sectionTitle: CSSProperties = {
   fontSize: 'var(--font-size-card-title)', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6,
 };

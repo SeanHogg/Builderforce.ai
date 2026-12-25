@@ -6,8 +6,11 @@
  * behind the read gate; {@link recordStoredSignatures} runs during the load, before the host's `ready()` resolves.
  */
 
-import { canonicalIndexKeys, sha256Hex, type CooperativeBudget, type GraphNeighbours, type IndexDoc, type KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import type { HitMeta } from './contract.js';
+import {
+    canonicalIndexKeys, fileRefOf, pathOfRef, sha256Hex,
+    type CooperativeBudget, type GraphNeighbours, type IndexDoc, type IndexHit, type KnowledgeGraph, type NodeRef,
+} from '@seanhogg/builderforce-memory/knowledge';
+import type { HitMeta, RecalledHit } from './contract.js';
 import type { LoadedIndex } from './persistence.js';
 
 /**
@@ -30,13 +33,23 @@ export interface GraphRecords {
 const clamp01 = (n: number): number => (n > 1 ? 1 : n > 0 ? n : 0);
 
 /** The records' edges as the engine's recall expansion asks for them. */
-export function graphNeighbours(records: GraphRecords): GraphNeighbours {
+function graphNeighbours(records: GraphRecords): GraphNeighbours {
     return {
         neighbours: (id, edgeKinds) => {
             const all = records.adjacency.get(id) ?? [];
             return edgeKinds ? all.filter((e) => edgeKinds.includes(e.kind)) : all;
         },
     };
+}
+
+/** `found` and what the graph's edges reach from it, at most `limit`, each with what the host records of its node. */
+export function recalledHits(records: GraphRecords, index: LoadedIndex, found: IndexHit[], hops: 1 | 2, limit: number): RecalledHit[] {
+    const own = new Set(found.map((h) => h.id));
+    return index.expand(found, graphNeighbours(records), { hops }).slice(0, limit).map((h) => {
+        const path = pathOfRef(h.id);
+        const meta = records.meta.get(h.id);
+        return { ...h, ...(path ? { path } : {}), ...(meta ? { meta } : {}), ...(own.has(h.id) ? {} : { expanded: true }) };
+    });
 }
 
 function link(records: GraphRecords, from: string, edge: Edge): void {
@@ -106,6 +119,18 @@ export function recordCards(records: GraphRecords, g: KnowledgeGraph, cards: rea
         link(records, e.to, { id: e.from, kind: e.kind, weight });
     }
     return changed;
+}
+
+/**
+ * The ids of the files `fileRefs` and of their section cards in `engine`: its own ids by prefix, so the section cards of
+ * EVERY session go with their file's, not just the ones this session upserted. A prefix also matches a sibling path
+ * (`a.ts` / `a.tsx`): `fileRefOf` keeps only these files'. Every card is stored under its node ref, so an id is one.
+ */
+export function cardsOfFiles(engine: Pick<LoadedIndex, 'ids'>, fileRefs: readonly string[]): Set<string> {
+    const files = new Set(fileRefs);
+    const ids = new Set(fileRefs);
+    for (const ref of files) for (const id of engine.ids(ref)) if (files.has(fileRefOf(id as NodeRef))) ids.add(id);
+    return ids;
 }
 
 /** Drops every record (the engine they described was dropped, or is about to be loaded afresh). */
