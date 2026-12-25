@@ -3,6 +3,9 @@ import type { OwnModelSpan } from "@builderforce/model-artifact";
 import { decideTenantStageModel, ensureTenantModelReady, routeTenantPick, tenantCandidatesForRole } from "./tenantRoleModels";
 import type { TenantRoutingEntry } from "./tenantRouting";
 
+// Route tests inject their own span sink. The live poster requires the extension host.
+vi.mock("../hostBfi/ownModelSpanPoster", () => ({ postOwnModelSpan: vi.fn() }));
+
 /**
  * The editor's role decision for the tenant's own models: the shared predicate picks the
  * candidates, an unnamed stage takes the first, every decision with a candidate records

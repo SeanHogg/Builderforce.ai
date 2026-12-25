@@ -953,6 +953,9 @@ importers:
       '@seanhogg/builderforce-brain-embedded':
         specifier: workspace:*
         version: link:../../packages/brain-embedded
+      '@builderforce/model-studio':
+        specifier: workspace:*
+        version: link:../../packages/model-studio
       '@seanhogg/builderforce-brain-ui':
         specifier: workspace:*
         version: link:../../packages/brain-ui
@@ -1191,6 +1194,9 @@ importers:
       '@seanhogg/builderforce-brain-embedded':
         specifier: workspace:*
         version: link:../packages/brain-embedded
+      '@builderforce/model-studio':
+        specifier: workspace:*
+        version: link:../packages/model-studio
       '@seanhogg/builderforce-brain-ui':
         specifier: workspace:*
         version: link:../packages/brain-ui

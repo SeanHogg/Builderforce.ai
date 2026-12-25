@@ -113,7 +113,10 @@ export enum TenantStatus {
 
 // The tenant role ladder lives in one source-only package shared with the web client.
 export { TenantRole, ROLE_ORDER, isTenantRole, parseTenantRole, hasMinRole, roleRefusalFields } from '@builderforce/tenant-role';
-export type { TenantRoleName } from '@builderforce/tenant-role';
+export type { TenantRoleName, RoleRefusalFields } from '@builderforce/tenant-role';
+// The API's role-refusal builders (one wording, one code) sit beside the ladder they refuse on.
+export { MANAGER_ROLE_REQUIRED, roleRefusal, roleRefusalBody, assertMinRole } from './roleRefusal';
+export type { RoleRefusalBody } from './roleRefusal';
 
 export enum TenantPlan {
   FREE = 'free',

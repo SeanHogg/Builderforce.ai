@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { cascadeContext, cascadeTargets, runProviderCascade } from "./provider-cascade.js";
+import { openAiWireSse as sse } from "./openAiWireSse.test-util.js";
 
 // One credential rule for targets and calls: a keyless OpenAI-wire server is callable only
 // on loopback, so a caller that probes `cascadeTargets` never advertises one the cascade skips.
@@ -72,16 +73,6 @@ describe("runProviderCascade", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
-
-/** An OpenAI-wire SSE body that streams `text` and finishes. */
-function sse(text: string): Response {
-  const frames = [
-    `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text } }] })}\n\n`,
-    `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`,
-    "data: [DONE]\n\n",
-  ];
-  return new Response(frames.join(""), { status: 200, headers: { "Content-Type": "text/event-stream" } });
-}
 
 describe("runProviderCascade — Ollama over the one OpenAI wire", () => {
   afterEach(() => vi.unstubAllGlobals());

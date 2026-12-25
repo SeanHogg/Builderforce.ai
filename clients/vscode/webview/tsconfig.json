@@ -156,7 +156,12 @@
       "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],
-      "@seanhogg/builderforce-memory-engine/device": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"]
+      "@seanhogg/builderforce-memory-engine/device": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
+      // `@builderforce/model-studio` is source-only with the engine ROOT and brain-ui as PEERS and no install of
+      // its own (CI installs no `packages/*`), so both roots resolve onto this package's install (as in
+      // frontend/tsconfig.json and tsconfig.canvas.json).
+      "@seanhogg/builderforce-memory-engine": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/index.d.ts"],
+      "@seanhogg/builderforce-brain-ui": ["../node_modules/@seanhogg/builderforce-brain-ui/dist/index.d.ts"]
     }
   },
   // The editor's OWN code, checked strictly. Everything that compiles FRONTEND

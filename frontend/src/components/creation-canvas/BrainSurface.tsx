@@ -1,6 +1,7 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Avatar, BrainConversationView, TranslationPickerScope, requestComposerMenu, type BrainConversationSource } from '@seanhogg/builderforce-brain-ui';
+import { seedCanvasComposer } from '@/lib/brain/canvasComposerSeed';
+import { PromptStarters, type PromptStarter, SurfaceEmptyState, Avatar, BrainConversationView, TranslationPickerScope, requestComposerMenu, type BrainConversationSource } from '@seanhogg/builderforce-brain-ui';
 import { useOwnMessage } from '@/lib/brain/hooks/useOwnMessage';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
 import { useBrainTimelineLabels } from '@/i18n/useBrainTimelineLabels';
@@ -105,6 +106,7 @@ export interface BrainSurfaceBodyProps {
    * The canvas's `/` commands (`useCanvasComposerCommands`): their rows are drawn as command rows, "send again" re-runs a
    * command AS a command, and an answer no row could hold shows in the notices. Absent ⇒ the transcript has no command rows.
    */
+  starters?: readonly PromptStarter[];
   composerCommands?: SurfaceComposerCommands;
 }
 
@@ -133,9 +135,10 @@ export function BrainSurface({
   refusal = null,
   revealMessage = null,
   composerId,
-  composerCommands,
+  starters, composerCommands,
 }: BrainSurfaceProps) {
   const t = useTranslations('creationCanvas');
+  const tBrain = useTranslations('brain');
   // Shared with the header's Context toggle — see `brainSurfaceView`.
   const { view: tab, setView: setTab, conflicts, resolveConflict } = useBrainSurfaceView();
   // Read straight from the shared source rather than accepting it as a prop: the canvas
@@ -201,6 +204,14 @@ export function BrainSurface({
           <i aria-hidden>•••</i>
         </span>)}
       </div> : undefined}
+      empty={tab === 'chat' && starters?.length && !messages.length && !running && !pendingTurn && !streamingText && !trace?.length ? (
+        <SurfaceEmptyState
+          layout="docked"
+          title={tBrain('emptyGreeting')}
+          hint={tBrain('emptyHint')}
+          starters={<PromptStarters heading={t('startingPoints')} items={starters} onPick={seedCanvasComposer} />}
+        />
+      ) : undefined}
       thread={tab === 'chat'
         ? <div className={styles.brainDockTimeline} role="log" aria-label={t('brainChatHistory')} tabIndex={0}>
           <TranslationPickerScope openModelPicker={() => { if (composerId) requestComposerMenu(composerId, 'agents', 'coordinator'); }}>

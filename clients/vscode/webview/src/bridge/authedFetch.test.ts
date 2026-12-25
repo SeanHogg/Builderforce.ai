@@ -27,6 +27,16 @@ describe('authedResponse', () => {
     stubFetch(() => new Response(JSON.stringify({ error: 'nope' }), { status: 422 }));
     await expect(authedResponse('https://api', () => 'jwt', () => undefined)('/x')).rejects.toThrow(/nope/);
   });
+
+  it('regression: a role refusal keeps its code AND details, so the Model Studio reads the required role', async () => {
+    const refusal = { error: "Requires at least 'developer' role, caller has 'viewer'", code: 'role_required', details: { requiredRole: 'developer' } };
+    stubFetch(() => new Response(JSON.stringify(refusal), { status: 403 }));
+    await expect(authedResponse('https://api', () => 'jwt', () => undefined)('/x')).rejects.toMatchObject({
+      status: 403,
+      code: 'role_required',
+      details: { requiredRole: 'developer' },
+    });
+  });
 });
 
 describe('authedFetch', () => {

@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StudioError } from '@builderforce/model-studio';
+import { StudioError, type ArtifactManifest } from '@builderforce/model-studio';
 import { openSaveFolder, saveFolderOver, type FolderHandle } from './saveFolder';
 
 const reported = vi.hoisted(() => [] as Array<{ what: string; error: unknown }>);
@@ -75,6 +76,41 @@ describe('openSaveFolder', () => {
 });
 
 describe('saveFolderOver', () => {
+  it('regression: a web install publishes the tenant manifest last and refuses to overwrite a prior install', async () => {
+    const root = new FakeFolder();
+    const manifest = { id: 'abc', format: 'gguf', files: [{ path: 'model.gguf' }] } as ArtifactManifest;
+    const folder = saveFolderOver(root, manifest);
+    const target = await folder.openFile('model.gguf');
+    await target.write(new TextEncoder().encode('GGUF'));
+    await target.close();
+    const dir = root.folders.get('tenant')!.folders.get('abc')!;
+    expect(dir.files.has('manifest.json')).toBe(false);
+    await expect(folder.openFile('MANIFEST.JSON')).rejects.toBeInstanceOf(StudioError);
+    await folder.finish();
+    await folder.discard();
+    expect(root.removed).toEqual([]);
+    expect(JSON.parse(dir.files.get('manifest.json')!)).toEqual(manifest);
+    await expect(folder.openFile('model.gguf')).rejects.toMatchObject({ name: 'InvalidStateError' });
+    await expect(saveFolderOver(root, manifest).openFile('model.gguf')).rejects.toMatchObject({ name: 'InvalidModificationError' });
+    expect(dir.files.get('model.gguf')).toBe('GGUF');
+  });
+
+  it('regression: an aborted or missing payload cannot publish an installation', async () => {
+    const root = new FakeFolder();
+    const manifest = { id: 'abc', format: 'gguf', files: [{ path: 'a.gguf' }, { path: 'b.gguf' }] } as ArtifactManifest;
+    const folder = saveFolderOver(root, manifest);
+    await (await folder.openFile('a.gguf')).close();
+    await expect(folder.finish()).rejects.toMatchObject({ name: 'InvalidStateError' });
+    await expect(folder.openFile('a.gguf')).rejects.toMatchObject({ name: 'InvalidModificationError' });
+    const second = await folder.openFile('b.gguf');
+    await expect(folder.finish()).rejects.toMatchObject({ name: 'InvalidStateError' });
+    await second.abort();
+    await expect(folder.finish()).rejects.toMatchObject({ name: 'InvalidStateError' });
+    expect(root.folders.get('tenant')!.folders.get('abc')!.files.has('manifest.json')).toBe(false);
+    await folder.discard();
+    expect(root.folders.size).toBe(0);
+  });
+
   it('regression: creates nested manifest paths as subfolders and writes each file there', async () => {
     const root = new FakeFolder();
     const folder = saveFolderOver(root);

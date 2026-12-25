@@ -3,6 +3,8 @@
 .aw-topbar { position:absolute; z-index:3; left:40px; top:12px; right:calc(var(--bf-ctl-size,32px) + 38px); display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px; pointer-events:none; }
 .aw-topbar > * { pointer-events:auto; position:static; margin:0; }
 .aw-hud-slot:empty { display:none; }
+/* The pending row (`WorldHudPending`) stands for the knowledge view's row: never both, even for the frame between the two. */
+.aw-hud-slot:not(:empty) ~ .aw-hud-slot[data-pending] { display:none; }
 .aw-hud, .aw-hud-slot { padding:4px 8px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
 .aw-hud-slot:not(:empty) { padding:4px; }
 .aw-hud-group { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }

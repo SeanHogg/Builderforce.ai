@@ -7,32 +7,8 @@
 /* The run receipt, above the floating card. */
 .composerUtilities { display:flex; width:100%; min-width:0; align-items:flex-end; gap:12px; margin-bottom:8px; }
 
-/* THE ONE COMPOSER CARD. One border, one surface, and every control that changes what
-   Enter does inside it, placed by area:
-     intent — the top row: what Enter means;
-     input  — the field and its tool row (+, scope, mode/model, mic, send). Starting
-              points and next-step chips are the shared `ChatInput`'s, drawn inside
-              the field's own box, the same as on every other prompt.
-   A row with nothing in it collapses to zero, so a one-verb surface mid-conversation is
-   just the field. The inner PromptPanel stands its own surface down (below): two
-   borders one inside the other is the "box in a box" this replaced. */
-.composerCard {
-  position:relative; box-sizing:border-box; width:100%; min-width:0;
-  display:grid; grid-template-columns:minmax(0,1fr);
-  grid-template-areas:"intent" "input";
-  border:1px solid var(--bf-border); border-radius:14px;
-  background:var(--composer-card-bg, var(--bf-surface));
-  box-shadow:0 10px 30px var(--canvas-shadow);
-  transition:border-color 120ms ease, box-shadow 120ms ease;
-}
-.composerCard:focus-within { border-color:var(--bf-accent); box-shadow:0 0 0 1px var(--bf-accent), 0 10px 30px var(--canvas-shadow); }
-:global(html:not([data-theme='light'])) .composerCard { --composer-card-bg:var(--canvas-widget-surface); backdrop-filter:blur(14px); }
-.composerCard :global(.bf-prompt-panel) {
-  --prompt-panel-bg:transparent; --prompt-panel-border:transparent; --prompt-panel-active-border:transparent;
-  --prompt-panel-active-ring:0 0 0 0 transparent; --prompt-panel-shadow:none; --prompt-panel-radius:0 0 14px 14px;
-}
-.composerCard > .composerIntent { grid-area:intent; justify-self:start; margin:8px 0 0 8px; }
-.composerCard > .composerInputRow { grid-area:input; }
+/* Position the resize grip. PromptPanel draws the entire visible card. */
+.composerCard { position:relative; width:100%; min-width:0; }
 /* Scope is a chip in the card's tool row (the shell's `context`). The palette's
    generic surface rules paint `.scopeChip` as a panel tile; inside the card it is a pill
    on the card's own ground, in both themes. */
@@ -50,7 +26,7 @@
    was painted through by it. It no longer OVERLAPS the command bar (that band is measured
    now), but "we calculated that they cannot touch" is not a reason to leave the more
    important of the two underneath. */
-.composerDock { position:absolute; z-index:21; right:calc(300px + var(--brain-dock-right, 0px)); bottom:10px; left:calc(300px + var(--brain-dock-left, 0px)); box-sizing:border-box; width:auto; max-width:700px; margin-inline:auto; display:flex; flex-direction:column; align-items:center; --prompt-panel-bg:var(--bf-surface); --prompt-panel-border:var(--bf-border); }
+.composerDock { position:absolute; z-index:21; right:calc(300px + var(--brain-dock-right, 0px)); bottom:10px; left:calc(300px + var(--brain-dock-left, 0px)); box-sizing:border-box; width:auto; max-width:700px; margin-inline:auto; display:flex; flex-direction:column; align-items:center; }
 /* The height grip: a full-width strip straddling the card's top edge, with a short
    bar that shows only on hover or focus. It used to be a knob sitting ON the border,
    over the first line of whatever was being typed. */
@@ -58,11 +34,9 @@
 .promptResizeHandle::after { content:''; position:absolute; top:3px; left:50%; width:36px; height:4px; border-radius:var(--radius-full); background:var(--bf-accent); opacity:0; transform:translateX(-50%); transition:opacity 120ms ease; }
 .promptResizeHandle:hover::after,.promptResizeHandle:focus-visible::after { opacity:1; }
 .promptResizeHandle:focus-visible { outline:none; }
-.composer { width:100%; --prompt-panel-gap:4px; --prompt-panel-action-gap:6px; --prompt-panel-pad-y:8px; --prompt-panel-pad-x:10px; --prompt-panel-radius:14px; --prompt-panel-bg:var(--bf-surface); --prompt-panel-border:var(--bf-border); --prompt-panel-shadow:none; }
-.composer textarea { box-sizing:border-box; height:var(--canvas-prompt-height, 34px); min-height:34px; max-height:240px; padding:4px 2px; overflow-y:auto; font-size:14px; line-height:1.35; }
-.composer:global(.bf-prompt-panel__actions) { flex-wrap:nowrap!important; width:100%; overflow:visible; }
-.composer:global(.bf-chat-auto-mode) { width:32px; min-width:32px; padding:0!important; justify-content:center; }
-.composer:global(.bf-chat-auto-mode) > span { display:none; }.scopeChip { display:inline-flex; min-width:0; max-width:180px; flex:0 1 auto; align-items:center; gap:4px; overflow:hidden; height:30px; box-sizing:border-box; padding:0 10px; border:1px solid var(--bf-border); border-radius:var(--radius-full); color:var(--canvas-muted); background:transparent; font-size:12px; font-weight:600; white-space:nowrap; }.scopeChip select { width:100%; min-width:0; max-width:none; border:0; outline:0; background:transparent; color:inherit; font:inherit; text-overflow:ellipsis; }
+.composer { width:100%; }
+.composer textarea { height:var(--canvas-prompt-height); min-height:34px; overflow-y:auto; }
+.scopeChip { display:inline-flex; min-width:0; max-width:180px; flex:0 1 auto; align-items:center; gap:4px; overflow:hidden; height:30px; box-sizing:border-box; padding:0 10px; border:1px solid var(--bf-border); border-radius:var(--radius-full); color:var(--canvas-muted); background:transparent; font-size:12px; font-weight:600; white-space:nowrap; }.scopeChip select { width:100%; min-width:0; max-width:none; border:0; outline:0; background:transparent; color:inherit; font:inherit; text-overflow:ellipsis; }
 
 /* ── THE COMPOSER'S INTENT SEGMENT ────────────────────────────────────────────────
    WHAT ENTER MEANS, drawn beside the box it means it in. It is only ever drawn when a
@@ -101,8 +75,6 @@
 
 /* The row a finger uses: the phone's "+" then the field. On a desktop the trigger is
    `display:none` and this is a one-child flex row, which is what the field always was. */
-.composerInputRow { display:flex; align-items:flex-end; gap:6px; width:100%; min-width:0; }
-.composerInputRow > .composer { flex:1; min-width:0; }
 /* THE "+" THAT IS THE COMMAND BAR. Hidden above the phone breakpoint, where the bar
    itself is drawn — see the media query below for why it is a CSS decision and the bar's
    own presence is a render decision. */
@@ -120,33 +92,6 @@
      stops short of the object panel rather than sliding under it. */
   .composerDock { right:calc(260px + var(--brain-dock-right, 0px)); left:calc(260px + var(--brain-dock-left, 0px)); max-width:520px; }
 }
-.composer,
-.scopeChip {
-  border-color:var(--canvas-line);
-  background:var(--canvas-panel);
-  color:var(--canvas-ink);
-}
-.composer textarea,
-.scopeChip { color:var(--canvas-muted); }
-.composer { box-shadow:0 14px 42px var(--canvas-shadow); }
-:global(html:not([data-theme='light'])) .scopeChip {
-  background:#142238;
-}
-:global(html:not([data-theme='light'])) .composer {
-  background:transparent!important;
-  --prompt-panel-bg:var(--canvas-widget-surface);
-  --prompt-panel-border:var(--bf-border);
-  /* The shared composer reads the canonical `--bf-*` tokens; the field plate comes from
-     `--prompt-panel-bg` above, so no `--bf-*` is redefined here. */
-  --text-primary:var(--canvas-ink);
-  --text-secondary:var(--canvas-muted);
-  --text-muted:var(--canvas-muted);
-  --bg-elevated:var(--canvas-panel);
-  --bg-base:var(--canvas-panel-muted);
-  --border-subtle:var(--canvas-line);
-  backdrop-filter:blur(14px);
-}
-
 /* The reusable PromptPanel owns the visible surface; this class only docks it. */
 .composer { background:transparent!important; border:0!important; box-shadow:none!important; padding:0!important; }
 
@@ -201,22 +146,9 @@
   width: 100%;
   max-width: none;
   margin-inline: 0;
-  padding: 8px 10px 10px;
+  padding: 0;
   align-items: stretch;
 }
-/* The panel is already a raised surface. Inside it the card is a FILLED box with no
-   outline and no shadow — panel edge, rule, card border and pill borders stacked up
-   made a chat box read as a form. The fill alone separates it from the transcript;
-   focus still draws the accent ring. */
-.composerDock[data-placement='docked'] .composerCard {
-  border-color: transparent;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--canvas-ink) 7%, var(--bf-surface));
-  box-shadow: none;
-  backdrop-filter: none;
-}
-.composerDock[data-placement='docked'] .composerCard:focus-within { border-color: var(--bf-accent); box-shadow: 0 0 0 1px var(--bf-accent); }
-
 /* PHONE LAYOUT (<=767px) for this module's classes. Moved from CreationCanvas.module.css: the classes live
    here now, so a rule written there matched nothing (CSS-Module hashing). The shell is found by
    `data-canvas-shell` instead of a class. The editor host (`data-host="editor"`) keeps desktop chrome. */

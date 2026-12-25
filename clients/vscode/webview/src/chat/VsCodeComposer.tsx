@@ -26,6 +26,7 @@ import {
 } from '@seanhogg/builderforce-brain-embedded';
 import {
   BrainComposer,
+  promptSuggestions,
   PersonaPicker,
   QueuedTurnChips,
   RecipientPicker,
@@ -220,7 +221,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     // Fixed next steps — a chip seeds the box; the person edits and sends it. The same
     // list the empty state shows as tiles (`editorStarters`), so not both at once.
     label: t('app.suggestions', 'Suggested next steps'),
-    items: editorStarters(t).map((s) => ({ id: s.id, label: s.label, onSelect: () => onPickStarter(s.prompt) })),
+    items: promptSuggestions(editorStarters(t), onPickStarter),
   } : undefined), [suggest, t, onPickStarter]);
   // Memoized on the recipient: a re-render that did not change WHO the box is for
   // (a streamed token, a rail refresh) reuses the string instead of re-running the

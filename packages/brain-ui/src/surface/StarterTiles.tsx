@@ -1,3 +1,4 @@
+import { HeaderIcon } from './SurfaceHeader';
 import type { ReactNode } from 'react';
 
 /**
@@ -49,5 +50,37 @@ export function StarterTile({ icon, label, hint, onClick, pressed, disabled }: S
         <span className="bf-starter__hint">{hint}</span>
       </span>
     </button>
+  );
+}
+
+export interface PromptStarter {
+  id: string;
+  label: string;
+  prompt: string;
+  icon?: ReactNode;
+}
+
+/** One set of editable prompts, shown as tiles before a turn and chips afterwards. */
+export function promptSuggestions(items: readonly PromptStarter[], onPick: (text: string) => void) {
+  return items.map(({ id, label, prompt }) => ({ id, label, onSelect: () => onPick(prompt) }));
+}
+
+export function PromptStarters({ heading, items, onPick }: {
+  heading: string;
+  items: readonly PromptStarter[];
+  onPick: (text: string) => void;
+}) {
+  return (
+    <StarterGroup heading={heading}>
+      {items.map(({ id, label, prompt, icon }) => (
+        <StarterTile
+          key={id}
+          icon={icon ?? <HeaderIcon d="M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8Z" />}
+          label={label}
+          hint={prompt}
+          onClick={() => onPick(prompt)}
+        />
+      ))}
+    </StarterGroup>
   );
 }

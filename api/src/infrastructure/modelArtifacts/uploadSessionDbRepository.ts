@@ -1,7 +1,7 @@
 /**
  * Drizzle implementation of the `UploadSessionRepository` port: the chunked artifact upload's
- * `model_artifact_uploads` / `model_artifact_upload_parts` (migrations 1425, 1426). Every read of a
- * session is tenant-scoped, and so is the claim. The claim, its release and the part insert (which
+ * `model_artifact_uploads` / `model_artifact_upload_parts` (migrations 1425, 1426, 1430). Every read of a
+ * session is tenant-scoped, and so is the claim. The claim, its release and the part commit (which
  * also stamps the session's `last_part_at`) are each ONE statement, proven on PGlite
  * (`uploadSessionDbRepository.pglite.test.ts`).
  */
@@ -14,6 +14,7 @@ import { modelArtifactUploadParts, modelArtifactUploads } from '../database/sche
 import { rowsOf } from '../database/resultRows';
 import type {
   NewUploadPartRecord,
+  PartWriter,
   NewUploadSessionRecord,
   StaleUploadCutoffs,
   UploadPartRecord,
@@ -61,7 +62,7 @@ function claimFree(claimStaleBefore: Date) {
 }
 
 /**
- * Last activity, read from the SESSION ROW: `last_part_at` (stamped by `putPart` in the same
+ * Last activity, read from the SESSION ROW: `last_part_at` (stamped by `reservePart` and `putPart` in the same
  * statement as the part), or the session's own time with no part yet. Never a subquery over the
  * parts: a claim's re-check sees only the row it updates, so idleness must live on that row.
  */
@@ -99,37 +100,64 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
     return row ? recordOf(row) : null;
   }
 
-  async putPart(part: NewUploadPartRecord, claimStaleBefore: Date): Promise<boolean> {
-    if (!isUuid(part.uploadId)) return false;
-    const headerB64 = part.header ? bytesToBase64(part.header) : null;
-    // ONE statement: the part lands only while no LIVE claim holds the upload (`claimFree`, the same
-    // predicate the claim takes — a crashed step's stale claim does not block it, as `uploadPart`'s
-    // up-front check says), AND it stamps the session row's `last_part_at`. Because the part WRITES
-    // the session row, a concurrent claim (complete or stale sweep) serialises on that row in both
-    // orders: if the claim commits first, the locked re-read here sees `completing_at` and inserts
-    // nothing; if this commits first, the claim's re-check sees the fresh `last_part_at` and the
-    // sweep claims nothing. `FOR NO KEY UPDATE` (not `FOR SHARE`) so two parts of one upload queue
-    // on the row instead of deadlocking on a share → exclusive upgrade.
+  async reservePart(writer: PartWriter, staleBefore: Date): Promise<boolean> {
+    const { uploadId, tenantId, path, partNumber, writerId } = writer;
+    if (!isUuid(uploadId)) return false;
+    // Lock parent before child, just as putPart does. Completion claims this same
+    // parent before reading the parts, so it cannot assemble a superseded ETag.
     const result = await this.db.execute(sql`
-      WITH ins AS (
-        INSERT INTO model_artifact_upload_parts (upload_id, file_path, part_number, etag, sha256, bytes, header_b64)
-        SELECT ${modelArtifactUploads.id}, ${part.path}::text, ${part.partNumber}::integer, ${part.etag}::text, ${part.sha256}::varchar(64), ${part.bytes}::bigint, ${headerB64}::text
-          FROM ${modelArtifactUploads}
-         WHERE ${modelArtifactUploads.id} = ${part.uploadId}::uuid AND ${claimFree(claimStaleBefore)}
-           FOR NO KEY UPDATE OF ${modelArtifactUploads}
+      WITH reserved AS (
+        INSERT INTO model_artifact_upload_parts (upload_id, file_path, part_number, writer_id, etag, sha256, bytes)
+        SELECT id, ${path}::text, ${partNumber}::integer, ${writerId}::uuid, '', '', 0
+          FROM model_artifact_uploads
+         WHERE id = ${uploadId}::uuid AND tenant_id = ${tenantId} AND ${claimFree(staleBefore)}
+         FOR NO KEY UPDATE
         ON CONFLICT (upload_id, file_path, part_number) DO UPDATE
-          SET etag = EXCLUDED.etag, sha256 = EXCLUDED.sha256, bytes = EXCLUDED.bytes, header_b64 = EXCLUDED.header_b64, created_at = now()
+          SET writer_id = EXCLUDED.writer_id, created_at = now(), header_b64 = NULL, etag = '', sha256 = '', bytes = 0
+        WHERE model_artifact_upload_parts.writer_id IS NULL OR model_artifact_upload_parts.created_at < ${staleBefore}
         RETURNING upload_id
       )
-      -- A re-sent part is activity too: the stale sweep reads the session row's last_part_at.
-      UPDATE model_artifact_uploads SET last_part_at = now()
-       WHERE id IN (SELECT upload_id FROM ins)
+      -- A resumed upload is active as soon as it reserves a slot, before R2 finishes.
+      UPDATE model_artifact_uploads SET last_part_at = clock_timestamp()
+       WHERE tenant_id = ${tenantId} AND id IN (SELECT upload_id FROM reserved)
       RETURNING id
     `);
-    return rowsOf(result).length > 0;
+    return rowsOf(result).length === 1;
   }
 
-  async listParts(uploadId: string): Promise<UploadPartRecord[]> {
+  async abandonPart(writer: PartWriter): Promise<void> {
+    await this.db.execute(sql`
+      DELETE FROM model_artifact_upload_parts p USING model_artifact_uploads u
+       WHERE u.id = p.upload_id AND u.tenant_id = ${writer.tenantId} AND u.id = ${writer.uploadId}::uuid
+         AND p.file_path = ${writer.path} AND p.part_number = ${writer.partNumber} AND p.writer_id = ${writer.writerId}::uuid
+    `);
+  }
+
+  async putPart(part: NewUploadPartRecord & PartWriter, claimStaleBefore: Date): Promise<boolean> {
+    if (!isUuid(part.uploadId)) return false;
+    const headerB64 = part.header ? bytesToBase64(part.header) : null;
+    const result = await this.db.execute(sql`
+      WITH owned AS (
+        SELECT id FROM model_artifact_uploads
+         WHERE id = ${part.uploadId}::uuid AND tenant_id = ${part.tenantId} AND ${claimFree(claimStaleBefore)}
+         FOR NO KEY UPDATE
+      ), landed AS (
+        UPDATE model_artifact_upload_parts p
+           SET etag = ${part.etag}, sha256 = ${part.sha256}, bytes = ${part.bytes},
+               header_b64 = ${headerB64}, created_at = now(), writer_id = NULL
+          FROM owned
+         WHERE p.upload_id = owned.id AND p.file_path = ${part.path} AND p.part_number = ${part.partNumber}
+           AND p.writer_id = ${part.writerId}::uuid
+        RETURNING p.upload_id
+      )
+      UPDATE model_artifact_uploads SET last_part_at = clock_timestamp()
+       WHERE tenant_id = ${part.tenantId} AND id IN (SELECT upload_id FROM landed)
+      RETURNING id
+    `);
+    return rowsOf(result).length === 1;
+  }
+
+  async listParts(uploadId: string, tenantId: number): Promise<UploadPartRecord[]> {
     // Never `header_b64`: headers are read one file at a time (`readHeader`).
     const rows = await this.db
       .select({
@@ -141,7 +169,8 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
         bytes: modelArtifactUploadParts.bytes,
       })
       .from(modelArtifactUploadParts)
-      .where(eq(modelArtifactUploadParts.uploadId, uploadId))
+      .innerJoin(modelArtifactUploads, eq(modelArtifactUploads.id, modelArtifactUploadParts.uploadId))
+      .where(and(eq(modelArtifactUploads.tenantId, tenantId), isNull(modelArtifactUploadParts.writerId), eq(modelArtifactUploadParts.uploadId, uploadId)))
       .orderBy(asc(modelArtifactUploadParts.filePath), asc(modelArtifactUploadParts.partNumber));
     return rows.map((r) => ({
       uploadId: r.uploadId,
@@ -153,11 +182,12 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
     }));
   }
 
-  async readHeader(uploadId: string, path: string): Promise<Uint8Array | null> {
+  async readHeader(uploadId: string, path: string, tenantId: number): Promise<Uint8Array | null> {
     const [row] = await this.db
       .select({ headerB64: modelArtifactUploadParts.headerB64 })
       .from(modelArtifactUploadParts)
-      .where(and(eq(modelArtifactUploadParts.uploadId, uploadId), eq(modelArtifactUploadParts.filePath, path), eq(modelArtifactUploadParts.partNumber, 1)))
+      .innerJoin(modelArtifactUploads, eq(modelArtifactUploads.id, modelArtifactUploadParts.uploadId))
+      .where(and(eq(modelArtifactUploads.tenantId, tenantId), isNull(modelArtifactUploadParts.writerId), eq(modelArtifactUploadParts.uploadId, uploadId), eq(modelArtifactUploadParts.filePath, path), eq(modelArtifactUploadParts.partNumber, 1)))
       .limit(1);
     return row?.headerB64 ? base64ToBytes(row.headerB64) : null;
   }
@@ -185,28 +215,28 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
     return claimed.length === 1 ? claimed[0]!.completingAt : null;
   }
 
-  async releaseClaim(id: string, claimedAt: Date): Promise<void> {
+  async releaseClaim(id: string, claimedAt: Date, tenantId: number): Promise<void> {
     await this.db
       .update(modelArtifactUploads)
       .set({ completingAt: null })
-      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.completingAt, claimedAt)));
+      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.tenantId, tenantId), eq(modelArtifactUploads.completingAt, claimedAt)));
   }
 
-  async holdsClaim(id: string, claimedAt: Date): Promise<boolean> {
+  async holdsClaim(id: string, claimedAt: Date, tenantId: number): Promise<boolean> {
     const [row] = await this.db
       .select({ id: modelArtifactUploads.id })
       .from(modelArtifactUploads)
-      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.completingAt, claimedAt)))
+      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.tenantId, tenantId), eq(modelArtifactUploads.completingAt, claimedAt)))
       .limit(1);
     return !!row;
   }
 
-  async delete(id: string, claimedAt: Date): Promise<boolean> {
+  async delete(id: string, claimedAt: Date, tenantId: number): Promise<boolean> {
     // Fenced on the caller's claim, like `releaseClaim`: a retaken stale claim is never deleted from under
     // its new holder. The parts go with the row (ON DELETE CASCADE).
     const deleted = await this.db
       .delete(modelArtifactUploads)
-      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.completingAt, claimedAt)))
+      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.tenantId, tenantId), eq(modelArtifactUploads.completingAt, claimedAt)))
       .returning({ id: modelArtifactUploads.id });
     return deleted.length > 0;
   }

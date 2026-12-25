@@ -2160,8 +2160,23 @@
    (`--bf-field`, `--bf-ctl-*` included), then a literal — so it reads in
    light AND dark on the web, in the editor and in Rovr with no host-side rules.
    ────────────────────────────────────────────────────────────────────────── */
+/* Shared editor geometry. Hosts supply the theme colours. */
+.bf-prompt-panel {
+  --prompt-panel-radius: 16px;
+  --prompt-panel-pad-x: 12px;
+  --prompt-panel-action-gap: 6px;
+  --prompt-panel-pad-y: 6px;
+}
+@media (pointer: fine), (pointer: none) {
+  .bf-prompt-panel { --bf-ctl-size: 30px; }
+}
+.bf-web-prompt {
+  /* Flatten translucent web fields onto an opaque base over the canvas. */
+  --prompt-panel-bg: color-mix(in srgb, var(--bf-text) 7%, var(--bf-surface));
+}
 .bf-cmp { display: flex; flex-direction: column; gap: var(--bf-ctl-gap, 6px); min-width: 0; }
 
+.bf-prompt-panel__status:empty { display: none; }
 .bf-cmp-input {
   flex: 1 1 100%;
   width: 100%;

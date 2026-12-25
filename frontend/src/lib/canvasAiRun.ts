@@ -55,6 +55,7 @@ export type CanvasAiOptions = {
   /** The shared, persisted run shaping: Balanced, thinking off by default. */
   effort: BrainEffort;
   thinking: boolean;
+  webBrowsing?: boolean;
   /** Mutating tenant tools run without an in-app confirmation (the shared Auto mode); read live. */
   autoApprove?: () => boolean;
   /** The shared recall, memory-first answer and learn hooks. */
@@ -92,4 +93,5 @@ export type CanvasAiOptions = {
 export interface CanvasRunShaping {
   effort: BrainEffort;
   thinking: boolean;
+  webBrowsing?: boolean;
 }

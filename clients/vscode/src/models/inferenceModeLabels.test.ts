@@ -19,6 +19,16 @@ describe("inferenceModeLabels — the chat error banner's adapter base labels", 
     expect(labels["app.adapterBaseMissing"]).toContain("Download it to continue.");
   });
 
+  it("regression: all inference mode labels match the web in every language", () => {
+    const labels = Object.entries(inferenceModeLabels()).filter(([key]) => key.startsWith("app.inferenceMode"));
+    expect(labels).toHaveLength(10);
+    for (const [name, lang] of Object.entries(WEB)) {
+      const bundle = JSON.parse(readFileSync(join(__dirname, "..", "..", "l10n", `bundle.l10n${name}.json`), "utf8"));
+      const web = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "..", "frontend", "src", "i18n", "messages", `${lang}.json`), "utf8"));
+      for (const [key, sentence] of labels) expect(bundle[sentence], lang + " " + key).toBe(web.chatInput[key.slice(4)]);
+    }
+  });
+
   it("regression: the sentence is one l10n string, worded as the web's chatError.adapterBaseMissingNoDownload in every bundle", () => {
     for (const [name, lang] of Object.entries(WEB)) {
       const bundle = JSON.parse(readFileSync(join(__dirname, "..", "..", "l10n", `bundle.l10n${name}.json`), "utf8")) as Record<string, string>;

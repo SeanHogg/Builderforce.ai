@@ -19,7 +19,6 @@ application/kernel/ObjectRegistry.ts:1
 application/manager/coordinateTicket.ts:3
 application/manager/ManagerService.ts:3
 application/manager/runManagerSweep.ts:2
-application/manager/stallCensus.ts:1
 application/manager/stallWatch.ts:1
 application/manager/triageStage.ts:1
 application/marketing/templateLibrary.ts:1

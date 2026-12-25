@@ -36,7 +36,7 @@ export interface CanvasGroupTurnContext extends Pick<CanvasTurnDeps,
   | 'scopedNodeIds' | 'sessionId' | 'sessionMode' | 'setActiveAgentIds'
   | 'setNodes' | 'stage' | 't' | 'timeline' | 'title' | 'turnToolCallsRef'> {
   /** The composer's shared, persisted run shaping. */
-  runShaping: { effort: BrainEffort; thinking: boolean };
+  runShaping: { effort: BrainEffort; thinking: boolean; webBrowsing?: boolean };
   /** Where the run's window fit learns a model's window - the web chat's `browserRunWindowSources`. */
   windowSources?: RunWindowSources;
   /** The shared failover selector, as the web chat passes it. */
@@ -118,6 +118,7 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     ...(arcStage ? { arcStage } : {}),
     effort: runShaping.effort,
     thinking: runShaping.thinking,
+    webBrowsing: runShaping.webBrowsing,
     autoApprove: () => autoApplyRef.current,
     ...(memory.evermind ? { evermind: memory.evermind } : {}),
     ...(memory.prefetch ? { prefetch: memory.prefetch } : {}),

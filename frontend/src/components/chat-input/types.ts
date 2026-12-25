@@ -186,6 +186,8 @@ export interface ChatInputProps {
   onRemoveAttachment?: (key: string) => void;
   /** Optional content rendered right-aligned below the input row (e.g. agent-connection status). */
   secondaryContent?: ReactNode;
+  /** Host controls in the shared panel above the text field. */
+  above?: ReactNode;
   /**
    * Invited chat participants (agents + humans). When non-empty the composer gets
    * an @-mention typeahead: typing `@` opens a picker; choosing one calls

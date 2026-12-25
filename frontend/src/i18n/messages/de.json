@@ -44322,6 +44322,7 @@
     "navTrack": "Zoom: oben flache Karte, unten 3D",
     "navZoomLevel": "Zoom {n} %",
     "navPending": "Die Steuerung wird aktiv, sobald die Welt gezeichnet ist",
+    "hudPending": "Öffne ein Projekt, um Fragen zu seinem Code zu stellen; die Antworten kommen, sobald es geladen ist",
     "navReset": "Ansicht zurücksetzen",
     "navFlat": "Flach",
     "nav3d": "3D",

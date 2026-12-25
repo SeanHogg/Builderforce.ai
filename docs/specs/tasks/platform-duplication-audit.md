@@ -78,7 +78,7 @@ The remaining compatibility surfaces include agent-runtime's legacy GET manifest
 
 ### 1.3 Gap status
 
-MCP consolidation closed on 2026-11-27 with all 24 findings accounted for. The original inventory and migration plan are available in this document's Git history. [MCP gap register](../../../ROADMAP.md#mcp-consolidation-platform-agents)
+MCP consolidation closed on 2026-11-27 with all 24 findings accounted for. The original inventory and migration plan are available in this document's Git history. [MCP closure record](../../../DONE.md#mcp-consolidation-platform-agents)
 
 ---
 

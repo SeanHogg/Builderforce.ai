@@ -19,7 +19,8 @@ vi.setConfig({ hookTimeout: 60_000, testTimeout: 60_000 });
 let pg: PGlite;
 let repo: UploadSessionDbRepository;
 
-const NOW = new Date('2026-12-24T12:00:00.000Z');
+// Reservations use database now(), so derive the lease cutoff from the same clock.
+const NOW = new Date();
 const HOUR = 60 * 60 * 1000;
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
 /** A UTC timestamp literal for a `timestamp` (without time zone) column. */
@@ -63,6 +64,7 @@ beforeAll(async () => {
   // 1426's columns (the rest of 1426 touches model_evals, which this store never reads).
   await pg.exec('ALTER TABLE model_artifact_uploads ADD COLUMN IF NOT EXISTS completing_at timestamp;');
   await pg.exec('ALTER TABLE model_artifact_uploads ADD COLUMN IF NOT EXISTS last_part_at timestamp;');
+  await pg.exec(readFileSync(new URL('../../../migrations/1430_own_model_part_writer.sql', import.meta.url), 'utf8'));
   repo = new UploadSessionDbRepository(drizzle(pg) as unknown as Db);
 });
 afterAll(async () => { await pg.close(); });
@@ -77,7 +79,7 @@ describe('UploadSessionDbRepository.listStale (SQL)', () => {
     await setCreated(1, ago(48 * HOUR));
     // 2: opened 2 days ago, but a part arrived a minute ago → active.
     await repo.insert(session(2));
-    await repo.putPart(part(2), CLAIM_STALE);
+    await storePart(part(2));
     await setCreated(2, ago(48 * HOUR));
     await setPartTime(2, ago(60_000));
     // 3: idle, a LIVE claim holds it → kept.
@@ -93,7 +95,7 @@ describe('UploadSessionDbRepository.listStale (SQL)', () => {
     await setCreated(5, ago(49 * HOUR));
     // 6: idle by its own time, but its newest part is old too → stale by the part's time.
     await repo.insert(session(6));
-    await repo.putPart(part(6), CLAIM_STALE);
+    await storePart(part(6));
     await setCreated(6, ago(45 * HOUR));
     await setPartTime(6, ago(30 * HOUR));
 
@@ -118,39 +120,72 @@ describe('UploadSessionDbRepository claim (SQL)', () => {
     // The first claim is stale by NOW: a later caller retakes it.
     const second = await repo.claimComplete(1, id(1), ago(15 * 60_000), NOW);
     expect(second?.getTime()).toBe(NOW.getTime());
-    await repo.releaseClaim(id(1), first!);
+    await repo.releaseClaim(id(1), first!, 1);
     expect((await repo.findForTenant(1, id(1)))!.completingAt?.getTime()).toBe(NOW.getTime());
-    await repo.releaseClaim(id(1), second!);
+    await repo.releaseClaim(id(1), second!, 1);
     expect((await repo.findForTenant(1, id(1)))!.completingAt).toBeNull();
   });
 });
 
+async function storePart(input: ReturnType<typeof part>) {
+  const writer = { ...input, writerId: crypto.randomUUID(), tenantId: 1 };
+  return await repo.reservePart(writer, CLAIM_STALE) && repo.putPart(writer, CLAIM_STALE);
+}
+
 describe('UploadSessionDbRepository.putPart (SQL)', () => {
+  it('regression: one writer per slot, invisible to completion until committed and scoped to its tenant', async () => {
+    await repo.insert(session(1));
+    const writer = { ...part(1), writerId: id(50), tenantId: 1 };
+    const other = { ...writer, writerId: id(51) };
+    expect(await storePart(part(1, 'old'))).toBe(true);
+    expect(await repo.reservePart({ ...writer, tenantId: 2 }, CLAIM_STALE)).toBe(false);
+    expect(await repo.reservePart(writer, CLAIM_STALE)).toBe(true);
+    expect(await repo.listParts(id(1), 1)).toEqual([]);
+    expect(await repo.reservePart(other, CLAIM_STALE)).toBe(false);
+    expect(await repo.reservePart({ ...other, partNumber: 2 }, CLAIM_STALE)).toBe(true);
+    await pg.exec(`UPDATE model_artifact_upload_parts SET created_at = ${ts(ago(HOUR))} WHERE part_number = 2`);
+    const retry = { ...writer, partNumber: 2 };
+    expect(await repo.reservePart(retry, CLAIM_STALE)).toBe(true);
+    expect(await repo.putPart({ ...other, partNumber: 2 }, CLAIM_STALE)).toBe(false);
+    await repo.abandonPart(retry);
+    expect(await repo.putPart(other, CLAIM_STALE)).toBe(false);
+    await repo.abandonPart(other);
+    expect(await repo.putPart(writer, CLAIM_STALE)).toBe(true);
+    expect(await repo.listParts(id(1), 1)).toHaveLength(1);
+    expect(await repo.listParts(id(1), 2)).toEqual([]);
+    expect(await repo.readHeader(id(1), writer.path, 2)).toBeNull();
+    const claim = (await repo.claimComplete(1, id(1), CLAIM_STALE, NOW))!;
+    await repo.releaseClaim(id(1), claim, 2);
+    expect(await repo.holdsClaim(id(1), claim, 2)).toBe(false);
+    expect(await repo.delete(id(1), claim, 2)).toBe(false);
+    expect(await repo.holdsClaim(id(1), claim, 1)).toBe(true);
+  });
+
   it('regression: a part lands, a re-sent part replaces it, and nothing lands once a claim holds the upload', async () => {
     await repo.insert(session(1));
-    expect(await repo.putPart(part(1, 'e1'), CLAIM_STALE)).toBe(true);
-    expect(await repo.putPart(part(1, 'e2'), CLAIM_STALE)).toBe(true);
+    expect(await storePart(part(1, 'e1'))).toBe(true);
+    expect(await storePart(part(1, 'e2'))).toBe(true);
     expect(await partRows(1)).toEqual([{ etag: 'e2' }]);
-    expect(new TextDecoder().decode((await repo.readHeader(id(1), 'model.gguf'))!)).toBe('GGUF');
+    expect(new TextDecoder().decode((await repo.readHeader(id(1), 'model.gguf', 1))!)).toBe('GGUF');
 
     await repo.claimComplete(1, id(1), ago(15 * 60_000), NOW);
-    expect(await repo.putPart(part(1, 'e3'), CLAIM_STALE)).toBe(false);
+    expect(await storePart(part(1, 'e3'))).toBe(false);
     expect(await partRows(1)).toEqual([{ etag: 'e2' }]);
   });
 
   it('regression: a part for an upload that does not exist stores nothing', async () => {
-    expect(await repo.putPart(part(9), CLAIM_STALE)).toBe(false);
+    expect(await storePart(part(9))).toBe(false);
     expect(await partRows(9)).toEqual([]);
   });
 
   it('regression: a STALE claim (a crashed complete) does not block a part — the same predicate the claim and uploadPart use', async () => {
     await repo.insert(session(1));
     await setClaim(1, ago(HOUR));
-    expect(await repo.putPart(part(1, 'e1'), CLAIM_STALE)).toBe(true);
+    expect(await storePart(part(1, 'e1'))).toBe(true);
     expect(await partRows(1)).toEqual([{ etag: 'e1' }]);
     // A claim inside the window still holds it.
     await setClaim(1, ago(60_000));
-    expect(await repo.putPart(part(1, 'e2'), CLAIM_STALE)).toBe(false);
+    expect(await storePart(part(1, 'e2'))).toBe(false);
     expect(await partRows(1)).toEqual([{ etag: 'e1' }]);
   });
 });
@@ -158,12 +193,23 @@ describe('UploadSessionDbRepository.putPart (SQL)', () => {
 describe('UploadSessionDbRepository.claimStale (SQL)', () => {
   const cutoffs = { idleBefore: ago(24 * HOUR), claimStaleBefore: CLAIM_STALE };
 
+  it('regression: a resumed transfer survives a sweep between reservation and commit', async () => {
+    await repo.insert(session(1));
+    await setCreated(1, ago(48 * HOUR));
+    expect(await repo.listStale(1, cutoffs, 10)).toHaveLength(1);
+    const writer = { ...part(1), tenantId: 1, writerId: id(50) };
+    expect(await repo.reservePart(writer, CLAIM_STALE)).toBe(true);
+    expect(await repo.listStale(1, cutoffs, 10)).toEqual([]);
+    expect(await repo.claimStale(1, id(1), cutoffs, NOW)).toBeNull();
+    expect(await repo.putPart(writer, CLAIM_STALE)).toBe(true);
+  });
+
   it('regression: a part committed after listStale named the session revives it — the sweep\'s claim takes nothing', async () => {
     await repo.insert(session(1));
     await setCreated(1, ago(48 * HOUR));
     expect((await repo.listStale(1, cutoffs, 10)).map((s) => s.id)).toEqual([id(1)]);
     // The client comes back between the sweep's read and its claim.
-    expect(await repo.putPart(part(1), CLAIM_STALE)).toBe(true);
+    expect(await storePart(part(1))).toBe(true);
     expect(await repo.claimStale(1, id(1), cutoffs, NOW)).toBeNull();
     expect((await repo.findForTenant(1, id(1)))!.completingAt).toBeNull();
   });
@@ -172,18 +218,18 @@ describe('UploadSessionDbRepository.claimStale (SQL)', () => {
     await repo.insert(session(1));
     expect(await lastPartAt(1)).toBeNull();
     await pg.exec(`UPDATE model_artifact_uploads SET last_part_at = ${ts(ago(48 * HOUR))} WHERE id = '${id(1)}'`);
-    expect(await repo.putPart(part(1), CLAIM_STALE)).toBe(true);
+    expect(await storePart(part(1))).toBe(true);
     const stamped = await lastPartAt(1);
     expect(stamped!.getTime()).toBeGreaterThan(ago(48 * HOUR).getTime());
     // A live claim refuses the part, and the row's activity is left as it was.
     await repo.claimComplete(1, id(1), CLAIM_STALE, NOW);
-    expect(await repo.putPart(part(1, 'e2'), CLAIM_STALE)).toBe(false);
+    expect(await storePart(part(1, 'e2'))).toBe(false);
     expect((await lastPartAt(1))!.getTime()).toBe(stamped!.getTime());
   });
 
   it('regression: claimStale judges idleness from the session row — a fresh last_part_at refuses it even with old part rows', async () => {
     await repo.insert(session(1));
-    await repo.putPart(part(1), CLAIM_STALE);
+    await storePart(part(1));
     await setCreated(1, ago(48 * HOUR));
     // The part row reads old; the session row's last_part_at is what the claim re-checks.
     await pg.exec(`UPDATE model_artifact_upload_parts SET created_at = ${ts(ago(48 * HOUR))} WHERE upload_id = '${id(1)}'`);
@@ -207,27 +253,27 @@ describe('UploadSessionDbRepository.claimStale (SQL)', () => {
 describe('UploadSessionDbRepository delete / holdsClaim are fenced on the caller\'s claim (SQL, L1)', () => {
   it('regression: a holder whose stale claim was retaken cannot delete the session; the new holder can', async () => {
     await repo.insert(session(1));
-    await repo.putPart(part(1), CLAIM_STALE);
+    await storePart(part(1));
     const first = (await repo.claimComplete(1, id(1), ago(15 * 60_000), ago(HOUR)))!;
     // The first claim is stale by NOW: a later caller retakes it.
     const second = (await repo.claimComplete(1, id(1), ago(15 * 60_000), NOW))!;
 
-    expect(await repo.holdsClaim(id(1), first)).toBe(false);
-    expect(await repo.holdsClaim(id(1), second)).toBe(true);
-    expect(await repo.delete(id(1), first)).toBe(false);
+    expect(await repo.holdsClaim(id(1), first, 1)).toBe(false);
+    expect(await repo.holdsClaim(id(1), second, 1)).toBe(true);
+    expect(await repo.delete(id(1), first, 1)).toBe(false);
     expect(await repo.findForTenant(1, id(1))).not.toBeNull();
     expect(await partRows(1)).toHaveLength(1);
 
-    expect(await repo.delete(id(1), second)).toBe(true);
+    expect(await repo.delete(id(1), second, 1)).toBe(true);
     expect(await repo.findForTenant(1, id(1))).toBeNull();
     expect(await partRows(1)).toEqual([]);
-    expect(await repo.delete(id(1), second)).toBe(false);
+    expect(await repo.delete(id(1), second, 1)).toBe(false);
   });
 
   it('regression: an unclaimed session is never deleted by a claim stamp', async () => {
     await repo.insert(session(1));
-    expect(await repo.holdsClaim(id(1), NOW)).toBe(false);
-    expect(await repo.delete(id(1), NOW)).toBe(false);
+    expect(await repo.holdsClaim(id(1), NOW, 1)).toBe(false);
+    expect(await repo.delete(id(1), NOW, 1)).toBe(false);
     expect(await repo.findForTenant(1, id(1))).not.toBeNull();
   });
 });

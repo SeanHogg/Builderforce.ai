@@ -91,7 +91,7 @@ async function panel(stream: BrainStreamFn) {
     records,
     policy,
     settings: createSettings(storage),
-    session: { isSignedIn: () => false, subscribe: () => () => undefined, key: async () => null },
+    session: { isSignedIn: () => false, userId: () => null, subscribe: () => () => undefined, key: async () => null },
     api: { request: vi.fn() },
     working: createWorkingTab(),
     baseUrl: 'https://gw.example',

@@ -151,3 +151,23 @@ describe('agent assignment routes', () => {
     expect(svc.setGovernance).toHaveBeenCalledWith(3, 'a-1', 'Be terse.');
   });
 });
+
+describe('agent assignment routes — role refusal body', () => {
+  it('regression: a developer staffing a project gets 403 with code role_required naming manager', async () => {
+    role = 'developer';
+    machine = false;
+    svc.assign.mockReset();
+    const { errorHandler } = await import('../middleware/errorHandler');
+    const a = new Hono();
+    a.onError(errorHandler as never);
+    mountWithLegacyAliases(a as never, AGENT_ASSIGNMENT_BASE_PATH, LEGACY_AGENT_ASSIGNMENT_PATHS, () => createAgentAssignmentRoutes({} as never));
+    const res = await a.request('/api/agent-assignments', json({ scope: 'project', scopeId: '12', agentKind: 'workforce', agentRef: 'agent-1' }), {});
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "Requires at least 'manager' role, caller has 'developer'",
+      code: 'role_required',
+      details: { requiredRole: 'manager' },
+    });
+    expect(svc.assign).not.toHaveBeenCalled();
+  });
+});

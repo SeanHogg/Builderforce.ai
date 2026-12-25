@@ -37,6 +37,7 @@ import { Hono } from 'hono';
 import type { MiddlewareHandler } from 'hono';
 import { authMiddleware, requireRole, isManager } from '../middleware/authMiddleware';
 import { TenantRole, hasMinRole } from '../../domain/shared/types';
+import { roleRefusalBody } from '../../domain/shared/roleRefusal';
 import { verifyAgentHostApiKey } from '../../infrastructure/auth/agentHostAuth';
 import { requestApproval } from '../../application/approval/requestApproval';
 import { decideApproval } from '../../application/approval/decideApproval';
@@ -136,7 +137,7 @@ export function createApprovalRoutes(db: Db, runtimeService: RuntimeService): Ho
     // auto-approval rules, so a read-only VIEWER must not be able to open one.
     // (The machine branch has no role and is authorized by its API key instead.)
     if (resolvedAgentHostId == null && !hasMinRole(c.get('role') as TenantRole, TenantRole.DEVELOPER)) {
-      return c.json({ error: `Requires at least '${TenantRole.DEVELOPER}' role to raise an approval request` }, 403);
+      return c.json(roleRefusalBody(TenantRole.DEVELOPER, { action: 'raise an approval request' }), 403);
     }
 
     const body = await parseBody(c, CreateApprovalBody);
@@ -211,7 +212,10 @@ export function createApprovalRoutes(db: Db, runtimeService: RuntimeService): Ho
       runtimeService,
       waitUntil: (p) => c.executionCtx.waitUntil(p),
     });
-    if (!result.ok) return c.json({ error: result.error }, result.httpStatus);
+    // A role refusal carries `code` + `details.requiredRole` beside its `error`; every other failure is `error` alone.
+    if (!result.ok) {
+      return c.json({ error: result.error, ...(result.code ? { code: result.code, details: result.details } : {}) }, result.httpStatus);
+    }
     // `startedExecutionId` lets the caller follow a run the approval started; when the
     // approval was granted but the run was refused, `startRefusal` says which guard
     // declined, so the approver is never left thinking their decision started work.

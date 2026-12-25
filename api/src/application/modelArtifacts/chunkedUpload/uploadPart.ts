@@ -62,14 +62,16 @@ export async function uploadPart(deps: Pick<ChunkedUploadDeps, 'sessions' | 'mul
   if (input.bytes !== expected) return refuse(`part ${input.partNumber} of ${file.path} must be ${expected} bytes, got ${input.bytes}`);
 
   const kept = input.partNumber === 1 ? keepHead(input.body, ARTIFACT_HEADER_BYTES) : null;
-  let recorded: boolean;
+  const writer = { tenantId: session.tenantId, uploadId: session.id, path: file.path, partNumber: input.partNumber, writerId: crypto.randomUUID() };
+  let reserved = false;
+  let recorded = false;
   let stored: ArtifactStoredPart;
   try {
+    reserved = await deps.sessions.reservePart(writer, claimStaleBefore(now));
+    if (!reserved) return fail('upload_completing', 'this part or upload is busy', session.traceId, session.format);
     stored = await deps.multipart.uploadPart(file.key, file.multipartUploadId, input.partNumber, kept ? kept.body : input.body, expected);
     recorded = await deps.sessions.putPart({
-      uploadId: session.id,
-      path: file.path,
-      partNumber: input.partNumber,
+      ...writer,
       etag: stored.etag,
       sha256: stored.sha256,
       bytes: expected,
@@ -78,6 +80,12 @@ export async function uploadPart(deps: Pick<ChunkedUploadDeps, 'sessions' | 'mul
   } catch (err) {
     reportCaughtError(err, { source: 'modelArtifacts.chunkedUpload', operation: 'uploadPart', context: { uploadId: session.id, partNumber: input.partNumber } });
     return fail('storage_failed', 'the part could not be stored', session.traceId, session.format);
+  } finally {
+    if (reserved && !recorded) {
+      await deps.sessions.abandonPart(writer).catch((err) => {
+        reportCaughtError(err, { source: 'modelArtifacts.chunkedUpload', operation: 'abandonPart', context: { uploadId: session.id } });
+      });
+    }
   }
   // A claim was taken while the bytes streamed: the part row was not written (the insert tests the
   // claim in the same statement), so the complete never lists it. The R2 part is unlisted, and R2

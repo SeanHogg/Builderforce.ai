@@ -26,8 +26,13 @@ describe('modelRefusalAction', () => {
   });
 
   it('regression: the canvas banner offers Download for adapter_base_missing (and model_not_downloaded), carrying the ref', () => {
-    expect(modelRefusalAction(new Error('adapter_base_missing: some/base-ref'))).toEqual({ kind: 'adapter_base_missing', model: 'some/base-ref' });
+    // A base this host's download can fetch (its own local ref) carries the ref to download.
+    expect(modelRefusalAction(new Error('adapter_base_missing: local/bfi/tenant-b1'))).toEqual({ kind: 'adapter_base_missing', model: 'local/bfi/tenant-b1' });
     expect(modelRefusalAction(new Error('model_not_downloaded: hf:acme/base'))).toEqual({ kind: 'model_not_downloaded', model: 'hf:acme/base' });
+  });
+
+  it('regression: a missing base no download here can fetch is still the banner, naming the base (label) with no ref to download', () => {
+    expect(modelRefusalAction(new Error('adapter_base_missing: some/base-ref'))).toEqual({ kind: 'adapter_base_missing', label: 'some/base-ref' });
   });
 
   it('regression: an unresponsive model is the banner too', () => {

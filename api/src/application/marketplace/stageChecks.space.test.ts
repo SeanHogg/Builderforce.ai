@@ -53,8 +53,13 @@ describe('space harness', () => {
     expect(find(along, 'space.bounds')?.severity).toBe('pass');
   });
 
-  it('warns — not refuses — a room where people stand in a ring', async () => {
+  it('passes the standup room, which seats its roster (the Agent World design\'s six chairs and a sofa, M:1465)', async () => {
     const checks = await runStageChecks(room({ roomLayout: 'standup' }));
+    expect(find(checks, 'space.seats')?.severity).toBe('pass');
+  });
+
+  it('warns — not refuses — a room where people stand in a ring', async () => {
+    const checks = await runStageChecks(room(customRoom([{ kind: 'tableRound', position: [0, 0, 0], yaw: 0, scale: [1, 1, 1] }])));
     expect(find(checks, 'space.seats')?.severity).toBe('warn');
   });
 

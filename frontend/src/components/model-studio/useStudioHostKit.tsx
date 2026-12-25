@@ -15,7 +15,6 @@ import type {
   HostDatasetSource,
   ModelStudioClient,
   ModelStudioHost,
-  StudioEngines,
   StudioFiles,
   StudioSlots,
   StudioTranslate,
@@ -33,8 +32,7 @@ import { usePanelTask } from '@/hooks/usePanelTask';
 import { useFormat } from '@/i18n/useFormat';
 import { useErrorText } from '@/i18n/useErrorMessage';
 import { filenameFromResponse } from '@/lib/download';
-import { runEvermindBenchmark } from '@/lib/evermind-benchmark';
-import { initMambaProvider } from '@/lib/mamba-worker-client';
+import { studioEngines } from '@/lib/modelStudio/studioEngines';
 import { PythonTrainingImport } from './PythonTrainingImport';
 
 /** What differs between the hosts that mount the Studio. */
@@ -56,20 +54,6 @@ export interface StudioHostBase {
 export const STUDIO_UI_KIT = { Select, Button, LabelField, SegmentedControl, Badge, BarChart } as unknown as StudioUiKit;
 
 export const STUDIO_SLOTS: StudioSlots = { PythonTrainingImport, HuggingFacePublish: HuggingFacePublishForm };
-
-/** The engines a host does not vary: the trainer worker is the host's, the rest are the frontend's. */
-export function studioEngines(trainingWorker: TrainingWorkerFactory): StudioEngines {
-  return {
-    trainingWorker,
-    // The same construction the training panel made before it moved: one engine per project.
-    mambaMemory: async (projectId) => {
-      const { MambaEngine } = await import('@/lib/mamba-engine');
-      return new MambaEngine(`project-${projectId}`, projectId);
-    },
-    mambaModel: (config) => initMambaProvider(config),
-    benchmark: (corpus, options) => runEvermindBenchmark(corpus, options),
-  };
-}
 
 export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
   const translate = useTranslations();

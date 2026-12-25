@@ -8,6 +8,7 @@ import { trackReachability } from "../sync/outboxStorage";
 import { exchangeJwt, tenantOfToken, workspaceTenantId } from "./session";
 import { workspacePark, type WorkspacePark } from "./workspacePark";
 import { workspaceParkMessage } from "./workspaceParkMessage";
+import { roleRefusalError } from "./roleRefusal";
 
 /**
  * A request init that may pin the tenant it must act as. A durable outbox replaying a
@@ -110,6 +111,9 @@ export async function authed<T>(
   if (!res) return undefined;
   if (!res.ok) {
     const body = await res.text().catch(() => "");
+    // A Developer-role refusal reads as the localized role sentence (status and code kept), never the server's words.
+    const refusal = roleRefusalError(res.status, body);
+    if (refusal) throw refusal;
     // Status rides ALONGSIDE the message (unchanged, so message-matching callers are
     // unaffected) because "is this worth retrying?" cannot be answered from prose.
     throw Object.assign(new Error(`${path} → HTTP ${res.status} ${body.slice(0, 160)}`), { status: res.status });

@@ -10,7 +10,8 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { approvals } from '../../infrastructure/database/schema';
 import { PERMISSIONS } from '../../domain/permissions/permissionRegistry';
-import { TenantRole } from '../../domain/shared/types';
+import { TenantRole, type RoleRefusalFields } from '../../domain/shared/types';
+import { roleRefusalBody } from '../../domain/shared/roleRefusal';
 import { normalizeRequestKind, isAnswerableKind, GOVERNANCE_GATE_ACTION } from '../../domain/approval/requestKind';
 import { isSelfOwnedApproval, isApprovalVisibleTo } from '../../domain/approval/selfOwned';
 import { memberHasPermission } from '../rbac/effectivePermissions';
@@ -47,7 +48,7 @@ export interface DecideApprovalInput {
 
 export type DecideApprovalResult =
   | { ok: true; row: ApprovalRow | undefined; startedExecutionId: number | null; startRefusal: string | null }
-  | { ok: false; httpStatus: 400 | 403 | 404 | 409; error: string };
+  | ({ ok: false; httpStatus: 400 | 403 | 404 | 409; error: string } & Partial<RoleRefusalFields>);
 
 const isDecisionStatus = (s: unknown): s is ApprovalDecisionStatus =>
   s === 'approved' || s === 'rejected' || s === 'answered';
@@ -147,7 +148,7 @@ export async function decideApproval(db: Db, env: ApprovalEnv, input: DecideAppr
   // self-owned approval is not governance: its owner decides it, whatever their role.
   if (status !== 'answered' && !isSelfOwnedApproval(existing.actionType)) {
     if (!actor.isManager) {
-      return { ok: false, httpStatus: 403, error: `Requires at least '${TenantRole.MANAGER}' role to approve or reject a request` };
+      return { ok: false, httpStatus: 403, ...roleRefusalBody(TenantRole.MANAGER, { action: 'approve or reject a request' }) };
     }
     const mayApprove = await memberHasPermission(db, tenantId, userId, actor.role, PERMISSIONS.APPROVAL_APPROVE, env);
     if (!mayApprove) {

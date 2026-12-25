@@ -1,3 +1,116 @@
+## ✅ RESOLVED 2026-12-24 — The memory MCP server starts without the npm registry (MEM-G131)
+
+- `MEM-G131` **The installed memory MCP server could miss Claude Code's 30 s connect timeout.** The installer registered an unversioned `npx -y -p @seanhogg/builderforce-memory-mcp -p …` launch, so every session start queried the npm registry before the server ran.
+  - Measured on a loaded Windows machine: `node -e 1` 2.3 s, one `npm view` 9 s, the server's own `initialize` 4–6 s. Together they exceeded the timeout (`CONNECT_TIMEOUT`), and the session had no memory tools.
+  - Fix (builderforce-memory 0eccb8c, `@seanhogg/builderforce-memory-mcp@2026.10.113`): `builderforce-memory-install` installs the server into `~/.builderforce-memory/server` (`installLocalRuntime`, `packages/memory-mcp/src/install/local-runtime.ts`) and registers `node <bin>`. Re-running it updates the install; `--runtime-dir` picks the folder and `--npx` keeps npx.
+  - A failed local install is reported and falls back to a version-pinned `npx --prefer-offline` spec. The Claude Code plugin manifest uses the same pinned form.
+  - Tests: `packages/memory-mcp/tests/local-runtime.test.mjs`, including `regression: the installed launch never queries the registry at startup` and a check that the runtime bin path matches the package's published `bin`.
+  - This machine: the user MCP entry now runs `node` on a local install directly; `initialize` answered in 6.6 s.
+- **Checks.** Fresh Sonnet review: no HIGH findings. Duplicate check `--repo builderforce-memory --base 58f8ea8`: 0 → 0. CI and Release green (run 51703268359); npm serves 2026.10.113.
+- **Known limit:** `--prefer-offline` helps only once the npx cache is warm, so a cold first plugin launch still downloads. The installer's local runtime is the path that removes the registry from startup.
+
+## Release checks — 2026-12-24
+
+- `AE-G114` Reviewed all four protected test changes against the approved files. Three cover Model Studio project actions and starters. The Canvas resize case follows the two-row, 55 px initial height and retains the drag and keyboard assertions. `check-tests-unchanged.mjs` went from four mismatches to zero, with 232 approvals matching and 27 skip markers unchanged.
+- `SEC-G008` (partial) Campaign tracking uses the per-send token and upload session claims include the tenant predicate. The tenant-scope check reported zero new findings. The baseline fell from 123 statements in 63 files to 122 in 62. The remaining exceptions stay on the roadmap.
+- Six local suites passed 165 tests across preview ingress, origin identity, egress policy, container egress, upload persistence and campaign delivery. Deployed verification for `SEC-03` remains open.
+
+## ✅ RESOLVED 2026-12-24: one span trace per run, no per-span writes, green Release install
+
+- `AE-G112` Per-span writes removed. The run's whole span trace is delivered once in its final outcome.
+  - **Writers removed:** in 26fd213db, the cloud `timelineSink.workflow` became a no-op hook and the on-prem `persistSpan` was deleted from `relayRunSinks.ts`.
+  - **Drivers:** bench drivers observe closed spans through `recorder.closedSpans`. The brain hosts deliver the settled trace through `getRunDeliveredTrace`.
+  - **Helpers:** the unused `workflowAuditRow`, `readAuditRows` and `workflowMetricsOfAuditRows` helpers are deleted.
+  - **Measured:** [replay at 5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118) shows 0 efficiency findings on all seven hosts and 0 timing breaches. Before the change, `efficiency.sink-write-amplification` fired in all 13 cloud and on-prem cells at 3704818cf.
+  - **Retry:** the first attempt's 17 ms against 15 on cloud planning `host_model_setup` measured 12 ms on an unchanged retry. No budget was changed.
+  - **Evidence:** see `docs/specs/pipeline-bench.md`.
+- `AE-G113` `packages/agent-tools/src/worker-safety.test.ts` treats a subpath nested under a node-only one (`./parse/node/testing`) as node-only through one `isNodeOnlySubpath` rule.
+  - Both the import check and the export check use that rule.
+  - A regression case pins nested and look-alike subpaths.
+  - This clears the Release failures in "Verify kernel package (agent-tools)" and "Verify API (vitest 2/4)" that began with 895f7ef0a.
+- **Stale protected-test approvals:** three protected tests changed in 784072a71 for the Model Studio project types and no longer matched their recorded hashes.
+  - Each change was reviewed and re-bound in `scripts/tests-unchanged.approved.mjs`: `projectTypeActions.test.ts`, `canvasAppSurface.test.tsx` and `projectTypes.test.ts`.
+  - All three add regression cases. The one replaced case in `projectTypes.test.ts` is covered by stronger ones.
+- **Release install:** every Release job failed at `pnpm install --frozen-lockfile` after c43e557c6. The lockfile recorded `@types/node ^26.6.6` for `packages/local-inference`, and its `package.json` did not.
+  - The `package.json` now declares it.
+
+## Roadmap review 2026-12-24
+
+- `CIX-G017` The API advertises `docs.search` for SOPs and documentation in `incidentTools.ts`. `toolAliases.ts` preserves the old `knowledge.search` spellings. All 16 tests in `toolNaming.test.ts` passed.
+
+### Implementation evidence for ongoing work
+
+These records cover completed steps. The [roadmap](./ROADMAP.md#consolidated-gap-register) tracks remaining integration, release and verification.
+
+- Studio passed 344 focused tests and the local Chromium service-worker check on December 1. See [Studio acceptance](./docs/specs/make.md#design--studio-local-first).
+- Growth Workforce shipped F1–F9 in WebContainers `2026.11.55` and VSIX `2026.11.256`. VSIX `2026.11.257` extended team creation and launch to all four assessed surfaces. See the [assessment](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md).
+- `REL-06` exercised all three release gates on November 26. The November 30 build used 89% of the Worker size budget. `REL-02` passed local frontend tests, four hosted shards and 30 guards. `WC-04` ran the reference app in both browser and IDE launcher on December 1.
+- `AE-G112` Cloud and relay sinks removed per-span row writes. The [original benchmark](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51660963526) reported amplification in 13 cells.
+- The December 17 cleanup centralized the latency guard in `run-policy` and the placeholder finish limit in `agent-run`, surfaced cloud orchestration errors and removed stale loop comments.
+- `DEFER-G015` Commit `1fa014522` added build output and preview decisions to Canvas diagnostics. `evaluatePreviewGate` blocks a failed agent build until a successful rerun or clean check.
+- `AE-G067` The November 26 profiles measured 14.7 s in live extraction and 10.9 s in badge extraction. The fix skipped empty secret scans, filtered rules by literal hints, memoized import resolution and yielded every 500 files. The follow-up passed 124 code-shield, 11 agent-tools and three mapFit tests.
+- `AE-G068` Perspective map framing now uses drawn points. Single-stop radius fell from about 500 to 124 units. Three `mapFit` tests cover the change.
+- `AE-G073` Reusing the existing node index and findings map eliminated eight redundant settle reads in the knowledge view.
+- `MEM-G129` Pack export redacts credentials and masks home paths. Tests now share platform mocks and a host-path fixture.
+- `UP-G020` December 2 added the Media lens and board routing for plain Studio project links.
+- `CIX-G004`, `CIX-G005` and `CIX-G007` centralized parsing and chunking in `packages/code` and switched symbol ranking to memory’s `LexicalIndex`. The native parity and consumer checks remain separate.
+- `CIX-G012` The November implementation introduced the shared Bonsai host, cloud fingerprint writes, lexical fallback for stale stamps and a bounded backfill under migration 1371. This records source changes only.
+- `INF-G003` The November implementation moved prefix ownership to `bfi-prefix` and added reuse telemetry, paged storage and CPU-tested speculative decoding.
+- `MAINT-G057` The first collection changes supplied contract types, `parsePageQuery`, bulk actions, 16 collection components and migration 1352.
+
+### November runtime fixes
+
+RESOLVED 2026-11-01: length-prefixed frames make a torn tail detectable; the journal now carries a base-generation id minted per compaction (`mintJournalGeneration`), replacing `(ino, birthtimeMs)` identity; the EPERM-on-rename retry is bounded and falls through to keep the last-good copy; `storeContract.ts` documents that `read`/`scan` return live committed Maps. (Package-side changes shipped in this commit; verified by local-first `tsc` + 559/559 tests.)
+
+RESOLVED 2026-11-01 (commit 67f461953): the identity bind in `brainRunHost.run` is now bounded (a documented upper bound in ms), so a slow/unreachable identity endpoint cannot stall the run indefinitely; on timeout the run proceeds on the local/unbound path.
+
+RESOLVED 2026-11-01 (commit 67f461953): the pending-turn wiring and `servedBy` are colocated with `usePendingTurns`; `UNUSED_STORE` is now a single shared export (`composer/unusedDraftStore.ts`) imported by all three consumers; the two `clone` definitions were folded into one shared module.
+
+### MCP consolidation `[platform]` `[agents]`
+
+Source: [platform duplication audit §1](./docs/specs/tasks/platform-duplication-audit.md#1-mcp).
+
+**Closed 2026-11-27 — see [DONE.md](./DONE.md#-resolved-2026-12-02--gap-register-accuracy-review).** All 24 MCP consolidation findings (MCP-G001–G024) are accounted for; the per-gap table moved there.
+
+The agent-runtime docs command queries the published documentation sitemap through the shared in-process MCP transport. Its interactive ACP client can forward explicitly selected VS Code MCP configurations to supporting peers. The built-in ACP bridge uses Gateway-managed tools and rejects session-supplied server definitions.
+
+Browser preview tools and the WebContainer environment agent host now run tool calls through a tab-local MCP transport. Platform MCP serves the gateway catalog, including the `runtime.agents.*` declarations. Model function calling at the native inference boundary carries the MCP-derived schemas into the model and returns proposed calls to the host.
+
+### Review scope
+
+**Evidence and limits.** The review used the working tree at `075e976ea`, the 3,044 commits reachable in the September 26–December 24 window, and local inference, memory, Spawn and WebContainers sources. It matched gap IDs, paths and symbols to source, fixtures and history, then checked changed behavior and selected tests. Source inspection cannot establish live tenant state, a published package, production performance or console settings. Dated measurements and incident descriptions below are historical. The leading assessment supersedes earlier reports. No deployment or production data change was performed.
+
+**Checks that affect planning.** The worker-safety suite reproduced the unexpected `./parse/node/testing` export (one of eight tests failed). The API tenant-scope guard flagged campaign tracking and model upload statements for review. The guard alone cannot establish a data leak. The frontend architecture guard flagged engine construction and `founderObjects.ts` growth. The design-scale guard requested a tighter colour baseline (144 vs 148). The API layering, migration-numbering, model-coverage and table-adoption checks passed with existing exceptions. The bfi-web vendor check verified the pinned build.
+
+## Idea → Deploy assessment recorded 2026-12-02
+
+This historical snapshot records the scores and assumptions at review time. See [current milestones](./ROADMAP.md#idea--deploy-milestones) for remaining work.
+
+Can someone take an idea from capture to a live deployment from any modality, on the shared WebContainers runtime and the agent pipeline? At the time of that review: yes for front-end and static apps in the Web IDE and Canvas (build, preview and typecheck in the tab, then one-click static publish); partly for full-stack apps, which run in the browser for the session and reach production only through a generated GitHub Actions workflow; not yet for the cloud agent pipeline (container preview off, `HOST-G007`). CLI/MCP/REST and the VSIX can now publish, list releases and roll back, but canvas and build tools still run only in the frontend (`UP-G009`).
+
+**Method.** Each cell is a 0–100 readiness score for one modality at one stage, judged from the roadmap docs and checked against the code (≥ 75 works end to end, 40–74 partial, < 40 blocked or missing). A modality's score is the mean of its seven stages; the overall score is the mean of the six modality scores, rounded. Baseline is the 2026-12-02 readiness review, before that day's landings. Current re-scores only cells with landed code. A cell reads `baseline→current` where it changed.
+
+| Modality | Idea | Plan | Make | Preview | Verify | Deploy | Operate | Baseline | Current |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Web IDE (frontend `BuilderWorkspace`) | 50 | 70 | 85 | 85 | 75 | 60→65 | 30→50 | 65 | 69 |
+| Canvas (build object → `BuilderWorkspace`) | 70 | 65 | 80 | 80 | 70 | 55→65 | 30→50 | 64 | 69 |
+| Studio (workspace Brain) | 30→70 | 40→65 | 70→85 | 70→85 | 40→75 | 20→60 | 20→50 | 41 | 70 |
+| VSIX (local HTTPS launcher) | 10 | 40 | 70 | 70 | 45 | 35→60 | 20 | 41 | 45 |
+| Cloud pipeline (`AgentContainerDO`) | 40 | 65 | 50 | 15 | 50 | 40 | 35 | 42 | 42 |
+| CLI / MCP / REST (external agents) | 10 | 40 | 25 | 20 | 20 | 15→60 | 15→55 | 21 | 33 |
+| **Stage average** | 35→42 | 53→58 | 63→66 | 57→59 | 50→56 | 38→58 | 25→43 | **46%** | **55%** |
+
+- **Web IDE Deploy 60→65.** The deploy-target registry ([`DEP-G001`](./DONE.md)) says before the click why Publish is unavailable, and GitLab repo creation works ([`DEP-G004`](./DONE.md)). It stays partial: one-click publish hosts the built app with its datastore, sign-in and canvas-handler server code, but hand-written server code (Express/Hono, Postgres) cannot run on the hosted site ([`HOST-G015`](./ROADMAP.md#consolidated-gap-register)).
+- **Canvas Deploy 55→65.** Canvas inherits the IDE's deploy-target clarity, and Realize → Build now completes behind a human approval ([`DEP-G003`](./DONE.md)): `canvas_realize` leaves the website pending in the Approval desk, a person presses "Approve and build", and the gated `website.build` act builds the realization. It stays partial: a realization whose server code goes beyond canvas handlers still reaches production only through the generated workflow ([`HOST-G015`](./ROADMAP.md#consolidated-gap-register)).
+- **Hosting hardening (no re-score).** A project can no longer be linked to another tenant's company (`HOST-G006`), and repo sync now records the last synced commit and refuses a push that would overwrite remote changes (code half of `HOST-G009`). Both are in [DONE.md](./DONE.md). Automatic two-way sync and the R2 project-file location mismatch stay open in the [Roadmap gaps](./ROADMAP.md#consolidated-gap-register).
+- Not re-scored: VSIX Verify stays 45. The webview typecheck is green (`AE-G069`) and every `WC-G006` gate misfire is fixed with a regression test ([DONE.md](./DONE.md), 2026-12-09), but nothing has been re-measured on a deployed build yet.
+- **Operate 30→50 (Web IDE, Canvas).** `DEP-G005` landed after the baseline review but Operate was never re-scored: static release history and restore, Worker rollback, and live deploy-run steps all sit in the Publish panel.
+- **Studio re-scored.** A signed-in Studio project mounts `LazyBuilderWorkspace` (`StudioProject.tsx:69`) with `publishPanel: 'site'`, and the Studio home opens a creation session on the canvas lens, so Idea, Plan, Make, Preview, Verify and Operate inherit the workspace. Deploy is 60, not 65, because local-first `/studio/local` has no publish.
+- **VSIX Deploy 35→60.** The `builderforce.publishSite` command uploads the workspace `dist/` (or `build/`, `out/`) to the same publish route the Web IDE uses (`clients/vscode/src/projects/publishSite.ts`).
+- **CLI / MCP / REST Deploy 15→60, Operate 15→55.** The `site.*` tools (`site.deploy_targets`, `site.status`, `site.publish`, `site.releases`, `site.restore_release`, `site.deploy_runs`, `site.redeploy_worker`) replay the real publish and rollback routes, so tenant and role checks are the routes' own. The three writers refuse an agent identity and hand off to the Approval desk (`api/src/application/llm/siteDeployToolCatalog.ts`).
+- **Ceiling.** The December 2 readiness estimate moves 46% → 55% (rows 69 / 69 / 70 / 45 / 42 / 33). Going further is not reachable from code alone: it needs `HOST-G007` (operator secret), `HOST-G015` (server code auto-converted to handlers at publish), `HOST-G034` (the preview service worker response CSP), `UX-G008` and persistent jobs (product decisions), and canvas tools outside the frontend (the rest of `UP-G009`). The weakest stages are still Operate (43%) and Idea (42%).
+- **Convergence (no re-score).** Canvas, Studio and the Web IDE already share one runtime, but they keep separate Publish, Files and chat panels and three entry routes. Status 2026-12-02: `UP-G019` is closed as not a duplicate (`CanvasAppWorkspace` already renders the shared `WorkspaceSidePanels`; `CanvasPublishPanel` is the marketplace listing and `CanvasFilesPanel` the board library, so merging them would mix two concepts). `UP-G022` is decided and shipped: the video engine is in the Media lens at `/media/<sessionId>`, with the timeline editor lazy-loaded (the `VideoBody` card path still imports `CanvasVideoEditor` eagerly), and `/studio/local` honours `?lens=media`. `UP-G020` is done except that chat and Publish deep links still render the IDE page (plain `/studio/project/<id>` links open the board's Studio lens), and `UP-G021` is done (the webview already mounts the web `CreationCanvas`; `builderforce.openAppWorkspace` opens the app surface). `UP-G004` (one agent chat) is still open. On its own, convergence moves the overall score only about 55% → 58%. Its value is that each later fix (for example `VER-G001`, `UX-G004`/`UX-G005`/`UX-G008`) lands in every web row at once. Design: `.universalcode/designs/mockup-4aab854e-4553-404b-bbb8-dc3e71018906.html`.
+
 ## Gap register closures
 
 On 2026-12-24 the code review closed 16 entries and merged two into existing gaps. These are source and design decisions. Deployment checks remain in the [gap register](ROADMAP.md#consolidated-gap-register).

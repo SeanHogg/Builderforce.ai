@@ -49,7 +49,7 @@ import {
   type RoundModel,
 } from '@/lib/founderEquityApi';
 import type { CanvasFounderOpsContext } from '@/lib/canvasFounderOpsTools';
-import { capTablePercentBalance } from '@/lib/founderObjects';
+import { capTablePercentBalance } from '@/lib/capTablePercentBalance';
 
 /** Cap on grants authored in one sync. A board is a working surface; a company
  *  past this many certificates wants the entity browser, not more cards. */

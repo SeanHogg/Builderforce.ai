@@ -5,13 +5,12 @@
  */
 
 import { useContext, useMemo } from 'react';
-import { defaultCanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { visibleAgents } from '@builderforce/agent-world/stage';
 import type { AgentWorldLandmark, AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import { WorldActivityContext, type WorldActivity } from '../../viewSpec/worldActivity';
 import { U } from '../../compute/tasks/placement/levelGeometry';
 import { BOARD_CAPTION_Y, BOARD_CAPTION_Z, boardPadFor } from './board/boardLayout';
-import { hqCaptionAt, type HqRoomSize } from './hq/hqLayout';
+import { hqCaptionAt, hqDesignOf, type HqRoomSize } from './hq/hqLayout';
 import { WorkspaceSiteContext } from './hq/siteContext';
 import { KIOSK, kioskSlots } from './kiosk/kioskLayout';
 import { landmarkAnchors, type LandmarkAnchor, type Triple } from './landmarks/landmarkSites';
@@ -34,6 +33,20 @@ export interface PlaceAnchor {
 
 const scaled = ([x, y, z]: readonly [number, number, number], unit: number): Triple => [x * unit, y * unit, z * unit];
 
+/**
+ * The plaza's place field (mockup units): where the design stands its place objects round the HQ — the PLACES table's homes
+ * (M:1084-1104), the kiosk arcs, the board pad, the connector docks behind the creations and up to twelve plinths a creation
+ * kind — with a landmark's footprint (6) of margin. The ground (`GROUND_SIZE`) runs far past it; nothing stands out there.
+ */
+export const PLACE_FIELD = { minX: -56, maxX: 56, minZ: -54, maxZ: 34 } as const;
+
+/** The anchor's object and its plate both stand inside the {@link PLACE_FIELD} (`unit` scales mockup units). */
+export function inPlaceField(anchor: Pick<PlaceAnchor, 'position' | 'label'>, unit: number = U): boolean {
+    const inside = ([x, , z]: Triple) => x >= PLACE_FIELD.minX * unit && x <= PLACE_FIELD.maxX * unit
+        && z >= PLACE_FIELD.minZ * unit && z <= PLACE_FIELD.maxZ * unit;
+    return inside(anchor.position) && inside(anchor.label);
+}
+
 export function isLandmarkAnchor(anchor: PlaceAnchor): anchor is LandmarkAnchor {
     return anchor.group === 'landmark';
 }
@@ -42,7 +55,7 @@ export function isLandmarkAnchor(anchor: PlaceAnchor): anchor is LandmarkAnchor 
  * Every place object's anchor: the landmarks first (their order), then the HQ room, the board's pad and the kiosks in the
  * host's order. The HQ and the board stand only for their rows; the pad is where `boardPadFor` lays it for the cards.
  */
-export function placeAnchors(places: readonly AgentWorldRow[], unit: number = U, room: HqRoomSize = defaultCanvasRoomDesign()): PlaceAnchor[] {
+export function placeAnchors(places: readonly AgentWorldRow[], unit: number = U, room: HqRoomSize = hqDesignOf(undefined)): PlaceAnchor[] {
     const anchors: PlaceAnchor[] = [...landmarkAnchors(places, unit)];
     const hq = rowsIn(places, 'hq');
     if (hq.length) anchors.push({ id: 'hq', group: 'hq', kind: 'hq', rows: hq, position: [0, 0, 0], label: scaled(hqCaptionAt(room), unit) });

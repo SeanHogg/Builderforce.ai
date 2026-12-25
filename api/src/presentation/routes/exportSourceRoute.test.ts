@@ -13,6 +13,7 @@ import type { HonoEnv } from '../../env';
 import type { ExportFormat, PlatformExportSource, TenantExportSource } from '../../application/export/exportSource';
 import { TenantRole } from '../../domain/shared/types';
 import { fakeDocumentsPort } from '../../application/documents/fakeDocumentsPort.test-util';
+import { errorHandler } from '../middleware/errorHandler';
 
 const seen: Array<{ tenantId?: number; year?: string; days?: string; format: ExportFormat }> = [];
 
@@ -107,5 +108,23 @@ describe('exportSourceHandler — one adapter for every historical export path',
       format: 'xlsx',
       content: { sheets: [{ title: 'report-x', columns: ['a'], rows: [[1]] }] },
     });
+  });
+});
+
+describe('exportSourceHandler — role refusal body', () => {
+  it('regression: a caller below the declared role gets 403 with code role_required and the required role', async () => {
+    seen.length = 0;
+    const r = new Hono<HonoEnv>();
+    r.onError(errorHandler);
+    r.use('*', async (c, next) => { c.set('role', 'developer' as never); await next(); });
+    r.get('/x', exportSourceHandler(tenantSource));
+    const res = await r.request('/x', {}, {});
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "Requires at least 'manager' role, caller has 'developer'",
+      code: 'role_required',
+      details: { requiredRole: 'manager' },
+    });
+    expect(seen).toHaveLength(0);
   });
 });

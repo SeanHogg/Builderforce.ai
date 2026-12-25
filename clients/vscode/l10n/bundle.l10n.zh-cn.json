@@ -1059,15 +1059,15 @@
   "Move down": "下移",
   "Your pick {0} is not available here; used {1} instead.": "您选择的 {0} 在此处不可用；已改用 {1}。",
   "Hybrid": "混合",
-  "This device first, then BuilderForce cloud when it needs to": "优先使用本设备，需要时再使用 BuilderForce 云",
+  "This device first, then BuilderForce cloud when it needs to": "优先使用本设备，需要时再使用 BuilderForce 云端",
   "Local only": "仅本地",
-  "Only models on this device — nothing is sent to the cloud": "只使用本设备上的模型——不向云端发送任何内容",
+  "Only models on this device — nothing is sent to the cloud": "只使用本设备上的模型——不会向云端发送任何内容",
   "Specific model": "指定模型",
-  "The model you pick always runs — cloud, your connected accounts or one local model": "始终运行你选择的模型——云模型、已连接账号或一个本地模型",
+  "The model you pick always runs — cloud, your connected accounts or one local model": "始终运行你选择的模型——云端模型、你关联的账户或某个本地模型",
   "How should BuilderForce run models?": "BuilderForce 应如何运行模型？",
   "Run models": "运行模型",
   "Recommended": "推荐",
-  "You can change this any time by choosing a model in the / menu, under Agents.": "你可以随时在 / 菜单的“代理”下选择模型来更改此设置。",
+  "You can change this any time by choosing a model in the / menu, under Agents.": "你可以随时在 / 菜单的“代理”中选择模型来更改此设置。",
   "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“代理”下选择一个模型以允许连接。",
   "Account sync is off, so this could not be saved to your account. Turn on builderforce.platform.synchronize in Settings, or keep working locally.": "账户同步已关闭，因此无法保存到你的账户。请在设置中开启 builderforce.platform.synchronize，或继续在本地工作。",
   "One of your builderforce.platform.* settings turned off what this run needed. Change it in Settings, or pick another model in the / menu.": "你的某个 builderforce.platform.* 设置关闭了此次运行所需的功能。请在设置中更改，或在 / 菜单中选择其他模型。",
@@ -2257,5 +2257,6 @@
   "verification": "验证",
   "exploring the code": "探索代码",
   "chat": "聊天",
-  "quick utility tasks": "快速辅助任务"
+  "quick utility tasks": "快速辅助任务",
+  "Requires Developer role": "需要开发者角色"
 }

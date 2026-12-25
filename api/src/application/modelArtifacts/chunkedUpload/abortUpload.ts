@@ -3,7 +3,7 @@
  * ({@link abortUpload}), a refused complete, and the stale sweep ({@link sweepStaleUploads}).
  * Every R2 multipart upload of the session is aborted, then the session and its parts go.
  *
- * The api runs nothing on a clock (no `scheduled()` handler, src/noScheduler.regression.test.ts),
+ * The api runs nothing on a clock (no cron handler, src/noScheduler.regression.test.ts),
  * so the stale sweep is event-driven: opening an upload first aborts the tenant's uploads that
  * received no part for {@link STALE_UPLOAD_MS} and are not held by a live complete (a claim older
  * than `COMPLETE_CLAIM_STALE_MS` is a crashed complete, so its session is swept too). The abort and
@@ -46,7 +46,7 @@ export async function dropSession(
 ): Promise<boolean> {
   let dropped: boolean;
   try {
-    dropped = await deps.sessions.delete(session.id, claimedAt);
+    dropped = await deps.sessions.delete(session.id, claimedAt, session.tenantId);
   } catch (err) {
     if (deps.store) {
       const reason = err instanceof Error ? err.message : String(err);

@@ -58,3 +58,23 @@ describe('decideApproval claim', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('decideApproval role refusal', () => {
+  it('regression: a non-manager approving a governance request is refused with the role code and the required role', async () => {
+    const governanceRow = { ...pendingRow, kind: 'approval', actionType: 'task.execution' };
+    const update = vi.fn();
+    const db = {
+      select: () => ({ from: () => ({ where: () => Promise.resolve([governanceRow]) }) }),
+      update,
+    };
+    const result = await decideApproval(db as never, {} as never, { ...input, status: 'approved', responseText: undefined });
+    expect(result).toEqual({
+      ok: false,
+      httpStatus: 403,
+      error: "Requires at least 'manager' role to approve or reject a request",
+      code: 'role_required',
+      details: { requiredRole: 'manager' },
+    });
+    expect(update).not.toHaveBeenCalled();
+  });
+});

@@ -17,7 +17,7 @@
     "components/reliability/MonitoringSections.tsx": 953,
     "components/workforce/WorkforceAgents.tsx": 803,
     "lib/builderforceApi.ts": 9116,
-    "lib/founderObjects.ts": 1576,
+    "lib/founderObjects.ts": 1557,
     "lib/founderOpsApi.ts": 823,
     "lib/structured-data.ts": 928
   },

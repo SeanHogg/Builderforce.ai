@@ -1,7 +1,7 @@
 /** Evermind objects — attach a project, expand the pipeline, open training, evaluate. */
 import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { StudioError } from '@builderforce/model-studio';
+import { isRoleRequiredError as isRoleRefusal } from '@builderforce/model-studio';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { getProjectEvermindContributions, getProjectEvermindHead } from '@/lib/projectEvermindApi';
 import { projectEvermindNodePatch } from '../canvasProjectSync';
@@ -13,8 +13,6 @@ import { type Edge, MarkerType, type ReactFlowInstance } from '@xyflow/react';
 import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
 import { useCanvasFlowRefs, useCanvasFocusSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-
-const isRoleRefusal = (error: unknown): boolean => error instanceof StudioError && error.code === 'roleRequired';
 
 /** Everything is read from context: the board, the session, the Evermind live patch, the training door and the inspector door. */
 export function useCanvasEvermindActions() {

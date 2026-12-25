@@ -51,8 +51,9 @@ export interface RunTally {
   verify?: "passed" | "failed";
   /** True when the tally does NOT cover the whole run (a legacy cursor resumed with a fresh tally): the counts are a floor, so a consumer records none. */
   partial?: boolean;
-  /** Kernel turns ASKED (one per turn the kernel requested, before its first model request; a retry or re-ask inside the turn is
-   *  not a second turn). Absent on a tally written before the field existed: not measured, never 0. */
+  /** Kernel turns ASKED (one per turn the kernel began: counted when its preparation - the tool selection - starts, so a turn
+   *  contained before its request is still one; a retry or re-ask inside the turn is not a second turn). Absent on a tally written
+   *  before the field existed: not measured, never 0. */
   turns?: number;
   /** Model requests a turn sent AGAIN inside itself (a cascade failover after a routable transport failure, or the coder re-ask):
    *  each is one more `kernel.model_request` of the same turn, an ordinary recovery, not a duplicate. Absent on a tally written

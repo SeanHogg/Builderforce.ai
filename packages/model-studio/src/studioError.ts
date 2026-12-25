@@ -8,7 +8,7 @@
  * Error's own fields do not survive `postMessage`, so the worker sends the code and the trainer
  * rebuilds the StudioError ({@link studioErrorFrom}).
  */
-import { ROLE_REQUIRED_CODE } from '@builderforce/tenant-role';
+import { TenantRole, refusedRole } from '@builderforce/tenant-role';
 
 export const STUDIO_ERROR_CODES = [
   'noEvaluationDataset',
@@ -34,16 +34,32 @@ export function isStudioErrorCode(code: unknown): code is StudioErrorCode {
   return typeof code === 'string' && (STUDIO_ERROR_CODES as readonly string[]).includes(code);
 }
 
+/** The server answer a StudioError stands for (a streamed call's non-2xx): its status, and the body's own `code` and `details`. */
+export interface StudioServerAnswer {
+  status: number;
+  code?: string;
+  details?: unknown;
+}
+
 export class StudioError extends Error {
   readonly code: StudioErrorCode;
   readonly detail: string | number | undefined;
+  /** The HTTP status of the server answer this error stands for, when it stands for one. */
+  readonly status: number | undefined;
+  /** The server's own machine-readable `code` (e.g. `role_required`), read from the answer's body. */
+  readonly serverCode: string | undefined;
+  /** The server's own `details` (a role refusal's `requiredRole`), read from the answer's body. */
+  readonly serverDetails: unknown;
 
-  constructor(code: StudioErrorCode, detail?: string | number) {
+  constructor(code: StudioErrorCode, detail?: string | number, server?: StudioServerAnswer) {
     // The message is machine-readable (logs, a job's stored error): the code and its detail.
     super(detail === undefined ? code : `${code} (${detail})`);
     this.name = 'StudioError';
     this.code = code;
     this.detail = detail;
+    this.status = server?.status;
+    this.serverCode = server?.code;
+    this.serverDetails = server?.details;
   }
 }
 
@@ -61,28 +77,29 @@ export function studioErrorKey(error: StudioError): string {
 }
 
 /**
- * Is `error` the server's role refusal? A 403 whose server code is `role_required`
- * (`@builderforce/tenant-role`), or a bare 403 from an API that names no code — these calls sit
- * behind the role gate. A 403 that names ANOTHER code (a governance refusal) is not one. A thrown
- * transport error carries the server's code as `code`; a {@link StudioError} carries it as `serverCode`.
+ * The role the server's refusal names, read through THE shared matcher (`refusedRole`,
+ * `@builderforce/tenant-role`): a 403 with `code: 'role_required'` and `details.requiredRole`.
+ * A thrown transport error carries the body's fields as `code`/`details`; a {@link StudioError}
+ * carries them as `serverCode`/`serverDetails`. A 403 naming no code, or another code (a
+ * governance refusal), is not a role refusal.
  */
-function isServerRoleRefusal(error: unknown): boolean {
-  const e = error as { status?: unknown; code?: unknown; serverCode?: unknown } | null;
-  if (e?.status !== 403) return false;
-  const said = error instanceof StudioError ? e.serverCode : e.code;
-  return said === undefined || said === ROLE_REQUIRED_CODE;
+function serverRefusedRole(error: unknown): TenantRole | null {
+  if (error instanceof StudioError) return refusedRole(error.status, error.serverCode, error.serverDetails);
+  const e = error as { status?: unknown; code?: unknown; details?: unknown } | null | undefined;
+  return refusedRole(e?.status, e?.code, e?.details);
 }
 
 /**
- * `work`, with the server's role refusal (HTTP 403 — a Viewer asking for a Developer action) as
- * {@link StudioError} `roleRequired`, so every host shows its localized sentence instead of the
- * server's raw words. Both hosts' transports throw an error carrying `status`; anything else rethrows as is.
+ * `work`, with the server's Developer-role refusal (a Viewer asking for a Developer action) as
+ * {@link StudioError} `roleRequired`, so every host shows its localized Developer sentence instead
+ * of the server's raw words. A refusal naming another role, and anything else, rethrows as is —
+ * the host's transport words those itself.
  */
 export async function refusingRole<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
   } catch (error) {
-    if (isServerRoleRefusal(error)) throw Object.assign(new StudioError('roleRequired'), { cause: error });
+    if (serverRefusedRole(error) === TenantRole.DEVELOPER) throw Object.assign(new StudioError('roleRequired'), { cause: error });
     throw error;
   }
 }
@@ -93,12 +110,26 @@ export function isRoleRequiredError(error: unknown): boolean {
 }
 
 /**
- * A streamed call's non-2xx answer as `code`, carrying the status and the server's own code
- * (`serverCode`, read from a JSON body) so {@link refusingRole} reads it like a thrown transport error.
+ * A streamed call's non-2xx answer as `code`, carrying the status and the server's own code and
+ * details (`serverCode`/`serverDetails`, read from a JSON body) so {@link refusingRole} reads it
+ * like a thrown transport error.
  */
 export async function streamFailure(code: StudioErrorCode, res: Response): Promise<StudioError> {
-  const body = await res.clone().json().catch(() => null) as { code?: unknown } | null;
-  return Object.assign(new StudioError(code, res.status), { status: res.status, serverCode: typeof body?.code === 'string' ? body.code : undefined });
+  const body = await readJsonBody(res);
+  return new StudioError(code, res.status, {
+    status: res.status,
+    code: typeof body?.code === 'string' ? body.code : undefined,
+    details: body?.details,
+  });
+}
+
+async function readJsonBody(res: Response): Promise<{ code?: unknown; details?: unknown } | null> {
+  try {
+    return await res.clone().json() as { code?: unknown; details?: unknown } | null;
+  } catch {
+    // error-logging: a non-JSON body (an HTML error page) names no server code; the StudioError still carries the status.
+    return null;
+  }
 }
 
 /** The StudioError a worker's `error` reply names by code, else a plain Error of its message. */

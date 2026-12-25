@@ -21,7 +21,7 @@ export function useDatasetBuild(projectId: number | string) {
   const host = useStudioHost();
   const { client, errorText } = host;
   const [apiSourceIds, setApiSourceIds] = useState<string[] | null>(null);
-  const [selected, setSelected] = useState('');
+  const [requested, setSelected] = useState('');
   const [name, setName] = useState('');
   const [method, setMethod] = useState<TrainMethod>('lora');
   const [evalRatio, setEvalRatio] = useState(DEFAULT_EVAL_RATIO);
@@ -48,12 +48,9 @@ export function useDatasetBuild(projectId: number | string) {
     ...(host.datasetSources ?? []).map((s): PickerSource => ({ key: `host:${s.id}`, kind: 'host', id: s.id, label: s.label, ...(s.description ? { description: s.description } : {}) })),
   ], [apiSourceIds, host.datasetSources]);
 
-  // The first source is picked once the list is in; a pick that left the list falls back to it.
-  useEffect(() => {
-    if (sources.length > 0 && !sources.some((s) => s.key === selected)) setSelected(sources[0]!.key);
-  }, [sources, selected]);
-
-  const source = sources.find((s) => s.key === selected) ?? null;
+  // The picker displays its first option immediately, so the button must use it on the same render.
+  const source = sources.find((s) => s.key === requested) ?? sources[0] ?? null;
+  const selected = source?.key ?? '';
 
   const setValue = useCallback((key: string, value: SourceOptionValue | undefined) => setValues((prev) => ({ ...prev, [key]: value })), []);
 

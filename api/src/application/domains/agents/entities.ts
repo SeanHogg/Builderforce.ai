@@ -42,6 +42,12 @@ import {
   workforceInboxCursors,
 } from '../../../infrastructure/database/schema/agents';
 import {
+  modelArtifactUploadParts,
+  modelArtifactUploads,
+  modelArtifacts,
+  modelEvals,
+} from '../../../infrastructure/database/schema/models';
+import {
   webSearchDocuments,
   webSearchFrontier,
   webSearchRequests,
@@ -134,4 +140,14 @@ export const AGENTS_ENTITIES = defineDomainEntities('agents', [
   entity(workforceCheckpoints, { readOnly: true, order: 'saved_at' }),
   entity(workforceInbox, { readOnly: true }),
   entity(workforceInboxCursors, { readOnly: true }),
+  /** The tenant's OWN model artifacts and their evals (own-model, migrations 1418+). Read-only: an artifact
+   *  row states the digests of bytes in R2, verified by the one complete path (`modelArtifacts/`), and an eval
+   *  is a measured score — a hand edit would be a manifest that lies or a result nobody ran. */
+  entity(modelArtifacts, { readOnly: true }),
+  entity(modelEvals, { readOnly: true }),
+  /** An in-flight chunked upload (1425) and its parts. Read-only: the claim (`completing_at`) and the part
+   *  digests are owned by the chunked-upload use cases. The parts carry no tenant column and a file's first
+   *  bytes (`header_b64`), so they are restricted: never browsable, read only through their upload. */
+  entity(modelArtifactUploads, { readOnly: true }),
+  entity(modelArtifactUploadParts, { readOnly: true, restricted: true, order: 'created_at' }),
 ]);

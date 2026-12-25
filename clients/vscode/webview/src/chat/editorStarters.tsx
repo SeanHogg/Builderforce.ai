@@ -5,15 +5,10 @@
  * and the person edits and sends it.
  */
 
-import type { ReactNode } from 'react';
-import { HeaderIcon, StarterGroup, StarterTile, SurfaceEmptyState } from '@seanhogg/builderforce-brain-ui';
+import { HeaderIcon, PromptStarters, type PromptStarter, SurfaceEmptyState } from '@seanhogg/builderforce-brain-ui';
 
-export interface EditorStarter {
+export interface EditorStarter extends PromptStarter {
   id: 'review' | 'tests' | 'explain';
-  label: string;
-  /** What picking it puts in the box — also the tile's one-line hint. */
-  prompt: string;
-  icon: ReactNode;
 }
 
 export function editorStarters(t: (key: string, fallback: string) => string): EditorStarter[] {
@@ -53,13 +48,7 @@ export function EditorEmptyState({ t, onPick }: {
       layout="docked"
       title={t('app.emptyTitle', 'What are we working on?')}
       hint={t('app.emptyHint', 'Ask about this workspace, or start from one of these.')}
-      starters={(
-        <StarterGroup heading={t('app.startersHeading', 'Start with')}>
-          {editorStarters(t).map((s) => (
-            <StarterTile key={s.id} icon={s.icon} label={s.label} hint={s.prompt} onClick={() => onPick(s.prompt)} />
-          ))}
-        </StarterGroup>
-      )}
+      starters={<PromptStarters heading={t('app.startersHeading', 'Start with')} items={editorStarters(t)} onPick={onPick} />}
     />
   );
 }

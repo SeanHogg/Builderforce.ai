@@ -229,3 +229,29 @@ describe('approvalRoutes — creation is authenticated + role-gated', () => {
     expect(body).not.toHaveProperty('escalated');
   });
 });
+
+describe('approvalRoutes — role refusals carry the role code', () => {
+  it('regression: a VIEWER raising a request gets code role_required naming developer', async () => {
+    callerRole = 'viewer';
+    const { app } = approvalApp();
+    const res = await req(app, '/', json('POST', { actionType: 'deploy', description: 'ship it' }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "Requires at least 'developer' role to raise an approval request",
+      code: 'role_required',
+      details: { requiredRole: 'developer' },
+    });
+  });
+
+  it('regression: a DEVELOPER approving gets code role_required naming manager', async () => {
+    callerRole = 'developer';
+    const { app } = approvalApp();
+    const res = await req(app, '/appr-1', json('PATCH', { status: 'approved' }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "Requires at least 'manager' role to approve or reject a request",
+      code: 'role_required',
+      details: { requiredRole: 'manager' },
+    });
+  });
+});

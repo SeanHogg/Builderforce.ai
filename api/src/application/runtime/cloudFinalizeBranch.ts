@@ -4,7 +4,7 @@
  * tear down a CANCELLED run's half-written branch. Split out of `cloudFinalize.ts`.
  */
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { type TicketRepoContext } from '../repos/commitFileAsPendingChange';
+import type { CloudFinalizeContext } from './cloudFinalizeContext';
 import { recordRunRollbackSnapshot } from './runRollback';
 import { teardownRunBranch } from './runBranchTeardown';
 import { recordCloudRunAttributions } from '../runOutcomes/cloudAttribution';
@@ -36,13 +36,7 @@ import type { RunPullRequestOutcome } from './cloudFinalizePullRequest';
 export async function settleRunBranch(
   env: Env,
   db: Db,
-  a: {
-    tenantId: number;
-    cloudAgentRef: string | undefined;
-    executionId: number;
-    taskRow: { id: number };
-    agentLabel: string;
-    repoCtx: TicketRepoContext | null;
+  a: CloudFinalizeContext<{ id: number }> & {
     writtenPaths: Set<string>;
     cancelled: boolean;
     pr: Pick<RunPullRequestOutcome, 'openedPrNumber' | 'openedPrUrl' | 'openedPrRowId' | 'grantTarget'>;

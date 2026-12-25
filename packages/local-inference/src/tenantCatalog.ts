@@ -18,9 +18,9 @@
 
 // The ONE artifact-path rule (a listing or stored manifest cannot steer a download or read outside
 // `tenant/<artifactId>/`); re-exported for the store hosts that import it from here.
-import { isSafeArtifactPath, isTraceId, type ArtifactDigestAlg, type ArtifactManifest } from '@builderforce/model-artifact';
+import { artifactFormat, isSafeArtifactPath, isTraceId, type ArtifactDigestAlg, type ArtifactManifest } from '@builderforce/model-artifact';
 export { isSafeArtifactPath };
-import { LOCAL_MODEL_CATALOG, type LocalCatalogModel, type LocalModelFormat } from './catalog.js';
+import { ENGINE_BY_FORMAT, LOCAL_MODEL_CATALOG, type LocalCatalogModel, type LocalModelFormat } from './catalog.js';
 import { canonicalLocalModelRef, formatLocalModelRef, isSafeArtifactId, parseLocalModelRef, tenantModelId } from './ref.js';
 // The artifact-id rule lives beside the ref grammar (bfi's `tenant/<id>` maps through it); re-exported here for its hosts.
 export { isSafeArtifactId };
@@ -80,7 +80,7 @@ export function tenantFilePath(artifactId: string, file: string): string {
 
 /** The local ref a tenant artifact of `format` gets, or undefined when the format has no local engine. */
 export function tenantModelRef(artifactId: string, format: string): string | undefined {
-  const local = LOCAL_FORMATS[format as LocalModelFormat];
+  const local = localFormat(format);
   return local ? formatLocalModelRef(local.runtime, tenantModelId(artifactId)) : undefined;
 }
 
@@ -107,10 +107,17 @@ export function localRefOfBfiModel(name: string, catalog: readonly LocalCatalogM
 }
 
 /** Formats with a local engine: which runtime row hosts them and the file it loads. */
-const LOCAL_FORMATS: Readonly<Record<LocalModelFormat, { runtime: LocalRuntimeId; ext: string; tools: boolean }>> = {
-  gguf: { runtime: 'bfi', ext: '.gguf', tools: true },
-  onnx: { runtime: 'webllm', ext: '.onnx', tools: false },
-};
+const HOST_BY_ENGINE = {
+  bfi: { runtime: 'bfi', tools: true },
+  onnx: { runtime: 'webllm', tools: false },
+} satisfies Record<(typeof ENGINE_BY_FORMAT)[LocalModelFormat], { runtime: LocalRuntimeId; tools: boolean }>;
+
+function localFormat(format: string) {
+  if (!Object.hasOwn(ENGINE_BY_FORMAT, format)) return undefined;
+  const id = format as LocalModelFormat;
+  const ext = artifactFormat(id).ext;
+  return ext ? { ...HOST_BY_ENGINE[ENGINE_BY_FORMAT[id]], ext } : undefined;
+}
 
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
@@ -130,7 +137,7 @@ const totalBytes = (files: readonly TenantArtifactFile[]): number => files.reduc
 /** One artifact's row (a format with a local engine), or null when it has no local engine or no loadable file. */
 function tenantRow(artifact: TenantArtifactListing): LocalCatalogModel | null {
   const format = artifact.format as LocalModelFormat;
-  const local = LOCAL_FORMATS[format];
+  const local = localFormat(format);
   const files = safeFiles(artifact);
   if (!local || !files) return null;
   const primary = files.find((f) => f.path.toLowerCase().endsWith(local.ext));
@@ -161,7 +168,7 @@ function tenantRow(artifact: TenantArtifactListing): LocalCatalogModel | null {
     requires: {
       minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES,
       // The CPU backend holds the weights and a KV cache in RAM: twice the weights, never under 2 GiB.
-      ...(format === 'gguf' ? { cpu: { minDeviceMemoryBytes: Math.max(2 * GIB, 2 * bytes) } } : {}),
+      ...(local.runtime === 'bfi' ? { cpu: { minDeviceMemoryBytes: Math.max(2 * GIB, 2 * bytes) } } : {}),
     },
   };
 }

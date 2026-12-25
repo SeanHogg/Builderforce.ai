@@ -80,9 +80,11 @@ async function throwUnlessOk(res: Response): Promise<Response> {
   // (e.g. an agent that couldn't reply) surfaces as a sentence, not raw JSON — and
   // keep the entitlement fields a plan gate sends (`code`/`unlock`/`requiredPlan`)
   // so the caller can offer Upgrade / Add-a-card. Same error primitive the chat
-  // stream uses, so both paths classify through `chatErrorAction`.
+  // stream uses, so both paths classify through `chatErrorAction`. The body's `details` rides
+  // along too: a role refusal names its `requiredRole` there (`@builderforce/tenant-role` `refusedRole`).
   try {
-    throw brainRequestError(res.status, JSON.parse(body), res.statusText);
+    const parsed = JSON.parse(body) as { details?: unknown } | null;
+    throw Object.assign(brainRequestError(res.status, parsed, res.statusText), { details: parsed?.details });
   } catch (e) {
     if (e instanceof BrainRequestError) throw e;
     // Not JSON — fall back to the raw text.

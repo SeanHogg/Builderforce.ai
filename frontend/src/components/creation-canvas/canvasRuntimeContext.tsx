@@ -4,6 +4,7 @@ import { canvasSurfaceDefinition, DEFAULT_CANVAS_SURFACE } from '@/lib/canvasSur
 import { canvasLensDefinition } from '@/lib/canvasLens';
 import { useSectionTour } from '@/components/onboarding/useSectionTour';
 import { usePublishBoardToShell } from '@/lib/canvas/usePublishBoardToShell';
+import { useGuestComposer } from '@/lib/brain/hooks/useGuestComposer';
 import { useBrainAccountPreferences } from '@/lib/brain/hooks/useBrainAccountPreferences';
 import { createGroupContext } from './canvasSliceContext';
 import { CanvasRuntimeStateProvider, useCanvasRuntimeState } from './canvasRuntimeState';
@@ -77,7 +78,16 @@ function useBuildCanvasRuntime() {
   const { setAutoApplyMode, setSessionMode } = useCanvasSessionModes();
   const { memoryEnabled, memoryLoading, setMemoryMode } = useCanvasMemorySwitch({ nodes, sessionId, persistence });
   // PRD 51 D2: Balanced, thinking off, persisted per user — the SAME account preferences the web Brain chat reads.
-  const runShapingControls = useBrainAccountPreferences();
+  const account = useBrainAccountPreferences();
+  const guest = useGuestComposer();
+  const runShapingControls = persistence === 'local' ? {
+    ...account,
+    effort: guest.effort, setEffort: guest.onEffortChange,
+    thinking: guest.thinking, setThinking: guest.onThinkingChange,
+    webBrowsing: guest.webBrowsing, setWebBrowsing: guest.onWebBrowsingChange,
+    runShaping: { effort: guest.effort, thinking: guest.thinking, webBrowsing: guest.webBrowsing },
+    showExecutionSteps: guest.executionSteps, setShowExecutionSteps: guest.onExecutionStepsChange,
+  } : account;
   const { currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded, serverRoleResolved } = useCanvasSession();
   // HOW THIS BOARD IS PRESENTED (`lib/canvasLens.ts`) — every lens decision reads this def, never the id.
   const lensState = useCanvasLens({ boardLoaded, updateBrainDock });

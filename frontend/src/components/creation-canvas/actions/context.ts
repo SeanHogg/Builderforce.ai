@@ -22,6 +22,7 @@
  * factories over this context: no React, no closure over component state.
  */
 import type { CanvasTurnScope } from '@/lib/canvasTurnScope';
+import type { TenantRoleName } from '@builderforce/tenant-role';
 import type { RefObject } from 'react';
 import type { useTranslations } from 'next-intl';
 import type { Formatter } from '@/i18n/format';
@@ -70,6 +71,8 @@ export interface CanvasActionStable {
   sessionId: string;
   persistence: 'local' | 'server';
   canEdit: boolean;
+  /** The viewer's WORKSPACE role (`useRole`), distinct from the board role behind `canEdit`; absent when the host cannot tell. */
+  tenantRole?: TenantRoleName;
   t: CanvasActionTranslator;
   tSocial: CanvasSocialTranslator;
   fmt: Formatter;

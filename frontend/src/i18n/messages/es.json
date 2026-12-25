@@ -44322,6 +44322,7 @@
     "navTrack": "Zoom: mapa plano arriba, 3D abajo",
     "navZoomLevel": "Zoom {n} %",
     "navPending": "Los controles se activan cuando el mundo termina de dibujarse",
+    "hudPending": "Abre un proyecto para preguntar sobre su código; las respuestas llegan cuando termine de cargar",
     "navReset": "Restablecer la vista",
     "navFlat": "Plano",
     "nav3d": "3D",

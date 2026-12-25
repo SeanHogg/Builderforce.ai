@@ -4,7 +4,7 @@
  * with its prompt; the person edits and sends it. Never a model call.
  */
 import type { ReactNode } from 'react';
-import type { MessageKey } from '../i18n/t';
+import { t, type MessageKey } from '../i18n/t';
 
 export interface RovrStarter {
   id: string;
@@ -29,3 +29,7 @@ export const ROVR_STARTERS: readonly RovrStarter[] = [
   { id: 'fill', label: 'suggestFill', prompt: 'suggestFillPrompt', icon: <Glyph d="M4 5h16v14H4zM8 10h8M8 14h5" /> },
   { id: 'task', label: 'suggestTask', prompt: 'suggestTaskPrompt', icon: <Glyph d="M9 11l3 3 8-8M20 12v7H4V5h11" /> },
 ];
+
+export function rovrStarters() {
+  return ROVR_STARTERS.map(({ id, label, prompt, icon }) => ({ id, label: t(label), prompt: t(prompt), icon }));
+}

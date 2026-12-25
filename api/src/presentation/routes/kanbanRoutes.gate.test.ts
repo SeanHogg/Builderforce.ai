@@ -26,15 +26,27 @@ import { createKanbanRoutes } from './kanbanRoutes';
 
 let callerRole: TenantRole = TenantRole.VIEWER;
 let requiresManager = false;
+/** When true the workspace has no such ticket (a foreign or missing id). */
+let taskMissing = false;
 
 const TASK_PROJECT_ID = 12;
+
+/** What a caller below the developer floor gets on every coordination route: the role it
+ *  LACKS (developer), with the role code — not the manager sentence. */
+const BELOW_FLOOR_REFUSAL = {
+  error: "Requires at least 'developer' role to coordinate a ticket",
+  code: 'role_required',
+  details: { requiredRole: 'developer' },
+  remedy: 'coordination needs the working-team tier',
+  projectId: 0,
+};
 
 /** Enough drizzle surface for the ticket lookup and the real policy fold. */
 const db = {
   select: () => ({
     from: (table: unknown) => {
       const rows =
-        table === tasks ? [{ projectId: TASK_PROJECT_ID }]
+        table === tasks ? (taskMissing ? [] : [{ projectId: TASK_PROJECT_ID }])
         : table === projectManagerConfigs ? (requiresManager ? [{ coordinationRequiresManager: true }] : [])
         : table === tenantManagerDefaults ? []
         : [{ projectId: TASK_PROJECT_ID }];
@@ -73,6 +85,7 @@ function expectAdmitted(status: number, body: { error?: string }, authority?: st
 beforeEach(() => {
   callerRole = TenantRole.VIEWER;
   requiresManager = false;
+  taskMissing = false;
 });
 
 describe('kanban ledger writes', () => {
@@ -98,10 +111,7 @@ describe('ticket coordination gate', () => {
       callerRole = role;
       const res = await app().request('/tasks/9/coordinate', post(), {});
       expect(res.status).toBe(403);
-      expect(await res.json()).toMatchObject({
-        error: 'manager role required',
-        remedy: 'coordination needs the working-team tier',
-      });
+      expect(await res.json()).toEqual(BELOW_FLOOR_REFUSAL);
     }
   });
 
@@ -121,6 +131,8 @@ describe('ticket coordination gate', () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({
       error: 'manager role required',
+      code: 'role_required',
+      details: { requiredRole: 'manager' },
       projectId: TASK_PROJECT_ID,
       remedy: `coordination_requires_manager is on for project ${TASK_PROJECT_ID} — a manager can turn it off with `
         + `builtin_manager_configure { projectId: ${TASK_PROJECT_ID}, coordinationRequiresManager: false }`,
@@ -147,7 +159,7 @@ describe('ticket coordination gate', () => {
     for (const [path, init] of calls) {
       const res = await app().request(path, init, {});
       expect(res.status, path).toBe(403);
-      expect(await res.json(), path).toMatchObject({ error: 'manager role required' });
+      expect(await res.json(), path).toEqual(BELOW_FLOOR_REFUSAL);
     }
   });
 
@@ -157,5 +169,48 @@ describe('ticket coordination gate', () => {
       const res = await app().request(path, post({ name: 'x', key: 'x' }), {});
       expect(res.status, path).toBe(403);
     }
+  });
+});
+
+describe('ticket coordination gate — refusal bodies say what was refused', () => {
+  const allSix: Array<[string, RequestInit]> = [
+    ['/tasks/9/coordinate', post()],
+    ['/tasks/9/handoff', post({})],
+    ['/tasks/9/participants', post({ roleKey: 'qa-tester' })],
+    ['/tasks/9/participants/assign', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: '{}' }],
+    ['/tasks/9/participants/p1', { method: 'DELETE' }],
+    ['/tasks/9/participants/materialize', post()],
+  ];
+
+  it('regression: a developer coordinating a ticket this workspace does not have gets 404 task not found, with no role code', async () => {
+    callerRole = TenantRole.DEVELOPER;
+    taskMissing = true;
+    for (const [path, init] of allSix) {
+      const res = await app().request(path, init, {});
+      expect(res.status, path).toBe(404);
+      expect(await res.json(), path).toEqual({ error: 'task not found', remedy: 'ticket 9 is not on this workspace' });
+    }
+  });
+
+  it('regression: a viewer is refused on every coordination route naming DEVELOPER (the floor), not manager', async () => {
+    callerRole = TenantRole.VIEWER;
+    for (const [path, init] of allSix) {
+      const res = await app().request(path, init, {});
+      expect(res.status, path).toBe(403);
+      expect(await res.json(), path).toEqual(BELOW_FLOOR_REFUSAL);
+    }
+  });
+});
+
+describe('kanban manager-only configuration — role refusal body', () => {
+  it('regression: a developer editing the role catalog gets the old sentence plus code role_required naming manager', async () => {
+    callerRole = TenantRole.DEVELOPER;
+    const res = await app().request('/roles', post({ name: 'x', key: 'x' }), {});
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: 'manager role required',
+      code: 'role_required',
+      details: { requiredRole: 'manager' },
+    });
   });
 });

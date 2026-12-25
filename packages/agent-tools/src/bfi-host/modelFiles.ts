@@ -25,12 +25,12 @@ import { Readable } from 'node:stream';
 import type { ArtifactFile, ArtifactManifest, ExpectedArtifactDigest, OwnModelSpan } from '@builderforce/model-artifact';
 import { localCatalogModel, tenantFilePath, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import { hfResolveUrl, type HfModelStore, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
-import { withTenantAdapters } from './adapterOpen';
-import { transferPart, type FilePart } from './filePartTransfer';
-import { partsOf } from './partFile';
-import { createSharedTransfers } from './sharedTransfer';
-import { downloadTenantArtifact, READ_CHUNK_BYTES } from './tenantDownload';
-import { tenantDir, tenantManifestMissing } from './tenantSidecar';
+import { withTenantAdapters } from './adapterOpen.js';
+import { transferPart, type FilePart } from './filePartTransfer.js';
+import { partsOf } from './partFile.js';
+import { createSharedTransfers } from './sharedTransfer.js';
+import { downloadTenantArtifact, READ_CHUNK_BYTES } from './tenantDownload.js';
+import { tenantDir, tenantManifestMissing } from './tenantSidecar.js';
 
 export type FileFetch = (input: string, init: RequestInit) => Promise<Response>;
 

@@ -56,6 +56,12 @@ export interface UploadPartRecord {
   bytes: number;
 }
 
+/** The owner of one storage slot, from admission through persistence. */
+export interface PartWriter extends Pick<UploadPartRecord, 'uploadId' | 'path' | 'partNumber'> {
+  tenantId: number;
+  writerId: string;
+}
+
 /** A part as it is stored. */
 export interface NewUploadPartRecord extends UploadPartRecord {
   /** Part 1 only: the file's first bytes, for the format validator at complete. */
@@ -75,19 +81,17 @@ export interface UploadSessionRepository {
   /** Tenant-scoped: another tenant's upload id reads as absent. */
   findForTenant(tenantId: number, id: string): Promise<UploadSessionRecord | null>;
   /**
-   * Insert or replace (a re-sent part replaces the earlier one, as R2 does) ONLY while no LIVE claim
-   * holds the upload — the claim test is inside the one statement (`INSERT … SELECT … WHERE
-   * (completing_at IS NULL OR completing_at < claimStaleBefore) … FOR NO KEY UPDATE`, the predicate
-   * every claim uses), so a part can never land after a complete, abort or sweep claimed the upload,
-   * and a crashed step's stale claim blocks nothing. The same statement stamps the session's
-   * `last_part_at`, so the part writes the row every claim re-checks. False when it stored nothing
-   * (claimed, or gone).
+   * Commit the reserved slot and stamp last_part_at under the parent row lock in one
+   * statement. A different writer token, live completion claim or missing upload returns false.
    */
-  putPart(part: NewUploadPartRecord, claimStaleBefore: Date): Promise<boolean>;
+  putPart(part: NewUploadPartRecord & PartWriter, claimStaleBefore: Date): Promise<boolean>;
+  /** Hide any earlier ETag before touching R2. Different slots may stream in parallel. */
+  reservePart(writer: PartWriter, staleBefore: Date): Promise<boolean>;
+  abandonPart(writer: PartWriter): Promise<void>;
   /** Every part of the upload, WITHOUT header bytes. */
-  listParts(uploadId: string): Promise<UploadPartRecord[]>;
+  listParts(uploadId: string, tenantId: number): Promise<UploadPartRecord[]>;
   /** One file's kept header (its part 1), or null when part 1 kept none. */
-  readHeader(uploadId: string, path: string): Promise<Uint8Array | null>;
+  readHeader(uploadId: string, path: string, tenantId: number): Promise<Uint8Array | null>;
   /**
    * THE claim on an upload, taken ATOMICALLY (`UPDATE … SET completing_at = $now WHERE id AND
    * tenant_id AND (completing_at IS NULL OR completing_at < claimStaleBefore) RETURNING
@@ -110,18 +114,18 @@ export interface UploadSessionRepository {
    * still THIS claim (`WHERE completing_at = claimedAt`): a claim that went stale and was taken by
    * another caller is never cleared from under it.
    */
-  releaseClaim(id: string, claimedAt: Date): Promise<void>;
+  releaseClaim(id: string, claimedAt: Date, tenantId: number): Promise<void>;
   /**
    * True while the caller's claim is still the upload's (`completing_at = claimedAt`). A complete checks it
    * before it touches a file, so a holder whose stale claim was retaken never registers.
    */
-  holdsClaim(id: string, claimedAt: Date): Promise<boolean>;
+  holdsClaim(id: string, claimedAt: Date, tenantId: number): Promise<boolean>;
   /**
    * Removes the session and its parts ONLY while the caller's claim is still the upload's
    * (`WHERE id = $id AND completing_at = $claimedAt`). False when it matched nothing: the claim went stale
    * and another caller retook it (the upload is theirs), or the session is already gone.
    */
-  delete(id: string, claimedAt: Date): Promise<boolean>;
+  delete(id: string, claimedAt: Date, tenantId: number): Promise<boolean>;
   /**
    * This tenant's abandoned sessions, oldest first (CANDIDATES: the sweep still claims each before
    * dropping it): no live claim, and the session's

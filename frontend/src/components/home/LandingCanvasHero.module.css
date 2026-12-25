@@ -498,11 +498,17 @@
     margin-top: auto;
   }
 }
-.prompt {
+.prompt { width: 100%; }
+.starts {
   width: 100%;
-  --prompt-panel-bg: var(--bg-elevated);
-  --prompt-panel-border: var(--border-accent);
-  --prompt-panel-shadow: 0 18px 44px var(--shadow-coral-mid), inset 0 1px 0 var(--surface-inset-highlight);
+  margin-bottom: 12px;
+  text-align: left;
+}
+@media (min-width: 900px) {
+  .starts {
+    position: absolute;
+    bottom: 100%;
+  }
 }
 
 /* ── Guest reassurance + scroll affordance ── */
@@ -528,10 +534,7 @@
 .stagePending .promptWrap {
   margin: 0 auto;
 }
-.stagePending .prompt {
-  --prompt-panel-bg: var(--surface-card);
-  --prompt-panel-shadow: 0 12px 34px var(--shadow-coral-soft), inset 0 1px 0 var(--surface-inset-highlight);
-}
+
 
 /*
  * ── 900px and up: the board becomes a plane ──

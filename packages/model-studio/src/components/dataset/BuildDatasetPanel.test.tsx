@@ -61,12 +61,14 @@ describe('BuildDatasetPanel', () => {
     });
   });
 
-  it('reports a failed build instead of showing a result', async () => {
+  it('regression: reports a failed build instead of showing a result', async () => {
     const listDatasetSources = vi.fn().mockResolvedValue([{ id: 'run-traces' }]);
     const buildDataset = vi.fn().mockRejectedValue(new Error('No runs matched'));
     renderWithHost(<BuildDatasetPanel projectId={1} />, makeTestHost({ client: { listDatasetSources, buildDataset } }));
-    await vi.waitFor(() => expect(optionTexts()).toHaveLength(1));
+    // The loading placeholder is also a single option. Wait for the actual source.
+    await vi.waitFor(() => expect(optionTexts()).toEqual(['modelStudio.build.source.run-traces']));
     fireEvent.click(screen.getByRole('button', { name: 'modelStudio.build.run' }));
+    await vi.waitFor(() => expect(buildDataset).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('No runs matched'));
     expect(screen.queryByRole('status')).toBeNull();
   });

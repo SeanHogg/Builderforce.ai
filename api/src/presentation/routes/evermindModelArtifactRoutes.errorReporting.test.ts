@@ -25,7 +25,7 @@ const { registerEvermindArtifactRoutes } = await import('./evermindModelArtifact
 
 function app() {
   const a = new Hono<any>();
-  a.use('*', async (c, next) => { c.set('tenantId', 7); await next(); });
+  a.use('*', async (c, next) => { c.set('tenantId', 7); c.set('role', 'developer'); await next(); });
   registerEvermindArtifactRoutes(a, {} as never);
   return a;
 }

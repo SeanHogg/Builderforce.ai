@@ -8,10 +8,13 @@
  * `evermind/project/<tenantId>/…` and `ide/artifacts/<projectId>/…`.
  */
 import { isSafeArtifactPath } from '@builderforce/model-artifact';
-import { EVERMIND_MODEL_ROOT } from '../llm/evermindRuntime';
 import { PROJECT_EVERMIND_ROOT } from '../llm/projectEvermind/head';
 
 export const MODEL_ARTIFACT_ROOT = 'models';
+
+/** The legacy R2 key prefix under which published Evermind models live (`evermind-models/<tenantId>/…`).
+ *  Declared here, with the rest of the layout, so the layout never loads the Evermind runtime. */
+export const EVERMIND_MODEL_ROOT = 'evermind-models';
 
 export function artifactR2Prefix(tenantId: number, artifactId: string): string {
   return `${MODEL_ARTIFACT_ROOT}/${tenantId}/${artifactId}`;

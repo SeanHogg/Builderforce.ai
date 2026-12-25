@@ -28,6 +28,7 @@ import {
   cancelBodyThenThrow,
   cleanUpThenThrow,
   type ArtifactFile,
+  type ArtifactManifest,
   type DownloadSpanSink,
   type ExpectedArtifactDigest,
 } from '@builderforce/model-artifact';
@@ -78,11 +79,11 @@ const largeOver = (blobMaxBytes: number) => (file: ArtifactFile) => file.bytes >
 export async function openArtifactExport(
   manifestFiles: readonly ArtifactFile[],
   files: StudioFiles,
-  { blobMaxBytes = BLOB_SAVE_MAX_BYTES }: BlobThreshold = {},
+  { blobMaxBytes = BLOB_SAVE_MAX_BYTES, install }: BlobThreshold & { install?: ArtifactManifest } = {},
 ): Promise<ArtifactExport> {
   const isLarge = largeOver(blobMaxBytes);
-  if (manifestFiles.filter(isLarge).length > 1 && files.openSaveFolder) {
-    const folder = await files.openSaveFolder();
+  if ((install || manifestFiles.filter(isLarge).length > 1) && files.openSaveFolder) {
+    const folder = await files.openSaveFolder(install);
     if (folder === 'cancelled') return { targetOf: async () => 'cancelled', abort: async () => undefined, finish: async () => undefined, keepsSaved: true };
     if (folder) return folderExport(manifestFiles, folder);
     // No folder picker here: a picker per file, below (the answer came back without a network wait).

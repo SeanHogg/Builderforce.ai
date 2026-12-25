@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { BrainSurfaceBodyProps } from '../BrainSurface';
-import { useCanvasGraph, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasPromptStarters } from '../chrome/useCanvasComposerOffers';
+import { useCanvasSurfaceSlice, useCanvasGraph, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasRoom } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 
@@ -17,12 +18,14 @@ export type CanvasConversationProps = BrainSurfaceBodyProps & { onShowExecutionS
 export function useCanvasConversationProps(): CanvasConversationProps {
   const { brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, brainSurface, guestSignupPrompt, brainRefusal: refusal } = useCanvasActionGroup('brain');
   const { brainTrace: trace } = useCanvasTurnSlice();
+  const starters = useCanvasPromptStarters(useCanvasSurfaceSlice().surface);
   const { nodes, edges } = useCanvasGraph();
   const { joinedCollaborator } = useCanvasRoom();
   return useMemo(() => ({
     // The person's ONE "Show execution steps" choice, read off the surface the way every placement reads it.
     showExecutionSteps: brainSurface.showExecutionSteps,
     onShowExecutionStepsChange: brainSurface.onShowExecutionStepsChange,
+    starters,
     messages: brainMessages,
     revealMessage: brainReveal,
     trace,
@@ -47,5 +50,5 @@ export function useCanvasConversationProps(): CanvasConversationProps {
     refusal,
     composerId: brainSurface.composerId,
     ...(brainSurface.composerCommands ? { composerCommands: brainSurface.composerCommands } : {}),
-  }), [refusal, brainSurface.composerId, brainSurface.composerCommands, brainSurface.showExecutionSteps, brainSurface.onShowExecutionStepsChange, brainCollaborators, brainMessages, brainNode, brainReveal, brainRunShownStartedAt, brainRunning, brainSurface.onRateMessage, brainSurface.pendingRunTurn, brainSurface.ratings, brainSurface.runKey, brainSurface.boardId, brainSurface.runServedBy, edges, guestSignupPrompt, joinedCollaborator, nodes, replayBrainMessage, answerBrainQuestion, trace]);
+  }), [starters, refusal, brainSurface.composerId, brainSurface.composerCommands, brainSurface.showExecutionSteps, brainSurface.onShowExecutionStepsChange, brainCollaborators, brainMessages, brainNode, brainReveal, brainRunShownStartedAt, brainRunning, brainSurface.onRateMessage, brainSurface.pendingRunTurn, brainSurface.ratings, brainSurface.runKey, brainSurface.boardId, brainSurface.runServedBy, edges, guestSignupPrompt, joinedCollaborator, nodes, replayBrainMessage, answerBrainQuestion, trace]);
 }

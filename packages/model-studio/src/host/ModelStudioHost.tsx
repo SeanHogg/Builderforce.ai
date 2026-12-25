@@ -15,7 +15,7 @@
  */
 import { createContext, useCallback, useContext, useMemo, type ComponentType, type ReactNode } from 'react';
 import { StudioError, studioErrorKey } from '../studioError';
-import type { DatasetRow } from '@builderforce/model-artifact';
+import type { ArtifactManifest, DatasetRow } from '@builderforce/model-artifact';
 import { hasMinRole, type TenantRoleName } from '@builderforce/tenant-role';
 import type { ModelStudioClient } from '../client';
 import type { StudioUiKit } from './uiKit';
@@ -86,7 +86,7 @@ export interface StudioFiles {
    * the Studio then opens a picker per file. The web uses `showDirectoryPicker`; VS Code opens a
    * folder through `showOpenDialog` (folders only) and writes each file through its stream sessions.
    */
-  openSaveFolder?(): Promise<SaveFolder | 'cancelled' | null>;
+  openSaveFolder?(install?: ArtifactManifest): Promise<SaveFolder | 'cancelled' | null>;
   /** The `Content-Disposition` filename of a server-named download, else `fallback` (the web's `lib/download` helper). */
   filenameFromResponse(res: Response, fallback: string): string;
 }

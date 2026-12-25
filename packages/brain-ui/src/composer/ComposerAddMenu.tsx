@@ -1,7 +1,7 @@
 /**
  * The composer's `+`: upload, add context, browse the web, and any host rows (e.g. the
- * web's Starting points). Each built-in row is offered only when its host wires it, and
- * the menu renders nothing when no row is.
+ * web's Starting points). Hosts provide actions or an account access prompt.
+ * With neither, the menu renders nothing.
  */
 import { useRef, type ChangeEvent, type ReactNode } from 'react';
 import { usePopover } from '../popover/usePopover';
@@ -25,13 +25,15 @@ export interface ComposerAddMenuProps {
   accept?: string;
   onAddContext?: () => void;
   webBrowsing?: { on: boolean; onChange: (on: boolean) => void };
+  /** When a host requires an account, keep the usual controls and explain the next step. */
+  access?: { label: string; request: () => void };
   items?: readonly ComposerAddMenuItem[];
 }
 
-export function ComposerAddMenu({ labels, disabled = false, onAttachFiles, uploading = false, accept, onAddContext, webBrowsing, items }: ComposerAddMenuProps) {
+export function ComposerAddMenu({ labels, disabled = false, onAttachFiles, uploading = false, accept, onAddContext, webBrowsing, access, items }: ComposerAddMenuProps) {
   const { open, toggle, close, rootRef } = usePopover<HTMLDivElement>();
   const fileRef = useRef<HTMLInputElement>(null);
-  if (!onAttachFiles && !onAddContext && !webBrowsing && !items?.length) return null;
+  if (!access && !onAttachFiles && !onAddContext && !webBrowsing && !items?.length) return null;
   const onFiles = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (files.length && onAttachFiles) onAttachFiles(files);
@@ -61,8 +63,15 @@ export function ComposerAddMenu({ labels, disabled = false, onAttachFiles, uploa
       </button>
       {open && (
         <div className="bf-pmenu__pop" role="menu">
-          {onAttachFiles && row('upload', '💻', uploading ? labels.uploading : labels.upload, () => { close(); fileRef.current?.click(); })}
-          {onAddContext && row('context', '◧', labels.addContext, () => { close(); onAddContext(); })}
+          {(onAttachFiles || access) && row('upload', '💻', uploading ? labels.uploading : labels.upload, () => {
+            close();
+            if (onAttachFiles) fileRef.current?.click();
+            else access?.request();
+          }, onAttachFiles ? undefined : access?.label)}
+          {(onAddContext || access) && row('context', '◧', labels.addContext, () => {
+            close();
+            (onAddContext ?? access?.request)?.();
+          }, onAddContext ? undefined : access?.label)}
           {items?.map((item) => row(item.id, item.icon, item.label, () => { close(); item.onSelect(); }))}
           {webBrowsing && row('web', '🌐', labels.browseWeb, () => webBrowsing.onChange(!webBrowsing.on), webBrowsing.on ? labels.on : labels.off, webBrowsing.on)}
         </div>

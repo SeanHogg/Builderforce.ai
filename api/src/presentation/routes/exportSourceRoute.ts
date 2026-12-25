@@ -13,7 +13,7 @@
 import type { Context } from 'hono';
 import type { Env, HonoEnv } from '../../env';
 import type { DbHandle as Db } from '../../application/shared/dbHandle';
-import { ForbiddenError } from '../../domain/shared/errors';
+import { roleRefusal } from '../../domain/shared/roleRefusal';
 import { hasMinRole } from '../../domain/shared/types';
 import { requestDb } from '../../application/shared/dbHandle';
 import type { DocumentsPort } from '../../application/documents/DocumentsPort';
@@ -69,7 +69,7 @@ export async function serveExportSource(c: Context<HonoEnv>, source: ExportSourc
   }
 
   if (!canPullTenantSource(c.get('role') as string | undefined, source)) {
-    throw new ForbiddenError(`Requires at least '${source.minRole}' role, caller has '${c.get('role')}'`);
+    throw roleRefusal(source.minRole, { caller: c.get('role') });
   }
   if (source.planFeature) {
     const gate = await planFeatureGate(c, source.planFeature);

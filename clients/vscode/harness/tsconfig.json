@@ -14,6 +14,8 @@
     "noEmit": true,
     "types": ["react", "react-dom", "node"],
     "paths": {
+      "@builderforce/tenant-role": ["../../../packages/tenant-role/src/index.ts"],
+      "@seanhogg/builderforce-memory-engine/device": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
       "@builderforce/code/chunk": ["../../../packages/code/src/chunk/index.ts"],
       "@builderforce/code/parse/node": ["../../../packages/code/src/parse/node/index.ts"],
       "@builderforce/code/edit": ["../../../packages/code/src/edit/index.ts"],
@@ -85,7 +87,9 @@
       "@builderforce/spend-contract": ["../../../packages/spend-contract/src/index.ts"],
       "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
-      "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"]
+      "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],
+      "@seanhogg/builderforce-memory-engine": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/index.d.ts"],
+      "@seanhogg/builderforce-brain-ui": ["../node_modules/@seanhogg/builderforce-brain-ui/dist/index.d.ts"]
     }
   },
   "include": ["**/*.ts", "../vitest.config.ts"]

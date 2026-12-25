@@ -104,8 +104,20 @@ export function asMethodStage(stage: Stage | undefined): MethodStage | undefined
  * differently from the product's own recommender would be advertising different
  * advice than the product gives.
  */
+/**
+ * The proofs a founder runs as an experiment CARD on the canvas (UX-G005) rather than
+ * one an API realization target generates: the card seeds the arms or the manual
+ * service, the decision rule is recorded before testing, and Reveal grades the
+ * evaluated verdict (`idea.reveal` → `proof.grade`). They publish nothing at an
+ * address, so they are never `live`. `check-methodology.mjs` reads this list: a
+ * proof form outside the API catalog must be declared here, and one declared here
+ * may not also be an API target.
+ */
+export const CANVAS_EXPERIMENT_PROOFS = ['ab-test', 'concierge'] as const;
+export type CanvasExperimentProof = (typeof CANVAS_EXPERIMENT_PROOFS)[number];
+
 export interface ProofForm {
-  key: RealizationKey | 'ab-test' | 'concierge';
+  key: RealizationKey | CanvasExperimentProof;
   /** 1 = a sketch of the idea, 5 = the thing itself, in production. */
   fidelity: 1 | 2 | 3 | 4 | 5;
   /** 1 = an afternoon, 5 = weeks of real engineering. */

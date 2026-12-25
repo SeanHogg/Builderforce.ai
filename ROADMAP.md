@@ -1,27 +1,17 @@
 # Builderforce.ai — Roadmap
 
-> The product strategy follows [Idea, Make, Run, Measure and Reach](./docs/specs/README.md). The ten engineering programs below support those stages. [DONE.md](./DONE.md) holds accepted entries and [the gap register](#consolidated-gap-register) tracks individual defects.
+[Programs](#programs) · [Execution order](#immediate-execution-order) · [Delivery phases](#delivery-phases) · [Targets](#key-targets) · [Outstanding gaps](#consolidated-gap-register) · [Completed work](./DONE.md)
 
-## Direction
+BuilderForce helps people and agents take an [idea through creation, operation and measurement](./docs/specs/README.md) using WebContainers. Prioritize reliable execution and a working customer journey.
 
-BuilderForce is an **autonomous creation, execution and hosting platform**. The WebContainer is the foundational execution environment; autonomous execution is its primary consumer.
-
-> BuilderForce enables people and autonomous AI workforces to create, execute, test, secure, deploy and operate applications within portable, intelligent execution environments.
-
-`Idea → Make → Run → Measure → Reach` remains the customer-facing methodology (`ARC_STAGES`, [navGroups.ts](./frontend/src/lib/navGroups.ts)) and is carried on each roadmap entry as its `arc:` tag. Vocabulary is spec data, ratcheted by `frontend/scripts/check-methodology.mjs`. The loop `Read → Prove → Build` and the proof forms (`PROOF_FORMS` in [methodology.ts](./frontend/src/lib/methodology.ts)) are unchanged.
-
-## North-star metrics
-
-- **Engineering:** the percentage of eligible autonomous objectives completed, independently verified and delivered within their authorized budget. A run that merely finishes, writes a ticket or generates code does not count.
-- **Business:** the share of ideas reaching a graded proof. Contract: [measure.md › Creation outcome metrics](./docs/specs/measure.md#design--creation-outcome-metrics).
-
-Enabling work never outranks a broken execution or Idea→Real journey.
+- Measure engineering success by the share of eligible objectives delivered autonomously within budget and independently verified.
+- Measure business success by the [share of ideas reaching a graded proof](./docs/specs/measure.md#design--creation-outcome-metrics).
 
 ## Programs
 
-**Engineering acceptance on 2026-12-23 is 23.1% (36 of 156 program entries).** Each entry counts once when its acceptance criteria are met. Of the 120 open entries, 51 are in progress, 21 are blocked and 48 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion. The table measures accepted entries. Product-stage coverage and production success rates have their own evidence.
+**Engineering acceptance on 2026-12-23 is 23.1% (36 of 156 program entries).** Each entry counts once when its acceptance criteria are met. Of the 120 open entries, 51 are in progress, 21 are blocked and 48 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion.
 
-Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`. The final column identifies work teams can take on concurrently and the specific prerequisites for integration or acceptance. See the [entry-level dependencies](./docs/roadmap/DEPENDENCIES.md) and [operator actions](./docs/roadmap/OPERATOR-DECISIONS.md).
+The [strategy](./docs/roadmap/00-STRATEGY.md) proposes 90-day capacity shares across programs. Shared percentages count once. See [dependencies](./docs/roadmap/DEPENDENCIES.md) and [acceptance gates](./docs/roadmap/ACCEPTANCE-GATES.md).
 
 | Program | Priority | Capacity group | Open P0 | Done / total | Complete | File | Parallel work and dependencies |
 |---|---|---|---|---|---|---|---|
@@ -36,17 +26,9 @@ Capacity groups are the proposed 90-day allocation from the strategy, not existi
 | UX — Execution Experience | P1 | Other product capabilities: 3% | 3 | 2 / 11 | 18.2% | [09](./docs/roadmap/09-EXECUTION-EXPERIENCE.md) | **Parallel by task.** Timeline and approval controls can proceed. Coordinate workforce views with AVR-17 and model controls with AI-02 and AI-07. The factory UI (UX-08) needs AVR-10 and AVR-14. |
 | COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 3 | 1 / 10 | 10.0% | [10](./docs/roadmap/10-COMMERCIALIZATION.md) | **Parallel by task.** Checkout verification (COM-01) can proceed with a test tenant. Metering (COM-02) needs AE-11 budget enforcement, then outcome reporting (COM-03) can reconcile spend. |
 
-Everything else is in [work outside the programs](./docs/roadmap/DISPOSITIONS.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
-
-WebContainers has implementation evidence for all 20 entries. Three still need deployed ingress and isolation proof, giving **17/20 accepted (85%)**. That counts formal entries only. Measured against the code on 2026-12-13, including the Agent World workforce (phases A–F) and runtime breadth, WebContainers is about **93%** complete. The code gaps `WC-G019`–`WC-G024` are closed ([DONE.md](./DONE.md), 2026-12-13), and no code gap remains open. What is left is deployed evidence: SEC-03 enforcement for WC-02, WC-05 and WC-06, and runtime breadth. The remaining programs include entries with partial code or operational outcomes, so acceptance is the comparable measure across programs.
-
-**Studio local-first assessment (2026-12-01).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
-
-**Growth Workforce — 0 of 2 related program entries accepted.** `AVR-16` and `AVR-17` are in progress. The launcher proof passed locally on published WebContainers `2026.11.53`. F1–F9 shipped on 2026-12-08 with WebContainers `2026.11.55` and VSIX `2026.11.256`, and are recorded in DONE.md: kit discovery, agent-team tools in both hosts, idempotent install, grant review, the 3D room in the web Studio, pricing, live Hacker News through the host relay, and keyboard and scope. Acceptance runs for installation recovery, grant review, and 3D and keyboard parity are still open. VSIX 2026.11.257 lets every chat surface (Canvas, Studio, web Brain, VS Code, and cloud agents through the allowlist) create the agent team and launch it, 4 of 4 surfaces. Two items stay open: a run held only by the preview panel cannot be restarted from a tool, and accepting grants stays a person's step by design. Against the whole brief (21 areas, partial counted as half) coverage is **62%**. [December 7 assessment](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md#7-reported-issues-and-completion-status-2026-12-08)
-
 ## Immediate execution order
 
-Operator actions can proceed alongside engineering. [Operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md)
+Clear release checks, record the deployed QA result and verify preview isolation on ticket 7056. [Operator actions](./docs/roadmap/OPERATOR-DECISIONS.md) can proceed in parallel.
 
 | Rank | Work item | Entries |
 |---|---|---|
@@ -70,67 +52,32 @@ Operator actions can proceed alongside engineering. [Operator decisions](./docs/
 
 ## Delivery phases
 
-Progression depends on exit gates, not calendar dates. Weeks are indicative. Security, reliability and commercialization continue throughout.
+Use the exit gates to advance. Weeks are estimates. Security, reliability and commercialization run throughout.
 
-| Phase | Weeks | Scope | Exit gate |
-|---|---|---|---|
-| 0 — Baseline and stabilize | 1–2 | Inventory runtimes, run every suite, capture benchmarks, recompute autonomous rates, fix release gates and Worker size | A reproducible baseline exists, critical CI checks run, and changes can be measured against it |
-| 1 — Universal WebContainer foundation | 3–6 | Manifest v1, orchestration, ingress, detection, Node/Python/PHP, live preview, identity, Security Shield enforcement | A reference full-stack application runs in the browser and IDE from one manifest with frontend, API, database, logs and security controls |
-| 2 — Reliable autonomous execution | 5–10 | Converge engines, fix triggers, durable dispatch, independent review, completion gates, budgets, recovery | An agent takes a ticket to a pull request on the approved reference workload with no manual intervention |
-| 3 — Virtualized agent workforces | 9–14 | Portable Brain host, VSIX adapters, agent manifests, MCP scoping, shared memory, checkpoints, starter kits | Multiple agents collaborate in one WebContainer and recover from a terminated environment |
-| 4 — Persistent application hosting | 13–18 | Persistent cloud environments, routing, jobs, metering, custom domains, versioning, rollback | A customer application stays available without the browser session, with verified tenant isolation and measured cost |
-| 5 — Agent Factory and intelligent execution | 17–22 | Agent-generated agents, bounded nested runtimes, local routing, knowledge packs, outcome learning | A parent workforce provisions a child, delegates, verifies and releases the resources |
-| 6 — Scale and commercialization | 21–24 | Multi-tenant load, adversarial and failure-injection testing, cost optimization, billing validation | Commercially viable, secure, repeatable autonomous execution and hosting |
+| Phase | Weeks | Exit gate |
+|---|---|---|
+| 0 — Stabilize | 1–2 | Refresh benchmarks and autonomous completion rates, pass critical CI checks and record a green post-deploy Playwright run (`REL-03`). |
+| 1 — WebContainers | 3–6 | Run one full-stack manifest across browser and IDE. Prove deployed ingress and isolation under `SEC-03` for `WC-02`, `WC-05` and `WC-06`. |
+| 2 — Autonomous execution | 5–10 | Take a reference ticket to a verified pull request across hosts without manual intervention. Test dispatch, budgets and recovery. |
+| 3 — Agent workforces | 9–14 | Recover collaborating agents after terminating their shared environment. Check installation recovery, human grant review, preview-only restarts and 3D and keyboard parity for [Growth Workforce](./docs/roadmap/WORKFORCE-ASSESSMENT-2026-12-07.md) (`AVR-16`, `AVR-17`). |
+| 4 — Hosting | 13–18 | Keep a tenant app live after the browser closes. Verify provider routing, TLS, isolation, rollback and measured cost in staging. |
+| 5 — Agent Factory | 17–22 | Have a parent workforce provision a child, delegate a task, verify its work and release resources. |
+| 6 — Scale and commercialization | 21–24 | Validate multi-tenant load, failure recovery, security and cost. Complete a deployed Stripe test-mode upgrade (`COM-01`). |
 
-Program acceptance is counted once in the table above. Delivery phases describe sequencing and their exit gates.
+### Idea → Deploy milestones
 
-- Phase 0. The November 26 release exercised all three order gates in REL-06. The November 30 Worker build passed the REL-05 size budget at 89.0%. REL-03 still needs a green post-deploy Playwright job. REL-02 passed the full local frontend suite, all four hosted unit shards and 30 frontend guards. The current versions need a fresh release run.
-- Phase 1. 17 of the 20 WC entries are done, including WC-04, whose reference app ran in the browser and IDE launcher on 2026-12-01. WC-02, WC-05 and WC-06 are blocked: their local browser and IDE checks pass, but deployed enforcement for SEC-03 (awaiting deployed fixture evidence) is still unverified.
-- Phase 2. AE-05, AE-07, AE-10 and AE-12 have focused evidence. AE-G004 through AE-G006 are closed. Cross-host acceptance workloads still need live verification.
-- Phase 3. AVR-16 and AVR-17 have a working launcher proof of concept. AVR-18 and AVR-19 track the web composer and shared coding-agent catalog.
-- Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 is in progress. Stripe is configured in GitHub Actions CI/CD, and a deployed test-mode upgrade is still needed. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
+Compare each release with the [six-modality assessment](./DONE.md#idea--deploy-assessment-recorded-2026-12-02). These targets measure customer journeys separately from program acceptance.
 
-## Idea → Deploy assessment recorded 2026-12-02
-
-Can someone take an idea from capture to a live deployment from any modality, on the shared WebContainers runtime and the agent pipeline? At the time of that review: yes for front-end and static apps in the Web IDE and Canvas (build, preview and typecheck in the tab, then one-click static publish); partly for full-stack apps, which run in the browser for the session and reach production only through a generated GitHub Actions workflow; not yet for the cloud agent pipeline (container preview off, `HOST-G007`). CLI/MCP/REST and the VSIX can now publish, list releases and roll back, but canvas and build tools still run only in the frontend (`UP-G009`).
-
-**Method.** Each cell is a 0–100 readiness score for one modality at one stage, judged from the roadmap docs and checked against the code (≥ 75 works end to end, 40–74 partial, < 40 blocked or missing). A modality's score is the mean of its seven stages; the overall score is the mean of the six modality scores, rounded. Baseline is the 2026-12-02 readiness review, before that day's landings. Current re-scores only cells with landed code. A cell reads `baseline→current` where it changed.
-
-| Modality | Idea | Plan | Make | Preview | Verify | Deploy | Operate | Baseline | Current |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Web IDE (frontend `BuilderWorkspace`) | 50 | 70 | 85 | 85 | 75 | 60→65 | 30→50 | 65 | 69 |
-| Canvas (build object → `BuilderWorkspace`) | 70 | 65 | 80 | 80 | 70 | 55→65 | 30→50 | 64 | 69 |
-| Studio (workspace Brain) | 30→70 | 40→65 | 70→85 | 70→85 | 40→75 | 20→60 | 20→50 | 41 | 70 |
-| VSIX (local HTTPS launcher) | 10 | 40 | 70 | 70 | 45 | 35→60 | 20 | 41 | 45 |
-| Cloud pipeline (`AgentContainerDO`) | 40 | 65 | 50 | 15 | 50 | 40 | 35 | 42 | 42 |
-| CLI / MCP / REST (external agents) | 10 | 40 | 25 | 20 | 20 | 15→60 | 15→55 | 21 | 33 |
-| **Stage average** | 35→42 | 53→58 | 63→66 | 57→59 | 50→56 | 38→58 | 25→43 | **46%** | **55%** |
-
-- **Web IDE Deploy 60→65.** The deploy-target registry ([`DEP-G001`](./DONE.md)) says before the click why Publish is unavailable, and GitLab repo creation works ([`DEP-G004`](./DONE.md)). It stays partial: one-click publish hosts the built app with its datastore, sign-in and canvas-handler server code, but hand-written server code (Express/Hono, Postgres) cannot run on the hosted site ([`HOST-G015`](#consolidated-gap-register)).
-- **Canvas Deploy 55→65.** Canvas inherits the IDE's deploy-target clarity, and Realize → Build now completes behind a human approval ([`DEP-G003`](./DONE.md)): `canvas_realize` leaves the website pending in the Approval desk, a person presses "Approve and build", and the gated `website.build` act builds the realization. It stays partial: a realization whose server code goes beyond canvas handlers still reaches production only through the generated workflow ([`HOST-G015`](#consolidated-gap-register)).
-- **Hosting hardening (no re-score).** A project can no longer be linked to another tenant's company (`HOST-G006`), and repo sync now records the last synced commit and refuses a push that would overwrite remote changes (code half of `HOST-G009`). Both are in [DONE.md](./DONE.md). Automatic two-way sync and the R2 project-file location mismatch stay open in the [Roadmap gaps](#consolidated-gap-register).
-- Not re-scored: VSIX Verify stays 45. The webview typecheck is green (`AE-G069`) and every `WC-G006` gate misfire is fixed with a regression test ([DONE.md](./DONE.md), 2026-12-09), but nothing has been re-measured on a deployed build yet.
-- **Operate 30→50 (Web IDE, Canvas).** `DEP-G005` landed after the baseline review but Operate was never re-scored: static release history and restore, Worker rollback, and live deploy-run steps all sit in the Publish panel.
-- **Studio re-scored.** A signed-in Studio project mounts `LazyBuilderWorkspace` (`StudioProject.tsx:69`) with `publishPanel: 'site'`, and the Studio home opens a creation session on the canvas lens, so Idea, Plan, Make, Preview, Verify and Operate inherit the workspace. Deploy is 60, not 65, because local-first `/studio/local` has no publish.
-- **VSIX Deploy 35→60.** The `builderforce.publishSite` command uploads the workspace `dist/` (or `build/`, `out/`) to the same publish route the Web IDE uses (`clients/vscode/src/projects/publishSite.ts`).
-- **CLI / MCP / REST Deploy 15→60, Operate 15→55.** The `site.*` tools (`site.deploy_targets`, `site.status`, `site.publish`, `site.releases`, `site.restore_release`, `site.deploy_runs`, `site.redeploy_worker`) replay the real publish and rollback routes, so tenant and role checks are the routes' own. The three writers refuse an agent identity and hand off to the Approval desk (`api/src/application/llm/siteDeployToolCatalog.ts`).
-- **Ceiling.** The December 2 readiness estimate moves 46% → 55% (rows 69 / 69 / 70 / 45 / 42 / 33). Going further is not reachable from code alone: it needs `HOST-G007` (operator secret), `HOST-G015` (server code auto-converted to handlers at publish), `HOST-G034` (the preview service worker response CSP), `UX-G008` and persistent jobs (product decisions), and canvas tools outside the frontend (the rest of `UP-G009`). The weakest stages are still Operate (43%) and Idea (42%).
-- **Convergence (no re-score).** Canvas, Studio and the Web IDE already share one runtime, but they keep separate Publish, Files and chat panels and three entry routes. Status 2026-12-02: `UP-G019` is closed as not a duplicate (`CanvasAppWorkspace` already renders the shared `WorkspaceSidePanels`; `CanvasPublishPanel` is the marketplace listing and `CanvasFilesPanel` the board library, so merging them would mix two concepts). `UP-G022` is decided and shipped: the video engine is in the Media lens at `/media/<sessionId>`, with the timeline editor lazy-loaded (the `VideoBody` card path still imports `CanvasVideoEditor` eagerly), and `/studio/local` honours `?lens=media`. `UP-G020` is done except that chat and Publish deep links still render the IDE page (plain `/studio/project/<id>` links open the board's Studio lens), and `UP-G021` is done (the webview already mounts the web `CreationCanvas`; `builderforce.openAppWorkspace` opens the app surface). `UP-G004` (one agent chat) is still open. On its own, convergence moves the overall score only about 55% → 58%. Its value is that each later fix (for example `VER-G001`, `UX-G004`/`UX-G005`/`UX-G008`) lands in every web row at once. Design: `.universalcode/designs/mockup-4aab854e-4553-404b-bbb8-dc3e71018906.html`.
-
-**Phases.** Ordered by how many Idea → Deploy paths each unblocks. Each phase has a measurable exit gate. Deploy work adds one entry to the deploy-target registry, not per-modality code.
-
-| Phase | Scope | Status 2026-12-02 | Exit gate |
-|---|---|---|---|
-| R0 — Unblock live preview (Dec 2026) | Finish the `SEC-03` deployed security check (ticket 7056): signed container preview and egress isolation. Enable live container preview (`HOST-G007`). Accept the next webcontainers CSP in the `sw.js` gate (`HOST-G034`). Fix the Windows `node.cmd` guard (`WC-G006`) and the VSIX webview typecheck (`AE-G069`). Close the public `/queue` and `/pilot-report` contacts (`UX-G008`). | `AE-G069` done. `WC-G006` done (all gate misfires, 2026-12-09, [DONE.md](./DONE.md)). `SEC-03` in progress (deployed enforcement unverified). `HOST-G007` no longer waits on a global flag (retired 2026-12-18): live preview is allowed per execution once the project is published, with the QA allow-lists as override; deployed verification against a published project is outstanding. `HOST-G034` needs the authorized CDN origins in the response CSP and deployed verification. `UX-G008` *blocked on a product-owner decision* (console location, auth or signed links). | WebContainers 20/20; the cloud pipeline preview URL is live; Cloud pipeline Preview ≥ 70% |
-| R1 — Deploy becomes first-class (Jan 2027) | Deploy-target registry with `static-r2`, `cloudflare-workers` and `github-actions` (`DEP-G001`). One-click full-stack deploy: hand-written server routes auto-converted to canvas handlers at publish ($0, `HOST-G015`). Canvas Realize → Build → Publish behind a human approval gate (`DEP-G003`). Repo creation for every provider (`DEP-G004`). | `DEP-G001`, `DEP-G003` and `DEP-G004` done ([DONE.md](./DONE.md)). `HOST-G015` open ([Roadmap gaps](#consolidated-gap-register)). | A manifest app reaches a production URL from the Web IDE and Canvas with no manual workflow edits; Deploy ≥ 70% |
-| R2 — Every modality, one core (Feb 2027) | Merge `SwimlaneCoordinator` / `ticket_runs` into one execution core (`AE-G044`). Parallel tool calls in the IDE agent (`AE-G041`). Arc stage model in the VSIX (`UP-G010`). Canvas tools over MCP/REST/CLI (`UP-G009`). Studio QA deploy and WebGPU release check (`WC-G007`), plus publish from Studio. Converge Canvas, Studio and the Web IDE into one workspace (`UP-G019`–`UP-G022`, plus the chat step of `UP-G004`). | Open. `UP-G019`, `UP-G021` and `UP-G022` are closed. Chat and Publish deep links remain under `UP-G020`, and the chat step of `UP-G004` is open. `WC-G007` needs the authenticated QA suite, WebGPU generation and an isolated live database-outage run. | Each modality ≥ 60%; the autonomous-ticket rate is measured again, with a target of ≥ 25% |
-| R3 — Operate and close the loop (Mar 2027) | Persistent jobs through the gateway (browser runs end with the session). Rollback, versioned releases and log streaming on deployed targets (`DEP-G005`). Offline Read/Prove path (`WC-G013`). Experiment verdicts (pursue / pivot / kill) feed Measure (`UX-G005`). Optional Vercel/Netlify deploy entries. | `DEP-G005` done ([DONE.md](./DONE.md)): Worker rollback to a recorded commit and live deploy-run steps in the Publish panel. `UX-G005` records experiment decisions in the outcome ledger. Persistent jobs, `WC-G013` and the Vercel/Netlify entries are open. | Operate ≥ 60%; overall Idea → Deploy ≥ 75% |
-
-Projected overall from the review: 54% after R0, 64% after R1, 72% after R2, 79% after R3. These are projections, not measurements. The readiness scores are independent of the formal program completion counts.
+| Milestone | Remaining work | Target |
+|---|---|---|
+| R0 · Dec 2026 | Test signed preview and egress on a published project (`SEC-03`, ticket 7056) and verify the browser CSP (`HOST-G034`). | WC 20/20 and cloud preview ≥70% |
+| R1 · Jan 2027 | Verify a manifest app reaches production from both Web IDE and Canvas without manual workflow edits. | Deploy ≥70% |
+| R2 · Feb 2027 | Unify execution and parallel tool calls (`AE-G044`, `AE-G041`), extend Canvas tools and VSIX stages (`UP-G009`, `UP-G010`), finish chat and publish links (`UP-G004`, `UP-G020`) and verify Studio publishing, authenticated QA, WebGPU and isolated database outage recovery (`WC-G007`). | Each modality ≥60% and autonomous tickets ≥25% |
+| R3 · Mar 2027 | Persist gateway jobs beyond sessions, finish offline Read/Prove (`WC-G013`) and evaluate optional Vercel and Netlify targets. | Operate ≥60% and overall ≥75% |
 
 ## Key targets
 
-Proposed engineering targets, not forecasts. Dated follow-up measurements for frontend tests and bundle size are recorded separately; see [BASELINES.md](./docs/roadmap/BASELINES.md).
+Proposed targets use historical baselines. See [follow-up measurements](./docs/roadmap/BASELINES.md).
 
 | Metric | Historical baseline | 90-day | 180-day |
 |---|---|---|---|
@@ -147,15 +94,15 @@ Proposed engineering targets, not forecasts. Dated follow-up measurements for fr
 
 The full target list and the WebContainer scale targets (10,000 registered environments, warm provisioning ≤2 s, recovery ≤30 s, 0 lost acknowledged durable writes) are in [00-STRATEGY.md](./docs/roadmap/00-STRATEGY.md).
 
-## Claim-to-Proof
+### Claim-to-Proof
 
-Public copy states today's evidence. **Available** = shipped and repeatably verified · **Beta** = named limitation · **Planned** = never presented as current. These are the statuses in `MARKETING_CLAIMS` ([product.ts](./frontend/src/lib/content/product.ts)), which holds the reviewed wording; this table holds what each promise still needs and the entry that delivers it.
+Use [reviewed wording](./frontend/src/lib/content/product.ts). Beta claims must name their limits. Planned features are future work.
 
 | P | Promise | Status | Proof still missing | Entry |
 |---|---|---|---|---|
-| P0 | One canvas from idea to real | Beta | A release check per marketed artifact. `qa-e2e` runs after deploy as an advisory check: a failure shows on the run and in its summary but does not fail the release. The QA secrets are present. The first green Playwright job is still pending | `REL-03` |
-| P0 | People control agent work | Beta | AE-19 is done with route and ledger acceptance tests. Deployed release evidence for the public claim is still pending | `AE-19` |
-| P0 | Complete agent auditability | Beta | The `mutationAudit` envelope exists and covers the governance and security writes. Still missing: coverage at every other mutation entry point | `AE-20` |
+| P0 | One canvas from idea to real | Beta | A green post-deploy Playwright run and a release check per marketed artifact | `REL-03` |
+| P0 | People control agent work | Beta | Deployed proof of the route and ledger controls | `AE-19` |
+| P0 | Complete agent auditability | Beta | Extend `mutationAudit` beyond governance and security to every mutation | `AE-20` |
 | P0 | Private, local AI work | Planned | A boundary manifest per action, shown before execution | `SEC-04` |
 | P1 | Evermind stays current | Beta | Freshness budgets, stale-recall evals, contradiction detection beyond docs | `MEM-11` |
 | P1 | Same work in VS Code | Beta | A web↔extension parity matrix; contract tests are partial | `UX-11` |
@@ -166,102 +113,45 @@ Public copy states today's evidence. **Available** = shipped and repeatably veri
 | P2 | Fair comparisons | Planned | Source review and renewal of dated vendor facts (release guard implemented) | `COM-10` |
 | P2 | Value for CEOs/revenue leaders | Beta | Measured production values and one customer proof | `COM-09` |
 
-## Absorption programs
+### Maintenance and retirement
 
-No longer drive the main roadmap. Contractual obligations, security issues, data preservation and redirect requirements are still completed.
+Everything else is in [work outside the programs](./docs/roadmap/DISPOSITIONS.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
 
 - **hired.video absorption** ([PRD 18](./docs/specs/platform.md#prd-18--hiredvideo--builderforceai-port-cutover-and-retirement)): maintenance and cutover to a redirect shell. See [Maintenance](./docs/roadmap/DISPOSITIONS.md#maintenance).
 - **burnrateos.com shutdown** ([PRD 19](./docs/specs/run.md)): retirement. Held by `check:burnrate-parity`, `check:no-burnrate-runtime`, `check:burnrate-policy`. See [Retirement](./docs/roadmap/DISPOSITIONS.md#retirement).
 
-## Files
-
-| File | Holds |
-|---|---|
-| [DONE.md](./DONE.md) | Completed work with evidence |
-| [docs/roadmap/00-STRATEGY.md](./docs/roadmap/00-STRATEGY.md) | Vision, principles, architecture, entry format, governance |
-| `docs/roadmap/01`–`10` | One file per program, one `yaml roadmap` block per open entry |
-| [Outstanding gaps](#consolidated-gap-register) | Status, remaining effort and evidence by stage and program ID |
-| [BASELINES.md](./docs/roadmap/BASELINES.md), [ACCEPTANCE-GATES.md](./docs/roadmap/ACCEPTANCE-GATES.md), [DEPENDENCIES.md](./docs/roadmap/DEPENDENCIES.md), [OPERATOR-DECISIONS.md](./docs/roadmap/OPERATOR-DECISIONS.md) | Measurements, release gates, prerequisites, operator actions |
-| [Dispositions](./docs/roadmap/DISPOSITIONS.md) | Everything outside the ten programs |
-
-`scripts/check-roadmap-entries.mjs` (part of `npm test` in `api/`) checks IDs, dependencies, blockers, the open execution order, program totals, gap-register prefixes, the acceptance sentence in this file and README.md, and every entry's status against [STATUS-LEDGER.json](./docs/roadmap/STATUS-LEDGER.json). Run `node scripts/check-roadmap-entries.mjs` at the repository root to reproduce the counts. After an intended status change, run `node scripts/check-roadmap-entries.mjs --write-ledger` and commit the ledger with it.
-
 ## Consolidated Gap Register
 
-### Review — 2026-12-24
+**426 outstanding gaps as of 2026-12-24.** Several gaps can contribute to one program entry. Estimates include tests and review for one engineer and exclude external waits. Shared work makes the estimates non-additive.
 
-**428 outstanding entries.** 102 are open, 98 partly implemented, 112 blocked, 92 awaiting verification and 24 unconfirmed. Start with `AE-G113` (reproduced release test failure) and `SEC-G008` (three statements above the tenant-scope baseline). The largest changes to the backlog are in model training, runtime integration and local storage.
+| Stage | Next milestone | Open | Blocked | Partial | Verify | Unconfirmed | Total |
+|---|---|---:|---:|---:|---:|---:|---:|
+| [💡 Idea](#-idea--read--prove) | Verify survey delivery and attribution | 0 | 0 | 0 | 1 | 0 | 1 |
+| [🔨 Make](#-make--build) | Unify execution and verify live preview | 20 | 25 | 21 | 22 | 4 | 92 |
+| [⚙️ Run](#️-run--operate-the-company) | SOC 2 Type I | 4 | 8 | 0 | 5 | 2 | 19 |
+| [📊 Measure](#-measure--grade-the-proof) | `experiment` cards measured | 4 | 2 | 1 | 0 | 1 | 8 |
+| [📣 Reach](#-reach--sell-be-found-grow) | First paying tenant and first customer proof | 5 | 19 | 1 | 9 | 1 | 35 |
+| [🧰 OTHER](#-other--enabling-work-outside-the-arc) | $0 platform plan | 67 | 58 | 76 | 54 | 16 | 271 |
+| **Total** | | 100 | 112 | 99 | 91 | 24 | 426 |
 
-| Stage | Open | Blocked | Partial | Verify | Unconfirmed | Total |
-|---|---:|---:|---:|---:|---:|---:|
-| Idea | 0 | 0 | 0 | 1 | 0 | 1 |
-| Make | 21 | 25 | 21 | 23 | 4 | 94 |
-| Run | 4 | 8 | 0 | 5 | 2 | 19 |
-| Measure | 4 | 2 | 1 | 0 | 1 | 8 |
-| Reach | 5 | 19 | 1 | 9 | 1 | 35 |
-| Other | 68 | 58 | 75 | 54 | 16 | 271 |
-| **Total** | 102 | 112 | 98 | 92 | 24 | 428 |
+**Open** needs implementation. **Blocked** needs a dependency cleared first. **Partial** estimates the remaining work. **Verify** needs evidence. **Unconfirmed** needs investigation before scheduling. Split estimates of 16 days or more before assigning work.
 
-**How to read the estimates.** Each label gives remaining hands-on work for one engineer, including focused tests and review. A day is one working day. The bands are ≤1, 2–5, 6–15 and 16+ days. Split the largest items before scheduling. External wait time is excluded. Overlapping entries such as MAINT-G055 and MAINT-G065 share work, so adding the estimates would overstate the backlog.
-
-| Status | Planning rule |
-|---|---|
-| Open | Implementation work remains. |
-| Blocked | A decision, credential, deployment or other dependency gates progress. Estimate applies after it clears. |
-| Partial | Some requirements are implemented. Estimate covers the remainder. |
-| Verify | Collect the missing build, runtime, measurement or rollout evidence. Estimate covers verification only. |
-| Unconfirmed | The source review did not settle the full claim. The estimate is provisional if the claim holds. Confirm the scope before scheduling. |
-
-**Evidence and limits.** The review used the working tree at `075e976ea`, the 3,044 commits reachable in the September 26–December 24 window, and local inference, memory, Spawn and WebContainers sources. It matched gap IDs, paths and symbols to source, fixtures and history, then checked changed behavior and selected tests. Source inspection cannot establish live tenant state, a published package, production performance or console settings. Dated measurements and incident descriptions below are historical. The leading assessment supersedes earlier reports. No deployment or production data change was performed.
-
-**Checks that affect planning.** The worker-safety suite reproduced the unexpected `./parse/node/testing` export (one of eight tests failed). The API tenant-scope guard flagged campaign tracking and model upload statements for review. The guard alone cannot establish a data leak. The frontend architecture guard flagged engine construction and `founderObjects.ts` growth. The design-scale guard requested a tighter colour baseline (144 vs 148). The API layering, migration-numbering, model-coverage and table-adoption checks passed with existing exceptions. The bfi-web vendor check verified the pinned build.
-
-**Tracking.** Keep IDs stable for [roadmap](#programs) references and `scripts/check-roadmap-entries.mjs`. Move completed and merged entries to [DONE.md](./DONE.md#gap-register-closures) with their IDs and evidence. Keep outstanding verification here. `api/scripts/check-pinned-defects.mjs` requires every `it.fails` file here until the fix is recorded in [DONE.md](./DONE.md). See the [December 2 review](./DONE.md#-resolved-2026-12-02--gap-register-accuracy-review) for earlier closures.
-
-### Work by stage
-
-| Stage | Holds | Next milestone |
-|---|---|---|
-| [💡 Idea](#-idea--read--prove) | Sessions, briefs, choosing and running a cheap proof | Experiment verdicts; validate by asking the market |
-| [🔨 Make](#-make--build) | Agents and people building: runs, boards, canvas runtimes, previews, hosting | One execution core; live preview on |
-| [⚙️ Run](#️-run--operate-the-company) | Finance, hiring, people, governance, phone, investor | SOC 2 Type I |
-| [📊 Measure](#-measure--grade-the-proof) | Grading proofs and seats: metrics, experiments, OKRs, sessions | `experiment` cards measured |
-| [📣 Reach](#-reach--sell-be-found-grow) | Billing, marketplace, marketing, SEO, distribution | First paying tenant; first customer proof |
-| [🧰 OTHER](#-other--enabling-work-outside-the-arc) | CI, gateway, Evermind, runtime, data model, code health, infrastructure | $0 platform plan |
-
----
+The [December review](./DONE.md#roadmap-review-2026-12-24) covered 90 days of commits. Current assessments supersede incident reports. Keep IDs stable for `scripts/check-roadmap-entries.mjs` and `api/scripts/check-pinned-defects.mjs`. Move [closures and merges](./DONE.md#gap-register-closures) with evidence and retain outstanding verification here.
 
 ## 💡 Idea — Read · Prove
 
-The implementation notes for UX-G004–007 moved to [DONE.md](./DONE.md). One rollout check remains in the register.
-
 - `UX-G006` **Verify · ≤1d** Survey delivery is implemented in the working tree. `formDistribution.ts` supports Twilio and scheduling. `PublicFormResponder.tsx` renders CSAT and NPS. Apply migration 1428 before deploying the API and verify attribution, legacy redirects and the tenant-scope finding in `campaign/tracking.ts`.
-
----
 
 ## 🔨 Make — Build
 
 ### Cloud and IDE agent runs `[agents]`
-
-- `AE-G112` **Verify · ≤1d** The working tree removes individual span writes in `cloudAdapterPorts.ts` and `relayRunSinks.ts`. Verify one final trace per run and rerun the host checks against the changes following `3704818cf`. The original acceptance criteria follow.
-  - **What's wrong:** the cloud's `timelineSink.workflow` and the on-prem `persistSpan` still write one row per closed span, even though the run already delivers its whole span trace in the final outcome (3704818cf).
-  - **Measured:** the hosted bench at 3704818cf ([run 51660963526](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51660963526)) reports `efficiency.sink-write-amplification` in all 13 cloud and on-prem cells.
-  - **Status:** in flight. Deleting the writers changes two protected tests, `api/src/application/runtime/cloudAdapterPorts.test.ts` (the closed-span row test) and `cloudAdapter.conformance.test.ts:137`. The user approved those edits on 2026-12-24.
-  - **What fixing it unblocks:** the spec's "no host writes a row for each span" Done-when item in `docs/specs/pipeline-bench.md`, and zero efficiency findings on all seven hosts.
-
-- `AE-G113` **Open · ≤1d** The `./parse/node/testing` export in `packages/code/package.json` is absent from `CODE_NODE_ONLY` in `worker-safety.test.ts`. Align the export boundary and rerun both jobs. *Earlier report* — **Release has been red on main since 895f7ef0a (the tree-sitter upgrade).**
-  - **What's wrong:** the upgrade added the export `./parse/node/testing` → `./src/parse/node/testing/installedPackageVersion.ts` to `packages/code/package.json`. `packages/agent-tools/src/worker-safety.test.ts` ("exports its node-only folders only through their own node-only subpaths") allows only `./parse/node` and `./importGraph/node` to point into a node-only folder.
-  - **Where it fails:** Release jobs "Verify kernel package (agent-tools)" and "Verify API (vitest 2/4)", on [run 51661110728](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51661110728) and every later main commit.
-  - **Owner:** the session doing the tree-sitter upgrade, whose package files are still in flight. The fix is one of: declare the testing subpath node-only in that test (a protected change), or serve the helper from the existing `./parse/node` entry.
-  - **What fixing it unblocks:** a green Release for every push to main.
 
 - `AE-G001` **Verify · ≤1d** `pipelineAcceptance.ts` defines the checks. Capture one real nested spawn. *Earlier report* — **Capture PRD 50 evidence from the updated host builds (MK-50-PIPELINE).** Rule revised 2026-12-17: one **Copy diagnostics** paste from a current Web or VSIX build is enough, because both run the one `openRun → runAgent → runAgentLoop` path. The capture's `pipeline.acceptance` section must report `accepted: true` (build, route, stages, child, nestedSpawn all `pass`), and the run must spawn at least one sub-agent. On-prem and cloud are covered by the same `openRun` path plus their conformance suites, so they no longer need separate reconstructed runs. [make.md › PRD 50](./docs/specs/make.md#prd-50--one-pipeline-validation-and-diagnostic-gaps)
 
 - `AE-G076` **Partial · ≥16d** `continuation-policy.ts` and `placeholderGuard.ts` remain separate. Reconcile these and the outstanding host policies only. *Earlier report* — **One-pipeline audit 2026-12-02: policy copies still beside `openRun` (in flight).** No surface runs a second agent loop; every surface reaches `openRun → runAgent → runAgentLoop`. Run policy is still duplicated beside it:
   - **On-prem session layer** (`agent-runtime/src/agents/embedded-runner/*`) keeps its own tool-result trimmer (`tool-result-context-guard.ts`, 1.0 vs the shared 1.2 chars per window token), context pruner (`agent-extensions/context-pruning`), staged compaction (`agents/compaction.ts`, `agent-session.compact`, the overflow retry loop) and auto-continue loop (`continuation-policy.ts`).
   - **On-prem subagents and dead code:** two local subagent transports (`infra/local-agent-transport.ts`, `transport/local-adapter.ts`), `maxSpawnDepth` read in four places that disagree, and the dead `agents/claude-cli-runner.ts`.
-  - **Shared packages:** the latency-guard duplication was resolved 2026-12-17. `packages/model-router` re-exports the ratio from `packages/run-policy` and calls its budget and sampling rules. The router owns the mutable store, role selection and sort key.
-  - **Cloud:** a dead `MAX_PLACEHOLDER_FINISH_BLOCKS` copy (resolved 2026-12-17: only the `packages/agent-run` constant remains), the `cloudRunRole` forwarder, a vestigial `'worker'` engine surface, test-only re-exports, two gateway-choice parsers, verify-then-remember written twice (`cloudRunTail.ts`, `agentReplyRun.ts`), a no-op steering dedupe, a silent catch in `cloudLiveOrchestration.ts` (resolved 2026-12-17: every catch returns or reports the error), and stale `runCloudToolLoop` comments (resolved 2026-12-17).
+  - **Cloud** Review the `cloudRunRole` forwarder, vestigial worker engine, test-only exports, duplicated gateway parsers and verify-then-remember logic in `cloudRunTail.ts` and `agentReplyRun.ts`, and the no-op steering dedupe.
   - **Editor/browser:**
     - The Brain's `windowFit/*` packer duplicates agent-run `policy/compaction/modelHandOff.ts`.
     - Placeholder detectors exist twice, as `packages/brain-embedded/src/placeholderGuard.ts` and `api/.../repos/scanForPlaceholders.ts`, with different patterns. The editor binds no `scanPlaceholders` finish port.
@@ -327,7 +217,6 @@ The implementation notes for UX-G004–007 moved to [DONE.md](./DONE.md). One ro
   - **Fix:** if the drain is still slow when idle, prune only at heartbeat compactions, not at drain-triggered ones.
   - The open-time part (the VSIX's ~35 s load) is resolved: partitioned chat history, see DONE.md 2026-11-27.
 - `AE-G032` **Partial · 6–15d** Semantic zoom and the dock landed in `47f6a4f7d` and `84041b53a`. Check the remaining camera transitions against the shared stage. *Earlier report* — **Knowledge view: one stage, cameras are placements, semantic zoom ([PRD 43](./docs/specs/make.md) B1a, operator 2026-11-10).** Today every camera re-renders the same data on its own stack: SVG transit/tower/mind map, canvas Graph2D and R3F 3D. The result is flicker, inconsistent shapes, slow switches and no zoom path from system to code.
-  - **Done and committed:** P0b, P0c, P1a, the P1 stage, the P2–P5 placements and the 4+1 Physical view (see DONE.md 2026-11-10).
   - **Every camera except List runs on the stage and the `kg.stage` flag is gone** (verified 2026-11-17). Left (PRD 43 B8): delete `Graph2D`, `MindMap`/`MindBranches`, the TransitMap SVG and transit marks, `useCardAnchor`, `usePanZoom`, `useSvgScale` and the `PathStrip` SVG sequence, migrating their tests per B8; `compileAsync` and the three.js prefetch; the `labelPlacement` grid; worker task priority; `failIfMajorPerformanceCaveat` plus a telemetry event; the Playwright perf done-checks. Full list: [make.md › PRD 43](./docs/specs/make.md#prd-43--one-3d-stage-for-every-knowledge-camera).
   - **Re-extraction after a config change — unblocked, not started.** Memory 2026.10.72 carries the caller `extractorKey` (commit 45db29c). Wire `moduleAliasesDigest()` (`packages/agent-tools/src/knowledge/moduleAliases.ts`) as the key on every run, including Continue (empty string = no key). The extract pool must echo the key it extracted under through `extractJob(job, packs, workerKey)` (`clients/vscode/src/knowledge/review/extractJobHandler.ts`); a mismatch is rejected and the file stays owed. Bump consumers to ^2026.10.72 and refresh every lockfile.
   - **Floorplan-inspired visualizer features — not started (reviewed 2026-11-24).** P1: request ↔ endpoint edges across repos (FP1), start from a screen (FP2), ask answers as a numbered mini-map walkthrough (FP3). P2: AI-app health rules (FP4), per-node "why" in recent work (FP5), plain names with a developer toggle (FP6). P3: tour, single-file export, PRD blueprint, context menu (FP7–FP10). [make.md › Floorplan review](./docs/specs/make.md#design--floorplan-review-features-for-the-visualizer)
@@ -348,7 +237,6 @@ The implementation notes for UX-G004–007 moved to [DONE.md](./DONE.md). One ro
   - **Nothing lists local audit runs.** `listLocalAuditRuns` has no consumers, so a held audit shows only through the `auditExecution` warning. Fix: wire an audit-runs view, or delete the function if nothing should list them.
   - **Binary sniffing still disagrees in four places.** `changedExcerpt.ts`, `contextPack/buildContextPack.ts` and two agent-runtime files scan the whole buffer with `includes(0)`, and `webview/src/chat/attachmentUpload.ts` sniffs 8,000 bytes. Moving them to memory's `isBinaryBytes` changes their behaviour, so decide per caller.
 - `AE-G034` **Partial · ≥16d** Reconcile the remaining workstreams with `4647b5365`, `1fdf21e32` and the individual PRD 41 rows before assigning work. *Earlier report* — **Run delta: the rest of PRD 41 ([PRD 41](./docs/specs/make.md) §7); paused 2026-11-10 by the operator, mid-pass.**
-  - **Shipped:** WS3, WS15, the memory 2026.10.77–.80 primitives and the pin bump; see DONE.md 2026-11-10.
   - **Everything below went to main in the operator's sweep commit 7674bbd64 ("Improvements", 2026-11-10).** It skipped the planned review gate and the full typecheck of the staged set, so main carries the WS4, WS8, WS9 and L3 code exactly as each agent was stopped. The next step is a Haiku typecheck and targeted tests over the run-delta family on main, then the review rounds below. The code spans:
     - `packages/run-delta`, `packages/agent-tools/src/{delta,knowledge/facts}`;
     - `clients/vscode/src/{runDelta,knowledge}`, `packages/knowledge-graph-view/src/delta`, `frontend/src/components/runDelta`;
@@ -381,7 +269,7 @@ The implementation notes for UX-G004–007 moved to [DONE.md](./DONE.md). One ro
   - **Not started:** WS5 consolidation (`kind: 'consolidation'` has no producer; `scan.json` and `versionToken` still live in `codebaseScan.ts`).
   - **Built but unwired (wire or retire):** `persistCloudRunDelta.ts` has no caller (cloud/on-prem delta, C14); the WS17 calibration, SPC and reliability-growth models and the rule-precision demotion have no consumer; no host produces the WS21 similar-runs prediction. WS13 has the packaged egress test but no CI job runs it (A6). WS22 audits score views in `admin_audit_log`, not the planned `person_score_views` table.
   - **WS18 (run risk model):** *Blocker: needs at least 500 final WS16 labels, which accrue as runs finish.*
-- `AE-G035` **Blocked · 2–5d** The egress lifecycle exists in `sandboxEgressLifecycle.ts`. Enable and validate it under the rollout policy. *Earlier report* — **Cloud run isolation (G1, [make.md › PRD 09](./docs/specs/make.md#prd-09--cloud-agent-validation--hardening)): the egress allowlist is built but off.** (G2 secret containment is done — DONE.md, 2026-11-17.)
+- `AE-G035` **Blocked · 2–5d** The egress lifecycle exists in `sandboxEgressLifecycle.ts`. Enable and validate it under the rollout policy. *Earlier report* — **Cloud run isolation (G1, [make.md › PRD 09](./docs/specs/make.md#prd-09--cloud-agent-validation--hardening)): the egress allowlist is built but off.**
   - G1 egress: the outbound allowlist and its lifecycle shipped (`sandboxEgressLifecycle.ts`, b55198fc0 / adc99aa42 / e867b3bd1) behind `SANDBOX_EGRESS_ENFORCE`, which stays off. *Blocker: a live probe in a deployed container (raw TCP/DNS blocked, HTTPS through the proxy to an allowed registry, interception installed before start, `ctx.exports.ContainerProxy` resolves) before the flag is turned on.*
 - `AE-G036` **Partial · 6–15d** **Cloud dispatch admission: review fixes in progress (2026-11-08).** Admission and the early draft PR are on main (3a2c752db). An Opus review found the deferred-dispatch sweep reads the wrong database (parked dispatches are never retried), the audit table cannot serve as a queue, and the orphan-draft sweep judges the wrong run and can close a draft a new run just adopted. The rework has landed in the tree (the `deferred_dispatches` table in `schema/agents.ts`, `deferredDispatchSweep.ts`, `openOrAdoptRunPr.ts`). Remaining: confirm the orphan-draft sweep retires by compare-and-set on `platform_draft_execution_id`, then review and push.
 - `AE-G037` **Blocked · ≤1d** `branchTeardownDecision.ts` already distinguishes execution markers from legacy task markers. Decide the residual failed-branch cleanup policy and test mixed histories.
@@ -452,7 +340,7 @@ Studio was folded into Canvas. Canvas owns `/create`, `/create/<sessionId>` and 
   - Still open:
     - Confirm what stalls Cache Storage. *Blocker: a browser trace of a live occurrence (Network panel "(ServiceWorker)" pending + `chrome://serviceworker-internals`).*
     - A missing `/_next/static/*` file returns **200 text/plain "Not Found"** instead of 404, from the next-on-pages asset fall-through, not our code. `sw.js` no longer caches it. *Blocker: there is no seam in our code: it needs a `not_found_handling` / next-on-pages change.*
-- `DEFER-G015` **Verify · ≤1d** `1fa014522` added diagnostics and the failed-build gate. Only the build failure needs reproduction. *Earlier report* — **Canvas "improve the UI" turn left a broken, unstyled preview (found 2026-12-08, Canvas session `57b74926`).** On `nvidia/nemotron-3.5-super-vl:free`, after two truncated writes and one write of 5 files, `canvas_run_build_command` exited 1 four times; the run was stopped, and the preview served the app as unstyled HTML while "Block preview on failed checks" was on. The rest of the run is being fixed in the 2026-12-08 canvas-parity pass: the activity row stuck on "Starting…", raw-JSON error rows for recovered truncations, and reasoning that spends the output ceiling. **The capture now exists (2026-12-08):** a failed `canvas_run_build_command` records its command, exit code, output tail (200 lines / 16 KB) and the Problems rows (`canvasBuildEvidence.ts`, last 5 per workspace), and every preview-gate decision (allowed/blocked, reason, checks seen, build failures seen) is recorded in `useWorkspaceRun`; both land in a "Build failures & preview gate" section of the Canvas "Copy diagnostics" report. **The gate bug is fixed (2026-12-08):** "Block preview on failed checks" now also blocks on a failed agent build (`canvas_run_build_command` exiting non-zero) recorded after the last success of the same command, through the one pure `evaluatePreviewGate` (via `usePreviewGate`, for both Run and agent launch) (`lib/previewGate.ts`) that the run gate, the agent launch gate and the recorded decision all use; a later exit-0 run of that command, or a clean check run, clears it. The failed build's output (the shell's combined `stdout`, tail-bounded at 16 KB at the source) reaches the evidence store. Still open: only why that specific build failed. *Blocker: a fresh reproduction; the next failing run's copied diagnostics carry the output.*
+- `DEFER-G015` **Verify · ≤1d** Reproduce the unstyled preview in Canvas session `57b74926` on `nvidia/nemotron-3.5-super-vl:free`. After two truncated writes and a five-file write, the build exited 1 four times. Use “Build failures & preview gate” in copied diagnostics to identify the failing command and cause.
 - `DEFER-G017` **Open · ≤1d** `sessionFor` still calls `resolveSessionAccess` directly. Switch to `requireRouteSession` with its test. *Earlier report* — **`sessionScheduleRoutes.ts` `sessionFor` (:73-79) still hand-rolls the session access gate** (`resolveSessionAccess` + a manual `SESSION_ROLE_RANK` compare, `isLocalId` instead of the UUID check). The frontier, timeline-batch and creation-session routes now share `requireRouteSession` (`api/src/presentation/routes/sessionRouteAccess.ts`, 2026-12-16). Moving it changes its local-id behaviour and breaks `sessionScheduleRoutes.approval.test.ts`, which mocks the module-internal `resolveSessionAccess`. *Blocker: that HEAD test must be rewritten to mock `requireSessionRole` (needs a planning-model approval entry) before the gate can move.*
 
 ### Mobile `[canvas]`
@@ -470,7 +358,7 @@ Studio was folded into Canvas. Canvas owns `/create`, `/create/<sessionId>` and 
     - **Container-ingress answers on the shared preview host** carry only `nosniff` and `Origin-Agent-Cluster`, not the document CSP. Move container ingress off the runtime host so the full CSP can apply.
     - **Phases 5, 6 and 8:** the signature engine, automated response, and adversarial and scale validation, plus the Phase 0 baseline latency fixtures.
 - `HOST-G003` **Blocked · 2–5d** `declaredExternalApiOrigins` still returns an empty array. Agree on the manifest field first. *Earlier report* — **Apps cannot declare external APIs, so worker egress is the default allowlist only (W10 control 6, found 2026-11-18).** *Deferred 2026-11-25: needs a make.md manifest-shape revision (an `egress` field) before code.* `POST /api/runtime/worker-policy` mints signed per-app policies, but neither `AppBlueprint` nor `builderforce.json` has an external-API field, so `declaredExternalApiOrigins` (`api/src/application/runtime/workerEgressDeclarations.ts`) returns none. Add the declaration (read-only origins; write-capable APIs never default), read it through `getOrSetCached` per project, and invalidate on its write path. [make.md › PRD 31 W10](./docs/specs/make.md#4-w10-security-shield-mandatory-protection-for-every-browser-run-app)
-- `HOST-G004` **Partial · 6–15d** `appBlueprint.ts` defines a queue resource and manifest validation exists. Check which job, worker and resource shapes survive detection and execution. *Earlier report* — **`builderforce.json` cannot declare scheduled jobs, background workers or a Redis/queue resource, and an invalid file used to be ignored without a word (found 2026-11-19).** `builderforceJsonDetector.ts` now returns a `manifest-invalid-json` warning on bad JSON (covered by `builderforceJsonDetector.test.ts`). The file is an unversioned, unvalidated `Partial<AppBlueprint>`. The blueprint has one `database`, its `AppServiceReadiness` has no `started`, and the wrangler `cron`/`queue` bindings run on no target. At discovery, each run target lasted only as long as a session: the browser tab, or a preview container with 3-minute idle eviction. Done when manifest v1 (one parser with typed issues), `jobs`/`resources`, the webcontainers job scheduler and the Redis provider ship as designed. Designed as [make.md › PRD 31 W11](./docs/specs/make.md#4-w11-the-app-manifest--infrastructure-as-code-environments-diagnostics-and-starter-kits). It covers manifest v1 with production/non-production tiers and debug, diagnostics in the badge, starter kits with `/` actions and `/help`, manifest init, jobs, Redis and `DeploymentTarget`. In flight (2026-11-19): the manifest, kits, `/` commands, the launcher (HTTPS from a local CA), ingress, and `packages/app-detect` (the detectors moved there). Detection `warnings` reach the `detectBlueprintForProject` result and the `app_blueprint.detect` tool, but nothing stores them, so the blueprint card (W2, unbuilt) cannot show them. They land with that card. *2026-12-09 operator decision: scheduled runs beyond the session are a paid, metered capability (per-session Durable Object alarm starting a headless web container), without platform cron. WC-G023 added approved per-object schedules to `SessionScheduleDO` ([DONE.md](./DONE.md)). See [zero-cost-platform.md](./docs/specs/zero-cost-platform.md).*
+- `HOST-G004` **Partial · 6–15d** Verify manifest v1 detection and execution for scheduled jobs, background workers, Redis and queues. Persist typed warnings for the blueprint card and check the scheduler, tier settings and starter kits against [PRD 31 W11](./docs/specs/make.md#4-w11-the-app-manifest--infrastructure-as-code-environments-diagnostics-and-starter-kits). Beyond-session runs require [metered per-session alarms](./docs/specs/zero-cost-platform.md).
   - **The frontend Worker has almost no size headroom (found 2026-11-20).** `check-worker-size` read 9.99 MiB of Cloudflare's 10.00 MiB limit at fb5bc3a11. About 40 KB more source from app-detect pushed it to 100% and blocked the frontend deploy. `"sideEffects": false` on `packages/app-detect` won back ~16 KB compressed, leaving it at ~99.8%. The 7.13 MiB edge chunk carries embedded English message strings and KaTeX font metrics. Done when those move out of the Worker (client-only or lazily loaded), and check-worker-size reads under 90%.
   - **Detection misses backends outside the repo root (found 2026-11-20 W11 review).** `packages/app-detect` reads `package.json` only at the root, so an express/fastify backend in `api/` or `server/` is never a service and `/manifest init` emits no `/api` ingress for it. The ingress detector follows backend entry files only under the root, `api`, `backend` and `server`, so the API also misses `services/api` compose contexts and nested `src/Shop.Api/Program.cs`. That limit keeps the API's per-webhook read budget (`MAX_PROVIDER_CALLS - FOLLOW_READ_RESERVE`) intact. Done when the package.json detector reads each compose/workspace service root, and follow reads target the detected services' roots inside the existing budget test.
   - **A regenerated launcher CA stays trusted.** When `loadOrCreateLocalCa` (builderforce-webcontainers `packages/browser/src/launcher/server/tls/localCa.ts`) replaces a stored CA that fails its checks, the old root stays in the user's Root store/keychain, and nothing removes the trust. Name-constrained to localhost/127.0.0.1, so the exposure is small, but the store only grows. Done when regeneration removes the previous root by thumbprint (`certutil -user -delstore Root`, `security delete-certificate -Z`) and the VSIX offers an untrust action (found by the 2026-11-20 W11 review).
@@ -479,7 +367,7 @@ Studio was folded into Canvas. Canvas owns `/create`, `/create/<sessionId>` and 
 - `HOST-G035` **Verify · ≤1d** **Cloudflare Web Analytics beacon blocked on `preview.builderforce.ai` (found 2026-12-02 in the browser console).** The zone auto-injects `static.cloudflareinsights.com/beacon.min.js` into HTML, and the strict relay CSP (`script-src 'unsafe-inline'`) refuses it. Fixed in `@seanhogg/builderforce-webcontainers` `previewHeaders.ts`: the relay set now sends `Cache-Control: no-store, no-transform`, so the edge leaves `relay.html` alone, with a `regression:` test. Published in 2026.11.33; every consumer pins it and the API's relay header test expects `no-store, no-transform`. Remaining: confirm the beacon loads on the deployed `preview.builderforce.ai`.
 - `HOST-G034` **Verify · ≤1d** `dae77c751` embeds the policy in the worker. Confirm replacement in a browser. *Earlier report* — **Canvas app previews can keep a service worker installed under an older CSP.** The API includes authorized CDN origins in the service worker's CSP and puts the policy in the script body so a browser update check can replace the installed worker. Production verification is pending. Reload a Canvas app project in a browser with the older worker, confirm the replacement worker allows `https://esm.sh` in `connect-src`, and check that React renders without CDN CSP errors.
 - `HOST-G008` **Partial · ≥16d** **Customer app platform ([PRD 31](./docs/specs/make.md)).** W1 preview tools, W3 customer cloud connections, W4 infrastructure providers, W6 PR previews and W7 repo-connected listings remain. W5 handler conversion is [complete](./DONE.md). Per-app databases await the Neon provisioning and metering decision (D3).
-- `HOST-G009` **Blocked · 6–15d** **Repo-backed Designer: no auto two-way sync, and the worker and api R2 prefixes diverge.** `worker/src/routes/files.ts` reads and writes project files in `STORAGE` under `${projectId}/`, while the api uses `IDE_PREFIX`, so the two sides see different trees. *Blocker: a product decision on which side's prefix wins (and therefore which store migrates).* (`last_synced_sha` and the merge guard landed — DONE.md 2026-12-02; `createRemoteRepo` creates GitLab repos — `DEP-G004`, DONE.md 2026-12-02.)
+- `HOST-G009` **Blocked · 6–15d** **Repo-backed Designer: no auto two-way sync, and the worker and api R2 prefixes diverge.** `worker/src/routes/files.ts` reads and writes project files in `STORAGE` under `${projectId}/`, while the api uses `IDE_PREFIX`, so the two sides see different trees. *Blocker: a product decision on which side's prefix wins (and therefore which store migrates).*
 - `HOST-G010` **Blocked · 2–5d** **GitHub App not registered;** the code is wired and calls use the tenant PAT. *Blocker: `GITHUB_APP_ID` / `GITHUB_APP_PRIVATE_KEY`.* [make.md › PRD 31 §2](./docs/specs/make.md#2-operator-decisions-binding-and-decisions-still-owed)
 - `HOST-G011` **Blocked · ≤1d** **Multi-provider PR loop:** Bitbucket Server can't revert; `getPullRequestDiffSummary.ts:163` is GitHub-only. *Blocker: live GitLab/Bitbucket credentials to test against.*
 - `HOST-G012` **Blocked · 2–5d** **Drive as primary storage isn't wired.** `workspaceStore.ts` needs a `StorageProvider` port. *Blocker: a live Google OAuth app.*
@@ -580,7 +468,7 @@ Studio was folded into Canvas. Canvas owns `/create`, `/create/<sessionId>` and 
 - `COM-G023` **Blocked · ≤1d** **[integrations] Miro uses a personal token.** *Blocker: a registered app.*
 - `COM-G038` **Blocked · ≤1d** **Synapse installers and the bfi CLI ship unsigned (found 2026-12-23).** The macOS .dmg shows Gatekeeper's "unidentified developer" warning, and the Windows setup shows SmartScreen. `builderforce-inference/.github/workflows/synapse.yml` and `release.yml` have the signing steps but no secrets. *Blocker: an Apple Developer ID cert + notarization credentials and a Windows code-signing cert, added as repo secrets by the owner.*
 - `COM-G039` **Blocked · 6–15d** **Synapse has no auto-update (found 2026-12-23).** Users must re-download from /download for each release. Tauri's updater needs a signing keypair whose private key lives in CI. *Blocker: the owner chooses and stores the updater key (same secret set as COM-G038).*
-- `COM-G040` **Verify · ≤1d** **`@seanhogg/bfi-node` and `@seanhogg/bfi-web` are not on npm (found 2026-12-23).** The README's developer path (`npm i @seanhogg/bfi-node`) fails. CI's NPM_TOKEN cannot create new package names. *Blocker: the owner's first manual `npm publish` of each name; CI publishes after that.*
+- `COM-G040` **Verify · ≤1d** **`@seanhogg/bfi-node` and `@seanhogg/bfi-web` are not on npm (found 2026-12-23).** The README's developer path (`npm i @seanhogg/bfi-node`) fails. Root cause (2026-12-24): builderforce-inference has no npm publish workflow at all, so nothing was ever staged. In progress: a publish job in `bfi-node.yml`, a `bfi-web` publish workflow and one shared `scripts/npm-publish.mjs`. *Needs: an `NPM_TOKEN` repository secret on SeanHogg/builderforce-inference with read-write on the `@seanhogg` scope.*
 - `COM-G041` **Verify · ≤1d** **The Builderforce extension is not on Open VSX (found 2026-12-23).** Synapse bundles it, so Synapse users are fine, but VSCodium/Cursor users can't install it. *Blocker: an Open VSX publisher namespace + `OVSX_PAT` secret.*
 - `COM-G042` **Open · ≥16d** The native model loaders in `bfi-models` need architecture-specific implementations and fixtures. *Earlier report* — **bfi loads only qwen3 and qwen35 (Bonsai) architectures (found 2026-12-23).** Llama, Gemma, Mistral, Phi and GLM GGUFs are refused, which limits what "pick a model" can offer. No blocker: engineering work tracked under AI-16 in `docs/roadmap/07-LOCAL-AI-RUNTIME.md`.
 
@@ -658,7 +546,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
   Open: the first green `opennextjs-cloudflare build` and offline smoke in CI (the first local build failed on the `[assets]` check, now fixed). Phase 2 (Next 16) must target `>=16.4.5`.
 
 - `REL-G020` **Open · ≤1d** The kernel matrix in `release.yml` still omits agent-workforce. *Earlier report* — **`packages/agent-workforce` is never typechecked in CI (found 2026-12-09).** No workflow names the package. Its `src/` tests run through the API suite's source-package roots, but nothing runs its `typecheck` script, and the package has no lockfile or local install. A type error in the workforce budget code would therefore reach `main` unseen. Fix: add it to `release.yml`'s `verify-kernel` matrix with a lockfile and a typecheck step, after the workforce budget change lands.
-
 
 ### LLM gateway and routing `[agents]`
 
@@ -747,43 +634,8 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
     - The stage renderer test guards against palette and dash arrays in the fragment programs.
   - Blocker: a live Visualizer load under `.227` on the affected VS Code instance.
   - The user paused Visualizer work after `.227`. If `.227` still crashes, the remaining blocker is the user's go-ahead to resume. The diagnosis steps are in the `vscode-host-crash-diagnosis-minidumps` memory.
-- `AE-G067` **Verify · 2–5d** Profile the current worker path on hired.video and compare with the original stall. *Earlier report* — **A bounded hired.video load still stalls the extension host for 8.3 s** (knowledge log, 2026-11-27T00:58Z: `build=23614ms … payload~8583KB lagMax=8284ms`).
-  - The 2,763-node / 12,000-edge result is still about 8.6 MB of JSON. It is posted to the webview and written as a 6.7 MB `lastSeen`, and something on the host thread runs for seconds.
-  - Diagnosed (2026-11-26): not the load itself.
-    - Bounding runs in the worker (`graphBuildJob` → `postBounded`), and the host spends about 58 ms of the 24 s load outside the worker phases.
-    - The stall overlaps work running at the same time in the same window: `syncStatus` 5.9 s, `symbols` 12.2 s, or the request clone into the worker.
-  - Instrumented (ships in `.227`): the load line gains `send`, `assemble`, `migrate`, `hostState` and `nearDuplicates=<pairs>`. Regression test: `graphWorker.bounded.test.ts`.
-  - Named on `.227` (2026-11-26 21:16–21:35): 7 VS Code "UNRESPONSIVE extension host" CPU profiles (`%TEMP%\exthost-*.cpuprofile`).
-    - Live `extractAndApply` takes 14.7 s, of which 10.4 s is self time in the import-candidate expander (`Zy`). The resolver has no memo and is called per import, per candidate, per alias.
-    - The idle-pass badge `extract` takes 10.9 s. Within it, the code-shield secret scan (`tie`) takes 6.4 s per file on the host thread, and is likely worse since the rules were derived from all `SECRET_SHAPES`.
-  - Fixed (ships in `.228`, Opus review running):
-    - **Secret scan.** The seed passes `content.text=''`, so code-shield had been scanning empty text for 6,315 files. Now:
-      - `scanText('')` returns `[]`;
-      - each secret rule has a literal-prefix `requiresContext` hint (`secretRules.ts`).
-    - **Import resolution.** `moduleFileCandidates` is memoised, and `importResolver` memoises per (directory, language, specifier).
-    - **Index seed.** It yields every 500 files (`seedCode.ts`, `extractFromSymbolsYielding`).
-    - **Tests.** 229 pass, including new `secretPrefilter`, `importResolver.memo` and `seedCode.yield` tests.
-  - Shipping in `.229`; `.228` was taken by another session's build.
-  - Opus review: no blockers. Every hint is a literal that every match must contain, with the same case rules.
-  - Review follow-ups are done in the tree, for the next build:
-    - hints live on `SecretShape.hint` in secret-redaction, and `SHAPE_HINTS` is deleted;
-    - a sample-per-hinted-shape test plus a `re`/`hint` snapshot;
-    - the candidate memo holds 4,000 entries with FIFO eviction;
-    - `mapFit` skips non-finite points;
-    - the yield test asserts only that the timer got a turn.
-    - 124 code-shield, 11 agent-tools and 3 mapFit tests pass, and tsc is clean.
-  - Remaining blocker: confirmation on `.229` that VS Code no longer reports the extension as unresponsive during Run.
-- `AE-G068` **Verify · ≤1d** `195929390` changed rendering diagnostics. Reproduce on the current build with `mapFit.ts` traces. *Earlier report* — **`.227` draws nothing on the 3D stage** (user, 2026-11-26).
-  - Symptoms: the diagnostics report 1497 nodes drawn, yet the screen shows an empty canvas with a small ring. There are no GPU crash dumps.
-  - The shader is cleared. The GPU repro shows every stage program compiling on this machine with no context loss, and marks drawing pixels in both themes. The guard test `stage/fixedColours.test.ts` passes 2/2, so AE-G066 is verified in the repro.
-  - Real cause: the view was on a **line** (`hired.video › index.ts`) with ONE stop (`stops=1 · stop=no-references`). The camera fit does not frame a 1-mark placement, so the stage looks empty apart from a tiny ring.
-  - Precise cause: the perspective Map orbit (`compute/tasks/placement/map.ts`) always framed the full 960-unit plate.
-  - Fixed, ships in `.228`:
-    - The new `placement/mapFit.ts` frames the drawn stations and route points, padded, clamped to the plate, with a floor of 180 units. One stop goes from radius ~500 to ~124, and full levels are unchanged.
-    - New `mapFit.test.ts` (3 cases).
-    - `renderer.layers.test.ts` updated: it was stale since `1958de654`, when Map labels moved to DOM chips.
-  - Blocker: none for the code. The perspective view is confirmed by the user's reload, since the pixel harness is orthographic.
-  - The 1-stop line itself is `AE-G058` (entry detection). It is queued after AE-G067, because both touch `agent-tools` knowledge extraction.
+- `AE-G067` **Verify · 2–5d** Profile hired.video during Run on VS Code build `.229` or later. Compare worker transfer, host writes, concurrent sync and symbol extraction with the November 26 stall. Confirm VS Code no longer reports an unresponsive extension host.
+- `AE-G068` **Verify · ≤1d** Reload the hired.video `index.ts` single-stop line in perspective mode. Check `mapFit.ts` traces and visible framing on the current build. The pixel harness only covers orthographic mode. Track entry detection separately under `AE-G058`.
 - `AE-G064` **Verify · ≤1d** Re-run the named suites after `c7dd61061` before changing assertions. *Earlier report* — **Six knowledge-view tests are still stale after the Visualizer redesign** (`1958de654`, 2026-11-26). The fixed part and the two product fixes are in DONE.md. Paused by the user after `.227`.
   - `KnowledgeGraphView.surface.test.tsx`, 4 failing:
     - transit-map legend/path lookup returns null;
@@ -854,7 +706,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
   - Fix: add a typed message channel to `LauncherPluginContext` in the `builderforce-webcontainers` package (release it), have the plugin post world events on it, and drop the report-subject path.
   - Fixing this unblocks clean diagnostics, and lets the launcher be one more hub source like the others.
 - `AE-G073` **Verify · ≤1d** Refresh the performance baseline on equivalent hardware. *Earlier report* — **The knowledge view's perf baseline gate still fails with 12 regressions** (2026-11-29).
-  - Fixed: all 8 `view:*:main.reads.settle` (0→7186). `StageCard` rebuilt `nodeIndex` and the findings map that `useStageWiring` already builds, so it now takes both as props. Regression test: `StageCard.reads.test.tsx`.
   - Deliberate, and the baseline needs re-approving: `worker:insights:*` (generator yields, folded-finding weighting), `wire:*:placement`/`markPaint` (level descriptor, height, hidden stations), and `worker:stage:*` (Map/3D level scene).
   - Not root-caused:
     - `view:list:main.reads.mount` +13495.
@@ -867,7 +718,6 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
   - Blocker: the user's review of this batch, and a call on whether to re-ratchet the deliberate deltas.
 
 ### Evermind / SSM `[agents]`
-
 
 - `MEM-G002` **Open · 2–5d** `scoreRunOutcome.ts` invokes `lexicalEval` with question and answer only. *Earlier report* — **Per-run faithfulness is relevance-only:** `scoreRunOutcome` passes no context to `lexicalEval`.
 - `MEM-G003` **Blocked · 2–5d** **Coding gate (≥90% of frontier) closed.** *Blocker: a trained checkpoint.*
@@ -915,13 +765,7 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
     - Execution failures are not queued. MEM-08's Design requires it; the plan is to queue resolved failures after a verified completion of the same task.
   - **Unblocks:** MEM-07 and MEM-08 acceptance.
 - `MEM-G129` **Partial · 6–15d** **MEM-04/13 project, environment and portable knowledge packs: five findings to recheck against the current implementation.**
-  - Review state (2026-12-18, Opus): tests pass (agent-tools 187/187, api 175/175, knowledge-browser 119/119, vscode packs 40 passed + 1 skipped), and no duplicate group touches these files.
-  - Already fixed in the tree:
-    - `installablePack` now redacts credentials;
-    - `packCredentials` masks home-directory paths;
-    - the shared `knowledgePackPlatform.mocks.test-util.ts`;
-    - a host-path fixture.
-  - Commit the tree, then fix:
+  - Recheck these findings before making changes.
     - **(High)** The BFKP SCOPE section has no provenance slot, so `reviewedBy`/`judgeModel` never reach the platform; only `uploadedBy` is recorded. Fix: a PROV section in builderforce-memory `pack/sections`, released, and the server storing it. The install test (`projectKnowledgePacks.install.test.ts:~56`) carries a comment naming this gap.
     - **(Medium)** A replace is delete-then-push (`clients/vscode/src/knowledge/packs/packUpload.ts:~69`): a push failure after the delete leaves no pack. Fix: a server-side atomic replace, i.e. accept a full generation-0 pack onto an existing root in one transaction in `applyKnowledgePack`.
     - **(Low)** `knowledgePackCommands.ts:~135`, "Load Knowledge Pack", skips `assertPackAdmissible`.
@@ -949,15 +793,10 @@ A review of every deterministic tool, command, prefetch row, analyzer and guard 
 - `AVR-G004` **Blocked · ≤1d** **Shipped VSIX webview still calls `GET /api/boards/:boardId/swimlanes/:laneId/agents`.** The committed bundle `clients/vscode/media/webview/index.js` predates the board's move to `/lane-agents`. The route is kept as a cached compatibility shim in `boardRoutes.ts`; delete it once a rebuilt VSIX ships. *Blocker: VSIX rebuild and release is owned by the VS Code session.*
 - `AVR-G005` **Verify · 2–5d** `localFirstPartitionedStorage.ts` uses v4. Measure bytes written for a large amended message before redesigning storage.
 
-
-RESOLVED 2026-11-01: length-prefixed frames make a torn tail detectable; the journal now carries a base-generation id minted per compaction (`mintJournalGeneration`), replacing `(ino, birthtimeMs)` identity; the EPERM-on-rename retry is bounded and falls through to keep the last-good copy; `storeContract.ts` documents that `read`/`scan` return live committed Maps. (Package-side changes shipped in this commit; verified by local-first `tsc` + 559/559 tests.)
 - `AVR-G007` **Verify · 2–5d** Reproduce against the v4 partitioned store before applying v3 fixes. *Earlier report* — **A damaged journal is slow and quiet.** A refused open repeats its full load on every call (`durableLocalFirstStore.ts:251`), and a read-only window rescans the whole journal on every read (`:294`): remember the corrupt load by identity and size. A rebuild reaches only the host log, so show one notice that names the `.corrupt-` copy. The sidecar lists every row and event id and is parsed on each open: put size and mtime in a small header file. When both windows edit one row, the higher `version` wins silently: create a `SyncConflict`. *Blocker: operator cut this pass to data-loss fixes (weekly limit, 2026-11-01).*
 - `AVR-G008` **Verify · ≤1d** **Unattributed event-loop gaps.** 1028 ms during the first v3 import and 487 ms across 100 commits, with single commits at 19–34 ms. Instrument the stages. *Blocker: as above.*
 - `AVR-G009` **Verify · ≤1d** `storeContract.ts` supports `SCAN_STOP` and the chat sync readers use it. Measure the large transcript case.
 
-RESOLVED 2026-11-01 (commit 67f461953): the identity bind in `brainRunHost.run` is now bounded (a documented upper bound in ms), so a slow/unreachable identity endpoint cannot stall the run indefinitely; on timeout the run proceeds on the local/unbound path.
-
-RESOLVED 2026-11-01 (commit 67f461953): the pending-turn wiring and `servedBy` are colocated with `usePendingTurns`; `UNUSED_STORE` is now a single shared export (`composer/unusedDraftStore.ts`) imported by all three consumers; the two `clone` definitions were folded into one shared module.
 - `AVR-G012` **Open · 6–15d** `indexedDb.ts` still stages and promotes a full snapshot. *Earlier report* — **`createIndexedDbLocalFirstStore` reads and rewrites the whole snapshot per call.** `packages/local-first/src/indexedDb.ts`: web work management and Rovr scale with store size, as the VSIX did. Needs per-row persistence or a delta frame. *Blocker: not started; needs an IndexedDB schema change outside the VSIX fix, and an operator call on when.*
 - `AVR-G013` **Blocked · 2–5d** **Local tool turns answered in prose are accepted.** `answered` in `localFirstTransport.ts`; the 0-tool case scores healthy. *Blocker: product decision on holding the first delta.*
 - `AVR-G014` **Blocked · 2–5d** **Ollama loaded at a larger `num_ctx` overstates our window.** *Blocker: move to `/api/chat` or an upstream route.*
@@ -996,7 +835,7 @@ Source: [unified-platform-gap-review.md](./docs/specs/tasks/unified-platform-gap
 - `UP-G009` **Partial · 6–15d** **Agents cannot reach what the UI can do.**
   - Canvas and build tools execute in the frontend (`canvasAiToolExecution.ts`), so MCP, REST and CLI cannot call them.
   - `/sdk` is an LLM gateway client only, and there is no event bus.
-  - Deploy and operate slice is done: `site.*` MCP/REST tools. Canvas and build tools still execute only in the frontend.
+  - Expose frontend-only Canvas and build tools to external agents.
 - `UP-G010` **Open · 6–15d** Check the editor stage model against the web methodology before extending it. *Earlier report* — **The Idea → Reach lifecycle exists only on the web.**
   - VS Code has no stage model.
 - `UP-G011` **Open · 2–5d** Audit the browser and container targets used by `useLivePreview` before adding targets. *Earlier report* — **The run target registry is too narrow and lives in the wrong place.**
@@ -1023,7 +862,6 @@ Source: [unified-platform-gap-review.md](./docs/specs/tasks/unified-platform-gap
     - Headless `bfi`/`bf-context` releases stay `--latest=false`.
     - The product name and copy stay "Synapse".
   - Design: [synapse-vscode-fork.md](./docs/specs/tasks/synapse-vscode-fork.md). Repo `builderforce-inference/app` (user, 2026-11-27).
-  - Shipped: batch 1 (the extension API, the Spawn extension and the runtime-id rename) and batch 2 (the AI project types). See DONE.md.
   - CI built Apple Silicon and Intel macOS DMGs, a Linux Debian package and a Windows installer, each with both extensions. The public release is gated on the production API migration. [Four-platform verification](https://github.com/SeanHogg/builderforce-inference/actions/runs/46077559263)
 - `UP-G017` **Blocked · 2–5d** **The editor registers Roblox projects when the Spawn extension is installed.** The Spawn VSIX builds successfully. Public distribution through Synapse and retirement of the standalone app follow the installer rollout. The `builderforce-spawn` repo owns `bf-roblox` and keeps `bf-cloud`, `bf-vault`, and the Tauri shell during the transition.
 - `UP-G018` **Blocked · ≤1d** Release depends on signed helper binaries and VSIX packaging. See `packages/bf-teach-helper/fetch.mjs`. *Earlier report* — **The rebuilt Teach-once, Self-Directed Agents and phone approvals are not yet in users' hands.** The code is shipped (see DONE.md). Nothing reaches users until three steps happen, all release steps rather than code:
@@ -1032,20 +870,7 @@ Source: [unified-platform-gap-review.md](./docs/specs/tasks/unified-platform-gap
   3. A VSIX release.
 
   Without the binaries the Skills view shows "Not available on this system". The macOS binaries also need signing for the Accessibility and Input Monitoring permissions.
-- `UP-G020` **Partial · 2–5d** Restrict work to chat and publish deep links in `legacyStudioRoutes.ts` and `canvasLens.ts`. *Earlier report* — **The Web IDE is a separate route from the Canvas sessions.**
-  - Done 2026-12-02: the Media lens ships as `/media/<sessionId>` (one row in `lib/canvasLens.ts`), so Canvas and Media are the two lenses over one mounted board (Studio has since been folded into Canvas). `/p/` is the public poll route, so each lens keeps its own path (`/create`, `/media`) rather than one `/p/[id]?lens=` route.
-  - Done 2026-12-02: a plain `/studio/project/<id>` link opens the project's board. Since Studio was folded into Canvas, the middleware sends it on a 308 redirect to `canvasAppPath` (`lib/canvas/legacyStudioRoutes.ts`). The session ↔ project link already existed (`ensureIdeProjectForStorage` then `creationSessionsApi.openIdeProject`), so no data-model change was needed. The IDE page is still the fallback when the board can't be resolved.
-  - Open (narrower): chat (`?chat`/`?ticket`) and Publish (`?panel`/`?prescription`) deep links still render the IDE page until the board reads them.
-
-### MCP consolidation `[platform]` `[agents]`
-
-Source: [platform duplication audit §1](./docs/specs/tasks/platform-duplication-audit.md#1-mcp).
-
-**Closed 2026-11-27 — see [DONE.md](./DONE.md#-resolved-2026-12-02--gap-register-accuracy-review).** All 24 MCP consolidation findings (MCP-G001–G024) are accounted for; the per-gap table moved there.
-
-The agent-runtime docs command queries the published documentation sitemap through the shared in-process MCP transport. Its interactive ACP client can forward explicitly selected VS Code MCP configurations to supporting peers. The built-in ACP bridge uses Gateway-managed tools and rejects session-supplied server definitions.
-
-Browser preview tools and the WebContainer environment agent host now run tool calls through a tab-local MCP transport. Platform MCP serves the gateway catalog, including the `runtime.agents.*` declarations. Model function calling at the native inference boundary carries the MCP-derived schemas into the model and returns proposed calls to the host.
+- `UP-G020` **Partial · 2–5d** Route chat (`?chat`, `?ticket`) and Publish (`?panel`, `?prescription`) links through the board in `legacyStudioRoutes.ts` and `canvasLens.ts`.
 
 ### Code index consolidation `[platform]` `[agents]`
 
@@ -1061,28 +886,13 @@ The TypeScript `@builderforce/agent-tools/node-code-index` combines the followin
 
   It runs on every host, with a benchmark gate before bf-index is retired.
 
-Gaps:
-
-- `CIX-G004` **Partial · ≤1d** `895f7ef0a` updated the shared parser. Compare grammar fixtures against the retained native index. *Earlier report* — **5 symbol parsers exist**: native tree-sitter (11 languages), WASM tree-sitter (7), regex, the TS compiler API and regex relations.
-  - Done in code 2026-11-29: one parser remains, `packages/code` `/parse` (WASM tree-sitter, 11 grammars, plus the regex fallback). `ast-parser.ts` and the agent-tools native copy were already gone. The pass split the modules: `symbolTypes.ts` holds the vocabulary, `node/grammars.ts` is the grammar registry as data, `node/wasmLoader.ts` holds the loaders, and `node-tree-sitter.ts` shrank from 372 to about 140 lines. The manifest consumers (`copy-tree-sitter-wasm.ts`, vscode `esbuild.mjs`) were repointed. Rust `lang.rs` stays (CIX-G016); fixture parity with it is not added.
-- `CIX-G005` **Verify · ≤1d** `packages/code/src/chunk` centralizes splitting. Verify the installed memory export and editor index consumer. *Earlier report* — **3 chunkers exist, and only the native `bf-index` embeds code bodies.** The editor index holds cards only.
-  - Coded 2026-11-29, not yet verified or released: `packages/code` `/chunk` is the one code chunker (the `chunk.rs` rules ported: symbol-less `code` gap windows, `text` for a file with no definitions, members of an oversized container chunked even inside its header, a member-less oversized container windowed). Memory `knowledge-index/chunkRecord.ts` owns the chunk doc id and text (no storage format change), and `node-code-index` uses it. Layout fixture: `packages/code/src/chunk/chunk.fixture.json`.
+- `CIX-G004` **Partial · ≤1d** Compare the 11 WASM grammars and fallback in `packages/code/parse` with native `lang.rs` using parity fixtures.
+- `CIX-G005` **Verify · ≤1d** Verify the installed memory chunk exports and editor index consumers against `packages/code/chunk`.
   - Open: memory must be released before the Builderforce.ai consumers can import `chunkRecord*`. The editor card index (`hostKnowledgeIndex`) does not ingest chunk records; the approved design keeps cards and chunks in separate files (audit §2.5.6), so that wiring belongs to the index step. Rust `chunk.rs` does not read the fixture (the two repos cannot read each other's files in CI): hard-code its cases in a `chunk.rs` test, as `rrf_matches_shared_fixture` does. `extractSpans` cannot tell "grammar, zero definitions" from "no grammar", so a short zero-definition source file is still windowed where `chunk.rs` would drop it.
-- `CIX-G007` **Verify · ≤1d** Verify `codeTokenize` and `LexicalIndex` behavior for non-ASCII and digit-leading identifiers. *Earlier report* — **6 lexical engines and 5 tokenizers exist.**
-  - Coded 2026-11-29, not yet verified or released: `codeTokenize` (memory knowledge-index) is the one TS tokenizer; the repo-map `searchTerms`/`splitIdentifier` are deleted and `searchRepoSymbols` ranks with memory `LexicalIndex` (BM25). Left by design: Rust `terms.rs` + FTS5 (CIX-G016), `packages/prefetch/lexical.ts` (intent tokenizer), ripgrep and provider search. Behaviour change: a repo-map query now also tokenizes non-ASCII identifiers and digit-leading words, and a name hit is BM25-weighted, not a fixed +2/+1.
-- `CIX-G012` **Partial · 2–5d** `embedding-fingerprint.ts` and migration 1371 already track identity. Verify cross-host rebuilds. *Earlier report* — **4 embedding models are in use, with no shared fingerprint policy.** The never-offered Synapse embedder slot was removed on 2026-11-27.
+- `CIX-G007` **Verify · ≤1d** Verify `codeTokenize` and `LexicalIndex` BM25 ranking for non-ASCII and digit-leading identifiers in `searchRepoSymbols`.
+- `CIX-G012` **Partial · 2–5d** Verify cross-host fingerprint rebuilds, stale-row fallback and the migration 1371 sweep before retiring old embedding columns.
   - Push 2 is held at `c:/code/agentic/held-migrations/1372_*` (outside the repo; `check-migrations` rejects stray `.sql`). Name collision: `api/migrations/1372_preview_resource_leases.sql` already exists, so the held file needs the next free number. Apply it once 1371 and this Worker are live and the KV flags `mem:backfill:fp:drained:{agent_memory,project_facts}` are true. Move it into `api/migrations` with its Drizzle patch.
-  - Done in code 2026-11-29, not yet compiled or run: the one model is Bonsai 4B on `bfi` (decision 2026-11-29). `bfi` had no hidden-state call — `bfi serve`'s `/v1/embeddings` mean-pooled the token-embedding table, with a hash fallback — so the engine gained one recipe (`bfi_models::embed`: tokens plus end token, last token's state after the output norm, L2; width read from the GGUF) behind `Model::embed_last`, `Session::embed`, `BfiEngine.embed` in `bfi-node` and `bfi-web` (CPU backend only), and `Engine::embed`. One fingerprint (`emb1|vendor|model|revision|dimension|pooling|l2`) and one stale rule live in builderforce-memory (`fingerprint.ts`); the declared chain is data there too (`embedderChain.ts`: Bonsai, then the Worker's Workers AI bge-m3 failover with its own fingerprint). The editor, the workspace code index and the on-prem index take the chain's warm source (`bonsaiEmbedderSource`); the Worker API uses the declared failover. Deleted: the Evermind, Ollama and BGE embedders, `onPremCodeEmbedder`, `batchEmbedder`, local-inference `embed.ts`, `bf-index`'s fastembed `LocalEmbedder`, and `scripts/benchmark-code-index-dense.mjs` (it measured the removed BGE paths; re-run its comparison against Bonsai on a live model).
-  - Open, found while doing it: (1) the vendored `packages/bfi-node` addon predates `embed`; run `node scripts/vendor-bfi-node.mjs` after building, or the editor reports `bfi_embed_unsupported`. (2) Memory and Builderforce.ai consume memory by version, so the new exports need a memory release and a bump in api, agent-tools, the editor and agent-runtime. (3) The GPU-resident engine reads back logits only, so embedding runs on the CPU backend; Bonsai 4B is 2560-wide f32 (about 10 KB a chunk) and a 1-bit 4B CPU forward is slow per chunk — measure first-index time before leaving it on by default. (4) Bonsai is a chat model, not a contrastively trained embedder: retrieval quality is unmeasured. (5) Push 2 of the fingerprint move is HELD (see the next bullet): apply `1372` only after the deploy is live and the sweep has drained. (6) The Worker's general `/v1/embeddings` gateway catalogs (OpenRouter, Voyage, the other Workers AI BGE sizes) still name hosted models: a pass-through product catalog, not a store of ours. (7) `agent-runtime` `embeddings.ts` still offers `provider: "local"` (node-llama-cpp over a user-supplied GGUF path, `embeddinggemma` by default): its memory index records a fingerprint, but it is not a chain link. `builderforce-inference/Cargo.lock` still lists `fastembed` until the next `cargo` run. The new memory exports (the hosted-provider chain data) and a released `@seanhogg/builderforce-brain-embedded` with `createBfiEmbedder` must ship before `agent-runtime` and `memory-lancedb` can build (item 2).
-  - Done in code 2026-11-30, not yet compiled or run, outside the api:
-    - `builderforce-spawn`: the `fastembed` workspace dependency was declared and used nowhere (no Rust source, no `Cargo.lock` entry) and Spawn has no vector store, so it is deleted and there is nothing to route. `bf-compress` no longer reads `FASTEMBED_CACHE_DIR` or defaults to `.fastembed_cache` (now `BF_COMPRESS_CACHE_DIR`, else `.bf_cache`).
-    - One shared bfi host in `agent-tools` (`knowledge/index/hostEmbedder.ts`, node-only `node-bfi-host`): the addon resolver, the model file store (moved from the editor's `hostBfi/modelFiles.ts`), the embedding host and the embedder entry (`configureHostEmbedder`, `hostEmbedder`). The editor's `nativeEngine.ts`, `modelFiles.ts` and `embedderPort.ts` are deleted and the editor and `agent-runtime` both use it. The addon copy step is one script (`scripts/lib/copyBfiAddons.mjs`) for the editor's `out/` and the agent runtime's `dist/bfi-node/`.
-    - `agent-runtime` has the Bonsai embedder by default: the first request configures it, the addon ships in `dist/bfi-node/`, and the model downloads once to `~/.builderforce/models/bfi` (`BUILDERFORCE_EMBED_MODEL_DOWNLOAD=0` opts out). No addon or model degrades to exact + lexical and is logged once (`embedder_no_native_bfi`, `embedder_model_not_cached`, `embedder_model_download_failed`).
-    - brain-embedded `createBfiEmbedder` is kept: the editor and `agent-runtime` consume it through the shared host. No browser-side semantic search embeds today (frontend, webview, studio and brain-embedded were searched), so no browser consumer exists to migrate.
-    - The hosted embedders (`openai`, `gemini`, `voyage`) are chain data in memory (`HOSTED_EMBEDDER_PROVIDERS`, `hostedEmbedderLink`). `agent-runtime`'s three per-provider files are one wire-format file (`embeddings-hosted.ts`) that names no model, its memory index records the chain fingerprint (`embedding-fingerprint.ts`) and rebuilds on a missing or non-current one, and `memory-lancedb` records and checks it beside its table (`fingerprint.ts`) and re-embeds from the stored text on a mismatch.
-  - Done in code 2026-11-29 (push 1 of the pgvector move), not yet compiled or run: `agent_memory`, `project_facts` and `run_delta_findings` keep ONE vector (`embedding_1024`, the width of the chain's cloud link) and ONE fingerprint column (`embedding_1024_fingerprint`, `embedding_fingerprint` on the findings), added by expand migration `1371_embedding_fingerprint_expand.sql`. Writes go only through `knowledgeEmbedder.embedCloudTexts` (the chain's api link) and stamp the fingerprint; recall reads a row only when its fingerprint is current (`isFingerprintCurrent`), so a NULL or foreign stamp is stale and left to the lexical arm. The bounded, resumable sweep (`memoryEmbeddingBackfill`: keyset claim of stale rows, 8 batches of 64 per store per run, KV cursor and drained flag under new `mem:backfill:fp:*` keys) re-embeds every stale row, including every row that exists today, through the chain. Deleted: the 1536 paid space (`MEMORY_EMBEDDING_MODEL`, the OpenRouter pin, `MemoryVectorSpace`, `embedInFirstSpace`, the dual-read, `annAcrossSpaces`, the paid sweep), the `e3_free_embeddings` cost lever, and the model strings in `embeddingVendors/cloudflare.ts` (its default model and width are now read from the chain). The repo-vector R2 object and the semantic chat cache key now carry the fingerprint, not a model name. Held contract migration `1372` (drops `embedding`, `embedding_model`, `embedded_at`, `embedding_1024_model`, `run_delta_findings.embedding_model` and their indexes; refuses to run while any embedded row has no fingerprint) waits in the scratchpad `held-migrations/` with its Drizzle patch, because `api/migrations` is the only applied track.
-- `CIX-G017` **Open · 2–5d** **API `knowledge.search` searches SOPs and docs (`recallSops.ts`), but its name suggests code search.**
-  - Done in code 2026-11-29: renamed `docs.search`. The old name resolves through the `toolAliases.ts` table (`knowledge_search`, `builtin_knowledge_search`), read by the last tier of `resolveAdvertisedToolName`. `knowledge.create` keeps its name. No i18n label exists for the tool.
+  - Check the vendored `bfi-node` addon for `embed` and refresh it after building if needed. Verify released memory and `createBfiEmbedder` exports across API, editor, agent-tools, agent-runtime and memory-lancedb. Measure CPU first-index latency and retrieval quality for Bonsai 4B before enabling it by default. Check local GGUF fingerprints and the inference lockfile for `fastembed`.
 - `CIX-G024` **Unconfirmed · 2–5d** Compare remaining normalizers with the shared code package, especially Windows path handling. *Earlier report* — **Hand-written path normalizers.** Queued after step 5. [Audit §2.6](./docs/specs/tasks/platform-duplication-audit.md#26-gaps)
 - `CIX-G025` **Open · 2–5d** `sandbox-paths.ts` retains `resolveToCwd`. Use the containment fixtures to preserve path semantics. *Earlier report* — **Hand-written containment checks.** Includes the private `resolveToCwd` in `agent-runtime/src/agents/sandbox-paths.ts`.
 - `CIX-G026` **Partial · 2–5d** The frontend guards adopted `collectSourceFiles`. Inventory remaining runtime and Git-aware walkers. *Earlier report* — **Hand-written directory walkers.** Queued after step 5.
@@ -1112,10 +922,8 @@ Target survivors, one per job:
 | Prefix cache | Rust `prefix.rs` |
 | Weight store | one machine store, `~/.builderforce/models` |
 
-Gaps:
-
 - `INF-G001` **Partial · 2–5d** `node scripts/vendor-bfi-web.mjs --check` passed for the pinned files. `SOURCE.json` still identifies 2026.10.10 while the sibling workspace declares 2026.12.23. Decide whether to refresh and compare builds.
-- `INF-G003` **Partial · 6–15d** **Three prefix-KV caches; one Rust owner chosen (user, 2026-11-29).** `bfi-runtime/src/engine/prefix.rs` (multi-entry, native only), `bfi-engine/src/chat.rs` (single slot, web and node) and brain-embedded `execution/kvcache` (TypeScript, no engine feeds it). In progress: prefix.rs moves to one shared crate, `chat.rs` is rewired onto it with a budget option and a reuse signal, and the TypeScript prefix path is deleted. The other kvcache modules (quant, compatibility, runtime, paged, advanced) are kept and wired into engine load and reuse decisions; any Rust API they still need is added in the same pass. **TS side done (2026-11-29):** the prefix path is deleted, `pageEngines/bfiKvPlan.ts` sets the compatibility key (the reuse-or-reload decision) and the paged/quant prefix budget, and the perf harness reads `usage.reused_prefix_tokens`. **Rust side done (2026-11-29, bfi 2026.10.13):** the one owner is `crates/bfi-prefix`; bfi-engine `chat.rs` runs on it; it adds `prefixCacheBudgetBytes`, `reusedPrefixTokens` and `kvDtype`. No GPU device check has been run for KV export/import, and the bfi-node and wasm builds have not been built. TS now passes the planned `kvDtype` (`bfiKvPlan.ts`). Its `BfiLoadOptions` is a local copy because the vendored `packages/bfi-web` is still at 2026.10.10. After the bfi release (builderforce-inference tag), re-vendor with `scripts/vendor-bfi-web.mjs` and import the type in place of the copy. Paged block KV is done in Rust (bfi 2026.10.14, uncommitted): `kvPageTokens`, a page store in `bfi-prefix/src/paged.rs`, a shared page stored once, LRU over leaf pages. The GPU page path has not run on a device. Still to do: TS passes `kvPageTokens` from `paged.ts` (an agent launch was refused by the permission check; waiting on the user). Speculative decoding is done in Rust (`draftModel` load option, `speculative.draftLen`, result `speculative {proposed, accepted}`, tested on CPU only). It gives no speedup on WebGPU until there is an all-rows verify kernel. The bfi-web and bfi-node glue has not been built. TS `advanced.ts` still has to pass `draftModel` and `draftLen` (waiting on the user, like `kvPageTokens`). Still to build after that, with no blocker: batched chat (`chat_batch`) and a sparsity toggle. `paged.ts`, `advanced.ts` and `runtime.ts` stay simulation-only until those exist. `lru.ts` stays because `paged.ts` uses it.
+- `INF-G003` **Partial · 6–15d** Verify Node and WASM builds and GPU KV export, import and page reuse. Refresh `bfi-web` after release and use its `BfiLoadOptions`. Pass `kvPageTokens`, `draftModel` and `draftLen` from TypeScript. Implement WebGPU all-row verification, `chat_batch` and the sparsity switch. Keep `lru.ts` for `paged.ts`.
 - `INF-G020` **Partial · 6–15d** `StudioPanel.tsx` is still about 1,250 lines. `workspaceShell.ts` is down to about 330. Prioritize the panel.
 - `INF-G005` **Partial · 6–15d** **About 9 model catalogs exist**, and agent-runtime hard-codes context windows and prices (`models-config.providers.ts`, `*-models.ts`).
 - `INF-G007` **Partial · 6–15d** **3 fit/hardware-budget implementations exist** (Rust `bfi-runtime` fit and `kv_plan`, TS `local-inference/fit.ts`, webcontainers `adaptive/`). The `bf-local` copy was deleted with Synapse.
@@ -1160,6 +968,7 @@ The December 24 artifact work in `311c6774e` changed the training and serving pa
 - `OWN-G014` **Blocked · 6–15d** `agentKnowledgeScope.ts` still returns no home without a project. Resolve tenant-level ownership before migrating. *Earlier report* — **Agents with no project keep a second knowledge store.** Agent knowledge moved into BFKP as scope `agent:<id>` (migration 1424, `api/src/application/knowledge/agentKnowledgeScope.ts`). But `project_facts.project_id` is NOT NULL, so agents with no project stay on `agent_knowledge_chunks`. That keeps a second store alive and blocks dropping the table. Fix: give the knowledge store a tenant-level scope with no project (a nullable `project_id` plus a tenant-scope check, through the knowledge sync and recall paths), then backfill and contract. *Blocker: a data-model design for tenant-scoped knowledge across BFKP sync. It is the next design item for this program.*
 - `OWN-G017` **Open · 2–5d** The training definitions still reside in `schema/agents.ts`. Move module ownership without changing table names. *Earlier report* — **The training tables still live in the agents schema module.** `ide_datasets`, `ide_training_jobs` and `ide_training_logs` belong to the model bounded context, but they stay in `api/src/infrastructure/database/schema/agents.ts`. Their NOT NULL `project_id … ON DELETE CASCADE` Drizzle references are what `check-tenant-column.mjs` reads to treat them as tenant-scoped. Moving them now would add one cross-module edge (models → delivery). Making them plain ids would add three tenant-column findings. Fix: an expand migration adds `tenant_id` (backfilled from `projects.tenant_id`) to `ide_datasets` and `ide_training_jobs`. The contract push makes it NOT NULL and moves the tables into the models schema module, where their project link becomes a plain id. *Sequenced with the own-model contract push: migrations ship expand/contract across two pushes.*
 - `OWN-G018` **Open · ≤1d** Two same-tenant training jobs share one backfilled artifact row. Migration 1422 backfill 2 keys a row by `(tenant_id, r2_prefix)`, so two jobs of one tenant whose `r2_artifact_key` values share a directory (`artifacts/<p>/<seg>/a.bin` and `…/<seg>/b.bin`) both get the first job's row as `output_artifact_id`. Its manifest lists only the first file, and its `source_job_id` / `source_dataset_id` name only the first job. The bytes belong to the tenant, so nothing crosses tenants. The second job's provenance and file entry are wrong. 1429's header records this as a known limitation. Fix: re-derive the second job's artifact from its own key, either a per-job prefix or a manifest file entry per job, in the contract push.
+- `OWN-G019` **Partial · ≤1d** Some role refusals carry no `role_required` code. `requireRole` and `canWriteFiles` now answer `{ error, code: 'role_required', details: { requiredRole } }`, so every client shows "Requires Developer role". `agentAssignmentRoutes`, `exportSourceRoute`, `importRoutes` and `approvalRoutes`/`decideApproval.ts` still throw their own "Requires at least…" text without the code, so a client shows the raw English server sentence there. Fix: build those refusals with the shared `roleRefusalFields` from `@builderforce/tenant-role`.
 - `OWN-G016` **Verify · 2–5d** Streaming checks exist in `modelStore/download.ts`, `tenantDownload.ts`, `artifactsApi.ts` and bfi’s `digest.rs`. Verify plain, multipart and corrupted downloads on each client.
 
 ### Chat consolidation `[platform]`
@@ -1197,7 +1006,6 @@ See `docs/specs/tasks/platform-duplication-audit.md` §7 for the 19 closed findi
 
   - The API deployed the revised sweep on November 28, 2026. It uses a one-day grace for superseded rows attached to sessions that can no longer renew and keeps the seven-day grace for all other rows. Verify token row counts on the production storage dashboard after a scheduled sweep.
 
-
 - `AUTH-G020` **Verify · ≤1d** **Spawn 2026.10.4 and VS Code 2026.11.241 ship the neutral workspace-switch client.** Verify production request counts for `POST /api/vscode/tenants/:id/token` before retiring it.
 
 ### Security policy consolidation `[platform]`
@@ -1233,7 +1041,6 @@ Details, paths and order: `docs/specs/tasks/platform-duplication-audit.md` §8. 
 
 ### Code health `[platform]`
 
-
 - `MAINT-G038` **Open · 6–15d** No dedicated loop guard surfaced under `api/scripts`. Check route timing coverage before adding instrumentation. *Earlier report* — **The API has no await-in-loop check and no per-route latency or query instrumentation.** Add both; add cursors and `pg_trgm` only where those measurements show the need. [platform.md › PRD 22](./docs/specs/platform.md#12-backend-speed-and-execution-controls).
 - `MAINT-G039` **Unconfirmed · 2–5d** Compare current usage against `check-primitive-duplication.mjs` to scope a separate interaction audit. *Earlier report* — **No reuse census of frontend interaction patterns** (async state, dialogs, forms, filters, tables). Check one in, then extend `components/ui` one feature slice at a time. [platform.md › PRD 22](./docs/specs/platform.md#118-reusable-frontend-component-program).
 - `MAINT-G040` **Open · 6–15d** `useSharedCanvasRoom.ts` still synchronizes a single serialized snapshot. *Earlier report* — **Canvas collaboration still sends graph snapshots.** `broadcastableCanvasChange` is used only by its own test; broadcast domain events from `useSharedCanvasRoom`/`guestRoomGateway` and add H-21's divergence test. [platform.md › PRD 22](./docs/specs/platform.md#44-where-this-document-is-and-is-not-domain-driven--b-events-on-the-wire).
@@ -1256,7 +1063,7 @@ Details, paths and order: `docs/specs/tasks/platform-duplication-audit.md` §8. 
 - `MAINT-G051` **Unconfirmed · 2–5d** Recount UUID exceptions against the current API schema and active call sites. *Earlier report* — **Typed ids: the §7 api UUID sweep (26 allowlisted files) has no entry (found by the 2026-11-17 PRD verification).** Design: `docs/specs/platform.md` › Typed entity ids §7. [platform.md › Design §7](./docs/specs/platform.md#7-not-in-scope-logged--api-non-sync-uuid-sweep)
 - `MAINT-G052` **Open · 2–5d** No dedicated read-through guard surfaced in `api/scripts`. Start with the high-volume read paths. *Earlier report* — **No guard enforces the read-through cache rule (found by the 2026-11-17 PRD verification)** (`getOrSetCached` for read-heavy paths, PRD 20). [platform.md › PRD 20](./docs/specs/platform.md#prd-20--the-consolidated-data-model-the-api-on-it-and-the-experience-on-that).
 - `MAINT-G053` **Partial · 6–15d** The API layering guard counted 91 presentation files importing infrastructure and no new violations. [platform.md › PRD 22 §11.1](./docs/specs/platform.md#111-presentation-depends-on-use-cases)
-- `SEC-G008` **Partial · ≥16d** The baseline allows 123 statements in 63 files. The current guard also flags one in `campaign/tracking.ts` and two in `uploadSessionDbRepository.ts`. Review those predicates first. [run.md › SOC 2 Type I Compliance §3](./docs/specs/run.md#3-identified-gaps-open)
+- `SEC-G008` **Partial · ≥16d** Reduce the remaining 122 baseline exceptions in 62 files. Recheck each query against tenant ownership and add cross-tenant regression cases before removing its exception. [run.md › SOC 2 Type I Compliance §3](./docs/specs/run.md#3-identified-gaps-open)
 - `MAINT-G054` **Partial · 2–5d** `permissionRegistry.ts` lists 23 enforced permissions and documents why others remain advisory. Review by available route. *Earlier report* — **14 of 37 permissions advisory.**
 - `MAINT-G055` **Partial · 6–15d** The old counts are stale. `builtinMcpService.ts` is about 360 lines and `adminRoutes.ts` about 66. Focus on `creationSessionRoutes.ts` at about 2,830. *Earlier report* — **God modules:** `builtinMcpService` 4,607, `adminRoutes` 2,994, `creationSessionRoutes` 2,994, `TaskMgmtContent` 2,761, `agentHostRoutes` 2,173, `ManagerService` 2,126, `managerDiagnostics` 1,878, `boardsync/providers` 1,859, `extension.ts` 1,707, `api/src/index.ts` 1,536, `jobRoutes` 1,261, `MarketplacePageClient` 1,161, `marketplace/stageChecks` 845 (room-design sale checks added 2026-12-22; split per listing kind). [platform.md › PRD 22 §11.6](./docs/specs/platform.md#116-behavioral-seam-reductions)
 - `MAINT-G056` **Unconfirmed · 6–15d** Compare the current Vitest coverage configuration and generated API descriptions with the visualizer’s expected inputs. *Earlier report* — **QA blind spots:**

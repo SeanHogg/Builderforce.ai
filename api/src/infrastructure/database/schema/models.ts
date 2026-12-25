@@ -194,6 +194,7 @@ export const modelArtifactUploadParts = pgTable('model_artifact_upload_parts', {
   bytes:      bigint('bytes', { mode: 'number' }).notNull(),
   /** Part 1 only: the file's first bytes (base64), for the format validator at complete. */
   headerB64:  text('header_b64'),
+  writerId:   uuid('writer_id'),
   createdAt:  timestamp('created_at').notNull().defaultNow(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.uploadId, t.filePath, t.partNumber] }),

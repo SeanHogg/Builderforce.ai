@@ -21,7 +21,7 @@
 import { Hono, type Context } from 'hono';
 import { eq } from 'drizzle-orm';
 import { authMiddleware, isManager, requestActor, requireRole } from '../middleware/authMiddleware';
-import { TenantRole } from '../../domain/shared/types';
+import { TenantRole, MANAGER_ROLE_REQUIRED } from '../../domain/shared/types';
 import { projects, tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { HonoEnv, Env } from '../../env';
@@ -221,7 +221,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
 
   /** The per-ticket coordination gate, bound to this request: the verdict says whether
    *  the caller may coordinate `:taskId` and, when it may, under WHOSE authority. The
-   *  refusal half already carries its own `{ error, remedy, projectId }` body. See
+   *  refusal half already carries the exact `body` + `status` to answer with. See
    *  application/kanban/coordinationGate.ts for why this is not `isManager`. */
   const coordinationVerdict = (c: Context<HonoEnv>) => coordinationGate(db, env(c), {
     tenantId: c.get('tenantId') as number,
@@ -257,7 +257,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   router.get('/roles', async (c) => c.json({ roles: await roleService.list(env(c), c.get('tenantId') as number) }));
 
   router.post('/roles', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     // Bodies are read ABOVE the try throughout this router: its catch answers every
     // throw as a bare `{ error }`, which would flatten a shape refusal's field paths.
     const body = await parseBody(c, JobRoleBody);
@@ -268,7 +268,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.patch('/roles/:key', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const body = await parseBody(c, JobRoleBody);
     try {
       await roleService.update(env(c), c.get('tenantId') as number, c.req.param('key'), body);
@@ -277,7 +277,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.delete('/roles/:key', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     try {
       await roleService.remove(env(c), c.get('tenantId') as number, c.req.param('key'));
       return c.json({ ok: true });
@@ -294,7 +294,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.post('/role-assignments', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const tenantId = c.get('tenantId') as number;
     const body = await parseBody(c, RoleAssignmentBody);
     try {
@@ -305,7 +305,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.delete('/role-assignments/:id', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const tenantId = c.get('tenantId') as number;
     try {
       await assignmentService.remove(env(c), tenantId, c.req.param('id'));
@@ -325,7 +325,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.post('/templates', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const body = await parseBody(c, TemplateCreateBody);
     try {
       const t = await templateService.create(env(c), c.get('tenantId') as number, (c.get('userId') as string) ?? null, body);
@@ -334,7 +334,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.patch('/templates/:id', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const body = await parseBody(c, TemplateUpdateBody);
     try {
       const t = await templateService.update(env(c), c.get('tenantId') as number, c.req.param('id'), body);
@@ -343,7 +343,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.delete('/templates/:id', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     try {
       await templateService.remove(env(c), c.get('tenantId') as number, c.req.param('id'));
       return c.json({ ok: true });
@@ -351,7 +351,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.post('/templates/:id/publish', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const body = await parseBody(c, TemplatePublicationBody);
     try {
       await templateService.setPublication(env(c), c.get('tenantId') as number, c.req.param('id'), {
@@ -362,7 +362,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   });
 
   router.post('/templates/:id/install', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     try {
       const t = await templateService.install(env(c), c.get('tenantId') as number, (c.get('userId') as string) ?? null, c.req.param('id'));
       return c.json({ template: t }, 201);
@@ -374,7 +374,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
 
   // ── Apply a template to a project ────────────────────────────────────────────
   router.post('/projects/:projectId/apply', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const tenantId = c.get('tenantId') as number;
     const projectId = Number(c.req.param('projectId'));
     const { templateId } = await parseBody(c, ApplyTemplateBody);
@@ -496,7 +496,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
     const taskId = Number(c.req.param('taskId'));
     if (!Number.isSafeInteger(taskId) || taskId <= 0) return c.json({ error: 'invalid task id' }, 400);
     const admission = await coordinationVerdict(c);
-    if (!admission.ok) return c.json({ error: admission.error, remedy: admission.remedy }, admission.status);
+    if (!admission.ok) return c.json(admission.body, admission.status);
     const tenantId = c.get('tenantId') as number;
     const segmentId = c.get('segmentId');
     const body = await parseBody(c, HandoffBody);
@@ -526,7 +526,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   // Force a Coordinator tick — derive the manifest + dispatch the next required role.
   router.post('/tasks/:taskId/coordinate', async (c) => {
     const verdict = await coordinationVerdict(c);
-    if (!verdict.ok) return c.json({ error: verdict.error, remedy: verdict.remedy, projectId: verdict.projectId }, 403);
+    if (!verdict.ok) return c.json(verdict.body, verdict.status);
     const result = await coordinateTicket(env(c), db, buildRuntimeService(env(c), db), {
       tenantId: c.get('tenantId') as number, taskId: Number(c.req.param('taskId')),
       // An explicit human click IS the approval — the role asks override the failure
@@ -542,7 +542,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   // security engineer, …). Coordination-gated. An unstaffed add surfaces as a resource gap.
   router.post('/tasks/:taskId/participants', async (c) => {
     const verdict = await coordinationVerdict(c);
-    if (!verdict.ok) return c.json({ error: verdict.error, remedy: verdict.remedy, projectId: verdict.projectId }, 403);
+    if (!verdict.ok) return c.json(verdict.body, verdict.status);
     const tenantId = c.get('tenantId') as number;
     const taskId = Number(c.req.param('taskId'));
     const body = await parseBody(c, AddParticipantBody);
@@ -566,7 +566,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   // Assessment above: assignment never invents another participant row.
   router.patch('/tasks/:taskId/participants/assign', async (c) => {
     const verdict = await coordinationVerdict(c);
-    if (!verdict.ok) return c.json({ error: verdict.error, remedy: verdict.remedy, projectId: verdict.projectId }, 403);
+    if (!verdict.ok) return c.json(verdict.body, verdict.status);
     const tenantId = c.get('tenantId') as number;
     const taskId = Number(c.req.param('taskId'));
     const body = await parseBody(c, AssignParticipantBody);
@@ -597,7 +597,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
 
   router.delete('/tasks/:taskId/participants/:participantId', async (c) => {
     const verdict = await coordinationVerdict(c);
-    if (!verdict.ok) return c.json({ error: verdict.error, remedy: verdict.remedy, projectId: verdict.projectId }, 403);
+    if (!verdict.ok) return c.json(verdict.body, verdict.status);
     try {
       await participantsService.removeParticipant(env(c), c.get('tenantId') as number, Number(c.req.param('taskId')), c.req.param('participantId'));
       return c.json({ ok: true });
@@ -621,7 +621,7 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
   // what bounds the request.
   router.post('/tasks/:taskId/participants/materialize', async (c) => {
     const verdict = await coordinationVerdict(c);
-    if (!verdict.ok) return c.json({ error: verdict.error, remedy: verdict.remedy, projectId: verdict.projectId }, 403);
+    if (!verdict.ok) return c.json(verdict.body, verdict.status);
     if (!createChild) return c.json({ error: 'child-task creation unavailable' }, 503);
     const tenantId = c.get('tenantId') as number;
     const taskId = Number(c.req.param('taskId'));

@@ -15,7 +15,7 @@
 
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { Plane, Raycaster, Vector2, Vector3, type Ray } from 'three';
 import { STAGE_LONG_PRESS, rigOf, type StageLongPressDetail } from '@builderforce/stage3d/kit';
 import { AGENT_WORLD_COPY_EN } from '../../viewSpec/agentWorldCopy';
 import { WorldActivityContext } from '../../viewSpec/worldActivity';
@@ -34,7 +34,9 @@ import { useOverlayRoot } from './overlayRoot';
 import { screenOf } from './project';
 import { SelectionRing } from './SelectionRing';
 import { StageHalos } from './StageHalos';
-import { agentTargets, anchorOf, centreOf, floorTargets, markTargets, rosterKey, tagTargets } from './targets';
+import { agentTargets, anchorOf, centreOf, floorTargets, markTargets, pinToPlates, rosterKey, tagTargets } from './targets';
+import { hoverTargetOn } from './hoverPick';
+import { usePlaceAnchors } from '../world/placeAnchors';
 import { frameBeside } from './frameBeside';
 import { setWorldSelected, watchWorldSelected } from './worldSelection';
 import { followTargetOf } from './followTarget';
@@ -44,6 +46,8 @@ import { figureWalkers } from '../agents/figureMotion';
 const SCAN_S = 0.25;
 /** A long press this close (px) to a badge's object picks it. */
 const PRESS_PX = 40;
+/** A press that moves further than this (px) before it lifts was a drag, not a click on an object. */
+const CLICK_SLOP_PX = 5;
 const NO_PLACES: readonly never[] = [];
 
 export function InteractionLayer(props: WorldLayerProps) {
@@ -58,6 +62,8 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const activity = useContext(WorldActivityContext);
     const graph = useContext(WorldGraphContext);
     const { mode } = useContext(WorldModeContext);
+    const modeRef = useRef(mode);
+    modeRef.current = mode;
     const copy = graph?.copy ?? AGENT_WORLD_COPY_EN;
     const { scene, camera, gl } = useThree();
     const host = gl.domElement.parentElement;
@@ -69,6 +75,11 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const [over, setOver] = useState<string | null>(null);
     const [focus, setFocus] = useState<string | null>(null);
     const [markHover, setMarkHover] = useState<string | null>(null);
+    const [objectHover, setObjectHover] = useState<string | null>(null);
+    // Each place's name-plate anchor: its badge pins there (`pinToPlates`).
+    const plates = usePlaceAnchors();
+    const platesRef = useRef(plates);
+    platesRef.current = plates;
     const [following, setFollowing] = useState<string | null>(null);
     const pointer = useRef<{ x: number; y: number } | null>(null);
     const scan = useRef({ at: -Infinity, tags: [] as Target[] });
@@ -92,7 +103,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
             const stops = floors ? floorTargets(bus.placement, rooms, (key) => bus.slotOf(key)) : [];
             marks.current = { placement: bus.placement, extrude, floors, list: [...rooms, ...stops] };
         }
-        if (now - scan.current.at >= SCAN_S) scan.current = { at: now, tags: tagTargets(scene, places) };
+        if (now - scan.current.at >= SCAN_S) scan.current = { at: now, tags: pinToPlates(tagTargets(scene, places), platesRef.current) };
         const next = [...marks.current.list, ...scan.current.tags, ...agentTargets(crowd, activity, (key) => bus.slotOf(key), (id) => walkers.get(id))];
         live.current = next;
         if (framing.current && frameOpened(bus, next, framing.current, shareOf.current?.() ?? 0)) framing.current = null;
@@ -159,12 +170,44 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         setPicked({ key: t.key, how });
     }, [picked, ports, select]);
 
-    // The pointer over the stage (the tooltip follows it) and the touch long press (pick what is under the finger).
+    // The ONE ray under a screen point (the hover and a click on an object, and the ground point a Design drag reads).
+    const rayAt = useMemo(() => {
+        const ray = new Raycaster(), ndc = new Vector2();
+        return (clientX: number, clientY: number): Ray | null => {
+            const r = gl.domElement.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return null;
+            ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+            ray.setFromCamera(ndc, camera);
+            return ray.ray;
+        };
+    }, [gl, camera]);
+    // The object under the pointer on the canvas itself (a badge or plate over it hovers through its own handlers).
+    const objectAt = useCallback((e: MouseEvent): Target | null => {
+        if (e.target !== gl.domElement) return null;
+        const ray = rayAt(e.clientX, e.clientY);
+        return ray ? hoverTargetOn(ray, live.current) : null;
+    }, [gl, rayAt]);
+
+    // The pointer over the stage (the tooltip follows it, and what it is on hovers), a click on a place object or an agent
+    // (it picks it, as its badge does: mockup `useHandle`), and the touch long press (pick what is under the finger).
     useEffect(() => {
         const box = gl.domElement.closest<HTMLElement>('[data-stage]') ?? host;
         if (!box) return undefined;
-        const move = (e: PointerEvent) => { const r = box.getBoundingClientRect(); pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top }; };
-        const leave = () => { pointer.current = null; };
+        let downAt: { x: number; y: number } | null = null;
+        const move = (e: PointerEvent) => {
+            const r = box.getBoundingClientRect(); pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+            setObjectHover(objectAt(e)?.key ?? null);
+        };
+        const leave = () => { pointer.current = null; setObjectHover(null); };
+        const down = (e: PointerEvent) => { downAt = { x: e.clientX, y: e.clientY }; };
+        const click = (e: MouseEvent) => {
+            // A drag (an orbit or a pan) that ends where it began is still a drag past this slop: no pick.
+            if (modeRef.current === 'walk' || !downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > CLICK_SLOP_PX) return;
+            const r = box.getBoundingClientRect();
+            if (bus.pick(e.clientX - r.left, e.clientY - r.top)?.kind === 'mark') return;
+            const t = objectAt(e);
+            if (t) { select(t); setPicked({ key: t.key, how: 'pointer' }); }
+        };
         const press = (e: Event) => {
             const { x, y } = (e as CustomEvent<StageLongPressDetail>).detail;
             const hit = bus.pick(x, y);
@@ -174,24 +217,29 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         };
         box.addEventListener('pointermove', move);
         box.addEventListener('pointerleave', leave);
+        box.addEventListener('pointerdown', down);
+        box.addEventListener('click', click);
         box.addEventListener(STAGE_LONG_PRESS, press);
-        return () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerleave', leave); box.removeEventListener(STAGE_LONG_PRESS, press); };
-    }, [gl, host, bus, select]);
+        return () => {
+            box.removeEventListener('pointermove', move); box.removeEventListener('pointerleave', leave);
+            box.removeEventListener('pointerdown', down); box.removeEventListener('click', click); box.removeEventListener(STAGE_LONG_PRESS, press);
+        };
+    }, [gl, host, bus, select, objectAt]);
 
     const groundAt = useMemo(() => {
-        const ray = new Raycaster(), ndc = new Vector2(), ground = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3();
+        const ground = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3();
         // The ground point under a screen point, on the horizontal plane at `height` (a raised floor's top, else y = 0).
         return (clientX: number, clientY: number, height = 0): [number, number] | null => {
-            const r = gl.domElement.getBoundingClientRect();
-            if (r.width === 0 || r.height === 0) return null;
-            ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-            ray.setFromCamera(ndc, camera);
+            const ray = rayAt(clientX, clientY);
+            if (!ray) return null;
             ground.constant = -height;
-            return ray.ray.intersectPlane(ground, hit) ? [hit.x, hit.z] : null;
+            return ray.intersectPlane(ground, hit) ? [hit.x, hit.z] : null;
         };
-    }, [gl, camera]);
+    }, [rayAt]);
 
-    const hover = rimTarget(roster, over, focus, markHover);
+    // The stage's hovered mark first (its own picker), else the place object or agent under the pointer.
+    const hovered = markHover ?? objectHover;
+    const hover = rimTarget(roster, over, focus, hovered);
     useOverlayRoot(host, <InteractionDom bus={bus} copy={copy} ports={ports} roster={roster} live={() => live.current} picked={picked}
         hover={hover} over={over} focus={focus} mode={mode} pointer={() => pointer.current} groundAt={groundAt}
         onPick={pick} onOver={setOver} onFocusKey={setFocus} onClear={() => setPicked(null)} />);
@@ -199,7 +247,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const byKey = (key: string | null) => (key ? live.current.find((t) => t.key === key) ?? null : null);
     const focusColour = world?.worldFocus ?? colors.worldAccent;
     return <>
-        <HoverRim target={() => byKey(over ?? focus ?? markHover)} color={focusColour} />
+        <HoverRim target={() => byKey(over ?? focus ?? hovered)} color={focusColour} />
         <SelectionRing target={() => (mode === 'walk' ? null : byKey(picked?.key ?? null))} color={focusColour} reducedMotion={reducedMotion} />
         <StageHalos targets={() => live.current} accent={colors.worldAccent} warn={colors.warnTop} reducedMotion={reducedMotion} />
         <DesignGizmo target={() => { const t = mode === 'design' ? byKey(picked?.key ?? null) : null; return t?.tag?.move ? t : null; }} color={focusColour} />

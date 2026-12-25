@@ -12,8 +12,12 @@ vi.mock('../middleware/authMiddleware', () => ({
   requireRole: () => async (_c: any, next: any) => next(),
 }));
 
-import { createImportRoutes } from './importRoutes';
+import { Hono } from 'hono';
+import { createImportRoutes, serveImport } from './importRoutes';
 import { IMPORT_DATASETS, IMPORT_REGISTRY_FINGERPRINT, listImportKinds } from '../../application/insights/boardImport';
+import { getImporter } from '../../application/import/importers';
+import { errorHandler } from '../middleware/errorHandler';
+import type { HonoEnv } from '../../env';
 
 /** Fake db: captures the one multi-row insert the importer is allowed to make. */
 function makeDb() {
@@ -125,6 +129,24 @@ describe('importRoutes — POST /:kind serves every registered importer', () => 
     const res = await createImportRoutes(db).request('/workflow-definition', post({ yaml: '' }), ENV);
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'yaml is required' });
+  });
+});
+
+describe('serveImport — role refusal', () => {
+  it('regression: a caller below the importer’s declared role gets 403 with code role_required and the required role', async () => {
+    const { db, inserts } = makeDb();
+    const app = new Hono<HonoEnv>();
+    app.onError(errorHandler);
+    app.use('*', async (c, next) => { c.set('role' as never, 'developer' as never); await next(); });
+    app.post('/x', (c) => serveImport(c, getImporter('connector-openapi')!, db));
+    const res = await app.request('/x', post({ key: 'k', spec: '{}' }), ENV);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "Requires at least 'manager' role, caller has 'developer'",
+      code: 'role_required',
+      details: { requiredRole: 'manager' },
+    });
+    expect(inserts).toHaveLength(0);
   });
 });
 

@@ -38,7 +38,6 @@ export const ALLOWLIST = [
     'api/src/application/swimlane/resolveAssignedAgent.ts',
     'api/src/application/workflow/subflowDefinitionGateway.ts',
     'api/src/domain/learning/xapiStatement.ts',
-    'api/src/domain/replay/replayScope.ts',
     'api/src/domain/replay/summaryCitations.ts',
     'api/src/presentation/routes/canvasInviteLinkRoutes.ts',
     'api/src/presentation/routes/canvasWidgetHostRoutes.ts',

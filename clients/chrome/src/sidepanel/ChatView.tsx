@@ -25,8 +25,7 @@ import {
   PendingQuestionBanner,
   QueuedTurnChips,
   modelRemedies,
-  StarterGroup,
-  StarterTile,
+  PromptStarters,
   SurfaceEmptyState,
   SurfaceFooter,
   askUserAnchorId,
@@ -49,7 +48,7 @@ import { KimiConnectCard } from './KimiConnect';
 import { useInferenceModeState, useRun, useServices, useViewerId } from './hooks';
 import { rovrLookup } from './labels/rovrLookup';
 import { RovrComposer } from './RovrComposer';
-import { ROVR_STARTERS } from './rovrStarters';
+import { rovrStarters } from './rovrStarters';
 import { rovrDiagramFences } from './rovrDiagramFences';
 import { useRovrChatOptions } from './useRovrChatOptions';
 import { rovrPrefetchTimeline } from './knowledge/knowledgeChips';
@@ -274,13 +273,7 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
           layout="docked"
           title={t('chatEmptyTitle')}
           hint={t('chatEmpty')}
-          starters={(
-            <StarterGroup heading={t('suggestionsLabel')}>
-              {ROVR_STARTERS.map((s) => (
-                <StarterTile key={s.id} icon={s.icon} label={t(s.label)} hint={t(s.prompt)} onClick={() => draftStore.set(t(s.prompt))} />
-              ))}
-            </StarterGroup>
-          )}
+          starters={<PromptStarters heading={t('suggestionsLabel')} items={rovrStarters()} onPick={(text) => draftStore.set(text)} />}
         />
       ) : undefined}
       notices={fallbackNotice || conv.error ? (

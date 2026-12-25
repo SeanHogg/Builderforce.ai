@@ -67,7 +67,7 @@ export function useBrainAccountPreferences() {
 
   // The shape a run request consumes (`options.runShaping`): ONE value every web surface
   // (Brain panel, Canvas composer) passes on, persisted per user with the account preferences.
-  const runShaping = useMemo<{ effort: BrainEffort; thinking: boolean }>(() => ({ effort, thinking }), [effort, thinking]);
+  const runShaping = useMemo(() => ({ effort, thinking, webBrowsing }), [effort, thinking, webBrowsing]);
 
   return {
     runShaping,

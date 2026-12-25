@@ -90,6 +90,14 @@ describe('LandingCanvasHero', () => {
     stubViewport(false);
   });
 
+  it('lets a visitor edit a starter before submitting it', () => {
+    render(<LandingCanvasHero />);
+    fireEvent.click(screen.getByText('heroSuggestCampaign'));
+    expect(screen.getByRole('textbox', { name: 'heroPromptPlaceholder' })).toHaveValue('heroSuggestCampaignPrompt');
+    expect(screen.queryByText('heroSuggestCampaign')).toBeNull();
+    expect(startGuestCreationSession).not.toHaveBeenCalled();
+  });
+
   it('seeds the board with every localized object once mounted on a wide viewport', async () => {
     render(<LandingCanvasHero />);
     await waitFor(() => expect(screen.getByText('Q3 pipeline.csv')).toBeInTheDocument());

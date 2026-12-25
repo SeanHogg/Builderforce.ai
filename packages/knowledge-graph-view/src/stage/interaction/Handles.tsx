@@ -11,9 +11,9 @@ import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { fillTemplate } from '../../template';
 import type { StageBus } from '../anchor/stageBus';
 import { AFFORD, verbLabel, type ActionPorts, type Target } from './affordances';
-import { fitHandles, type HandleSpot } from './handleLayout';
+import { fitHandles, PLATE_CLEAR_PX, type HandleSpot } from './handleLayout';
 import { screenOf, useStageFrame } from './project';
-import { anchorOf } from './targets';
+import { badgeAnchorOf } from './targets';
 
 export type PickHow = 'pointer' | 'key';
 
@@ -50,8 +50,10 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
         const spots: HandleSpot[] = [];
         if (!hidden) for (const t of live()) {
             if (t.key === picked || !els.current.has(t.key)) continue;
-            const at = screenOf(projector, anchorOf(t));
-            if (at) spots.push({ key: t.key, x: at.x, y: at.y, verbWidth: widths.current.get(t.key) ?? VERB_WIDTH, asked: asked.has(t.key) });
+            // A place's badge stands on its name plate's anchor, lifted clear of the plate: the chip above, the name under it.
+            const at = screenOf(projector, badgeAnchorOf(t));
+            if (at) spots.push({ key: t.key, x: at.x, y: at.y, verbWidth: widths.current.get(t.key) ?? VERB_WIDTH, asked: asked.has(t.key),
+                ...(t.pin ? { lift: PLATE_CLEAR_PX } : {}) });
         }
         const placed = new Map(fitHandles(spots, projector).map((p) => [p.key, p]));
         for (const [key, el] of els.current) {

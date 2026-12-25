@@ -6,11 +6,18 @@
 import type { ModelCompletion, ModelRequest, RunPolicy, RunState } from "./contract.js";
 import type { TurnAsk } from "./policy/model/handoff.js";
 import type { RunAgentInput } from "./runContext.js";
-import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
+import { measureWorkflow, workflowScope, type WORKFLOW_OPERATION_DEFS, type WorkflowOperation } from "./telemetry/workflowMetrics.js";
+
+/** The operations the registry places under the `kernel` stage (derived, so a new kernel operation is one registry row). */
+export type KernelOperation = { [K in WorkflowOperation]: (typeof WORKFLOW_OPERATION_DEFS)[K]["stage"] extends "kernel" ? K : never }[WorkflowOperation];
+
+/** One kernel operation of a step, measured under the `kernel` stage with the run's scope and its abort signal. */
+export function measureKernelOperation<T>(input: RunAgentInput, step: number, operation: KernelOperation, action: () => Promise<T>): Promise<T> {
+  return measureWorkflow(input.ports.events, { ...workflowScope(input, step), operation }, "kernel", action, undefined, input.signal);
+}
 
 export function measureModelRequest(input: RunAgentInput, step: number, request: ModelRequest, operation: "model_request" | "model_synthesis" = "model_request"): Promise<ModelCompletion> {
-  return measureWorkflow(input.ports.events, { ...workflowScope(input, step), operation }, "kernel",
-    () => input.ports.model.complete(request, input.signal), undefined, input.signal);
+  return measureKernelOperation(input, step, operation, () => input.ports.model.complete(request, input.signal));
 }
 
 /**

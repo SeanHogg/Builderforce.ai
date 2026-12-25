@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tenantRoutingOf } from "./tenantRouting";
-import { tenantRowsOf, type TenantArtifactView } from "./tenantModelRows";
+import { tenantRowsOf, tenantTraceId, type TenantArtifactView } from "./tenantModelRows";
 
 /**
  * The routing facts of the tenant's local rows: roles from the registered models (`roles`, else
@@ -24,7 +24,7 @@ describe("tenantRoutingOf", () => {
     ]);
     expect(routing).toEqual([
       { ref: "local/bfi/tenant-art1", artifactId: "art1", roles: ["code"], promoted: true, traceId: "a".repeat(32) },
-      { ref: "local/bfi/tenant-art2", artifactId: "art2", roles: ["plan"], promoted: false },
+      { ref: "local/bfi/tenant-art2", artifactId: "art2", roles: ["plan"], promoted: false, traceId: tenantTraceId("art2") },
     ]);
   });
 

@@ -22,7 +22,7 @@
 import { useId } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { EMPTY_GATEWAY_MODEL_OPTIONS } from '@seanhogg/builderforce-brain-embedded';
+import { Icon } from '@/components/ui/Icon';
 import { BrainConversationView, ChatErrorBanner, SurfaceEmptyState, SurfaceHeader, TranslationPickerScope, requestComposerMenu, useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
 import { WebAiSurface } from '@/components/ai-surface/WebAiSurface';
 import { useBrainTimelineLabels } from '@/i18n/useBrainTimelineLabels';
@@ -36,7 +36,6 @@ import { GuestCapWall, GuestDisabledCTA } from './GuestBrainWalls';
 import { useGuestBrainSession } from './useGuestBrainSession';
 import { useModelRemedies } from './useModelRemedies';
 import { webAttachmentDownload } from '@/lib/brain/webAttachmentDownload';
-import { useGuestExecutionSteps } from '@/lib/brain/hooks/useGuestExecutionSteps';
 
 /** `GuestAiUnavailableError`'s message — the guest transport's "no token to be had". */
 const GUEST_AI_UNAVAILABLE = 'guest-ai-unavailable';
@@ -57,8 +56,6 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
   const tCommon = useTranslations('common');
   const tBrainCaps = useTranslations('brain.capabilities');
   const timelineLabels = useBrainTimelineLabels();
-  // The ONE "Show execution steps" preference (default ON), kept in this browser: a guest has no account to keep it in.
-  const { showExecutionSteps, setShowExecutionSteps } = useGuestExecutionSteps();
   const s = useGuestBrainSession({ initialPrompt, inviteCode });
   const { conv, room } = s;
   const promptHistory = useUserPromptHistory(conv.messages);
@@ -115,7 +112,7 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
         ) : undefined}
         empty={gate ?? (hasThread ? undefined : (
           <SurfaceEmptyState
-            layout={layout}
+            layout="docked"
             title={s.inRoom ? tRoom('emptyTitle') : t('emptyTitle')}
             hint={s.inRoom ? tRoom('emptyBody') : t('emptyBody')}
             starters={(
@@ -142,7 +139,7 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
               // The conversation's own trace (the view gates it by the preference); somebody ELSE's turn streams through the same view.
               conv={{ ...conv, streamingText: conv.streamingText || room.streamingPeer?.text || '' }}
               running={conv.sending || !!room.streamingPeer}
-              showExecutionSteps={showExecutionSteps}
+              showExecutionSteps={s.composer.executionSteps}
               noticeDismissLabel={tCommon('dismiss')}
               onDownloadAttachment={webAttachmentDownload}
               conversationKey={s.activeChatId}
@@ -190,30 +187,17 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
                 disabled={!s.ready}
                 running={conv.sending}
                 onStop={() => conv.stop()}
-                // The ONE "Show execution steps" preference, kept in this browser for a guest.
-                executionSteps={showExecutionSteps}
-                onExecutionStepsChange={setShowExecutionSteps}
-                // A guest has no workspace behind the box: no plan, meters or Evermind to show.
-                account={null}
-                // The Model tab: no gateway catalogue for a guest — the models downloaded
-                // into THIS browser (the composer's on-device list) and the mode control.
-                modelOptions={EMPTY_GATEWAY_MODEL_OPTIONS.options}
-                modelSelection={s.modelSelection}
-                onModelSelectionChange={s.setModelSelection}
+                {...s.composer}
                 composerId={composerId}
-                signedIn={false}
                 // THE first-run gate, shared with the landing prompt's auto-send — so the
                 // question shows here for either, and nothing is sent before a choice.
                 modeGate={s.modeGate}
                 showVoice
-                rows={isPage ? 3 : 2}
-                // Inviting people is only offered when this deployment can host a
-                // shared room AND the visitor isn't already in one.
-                contextControls={!s.inRoom && s.roomsEnabled && s.ready ? (
-                  <button type="button" onClick={() => { void s.startRoom(); }} disabled={s.joining} className="gb-invite">
-                    {s.joining ? tRoom('starting') : tRoom('invitePeople')}
-                  </button>
-                ) : undefined}
+                addMenuItems={!s.inRoom && s.roomsEnabled && s.ready ? [{
+                  id: 'invite', icon: <Icon name="plus" size={16} />,
+                  label: s.joining ? tRoom('starting') : tRoom('invitePeople'),
+                  onSelect: () => { if (!s.joining) void s.startRoom(); },
+                }] : undefined}
                 secondaryContent={(
                   <span className="gb-remaining">
                     {s.remaining !== null
@@ -237,9 +221,6 @@ export function GuestBrainPanel({ variant, initialPrompt, inviteCode, onClose }:
         .gb-author-muted { color: var(--text-muted); font-weight: 600; }
         .gb-error { font-size: var(--font-size-small); color: var(--error-text, var(--danger)); background: var(--error-bg, var(--bg-elevated)); border-radius: var(--radius-md); padding: 8px 12px; }
         .gb-remaining { font-size: var(--font-size-small); color: var(--text-muted); }
-        .gb-invite { padding: 0 12px; font-size: var(--font-size-small); font-weight: 600; border: none; border-radius: var(--radius-full); background: transparent; color: var(--text-muted); cursor: pointer; min-height: 32px; white-space: nowrap; }
-        .gb-invite:hover:not(:disabled) { color: var(--text-primary); background: var(--surface-interactive, var(--bg-elevated)); }
-        .gb-invite:disabled { opacity: 0.5; cursor: default; }
         @media (max-width: 640px) {
           .gb-page { height: calc(100vh - 80px); border-radius: 0; border-left: none; border-right: none; }
         }

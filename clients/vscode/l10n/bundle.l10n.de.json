@@ -1061,13 +1061,13 @@
   "Hybrid": "Hybrid",
   "This device first, then BuilderForce cloud when it needs to": "Zuerst dieses Gerät, bei Bedarf die BuilderForce-Cloud",
   "Local only": "Nur lokal",
-  "Only models on this device — nothing is sent to the cloud": "Nur Modelle auf diesem Gerät — nichts wird an die Cloud gesendet",
+  "Only models on this device — nothing is sent to the cloud": "Nur Modelle auf diesem Gerät – nichts wird in die Cloud gesendet",
   "Specific model": "Bestimmtes Modell",
-  "The model you pick always runs — cloud, your connected accounts or one local model": "Das gewählte Modell läuft immer — Cloud, Ihre verbundenen Konten oder ein lokales Modell",
+  "The model you pick always runs — cloud, your connected accounts or one local model": "Das gewählte Modell läuft immer – in der Cloud, über deine verbundenen Konten oder lokal",
   "How should BuilderForce run models?": "Wie soll BuilderForce Modelle ausführen?",
   "Run models": "Modelle ausführen",
   "Recommended": "Empfohlen",
-  "You can change this any time by choosing a model in the / menu, under Agents.": "Sie können das jederzeit ändern, indem Sie im /-Menü unter „Agenten“ ein Modell wählen.",
+  "You can change this any time by choosing a model in the / menu, under Agents.": "Du kannst das jederzeit ändern, indem du im /-Menü unter „Agenten“ ein Modell wählst.",
   "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.": "„Nur lokal“ hält diesen Lauf auf diesem Gerät, daher konnte er BuilderForce nicht erreichen. Wähle im /-Menü unter „Agenten“ ein Modell, um es zuzulassen.",
   "Account sync is off, so this could not be saved to your account. Turn on builderforce.platform.synchronize in Settings, or keep working locally.": "Die Kontosynchronisierung ist aus, daher konnte dies nicht in deinem Konto gespeichert werden. Aktiviere builderforce.platform.synchronize in den Einstellungen oder arbeite lokal weiter.",
   "One of your builderforce.platform.* settings turned off what this run needed. Change it in Settings, or pick another model in the / menu.": "Eine deiner builderforce.platform.*-Einstellungen hat ausgeschaltet, was dieser Lauf brauchte. Ändere sie in den Einstellungen oder wähle im /-Menü ein anderes Modell.",
@@ -2257,5 +2257,6 @@
   "verification": "die Verifizierung",
   "exploring the code": "das Erkunden des Codes",
   "chat": "den Chat",
-  "quick utility tasks": "schnelle Hilfsaufgaben"
+  "quick utility tasks": "schnelle Hilfsaufgaben",
+  "Requires Developer role": "Erfordert die Rolle „Entwickler“"
 }

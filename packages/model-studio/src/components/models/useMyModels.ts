@@ -11,6 +11,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStudioHost } from '../../host/ModelStudioHost';
 import {
+  artifactFormat,
+  manifestWithTrace,
   cancelBodyThenThrow,
   cleanUpThenThrow,
   digestAlgSummary,
@@ -122,7 +124,11 @@ export function useMyModels({ blobMaxBytes = BLOB_SAVE_MAX_BYTES }: UseMyModelsO
       // their work synchronously): open the export's destination — one folder for several large
       // files, else a picker per large file — so a browser picker keeps the click's user
       // activation. Nothing is fetched yet.
-      const destination = await openArtifactExport(manifestFiles, files, { blobMaxBytes }).catch((error: unknown) => {
+      // The web can write an installable store directory. The editor has its own install action.
+      const install = downloadHost === 'web' && artifactFormat(artifact.format).runsOn.includes('bfi')
+        ? manifestWithTrace(artifact.manifest, span.traceId) : undefined;
+      if (install && (install.id !== artifact.id || install.format !== artifact.format)) throw new StudioError('artifactPathUnsafe', artifact.id);
+      const destination = await openArtifactExport(manifestFiles, files, { blobMaxBytes, install }).catch((error: unknown) => {
         dismissed = (error as { name?: unknown } | null)?.name === 'AbortError';
         throw error;
       });

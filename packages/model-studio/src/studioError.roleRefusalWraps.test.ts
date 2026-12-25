@@ -8,8 +8,11 @@ import { StudioError, isRoleRequiredError, refusingRole } from './studioError';
  * siblings. A 403 the server names with ANOTHER code keeps its own failure.
  */
 
-const transportError = (status: number, code?: string) =>
-  Object.assign(new Error(`Requires at least 'developer' role, caller has 'viewer'`), { status, ...(code ? { code } : {}) });
+const transportError = (status: number, code?: string, details?: unknown) =>
+  Object.assign(new Error(`Requires at least 'developer' role, caller has 'viewer'`), { status, ...(code ? { code } : {}), ...(details ? { details } : {}) });
+
+/** The server's real Developer refusal as a thrown transport error: the code AND the role it names. */
+const developerRefusal = () => transportError(403, 'role_required', { requiredRole: 'developer' });
 
 const jsonBody = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

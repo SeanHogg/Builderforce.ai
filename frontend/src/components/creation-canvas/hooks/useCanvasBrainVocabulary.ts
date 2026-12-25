@@ -8,6 +8,7 @@ import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canva
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { canvasBuildActions, type BoundCanvasBuild } from '@/lib/canvasBuildTools';
 import { useConfirmShellCommand } from '@/hooks/useConfirmShellCommand';
+import { useRole } from '@/lib/rbac';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { notifyWorkspaceFilesChanged } from '@/lib/workspaceFileEvents';
 import { canvasFounderOpsActions, type CanvasFounderOpsContext } from '@/lib/canvasFounderOpsTools';
@@ -108,6 +109,8 @@ export function useCanvasBrainVocabulary({ buildSocialFeedNode, convertObjectToD
   const { nodes } = useCanvasGraph();
   const { layoutViewportRef } = useCanvasFlowRefs();
   const { sessionId, persistence, canEdit, requireAccount } = useCanvasSessionFacts();
+  // The WORKSPACE role, so a tool whose write needs one (a corpus import) refuses up front; undefined outside an AuthProvider.
+  const tenantRole = useRole();
   const { openAccountGate } = useCanvasSessionControls();
   const { recentJournalEvidence } = useCanvasActionHistory();
   const { canvasText, fmt, t, tSocial } = useCanvasI18nSlice();
@@ -192,8 +195,8 @@ export function useCanvasBrainVocabulary({ buildSocialFeedNode, convertObjectToD
     hasApp,
   });
   const actionContext = useMemo(() => createCanvasActionContext({
-    sessionId, persistence, canEdit, t, tSocial, fmt, stage, setDockPanel, inFlightRequestRef, turnScopeRef, layoutViewportRef, inFlightUseCaseIdRef, turnToolCallsRef,
-  }, actionLiveRef), [actionLiveRef, canEdit, fmt, inFlightUseCaseIdRef, layoutViewportRef, persistence, inFlightRequestRef, turnScopeRef, sessionId, setDockPanel, stage, t, tSocial, turnToolCallsRef]);
+    sessionId, persistence, canEdit, tenantRole, t, tSocial, fmt, stage, setDockPanel, inFlightRequestRef, turnScopeRef, layoutViewportRef, inFlightUseCaseIdRef, turnToolCallsRef,
+  }, actionLiveRef), [actionLiveRef, canEdit, tenantRole, fmt, inFlightUseCaseIdRef, layoutViewportRef, persistence, inFlightRequestRef, turnScopeRef, sessionId, setDockPanel, stage, t, tSocial, turnToolCallsRef]);
   const { appActions } = useContributedSurfaceActions();
   const canvasActions = useMemo<BrainAction[]>(() => ([...canvasInlineActions(actionContext), ...canvasBuildActionList, ...canvasFounderOpsActionList, ...canvasEquityActionList, ...canvasHiringPostingActionList, ...canvasDataRoomActionList, ...canvasDocumentTemplateActionList, ...canvasLegalDocumentActionList, ...canvasLegalRecordActionList, ...canvasSignatureActionList, ...canvasSellMotionActionList, ...canvasPromptLibraryActionList, ...(canEdit && persistence === 'server' ? appActions ?? [] : [])].filter((action) => persistence === 'server' || !canvasToolRequiresAccount(action.name))),
   [actionContext, appActions, canEdit, canvasBuildActionList, canvasFounderOpsActionList, canvasEquityActionList, canvasHiringPostingActionList, canvasDataRoomActionList, canvasDocumentTemplateActionList, canvasLegalDocumentActionList, canvasLegalRecordActionList, canvasSignatureActionList, canvasSellMotionActionList, canvasPromptLibraryActionList, persistence]);

@@ -1074,17 +1074,17 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const handle = screen.getByRole('separator', { name: 'Resize prompt area' });
     // String form: jest-dom parses it into the same declaration object the object form
     // takes, but a custom property is not a key of `Partial<CSSStyleDeclaration>`.
-    expect(shell).toHaveStyle('--canvas-prompt-height: 34px');
-    expect(prompt).toHaveAttribute('rows', '1');
+    expect(shell).toHaveStyle('--canvas-prompt-height: 55px');
+    expect(prompt).toHaveAttribute('rows', '2');
 
     fireEvent.pointerDown(handle, { pointerId: 1, clientY: 500 });
     fireEvent.pointerMove(handle, { pointerId: 1, clientY: 430 });
-    expect(shell).toHaveStyle('--canvas-prompt-height: 104px');
-    expect(handle).toHaveAttribute('aria-valuenow', '104');
+    expect(shell).toHaveStyle('--canvas-prompt-height: 125px');
+    expect(handle).toHaveAttribute('aria-valuenow', '125');
     fireEvent.pointerUp(handle, { pointerId: 1, clientY: 430 });
 
     fireEvent.keyDown(handle, { key: 'ArrowDown' });
-    expect(shell).toHaveStyle('--canvas-prompt-height: 88px');
+    expect(shell).toHaveStyle('--canvas-prompt-height: 109px');
   });
 
   it('moves Brain into its Object rather than putting a second chat on the board', () => {

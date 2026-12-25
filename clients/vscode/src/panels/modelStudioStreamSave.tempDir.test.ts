@@ -71,10 +71,10 @@ describe("the local commit's rename", () => {
     const rename = vi.spyOn(fsPromises, "rename").mockRejectedValueOnce(blocked);
     try {
       expect(await saves.close(id, false)).toBe(true);
+      expect(rename).toHaveBeenCalledTimes(2);
     } finally {
       rename.mockRestore();
     }
-    expect(rename).toHaveBeenCalledTimes(2);
     expect(sleep).toHaveBeenCalledTimes(1);
     expect(readFileSync(target, "utf8")).toBe("weights");
     expect(readdirSync(dir)).toEqual(["model.gguf"]);

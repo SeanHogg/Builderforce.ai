@@ -4,7 +4,7 @@
  * summary. All best-effort — none may change the run's own outcome. Split out of `cloudFinalize.ts`.
  */
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { type TicketRepoContext } from '../repos/commitFileAsPendingChange';
+import type { CloudFinalizeContext } from './cloudFinalizeContext';
 import { publishAgentRunVerdict } from '../checks/publishTaskVerdict';
 import { postRepoPrComment } from '../repos/postPrComment';
 import { contributeTextToProjectEverminds } from '../llm/projectEvermind';
@@ -20,13 +20,7 @@ import type { summarizeDeliverablePaths } from '../delivery/deliverableEvidence'
 export async function publishFinalizedRun(
   env: Env,
   db: Db,
-  a: {
-    tenantId: number;
-    cloudAgentRef: string | undefined;
-    executionId: number;
-    taskRow: { id: number; title: string };
-    agentLabel: string;
-    repoCtx: TicketRepoContext | null;
+  a: CloudFinalizeContext & {
     writtenPaths: Set<string>;
     cancelled: boolean;
     evidence: ReturnType<typeof summarizeDeliverablePaths>;

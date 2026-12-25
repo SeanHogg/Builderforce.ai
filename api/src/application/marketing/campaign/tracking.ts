@@ -65,6 +65,7 @@ export async function recordOpen(db: Db, trackToken: string, env?: Env): Promise
 export async function recordClick(db: Db, trackToken: string, linkId: string, env?: Env): Promise<string | null> {
   if (!/^[1-9]\d{0,8}$/.test(linkId)) return null;
   const links = marketingCampaignSends.links;
+  // tenant-scope: credential-keyed — the public click link carries only the unguessable per-send track token; no tenant is known until the row answers
   const [registered] = await db.update(marketingCampaignSends)
     .set({ links: sql`jsonb_set(${links}, ARRAY[${linkId}::text, 'clicks'],
       to_jsonb((${links} -> ${linkId}::text ->> 'clicks')::bigint + 1))` })

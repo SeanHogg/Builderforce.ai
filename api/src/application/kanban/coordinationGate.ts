@@ -35,7 +35,7 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { TenantRole, hasMinRole, type TenantRoleName } from '../../domain/shared/types';
+import { TenantRole, hasMinRole, MANAGER_ROLE_REQUIRED, roleRefusalBody, type RoleRefusalBody, type TenantRoleName } from '../../domain/shared/types';
 import { tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { advertisedName } from '../llm/toolNaming';
@@ -51,27 +51,47 @@ import { getEffectiveManagerPolicy } from '../manager/managerPolicyStore';
  */
 export type CoordinationAuthority = 'manager' | 'open';
 
+/**
+ * A ROLE refusal: a shared role-refusal body (`error`, `code: 'role_required'`,
+ * `details.requiredRole` naming the role actually missing) plus what would make the call
+ * succeed. Below the floor that is `developer`; on a manager-gated project it is the
+ * `MANAGER_ROLE_REQUIRED` body.
+ */
+export type CoordinationRoleRefusalBody = RoleRefusalBody & {
+  /** What would make this call succeed — written for a model to act on. */
+  remedy: string;
+  /** The ticket's project, so the remedy's `manager.configure` call can be made
+   *  without a second lookup. `0` below the floor, where no project was read. */
+  projectId: number;
+};
+
+/** A refusal that is NOT about role: no role code, so no client shows manager-required UI. */
+export type CoordinationNotFoundBody = { error: 'task not found'; remedy: string };
+
+/**
+ * The verdict. A refusal carries the exact `body` and `status` the route answers with,
+ * so every coordination route answers `c.json(verdict.body, verdict.status)` and none
+ * of them can drop or re-word a field.
+ */
 export type CoordinationGateVerdict =
   | { ok: true; authority: CoordinationAuthority }
-  | {
-    ok: false;
-    status: 403;
-    error: 'manager role required';
-    /** What would make this call succeed — written for a model to act on. */
-    remedy: string;
-    /** The ticket's project, so the remedy's `manager.configure` call can be made
-     *  without a second lookup. `0` when the task's project could not be read. */
-    projectId: number;
-  };
+  | { ok: false; reason: 'role'; status: 403; body: CoordinationRoleRefusalBody }
+  | { ok: false; reason: 'not_found'; status: 404; body: CoordinationNotFoundBody };
 
 /** The floor: below this nothing here admits anyone, whatever the project says. */
 const COORDINATION_FLOOR = TenantRole.DEVELOPER;
 
-function refuse(remedy: string, projectId: number): CoordinationGateVerdict {
-  // The `error` string is deliberately the SAME sentence the routes have always
-  // answered with. Clients (and the VS Code relay's own error surfacing) match on it;
-  // the remedy is additive.
-  return { ok: false, status: 403, error: 'manager role required', remedy, projectId };
+function refuseRole(refusal: Readonly<RoleRefusalBody>, remedy: string, projectId: number): CoordinationGateVerdict {
+  // The role code + `details.requiredRole` are what every client maps to its localized
+  // message; the remedy is additive.
+  return { ok: false, reason: 'role', status: 403, body: { ...refusal, remedy, projectId } };
+}
+
+function refuseNotFound(taskId: number): CoordinationGateVerdict {
+  // Answered like every other tenant-scoped miss on this router (`404 task not found`):
+  // a foreign or missing id is not a role problem, and saying "manager role required"
+  // sent the caller looking for a role it already has.
+  return { ok: false, reason: 'not_found', status: 404, body: { error: 'task not found', remedy: `ticket ${taskId} is not on this workspace` } };
 }
 
 /**
@@ -91,7 +111,8 @@ export async function coordinationGate(
   // canvas it was shared, never a ticket's staffing. No project setting opens this: the
   // gate only ever TIGHTENS above the floor.
   if (!hasMinRole(args.role, COORDINATION_FLOOR)) {
-    return refuse('coordination needs the working-team tier', 0);
+    // The role missing here is the FLOOR, so the refusal names developer — not manager.
+    return refuseRole(roleRefusalBody(COORDINATION_FLOOR, { action: 'coordinate a ticket' }), 'coordination needs the working-team tier', 0);
   }
 
   // A manager is admitted whatever the project's posture, and says so — this is the one
@@ -105,14 +126,15 @@ export async function coordinationGate(
     .limit(1);
   // A ticket this workspace does not have. Refusing (rather than admitting and letting
   // the route discover it) is deliberate: some of these routes write through a service
-  // that would happily attach a manifest row to an id nothing owns. The remedy says what
-  // actually happened, so the caller is not sent looking for a role it already has.
-  if (!scope) return refuse(`ticket ${args.taskId} is not on this workspace`, 0);
+  // that would happily attach a manifest row to an id nothing owns. It is a 404 with no
+  // role code, so the caller is not sent looking for a role it already has.
+  if (!scope) return refuseNotFound(args.taskId);
 
   const policy = await getEffectiveManagerPolicy(db, args.tenantId, scope.projectId, env);
   if (!policy.coordinationRequiresManager) return { ok: true, authority: 'open' };
 
-  return refuse(
+  return refuseRole(
+    MANAGER_ROLE_REQUIRED,
     `coordination_requires_manager is on for project ${scope.projectId} — a manager can turn it off with `
     + `${advertisedName('manager.configure')} { projectId: ${scope.projectId}, coordinationRequiresManager: false }`,
     scope.projectId,

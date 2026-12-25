@@ -58,6 +58,7 @@ export async function runCreationCanvasAi(options: CanvasAiOptions): Promise<str
     ...(options.arcStage ? { arcStage: options.arcStage } : {}),
     effort: options.effort,
     thinking: options.thinking,
+    webBrowsing: options.webBrowsing,
     autoApprove: options.autoApprove ?? (() => false),
     ...(options.evermind ? { evermind: options.evermind } : {}),
     ...(options.prefetch ? { prefetch: options.prefetch } : {}),

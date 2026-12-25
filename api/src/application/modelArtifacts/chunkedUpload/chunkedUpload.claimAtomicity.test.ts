@@ -96,6 +96,24 @@ describe('the stale sweep takes the claim', () => {
 });
 
 describe('a part lands only while no claim holds the upload', () => {
+  it('regression: a duplicate writer is rejected before R2 and a replacement hides the prior part', async () => {
+    const h = chunkedHarness(NOW);
+    const o = await opened(h);
+    const send = () => uploadPart(h.deps, { ...USER, uploadId: o.uploadId, path: 'model.gguf', partNumber: 1, ...partBody(gguf()) });
+    const upload = h.multipart.uploadPart.bind(h.multipart);
+    let calls = 0;
+    h.multipart.uploadPart = async (...args) => {
+      calls++;
+      if (calls === 1) {
+        expect(await h.sessions.listParts(o.uploadId)).toEqual([]);
+        expect(await send()).toMatchObject({ ok: false, code: 'upload_completing' });
+      }
+      return upload(...args);
+    };
+    expect(await send()).toMatchObject({ ok: true });
+    expect(calls).toBe(1);
+  });
+
   it('regression: a claim taken while the part streamed refuses it (upload_completing) and records no part', async () => {
     const h = chunkedHarness(NOW);
     const o = await opened(h, false);

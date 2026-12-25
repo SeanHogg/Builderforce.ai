@@ -188,12 +188,13 @@ export async function dispatchCloudRunForTask(
       reportCaughtError(error, { source: 'application/runtime/dispatchCloudRun.ts', operation: 'managed_gate_override_audit', context: { logMessage: '[managed-override] audit row failed to write', details: { tenantId: params.tenantId, taskId: params.taskId } } });
     });
   }
+  const skipContext = {
+    tenantId: params.tenantId, taskId: params.taskId,
+    cloudAgentRef: taskRow.assignedAgentRef ?? submittedBy, lane: taskRow.status,
+  };
   if (!authorization.allowed) {
     await recordAutoRunSkip(env, db, {
-      tenantId: params.tenantId,
-      taskId: params.taskId,
-      cloudAgentRef: taskRow.assignedAgentRef ?? submittedBy,
-      lane: taskRow.status,
+      ...skipContext,
       reason: 'managed_no_role' satisfies AutoRunReason,
       detail: {
         taskId: params.taskId, reason: 'managed_no_role' satisfies AutoRunReason,
@@ -225,8 +226,7 @@ export async function dispatchCloudRunForTask(
   // admitted again, after its row exists, in `startDispatchedExecution`.
   const actingUserId = submittingUserId(submittedBy);
   const admissionCtx = {
-    tenantId: params.tenantId, taskId: params.taskId, cloudAgentRef: taskRow.assignedAgentRef ?? submittedBy,
-    lane: taskRow.status as string | null, submittedBy, force: params.force === true,
+    ...skipContext, submittedBy, force: params.force === true,
     ...(params.parkIfDeferred ? { park: { ...params.parkIfDeferred, payload: params.payload, agentHostId: params.agentHostId } } : {}),
   };
   const preAdmission = await preAdmitRun(env, db, { tenantId: params.tenantId, taskId: params.taskId, actingUserId, checkCap: !hostPinned });
@@ -235,10 +235,7 @@ export async function dispatchCloudRunForTask(
   const cloudGate = hostPinned ? undefined : await enforceCloudRunCap(db, params.tenantId, env);
   if (cloudGate && !cloudGate.allowed) {
     await recordAutoRunSkip(env, db, {
-      tenantId: params.tenantId,
-      taskId: params.taskId,
-      cloudAgentRef: taskRow.assignedAgentRef ?? submittedBy,
-      lane: taskRow.status,
+      ...skipContext,
       reason: 'cloud_run_limit',
       // `reason` must be a real AutoRunReason: the lifecycle ledger reads this blob to
       // resolve the ticket's stall reason, and an off-vocabulary value would resolve to
@@ -277,10 +274,7 @@ export async function dispatchCloudRunForTask(
     );
     if (backoff.blockedBy) {
       await recordAutoRunSkip(env, db, {
-        tenantId: params.tenantId,
-        taskId: params.taskId,
-        cloudAgentRef: taskRow.assignedAgentRef ?? submittedBy,
-        lane: taskRow.status,
+        ...skipContext,
         // The failure COUNT is part of the state: each additional failed run is a real
         // change (it is what walks the ticket toward the breaker), not a repeat.
         reason: backoff.blockedBy,

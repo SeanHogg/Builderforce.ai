@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TenantRole } from '../../domain/shared/types';
+import { MANAGER_ROLE_REQUIRED, TenantRole, roleRefusalBody } from '../../domain/shared/types';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { tasks, projectManagerConfigs, tenantManagerDefaults } from '../../infrastructure/database/schema';
@@ -55,8 +55,12 @@ describe('coordinationGate', () => {
     for (const role of [TenantRole.VIEWER, TenantRole.CONTRIBUTOR, null, undefined, 'nonsense' as never]) {
       const verdict = await coordinationGate(db, undefined, { ...args, role });
       expect(verdict).toEqual({
-        ok: false, status: 403, error: 'manager role required',
-        remedy: 'coordination needs the working-team tier', projectId: 0,
+        ok: false, reason: 'role', status: 403,
+        body: {
+          error: "Requires at least 'developer' role to coordinate a ticket",
+          code: 'role_required', details: { requiredRole: 'developer' },
+          remedy: 'coordination needs the working-team tier', projectId: 0,
+        },
       });
     }
   });
@@ -84,9 +88,13 @@ describe('coordinationGate', () => {
     const verdict = await coordinationGate(db, undefined, { ...args, role: TenantRole.DEVELOPER });
 
     expect(verdict).toEqual({
-      ok: false, status: 403, error: 'manager role required', projectId: PROJECT_ID,
-      remedy: `coordination_requires_manager is on for project ${PROJECT_ID} — a manager can turn it off with `
-        + `builtin_manager_configure { projectId: ${PROJECT_ID}, coordinationRequiresManager: false }`,
+      ok: false, reason: 'role', status: 403,
+      body: {
+        error: 'manager role required', code: 'role_required', details: { requiredRole: 'manager' },
+        projectId: PROJECT_ID,
+        remedy: `coordination_requires_manager is on for project ${PROJECT_ID} — a manager can turn it off with `
+          + `builtin_manager_configure { projectId: ${PROJECT_ID}, coordinationRequiresManager: false }`,
+      },
     });
   });
 
@@ -99,6 +107,50 @@ describe('coordinationGate', () => {
     const db = dbFor({ allowPolicy: false, taskRows: [] });
     const verdict = await coordinationGate(db, undefined as unknown as Env, { ...args, role: TenantRole.DEVELOPER });
 
-    expect(verdict).toMatchObject({ ok: false, status: 403, projectId: 0, remedy: 'ticket 9 is not on this workspace' });
+    expect(verdict).toEqual({
+      ok: false, reason: 'not_found', status: 404,
+      body: { error: 'task not found', remedy: 'ticket 9 is not on this workspace' },
+    });
+  });
+
+  it('regression: a ticket this workspace does not have is a 404 with no role code, not "manager role required"', async () => {
+    const verdict = await coordinationGate(dbFor({ allowPolicy: false, taskRows: [] }), undefined, { ...args, role: TenantRole.DEVELOPER });
+
+    expect(verdict.ok).toBe(false);
+    if (verdict.ok) return;
+    expect(verdict.status).toBe(404);
+    expect(verdict.body.error).not.toBe('manager role required');
+    expect(verdict.body).not.toHaveProperty('code');
+    expect(verdict.body).not.toHaveProperty('details');
+  });
+
+  it('regression: a caller below the floor is refused naming DEVELOPER (the role it lacks), not manager', async () => {
+    const verdict = await coordinationGate(dbFor({ allowPolicy: false }), undefined, { ...args, role: TenantRole.VIEWER });
+
+    expect(verdict).toEqual({
+      ok: false, reason: 'role', status: 403,
+      body: {
+        ...roleRefusalBody(TenantRole.DEVELOPER, { action: 'coordinate a ticket' }),
+        remedy: 'coordination needs the working-team tier', projectId: 0,
+      },
+    });
+    if (verdict.ok || verdict.reason !== 'role') return;
+    expect(verdict.body.details).toEqual({ requiredRole: 'developer' });
+    expect(verdict.body.error).not.toBe('manager role required');
+  });
+
+  it('regression: a developer on a manager-gated project gets the shared manager refusal WITH code role_required', async () => {
+    const db = dbFor({ taskRows: [{ projectId: PROJECT_ID }], projectRows: [{ coordinationRequiresManager: true }] });
+    const verdict = await coordinationGate(db, undefined, { ...args, role: TenantRole.DEVELOPER });
+
+    expect(verdict.ok).toBe(false);
+    if (verdict.ok) return;
+    expect(verdict.status).toBe(403);
+    expect(verdict.body).toEqual({
+      ...MANAGER_ROLE_REQUIRED,
+      projectId: PROJECT_ID,
+      remedy: `coordination_requires_manager is on for project ${PROJECT_ID} — a manager can turn it off with `
+        + `builtin_manager_configure { projectId: ${PROJECT_ID}, coordinationRequiresManager: false }`,
+    });
   });
 });

@@ -11,6 +11,7 @@ import { useFormat } from '@/i18n/useFormat';
 import { useErrorText } from '@/i18n/useErrorMessage';
 import { useCanvasLiveRoom } from '@/lib/live/useCanvasLiveRoom';
 import { type ConnectionStyle, DEFAULT_CONNECTION_STYLE } from '@/lib/canvasConnectionStyle';
+import { guestSettings } from '@/lib/brain/hooks/useGuestComposer';
 import { sessionHasApp } from '@/lib/canvasSessionApp';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { useChatModelOptions } from '@/lib/useLlmModels';
@@ -108,7 +109,7 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
  * The canvas's own state: what is open, the pen in hand, the prompt and the Brain turn in flight — declared once, owned by the
  * provider, read by whichever hook or region acts on it. The board itself (objects, connections, selection) is `CanvasBoardValue`.
  */
-function useBoardState({ sessionId, initialShareOpen, initialPresent, initialModelComparisonIds, hostSurfaces, initialSurface, nodes, selectedId, flowWrapRef }: BoardEntry & {
+function useBoardState({ sessionId, persistence, initialShareOpen, initialPresent, initialModelComparisonIds, hostSurfaces, initialSurface, nodes, selectedId, flowWrapRef }: BoardEntry & {
   nodes: CreationFlowNode[]; selectedId: string | null; flowWrapRef: RefObject<HTMLDivElement | null>;
 }) {
   const fmt = useFormat();
@@ -170,7 +171,7 @@ function useBoardState({ sessionId, initialShareOpen, initialPresent, initialMod
   const thinking = canvasRun.turn != null || canvasRun.running || canvasRun.pendingTurn != null;
   const brainRunStartedAt = useBrainRunStartedAt(thinking, canvasRun.activity?.startedAt ?? null);
   const [activeAgentIds, setActiveAgentIds] = useState<Set<string>>(() => new Set());
-  const [modelSelection, setModelSelection] = useState<ChatModelSelection>({ mode: 'auto' });
+  const [modelSelection, setModelSelection] = useState<ChatModelSelection>(() => persistence === 'local' ? guestSettings().modelSelection : { mode: 'auto' });
   const { options: canvasModelOptions, identity: modelIdentity } = useChatModelOptions();
   // One group per concern, each field named once; a hook's own result IS its group where it holds exactly that concern.
   return {

@@ -1,4 +1,5 @@
 import {
+  buildComposerDirectives,
   effortProfile,
   reasoningForRun,
   resolveBrainStream,
@@ -65,6 +66,7 @@ export interface CanvasBrainRequestInput {
   /** The shared, persisted run shaping (Balanced, thinking off by default). */
   effort: BrainEffort;
   thinking: boolean;
+  webBrowsing?: boolean;
   /** Read live, so a mid-run Auto toggle is honoured. */
   autoApprove: () => boolean;
   /** The shared recall, memory-first answer and learn hooks (D5: on for the canvas). */
@@ -124,7 +126,7 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     reportRunRecord: reportWebRunOutcome,
     ...(input.runId ? { runId: input.runId } : {}),
     // A code / review clone child's standards open its prompt, then the canvas's own block (and a Work turn's Agent Flow) as before.
-    resolvedSystemPrompt: [input.childStandards, canvasSystemBlock(input), input.agentFlow].filter(Boolean).join('\n\n'),
+    resolvedSystemPrompt: [input.childStandards, canvasSystemBlock(input), buildComposerDirectives({ effort: input.effort, web: !!input.webBrowsing }), input.agentFlow].filter(Boolean).join('\n\n'),
     // The canvas opts into the assembled opening (`assembleOpening`) with no fields of its own: an owner turn whose catalog can
     // change code (the build tools) then opens with the engineering standards; a clone child stays role-gated (`childLineage`).
     opening: {},

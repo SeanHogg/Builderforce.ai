@@ -50,9 +50,6 @@ import { createIsolateMemo } from '../../infrastructure/cache/isolateMemo';
 export { EXPORT_FORMATS };
 export type { ExportFormat, ExportResult };
 
-/** R2 key prefix under which published Evermind models live. */
-export const EVERMIND_MODEL_ROOT = 'evermind-models';
-
 export type { EvermindGenerateOptions, EvermindGeneration };
 
 interface LoadedModel {

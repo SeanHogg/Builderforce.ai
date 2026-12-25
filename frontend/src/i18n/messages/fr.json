@@ -44322,6 +44322,7 @@
     "navTrack": "Zoom : carte à plat en haut, 3D en bas",
     "navZoomLevel": "Zoom {n} %",
     "navPending": "Les commandes s’activent une fois le monde affiché",
+    "hudPending": "Ouvrez un projet pour poser des questions sur son code ; les réponses arrivent une fois qu’il est chargé",
     "navReset": "Réinitialiser la vue",
     "navFlat": "À plat",
     "nav3d": "3D",

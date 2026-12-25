@@ -91,11 +91,13 @@ export function ChatInput(props: ChatInputProps) {
   // catalogue opens from `+`; the chips stand down while it is open, while a turn
   // runs, and the moment there is text in the box.
   const starterControl = useComposerStarters(starters);
+  const guest = account === null && props.signedIn === false;
+  const tGuest = useTranslations('guestBrain');
   const menuItems = useMemo<SharedAddMenuItem[] | undefined>(() => {
-    const rows = starterControl.menuItem ? [starterControl.menuItem, ...(addMenuItems ?? [])] : addMenuItems;
+    const rows = [...(starterControl.menuItem ? [starterControl.menuItem] : []), ...(addMenuItems ?? [])];
     // A fragment, not the bare node: the shared menu's ReactNode comes from a second
     // copy of React's types, and only an element is assignable across the two.
-    return rows?.map((row) => ({ ...row, icon: <>{row.icon}</> }));
+    return rows.map((row) => ({ ...row, icon: <>{row.icon}</> }));
   }, [starterControl.menuItem, addMenuItems]);
   // Held turns, as the shared chips every surface lists (removable before they send).
   const queuedChips = queued && queued.items.length > 0
@@ -108,7 +110,7 @@ export function ChatInput(props: ChatInputProps) {
       />
     )
     : null;
-  const above = starterControl.catalog || queuedChips ? <>{starterControl.catalog}{queuedChips}</> : undefined;
+  const above = props.above || starterControl.catalog || queuedChips ? <>{props.above}{starterControl.catalog}{queuedChips}</> : undefined;
   // The chips stand down while the starting points are open; the composer itself hides
   // them over a non-empty box and while a turn runs.
   const suggestionRow = suggestions?.length && !starterControl.open
@@ -159,7 +161,7 @@ export function ChatInput(props: ChatInputProps) {
   return (
     // A form, so a host's submit (and assistive tech) reach the same one branch as
     // Enter and the Send button.
-    <form onSubmit={handleSubmit} className={className}>
+    <form onSubmit={handleSubmit} className={['bf-web-prompt', className].filter(Boolean).join(' ')}>
       <BrainComposer
         value={value}
         onChange={onChange}
@@ -183,6 +185,7 @@ export function ChatInput(props: ChatInputProps) {
         attachments={attachments}
         onAddContext={onAddContext}
         webBrowsing={browsing}
+        addMenuAccess={guest ? { label: tGuest('signUpFree'), request: () => router.push('/register') } : undefined}
         addMenuItems={menuItems}
         mentions={mentionables && mentionables.length > 0 && onMention ? { participants: mentionables, onPick: onMention, detail: mentionDetail } : undefined}
         tickets={ticketables && ticketables.length > 0 && onTicketTag ? { tickets: ticketables, onPick: onTicketTag } : undefined}

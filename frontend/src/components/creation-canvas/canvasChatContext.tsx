@@ -53,6 +53,8 @@ function useBuildCanvasChat() {
       onAttach: intake.attachCanvasArtifact, onAddContext: openObjectPicker, autoMode: autoApply, onAutoModeChange: setAutoApplyMode,
       modelSelection, modelOptions: canvasModelOptions, onModelSelectionChange: setModelSelection, modelIdentity,
       chatMode: sessionMode, onChatModeChange: setSessionMode, memoryEnabled, onMemoryChange: setMemoryMode,
+      webBrowsing: runShapingControls.webBrowsing, onWebBrowsingChange: runShapingControls.setWebBrowsing,
+      executionSteps: runShapingControls.showExecutionSteps, onExecutionStepsChange: runShapingControls.setShowExecutionSteps,
       effort: runShapingControls.effort, onEffortChange: runShapingControls.setEffort, thinking: runShapingControls.thinking, onThinkingChange: runShapingControls.setThinking, contextUsage: brain.brainContextUsage, failover: failoverControl,
     }}
   />;

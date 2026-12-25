@@ -1062,12 +1062,12 @@
   "This device first, then BuilderForce cloud when it needs to": "Primero este dispositivo y, cuando haga falta, la nube de BuilderForce",
   "Local only": "Solo local",
   "Only models on this device — nothing is sent to the cloud": "Solo modelos de este dispositivo: no se envía nada a la nube",
-  "Specific model": "Modelo específico",
-  "The model you pick always runs — cloud, your connected accounts or one local model": "Siempre se ejecuta el modelo que elija: en la nube, sus cuentas conectadas o un modelo local",
+  "Specific model": "Modelo concreto",
+  "The model you pick always runs — cloud, your connected accounts or one local model": "Siempre se ejecuta el modelo que elijas: en la nube, de tus cuentas conectadas o un modelo local",
   "How should BuilderForce run models?": "¿Cómo debe ejecutar BuilderForce los modelos?",
   "Run models": "Ejecutar modelos",
   "Recommended": "Recomendado",
-  "You can change this any time by choosing a model in the / menu, under Agents.": "Puede cambiarlo en cualquier momento eligiendo un modelo en el menú /, en Agentes.",
+  "You can change this any time by choosing a model in the / menu, under Agents.": "Puedes cambiarlo cuando quieras eligiendo un modelo en el menú /, en Agentes.",
   "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.": "«Solo local» mantiene esta ejecución en este dispositivo, así que no pudo llegar a BuilderForce. Elige un modelo en el menú /, en Agentes, para permitirlo.",
   "Account sync is off, so this could not be saved to your account. Turn on builderforce.platform.synchronize in Settings, or keep working locally.": "La sincronización de la cuenta está desactivada, así que esto no se pudo guardar en tu cuenta. Activa builderforce.platform.synchronize en Configuración o sigue trabajando en local.",
   "One of your builderforce.platform.* settings turned off what this run needed. Change it in Settings, or pick another model in the / menu.": "Uno de tus ajustes builderforce.platform.* desactivó lo que esta ejecución necesitaba. Cámbialo en Configuración o elige otro modelo en el menú /.",
@@ -2257,5 +2257,6 @@
   "verification": "la verificación",
   "exploring the code": "la exploración del código",
   "chat": "el chat",
-  "quick utility tasks": "tareas rápidas de utilidad"
+  "quick utility tasks": "tareas rápidas de utilidad",
+  "Requires Developer role": "Requiere el rol de Desarrollador"
 }

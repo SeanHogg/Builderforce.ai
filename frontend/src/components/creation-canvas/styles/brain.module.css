@@ -77,7 +77,7 @@
   width:20px; height:20px; border-radius:50%; display:grid; place-items:center; margin-left:-5px;
   border:2px solid var(--canvas-panel); color:var(--text-on-accent); font-size:8px; font-weight:750;
 }
-.chatSurface .chatSurfaceFooter { padding:4px 6px 10px; background:transparent; }
+.chatSurface .chatSurfaceFooter { background:transparent; }
 .chatSurfaceOpenBoard { display:inline-flex; align-self:center; align-items:center; gap:7px; min-height:34px; margin-top:6px; padding:7px 14px; border:1px solid var(--bf-border); border-radius:var(--radius-full); background:var(--bf-surface); color:var(--bf-accent); font:650 11px var(--font-sans); cursor:pointer; }
 .chatSurfaceOpenBoard:hover,.chatSurfaceOpenBoard:focus-visible { border-color:var(--bf-accent); background:var(--canvas-hover); outline:none; }
 /* There is no small floating PLACEMENT a reader chooses: a card hovering over a board
@@ -134,10 +134,7 @@
    boxed form, so the footer adds no second rule and no second padding. */
 .brainSurface { flex:1 1 0; min-height:0; }
 .brainSurface > :global(.bf-surface__rail) { padding:0; }
-.brainSurface .brainSurfaceFooter { gap:0; padding:0; border-top:0; }
-/* Out-specifies brain-ui's `.bf-surface__footer > .bf-confirm { margin:0 }` whatever the load order. */
-.brainSurface .brainSurfaceFooter > :global(.bf-qpend),
-.brainSurface .brainSurfaceFooter > :global(.bf-confirm) { margin:8px 10px 0; }
+.brainSurface .brainSurfaceFooter { background:transparent; }
 .brainDockActions { display:flex; flex:none; align-items:center; gap:2px; }
 @media (pointer:coarse) { .brainDockActions button { width:40px; height:40px; } }
 .brainDockActions button { width:30px; height:30px; display:grid; place-items:center; padding:0; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--canvas-muted); font:600 13px var(--font-sans); line-height:1; cursor:pointer; }

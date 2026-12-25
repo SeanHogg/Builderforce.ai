@@ -19,7 +19,13 @@ import { Seg } from './ui/Seg';
 /** The cameras drawn as the level scene (Map and its 3D orbit). */
 const HEIGHT_MODES: readonly ViewMode[] = ['map', '3d'];
 
-export const showsHeightPicker = (mode: ViewMode, flat: boolean): boolean => HEIGHT_MODES.includes(mode) && !flat;
+/**
+ * The cameras whose buildings stand at the chosen height in the Agent World: the city (`transit`, drawn by the world placement
+ * that reads the height) besides the level scene's. Its HUD offers Height over the city (mockup M:599).
+ */
+const WORLD_HEIGHT_MODES: readonly ViewMode[] = ['transit', ...HEIGHT_MODES];
+
+export const showsHeightPicker = (mode: ViewMode, flat: boolean, world = false): boolean => (world ? WORLD_HEIGHT_MODES : HEIGHT_MODES).includes(mode) && !flat;
 
 type SceneWords = KnowledgeGraphLabels['surface']['scene'];
 
@@ -44,7 +50,7 @@ export const heightTrigger = (labels: KnowledgeGraphLabels, id: BuildingHeight):
 export function HeightPicker({ labels, mode, flat }: { labels: KnowledgeGraphLabels; mode: ViewMode; flat: boolean }) {
     const height = useBuildingHeight();
     const world = useContext(WorldGraphContext);
-    if (!showsHeightPicker(mode, flat)) return null;
+    if (!showsHeightPicker(mode, flat, !!world)) return null;
     const sc = labels.surface.scene;
     if (world) {
         return (

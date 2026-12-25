@@ -14,7 +14,8 @@ import type { LoopDispatchResult, LoopHooks } from "@builderforce/agent-loop";
 import { RUN_CANCELLED_REASON, type ContextPack, type ModelUsage, type RunMessage, type RunState } from "./contract.js";
 import { budgetAfterTurn, budgetBeforeTurn, budgetPrecheck } from "./kernelBudget.js";
 import { prepareTurn } from "./kernelStep.js";
-import { finalSource, isMutationCall, optionsOf, rewriteRow } from "./kernelHelpers.js";
+import { isMutationCall, optionsOf, rewriteRow } from "./kernelHelpers.js";
+import { selectTurn } from "./kernelSelection.js";
 import type { PolicyContext, PolicyHooks } from "./policy/index.js";
 import { steerSkip, type InterruptWatch } from "./policy/steering/index.js";
 import { steeringTakers } from "./kernelSteering.js";
@@ -26,7 +27,6 @@ import { nativeOfTurn } from "./runRows.js";
 import type { UsdBudget } from "./policy/budget/usd.js";
 import type { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
 import { LINKED_WORK_OPEN, lastFinishReason } from "./policy/finish/index.js";
-import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { settleRequested, toolCallHooks } from "./kernelToolHooks.js";
 import { observeSpecCheck, specValidationRetry } from "./policy/verify/specValidation.js";
 import { bumpMutations, tallyCall, tallyTurn, tallyVerify, type RunTally } from "./telemetry/runTally.js";
@@ -131,48 +131,10 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       const stopped = await budgetPrecheck(run, ctx);
       if (stopped) return stopped;
 
-      // Compaction charges the schemas the model will be SHOWN, not every tool the surface
-      // could run: a board with hundreds of tools advertises a fixed, ranked set.
-      const base = currentView(transcript, offered);
-      const selectNow = async (): Promise<readonly ToolSchema[] | void> => hooks.tools.select(policyContext(input, state, base, ctx.step, ctx.stepInCall), offered);
-      // The guards' forced-turn ladder (a surface that binds it) decides first, BEFORE the tools are selected: the plan budget's
-      // hand-off turn moves the policy to the coding role, which the selection then reads. A provider failure the model policy
-      // re-asks takes the SAME forced turn again: a retry never spends what the ladder had decided.
-      const retry = state.retryForced ?? (run.selection?.retried ? run.selection.forced : undefined);
-      delete state.retryForced;
-      const forced = retry ?? await hooks.guards.forcedTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall), { select: async () => (await selectNow()) ?? offered, cache: run.cache });
-      // The surface may shape the turn (force it, add to the menu); it is asked once per step, and the policy's selection is its input.
-      const surfaceMenu = await ports.platform?.turn?.({
-        step: ctx.step,
-        select: async () => (forced ? forced.selected : (await selectNow()) ?? offered),
-        progress: { rungs: state.stall?.rungs ?? {} },
-        cache: run.cache,
-        ...(forced?.menu ? { forced: forced.menu } : {}),
-      });
-      const menu = surfaceMenu ?? forced?.menu;
-      // A3's `finish` (the guards' `finalTurn`): the run's change is made and verified, so this turn offers NO tools — the model writes
-      // its final report and the run ends. An empty menu is a decision the turn honours, and a forced tool choice cannot apply to it.
-      // A turn the SURFACE already forced (its own required call) wins this step: the finish is not dropped — it stays pending in the
-      // guards' state and takes the next step. It is only spent in `afterTurn`, once the final turn was actually answered, so a run
-      // evicted between the snapshot and the answer still owes it.
-      // The SURFACE may mark its own menu final (`TurnMenu.final`: a finishing run's last, empty menu): it is judged as A3's final turn
-      // is: it advertises no tools (the turn is judged against that empty menu) and takes no tool choice. It spends nothing of the
-      // guards' pending finish.
-      const carriedFinal = run.facts.finalContinue;
-      run.facts.finalContinue = undefined;
-      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu) ?? carriedFinal;
-      const finalTurn = finalBy !== undefined;
-      const advertised = finalTurn ? [] : (menu?.tools ?? forced?.selected ?? (await selectNow()))
-        ?.filter((schema) => !blocksChildSpawn(input.task.dispatch, schema.function.name));
-      const selection: TurnSelection = {
-        tools: advertised,
-        ...(forced ? { forced } : {}),
-        ...(menu?.toolChoice && !finalTurn ? { toolChoice: menu.toolChoice } : {}),
-        ...(menu?.tail && menu.tail.length > 0 ? { tail: menu.tail } : {}),
-        ...(finalBy ? { final: true as const, finalBy } : {}),
-      };
+      // The turn's tool selection (the forced ladder, the surface's menu, A3's final turn, the tools policy), made once for this step.
+      const selection = await selectTurn(run, ctx);
       run.selection = selection;
-      await prepareTurn(run, selection, advertised, ctx);
+      await prepareTurn(run, selection, selection.tools, ctx);
       // The run's USD cap and the shared ledger hold the turn, at its real size: the selection, the compacted transcript and the tail
       // are all known now. A contained run stops before the turn is announced (`kernelBudget.ts`).
       const contained = await budgetBeforeTurn(run, ctx);

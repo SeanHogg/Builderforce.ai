@@ -513,7 +513,7 @@ describe('message catalogs', () => {
   });
 
   it.each(LOCALES)('%s resolves every registry-backed localization key', (locale) => {
-    const t = createTranslator({ locale, messages: CATALOGS[locale], onError: () => {} });
+    const t = createTranslator({ locale, messages: CATALOGS[locale] as Pick<typeof en, 'creationCanvas' | 'form'>, onError: () => {} });
     const navGroups = [...NAV_GROUPS, ...FOR_HIRE_NAV_GROUPS, ...FREELANCER_NAV_GROUPS, ...SALES_NAV_GROUPS];
     const bottomNav = [
       ...bottomNavFor(false, false),

@@ -25,7 +25,7 @@ import {
     type LocalCatalogModel,
 } from '@seanhogg/builderforce-local-inference';
 import type { HfOpenedModel } from '@seanhogg/builderforce-local-inference/model-store';
-import type { FileModelStore } from './modelFiles';
+import type { FileModelStore } from './modelFiles.js';
 
 export interface TenantAdapterStoreDeps {
     /** The row a ref names (the static catalog, then the tenant rows). */

@@ -13,7 +13,6 @@
 
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
-import { defaultCanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import { RoomFurnitureLayer, furnitureDims, type RoomPalette } from '@builderforce/stage3d';
 import type { ThemeColors } from '../../../scene/themeTokens';
 import type { AgentWorldCopy, WorldRoom } from '../../../viewSpec/agentWorldTypes';
@@ -21,7 +20,7 @@ import { Part } from '../landmarks/parts';
 import { boxShape } from '../worldShapes';
 import { hqShell } from './hqShell';
 import { useRoomFurnitureTags } from './hqFurniture';
-import { HQ_BASE } from './hqLayout';
+import { HQ_BASE, hqDesignOf } from './hqLayout';
 
 const WALL_SURFACE = { transparent: true, opacity: 0.92 } as const;
 /** What lies on the table floats this far over its top. */
@@ -31,7 +30,7 @@ export interface HqRoomProps {
     colors: Pick<ThemeColors, 'roomFloor' | 'worldWall'>;
     /** The furniture's resolved palette (the layer reads it: `useRoomPalette`). */
     palette: RoomPalette;
-    /** The room design and its writer. Absent ⇒ the stand-up room, read-only. */
+    /** The room design and its writer. Absent ⇒ the stand-up room (`hqDesignOf`), read-only. */
     room: WorldRoom | undefined;
     /** Design mode: the furniture is tagged for moving, turning and removing. */
     designing: boolean;
@@ -46,7 +45,7 @@ export interface HqRoomProps {
 
 export function HqRoom({ colors, palette, room, designing, picked = null, furnitureCopy, tableTop, wrapShell }: HqRoomProps) {
     const given = room?.design;
-    const stored = useMemo(() => given ?? defaultCanvasRoomDesign(), [given]);
+    const stored = useMemo(() => hqDesignOf(given), [given]);
     const pieces = useRoomFurnitureTags(stored, room, furnitureCopy, designing, picked);
     const design = pieces.shown;
     const shell = useMemo(() => hqShell(design.floor.width, design.floor.depth, design.wall.height), [design]);

@@ -23,7 +23,7 @@ import { useAgentPlaces } from './agents/agentPlaces';
 import { WorldFiguresContext, releaseFigures, shareFigures } from './agents/figureMotion';
 import { WorldScene } from './world/WorldScene';
 import { useWorldRig } from './world/useWorldRig';
-import { STAGE_GL, readWorldDevice, worldCanvasProps, worldQuality } from './world/worldQuality';
+import { STAGE_GL, isWorldLevel, readWorldDevice, worldCanvasProps, worldQuality } from './world/worldQuality';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { StageViewport, useFlatTilt, useRigFrame, useRigWalk } from '@builderforce/stage3d/stage';
 import type { ThemeColors } from '../scene/themeColors';
@@ -286,7 +286,7 @@ export function Stage(p: StageProps) {
     useWorldRig({ rig, placement, panZoom, settle, bus });
     const activity = useContext(WorldActivityContext);
     const { mode, setMode } = useContext(WorldModeContext);
-    const isWorld = placement?.cacheKey.split('|')[1] === 'world' && placement.level?.level === 'world';
+    const isWorld = isWorldLevel(placement);
     const walking = mode === 'walk';
     // What the device affords the lit world (shadows, their map size), decided once per motion preference.
     const quality = useMemo(() => worldQuality(readWorldDevice(p.reducedMotion)), [p.reducedMotion]);

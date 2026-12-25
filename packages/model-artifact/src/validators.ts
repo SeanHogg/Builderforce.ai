@@ -21,7 +21,8 @@ function validateSafetensors(bytes: Uint8Array): ValidationResult {
   if (bytes.length < 9) return fail('safetensors: shorter than its 8-byte header length and opening brace');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const headerLength = view.getBigUint64(0, true);
-  if (headerLength === 0n) return fail('safetensors: header length is zero');
+  // BigInt(0), not a `0n` literal: the frontend compiles this source at target ES2017.
+  if (headerLength === BigInt(0)) return fail('safetensors: header length is zero');
   if (headerLength > BigInt(SAFETENSORS_MAX_HEADER_BYTES)) return fail('safetensors: header length is implausibly large');
   if (bytes[8] !== OPEN_BRACE) return fail('safetensors: header is not a JSON object');
   return OK;

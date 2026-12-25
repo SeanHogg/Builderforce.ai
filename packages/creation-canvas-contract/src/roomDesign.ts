@@ -163,19 +163,28 @@ export interface CanvasRoomDesign {
 }
 
 /**
- * THE STANDUP ROOM — the room that existed before anybody could design one.
+ * THE STANDUP ROOM — the room every session meets in before anybody designs one: the Agent World
+ * design's `presetDesign('standup')` (`.builderforce/design/agent-world.src.html` M:1465, M:1470-1474),
+ * an open plaza room with walls you see over, furnished round a table.
  *
- * These numbers are the ones `roomSeating.ts` in `@builderforce/stage3d` has always drawn: a
- * round table of this radius at this height, a floor this wide, a back wall this
- * far behind the ring. Declared HERE so the frontend's constants and the default
- * preset are one set of numbers rather than two that a test keeps honest.
+ * `roomSeating.ts` in `@builderforce/stage3d` reads its table, floor and back wall from these
+ * numbers. Declared HERE so the frontend's constants and the default preset are one set of
+ * numbers rather than two that a test keeps honest.
  */
 export const STANDUP_ROOM = {
-  floorWidth: 14,
-  floorDepth: 10.4,
-  wallHeight: 4.2,
-  tableRadius: 1.35,
+  floorWidth: 12,
+  floorDepth: 9,
+  /** The reader's lowest wall: every side reads from outside. */
+  wallHeight: 2.4,
+  /** The design's round table (M:1653). */
+  tableRadius: 1.15,
   tableHeight: 0.74,
+  /** Six chairs on this ring round the table, the first turned by `chairTurn` (M:1465). */
+  chairs: 6,
+  chairRing: 1.9,
+  chairTurn: 0.3,
+  /** A wall piece hangs this far in front of the back wall, as the other presets hang theirs. */
+  onBackWall: 0.1,
 } as const;
 
 // ─── Presets ─────────────────────────────────────────────────────────────────
@@ -191,16 +200,39 @@ function piece(
   return { id, kind, position: extra.position ?? [x, 0, z], yaw, scale: extra.scale ?? [1, 1, 1], ...(extra.color ? { color: extra.color } : {}) };
 }
 
+/** A piece's scale for the design's size (w, h, d metres) over its kind's footprint. */
+function sizedTo(kind: RoomFurnitureKind, w: number, h: number, d: number): [number, number, number] {
+  const [fw, fh, fd] = ROOM_FURNITURE_SPECS[kind].footprint;
+  return [w / fw, h / fh, d / fd];
+}
+
+/** The design's stand-up room (M:1465), in its order and with its ids. */
 function standupRoom(): CanvasRoomDesign {
-  const diameter = STANDUP_ROOM.tableRadius * 2;
-  const [w, h, d] = ROOM_FURNITURE_SPECS.tableRound.footprint;
+  const { floorWidth, floorDepth, wallHeight, tableRadius, tableHeight, chairs, chairRing, chairTurn, onBackWall } = STANDUP_ROOM;
+  const diameter = tableRadius * 2;
+  const back = -floorDepth / 2 + onBackWall;
+  const ring = Array.from({ length: chairs }, (_, i): RoomFurniture => {
+    // Each chair turned to face the table (a chair faces its −Z).
+    const a = (i / chairs) * Math.PI * 2 + chairTurn;
+    return piece(`chair-${i + 1}`, 'chair', Math.sin(a) * chairRing, Math.cos(a) * chairRing, a);
+  });
   return {
     schemaVersion: CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
     layout: 'standup',
-    floor: { width: STANDUP_ROOM.floorWidth, depth: STANDUP_ROOM.floorDepth },
-    wall: { height: STANDUP_ROOM.wallHeight },
+    floor: { width: floorWidth, depth: floorDepth },
+    wall: { height: wallHeight },
     furniture: [
-      piece('tableRound-1', 'tableRound', 0, 0, 0, { scale: [diameter / w, STANDUP_ROOM.tableHeight / h, diameter / d] }),
+      piece('rug-1', 'rug', 0, 0, 0, { scale: sizedTo('rug', 3.4, ROOM_FURNITURE_SPECS.rug.footprint[1], 2.4) }),
+      piece('tableRound-1', 'tableRound', 0, 0, 0, { scale: sizedTo('tableRound', diameter, tableHeight, diameter) }),
+      ...ring,
+      // The board wall: a whiteboard and a screen on the back wall, at the design's heights (M:1659-1660).
+      piece('whiteboard-1', 'whiteboard', 2.6, back, 0, { position: [2.6, 1.45, back] }),
+      piece('screen-1', 'screen', -2.6, back, 0, { position: [-2.6, 1.6, back] }),
+      piece('fridge-1', 'fridge', 5.3, -3.7),
+      piece('counter-1', 'counter', 3.6, -3.85),
+      piece('plant-1', 'plant', -5.4, -3.9),
+      piece('sofa-1', 'sofa', -4.4, 2.4, -Math.PI / 2),
+      piece('lamp-1', 'lamp', -5.4, 3.8),
     ],
   };
 }

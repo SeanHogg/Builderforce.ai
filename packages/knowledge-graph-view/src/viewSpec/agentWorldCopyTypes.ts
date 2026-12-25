@@ -216,6 +216,8 @@ export interface AgentWorldCopy {
     navZoomLevel: string;
     /** The control column before the stage publishes its camera. */
     navPending: string;
+    /** The HUD's questions, Colour and Height before a knowledge view can answer them (no project yet, or one still loading). */
+    hudPending: string;
     navReset: string;
     navFlat: string;
     nav3d: string;

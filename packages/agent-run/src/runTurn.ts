@@ -174,8 +174,9 @@ export async function completeTurn(
   let completion: ModelCompletion;
   // When the call that ANSWERED started — re-set before a retry or a re-ask — so the run policy times the serving model alone.
   let startedAt = Date.now();
-  // The turn is asked once here; a cascade retry or a coder re-ask below is another request of the SAME turn.
-  if (state.telemetry) tallyTurnAsked(state.telemetry);
+  // The turn is counted once: by the kernel hooks when they began preparing it (`kernelSelection.ts`), else here. A cascade retry or
+  // a coder re-ask below is another request of the SAME turn.
+  if (state.telemetry && !made) tallyTurnAsked(state.telemetry);
   try {
     completion = await measureModelRequest(input, ctx.step, requestFor(model, firstAsk));
   } catch (err) {

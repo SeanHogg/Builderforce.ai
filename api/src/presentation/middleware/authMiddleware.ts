@@ -1,7 +1,8 @@
 import { MiddlewareHandler, type Context } from 'hono';
 import type { HonoEnv } from '../../env';
-import { TenantRole, hasMinRole, roleRefusalFields } from '../../domain/shared/types';
-import { UnauthorizedError, ForbiddenError } from '../../domain/shared/errors';
+import { TenantRole, hasMinRole } from '../../domain/shared/types';
+import { UnauthorizedError } from '../../domain/shared/errors';
+import { assertMinRole } from '../../domain/shared/roleRefusal';
 import { verifyJwt } from '../../infrastructure/auth/JwtService';
 import { resolveSegment } from '../../infrastructure/auth/segmentResolver';
 import { buildDatabase } from '../../infrastructure/database/connection';
@@ -270,12 +271,9 @@ export function requestActor(c: Context<HonoEnv>): TransitionActorInput {
  */
 export function requireRole<E extends HonoEnv = HonoEnv>(minimum: TenantRole): MiddlewareHandler<E> {
   return async (c, next) => {
-    const role = c.get('role') as TenantRole;
-    if (!hasMinRole(role, minimum)) {
-      // The code and the required role ride on the 403 (`errorResponseBody` passes both through),
-      // so a client tells a role refusal by its code, never by this English sentence.
-      throw Object.assign(new ForbiddenError(`Requires at least '${minimum}' role, caller has '${role}'`), roleRefusalFields(minimum));
-    }
+    // The code and the required role ride on the 403 (`errorResponseBody` passes both through),
+    // so a client tells a role refusal by its code, never by its English sentence.
+    assertMinRole(c.get('role') as TenantRole, minimum);
     await next();
   };
 }

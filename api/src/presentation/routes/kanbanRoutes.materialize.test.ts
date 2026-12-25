@@ -187,7 +187,11 @@ describe('materialize: the agent fan-out never blocks the response', () => {
 
     const refused = await viewer.request(MATERIALIZE, post, {});
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ error: 'manager role required' });
+    expect(await refused.json()).toMatchObject({
+      error: "Requires at least 'developer' role to coordinate a ticket",
+      code: 'role_required',
+      details: { requiredRole: 'developer' },
+    });
 
     // No port ⇒ the service cannot allocate a child key: refuse rather than half-create.
     const a = new Hono<HonoEnv>();

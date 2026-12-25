@@ -48,7 +48,8 @@ describe('room layout presets', () => {
   });
 
   it('seats the people each layout is for', () => {
-    expect(roomDesignSummary(roomLayoutDesign('standup')).seats).toBe(0);
+    // Six chairs round the table, two on the sofa (the Agent World design's stand-up room, M:1465).
+    expect(roomDesignSummary(roomLayoutDesign('standup')).seats).toBe(8);
     expect(roomDesignSummary(roomLayoutDesign('boardroom')).seats).toBe(10);
     // Six stools round the island, two on the sofa.
     expect(roomDesignSummary(roomLayoutDesign('kitchen')).seats).toBe(8);

@@ -2,14 +2,14 @@
   "api/src": {
     "empty-catch": 0,
     "empty-promise-catch": 0,
-    "literal-promise-catch": 274,
+    "literal-promise-catch": 268,
     "console-only": 0,
     "durable-object-direct-report": 0
   },
   "frontend/src": {
     "empty-catch": 138,
     "empty-promise-catch": 67,
-    "literal-promise-catch": 206,
+    "literal-promise-catch": 202,
     "console-only": 0,
     "durable-object-direct-report": 0
   },
@@ -17,7 +17,7 @@
     "empty-catch": 0,
     "empty-promise-catch": 26,
     "literal-promise-catch": 151,
-    "console-only": 25,
+    "console-only": 23,
     "durable-object-direct-report": 0
   },
   "packages/brain-embedded/src": {

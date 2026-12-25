@@ -8,6 +8,8 @@ import { ToastContext } from './useToast';
 import { WorldCrumbs } from './WorldCrumbs';
 import type { SceneChrome } from './worldGraph';
 import { MODE_BUTTONS, WorldModeContext } from './worldMode';
+import type { KnowledgeGraphLabels } from '../labels';
+import { WorldHudPending } from './WorldHudPending';
 
 export interface WorldHudProps {
     copy: AgentWorldCopy;
@@ -19,6 +21,8 @@ export interface WorldHudProps {
     breadcrumb?: string | undefined;
     /** The mount point the knowledge view portals its question / Colour by / Height controls into. */
     setHudSlot: (node: HTMLDivElement | null) => void;
+    /** No knowledge view has published (no project, or one still loading): the row's words, drawn disabled with why (`WorldHudPending`). Null once it has. */
+    pending?: KnowledgeGraphLabels | null | undefined;
     needsCount: number;
     onNeeds: () => void;
     notInView?: number | undefined;
@@ -29,7 +33,7 @@ export interface WorldHudProps {
     focus: { name: string; clear(): void } | null;
 }
 
-export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, needsCount, onNeeds, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus }: WorldHudProps) {
+export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, pending, needsCount, onNeeds, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus }: WorldHudProps) {
     const { mode, setMode } = useContext(WorldModeContext);
     const toast = useContext(ToastContext);
     const copier = useCopyText();
@@ -43,6 +47,7 @@ export function WorldHud({ copy, scene, view, breadcrumb, setHudSlot, needsCount
                 : crumbs.length > 1 ? <WorldCrumbs copy={copy} crumbs={crumbs} onCrumb={depth => scene?.climb(depth)} />
                 : breadcrumb && !scene ? <p className="hud aw-hud">{breadcrumb}</p> : null}
             <div ref={setHudSlot} className="hud aw-hud-slot" data-testid="agent-world-hud" />
+            {pending ? <WorldHudPending labels={pending} reason={copy.hudPending} /> : null}
             <div className="hud ds-tabs aw-modes" role="group" aria-label={copy.modeGroup} data-testid="agent-world-modes">
                 {MODE_BUTTONS.map(b => (
                     <button key={b.id} type="button" className="ds-tab" aria-pressed={mode === b.id} title={copy[b.hintKey]} onClick={() => setMode(b.id)}>

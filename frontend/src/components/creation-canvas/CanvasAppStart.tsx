@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { StartChoiceCard } from '@/components/creation-sessions/StartChoiceCard';
+import { StartChoiceCard, type StartChoice } from '@/components/creation-sessions/StartChoiceCard';
 import { StarterKitPicker } from '@/components/creation-sessions/StarterKitPicker';
 import { hasCodeWorkspace } from '@/lib/canvasBuildTools';
 import { useLocalizedModalities } from '@/lib/useModalityCopy';
@@ -44,7 +44,7 @@ export function CanvasAppStart({ durable, onCreate, onStartProject, onStartKit }
   const choices = [
     ...modalities.map((modality) => ({ ...modality, run: () => onCreate(modality.id) })),
     // A card starter drops its card on this board; the Model Studio starters open their own page.
-    ...projectStarters.flatMap((starter) => starter.kind === 'video'
+    ...projectStarters.flatMap<StartChoice & { run: () => void }>((starter) => starter.kind === 'video'
       ? (onStartProject ? [{ ...starter, run: () => onStartProject(starter.kind, starter.label) }] : [])
       : [{ ...starter, run: () => router.push(starter.href) }]),
   ];

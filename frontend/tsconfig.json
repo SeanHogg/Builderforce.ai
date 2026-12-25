@@ -149,6 +149,8 @@
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["./node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],
       "@seanhogg/builderforce-memory-engine/device": ["./node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
+      "@seanhogg/builderforce-memory-engine": ["./node_modules/@seanhogg/builderforce-memory-engine/dist/index.d.ts"],
+      "@seanhogg/builderforce-brain-ui": ["./node_modules/@seanhogg/builderforce-brain-ui/dist/index.d.ts"],
       "@builderforce/write-outbox": ["../packages/write-outbox/src/index.ts"],
       "@builderforce/local-first": ["../packages/local-first/src/index.ts"],
       "@builderforce/local-first/indexed-db": ["../packages/local-first/src/indexedDb.ts"],

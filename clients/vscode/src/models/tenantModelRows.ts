@@ -22,7 +22,7 @@ import {
   type LocalModel,
   type TenantArtifactListing,
 } from "@seanhogg/builderforce-local-inference";
-import type { ArtifactDigestAlg, ArtifactManifest } from "@builderforce/model-artifact";
+import { downloadTraceOf, isTraceId, type ArtifactDigestAlg, type ArtifactManifest } from "@builderforce/model-artifact";
 import { ttlCache } from "../localFirst/ttlCache";
 import { messageOf } from "../shared/messageOf";
 import { tenantRoutingOf, type TenantModelRoutingView, type TenantRoutingEntry } from "./tenantRouting";
@@ -45,7 +45,7 @@ export interface TenantArtifactView {
   baseHfRepo?: unknown;
   traceId?: unknown;
   /** The §2 `ArtifactManifest`: the store verifies the files against it and writes it as the artifact's `manifest.json`. */
-  manifest?: { id?: unknown; files?: Array<{ path?: unknown; bytes?: unknown; sha256?: unknown; digestAlg?: unknown }> } | null;
+  manifest?: { id?: unknown; traceId?: unknown; files?: Array<{ path?: unknown; bytes?: unknown; sha256?: unknown; digestAlg?: unknown }> } | null;
   /** The artifact passed the promotion gate (routing reads it: `tenantRouting.ts`). */
   promoted?: unknown;
 }
@@ -96,7 +96,7 @@ const mintedTraces = new Map<string, string>();
 
 /** The journey trace of `artifactId`: the listed one, else one minted once and kept, so the route, download and decode spans share it. */
 export function tenantTraceId(artifactId: string, listed?: string): string {
-  if (listed) return listed;
+  if (isTraceId(listed)) return listed;
   let trace = mintedTraces.get(artifactId);
   if (!trace) mintedTraces.set(artifactId, (trace = randomTraceId()));
   return trace;
@@ -118,7 +118,7 @@ export function tenantListingOf(view: TenantArtifactView, names: ReadonlyMap<str
   });
   const label = names.get(id);
   const architecture = str(view.architecture);
-  const traceId = tenantTraceId(id, str(view.traceId));
+  const traceId = tenantTraceId(id, downloadTraceOf({ traceId: str(view.manifest?.traceId) }, str(view.traceId)));
   const baseArtifactId = str(view.baseArtifactId);
   const adapterOf = str(view.adapterOf);
   const baseHfRepo = str(view.baseHfRepo);

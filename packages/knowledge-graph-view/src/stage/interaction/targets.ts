@@ -14,6 +14,7 @@ import type { ActivityLayout } from '../agents/AgentLayer';
 import type { Placement } from '../types';
 import { agentKey, readHandleTag, type Target } from './affordances';
 import { kindOfPlace } from '../world/placeRegistry';
+import type { PlaceAnchor } from '../world/placeAnchors';
 
 /** A figure's box: this many crowd units wide and tall. */
 const AGENT_HALF = 0.6, AGENT_TALL = 2.2;
@@ -114,6 +115,28 @@ export function tagTargets(root: Object3D, places: readonly AgentWorldRow[]): Ta
 /** Where a target's badge and action bar anchor: over the middle of its top. */
 export function anchorOf(t: Target): [number, number, number] {
     return [(t.min[0] + t.max[0]) / 2, t.max[1], (t.min[2] + t.max[2]) / 2];
+}
+
+/**
+ * Where a target's handle badge pins: a place's on its name plate's anchor (the mockup's handle stands on the place caption's
+ * point, M:2958-2960, so the chip reads above the plate), anything else over the middle of its top ({@link anchorOf}).
+ */
+export function badgeAnchorOf(t: Target): readonly [number, number, number] {
+    return t.pin ?? anchorOf(t);
+}
+
+/**
+ * The place targets given their plate's anchor: a tagged place (keyed by the first row its object opens) takes the label point
+ * of the place anchor that opens that row (`placeAnchors`), so its badge and its plate stand together on the object. Others unchanged.
+ */
+export function pinToPlates(targets: readonly Target[], anchors: readonly Pick<PlaceAnchor, 'rows' | 'label'>[]): Target[] {
+    if (!anchors.length) return [...targets];
+    const labelOf = new Map<string, PlaceAnchor['label']>();
+    for (const anchor of anchors) if (anchor.rows[0]) labelOf.set(anchor.rows[0].id, anchor.label);
+    return targets.map((t) => {
+        const pin = t.source === 'place' ? labelOf.get(t.ref) : undefined;
+        return pin ? { ...t, pin } : t;
+    });
 }
 
 export function centreOf(t: Target): [number, number] {

@@ -1,5 +1,6 @@
 // No `'use client'`: this module exports hooks, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
+import { promptSuggestions } from '@seanhogg/builderforce-brain-ui';
 import { useActiveWorkspaceView } from '../hooks/useWorkspaceView';
 import { useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -65,25 +66,23 @@ export function useCanvasStarters({ onPrompt, onTwilioJourney, onPack }: {
   }), [label, lead, preferCategory, onPrompt, onTwilioJourney, onPack, router]);
 }
 
-/**
- * NEXT STEPS once a conversation has started: the surface's own fixed list, else the
- * phase's starters (`lib/composerNextSteps.ts`). Absent before the first turn — the
- * starting points are the way in then.
- */
+/** The same localized prompts populate empty-state tiles and in-thread chips. */
+export function useCanvasPromptStarters(surface: CanvasSurfaceId) {
+  const t = useTranslations('creationCanvas');
+  const phase = useCanvasPhase()?.phase;
+  const view = useActiveWorkspaceView(surface);
+  return useMemo(() => composerNextSteps(canvasSurfaceDefinition(surface), phase ?? 'idea', view).map((step) => ({
+    id: step.id,
+    label: t(step.labelKey as 'startingPoints'),
+    prompt: t(step.promptKey as 'startingPoints'),
+  })), [surface, phase, view, t]);
+}
+
 export function useCanvasNextSteps({ surface, conversationStarted, onPrompt }: {
   surface: CanvasSurfaceId;
   conversationStarted: boolean;
   onPrompt: (prompt: string) => void;
 }): readonly ComposerSuggestion[] | undefined {
-  const t = useTranslations('creationCanvas');
-  const phase = useCanvasPhase()?.phase;
-  const view = useActiveWorkspaceView(surface);
-  return useMemo(() => {
-    if (!conversationStarted) return undefined;
-    return composerNextSteps(canvasSurfaceDefinition(surface), phase, view).map((step) => ({
-      id: step.id,
-      label: t(step.labelKey as 'startingPoints'),
-      onSelect: () => onPrompt(t(step.promptKey as 'startingPoints')),
-    }));
-  }, [conversationStarted, surface, phase, view, t, onPrompt]);
+  const items = useCanvasPromptStarters(surface);
+  return useMemo(() => conversationStarted ? promptSuggestions(items, onPrompt) : undefined, [conversationStarted, items, onPrompt]);
 }

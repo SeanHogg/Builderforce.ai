@@ -44322,6 +44322,7 @@
     "navTrack": "缩放：顶部为平面地图，底部为 3D",
     "navZoomLevel": "缩放 {n}%",
     "navPending": "世界绘制完成后即可使用这些控件",
+    "hudPending": "打开一个项目即可询问其代码；项目加载完成后这些问题才会给出答案",
     "navReset": "重置视图",
     "navFlat": "平面",
     "nav3d": "3D",

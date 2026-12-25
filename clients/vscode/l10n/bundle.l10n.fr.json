@@ -1061,13 +1061,13 @@
   "Hybrid": "Hybride",
   "This device first, then BuilderForce cloud when it needs to": "Cet appareil d’abord, puis le cloud BuilderForce si nécessaire",
   "Local only": "Local uniquement",
-  "Only models on this device — nothing is sent to the cloud": "Uniquement les modèles de cet appareil — rien n’est envoyé au cloud",
+  "Only models on this device — nothing is sent to the cloud": "Uniquement les modèles de cet appareil — rien n’est envoyé vers le cloud",
   "Specific model": "Modèle précis",
-  "The model you pick always runs — cloud, your connected accounts or one local model": "Le modèle choisi s’exécute toujours — cloud, vos comptes connectés ou un modèle local",
+  "The model you pick always runs — cloud, your connected accounts or one local model": "Le modèle que vous choisissez s’exécute toujours — dans le cloud, via vos comptes connectés ou en local",
   "How should BuilderForce run models?": "Comment BuilderForce doit-il exécuter les modèles ?",
-  "Run models": "Exécuter les modèles",
+  "Run models": "Exécution des modèles",
   "Recommended": "Recommandé",
-  "You can change this any time by choosing a model in the / menu, under Agents.": "Vous pouvez le modifier à tout moment en choisissant un modèle dans le menu /, sous Agents.",
+  "You can change this any time by choosing a model in the / menu, under Agents.": "Vous pouvez modifier ce choix à tout moment en choisissant un modèle dans le menu /, sous Agents.",
   "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.": "« Local uniquement » garde cette exécution sur cet appareil, elle n’a donc pas pu joindre BuilderForce. Choisissez un modèle dans le menu /, sous Agents, pour l’autoriser.",
   "Account sync is off, so this could not be saved to your account. Turn on builderforce.platform.synchronize in Settings, or keep working locally.": "La synchronisation du compte est désactivée : ceci n’a pas pu être enregistré dans votre compte. Activez builderforce.platform.synchronize dans les paramètres, ou continuez en local.",
   "One of your builderforce.platform.* settings turned off what this run needed. Change it in Settings, or pick another model in the / menu.": "L’un de vos paramètres builderforce.platform.* a désactivé ce dont cette exécution avait besoin. Modifiez-le dans les paramètres, ou choisissez un autre modèle dans le menu /.",
@@ -2257,5 +2257,6 @@
   "verification": "la vérification",
   "exploring the code": "l'exploration du code",
   "chat": "le chat",
-  "quick utility tasks": "les tâches utilitaires rapides"
+  "quick utility tasks": "les tâches utilitaires rapides",
+  "Requires Developer role": "Nécessite le rôle Développeur"
 }

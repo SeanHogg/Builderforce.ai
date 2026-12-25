@@ -5,6 +5,7 @@
  */
 
 import { SUN_SHADOW } from '../lighting';
+import type { Placement } from '../types';
 
 export interface WorldDevice {
     reducedMotion: boolean;
@@ -42,6 +43,15 @@ export interface WorldCanvasProps {
     shadows: 'percentage' | false;
     /** NoToneMapping (the design sets none): the token colours land exactly; other views keep the canvas default. */
     flat: boolean;
+}
+
+/**
+ * The placement is the world level — the city top on a world camera, not a drill, a layer or another view — so the canvas takes
+ * the lit world's switches (`worldCanvasProps`) and the scene its fog, ground and shadows. The empty lot (a host with no graph
+ * yet) places the same world level, so a fresh session is lit exactly as a reviewed repository. Pure.
+ */
+export function isWorldLevel(placement: Pick<Placement, 'cacheKey' | 'level'> | null | undefined): boolean {
+    return !!placement && placement.cacheKey.split('|')[1] === 'world' && placement.level?.level === 'world';
 }
 
 export function worldCanvasProps(world: boolean, quality: WorldQuality): WorldCanvasProps {

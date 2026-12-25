@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { PromptStarters } from '@seanhogg/builderforce-brain-ui';
 import { ChatInput, type ComposerStarters } from '@/components/ChatInput';
 import { applyTemplateEntry } from '@/lib/templates/apply';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
 import { canvasSessionPath } from '@/lib/canvas/canvasHost';
-import { NEW_CHAT_MODE, type ChatMode } from '@/lib/brain';
+import { useGuestComposer } from '@/lib/brain/hooks/useGuestComposer';
 import { SocialProofBar } from '@/components/marketing/SocialProofBar';
 import styles from './LandingCanvasHero.module.css';
 
@@ -100,7 +101,7 @@ export function LandingCanvasHero() {
   const blurRef = useRef<HTMLDivElement>(null);
   // The visitor's first turn is armed HERE, before the canvas exists — so the mode
   // rides into the guest session rather than being a control that did nothing.
-  const [chatMode, setChatMode] = useState<ChatMode>(NEW_CHAT_MODE);
+  const composerOptions = useGuestComposer();
 
   // The board mounts after the copy has painted, on every viewport. There is no
   // width test here on purpose: how the board LAYS OUT is the stylesheet's
@@ -135,7 +136,7 @@ export function LandingCanvasHero() {
     // so waiting for the canvas's first model call would keep no record at all
     // of the visitors who bounced on the way — exactly the drop-off worth
     // knowing about. The capture is `keepalive` and never delays the push.
-    router.push(canvasSessionPath(startGuestCreationSession(trimmed, { mode: chatMode, surface: 'landing' })));
+    router.push(canvasSessionPath(startGuestCreationSession(trimmed, { mode: composerOptions.chatMode, surface: 'landing' })));
   }
 
   /** Seed the composer instead of navigating: the board is an invitation. */
@@ -169,8 +170,7 @@ export function LandingCanvasHero() {
       value={prompt}
       onChange={setPrompt}
       onSubmit={() => startCreating(prompt)}
-      chatMode={chatMode}
-      onChatModeChange={setChatMode}
+      options={composerOptions}
       onEngage={() => setCanvasRevealed(true)}
     />
   );
@@ -327,16 +327,17 @@ export function LandingCanvasHero() {
  * no model pin, no memory — those need a tenant behind them, and a control that
  * cannot do what it says is worse than no control.
  */
-function Composer({ value, onChange, onSubmit, chatMode, onChatModeChange, onEngage }: {
+function Composer({ value, onChange, onSubmit, options, onEngage }: {
   value: string;
   onChange: (next: string) => void;
   onSubmit: () => void;
-  chatMode: ChatMode;
-  onChatModeChange: (mode: ChatMode) => void;
+  options: ReturnType<typeof useGuestComposer>;
   onEngage: () => void;
 }) {
   const t = useTranslations('home');
   const router = useRouter();
+  const tCanvas = useTranslations('creationCanvas');
+  const [focusToken, setFocusToken] = useState(0);
   const starters = useMemo<ComposerStarters>(() => ({
     onSelect: (entry) => applyTemplateEntry(entry, {
       onPrompt: (prompt) => onChange(prompt),
@@ -350,7 +351,21 @@ function Composer({ value, onChange, onSubmit, chatMode, onChatModeChange, onEng
       onPointerDownCapture={onEngage}
       onFocusCapture={onEngage}
     >
+      {!value.trim() && (
+        <div className={styles.starts}>
+          <PromptStarters
+            heading={tCanvas('startingPoints')}
+            onPick={(text) => { onChange(text); setFocusToken((token) => token + 1); }}
+            items={[
+              { id: 'campaign', label: t('heroSuggestCampaign'), prompt: t('heroSuggestCampaignPrompt') },
+              { id: 'interviews', label: t('heroSuggestInterviews'), prompt: t('heroSuggestInterviewsPrompt') },
+              { id: 'onepager', label: t('heroSuggestOnePager'), prompt: t('heroSuggestOnePagerPrompt') },
+            ]}
+          />
+        </div>
+      )}
       <ChatInput
+        {...(focusToken ? { focusToken } : {})}
         className={styles.prompt}
         value={value}
         onChange={onChange}
@@ -361,19 +376,12 @@ function Composer({ value, onChange, onSubmit, chatMode, onChatModeChange, onEng
         rows={2}
         submitOnEnter
         showVoice
-        chatMode={chatMode}
-        onChatModeChange={onChatModeChange}
+        {...options}
         // Starting points from `+`, inside the box — the same as every other prompt.
         // The hero has a composer and nothing else (no board to place a pack on, no
         // workspace to install into), so it declares only `onPrompt`; an installable
         // entry goes to the templates gallery, where it can be set up properly.
         starters={starters}
-        // Fixed next steps, the same chips every prompt shows — a chip seeds the box.
-        suggestions={[
-          { id: 'campaign', label: t('heroSuggestCampaign'), onSelect: () => onChange(t('heroSuggestCampaignPrompt')) },
-          { id: 'interviews', label: t('heroSuggestInterviews'), onSelect: () => onChange(t('heroSuggestInterviewsPrompt')) },
-          { id: 'onepager', label: t('heroSuggestOnePager'), onSelect: () => onChange(t('heroSuggestOnePagerPrompt')) },
-        ]}
       />
     </div>
   );

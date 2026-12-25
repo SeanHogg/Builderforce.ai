@@ -95,9 +95,10 @@ export function roomToolNote(kind: CreationObjectKind): string | null {
 export const ROOM_MODEL_SIZE = 0.9;
 /**
  * The row creations stand in until somebody moves them: behind the ring of chairs and
- * short of the wall's reach, so none starts under a chair or hung on the wall.
+ * short of the wall's reach, so none starts under a chair or hung on the wall. The standup room's back wall is at
+ * −4.5 (a 9 m floor, M:1472), so its reach ends at −3.3: the row stands just in front of it, clear of the counter.
  */
-export const ROOM_CREATION_ROW_Z = -3.4;
+export const ROOM_CREATION_ROW_Z = -3.1;
 /** A second and later rows stand in front of the ring, this far apart. */
 export const ROOM_CREATION_FRONT_Z = 3.4;
 export const ROOM_CREATION_FRONT_STEP = 1.3;

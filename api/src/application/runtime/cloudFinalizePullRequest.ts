@@ -7,7 +7,7 @@
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
 import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 import { eq } from 'drizzle-orm';
-import { type TicketRepoContext } from '../repos/commitFileAsPendingChange';
+import type { CloudFinalizeContext } from './cloudFinalizeContext';
 import { recordTaskPullRequest } from '../repos/recordTaskPullRequest';
 import { openTaskRepoSetPullRequests } from '../repos/openTaskPullRequest';
 import { recordCloudToolEvent } from './cloudToolEvents';
@@ -45,13 +45,7 @@ export interface RunPullRequestOutcome {
 export async function openRunPullRequest(
   env: Env,
   db: Db,
-  a: {
-    tenantId: number;
-    cloudAgentRef: string | undefined;
-    executionId: number;
-    taskRow: { id: number; title: string };
-    agentLabel: string;
-    repoCtx: TicketRepoContext | null;
+  a: CloudFinalizeContext & {
     writtenPaths: Set<string>;
     cancelled: boolean;
     ciVerified: boolean;
@@ -186,15 +180,7 @@ export async function openRunPullRequest(
 export async function openSpanningPullRequests(
   env: Env,
   db: Db,
-  a: {
-    tenantId: number;
-    cloudAgentRef: string | undefined;
-    executionId: number;
-    taskRow: { id: number; title: string };
-    agentLabel: string;
-    repoCtx: TicketRepoContext | null;
-    ciVerified: boolean;
-  },
+  a: CloudFinalizeContext & { ciVerified: boolean },
 ): Promise<string> {
   const { tenantId, cloudAgentRef, executionId, taskRow, agentLabel, repoCtx, ciVerified } = a;
   const spanning = await openTaskRepoSetPullRequests(

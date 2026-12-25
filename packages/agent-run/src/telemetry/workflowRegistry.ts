@@ -49,6 +49,12 @@ export const WORKFLOW_OPERATION_DEFS = {
   model_request: { stage: 'kernel', per: 'turn', model: true },
   // The ONE forced closing turn of a run that ended without an answer.
   model_synthesis: { stage: 'kernel', per: 'run', model: true },
+  // What a kernel turn does before its request (`kernelHooks` `beforeTurn`), each once per turn: the turn's tool selection (the forced
+  // ladder, the surface's menu, the tools policy), the compaction hook (with its apply and its event), and the model decision plus the
+  // turn's tail. The turn is counted when its preparation begins (`tallyTurnAsked`), so a turn contained before its request still holds them.
+  tool_selection: { stage: 'kernel', per: 'turn' },
+  turn_compaction: { stage: 'kernel', per: 'turn' },
+  turn_decision: { stage: 'kernel', per: 'turn' },
   context_pack: { stage: 'opening', per: 'run' },
   governance_check: { stage: 'dispatch', per: 'call' },
   guard_check: { stage: 'dispatch', per: 'call' },

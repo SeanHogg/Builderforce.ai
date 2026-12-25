@@ -200,6 +200,9 @@
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],
       "@seanhogg/builderforce-memory-engine/device": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/device/index.d.ts"],
+      // The Model Studio's peers (the engine ROOT and brain-ui): `packages/model-studio` has no install in CI.
+      "@seanhogg/builderforce-memory-engine": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/index.d.ts"],
+      "@seanhogg/builderforce-brain-ui": ["../node_modules/@seanhogg/builderforce-brain-ui/dist/index.d.ts"],
       "@builderforce/model-catalog": ["../../../packages/model-catalog/src/index.ts"],
       "@builderforce/model-artifact": ["../../../packages/model-artifact/src/index.ts"],
       "@builderforce/model-catalog/premium-cases": ["../../../packages/model-catalog/src/premium.cases.ts"],

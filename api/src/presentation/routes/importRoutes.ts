@@ -30,8 +30,7 @@
 import { Hono, type Context } from 'hono';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { legacyAliasNotice } from '../middleware/legacyAlias';
-import { ForbiddenError } from '../../domain/shared/errors';
-import { hasMinRole } from '../../domain/shared/types';
+import { assertMinRole } from '../../domain/shared/roleRefusal';
 import { readImportKinds } from '../../application/insights/boardImport';
 import { runImport, type Importer, type ImportOutcome } from '../../application/import/importer';
 import { getImporter } from '../../application/import/importers';
@@ -48,10 +47,7 @@ const STATUS: Record<ImportOutcome['status'], 200 | 201 | 400> = { refused: 400,
  * declared role. `dryRun` comes from the body unless the path fixes it.
  */
 export async function serveImport(c: Context<HonoEnv>, importer: Importer<unknown>, db: Db): Promise<Response> {
-  const role = c.get('role') as string | undefined;
-  if (!hasMinRole(role, importer.minRole)) {
-    throw new ForbiddenError(`Requires at least '${importer.minRole}' role, caller has '${role}'`);
-  }
+  assertMinRole(c.get('role') as string | undefined, importer.minRole);
   const body = await parseBody(c, zJsonObject);
   const outcome = await runImport(importer, {
     db,

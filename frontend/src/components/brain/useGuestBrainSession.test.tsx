@@ -4,10 +4,11 @@
  * composer's Send uses), Local only answers with nothing sent, and Hybrid — the opt-in —
  * mints the guest allowance and THEN sends.
  */
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  conversation: vi.fn(),
   send: vi.fn(async () => true),
   mintGuestSession: vi.fn(async () => ({ remaining: 5, limit: 5, enabled: true, roomsEnabled: false })),
   getGuestUsage: vi.fn(async () => ({ remaining: 5, limit: 5, enabled: true, roomsEnabled: false })),
@@ -35,7 +36,7 @@ const conv = { send: mocks.send, messages: [], streamingText: '', reloadMessages
 const chats = { activeChatId: 1, create: vi.fn(async () => ({ id: 1 })), touch: vi.fn() };
 vi.mock('@/lib/brain', () => ({
   useBrainChats: () => chats,
-  useBrainConversation: () => conv,
+  useBrainConversation: (options: unknown) => { mocks.conversation(options); return conv; },
   isStepMessage: () => false,
   getBrainCapability: () => undefined,
   GUEST_ROOM_CHAT_ID: -1,
@@ -53,6 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
   window.localStorage.clear();
 });
@@ -76,6 +78,28 @@ describe('useGuestBrainSession — room title', () => {
 });
 
 describe('useGuestBrainSession — anonymous first', () => {
+  it('applies guest composer choices and limits research tools to Hybrid', async () => {
+    const { result } = renderHook(() => useGuestBrainSession({}));
+    act(() => {
+      result.current.composer.onWebBrowsingChange(true);
+      result.current.composer.onThinkingChange(true);
+      result.current.composer.onChatModeChange('chat');
+    });
+    const options = () => mocks.conversation.mock.calls.at(-1)?.[0];
+    expect(options()).toMatchObject({ chatMode: 'chat', reasoning: expect.any(Object) });
+    expect(options().toolSpecs).toBeUndefined();
+    await act(async () => { result.current.modeGate.choose('hybrid'); });
+    // The mode changes immediately, before the asynchronous Hybrid opt-in finishes.
+    await waitFor(() => expect(mocks.ensureGuestToken).toHaveBeenCalledTimes(1));
+    expect(options().toolSpecs).toHaveLength(2);
+    act(() => {
+      result.current.composer.onWebBrowsingChange(false);
+      result.current.composer.onThinkingChange(false);
+      result.current.composer.onChatModeChange('work');
+    });
+    expect(options().toolSpecs).toBeUndefined();
+  });
+
   it('opens with no API call and does not send the landing prompt before a choice', async () => {
     const { result } = renderHook(() => useGuestBrainSession({ initialPrompt: 'plan my launch' }));
     await waitFor(() => expect(result.current.modeGate.asking).toBe(true));

@@ -32,12 +32,14 @@ describe('validateArtifactHeadersLazily', () => {
     const whole = new Uint8Array(ARTIFACT_HEADER_BYTES + 16);
     whole.set(ggufBytes('llama'));
     const reads: string[] = [];
-    const verdict = await validateArtifactHeadersLazily('gguf', [{ path: 'model.gguf', header: whole, size: whole.byteLength }], whole.byteLength, async (f) => {
+    const verdict = await validateArtifactHeadersLazily('gguf', [{ path: 'model.gguf', size: whole.byteLength }], whole.byteLength, async (f) => {
       reads.push(f.path);
       return whole;
     });
     expect(verdict).toMatchObject({ ok: true, architecture: 'llama' });
-    expect(verdict).toEqual(validateArtifactHeaders('gguf', [{ path: 'model.gguf', header: whole, size: whole.byteLength }], whole.byteLength));
+    const eager = validateArtifactHeaders('gguf', [{ path: 'model.gguf', header: whole, size: whole.byteLength }], whole.byteLength);
+    // The lazy result carries metadata only. Compare the verdict without the eager input buffer.
+    expect(verdict).toEqual(eager.ok ? { ...eager, files: eager.files.map(({ path, size }) => ({ path, size })) } : eager);
     expect(reads).toEqual(['model.gguf']);
   });
 

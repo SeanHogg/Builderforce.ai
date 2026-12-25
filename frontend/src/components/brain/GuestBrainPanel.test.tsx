@@ -18,7 +18,10 @@ vi.mock('@/components/guest/GuestRoomJoinCard', () => ({ GuestRoomJoinCard: () =
 vi.mock('@/components/brain/GuestRoomMeeting', () => ({ GuestRoomMeeting: () => null }));
 vi.mock('./GuestBrainWalls', () => ({ GuestCapWall: () => null, GuestDisabledCTA: () => null }));
 vi.mock('./useModelRemedies', () => ({ useModelRemedies: () => ({ labels: {} }) }));
-vi.mock('./useGuestBrainSession', () => ({ useGuestBrainSession: () => session.value }));
+vi.mock('./useGuestBrainSession', async () => {
+  const { useGuestComposer } = await import('@/lib/brain/hooks/useGuestComposer');
+  return { useGuestBrainSession: () => ({ ...session.value as object, composer: useGuestComposer() }) };
+});
 vi.mock('@/lib/brain/webAttachmentDownload', () => ({ webAttachmentDownload: vi.fn() }));
 vi.mock('@seanhogg/builderforce-brain-ui', () => ({
   BrainConversationView: (props: Record<string, unknown>) => { seen.view.push(props); return <div data-testid="conversation-view" />; },
@@ -83,6 +86,10 @@ describe('GuestBrainPanel', () => {
     render(<GuestBrainPanel variant="docked" />);
     const input = seen.input[seen.input.length - 1]!;
     expect(input.executionSteps).toBe(true);
+    expect(input.chatMode).toBe('work');
+    for (const action of ['onChatModeChange', 'onAutoModeChange', 'onModelSelectionChange', 'onEffortChange', 'onThinkingChange']) {
+      expect(input[action]).toEqual(expect.any(Function));
+    }
     expect(typeof input.onExecutionStepsChange).toBe('function');
     act(() => { (input.onExecutionStepsChange as (on: boolean) => void)(false); });
     expect(window.localStorage.getItem(EXECUTION_STEPS_STORAGE_KEY)).toBe('false');

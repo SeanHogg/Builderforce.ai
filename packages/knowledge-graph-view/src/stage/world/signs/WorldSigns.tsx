@@ -4,7 +4,8 @@
  * - The site sign's gate anchor (`aw-sign-anchor`): published through `WorldGraph.publishSiteSign`, so the shell portals its
  *   ONE `SiteSign` into it; null on unmount puts the sign back in the stage's corner. Far away it is one line (`data-far`).
  * - Each place's `PlacePlate` (its rows' buttons) pinned at its label anchor (`PlaceAnchor.label`): every landmark, the HQ
- *   room, the board's pad and each kiosk (`usePlaceAnchors`). The site sign stands on the city gate's.
+ *   room, the board's pad and each kiosk (`usePlaceAnchors`), hidden while its object is off the stage (`pinOnStage`).
+ *   The site sign stands on the city gate's.
  * - Each website lot's `LotSign`, kept on the stage and off the other signs (`keepOnStage`); on a phone only when close,
  *   its files / agents line only when closer (`data-near`). Its folders' storey labels when close.
  * - A running lot's `RunningBadge` where its sign is too far to read.
@@ -23,7 +24,7 @@ import { WorldActivityContext } from '../../../viewSpec/worldActivity';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
 import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import type { WorldLayerProps } from '../worldLayers';
-import { DRAWER_STRIP_PX, keepOnStage, nearness, PHONE_STAGE_PX, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
+import { DRAWER_STRIP_PX, keepOnStage, nearness, PHONE_STAGE_PX, pinOnStage, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
 import { gateAnchor } from '../landmarks';
 import { placeAnchors, useBusyPlaceIds, usePlaceAnchors, type PlaceAnchor } from '../placeAnchors';
@@ -99,10 +100,11 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
             const at = keepOnStage(project(gatePoint(anchors)), sizes.get(anchor), projector.width, placed, { ...CLEAR_DRAWER, bottom: projector.height });
             writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: near < ZOOM_BANDS.far } });
         }
+        // A plate stands on its object: pinned at its label anchor, hidden while that is off the free stage (never edge-clamped).
         for (const place of anchors) {
             const plate = found.plates.get(place.id);
             if (!plate) continue;
-            const at = keepOnStage(project(pointOf(place.label)), sizes.get(plate), projector.width, placed, CLEAR_DRAWER);
+            const at = pinOnStage(project(pointOf(place.label)), sizes.get(plate), projector, placed, CLEAR_DRAWER);
             writes.push({ el: plate, hidden: !at, at });
         }
         const readable = near >= (projector.width < PHONE_STAGE_PX ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);

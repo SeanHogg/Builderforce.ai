@@ -10,7 +10,6 @@ import { BrainCapabilityPicker } from '@/components/brain/BrainCapabilityPicker'
 import { WorkOptionsPicker } from '@/components/brain/WorkOptionsPicker';
 import { AllowanceBanner } from '@/components/brain/AllowanceBanner';
 import { ComposerCommandFailure } from '@/components/brain/ComposerCommandFailure';
-import { REPLAY_MASK } from '@/lib/replaySensitive';
 import { AiDisclosure } from '../AiDisclosure';
 import { BrainErrorBanner } from '../BrainErrorBanner';
 import { useOwnMessage } from '@/lib/brain/hooks/useOwnMessage';
@@ -68,12 +67,11 @@ export function BrainConversation() {
   const tBrain = useTranslations('brain');
   const tCommon = useTranslations('common');
   const activeChat = chats.activeChatId == null ? null : chats.activeChat;
-  const emptyLayout = isPage ? 'page' : 'docked';
 
   const empty = chats.activeChatId == null ? (
     <SurfaceEmptyState
-      layout={emptyLayout}
-      title={tBrain(isPage ? 'brainTitle' : 'emptyGreeting')}
+      layout="docked"
+      title={tBrain('emptyGreeting')}
       hint={tBrain(chatMode === 'work' ? 'emptyHintWork' : 'emptyHint')}
       // File the conversation as it starts. New chats otherwise inherit the global
       // scope silently, so a user with no project in scope had no way to put THIS
@@ -93,8 +91,6 @@ export function BrainConversation() {
           />
         </label>
       ) : undefined}
-      // Page: the composer sits in the hero; docked pins it in the footer below.
-      composer={isPage ? <div {...REPLAY_MASK}><BrainComposer /></div> : undefined}
       // WORK: the jobs people hand over (each fills the composer with a brief to
       // edit). CHAT: what you want to make (opens a chat in that capability). The
       // two are alternatives, not a stack; onboarding is one more starting point.
@@ -220,8 +216,6 @@ export function BrainConversation() {
         )}
         // The footer: the run's approval and open question come with the web surface;
         // the composer, the uploading line and (docked) the AI footnote are the panel's.
-        // The page's empty state carries its own composer in the hero.
-        footer={!(isPage && empty)}
         runKey={chats.activeChatId}
         onApproveAll={approveAll}
         messages={conv.messages}

@@ -173,7 +173,7 @@ The master reference is the standalone mockup `.builderforce/design/agent-world.
 | Elevator floor change flies the camera | M:1939 | KGV/stage/host/WorldElevator.tsx:16-43 (`onFloor`) | PRESENT | — |
 | Needs-you pill pulse (1.4 s); live dot pulse; status-dot pulses (thinking 1 s, running .7 s, waiting .9 s) | M:89-91, M:140-145, M:369 | no pulse on `.aw-needs` (KGV/viewSpec/agentWorldSurface.css:344) | MISSING | CSS keyframes, honouring reduced motion. |
 | Ask card pulse (`askpulse`) | M:227-228 | none (`git log -S askpulse`: never) | MISSING | — |
-| Panel slide .22 s; first paint without animation | M:42-47, M:36, M:1004 | KGV/viewSpec/LeftDrawer.tsx (open/close) | PARTIAL | Overlay slide transition; no-anim first paint. |
+| Panel slide .22 s; first paint without animation | M:42-47, M:36, M:1004 | KGV/viewSpec/agentWorldSurface.css (`.aw-drawer` width/box-shadow transition .22 s under `prefers-reduced-motion: no-preference`; open shadow `--stage-shadow`) | PRESENT | First paint has no transition (the drawer mounts at its width); the world never moves (drawerOverlay.regression.test.tsx). |
 
 ## 5. Overlays and cards in the world
 

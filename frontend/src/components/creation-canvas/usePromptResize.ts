@@ -14,7 +14,7 @@ const clamp = (value: number) => Math.min(MAX_PROMPT_HEIGHT, Math.max(MIN_PROMPT
  * edge, driven by pointer drag or by the arrow/Home/End keys.
  */
 export function usePromptResize() {
-  const [height, setHeight] = useState(MIN_PROMPT_HEIGHT);
+  const [height, setHeight] = useState(55);
   const resizeRef = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
   const onPointerDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
     event.preventDefault();

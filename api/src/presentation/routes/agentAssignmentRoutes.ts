@@ -39,9 +39,9 @@ import {
   type AssignmentScope,
 } from '../../application/agent/agentAssignmentModel';
 import { mayWriteAssignmentScope } from '../../application/agent/agentAssignmentPolicy';
-import type { TenantRole } from '../../domain/shared/types';
+import { TenantRole } from '../../domain/shared/types';
 import { projectInTenant, projectInTenantCached } from '../../application/project/projectOwnership';
-import { ForbiddenError } from '../../domain/shared/errors';
+import { roleRefusal } from '../../domain/shared/roleRefusal';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { parseBody, z } from './requestBody';
@@ -82,7 +82,7 @@ function legacyProjectAgent(tenantId: number, a: AgentAssignment) {
 function requireWriteScope(c: Context<HonoEnv>, scope: AssignmentScope): void {
   const role = c.get('role') as TenantRole | undefined;
   if (!mayWriteAssignmentScope(role, scope)) {
-    throw new ForbiddenError(`Requires at least 'manager' role, caller has '${String(role)}'`);
+    throw roleRefusal(TenantRole.MANAGER, { caller: role });
   }
 }
 

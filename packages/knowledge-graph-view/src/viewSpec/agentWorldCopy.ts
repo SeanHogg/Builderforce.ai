@@ -203,6 +203,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     navTrack: 'Zoom: flat map at the top, 3D at the bottom',
     navZoomLevel: 'Zoom {n}%',
     navPending: 'The controls wake up when the world has drawn',
+    hudPending: 'Open a project to ask about its code; these answer once it has loaded',
     navReset: 'Reset the view',
     navFlat: 'Flat',
     nav3d: '3D',

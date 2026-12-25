@@ -7,6 +7,8 @@ import { evaluateDatasetUse, normalizeClassifications, normalizeUsePolicy } from
 import { getStoredTenantToken } from '@/lib/auth';
 import { canvasProjectId } from '@/lib/canvasProjectRef';
 import { importCanvasDataset } from '@/lib/modelStudio/webModelStudioClient';
+import { isRoleRequiredError } from '@builderforce/model-studio/client';
+import { hasMinRole } from '@builderforce/tenant-role';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { dataSourceApi, type DataSourceSummary, resolveDataSource } from '@/lib/dataSourceApi';
 import { dataModelFromIntrospection, dataModelSummary, validateDataModel } from '@/lib/canvasDataModel';
@@ -14,8 +16,11 @@ import { dataModelDdl, dataModelMermaid } from '@/lib/canvasDataModelDdl';
 import { lineagePatch } from '@/lib/canvasLineage';
 import type { CanvasActionContext } from './context';
 
+/** The tool error a Viewer's promotion answers with: the role, and where it is held. */
+export const CORPUS_ROLE_REQUIRED = 'Promoting a dataset to a training corpus requires the Developer role in this workspace. Ask a workspace manager to change your role.';
+
 export function canvasDataSourceActions(ctx: CanvasActionContext): BrainAction[] {
-  const { canEdit, openAccountGate, sessionId, stage, t } = ctx;
+  const { canEdit, openAccountGate, sessionId, stage, t, tenantRole } = ctx;
   return [  {
     name: 'canvas_set_data_use',
     description: 'Declare what a dataset may be USED for: its permitted purposes, its lawful basis, and how long the rows may be kept. This is a restriction, not a description — canvas_classify_dataset says what the rows ARE, and this says what may be done with them. Once purposes are declared, a use outside them is refused: a dataset whose purposes exclude "training" cannot become a fine-tune corpus, and rows past their retention window cannot be used at all. Set this whenever a dataset holds personal data.',
@@ -85,6 +90,9 @@ export function canvasDataSourceActions(ctx: CanvasActionContext): BrainAction[]
     run: async (raw: unknown) => {
       const args = raw as { datasetId?: string; instructionColumn?: string; outputColumn?: string; inputColumn?: string; projectId?: number; name?: string };
       if (!canEdit) return { error: 'The current session role cannot edit this canvas' };
+      // Editing the BOARD is not enough: the corpus is a workspace dataset, a Developer write
+      // (requireRole on POST /datasets/import). Known up front when the canvas has the tenant role.
+      if (tenantRole && !hasMinRole(tenantRole, 'developer')) return { error: CORPUS_ROLE_REQUIRED };
       const target = ctx.nodes().find((node) => node.id === args.datasetId);
       if (!target) return { error: `No object with id ${args.datasetId} is on this canvas.` };
       const source = tabularFromObject(target.data as Record<string, unknown>);
@@ -145,6 +153,8 @@ export function canvasDataSourceActions(ctx: CanvasActionContext): BrainAction[]
           skipped: source.rows.length - examples.length,
         };
       } catch (error) {
+        // The server's role refusal (the client's `roleRequired`) as a tool error the Brain can act on, never its raw text.
+        if (isRoleRequiredError(error)) return { error: CORPUS_ROLE_REQUIRED };
         return { error: toolErrorMessage(error, 'That dataset could not be promoted to a training corpus.') };
       }
     },

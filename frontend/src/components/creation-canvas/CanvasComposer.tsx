@@ -56,7 +56,7 @@ import styles from './styles/composer.module.css';
 /** The `ChatInput` wiring the host owns. Everything else `ChatInput` takes is set here. */
 export type CanvasComposerInputProps = Omit<ChatInputProps,
   | 'onSubmit' | 'placeholder' | 'submitLabel' | 'rows' | 'submitOnEnter' | 'showVoice' | 'className'
-  | 'contextControls' | 'starters' | 'suggestions' | 'memoryUnavailableReason' | 'account' | 'accountSettingsHref'
+  | 'above' | 'contextControls' | 'starters' | 'suggestions' | 'memoryUnavailableReason' | 'account' | 'accountSettingsHref'
   | 'effortMinAnswerTokens'
   // The canvas copies its ONE diagnostics report from the Brain panel's ••• menu (`BrainSurfaceMenu`), never from the
   // composer: a second "Copy diagnostics" here would be the two-doors problem again.
@@ -208,43 +208,43 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           aria-valuenow={resize.height}
           {...resize.handleProps}
         />
-        <CanvasComposerIntent intents={offered} value={active} onChange={choose} />
-        {clarifier && choice && <CanvasComposerClarifier clarifier={clarifier} value={choice.id} onChange={chooseClarifier} />}
-        <div className={styles.composerInputRow}>
-          <CanvasActionsTrigger open={actionsOpen} onToggle={toggleActionsSheet} />
-          <ChatInput
-            {...input}
-            {...(pause ? { pause } : {})}
-            className={styles.composer}
-            onSubmit={commands.submit}
-            // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.
-            commands={commands.commands}
-            historyEntries={historyEntries}
-            // The active verb names the box AND its button — two strings from one registry row.
-            placeholder={t(activeDef.placeholderKey as 'share')}
-            submitLabel={t(activeDef.submitLabelKey as 'share')}
-            rows={1}
-            submitOnEnter
-            showVoice
-            // What the next request is about: an element picked in the app's preview, and
-            // the board scope — only on a surface that SHOWS the board.
-            contextControls={<>
-              <PreviewPickChips />
-              {surfaceDef.showsBoard && <CanvasScopeChip scopeMode={scopeMode} onScopeModeChange={setScopeMode} autoLabel={scopeLabel} selectionCount={effectiveSelectedIds.length} frameSelected={selectedNode?.data.kind === 'frame'} />}
-            </>}
-            starters={starters}
-            {...(suggestions ? { suggestions } : {})}
-            memoryUnavailableReason={memoryProjectId == null || !signedIn ? t('memoryNeedsProject') : memoryLoading ? t('memoryLoading') : undefined}
-            // `canvasTurnShape` raises a level's ceiling to the canvas's own, never lowers it.
-            // A board that lives only on this device has no workspace behind it, so it gets
-            // neither the Status tab nor the settings link.
-            account={signedIn ? { projectId: memoryProjectId } : null}
-            agentSessionId={sessionId}
-            // A board that lives only on this device is a guest's: its Agents tab never gets the pool.
-            signedIn={signedIn}
-            {...(signedIn ? { accountSettingsHref: '/settings' } : {})}
-          />
-        </div>
+        <ChatInput
+          {...input}
+          above={<>
+            <CanvasComposerIntent intents={offered} value={active} onChange={choose} />
+            {clarifier && choice && <CanvasComposerClarifier clarifier={clarifier} value={choice.id} onChange={chooseClarifier} />}
+          </>}
+          {...(pause ? { pause } : {})}
+          className={styles.composer}
+          onSubmit={commands.submit}
+          // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.
+          commands={commands.commands}
+          historyEntries={historyEntries}
+          // The active verb names the box AND its button — two strings from one registry row.
+          placeholder={t(activeDef.placeholderKey as 'share')}
+          submitLabel={t(activeDef.submitLabelKey as 'share')}
+          rows={2}
+          submitOnEnter
+          showVoice
+          // What the next request is about: an element picked in the app's preview, and
+          // the board scope — only on a surface that SHOWS the board.
+          contextControls={<>
+            <CanvasActionsTrigger open={actionsOpen} onToggle={toggleActionsSheet} />
+            <PreviewPickChips />
+            {surfaceDef.showsBoard && <CanvasScopeChip scopeMode={scopeMode} onScopeModeChange={setScopeMode} autoLabel={scopeLabel} selectionCount={effectiveSelectedIds.length} frameSelected={selectedNode?.data.kind === 'frame'} />}
+          </>}
+          starters={starters}
+          {...(suggestions ? { suggestions } : {})}
+          memoryUnavailableReason={memoryProjectId == null || !signedIn ? t('memoryNeedsProject') : memoryLoading ? t('memoryLoading') : undefined}
+          // `canvasTurnShape` raises a level's ceiling to the canvas's own, never lowers it.
+          // A board that lives only on this device has no workspace behind it, so it gets
+          // neither the Status tab nor the settings link.
+          account={signedIn ? { projectId: memoryProjectId } : null}
+          agentSessionId={sessionId}
+          // A board that lives only on this device is a guest's: its Agents tab never gets the pool.
+          signedIn={signedIn}
+          {...(signedIn ? { accountSettingsHref: '/settings' } : {})}
+        />
       </div>
     </div>
   );

@@ -60,10 +60,7 @@ export function tenantBillingState(row: TenantBillingRow, now: Date = new Date()
 }
 
 /** A user's best workspace: the highest effective plan across them, and whether any is paid. */
-export function highestWorkspacePlan(
-  rows: readonly TenantBillingRow[],
-  now: Date = new Date(),
-): { highestPlan: PlanTier; hasPaidWorkspace: boolean } {
+export function highestWorkspacePlan(rows: readonly TenantBillingRow[], now = new Date()): { highestPlan: PlanTier; hasPaidWorkspace: boolean } {
   let rank = 0;
   let hasPaidWorkspace = false;
   for (const row of rows) {

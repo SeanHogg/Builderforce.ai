@@ -65,9 +65,16 @@ describe("tenantListingOf / tenantRowsOf", () => {
     expect(tenantPickerModel(adapter!, false).state).toBe("downloadable");
   });
 
+  it("regression: routing follows the download trace even when the listing disagrees with the manifest", () => {
+    const traceId = "b".repeat(32);
+    const listed = { ...GGUF, manifest: { ...GGUF.manifest, id: GGUF.id, traceId } };
+    expect(tenantRowsOf([listed], [])[0]?.source).toMatchObject({ traceId });
+    expect(tenantTraceId("legacy", "invalid")).toMatch(/^[0-9a-f]{32}$/);
+  });
+
   it("regression: a legacy artifact listed without a trace gets ONE minted trace for the session, shared by every read", () => {
-    const first = tenantRowsOf([ADAPTER], [])[0]!;
-    const again = tenantRowsOf([ADAPTER], [])[0]!;
+    const first = tenantRowsOf([GGUF, ADAPTER], [])[1]!;
+    const again = tenantRowsOf([GGUF, ADAPTER], [])[1]!;
     const trace = first.source.kind === "tenant" ? first.source.traceId : undefined;
     expect(trace).toMatch(/^[0-9a-f]{32}$/);
     expect(again.source.kind === "tenant" ? again.source.traceId : undefined).toBe(trace);

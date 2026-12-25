@@ -235,12 +235,6 @@ select option {
   --prompt-panel-border: var(--vscode-input-border, transparent);
   --prompt-panel-active-border: var(--bf-accent);
   --prompt-panel-active-ring: 0 0 0 1px var(--bf-accent);
-  --prompt-panel-radius: 16px;
-  --prompt-panel-pad-x: 12px;
-  --bf-ctl-size: 30px;
-  /* The editor's chips carry their own padding, so they need a wider gap than the
-     shell's 6px default. Set here because the shared PromptPanel owns the row. */
-  --prompt-panel-action-gap: 6px;
   /* Send is the editor's primary button; the typed text is the input's foreground. The
      shared composer reads the --bf-* layer, so the box re-points it for itself. */
   --bf-accent: var(--vscode-button-background, #4f80ff);

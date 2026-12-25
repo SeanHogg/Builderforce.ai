@@ -41,6 +41,16 @@ describe('ChatInput — starting points and next steps', () => {
     expect(screen.getByRole('textbox').closest('form')).toContainElement(screen.getByTestId('composer-starters'));
   });
 
+  it('offers guest uploads and context through registration alongside the web toggle', () => {
+    const toggle = vi.fn();
+    render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} signedIn={false} account={null} webBrowsing={false} onWebBrowsingChange={toggle} />);
+    fireEvent.click(screen.getByRole('button', { name: 'chatInput.add' }));
+    expect(screen.getByRole('menuitem', { name: /chatInput.upload.*guestBrain.signUpFree/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /chatInput.addContext.*guestBrain.signUpFree/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: /chatInput.browseWeb/ }));
+    expect(toggle).toHaveBeenCalledWith(true);
+  });
+
   it('draws no `+` at all when there is nothing to add', () => {
     render(<ChatInput value="" onChange={() => {}} onSubmit={() => {}} />);
     expect(screen.queryByRole('button', { name: 'chatInput.add' })).toBeNull();

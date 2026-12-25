@@ -101,6 +101,8 @@ export const removeLocal = (key: string): void => removeFrom('localStorage', key
 /** Per-tab twins of the above (`sessionStorage`), with the same never-throws contract. */
 export const readSession = (key: string): string | null => readFrom('sessionStorage', key);
 export const writeSession = (key: string, value: string): boolean => writeTo('sessionStorage', key, value);
+/** `writeSession` for a caller with nothing to do on `false`: a refused write is reported (once per key) instead. */
+export const writeSessionReported = (key: string, value: string): boolean => writeTo('sessionStorage', key, value, true);
 export const removeSession = (key: string): void => removeFrom('sessionStorage', key);
 
 function parseStoredJson<T>(raw: string | null): T | null {

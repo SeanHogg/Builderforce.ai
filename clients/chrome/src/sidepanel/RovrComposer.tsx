@@ -6,13 +6,13 @@
  * pricing page in a tab. Its tool row carries WHERE Rovr acts (`SiteChip`).
  */
 import { useMemo, type ReactNode } from 'react';
-import { BrainComposer, useComposerMenuRequest } from '@seanhogg/builderforce-brain-ui';
+import { BrainComposer, promptSuggestions, useComposerMenuRequest } from '@seanhogg/builderforce-brain-ui';
 import type { ComposerDraftStore, ContextUsage } from '@seanhogg/builderforce-brain-embedded';
 import { PRICING_URL } from '../config';
 import { t } from '../i18n/t';
 import { useInferenceModeOption, useServices } from './hooks';
 import { rovrComposerLabels } from './labels/composerLabels';
-import { ROVR_STARTERS } from './rovrStarters';
+import { rovrStarters } from './rovrStarters';
 import { SiteChip } from './SiteChip';
 import type { RovrChatOptions } from './useRovrChatOptions';
 
@@ -95,7 +95,7 @@ export function RovrComposer({ composerId, draftStore, onSubmit, running, onStop
         ? {
             suggestions: {
               label: t('suggestionsLabel'),
-              items: ROVR_STARTERS.map((s) => ({ id: s.id, label: t(s.label), onSelect: () => draftStore.set(t(s.prompt)) })),
+              items: promptSuggestions(rovrStarters(), (text) => draftStore.set(text)),
             },
           }
         : {})}

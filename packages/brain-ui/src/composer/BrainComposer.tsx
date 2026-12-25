@@ -30,7 +30,7 @@ import type { WorkStatusLabels } from '../workStatus/labels';
 import type { SpendLabels } from '../spend/labels';
 import { ConnectionsPanel } from '../connections/ConnectionsPanel';
 import type { ComposerConnections, ConnectionsLabels } from '../connections/types';
-import { ComposerAddMenu, type ComposerAddMenuItem } from './ComposerAddMenu';
+import { ComposerAddMenu, type ComposerAddMenuProps, type ComposerAddMenuItem } from './ComposerAddMenu';
 import { ComposerTrailingButton } from './ComposerTrailingButton';
 import { AutoModeChip } from './AutoModeChip';
 import { AttachmentChips, type ComposerAttachment } from './AttachmentChips';
@@ -114,6 +114,7 @@ export interface BrainComposerBaseProps {
   };
   onAddContext?: () => void;
   webBrowsing?: { on: boolean; onChange: (on: boolean) => void };
+  addMenuAccess?: ComposerAddMenuProps['access'];
   addMenuItems?: readonly ComposerAddMenuItem[];
   mentions?: Pick<UseMentionAutocompleteOptions, 'participants' | 'onPick' | 'detail'>;
   tickets?: Pick<UseTicketAutocompleteOptions, 'tickets' | 'onPick'>;
@@ -152,7 +153,7 @@ function BrainComposerInner(props: BrainComposerProps) {
   const {
     draftStore, value, onChange, onSubmit, running = false, onStop, pause, onQueue, sendSteers, disabled = false, blockedNotice,
     placeholder, ariaLabel, rows = 2, submitOnEnter = true, focusToken, options, account,
-    onAccountSettings, attachments, onAddContext, webBrowsing, addMenuItems, mentions, tickets,
+    onAccountSettings, attachments, onAddContext, webBrowsing, addMenuAccess, addMenuItems, mentions, tickets,
     pickersDisabled = false, voice = false, context, contextUsage, historyEntries, above, suggestions, below, modeGate, labels: labelBundle, className,
   } = props;
   const labels = composerLabels(labelBundle?.composer);
@@ -349,6 +350,7 @@ function BrainComposerInner(props: BrainComposerProps) {
               accept={attachments?.accept}
               onAddContext={onAddContext}
               webBrowsing={webBrowsing}
+              access={addMenuAccess}
               items={addMenuItems}
             />
             <PromptOptionsMenu

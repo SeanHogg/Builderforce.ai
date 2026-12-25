@@ -13,8 +13,14 @@ import type { LensDef } from '../lenses';
 import type { LensId } from '../types';
 import { allQuestionsLabel, chipLabel, MORE_QUESTIONS, PRIMARY_QUESTIONS, QUESTIONS, questionDef, questionForLens, type QuestionId } from './questions';
 import type { Station } from './stations';
-import { Menu, Seg, pillStyle, segButtonStyle, type MenuItem } from './ui';
+import { Menu, Seg, pillStyle, segButtonStyle, type MenuItem, type SegItem } from './ui';
 import { questionGlyph } from './ui/glyphs';
+
+/** A primary question's segment button (its id, chip words and icon): the live bar and the World HUD's pending row both draw it. */
+export const questionSegItem = (labels: KnowledgeGraphLabels, id: QuestionId): SegItem => ({ id, label: chipLabel(labels, id), glyph: questionGlyph(id) });
+
+/** The All questions trigger's content: the icon of the question it names (else More), its words and the ▾. */
+export const moreTrigger = (glyphId: string, words: string) => <>{questionGlyph(glyphId) ?? questionGlyph('more')}<span>{words}</span><span aria-hidden="true"> ▾</span></>;
 
 export interface QuestionBarProps {
     labels: KnowledgeGraphLabels;
@@ -82,14 +88,14 @@ export function QuestionBar({ labels, stations, question, onQuestion, lenses, le
             <Seg
                 label={s.questionsLabel} value={lensOnly === null ? question : null} onPick={(id) => onQuestion(id as QuestionId)}
                 items={PRIMARY_QUESTIONS.map((q) => ({
-                    id: q.id, label: chipLabel(labels, q.id), glyph: questionGlyph(q.id), dashed: status(q.id) === 'not-set-up',
+                    ...questionSegItem(labels, q.id), dashed: status(q.id) === 'not-set-up',
                     ...(hint(q.id, q.lens) ? { title: `${chipLabel(labels, q.id)} · ${hint(q.id, q.lens)}` } : {}),
                 }))}
                 trailing={(
                     <Menu
                         label={all} active={moreActive} items={items} onSelect={pick} panelStyle={{ minWidth: 300, maxWidth: 'calc(100vw - 24px)' }}
                         title={all} triggerLabel={moreActive ? moreName : all} triggerStyle={segButtonStyle(moreActive, true)}
-                        trigger={<>{questionGlyph(moreActive && !lensOnly ? question : 'more') ?? questionGlyph('more')}<span>{moreActive ? moreName : all}</span><span aria-hidden="true"> ▾</span></>}
+                        trigger={moreTrigger(moreActive && !lensOnly ? question : 'more', moreActive ? moreName : all)}
                     />
                 )}
             />

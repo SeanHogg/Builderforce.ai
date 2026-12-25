@@ -43,7 +43,7 @@
  */
 
 import { scoreExperiment, type ExperimentVariantInput } from './canvasInference';
-import { percentBalance } from './canvasMoney';
+import { capTablePercentBalance } from './capTablePercentBalance';
 import {
   ACCELERATION_KINDS,
   ACCOUNT_RELATIONSHIPS,
@@ -171,29 +171,8 @@ function resolveCounterpartyAccount(label: unknown, board: SpecDeriveBoard): Rec
   }) ?? null;
 }
 
-/**
- * Do a cap table's percentages balance, INCLUDING the pool?
- *
- * `capTable.holders[].percent` is each holding's share of the fully diluted total, so
- * the holders alone never reach 100 while any pool is unallocated — the pool is the
- * missing row, and it is added here as one so the question asked is the one the
- * spec's prose states ("must total ~100 including the pool"). Null when no row
- * carries a percent at all: a board saved before the column existed is not judged.
- *
- * The ONE check, read by the card's `ownershipCheck` derive and by the projection
- * that writes the column (`capTableFieldsFrom`), so the writer and the reader
- * cannot disagree about what "balanced" means.
- */
-export function capTablePercentBalance(
-  holders: readonly Record<string, unknown>[],
-  poolUnallocated: number,
-  fullyDiluted: number,
-): ReturnType<typeof percentBalance> | null {
-  const holderPercents = percentBalance(holders, 'percent');
-  if (!holderPercents.counted) return null;
-  const poolPercent = fullyDiluted > 0 ? (poolUnallocated / fullyDiluted) * 100 : 0;
-  return percentBalance([...holders, { percent: poolPercent }], 'percent');
-}
+/** The cap-table balance check the `ownershipCheck` derive reads; it lives in its own leaf module. */
+export { capTablePercentBalance };
 
 /**
  * THE resolver shape a "this object points at that one" field takes.

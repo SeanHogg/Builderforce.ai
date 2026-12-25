@@ -37,7 +37,7 @@ import type { Context } from 'hono';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { authMiddleware, isManager, requireRole } from '../middleware/authMiddleware';
 import { requireTenantId } from '../middleware/tenantContext';
-import { TenantRole } from '../../domain/shared/types';
+import { TenantRole, MANAGER_ROLE_REQUIRED, roleRefusalFields } from '../../domain/shared/types';
 import { ForbiddenError, RequestValidationError } from '../../domain/shared/errors';
 import {
   boards,
@@ -306,7 +306,7 @@ export function createBoardRoutes(db: Db): Hono<HonoEnv> {
     // and the API's requireRole convention). Other board settings stay open to
     // any workspace member, so this is gated per-field rather than on the route.
     if (body.requireExecutionApproval !== undefined && !isManager(c)) {
-      throw new ForbiddenError('Only a manager can change the approval requirement for this board');
+      throw Object.assign(new ForbiddenError('Only a manager can change the approval requirement for this board'), roleRefusalFields(TenantRole.MANAGER));
     }
 
     const row = await updateBoardRow(c.env as Env, db, {
@@ -784,7 +784,7 @@ export function createBoardRoutes(db: Db): Hono<HonoEnv> {
   });
 
   router.post('/:boardId/swimlanes/:laneId/requirements', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const tenantId = requireTenantId(c);
     const boardId = c.req.param('boardId');
     const laneId = c.req.param('laneId');
@@ -810,7 +810,7 @@ export function createBoardRoutes(db: Db): Hono<HonoEnv> {
   });
 
   router.patch('/:boardId/swimlanes/:laneId/requirements/:reqId', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const tenantId = requireTenantId(c);
     const boardId = c.req.param('boardId');
     const laneId = c.req.param('laneId');
@@ -834,7 +834,7 @@ export function createBoardRoutes(db: Db): Hono<HonoEnv> {
   });
 
   router.delete('/:boardId/swimlanes/:laneId/requirements/:reqId', async (c) => {
-    if (!isManager(c)) return c.json({ error: 'manager role required' }, 403);
+    if (!isManager(c)) return c.json(MANAGER_ROLE_REQUIRED, 403);
     const tenantId = requireTenantId(c);
     const laneId = c.req.param('laneId');
     const reqId = c.req.param('reqId');

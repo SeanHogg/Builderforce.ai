@@ -7,7 +7,7 @@ import {
 import { activeRoomDesign, roomDesignObjectsOf, type RoomDesignObject } from '@/lib/canvas/roomDesigns';
 import { useCanvasBoardBridge } from '../canvasBoardBridge';
 
-/** The standup room, built once: every session with no `room` object meets in it. */
+/** The standup room (the design's furnished plaza room, M:1465-1474), built once: every session with no `room` object meets in it. */
 const STANDUP_DESIGN = defaultCanvasRoomDesign();
 const NO_ROOMS: readonly RoomDesignObject[] = [];
 

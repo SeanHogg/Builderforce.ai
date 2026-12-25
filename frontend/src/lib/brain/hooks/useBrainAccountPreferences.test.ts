@@ -11,7 +11,7 @@ describe('useBrainAccountPreferences runShaping', () => {
   it('regression: the Canvas composer shares Balanced + thinking OFF as the default run shaping', () => {
     api.get.mockReturnValue(new Promise(() => { /* never settles: defaults only */ }));
     const { result } = renderHook(() => useBrainAccountPreferences());
-    expect(result.current.runShaping).toEqual({ effort: 'balanced', thinking: false });
+    expect(result.current.runShaping).toEqual({ effort: 'balanced', thinking: false, webBrowsing: false });
   });
 
   it('regression: runShaping follows the persisted account preference and changes with the controls', async () => {
@@ -20,8 +20,11 @@ describe('useBrainAccountPreferences runShaping', () => {
     });
     api.update.mockResolvedValue({});
     const { result } = renderHook(() => useBrainAccountPreferences());
-    await waitFor(() => expect(result.current.runShaping).toEqual({ effort: 'thorough', thinking: true }));
+    await waitFor(() => expect(result.current.runShaping).toEqual({ effort: 'thorough', thinking: true, webBrowsing: false }));
+    act(() => result.current.setWebBrowsing(true));
+    expect(result.current.runShaping.webBrowsing).toBe(true);
+    act(() => result.current.setWebBrowsing(false));
     act(() => result.current.setThinking(false));
-    expect(result.current.runShaping).toEqual({ effort: 'thorough', thinking: false });
+    expect(result.current.runShaping).toEqual({ effort: 'thorough', thinking: false, webBrowsing: false });
   });
 });

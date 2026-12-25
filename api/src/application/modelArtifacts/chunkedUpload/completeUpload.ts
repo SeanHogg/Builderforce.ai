@@ -138,14 +138,14 @@ export async function completeUpload(deps: ChunkedUploadDeps, input: UploadCalle
   try {
     return await completeClaimed(deps, session, claimedAt, refused, state);
   } finally {
-    if (!state.settled) await releaseClaimReported(deps.sessions, session.id, claimedAt);
+    if (!state.settled) await releaseClaimReported(deps.sessions, session.id, claimedAt, session.tenantId);
   }
 }
 
 /** Release the claim; a failure is reported (the claim then goes stale and is reclaimable), never masks the outcome. */
-async function releaseClaimReported(sessions: Pick<UploadSessionRepository, 'releaseClaim'>, id: string, claimedAt: Date): Promise<void> {
+async function releaseClaimReported(sessions: Pick<UploadSessionRepository, 'releaseClaim'>, id: string, claimedAt: Date, tenantId: number): Promise<void> {
   try {
-    await sessions.releaseClaim(id, claimedAt);
+    await sessions.releaseClaim(id, claimedAt, tenantId);
   } catch (err) {
     reportCaughtError(err, { source: 'modelArtifacts.chunkedUpload', operation: 'releaseClaim', context: { uploadId: id }, level: 'warning' });
   }
@@ -175,7 +175,7 @@ async function completeClaimed(
     state.settled = true;
     return refused(CLAIM_LOST);
   };
-  const assembled = assembleParts(session, await deps.sessions.listParts(session.id));
+  const assembled = assembleParts(session, await deps.sessions.listParts(session.id, session.tenantId));
   if (!assembled.ok) return refused({ ok: false, code: 'incomplete_upload', reason: assembled.reason, path: assembled.path });
 
   let job: JobArtifactTarget | null = null;
@@ -186,7 +186,7 @@ async function completeClaimed(
   }
 
   // The register step's session check: the claim must still be this caller's before a byte is completed or a row written.
-  if (!(await deps.sessions.holdsClaim(session.id, claimedAt))) return lost();
+  if (!(await deps.sessions.holdsClaim(session.id, claimedAt, session.tenantId))) return lost();
   const retryable: { part: RetryablePart } = { part: null };
   const result = await intakeArtifact(
     deps.store,
@@ -196,7 +196,7 @@ async function completeClaimed(
       format: session.format,
       files: assembled.files,
       // Part 1's kept header, read when the validator asks for it: ONE header in memory at a time.
-      readHeader: (f) => deps.sessions.readHeader(session.id, f.path),
+      readHeader: (f) => deps.sessions.readHeader(session.id, f.path, session.tenantId),
       maxFileBytes: CHUNKED_FILE_MAX_BYTES,
       createdBy: session.createdBy,
       architecture: session.architecture,

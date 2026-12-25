@@ -51,6 +51,7 @@
     "check:react-hooks": "node scripts/check-react-hooks-ratchet.mjs --changed"
   },
   "dependencies": {
+    "@builderforce/model-studio": "workspace:*",
     "@agentclientprotocol/sdk": "0.14.1",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",

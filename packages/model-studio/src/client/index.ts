@@ -23,6 +23,8 @@ export function createModelStudioClient(deps: StudioClientDeps) {
 export type ModelStudioClient = ReturnType<typeof createModelStudioClient>;
 
 export type { StudioClientDeps, StudioRequestInit, StudioTransport } from './transport';
+/** The refusal the client's Developer writes throw (`refusingRole`), for a caller that imports only the client. */
+export { isRoleRequiredError } from '../studioError';
 export {
   KNOWN_DATASET_SOURCES,
   rowsBuildRequest,

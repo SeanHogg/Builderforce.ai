@@ -13,12 +13,13 @@
  * catalog loader, which caches it — the page has already loaded it.
  */
 import { isDeveloperRoleRefusal } from '@builderforce/tenant-role';
+import { DEFAULT_LOCALE, readLocaleCookie } from '@/i18n/config';
 
 /** The localized role sentence for a Developer-role refusal; null for any other answer. */
 export async function roleRefusalText(status: number, code: unknown, details: unknown): Promise<string | null> {
   if (!isDeveloperRoleRefusal(status, code, details)) return null;
   // Loaded on demand: the catalog module imports the reporter, which imports this transport.
-  const [{ loadCatalog }, { DEFAULT_LOCALE, readLocaleCookie }] = await Promise.all([import('@/i18n/catalog'), import('@/i18n/config')]);
+  const { loadCatalog } = await import('@/i18n/catalog');
   const messages = await loadCatalog(readLocaleCookie() ?? DEFAULT_LOCALE);
   const text = (messages.common as Record<string, unknown> | undefined)?.requiresDeveloperRole;
   return typeof text === 'string' && text ? text : null;

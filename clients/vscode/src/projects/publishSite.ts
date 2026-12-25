@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { fetchAuthed } from "../bfApi";
+import { roleRefusalError } from "../bfApi/roleRefusal";
 
 /** The slice of `vscode.workspace.fs` publishing needs, so tests can inject a fake. */
 export interface PublishFsPort {
@@ -84,6 +85,7 @@ export async function publishSite(
   if (!res) return undefined;
   // error-logging: a non-JSON body falls back to the HTTP status in the error below.
   const body = (await res.json().catch(() => ({}))) as Partial<PublishResult> & { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  // A Developer-role refusal reads as the localized role sentence, never the server's words.
+  if (!res.ok) throw roleRefusalError(res.status, body) ?? new Error(body.error ?? `HTTP ${res.status}`);
   return body as PublishResult;
 }

@@ -8,6 +8,7 @@ import { FakeDatasetBlobs, FakeDatasetRepository } from '../../dataset/datasetFa
 import type {
   ChunkedUploadDeps,
   NewUploadPartRecord,
+  PartWriter,
   NewUploadSessionRecord,
   StaleUploadCutoffs,
   UploadPartRecord,
@@ -38,10 +39,26 @@ export class FakeUploadSessions implements UploadSessionRepository {
     const row = this.rows.get(id);
     return row && row.tenantId === tenantId ? { ...row } : null;
   }
+  private readonly writers = new Map<string, PartWriter>();
+  private slot(w: PartWriter) { return [w.uploadId, w.path, w.partNumber].join('|'); }
+  async reservePart(w: PartWriter, staleBefore: Date): Promise<boolean> {
+    const row = this.rows.get(w.uploadId);
+    const key = this.slot(w);
+    if (!row || row.tenantId !== w.tenantId || !claimFree(row, staleBefore) || this.writers.has(key)) return false;
+    this.writers.set(key, w);
+    this.lastPartAt.set(w.uploadId, this.now);
+    this.parts.delete(key);
+    return true;
+  }
+  async abandonPart(w: PartWriter): Promise<void> {
+    const key = this.slot(w);
+    if (this.writers.get(key)?.writerId === w.writerId) this.writers.delete(key);
+  }
   /** As the SQL: the part lands only while the upload exists and no LIVE claim holds it. */
-  async putPart(part: NewUploadPartRecord, claimStaleBefore: Date): Promise<boolean> {
+  async putPart(part: NewUploadPartRecord & PartWriter, claimStaleBefore: Date): Promise<boolean> {
     const row = this.rows.get(part.uploadId);
-    if (!row || !claimFree(row, claimStaleBefore)) return false;
+    if (!row || row.tenantId !== part.tenantId || !claimFree(row, claimStaleBefore) || this.writers.get(this.slot(part))?.writerId !== part.writerId) return false;
+    this.writers.delete(this.slot(part));
     this.parts.set(`${part.uploadId}|${part.path}|${part.partNumber}`, { ...part, createdAt: this.now });
     // The SAME step stamps the session row (`last_part_at`), as the SQL's one statement does.
     this.lastPartAt.set(part.uploadId, this.now);

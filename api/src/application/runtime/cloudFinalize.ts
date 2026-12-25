@@ -12,7 +12,7 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { eq } from 'drizzle-orm';
 import { recordRunReflection } from '../skills/skillReflection';
-import { type TicketRepoContext } from '../repos/commitFileAsPendingChange';
+import type { CloudFinalizeContext } from './cloudFinalizeContext';
 import { RUN_CANCELLED_NOTICE } from '@builderforce/agent-run';
 import { emptyDiffTerminalStatus } from './emptyDiffFinalize';
 import { runProducedOutput } from './outcomeScore';
@@ -41,13 +41,7 @@ import { publishFinalizedRun } from './cloudFinalizePublish';
 export async function finalizeCloudRun(
   env: Env,
   db: Db,
-  args: {
-    tenantId: number;
-    cloudAgentRef: string | undefined;
-    executionId: number;
-    taskRow: { id: number; title: string };
-    agentLabel: string;
-    repoCtx: TicketRepoContext | null;
+  args: CloudFinalizeContext & {
     /** Why repo resolution failed (empty when it succeeded) — surfaced when no PR opens. */
     repoMiss?: string;
     writtenPaths: Set<string>;

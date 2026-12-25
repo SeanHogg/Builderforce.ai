@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { isComposerCommandMessage, routingModeForSelection, type ChatModelSelection } from '@seanhogg/builderforce-brain-embedded';
+import { isComposerCommandMessage, routingModeForSelection, buildComposerDirectives, effortProfile, reasoningForRun, toolSpecsFor } from '@seanhogg/builderforce-brain-embedded';
 import { newBrainRunRef } from '@builderforce/agent-run';
 import { useInferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { usePolledResource } from '@/hooks/usePolledResource';
@@ -28,6 +28,8 @@ import { webPlatformMode } from '@/lib/localFirst/webInferenceMode';
 import { useBrainChats, useBrainConversation, isStepMessage, getBrainCapability, GUEST_ROOM_CHAT_ID, type BrainCapabilityId } from '@/lib/brain';
 import { mintGuestSession, getGuestUsage } from '@/lib/guestChatApi';
 import { onGuestLimit, type GuestLimitRefusal } from '@/lib/guestLimit';
+import { GUEST_RESEARCH_ACTIONS } from '@/lib/guestResearchActions';
+import { useGuestComposer } from '@/lib/brain/hooks/useGuestComposer';
 import { useGuestRoom } from '@/lib/useGuestRoom';
 import { useChunkLoadRecovery } from '@/hooks/useChunkLoadRecovery';
 import {
@@ -37,6 +39,13 @@ import {
 
 /** How often the short-lived guest token is renewed (it expires after an hour). */
 const CREDENTIAL_REFRESH_MS = 45 * 60 * 1000;
+
+const researchTools = GUEST_RESEARCH_ACTIONS.filter(({ name }) => name === 'builtin_web_search' || name === 'builtin_web_fetch');
+const researchSpecs = toolSpecsFor(researchTools);
+async function runResearch(name: string, args: unknown) {
+  if (webPlatformMode() === 'local-only') return undefined;
+  return researchTools.find((tool) => tool.name === name)?.run(args);
+}
 
 const prepareGuestRun = async () => ({ runId: newBrainRunRef() });
 
@@ -83,12 +92,12 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
   const [capability, setCapability] = useState<BrainCapabilityId | null>(null);
   const capabilityPrompt = getBrainCapability(capability)?.systemPrompt;
 
-  // The guest's `/` menu Model tab: Auto, or a model downloaded into THIS browser (the
-  // guest has no gateway catalogue to pick from). Session state, like the capability.
-  // The pick rides on the call strictly — the person's pick, which the inference mode
-  // then decides about (brain-embedded's `createHostModelStream`).
-  const [modelSelection, setModelSelection] = useState<ChatModelSelection>({ mode: 'auto' });
-
+  const inference = useWebInferenceMode();
+  const modeGate = useInferenceModeGate(inference);
+  const reachesGateway = webPlatformMode(inference.chosen ? inference.value : null, inference.signedIn) !== 'local-only';
+  const composer = useGuestComposer();
+  const web = composer.webBrowsing && reachesGateway;
+  const { modelSelection, chatMode, effort, thinking } = composer;
   const chats = useBrainChats({});
   // In a room the conversation IS the room — one fixed chat id, so every
   // participant's hook resolves to the same transcript.
@@ -100,7 +109,11 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     prepareRun: prepareGuestRun,
     chatId: activeChatId,
     modality: 'llm',
-    extraSystem: capabilityPrompt,
+    extraSystem: [capabilityPrompt, buildComposerDirectives({ effort, web })].filter(Boolean).join('\n\n') || undefined,
+    ...(web ? { toolSpecs: researchSpecs, runTool: runResearch } : {}),
+    chatMode,
+    maxTokens: effortProfile(effort).maxTokens,
+    reasoning: reasoningForRun({ effort, thinking }),
     ...(modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : {}),
     routingMode: routingModeForSelection(modelSelection),
     ensureChatId: async () => {
@@ -126,11 +139,6 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     relayStream(streamingText);
   }, [inRoom, streamingText, relayStream]);
 
-  // Where models run and the first-run
-  // gate the composer's Send and the landing prompt both pass.
-  const inference = useWebInferenceMode();
-  const modeGate = useInferenceModeGate(inference);
-  const reachesGateway = webPlatformMode(inference.chosen ? inference.value : null, inference.signedIn) !== 'local-only';
   // The kill switch closes only what it governs — the gateway allowance. Local only runs
   // on this device whatever the switch says.
   const usable = enabled || !reachesGateway;
@@ -291,6 +299,6 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     roomCode, inRoom, pendingInvite, displayName, joining, roomError, setRoomError,
     meetingOn, setMeetingOn, refusedWall, capReached, capability, setCapability,
     activeChatId, conv, room, visibleMessages, joinRoom, startRoom, exitRoom,
-    modelSelection, setModelSelection, modeGate,
+    composer, modeGate,
   };
 }
