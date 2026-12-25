@@ -1,0 +1,121 @@
+/** The notice text of a set of packages, and what must stop it. Run with plain `node --test`. */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { noticedVersions } from './bundledPackages.mjs';
+import { grammarNotices, WASMS_VERSION } from './grammarNotices.mjs';
+import { ACCEPTED, CHOICES, CONTAINED, SUPPLIED } from './noticeChoices.mjs';
+import { containedNotices, declaredLicence, installedWithoutLicence, isAccepted, packageNotice, renderNotices } from './packageNotices.mjs';
+import { textSha256 } from './textHash.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'package-notices-'));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+/** A package folder; `files` are written beside its package.json. */
+function folder(manifest, files = {}, at = manifest.name.replace('/', '+')) {
+  const dir = join(root, at);
+  mkdirSync(dir, { recursive: true });
+  for (const [name, text] of Object.entries({ 'package.json': JSON.stringify({ version: '1.0.0', license: 'MIT', ...manifest }), ...files })) writeFileSync(join(dir, name), text);
+  return dir;
+}
+
+test('regression: one licence text stands once with every package under it, and no copyright line is merged', () => {
+  const same = { LICENSE: 'MIT\r\nCopyright (c) A\r\n' };
+  const notices = [folder({ name: 'b' }, same), folder({ name: 'a', repository: 'git+https://github.com/x/a.git' }, { LICENSE: 'MIT\nCopyright (c) A\n' }), folder({ name: 'c' }, { LICENSE: 'MIT\nCopyright (c) B\n' })].map((dir) => packageNotice(dir).notice);
+  const text = renderNotices('Intro', notices);
+  assert.equal(text.split('Copyright (c) A').length, 2);
+  assert.equal(text.split('Copyright (c) B').length, 2);
+  assert.deepEqual([...noticedVersions(text)], [['a', '1.0.0'], ['b', '1.0.0'], ['c', '1.0.0']]);
+  assert.match(text, /^a 1\.0\.0: https:\/\/github\.com\/x\/a$/m);
+  assert.equal(renderNotices('Intro', [...notices].reverse()), text);
+});
+
+test('regression: NOTICE and other notice files go in with the licence; code named like one does not', () => {
+  const { notice } = packageNotice(folder({ name: 'apache', license: 'Apache-2.0' }, { LICENSE: 'Apache', NOTICE: 'Copyright Foundation', 'ThirdPartyNotices.txt': 'inside', 'license.js': 'code', 'notice.d.ts': 'code' }));
+  assert.deepEqual(notice.texts, ['Apache', 'Copyright Foundation', 'inside']);
+});
+
+test('regression: a package without a licence file stops the build by name', () => {
+  assert.match(packageNotice(folder({ name: 'bare' }), { supplied: [] }).problems.join(), /^bare 1\.0\.0 carries no licence file/);
+});
+
+test('regression: a supplied text counts for one version and one hash only', () => {
+  const dir = folder({ name: 'without' });
+  const entry = { name: 'without', version: '1.0.0', texts: [{ file: 'f', url: 'https://up/LICENSE', sha256: textSha256('MIT\nCopyright U\n') }] };
+  const run = (supplied, text = 'MIT\r\nCopyright U\r\n') => packageNotice(dir, { supplied: [supplied], read: () => text });
+  assert.deepEqual(run(entry).problems, []);
+  assert.match(run(entry).notice.remarks.join(), /https:\/\/up\/LICENSE/);
+  assert.match(run({ ...entry, version: '0.9.0' }).problems.join(), /has the text of 0\.9\.0/);
+  assert.match(run(entry, 'MIT\n').problems.join(), /is not the pinned text/);
+});
+
+test('regression: a licence nobody accepted stops the build, and a choice covers one package under one expression', () => {
+  const copyleft = folder({ name: 'left', license: '(MPL-2.0 OR Apache-2.0)' }, { LICENSE: 'text', 'LICENSE-MPL': 'mpl' });
+  assert.match(packageNotice(copyleft, { choices: [] }).problems.join(), /declares \(MPL-2\.0 OR Apache-2\.0\), which nobody accepted/);
+  const choice = { name: 'left', expression: '(MPL-2.0 OR Apache-2.0)', statement: 'Used under Apache-2.0.', reason: 'r', omit: ['LICENSE-MPL'] };
+  const chosen = packageNotice(copyleft, { choices: [choice] });
+  assert.deepEqual([chosen.problems, chosen.notice.texts, chosen.notice.remarks], [[], ['text'], ['Used under Apache-2.0.']]);
+  assert.match(packageNotice(copyleft, { choices: [{ ...choice, expression: 'MPL-2.0' }] }).problems.join(), /was decided for MPL-2\.0/);
+  assert.match(packageNotice(copyleft, { choices: [{ ...choice, sha256: 'other' }] }).problems.join(), /licence file is not the one/);
+  assert.equal(packageNotice(folder({ name: 'none', license: undefined }, { LICENSE: 'text' }), { choices: [] }).problems.length, 1);
+});
+
+test('expressions: every named licence must be accepted; the old manifest forms are read', () => {
+  assert.ok(isAccepted('(MIT AND Zlib)'));
+  assert.ok(!isAccepted('MIT OR GPL-3.0'));
+  assert.ok(!isAccepted(''));
+  assert.equal(declaredLicence({ license: { type: 'MIT' } }), 'MIT');
+  assert.equal(declaredLicence({ licenses: [{ type: 'MIT' }, { type: 'GPL-2.0' }] }), 'MIT AND GPL-2.0');
+  assert.equal(declaredLicence({}), null);
+});
+
+test('regression: our own package adds the notices it carries, never our LICENSE', () => {
+  const dir = folder({ name: '@seanhogg/own' }, { LICENSE: 'ours', THIRD_PARTY_NOTICES: 'OpenClaw' });
+  assert.deepEqual(packageNotice(dir).notice.texts, ['OpenClaw']);
+  assert.deepEqual(packageNotice(folder({ name: '@builderforce/plain' }, { LICENSE: 'ours' })), { notice: null, problems: [] });
+});
+
+test('regression: what a package carries inside is named for the version it was read in', () => {
+  const [entry] = CONTAINED;
+  const host = { name: entry.inside.name, version: entry.inside.version };
+  assert.deepEqual(containedNotices([host]).problems, []);
+  assert.equal(containedNotices([host]).notices[0].name, entry.name);
+  assert.match(containedNotices([{ ...host, version: '99.0.0' }]).problems.join(), /look again/);
+});
+
+test('regression: a shipped node_modules is searched for packages without a licence file', () => {
+  const nodeModules = join(root, 'shipped');
+  folder({ name: 'fine' }, { LICENSE: 'x' }, 'shipped/fine');
+  folder({ name: '@s/lacking' }, {}, 'shipped/@s/lacking');
+  folder({ name: 'nested' }, { 'README.md': 'x' }, 'shipped/fine/node_modules/nested');
+  assert.deepEqual(installedWithoutLicence(nodeModules).map(({ name }) => name).sort(), ['@s/lacking', 'nested']);
+});
+
+test('regression: every grammar the extractor uses has its own licence, for the wasm package it was read in', () => {
+  // regression: the wasm package carries only its own licence, and 14 grammars shipped without theirs.
+  const repo = new URL('../../', import.meta.url);
+  const grammars = readFileSync(new URL('packages/code/src/parse/grammars.ts', repo), 'utf8');
+  const wasms = [...new Set([...grammars.matchAll(/wasm: "(tree-sitter-\w+\.wasm)"/g)].map(([, name]) => name))];
+  assert.ok(wasms.length >= 14, String(wasms.length));
+  const options = { codePackage: new URL('packages/code', repo).pathname.replace(/^\/(\w:)/, '$1'), wasmsVersion: WASMS_VERSION };
+  const { notices, problems } = grammarNotices(wasms, options);
+  assert.deepEqual(problems, []);
+  assert.ok(notices.every(({ texts }) => /Copyright \(c\)/.test(texts[0])));
+  assert.match(grammarNotices(['tree-sitter-new.wasm'], options).problems.join(), /tree-sitter-new\.wasm has no licence/);
+  assert.match(grammarNotices([], { ...options, wasmsVersion: '9.9.9' }).problems.join(), /is 9\.9\.9/);
+});
+
+test('the decisions are complete: a reason each, no licence family, every supplied text pinned and used', () => {
+  for (const choice of CHOICES) {
+    assert.ok(choice.reason && choice.statement && choice.expression !== undefined, choice.name);
+    assert.ok(choice.expression !== null || choice.sha256, choice.name);
+  }
+  assert.ok(!ACCEPTED.some((name) => /GPL|MPL|EPL|CDDL|Unlicense/.test(name)));
+  const dir = new URL('./noticeTexts/', import.meta.url);
+  const texts = [...SUPPLIED, ...CONTAINED].flatMap((entry) => entry.texts);
+  for (const { file, sha256 } of texts) assert.equal(textSha256(readFileSync(new URL(file, dir), 'utf8')), sha256, file);
+  const used = new Set(texts.map(({ file }) => file));
+  assert.deepEqual(readdirSync(dir).filter((file) => !used.has(file) && !file.startsWith('tree-sitter-')), []);
+});

@@ -1,0 +1,108 @@
+/** The notices of an artefact's bundles, collected from their metafiles, and that every shipped build uses them. */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { noticedPackages } from './bundledPackages.mjs';
+import { bundleNotices, portedFiles } from './bundleNotices.mjs';
+
+const root = mkdtempSync(join(tmpdir(), 'bundle-notices-'));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+function put(file, content) {
+  const path = join(root, file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, typeof content === 'string' ? content : JSON.stringify(content));
+}
+const library = (dir, name, version, files = {}) => {
+  put(`${dir}/package.json`, { name, version, license: 'MIT' });
+  put(`${dir}/LICENSE`, `MIT, Copyright ${name}`);
+  put(`${dir}/index.js`, '');
+  for (const [file, content] of Object.entries(files)) put(`${dir}/${file}`, content);
+};
+
+put('THIRD_PARTY_NOTICES', 'Ported files:\n- loop/src/reasoning.ts (in part)\n\nOpenClaw, Copyright (c) 2025 Peter Steinberger\n');
+put('packages/loop/package.json', { name: '@builderforce/loop' });
+put('packages/loop/src/reasoning.ts', '');
+put('packages/loop/src/other.ts', '');
+library('node_modules/dep', 'dep', '1.0.0');
+library('node_modules/holder/node_modules/dep', 'dep', '2.0.0');
+library('node_modules/deep', 'deep', '3.0.0');
+library('node_modules/copied', 'copied', '4.0.0', { 'out/a.wasm': '' });
+put('packages/ui/package.json', { name: '@seanhogg/ui' });
+put('packages/ui/dist/index.mjs', '');
+put('packages/ui/dist/index.mjs.map', { sources: ['../../../node_modules/deep/index.js', '../../loop/src/reasoning.ts', '../src/a.ts'] });
+
+/** Runs `inputs` through the plugin, as esbuild would, and returns the notices. */
+function run(inputs, prepare = () => {}, options = {}) {
+  const collector = bundleNotices({ product: 'The product', workingDir: root, repoRoot: root, ...options });
+  const build = { initialOptions: {}, onEnd: (done) => { build.done = done; } };
+  collector.plugin.setup(build);
+  assert.equal(build.initialOptions.metafile, true);
+  build.done({ metafile: { outputs: { 'out.js': { inputs: Object.fromEntries(inputs.map((input) => [input, { bytesInOutput: 1 }])) } } } });
+  prepare(collector);
+  collector.write(join(root, 'out.txt'));
+  return readFileSync(join(root, 'out.txt'), 'utf8');
+}
+
+test('regression: two bundled versions of one package both stand in the notices', () => {
+  const text = run(['node_modules/dep/index.js', 'node_modules/holder/node_modules/dep/index.js']);
+  assert.match(text, /^dep 1\.0\.0, dep 2\.0\.0$/m);
+});
+
+test('regression: a bundle with a ported file carries the OpenClaw notice, found from the inputs', () => {
+  // regression: the VSIX imports packages with files ported from OpenClaw and named it nowhere.
+  assert.match(run(['packages/loop/src/reasoning.ts']), /Copyright \(c\) 2025 Peter Steinberger/);
+  assert.doesNotMatch(run(['packages/loop/src/other.ts']), /Steinberger/);
+});
+
+test('regression: a linked package\'s dist is followed to what it was built from', () => {
+  const text = run(['packages/ui/dist/index.mjs']);
+  assert.ok(noticedPackages(text).has('deep'));
+  assert.match(text, /Steinberger/);
+});
+
+test('regression: a copied file names its package, and notices shipped as another file are pointed to', () => {
+  assert.ok(noticedPackages(run([], (collector) => collector.addCopied(join(root, 'node_modules/copied/out/a.wasm')))).has('copied'));
+  put('packages/engine/package.json', { name: '@seanhogg/engine' });
+  put('packages/engine/THIRD_PARTY_NOTICES', 'engine notices');
+  put('packages/engine/index.js', '');
+  const text = run(['packages/engine/index.js'], undefined, { elsewhere: { '@seanhogg/engine': 'bfi/THIRD_PARTY_NOTICES' } });
+  assert.match(text, /@seanhogg\/engine: its notices are in bfi\/THIRD_PARTY_NOTICES/);
+  assert.doesNotMatch(text, /engine notices/);
+});
+
+test('regression: the build fails naming every package it cannot settle', () => {
+  put('node_modules/bare/package.json', { name: 'bare', version: '1.0.0', license: 'MIT' });
+  put('node_modules/bare/index.js', '');
+  put('node_modules/left/package.json', { name: 'left', version: '1.0.0', license: 'GPL-3.0' });
+  put('node_modules/left/LICENSE', 'GPL');
+  put('node_modules/left/index.js', '');
+  assert.throws(() => run(['node_modules/bare/index.js', 'node_modules/left/index.js']), (error) => /bare 1\.0\.0 carries no licence/.test(error.message) && /left 1\.0\.0 declares GPL-3\.0/.test(error.message));
+  put('packages/lost/package.json', { name: '@seanhogg/lost' });
+  put('packages/lost/dist/index.js', '');
+  put('packages/lost/dist/index.js.map', { sources: ['../../../node_modules/gone/index.js'] });
+  assert.throws(() => run(['packages/lost/dist/index.js']), /gone[\\/]index\.js, which is not installed/);
+});
+
+const repo = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+
+test('the root notice names ported files that exist', () => {
+  const files = portedFiles(repo('THIRD_PARTY_NOTICES'));
+  assert.ok(files.length > 0);
+  for (const file of files) assert.ok(repo(file).length > 0, file);
+});
+
+test('regression: every build of the VSIX, Rovr and the session container is collected, and each package step checks the file', () => {
+  const vscode = repo('clients/vscode/esbuild.mjs');
+  const shipped = vscode.slice(vscode.indexOf('const buildShipped'), vscode.indexOf('notices.write('));
+  // Only the helper itself and the harness/integration bundles, which never ship, build without the collector.
+  assert.equal(shipped.match(/esbuild\.build\(/g).length, 2);
+  assert.ok(shipped.match(/buildShipped\(/g).length >= 12);
+  assert.match(repo('.github/workflows/release.yml'), /archive\.read\('extension\/out\/THIRD_PARTY_NOTICES'\)/);
+  assert.match(repo('clients/chrome/build.mjs'), /plugins: \[[^\]]*notices\.plugin\]/);
+  assert.match(repo('clients/chrome/package.mjs'), /\['LICENSE', NOTICES_FILE,/);
+  assert.match(repo('api/session-container/buildPlugin.mjs'), /plugins: \[[^\]]*notices\.plugin\][\s\S]*notices\.write\(NOTICES_OUT\)/);
+  assert.match(repo('api/session-container/Dockerfile'), /^RUN test -s plugins\/THIRD_PARTY_NOTICES$/m);
+});

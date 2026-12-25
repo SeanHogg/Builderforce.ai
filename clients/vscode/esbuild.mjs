@@ -18,6 +18,8 @@ import { bundleResolution } from "./scripts/bundleResolution.mjs";
 import { hostChunkOptions, hostChunkFiles } from "./scripts/hostChunks.mjs";
 import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
 import { copyBfiNotices } from "../../scripts/lib/bfiNotices.mjs";
+import { NOTICES_FILE } from "../../scripts/lib/bundleNotices.mjs";
+import { shippedNotices } from "./scripts/shippedNotices.mjs";
 
 const watch = process.argv.includes("--watch");
 const production = process.argv.includes("--production");
@@ -102,6 +104,9 @@ const importMetaUrlShim = {
   banner: { js: `var __bfImportMetaUrl = require("node:url").pathToFileURL(__filename).href;` },
   define: { "import.meta.url": "__bfImportMetaUrl" },
 };
+
+/** out/THIRD_PARTY_NOTICES: what every bundle and copied file of the VSIX contains (the webview's bundles are not in it yet). */
+const notices = shippedNotices({ repoRoot });
 
 /** @type {import('esbuild').BuildOptions} */
 const options = integration
@@ -279,6 +284,7 @@ async function copyBfiWasm() {
   copyTeachHelper();
   await copyTreeSitterWasm();
   installBundledAnalyzers();
+  notices.addAnalyzers(path.join("out", "analyzers", "node_modules"));
   copyLauncherAssets();
   copyNotebookKernel();
   await writeManifestSchema();
@@ -295,7 +301,9 @@ function copyNotebookKernel() {
   fs.mkdirSync("out", { recursive: true });
   fs.copyFileSync(path.join(repoRoot, "frontend", "public", "workers", "notebook-worker.js"), path.join("out", "notebook-worker.js"));
   // The QuickJS engine the thread (`notebookThread` above) runs the program in, read by path (`quickjsCell.ts` `loadQuickJS`).
-  fs.copyFileSync(createRequire(import.meta.url).resolve("@jitl/quickjs-wasmfile-release-sync/wasm"), path.join("out", "quickjs-notebook.wasm"));
+  const quickjs = createRequire(import.meta.url).resolve("@jitl/quickjs-wasmfile-release-sync/wasm");
+  fs.copyFileSync(quickjs, path.join("out", "quickjs-notebook.wasm"));
+  notices.addCopied(quickjs);
 }
 
 /**
@@ -322,7 +330,7 @@ async function writeManifestSchema() {
 function copyLauncherAssets() {
   const target = path.join("out", "bfwc");
   fs.rmSync(target, { recursive: true, force: true });
-  writeIdeLauncherAssets(target);
+  notices.addCopied(path.join(writeIdeLauncherAssets(target), "assets.js"));
 }
 
 /**
@@ -371,7 +379,8 @@ function installBundledAnalyzers() {
  * which the install stamp does not cover.
  */
 function bundleImportGraph(target) {
-  esbuild.buildSync({
+  const { metafile } = esbuild.buildSync({
+    metafile: true,
     entryPoints: [path.join("..", "..", "packages", "code", "src", "importGraph", "node", "cli.ts")],
     bundle: true,
     outfile: path.join(target, "import-graph.mjs"),
@@ -381,6 +390,7 @@ function bundleImportGraph(target) {
     external: ["oxc-parser", "oxc-resolver"],
     logLevel: "warning",
   });
+  notices.addMetafile(metafile);
 }
 
 /** Adds the `bindings` the build machine's `npm ci` skipped, each verified against the lockfile, into `<target>/node_modules`. */
@@ -425,11 +435,16 @@ async function copyTreeSitterWasm() {
   const target = path.join("out", "tree-sitter");
   fs.mkdirSync(target, { recursive: true });
   fs.copyFileSync(files.runtime, path.join(target, TREE_SITTER_RUNTIME_WASM));
+  notices.addCopied(files.runtime);
+  const copied = [];
   for (const file of TREE_SITTER_GRAMMAR_WASMS) {
     const from = files.grammar(file);
-    if (fs.existsSync(from)) fs.copyFileSync(from, path.join(target, file));
-    else console.warn(`[esbuild] no tree-sitter grammar ${file}: that language's symbols use the regex extractor.`);
+    if (fs.existsSync(from)) {
+      fs.copyFileSync(from, path.join(target, file));
+      copied.push(from);
+    } else console.warn(`[esbuild] no tree-sitter grammar ${file}: that language's symbols use the regex extractor.`);
   }
+  notices.addGrammars(copied, codePackage);
 }
 
 /**
@@ -518,20 +533,22 @@ if (traceOnlyDir !== undefined) {
   // The bundles are independent (own entry and outfile, none reads another's output), so they build
   // concurrently; the out/ cleanup above has finished. `copyBfiWasm` only needs `out/` to exist, so
   // it chains after the host worker as before. Any failure rejects the `Promise.all`, failing the build.
+  const buildShipped = (build) => esbuild.build(notices.watched(build));
   await Promise.all([
-    esbuild.build(primary),
-    hostWorker ? esbuild.build(hostWorker).then(() => copyBfiWasm()).then(() => (launcherAgentsPlugin ? esbuild.build(launcherAgentsPlugin) : null)) : null,
-    extractWorker ? esbuild.build(extractWorker) : null,
-    deltaWorker ? esbuild.build(deltaWorker) : null,
-    outcomeWorker ? esbuild.build(outcomeWorker) : null,
-    l3Worker ? esbuild.build(l3Worker) : null,
-    graphWorker ? esbuild.build(graphWorker) : null,
-    vacuumWorker ? esbuild.build(vacuumWorker) : null,
-    notebookThread ? esbuild.build(notebookThread) : null,
-    agentWorldHook ? esbuild.build(agentWorldHook) : null,
-    traceRecorder ? esbuild.build(traceRecorder) : null,
+    harness || integration ? esbuild.build(primary) : buildShipped(primary),
+    hostWorker ? buildShipped(hostWorker).then(() => copyBfiWasm()).then(() => (launcherAgentsPlugin ? buildShipped(launcherAgentsPlugin) : null)) : null,
+    extractWorker ? buildShipped(extractWorker) : null,
+    deltaWorker ? buildShipped(deltaWorker) : null,
+    outcomeWorker ? buildShipped(outcomeWorker) : null,
+    l3Worker ? buildShipped(l3Worker) : null,
+    graphWorker ? buildShipped(graphWorker) : null,
+    vacuumWorker ? buildShipped(vacuumWorker) : null,
+    notebookThread ? buildShipped(notebookThread) : null,
+    agentWorldHook ? buildShipped(agentWorldHook) : null,
+    traceRecorder ? buildShipped(traceRecorder) : null,
   ]);
   if (!harness && !integration) {
+    notices.write(path.join("out", NOTICES_FILE));
     assertBundledRuntimePaths([
       ...hostChunkFiles("out"),
       ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker", "knowledgeVacuumWorker", "notebookKernelThread", "agentWorldHook"].map((n) => `out/${n}.js`),
