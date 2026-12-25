@@ -3,7 +3,12 @@ Third-party notices
 
 Large parts of BuilderForce's agent runtime (agent-runtime/, with its extensions), apps (apps/) and
 documentation site (docs-site/) are ported from OpenClaw, version 2026.2.12 or close to it. OpenClaw is
-MIT-licensed.
+MIT-licensed. These files in packages/ are ported from it too:
+- code/src/chunk/markdown.ts
+- agent-tools/src/node-code-index/sqlite-memory-schema.ts
+- agent-tools/src/node-code-index/sqlite-memory-search.ts
+- agent-loop/src/reasoningTags.test.ts
+- agent-run/src/policy/compaction/reserve.ts (in part)
 
 The agent runtime also ships dist/canvas-host/a2ui/a2ui.bundle.js, which contains the A2UI renderer, Lit,
 markdown-it and the libraries they use.

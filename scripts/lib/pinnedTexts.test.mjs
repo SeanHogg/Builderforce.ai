@@ -32,6 +32,19 @@ test('regression: the docs site and the native apps ship the notice', () => {
   assert.match(read('apps/shared/BuilderforceKit/Package.swift'), /path: "Sources\/BuilderforceKit",\s+resources: \[\s+\.process\("Resources"\)/);
 });
 
+test('regression: the notice names every ported file outside the three trees, and those files exist', () => {
+  // regression: five files in packages/ came from OpenClaw, and nothing said so.
+  const listed = [...read('THIRD_PARTY_NOTICES').matchAll(/^- (\S+)/gm)].map(([, file]) => `packages/${file}`);
+  assert.equal(listed.length, 5);
+  for (const file of listed) assert.ok(read(file).length > 0, file);
+  assert.match(read('README.md'), /\]\(\.\/THIRD_PARTY_NOTICES\)/);
+});
+
+test('regression: the published package that bundles a ported file packs the notice', () => {
+  assert.ok(Object.hasOwn(PINNED_TEXTS, 'packages/brain-embedded/THIRD_PARTY_NOTICES'));
+  assert.ok(JSON.parse(read('packages/brain-embedded/package.json')).files.includes('THIRD_PARTY_NOTICES'));
+});
+
 test('regression: packaging the Mac app fails without the resource bundle that carries the notice', () => {
   // regression: a missing bundle was only a warning.
   const script = read('agent-runtime/scripts/package-mac-app.sh');
