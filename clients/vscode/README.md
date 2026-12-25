@@ -140,6 +140,6 @@ release process.
 
 ## License
 
-MIT © 2026 Sean Hogg / BuilderForce. You may use, change and sell this code. Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).
+MIT © 2026 Sean Hogg. You may use, change and sell this code. Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).
 
-The extension carries the `bfi` engine, partly ported from ggml, llama.cpp and ik_llama.cpp: any copy must also keep `out/bfi/THIRD_PARTY_NOTICES` ([source](../../packages/bfi-web/THIRD_PARTY_NOTICES)).
+The extension carries the `bfi` engine, partly ported from ggml, llama.cpp and ik_llama.cpp: any copy must also keep the notices in `out/bfi/THIRD_PARTY_NOTICES` ([source](../../packages/bfi-web/THIRD_PARTY_NOTICES)).

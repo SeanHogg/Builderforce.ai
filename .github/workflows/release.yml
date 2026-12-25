@@ -911,8 +911,8 @@ jobs:
 
           work=$(mktemp -d)
           cp -R actions/dispatch-agent/. "$work"/
-          # fail-open by design: the mirror ships without a LICENSE copy rather than not at all.
-          cp LICENSE "$work"/ 2>/dev/null || true
+          # The mirror never ships without the licence: a missing LICENSE fails this step.
+          cp LICENSE "$work"/
           cd "$work"
           git init -q
           git config user.name "builderforce-release"

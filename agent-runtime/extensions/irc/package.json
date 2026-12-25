@@ -2,6 +2,7 @@
   "name": "@builderforce/irc",
   "version": "2026.3.21",
   "description": "BuilderForceAgents IRC channel plugin",
+  "license": "MIT",
   "type": "module",
   "devDependencies": {
     "@seanhogg/builderforce-agents": "workspace:*"

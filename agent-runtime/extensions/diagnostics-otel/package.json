@@ -2,6 +2,7 @@
   "name": "@builderforce/diagnostics-otel",
   "version": "2026.3.21",
   "description": "BuilderForceAgents diagnostics OpenTelemetry exporter",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",

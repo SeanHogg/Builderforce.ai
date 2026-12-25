@@ -2,6 +2,7 @@
   "name": "@builderforce/bluebubbles",
   "version": "2026.3.21",
   "description": "BuilderForceAgents BlueBubbles channel plugin",
+  "license": "MIT",
   "type": "module",
   "devDependencies": {
     "@seanhogg/builderforce-agents": "workspace:*"

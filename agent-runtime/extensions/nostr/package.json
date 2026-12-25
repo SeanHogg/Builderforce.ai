@@ -2,6 +2,7 @@
   "name": "@builderforce/nostr",
   "version": "2026.3.21",
   "description": "BuilderForceAgents Nostr channel plugin for NIP-04 encrypted DMs",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "nostr-tools": "^2.23.1",

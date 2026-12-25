@@ -2,6 +2,7 @@
   "name": "@builderforce/matrix",
   "version": "2026.3.21",
   "description": "BuilderForceAgents Matrix channel plugin",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@matrix-org/matrix-sdk-crypto-nodejs": "^0.4.0",

@@ -2,6 +2,7 @@
   "name": "@builderforce/zalouser",
   "version": "2026.3.21",
   "description": "BuilderForceAgents Zalo Personal Account plugin via zca-cli",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@sinclair/typebox": "0.34.48"

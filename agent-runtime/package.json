@@ -32,6 +32,7 @@
   "files": [
     "CHANGELOG.md",
     "LICENSE",
+    "THIRD_PARTY_NOTICES",
     "assets/builderforce-agents-logo.jpg",
     "builderforce.mjs",
     "README-header.png",
