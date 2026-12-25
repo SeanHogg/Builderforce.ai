@@ -32,7 +32,9 @@
     "wasm-url.js",
     "wasm-url.d.ts",
     "threads",
-    "SOURCE.json"
+    "SOURCE.json",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
   ],
   "sideEffects": false
 }

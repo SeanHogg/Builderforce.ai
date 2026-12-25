@@ -16,7 +16,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Plane, Raycaster, Vector2, Vector3, type Ray } from 'three';
-import { STAGE_LONG_PRESS, rigOf, type StageLongPressDetail } from '@builderforce/stage3d/kit';
+import { rigOf } from '@builderforce/stage3d/kit';
 import { AGENT_WORLD_COPY_EN } from '../../viewSpec/agentWorldCopy';
 import { WorldActivityContext } from '../../viewSpec/worldActivity';
 import { WorldGraphContext } from '../../viewSpec/worldGraph';
@@ -36,6 +36,7 @@ import { SelectionRing } from './SelectionRing';
 import { StageHalos } from './StageHalos';
 import { agentTargets, anchorOf, centreOf, floorTargets, markTargets, pinToPlates, rosterKey, tagTargets } from './targets';
 import { hoverTargetOn } from './hoverPick';
+import { bindStagePointer, type StagePointerPorts } from './stagePointer';
 import { usePlaceAnchors } from '../world/placeAnchors';
 import { frameBeside } from './frameBeside';
 import { setWorldSelected, watchWorldSelected } from './worldSelection';
@@ -46,8 +47,6 @@ import { figureWalkers } from '../agents/figureMotion';
 const SCAN_S = 0.25;
 /** A long press this close (px) to a badge's object picks it. */
 const PRESS_PX = 40;
-/** A press that moves further than this (px) before it lifts was a drag, not a click on an object. */
-const CLICK_SLOP_PX = 5;
 const NO_PLACES: readonly never[] = [];
 
 export function InteractionLayer(props: WorldLayerProps) {
@@ -62,8 +61,6 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const activity = useContext(WorldActivityContext);
     const graph = useContext(WorldGraphContext);
     const { mode } = useContext(WorldModeContext);
-    const modeRef = useRef(mode);
-    modeRef.current = mode;
     const copy = graph?.copy ?? AGENT_WORLD_COPY_EN;
     const { scene, camera, gl } = useThree();
     const host = gl.domElement.parentElement;
@@ -181,50 +178,28 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
             return ray.ray;
         };
     }, [gl, camera]);
-    // The object under the pointer on the canvas itself (a badge or plate over it hovers through its own handlers).
-    const objectAt = useCallback((e: MouseEvent): Target | null => {
-        if (e.target !== gl.domElement) return null;
-        const ray = rayAt(e.clientX, e.clientY);
-        return ray ? hoverTargetOn(ray, live.current) : null;
-    }, [gl, rayAt]);
 
-    // The pointer over the stage (the tooltip follows it, and what it is on hovers), a click on a place object or an agent
-    // (it picks it, as its badge does: mockup `useHandle`), and the touch long press (pick what is under the finger).
+    // The pointer over the stage (`stagePointer.ts`): the tooltip's point, the object it hovers, a click and a long press.
+    const onStage: StagePointerPorts = {
+        objectAt: (x, y) => { const ray = rayAt(x, y); return ray ? hoverTargetOn(ray, live.current) : null; },
+        stageHit: (x, y) => bus.pick(x, y)?.kind ?? null,
+        pressAt: (x, y) => {
+            const hit = bus.pick(x, y);
+            if (hit?.kind !== 'mark') return nearestTo(live.current, bus, x, y);
+            return live.current.find((c) => c.key === bus.keys[hit.slot]) ?? null;
+        },
+        walking: () => mode === 'walk',
+        onPoint: (at) => { pointer.current = at; },
+        onHover: setObjectHover,
+        onPick: (t) => { select(t); setPicked({ key: t.key, how: 'pointer' }); },
+        onLetGo: () => setPicked(null),
+    };
+    const onStageRef = useRef(onStage);
+    onStageRef.current = onStage;
     useEffect(() => {
         const box = gl.domElement.closest<HTMLElement>('[data-stage]') ?? host;
-        if (!box) return undefined;
-        let downAt: { x: number; y: number } | null = null;
-        const move = (e: PointerEvent) => {
-            const r = box.getBoundingClientRect(); pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top };
-            setObjectHover(objectAt(e)?.key ?? null);
-        };
-        const leave = () => { pointer.current = null; setObjectHover(null); };
-        const down = (e: PointerEvent) => { downAt = { x: e.clientX, y: e.clientY }; };
-        const click = (e: MouseEvent) => {
-            // A drag (an orbit or a pan) that ends where it began is still a drag past this slop: no pick.
-            if (modeRef.current === 'walk' || !downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > CLICK_SLOP_PX) return;
-            const r = box.getBoundingClientRect();
-            if (bus.pick(e.clientX - r.left, e.clientY - r.top)?.kind === 'mark') return;
-            const t = objectAt(e);
-            if (t) { select(t); setPicked({ key: t.key, how: 'pointer' }); }
-        };
-        const press = (e: Event) => {
-            const { x, y } = (e as CustomEvent<StageLongPressDetail>).detail;
-            const hit = bus.pick(x, y);
-            const key = hit?.kind === 'mark' ? bus.keys[hit.slot] : nearestTo(live.current, bus, x, y)?.key;
-            const t = key ? live.current.find((c) => c.key === key) : undefined;
-            if (t) { select(t); setPicked({ key: t.key, how: 'pointer' }); }
-        };
-        box.addEventListener('pointermove', move);
-        box.addEventListener('pointerleave', leave);
-        box.addEventListener('pointerdown', down);
-        box.addEventListener('click', click);
-        box.addEventListener(STAGE_LONG_PRESS, press);
-        return () => {
-            box.removeEventListener('pointermove', move); box.removeEventListener('pointerleave', leave);
-            box.removeEventListener('pointerdown', down); box.removeEventListener('click', click); box.removeEventListener(STAGE_LONG_PRESS, press);
-        };
-    }, [gl, host, bus, select, objectAt]);
+        return box ? bindStagePointer(box, gl.domElement, () => onStageRef.current) : undefined;
+    }, [gl, host]);
 
     const groundAt = useMemo(() => {
         const ground = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3();

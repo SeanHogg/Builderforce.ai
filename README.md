@@ -976,4 +976,6 @@ Please see **[CONTRIBUTING.md](./CONTRIBUTING.md)** for the full contribution gu
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details.
+MIT © 2026 Sean Hogg. You may use, change and sell this code. Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).
+
+The vendored `bfi` engine (`packages/bfi-web`, `packages/bfi-node`) is partly ported from ggml, llama.cpp and ik_llama.cpp: any copy of it must also keep [THIRD_PARTY_NOTICES](./packages/bfi-web/THIRD_PARTY_NOTICES).

@@ -23,7 +23,7 @@ alone (with its renderer) as `@builderforce/agent-tools/standards`, a pure zero-
 registry: the run-context package's former string list (`ENGINEERING_STANDARDS: string[]` in `run-context/src/standards.ts`)
 was folded into its rows (the security detail, performance, N-layer, SOLID, DRY, dead code), and the old list's DDD line
 (domain language, rules in the owning domain, invariants, typed concepts, other domains by id) into the review-decided
-`one-system` row, so 18 rows and no new id.
+`one-system` row, with no new id. `complexity` was later split out of `no-io-in-loops`: 19 rows.
 
 ```ts
 interface EngineeringStandard {
@@ -56,7 +56,8 @@ Mapping (rule ids in `code` style exist today; **bold** ones are new, §2.4):
 | layers: presentation → application → domain → infrastructure | rules: `layer-boundary` |
 | dry: one source of truth; migrate every copy | rules: `duplicate-implementation`, `clone-group` |
 | catch-reports: every catch reports; `// error-logging: <reason>` for deliberate silence | rules: `catch-swallowed`, `catch-all-added`, `error-handling-removed` |
-| no-io-in-loops: batch, paginate, shared cache, no unbounded fetch | rules: `io-in-loop`, `nested-iteration`, `unbounded-query`, `cache-bypass` |
+| no-io-in-loops: batch, paginate, shared cache, no unbounded fetch | rules: `io-in-loop`, `unbounded-query`, `cache-bypass` |
+| complexity: the target classes and measured criteria of `pipeline-bench.md` §5 | rules+review: `nested-iteration`, **`superlinear-in-loop`** |
 | dead-code: zero-reference code deleted | rules: `unused-export`, `unused-file`, `unused-dependency` |
 | security: bound params, escaped output, authz on new entries, no secrets, allow-listed hosts | rules: `taint-path`, `new-untrusted-input`, `secret-added`, `entry-added`, `guard-removed`, `guard-weakened`, `tls-verify-disabled`, `weak-crypto` |
 | i18n: every user-facing string via i18n, every catalog | rules: **`hardcoded-ui-string`** (ui) |
@@ -143,6 +144,14 @@ explicit options: `colourLiterals(text, { hex: 'painting' })` and `findHardcoded
   `untested-change`'s finding, so one gap is never reported twice (two warns would flip the dimension to `worse`).
   Standard `tests-added` lists both rules, so either gap fails it. The rule sits in `ilities.maintainability`, where
   ISO 25010 places testability.
+- `superlinear-in-loop` (`rules/performance/`, beside `nested-iteration`, which owns callback scans, membership tests and
+  same-collection loops): the other superlinear work repeated inside an iteration, as one DATA table. `sort`: `.sort()` /
+  `.toSorted()` of a collection the loop does not change. `copy`: an accumulator grown by copying (`acc = [...acc, x]`,
+  `{ ...acc, [k]: v }`, `acc.concat(x)`). `drain`: an array emptied from its front (`.shift()`, `.splice(0, 1)`). `rebuild`:
+  a lookup `Map`/`Set` built again per element. Precision over recall. Not reported: anything read from the loop element or a
+  name bound in the loop body, constant-size collections (looped over or worked on), string `.concat`, sliding windows,
+  fixed-shape record copies, a set copied to be changed, work that leaves the loop (`return` / `break`) or sits in a nested
+  function, and tests.
 
 Overrides (`kindSwitch`, `presentational`, `ui`, `regressionPrefix` in `.builderforce/delta.json`) can WIDEN a rule but
 not narrow it: every list field (`members`, `include`, `exclude`, `calls`, `imports`, `textAttributes`, `colourExempt`)

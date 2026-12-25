@@ -275,4 +275,6 @@ embed/v1.js                    unified embed rail (boots replay from data-site)
 `publish-cdn` job uploads it with `.github/scripts/cdn-publish.sh` (manifest
 last); see `infra/cdn/README.md`.
 
-MIT © Sean Hogg
+## License
+
+MIT © 2026 Sean Hogg. You may use, change and sell this code. Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).

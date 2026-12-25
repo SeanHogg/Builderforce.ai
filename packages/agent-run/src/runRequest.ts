@@ -6,18 +6,26 @@
 import type { ModelCompletion, ModelRequest, RunPolicy, RunState } from "./contract.js";
 import type { TurnAsk } from "./policy/model/handoff.js";
 import type { RunAgentInput } from "./runContext.js";
-import { measureWorkflow, workflowScope, type WORKFLOW_OPERATION_DEFS, type WorkflowOperation } from "./telemetry/workflowMetrics.js";
+import { computeCounters } from "./telemetry/computeSpan.js";
+import { measureWorkflow, workflowScope, type WORKFLOW_OPERATION_DEFS, type WorkflowCounters, type WorkflowOperation } from "./telemetry/workflowMetrics.js";
 
 /** The operations the registry places under the `kernel` stage (derived, so a new kernel operation is one registry row). */
 export type KernelOperation = { [K in WorkflowOperation]: (typeof WORKFLOW_OPERATION_DEFS)[K]["stage"] extends "kernel" ? K : never }[WorkflowOperation];
 
 /** One kernel operation of a step, measured under the `kernel` stage with the run's scope and its abort signal. */
-export function measureKernelOperation<T>(input: RunAgentInput, step: number, operation: KernelOperation, action: () => Promise<T>): Promise<T> {
-  return measureWorkflow(input.ports.events, { ...workflowScope(input, step), operation }, "kernel", action, undefined, input.signal);
+export function measureKernelOperation<T>(input: RunAgentInput, step: number, operation: KernelOperation, action: () => Promise<T>, counters?: WorkflowCounters<T>): Promise<T> {
+  return measureWorkflow(input.ports.events, { ...workflowScope(input, step), operation }, "kernel", action, undefined, input.signal, counters);
 }
 
+/** The request span's numbers: the on-device compute use the transport reported, else none (an unmeasured request records no zeros). */
+const completionCounters = (completion: ModelCompletion): Record<string, number> | undefined => computeCounters(completion.compute);
+
+/**
+ * One model request, measured as the step's `kernel` span. The ONE place a completion's `compute` use is recorded (on that span),
+ * whichever host's transport served it: no host writes it itself.
+ */
 export function measureModelRequest(input: RunAgentInput, step: number, request: ModelRequest, operation: "model_request" | "model_synthesis" = "model_request"): Promise<ModelCompletion> {
-  return measureKernelOperation(input, step, operation, () => input.ports.model.complete(request, input.signal));
+  return measureKernelOperation(input, step, operation, () => input.ports.model.complete(request, input.signal), completionCounters);
 }
 
 /**

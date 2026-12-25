@@ -51,7 +51,9 @@ function closeOf(bare: string, open: number): number {
 
 /** A method call matched from its `.` to its opening paren: the receiver is the collection. */
 function readCall(bare: string, m: RegExpExecArray): Site | undefined {
-    const offset = receiverStart(bare, m.index);
+    // A keyword before a bracket (`of [...xs].sort()`, `return [...xs].sort()`) reads as its callee: it is not part of the receiver.
+    const start = receiverStart(bare, m.index);
+    const offset = start + (/^(?:of|in|return|await|yield|case)\b\s*/.exec(bare.slice(start, start + 40))?.[0].length ?? 0);
     const close = closeOf(bare, m.index + m[0].indexOf('('));
     if (close < 0 || offset >= m.index || m.index - offset > MAX_EXPR) return undefined;
     return { offset, to: close + 1, collection: squash(bare.slice(offset, m.index)) };
@@ -61,14 +63,6 @@ function readCall(bare: string, m: RegExpExecArray): Site | undefined {
 function readSpread(bare: string, m: RegExpExecArray): Site | undefined {
     const close = closeOf(bare, m.index);
     return close < 0 ? undefined : { offset: m.index, to: close + 1, collection: m[1]! };
-}
-
-/** An object spread that adds keys (a computed key or a second spread): a fixed-shape record copy never grows. */
-function readGrowingObject(bare: string, m: RegExpExecArray): Site | undefined {
-    const site = readSpread(bare, m);
-    if (!site) return undefined;
-    const [, ...added] = topLevelArgs(bare, m.index, site.to - 1);
-    return added.some(([from, to]) => /^\s*(?:\[|\.\.\.)/.test(bare.slice(from, to))) ? site : undefined;
 }
 
 /** `new Map(…)` / `new Set<T>(…)` over an argument: the argument is the collection. */
@@ -122,6 +116,13 @@ function growsAccumulator(view: TextView, site: Site, loop: LoopScope): boolean 
     return isAssignedBack(view.bare, site) && !loop.bindings.includes(root) && !within(namesOf(view).declared, root, loop.from, loop.to);
 }
 
+/** An object grows by a computed key, or (as a `reduce` accumulator) a second spread; a fixed-shape record merge does not. */
+function addsKeys(view: TextView, site: Site, loop: LoopScope): boolean {
+    const [, ...added] = topLevelArgs(view.bare, site.offset, site.to - 1);
+    const grows = isReduced(site, loop) ? /^\s*(?:\[|\.\.\.)/ : /^\s*\[/;
+    return added.some(([from, to]) => grows.test(view.bare.slice(from, to)));
+}
+
 /** Strings have `.concat` too, so its accumulator must start as an array: in its declaration, or as `reduce`'s initial value. */
 function startsAsArray(view: TextView, site: Site, loop: LoopScope): boolean {
     const declaration = declarationsOf(view).get(rootOf(site.collection));
@@ -161,7 +162,10 @@ const PATTERNS: readonly Pattern[] = [
         repeats: (view, site, loop) => loop.collection && isOuterCollection(view, site, loop),
     },
     { key: 'copy', re: /\[\s*\.\.\.\s*([A-Za-z_$][\w$.]*)\s*,/g, read: readSpread, repeats: growsAccumulator },
-    { key: 'copy', re: /\{\s*\.\.\.\s*([A-Za-z_$][\w$.]*)\s*,/g, read: readGrowingObject, repeats: growsAccumulator },
+    {
+        key: 'copy', re: /\{\s*\.\.\.\s*([A-Za-z_$][\w$.]*)\s*,/g, read: readSpread,
+        repeats: (view, site, loop) => growsAccumulator(view, site, loop) && addsKeys(view, site, loop),
+    },
     {
         key: 'copy', re: /\.\s*concat\s*\(/g, read: readCall,
         repeats: (view, site, loop) => growsAccumulator(view, site, loop) && startsAsArray(view, site, loop),

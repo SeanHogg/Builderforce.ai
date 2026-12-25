@@ -7,12 +7,11 @@
 import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
 import type { ProjectService } from '../../application/project/ProjectService';
-import { authMiddleware, requestActor } from '../middleware/authMiddleware';
+import { authMiddleware } from '../middleware/authMiddleware';
 import { optionalTenantId } from '../middleware/tenantContext';
 import { getClientIp, getUserAgent } from '../middleware/requestClaims';
 import { ideProxy, newTraceId } from '../../application/llm/LlmProxyService';
 import { tenantProxyForPlan } from '../../application/llm/tenantProxy';
-import { tenantChatMeter } from '../../application/llm/tenantChatMeter';
 import { logStreamedTrace } from '../../application/llm/traceLogger';
 import { parseBody, z, zNumberLike } from './requestBody';
 
@@ -92,13 +91,10 @@ export function createIdeAiRoutes(projectService: ProjectService): Hono<HonoEnv>
 
     let messages = body.messages.map((m) => ({ role: m.role as 'system' | 'user' | 'assistant', content: m.content }));
 
-    // Set only once the project is known to be the caller's, so the usage row never names a foreign one.
-    let contextProjectId: number | null = null;
     if (body.projectId != null && body.projectId !== '') {
       const projectId = Number(body.projectId);
       if (Number.isFinite(projectId) && projectId >= 1) {
         await projectService.getProject(projectId, c.get('tenantId'));
-        contextProjectId = projectId;
         const bucket = c.env.UPLOADS;
         if (bucket) {
           const context = await buildProjectContext(bucket, projectId);
@@ -123,13 +119,10 @@ export function createIdeAiRoutes(projectService: ProjectService): Hono<HonoEnv>
     // they have one (the connected flagship leads; plain chat → Sonnet for Anthropic),
     // falling back to the operator pool otherwise. Not a tool loop, so no codingOnly.
     const ideChatTenantId = c.get('tenantId');
-    const tenantRoute = ideChatTenantId != null ? await tenantProxyForPlan(c.env, ideChatTenantId) : null;
-    const result = await (tenantRoute?.proxy ?? ideProxy(c.env)).complete(requestBody, undefined, traceId);
-    // The turn is the workspace's spend: recorded like a gateway chat, when the stream ends.
-    const meter = tenantRoute ? tenantChatMeter(c.env, c.executionCtx, {
-      tenantId: ideChatTenantId, userId: requestActor(c).actorUserId ?? null, useCase: 'ide_chat', traceId, streamed: true, result,
-      autoOnly: tenantRoute.plan.autoOnly, projectId: contextProjectId,
-    }) : undefined;
+    const { proxy: ideChatProxy } = ideChatTenantId != null
+      ? await tenantProxyForPlan(c.env, ideChatTenantId)
+      : { proxy: ideProxy(c.env) };
+    const result = await ideChatProxy.complete(requestBody, undefined, traceId);
 
     // Full diagnostic trace (builder-side only). Surface is `ide-chat` so the
     // superadmin trace view can tell in-IDE assistant calls apart from gateway
@@ -146,7 +139,7 @@ export function createIdeAiRoutes(projectService: ProjectService): Hono<HonoEnv>
       userAgent: getUserAgent(c),
       requestBody: requestBody as unknown as Record<string, unknown>,
       responseBody: null, errorMessage: null,
-    }, result.response.body, meter);
+    }, result.response.body);
 
     if (!traced) {
       return c.json({ error: 'No stream body', traceId }, 502);

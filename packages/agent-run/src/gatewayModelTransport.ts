@@ -27,6 +27,7 @@
 import { toOpenAiToolCall } from "@builderforce/agent-loop";
 import type { ModelCompletion, ModelRequest, ModelTransport, ModelUsage, RunMessage } from "./contractModel.js";
 import { samplingFields } from "./policy/model/sampling.js";
+import { computeUseOfUsage } from "./computeUse.js";
 import {
   ChatCompletionError,
   chatComplete,
@@ -174,11 +175,14 @@ export function gatewayModelTransport(options: GatewayTransportOptions): ModelTr
           arguments: call.function?.arguments ?? "{}",
         }));
       const usage = usageOf(result);
+      // An on-device engine on this wire (the on-prem bfi leg) reports its compute use in `usage.compute`; the gateway never does.
+      const compute = computeUseOfUsage(result.usage);
       return {
         content: result.content,
         ...(toolCalls.length > 0 ? { toolCalls } : {}),
         ...(usage ? { usage } : {}),
         ...(result.model ? { model: result.model } : {}),
+        ...(compute ? { compute } : {}),
       };
     },
   };

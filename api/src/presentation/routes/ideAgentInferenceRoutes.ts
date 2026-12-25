@@ -22,10 +22,9 @@ import { ARTIFACT_STORAGE_NOT_CONFIGURED } from './artifactHttp';
 import { ideProxy, readProxyChoice, newTraceId } from '../../application/llm/LlmProxyService';
 import { logStreamedTrace } from '../../application/llm/traceLogger';
 import { tenantProxyForPlan } from '../../application/llm/tenantProxy';
-import { tenantChatMeter } from '../../application/llm/tenantChatMeter';
 import { modelArtifactServices } from '../../application/modelArtifacts/modelArtifactServices';
 import { errorMessageOf } from '../../domain/shared/errors';
-import { requestActor, requireRole } from '../middleware/authMiddleware';
+import { requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
 import { reportServerError } from '../middleware/errorResponse';
 
@@ -49,8 +48,8 @@ const ValidateAgentBody = z.object({
 export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
-  // Any signed-in member of the workspace may use an agent, a Viewer included (user, 2026-12-25). The
-  // spend is the workspace's, recorded in the usage ledger below. Validating a candidate stays Developer.
+  // Any signed-in member of the workspace may use an agent, a Viewer included (user, 2026-12-25).
+  // Validating a candidate model (below) stays a Developer action.
   router.post('/agents/:id/chat', async (c) => {
     const agentId = c.req.param('id');
     const db = requestDb(c);
@@ -87,7 +86,7 @@ export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
     // Workforce/hired-agent inference is the tenant's agent doing its job → run on the
     // tenant's connected BYO account when present (connected flagship leads), else the
     // operator pool. No explicit model here, so complete() seeds the BYO flagship.
-    const { proxy: service, plan } = await tenantProxyForPlan(c.env, tenantId);
+    const { proxy: service } = await tenantProxyForPlan(c.env, tenantId);
     let status = 'ok';
     let errorMessage: string | null = null;
     const traceId = newTraceId();
@@ -95,10 +94,6 @@ export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
       const streamed = body.stream !== false;
       const result = await service.complete({ messages, stream: streamed }, undefined, traceId);
       const latencyMs = Date.now() - startMs;
-      const meter = tenantChatMeter(c.env, c.executionCtx, {
-        tenantId, userId: requestActor(c).actorUserId ?? null, useCase: 'workforce_agent_chat', traceId, streamed, result,
-        autoOnly: plan.autoOnly, agentRef: agentId,
-      });
       // Diagnostic trace for workforce/hired-agent inference (surface `agent`) so these
       // runs are as observable in the superadmin trace view as gateway/IDE-chat traffic
       // — the `agent_inference_logs` row below is the product metric, this is the raw
@@ -115,9 +110,7 @@ export function createIdeAgentInferenceRoutes(): Hono<HonoEnv> {
         userAgent: getUserAgent(c),
         requestBody: { agentId, messages, stream: streamed } as unknown as Record<string, unknown>,
         responseBody: null, errorMessage: null,
-      }, streamed ? result.response.body : null, meter);
-      // A stream is metered by the tee when it ends; a whole answer already knows its usage.
-      if (!tracedStream) meter(result.usage);
+      }, streamed ? result.response.body : null);
       await recordAgentInference(db, { id: logId, agentId, latencyMs, status, inferenceMode });
       await countAgentUse(db, agentId, Number(agent.tenant_id));
       if (!result.response.body) return c.json({ error: 'No stream body' }, 502);

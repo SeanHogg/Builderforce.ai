@@ -32,7 +32,7 @@ export interface PlacedHandle {
 export interface HandleView {
     width: number;
     height: number;
-    /** Screen px per world unit (the projector's): how near the camera is. */
+    /** Screen px per world unit (the projector's): with the height, how near the camera is (`cameraDistance`). */
     pxPerWorld: number;
 }
 

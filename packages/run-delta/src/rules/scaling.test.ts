@@ -39,7 +39,7 @@ const CASES: Array<{ rule: DeltaRule; path: string; unit: (k: number, side: 'bef
     },
     {
         rule: superlinearInLoop, path: 'src/s.ts',
-        unit: (k, s) => `export const s${k} = (xs, ys) => { for (const x of xs) { const seen = new Set(ys${s === 'after' ? '.keys()' : ''}); use(seen, x); } };\n`,
+        unit: (k, s) => `export const s${k} = (xs, ys) => { for (const x of xs) { const seen = new Set(ys${s === 'after' ? '.keys()' : ''}); use(seen.has(x)); } };\n`,
     },
     {
         rule: renderHot, path: 'src/R.tsx',

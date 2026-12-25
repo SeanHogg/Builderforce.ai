@@ -298,5 +298,6 @@ export function tenantRowsOfManifests(manifests: readonly ArtifactManifest[], re
       ...(m.base?.artifactId ? { baseArtifactId: m.base.artifactId } : {}),
       ...(m.base?.hfRepo ? { baseHfRepo: m.base.hfRepo } : {}),
     })),
+    report,
   );
 }

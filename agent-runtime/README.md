@@ -29,3 +29,9 @@ Run from this folder with `pnpm`.
 Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../docs/specs/README.md)). This package serves **Make** and **Run**: the agent virtualization runtime that hosts agents next to the work they do.
 
 See the [Agent Environment](https://builderforce.ai/features/agent-environment) and [Autonomous Execution](https://builderforce.ai/features/autonomous-execution) pages for how agents are declared and how their work finishes.
+
+## License
+
+MIT © 2026 Sean Hogg. You may use, change and sell this code. Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).
+
+The package carries the `bfi` engine, partly ported from ggml, llama.cpp and ik_llama.cpp: any copy must also keep `dist/bfi-node/THIRD_PARTY_NOTICES` ([source](../packages/bfi-node/THIRD_PARTY_NOTICES)).

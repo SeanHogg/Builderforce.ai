@@ -18,7 +18,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { cancelBodyThenThrow, createArtifactDigestVerifier, expectedDownloadDigest, type ArtifactFile, type ExpectedArtifactDigest } from '@builderforce/model-artifact';
 import { downloadDigestSourceOf, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
-import { partFileOf, renameOverTarget, sweepOrphanParts, type RenameRetry } from './partFile.js';
+import { partFileOf, renameOverTarget, sweepOrphanParts, type ListedPartFolders, type RenameRetry } from './partFile.js';
 import { fileMatches, nodeSha256, verifiedInPlace } from './tenantDownload.js';
 
 /** One file a model is made of: where it lands and how its bytes are fetched. */
@@ -30,6 +30,9 @@ export interface FilePart {
     fallbackBytes: number;
     /** A Hugging Face file: verified against the hub's LFS sha256 (`expectedHubFileDigest`). */
     hubFile?: { repo: string; path: string };
+    /** Rejects when `target` is not safe to write. Run before its folder is made and again before the
+     *  rename: a long transfer leaves time for a folder to become a link out of the store. */
+    check?: () => Promise<unknown>;
 }
 
 /** Where the file's digest comes from: an artifact file's manifest entry, and the hub's LFS lookup. */
@@ -39,6 +42,8 @@ export interface PartDigestSource {
     entry?: ArtifactFile;
     /** Receives the file's resolved digest as soon as it is known (the download span's `digestAlg`). */
     resolved?: ExpectedArtifactDigest[];
+    /** The folders this model's download already listed for orphaned parts. */
+    listed?: ListedPartFolders;
 }
 
 /**
@@ -55,8 +60,9 @@ export async function transferPart(
     retry: RenameRetry = {},
 ): Promise<number> {
     const file = part.target;
+    await part.check?.();
     await fs.mkdir(path.dirname(file), { recursive: true });
-    await sweepOrphanParts(file);
+    await sweepOrphanParts(file, digests.listed ? { listed: digests.listed } : {});
     const kept = digests.entry ? await verifiedInPlace(file, digests.entry) : undefined;
     if (kept) {
         digests.resolved?.push(kept);
@@ -93,6 +99,7 @@ export async function transferPart(
         if (total > 0 && loaded !== total) throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
         // A mismatch throws here: the finally below deletes the part file, nothing is renamed.
         await verifier?.finish();
+        await part.check?.();
         // ALWAYS over the target: whatever was there (another process's copy, a stale or corrupt
         // file) is replaced by the bytes just verified, atomically. A target held open (Windows
         // EPERM/EBUSY/EACCES — an engine serving it) that verifies against the same `expected`

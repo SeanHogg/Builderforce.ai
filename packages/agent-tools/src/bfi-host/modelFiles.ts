@@ -24,13 +24,15 @@ import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import type { ArtifactFile, ArtifactManifest, ExpectedArtifactDigest, OwnModelSpan } from '@builderforce/model-artifact';
 import { localCatalogModel, tenantFilePath, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
-import { hfResolveUrl, type HfModelStore, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
+import { hfResolveUrl, type HfModelStore, type HfOpenedModel, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
 import { withTenantAdapters } from './adapterOpen.js';
 import { transferPart, type FilePart } from './filePartTransfer.js';
-import { partsOf, reportStoreProblem } from './partFile.js';
+import { partsOf, reportStoreProblem, type ListedPartFolders } from './partFile.js';
 import { createSharedTransfers } from './sharedTransfer.js';
+import { createSidecarReads } from './sidecarReads.js';
 import { downloadTenantArtifact, READ_CHUNK_BYTES } from './tenantDownload.js';
-import { checkTenantPaths, tenantDir, tenantFilesReady, TenantPathError } from './tenantSidecar.js';
+import { checkTenantPaths, tenantDir, TenantPathError } from './tenantPaths.js';
+import { tenantFilesReady, type ReadyReads } from './tenantSidecar.js';
 
 export type FileFetch = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -41,7 +43,7 @@ export interface FileModelStore extends HfModelStore {
 
 /** What a store needs beyond the static catalog to serve the tenant's own models. */
 export interface FileModelStoreOptions {
-    /** The tenant's rows (`tenantCatalogRows` over the artifact listing), read per call. */
+    /** The tenant's rows (`tenantCatalogRows` over the artifact listing), read per call. A changed list is a NEW array. */
     rows?: () => readonly LocalCatalogModel[];
     /**
      * The host's AUTHENTICATED API client for a `tenant` row's files: called with the
@@ -90,7 +92,7 @@ async function sizeOf(file: string): Promise<number> {
 }
 
 /** 4 MiB reads: one bridge round trip per chunk when the webview pulls them. */
-async function openModelFile(ref: string, file: string): Promise<{ stream: ReadableStream<Uint8Array>; bytes: number }> {
+async function openModelFile(ref: string, file: string): Promise<HfOpenedModel> {
     const bytes = await sizeOf(file);
     if (bytes === 0) throw new Error(`model_not_downloaded: ${ref}`);
     const stream = Readable.toWeb(createReadStream(file, { highWaterMark: READ_CHUNK_BYTES })) as unknown as ReadableStream<Uint8Array>;
@@ -125,17 +127,38 @@ export function withModelFileOverride(store: FileModelStore, file: string): File
     };
 }
 
+/** `rows` looked up by ref: indexed once per list, so a refresh of every model is one pass. `onList` hears each new list. */
+function rowsByRef(rows: () => readonly LocalCatalogModel[], onList: (rows: readonly LocalCatalogModel[]) => void): (ref: string) => LocalCatalogModel | undefined {
+    let list: readonly LocalCatalogModel[] | undefined;
+    let byRef: ReadonlyMap<string, LocalCatalogModel> = new Map();
+    return (ref) => {
+        const now = rows();
+        if (now !== list) {
+            const index = new Map<string, LocalCatalogModel>();
+            for (const row of now) if (!index.has(row.ref)) index.set(row.ref, row);
+            byRef = index;
+            list = now;
+            onList(now);
+        }
+        return byRef.get(ref);
+    };
+}
+
 export function createFileModelStore(
     dir: string,
     fetchImpl: FileFetch = (input, init) => fetch(input, init),
     options: FileModelStoreOptions = {},
 ): FileModelStore {
-    const rowOf = (ref: string): LocalCatalogModel | undefined => localCatalogModel(ref) ?? options.rows?.().find((row) => row.ref === ref);
+    /** The sidecars the status reads already checked, held only for the artifacts still listed. */
+    const sidecars: ReadyReads = createSidecarReads();
+    const tenantRow = rowsByRef(options.rows ?? (() => []), (rows) =>
+        sidecars.keepOnly(rows.flatMap(({ source }) => (source.kind === 'tenant' ? [source.artifactId] : []))),
+    );
+    const rowOf = (ref: string): LocalCatalogModel | undefined => localCatalogModel(ref) ?? (options.rows ? tenantRow(ref) : undefined);
 
     /** The source switch: every downloadable kind becomes the same list of file parts. */
-    const planOf = (ref: string): FilePlan => {
-        const row = rowOf(ref);
-        if (row?.source.kind === 'hf-file') {
+    const planOfRow = (row: LocalCatalogModel): FilePlan => {
+        if (row.source.kind === 'hf-file') {
             const { repo, file } = row.source;
             return {
                 row,
@@ -147,7 +170,7 @@ export function createFileModelStore(
                 }],
             };
         }
-        if (row?.source.kind === 'tenant') {
+        if (row.source.kind === 'tenant') {
             const { artifactId, files } = row.source;
             const base = tenantDir(dir, artifactId);
             return {
@@ -155,18 +178,24 @@ export function createFileModelStore(
                 parts: files.map((file) => ({
                     target: path.join(base, ...file.split('/')),
                     fallbackBytes: 0,
+                    check: () => checkTenantPaths(dir, artifactId, [file]),
                     fetch: async (signal) => {
-                        if (!options.tenantFetch) throw new Error(`tenant_fetch_unavailable: ${ref}`);
+                        if (!options.tenantFetch) throw new Error(`tenant_fetch_unavailable: ${row.ref}`);
                         return options.tenantFetch(tenantFilePath(artifactId, file), signal ? { signal } : {});
                     },
                 })),
             };
         }
-        throw new Error(`unknown_model: ${ref}`);
+        throw new Error(`unknown_model: ${row.ref}`);
+    };
+    const planOf = (ref: string): FilePlan => {
+        const row = rowOf(ref);
+        if (!row) throw new Error(`unknown_model: ${ref}`);
+        return planOfRow(row);
     };
     const ready = async (plan: FilePlan): Promise<boolean> => {
         const { source } = plan.row;
-        if (source.kind === 'tenant') return tenantFilesReady(dir, source.artifactId, source.files, options.manifestOf?.(source.artifactId));
+        if (source.kind === 'tenant') return tenantFilesReady(dir, source.artifactId, source.files, options.manifestOf?.(source.artifactId), sidecars);
         return (await sizeOf(plan.parts[0]!.target)) > 0;
     };
 
@@ -202,7 +231,8 @@ export function createFileModelStore(
         entries?: readonly ArtifactFile[],
         resolved?: ExpectedArtifactDigest[],
     ): Promise<void> => {
-        const digests = (i: number) => ({ hubDigests: options.hubDigests, entry: entries?.[i], resolved });
+        const listed: ListedPartFolders = new Map();
+        const digests = (i: number) => ({ hubDigests: options.hubDigests, entry: entries?.[i], resolved, listed });
         if (parts.length === 1) {
             // One file: the fraction is that file's own, as the catalog's rows always reported it.
             await transferPart(parts[0]!, (loaded, total) => onProgress?.(total > 0 ? Math.min(1, loaded / total) : 0), signal, digests(0));
@@ -230,7 +260,14 @@ export function createFileModelStore(
         await downloadTenantArtifact(row, tenantDownloads, (entries, resolved) => transfer(row, parts, onProgress, signal, entries, resolved));
     };
 
-    const store: FileModelStore = {
+    /** The row's first file, once the whole model is ready. */
+    const openPlan = async (plan: FilePlan): Promise<HfOpenedModel> => {
+        const { ref, source } = plan.row;
+        if (source.kind === 'tenant' && !(await ready(plan))) throw new Error(`model_not_downloaded: ${ref}`);
+        return openModelFile(ref, plan.parts[0]!.target);
+    };
+
+    const store: Omit<FileModelStore, 'anyReady'> = {
         /** Ready only when EVERY file of the model is on disk — and, for a tenant artifact, its
          *  manifest, written only once every file was verified. A folder of files without one (a
          *  download cut short, or one fetched before manifests) is absent: its download keeps
@@ -239,16 +276,9 @@ export function createFileModelStore(
             return (await readyOrUnsafe(planOf(ref))) ? 'ready' : 'absent';
         },
 
-        async anyReady(refs) {
-            const states = await Promise.all(refs.map((ref) => store.status(ref)));
-            return states.includes('ready');
-        },
-
         /** The model's first file; a LoRA adapter row opens over its base (`withTenantAdapters`). */
         async open(ref) {
-            const plan = planOf(ref);
-            if (plan.row.source.kind === 'tenant' && !(await ready(plan))) throw new Error(`model_not_downloaded: ${ref}`);
-            return openModelFile(ref, plan.parts[0]!.target);
+            return openPlan(planOf(ref));
         },
 
         /** One transfer per model in this process: a second caller joins the one running
@@ -258,10 +288,9 @@ export function createFileModelStore(
 
         async remove(ref) {
             const { row, parts } = planOf(ref);
-            // A tenant model owns its whole folder; a catalog row owns one file and its parts.
+            // A tenant model owns its whole folder (links inside it are deleted, never followed); a catalog row owns one file and its parts.
             if (row.source.kind === 'tenant') {
-                await checkTenantPaths(dir, row.source.artifactId, []);
-                await fs.rm(tenantDir(dir, row.source.artifactId), { recursive: true, force: true });
+                await fs.rm(await checkTenantPaths(dir, row.source.artifactId, []), { recursive: true, force: true });
                 return;
             }
             const file = parts[0]!.target;
@@ -272,10 +301,8 @@ export function createFileModelStore(
     // A tenant LoRA adapter row opens, reads ready and downloads over its base row (`adapterOpen.ts`).
     return withTenantAdapters(store, {
         rowOf,
-        pathOf: async (row, file) => {
-            if (row.source.kind !== 'tenant') return path.join(dir, file);
-            await checkTenantPaths(dir, row.source.artifactId, [file]);
-            return path.join(tenantDir(dir, row.source.artifactId), file);
-        },
+        openRow: (row) => openPlan(planOfRow(row)),
+        pathOf: async (row, file) =>
+            row.source.kind === 'tenant' ? path.join(await checkTenantPaths(dir, row.source.artifactId, [file]), file) : path.join(dir, file),
     });
 }

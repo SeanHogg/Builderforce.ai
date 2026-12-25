@@ -26,7 +26,8 @@ import {
 } from '@builderforce/model-artifact';
 import { tenantRowTraceId, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import { isMissing } from './partFile.js';
-import { checkTenantPaths, tenantManifestProblem, writeTenantManifest } from './tenantSidecar.js';
+import { checkTenantPaths } from './tenantPaths.js';
+import { tenantManifestProblem, writeTenantManifest } from './tenantSidecar.js';
 
 /** Node's native incremental sha256 (it satisfies `IncrementalHash` as it is). */
 export const nodeSha256: HashFactory = () => createHash('sha256');

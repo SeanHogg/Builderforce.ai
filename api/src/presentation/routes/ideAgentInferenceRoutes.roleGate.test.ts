@@ -20,7 +20,7 @@ const models = vi.hoisted(() => ({
   validateComplete: vi.fn(async () => ({ response: new Response('{}') })),
 }));
 vi.mock('../../application/llm/tenantProxy', () => ({
-  tenantProxyForPlan: async () => ({ proxy: { complete: models.chatComplete }, plan: { autoOnly: true } }),
+  tenantProxyForPlan: async () => ({ proxy: { complete: models.chatComplete } }),
 }));
 // The trace write is the shared tee's concern (and needs a database); a non-streamed turn has no stream to tee.
 vi.mock('../../application/llm/traceLogger', () => ({ logStreamedTrace: () => null }));

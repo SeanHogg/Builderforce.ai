@@ -55,3 +55,7 @@ The embedded BuilderForce app implements the other half of the protocol exported
 - Token is delivered by `postMessage` to the iframe's origin only — never in the URL, query, or referrer.
 - Inbound frame→host messages are accepted only from the configured embed origin and only when they match the protocol shape.
 - The iframe is `sandbox`ed (`allow-scripts allow-forms allow-popups allow-same-origin allow-downloads`) with `strict-origin-when-cross-origin` referrer policy.
+
+## License
+
+MIT © 2026 Sean Hogg. You may use, change and sell this code. Any copy, or substantial part of it, must keep the copyright notice and permission notice in [LICENSE](./LICENSE).

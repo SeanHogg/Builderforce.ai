@@ -204,7 +204,7 @@ function finishMeasurement<T>(done: ReturnType<typeof beginWorkflowStage>, value
   catch { done('completed'); } // A derived diagnostic fact must not replace a successful operation with an exception.
 }
 
-export async function measureWorkflow<T>(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, action: () => Promise<T> | T, verdict?: (value: T) => Exclude<WorkflowStatus, 'running'>, signal?: AbortSignal, counters?: (value: T) => Record<string, number>): Promise<T> {
+export async function measureWorkflow<T>(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, action: () => Promise<T> | T, verdict?: (value: T) => Exclude<WorkflowStatus, 'running'>, signal?: AbortSignal, counters?: WorkflowCounters<T>): Promise<T> {
   if (!sink?.workflow) return action();
   const done = beginWorkflowStage(sink, scope, stage);
   try {
@@ -214,7 +214,7 @@ export async function measureWorkflow<T>(sink: WorkflowSink | undefined, scope: 
   } catch (error) { done(signal?.aborted ? 'cancelled' : 'failed'); throw error; }
 }
 
-export function measureWorkflowSync<T>(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, action: () => T, counters?: (value: T) => Record<string, number>, verdict?: (value: T) => Exclude<WorkflowStatus, 'running'>): T {
+export function measureWorkflowSync<T>(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, action: () => T, counters?: WorkflowCounters<T>, verdict?: (value: T) => Exclude<WorkflowStatus, 'running'>): T {
   if (!sink?.workflow) return action();
   const done = beginWorkflowStage(sink, scope, stage);
   try {
