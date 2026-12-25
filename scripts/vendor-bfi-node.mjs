@@ -25,7 +25,7 @@ import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } fr
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addonFileName, addonTagOf, assertAddonFile } from './lib/nativeAddonFormat.mjs';
-import { artifactKeys, diffAgainst, hashFile, mixedBuildProblems, noticeProblems, REPOSITORY, requireStamp, runNotices, sourceRepository, vendorNotices, withCiRun } from './lib/vendoredBuild.mjs';
+import { artifactKeys, diffAgainst, hashFile, mixedBuildProblems, noticeProblems, replaceVendored, REPOSITORY, requireStamp, runNotices, sourceRepository, vendorNotices, withCiRun, writeJson } from './lib/vendoredBuild.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const vendorDir = join(repoRoot, 'packages', 'bfi-node');
@@ -100,23 +100,22 @@ function vendorRun({ dir, run, commit }) {
   const { version } = JSON.parse(atCommit(`${crate}/package.json`));
   const license = atCommit('LICENSE');
 
-  for (const [name, text] of face) writeFileSync(join(vendorDir, name), text);
-  for (const { platform, from } of addons) copyFileSync(from, join(vendorDir, fileOf(platform)));
-  const manifestPath = join(vendorDir, 'package.json');
-  const manifest = { ...JSON.parse(readFileSync(manifestPath, 'utf8')), version };
-  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  const record = {
-    repository: REPOSITORY,
-    crate,
-    commit,
-    run,
-    version,
-    build: `node ${crate}/build.mjs [--target <rust triple>]`,
-    files: Object.fromEntries(FACE_FILES.map((name) => [name, hashFile(join(vendorDir, name))])),
-    ...vendorNotices({ vendorDir, license, notices }),
-    platforms: Object.fromEntries(platforms.map((platform) => [platform, { commit, run, sha256: hashFile(join(vendorDir, fileOf(platform))) }])),
-  };
-  writeFileSync(sourceRecordPath, `${JSON.stringify(record, null, 2)}\n`);
+  replaceVendored(vendorDir, (staged) => {
+    for (const [name, text] of face) writeFileSync(join(staged, name), text);
+    for (const { platform, from } of addons) copyFileSync(from, join(staged, fileOf(platform)));
+    writeJson(join(staged, 'package.json'), { ...JSON.parse(readFileSync(join(staged, 'package.json'), 'utf8')), version });
+    writeJson(join(staged, 'SOURCE.json'), {
+      repository: REPOSITORY,
+      crate,
+      commit,
+      run,
+      version,
+      build: `node ${crate}/build.mjs [--target <rust triple>]`,
+      files: Object.fromEntries(FACE_FILES.map((name) => [name, hashFile(join(staged, name))])),
+      ...vendorNotices({ vendorDir: staged, license, notices }),
+      platforms: Object.fromEntries(platforms.map((platform) => [platform, { commit, run, sha256: hashFile(join(staged, fileOf(platform))) }])),
+    });
+  });
   console.log(`[bfi-node] vendored the JS face + ${platforms.join(', ')} from run ${run} (${commit.slice(0, 7)}) → packages/bfi-node`);
 }
 

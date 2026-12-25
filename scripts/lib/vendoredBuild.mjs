@@ -10,9 +10,10 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { NOTICES, vendoredNotices } from './bfiNotices.mjs';
 import { foldLineEndings, textSha256 } from './textHash.mjs';
 
@@ -30,6 +31,8 @@ export function hashFile(file) {
   const bytes = readFileSync(file);
   return BINARY.test(file) ? createHash('sha256').update(bytes).digest('hex') : textSha256(bytes.toString('utf8'));
 }
+
+export const writeJson = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 
 /** Problems with the files `names` in `dir` against `expected` (name → sha256). */
 export function diffAgainst(dir, expected, names) {
@@ -77,7 +80,7 @@ function ghCli(args) {
 
 /**
  * Calls `use({ dir, run, commit })` with the artifacts of one CI run in subfolders of `dir`, which is removed
- * afterwards. All come from that run, in one download. Throws unless it is a successful run of `workflow`.
+ * afterwards. All come from that run, in one download. Throws unless it is a successful run of `workflow` on main.
  *
  * @param {object} options
  * @param {string | undefined} options.id   The run id.
@@ -87,8 +90,9 @@ function ghCli(args) {
  */
 export function withCiRun({ id, workflow, artifacts }, use, gh = ghCli) {
   if (!/^\d+$/.test(id ?? '')) throw new Error(`--run needs the id of a ${workflow} run of ${REPOSITORY}`);
-  const { workflowName, conclusion, headSha } = JSON.parse(gh(['run', 'view', id, '-R', REPOSITORY, '--json', 'workflowName,conclusion,headSha']));
+  const { workflowName, conclusion, headSha, headBranch } = JSON.parse(gh(['run', 'view', id, '-R', REPOSITORY, '--json', 'workflowName,conclusion,headSha,headBranch']));
   if (workflowName !== workflow) throw new Error(`run ${id} is a run of ${workflowName}, not of ${workflow}`);
+  if (headBranch !== 'main') throw new Error(`run ${id} built the branch ${headBranch}: only a run on main can be vendored`);
   if (conclusion !== 'success') throw new Error(`run ${id} did not succeed (${conclusion || 'not finished'})`);
   const dir = mkdtempSync(join(tmpdir(), 'bfi-vendor-'));
   try {
@@ -96,6 +100,38 @@ export function withCiRun({ id, workflow, artifacts }, use, gh = ghCli) {
     return use({ dir, run: Number(id), commit: headSha });
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Replaces the vendored package as a whole: `write(staged)` changes a copy beside `vendorDir`, which then takes its
+ * place by a rename. `outside` ({file: text}) holds the generated files elsewhere that belong to it. On any error, a
+ * file that Windows has locked being the likely one, the package and those files are what they were.
+ */
+export function replaceVendored(vendorDir, write, outside = {}) {
+  const work = mkdtempSync(join(dirname(vendorDir), '.vendoring-'));
+  const [staged, old] = [join(work, 'new'), join(work, 'old')];
+  const before = new Map();
+  try {
+    cpSync(vendorDir, staged, { recursive: true, verbatimSymlinks: true });
+    write(staged);
+    renameSync(vendorDir, old);
+    for (const [file, text] of Object.entries(outside)) {
+      before.set(file, existsSync(file) ? readFileSync(file) : null);
+      writeFileSync(file, text);
+    }
+    renameSync(staged, vendorDir);
+  } catch (error) {
+    for (const [file, bytes] of before) {
+      if (bytes === null) rmSync(file, { force: true });
+      else writeFileSync(file, bytes);
+    }
+    if (existsSync(old)) renameSync(old, vendorDir);
+    throw new Error(`nothing was vendored, ${vendorDir} is as it was: ${error.message}`, { cause: error });
+  } finally {
+    // Never delete the only copy: when the old package could not be put back, it stays in `work`.
+    if (existsSync(vendorDir)) rmSync(work, { recursive: true, force: true, maxRetries: 3 });
+    else console.error(`the vendored package is in ${old}: move it back to ${vendorDir}`);
   }
 }
 
@@ -156,44 +192,54 @@ export function vendorNotices({ vendorDir, license, notices }) {
   };
 }
 
+const OLD_NOTICES = {
+  LICENSE: '15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8',
+  [NOTICES]: '2f7771478ea2dd39d126cbadfab785e6e7fc4648ecbd2f5bce53c57b6db35d16',
+};
+const NODE_RUN_COMMIT = '2b4378558bff0265ce2ca205af8513d70fd26ca0';
+
 /**
  * TEMPORARY, OWN-G037: the builds vendored before CI added the standard library notices. Their notices have no marked
  * section and are older than the sibling's, and `--check` accepts that for exactly these binaries with exactly these
- * notices. `run` is the CI run a binary is byte-identical to; null means it was built locally, so only its hash names it.
+ * notices: each entry is what SOURCE.json records, word for word. `run` is the CI run an addon is byte-identical to. The
+ * win32-x64 addon and the wasm have none: they were built locally, so their origin has no CI run and only their hash
+ * names them.
  * The next vendoring records its run: `--check` and vendoredBuild.test.mjs then fail until the package's entry is deleted.
  */
 export const BEFORE_STD_NOTICES = {
   'bfi-node': {
-    notices: '2f7771478ea2dd39d126cbadfab785e6e7fc4648ecbd2f5bce53c57b6db35d16',
-    builds: {
-      'darwin-arm64': { run: 40118382379, sha256: 'a138628a8022aaa8e4cc120ee6fc1ba0d80678b0ac68350ef9b3a633c2142a2f' },
-      'darwin-x64': { run: 40118382379, sha256: '7eb40ff43965e37b10845f42b151b354e64695f459d542d2c481c516d290b763' },
-      'linux-x64': { run: 40118382379, sha256: 'bc7b6908328f64bb2d191e5b612aeee817d7e61e417396a7a0b9e1a7e61a2345' },
-      'win32-x64': { run: null, sha256: 'a0208f22a297e710690a1a293e1e22f0b9292bf959869fef7030b3578c2d36af' },
+    commit: '31c465b15065f2d049bc2220493f0dc1711b6dcf',
+    files: {
+      'index.js': 'c4aafadf908067dccb8da029603032c396f1d08cb1e7ded51c961f8c117d7484',
+      'index.d.ts': '0f2bacab39c6936d59720b97369845ea087d65fb138a4182b8c351c51dc8885e',
+    },
+    notices: OLD_NOTICES,
+    platforms: {
+      'darwin-arm64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: 'a138628a8022aaa8e4cc120ee6fc1ba0d80678b0ac68350ef9b3a633c2142a2f' },
+      'darwin-x64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: '7eb40ff43965e37b10845f42b151b354e64695f459d542d2c481c516d290b763' },
+      'linux-x64': { commit: NODE_RUN_COMMIT, run: 40118382379, sha256: 'bc7b6908328f64bb2d191e5b612aeee817d7e61e417396a7a0b9e1a7e61a2345' },
+      'win32-x64': { commit: '31c465b15065f2d049bc2220493f0dc1711b6dcf', sha256: 'a0208f22a297e710690a1a293e1e22f0b9292bf959869fef7030b3578c2d36af' },
     },
   },
   'bfi-web': {
-    notices: '2f7771478ea2dd39d126cbadfab785e6e7fc4648ecbd2f5bce53c57b6db35d16',
-    builds: {
-      'bfi_web_bg.wasm': { run: null, sha256: 'cc6200f3210d37462ae881081238fa8943f78152fccaa50141d911ebdf7934cd' },
-      'threads/bfi_web_bg.wasm': { run: null, sha256: '2d20dde0dbea4e6f7ce78cf3d379acd93d62fd0b7386bf5d593be95ed6428209' },
+    commit: 'e88f94a4ad9047a6377c5d6a503280b5297db0e2',
+    threadsCommit: 'e88f94a4ad9047a6377c5d6a503280b5297db0e2',
+    files: {
+      'bfi_web.js': 'e66c815d36de3edb65e23be61733c1567d9f8d9830425e91be2735c6e42f0508',
+      'bfi_web.d.ts': 'df6a19ef9d2a7d3dc67daedc3755deaad5aac449c52a14b68c63fa731f6255e6',
+      'bfi_web_bg.wasm': 'cc6200f3210d37462ae881081238fa8943f78152fccaa50141d911ebdf7934cd',
+      'threads/bfi_web.d.ts': '52b634d7e1a0afb2b5a30e37c9cb0ac94d1f8c72ffcdefbfe612cf41d3912ecd',
+      'threads/bfi_web.js': '7643da45980e1f5a1686bf5fd75a080c4db0c4b9424c970fec2e990b793d42f0',
+      'threads/bfi_web_bg.wasm': '2d20dde0dbea4e6f7ce78cf3d379acd93d62fd0b7386bf5d593be95ed6428209',
+      'threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js': 'ea9b3e16cef0500d99d5aed177f72e7dc84762e78fa915c628f7aa460cd26ea0',
+      'threads/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.no-bundler.js': '91c38c810291e74887036a1eb1a0d599c3af5cb2cb28b62e396e27e661e21228',
     },
+    notices: OLD_NOTICES,
   },
 };
 
-/** The binaries a SOURCE.json names, as `BEFORE_STD_NOTICES` lists them. */
-function recordedBuilds(record) {
-  const builds = record.platforms ?? Object.fromEntries(Object.entries(record.files ?? {}).filter(([name]) => BINARY.test(name)).map(([name, sha256]) => [name, { sha256 }]));
-  return Object.fromEntries(Object.entries(builds).map(([name, build]) => [name, { run: build.run ?? null, sha256: build.sha256 }]));
-}
-
-/** Whether `record` is exactly the build that `entry` accepts. */
-export function isExcepted(record, entry) {
-  if (!entry || 'run' in record || record.notices?.[NOTICES] !== entry.notices) return false;
-  const builds = recordedBuilds(record);
-  const names = Object.keys(entry.builds);
-  return names.length === Object.keys(builds).length && names.every((name) => builds[name]?.run === entry.builds[name].run && builds[name].sha256 === entry.builds[name].sha256);
-}
+/** Whether `record` is exactly the build that `entry` accepts: every part that `entry` names is equal, and it has no run of its own. */
+export const isExcepted = (record, entry) => Boolean(entry) && !('run' in record) && Object.keys(entry).every((key) => isDeepStrictEqual(record[key], entry[key]));
 
 /**
  * `--check`: problems with the vendored notices. Every file has its recorded hash and its marked section the hash of

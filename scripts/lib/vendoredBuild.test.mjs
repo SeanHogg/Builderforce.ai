@@ -1,12 +1,12 @@
 /** Vendoring one CI run with its licence notices, and the `--check` of what was vendored. Run with plain `node --test`. */
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { NOTICES } from './bfiNotices.mjs';
-import { artifactKeys, BEFORE_STD_NOTICES, isExcepted, mixedBuildProblems, noticeProblems, requireStamp, runNotices, splitStd, STD_BEGIN, STD_END, vendorNotices, withCiRun } from './vendoredBuild.mjs';
+import { artifactKeys, BEFORE_STD_NOTICES, isExcepted, mixedBuildProblems, noticeProblems, replaceVendored, requireStamp, runNotices, splitStd, STD_BEGIN, STD_END, vendorNotices, withCiRun } from './vendoredBuild.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const COMMIT = 'a'.repeat(40);
@@ -32,7 +32,7 @@ function download(dir, artifacts) {
 
 /** A `gh` whose run `7` is a successful `bfi-node` run at COMMIT, with `artifacts`. */
 const fakeGh = (artifacts, view = {}) => (args) => {
-  if (args[1] === 'view') return JSON.stringify({ workflowName: 'bfi-node', conclusion: 'success', headSha: COMMIT, ...view });
+  if (args[1] === 'view') return JSON.stringify({ workflowName: 'bfi-node', conclusion: 'success', headSha: COMMIT, headBranch: 'main', ...view });
   download(args[args.indexOf('-D') + 1], artifacts);
   return '';
 };
@@ -64,6 +64,8 @@ test('regression: a wrong run stops the vendoring before anything is downloaded'
   assert.throws(() => withCiRun(RUN, use, gh({ workflowName: 'bfi-web' })), /run 7 is a run of bfi-web, not of bfi-node/);
   assert.throws(() => withCiRun(RUN, use, gh({ conclusion: 'failure' })), /did not succeed \(failure\)/);
   assert.throws(() => withCiRun(RUN, use, gh({ conclusion: '' })), /not finished/);
+  // regression: a successful run of any branch was accepted.
+  assert.throws(() => withCiRun(RUN, use, gh({ headBranch: 'bench/x' })), /run 7 built the branch bench\/x: only a run on main can be vendored/);
   for (const id of [undefined, '', '--check', '7; rm']) assert.throws(() => withCiRun({ ...RUN, id }, use, gh({})), /--run needs the id/);
 });
 
@@ -177,20 +179,70 @@ test('regression: OWN-G037, the exception for the builds before the section ends
   }
 });
 
-const OLD = { notices: 'n', builds: { x: { run: 5, sha256: 'x5' }, y: { run: null, sha256: 'y0' } } };
-const oldRecord = (over = {}) => ({ notices: { [NOTICES]: 'n' }, platforms: { x: { run: 5, sha256: 'x5' }, y: { sha256: 'y0' } }, ...over });
+const OLD = { commit: 'c', files: { 'index.js': 'i' }, notices: { [NOTICES]: 'n' }, platforms: { x: { commit: 'c', run: 5, sha256: 'x5' }, y: { commit: 'c', sha256: 'y0' } } };
+const oldRecord = (over = {}) => ({ version: '1', ...structuredClone(OLD), ...over });
 
-test('regression: the exception covers one exact build, by run, hash and notices, never "no section"', () => {
+test('regression: the exception covers one exact build, every file and commit of it, never "no section"', () => {
+  // regression: only the binaries and the notices were pinned, so another index.js or commit was still accepted.
   assert.equal(isExcepted(oldRecord(), OLD), true);
+  const { x, y } = OLD.platforms;
   const others = {
-    'another run': oldRecord({ platforms: { x: { run: 6, sha256: 'x5' }, y: { sha256: 'y0' } } }),
-    'another binary': oldRecord({ platforms: { x: { run: 5, sha256: 'x5' }, y: { sha256: 'y1' } } }),
-    'one more binary': oldRecord({ platforms: { ...oldRecord().platforms, z: { sha256: 'z' } } }),
+    'another commit': oldRecord({ commit: 'd' }),
+    'another index.js': oldRecord({ files: { 'index.js': 'j' } }),
+    'one more file': oldRecord({ files: { ...OLD.files, 'index.d.ts': 'd' } }),
+    'another run': oldRecord({ platforms: { x: { ...x, run: 6 }, y } }),
+    'another binary': oldRecord({ platforms: { x, y: { ...y, sha256: 'y1' } } }),
+    'one more binary': oldRecord({ platforms: { x, y, z: { sha256: 'z' } } }),
     'other notices': oldRecord({ notices: { [NOTICES]: 'm' } }),
     'a vendored run': oldRecord({ run: 5 }),
   };
   for (const [name, record] of Object.entries(others)) assert.equal(isExcepted(record, OLD), false, name);
   assert.equal(isExcepted(oldRecord(), undefined), false);
+  for (const [name, entry] of Object.entries(BEFORE_STD_NOTICES)) {
+    const record = recordOf(name);
+    for (const file of Object.keys(record.files)) assert.equal(isExcepted({ ...record, files: { ...record.files, [file]: 'edited' } }, entry), false, file);
+    assert.equal(isExcepted({ ...record, commit: COMMIT }, entry), false, `${name}: another commit`);
+  }
+});
+
+/** A package `pkg` with two files and a generated file beside it; `use` gets their paths and a reader of all of them. */
+function withPackage(use) {
+  withDir((dir) => {
+    const [pkg, limits] = [join(dir, 'pkg'), join(dir, 'limits.ts')];
+    mkdirSync(join(pkg, 'threads'), { recursive: true });
+    for (const file of [join(pkg, 'a.js'), join(pkg, 'threads', 'b.js'), limits]) writeFileSync(file, 'old');
+    const contents = () => [join(pkg, 'a.js'), join(pkg, 'threads', 'b.js'), limits].map((file) => (existsSync(file) ? readFileSync(file, 'utf8') : null));
+    use({ dir, pkg, limits, contents });
+  });
+}
+
+/** What a vendoring writes: one file replaced, a folder gone. */
+const rewrite = (staged) => {
+  writeFileSync(join(staged, 'a.js'), 'new');
+  rmSync(join(staged, 'threads'), { recursive: true });
+};
+
+test('replaceVendored: the package and its generated file change together, and nothing else is left', () => {
+  withPackage(({ dir, pkg, limits, contents }) => {
+    replaceVendored(pkg, rewrite, { [limits]: 'new' });
+    assert.deepEqual(contents(), ['new', null, 'new']);
+    assert.deepEqual(readdirSync(dir).sort(), ['limits.ts', 'pkg']);
+  });
+});
+
+test('regression: a vendoring that fails part way leaves the old set, all of it', () => {
+  // regression: files were replaced one by one, and threads/ was deleted first, so an error left a mixed set.
+  withPackage(({ dir, pkg, limits, contents }) => {
+    const failures = {
+      'while writing': () => replaceVendored(pkg, (staged) => { rewrite(staged); throw new Error('EBUSY'); }, { [limits]: 'new' }),
+      'after the package was moved': () => replaceVendored(pkg, rewrite, { [limits]: 'new', [join(dir, 'missing', 'x.ts')]: 'new' }),
+    };
+    for (const [name, run] of Object.entries(failures)) {
+      assert.throws(run, /nothing was vendored, .* is as it was: /, name);
+      assert.deepEqual(contents(), ['old', 'old', 'old'], name);
+      assert.deepEqual(readdirSync(dir).sort(), ['limits.ts', 'pkg'], name);
+    }
+  });
 });
 
 test('regression: --check fails while an exception outlives its build', () => {
