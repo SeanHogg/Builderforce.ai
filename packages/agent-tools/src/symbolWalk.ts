@@ -12,8 +12,9 @@ export async function walkSymbolFiles(port: WalkPort, skipDirs: ReadonlySet<stri
   const out: string[] = [];
   markedDirectories.clear();
   const queue = [""];
-  while (queue.length > 0) {
-    const dir = queue.shift()!;
+  // Read by position, never `shift()`: `maxFiles` caps files, not queued folders, and past ~16,000 entries each shift moves the whole array.
+  for (let next = 0; next < queue.length; next++) {
+    const dir = queue[next]!;
     let entries: readonly WalkEntry[];
     try {
       entries = await port.readDirectory(dir);

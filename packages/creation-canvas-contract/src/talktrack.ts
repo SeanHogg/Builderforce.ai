@@ -215,18 +215,27 @@ export function talktrackKeyMoments(
  * within `minSpacingSeconds` of one, because the person's own title is better than
  * the first eight words of a sentence, and two chapters eleven seconds apart are
  * worse than either of them alone.
+ *
+ * Both lists are sorted once and merged in one pass: the result stays in time order,
+ * so only its last moment and the next marked one can be too close.
  */
 export function mergeTalktrackMoments(
   marked: readonly TalktrackMoment[],
   derived: readonly TalktrackMoment[],
   minSpacingSeconds = 20,
 ): TalktrackMoment[] {
-  const kept = [...marked].sort((a, b) => a.atSeconds - b.atSeconds);
-  for (const moment of [...derived].sort((a, b) => a.atSeconds - b.atSeconds)) {
-    if (kept.some((existing) => Math.abs(existing.atSeconds - moment.atSeconds) < minSpacingSeconds)) continue;
+  const byTime = (a: TalktrackMoment, b: TalktrackMoment) => a.atSeconds - b.atSeconds;
+  const marks = [...marked].sort(byTime);
+  const kept: TalktrackMoment[] = [];
+  let nextMark = 0;
+  for (const moment of [...derived].sort(byTime)) {
+    while (nextMark < marks.length && marks[nextMark]!.atSeconds <= moment.atSeconds) kept.push(marks[nextMark++]!);
+    const before = kept[kept.length - 1], after = marks[nextMark];
+    if (before && moment.atSeconds - before.atSeconds < minSpacingSeconds) continue;
+    if (after && after.atSeconds - moment.atSeconds < minSpacingSeconds) continue;
     kept.push(moment);
-    kept.sort((a, b) => a.atSeconds - b.atSeconds);
   }
+  while (nextMark < marks.length) kept.push(marks[nextMark++]!);
   return kept;
 }
 

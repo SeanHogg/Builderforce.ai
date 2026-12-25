@@ -86,8 +86,9 @@ export async function* walkKnowledgeTree(
     const queue: Array<{ dir: string; depth: number }> = [{ dir: '', depth: 0 }];
     let yielded = 0;
     let rootIsRepo = false;
-    while (queue.length > 0) {
-        const { dir, depth } = queue.shift()!;
+    // Read by position, never `shift()`: the walk has no folder cap, and past ~16,000 queued entries each shift moves the whole array.
+    for (let next = 0; next < queue.length; next++) {
+        const { dir, depth } = queue[next]!;
         let entries: Array<[string, 'file' | 'dir']>;
         try {
             entries = await port.readDirectory(dir);

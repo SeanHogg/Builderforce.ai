@@ -67,21 +67,23 @@ export function strayFolders(
         if (gits.some((g) => within(g, top))) continue; // a folder holding a repository is not a stray copy
         (folderFiles.get(top) ?? folderFiles.set(top, []).get(top)!).push(rel(p, top));
     }
+    if (folderFiles.size === 0) return [];
+    const gitSides = sortedSides(gitFiles);
     const out: Array<{ path: string; original: string; similarity: number }> = [];
-    for (const top of [...folderFiles.keys()].sort()) {
+    for (const folder of sortedSides(folderFiles)) {
         let best: { original: string; similarity: number } | undefined;
-        for (const g of [...gitFiles.keys()].sort()) {
-            const similarity = sampleSimilarity(
-                { root: top, files: folderFiles.get(top)!.sort() },
-                { root: g, files: gitFiles.get(g)!.sort() },
-                hashes,
-            );
-            if (similarity !== undefined && similarity >= COPY_SIMILARITY && (!best || similarity > best.similarity)) best = { original: g, similarity };
+        for (const git of gitSides) {
+            const similarity = sampleSimilarity(folder, git, hashes);
+            if (similarity !== undefined && similarity >= COPY_SIMILARITY && (!best || similarity > best.similarity)) best = { original: git.root, similarity };
         }
-        if (best) out.push({ path: top, ...best });
+        if (best) out.push({ path: folder.root, ...best });
     }
     return out;
 }
+
+/** Each root with its files, both sorted: once, before any pair is compared. */
+const sortedSides = (filesOf: ReadonlyMap<string, string[]>): Array<{ root: string; files: readonly string[] }> =>
+    [...filesOf.keys()].sort().map((root) => ({ root, files: filesOf.get(root)!.sort() }));
 
 /** Which of two matching systems is the copy, and why. */
 function chooseCopy(a: DetectedSystem, b: DetectedSystem): { copy: DetectedSystem; original: DetectedSystem; reason: CopyReason } {
