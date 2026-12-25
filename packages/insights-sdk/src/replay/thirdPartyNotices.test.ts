@@ -10,7 +10,7 @@ import {
   noticesProblem,
   readNotices,
 } from '../../scripts/license-banner.mjs';
-import { thirdPartyNotices, thirdPartyProblems } from '../../scripts/third-party-plugin.mjs';
+import { WITHOUT_SOURCE_MAP, thirdPartyNotices, thirdPartyProblems } from '../../scripts/third-party-plugin.mjs';
 
 // `testPath`, not `import.meta.url`: see emitAssets.test.ts.
 const root = path.resolve(path.dirname(expect.getState().testPath!), '../..');
@@ -27,7 +27,18 @@ const UPSTREAM = {
   mitt: 'Copyright (c) 2021 Jason Miller',
   '@xstate/fsm': 'Copyright (c) 2015 David Khourshid',
   tslib: 'Copyright (c) Microsoft Corporation.',
+  // Copied into rrweb's own sources, so no metafile or source map names them.
+  smoothscroll: 'Copyright (c) 2013 Dustan Kasten',
+  'parse-srcset': 'Copyright (c) 2014 Alex Bell',
+  'postcss-pseudo-classes': 'Copyright 2015-present Giuseppe Gurgone',
+  '@sentry/utils': 'Copyright (c) 2019, Sentry',
 };
+
+/** Every package inside rrweb 2.1.7, found through its source maps. */
+const INSIDE_RRWEB = [
+  '@rrweb/types', '@rrweb/utils', '@xstate/fsm', 'base64-arraybuffer', 'mitt', 'nanoid',
+  'picocolors', 'postcss', 'rrdom', 'rrweb', 'rrweb-snapshot',
+];
 
 describe('third-party notices', () => {
   for (const [name, copyright] of Object.entries(UPSTREAM)) {
@@ -60,8 +71,27 @@ describe('third-party notices', () => {
       return onEnd!({ errors: [], metafile: { outputs: { 'x.js': { inputs: { [input]: { bytesInOutput: 1 } } } } } }).errors.map(({ text }) => text);
     };
     expect(run(true, 'node_modules/rrweb/dist/rrweb.js')).toEqual([]);
-    expect(run(false, 'node_modules/rrweb/dist/rrweb.js').join()).toMatch(/^x: bundles .*mitt.*postcss.*rrweb.*; add it to THIRD_PARTY_BUNDLES$/);
+    expect(run(false, 'node_modules/rrweb/dist/rrweb.js')).toEqual([`x: bundles ${INSIDE_RRWEB.join(', ')}; add it to THIRD_PARTY_BUNDLES`]);
     expect(run(false, 'src/replay/embed.ts')).toEqual([]);
+  });
+
+  it('regression: an upgraded package, or one with no source map to look inside, fails the build', () => {
+    const packages = new Map([['rrweb', null]]);
+    const bundle = { entryName: 'player', declared: true, packages, notices };
+    expect(thirdPartyProblems({ ...bundle, direct: new Map([['rrweb', '2.1.7']]), unmapped: ['postcss'] })).toEqual([]);
+    expect(thirdPartyProblems({ ...bundle, direct: new Map([['rrweb', '2.2.2']]) }).join()).toMatch(/bundles rrweb 2\.2\.2, but THIRD_PARTY_NOTICES is for 2\.1\.7/);
+    expect(thirdPartyProblems({ ...bundle, unmapped: ['rrweb'] }).join()).toMatch(/rrweb has no source map/);
+    for (const reason of Object.values(WITHOUT_SOURCE_MAP)) expect(reason).toBeTruthy();
+  });
+
+  it('regression: a declared bundle gets the banner that names the notices, another keeps its own', () => {
+    const bannerOf = (declared: boolean) => {
+      const build = { initialOptions: { banner: { js: LICENSE_BANNER } }, onEnd: () => undefined };
+      thirdPartyNotices({ root, entryName: 'x', declared }).setup(build);
+      return build.initialOptions.banner.js;
+    };
+    expect(bannerOf(true)).toBe(THIRD_PARTY_BANNER);
+    expect(bannerOf(false)).toBe(LICENSE_BANNER);
   });
 
   it('regression: the bundles name the file that is served beside them and packed for npm', () => {
@@ -69,7 +99,7 @@ describe('third-party notices', () => {
     expect(THIRD_PARTY_BANNER.startsWith(`${LICENSE_BANNER}\n/*! `)).toBe(true);
     expect(THIRD_PARTY_BANNER).toContain(`https://cdn.builderforce.ai/${NOTICES_KEY}`);
     expect(JSON.parse(read('package.json')).files).toContain('THIRD_PARTY_NOTICES');
-    expect(read('tsup.config.ts')).toContain('thirdPartyNotices({ root, entryName, declared: thirdParty })');
+    expect(read('tsup.config.ts')).toContain('thirdPartyNotices({ root, entryName, declared: THIRD_PARTY_BUNDLES.includes(entryName) })');
     expect(read('scripts/emit-assets.mjs')).toContain('writeFileSync(join(out, NOTICES_KEY), readNotices(root))');
     expect(read('scripts/check-cdn-layout.mjs')).toContain("noticesProblem(readFileSync(notices, 'utf8'))");
   });
