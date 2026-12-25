@@ -17,6 +17,8 @@
     { "label": "演示视频", "x": 1, "y": 1, "hue": "read", "dx": 10, "dy": -12 },
     { "label": "可点击原型", "x": 2, "y": 2, "hue": "read", "dx": -12, "dy": 20 },
     { "label": "冒烟测试", "x": 2, "y": 2, "hue": "prove", "dx": 12, "dy": -12 },
+    { "label": "A/B 测试", "x": 2, "y": 2, "hue": "prove", "dx": 12, "dy": 20 },
+    { "label": "人工服务测试", "x": 2, "y": 3, "hue": "prove", "dx": -12, "dy": -10 },
     { "label": "绿野仙踪测试", "x": 2, "y": 3, "hue": "prove", "dx": 12, "dy": -10 },
     { "label": "概念验证", "x": 3, "y": 3, "hue": "prove", "dx": 12, "dy": 18 },
     { "label": "电话热线", "x": 3, "y": 4, "hue": "build", "dx": 12, "dy": -12 },

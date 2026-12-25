@@ -27,6 +27,8 @@ So here are the eight, what each one answers, and where each sits on the two axe
     { "label": "Demo video", "x": 1, "y": 1, "hue": "read", "dx": 10, "dy": -12 },
     { "label": "Clickable prototype", "x": 2, "y": 2, "hue": "read", "dx": -12, "dy": 20 },
     { "label": "Smoke test", "x": 2, "y": 2, "hue": "prove", "dx": 12, "dy": -12 },
+    { "label": "A/B test", "x": 2, "y": 2, "hue": "prove", "dx": 12, "dy": 20 },
+    { "label": "Concierge test", "x": 2, "y": 3, "hue": "prove", "dx": -12, "dy": -10 },
     { "label": "Wizard of Oz", "x": 2, "y": 3, "hue": "prove", "dx": 12, "dy": -10 },
     { "label": "Proof of concept", "x": 3, "y": 3, "hue": "prove", "dx": 12, "dy": 18 },
     { "label": "Phone line", "x": 3, "y": 4, "hue": "build", "dx": 12, "dy": -12 },

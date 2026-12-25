@@ -17,6 +17,8 @@ Así que aquí van las ocho, lo que responde cada una y dónde se sitúa cada un
     { "label": "Vídeo demo", "x": 1, "y": 1, "hue": "read", "dx": 10, "dy": -12 },
     { "label": "Prototipo clicable", "x": 2, "y": 2, "hue": "read", "dx": -12, "dy": 20 },
     { "label": "Prueba de humo", "x": 2, "y": 2, "hue": "prove", "dx": 12, "dy": -12 },
+    { "label": "Prueba A/B", "x": 2, "y": 2, "hue": "prove", "dx": 12, "dy": 20 },
+    { "label": "Prueba de conserjería", "x": 2, "y": 3, "hue": "prove", "dx": -12, "dy": -10 },
     { "label": "Mago de Oz", "x": 2, "y": 3, "hue": "prove", "dx": 12, "dy": -10 },
     { "label": "Prueba de concepto", "x": 3, "y": 3, "hue": "prove", "dx": 12, "dy": 18 },
     { "label": "Línea telefónica", "x": 3, "y": 4, "hue": "build", "dx": 12, "dy": -12 },

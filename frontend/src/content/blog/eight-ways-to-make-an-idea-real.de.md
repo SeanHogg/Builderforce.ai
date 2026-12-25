@@ -17,6 +17,8 @@ Hier also die acht, was jede beantwortet und wo jede auf den beiden Achsen liegt
     { "label": "Demo-Video", "x": 1, "y": 1, "hue": "read", "dx": 10, "dy": -12 },
     { "label": "Klickbarer Prototyp", "x": 2, "y": 2, "hue": "read", "dx": -12, "dy": 20 },
     { "label": "Smoke-Test", "x": 2, "y": 2, "hue": "prove", "dx": 12, "dy": -12 },
+    { "label": "A/B-Test", "x": 2, "y": 2, "hue": "prove", "dx": 12, "dy": 20 },
+    { "label": "Concierge-Test", "x": 2, "y": 3, "hue": "prove", "dx": -12, "dy": -10 },
     { "label": "Wizard of Oz", "x": 2, "y": 3, "hue": "prove", "dx": 12, "dy": -10 },
     { "label": "Proof of Concept", "x": 3, "y": 3, "hue": "prove", "dx": 12, "dy": 18 },
     { "label": "Telefonleitung", "x": 3, "y": 4, "hue": "build", "dx": 12, "dy": -12 },

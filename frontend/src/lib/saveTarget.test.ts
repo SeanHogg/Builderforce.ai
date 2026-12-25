@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StudioError, type SaveTarget } from '@builderforce/model-studio';
 import { openSaveTarget } from './saveTarget';
