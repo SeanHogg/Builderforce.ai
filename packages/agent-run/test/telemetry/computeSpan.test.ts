@@ -94,7 +94,10 @@ describe("summarizeComputeUse", () => {
     const repeat = (busy: number) => [{ ...span(computeCounters(use({ gpuBusyShare: busy }))), id: "1:1" }];
     const summary = summarizeComputeUse([...workflowAttempts(repeat(0.2)), ...workflowAttempts(repeat(0.8))]);
     expect(summary.device).toEqual({ gpu: 2, cpu: 0 });
-    expect(summary.fields.gpuBusyShare).toEqual({ p50: 0.8, samples: 2 });
+    // Nearest-rank p50 of [0.2, 0.8] is the lower sample.
+    expect(summary.fields.gpuBusyShare).toEqual({ p50: 0.2, samples: 2 });
+    // Deduplicated as one pool, the colliding id drops a repeat: the per-repeat deduplication is what counts both.
+    expect(summarizeComputeUse(workflowAttempts([...repeat(0.2), ...repeat(0.8)])).device).toEqual({ gpu: 1, cpu: 0 });
   });
 
   it("regression: offloaded layers above the total read unmeasured, the total still counts", () => {
