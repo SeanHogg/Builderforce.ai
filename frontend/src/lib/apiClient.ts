@@ -44,10 +44,15 @@ import { noteSignedOutRead } from '@/domains/guest/application/guestWall';
 /**
  * The localized Developer-role sentence for a refusal (`errors/roleRefusal`). Loaded on the
  * first non-ok answer, never statically: this transport is on every route's first paint and a
- * refusal is not (`check-root-closure.mjs`).
+ * refusal is not (`check-root-closure.mjs`). A chunk that fails to load (a tab opened before a
+ * deploy) is RECORDED (`recordedFailure`, itself loaded on demand: `reportError` imports this
+ * transport) and answers null, so the caller reports the API's own error, never a chunk-load error.
  */
-const roleRefusalText: typeof RoleRefusalText = async (status, code, details) =>
-  (await import('./errors/roleRefusal')).roleRefusalText(status, code, details);
+const roleRefusalText: typeof RoleRefusalText = async (status, code, details) => {
+  const loaded = await import('./errors/roleRefusal').catch(async (caught: unknown) =>
+    (await import('./reportError')).recordedFailure('Loading the role-refusal sentence', null)(caught));
+  return loaded ? loaded.roleRefusalText(status, code, details) : null;
+};
 
 export function getApiBaseUrl(): string {
   return AUTH_API_URL;
