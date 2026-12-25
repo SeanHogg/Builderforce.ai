@@ -14,8 +14,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { stat as fsStat } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { gitDirAbove } from '../node-git-discovery.js';
 import { runGit, type GitRunner } from '../node-git-history.js';
 import { msToNs, type GitHints } from '@seanhogg/builderforce-memory/knowledge';
 
@@ -78,25 +77,8 @@ export interface GitIndexHintsOptions {
     workTreeCheck?: (rootPath: string) => Promise<boolean>;
 }
 
-/**
- * Whether `rootPath` or a folder above it holds a `.git` entry (a directory, or the `.git` FILE of a linked worktree or a
- * submodule): git's own discovery, by async stats, no process. A `.git` found does not prove a work tree (`rev-parse` still
- * decides); none found proves there is none — unless `GIT_DIR` is set, which points git at a repository anywhere, so then
- * `rev-parse` decides. `stat` and `env` are injectable for tests.
- */
-export async function gitDirAbove(rootPath: string, stat: (p: string) => Promise<unknown> = (p) => fsStat(p), env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
-    if (env.GIT_DIR) return true;
-    for (let dir = resolve(rootPath); ; dir = dirname(dir)) {
-        // Only "no such entry" means absent; any other failure (a folder it may not read) leaves the decision to `rev-parse`.
-        if (await stat(join(dir, '.git')).then(() => true, (err: unknown) => !isAbsent(err))) return true;
-        if (dirname(dir) === dir) return false;
-    }
-}
-
-const isAbsent = (err: unknown): boolean => {
-    const code = (err as { code?: unknown } | null)?.code;
-    return code === 'ENOENT' || code === 'ENOTDIR';
-};
+/** The ONE in-process discovery (`node-git-discovery.ts`); re-exported here for this module's callers. */
+export { gitDirAbove };
 
 /** THE walk's git hints (every host's directory source): {@link gitIndexHints} behind {@link gitDirAbove}, so a non-git folder starts no git. */
 export const walkGitIndexHints = (rootPath: string): Promise<GitHints | undefined> => gitIndexHints(rootPath, { workTreeCheck: (p) => gitDirAbove(p) });
