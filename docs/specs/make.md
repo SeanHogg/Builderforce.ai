@@ -88,7 +88,7 @@ The [completed milestones and earlier harness results](../../DONE.md#shared-agen
 
 ## Design — Agent pipeline map
 
-See the [execution map](pipeline-bench.md) and [host drivers](pipeline-bench.md#4-shape). Hosts supply capabilities, identity, storage, transport and verification evidence.
+See the [execution map](pipeline-bench.md) and [host drivers](pipeline-bench.md#hosts-and-prompts). Hosts supply capabilities, identity, storage, transport and verification evidence.
 
 ### 4. Consolidated policies and host responsibilities
 
@@ -112,7 +112,7 @@ See the [execution map](pipeline-bench.md) and [host drivers](pipeline-bench.md#
 
 10. **The import guard does not establish callback ownership.** `scripts/check-one-execution.mjs --enforce` checks kernel/driver imports and policy reach-ins, not supplied hook bodies. The false enforcement claim has been removed from `SurfacePorts`. `surface.preflight` now accepts a data contract rather than a callback; factory and production-door regressions cover its ownership and single-check/no-duplicate-notice behavior. SurfacePorts.compaction also accepts only factory options now; the production-door regression checks native history ports and absence of a hook override. The import guard does not prove arbitrary port callback semantics.
 
-The [per-step contract](pipeline-bench.md#per-step-contract) lists the shared workflow and its measurements.
+The [per-step contract](pipeline-bench.md#2-the-16-steps-before-and-after) lists the shared workflow and its measurements.
 
 ### 5. Implemented workflow
 
@@ -149,7 +149,7 @@ The shared driver removes spawn tools from a child's catalog and refuses direct 
 
 Local validation on 2026-11-24 passed the shared runtime suite (869 tests) and focused Brain (12), VSIX (52), cloud (23), relay and gateway admission (18), gateway catalog and prompt (60), and standing instruction (19) tests. Shared runtime, Brain, VSIX and relay typechecks passed. The execution import, source-package, and tenant-scope checks passed. Installed-host verification remains tracked in PRD 50.
 
-Use the [capture and replay procedure](pipeline-bench.md#9-verification-procedure) for diagnostics and the [archived validation evidence](../../DONE.md#shared-agent-pipeline-and-web-workspace) for earlier implementation results.
+Use the [capture and replay procedure](pipeline-bench.md#diagnostics-from-a-live-run) for diagnostics and the [archived validation evidence](../../DONE.md#shared-agent-pipeline-and-web-workspace) for earlier implementation results.
 
 ---
 
@@ -2028,7 +2028,7 @@ Neither phase holds the lock longer than a compaction does, so other windows (ol
 
 ## Web Canvas local-first
 
-The [Web Canvas workspace](pipeline-bench.md#8-web-creation-workspace) includes the library, guest start and project-linked boards. [Completed offline implementation and verification](../../DONE.md#shared-agent-pipeline-and-web-workspace) cover local storage, sync and recovery.
+The [Web Canvas workspace](../../DONE.md#shared-agent-pipeline-and-web-workspace) includes the library, guest start and project-linked boards. [Completed offline implementation and verification](../../DONE.md#shared-agent-pipeline-and-web-workspace) cover local storage, sync and recovery.
 
 The sync contract keeps one versioned record per board, object, edge, timeline entry and media manifest. Stable IDs, versioned event keys and parent dependencies make retry safe. Guests stay unbound until sign-in. Different-object edits can merge, same-object conflicts keep the local value visible, and a delete preserves the competing edit for recovery. The transcript is append-only and deduplicated by client message ID.
 
