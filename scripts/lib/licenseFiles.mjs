@@ -2,7 +2,7 @@
  * The rule behind `check-license-files.mjs`: every package that can be published declares MIT and carries the root
  * LICENSE, word for word, so a copy keeps our notice and MIT gains or loses no condition.
  */
-import { createHash } from 'node:crypto';
+import { foldLineEndings, textSha256 } from './textHash.mjs';
 
 /** sha256 of the root LICENSE with LF line endings. The text is pinned: changing the licence means changing this too. */
 export const ROOT_LICENSE_SHA256 = '15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8';
@@ -21,14 +21,10 @@ const NOTICES = 'THIRD_PARTY_NOTICES';
 /** Tracked third-party trees keep their own licences. */
 const THIRD_PARTY = /(^|\/)vendor\//;
 
-/** Line endings are all that may differ between two copies. */
-const foldLineEndings = (text) => text.replaceAll('\r\n', '\n');
-
 /** What is wrong with the text of one LICENSE, `null` when the file does not exist. */
 export function licenseTextProblems(text) {
   if (text === null) return ['LICENSE is missing'];
-  const actual = createHash('sha256').update(foldLineEndings(text)).digest('hex');
-  return actual === ROOT_LICENSE_SHA256 ? [] : ['LICENSE is not the standard text of the root LICENSE'];
+  return textSha256(text) === ROOT_LICENSE_SHA256 ? [] : ['LICENSE is not the standard text of the root LICENSE'];
 }
 
 /**

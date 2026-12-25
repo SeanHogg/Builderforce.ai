@@ -7,7 +7,8 @@
  *   dist/assets/embed/v1.js                   (max-age 300)
  *   dist/assets/replay/r/player.<hash>.js     (immutable) — rrweb Replayer for the Insights player + MP4 export
  *   dist/assets/replay/r/player.<hash>.css    (immutable) — rrweb's replayer stylesheet
- *   dist/assets/replay/r/pagekit.<hash>.js    (immutable) — deriveSelector + applyVisualPatch for the page-review runner
+ *   dist/assets/replay/r/THIRD_PARTY_NOTICES.<hash>.txt (immutable) — licences of the code bundled in recorder and player
+ *   dist/assets/replay/r/pagekit.<hash>.js   (immutable) — deriveSelector + applyVisualPatch for the page-review runner
  *
  * `ReplayConfigService` reads `pinned`/`channels`/`latest` from REPLAY_MANIFEST_URL and
  * names the recorder in the config answer; nothing else reads the manifest. This script
@@ -19,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NOTICES_KEY, THIRD_PARTY_BANNER, readNotices } from './license-banner.mjs';
 
 const root = dirname(fileURLToPath(new URL('.', import.meta.url)));
 const dist = join(root, 'dist');
@@ -38,7 +40,8 @@ const recorder = readFileSync(join(dist, 'recorder.js'));
 const embed = readFileSync(join(dist, 'embed.js'));
 const player = readFileSync(join(dist, 'player.js'));
 const pageKit = readFileSync(join(dist, 'pagekit.js'));
-const playerCss = readFileSync(join(root, 'node_modules', 'rrweb', 'dist', 'style.css'));
+// rrweb's own stylesheet, copied: no bundler writes the licence comment into it.
+const playerCss = `${THIRD_PARTY_BANNER}\n${readFileSync(join(root, 'node_modules', 'rrweb', 'dist', 'style.css'), 'utf8')}`;
 const rrwebVersion = JSON.parse(readFileSync(join(root, 'node_modules', 'rrweb', 'package.json'), 'utf8')).version;
 const contentHash = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, HASH_LENGTH);
 const hash = contentHash(recorder);
@@ -57,6 +60,7 @@ writeFileSync(join(out, 'embed', 'v1.js'), embed);
 writeFileSync(join(out, playerKey), player);
 writeFileSync(join(out, playerCssKey), playerCss);
 writeFileSync(join(out, pageKitKey), pageKit);
+writeFileSync(join(out, NOTICES_KEY), readNotices(root));
 
 const manifest = {
   latest: {
@@ -76,4 +80,4 @@ const manifest = {
 };
 writeFileSync(join(out, 'replay', 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
-console.log(`emit-assets: recorder ${hash} → dist/assets/{replay/v1/loader.js, ${recorderKey}, replay/manifest.json, embed/v1.js, ${playerKey}, ${playerCssKey}, ${pageKitKey}}`);
+console.log(`emit-assets: recorder ${hash} → dist/assets/{replay/v1/loader.js, ${recorderKey}, replay/manifest.json, embed/v1.js, ${playerKey}, ${playerCssKey}, ${pageKitKey}, ${NOTICES_KEY}}`);

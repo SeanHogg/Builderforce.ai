@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Writable } from 'node:stream';
-import { LICENSE_BANNER } from './license-banner.mjs';
+import { LICENSE_BANNER, NOTICES_KEY, THIRD_PARTY_BANNER, noticesProblem } from './license-banner.mjs';
 
 const root = dirname(fileURLToPath(new URL('.', import.meta.url)));
 const assets = join(root, 'dist', 'assets');
@@ -91,6 +91,15 @@ if (!existsSync(join(assets, pageKitMatch[1]))) fail(`manifest.pageKit.url names
 for (const file of [loader, embed, recorder, join(assets, new URL(player.url).pathname), join(assets, pageKitMatch[1])]) {
   if (!readFileSync(file, 'utf8').startsWith(LICENSE_BANNER)) fail(`${file} does not start with the licence comment`);
 }
+
+// The files that contain third-party code also name the notices served beside them, which are the full upstream texts.
+for (const file of [recorder, join(assets, new URL(player.url).pathname), join(assets, new URL(player.cssUrl).pathname)]) {
+  if (!readFileSync(file, 'utf8').startsWith(THIRD_PARTY_BANNER)) fail(`${file} does not name the third-party notices`);
+}
+const notices = join(assets, NOTICES_KEY);
+if (!existsSync(notices)) fail(`missing ${notices} — the recorder and player name it`);
+const noticesError = noticesProblem(readFileSync(notices, 'utf8'));
+if (noticesError) fail(noticesError);
 
 const loaderGz = await gzipBytes(loader);
 const recorderGz = await gzipBytes(recorder);

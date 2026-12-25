@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { BFI_NOTICES } from './bfiNotices.mjs';
+import { foldLineEndings, textSha256 } from './textHash.mjs';
 
 /** Written into each build output: what the bytes were built from. */
 export const BUILD_STAMP = '.bfi-build-stamp.json';
@@ -27,12 +28,7 @@ const BINARY = /\.(wasm|node)$/;
  */
 export function hashFile(file) {
   const bytes = readFileSync(file);
-  return BINARY.test(file) ? createHash('sha256').update(bytes).digest('hex') : sha256Text(bytes.toString('utf8'));
-}
-
-/** sha256 of a text with CRLF folded to LF. */
-function sha256Text(text) {
-  return createHash('sha256').update(text.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
+  return BINARY.test(file) ? createHash('sha256').update(bytes).digest('hex') : textSha256(bytes.toString('utf8'));
 }
 
 /** Problems with the files `names` in `dir` against `expected` (name → sha256). */
@@ -59,7 +55,7 @@ export function vendorNotices(sourceRepo, vendorDir) {
   return Object.fromEntries(
     BFI_NOTICES.map((name) => {
       const file = join(vendorDir, name);
-      writeFileSync(file, readFileSync(join(sourceRepo, name), 'utf8').replace(/\r\n/g, '\n'));
+      writeFileSync(file, foldLineEndings(readFileSync(join(sourceRepo, name), 'utf8')));
       return [name, hashFile(file)];
     }),
   );
@@ -89,7 +85,7 @@ export function noticeSourceProblems(source, record) {
   if (record.noticesDirty) problems.push('the notices were vendored from uncommitted files');
   for (const name of BFI_NOTICES) {
     const upstream = source.committed(name);
-    if (upstream !== null && sha256Text(upstream) !== record.notices?.[name]) problems.push(`${name}: builderforce-inference has a newer one`);
+    if (upstream !== null && textSha256(upstream) !== record.notices?.[name]) problems.push(`${name}: builderforce-inference has a newer one`);
   }
   return problems.length ? [...problems, 'commit the notices there, then re-vendor them alone with --notices'] : [];
 }
