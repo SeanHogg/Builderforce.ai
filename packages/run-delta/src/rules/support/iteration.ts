@@ -13,8 +13,10 @@
  * Computed once per {@link TextView}.
  */
 
-import { matchClose, matchOpen, squash, type TextView } from './files.js';
-import { loopsOf } from './loops.js';
+import { bindingNames, callbackOf } from './bindings.js';
+import { bracketsOf, type BracketPairs } from './brackets.js';
+import { squash, type TextView } from './files.js';
+import { loopsOf, TYPE_ARGUMENTS } from './loops.js';
 
 export interface Iteration {
     /** `for-of`, `for-in`, `for-index`, `map`, `flatMap`, `forEach`, `reduce`, or a scan name (`find`, `includes`, …). */
@@ -36,22 +38,36 @@ export interface Iteration {
     callback: boolean;
 }
 
-const SCAN = /\.\s*(find|findIndex|findLast|findLastIndex|filter|some|every|includes|indexOf|lastIndexOf)\s*\(/g;
+const SCAN = new RegExp(`\\.\\s*(find|findIndex|findLast|findLastIndex|filter|some|every|includes|indexOf|lastIndexOf)\\s*${TYPE_ARGUMENTS}\\(`, 'g');
 const CALLBACK_SCANS: ReadonlySet<string> = new Set(['find', 'findIndex', 'findLast', 'findLastIndex', 'filter', 'some', 'every']);
-const IDENT = /[A-Za-z_$][\w$]*/g;
-const KEYWORDS: ReadonlySet<string> = new Set(['const', 'let', 'var', 'await', 'async', 'function', 'of', 'in']);
+/** Most links of a chain a receiver is read back over. */
+const MAX_LINKS = 64;
 
 const skipBack = (s: string, i: number): number => { while (i >= 0 && /\s/.test(s[i]!)) i--; return i; };
 
-/** Start of the receiver expression ending just before the `.` at `dot` (identifier chains, calls, indexing). */
-export function receiverStart(bare: string, dot: number): number {
-    let i = skipBack(bare, dot - 1), start = dot;
-    for (let guard = 0; guard < 64 && i >= 0; guard++) {
+/** The last char of the link ending at `i`: whitespace, a `?.`'s `?` and non-null `!`s are not part of it. */
+function linkEnd(bare: string, i: number): number {
+    let at = skipBack(bare, i);
+    if (bare[at] === '?' && bare[at + 1] === '.') at = skipBack(bare, at - 1);
+    while (bare[at] === '!' && /[\w$)\]!]/.test(bare[at - 1] ?? '')) at--;
+    return at;
+}
+
+/** Whether the paren at `open` heads a statement (`if (…)`, `for (…)`) rather than a call, a function or a method. */
+export const isControlHead = (bare: string, open: number): boolean =>
+    /(?<![\w$.])(?:if|for|while|switch|catch|with|await)\s*$/.test(bare.slice(Math.max(0, open - 20), Math.max(0, open)));
+
+/** Start of the receiver expression ending just before the `.` at `dot` (identifier chains, calls, indexing, `!` and `?.`). */
+export function receiverStart(bare: string, pairs: BracketPairs, dot: number): number {
+    let i = linkEnd(bare, dot - 1), start = dot;
+    for (let links = 0; links < MAX_LINKS && i >= 0; links++) {
         if (bare[i] === ')' || bare[i] === ']') {
-            const open = matchOpen(bare, i);
+            const open = pairs[i]!;
             if (open < 0) break;
             start = open;
-            i = skipBack(bare, open - 1);
+            i = linkEnd(bare, open - 1);
+            if (bare[i] === '.' && bare[i + 1] === '[') i = linkEnd(bare, i - 1); // `rows?.[k]`
+            if (bare[open] === '[' && (bare[i] === ']' || (bare[i] === ')' && !isControlHead(bare, pairs[i]!)))) continue; // `grid[y][x]`, `f()[0]`
             if (!/[\w$]/.test(bare[i] ?? '')) break;
         }
         let j = i;
@@ -59,17 +75,16 @@ export function receiverStart(bare: string, dot: number): number {
         if (j === i) break;
         start = j + 1;
         i = skipBack(bare, j);
-        if (bare[i] === '.' ) { i = skipBack(bare, bare[i - 1] === '?' ? i - 2 : i - 1); continue; }
-        break;
+        if (bare[i] !== '.') break;
+        i = linkEnd(bare, i - 1);
     }
     return start;
 }
 
-/** Identifiers declared by a binding pattern or a parameter list (type annotations and defaults dropped). */
-function namesIn(pattern: string): string[] {
-    const cleaned = pattern.replace(/:\s*[^,()[\]{}=]+/g, '').replace(/=[^,]*/g, '');
-    return [...cleaned.matchAll(IDENT)].map((m) => m[0]).filter((n) => !KEYWORDS.has(n));
-}
+/** The receiver text `[start, dot)`, without the `?` or `!` that ends it. */
+export const receiverText = (bare: string, start: number, dot: number): string => squash(bare.slice(start, dot)).replace(/[?!\s]+$/, '');
+
+const namesIn = (pattern: string): string[] => bindingNames(pattern).map((b) => b.name);
 
 function rootOf(expr: string): string {
     const m = /^\s*(?:this\s*\.\s*)?([A-Za-z_$][\w$]*)/.exec(expr);
@@ -78,21 +93,20 @@ function rootOf(expr: string): string {
 
 /** The callback's parameter names at the start of a call's argument span. */
 function callbackParams(args: string): string[] {
-    const m = /^\s*(?:async\s+)?(?:\(([^()]*)\)|([A-Za-z_$][\w$]*))\s*(?::[^=]*)?=>/.exec(args)
-        ?? /^\s*(?:async\s+)?function\b[^(]*\(([^()]*)\)/.exec(args);
-    return m ? namesIn(m[1] ?? m[2] ?? '') : [];
+    const callback = callbackOf(args);
+    return callback ? namesIn(callback.params) : [];
 }
 
 function compute(view: TextView): Iteration[] {
-    const bare = view.bare;
+    const bare = view.structure, pairs = bracketsOf(view);
     const out: Iteration[] = [];
     for (const loop of loopsOf(view)) {
         if (loop.kind === 'while' || loop.kind === 'do') continue;
         if (loop.kind === 'for') {
-            const open = matchOpen(bare, loop.from - 1);
+            const open = pairs[loop.from - 1]!;
             if (open < 0) continue;
             const header = bare.slice(open + 1, loop.from - 1);
-            const keyword = bare.lastIndexOf('for', open);
+            const keyword = loop.at;
             const ofIn = /^\s*(?:const|let|var)?\s*([\s\S]+?)\s+(of|in)\s+([\s\S]+)$/.exec(header);
             if (ofIn) {
                 const collection = squash(ofIn[3]!);
@@ -105,18 +119,16 @@ function compute(view: TextView): Iteration[] {
             out.push({ kind: 'for-index', offset: keyword, from: loop.from, to: loop.to, collection: bound[1]!, root: rootOf(bound[1]!), bindings: init ? [init[1]!] : [], scan: false, callback: false });
             continue;
         }
-        // Call loops: the span is the argument list; the `.` sits before the method name.
-        const dot = bare.lastIndexOf('.', loop.from - 1);
-        const start = receiverStart(bare, dot);
-        const collection = squash(bare.slice(start, dot));
+        const start = receiverStart(bare, pairs, loop.at);
+        const collection = receiverText(bare, start, loop.at);
         out.push({ kind: loop.kind, offset: start, from: loop.from, to: loop.to, collection, root: rootOf(collection), bindings: callbackParams(bare.slice(loop.from, loop.to)), scan: false, callback: false });
     }
     for (const m of bare.matchAll(SCAN)) {
         const open = m.index + m[0].length - 1;
-        const close = matchClose(bare, open);
+        const close = pairs[open]!;
         if (close < 0) continue;
-        const start = receiverStart(bare, m.index);
-        const collection = squash(bare.slice(start, m.index));
+        const start = receiverStart(bare, pairs, m.index);
+        const collection = receiverText(bare, start, m.index);
         const callback = CALLBACK_SCANS.has(m[1]!);
         out.push({
             kind: m[1]!, offset: start, from: open + 1, to: close, collection, root: rootOf(collection),

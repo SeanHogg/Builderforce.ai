@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeRunDelta } from '../../engine/computeRunDelta.js';
 import { defaultDimensionRegistry } from '../../registry/dimensions.js';
 import { fixture, type Files } from '../../testing/fixturePorts.js';
+import { superlinearInLoop } from './superlinearInLoop.js';
 
 /** The fresh `superlinear-in-loop` findings a run introduces, as `loop>call:name`. */
 async function introduced(before: Files, after: Files): Promise<unknown[]> {
@@ -10,6 +11,23 @@ async function introduced(before: Files, after: Files): Promise<unknown[]> {
     return delta.dimensions.flatMap((d) => d.findings)
         .filter((f) => f.ruleId === 'superlinear-in-loop' && f.lineage === 'introduced')
         .map((f) => `${f.severity} ${f.params['key']}`);
+}
+
+const input = (text: string) => ({
+    changed: [{ path: 'src/a.ts' }], before: new Map(), after: new Map([['src/a.ts', { path: 'src/a.ts', text }]]),
+}) as unknown as Parameters<typeof superlinearInLoop.derive>[0];
+
+/** The characters `run` copies out of strings: a count of its reading work that does not depend on the machine. */
+function charsRead(run: () => void): number {
+    const slice = String.prototype.slice;
+    let read = 0;
+    String.prototype.slice = function (this: string, from?: number, to?: number): string {
+        const cut = slice.call(this, from, to);
+        read += cut.length;
+        return cut;
+    };
+    try { run(); } finally { String.prototype.slice = slice; }
+    return read;
 }
 
 const HITS: Array<[string, string, string]> = [
@@ -24,9 +42,9 @@ const HITS: Array<[string, string, string]> = [
     ['a reduce that spreads an object', 'const r = xs.reduce((acc, x) => ({ ...acc, [x.id]: x }), {});', 'reduce>copy:acc'],
     ['a reduce that merges objects', 'const r = xs.reduce((acc, x) => ({ ...acc, ...x.map }), {});', 'reduce>copy:acc'],
     ['an array concat', 'let acc = []; for (const x of xs) { acc = acc.concat(x); }', 'for-of>copy:acc'],
-    ['a queue drained with shift', 'while (queue.length > 0) { const x = queue.shift(); use(x); }', 'while>drain:queue'],
-    ['a queue drained in the loop header', 'let x; while ((x = queue.shift())) { use(x); }', 'while>drain:queue'],
-    ['a queue drained with splice', 'while (queue.length) { use(queue.splice(0, 1)); }', 'while>drain:queue'],
+    ['a queue drained with shift', 'while (queue.length > 0) { const x = queue.shift(); queue.push(...x.kids); }', 'while>drain:queue'],
+    ['a queue drained in the loop header', 'let x; while ((x = queue.shift())) { queue.push(...x.kids); }', 'while>drain:queue'],
+    ['a queue drained with splice', 'while (queue.length) { const [x] = queue.splice(0, 1); queue.push(...x.kids); }', 'while>drain:queue'],
     ['a lookup set rebuilt per element', 'for (const x of xs) { const seen = new Set(ys); if (seen.has(x)) use(x); }', 'for-of>rebuild:ys'],
     ['a lookup map rebuilt and queried on the spot', 'xs.forEach((x) => use(new Map(ys.map((y) => [y.id, y])).get(x)));', 'forEach>rebuild:ys'],
 ];
@@ -63,16 +81,134 @@ const MISSES: Array<[string, string]> = [
     ['a pattern in a string or comment', "for (const x of xs) { use(x, 'ys.sort()'); /* ys.sort() */ }"],
 ];
 
+/** One review finding each: a body that must be reported, its key, and the body beside it that must not be. */
+const PAIRS: Array<[string, string, string, string]> = [
+    ['H1: a receiver read through a non-null `!`', 'for (const k of order) { use(k, byAgent!.rows.slice().sort(cmp)); }', 'for-of>sort:byAgent',
+        'for (const k of order) { const g = byAgent.get(k)!.slice().sort(cmp); use(g); }'],
+    ['H1: an indexed receiver before a `!`', 'for (const k of order) { use(k, rows[0]!.items.sort()); }', 'for-of>sort:rows',
+        'for (const k of order) { use(rows[k]!.items.sort()); }'],
+    ['H2: a renamed loop variable', 'for (const { rows: items } of groups) { rows.sort(); use(items); }', 'for-of>sort:rows',
+        'for (const { items: rows } of groups) { rows.sort(); }'],
+    ['H2: a renamed callback parameter', 'return groups.map(({ rows: items }) => use(items, [...rows].sort()));', 'map>sort:rows',
+        'return groups.map(({ items: rows }) => [...rows].sort());'],
+    ['H2: a name renamed inside an array pattern', 'for (const [, { list: rows }] of m) { use(rows, list.sort()); }', 'for-of>sort:list',
+        'for (const [, { rows: list }] of m) { list.sort(); }'],
+    ['H2: a default value that calls', 'return groups.map(({ kids = rows() }) => use(kids, rows.sort()));', 'map>sort:rows',
+        'return groups.map(({ rows = list() }) => rows.sort());'],
+    ['H2: a name destructured in the body', 'const { rows } = load(); for (const x of xs) { const { g } = x; use(g, rows.sort()); }', 'for-of>sort:rows',
+        'for (const x of xs) { const { before: rows } = load(x); use(new Map(rows.map((r) => [r.key, r])).get(x)); }'],
+    ['H3: a bracket inside a regex literal', 'for (const l of xs) { if (/\\(/.test(l)) use(l, ys.sort()); }', 'for-of>sort:ys',
+        'for (const l of xs) { if (/\\(/.test(l)) use(l); }\n  return ys.sort();'],
+    ['H3: a bracket class inside a regex literal', 'for (const l of xs) { const m = /^\\[T:([^\\]]+)\\]/.exec(l); use(m, [...ys].sort()); }', 'for-of>sort:ys',
+        'for (const l of xs) { const m = /^\\[T:([^\\]]+)\\]/.exec(l); use(m); }\n  return [...ys].sort();'],
+    ['H5: a queue the loop also fills', 'while (queue.length) { const n = queue.shift(); for (const c of n.kids) queue.push(c); }', 'while>drain:queue',
+        'const args = process.argv.slice(2); while (args.length) { const a = args.shift(); use(a); }'],
+    ['H5: a front read outside a condition', 'while (queue.length) { const n = queue[0]; queue.shift(); queue.push(...n.kids); }', 'while>drain:queue',
+        'for (const x of xs) { times.push(x); if (times[0] < x - windowMs) times.shift(); }'],
+    ['H5: a queue emptied while it is over budget', 'while (more()) { entries.push(next()); bytes -= entries.shift().size; }', 'while>drain:entries',
+        'while (bytes > maxBytes && entries.length > 0) { bytes -= entries.shift().size; }'],
+    ['M1: a throw that may not follow', 'for (const x of xs) { const known = [...names].sort(); if (!ok(x)) throw new Error(known[0]); }', 'for-of>sort:names',
+        'for (const x of xs) { if (!ok(x)) { const known = [...names].sort();\n throw new Error(known[0]); } }'],
+    ['M1: a return two statements later', 'for (const x of xs) { const s = [...ys].sort(); log(s); if (x.done) return s; }', 'for-of>sort:ys',
+        'for (const x of xs) { if (x.done) { const s = [...ys].sort(); log(s); return s; } }'],
+    ['M1: an exit from the block around', 'for (const x of xs) { if (x.a) { ys.sort(); } use(x); }', 'for-of>sort:ys',
+        'for (const x of xs) { if (x.a) { ys.sort(); } use(x); break; }'],
+    ['M1: a break that only leaves a switch', "for (const x of xs) { switch (x.k) { case 'a': ys.sort(); break; default: return; } }", 'for-of>sort:ys',
+        "for (const x of xs) { switch (x.k) { case 'a': ys.sort(); return; default: use(x); } }"],
+    ['M2: work kept with `??=`', 'let sorted; for (const x of xs) { sorted = [...ys].sort(); use(sorted, x); }', 'for-of>sort:ys',
+        'let sorted; for (const x of xs) { sorted ??= [...ys].sort(); use(sorted, x); }'],
+    ['M2: work kept behind a guard', 'let sorted; for (const x of xs) { if (!x.on) sorted = [...ys].sort(); use(sorted, x); }', 'for-of>sort:ys',
+        'let sorted; for (const x of xs) { if (!sorted) sorted = [...ys].sort(); use(sorted, x); }'],
+    ['M3: a reduce that merges into a record', 'return cs.reduce((v, c) => ({ ...v, ...c.patch }), {} as Patch);', 'reduce>copy:v',
+        'return cs.reduce((v, c) => ({ ...v, ...c.patch }), node);'],
+    ['M3: a reduce that spreads a choice of literals', 'return cs.reduce((v, c) => ({ ...v, ...c.a }), {});', 'reduce>copy:v',
+        'return cs.reduce((v, c) => ({ ...v, ...(c.a ? { a: c.a } : {}) }), {});'],
+    ['M4: a bound held in a constant', 'const tries = xs.count(); for (let i = 0; i < tries; i++) { errs = [...errs, i]; }', 'for>copy:errs',
+        'const maxTries = 3; for (let i = 0; i < maxTries; i++) { errs = [...errs, i]; }'],
+    ['M4: a countdown', 'for (let i = n; i > 0; i--) { errs = [...errs, i]; }', 'for>copy:errs',
+        'for (let i = 3; i > 0; i--) { errs = [...errs, i]; }'],
+    ['M4: a range of constant length', 'for (const i of Array.from({ length: n })) { ys.sort(); use(i); }', 'for-of>sort:ys',
+        'for (const i of Array.from({ length: 3 })) { ys.sort(); use(i); }'],
+    ['M5: a collection the loop pushes to', 'for (const x of xs) { zs.push(x); ys.sort(); }', 'for-of>sort:ys',
+        'for (const x of xs) { ys.push(x); ys.sort(); }'],
+    ['M5: a property the loop assigns', 'for (const x of xs) { state.name = x.name; state.rows.sort(); }', 'for-of>sort:state',
+        'for (const x of xs) { state.rows = x.rows; state.rows.sort(); }'],
+    ['M5: a bounded best-of list', 'const top = load(); for (const x of xs) { use(x, top.sort()); }', 'for-of>sort:top',
+        'const top = []; for (const x of xs) { if (top.length < 3 || x > top[2]) { top.push(x); top.sort(); if (top.length > 3) top.pop(); } }'],
+    ['M6: a function expression', 'xs.forEach(function (x) { ys.sort(); use(x); });', 'forEach>sort:ys',
+        'for (const x of xs) { reg[x] = function () { return 1 + ys.sort().length; }; }'],
+    ['M6: an object method', 'return xs.map((x) => ({ x, top: ys.sort()[0] }));', 'map>sort:ys',
+        'return xs.map((x) => ({ x, open() { ys.sort(); } }));'],
+    ['M7: `length !== 0`', 'while (queue.length !== 0) { queue.push(...queue.shift().kids); }', 'while>drain:queue',
+        'for (const x of xs) { recent.push(x); if (recent.length === MAX) recent.shift(); }'],
+    ['M7: `length >= 1`', 'while (queue.length >= 1) { queue.push(...queue.shift().kids); }', 'while>drain:queue',
+        'for (const x of xs) { recent.push(x); if (recent.length >= 5) recent.shift(); }'],
+    ['M7: a reduce with type arguments', 'return xs.reduce<Record<string, X>>((acc, x) => { return { ...acc, [x.id]: x }; }, {});', 'reduce>copy:acc',
+        'return xs.reduce<Totals>((acc, x) => { return { ...acc, total: acc.total + x }; }, { total: 0 });'],
+    ['M7: a lookup map with type arguments', 'for (const x of xs) { const m = new Map<string, Y>(ys.map((y) => [y.id, y])); use(m.get(x)); }', 'for-of>rebuild:ys',
+        'for (const x of xs) { const m = new Map<string, Y>(x.ys.map((y) => [y.id, y])); use(m.get(x)); }'],
+    ['M7: an array copied to prepend', 'let acc = []; for (const x of xs) { acc = [x, ...acc]; }', 'for-of>copy:acc',
+        'for (const x of xs) { const path = [x, ...base]; use(path); }'],
+    ['M7: an unshift per element', 'const acc = []; for (const x of xs) { acc.unshift(x); }', 'for-of>prepend:acc',
+        'const recent = []; for (const x of xs) { recent.unshift(x); if (recent.length > LIMIT) recent.pop(); }'],
+    ['M7: an unshift the loop header does not limit', 'const asks = []; for (let i = 0; i < xs.length; i++) { asks.unshift(xs[i]); }', 'for-index>prepend:asks',
+        'const asks = []; for (let i = xs.length - 1; i >= 0 && asks.length < MAX; i--) { asks.unshift(xs[i]); }'],
+    ['M7: an Object.assign copy', 'let acc = {}; for (const x of xs) { acc = Object.assign({}, acc, { [x.id]: x }); }', 'for-of>copy:acc',
+        'let acc = {}; for (const x of xs) { acc = Object.assign({}, acc, { last: x }); }'],
+    ['M7: an optional call', 'for (const x of xs) { use(x, ys?.sort()); }', 'for-of>sort:ys',
+        'for (const x of xs) { use(x, x.tags?.sort()); }'],
+    ['Low: a sort by column name', 'for (const x of xs) { table.sort(byName); use(x); }', 'for-of>sort:table',
+        "for (const x of xs) { table.sort('name'); use(x); }"],
+    ['Low: text inside a regex literal', 'for (const x of xs) { use(/ys/, ys.sort()); }', 'for-of>sort:ys',
+        'for (const x of xs) { use(x, /ys.sort()/); }'],
+];
+
 const inFunction = (body: string): string => `export function f(xs, ys, queue) {\n  ${body}\n}\n`;
 const EMPTY: Files = { 'src/a.ts': 'export {};\n' };
 
 describe('superlinear-in-loop', () => {
     it.each(HITS)('regression: reports %s', async (_name, body, key) => {
-        expect(await introduced(EMPTY, { 'src/a.ts': inFunction(body) })).toEqual([`warn ${key}`]);
+        expect(await introduced(EMPTY, { 'src/a.ts': inFunction(body) })).toEqual([`info ${key}`]);
     });
 
     it.each(MISSES)('regression: does not report %s', async (_name, body) => {
         expect(await introduced(EMPTY, { 'src/a.ts': inFunction(body) })).toEqual([]);
+    });
+
+    it.each(PAIRS)('regression: %s', async (_name, reported, key, clean) => {
+        expect(await introduced(EMPTY, { 'src/a.ts': inFunction(reported) })).toEqual([`info ${key}`]);
+        expect(await introduced(EMPTY, { 'src/a.ts': inFunction(clean) })).toEqual([]);
+    });
+
+    it('regression: H4: another function using the same name does not make an unchanged line new', async () => {
+        const before = "export function f(xs) {\n  const kinds = ['a', 'b'];\n  for (const x of xs) { use(x, [...kinds].sort()); }\n}\n";
+        for (const other of ['g() {\n  const kinds = load();\n  return kinds;', 'g(kinds) {\n  kinds.push(1);', 'g(kinds) {\n  kinds = [];']) {
+            expect(await introduced({ 'src/a.ts': before }, { 'src/a.ts': `${before}export function ${other}\n}\n` })).toEqual([]);
+        }
+        const grown = before.replace('  for', '  kinds.push(...xs);\n  for');
+        expect(await introduced({ 'src/a.ts': before }, { 'src/a.ts': grown })).toEqual(['info for-of>sort:kinds']);
+    });
+
+    it('regression: Low: editing only the comparator does not make a sort new, and changing the collection does', async () => {
+        const before = inFunction('for (const x of xs) { ys.sort(); use(x); }');
+        expect(await introduced({ 'src/a.ts': before }, { 'src/a.ts': before.replace('sort()', 'sort((a, b) => a - b)') })).toEqual([]);
+        expect(await introduced({ 'src/a.ts': before }, { 'src/a.ts': before.replace('ys.sort', 'ys.rows.sort') })).toEqual(['info for-of>sort:ys']);
+    });
+
+    it.each(['dist/a.js', 'packages/x/dist/a.js', 'src/a.generated.ts', 'src/a.min.js', 'src/a.bundle.js'])('regression: Low: generated file %s is not reported', async (path) => {
+        expect(await introduced({ [path]: 'export {};\n' }, { [path]: inFunction('for (const x of xs) { ys.sort(); use(x); }') })).toEqual([]);
+    });
+
+    it('regression: the work per line does not grow with the file, whatever its shape', () => {
+        const shapes: Array<(n: number) => string> = [
+            (n) => `for (const x of xs) {\n${')].sort();\n'.repeat(n)}`,
+            (n) => `${'for (const x of xs) {\n'.repeat(n / 10)}${'ys.sort();\n'.repeat(n)}${'}\n'.repeat(n / 10)}`,
+            (n) => `for (const x of xs) {\n${'{ const q = [...ys].sort(); q.push(x); }\n'.repeat(n)}}\n`,
+        ];
+        for (const shape of shapes) {
+            const [small, large] = [200, 2000].map((n) => charsRead(() => superlinearInLoop.derive(input(shape(n)))));
+            expect(large!).toBeLessThan(small! * 20);
+        }
     });
 
     it('regression: a test file is not reported, and neither is what was there before the run', async () => {

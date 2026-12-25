@@ -54,6 +54,14 @@ export interface MaskedSource {
     bare: string;
     /** Start offsets of line comments when requested. */
     lineComments?: ReadonlySet<number>;
+    /** `[from, to)` of each regex literal when requested (both outputs keep a regex as written). */
+    regexes?: ReadonlyArray<readonly [number, number]>;
+}
+
+/** The extra facts a caller asks {@link maskSource} for. */
+export interface MaskOptions {
+    lineComments?: boolean;
+    regexes?: boolean;
 }
 
 const IDENT_START = /[A-Za-z_]/;
@@ -92,6 +100,9 @@ const spaces = (len: number): string => (len <= SPACES.length ? SPACES.slice(0, 
 /** A run blanked to spaces, line breaks kept. A run without line breaks (most) skips the regex. */
 const blankRun = (s: string): string => (s.indexOf('\n') < 0 && s.indexOf('\r') < 0 ? spaces(s.length) : s.replace(/[^\n\r]/g, ' '));
 
+/** Whether the `/` at `at` belongs to a JSX tag (`</b>`, `<b a="x" />`): what follows it is markup, not a regex body. */
+const inJsxTag = (text: string, at: number): boolean => text[at - 1] === '<' || text[at + 1] === '>';
+
 /** The end index (exclusive) of the regex literal opening at `at`, or -1 when none closes on its line. */
 function regexEnd(text: string, at: number): number {
     let inClass = false;
@@ -122,8 +133,9 @@ function lineStringEnd(text: string, at: number): number {
     return -1;
 }
 
-export function maskSource(text: string, language?: string, options?: { lineComments: boolean }): MaskedSource {
+export function maskSource(text: string, language?: string, options?: MaskOptions): MaskedSource {
     const lineComments = options?.lineComments ? new Set<number>() : undefined;
+    const regexes: Array<readonly [number, number]> | undefined = options?.regexes ? [] : undefined;
     const family = commentFamilyOf(language);
     const jsLike = language === 'js';
     const rust = language === 'rust';
@@ -184,7 +196,12 @@ export function maskSource(text: string, language?: string, options?: { lineComm
         }
         if (jsLike && ch === '/' && startsRegex(code)) {
             const end = regexEnd(text, i);
-            if (end > 0) { keep(i, end); i = end; continue; }
+            if (end > 0) {
+                if (!inJsxTag(text, i)) regexes?.push([i, end]);
+                keep(i, end);
+                i = end;
+                continue;
+            }
         }
         if (ch === '"' || ch === "'" || ch === '`') {
             if (rust && ch === "'" && next !== undefined && IDENT_START.test(next)) {
@@ -216,5 +233,5 @@ export function maskSource(text: string, language?: string, options?: { lineComm
         keep(i, i + 1);
         i++;
     }
-    return { code: code.join(''), bare: bare.join(''), ...(lineComments ? { lineComments } : {}) };
+    return { code: code.join(''), bare: bare.join(''), ...(lineComments ? { lineComments } : {}), ...(regexes ? { regexes } : {}) };
 }

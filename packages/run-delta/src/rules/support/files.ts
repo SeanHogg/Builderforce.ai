@@ -5,7 +5,8 @@
  *
  *  - {@link filePairs}: one pair per changed file (logical path, both sides as {@link TextView}s);
  *  - {@link TextView}: the side's text, its agent-tools `maskSource` copies (`code` = comments blanked,
- *    strings intact; `bare` = both blanked; computed lazily, once), a linear line index, and a per-view memo;
+ *    strings intact; `bare` = both blanked; `structure` = `bare` with regex bodies blanked too, for rules that
+ *    match brackets; computed lazily, once), a linear line index, and a per-view memo;
  *  - {@link perInput}: a per-call memo for analyses several rules share (routes, exports, test facts);
  *  - {@link redact}: THE redaction every rule output passes through (`@builderforce/secret-redaction`).
  */
@@ -26,6 +27,8 @@ export interface TextView {
     readonly text: string;
     readonly code: string;
     readonly bare: string;
+    /** `bare` with the inside of each regex literal blanked: every bracket left in it is code. */
+    readonly structure: string;
     isLineCommentAt(offset: number): boolean;
     lineAt(offset: number): number;
     /** Offsets where each line starts (shared by `text`, `code` and `bare`: masking keeps the line layout). Computed once. */
@@ -35,18 +38,33 @@ export interface TextView {
     memo<T>(key: string, compute: () => T): T;
 }
 
+/** `bare` with each regex literal's body spaced out, its two slashes and flags kept. */
+function withoutRegexBodies({ bare, regexes = [] }: MaskedSource): string {
+    const out: string[] = [];
+    let at = 0;
+    for (const [from, to] of regexes) {
+        const close = bare.lastIndexOf('/', to - 1);
+        out.push(bare.slice(at, from + 1), ' '.repeat(close - from - 1));
+        at = close;
+    }
+    out.push(bare.slice(at));
+    return out.join('');
+}
+
 class View implements TextView {
     private masks?: MaskedSource;
+    private shape?: string;
     private starts?: number[];
     private readonly memos = new Map<string, unknown>();
 
     constructor(readonly path: string, readonly sidePath: string, readonly text: string) {}
 
     private get masked(): MaskedSource {
-        return (this.masks ??= maskSource(this.text, codeLanguageOf(this.path), { lineComments: true }));
+        return (this.masks ??= maskSource(this.text, codeLanguageOf(this.path), { lineComments: true, regexes: true }));
     }
     get code(): string { return this.masked.code; }
     get bare(): string { return this.masked.bare; }
+    get structure(): string { return (this.shape ??= withoutRegexBodies(this.masked)); }
     isLineCommentAt(offset: number): boolean { return this.masked.lineComments?.has(offset) ?? false; }
 
     lineAt(offset: number): number {

@@ -111,7 +111,7 @@ rules-only standard, or a UI standard on a non-UI run) is rejected with a report
 only `standards` is a verdict. At the resolution-only round cap (`applyReviewRoundCap`), a standard that failed last
 round and fails again (matched by id) keeps blocking; one failing for the first time is advisory, as the prompt says.
 
-### 2.4 New run-delta rules (all `warn`, ratcheted: only what the run INTRODUCED is reported)
+### 2.4 New run-delta rules (`warn` unless a rule says otherwise, ratcheted: only what the run INTRODUCED is reported)
 
 One rule per file under `packages/run-delta/src/rules/quality/`, registered in `BUILT_IN_RULES`. Pure, Worker-safe, with
 patterns in `registry/defaults.ts` where a repo may override them via `.builderforce/delta.json`.
@@ -144,14 +144,16 @@ explicit options: `colourLiterals(text, { hex: 'painting' })` and `findHardcoded
   `untested-change`'s finding, so one gap is never reported twice (two warns would flip the dimension to `worse`).
   Standard `tests-added` lists both rules, so either gap fails it. The rule sits in `ilities.maintainability`, where
   ISO 25010 places testability.
-- `superlinear-in-loop` (`rules/performance/`, beside `nested-iteration`, which owns callback scans, membership tests and
+- `superlinear-in-loop` (`info` for now; `rules/performance/`, beside `nested-iteration`, which owns callback scans, membership tests and
   same-collection loops): the other superlinear work repeated inside an iteration, as one DATA table. `sort`: `.sort()` /
   `.toSorted()` of a collection the loop does not change. `copy`: an accumulator grown by copying (`acc = [...acc, x]`,
-  `{ ...acc, [k]: v }`, `acc.concat(x)`). `drain`: an array emptied from its front (`.shift()`, `.splice(0, 1)`). `rebuild`:
-  a lookup `Map`/`Set` built again per element. Precision over recall. Not reported: anything read from the loop element or a
+  `[x, ...acc]`, `{ ...acc, [k]: v }`, `Object.assign({}, acc, …)`, `acc.concat(x)`). `drain`: a queue the loop both fills
+  and empties from its front (`.shift()`, `.splice(0, 1)`). `prepend`: a list built with `.unshift(x)`. `rebuild`: a lookup
+  `Map`/`Set` built again per element. Precision over recall. Not reported: anything read from the loop element or a
   name bound in the loop body, constant-size collections (looped over or worked on), string `.concat`, sliding windows,
-  fixed-shape record copies, a set copied to be changed, work that leaves the loop (`return` / `break`) or sits in a nested
-  function, and tests.
+  fixed-shape record copies, a set copied to be changed, work done once (memoised, or followed by an unconditional `return`,
+  `throw` or `break`) or sitting in a nested function, generated files and tests. A name is read by its own declaration, so
+  another function that uses the same name never makes an unchanged line new.
 
 Overrides (`kindSwitch`, `presentational`, `ui`, `regressionPrefix` in `.builderforce/delta.json`) can WIDEN a rule but
 not narrow it: every list field (`members`, `include`, `exclude`, `calls`, `imports`, `textAttributes`, `colourExempt`)

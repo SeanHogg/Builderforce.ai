@@ -17,6 +17,14 @@ describe('maskSource', () => {
     expect(bare).toContain('after();');
   });
 
+  it('regression: gives the span of each regex literal when asked, and none for a division or a JSX tag', () => {
+    const spans = (text: string): string[] => maskSource(text, 'js', { regexes: true }).regexes!.map(([from, to]) => text.slice(from, to));
+    expect(spans('if (/\\(/g.test(s)) f(s.split(/[/(]/));')).toEqual(['/\\(/g', '/[/(]/']);
+    expect(spans('const x = (a / b) / c;')).toEqual([]);
+    expect(spans('<b>{a}</b><i t="x" /><i>{b}</i>')).toEqual([]);
+    expect(maskSource('/a/', 'js').regexes).toBeUndefined();
+  });
+
   it('keeps a division a division: a string after it is still a string', () => {
     const { bare } = maskSource("const x = a / b + 'if (q)' + c / d;", 'js');
     expect(bare).not.toContain('if (q)');

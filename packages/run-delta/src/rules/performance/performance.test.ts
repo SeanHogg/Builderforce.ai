@@ -65,6 +65,17 @@ describe('performance rules (C6.1, WS9)', () => {
         expect(fresh(d, 'performance', 'nested-iteration').map((f) => `${f.params['loop']}>${f.params['call']}`).sort()).toEqual(['for-of>for-of', 'map>find']);
     });
 
+    it('regression: nested-iteration reads a renamed binding and a regex literal for what they are', async () => {
+        const after = [
+            'export const f = (groups) => groups.map(({ items: rows }) => rows.find((r) => r.on));',
+            'export const g = (xs) => { for (const x of xs) { if (/\\(/.test(x)) use(x); } return xs.map((x) => x.id); };',
+            'export const h = (xs, ys) => xs.map(({ ys: own }) => ys.find((y) => y.id === own));',
+            '',
+        ].join('\n');
+        const d = await run({ 'src/n.ts': 'export {};\n' }, { 'src/n.ts': after });
+        expect(keys(d, 'nested-iteration')).toEqual(['map>find:ys']);
+    });
+
     it('regex-redos: nested quantifiers and overlapping alternation; a disjoint alternation is safe', async () => {
         const after = String.raw`export const r = /(a+)+$/;
 export const s = /(?:\\.|[^"])*/;
