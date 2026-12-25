@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  EXACT_VERSION, importerBlock, importerBlocks, lockSection, lockedImporterVersion, reachableSnapshots,
+  EXACT_VERSION, dependencySnapshots, importerBlock, importerBlocks, lockSection, lockedImporterVersion, reachableSnapshots,
 } from './pnpmLockfile.mjs';
 
 const LOCK = [
@@ -130,6 +130,11 @@ test('reachableSnapshots follows importer dependencies transitively, aliases and
   assert.deepEqual(reachableSnapshots(GRAPH, ['packages/b']), [['other@2.0.0', '{}']]);
   assert.deepEqual(reachableSnapshots(GRAPH, ['missing']), []);
   assert.deepEqual(reachableSnapshots(GRAPH.replace(/\n/g, '\r\n'), ['packages/a']), reachableSnapshots(GRAPH, ['packages/a']));
+});
+
+test('dependencySnapshots follows only the named dependencies, and refuses one that is not locked', () => {
+  assert.deepEqual(dependencySnapshots(GRAPH, 'packages/a', ['@x/lib']).map(([key]) => key), ['@x/lib@1.2.0(zod@4.6.7)', '@x/native@1.0.0', 'deep@3.1.0', 'zod@4.6.7']);
+  assert.throws(() => dependencySnapshots(GRAPH, 'packages/a', ['sibling']), /does not lock sibling/);
 });
 
 test('regression: a transitive version bump changes the reachable snapshots; another importer\'s change does not', () => {

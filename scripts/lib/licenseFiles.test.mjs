@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { packagesWithoutNotice } from './bundledPackages.mjs';
+import { a2uiLibraries, a2uiNoticeProblems } from './a2uiLibraries.mjs';
 import { EXCEPTIONS, licenseFileProblems, licenseTextProblems } from './licenseFiles.mjs';
 
 const LICENSE = readFileSync(new URL('../../LICENSE', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -106,13 +106,24 @@ test('regression: the published agent runtime names the OpenClaw notice in its f
 
 test('regression: the agent runtime notice covers every library inside a2ui.bundle.js', () => {
   // regression: the bundle shipped A2UI, Lit and markdown-it without their licences.
-  const notices = readFileSync(new URL('../../agent-runtime/THIRD_PARTY_NOTICES', import.meta.url), 'utf8');
-  // The renderer's dependencies (vendor/a2ui/renderers/lit/package.json) and theirs. The bundle is not tree-shaken.
-  const libraries = [
-    '@a2ui/lit', 'signal-polyfill', 'lit', 'lit-html', 'lit-element', '@lit/reactive-element', '@lit/context', '@lit-labs/signals',
-    'signal-utils', 'markdown-it', 'linkify-it', 'mdurl', 'entities', 'uc.micro', 'punycode.js',
-  ];
-  assert.deepEqual(packagesWithoutNotice(new Map(libraries.map((name) => [name, null])), notices), []);
+  const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+  const notices = read('agent-runtime/THIRD_PARTY_NOTICES');
+  const bundle = read('agent-runtime/src/canvas-host/a2ui/a2ui.bundle.js');
+  const inputs = {
+    lockText: read('pnpm-lock.yaml'),
+    renderer: JSON.parse(read('agent-runtime/vendor/a2ui/renderers/lit/package.json')),
+    bootstrap: read('apps/shared/BuilderforceKit/Tools/CanvasA2UI/bootstrap.js'),
+  };
+  const libraries = a2uiLibraries(inputs);
+  assert.deepEqual(a2uiNoticeProblems(libraries, notices, bundle), []);
+  // regression: the libraries were a hand-written list, so a new or updated one failed nothing.
+  const updated = { ...inputs, lockText: inputs.lockText.replaceAll('mdurl: 2.1.0', 'mdurl: 2.2.0') };
+  assert.deepEqual(a2uiNoticeProblems(a2uiLibraries(updated), notices, bundle), ['mdurl is 2.2.0, the notice says 2.1.0']);
+  assert.deepEqual(a2uiNoticeProblems(new Map([...libraries, ['new-lib', ['1.0.0']]]), notices, bundle), ['new-lib 1.0.0 has no notice']);
+  assert.equal(a2uiNoticeProblems(libraries, notices, `${bundle}ArgumentParser`).length, 1);
+  // signal-utils' object, array, map and set say they are based on tracked-built-ins; no package names it.
+  assert.match(bundle, /based of tracked-built-ins'/);
+  assert.match(notices, /\ntracked-built-ins \(/);
   for (const line of ['Copyright 2025 Google LLC', 'Copyright 2024 Bloomberg Finance L.P.', 'Apache License', 'BSD 3-Clause License']) {
     assert.ok(notices.includes(line), line);
   }

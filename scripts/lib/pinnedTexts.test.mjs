@@ -33,16 +33,19 @@ test('regression: the docs site and the native apps ship the notice', () => {
 });
 
 test('regression: the notice names every ported file outside the three trees, and those files exist', () => {
-  // regression: five files in packages/ came from OpenClaw, and nothing said so.
+  // regression: twelve files in packages/ came from OpenClaw, wholly or in part, and the notice named five.
   const listed = [...read('THIRD_PARTY_NOTICES').matchAll(/^- (\S+)/gm)].map(([, file]) => `packages/${file}`);
-  assert.equal(listed.length, 5);
+  assert.equal(listed.length, 12);
   for (const file of listed) assert.ok(read(file).length > 0, file);
   assert.match(read('README.md'), /\]\(\.\/THIRD_PARTY_NOTICES\)/);
 });
 
-test('regression: the published package that bundles a ported file packs the notice', () => {
-  assert.ok(Object.hasOwn(PINNED_TEXTS, 'packages/brain-embedded/THIRD_PARTY_NOTICES'));
-  assert.ok(JSON.parse(read('packages/brain-embedded/package.json')).files.includes('THIRD_PARTY_NOTICES'));
+test('regression: the published packages that bundle a ported file pack the notice', () => {
+  // regression: brain-ui bundles agent-loop's reasoning-tag parser and packed no notice.
+  for (const name of ['brain-embedded', 'brain-ui']) {
+    assert.ok(Object.hasOwn(PINNED_TEXTS, `packages/${name}/THIRD_PARTY_NOTICES`), name);
+    assert.ok(JSON.parse(read(`packages/${name}/package.json`)).files.includes('THIRD_PARTY_NOTICES'), name);
+  }
 });
 
 test('regression: packaging the Mac app fails without the resource bundle that carries the notice', () => {

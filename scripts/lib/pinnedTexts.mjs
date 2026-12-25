@@ -9,7 +9,7 @@ import { textSha256 } from './textHash.mjs';
  * The notice of what is ported from OpenClaw and of the canvas bundle: `agent-runtime/THIRD_PARTY_NOTICES`. The agent
  * runtime's extensions carry it too; `licenseFiles.mjs` compares those.
  */
-export const RUNTIME_NOTICES_SHA256 = '45cbdc4df540ff17295f8ba93c6bd0a7db3667826964172f6f0ac52c5d029acc';
+export const RUNTIME_NOTICES_SHA256 = 'a1527a3fabe40e08db85f30fc354b20842199a4cf49cd708b8fbb45340451b1c';
 
 /** Repo-relative path → sha256 of the text with LF line endings. */
 export const PINNED_TEXTS = {
@@ -17,6 +17,8 @@ export const PINNED_TEXTS = {
   'agent-runtime/THIRD_PARTY_NOTICES': RUNTIME_NOTICES_SHA256,
   // Its dist bundles packages/agent-run, whose compaction reserve is ported.
   'packages/brain-embedded/THIRD_PARTY_NOTICES': RUNTIME_NOTICES_SHA256,
+  // Its dist bundles packages/agent-loop, whose reasoning-tag parser is ported.
+  'packages/brain-ui/THIRD_PARTY_NOTICES': RUNTIME_NOTICES_SHA256,
   'apps/THIRD_PARTY_NOTICES': RUNTIME_NOTICES_SHA256,
   // iOS, Android and macOS all bundle this directory.
   'apps/shared/BuilderforceKit/Sources/BuilderforceKit/Resources/THIRD_PARTY_NOTICES.txt': RUNTIME_NOTICES_SHA256,
