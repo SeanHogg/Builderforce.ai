@@ -100,6 +100,8 @@ jobs:
       - run: node --test .github/scripts/affected-builds.test.mjs .github/scripts/release-workflow.test.mjs .github/scripts/github-env.test.mjs .github/scripts/pipeline-bench-workflow.test.mjs
       # Before any job installs: ONE root workspace, one lockfile, every project a member, settings at the root.
       - run: node scripts/check-single-workspace.mjs
+      # Before any publish: every package carries our LICENSE, and the third-party notices are the pinned texts.
+      - run: node scripts/check-license-files.mjs
       - name: Select comparison base and affected jobs
         id: plan
         env:

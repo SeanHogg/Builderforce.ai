@@ -45,12 +45,14 @@ export function licenseFileProblems({ files, read, exceptions = EXCEPTIONS, port
     if (!notices.has(tree)) notices.set(tree, read(`${tree}${NOTICES}`));
     return notices.get(tree);
   };
-  const check = (dir) => {
+  const check = (dir, manifest) => {
     checked.push(dir);
     const report = (problem) => problems.push(`${dir || './'}: ${problem}`);
     licenseTextProblems(read(`${dir}LICENSE`)).forEach(report);
     const tree = portedTrees.find((prefix) => dir.startsWith(prefix));
     if (!tree) return;
+    // npm always packs LICENSE, but any other file only when `files` names it (or there is no `files`).
+    if (Array.isArray(manifest?.files) && !manifest.files.includes(NOTICES)) report(`"files" does not name ${NOTICES}`);
     const expected = noticesOf(tree);
     const actual = dir === tree ? expected : read(`${dir}${NOTICES}`);
     if (actual === null) report(`${NOTICES} is missing`);
@@ -69,7 +71,7 @@ export function licenseFileProblems({ files, read, exceptions = EXCEPTIONS, port
     if (manifest.private !== true && manifest.license !== 'MIT') {
       problems.push(`${file}: "license" is ${JSON.stringify(manifest.license) ?? 'absent'}, not "MIT" (a package that is never published sets "private": true)`);
     }
-    if (manifest.private !== true || manifest.license === 'MIT') check(dir);
+    if (manifest.private !== true || manifest.license === 'MIT') check(dir, manifest);
   }
   for (const file of unused) problems.push(`${file}: listed in EXCEPTIONS but no such manifest was read`);
   return { checked, problems };

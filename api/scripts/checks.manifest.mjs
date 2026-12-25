@@ -73,6 +73,7 @@ export default [
   ['check:bfi-notices', '../../scripts/lib/bfiNotices.test.mjs'],
   ['check:license-files', '../../scripts/check-license-files.mjs'],
   ['check:license-files-rule', '../../scripts/lib/licenseFiles.test.mjs'],
+  ['check:pinned-texts', '../../scripts/lib/pinnedTexts.test.mjs'],
   ['check:bundled-packages', '../../scripts/lib/bundledPackages.test.mjs'],
   ['check:native-addon-format','../../scripts/lib/nativeAddonFormat.test.mjs'],
   ['check:schema', 'check-schema-drift.mjs'],

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { packagesWithoutNotice } from './bundledPackages.mjs';
-import { EXCEPTIONS,licenseFileProblems, licenseTextProblems } from './licenseFiles.mjs';
+import { EXCEPTIONS, licenseFileProblems, licenseTextProblems } from './licenseFiles.mjs';
 
 const LICENSE = readFileSync(new URL('../../LICENSE', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
@@ -85,6 +85,17 @@ test('regression: a package in a ported tree also carries the upstream notices',
   assert.deepEqual(run({}), ['r/: THIRD_PARTY_NOTICES is missing', 'r/e/: THIRD_PARTY_NOTICES is missing']);
   assert.deepEqual(run({ 'r/THIRD_PARTY_NOTICES': 'n\n', 'r/e/THIRD_PARTY_NOTICES': 'other\n' }), ['r/e/: THIRD_PARTY_NOTICES is not r/THIRD_PARTY_NOTICES']);
   assert.deepEqual(run({ 'r/THIRD_PARTY_NOTICES': 'n\n', 'r/e/THIRD_PARTY_NOTICES': 'n\r\n' }), []);
+});
+
+test('regression: a package in a ported tree whose files list omits the notice fails', () => {
+  // regression: npm packs a notice only when `files` names it, and the guard looked at the directory alone.
+  const run = (files) => check(
+    { LICENSE, 'r/THIRD_PARTY_NOTICES': 'n\n', 'r/e/package.json': JSON.stringify({ license: 'MIT', files }), 'r/e/LICENSE': LICENSE, 'r/e/THIRD_PARTY_NOTICES': 'n\n' },
+    { portedTrees: ['r/'] },
+  ).problems;
+  assert.deepEqual(run(['dist']), ['r/e/: "files" does not name THIRD_PARTY_NOTICES']);
+  assert.deepEqual(run(['dist', 'THIRD_PARTY_NOTICES']), []);
+  assert.deepEqual(run(undefined), []);
 });
 
 test('regression: the published agent runtime names the OpenClaw notice in its files', () => {

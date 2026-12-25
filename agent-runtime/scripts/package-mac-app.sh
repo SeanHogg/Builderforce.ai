@@ -224,6 +224,7 @@ else
 fi
 
 echo "📦 Copying BuilderforceKit resources"
+# BuilderforceKit carries THIRD_PARTY_NOTICES.txt, which every copy of the app must keep.
 # BuilderforceChatUI carries the chat's string catalog; without it the packaged app is English-only.
 for KIT_BUNDLE_NAME in BuilderforceKit_BuilderforceKit.bundle BuilderforceKit_BuilderforceChatUI.bundle; do
   KIT_BUNDLE="$(build_path_for_arch "$PRIMARY_ARCH")/$BUILD_CONFIG/$KIT_BUNDLE_NAME"
@@ -231,7 +232,8 @@ for KIT_BUNDLE_NAME in BuilderforceKit_BuilderforceKit.bundle BuilderforceKit_Bu
     rm -rf "$APP_ROOT/Contents/Resources/$KIT_BUNDLE_NAME"
     cp -R "$KIT_BUNDLE" "$APP_ROOT/Contents/Resources/$KIT_BUNDLE_NAME"
   else
-    echo "WARN: BuilderforceKit resource bundle not found at $KIT_BUNDLE (continuing)" >&2
+    echo "ERROR: BuilderforceKit resource bundle not found at $KIT_BUNDLE" >&2
+    exit 1
   fi
 done
 

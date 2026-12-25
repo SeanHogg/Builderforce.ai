@@ -31,4 +31,6 @@ BuilderForce Agents = 智能体 + TARDIS，因为每个智能体都需要一台�
 
 MIT - 像网络上的智能体一样自由。
 
+BuilderForce Agents、各应用和本文档的部分内容来自其他开源项目，其许可证见[第三方声明](/docs/THIRD_PARTY_NOTICES.txt)。
+
 > "我们都只是在玩自己的提示词而已。"（某个 AI，大概是 token 吸多了）
