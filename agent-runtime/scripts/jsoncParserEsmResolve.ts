@@ -1,13 +1,10 @@
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { packageEsmEntry, packageEsmEntryResolve } from "./packageEsmEntryResolve.ts";
 
 const JSONC_PARSER = "jsonc-parser";
 
 /** The ESM entry (its `module` field) of the jsonc-parser install the importer resolves. */
 export function jsoncParserEsmEntry(importer: string): string {
-  // jsonc-parser has no `exports` map, so its package.json resolves directly.
-  const manifest = createRequire(importer).resolve(`${JSONC_PARSER}/package.json`);
-  return join(dirname(manifest), "lib", "esm", "main.js");
+  return packageEsmEntry(JSONC_PARSER, importer);
 }
 
 /**
@@ -17,12 +14,4 @@ export function jsoncParserEsmEntry(importer: string): string {
  * clients/vscode/esbuild.mjs): no other package's main-field resolution changes. Resolved from the
  * importer, so whichever node_modules copy it sees (builderforce-mcp's) is used.
  */
-export const jsoncParserEsmResolve = {
-  name: "jsonc-parser-esm",
-  resolveId(source: string, importer: string | undefined) {
-    if (source !== JSONC_PARSER || !importer) {
-      return null;
-    }
-    return jsoncParserEsmEntry(importer);
-  },
-};
+export const jsoncParserEsmResolve = packageEsmEntryResolve("jsonc-parser-esm", [JSONC_PARSER]);
