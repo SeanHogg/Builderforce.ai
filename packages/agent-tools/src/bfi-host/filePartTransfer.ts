@@ -18,8 +18,8 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { cancelBodyThenThrow, createArtifactDigestVerifier, expectedDownloadDigest, type ArtifactFile, type ExpectedArtifactDigest } from '@builderforce/model-artifact';
 import { downloadDigestSourceOf, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
-import { partFileOf, renameOverTarget, sweepOrphanParts, type RenameRetry } from './partFile';
-import { fileMatches, nodeSha256, verifiedInPlace } from './tenantDownload';
+import { partFileOf, renameOverTarget, sweepOrphanParts, type RenameRetry } from './partFile.js';
+import { fileMatches, nodeSha256, verifiedInPlace } from './tenantDownload.js';
 
 /** One file a model is made of: where it lands and how its bytes are fetched. */
 export interface FilePart {

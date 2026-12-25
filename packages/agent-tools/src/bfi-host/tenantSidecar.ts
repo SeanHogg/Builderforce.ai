@@ -15,8 +15,8 @@ import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { TENANT_MANIFEST_SIDECAR, isArtifactFormat, isSafeArtifactPath, isSha256Hex, isTraceId, type ArtifactManifest } from '@builderforce/model-artifact';
 import { isSafeArtifactId, tenantModelRef, tenantRowsOfManifests, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
-import { isMissing, messageOf, reportStoreProblem, sweepOrphanParts, writeThroughPart, type RenameRetry } from './partFile';
-import { manifestJsonProblem, parseManifestBytes } from './tenantManifestJson';
+import { isMissing, messageOf, reportStoreProblem, sweepOrphanParts, writeThroughPart, type RenameRetry } from './partFile.js';
+import { manifestJsonProblem, parseManifestBytes } from './tenantManifestJson.js';
 
 /** The sidecar file's name inside a tenant artifact's folder (`MANIFEST_FILE` in bfi's `manifest.rs`). */
 export { TENANT_MANIFEST_SIDECAR };

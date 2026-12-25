@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { buildConvergedFileTools } from "../converged-coding-tools.js";
+import { openAiWireSse } from "../openAiWireSse.test-util.js";
 import {
   isLocalResearchProvider,
   onPremResearchModel,
@@ -117,14 +118,15 @@ describe("onPremResearchModel", () => {
 
   it("completes through the cascade narrowed to the local provider — never the cloud primary", async () => {
     const urls: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      urls.push(url);
-      return ok({ message: { content: "chargeInvoice is defined at src/billing.ts:1" } });
+    // The cascade calls a local Ollama over the one OpenAI wire (`/v1/chat/completions`, streamed).
+    vi.stubGlobal("fetch", async (url: string | URL) => {
+      urls.push(String(url));
+      return openAiWireSse("chargeInvoice is defined at src/billing.ts:1");
     });
     const model = onPremResearchModel(config())!;
     const answer = await model.complete([{ role: "user", content: "where is chargeInvoice?" }], new AbortController().signal);
     expect(answer).toBe("chargeInvoice is defined at src/billing.ts:1");
-    expect(urls).toEqual([`${OLLAMA}/api/chat`]);
+    expect(urls).toEqual([`${OLLAMA}/v1/chat/completions`]);
   });
 
   it("throws when the local model answers nothing (the tool then returns its search hits)", async () => {
