@@ -245,6 +245,39 @@ test('regression: a vendoring that fails part way leaves the old set, all of it'
   });
 });
 
+test('regression: a generated file that cannot be restored does not keep the old package away, and every failure is named', () => {
+  // regression: the generated files were restored first, so a failure there left the package in the working folder.
+  withPackage(({ dir, pkg, limits, contents }) => {
+    const second = join(dir, 'second.ts');
+    writeFileSync(second, 'old');
+    // Both files are written, the move of the new package fails (its folder is gone), then neither can be restored.
+    const writeText = (file, text) => {
+      if (String(text) === 'old') throw new Error(`EBUSY ${file}`);
+      writeFileSync(file, text);
+      if (file === second) for (const name of readdirSync(dir)) if (name.startsWith('.vendoring-')) rmSync(join(dir, name, 'new'), { recursive: true });
+    };
+    assert.throws(() => replaceVendored(pkg, rewrite, { [limits]: 'new', [second]: 'new' }, writeText), (error) => {
+      assert.equal(error.errors.length, 3);
+      assert.match(error.message, /ENOENT/);
+      for (const file of [limits, second]) assert.ok(error.message.includes(`${file} was not restored: EBUSY`), file);
+      return true;
+    });
+    assert.deepEqual(contents(), ['old', 'old', 'new']);
+    assert.deepEqual(readdirSync(dir).sort(), ['limits.ts', 'pkg', 'second.ts']);
+  });
+});
+
+test('regression: the folder of an interrupted vendoring is named and kept, and nothing is vendored', () => {
+  withPackage(({ dir, pkg, limits, contents }) => {
+    const left = join(dir, '.vendoring-Ab12');
+    mkdirSync(join(left, 'old'), { recursive: true });
+    assert.throws(() => replaceVendored(pkg, rewrite, { [limits]: 'new' }), (error) => error.message.includes(left));
+    assert.deepEqual(contents(), ['old', 'old', 'old']);
+    assert.deepEqual(readdirSync(dir).sort(), ['.vendoring-Ab12', 'limits.ts', 'pkg']);
+    assert.ok(existsSync(join(left, 'old')));
+  });
+});
+
 test('regression: --check fails while an exception outlives its build', () => {
   withVendored({}, ({ vendorDir, record, source }) => {
     const problems = noticeProblems({ name: 'p', vendorDir, record, source }, { p: OLD });

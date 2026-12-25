@@ -103,13 +103,28 @@ export function withCiRun({ id, workflow, artifacts }, use, gh = ghCli) {
   }
 }
 
+/** The folder a vendoring works in, beside the package; a crash leaves it behind (`packages/.vendoring-*` is ignored by git). */
+const WORK_PREFIX = '.vendoring-';
+
+/** Throws, naming it, when an earlier vendoring left its folder in `parent`: it can hold the only copy of a package. */
+function refuseLeftovers(parent) {
+  const left = readdirSync(parent).filter((name) => name.startsWith(WORK_PREFIX)).map((name) => join(parent, name));
+  if (!left.length) return;
+  throw new Error(
+    `an earlier vendoring was interrupted (or one is running) and left ${left.join(', ')}. ` +
+      'If a package is missing, move the `old` folder in there back to its place; compare the packages and generated files with git; then delete the leftover and run this again',
+  );
+}
+
 /**
  * Replaces the vendored package as a whole: `write(staged)` changes a copy beside `vendorDir`, which then takes its
  * place by a rename. `outside` ({file: text}) holds the generated files elsewhere that belong to it. On any error, a
- * file that Windows has locked being the likely one, the package and those files are what they were.
+ * file that Windows has locked being the likely one, the package goes back first and then those files; whatever could
+ * not be put back is named in the error with its cause. `writeText` is replaced in tests only.
  */
-export function replaceVendored(vendorDir, write, outside = {}) {
-  const work = mkdtempSync(join(dirname(vendorDir), '.vendoring-'));
+export function replaceVendored(vendorDir, write, outside = {}, writeText = writeFileSync) {
+  refuseLeftovers(dirname(vendorDir));
+  const work = mkdtempSync(join(dirname(vendorDir), WORK_PREFIX));
   const [staged, old] = [join(work, 'new'), join(work, 'old')];
   const before = new Map();
   try {
@@ -118,20 +133,34 @@ export function replaceVendored(vendorDir, write, outside = {}) {
     renameSync(vendorDir, old);
     for (const [file, text] of Object.entries(outside)) {
       before.set(file, existsSync(file) ? readFileSync(file) : null);
-      writeFileSync(file, text);
+      writeText(file, text);
     }
     renameSync(staged, vendorDir);
   } catch (error) {
+    const failures = [];
+    const restore = (what, undo) => {
+      try {
+        undo();
+      } catch (cause) {
+        failures.push(new Error(`${what}: ${cause.message}`, { cause }));
+      }
+    };
+    if (existsSync(old)) restore(`${vendorDir} is still in ${old}, move it back`, () => renameSync(old, vendorDir));
     for (const [file, bytes] of before) {
-      if (bytes === null) rmSync(file, { force: true });
-      else writeFileSync(file, bytes);
+      restore(`${file} was not restored`, () => (bytes === null ? rmSync(file, { force: true }) : writeText(file, bytes)));
     }
-    if (existsSync(old)) renameSync(old, vendorDir);
-    throw new Error(`nothing was vendored, ${vendorDir} is as it was: ${error.message}`, { cause: error });
+    if (!failures.length) throw new Error(`nothing was vendored, ${vendorDir} is as it was: ${error.message}`, { cause: error });
+    const all = [error, ...failures];
+    throw new AggregateError(all, `the vendoring failed and was not fully undone:\n  - ${all.map((e) => e.message).join('\n  - ')}`, { cause: error });
   } finally {
     // Never delete the only copy: when the old package could not be put back, it stays in `work`.
-    if (existsSync(vendorDir)) rmSync(work, { recursive: true, force: true, maxRetries: 3 });
-    else console.error(`the vendored package is in ${old}: move it back to ${vendorDir}`);
+    if (existsSync(vendorDir)) {
+      try {
+        rmSync(work, { recursive: true, force: true, maxRetries: 3 });
+      } catch (error) {
+        console.error(`${work} is no longer needed but could not be deleted (${error.message}): delete it before the next vendoring`);
+      }
+    }
   }
 }
 
