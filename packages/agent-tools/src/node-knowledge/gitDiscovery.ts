@@ -1,5 +1,5 @@
 /**
- * node-git-discovery.ts — THE in-process answer to "could git find a repository here?", for every Node module that would
+ * gitDiscovery.ts — THE in-process answer to "could git find a repository here?", for every Node module that would
  * otherwise start a git process only to learn there is none (the walk's index hints, the ignore matcher). Node-only.
  *
  * Starting a process is a synchronous fork on the host thread (79 ms on the gated rescan, Release run 50183571650; 25–30 ms

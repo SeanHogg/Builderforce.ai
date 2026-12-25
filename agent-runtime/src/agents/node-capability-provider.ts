@@ -28,7 +28,7 @@ import { createRepoCapabilities } from "@builderforce/agent-tools/workspace";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
 // The ONE definition index (shared with the VS Code workspace) behind `find_symbol` /
 // `file_outline`, in its one on-prem configuration (tree-sitter, persisted snapshot).
-import { onPremSymbolIndex } from "./on-prem-symbol-index.js";
+import { onPremSourceTreeParse, onPremSymbolIndex } from "./on-prem-symbol-index.js";
 import type {
   Capability,
   CapabilityProvider,
@@ -159,6 +159,7 @@ export function buildNodeCapabilityProvider(options: NodeProviderOptions): Capab
     ...(options.semantic ? { semantic: options.semantic } : {}),
     ...(options.research ? { research: options.research } : {}),
     symbols,
+    sourceTreeParse: onPremSourceTreeParse,
     human: {
       async ask(question, context): Promise<HumanAskResult> {
         // On-prem the gate BLOCKS in-process until a human answers (or it auto-answers

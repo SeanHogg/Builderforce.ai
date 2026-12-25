@@ -1,4 +1,5 @@
 import { inspectSource } from "./jsPerformance.js";
+import type { SourceTreeParse } from "./treePerformance.js";
 
 export type Operation = { scope: string; line: number; operation: string; cost: string; iterations: number };
 export type Finding = { scope: string; line: number; rule: string; advice: string };
@@ -13,13 +14,16 @@ type Analyzer = {
   extensions: string[];
   aliases?: string[];
   engine: string;
-  inspect(source: string): Promise<SourceReport | undefined> | SourceReport | undefined;
+  /** Reads through the host's {@link SourceTreeParse}: unmeasured on a host that binds none. */
+  needsParser?: true;
+  inspect(source: string, parse?: SourceTreeParse): Promise<SourceReport | undefined> | SourceReport | undefined;
 };
 function tree(language: string, extensions: string[], aliases?: string[]): Analyzer {
-  return { language, extensions, aliases, engine: "tree-sitter",
-    async inspect(source) {
-      const { analyzeTree } = await import("#performance-parser");
-      return analyzeTree(extensions[0]!,source);
+  return { language, extensions, aliases, engine: "tree-sitter", needsParser: true,
+    async inspect(source,parse) {
+      if (!parse) return undefined;
+      const { analyzeTree } = await import("./treePerformance.js");
+      return analyzeTree(extensions[0]!,source,parse);
     } };
 }
 const registry: Analyzer[] = [
@@ -42,15 +46,17 @@ function detect(path: string) {
 export function supportsPerformancePath(path: string) { return detect(path) !== undefined; }
 
 const assumptions = "Structural estimates only. Each traversal has size n. Unknown calls, recursion, data-dependent bounds and execution plans excluded.";
-export async function compareSource(source: string, before?: string, path?: string, language = "auto") {
+/** `parse` is the host's tree parser (`CapabilityProvider.sourceTreeParse`). Without it only JS, TS and SQL are analyzed. */
+export async function compareSource(source: string, before?: string, path?: string, language = "auto", parse?: SourceTreeParse) {
   if (source.length > 64000 || (before?.length ?? 0) > 64000) throw new Error("Source exceeds 64000 characters");
   const name = language.toLowerCase();
   const analyzer = name === "auto" ? (path === undefined ? registry[0] : detect(path)) : byName.get(name);
   const metadata = { source:"static", language:analyzer?.language, engine:analyzer?.engine, assumptions };
-  const report = await analyzer?.inspect(source);
-  const baseline = before === undefined || !report ? undefined : await analyzer?.inspect(before);
+  const report = await analyzer?.inspect(source,parse);
+  const baseline = before === undefined || !report ? undefined : await analyzer?.inspect(before,parse);
   if (!report || (before !== undefined && !baseline)) {
-    return { ...metadata, status:"unmeasured", reason: analyzer ? "Unsupported syntax or parser unavailable" : "Unknown language",
+    return { ...metadata, status:"unmeasured", reason: !analyzer ? "Unknown language" : analyzer.needsParser && !parse
+      ? "Not analyzed. This host has no parser for " + analyzer.language : "Unsupported syntax or parser unavailable",
       truncated:false, scopes:[], operations:[], findings:[], added:[] };
   }
   const counts = new Map<string,number>();

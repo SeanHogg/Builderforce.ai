@@ -34,7 +34,7 @@ export async function performanceRepair(ctx: PolicyContext): Promise<string | nu
     try {
       const current = await caps.repoRead.readFile(path);
       if (!current.ok || current.truncated || typeof current.content !== "string" || current.content === before) continue;
-      const report = await compareSource(current.content,before,path);
+      const report = await compareSource(current.content,before,path,"auto",caps.sourceTreeParse);
       if (report.status === "unmeasured") continue;
       for (const finding of report.added ?? []) {
         if (notes.length < 3 && ["repeated-scan","query-in-loop","queue","cross-join","leading-wildcard","predicate-function"].includes(finding.rule))

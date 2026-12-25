@@ -14,7 +14,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { gitDirAbove } from '../node-git-discovery.js';
+import { gitDirAbove } from './gitDiscovery.js';
 import { runGit, type GitRunner } from '../node-git-history.js';
 import { msToNs, type GitHints } from '@seanhogg/builderforce-memory/knowledge';
 
@@ -77,7 +77,7 @@ export interface GitIndexHintsOptions {
     workTreeCheck?: (rootPath: string) => Promise<boolean>;
 }
 
-/** The ONE in-process discovery (`node-git-discovery.ts`); re-exported here for this module's callers. */
+/** The ONE in-process discovery (`gitDiscovery.ts`); re-exported here for this module's callers. */
 export { gitDirAbove };
 
 /** THE walk's git hints (every host's directory source): {@link gitIndexHints} behind {@link gitDirAbove}, so a non-git folder starts no git. */

@@ -80,6 +80,7 @@ export type { CodeSizeMeasurement, CodeSizePort } from './measureCodeSize.js';
 export { codeSizePortOf, measureCodeSizeTool } from './measureCodeSizeTool.js';
 export { PerformanceMeter } from "./performanceMeter.js";
 export { compareSource, supportsPerformancePath } from "./sourcePerformance.js";
+export type { SourceTreeParse } from "./treePerformance.js";
 export { analyzePerformance, measurePerformance, type PerformanceCounters } from './performance.js';
 export { analyzeRunEfficiencyTool, type RunEfficiencyPort } from './analyzeRunEfficiencyTool.js';
 // The code pack for memory's knowledge graph (PRD 38); also the `./knowledge` subpath.

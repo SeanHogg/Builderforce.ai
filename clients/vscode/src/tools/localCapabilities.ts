@@ -22,12 +22,13 @@ import { DELEGATION_CAPABILITIES } from "@builderforce/agent-tools";
 // root stays node-builtin-free for the Worker).
 import { createRepoCapabilities } from "@builderforce/agent-tools/workspace";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { duplicateSyntaxPort } from "@builderforce/code/parse/node";
 import type { Capability, CapabilityProvider } from "@builderforce/agent-tools";
 
 import type { DossierCapability, LocalResearchCapability, RepoSemanticCapability, RepoSymbolsCapability, VisualizerViewCapability } from "@builderforce/agent-tools";
 import { desktopSemanticCapability } from "../context/desktopContext";
 import { createLocalShell } from "./localShell";
-import { workspaceSymbolIndex } from "../workspace/workspaceSymbols";
+import { symbolGrammarOptions, workspaceSymbolIndex } from "../workspace/workspaceSymbols";
 
 /** The capabilities the editor surface can physically back: read/search/write/edit/
  *  delete the open folder, plus a real shell (so `run_command` + the `git_*` tools
@@ -127,6 +128,8 @@ export function buildLocalCapabilityProvider(root: string, options: LocalProvide
   const semantic = options.semantic ?? desktopSemanticCapability(rootResolved, { adaptive: hostCostLeverOn("c4_adaptive_context") });
   return {
     capabilities: LOCAL_SURFACE_CAPS, repoRead, repoWrite, symbols, semantic, shell,
+    // The performance checks' tree parser (Rust, Python, Go...), over the grammars the bundle ships.
+    sourceTreeParse: duplicateSyntaxPort(symbolGrammarOptions()),
     ...(options.research ? { research: options.research } : {}),
     ...(options.dossier ? { dossier: options.dossier } : {}),
     ...(options.visualizer ? { visualizer: options.visualizer } : {}),

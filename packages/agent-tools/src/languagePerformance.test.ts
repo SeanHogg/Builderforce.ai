@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { analyzePerformance } from "./performance.js";
-import { compareSource, supportsPerformancePath } from "./sourcePerformance.js";
+import { analyzePerformance, compareSource } from "./nodeBoundPerformance.test-util.js";
+import { supportsPerformancePath } from "./sourcePerformance.js";
 
 const fixtures: Record<string,string> = {
   "rs": "fn f(xs: &[i32]) { for x in xs { db.query(x); let y = x.clone(); } }",
