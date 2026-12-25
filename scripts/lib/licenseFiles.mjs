@@ -31,17 +31,20 @@ export function licenseTextProblems(text) {
  * @returns {{ checked: string[], problems: string[] }}  The directories checked (`''` is the repo root) and what is wrong.
  */
 export function licenseFileProblems({ files, read }) {
-  const declared = files
-    .filter((file) => /(^|\/)package\.json$/.test(file) && !THIRD_PARTY.test(file))
-    .filter((file) => {
-      const text = read(file);
-      return text !== null && JSON.parse(text).license === 'MIT';
-    })
-    .map((file) => file.slice(0, -'package.json'.length));
-  // The repo's own LICENSE is the one everything without a declared licence falls under.
-  const checked = [...new Set(['', ...declared])];
-  return {
-    checked,
-    problems: checked.flatMap((dir) => licenseTextProblems(read(`${dir}LICENSE`)).map((problem) => `${dir || './'}: ${problem}`)),
+  const checked = [];
+  const problems = [];
+  const check = (dir) => {
+    checked.push(dir);
+    for (const problem of licenseTextProblems(read(`${dir}LICENSE`))) problems.push(`${dir || './'}: ${problem}`);
   };
+  // The repo's own LICENSE is the one everything without a declared licence falls under.
+  check('');
+  // One pass: each manifest is read once, and a LICENSE only beside one that declares MIT.
+  for (const file of files) {
+    if (!/(^|\/)package\.json$/.test(file) || THIRD_PARTY.test(file)) continue;
+    const text = read(file);
+    const dir = file.slice(0, -'package.json'.length);
+    if (dir && text !== null && JSON.parse(text).license === 'MIT') check(dir);
+  }
+  return { checked, problems };
 }
