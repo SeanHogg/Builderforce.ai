@@ -52,6 +52,8 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   wasm: 'application/wasm',
   json: 'application/json; charset=utf-8',
   map: 'application/json; charset=utf-8',
+  // The licence texts beside the manifest (`licenses/`).
+  txt: 'text/plain; charset=utf-8',
 };
 const BINARY = 'application/octet-stream';
 

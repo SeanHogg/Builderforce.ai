@@ -94,6 +94,12 @@ describe('the .NET runtime bundle on the preview origin', () => {
     expect(await serve(`${HOST}/dotnet/2026.11.5/manifest.json`, 'POST')).toBeNull();
   });
 
+  it('regression: a licence text beside the manifest is served as text', () => {
+    // regression: the mirror left the bundle\'s licence texts out, and `.txt` had no type.
+    expect(dotnetBundleKeyOf('/dotnet/1.0.0/licenses/dotnet-runtime-10.0.16-LICENSE.txt')).toBe('webcontainers/dotnet/1.0.0/licenses/dotnet-runtime-10.0.16-LICENSE.txt');
+    expect(dotnetBundleContentType('webcontainers/dotnet/1.0.0/licenses/a.txt')).toBe('text/plain; charset=utf-8');
+  });
+
   it('maps a path to its key, accepts prerelease versions, and reads the CDN binding', () => {
     expect(dotnetBundleKeyOf('/dotnet/2026.11.5-rc.1/_framework/dotnet.js')).toBe('webcontainers/dotnet/2026.11.5-rc.1/_framework/dotnet.js');
     expect(dotnetBundleContentType('webcontainers/dotnet/1.0.0/_framework/dotnet.js.map')).toBe('application/json; charset=utf-8');

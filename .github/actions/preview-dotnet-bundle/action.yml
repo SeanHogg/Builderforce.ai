@@ -52,9 +52,18 @@ runs:
         import { execFileSync } from 'node:child_process';
         import { mkdirSync } from 'node:fs';
         import { join } from 'node:path';
-        import { DOTNET_BUNDLE_PACKAGE, bundleProblems } from './scripts/lib/dotnetRuntimeBundle.mjs';
+        import { DOTNET_BUNDLE_PACKAGE, bundleLicenseProblems, bundleProblems } from './scripts/lib/dotnetRuntimeBundle.mjs';
+        const requireLicenses = (dir, name) => {
+          const problems = bundleLicenseProblems(dir);
+          if (problems.length > 0) throw new Error(`${name}:\n  ${problems.join('\n  ')}`);
+        };
         if (process.env.MATCHED === 'true') {
-          console.log('dir=' + join(process.env.GITHUB_WORKSPACE, 'runtime-source/packages/browser/dotnet-host/out'));
+          // The build alone writes no licence texts; the pack step a release runs does. Its output goes to stderr: stdout is GITHUB_OUTPUT.
+          const browser = join(process.env.GITHUB_WORKSPACE, 'runtime-source/packages/browser');
+          execFileSync('node', ['scripts/pack-dotnet-runtime.mjs'], { cwd: browser, stdio: ['ignore', 2, 'inherit'] });
+          const dir = join(browser, 'dotnet-host/out');
+          requireLicenses(dir, 'the repaired .NET bundle');
+          console.log('dir=' + dir);
           process.exit(0);
         }
         const work = join(process.env.RUNNER_TEMP, 'dotnet-bundle');
@@ -65,5 +74,6 @@ runs:
         const dir = join(work, 'package');
         const problems = bundleProblems(dir);
         if (problems.length > 0) throw new Error(`${spec} does not match its manifest:\n  ${problems.join('\n  ')}`);
+        requireLicenses(dir, spec);
         console.log('dir=' + dir);
         JS
