@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { canvasPaths, collectCanvasNamespaces } from './src/canvas/messageNamespaces';
 // The Model Studio reads its keys through a `t` port, not `useTranslations('<ns>')`, so its namespaces are named by the package.
 import { MODEL_STUDIO_NAMESPACES } from '../../../packages/model-studio/src/namespaces';
-import { frontendSourceAlias, pinnedInstallVitePlugin, sourcePackageAliases } from '../../../scripts/sourcePackages.mjs';
+import { PINNED_INSTALL_PACKAGES, frontendSourceAlias, pinnedInstallVitePlugin, sourcePackageAliases } from '../../../scripts/sourcePackages.mjs';
 // The SAME hash the extension host stamps (see esbuild.mjs), so the two ids are
 // comparable rather than merely both present.
 import { computeBuildId } from '../buildId.mjs';
@@ -86,6 +86,13 @@ const FRONTEND_SRC = path.join(REPO_ROOT, 'frontend/src');
  * same helper, `scripts/sourcePackages.mjs`).
  */
 const INSTALL_DIR = path.resolve(HERE, '..');
+/**
+ * What this bundle resolves from INSTALL_DIR: the shared pins plus brain-ui, a PEER of
+ * `@builderforce/model-studio`. That package is compiled from `packages/model-studio/src`, which has
+ * no install in CI, so its bare `@seanhogg/builderforce-brain-ui` import found nothing ("Rollup failed
+ * to resolve import"). Its peers resolve from the host, as the package says; this is the host.
+ */
+export const WEBVIEW_PINNED_PACKAGES = [...PINNED_INSTALL_PACKAGES, '@seanhogg/builderforce-brain-ui'];
 
 /**
  * Supplies `virtual:bf-canvas-messages` — the web message catalogs trimmed to the
@@ -238,7 +245,7 @@ export default defineConfig({
     'process.env.NEXT_PUBLIC_AUTH_API_URL': JSON.stringify(process.env.BF_API_URL || 'https://api.builderforce.ai'),
     'process.env.NEXT_PUBLIC_APP_URL': JSON.stringify('https://builderforce.ai'),
   },
-  plugins: [react(), pinnedInstallVitePlugin(INSTALL_DIR), knowledgeViewPeers(), canvasMessages(), dropWasmAssets(), entryKeepsShellNames(), buildInputsStamp(WEBVIEW_BUILD_ID)],
+  plugins: [react(), pinnedInstallVitePlugin(INSTALL_DIR, WEBVIEW_PINNED_PACKAGES), knowledgeViewPeers(), canvasMessages(), dropWasmAssets(), entryKeepsShellNames(), buildInputsStamp(WEBVIEW_BUILD_ID)],
   root: HERE,
   base: './',
   resolve: {
@@ -285,7 +292,7 @@ export default defineConfig({
   // (the Mamba worker) code-split through dynamic imports, which Vite's default IIFE
   // worker output cannot hold.
   // Top-level `plugins` reach worker bundles only in dev, so the memory pin is listed again.
-  worker: { format: 'es', plugins: () => [pinnedInstallVitePlugin(INSTALL_DIR), collectWorkerInputs()] },
+  worker: { format: 'es', plugins: () => [pinnedInstallVitePlugin(INSTALL_DIR, WEBVIEW_PINNED_PACKAGES), collectWorkerInputs()] },
   build: {
     outDir: path.resolve(HERE, '../media/webview'),
     // The webview runs in VS Code's own (current) Chromium, so nothing needs lowering to
