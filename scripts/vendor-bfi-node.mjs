@@ -23,6 +23,7 @@
  *                                                       -D <dir>`): bfi_node.<platform>-<arch>.node
  *                                                       + the .bfi-build-stamp.<platform>-<arch>.json
  *                                                       build.mjs wrote beside it
+ *   node scripts/vendor-bfi-node.mjs --notices          re-vendor LICENSE and THIRD_PARTY_NOTICES only, no build
  *   node scripts/vendor-bfi-node.mjs --check            the vendored files match SOURCE.json and every
  *                                                       one was built from a clean tree (CI)
  *
@@ -33,7 +34,7 @@ import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } fr
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addonFileName, addonTagOf, assertAddonFile } from './lib/nativeAddonFormat.mjs';
-import { diffAgainst, hashFile, noticeProblems, sourceRepository, vendorNotices } from './lib/vendoredBuild.mjs';
+import { diffAgainst, hashFile, noticeProblems, noticeSourceProblems, noticesRecord, revendorNotices, sourceRepository } from './lib/vendoredBuild.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const vendorDir = join(repoRoot, 'packages', 'bfi-node');
@@ -91,13 +92,18 @@ if (args.includes('--check')) {
     ...Object.fromEntries(Object.entries(record.platforms ?? {}).map(([platform, p]) => [fileOf(platform), p.sha256])),
   };
   const problems = diffAgainst(vendorDir, expected, [...FACE_FILES, ...new Set([...addons, ...Object.keys(record.platforms ?? {}).map(fileOf)])]);
-  problems.push(...noticeProblems(vendorDir, record));
+  problems.push(...noticeProblems(vendorDir, record), ...noticeSourceProblems(source, record));
   if (record.dirty) problems.push(`the JS face was vendored from a dirty tree (${record.commit}) — commit the inference changes and re-vendor`);
   for (const [platform, p] of Object.entries(record.platforms ?? {})) {
     if (p.dirty) problems.push(`${fileOf(platform)} was built from a dirty tree (${p.commit}) — re-vendor it from a clean one`);
   }
   if (problems.length) fail(`packages/bfi-node differs from SOURCE.json:\n  - ${problems.join('\n  - ')}`);
   console.log(`✅  bfi-node vendor: the JS face + ${addons.length} platform addon(s) match SOURCE.json (${record.repository}@${String(record.commit).slice(0, 7)}).`);
+  process.exit(0);
+}
+
+if (args.includes('--notices')) {
+  revendorNotices(source, { sourceRepo, vendorDir, recordPath: sourceRecordPath, fail });
   process.exit(0);
 }
 
@@ -159,7 +165,7 @@ const record = {
   version: manifest.version,
   build: `node ${crate}/build.mjs [--target <rust triple>]`,
   files: Object.fromEntries(FACE_FILES.map((name) => [name, hashFile(join(vendorDir, name))])),
-  notices: vendorNotices(sourceRepo, vendorDir),
+  ...noticesRecord(source, sourceRepo, vendorDir),
   platforms: Object.fromEntries(Object.entries(platforms).sort(([a], [b]) => a.localeCompare(b))),
 };
 writeFileSync(sourceRecordPath, `${JSON.stringify(record, null, 2)}\n`);

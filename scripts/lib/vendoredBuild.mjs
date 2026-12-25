@@ -27,8 +27,12 @@ const BINARY = /\.(wasm|node)$/;
  */
 export function hashFile(file) {
   const bytes = readFileSync(file);
-  const content = BINARY.test(file) ? bytes : Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
-  return createHash('sha256').update(content).digest('hex');
+  return BINARY.test(file) ? createHash('sha256').update(bytes).digest('hex') : sha256Text(bytes.toString('utf8'));
+}
+
+/** sha256 of a text with CRLF folded to LF. */
+function sha256Text(text) {
+  return createHash('sha256').update(text.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
 }
 
 /** Problems with the files `names` in `dir` against `expected` (name → sha256). */
@@ -64,6 +68,45 @@ export function vendorNotices(sourceRepo, vendorDir) {
 /** `--check`: problems with the vendored notices against SOURCE.json's `notices`. */
 export const noticeProblems = (vendorDir, record) => diffAgainst(vendorDir, record.notices ?? {}, BFI_NOTICES);
 
+/**
+ * Vendors the notices and says where they came from, for SOURCE.json. They have their own commit: they change without
+ * a new build, so the build's commit may hold older ones or none.
+ *
+ * @param {ReturnType<typeof sourceRepository>} source
+ */
+export function noticesRecord(source, sourceRepo, vendorDir) {
+  return {
+    notices: vendorNotices(sourceRepo, vendorDir),
+    noticesCommit: source.git(['log', '-1', '--format=%H', '--', ...BFI_NOTICES]) || 'unknown',
+    ...(source.state(BFI_NOTICES).dirty ? { noticesDirty: true } : {}),
+  };
+}
+
+/** `--check`: notices that trace to no commit, or that the sibling checkout (when there is one) has since changed. */
+export function noticeSourceProblems(source, record) {
+  const problems = [];
+  if (!/^[0-9a-f]{40}$/.test(record.noticesCommit ?? '')) problems.push('SOURCE.json records no noticesCommit');
+  if (record.noticesDirty) problems.push('the notices were vendored from uncommitted files');
+  for (const name of BFI_NOTICES) {
+    const upstream = source.committed(name);
+    if (upstream !== null && sha256Text(upstream) !== record.notices?.[name]) problems.push(`${name}: builderforce-inference has a newer one`);
+  }
+  return problems.length ? [...problems, 'commit the notices there, then re-vendor them alone with --notices'] : [];
+}
+
+/** `--notices`: re-vendors the notices and nothing else, keeping the rest of SOURCE.json. */
+export function revendorNotices(source, { sourceRepo, vendorDir, recordPath, fail }) {
+  if (!source.git(['rev-parse', 'HEAD'])) fail(`cannot read HEAD of ${sourceRepo} — --notices needs a git checkout to record.`);
+  if (source.state(BFI_NOTICES).dirty) fail(`${BFI_NOTICES.join(' or ')} has uncommitted changes in ${sourceRepo} — commit them first.`);
+  const { noticesDirty, ...previous } = JSON.parse(readFileSync(recordPath, 'utf8'));
+  const next = noticesRecord(source, sourceRepo, vendorDir);
+  // Both keys stay beside `notices`, wherever the record has it.
+  const entries = Object.entries(previous).filter(([key]) => key !== 'noticesCommit');
+  const record = Object.fromEntries(entries.flatMap(([key, value]) => (key === 'notices' ? Object.entries(next) : [[key, value]])));
+  writeFileSync(recordPath, `${JSON.stringify({ ...record, ...next }, null, 2)}\n`);
+  console.log(`vendored ${BFI_NOTICES.join(' and ')} from ${next.noticesCommit.slice(0, 7)} → ${vendorDir}`);
+}
+
 /** The sibling inference checkout: git queries against it. */
 export function sourceRepository(sourceRepo) {
   const git = (args) => {
@@ -72,6 +115,11 @@ export function sourceRepository(sourceRepo) {
   };
   return {
     git,
+    /** A file's text at HEAD, `null` when there is no checkout or no such file. */
+    committed: (name) => {
+      const run = spawnSync('git', ['-C', sourceRepo, 'show', `HEAD:${name}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+      return run.status === 0 ? run.stdout : null;
+    },
     /** HEAD, and whether any of `inputs` (paths in the checkout) differs from it. */
     state: (inputs) => ({ commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain', '--', ...inputs]) !== '' }),
   };

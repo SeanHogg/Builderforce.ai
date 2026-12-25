@@ -10,8 +10,9 @@
   },
   "notices": {
     "LICENSE": "15a9fcb4b73240d97f28c505842dff8112669d38355e15bf8a2cb0ba98e56fc8",
-    "THIRD_PARTY_NOTICES": "835b44a9bf4858b2fabf69aa927baa911245d5b42cca6ec58ec2ff338b14290c"
+    "THIRD_PARTY_NOTICES": "2f7771478ea2dd39d126cbadfab785e6e7fc4648ecbd2f5bce53c57b6db35d16"
   },
+  "noticesCommit": "b8e5b116fde6f93630bc131bb5c62c5068057e4a",
   "platforms": {
     "darwin-arm64": {
       "commit": "2b4378558bff0265ce2ca205af8513d70fd26ca0",

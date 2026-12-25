@@ -21,6 +21,7 @@
  *                                                 --threads also `pkg-threads/`) as is — only
  *                                                 when the inference tree is clean and that
  *                                                 output's build stamp names HEAD
+ *   node scripts/vendor-bfi-web.mjs --notices     re-vendor LICENSE and THIRD_PARTY_NOTICES only, no build
  *   node scripts/vendor-bfi-web.mjs --check       the vendored files match SOURCE.json and were
  *                                                 built from a clean tree (CI)
  *   node scripts/vendor-bfi-web.mjs --check-build rebuild and compare to the vendored copy
@@ -54,7 +55,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectSourceFiles } from './lib/collectSourceFiles.mjs';
-import { diffAgainst, hashFile, noticeProblems, requireStampedBuild as requireStamped, sourceRepository, vendorNotices, writeBuildStamp } from './lib/vendoredBuild.mjs';
+import { diffAgainst, hashFile, noticeProblems, noticeSourceProblems, noticesRecord, requireStampedBuild as requireStamped, revendorNotices, sourceRepository, writeBuildStamp } from './lib/vendoredBuild.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const vendorDir = join(repoRoot, 'packages', 'bfi-web');
@@ -171,7 +172,7 @@ if (args.has('--check')) {
   const files = record.files ?? {};
   const threaded = vendoredThreadFiles();
   const problems = diffAgainst(vendorDir, files, [...VENDORED_FILES, ...new Set([...threaded, ...Object.keys(files).filter((n) => n.startsWith(`${THREADS_DIR}/`))])]);
-  problems.push(...noticeProblems(vendorDir, record));
+  problems.push(...noticeProblems(vendorDir, record), ...noticeSourceProblems(source, record));
   if (threaded.length && !record.threadsBuild) problems.push('threads/ is vendored but SOURCE.json records no threadsBuild');
   // Bytes from uncommitted sources trace to no commit: re-vendor from a clean tree.
   if (record.dirty) problems.push(`SOURCE.json records a dirty build of ${record.commit ?? 'unknown'} — commit the inference changes and re-vendor`);
@@ -189,6 +190,11 @@ if (args.has('--check')) {
   console.log(
     `✅  bfi-web vendor: ${Object.keys(files).length} file(s) + ${LIMITS_KEY} match SOURCE.json (${record.repository}@${String(record.commit).slice(0, 7)}).`,
   );
+  process.exit(0);
+}
+
+if (args.has('--notices')) {
+  revendorNotices(source, { sourceRepo, vendorDir, recordPath: sourceRecordPath, fail });
   process.exit(0);
 }
 
@@ -263,7 +269,7 @@ const record = {
     ...VENDORED_FILES.map((name) => [name, hashFile(join(vendorDir, name))]),
     ...threadedNow.map((name) => [name, hashFile(join(vendorDir, ...name.split('/')))]),
   ]),
-  notices: vendorNotices(sourceRepo, vendorDir),
+  ...noticesRecord(source, sourceRepo, vendorDir),
   generated: { [LIMITS_KEY]: hashFile(LIMITS_FILE) },
 };
 writeFileSync(sourceRecordPath, `${JSON.stringify(record, null, 2)}\n`);
