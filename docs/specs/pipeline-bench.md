@@ -728,6 +728,14 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
 4. Database operations: telemetry writes per run, and queries per request.
 5. Token consumption: prompt tokens per turn and cache-read share.
 6. Model turns: turns per cell against the limits.
+7. Compute use for on-device inference (the bfi engine in the VSIX and the desktop app, WebGPU in the browser):
+   - **GPU busy share:** GPU busy time ÷ wall time of the request.
+   - **Device that served the request:** GPU or CPU.
+   - **Layers offloaded:** out of the model's total.
+   - **Memory:** peak VRAM and RAM.
+   - **Speed:** tokens per second for prefill and decode, reported separately.
+
+**Why compute use is a criterion.** A low GPU share alongside high CPU means the work is not on the GPU. Causes include a CPU fallback, partial offload, a host-side bottleneck between kernels, or batch-1 decode stalls. Tokens per second alone cannot tell these apart. The engine already reports the device, VRAM and RAM in use and tokens per second for each loaded model (`bfi ps`). It does not yet measure GPU busy time; that needs per-request timestamp queries in the engine. Replay cells run no inference, so these fields are reported as `unmeasured` there, never as 0%. They are measured in local live runs and in the engine's own benchmarks.
 
 A change that improves one of these and regresses another reports both. A label or telemetry rename alone is not an optimization.
 
@@ -756,5 +764,6 @@ For VSIX diagnostics, compare settled captures with the same workspace, executor
 - [x] Every host carries spans with the run and delivers them once in the final outcome payload. No host writes a row for each span. Telemetry writes per cloud run went from one per closed span (`sink-write-amplification` in all 13 cloud and on-prem cells at 3704818cf) to a measured 0 at [5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118).
 - [x] The [pipeline efficiency rules](#pipeline-efficiency-analysis-deterministic-every-run) run in every run's settle step, in the `analyze_run_efficiency` tool and in every bench cell. [Replay at 5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118) reports zero findings on all seven hosts. Three rules are measured per cloud and on-prem cell and two per in-process cell; the rest are reported as `unmeasured`.
 - [ ] The `bench performance` growth check runs in CI against the [complexity criteria](#complexity-and-scaling-acceptance-criteria-for-every-pipeline-change), and every benchmarked operation stays within its declared class.
+- [ ] Local model requests carry compute use: GPU busy share, the device, layers offloaded, peak VRAM and RAM, and prefill and decode tokens per second. The bench and run diagnostics report these fields, and replay cells report them as `unmeasured`.
 - [ ] The nested-scan audit of the pipeline hot paths finds zero unnecessary nested scans and zero recomputation of unchanged state. Each fix is measured.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).
