@@ -47,6 +47,19 @@ describe('arrowBodies', () => {
         expect(braced('function f() { x(/[(]/); } function g() { y(); }')).toEqual(['{ x(/[(]/); }', '{ y(); }']);
     });
 
+    it.each([
+        'case f(x): try { a(); } catch { }', 'case (1): try { a(); } finally { }', 'case f(1): do { a(); } while (b);',
+        'case f(1): outer: { a(); }', 'case f(1): default: { a(); }', 'case f(1): case 2: { a(); }', 'case f(1): return { a };',
+        'case f(1): const { a } = b;',
+    ])('regression: `%s` holds no function body', (text) => {
+        expect(arrowBodies(text)).toEqual([]);
+    });
+
+    it.each(['tryResult', 'Doc', 'do$x', 'returnType', 'x is Foo', 'Promise<A | B>', 'T extends U ? V : W'])('regression: `: %s` is still a return type', (type) => {
+        const text = `function f(x): ${type} { a(); }`;
+        expect(arrowBodies(text).map((b) => text.slice(b.from, b.to))).toEqual(['{ a(); }']);
+    });
+
     it('gives every brace block, with what a catch binds', () => {
         const blocks: Block[] = [], text = 'if (a) { b(); } try { } catch (e) { }';
         arrowBodies(text, blocks);

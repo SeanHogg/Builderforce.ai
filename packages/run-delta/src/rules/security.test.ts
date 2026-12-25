@@ -81,6 +81,12 @@ describe('taint-path (C5.2)', () => {
         expect(of(own, 'taint-path')).toHaveLength(1);
     });
 
+    it('regression: a path out of a `case f(x): try {` block is found', async () => {
+        const text = 'function a(req) { let cmd;\n  switch (true) { case isX(req): try { cmd = req.query.c; } catch { return; }\n    exec(cmd); } }\n';
+        const d = await run({ 'api/t.ts': 'export {};\n' }, { 'api/t.ts': text });
+        expect(of(d, 'taint-path')).toHaveLength(1);
+    });
+
     it('innerHTML assignment from webview message data is a warn (tampering)', async () => {
         const d = await run(
             { 'webview/v.ts': 'export {};\n' },

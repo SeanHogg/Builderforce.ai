@@ -32,8 +32,11 @@ interface Frame {
 
 /** Longest return type read between a parameter list and its body. */
 const MAX_RETURN_TYPE = 400;
-/** Between a parameter list and its body: nothing, or a return type. */
-const RETURN_TYPE = /^\s*(?::\s*[\w$][^;{}=]*)?$/;
+/**
+ * Between a parameter list and its body: nothing, or a return type. The `:` of `case f(x):` is no return type: a
+ * reserved word that starts a statement (`: try {`) or a label (`: outer: {`) follows it.
+ */
+const RETURN_TYPE = /^\s*(?::\s*(?!(?:try|do|case|return|throw|const|let|var|class|yield|await)(?![\w$])|[\w$]+\s*:)[\w$][^;{}=]*)?$/;
 /** Most brackets left open inside a block that a `)` or `]` looks past for its own opener (bounds the work per closer). */
 const MAX_STRAY = 64;
 /** What the pass stops at. */
