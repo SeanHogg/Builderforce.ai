@@ -13,6 +13,7 @@
  */
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import type { ArtifactMultipartStore } from '../artifactRepository';
+import { fanOutFiles } from '../fileFanOut';
 import { STALE_SWEEP_LIMIT, STALE_UPLOAD_MS, claimStaleBefore, findOwnedSession } from './chunkedUploadPolicy';
 import { chunkedFailureSpan } from './chunkedUploadSpans';
 import type { ChunkedUploadDeps, UploadCaller, UploadSessionFile, UploadSessionRecord } from './uploadSessionPorts';
@@ -21,14 +22,14 @@ const SOURCE = 'modelArtifacts.chunkedUpload';
 
 /** Abort each file's multipart upload; a failure is reported and the rest still abort. */
 export async function abortMultipartFiles(multipart: Pick<ArtifactMultipartStore, 'abort'>, files: readonly UploadSessionFile[]): Promise<void> {
-  for (const file of files) {
+  await fanOutFiles(files, async (file) => {
     try {
       await multipart.abort(file.key, file.multipartUploadId);
     } catch (err) {
       // An upload already completed (or expired by R2) cannot be aborted; nothing is left to free.
       reportCaughtError(err, { source: SOURCE, operation: 'abortMultipart', context: { key: file.key }, level: 'warning' });
     }
-  }
+  });
 }
 
 /**

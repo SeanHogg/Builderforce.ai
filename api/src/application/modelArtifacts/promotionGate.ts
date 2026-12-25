@@ -186,8 +186,10 @@ export async function evaluatePromotion(
   input: EvaluatePromotionInput,
 ): Promise<PromotionDecision> {
   // `latestFor` returns only promotable evals (`evalIsPromotable`).
-  const candidate = await deps.evals.latestFor(input.tenantId, input.candidateArtifactId, input.datasetId);
-  if (!candidate || !candidate.scored || noIncumbent(input)) return decidePromotion(candidate, 'none', input, input.options);
-  const incumbent = await deps.evals.latestFor(input.tenantId, input.incumbentArtifactId!, input.datasetId);
+  const latest = (artifactId: string) => deps.evals.latestFor(input.tenantId, artifactId, input.datasetId);
+  const [candidate, incumbent] = await Promise.all([
+    latest(input.candidateArtifactId),
+    noIncumbent(input) ? ('none' as const) : latest(input.incumbentArtifactId!),
+  ]);
   return decidePromotion(candidate, incumbent, input, input.options);
 }

@@ -2,12 +2,13 @@
  * Reads of a tenant's model artifacts (docs/specs/own-model.md §4): the list, one manifest and
  * one file's bytes. List and manifest go through the canonical read-through cache, versioned
  * per tenant; `storeArtifact` / `discardArtifact` bump the version. A file is streamed from the
- * blob store and never cached (weights are far past a KV value).
+ * blob store and never cached (weights are far past a KV value); the record its path is checked
+ * against is the manifest read's, so downloading a 64-file bundle reads the row once.
  *
  * Every read is tenant-scoped: another tenant's id reads as absent, never as forbidden.
  */
 import { fileDigestAlg, manifestWithTrace, type ArtifactDigestAlg, type ArtifactManifest } from '@builderforce/model-artifact';
-import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { getCacheVersion, getOrSetCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import type { Env } from '../../env';
 import type { ArtifactBlob, ArtifactBlobStore, ArtifactRecord, ArtifactRepository } from './artifactRepository';
 import { artifactFileKey, normaliseArtifactPath } from './artifactLayout';
@@ -74,17 +75,15 @@ export async function listArtifacts(
   );
 }
 
-export async function getArtifact(cache: Env, repo: ArtifactRepository, tenantId: number, id: string): Promise<ArtifactView | null> {
+/** One artifact's record, read-through cached: the ONE cached row the manifest and file reads share. */
+async function cachedArtifact(cache: CacheEnv, repo: Pick<ArtifactRepository, 'findById'>, tenantId: number, id: string): Promise<ArtifactRecord | null> {
   const version = await getCacheVersion(cache, artifactsVersionKey(tenantId));
-  return getOrSetCached(
-    cache,
-    `model_artifacts:get:${tenantId}:${id}:v:${version}`,
-    async () => {
-      const a = await repo.findById(tenantId, id);
-      return a ? artifactView(a) : null;
-    },
-    { kvTtlSeconds: 300 },
-  );
+  return getOrSetCached(cache, `model_artifacts:record:${tenantId}:${id}:v:${version}`, () => repo.findById(tenantId, id), { kvTtlSeconds: 300 });
+}
+
+export async function getArtifact(cache: Env, repo: ArtifactRepository, tenantId: number, id: string): Promise<ArtifactView | null> {
+  const artifact = await cachedArtifact(cache, repo, tenantId, id);
+  return artifact ? artifactView(artifact) : null;
 }
 
 export type ArtifactFileRead =
@@ -96,14 +95,14 @@ export type ArtifactFileRead =
  * reach another key under (or beside) the prefix.
  */
 export async function readArtifactFile(
-  deps: { repo: ArtifactRepository; blobs: ArtifactBlobStore },
+  deps: { repo: ArtifactRepository; blobs: ArtifactBlobStore; cache?: CacheEnv },
   tenantId: number,
   id: string,
   rawPath: string,
 ): Promise<ArtifactFileRead> {
   const path = normaliseArtifactPath(rawPath);
   if (!path) return { ok: false, code: 'invalid_path' };
-  const artifact = await deps.repo.findById(tenantId, id);
+  const artifact = await (deps.cache ? cachedArtifact(deps.cache, deps.repo, tenantId, id) : deps.repo.findById(tenantId, id));
   const entry = artifact ? manifestFile(artifact.manifest, path) : null;
   if (!artifact || !entry) return { ok: false, code: 'not_found' };
   const blob = await deps.blobs.get(artifactFileKey(artifact.r2Prefix, path));

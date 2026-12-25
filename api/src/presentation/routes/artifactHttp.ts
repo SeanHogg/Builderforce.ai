@@ -6,12 +6,12 @@
  */
 import type { Context } from 'hono';
 import { ARTIFACT_FORMATS, TRAIN_METHODS, artifactDigest, type ArtifactFormat, type TrainMethod } from '@builderforce/model-artifact';
-import type { Env, HonoEnv } from '../../env';
+import type { HonoEnv } from '../../env';
 import { InternalError } from '../../domain/shared/errors';
-import type { ArtifactRecord, ArtifactRepository } from '../../application/modelArtifacts/artifactRepository';
+import type { ArtifactRecord } from '../../application/modelArtifacts/artifactRepository';
 import type { StoreArtifactResult } from '../../application/modelArtifacts/storeArtifact';
 import { sha256Bytes } from '../../domain/shared/hash';
-import { getArtifact } from '../../application/modelArtifacts/artifactReads';
+import { artifactView } from '../../application/modelArtifacts/artifactReads';
 
 /** Every registry format id, as a zod enum takes them — the ONE list every artifact / training route validates `format` with. */
 export const ARTIFACT_FORMAT_IDS = ARTIFACT_FORMATS.map((f) => f.id) as [ArtifactFormat, ...ArtifactFormat[]];
@@ -30,8 +30,7 @@ export function storeFailure(c: Context<HonoEnv>, result: Extract<StoreArtifactR
   return c.json({ error: result.reason, code: result.code, traceId: result.traceId, ...(result.path ? { path: result.path } : {}) }, 400);
 }
 
-/** The 201 of an upload: the artifact view, plus the digest a client eval must name (`EvalSummary.artifactDigest`). */
-export async function artifactCreated(c: Context<HonoEnv>, repo: ArtifactRepository, tenantId: number, artifact: ArtifactRecord) {
-  const view = await getArtifact(c.env as Env, repo, tenantId, artifact.id);
-  return c.json({ artifact: view, artifactDigest: await artifactDigest(artifact.manifest, sha256Bytes) }, 201);
+/** The 201 of an upload: the view of the record just inserted (never read back), plus the digest a client eval must name (`EvalSummary.artifactDigest`). */
+export async function artifactCreated(c: Context<HonoEnv>, artifact: ArtifactRecord) {
+  return c.json({ artifact: artifactView(artifact), artifactDigest: await artifactDigest(artifact.manifest, sha256Bytes) }, 201);
 }

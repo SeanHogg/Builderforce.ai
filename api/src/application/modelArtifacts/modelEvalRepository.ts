@@ -53,6 +53,10 @@ export interface ModelEvalRepository {
    * (`evalIsPromotable` in promotionGate.ts states the rule; the query applies it).
    */
   latestFor(tenantId: number, artifactId: string, datasetId: string): Promise<ModelEvalRecord | null>;
-  /** {@link latestFor} for many pairs in ONE query, keyed by {@link evalPairKey}; absent = none. */
+  /**
+   * {@link latestFor} for many pairs in ONE query, keyed by {@link evalPairKey}; absent = none.
+   * `metrics.rowScores` is left out: a page of verdicts never reads the samples, and a client eval
+   * may carry 10 000 of them. A two-sample comparison reads them through {@link latestFor}.
+   */
   latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, ModelEvalRecord>>;
 }

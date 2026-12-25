@@ -19,8 +19,8 @@
  *      otherwise `incomplete_upload` and the upload stays open so the client can send the rest.
  *      R2's `InvalidPart` at the first file's multipart complete (a listed part is not the stored
  *      one) is the same retryable `incomplete_upload`: nothing is aborted, the claim is released;
- *      Each file's header (part 1) is read by the intake's validator only when its rule asks for
- *      it — one header in memory at a time, keeping only the cross-file summary;
+ *      Each file's header (part 1) is read for the intake's validator a bounded few at a time
+ *      (`headerReadAhead`), keeping only the cross-file summary;
  *   2. a job token's upload takes the job's base, provenance and trace (`resolveJobArtifact`),
  *      never what was declared, and its primary output becomes the job's `output_artifact_id`;
  *   3. a refusal (bad magic, a reference the tenant does not own, a failed write) aborts every
@@ -37,11 +37,13 @@ import { sha256Bytes } from '../../../domain/shared/hash';
 import { recordJobArtifact, resolveJobArtifact, type JobArtifactTarget } from '../../training/storeJobArtifact';
 import type { ArtifactRecord, ArtifactUploadedPart } from '../artifactRepository';
 import { intakeArtifact, type ArtifactWriter, type StoreArtifactResult } from '../artifactIntake';
+import { fanOutFiles } from '../fileFanOut';
 import type { ArtifactSizedFile } from '../validateArtifactFiles';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { dropSession } from './abortUpload';
 import { CHUNKED_FILE_MAX_BYTES, claimStaleBefore, findOwnedSession, isInvalidPartError, partCount } from './chunkedUploadPolicy';
 import { chunkedFailureSpan, orphanUploadTrace } from './chunkedUploadSpans';
+import { headerReadAhead } from './headerReadAhead';
 import type { ChunkedUploadDeps, UploadCaller, UploadPartRecord, UploadSessionFile, UploadSessionRecord, UploadSessionRepository } from './uploadSessionPorts';
 
 export type CompleteUploadResult =
@@ -60,11 +62,19 @@ type Assembly<F> = { ok: true; files: F[] } | { ok: false; reason: string; path:
 /** Every part 1..k of every file, sizes adding up. */
 export function assembleParts(session: UploadSessionRecord, parts: readonly UploadPartRecord[]): Assembly<AssembledFile> {
   const files: AssembledFile[] = [];
+  // One pass over the parts: a 256 GiB file has 8 192 of them.
+  const byPath = new Map<string, UploadPartRecord[]>();
+  for (const part of parts) {
+    const held = byPath.get(part.path);
+    if (held) held.push(part);
+    else byPath.set(part.path, [part]);
+  }
   for (const file of session.files) {
-    const mine = parts.filter((p) => p.path === file.path).sort((a, b) => a.partNumber - b.partNumber);
+    const mine = (byPath.get(file.path) ?? []).sort((a, b) => a.partNumber - b.partNumber);
+    const present = new Set(mine.map((p) => p.partNumber));
     const k = partCount(file.bytes);
     const missing: number[] = [];
-    for (let n = 1; n <= k; n++) if (!mine.some((p) => p.partNumber === n)) missing.push(n);
+    for (let n = 1; n <= k; n++) if (!present.has(n)) missing.push(n);
     if (missing.length > 0) return { ok: false, reason: `${file.path} is missing part ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', ...' : ''} of ${k}`, path: file.path };
     if (mine.length !== k) return { ok: false, reason: `${file.path} has parts beyond its declared ${k}`, path: file.path };
     const received = mine.reduce((n, p) => n + p.bytes, 0);
@@ -89,31 +99,37 @@ export function assembleParts(session: UploadSessionRecord, parts: readonly Uplo
  */
 type RetryablePart = { path: string } | null;
 
-/** Completes each file's multipart upload; its digest is composed from the parts' (see DIGEST above). */
+/**
+ * Completes each file's multipart upload; its digest is composed from the parts' (see DIGEST above).
+ * The FIRST file completes alone, because only its refusal is retryable ({@link RetryablePart}: nothing
+ * else may have been consumed); the rest then complete a few at a time.
+ */
 function multipartWriter(multipart: ChunkedUploadDeps['multipart'], retryable: { part: RetryablePart }): ArtifactWriter<AssembledFile> {
   return {
     async write(_r2Prefix, files, written, timing, clock) {
-      const out: ArtifactFile[] = [];
-      for (const f of files) {
-        let t = clock();
-        try {
-          await multipart.complete(f.file.key, f.file.multipartUploadId, f.parts);
-          written.push(f.file.key);
-        } catch (err) {
-          if (written.length === 0 && isInvalidPartError(err)) retryable.part = { path: f.path };
+      const complete = async (f: AssembledFile): Promise<void> => {
+        await multipart.complete(f.file.key, f.file.multipartUploadId, f.parts);
+        written.push(f.file.key);
+      };
+      const first = files.slice(0, 1);
+      let t = clock();
+      try {
+        await fanOutFiles(first, complete).catch((err: unknown) => {
+          if (isInvalidPartError(err)) retryable.part = { path: first[0]!.path };
           throw err;
-        } finally {
-          timing.uploadMs += clock() - t;
-        }
-        t = clock();
-        try {
-          const sha256 = await compositePartDigest(f.partSha256, sha256Bytes);
-          out.push({ path: f.path, sha256, bytes: f.size, digestAlg: 'sha256-parts-32MiB' });
-        } finally {
-          timing.digestMs += clock() - t;
-        }
+        });
+        await fanOutFiles(files.slice(1), complete);
+      } finally {
+        timing.uploadMs = clock() - t;
       }
-      return out;
+      t = clock();
+      try {
+        return await Promise.all(files.map(async (f): Promise<ArtifactFile> => (
+          { path: f.path, sha256: await compositePartDigest(f.partSha256, sha256Bytes), bytes: f.size, digestAlg: 'sha256-parts-32MiB' }
+        )));
+      } finally {
+        timing.digestMs = clock() - t;
+      }
     },
   };
 }
@@ -195,8 +211,8 @@ async function completeClaimed(
       id: session.artifactId,
       format: session.format,
       files: assembled.files,
-      // Part 1's kept header, read when the validator asks for it: ONE header in memory at a time.
-      readHeader: (f) => deps.sessions.readHeader(session.id, f.path, session.tenantId),
+      // Part 1's kept header, asked for one file at a time, a bounded few read ahead.
+      readHeader: headerReadAhead(assembled.files, (f) => deps.sessions.readHeader(session.id, f.path, session.tenantId)),
       maxFileBytes: CHUNKED_FILE_MAX_BYTES,
       createdBy: session.createdBy,
       architecture: session.architecture,

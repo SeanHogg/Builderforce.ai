@@ -95,7 +95,7 @@ export interface ArtifactWriteTiming {
 /**
  * How a door's bytes reach R2. `write` returns each file's manifest entry (path, sha256, bytes);
  * it pushes every key it has written onto `written` AS IT GOES, so a later failure can remove
- * exactly those, and THROWS on failure.
+ * exactly those, and THROWS on failure, once nothing of it is still in flight.
  */
 export interface ArtifactWriter<F extends ArtifactSizedFile> {
   write(r2Prefix: string, files: readonly F[], written: string[], timing: ArtifactWriteTiming, clock: () => number): Promise<ArtifactFile[]>;
