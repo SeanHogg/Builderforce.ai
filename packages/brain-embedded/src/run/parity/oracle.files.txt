@@ -40,6 +40,7 @@ packages/brain-embedded/src/runStore/continueChat.test.ts
 packages/brain-embedded/src/runStore/continueClaim.test.ts
 packages/brain-embedded/src/runStore/continueStop.test.ts
 packages/brain-embedded/src/runStore/createChatStamp.test.ts
+packages/brain-embedded/src/runStore/deliveredTrace.regression.test.ts
 packages/brain-embedded/src/runStore/dropRun.test.ts
 packages/brain-embedded/src/runStore/earlyDelegation.child.test.ts
 packages/brain-embedded/src/runStore/earlyDelegation.test.ts
