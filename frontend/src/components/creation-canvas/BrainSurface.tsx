@@ -181,6 +181,8 @@ export function BrainSurface({
   // Who the running animation below is for, when it is not this viewer's own turn.
   const askingCollaborators = collaborators.filter((member) => member.askingBrain);
   const showPresence = joinedCollaborator != null || typingCollaborators.length > 0 || askingCollaborators.length > 0;
+  // Before the first message the history region holds the starting points instead of the conversation.
+  const showStarters = !!starters?.length && !messages.length && !running && !pendingTurn && !streamingText && !trace?.length;
 
   return (
     <WebAiSurface
@@ -204,17 +206,16 @@ export function BrainSurface({
           <i aria-hidden>•••</i>
         </span>)}
       </div> : undefined}
-      empty={tab === 'chat' && starters?.length && !messages.length && !running && !pendingTurn && !streamingText && !trace?.length ? (
-        <SurfaceEmptyState
-          layout="docked"
-          title={tBrain('emptyGreeting')}
-          hint={tBrain('emptyHint')}
-          starters={<PromptStarters heading={t('startingPoints')} items={starters} onPick={seedCanvasComposer} />}
-        />
-      ) : undefined}
+      // The log is mounted before its first message (never the surface's `empty` slot, which replaces the thread):
+      // a live region announces only what is added after it exists.
       thread={tab === 'chat'
-        ? <div className={styles.brainDockTimeline} role="log" aria-label={t('brainChatHistory')} tabIndex={0}>
-          <TranslationPickerScope openModelPicker={() => { if (composerId) requestComposerMenu(composerId, 'agents', 'coordinator'); }}>
+        ? <div className={styles.brainDockTimeline} role="log" aria-label={t('brainChatHistory')} tabIndex={0} data-empty={showStarters || undefined}>
+          {showStarters ? <SurfaceEmptyState
+            layout="docked"
+            title={tBrain('emptyGreeting')}
+            hint={tBrain('emptyHint')}
+            starters={<PromptStarters heading={t('startingPoints')} items={starters} onPick={seedCanvasComposer} />}
+          /> : <TranslationPickerScope openModelPicker={() => { if (composerId) requestComposerMenu(composerId, 'agents', 'coordinator'); }}>
           <BrainConversationView
             conv={conversation}
             showExecutionSteps={showExecutionSteps}
@@ -233,7 +234,7 @@ export function BrainSurface({
             revealMessage={revealMessage}
             {...(composerCommands ? { renderMessage: composerCommands.renderMessage, onRunCommand: composerCommands.run } : {})}
           />
-          </TranslationPickerScope>
+          </TranslationPickerScope>}
         </div>
         : <div className={styles.brainDockContext}>
           <BrainContextPanel node={node} nodes={nodes} edges={edges} transcript={messages} />

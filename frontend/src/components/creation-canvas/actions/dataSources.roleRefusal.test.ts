@@ -10,7 +10,7 @@ import { StudioError } from '@builderforce/model-studio';
 
 const importCanvasDataset = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/modelStudio/webModelStudioClient', () => ({ importCanvasDataset }));
-vi.mock('@/lib/auth', () => ({ getStoredTenantToken: () => 'tenant-token' }));
+vi.mock('@/lib/auth', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth')>()), getStoredTenantToken: () => 'tenant-token' }));
 
 import { CORPUS_ROLE_REQUIRED, canvasDataSourceActions } from './dataSources';
 import type { CanvasActionContext } from './context';

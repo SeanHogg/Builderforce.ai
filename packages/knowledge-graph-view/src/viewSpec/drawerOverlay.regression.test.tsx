@@ -65,7 +65,7 @@ describe('the left panel overlays a full-bleed stage', () => {
         expect(surfaceCss).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.aw-drawer\s*\{\s*transition:width \.22s ease/);
         // Outside that block the drawer only ever turns its transition off (the reduced-motion rule).
         const outside = surfaceCss.replace(/@media \(prefers-reduced-motion: no-preference\)\s*\{[^{}]*\{[^{}]*\}\s*\}/g, '');
-        expect(declarationsOf(outside, '.aw-drawer')).not.toMatch(/transition\s*:\s*(?!none)/);
+        expect(declarationsOf(outside, '.aw-drawer')).not.toMatch(/transition\s*:(?!\s*none)/);
     });
 
     it('regression: the open drawer is an overlay inside the stage, beside the stage content (never a flow sibling of the stage)', () => {
