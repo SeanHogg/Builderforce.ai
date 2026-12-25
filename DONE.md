@@ -1,3 +1,18 @@
+## ✅ RESOLVED 2026-12-25 — The Agent World on an empty session matches the mockup
+
+Six gaps between the live Canvas World and `.builderforce/design/agent-world.html`, reported from a guest session with no project:
+
+- **Places are objects in view.** The empty session opens at the mockup's camera (distance 52) instead of 11 m round the HQ, and place plates pin to their object or hide, never to the stage edge. Badge, sign and label bands read camera distance (`cameraDistance`, `ZOOM_BANDS`), so a short stage no longer opens on dots.
+- **Colour.** Furniture reads eight new material tokens plus a screen bezel (`--stage-room-*`) through one kind-to-role map (`FURNITURE_ROLE`), with the World's one surface finish. The room designer's colour inputs take hex (`hexColor`), so an unpainted piece no longer shows black.
+- **HQ room.** The default stand-up room is the mockup's furnished 12 x 9 m room with 2.4 m walls (`standupRoom`).
+- **Left panel.** It overlays the stage, takes its width at once and slides by transform, so object framing and keyboard resize read the final width.
+- **Toolbar and rail.** Both show before a graph is published. With no project the Canvas draws the World's empty lot, and the guidance reads on the site sign.
+- **Hover card.** Every place and agent answers hover and click by the nearest box under the pointer. A click on empty ground lets the pick go.
+- **One camera reader.** `placementCamera` in `@builderforce/stage3d/kit` replaces eight inline copies.
+- **Measured.** `hoverTargetOn` per pointer move, first version (a box per target) against the shipped one, median of 7 runs, same pick on all 200 rays at each size: 9.6 → 1.4 µs at 20 targets, 104 → 16 µs at 200, 934 → 196 µs at 2,000. The static comparison against 5dd9d6d1a covered 51 files: 40 pass, 8 review (the per-frame and pointer findings were read; only hover needed a change), 3 truncated and so unmeasured (`Stage.tsx`, `placement/world.ts`, `roomDesign.ts`).
+- **Review.** Two fresh Opus reviews; every finding fixed except the Launch pad's caption, which hides at the opening view as the mockup's does. Duplicate check against 5dd9d6d1a: 159 → 157, touched files 2 → 0, clones 0 → 0.
+- **Not verified:** the rendered look in a real browser (dark, light, 360 px).
+
 ## ✅ RESOLVED 2026-12-24 — The memory MCP server starts without the npm registry (MEM-G131)
 
 - `MEM-G131` **The installed memory MCP server could miss Claude Code's 30 s connect timeout.** The installer registered an unversioned `npx -y -p @seanhogg/builderforce-memory-mcp -p …` launch, so every session start queried the npm registry before the server ran.
