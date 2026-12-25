@@ -626,7 +626,7 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
 
 ### Pipeline efficiency analysis (deterministic, every run)
 
-**Status: designed 2026-12-23, not built.** The analysis that found this session's optimizations becomes a rule set in the deterministic engine, and every run executes it, so no one has to rerun it by hand. That analysis covered span counts per step, cache rebuilds on every step, writes per persisted span, orchestration against model time, and CPU hot spots. It reuses the run-delta registry, `RuleFinding`, lineage, baseline ratchet and standards ledger. It adds no second registry, finding type or reporter.
+**Status: built and running on all seven hosts (see the status below).** The analysis that found this session's optimizations becomes a rule set in the deterministic engine, and every run executes it, so no one has to rerun it by hand. That analysis covered span counts per step, cache rebuilds on every step, writes per persisted span, orchestration against model time, and CPU hot spots. It reuses the run-delta registry, `RuleFinding`, lineage, baseline ratchet and standards ledger. It adds no second registry, finding type or reporter.
 
 | Rule id | Input | Fails when |
 |---|---|---|
@@ -653,7 +653,7 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
     - `POST /v1/run-outcome` has a 1 MiB body limit, and a client drops the evidence whole rather than exceed it.
     - The `analyze_run_efficiency` tool is offered to the verify role.
     - The bench reports `efficiencyFindings`, `efficiencyMeasured` and `efficiencyUnmeasured` per cell. At 3704818cf only the cloud and on-prem cells were measured, and each one reported `efficiency.sink-write-amplification`.
-  - **Not done yet:** the per-span database writers (the cloud's `timelineSink.workflow`, the on-prem `persistSpan`) still run. Removing them needs approval to edit two protected cloud tests.
+  - **Per-span writers removed** in 26fd213db, after the user approved the edits to the protected tests. At 5dd9d6d1a all 34 cells are measured, with zero findings.
 - **Scope is counted per attempt, not per ideal step:**
   - A `step` operation is counted against `max(steps, invocations)`. A parked approval tick or a resumable retry repeats the step's stages without advancing it, so each pause or retry adds one allowed repeat across the run.
   - `kernel`, `start`, `compose` and `host_settle` are per invocation.
@@ -668,6 +668,68 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
   - A checkpoint saved before this change delivers no trace, even one paused at step 0. The analysis is then unmeasured, never a partial pass.
   - A Stop that arrives between ticks, when an alarm starts or while the run is paused, records no trace. The analysis is unmeasured, never zero.
   - After an eviction, a host that resumes from its store keeps the evicted tick's partial spans, while the cloud runner restarts from the previous cursor. Each trace is consistent on its own, but the two traces differ.
+
+### Complexity and scaling (acceptance criteria for every pipeline change)
+
+**Status: specified 2026-12-24.** The growth check is provided by the deterministic performance tools (`measurePerformance` in `packages/agent-tools/src/performance.ts` and the `bench performance` command), which are in progress. This section is their acceptance criteria. It is not a second suite. The nested-scan audit of the kernel hot paths is in progress. Big-O stays the first lens, but O(log n) is not the target everywhere. The target is the lowest practical class for each operation. The fastest operation is the one that is removed.
+
+**Target class by operation:**
+
+| Operation | Target | Approach |
+|---|---|---|
+| Key lookup | O(1) average | `Map` |
+| Membership check | O(1) average | `Set` |
+| Indexed database lookup | O(log n) | B-tree index |
+| Sorted search | O(log n) | Binary search |
+| Process every record | O(n) | One pass |
+| Comparison sort | O(n log n) | Built-in sort, once |
+| Repeated computation of unchanged input | O(1) on a cache hit | Memoization keyed on identity or a version token |
+
+**Engineering targets:**
+- O(1) average for repeated lookups.
+- O(log n) for indexed searches.
+- At most O(n) for routine collection processing where practical.
+- Zero unnecessary nested scans.
+- Zero redundant model calls.
+- Zero recomputation of unchanged state.
+- Bounded memory.
+
+**Where it applies in the pipeline.** Each row is audited against the code, and the finding is recorded here when measured:
+
+| Area | What to check | Code |
+|---|---|---|
+| Tool registry | Lookups by name are `Map` hits, not `Array.find` per call | the shared tool registry, `kernelSelection.ts` |
+| Agent routing | Routing decisions that depend only on stable input are computed once | `turnModel.ts` `decideModel`, `pipeline-route` |
+| Context assembly | The transcript updates incrementally; no per-turn rebuild of unchanged rows | `policy/compaction/fold.ts` `foldRows`, `compact.ts` `messagesTokens` (measured 57 ms over 110 turns at 55869e0ce, so low priority) |
+| Memory retrieval | Retrieval is indexed and result sizes are bounded | `context_pack`, recall |
+| Workflow tracing | Spans aggregate in one pass | `spanCollector.ts`, `runSettle.ts` trace and efficiency |
+| State persistence | Incremental, batched writes; one telemetry write per settle (done: 0 per-span writes) | checkpoint store, `run_model_outcomes` |
+| Prompt construction | Static instructions are cached, and relevant instructions load on demand | system prompt and skills assembly |
+| Database access | No N+1 queries | cloud host ports |
+| Model inference | Fewer tokens, redundant turns and unnecessary calls | turn limits (12 known findings), cache-read share |
+| Tool execution | The largest measured cost: about 1,440 ms of the 1,541 ms `dispatch` at 55869e0ce. The gates are 97 ms. | host tool implementations (vscode 831 ms, on-prem 402 ms) |
+
+**Scaling benchmark** (provided by `bench performance` / `measurePerformance`). It runs each hot operation at n = 100, 1,000 and 10,000 on synthetic input. For each 10× step it computes the growth ratio of two deterministic measures: operation counts (comparisons, lookups, iterations and queries, counted by the operation under test) and allocated bytes. Each benchmarked operation declares its class as registry data, one row per operation. The CI gate fails when either measured ratio exceeds the declared class's allowance. Time is reported for every size, but it is never gated, because millisecond growth ratios on shared runners are too noisy to gate on. The allowances per class:
+
+| Class | 10× data | 100× data |
+|---|---:|---:|
+| O(1) | 1× | 1× |
+| O(log n) | 1.5× | 2× |
+| O(n) | 10× | 100× |
+| O(n log n) | 15× | 200× |
+| O(n²) | 100× | 10,000× |
+
+*The growth figures are illustrative, starting from n = 100. Operation counts are exact. For allocated bytes, the gate takes the median of repeated samples. The slack for each class is recorded beside it, as the stage budgets do, and is never widened to make a run pass. A measure that is 0 at the smallest size has no growth ratio. It is reported as `unmeasured` for that operation and judged by an absolute ceiling, never as a ceiling of 0 and never as a pass. A missing sample is `unmeasured`, never a pass.*
+
+**Acceptance for every pipeline change.** Each criterion is measured on its own and reported before and after:
+1. Computational complexity: the scaling suite's class per operation.
+2. Execution latency: stage and operation p50/p95 from the replay.
+3. Memory: allocated bytes in the scaling suite, and the `MAX_TRACE_SPANS` bound.
+4. Database operations: telemetry writes per run, and queries per request.
+5. Token consumption: prompt tokens per turn and cache-read share.
+6. Model turns: turns per cell against the limits.
+
+A change that improves one of these and regresses another reports both. A label or telemetry rename alone is not an optimization.
 
 ## 8. Web creation workspace
 
@@ -693,4 +755,6 @@ For VSIX diagnostics, compare settled captures with the same workspace, executor
 - [x] Record [live Canvas diagnostics](#live-canvas-capture-on-2026-12-22) and identify the provider failure.
 - [x] Every host carries spans with the run and delivers them once in the final outcome payload. No host writes a row for each span. Telemetry writes per cloud run went from one per closed span (`sink-write-amplification` in all 13 cloud and on-prem cells at 3704818cf) to a measured 0 at [5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118).
 - [x] The [pipeline efficiency rules](#pipeline-efficiency-analysis-deterministic-every-run) run in every run's settle step, in the `analyze_run_efficiency` tool and in every bench cell. [Replay at 5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118) reports zero findings on all seven hosts. Three rules are measured per cloud and on-prem cell and two per in-process cell; the rest are reported as `unmeasured`.
+- [ ] The `bench performance` growth check runs in CI against the [complexity criteria](#complexity-and-scaling-acceptance-criteria-for-every-pipeline-change), and every benchmarked operation stays within its declared class.
+- [ ] The nested-scan audit of the pipeline hot paths finds zero unnecessary nested scans and zero recomputation of unchanged state. Each fix is measured.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).
