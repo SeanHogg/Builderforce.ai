@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-25 — First visit to the Canvas: nothing covers the World or the privacy choice
+
+Found by opening the live Canvas as a new guest and comparing it with `.builderforce/design/agent-world.html`:
+
+- **Left panel.** The World opened with the panel over it, hiding half of the "Three things to know" card. The Canvas now starts it closed, as the mockup does; a link that names a chat or an agent opens it. The card is also layered above the panel in every host (`worldHud.css`).
+- **Tour offer.** The "Guided tour" card opened over the privacy card and hid its buttons, almost completely at 360px. `useSectionTour` now holds an automatic offer until the privacy card is off screen, without spending its once-only visit. The board walkthrough uses the same hook. The signal is `useConsentPromptOpen` in `lib/analyticsConsent.ts`.
+
 ## ✅ RESOLVED 2026-12-25 — The Agent World on an empty session matches the mockup
 
 Six gaps between the live Canvas World and `.builderforce/design/agent-world.html`, reported from a guest session with no project:
