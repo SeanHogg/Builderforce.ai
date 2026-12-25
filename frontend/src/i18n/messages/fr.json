@@ -43495,6 +43495,7 @@
       "unboundedQuery": "Requête sans limite de lignes",
       "cacheBypass": "Lecture cachable qui contourne le cache",
       "nestedIteration": "Boucle imbriquée sur une collection (quadratique)",
+      "superlinearInLoop": "Tri, copie ou reconstruction répétés dans une boucle",
       "regexRedos": "Expression régulière sujette au retour arrière catastrophique",
       "bundleWeight": "Paquet serveur lourd dans le code client",
       "renderHot": "Rendu répété évitable",

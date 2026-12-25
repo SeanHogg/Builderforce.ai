@@ -43497,6 +43497,7 @@
       "unboundedQuery": "无行数限制的查询",
       "cacheBypass": "可缓存读取绕过了缓存",
       "nestedIteration": "对集合的嵌套循环（平方复杂度）",
+      "superlinearInLoop": "循环内重复排序、复制或重建集合",
       "regexRedos": "易发生灾难性回溯的正则表达式",
       "bundleWeight": "客户端代码引入了重量级服务端包",
       "renderHot": "可避免的重复渲染",

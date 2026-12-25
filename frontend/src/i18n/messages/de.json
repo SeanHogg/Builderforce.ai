@@ -43495,6 +43495,7 @@
       "unboundedQuery": "Abfrage ohne Zeilenlimit",
       "cacheBypass": "Cachebarer Lesezugriff umgeht den Cache",
       "nestedIteration": "Verschachtelte Schleife über eine Sammlung (quadratisch)",
+      "superlinearInLoop": "Sortieren, Kopieren oder Neuaufbau in jeder Schleifenrunde",
       "regexRedos": "Regulärer Ausdruck mit katastrophalem Backtracking-Risiko",
       "bundleWeight": "Schweres Server-Paket im Client-Code",
       "renderHot": "Vermeidbares erneutes Rendern",

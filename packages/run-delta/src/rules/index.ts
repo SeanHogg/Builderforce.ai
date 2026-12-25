@@ -53,6 +53,7 @@ import { cacheBypass } from './performance/cacheBypass.js';
 import { nestedIteration } from './performance/nestedIteration.js';
 import { regexRedos } from './performance/regexRedos.js';
 import { renderHot } from './performance/renderHot.js';
+import { superlinearInLoop } from './performance/superlinearInLoop.js';
 import { unboundedQuery } from './performance/unboundedQuery.js';
 import { catchAllAdded } from './quality/catchAllAdded.js';
 import { commentedOutCode } from './quality/commentedOutCode.js';
@@ -90,7 +91,7 @@ export const BUILT_IN_RULES: readonly DeltaRule[] = [
         installScriptAdded,
     ].map(withStride),
     // performance (C6.1)
-    ioInLoop, syncIo, unboundedQuery, cacheBypass, nestedIteration, regexRedos, bundleWeight, renderHot,
+    ioInLoop, syncIo, unboundedQuery, cacheBypass, nestedIteration, superlinearInLoop, regexRedos, bundleWeight, renderHot,
     // quality: test integrity (C8.2)
     testDeleted, testSkipped, onlyAdded, assertionsReduced, matcherWeakened,
     suppressionAdded, timeoutRaised, snapshotUpdatedWithImpl, assertionEditedWithImpl, catchAllAdded,

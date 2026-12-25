@@ -43495,6 +43495,7 @@
       "unboundedQuery": "Consulta sin límite de filas",
       "cacheBypass": "Lectura cacheable que omite la caché",
       "nestedIteration": "Bucle anidado sobre una colección (cuadrático)",
+      "superlinearInLoop": "Ordenación, copia o reconstrucción repetida dentro de un bucle",
       "regexRedos": "Expresión regular propensa a retroceso catastrófico",
       "bundleWeight": "Paquete de servidor pesado en código cliente",
       "renderHot": "Renderizado repetido evitable",
