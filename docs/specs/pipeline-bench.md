@@ -719,7 +719,22 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
 | O(n log n) | 15× | 200× |
 | O(n²) | 100× | 10,000× |
 
-*The growth figures are illustrative, starting from n = 100. Operation counts are exact. For allocated bytes, the gate takes the median of repeated samples. The slack for each class is recorded beside it, as the stage budgets do, and is never widened to make a run pass. A measure that is 0 at the smallest size has no growth ratio. It is reported as `unmeasured` for that operation and judged by an absolute ceiling, never as a ceiling of 0 and never as a pass. A missing sample is `unmeasured`, never a pass.*
+*The growth figures are illustrative, starting from n = 100. Operation counts are exact. For allocated bytes, the gate takes the median of repeated samples.*
+
+**Growth rule.** Every sample is compared with every earlier, smaller sample, not only with the smallest. For a pair of sizes (a, b) with a < b, the measured value at b must not exceed:
+
+`value(a) × f(b) / f(a) × 1.15`
+
+Here f is the declared class's growth function. For integer counts, 1 is added to that ceiling.
+
+Comparing every pair is what stops a large constant from hiding super-linear growth. A "linear" operation that costs 1,000,000 + n² passes against the smallest sample alone. It fails once n² dominates, because one 10× step then grows its count by about 50×. The per-pair check also accepts real linear, n log n and binary-search counts, whose step-to-step ratios sit just above or below the ideal.
+
+**When the rule reports `unmeasured`:**
+- a measure whose base is 0;
+- a sample whose size range is under 10× (nothing to compare);
+- a missing sample.
+
+None of these is ever reported as a pass. An absolute ceiling, where the operation declares one, still applies. The 15% slack is the recorded slack for every class, and it is never widened to make a run pass.
 
 **Acceptance for every pipeline change.** Each criterion is measured on its own and reported before and after:
 1. Computational complexity: the scaling suite's class per operation.
