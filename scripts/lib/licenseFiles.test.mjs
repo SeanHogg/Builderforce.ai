@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { EXCEPTIONS, licenseFileProblems, licenseTextProblems } from './licenseFiles.mjs';
+import { packagesWithoutNotice } from './bundledPackages.mjs';
+import { EXCEPTIONS,licenseFileProblems, licenseTextProblems } from './licenseFiles.mjs';
 
 const LICENSE = readFileSync(new URL('../../LICENSE', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
@@ -90,4 +91,18 @@ test('regression: the published agent runtime names the OpenClaw notice in its f
   const runtime = new URL('../../agent-runtime/', import.meta.url);
   assert.ok(JSON.parse(readFileSync(new URL('package.json', runtime), 'utf8')).files.includes('THIRD_PARTY_NOTICES'));
   assert.match(readFileSync(new URL('THIRD_PARTY_NOTICES', runtime), 'utf8'), /^Copyright \(c\) 2025 Peter Steinberger\r?$/m);
+});
+
+test('regression: the agent runtime notice covers every library inside a2ui.bundle.js', () => {
+  // regression: the bundle shipped A2UI, Lit and markdown-it without their licences.
+  const notices = readFileSync(new URL('../../agent-runtime/THIRD_PARTY_NOTICES', import.meta.url), 'utf8');
+  // The renderer's dependencies (vendor/a2ui/renderers/lit/package.json) and theirs. The bundle is not tree-shaken.
+  const libraries = [
+    '@a2ui/lit', 'signal-polyfill', 'lit', 'lit-html', 'lit-element', '@lit/reactive-element', '@lit/context', '@lit-labs/signals',
+    'signal-utils', 'markdown-it', 'linkify-it', 'mdurl', 'entities', 'uc.micro', 'punycode.js',
+  ];
+  assert.deepEqual(packagesWithoutNotice(new Map(libraries.map((name) => [name, null])), notices), []);
+  for (const line of ['Copyright 2025 Google LLC', 'Copyright 2024 Bloomberg Finance L.P.', 'Apache License', 'BSD 3-Clause License']) {
+    assert.ok(notices.includes(line), line);
+  }
 });
