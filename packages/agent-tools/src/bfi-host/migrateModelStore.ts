@@ -14,7 +14,7 @@
  */
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { isMissing, isPartFileName, messageOf, writeThroughPart } from './partFile.js';
+import { isMissingDir, isPartFileName, messageOf, writeThroughPart } from './partFile.js';
 
 export interface ModelStoreMigration {
   moved: string[];

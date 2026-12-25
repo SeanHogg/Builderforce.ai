@@ -24,6 +24,7 @@ import type { LocalRatingVerdict } from './turnRating';
  * `/api/brain` client surface; any backend conforming to these signatures works.
  */
 export interface BrainPersistenceAdapter {
+  deliverSlides?: import('./run/slideDelivery').DeliverSlides;
   listChats(params?: { projectId?: string; limit?: number; offset?: number }): Promise<BrainChat[]>;
   /**
    * Archived chats — the ones `listChats` hides (`isArchived = true`), most recently

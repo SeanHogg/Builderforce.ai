@@ -133,7 +133,7 @@ export function createArtifactUploadRoutes(db: Db): Hono<HonoEnv> {
       }
       return storeFailure(c, result);
     }
-    return artifactCreated(c, deps.store.repo, caller.tenantId, result.artifact);
+    return artifactCreated(c, result.artifact);
   });
 
   router.delete('/models/artifacts/uploads/:uploadId', trainJobTokenOrSession(), requireRole(TenantRole.DEVELOPER), async (c) => {

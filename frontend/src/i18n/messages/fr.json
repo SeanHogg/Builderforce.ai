@@ -2480,6 +2480,8 @@
     "tenantRoleLabel": "{role, select, viewer {Observateur} contributor {Contributeur} developer {Développeur} manager {Gestionnaire} owner {Propriétaire} other {{role}}}",
     "tenantRoleDescription": "{role, select, viewer {Accès en lecture seule aux tableaux, au travail et à l’effectif.} contributor {Modifier les canevas partagés avec vous ; lecture seule partout ailleurs dans l’espace de travail.} developer {Créer et exécuter des agents, travailler le tableau et voir les analyses de livraison.} manager {Inviter des personnes, gérer les rôles et les intégrations, et voir toutes les vues d’analyse.} owner {Contrôle total, y compris la facturation, les clés d’API et la suppression de l’espace de travail.} other {}}",
     "requiresDeveloperRole": "Nécessite le rôle Développeur",
+    "requiresManagerRole": "Nécessite le rôle Responsable",
+    "requiresOwnerRole": "Nécessite le rôle Propriétaire",
     "closePanel": "Fermer le panneau",
     "panel": "Panneau",
     "copy": "Copier",

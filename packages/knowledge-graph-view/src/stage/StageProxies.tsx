@@ -16,6 +16,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useRoving } from '../useRoving';
 import { MAX_PROXIES, PROXY_SIZE, proxyItems, type ProxyItem } from './a11y/proxyItems';
+import { placementCamera } from '@builderforce/stage3d/kit';
 import type { StageBus } from './anchor/stageBus';
 import type { Placement } from './types';
 
@@ -49,7 +50,7 @@ function useStops(bus: StageBus, keep: readonly number[]): { stops: Stop[]; of: 
         const rebuild = () => {
             const index = bus.pickIndex, p = bus.placement, view = bus.projector, keys = bus.keys;
             // A compact World level keeps its entire keyboard route even when the camera crops several districts.
-            const retain = p?.cacheKey.split('|')[1] === 'world' && p.a11y.length <= MAX_PROXIES ? p.a11y.map(item => item.slot) : keep;
+            const retain = p && placementCamera(p) === 'world' && p.a11y.length <= MAX_PROXIES ? p.a11y.map(item => item.slot) : keep;
             const items = index && p && view ? proxyItems(p.a11y, index, view, retain, MAX_PROXIES) : [];
             setBuilt({ stops: items.flatMap((item) => { const key = keys[item.slot]; return key ? [{ ...item, key }] : []; }), of: index ? p : null });
         };

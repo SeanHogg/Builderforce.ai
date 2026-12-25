@@ -22,6 +22,7 @@ import { TrainingParamsGrid } from './TrainingParamsGrid';
 import { TrainingRunControls } from './TrainingRunControls';
 import { LossCurve } from './LossCurve';
 import { PublishModelSection } from './PublishModelSection';
+import { withLogLine } from './trainingLogLines';
 import { TrainingLogView } from './TrainingLogView';
 import { DatasetsTab, JobsTab } from './TrainingListsTabs';
 import { useTrainingJobSetup } from './useTrainingJobSetup';
@@ -91,7 +92,7 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
   const setup = useTrainingJobSetup({ browserFits });
 
   const appendLog = useCallback((msg: string) => {
-    setLogs(prev => [...prev, msg]);
+    setLogs(prev => withLogLine(prev, msg));
     onLog?.(msg);
   }, [onLog]);
   const addLossStep = useCallback((step: TrainingStep) => setLossHistory(prev => [...prev, step]), []);
@@ -130,7 +131,7 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
   // (setLogs, not appendLog, so a caller's inline onLog never re-triggers the load).
   useEffect(() => {
     if (!workspaceEnabled) return;
-    const report = (key: 'logDatasetsLoadFailed' | 'logJobsLoadFailed') => (error: unknown) => setLogs(prev => [...prev, t(key, { error: errorText(error) })]);
+    const report = (key: 'logDatasetsLoadFailed' | 'logJobsLoadFailed') => (error: unknown) => setLogs(prev => withLogLine(prev, t(key, { error: errorText(error) })));
     client.listDatasets(projectId).then(setDatasets).catch(report('logDatasetsLoadFailed'));
     client.listTrainingJobs(projectId).then(setJobs).catch(report('logJobsLoadFailed'));
   }, [client, projectId, workspaceEnabled, datasetsVersion, errorText, t]);

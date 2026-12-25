@@ -117,6 +117,8 @@ export type BrainStreamFn = (
 
 /** Persistence subset the loop needs (matches BrainPersistenceAdapter). */
 export interface BrainRunPersistence {
+  authoredSlides?(): import('../run/slideDelivery').SlideDeck | undefined;
+  deliverSlides?: import('../run/slideDelivery').DeliverSlides;
   sendMessages(
     chatId: RunKey,
     messages: Array<{ role: string; content: string; metadata?: string; eventKey?: string }>,

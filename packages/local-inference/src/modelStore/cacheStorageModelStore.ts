@@ -70,7 +70,7 @@ export function createCacheStorageModelStore(options: CacheStorageModelStoreOpti
     },
 
     async putStream(key, body, meta = {}) {
-      await content.put(key, body, headersFor(meta));
+      await content.put(key, body, headersFor(meta), meta.sha256);
     },
 
     async open(key) {

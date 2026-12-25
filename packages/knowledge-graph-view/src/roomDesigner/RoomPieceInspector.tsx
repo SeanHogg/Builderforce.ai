@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, type RoomFurniture } from '@builderforce/creation-canvas-contract';
+import { hexColor } from '@builderforce/design-system/tokens';
+import { FURNITURE_ROLE } from '@builderforce/stage3d/kit';
 import type { RoomPalette } from '@builderforce/stage3d';
 import type { FurnitureDesigner } from './useFurnitureDesigner';
 import type { RoomDesignerLabels, RoomDesignerPorts } from './roomDesignerTypes';
@@ -33,7 +35,7 @@ export function RoomPieceInspector({ designer, palette, labels, ports }: {
 
     if (!item) return <p className="aw-rd-hint">{labels.noSelection}</p>;
     const spec = ROOM_FURNITURE_SPECS[item.kind];
-    const colour = item.color ?? spec.color ?? palette.table;
+    const colour = hexColor(item.color ?? spec.color ?? palette[FURNITURE_ROLE[item.kind]]);
 
     const uploadImage = async (file: File) => {
         // The piece it started on, patched on the design as it is when the upload lands (`patchPiece` reads the latest one).

@@ -35,7 +35,11 @@ export type SseFrameParser = {
 };
 
 export function createSseFrameParser(): SseFrameParser {
-  let buffer = "";
+  // The unfinished line, as the pieces it arrived in: only NEW text is ever searched for a line
+  // ending, so a frame split over many chunks costs its own length once, not once per chunk.
+  let partial: string[] = [];
+  // A trailing `\r` waiting to learn whether the next chunk starts with its `\n`.
+  let heldCr = "";
   let started = false;
   let eventName: string | undefined;
   let dataLines: string[] = [];
@@ -63,44 +67,50 @@ export function createSseFrameParser(): SseFrameParser {
     // `id:` and `retry:` carry no meaning for a single request/response exchange.
   }
 
-  function drain(final: boolean): SseFrame[] {
+  function drain(incoming: string, final: boolean): SseFrame[] {
     const out: SseFrame[] = [];
-    if (!started && buffer.length > 0) {
+    let text = heldCr + incoming;
+    heldCr = "";
+    if (!started && text.length > 0) {
       started = true;
-      if (buffer.charCodeAt(0) === 0xfeff) buffer = buffer.slice(1);
+      if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
     }
     let pos = 0;
-    for (;;) {
-      const cr = buffer.indexOf("\r", pos);
-      const lf = buffer.indexOf("\n", pos);
-      if (cr === -1 && lf === -1) break;
+    const takeLine = (end: number): string => {
+      partial.push(text.slice(pos, end));
+      const line = partial.join("");
+      partial = [];
+      return line;
+    };
+    // Each terminator is searched for again only once passed, so neither scan repeats.
+    let cr = text.indexOf("\r");
+    let lf = text.indexOf("\n");
+    while (cr !== -1 || lf !== -1) {
       if (cr !== -1 && (lf === -1 || cr < lf)) {
         // A trailing `\r` may be the first half of a `\r\n` split across chunks.
-        if (cr === buffer.length - 1 && !final) break;
-        processLine(buffer.slice(pos, cr), out);
-        pos = buffer[cr + 1] === "\n" ? cr + 2 : cr + 1;
+        if (cr === text.length - 1 && !final) break;
+        processLine(takeLine(cr), out);
+        pos = text[cr + 1] === "\n" ? cr + 2 : cr + 1;
       } else {
-        processLine(buffer.slice(pos, lf), out);
+        processLine(takeLine(lf), out);
         pos = lf + 1;
       }
+      if (cr !== -1 && cr < pos) cr = text.indexOf("\r", pos);
+      if (lf !== -1 && lf < pos) lf = text.indexOf("\n", pos);
     }
-    buffer = buffer.slice(pos);
+    if (cr !== -1) heldCr = "\r";
+    partial.push(text.slice(pos, text.length - heldCr.length));
     if (final) {
-      if (buffer.length > 0) processLine(buffer, out);
-      buffer = "";
+      const last = takeLine(pos);
+      if (last !== "") processLine(last, out);
       dispatch(out);
     }
     return out;
   }
 
   return {
-    push(text: string): SseFrame[] {
-      buffer += text;
-      return drain(false);
-    },
-    end(): SseFrame[] {
-      return drain(true);
-    },
+    push: (text) => drain(text, false),
+    end: () => drain("", true),
   };
 }
 

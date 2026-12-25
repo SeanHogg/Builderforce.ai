@@ -1,6 +1,6 @@
 /**
  * regression: a kernel turn's preparation is measured. Every turn holds ONE `kernel.tool_selection`, ONE `kernel.turn_compaction`
- * and ONE `kernel.turn_decision`, each nested inside the invocation's top-level `kernel` span, declared `per: 'turn'` in the
+ * and ONE `kernel.turn_decision`, each nested inside its tick's top-level `kernel` span (one per tick, each tick counted an invocation), declared `per: 'turn'` in the
  * registry and held to the run's turn count, so an ordinary run reports no efficiency error for them. The top-level `kernel`
  * span already covers their time: the orchestration total sums top-level spans only, so the new spans are never counted twice.
  */
@@ -78,19 +78,25 @@ describe("regression: the kernel's per-turn operations are measured", () => {
     expect(row.efficiency?.measured).toEqual(expect.arrayContaining(["efficiency.cardinality-exceeded", "efficiency.undeclared-operation"]));
   });
 
-  it("each new span lies inside the top-level kernel span, which is the only one the orchestration total sums", async () => {
+  it("each new span lies inside its own tick's top-level kernel span, and only those top-level spans are summed by the orchestration total", async () => {
     const run = await twoTurnRun();
+    const trace = run.rows[0]!.trace!;
+    // One top-level span per tick, and the in-process loop ticks once per turn.
     const kernel = run.metrics.filter((m) => m.stage === "kernel" && !m.operation);
-    expect(kernel).toHaveLength(1);
-    const outer = kernel[0]!;
+    expect(trace.invocations).toBe(2);
+    expect(kernel).toHaveLength(trace.invocations!);
     for (const op of NEW_OPERATIONS) {
-      for (const inner of run.metrics.filter((m) => m.stage === "kernel" && m.operation === op)) {
-        expect(inner.startedAt).toBeGreaterThanOrEqual(outer.startedAt);
-        expect(inner.endedAt!).toBeLessThanOrEqual(outer.endedAt!);
+      const spans = run.metrics.filter((m) => m.stage === "kernel" && m.operation === op);
+      expect(spans.map((m) => m.step), op).toEqual([0, 1]);
+      for (const inner of spans) {
+        // Paired by step (each tick here advances one), never by time alone: adjacent ticks can share a boundary millisecond.
+        const outer = kernel.filter((m) => m.step === inner.step);
+        expect(outer, `${op} step ${inner.step}`).toHaveLength(1);
+        expect(inner.startedAt).toBeGreaterThanOrEqual(outer[0]!.startedAt);
+        expect(inner.endedAt!).toBeLessThanOrEqual(outer[0]!.endedAt!);
       }
     }
     // Not double-counted: the orchestration total over the trace equals the same total with the new spans removed.
-    const trace = run.rows[0]!.trace!;
     const without = { spans: trace.spans.filter((s) => !(s.stage === "kernel" && (NEW_OPERATIONS as readonly string[]).includes(s.op ?? ""))) };
     expect(orchestrationMs(trace)).toBe(orchestrationMs(without));
   });

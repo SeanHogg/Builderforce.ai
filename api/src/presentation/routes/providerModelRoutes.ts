@@ -24,15 +24,13 @@ import {
   replaceProviderModelSelection,
 } from '../../application/llm/providerModelSelection';
 
-import { accessOrRefusal } from './llm/access';
+import { withAccess } from './llm/withAccess';
 
 /** `models` is validated by `normalizeModelSelection`, which owns the id rules. */
 const ProviderModelsBody = z.object({ models: z.unknown().optional() });
 
 export function mountProviderModelRoutes(router: Hono<HonoEnv>): void {
-  router.get('/provider-keys/:provider/models', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/provider-keys/:provider/models', withAccess<'/provider-keys/:provider/models'>(async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
     if (!providerSupportsModelChoice(provider)) {
@@ -51,11 +49,9 @@ export function mountProviderModelRoutes(router: Hono<HonoEnv>): void {
       selected: selections[provider] ?? [],
       maxSelected: MAX_SELECTED_PROVIDER_MODELS,
     });
-  });
+  }));
 
-  router.put('/provider-keys/:provider/models', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.put('/provider-keys/:provider/models', withAccess<'/provider-keys/:provider/models'>(async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider) || !providerSupportsModelChoice(provider)) {
       return c.json({ error: 'unsupported_provider' }, 400);
@@ -80,5 +76,5 @@ export function mountProviderModelRoutes(router: Hono<HonoEnv>): void {
 
     await replaceProviderModelSelection(c.env, access.tenantId, provider, normalized.models);
     return c.json({ ok: true, selected: normalized.models });
-  });
+  }));
 }

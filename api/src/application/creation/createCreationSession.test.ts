@@ -51,6 +51,13 @@ const input = (over: Partial<CreateCreationSessionInput> = {}): CreateCreationSe
 beforeEach(() => { created.inputs = []; ids = 0; });
 
 describe('createCreationSession', () => {
+  it('seeds the editor deck as editable slide content', async () => {
+    const { db } = makeDb();
+    const markdown = '## Status\n- Ready';
+    await createCreationSession(deps(db), input({ title: 'Launch', slidesMarkdown: markdown }));
+    expect(created.inputs[0]!.objects).toMatchObject([{ kind: 'slides', content: { title: 'Launch', markdown } }]);
+  });
+
   it('replays the board an idempotency key already made, without asking the quota or writing', async () => {
     const prior = { id: 's-0', title: 'Earlier', revision: 4 };
     const { db, batches } = makeDb([[claimed(prior)]]);

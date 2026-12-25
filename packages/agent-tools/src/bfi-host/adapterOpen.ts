@@ -31,7 +31,7 @@ export interface TenantAdapterStoreDeps {
     /** The row a ref names (the static catalog, then the tenant rows). */
     rowOf(ref: string): LocalCatalogModel | undefined;
     /** The absolute store path of one artifact-relative file of a tenant row. */
-    pathOf(row: LocalCatalogModel, file: string): string;
+    pathOf(row: LocalCatalogModel, file: string): Promise<string>;
 }
 
 /** The parsed `adapter_config.json`: a JSON object, or a typed `adapter_config_invalid`. */
@@ -71,8 +71,18 @@ export function withTenantAdapters(store: FileModelStore, deps: TenantAdapterSto
         const { row, baseRef } = adapter;
         const mismatch = tenantAdapterArchitectureRefusal(row);
         if (mismatch) throw new Error(mismatch);
-        if (!(await baseReady(baseRef))) throw new Error(`${TENANT_ADAPTER_BASE_MISSING}: ${baseRef}`);
-        const config = await readAdapterConfig(ref, deps.pathOf(row, TENANT_ADAPTER_CONFIG_FILE));
+        if (!(await baseReady(baseRef))) {
+            // A base unsafe to follow reads absent too, but downloading it cannot help: `pathOf` refuses it as what it is.
+            const baseRow = deps.rowOf(baseRef);
+            if (baseRow?.source.kind === 'tenant') for (const file of baseRow.source.files) await deps.pathOf(baseRow, file);
+            throw new Error(`${TENANT_ADAPTER_BASE_MISSING}: ${baseRef}`);
+        }
+        // The configuration must be listed beside the selected weights, including nested PEFT bundles.
+        const files = row.source.kind === 'tenant' ? row.source.files : [];
+        const weightsPath = files[0] ?? '';
+        const configPath = weightsPath.slice(0, weightsPath.lastIndexOf('/') + 1) + TENANT_ADAPTER_CONFIG_FILE;
+        if (!files.includes(configPath)) throw new Error(`adapter_config_invalid: ${ref}: missing ${configPath}`);
+        const config = await readAdapterConfig(ref, await deps.pathOf(row, configPath));
         // The row's first file is its safetensors weights (`tenantCatalogRows`): the store's own open reads it.
         const weights = await store.open(ref);
         let base: HfOpenedModel;

@@ -59,11 +59,31 @@ describe("withTenantAdapters — open", () => {
     put(dir, "lora1", "adapter_model.safetensors", "LORA");
     put(dir, "lora1", "adapter_config.json", '{"r":8}');
     const store = createFileModelStore(dir, vi.fn(), { rows: () => rows });
+    storeManifest(dir, LORA_MANIFEST);
     const opened = await store.open(refOf(rows, "tenant-lora1"));
     expect(opened.bytes).toBe(6);
     expect(await text(opened.stream)).toBe("WEIGHT");
     expect(opened.loraAdapter).toMatchObject({ totalBytes: 4, config: { r: 8 }, architecture: "qwen3" });
     expect(await text(opened.loraAdapter!.chunks)).toBe("LORA");
+  });
+
+  it("regression: nested adapters open the listed config beside their named weights", async () => {
+    const dir = tempDir();
+    const files = ["extra.safetensors", "peft/adapter_config.json", "peft/adapter_model.safetensors"];
+    const listing = { ...LORA, files: files.map(path => ({ path, bytes: 4 })) };
+    const contents = { "extra.safetensors": "SKIP", "peft/adapter_config.json": '{"r":8}', "peft/adapter_model.safetensors": "LORA" };
+    const rows = rowsOf(BASE, listing);
+    const store = createFileModelStore(dir, vi.fn(), {
+      rows: () => rows,
+      manifestOf: manifestsOf(BASE_MANIFEST, manifestFor(listing, contents)),
+      tenantFetch: async url => new Response(Object.entries(contents).find(([file]) => url.endsWith(file))?.[1] ?? "WEIGHT"),
+    });
+    const ref = refOf(rows, "tenant-lora1");
+    await store.download(ref);
+    const opened = await store.open(ref);
+    expect(await text(opened.stream)).toBe("WEIGHT");
+    expect(await text(opened.loraAdapter!.chunks)).toBe("LORA");
+    expect(opened.loraAdapter!.config).toEqual({ r: 8 });
   });
 
   it("a base that is not downloaded is a typed refusal naming the base ref", async () => {
@@ -150,6 +170,7 @@ describe("withTenantAdapters — status and download", () => {
     const rows = rowsOf(BASE);
     put(dir, "base1", "model.gguf", "WEIGHT");
     const store = createFileModelStore(dir, vi.fn(), { rows: () => rows });
+    storeManifest(dir, BASE_MANIFEST);
     const opened = await store.open(refOf(rows, "tenant-base1"));
     expect(opened.loraAdapter).toBeUndefined();
     expect(await text(opened.stream)).toBe("WEIGHT");

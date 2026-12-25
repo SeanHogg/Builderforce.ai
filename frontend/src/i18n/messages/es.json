@@ -2480,6 +2480,8 @@
     "tenantRoleLabel": "{role, select, viewer {Observador} contributor {Colaborador} developer {Desarrollador} manager {Gerente} owner {Propietario} other {{role}}}",
     "tenantRoleDescription": "{role, select, viewer {Acceso de solo lectura a tableros, trabajo y plantilla.} contributor {Editar los lienzos compartidos contigo; solo lectura en el resto del espacio de trabajo.} developer {Crear y ejecutar agentes, trabajar el tablero y ver los análisis de entrega.} manager {Invitar personas, gestionar roles e integraciones y ver todas las vistas de análisis.} owner {Control total, incluida la facturación, las claves de API y la eliminación del espacio de trabajo.} other {}}",
     "requiresDeveloperRole": "Requiere el rol de Desarrollador",
+    "requiresManagerRole": "Requiere el rol de Gerente",
+    "requiresOwnerRole": "Requiere el rol de Propietario",
     "closePanel": "Cerrar el panel",
     "panel": "Panel",
     "copy": "Copiar",

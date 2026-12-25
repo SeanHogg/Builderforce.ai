@@ -20,7 +20,12 @@ import { manifestFromColumns, storedManifestOf } from './artifactManifestColumns
 
 type Row = typeof modelArtifacts.$inferSelect;
 
-function artifactRecordOf(row: Row): ArtifactRecord {
+/** The columns a new artifact is inserted with (`created_at` is the database's). Both inserts use it. */
+export function artifactValuesOf(record: NewArtifactRecord) {
+  return { ...record, manifest: storedManifestOf(record.manifest) };
+}
+
+export function artifactRecordOf(row: Row): ArtifactRecord {
   return {
     id: row.id,
     tenantId: row.tenantId,
@@ -47,7 +52,7 @@ export class ArtifactDbRepository implements ArtifactRepository {
   constructor(private readonly db: Db) {}
 
   async insert(record: NewArtifactRecord): Promise<ArtifactRecord> {
-    const [row] = await this.db.insert(modelArtifacts).values({ ...record, manifest: storedManifestOf(record.manifest) }).returning();
+    const [row] = await this.db.insert(modelArtifacts).values(artifactValuesOf(record)).returning();
     if (!row) throw new Error('model_artifacts insert returned no row');
     return artifactRecordOf(row);
   }

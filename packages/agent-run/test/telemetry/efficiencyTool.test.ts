@@ -4,6 +4,7 @@
  * not in agent-tools' core catalog).
  */
 import { describe, expect, it } from "vitest";
+import { freshTally, tallyTurn, tallyTurnAsked } from "../../src/telemetry/runTally.js";
 import { freshState } from "../../src/runState.js";
 import { registryOf } from "../../src/runCatalog.js";
 import { runEfficiencyPortOf } from "../../src/telemetry/efficiencyTool.js";
@@ -56,4 +57,60 @@ describe("the run's registry", () => {
     expect(registryOf({} as never).has("analyze_run_efficiency")).toBe(true);
     expect(registryOf({ tools: [] } as never).has("analyze_run_efficiency")).toBe(true);
   });
+});
+
+it("dispatches live performance checks through the shared registry and honors static-check", async () => {
+  const telemetry = freshTally();
+  const port = runEfficiencyPortOf({ ...freshState(TEST_POLICY), telemetry });
+  const registry = registryOf({} as never);
+  const dispatch = (granted = true) => registry.dispatch("analyze_run_efficiency",
+    { performance: { current: true, limits: { tokens: { max: 5 }, modelTurns: { max: 2 } } } },
+    { caps: { capabilities: new Set(granted ? ["static-check"] : []) }, runEfficiency: port } as never);
+  expect((await dispatch(false)).data.ok).toBe(false);
+  tallyTurnAsked(telemetry);
+  expect((await dispatch()).data.status).toBe("unmeasured");
+  tallyTurn(telemetry, "model", { inputTokens: 5, outputTokens: 1 });
+  expect((await dispatch()).data).toMatchObject({ status: "fail", measured: { tokens: 6, modelTurns: 1 } });
+  tallyTurnAsked(telemetry);
+  tallyTurn(telemetry, "model", undefined);
+  expect((await dispatch()).data.status).toBe("unmeasured");
+});
+
+it("dispatches source review and bounded performance repair", async () => {
+  const { rememberPerformanceRead, performanceRepair } = await import("../../src/policy/finish/performance.js");
+  const state = freshState(TEST_POLICY);
+  const before = "const matches = ids.map(id => index.has(id))";
+  const source = "const matches = ids.map(id => rows.includes(id))";
+  let reads = 0;
+  const caps = { capabilities: new Set(["static-check","repo.read"]), repoRead: {
+    readFile: async () => ({ ok: true, content: ++reads === 1 ? source : before + ";" }),
+  } };
+  const result = await registryOf({} as never).dispatch("analyze_run_efficiency", { performance: { source, before } },
+    { caps, runEfficiency: runEfficiencyPortOf(state) } as never);
+  expect(result.data).toMatchObject({ status: "review", added: [{ rule: "repeated-scan" }] });
+  const ctx = { state, ports: { capabilities: caps } } as never;
+  rememberPerformanceRead(state,{ ok: true, path: "a.ts", offset: 1, content: before });
+  state.writtenPaths = ["a.ts"];
+  expect(await performanceRepair(ctx)).toContain("repeated-scan");
+  expect(await performanceRepair(ctx)).toBeNull();
+  expect(await performanceRepair(ctx)).toBeNull();
+  expect(reads).toBe(2);
+});
+
+it("uses language-aware comparisons on finish and rechecks only once", async () => {
+  const { rememberPerformanceRead,performanceRepair } = await import("../../src/policy/finish/performance.js");
+  const state = freshState(TEST_POLICY);
+  const path = "queries/users.sql";
+  const before = "SELECT email FROM users";
+  const source = "SELECT email FROM users WHERE lower(email) LIKE '%org'";
+  let reads = 0;
+  const caps = { capabilities:new Set(["repo.read","static-check"]),repoRead:{
+    readFile:async () => ({ok:true,content:++reads === 1 ? source : before}),
+  }};
+  const ctx = {state,ports:{capabilities:caps}} as never;
+  rememberPerformanceRead(state,{ok:true,path,content:before,offset:1});
+  state.writtenPaths = [path];
+  expect(await performanceRepair(ctx)).toContain("predicate-function");
+  expect(await performanceRepair(ctx)).toBeNull();
+  expect(reads).toBe(2);
 });

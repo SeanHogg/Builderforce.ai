@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+import { roleRefusalFields } from '@builderforce/tenant-role';
 import { createModelStudioClient } from './client';
 import { studioErrorText } from './host/ModelStudioHost';
 import { StudioError, refusingRole, studioErrorKey } from './studioError';
 
 /** A Viewer's 403 on a Developer action reads as the app's one localized role sentence, never the server's raw words. */
 
-const refused = (status: number) => Object.assign(new Error('Forbidden: insufficient role'), { status });
+/** The server's real Developer refusal body (code + required role) on a thrown transport error of `status`. */
+const refused = (status: number) => Object.assign(new Error('Forbidden: insufficient role'), { status, ...roleRefusalFields('developer') });
+const developerRefusalBody = JSON.stringify({ error: 'Forbidden: insufficient role', ...roleRefusalFields('developer') });
 
 function clientRefusing(error: Error) {
   const transport = {
@@ -56,7 +59,7 @@ describe('roleRequired', () => {
 
   it('regression: a 403 notebook answer maps to roleRequired; another refusal keeps trainingNotebookFailed', async () => {
     const answering = (status: number) => createModelStudioClient({
-      transport: { json: vi.fn(), text: vi.fn(), stream: vi.fn(async () => new Response('no', { status })), reportError: vi.fn() },
+      transport: { json: vi.fn(), text: vi.fn(), stream: vi.fn(async () => new Response(developerRefusalBody, { status })), reportError: vi.fn() },
       filenameFromResponse: (_res: Response, fallback: string) => fallback,
     } as never);
     await expect(answering(403).trainingNotebook('job-1', [])).rejects.toMatchObject({ code: 'roleRequired' });

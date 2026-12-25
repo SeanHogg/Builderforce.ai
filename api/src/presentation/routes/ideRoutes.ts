@@ -5,7 +5,7 @@
  */
 import { statusResponse } from '../middleware/errorResponse';
 import { Hono } from 'hono';
-import { and, asc, desc, eq, gt } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { Env, HonoEnv } from '../../env';
 import { type Db } from '../../infrastructure/database/connection';
 import { requestDb } from '../../application/shared/dbHandle';
@@ -30,6 +30,7 @@ import { parseBody, parseOptionalBody, z, zNonEmptyString, zOptionalString, zPro
 import { ARTIFACT_STORAGE_NOT_CONFIGURED } from './artifactHttp';
 import { buildDataset } from '../../application/dataset/buildDataset';
 import { trainingJobRow } from '../../application/training/trainingJobView';
+import { readTrainingLogs, readTrainingLogsAfter, trainingLogRow, type TrainingLogCursor } from '../../application/training/trainingLogReads';
 import { isTerminalTrainingStatus } from '../../application/training/trainingJobPorts';
 import { buildFailureStatus, datasetServicesFor } from './ideDatasetHttp';
 import { datasetViewById, datasetViewsForProject } from '../../application/dataset/datasetView';
@@ -93,16 +94,6 @@ const TRAINING_LOG_PAGE = 500;
 const TRAINING_LOG_POLL_MIN_MS = 1_000;
 const TRAINING_LOG_POLL_MAX_MS = 8_000;
 const TRAINING_LOG_STREAM_MAX_MS = 15 * 60_000;
-
-const trainingLogRow = {
-  id: ideTrainingLogs.id,
-  job_id: ideTrainingLogs.jobId,
-  epoch: ideTrainingLogs.epoch,
-  step: ideTrainingLogs.step,
-  loss: ideTrainingLogs.loss,
-  message: ideTrainingLogs.message,
-  created_at: ideTrainingLogs.createdAt,
-};
 
 async function resolveProjectId(db: Db, tenantId: number, param: string): Promise<number> {
   if (UUID_RE.test(param)) {
@@ -856,12 +847,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     if (!(await trainingJobInTenant(db, tenantId, c.req.param('id')))) return c.json({ error: 'Training job not found' }, 404);
-    const rows = await db
-      .select(trainingLogRow)
-      .from(ideTrainingLogs)
-      .where(eq(ideTrainingLogs.jobId, c.req.param('id')))
-      .orderBy(asc(ideTrainingLogs.createdAt)).limit(LIST_ROW_CAP);
-    return c.json(rows);
+    return c.json(await readTrainingLogs(db, c.req.param('id'), LIST_ROW_CAP));
   });
 
   router.post('/training/:id/logs', requireRole(TenantRole.DEVELOPER), async (c) => {
@@ -902,7 +888,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
-        let afterTimestamp = new Date(0);
+        let after: TrainingLogCursor | null = null;
         let complete = false;
         let idleMs = TRAINING_LOG_POLL_MIN_MS;
         const startedAt = Date.now();
@@ -911,18 +897,10 @@ export function createIdeRoutes(): Hono<HonoEnv> {
           const currentJob = jobRows[0];
           if (!currentJob) break;
           complete = isTerminalTrainingStatus(currentJob.status);
-          // Keep the watermark as the typed timestamp returned by Drizzle so the
-          // comparison and the ISO wire serialization share one precise value.
-          const logRows = await db
-            .select(trainingLogRow)
-            .from(ideTrainingLogs)
-            .where(and(eq(ideTrainingLogs.jobId, jobId), gt(ideTrainingLogs.createdAt, afterTimestamp)))
-            .orderBy(asc(ideTrainingLogs.createdAt))
-            .limit(TRAINING_LOG_PAGE);
-          for (const row of logRows) {
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify(row)}\n\n`));
-            afterTimestamp = row.created_at;
-          }
+          const tail: Awaited<ReturnType<typeof readTrainingLogsAfter>> = await readTrainingLogsAfter(db, jobId, after, TRAINING_LOG_PAGE);
+          const logRows = tail.rows;
+          after = tail.cursor;
+          for (const row of logRows) controller.enqueue(encoder.encode(`data: ${JSON.stringify(row)}\n\n`));
           if (complete) break;
           if (logRows.length === TRAINING_LOG_PAGE) continue;
           await new Promise((r) => setTimeout(r, idleMs));

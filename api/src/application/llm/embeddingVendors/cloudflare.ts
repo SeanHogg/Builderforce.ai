@@ -19,7 +19,6 @@
 
 import { embedderChainFor } from '@seanhogg/builderforce-memory/knowledge';
 import {
-  VendorFatalError,
   VendorRetryableError,
   executeEmbeddings,
   type EmbeddingGenParams,
@@ -27,7 +26,8 @@ import {
   type EmbeddingVendorModelEntry,
   type EmbeddingVendorModule,
 } from './types';
-import { workersAiCredentials, workersAiRunEndpoint } from '../../../infrastructure/workersAi/workersAiEndpoint';
+import { joinSentinel, splitCloudflareSentinel } from '../vendorSentinel';
+import { workersAiRunEndpoint } from '../../../infrastructure/workersAi/workersAiEndpoint';
 
 /** The chain's cloud link: the default model of this vendor, and its width. */
 const CHAIN_LINK = embedderChainFor('api')[0]!;
@@ -72,14 +72,10 @@ export const cloudflareEmbeddingModule: EmbeddingVendorModule = {
   catalog: CATALOG,
   defaultModel: DEFAULT_CLOUDFLARE_EMBEDDING_MODEL,
   apiKeyFrom(env) {
-    const creds = workersAiCredentials(env);
-    return creds ? `${creds.token}::${creds.accountId}` : null;
+    return joinSentinel(env.CLOUDFLARE_AI_API_TOKEN, env.CLOUDFLARE_ACCOUNT_ID);
   },
   async embed(params: EmbeddingGenParams): Promise<EmbeddingGenResult> {
-    const [token, accountId] = params.apiKey.split('::');
-    if (!token || !accountId) {
-      throw new VendorFatalError('cloudflare', 500, 'malformed cloudflare apiKey sentinel (expected "<token>::<accountId>")');
-    }
+    const { token, accountId } = splitCloudflareSentinel(params.apiKey);
     return executeEmbeddings({
       vendorId: 'cloudflare',
       endpoint: workersAiRunEndpoint(accountId, params.model),

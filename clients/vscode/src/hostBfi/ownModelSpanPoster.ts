@@ -7,17 +7,19 @@
  * never retried and never thrown into the work it measured.
  *
  * ONE poster per extension host: activation creates it and installs it
- * ({@link installOwnModelSpanPoster}); every emitter posts through {@link postOwnModelSpan}.
+ * (`installOwnModelSpanPoster`); every emitter posts through `postOwnModelSpan` — both in
+ * `ownModelSpanSink.ts`, which loads neither `vscode` nor the transport.
  */
 import * as vscode from "vscode";
-import type { OwnModelSpan } from "@builderforce/model-artifact";
 import { authedRaw } from "../bfApi/transport";
 import { outboxSecrets } from "../sync/outboxStorage";
 import { messageOf } from "../shared/messageOf";
+import type { OwnModelSpanPoster } from "./ownModelSpanSink";
+
+// Activation (`installOwnModelHost.ts`) creates and installs the poster from this one module.
+export { installOwnModelSpanPoster } from "./ownModelSpanSink";
 
 const SPANS_PATH = "/api/telemetry/spans";
-
-export type OwnModelSpanPoster = (span: OwnModelSpan) => void;
 
 export function createOwnModelSpanPoster(report: (line: string) => void): OwnModelSpanPoster {
   return (span) => {
@@ -27,19 +29,4 @@ export function createOwnModelSpanPoster(report: (line: string) => void): OwnMod
       if (r.status >= 400) throw new Error(`${SPANS_PATH} → HTTP ${r.status}`);
     })().catch((error: unknown) => report(`[own-model] ${span.kind} span not sent: ${messageOf(error)}`));
   };
-}
-
-let installed: OwnModelSpanPoster | undefined;
-
-/** Install the host's poster (activation); returns the uninstall. */
-export function installOwnModelSpanPoster(poster: OwnModelSpanPoster): () => void {
-  installed = poster;
-  return () => {
-    if (installed === poster) installed = undefined;
-  };
-}
-
-/** Post through the installed poster; a no-op before activation installs one. */
-export function postOwnModelSpan(span: OwnModelSpan): void {
-  installed?.(span);
 }

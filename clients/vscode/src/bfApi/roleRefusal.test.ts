@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * A Developer-role refusal (`403 { code: "role_required", details: { requiredRole: "developer" } }`)
- * is told through vscode.l10n as "Requires Developer role" — the web's wording — wherever the
+ * A role refusal (`403 { code: "role_required", details: { requiredRole } }`) is told through
+ * vscode.l10n as "Requires Developer / Manager / Owner role" — the web's wording — wherever the
  * extension turns a non-2xx answer into an error. Every other answer keeps what it threw before.
  */
 
@@ -34,9 +34,21 @@ describe("roleRefusalError", () => {
     expect(roleRefusalError(403, JSON.stringify(ROLE_BODY))?.message).toBe("l10n:Requires Developer role");
   });
 
-  it("regression: any other 403, a manager gate, a non-JSON body and a 500 are not role refusals", () => {
+  it("regression: a Manager-role 403 is the localized Manager sentence, not the Developer one", () => {
+    const error = roleRefusalError(403, { error: "manager role required", code: "role_required", details: { requiredRole: "manager" } }) as Error & { status: number; code: string };
+    expect(error.message).toBe("l10n:Requires Manager role");
+    expect(error.status).toBe(403);
+    expect(error.code).toBe("role_required");
+    expect((error.cause as Error).message).toBe("manager role required");
+  });
+
+  it("regression: an Owner-role 403 is the localized Owner sentence", () => {
+    expect(roleRefusalError(403, { error: "x", code: "role_required", details: { requiredRole: "owner" } })?.message).toBe("l10n:Requires Owner role");
+  });
+
+  it("regression: any other 403, a role code naming no role, a non-JSON body and a 500 are not role refusals", () => {
     expect(roleRefusalError(403, { error: "Forbidden" })).toBeNull();
-    expect(roleRefusalError(403, { error: "x", code: "role_required", details: { requiredRole: "manager" } })).toBeNull();
+    expect(roleRefusalError(403, { error: "x", code: "role_required" })).toBeNull();
     expect(roleRefusalError(403, "<html>Forbidden</html>")).toBeNull();
     expect(roleRefusalError(403, "")).toBeNull();
     expect(roleRefusalError(500, ROLE_BODY)).toBeNull();

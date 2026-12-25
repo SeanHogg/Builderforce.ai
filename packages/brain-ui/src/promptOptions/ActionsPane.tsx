@@ -8,7 +8,7 @@
  * The same pane renders a typed `/help` answer, including "no such command".
  */
 import { Fragment } from 'react';
-import type { ComposerHelpModel } from '@seanhogg/builderforce-brain-embedded';
+import type { ComposerHelpEntry, ComposerHelpModel } from '@seanhogg/builderforce-brain-embedded';
 import { CommandChoices } from './CommandChoices';
 import type { PromptOptionsLabels } from './types';
 
@@ -37,7 +37,7 @@ export function ActionsPane({ commands, labels, close }: ActionsPaneProps) {
         <div className="bf-pmenu__info" role="status">{labels.noSuchCommand.replace('{name}', unknown)}</div>
       )}
       {entries.length === 0 && <div className="bf-pmenu__empty">{labels.actionsEmpty}</div>}
-      {entries.map((entry) => {
+      {entries.map((entry: ComposerHelpEntry) => {
         const unavailable = entry.availability.ok ? undefined : entry.availability.reason;
         return (
           <Fragment key={entry.id}>

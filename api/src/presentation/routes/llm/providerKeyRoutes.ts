@@ -41,12 +41,10 @@ import { mountSubscriptionOAuthRoutes } from '../subscriptionOAuthRoutes';
 import { mountLocalCredentialRoutes } from '../localCredentialRoutes';
 import { KIMI_CODE_API_HOST } from '@builderforce/kimi-oauth';
 import { reportedFallback } from '../../../application/observability/caughtErrorReporter';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 
 export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
-  router.get('/provider-keys', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/provider-keys', withAccess(async (c, access) => {
     const details = await listTenantProviderKeys(c.env, access.tenantId);
     // Attach any "reconnect this account" alert to the LIST, not just the per-provider
     // status drawer — an operator who never opens the drawer would otherwise never learn
@@ -72,13 +70,11 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
       })),
       usageWindowDays: USAGE_WINDOW_DAYS,
     });
-  });
+  }));
 
-  router.get('/byo-precedence', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/byo-precedence', withAccess(async (c, access) => {
     return c.json({ entries: await listByoPrecedence(c.env, access.tenantId) });
-  });
+  }));
 
   // The connected accounts' models in the order the gateway tries them for a `byo_pool`
   // call of `role` (absent/unknown → no role: the tenant's precedence, exactly as the
@@ -90,9 +86,7 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
   // (`requestFundingOrder`). The gateway then tries the free tier before ANY connected
   // account, so a client places its own account BEHIND the gateway (it trails) even where
   // the account heads this order (`placeAccount`).
-  router.get('/byo-order', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/byo-order', withAccess(async (c, access) => {
     // A project id counts only when it is this tenant's — the gateway's own attribution
     // check — which also bounds the cache key to the tenant's projects.
     const query = parseByoOrderQuery({ role: c.req.query('role'), arcStage: c.req.query('arcStage'), agentic: c.req.query('agentic') });
@@ -106,13 +100,11 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
       source: 'presentation/routes/llm/providerKeyRoutes.ts',
     });
     return c.json({ role: order.role, freeFirst: funding.freeFirst === true, models: order.models });
-  });
+  }));
 
   // Credential health plus tenant-observed usage for the provider details drawer.
   // This does not expose or transmit the stored secret.
-  router.get('/provider-keys/:provider/status', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/provider-keys/:provider/status', withAccess<'/provider-keys/:provider/status'>(async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
     // `authAlert` is the DISPATCH-observed health signal, and it answers a question
@@ -146,16 +138,14 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
       ...(configured && authAlert ? { authAlert } : {}),
       usage,
     });
-  });
+  }));
 
   // Make one tiny, strict-pinned request through the same routing path as chat. The probe
   // itself — model choice, dispatch, failure classification, and the alert write/clear that
   // keeps the Integrations card honest — lives in `probeByoProvider`, because the DAILY
   // sweep (runByoCredentialHealthCron) must reach the identical verdict this button does.
   // When they disagreed, the page showed five green cards next to a failing test.
-  router.post('/provider-keys/:provider/test', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.post('/provider-keys/:provider/test', withAccess<'/provider-keys/:provider/test'>(async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
     const probe = await probeByoProvider(c.env, access.tenantId, provider);
@@ -208,14 +198,12 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
       ...(probe.diagnostic ? { diagnostic: probe.diagnostic } : {}),
       details: { provider, model: probe.model, upstreamStatus: probe.upstreamStatus },
     });
-  });
+  }));
 
   // Set the BYO precedence — the ordered provider list (most-preferred first) the
   // auto-select cloud pin leads its connected flagships by (e.g. Meta first). Registered
   // BEFORE `:provider` so the literal `priority` segment isn't captured as a provider id.
-  router.put('/provider-keys/priority', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.put('/provider-keys/priority', withAccess(async (c, access) => {
     const body = await parseOptionalBody(c, ByoPrecedenceBody);
     if (!Array.isArray(body.order)) return c.json({ error: 'order must be an array' }, 400);
     const parsed = body.order.map(parsePrecedenceRef);
@@ -224,11 +212,9 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
     }
     await setByoPrecedence(c.env, access.tenantId, parsed as NonNullable<(typeof parsed)[number]>[]);
     return c.json({ ok: true, order: body.order });
-  });
+  }));
 
-  router.put('/provider-keys/:provider', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.put('/provider-keys/:provider', withAccess<'/provider-keys/:provider'>(async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
     const body = await parseOptionalBody(c, ProviderKeyBody);
@@ -251,7 +237,7 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
     // the card would keep telling the operator to reconnect an account they just did.
     await clearProviderAuthAlert(c.env, access.tenantId, provider);
     return c.json({ ok: true, provider });
-  });
+  }));
 
   // The three subscription connects (Anthropic / OpenAI / xAI) are ONE flow that
   // differs only by provider data — it lives in its own module rather than as
@@ -265,14 +251,12 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
   // machine (Kimi refuses our egress; the editor and Rovr call it directly) — its own module.
   mountLocalCredentialRoutes(router);
 
-  router.delete('/provider-keys/:provider', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.delete('/provider-keys/:provider', withAccess<'/provider-keys/:provider'>(async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
     await deleteTenantProviderKey(c.env, access.tenantId, provider);
     // Nothing left to reconnect — retire the alert with the credential.
     await clearProviderAuthAlert(c.env, access.tenantId, provider);
     return c.json({ ok: true });
-  });
+  }));
 }

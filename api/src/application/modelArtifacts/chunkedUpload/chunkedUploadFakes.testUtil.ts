@@ -5,6 +5,8 @@
 import { FakeArtifactRepository, FakeBlobStore, FakeMultipartStore, FakeSpanSink, steppingClock } from '../modelArtifactFakes.testUtil';
 import { FakeTrainingJobs } from '../../training/trainingFakes.testUtil';
 import { FakeDatasetBlobs, FakeDatasetRepository } from '../../dataset/datasetFakes.testUtil';
+import type { ArtifactRecord, NewArtifactRecord } from '../artifactRepository';
+import { UPLOAD_RETIRED_AT, isRetired } from './chunkedUploadPolicy';
 import type {
   ChunkedUploadDeps,
   NewUploadPartRecord,
@@ -109,20 +111,38 @@ export class FakeUploadSessions implements UploadSessionRepository {
   async holdsClaim(id: string, claimedAt: Date): Promise<boolean> {
     return this.rows.get(id)?.completingAt?.getTime() === claimedAt.getTime();
   }
+  /** Where `registerArtifact` inserts: the harness's repository (one database, as in SQL). */
+  artifacts = new FakeArtifactRepository();
+  /** As the SQL: the row is inserted and the session consumed together, only under `claimedAt`. */
+  async registerArtifact(id: string, claimedAt: Date, record: NewArtifactRecord): Promise<ArtifactRecord | null> {
+    if (!(await this.holdsClaim(id, claimedAt))) return null;
+    const artifact = await this.artifacts.insert(record);
+    this.remove(id);
+    return artifact;
+  }
+  /** As the SQL: the claim becomes the retired one, only while it is still `claimedAt`. */
+  async retire(id: string, claimedAt: Date, r2Prefix: string, tenantId: number): Promise<{ registered: boolean } | null> {
+    if (!(await this.holdsClaim(id, claimedAt))) return null;
+    this.rows.get(id)!.completingAt = UPLOAD_RETIRED_AT;
+    return { registered: !!(await this.artifacts.findByPrefix(tenantId, r2Prefix)) };
+  }
+  private remove(id: string): void {
+    this.rows.delete(id);
+    this.lastPartAt.delete(id);
+    for (const key of [...this.parts.keys()]) if (key.startsWith(`${id}|`)) this.parts.delete(key);
+  }
   failDelete: Error | null = null;
   /** As the SQL: removes the session only while `claimedAt` is still its claim. */
   async delete(id: string, claimedAt: Date): Promise<boolean> {
     if (this.failDelete) throw this.failDelete;
     if (!(await this.holdsClaim(id, claimedAt))) return false;
-    this.rows.delete(id);
-    this.lastPartAt.delete(id);
-    for (const key of [...this.parts.keys()]) if (key.startsWith(`${id}|`)) this.parts.delete(key);
+    this.remove(id);
     return true;
   }
   async listStale(tenantId: number, cutoffs: StaleUploadCutoffs, limit: number): Promise<UploadSessionRecord[]> {
     return [...this.rows.values()]
       .filter((r) => r.tenantId === tenantId)
-      .filter((r) => claimFree(r, cutoffs.claimStaleBefore))
+      .filter((r) => claimFree(r, cutoffs.claimStaleBefore) || isRetired(r))
       .filter((r) => this.lastActivity(r) < cutoffs.idleBefore)
       .slice(0, limit);
   }
@@ -140,6 +160,7 @@ export function chunkedHarness(now = new Date('2026-12-24T01:00:00Z')) {
   const multipart = new FakeMultipartStore(blobs);
   const sessions = new FakeUploadSessions();
   sessions.now = now;
+  sessions.artifacts = repo;
   const spans = new FakeSpanSink();
   const jobs = new FakeTrainingJobs();
   const datasets = new FakeDatasetRepository();

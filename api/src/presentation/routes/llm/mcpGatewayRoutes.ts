@@ -20,15 +20,13 @@ import { McpCallBody } from '../llmRoutes.schemas';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { callGatewayMcpTool, listGatewayMcpTools, UnknownToolSurfaceError } from '../../../application/llm/mcpGateway';
 import { DEFAULT_TOOL_SURFACE, describeToolSurfaces } from '../../../application/llm/toolSurfaces';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 
 export function mountMcpGatewayRoutes(router: Hono<HonoEnv>): void {
   // The Brain's tool loop runs client-side, so it fetches the tenant's enabled
   // MCP tools here and registers each as a BrainAction whose run() posts to
   // /v1/mcp/call below.
-  router.get('/v1/mcp/tools', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/v1/mcp/tools', withAccess(async (c, access) => {
     const db = requestDb(c);
     // THREE sources, one list — built by the shared gateway module so this REST
     // transport and the spec JSON-RPC transport (`POST /mcp`) can never drift.
@@ -62,19 +60,15 @@ export function mountMcpGatewayRoutes(router: Hono<HonoEnv>): void {
       }
       throw e;
     }
-  });
+  }));
 
   // Static registry data, so it needs neither the tenant's tools nor a DB hit —
   // only proof that the caller is a real tenant.
-  router.get('/v1/mcp/surfaces', async (c) => {
-    const refusal = await accessOrRefusal(c);
-    if (refusal instanceof Response) return refusal;
+  router.get('/v1/mcp/surfaces', withAccess(async (c) => {
     return c.json({ surfaces: describeToolSurfaces() });
-  });
+  }));
 
-  router.post('/v1/mcp/call', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.post('/v1/mcp/call', withAccess(async (c, access) => {
     const body = await parseOptionalBody(c, McpCallBody);
     if (!body.extensionId || !body.tool) {
       return c.json({ error: 'extensionId and tool are required' }, 400);
@@ -108,5 +102,5 @@ export function mountMcpGatewayRoutes(router: Hono<HonoEnv>): void {
       const status = statusOf(e);
       return statusResponse(c, { error: safeToolError(body.tool, e instanceof Error ? e.message : 'MCP call failed') }, isClientError(status) ? status : 502, { source: 'presentation/routes/llm/mcpGatewayRoutes.ts', operation: 'gatewayMcpCall' }, e);
     }
-  });
+  }));
 }

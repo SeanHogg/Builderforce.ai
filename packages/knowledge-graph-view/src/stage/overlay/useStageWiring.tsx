@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CallSite, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { placementCamera } from '@builderforce/stage3d/kit';
 import { restructureOf } from './restructureTarget';
 import { useComputed } from '../../compute/useComputed';
 import { fillTemplate } from '../../labels';
@@ -192,7 +193,7 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
         if (folder) { if (drill.canEnter(folder).can) zoom.zoomInto(folder); return; }
         // A method is a station too (the method band's marks), so a station that cannot be entered falls through to its code.
         const station = map.stationOfKey(key);
-        const worldCamera = isWorldCamera(bus.placement?.cacheKey.split('|')[1] ?? '');
+        const worldCamera = !!bus.placement && isWorldCamera(placementCamera(bus.placement));
         const file = drill.view ? (station && drill.view.leaves.has(station.id) ? station.refs[0] : undefined) : !worldCamera ? entryFileOf(station) : undefined;
         if (file && drill.openFile) { drill.openFile(file); return; }
         if (station && (!key.startsWith('node:') || fileRefOf(key.slice(5)) === key.slice(5) || drill.hasMembers?.(station.id))

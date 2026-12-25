@@ -164,7 +164,8 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
 
     const fitRadius = Math.max(U, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2);
     const singleCity = city.districts.length <= 4 && maxZ - minZ < 64 * U && city.buildings.length > 0;
-    const center: Vec3 = !open && (!singleCity || city.districts.length < 3) ? [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2] : unit(target.target);
+    // A world with no buildings has nothing to centre on: it opens on the design's own target (M:1957).
+    const center: Vec3 = !open && city.buildings.length > 0 && (!singleCity || city.districts.length < 3) ? [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2] : unit(target.target);
     anchorHidden(marks, draft, 'station', center);
     const floors = open && worldElevatorFloors(open, { selectedFloor });
     const horizontalSpan = Math.abs((maxX - minX) * Math.cos(city.camera.theta)) + Math.abs((maxZ - minZ) * Math.sin(city.camera.theta));

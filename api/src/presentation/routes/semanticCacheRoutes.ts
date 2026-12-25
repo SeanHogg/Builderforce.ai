@@ -10,7 +10,8 @@
 
 import { Hono } from 'hono';
 import type { HonoEnv } from '../../env';
-import { accessOrRefusal, type TenantAccess } from './llm/access';
+import type { TenantAccess } from './llm/access';
+import { withAccess } from './llm/withAccess';
 import { semanticInvalidate, semanticLookup, semanticStore } from '../../application/llm/semanticCache';
 import { cacheScopeKey, principalScope } from '../../application/llm/cacheScope';
 import { parseOptionalBody, z } from './requestBody';
@@ -47,10 +48,7 @@ export function createSemanticCacheRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
   // POST /v1/semantic-cache/lookup → { hit?: { response, score } }
-  router.post('/lookup', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.post('/lookup', withAccess(async (c, access) => {
     const body = await parseOptionalBody(c, LookupBody);
 
     if (!Array.isArray(body.embedding) || body.embedding.length === 0) {
@@ -62,13 +60,10 @@ export function createSemanticCacheRoutes(): Hono<HonoEnv> {
 
     const hit = await semanticLookup(c.env, access.tenantId, namespace, embedding, threshold);
     return c.json({ hit: hit ?? undefined });
-  });
+  }));
 
   // POST /v1/semantic-cache/store → { ok: true }
-  router.post('/store', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.post('/store', withAccess(async (c, access) => {
     const body = await parseOptionalBody(c, StoreBody);
 
     if (!Array.isArray(body.embedding) || typeof body.response !== 'string') {
@@ -82,15 +77,13 @@ export function createSemanticCacheRoutes(): Hono<HonoEnv> {
       semanticStore(c.env, access.tenantId, namespace, embedding, body.response),
     );
     return c.json({ ok: true });
-  });
+  }));
 
   // DELETE /v1/semantic-cache?namespace= — explicit partition invalidation.
-  router.delete('/', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.delete('/', withAccess(async (c, access) => {
     await semanticInvalidate(c.env, access.tenantId, accessNamespace(access, c.req.query('namespace')));
     return c.json({ ok: true });
-  });
+  }));
 
   return router;
 }

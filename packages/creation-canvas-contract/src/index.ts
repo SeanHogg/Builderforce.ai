@@ -175,6 +175,9 @@ export * from './verticals.js';
 // TAM / SAM / SOM, both ways — shared so the canvas `marketSize` card and the deck's market
 // slide compute one number. See marketSize.ts.
 export * from './marketSize.js';
+// Which ad-targeting dimensions a spec constrains — the API's per-network refusal and the web
+// ad-set form read one rule. See adTargetingDimensions.ts.
+export * from './adTargetingDimensions.js';
 export * from './startupListing.js';
 export * from './deviceClients.js';
 export * from './workflowNodeKinds.js';

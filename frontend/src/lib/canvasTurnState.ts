@@ -34,6 +34,7 @@ export interface CanvasTurnState {
 
   /** A tool STAGED (`proposed`) or COMMITTED (`applied`) a canvas change - see `toolOutcomeChangedCanvas`. */
   canvasChanged: boolean;
+  authoredSlides?: { title: string; markdown: string };
   /** The reserved authoring phase is armed: research and board re-reads are withdrawn (set by the mutation rung's first re-statement). */
   authoringArmed: boolean;
   narrowSearches: number;

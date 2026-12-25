@@ -6,13 +6,14 @@
  * (promotionGate.ts) in SQL: a server eval, or a client eval of a format no server engine can
  * evaluate (`CLIENT_EVAL_FORMATS`). A pre-1426 row with no `source` counts by its engine.
  */
-import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { CLIENT_EVAL_FORMATS, SERVER_EVAL_ENGINES, type EngineId, type EvalSource } from '@builderforce/model-artifact';
 import type { Db } from '../database/connection';
 import { modelArtifacts, modelEvals } from '../database/schema';
 import {
   evalPairKey,
   type EvalPair,
+  type EvalVerdictRecord,
   type ModelEvalRecord,
   type ModelEvalRepository,
   type NewModelEvalRecord,
@@ -46,6 +47,9 @@ const effectiveSource = sql`coalesce(${modelEvals.source}, CASE WHEN ${inArray(m
 /** The promotable filter; the query joins `model_artifacts` for the format. */
 const promotable: SQL = or(sql`${effectiveSource} = 'server'`, inArray(modelArtifacts.format, [...CLIENT_EVAL_FORMATS]))!;
 
+/** The row without its per-row samples (`latestForMany`): dropped in SQL, so they never cross the wire. */
+const WITHOUT_ROW_SCORES = { ...getTableColumns(modelEvals), metrics: sql<unknown>`${modelEvals.metrics} - 'rowScores'`.as('metrics') };
+
 export class ModelEvalDbRepository implements ModelEvalRepository {
   constructor(private readonly db: Db) {}
 
@@ -56,34 +60,49 @@ export class ModelEvalDbRepository implements ModelEvalRepository {
   }
 
   async latestFor(tenantId: number, artifactId: string, datasetId: string): Promise<ModelEvalRecord | null> {
-    const found = await this.latestForMany(tenantId, [{ artifactId, datasetId }]);
-    return found.get(evalPairKey({ artifactId, datasetId })) ?? null;
+    const [row] = await this.newestPromotable(getTableColumns(modelEvals), tenantId, [{ artifactId, datasetId }]);
+    return row ? recordOf(row) : null;
   }
 
-  async latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, ModelEvalRecord>> {
-    const out = new Map<string, ModelEvalRecord>();
+  async latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, EvalVerdictRecord>> {
+    const out = new Map<string, EvalVerdictRecord>();
     if (pairs.length === 0) return out;
-    const wanted = new Set(pairs.map(evalPairKey));
-    const artifactIds = [...new Set(pairs.map((p) => p.artifactId))];
-    const datasetIds = [...new Set(pairs.map((p) => p.datasetId))];
-    // ONE query: the newest promotable row per (artifact, dataset); the pair filter is exact
-    // in memory, the SQL narrows by both id sets.
-    const rows = await this.db
-      .selectDistinctOn([modelEvals.artifactId, modelEvals.datasetId], { evalRow: modelEvals })
+    // ONE query, each pair asked once (two models may serve one artifact).
+    const wanted = [...new Map(pairs.map((pair) => [evalPairKey(pair), pair])).values()];
+    for (const row of await this.newestPromotable(WITHOUT_ROW_SCORES, tenantId, wanted)) {
+      if (row.datasetId) out.set(evalPairKey({ artifactId: row.artifactId, datasetId: row.datasetId }), recordOf(row));
+    }
+    return out;
+  }
+
+  /**
+   * THE verdict query: the newest promotable row of each pair. Per pair it walks `idx_model_evals_latest`
+   * from the newest eval and stops at the first promotable one, so it reads no older eval (nor its row
+   * samples). `model_artifacts` is joined INSIDE the subquery: from outside it, the planner cannot tell
+   * how many formats pass the filter, and sorts every eval instead. The pairs travel as one JSON parameter, whatever their number.
+   */
+  private newestPromotable(
+    columns: typeof WITHOUT_ROW_SCORES | ReturnType<typeof getTableColumns<typeof modelEvals>>,
+    tenantId: number,
+    pairs: readonly EvalPair[],
+  ): Promise<Row[]> {
+    const newest = this.db
+      .select(columns as typeof WITHOUT_ROW_SCORES)
       .from(modelEvals)
       .innerJoin(modelArtifacts, eq(modelArtifacts.id, modelEvals.artifactId))
       .where(and(
         eq(modelEvals.tenantId, tenantId),
-        inArray(modelEvals.artifactId, artifactIds),
-        inArray(modelEvals.datasetId, datasetIds),
+        sql`${modelEvals.artifactId} = wanted."artifactId"`,
+        sql`${modelEvals.datasetId} = wanted."datasetId"`,
         promotable,
       ))
-      .orderBy(modelEvals.artifactId, modelEvals.datasetId, desc(modelEvals.createdAt));
-    for (const { evalRow } of rows) {
-      if (!evalRow.datasetId) continue;
-      const key = evalPairKey({ artifactId: evalRow.artifactId, datasetId: evalRow.datasetId });
-      if (wanted.has(key)) out.set(key, recordOf(evalRow));
-    }
-    return out;
+      .orderBy(desc(modelEvals.createdAt))
+      .limit(1)
+      .as('newest');
+    const keys = Object.keys(columns) as Array<keyof typeof columns>;
+    return this.db
+      .select(Object.fromEntries(keys.map((key) => [key, newest[key]])) as unknown as typeof WITHOUT_ROW_SCORES)
+      .from(sql`jsonb_to_recordset(${JSON.stringify(pairs)}::jsonb) AS wanted("artifactId" uuid, "datasetId" text)`)
+      .innerJoinLateral(newest, sql`true`) as unknown as Promise<Row[]>;
   }
 }

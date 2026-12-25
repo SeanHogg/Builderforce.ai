@@ -85,7 +85,7 @@ export async function publishSite(
   if (!res) return undefined;
   // error-logging: a non-JSON body falls back to the HTTP status in the error below.
   const body = (await res.json().catch(() => ({}))) as Partial<PublishResult> & { error?: string };
-  // A Developer-role refusal reads as the localized role sentence, never the server's words.
+  // A role refusal reads as the localized role sentence, never the server's words.
   if (!res.ok) throw roleRefusalError(res.status, body) ?? new Error(body.error ?? `HTTP ${res.status}`);
   return body as PublishResult;
 }

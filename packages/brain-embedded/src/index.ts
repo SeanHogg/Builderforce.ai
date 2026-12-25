@@ -485,6 +485,7 @@ export { HISTORY_TOKEN_BUDGET } from '@seanhogg/builderforce-memory/working';
 // A stream that goes silent must END, not hang until the user presses Stop.
 export { readWithIdleWatchdog, StreamIdleError, STREAM_IDLE_MS } from './streamIdleWatchdog';
 export type { IdleWatchdogOptions, IdleWatchdogReader } from './streamIdleWatchdog';
+export { slideDeckForTurn, type SlideDeck, type DeliverSlides } from './run/slideDelivery';
 export { stableStringify } from '@builderforce/agent-tools';
 export type { PayloadBudget, PayloadBudgetOptions, PayloadBudgetStats, PayloadPriority, ChargePriority } from './transcriptBudget';
 

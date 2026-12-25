@@ -53,7 +53,7 @@ export function Handles({ bus, copy, ports, targets, live, picked, asked, hidden
             // A place's badge stands on its name plate's anchor, lifted clear of the plate: the chip above, the name under it.
             const at = screenOf(projector, badgeAnchorOf(t));
             if (at) spots.push({ key: t.key, x: at.x, y: at.y, verbWidth: widths.current.get(t.key) ?? VERB_WIDTH, asked: asked.has(t.key),
-                ...(t.pin ? { lift: PLATE_CLEAR_PX } : {}) });
+                ...(t.plate ? { lift: plateClearance(plateHeightOf(bus, t.plate)) } : {}) });
         }
         const placed = new Map(fitHandles(spots, projector).map((p) => [p.key, p]));
         for (const [key, el] of els.current) {

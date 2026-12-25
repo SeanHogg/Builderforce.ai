@@ -15,10 +15,12 @@
  *
  * The schema states no span cap: the engine's parse (`compactSpansOf`) cuts a handed trace at its cap and counts the rest dropped.
  */
+import { analyzePerformance, performanceSchema, type PerformanceCounters } from "./performance.js";
 import { defineTool } from "./tool.js";
 
 /** What the engine binds: run the efficiency rules over `trace` (the calling run's own trace when omitted). */
 export interface RunEfficiencyPort {
+  counters?(): PerformanceCounters | undefined;
   /** The report as plain JSON (findings, measured, unmeasured), or `undefined` when there is no trace to analyze. Throws on a malformed trace or budgets. */
   analyze(trace?: unknown, budgets?: unknown): Record<string, unknown> | undefined;
 }
@@ -28,11 +30,12 @@ const amount = { type: "number", minimum: 0 };
 
 export const analyzeRunEfficiencyTool = defineTool({
   name: "analyze_run_efficiency",
-  description: "Check a run's workflow trace for wasted orchestration work: stages or operations repeated more often than their declared scope allows (per run, invocation, step, turn or tool call), operations the workflow registry does not declare, and telemetry write amplification. Deterministic and read-only. Omit `trace` to analyze this run's own spans so far. A rule whose evidence is missing reports unmeasured, never a pass.",
+  description: "Use performance for deterministic scaling probes or resource budgets, separately from trace analysis. Check a run's workflow trace for wasted orchestration work: stages or operations repeated more often than their declared scope allows (per run, invocation, step, turn or tool call), operations the workflow registry does not declare, and telemetry write amplification. Deterministic and read-only. Omit `trace` to analyze this run's own spans so far. A rule whose evidence is missing reports unmeasured, never a pass.",
   requires: ["static-check"],
   parameters: {
     type: "object",
     properties: {
+      performance: performanceSchema,
       trace: {
         type: "object", required: ["spans"],
         description: "A delivered run trace (an outcome row's `trace`). Omit to analyze the current run.",
@@ -56,11 +59,16 @@ export const analyzeRunEfficiencyTool = defineTool({
       },
     },
   },
-  async execute({ trace, budgets }, ctx) {
+  async execute({ trace, budgets, performance }, ctx) {
     const port = ctx.runEfficiency;
     if (!port) return { data: { ok: false, status: "unavailable", error: "This surface does not bind the run efficiency analyzer." }, isError: true };
     let report: Record<string, unknown> | undefined;
     try {
+      if (performance !== undefined) {
+        if (trace !== undefined || budgets !== undefined) throw new Error("Use performance separately from trace and budgets");
+        const result = await analyzePerformance(performance, () => port.counters?.());
+        return { data: { ok: result.status === "pass", ...result } };
+      }
       report = port.analyze(trace, budgets);
     } catch (error) {
       // A malformed trace or budget is the caller's error, answered as one: never analyzed as if it were evidence.

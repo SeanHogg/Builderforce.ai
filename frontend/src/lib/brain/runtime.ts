@@ -53,7 +53,7 @@ export const brainConfig: BrainConfig = {
   // Tool-free, unpinned turns run on the browser's own model first (see localFirst.ts).
   stream: lazyLocalFirstStream(transport),
   // The `/api/brain` client already matches BrainPersistenceAdapter's signatures.
-  persistence: brain,
+  persistence: { ...brain, deliverSlides: async deck => (await import('../canvas/deliverSlides')).deliverSlides(deck) },
   resolveSystemPrompt: (modality) => getModality(modality).brainSystemPrompt,
 };
 

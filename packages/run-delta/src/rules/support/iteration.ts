@@ -1,6 +1,6 @@
 /**
  * rules/support/iteration.ts — every COLLECTION iteration of one JS/TS file, by text over masked
- * source (WS4 tree-sitter body facts replace this), for `nested-iteration` (C6.1):
+ * source (WS4 tree-sitter body facts replace this), for `nested-iteration` and `superlinear-in-loop` (C6.1):
  *
  *  - loops from {@link loopSpans}: `for (… of|in xs)`, index loops bounded by `xs.length`, and the
  *    `.map` / `.flatMap` / `.forEach` / `.reduce` callbacks (`while` / `do` are not collection loops);
@@ -44,7 +44,7 @@ const KEYWORDS: ReadonlySet<string> = new Set(['const', 'let', 'var', 'await', '
 const skipBack = (s: string, i: number): number => { while (i >= 0 && /\s/.test(s[i]!)) i--; return i; };
 
 /** Start of the receiver expression ending just before the `.` at `dot` (identifier chains, calls, indexing). */
-function receiverStart(bare: string, dot: number): number {
+export function receiverStart(bare: string, dot: number): number {
     let i = skipBack(bare, dot - 1), start = dot;
     for (let guard = 0; guard < 64 && i >= 0; guard++) {
         if (bare[i] === ')' || bare[i] === ']') {
@@ -128,6 +128,34 @@ function compute(view: TextView): Iteration[] {
 
 export function iterationsOf(view: TextView): Iteration[] {
     return view.memo('iterations', () => compute(view));
+}
+
+/** An iteration whose body runs once per element: a loop, or a scan that takes a callback. */
+export const isOuterIteration = (it: Iteration): boolean => !it.scan || it.callback;
+
+/**
+ * Each item → its innermost enclosing outer span (body wholly containing it), by ONE stack sweep over the
+ * position-sorted spans: spans nest, so the enclosing ones are exactly the open spans on the stack. O(n log n).
+ */
+export function innermostEnclosing<I extends { offset: number; to: number }, O extends { from: number; to: number }>(
+    items: readonly I[], outers: readonly O[],
+): Map<I, O> {
+    // Events: an outer OPENS at its body start; an item is CHECKED at its own start. Opens first on ties, the widest outermost.
+    const events: Array<{ at: number; to: number; open?: O; item?: I }> = [];
+    for (const item of items) events.push({ at: item.offset, to: item.to, item });
+    for (const open of outers) events.push({ at: open.from, to: open.to, open });
+    events.sort((a, b) => a.at - b.at || Number(!a.open) - Number(!b.open) || (a.open ? b.to - a.to : 0));
+    const stack: O[] = [];
+    const out = new Map<I, O>();
+    for (const e of events) {
+        while (stack.length > 0 && stack[stack.length - 1]!.to <= e.at) stack.pop();
+        if (e.open) { stack.push(e.open); continue; }
+        for (let k = stack.length - 1; k >= 0; k--) {
+            const o = stack[k]!;
+            if ((o as unknown) !== e.item && e.to <= o.to) { out.set(e.item!, o); break; }
+        }
+    }
+    return out;
 }
 
 /** Whether `expr` mentions any of `names` as a whole identifier. */

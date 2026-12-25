@@ -135,7 +135,21 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     stream: withArcStage(input.stream ?? resolveBrainStream(config), input.arcStage),
     ...(input.workspaceFiles ? { workspaceFiles: input.workspaceFiles } : {}),
     ...(input.decorateEvents ? { decorateEvents: input.decorateEvents } : {}),
-    persistence: input.runPersistence,
+    persistence: {
+      ...input.runPersistence,
+      authoredSlides: () => input.state.authoredSlides,
+      async deliverSlides({ title, markdown }) {
+        if (input.state.participant || input.childStandards) return;
+        const args = { kind: 'slides', title, fields: { markdown } };
+        if (!input.state.authoredSlides) {
+          if (canvasNeedsConfirm(toolPort)({ name: 'canvas_add_object', args })) return;
+          await canvasRunTool(toolPort)('canvas_add_object', args);
+          if (!input.state.authoredSlides) throw new Error(input.state.lastToolError || 'slides.board.write');
+        }
+        const { exportPptx } = await import('./exportApi');
+        await exportPptx(input.state.authoredSlides.markdown, input.state.authoredSlides.title);
+      },
+    },
     // A canvas session has no server chat of its own: no chat id leaves the machine, the board's timeline is the store.
     serverChatId: null,
     userTurn: input.prompt,

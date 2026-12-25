@@ -4,7 +4,9 @@
  * Also the zoom bands every in-world overlay reads, so the signs, the plates and the badges agree on near and far. Pure.
  */
 
+import { WORLD_CAMERA } from '@builderforce/agent-world/placement';
 import { clampTo } from '@builderforce/agent-world/stage';
+import { orbitDistanceFor } from '@builderforce/stage3d/kit';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 
 /** A sign already placed this frame: its bottom-centre, height and half width (with margin). */
@@ -76,25 +78,29 @@ export function pinOnStage(at: { x: number; y: number; ok: boolean }, size: { wi
 }
 
 /**
- * Screen pixels per mockup metre at the camera's target (one mockup metre is `U` world units): the one zoom reading the
- * overlays share. The mockup's camera distances (`rig.r`) map to these on a typical stage.
+ * The camera's distance from its target in mockup metres (the mockup's `rig.r`; one metre is `U` world units): the one zoom
+ * reading the overlays share. The projector's scale at the target is that distance under the world camera's field of view and
+ * the stage's height, so this undoes both: the same distance reads the same on a short stage and a tall one.
  */
-export const nearness = (pxPerWorld: number): number => pxPerWorld * U;
+export const cameraDistance = (view: { pxPerWorld: number; height: number }): number =>
+    orbitDistanceFor(view.pxPerWorld, WORLD_CAMERA.fov, view.height) / U;
 
-/** Zoom bands, in {@link nearness} px. */
+/** Zoom bands: the mockup's own camera distances (`rig.r`), read against {@link cameraDistance}. */
 export const ZOOM_BANDS = {
-    /** Past this far (mockup rig.r > 80) plates drop their action line and tag, and the site sign is one line. */
-    far: 14,
-    /** A website's sign shows at all (mockup rig.r < 95)… */
-    lotSign: 11.5,
-    /** …on a phone only when close (rig.r < 36)… */
-    lotSignPhone: 31,
-    /** …and its files / agents line when closer (rig.r < 48). */
-    lotDetail: 23,
-    /** A handle badge is an icon from here in, a dot further out (mockup `syncHandles`: rig.r > 58 ⇒ dot, M:3020). */
-    handleIcon: 19,
-    /** The nearest badges show their verb from here in (rig.r < 40, M:3021). */
-    handleVerbs: 28,
+    /** Past this, plates drop their action line and tag, and the site sign is one line (M:2649, M:3679). */
+    far: 80,
+    /** A website's sign shows at all within this (M:2786)… */
+    lotSign: 95,
+    /** …on a phone only when close… */
+    lotSignPhone: 36,
+    /** …and its files / agents line when closer (M:2772). */
+    lotDetail: 48,
+    /** A lot's folder (storey) labels show within this (M:2787). */
+    storey: 62,
+    /** A handle badge is a dot past this, an icon within it (M:3020). */
+    handleIcon: 58,
+    /** The nearest badges show their verb within this (M:3021). */
+    handleVerbs: 40,
 } as const;
 
 /** A stage this narrow is a phone: signs wait until you are close, asks are pills. */

@@ -13,8 +13,8 @@ import type {
   VendorModule,
   SchemaSupport,
 } from '../types';
-import { DEFAULT_VENDOR, INDEX, MODULES, MODULES_BY_ID } from './modules';
-import { parseVendorPrefixFrom } from '../../vendorPrefix';
+import { CATALOG_BY_VENDOR, DEFAULT_VENDOR, INDEX, MODULES, MODULES_BY_ID } from './modules';
+import { vendorPrefixParser } from '../../vendorPrefix';
 
 // ---------------------------------------------------------------------------
 // Lookups
@@ -69,9 +69,7 @@ export const VENDOR_PREFIXES: ReadonlyArray<{ prefix: string; vendor: VendorId }
  * relying on catalog membership. Returns `null` for bare ids — callers should
  * fall back to catalog lookup via `vendorForModel`.
  */
-export function parseVendorPrefix(modelId: string): { vendor: VendorId; modelId: string } | null {
-  return parseVendorPrefixFrom(modelId, VENDOR_PREFIXES);
-}
+export const parseVendorPrefix = vendorPrefixParser(VENDOR_PREFIXES);
 
 export function vendorForModel(modelId: string): VendorId {
   const prefix = parseVendorPrefix(modelId);
@@ -121,7 +119,7 @@ export function tierForModel(modelId: string): AiModelTier {
   // vendor's default tier, which flattened every connected account's models into one
   // tier and left role ordering nothing to order by. Ask about the bare id, unless the
   // vendor catalogs the prefixed form itself.
-  const id = prefixed && !mod.catalog.some((e) => e.id === modelId) ? prefixed.modelId : modelId;
+  const id = prefixed && !CATALOG_BY_VENDOR.get(mod.id)?.has(modelId) ? prefixed.modelId : modelId;
   return mod.tierFor(id);
 }
 

@@ -17,6 +17,20 @@ vi.mock('@/lib/brain/guestRuntime', () => ({ guestBrainConfig: {} }));
 vi.mock('@/lib/brain/onDeviceTasks', () => ({ browserOnDeviceTasks: () => undefined }));
 vi.mock('@/lib/brain/webRunOutcome', () => ({ reportWebRunOutcome: async () => undefined }));
 
+vi.mock('./exportApi', () => ({ exportPptx: vi.fn() }));
+
+it('stages a deck on the current board and exports that same content', async () => {
+  const { exportPptx } = await import('./exportApi');
+  const run = vi.fn(async () => ({ proposed: true }));
+  const options = input();
+  options.state.byName = new Map([['canvas_add_object', { run } as never]]);
+  const request = buildCanvasBrainRequest(options);
+  const deck = { title: 'Launch', markdown: '## Status\n- Ready' };
+  await request.persistence.deliverSlides!(deck);
+  expect(run).toHaveBeenCalledWith({ kind: 'slides', title: deck.title, fields: { markdown: deck.markdown } });
+  expect(exportPptx).toHaveBeenCalledWith(deck.markdown, deck.title);
+});
+
 function input(overrides: Partial<CanvasBrainRequestInput> = {}): CanvasBrainRequestInput {
   const notices = {} as CanvasBrainRequestInput['state']['notices'];
   return {

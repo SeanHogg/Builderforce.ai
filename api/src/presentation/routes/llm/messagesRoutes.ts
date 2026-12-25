@@ -57,7 +57,7 @@ import { releaseApiHoldInBackground } from './apiWalletGate';
 import { apiOutcomeOfStatus } from '../../../application/apiWallet/apiCallPricing';
 import { creditsChargedOfResult, CREDITS_CHARGED_HEADER } from './chatCompletionResponse';
 import { anthropicErrorBody, toAnthropicErrorResponse } from './anthropicErrors';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 
 const SOURCE = 'presentation/routes/llm/messagesRoutes.ts';
 
@@ -82,10 +82,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
   //     Messages ⇄ our OpenAI-compatible proxy.
   // Usage is metered on the tenant's ledger either way.
   // -----------------------------------------------------------------------
-  router.post('/v1/messages', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.post('/v1/messages', withAccess(async (c, access) => {
     let bodyText = await c.req.text();
     let parsed: AnthropicMessagesRequest & { stream?: boolean; model?: unknown };
     try { parsed = JSON.parse(bodyText) as AnthropicMessagesRequest & { stream?: boolean; model?: unknown }; }
@@ -334,5 +331,5 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
         [CREDITS_CHARGED_HEADER]: String(creditsCharged),
       },
     });
-  });
+  }));
 }

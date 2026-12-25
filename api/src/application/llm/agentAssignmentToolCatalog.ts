@@ -15,8 +15,7 @@
  */
 import { AgentAssignmentService } from '../agent/AgentAssignmentService';
 import { ROUTABLE_SCOPES, type AssignmentScope } from '../agent/agentAssignmentModel';
-import { mayWriteAssignmentScope } from '../agent/agentAssignmentPolicy';
-import { ForbiddenError } from '../../domain/shared/errors';
+import { assertAssignmentWrite } from '../agent/agentAssignmentPolicy';
 import type { BuiltinCtx, BuiltinTool } from './builtinToolContext';
 
 import { N, num, obj, S, str, type Json } from './builtinToolSchema';
@@ -29,11 +28,8 @@ function routableScope(raw: unknown): AssignmentScope {
   return scope;
 }
 
-function requireWriteScope(ctx: BuiltinCtx, scope: AssignmentScope): void {
-  if (!mayWriteAssignmentScope(ctx.role, scope)) {
-    throw new ForbiddenError(`Writing a '${scope}' agent assignment requires the 'manager' role.`);
-  }
-}
+/** THE assignment write gate (`assertAssignmentWrite`), with the tool caller's role. */
+const requireWriteScope = (ctx: BuiltinCtx, scope: AssignmentScope): void => assertAssignmentWrite(ctx.role, scope);
 
 export const AGENT_ASSIGNMENT_TOOLS: BuiltinTool[] = [
   {

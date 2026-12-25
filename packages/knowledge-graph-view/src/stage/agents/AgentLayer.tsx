@@ -10,7 +10,8 @@ import type { Placement } from '../types';
 import type { StageBus } from '../anchor/stageBus';
 import { slotTopY } from '../anchor/useSlotAnchor';
 import { U } from '../../compute/tasks/placement/levelGeometry';
-import { nearness, ZOOM_BANDS } from '../world/signs/keepOnStage';
+import { placementCamera } from '@builderforce/stage3d/kit';
+import { cameraDistance, ZOOM_BANDS } from '../world/signs/keepOnStage';
 import { isOffStage, pinAsk, type StagePoint } from './askPinning';
 import { SpeechBubble, useSpeechBubbles } from './SpeechBubbles';
 import { figureAt, figureWalkers } from './figureMotion';
@@ -45,7 +46,7 @@ export function agentLayout(activity: WorldActivity, keys: readonly string[], pl
     });
     const shown = visibleAgents(activity.agents, activity.hiddenChats);
     const target = placement.rig.home.target;
-    const world = placement.cacheKey.split('|')[1] === 'world';
+    const world = placementCamera(placement) === 'world';
     const unit = world ? U : Math.max(1, Math.min(U, Math.max(placement.bounds.max[0] - placement.bounds.min[0], placement.bounds.max[2] - placement.bounds.min[2]) / 75));
     // `worldLevel`: the city itself, not a building's interior under the world camera (a review crew walks in at the gate only there).
     const worldLevel = world && placement.level?.level === 'world';
@@ -140,7 +141,7 @@ export function AgentPlates({ activity, layout, bus }: { activity: WorldActivity
         const stage = { width: projector.width, height: projector.height };
         const pill = stage.width > 0 && stage.width < ASK_PILL_STAGE_PX;
         if (pill !== narrow) setNarrow(pill);
-        const far = nearness(projector.pxPerWorld) < ZOOM_BANDS.far;
+        const far = cameraDistance(projector) > ZOOM_BANDS.far;
         const now = performance.now(), dt = Math.min(.1, last.current ? (now - last.current) / 1000 : 1);
         last.current = now;
         const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

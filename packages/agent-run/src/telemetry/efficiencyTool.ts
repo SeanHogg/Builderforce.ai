@@ -12,6 +12,7 @@ import type { RunEfficiencyPort } from '@builderforce/agent-tools';
 import { isRecord, parseRunOutcomeTrace } from '@builderforce/learned-routing';
 import type { EfficiencyBudgets } from '@builderforce/run-delta';
 import type { RunState } from '../contract.js';
+import { turnScopeCount } from './runTally.js';
 import { analyzeRunTrace, runTraceOf } from './runTrace.js';
 
 /** A finite, non-negative number. */
@@ -46,6 +47,16 @@ export function runEfficiencyPortOf(state: RunState): RunEfficiencyPort {
   let port = ports.get(state);
   if (port) return port;
   port = {
+    counters() {
+      const tally = state.telemetry;
+      if (!tally || tally.partial) return undefined;
+      const modelTurns = turnScopeCount(tally);
+      return {
+        modelTurns, toolCalls: tally.callsDispatched, retries: tally.retriedRequests,
+        // Legacy usage tallies cannot distinguish missing usage from a reported zero.
+        tokens: modelTurns !== undefined && modelTurns === (tally.usageReports ?? 0) ? tally.tokens : undefined,
+      };
+    },
     analyze(trace, budgets) {
       const limits = budgetsOf(budgets);
       const given = trace === undefined ? runTraceOf(state) : parseRunOutcomeTrace(trace);

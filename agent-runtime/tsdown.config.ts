@@ -1,6 +1,16 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, type UserConfig } from "tsdown";
+import { declarationPathPackages } from "./scripts/declarationPathPackages.ts";
 import { jsoncParserEsmResolve } from "./scripts/jsoncParserEsmResolve.ts";
 import { memoryBundleResolve } from "./scripts/memoryBundleResolve.ts";
+import { packageEsmEntryResolve } from "./scripts/packageEsmEntryResolve.ts";
+
+// Bare packages tsconfig `paths` point at a `.d.ts` for tsc (today `web-tree-sitter`, loaded lazily
+// by packages/code's tree-sitter extractor): the bundle inlines each from its runtime ESM entry.
+const declarationPathRuntime = packageEsmEntryResolve(
+  "tsconfig-declaration-path-runtime",
+  declarationPathPackages(fileURLToPath(new URL(".", import.meta.url))),
+);
 
 const external = ["tsx"];
 
@@ -14,7 +24,9 @@ const base = {
   // `resolveId` plugin, not `alias`: rolldown applies tsconfig paths ahead of `resolve.alias`, which
   // shipped `memoryJsonSchema is not defined`. The plugin also fails the build on a MISSING_EXPORT
   // from a declaration file. jsonc-parser's UMD `main` leaves unbundled relative requires (see its plugin).
-  plugins: [memoryBundleResolve(), jsoncParserEsmResolve],
+  // The same tsconfig-paths-first rule parsed web-tree-sitter.d.ts as code once its path named a real
+  // `.d.ts` ("Getters and setters must have an implementation"): `declarationPathRuntime` covers every such path.
+  plugins: [memoryBundleResolve(), jsoncParserEsmResolve, declarationPathRuntime],
   // Compress syntax and strip whitespace for a smaller dist footprint, but never
   // mangle, so identifier names survive for stack traces, plugin discovery, and
   // dynamic property access at runtime. (Rolldown's shape — the esbuild-style

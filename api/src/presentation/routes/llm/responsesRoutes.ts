@@ -24,7 +24,7 @@ import { enforceTokenCaps, resolveUsageSurface } from './gatewayGuards';
 import { runPreDispatchGates } from './preDispatchGates';
 import { isApiBilled, releaseApiHoldInBackground } from './apiWalletGate';
 import type { ApiCallRecord } from '../../../application/apiWallet/apiCallPricing';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 
 const SOURCE = 'presentation/routes/llm/responsesRoutes.ts';
 
@@ -52,9 +52,7 @@ export function responsesGateBody(body: unknown): ChatCompletionRequest {
 }
 
 export function mountResponsesRoutes(router: Hono<HonoEnv>): void {
-  router.post('/v1/responses', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.post('/v1/responses', withAccess(async (c, access) => {
     const resolution = await resolveOpenAICodexResolution(c.env, access.tenantId);
     if (!resolution.auth) {
       return c.json({
@@ -131,5 +129,5 @@ export function mountResponsesRoutes(router: Hono<HonoEnv>): void {
     if (json?.usage) logUsage(c.env, c.executionCtx, { ...usageRow, streamed: false, usage: responsesUsageToLlmUsage(json.usage) });
     else releaseHold(); // no usage row will settle the hold
     return new Response(text, { status: upstream.status, headers });
-  });
+  }));
 }

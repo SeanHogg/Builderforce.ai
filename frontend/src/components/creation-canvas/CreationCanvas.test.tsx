@@ -913,6 +913,17 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.getByRole('heading', { name: 'Connected objects' })).toBeInTheDocument();
   });
 
+  it('regression: an empty chat shows its starting points inside the one Brain chat history region', () => {
+    render(<CreationCanvas initialSurface="graph" sessionId="brain-empty-starters-test" persistence="local" />);
+
+    // The live region has to exist before the first message, so the starters fill it rather than replace it.
+    const history = screen.getAllByRole('log', { name: 'Brain chat history' });
+    expect(history).toHaveLength(1);
+    expect(history[0]).toHaveAttribute('data-empty');
+    expect(within(history[0]!).getByRole('heading', { name: 'Starting points' })).toBeInTheDocument();
+    expect(within(history[0]!).getByRole('button', { name: /^Capture the idea/ })).toBeInTheDocument();
+  });
+
   it('docks Brain to one side only and remembers the layout the user picked', () => {
     render(<CreationCanvas initialSurface="graph" sessionId="brain-dock-preference-test" persistence="local" />);
 

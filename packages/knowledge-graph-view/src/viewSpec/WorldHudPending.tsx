@@ -29,7 +29,7 @@ export function WorldHudPending({ labels = DEFAULT_KNOWLEDGE_GRAPH_LABELS, reaso
     const first = PRIMARY_QUESTIONS[0]?.id ?? null;
     const note = (what: string) => `${what} · ${reason}`;
     return (
-        <div className="hud aw-hud-slot" data-testid="agent-world-hud-pending" data-pending="" aria-disabled="true" title={reason}>
+        <div className="hud aw-hud-slot" data-testid="agent-world-hud-pending" data-pending="" title={reason}>
             <div className="aw-hud-group" data-testid="agent-world-hud-pending-row">
                 <Seg
                     label={labels.surface.questionsLabel} value={first} onPick={() => {}}

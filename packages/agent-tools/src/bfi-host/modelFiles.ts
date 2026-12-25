@@ -27,10 +27,10 @@ import { localCatalogModel, tenantFilePath, type LocalCatalogModel } from '@sean
 import { hfResolveUrl, type HfModelStore, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
 import { withTenantAdapters } from './adapterOpen.js';
 import { transferPart, type FilePart } from './filePartTransfer.js';
-import { partsOf } from './partFile.js';
+import { partsOf, reportStoreProblem } from './partFile.js';
 import { createSharedTransfers } from './sharedTransfer.js';
 import { downloadTenantArtifact, READ_CHUNK_BYTES } from './tenantDownload.js';
-import { tenantDir, tenantManifestMissing } from './tenantSidecar.js';
+import { checkTenantPaths, tenantDir, tenantFilesReady, TenantPathError } from './tenantSidecar.js';
 
 export type FileFetch = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -164,7 +164,34 @@ export function createFileModelStore(
         }
         throw new Error(`unknown_model: ${ref}`);
     };
-    const fileOf = (ref: string): string => planOf(ref).parts[0]!.target;
+    const ready = async (plan: FilePlan): Promise<boolean> => {
+        const { source } = plan.row;
+        if (source.kind === 'tenant') return tenantFilesReady(dir, source.artifactId, source.files, options.manifestOf?.(source.artifactId));
+        return (await sizeOf(plan.parts[0]!.target)) > 0;
+    };
+
+    /**
+     * `ready` for a status read: a tenant folder that is unsafe to follow makes only ITS model
+     * unavailable, so one bad folder never fails a refresh of the rest. Reported once per refresh —
+     * the status reads in flight together, an adapter's read of its base among them. Any other
+     * failure is thrown. Opening, downloading and removing the model still refuse.
+     */
+    let reading = 0;
+    const reported = new Set<string>();
+    const readyOrUnsafe = async (plan: FilePlan): Promise<boolean> => {
+        reading++;
+        try {
+            return await ready(plan);
+        } catch (e) {
+            if (!(e instanceof TenantPathError)) throw e;
+            const { ref } = plan.row;
+            if (!reported.has(ref)) reportStoreProblem(`[bfi] tenant model ${ref}: ${e.message}; unavailable`);
+            reported.add(ref);
+            return false;
+        } finally {
+            if (--reading === 0) reported.clear();
+        }
+    };
 
     /** Every file of a row, each verified (`entries`: a tenant file's manifest entries, in the row's order). */
     const transfer = async (
@@ -207,13 +234,9 @@ export function createFileModelStore(
         /** Ready only when EVERY file of the model is on disk — and, for a tenant artifact, its
          *  manifest, written only once every file was verified. A folder of files without one (a
          *  download cut short, or one fetched before manifests) is absent: its download keeps
-         *  the files that verify in place and fetches the rest. */
+         *  the files that verify in place and fetches the rest. So is a folder unsafe to follow. */
         async status(ref) {
-            const { row, parts } = planOf(ref);
-            const sizes = await Promise.all(parts.map((part) => sizeOf(part.target)));
-            if (!sizes.every((bytes) => bytes > 0)) return 'absent';
-            if (row.source.kind === 'tenant' && (await tenantManifestMissing(dir, row.source.artifactId))) return 'absent';
-            return 'ready';
+            return (await readyOrUnsafe(planOf(ref))) ? 'ready' : 'absent';
         },
 
         async anyReady(refs) {
@@ -222,7 +245,11 @@ export function createFileModelStore(
         },
 
         /** The model's first file; a LoRA adapter row opens over its base (`withTenantAdapters`). */
-        open: (ref) => openModelFile(ref, fileOf(ref)),
+        async open(ref) {
+            const plan = planOf(ref);
+            if (plan.row.source.kind === 'tenant' && !(await ready(plan))) throw new Error(`model_not_downloaded: ${ref}`);
+            return openModelFile(ref, plan.parts[0]!.target);
+        },
 
         /** One transfer per model in this process: a second caller joins the one running
          *  (the picker and provisioning can both ask). Each hears the progress; one
@@ -233,6 +260,7 @@ export function createFileModelStore(
             const { row, parts } = planOf(ref);
             // A tenant model owns its whole folder; a catalog row owns one file and its parts.
             if (row.source.kind === 'tenant') {
+                await checkTenantPaths(dir, row.source.artifactId, []);
                 await fs.rm(tenantDir(dir, row.source.artifactId), { recursive: true, force: true });
                 return;
             }
@@ -244,6 +272,10 @@ export function createFileModelStore(
     // A tenant LoRA adapter row opens, reads ready and downloads over its base row (`adapterOpen.ts`).
     return withTenantAdapters(store, {
         rowOf,
-        pathOf: (row, file) => (row.source.kind === 'tenant' ? path.join(tenantDir(dir, row.source.artifactId), ...file.split('/')) : path.join(dir, file)),
+        pathOf: async (row, file) => {
+            if (row.source.kind !== 'tenant') return path.join(dir, file);
+            await checkTenantPaths(dir, row.source.artifactId, [file]);
+            return path.join(tenantDir(dir, row.source.artifactId), file);
+        },
     });
 }

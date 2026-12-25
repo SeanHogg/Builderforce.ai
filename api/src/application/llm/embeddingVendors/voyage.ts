@@ -12,14 +12,7 @@
  * model id pinned, the registry substitutes `defaultModel`.
  */
 
-import {
-  executeEmbeddings,
-  parseOpenAIEmbeddings,
-  type EmbeddingGenParams,
-  type EmbeddingGenResult,
-  type EmbeddingVendorModelEntry,
-  type EmbeddingVendorModule,
-} from './types';
+import { openAIEmbeddingVendor, type EmbeddingVendorModelEntry } from './types';
 
 const ENDPOINT = 'https://api.voyageai.com/v1/embeddings';
 
@@ -37,28 +30,10 @@ const CATALOG: ReadonlyArray<EmbeddingVendorModelEntry> = [
   { id: 'voyage-code-3', label: 'Voyage Code 3',  brand: 'Voyage AI', dimensions: 1024, inputUsdPerMillionTokens: 0.18 },
 ];
 
-function buildBody(params: EmbeddingGenParams): Record<string, unknown> {
-  return {
-    model: params.model,
-    input: params.input,
-    ...(params.extraBody ?? {}),
-  };
-}
-
-export const voyageEmbeddingModule: EmbeddingVendorModule = {
+export const voyageEmbeddingModule = openAIEmbeddingVendor({
   id: 'voyage',
+  endpoint: ENDPOINT,
   catalog: CATALOG,
   defaultModel: DEFAULT_VOYAGE_EMBEDDING_MODEL,
-  apiKeyFrom(env) { return env.VOYAGE_API_KEY ?? null; },
-  async embed(params: EmbeddingGenParams): Promise<EmbeddingGenResult> {
-    return executeEmbeddings({
-      vendorId: 'voyage',
-      endpoint: ENDPOINT,
-      apiKey: params.apiKey,
-      model: params.model,
-      body: buildBody(params),
-      ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
-      parseResponse: (raw) => parseOpenAIEmbeddings('voyage', params.model, raw),
-    });
-  },
-};
+  apiKeyFrom: (env) => env.VOYAGE_API_KEY ?? null,
+});

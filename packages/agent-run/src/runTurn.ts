@@ -27,6 +27,7 @@ import { appendRows, currentView, emit, policyContext, type RunAgentInput, type 
 import { measureTurnTail } from "./turnTail.js";
 import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
 import { tallyRetriedRequest, tallyTurnAsked } from "./telemetry/runTally.js";
+import { rememberPerformanceRead } from "./policy/finish/performance.js";
 import { runEfficiencyPortOf } from "./telemetry/efficiencyTool.js";
 import { isSpawnTool } from "./policy/subagents/delegationRequest.js";
 import { blocksChildSpawn, CHILD_SPAWN_REFUSAL } from "./policy/subagents/child.js";
@@ -301,6 +302,7 @@ async function dispatchCallCore(input: RunAgentInput, state: RunState, call: Par
         }
         if (!ports.capabilities) return { ok: false, error: "This run has no registry tool provider." };
         const result = await registryOf(ports).dispatch(name, args as Record<string, unknown>, { caps: ports.capabilities, runEfficiency: runEfficiencyPortOf(state), ...(run ? { signal: run } : {}) });
+        if (name === "read_file" && ports.capabilities.capabilities.has("static-check") && ports.capabilities.capabilities.has("repo.read")) rememberPerformanceRead(state, result.data as Record<string, unknown>);
         box.control = result.control;
         return extension?.shape ? extension.shape(name, result.data) : result.data;
     };

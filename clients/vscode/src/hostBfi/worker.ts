@@ -18,7 +18,7 @@
 import { readFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 import { createBfiEngine, forgetBfiWeb, loadBfiWeb, serveEngineWorker, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
-import { createFileModelStore, createHubLfsLookup, loadNativeBfi, storedTenantRows } from "@builderforce/agent-tools/node-bfi-host";
+import { createFileModelStore, createHubLfsLookup, loadNativeBfi, storedTenantRowsReader } from "@builderforce/agent-tools/node-bfi-host";
 import { formatLocalModelRef, localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { loadBfiNode } from "@seanhogg/bfi-node";
 import { createTenantTraceMap, HOST_BFI_SPAN_FRAME, type HostBfiSpanFrame, type HostBfiWorkerData } from "./protocol";
@@ -56,7 +56,7 @@ const native = loadNativeBfi<BfiModule>({ loadBfiNode }, data.nativePath, (error
 // The tenant models already in the shared store (`tenant/<artifactId>/` and its manifest.json):
 // a `local/bfi/<tenant ref>` resolves to those files, read per call so a model the host
 // downloads after this worker started serves without a restart.
-const rows = () => storedTenantRows(data.modelDir);
+const rows = storedTenantRowsReader(data.modelDir);
 const rowOf = (ref: string) => localCatalogModel(ref) ?? rows().find((row) => row.ref === ref);
 
 // The first decode of each tenant model posts its `own_model.serve` span to the host, which

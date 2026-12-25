@@ -48,7 +48,7 @@
 @media (max-width: 760px) { .aw-ofbar .muted { display: none; } }
 
 /* The drawer's edge: its grip tick shows while hovered, focused or dragged (agentWorldSurface.css), as Brain's dock edge does. */
-.aw-drawer[data-resizing] { transition: none; user-select: none; }
+.aw-drawer[data-resizing] { user-select: none; }
 .aw-drawer[data-resizing] iframe { pointer-events: none; }
 
 /* The readings (Preview · Code): one small switch in the header, the selected one raised. */

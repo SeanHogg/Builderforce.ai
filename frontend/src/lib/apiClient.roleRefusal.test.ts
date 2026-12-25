@@ -21,7 +21,11 @@ vi.mock('@/i18n/config', () => ({
   LOCALE_HEADER: 'X-BuilderForce-Locale',
   readLocaleCookie: vi.fn(() => 'de'),
 }));
-const catalog = vi.hoisted(() => ({ loadCatalog: vi.fn(async () => ({ common: { requiresDeveloperRole: 'Erfordert die Rolle „Entwickler“' } })) }));
+const catalog = vi.hoisted(() => ({ loadCatalog: vi.fn(async () => ({ common: {
+  requiresDeveloperRole: 'Erfordert die Rolle „Entwickler“',
+  requiresManagerRole: 'Erfordert die Rolle „Manager“',
+  requiresOwnerRole: 'Erfordert die Rolle „Eigentümer“',
+} })) }));
 vi.mock('@/i18n/catalog', () => catalog);
 
 import { ApiRequestError, apiRequest } from './apiClient';
@@ -78,10 +82,24 @@ describe('the transport tells a Developer-role refusal once', () => {
     expect(catalog.loadCatalog).not.toHaveBeenCalled();
   });
 
-  it('regression: a role 403 for a MANAGER gate keeps the server text (the role sentence names Developer)', async () => {
+  it('regression: a role 403 for a MANAGER gate toasts and throws the localized Manager sentence, keeping the server text as cause', async () => {
     const { error, toasts } = await failWith(answer(403, { error: "Requires at least 'manager' role", code: 'role_required', details: { requiredRole: 'manager' } }));
-    expect(toasts[0]!.message).toBe("Requires at least 'manager' role");
-    expect(error.message).toBe("Requires at least 'manager' role");
+    expect(toasts[0]!.message).toBe('Erfordert die Rolle „Manager“');
+    expect(error.message).toBe('Erfordert die Rolle „Manager“');
+    expect(error.message).not.toBe(GERMAN_ROLE);
+    expect((error.cause as ApiRequestError).message).toBe("Requires at least 'manager' role");
+  });
+
+  it('regression: a role 403 for an OWNER gate is told as the localized Owner sentence', async () => {
+    const { error, toasts } = await failWith(answer(403, { error: "Requires at least 'owner' role", code: 'role_required', details: { requiredRole: 'owner' } }));
+    expect(toasts[0]!.message).toBe('Erfordert die Rolle „Eigentümer“');
+    expect(error.message).toBe('Erfordert die Rolle „Eigentümer“');
+  });
+
+  it('regression: a role_required 403 naming no role keeps the server text', async () => {
+    const { error } = await failWith(answer(403, { error: 'refused', code: 'role_required' }));
+    expect(error.message).toBe('refused');
+    expect(catalog.loadCatalog).not.toHaveBeenCalled();
   });
 
   it('regression: a 500 is unchanged', async () => {

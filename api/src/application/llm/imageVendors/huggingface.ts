@@ -22,17 +22,14 @@
  */
 
 import {
-  executeImageGeneration,
   imageResultFromBase64,
   noImageError,
   parseImageSize,
   type ImageGenParams,
   type ImageGenResult,
-  type ImageModelTier,
   type ImageVendorModelEntry,
-  type ImageVendorModule,
 } from './types';
-import { catalogById } from '../catalogIndex';
+import { singleCallImageVendor } from './singleCallImageVendor';
 
 /** The HF router path of the provider this vendor rides. */
 export const HUGGING_FACE_IMAGE_ENDPOINT = 'https://router.huggingface.co/nscale/v1/images/generations';
@@ -41,12 +38,6 @@ const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   // nscale's provider id for this model is the hub id itself.
   { id: 'black-forest-labs/FLUX.1-schnell', tier: 'FREE', label: 'Flux Schnell (Hugging Face)', brand: 'Black Forest Labs' },
 ];
-
-const CATALOG_BY_ID = catalogById(CATALOG);
-
-function tierForHuggingFaceModel(modelId: string): ImageModelTier {
-  return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';
-}
 
 export function buildHuggingFaceImageBody(params: ImageGenParams): Record<string, unknown> {
   const dim = parseImageSize(params.size);
@@ -81,20 +72,11 @@ export function parseHuggingFaceImageResponse(
   return { ...results[0]!, data: results.flatMap((r) => r.data) };
 }
 
-export const huggingFaceImageModule: ImageVendorModule = {
+export const huggingFaceImageModule = singleCallImageVendor({
   id: 'huggingface',
   catalog: CATALOG,
-  tierFor: tierForHuggingFaceModel,
-  apiKeyFrom(env) { return env.HF_API_TOKEN ?? null; },
-  async generate(params: ImageGenParams): Promise<ImageGenResult> {
-    return executeImageGeneration({
-      vendorId: 'huggingface',
-      endpoint: HUGGING_FACE_IMAGE_ENDPOINT,
-      apiKey: params.apiKey,
-      model: params.model,
-      body: buildHuggingFaceImageBody(params),
-      ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
-      parseResponse: (raw) => parseHuggingFaceImageResponse(params.model, raw, params.responseFormat),
-    });
-  },
-};
+  defaultTier: 'FREE',
+  apiKeyFrom: (env) => env.HF_API_TOKEN ?? null,
+  request: (params) => ({ endpoint: HUGGING_FACE_IMAGE_ENDPOINT, body: buildHuggingFaceImageBody(params) }),
+  parse: parseHuggingFaceImageResponse,
+});

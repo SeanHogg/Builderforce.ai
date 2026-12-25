@@ -1,10 +1,11 @@
 /**
- * The ONE module shape for a tenant's OWN OpenAI-wire engine — FreeToken (`freetoken.ts`) and
- * Synapse's `bfi serve` (`bfiServe.ts`).
+ * The ONE module shape for a tenant's OWN engine — FreeToken (`freetoken.ts`), Synapse's
+ * `bfi serve` (`bfiServe.ts`) and self-hosted Ollama (`ollamaLocal.ts`, whose native wire is
+ * passed as `wire`).
  *
- * Each serves `POST /v1/chat/completions` (Bearer auth, SSE deltas, `tools`/`tool_calls`), so
- * the module carries NO wire format of its own: it reuses the shared `executeChatCompletion` /
- * `executeChatCompletionStream` transport exactly as the factory-built commercial vendors do,
+ * The OpenAI-wire engines each serve `POST /v1/chat/completions` (Bearer auth, SSE deltas, `tools`/`tool_calls`), so
+ * the module carries NO wire format of its own: it reuses the shared `chatVendorCalls`
+ * transport exactly as the factory-built commercial vendors do,
  * and therefore STREAMS. It is not a `createOpenAICompatibleVendor` call because that factory
  * bakes in ONE fixed vendor host, and a self-hosted engine's address is per-tenant: the base
  * URL and model ride the shared `<apiKey>::<baseUrl>::<model>` sentinel
@@ -20,18 +21,7 @@
  */
 
 import { normalizeSelfHostedBaseUrl, splitSelfHostedSentinel } from './selfHostedSentinel';
-import {
-  buildOpenAIChatBody,
-  executeChatCompletion,
-  executeChatCompletionStream,
-  forwardCallOpts,
-  type VendorCallParams,
-  type VendorCallResult,
-  type VendorEnv,
-  type VendorId,
-  type VendorModule,
-  type VendorStreamResult,
-} from './types';
+import { chatVendorCalls, type VendorEnv, type VendorId, type VendorModule } from './types';
 
 /** The OpenAI-compatible chat path these engines serve. The on-prem host's egress fence must
  *  allow exactly this path for the configured origin — the two agree byte-for-byte. */
@@ -43,21 +33,22 @@ export interface SelfHostedOpenAIVendorSpec {
   brand: string;
   /** The `VendorEnv` key the tenant's stored sentinel arrives in. */
   envKey: keyof VendorEnv;
+  /** A native, non-SSE wire instead of the OpenAI one: the module then has no `callStream`. */
+  wire?: Pick<Parameters<typeof chatVendorCalls>[0], 'body' | 'parseResponse'> & { path: string };
 }
 
 export function createSelfHostedOpenAIVendor(spec: SelfHostedOpenAIVendorSpec): VendorModule {
-  const callOptions = (params: VendorCallParams) => {
-    const { apiKey, baseUrl, model } = splitSelfHostedSentinel(spec.id, params.apiKey);
-    return {
-      vendorId: spec.id,
-      endpoint: `${normalizeSelfHostedBaseUrl(baseUrl)}${SELF_HOSTED_OPENAI_CHAT_PATH}`,
-      apiKey,
-      model,
-      // The configured model, never the requested catalog id (`default`).
-      body: buildOpenAIChatBody({ ...params, model }),
-      ...forwardCallOpts(params),
-    };
-  };
+  const { path = SELF_HOSTED_OPENAI_CHAT_PATH, ...wire } = spec.wire ?? {};
+  const { call, callStream } = chatVendorCalls({
+    vendorId: spec.id,
+    sendsStreamFalse: !spec.wire,
+    ...wire,
+    // The configured model, never the requested catalog id (`default`).
+    connect(params) {
+      const { apiKey, baseUrl, model } = splitSelfHostedSentinel(spec.id, params.apiKey);
+      return { endpoint: `${normalizeSelfHostedBaseUrl(baseUrl)}${path}`, apiKey, model };
+    },
+  });
   return {
     id: spec.id,
     // No `acceptsPromptCacheKey` (drop): a self-hosted engine of unknown strictness.
@@ -70,14 +61,9 @@ export function createSelfHostedOpenAIVendor(spec: SelfHostedOpenAIVendorSpec): 
       const value = env[spec.envKey];
       return typeof value === 'string' ? value : null;
     },
-    async call(params: VendorCallParams): Promise<VendorCallResult> {
-      const opts = callOptions(params);
-      return executeChatCompletion({ ...opts, body: { ...opts.body, stream: false } });
-    },
-    // The engine speaks SSE on the OpenAI route, so a streamed dispatch is served incrementally.
-    async callStream(params: VendorCallParams): Promise<VendorStreamResult> {
-      return executeChatCompletionStream(callOptions(params));
-    },
+    call,
+    // An OpenAI-route engine speaks SSE, so a streamed dispatch is served incrementally.
+    ...(spec.wire ? {} : { callStream }),
     requiresLocalEgress: true,
     // The tenant's OWN engine (their agent host or LAN).
     runsOnDevice: true,

@@ -194,7 +194,7 @@ export async function setCached<T>(
  * omit it to keep the default 30 s isolate cache.
  */
 export async function getCacheVersion(
-  env: Env,
+  env: CacheEnv,
   versionKey: string,
   opts?: { l1TtlMs?: number },
 ): Promise<string> {

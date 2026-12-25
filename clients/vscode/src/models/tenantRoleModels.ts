@@ -11,7 +11,7 @@
  * model that is not here yet is offered once per session (`tenantModelOffer.ts`) and the stage
  * runs as it would have. A decision that HAD a ready tenant candidate records an
  * `own_model.route` span (after the final decision, with the model actually chosen) on the
- * row's artifact trace, through the host's ONE span poster (`hostBfi/ownModelSpanPoster.ts`) —
+ * row's artifact trace, through the host's ONE span poster (installed into `hostBfi/ownModelSpanSink.ts`) —
  * once per session per stage and decision: every run resolves its stages, and the same decision
  * again is not a new routing event. A PICKED tenant model that is only `downloadable` is
  * downloaded before its first decode (`routeTenantPick`), through the host's ONE provisioner
@@ -22,7 +22,7 @@
 import { isRoutableTenantModel, startStage, type OwnModelSpan } from "@builderforce/model-artifact";
 import { tenantRowTraceId } from "@seanhogg/builderforce-local-inference";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
-import { postOwnModelSpan } from "../hostBfi/ownModelSpanPoster";
+import { postOwnModelSpan } from "../hostBfi/ownModelSpanSink";
 import { hostLog } from "../host/hostLog";
 import type { ModelRoute, RouteRequest } from "./modelRoute";
 import { installedTenantModelRows, tenantTraceId } from "./tenantModelRows";

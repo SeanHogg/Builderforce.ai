@@ -27,7 +27,7 @@ import { canvasRunKey } from './brainTurn/canvasRunKey';
 import { useOpenWorldProjectMenu, useWorldHeaderHost, useWorldProjectSitesSink } from './chrome/worldHeaderTools';
 
 export interface CanvasWorldSurfaceProps {
-  /** The project this board belongs to; knowledge is stored per project. Null ⇒ explained empty state. */
+  /** The project this board belongs to; knowledge is stored per project. Null ⇒ the World's empty lot, its site sign saying what to do. */
   projectId: number | null;
   onExit?: () => void;
   composeDraft?: (text: string) => void;
@@ -59,9 +59,6 @@ export interface CanvasWorldSurfaceProps {
 
 const LIVE_REPLAY = { mode: 'live' } as const;
 
-// With no project the stage shows its own "no project" note and never publishes a graph, so the shell must not wait for one.
-const NO_PROJECT_SITE = { status: 'ready' } as const;
-
 /** The board and preview supply project ports to the same World used by the editor. */
 export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, toolPlaces }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
@@ -84,6 +81,10 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, roster, workforce.onAnswer, placeOf);
   const activity = useWorldApprovalInbox(runs);
   const copy = useAgentWorldCopy();
+  // With no project there is no stage: the World draws its empty lot, and its ONE site sign says what to do first.
+  const t = useTranslations('creationCanvas.surface.knowledge');
+  const noProject = projectId === null;
+  const site = useMemo(() => (noProject ? { status: 'idle' as const, guidance: { title: t('noProjectTitle'), body: t('noProjectBody') } } : undefined), [noProject, t]);
   const stageLabels = useKnowledgeGraphLabels();
   const params = useSearchParams();
   const search = reading === 'knowledge' ? params?.toString() ?? '' : '';
@@ -100,8 +101,8 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   return (
     <WorldProjectSitesContext.Provider value={header === 'shell' ? null : sitesSink}>
     <AgentWorldSurface
-      stage={projectId !== null || reading === 'knowledge' ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
-      {...(projectId === null && { site: NO_PROJECT_SITE })}
+      stage={projectId !== null ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
+      {...(site && { site })}
       placePanels={{ room: roomDesigner }}
       siteName={siteName}
       replayHistory={replayWorldHistory}
@@ -132,7 +133,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   );
 }
 
-function CanvasKnowledgeStage({ projectId, onExit, composeDraft, viewSpec, search }: Pick<CanvasWorldSurfaceProps, 'projectId' | 'onExit' | 'composeDraft'> & { viewSpec: ReturnType<typeof knowledgeViewFromQuery>; search: string }) {
+function CanvasKnowledgeStage({ projectId, onExit, composeDraft, viewSpec, search }: Pick<CanvasWorldSurfaceProps, 'onExit' | 'composeDraft'> & { projectId: number; viewSpec: ReturnType<typeof knowledgeViewFromQuery>; search: string }) {
   const t = useTranslations('creationCanvas.surface.knowledge');
   const labels = useKnowledgeGraphLabels();
   const confirm = useConfirm();
@@ -146,7 +147,6 @@ function CanvasKnowledgeStage({ projectId, onExit, composeDraft, viewSpec, searc
 
   const source = useMemo(() => {
     claimLastSeenMemory(identity);
-    if (projectId === null) return null;
     const client = createWebKnowledgeClient(projectId);
     return createKnowledgeSource({
       projectId,
@@ -160,12 +160,12 @@ function CanvasKnowledgeStage({ projectId, onExit, composeDraft, viewSpec, searc
   }, [projectId, workspaceTitle, identity]);
 
   // A replaced or unmounted source stops its replica pumps and closes its local database (the queues stay for the next open).
-  useEffect(() => () => { void source?.dispose(); }, [source]);
+  useEffect(() => () => { void source.dispose(); }, [source]);
 
   // What the project's agents have written, from the cloud record (no local checkout needed). It polls
   // only while the view is subscribed to it; a replaced or unmounted port stops its timer.
-  const changes = useMemo(() => (projectId === null ? null : createCloudChangesPort(projectId)), [projectId]);
-  useEffect(() => () => { changes?.dispose(); }, [changes]);
+  const changes = useMemo(() => createCloudChangesPort(projectId), [projectId]);
+  useEffect(() => () => { changes.dispose(); }, [changes]);
 
   const renderPanel = useCallback(({ open, title, onClose, children }: KnowledgePanelRenderProps): ReactNode => (
     <SlideOutPanel open={open} onClose={onClose} title={title}>{children}</SlideOutPanel>
@@ -182,25 +182,18 @@ function CanvasKnowledgeStage({ projectId, onExit, composeDraft, viewSpec, searc
       aria-label={t('regionLabel')}
       onKeyDown={(event) => { if (event.key === 'Escape' && onExit && event.target === event.currentTarget) { event.stopPropagation(); onExit(); } }}
     >
-      {source ? (
-        <KnowledgeGraphView
-          key={JSON.stringify([intent.focus, intent.review])}
-          source={source}
-          labels={labels}
-          renderPanel={renderPanel}
-          confirm={confirmDelete}
-          {...(intent.focus.length > 0 ? { initialFocus: intent.focus } : {})}
-          openReview={intent.review}
-          {...(viewSpec ? { viewSpec } : {})}
-          {...(composeDraft ? { onCompose: composeDraft } : {})}
-          {...(changes ? { changes } : {})}
-        />
-      ) : (
-        <div className={styles.placeSurfaceBody} role="status">
-          <strong>{t('noProjectTitle')}</strong>
-          <p>{t('noProjectBody')}</p>
-        </div>
-      )}
+      <KnowledgeGraphView
+        key={JSON.stringify([intent.focus, intent.review])}
+        source={source}
+        labels={labels}
+        renderPanel={renderPanel}
+        confirm={confirmDelete}
+        {...(intent.focus.length > 0 ? { initialFocus: intent.focus } : {})}
+        openReview={intent.review}
+        {...(viewSpec ? { viewSpec } : {})}
+        {...(composeDraft ? { onCompose: composeDraft } : {})}
+        changes={changes}
+      />
     </section>
   );
 }

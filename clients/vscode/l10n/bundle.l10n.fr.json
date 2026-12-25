@@ -2258,5 +2258,7 @@
   "exploring the code": "l'exploration du code",
   "chat": "le chat",
   "quick utility tasks": "les tâches utilitaires rapides",
-  "Requires Developer role": "Nécessite le rôle Développeur"
+  "Requires Developer role": "Nécessite le rôle Développeur",
+  "Requires Manager role": "Nécessite le rôle Responsable",
+  "Requires Owner role": "Nécessite le rôle Propriétaire"
 }

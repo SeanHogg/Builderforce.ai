@@ -38,10 +38,9 @@ import {
   type AgentKind,
   type AssignmentScope,
 } from '../../application/agent/agentAssignmentModel';
-import { mayWriteAssignmentScope } from '../../application/agent/agentAssignmentPolicy';
+import { assertAssignmentWrite } from '../../application/agent/agentAssignmentPolicy';
 import { TenantRole } from '../../domain/shared/types';
 import { projectInTenant, projectInTenantCached } from '../../application/project/projectOwnership';
-import { roleRefusal } from '../../domain/shared/roleRefusal';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { parseBody, z } from './requestBody';
@@ -79,12 +78,9 @@ function legacyProjectAgent(tenantId: number, a: AgentAssignment) {
   };
 }
 
-function requireWriteScope(c: Context<HonoEnv>, scope: AssignmentScope): void {
-  const role = c.get('role') as TenantRole | undefined;
-  if (!mayWriteAssignmentScope(role, scope)) {
-    throw roleRefusal(TenantRole.MANAGER, { caller: role });
-  }
-}
+/** THE assignment write gate (`assertAssignmentWrite`), with the request's role. */
+const requireWriteScope = (c: Context<HonoEnv>, scope: AssignmentScope): void =>
+  assertAssignmentWrite(c.get('role') as TenantRole | undefined, scope);
 
 /** True when the request arrived on the deprecated `/api/project-agents` mount. */
 const viaLegacyPath = (c: Context<HonoEnv>): boolean =>

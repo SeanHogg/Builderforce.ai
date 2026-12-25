@@ -4,6 +4,7 @@ import { appUrl } from '../auth/auth';
 import { VisualizationPanel } from '../panels/visualizationPanel';
 import { SECRET_KEY } from "../gateway/gateway";
 import { getSelectedProject, onProjectChange } from "../project/projectState";
+import { isForbidden } from "../shared/httpStatus";
 import {
   listSystemAudits,
   getProjectDiagnostics,
@@ -118,7 +119,7 @@ export class DiagnosticsController implements vscode.Disposable {
       await this.refresh();
     } catch (e) {
       const msg = (e as { message?: string }).message ?? String(e);
-      const friendly = /403/.test(msg)
+      const friendly = isForbidden(e)
         ? vscode.l10n.t("You need a manager role to run diagnostics.")
         : /400|no repo/i.test(msg)
           ? vscode.l10n.t("This project has no connected repository to scan.")

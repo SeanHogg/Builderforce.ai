@@ -24,12 +24,10 @@ import type { HonoEnv } from '../../env';
 import { isSupportedProvider } from '../../application/llm/tenantProviderKeyService';
 import { issueLocalCredential, supportsLocalCredential } from '../../application/llm/localCredential';
 import { parseOptionalBody, z } from './requestBody';
-import { accessOrRefusal } from './llm/access';
+import { withAccess } from './llm/withAccess';
 
 export function mountLocalCredentialRoutes(router: Hono<HonoEnv>): void {
-  router.post('/provider-keys/:provider/local-credential', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.post('/provider-keys/:provider/local-credential', withAccess<'/provider-keys/:provider/local-credential'>(async (c, access) => {
     c.header('Cache-Control', 'no-store');
     if (!access.userId) {
       return c.json({ error: 'A local credential is issued to a signed-in member only.', code: 'member_required' }, 403);
@@ -58,5 +56,5 @@ export function mountLocalCredentialRoutes(router: Hono<HonoEnv>): void {
       default:
         return c.json({ error: `${provider} cannot be used from a local runtime.`, code: 'unsupported_provider' }, 400);
     }
-  });
+  }));
 }

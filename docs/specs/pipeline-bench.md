@@ -335,6 +335,27 @@ Before the change, `efficiency.sink-write-amplification` fired in all 13 cloud a
 
 `bench compare --before <report> --after <report> [--remaining N]` and the sample-aware `evaluate_improvement` make this measure → decide → repeat cycle reusable. Timing rows are decided by run-delta's paired statistics, so a change within noise is not a regression. Missing data reads as `unmeasured`.
 
+### Where the kernel time goes, 24 December 2026
+
+The `kernel` stage was the largest cost: 2,298 ms across 110 samples at 5dd9d6d1a. `model_request` accounted for only 686 ms of that. Three per-turn operations now time the kernel's preparation of each turn: `tool_selection`, `turn_compaction` and `turn_decision` (rows 9a–9c). They shipped in 0e96c9f70 with registry rows, owners and a regression test. A second test checks that they never add into the `kernel` row.
+
+[Hosted replay at 55869e0ce](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51710144006) is the first run with these spans. It covered 34 cells: 0 breaches, 0 new findings, the same 12 known findings and 0 efficiency findings. Totals across 110 turns:
+
+| Kernel part | p50 ms | p95 ms | Total ms |
+|---|---:|---:|---:|
+| `kernel` (the whole loop, including dispatch and spawn) | 19 | 76 | 3,108 |
+| `dispatch` (tool calls, inside `kernel`) | 4 | 48 | 1,541 |
+| `kernel:model_request` | 4 | 24 | 793 |
+| `kernel:tool_selection` | 1 | 4 | 142 |
+| `kernel:turn_compaction` | 0 | 2 | 57 |
+| `kernel:turn_decision` | 0 | 1 | 33 |
+
+**What this rules out.** Compaction, the suspected cost, is 57 ms across 110 turns, so caching its token recount would save almost nothing. The largest share is tool execution (`dispatch`). Tool selection is the largest preparation step, and it costs most on vscode (45 ms) and cloud (44 ms).
+
+**Next.** Measure inside `dispatch`, split into gate time and tool time, before changing it.
+
+**Caveat.** This run's medians were 12.5/39.5 ms per cell, against 9.5/35.5 at 5dd9d6d1a. `dispatch` rose too, and the span change did not touch it, so the likely cause is a slower runner. That is unconfirmed: the paired `bench compare` of the two reports produced no output. So no speed-up or slowdown is claimed from this run.
+
 ### Canvas Ideas and surveys (UX-G004–UX-G007), 24 December 2026
 
 **Canvas sends a larger system block to the shared agent.** The capture and no-data instructions in `canvasAiSystemPrompt.ts` and the experiment fields in `founderObjects.ts` reach `canvasSystemBlock` through `canvasSystemMessages`. This affects unrelated Canvas prompts too. The shared loop, routing policy and budgets are unchanged by this work. The local model store guard excludes non-WebLLM sources from the WebLLM backend. Replay does not load a local model.
@@ -434,6 +455,9 @@ Live-mode model time is reported for each step and never gated.
 | 7 | work | Loads the run's ticket/work ledger | The finish gate knows what "done" means for this run | `runAgent` work load | ms, assigned/open | 20 ms | none (shared already) |
 | 8 | opening · `context_pack` | Opening rows + context pack: recall, relevant files, prior decisions | Context up front, instead of the model reading its way there turn by turn | `buildContextPack` (one ranker, **D2**) | ms, pack bytes, items, prompt tokens of the opening | 400 ms | D2: context pack ranks with the one ranker (pack items equal across surfaces). P3: recall overlaps context gather (`opening` p95) |
 | 9 | kernel · `model_request` | One model turn: prompt → completion | The reasoning itself; everything else exists to make this step **fewer, shorter and cache-hitting** | `agent-loop` kernel; one sampling table per role (**D4**); `ModelTransport` | **live:** TTFT, turn ms, in/out tokens, cache-read share, model, role. **both:** turns per role, pipeline overhead per turn (turn ms minus model ms) | overhead 30 ms/turn | D4: `ModelRequest.sampling` set per role on every transport. D1: browser worker runs this kernel (worker fingerprint = canvas, 0 findings). D5: model choice equal across repeats |
+| 9a | kernel · `tool_selection` | The turn's tool menu: forced-turn ladder, surface menu, final turn, ranked tools | Times selection inside the `kernel` span | `kernelSelection.ts` | ms per turn | — (measured) | none |
+| 9b | kernel · `turn_compaction` | The compaction hook, its apply and its `context.compacted` event | Times compaction inside the `kernel` span | `kernelStep.ts prepareTurn` | ms per turn | — (measured) | none |
+| 9c | kernel · `turn_decision` | The turn's model decision and tail (brief, sections) | Times the decision and tail inside the `kernel` span | `kernelStep.ts prepareTurn` | ms per turn | — (measured) | none |
 | 10 | dispatch · `governance_check` · `guard_check` · `platform_preflight` | Gate each tool call, then run it | Safety and approvals per call; guards stop re-reads, loops and duplicate writes, which are the main source of wasted turns | `kernelToolHooks` | per call: gate ms, tool ms, blocked?, duplicate/re-read caught | gate 20 ms/call | D1: worker tool calls pass `kernelToolHooks` (`governance_check`/`guard_check` spans present on the worker). Rule 6: no `tools` model call outside registered transports |
 | 11 | spawn | Starts sub-agent runs; each child re-enters at step 5 | Parallel work on independent parts | `runTurn` spawn → child `openRun` | ms to child start, children, child p95 | 100 ms to start | none (shared already) |
 | 12 | ledger | Open-work check before the run may finish | No premature "done" while tickets are still open | `workflowHooks finish.openWork` | blocked?, assigned/done/open | 10 ms | none (shared already) |
@@ -600,9 +624,78 @@ The same operation has one name and definition wherever authorized. Execution ho
 
 The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on every push to main that touches `packages/agent-*`, `pipeline-bench`, `brain-embedded`, `device-auth`, `clients/*`, `api/src/application/runtime`, `api/scripts`, `agent-runtime`, `frontend/src/lib/brain`, the canvas bench, `browserRuntime` or `canvas*.ts` (re-enabled at the Phase 0 exit, 2026-12-17, with the recorded cassettes and the triaged baseline). `workflow_dispatch` takes mode, model, surface, prompt, runs, workspace and `update_baseline`.
 
+### Agent-callable performance checks
+
+An agent with `static-check` can call `analyze_run_efficiency` through the shared registry. The deferred catalog offers it to the verify role. The performance mode is read-only and makes no model calls. Use it separately from the existing `trace` and `budgets` arguments.
+
+The serialized tool schema grew from 1,691 to 3,286 bytes (+1,595 UTF-8 bytes measured with compact JSON) when advertised. Only an explicit probe builds the synthetic registries. Live accounting adds one counter for requests with complete token usage. Neither the schema size nor the deterministic checks measure live model latency.
+
+#### Source and resource checks
+
+The expanded schema measures **5,566 UTF-8 bytes** using compact JSON of `analyzeRunEfficiencyTool.schema`, up 2,280 bytes from 3,286. This is the cost when advertised. The parser loads on demand. A focused runtime test for one changed file exercises two finish reads, one review request and one recheck. Complete reads seed the first four eligible files per run, up to 64,000 characters each (256,000 characters total). Baselines stay in memory and expire on restart. Unchanged runs require no additional file reads. A review may cost an extra model turn. No end-to-end model latency estimate was made.
+
+Use these values inside the tool's `performance` property or as the entire JSON file for `bench performance --input <file>`.
+
+| Request | Evidence |
+|---|---|
+| `{"source":"ids.map(id => rows.includes(id))","before":"ids.map(id => index.has(id))"}` | JS/TS syntax tree, per-scope modeled growth, operation cost, enclosing iterations and review findings. Optional before comparison matches finding counts by scope name and rule. |
+| `{"membership":true}` | Fixed missed lookups with checked results. |
+| `{"events":[["allocate",32],["query","byId"],["query","byId"],["free",32]],"limits":{"retainedBytes":{"max":0},"repeatedQueries":{"max":0}}}` | 32 peak tracked bytes, zero retained and one repeated query shape. Fails the repetition budget. |
+| `{"baseline":[{"size":10,"dbQueries":10,"peakBytes":100}],"samples":[{"size":10,"dbQueries":1,"peakBytes":110}]}` | Fails on a 10-byte increase despite saving nine queries. Baseline metrics must be present at matching sizes. Higher cache hits are allowed. Optional limits apply as well. |
+
+Measured membership probe results for n misses below the smallest key follow. Binary search assumes sorted rows. The Set holds n extra entries. Operation counts have different unit costs and do not predict wall time.
+
+| Work | n = 16 | n = 64 | n = 256 |
+|---|---:|---:|---:|
+| Array comparisons | 256 | 4,096 | 65,536 |
+| Binary search comparisons | 64 | 384 | 2,048 |
+| Set inserts plus lookups | 32 | 128 | 512 |
+
+A separate local stress check with n misses above the maximum at 100, 1,000 and 10,000 rows counted 10,000, 1,000,000 and 100,000,000 array comparisons against 200, 2,000 and 20,000 Set operations. The instrumented per-key fixture recorded n query events versus one batch event. This fixture uses no database.
+
+Use `PerformanceMeter.record` and `.snapshot()` in controlled workloads, or supply a complete stream of up to 4,096 tuples. Count logical allocations and releases with `allocate/free` plus bytes, database calls with `query/write` plus opaque shape IDs (writes count in both totals), and confirmed full scans with `scan`. Record `op`, `hit/miss` and paired `start/end` events for operations, cache outcomes and concurrency. An absent event in a complete stream counts as zero. For partial instrumentation use samples with missing counters omitted. These counters cannot discover uninstrumented heap usage, query plans or leaks.
+
+Static review assumes conventional collection methods and comparable traversal sizes. Unknown callees, recursion, bounds, aliasing and dynamic dispatch need separate evidence. A static pass only covers modeled rules. Review or incomplete evidence exits 2, a measured breach exits 1 and pass exits 0. On normal finish with repo read and static-check capabilities, new repeated scans, queue front operations or potential queries in loops can request one repair across the run. This is advisory. Missing baselines, unsupported or truncated files and forced stops have no automatic assurance.
+
+**Probe the real tool registry** with `{"performance":{}}`. The equivalent command is `pnpm --dir packages/pipeline-bench bench performance`. Fixture construction is excluded. The lookup requests the last tool and a missing name, then reads the hit's name once. Filtering grants one required capability to every definition.
+
+| Measured reads | 100 tools | 1,000 tools | 10,000 tools | Limit |
+|---|---:|---:|---:|---|
+| Definition names during lookup and result validation | 1 | 1 | 1 | Constant, maximum 1 |
+| Requirements during capability filtering | 100 | 1,000 | 10,000 | Linear |
+
+These are observed property reads. They can catch a new scan over those fields. They cannot prove asymptotic complexity or count internal hash-table comparisons.
+
+**Check the calling run so far** with a maximum per counter. The tool call itself counts when dispatch starts. Model requests include retries. Tokens sum reported input and output only when usage coverage matches the request count. Partial or missing evidence yields `unmeasured`.
+
+```json
+{"performance":{"current":true,"limits":{"modelTurns":{"max":4},"toolCalls":{"max":8},"tokens":{"max":40000},"retries":{"max":0}}}}
+```
+
+**Check a measured workload** by varying only its size. This illustrative example fails the constant query budget at sizes 1,000 and 10,000.
+
+```json
+{
+  "performance": {
+    "samples": [
+      {"size":100,"operations":100,"dbQueries":1},
+      {"size":1000,"operations":1000,"dbQueries":10},
+      {"size":10000,"operations":10000,"dbQueries":100}
+    ],
+    "limits": {"operations":{"growth":"linear"},"dbQueries":{"growth":"constant","max":1}}
+  }
+}
+```
+
+For CI, save the inner `performance` object as JSON and run `pnpm --dir packages/pipeline-bench bench performance --input <absolute-path>`. Exit codes are 0 for pass, 1 for a breach and 2 for invalid or unmeasured input. The result identifies the source, checks, breached sizes, allowed values and observations. A breach takes precedence over missing evidence.
+
+Supply up to 32 distinct integer sizes ≥ 2. A growth pass requires at least three sizes. After sorting, each ceiling is the smallest sample's value multiplied by `f(size) / f(smallest size)`. Choose `constant`, `log` (base 2), `linear` or `nLogN`. An absolute `max` also applies at every size. A zero baseline allows zero work only.
+
+Besides the four live counters, samples accept `operations`, `dbQueries`, `dbWrites`, `telemetryWrites`, `peakBytes`, `promptBytes`, `reReads`, `compactions` and `latencyMs`. Those measurements must come from the workload or host. Supply actual query and write counts separately. For latency and peak memory, keep hardware and repetitions fixed and use the same statistic for every size. Evaluation is deterministic for fixed inputs. Use replay and `bench compare` for timing noise and cross-surface comparisons.
+
 ### Pipeline efficiency analysis (deterministic, every run)
 
-**Status: designed 2026-12-23, not built.** The analysis that found this session's optimizations becomes a rule set in the deterministic engine, and every run executes it, so no one has to rerun it by hand. That analysis covered span counts per step, cache rebuilds on every step, writes per persisted span, orchestration against model time, and CPU hot spots. It reuses the run-delta registry, `RuleFinding`, lineage, baseline ratchet and standards ledger. It adds no second registry, finding type or reporter.
+**Status: built and running on all seven hosts (see the status below).** The analysis that found this session's optimizations becomes a rule set in the deterministic engine, and every run executes it, so no one has to rerun it by hand. That analysis covered span counts per step, cache rebuilds on every step, writes per persisted span, orchestration against model time, and CPU hot spots. It reuses the run-delta registry, `RuleFinding`, lineage, baseline ratchet and standards ledger. It adds no second registry, finding type or reporter.
 
 | Rule id | Input | Fails when |
 |---|---|---|
@@ -629,11 +722,12 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
     - `POST /v1/run-outcome` has a 1 MiB body limit, and a client drops the evidence whole rather than exceed it.
     - The `analyze_run_efficiency` tool is offered to the verify role.
     - The bench reports `efficiencyFindings`, `efficiencyMeasured` and `efficiencyUnmeasured` per cell. At 3704818cf only the cloud and on-prem cells were measured, and each one reported `efficiency.sink-write-amplification`.
-  - **Not done yet:** the per-span database writers (the cloud's `timelineSink.workflow`, the on-prem `persistSpan`) still run. Removing them needs approval to edit two protected cloud tests.
+  - **Per-span writers removed** in 26fd213db, after the user approved the edits to the protected tests. At 5dd9d6d1a all 34 cells are measured, with zero findings.
 - **Scope is counted per attempt, not per ideal step:**
   - A `step` operation is counted against `max(steps, invocations)`. A parked approval tick or a resumable retry repeats the step's stages without advancing it, so each pause or retry adds one allowed repeat across the run.
   - `kernel`, `start`, `compose` and `host_settle` are per invocation.
   - `kernel.model_request` is counted against turns plus retried requests (cascade failover and coder re-ask).
+  - `kernel.tool_selection`, `kernel.turn_compaction` and `kernel.turn_decision` are per turn. A turn is counted when its tool selection begins, so a turn contained before its request is still counted.
   - Gate operations (`governance_check`, `guard_check`, `platform_preflight`) are counted against calls dispatched. A call that exits the gates early leaves room for one repeated gate elsewhere.
   - So the rule catches repeated work within an attempt. It can miss one duplicate per pause, retry or early exit. These are the rule's precision limits; the thresholds are unchanged.
 - **Same trace on every host:**
@@ -643,6 +737,76 @@ The workflow file is `.github/workflows/pipeline-bench.yml`. A replay runs on ev
   - A checkpoint saved before this change delivers no trace, even one paused at step 0. The analysis is then unmeasured, never a partial pass.
   - A Stop that arrives between ticks, when an alarm starts or while the run is paused, records no trace. The analysis is unmeasured, never zero.
   - After an eviction, a host that resumes from its store keeps the evicted tick's partial spans, while the cloud runner restarts from the previous cursor. Each trace is consistent on its own, but the two traces differ.
+
+### Complexity and scaling (acceptance criteria for every pipeline change)
+
+**Status: specified 2026-12-24.** The growth check is provided by the deterministic performance tools (`measurePerformance` in `packages/agent-tools/src/performance.ts` and the `bench performance` command), which are in progress. This section is their acceptance criteria. It is not a second suite. The nested-scan audit of the kernel hot paths is in progress. Big-O stays the first lens, but O(log n) is not the target everywhere. The target is the lowest practical class for each operation. The fastest operation is the one that is removed.
+
+**Target class by operation:**
+
+| Operation | Target | Approach |
+|---|---|---|
+| Key lookup | O(1) average | `Map` |
+| Membership check | O(1) average | `Set` |
+| Indexed database lookup | O(log n) | B-tree index |
+| Sorted search | O(log n) | Binary search |
+| Process every record | O(n) | One pass |
+| Comparison sort | O(n log n) | Built-in sort, once |
+| Repeated computation of unchanged input | O(1) on a cache hit | Memoization keyed on identity or a version token |
+
+**Engineering targets:**
+- O(1) average for repeated lookups.
+- O(log n) for indexed searches.
+- At most O(n) for routine collection processing where practical.
+- Zero unnecessary nested scans.
+- Zero redundant model calls.
+- Zero recomputation of unchanged state.
+- Bounded memory.
+
+**Where it applies in the pipeline.** Each row is audited against the code, and the finding is recorded here when measured:
+
+| Area | What to check | Code |
+|---|---|---|
+| Tool registry | Lookups by name are `Map` hits, not `Array.find` per call | the shared tool registry, `kernelSelection.ts` |
+| Agent routing | Routing decisions that depend only on stable input are computed once | `turnModel.ts` `decideModel`, `pipeline-route` |
+| Context assembly | The transcript updates incrementally; no per-turn rebuild of unchanged rows | `policy/compaction/fold.ts` `foldRows`, `compact.ts` `messagesTokens` (measured 57 ms over 110 turns at 55869e0ce, so low priority) |
+| Memory retrieval | Retrieval is indexed and result sizes are bounded | `context_pack`, recall |
+| Workflow tracing | Spans aggregate in one pass | `spanCollector.ts`, `runSettle.ts` trace and efficiency |
+| State persistence | Incremental, batched writes; one telemetry write per settle (done: 0 per-span writes) | checkpoint store, `run_model_outcomes` |
+| Prompt construction | Static instructions are cached, and relevant instructions load on demand | system prompt and skills assembly |
+| Database access | No N+1 queries | cloud host ports |
+| Model inference | Fewer tokens, redundant turns and unnecessary calls | turn limits (12 known findings), cache-read share |
+| Tool execution | The largest measured cost: about 1,440 ms of the 1,541 ms `dispatch` at 55869e0ce. The gates are 97 ms. | host tool implementations (vscode 831 ms, on-prem 402 ms) |
+
+**Scaling benchmark** (provided by `bench performance` / `measurePerformance`). It runs each hot operation at n = 100, 1,000 and 10,000 on synthetic input. For each 10× step it computes the growth ratio of two deterministic measures: operation counts (comparisons, lookups, iterations and queries, counted by the operation under test) and allocated bytes. Each benchmarked operation declares its class as registry data, one row per operation. The CI gate fails when either measured ratio exceeds the declared class's allowance. Time is reported for every size, but it is never gated, because millisecond growth ratios on shared runners are too noisy to gate on. The allowances per class:
+
+| Class | 10× data | 100× data |
+|---|---:|---:|
+| O(1) | 1× | 1× |
+| O(log n) | 1.5× | 2× |
+| O(n) | 10× | 100× |
+| O(n log n) | 15× | 200× |
+| O(n²) | 100× | 10,000× |
+
+*The growth figures are illustrative, starting from n = 100. Operation counts are exact. For allocated bytes, the gate takes the median of repeated samples. The slack for each class is recorded beside it, as the stage budgets do, and is never widened to make a run pass. A measure that is 0 at the smallest size has no growth ratio. It is reported as `unmeasured` for that operation and judged by an absolute ceiling, never as a ceiling of 0 and never as a pass. A missing sample is `unmeasured`, never a pass.*
+
+**Acceptance for every pipeline change.** Each criterion is measured on its own and reported before and after:
+1. Computational complexity: the scaling suite's class per operation.
+2. Execution latency: stage and operation p50/p95 from the replay.
+3. Memory: allocated bytes in the scaling suite, and the `MAX_TRACE_SPANS` bound.
+4. Database operations: telemetry writes per run, and queries per request.
+5. Token consumption: prompt tokens per turn and cache-read share.
+6. Model turns: turns per cell against the limits.
+7. Compute use for on-device inference (the bfi engine in the VSIX and the desktop app, WebGPU in the browser):
+   - **GPU busy share:** GPU busy time ÷ wall time of the request.
+   - **Device that served the request:** GPU or CPU.
+   - **Layers offloaded:** out of the model's total.
+   - **Memory:** peak VRAM and RAM.
+   - **Speed:** tokens per second for prefill and decode, reported separately.
+
+**Why compute use is a criterion.** A low GPU share alongside high CPU means the work is not on the GPU. Causes include a CPU fallback, partial offload, a host-side bottleneck between kernels, or batch-1 decode stalls. Tokens per second alone cannot tell these apart. The engine already reports the device, VRAM and RAM in use and tokens per second for each loaded model (`bfi ps`). It does not yet measure GPU busy time; that needs per-request timestamp queries in the engine. Replay cells run no inference, so these fields are reported as `unmeasured` there, never as 0%. They are measured in local live runs and in the engine's own benchmarks.
+
+A change that improves one of these and regresses another reports both. A label or telemetry rename alone is not an optimization.
 
 ## 8. Web creation workspace
 
@@ -668,4 +832,7 @@ For VSIX diagnostics, compare settled captures with the same workspace, executor
 - [x] Record [live Canvas diagnostics](#live-canvas-capture-on-2026-12-22) and identify the provider failure.
 - [x] Every host carries spans with the run and delivers them once in the final outcome payload. No host writes a row for each span. Telemetry writes per cloud run went from one per closed span (`sink-write-amplification` in all 13 cloud and on-prem cells at 3704818cf) to a measured 0 at [5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118).
 - [x] The [pipeline efficiency rules](#pipeline-efficiency-analysis-deterministic-every-run) run in every run's settle step, in the `analyze_run_efficiency` tool and in every bench cell. [Replay at 5dd9d6d1a](https://github.com/SeanHogg/Builderforce.ai/actions/runs/51687287118) reports zero findings on all seven hosts. Three rules are measured per cloud and on-prem cell and two per in-process cell; the rest are reported as `unmeasured`.
+- [ ] The `bench performance` growth check runs in CI against the [complexity criteria](#complexity-and-scaling-acceptance-criteria-for-every-pipeline-change), and every benchmarked operation stays within its declared class.
+- [ ] Local model requests carry compute use: GPU busy share, the device, layers offloaded, peak VRAM and RAM, and prefill and decode tokens per second. The bench and run diagnostics report these fields, and replay cells report them as `unmeasured`.
+- [ ] The nested-scan audit of the pipeline hot paths finds zero unnecessary nested scans and zero recomputation of unchanged state. Each fix is measured.
 - [ ] Run the controlled live benchmark when paid runs resume. Paid runs are paused at the user's request. Track the client diagnostics requirement separately in [PRD 50](make.md#remaining-acceptance-work).

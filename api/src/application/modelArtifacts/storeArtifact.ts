@@ -19,6 +19,7 @@ import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import type { ArtifactBlobStore, ArtifactRecord } from './artifactRepository';
 import { artifactContentType, artifactFileKey } from './artifactLayout';
 import { artifactsVersionKey } from './artifactReads';
+import { fanOutFiles } from './fileFanOut';
 import {
   intakeArtifact,
   removeArtifactFiles,
@@ -46,11 +47,11 @@ function inMemoryWriter(blobs: ArtifactBlobStore): ArtifactWriter<InMemoryFile> 
       timing.digestMs = clock() - t;
       t = clock();
       try {
-        for (const f of files) {
+        await fanOutFiles(files, async (f) => {
           const key = artifactFileKey(r2Prefix, f.path);
           await blobs.put(key, f.data, artifactContentType(f.contentType));
           written.push(key);
-        }
+        });
       } finally {
         timing.uploadMs = clock() - t;
       }

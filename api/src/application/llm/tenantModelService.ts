@@ -24,6 +24,7 @@ import {
 } from '../../infrastructure/cache/readThroughCache';
 import { slugify as slugifyBase } from '@builderforce/creation-canvas-contract';
 import { TENANT_MODEL_PREFIX } from '@builderforce/model-artifact';
+import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { parseJsonObject } from '../../domain/shared/json';
 import { tenantModelRoles } from '../modelArtifacts/tenantRoutingRows';
 import { ownModelRefScopeFor } from '../../infrastructure/modelArtifacts/ownModelRefScopeBinding';
@@ -129,7 +130,7 @@ export function tenantModelView(r: TenantModelRow) {
   };
 }
 
-/** List a tenant's models (cached). */
+/** A tenant's models, last updated first (cached), up to the ceiling every unpaged list has. */
 export async function listTenantModels(env: Env, db: Db, tenantId: number) {
   const version = await getCacheVersion(env, versionKey(tenantId));
   return getOrSetCached(
@@ -140,7 +141,8 @@ export async function listTenantModels(env: Env, db: Db, tenantId: number) {
         .select()
         .from(tenantModels)
         .where(eq(tenantModels.tenantId, tenantId))
-        .orderBy(desc(tenantModels.updatedAt));
+        .orderBy(desc(tenantModels.updatedAt))
+        .limit(LIST_ROW_CAP);
       return rows.map(tenantModelView);
     },
     { kvTtlSeconds: 120 },

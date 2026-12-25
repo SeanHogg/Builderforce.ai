@@ -41,3 +41,13 @@ it('regression: a malformed trace or budget the analyzer refuses is a TOOL ERROR
   expect(result.isError).toBe(true);
   expect(result.data).toMatchObject({ ok: false, status: 'invalid', error: expect.stringContaining('orchestrationP50Ms') });
 });
+
+it("separates performance analysis from the trace and rejects mixed requests", async () => {
+  const bound = ctx({ analyze: () => { throw new Error("unexpected trace analysis"); } });
+  const performance = { samples: [{ size: 10, dbQueries: 4 }], limits: { dbQueries: { max: 1 } } };
+  expect((await analyzeRunEfficiencyTool.execute({ performance }, bound)).data)
+    .toMatchObject({ ok: false, source: "supplied", status: "fail" });
+  expect((await analyzeRunEfficiencyTool.execute({ performance, trace: {} }, bound)).isError).toBe(true);
+  expect((await analyzeRunEfficiencyTool.execute({ performance: {} }, bound)).data)
+    .toMatchObject({ ok: true, source: "registry", status: "pass" });
+});

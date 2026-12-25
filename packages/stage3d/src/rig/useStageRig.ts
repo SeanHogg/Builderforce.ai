@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { bindGestures } from '../kit/rig/gestures';
 import { RigController } from '../kit/rig/rig';
+import { placementCamera } from '../kit/placementCamera';
 import { fitGroundView } from '../kit/projection';
 import { now, TWEEN_MS } from '../kit/tween';
 import type { CameraRig, Placement } from '../kit/types';
@@ -31,7 +32,7 @@ export interface PanZoom {
  * person's pan and zoom. An orbit view's height is part of what it frames, so it keeps y.
  */
 export function homeKeyOf(p: Pick<Placement, 'cacheKey' | 'bounds' | 'rig'>): string {
-    const camera = p.cacheKey.split('|')[1] ?? '';
+    const camera = placementCamera(p);
     const { min, max } = p.bounds;
     const extent = p.rig.view ? `${min.join(',')}|${max.join(',')}` : `${min[0]},${min[2]}|${max[0]},${max[2]}`;
     const view = p.rig.view;

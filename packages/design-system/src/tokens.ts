@@ -38,6 +38,18 @@ function toRgb(color: string, ctx: CanvasRenderingContext2D | null): string {
     return `rgb(${r}, ${g}, ${b})`;
 }
 
+/**
+ * A colour as this reader returns it (`rgb(r, g, b)`), or a hex one, as the `#rrggbb` an `<input type="color">` takes (it
+ * shows black for anything else). An absent or unreadable colour is that input's own default, black.
+ */
+export function hexColor(color: string | undefined): string {
+    const value = color?.trim().toLowerCase() ?? '';
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(value)?.[1];
+    if (hex) return `#${hex.length === 3 ? hex.replace(/./g, '$&$&') : hex}`;
+    const channels = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(value)?.slice(1);
+    return channels ? `#${channels.map((c) => Math.min(255, Number(c)).toString(16).padStart(2, '0')).join('')}` : '#000000';
+}
+
 /** Resolves every entry of `table` against `el`'s computed style. Missing tokens fall back to the text colour. */
 export function readTokenColors<T extends TokenTable>(el: Element, table: T): TokenColors<T> {
     const style = getComputedStyle(el);

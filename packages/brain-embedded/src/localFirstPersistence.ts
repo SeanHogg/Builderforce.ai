@@ -43,6 +43,7 @@ function reportServerSpendFailure(error: unknown): void {
 }
 
 export interface LocalBrainPersistenceOptions {
+  deliverSlides?: import('./run/slideDelivery').DeliverSlides;
   store: LocalFirstStore;
   deviceId: string;
   destination?: EntityDestination;
@@ -213,6 +214,7 @@ export function createLocalBrainPersistence(options: LocalBrainPersistenceOption
   };
 
   return {
+    ...(options.deliverSlides ? { deliverSlides: options.deliverSlides } : {}),
     listChats: (params) => listPage(false, params),
     /**
      * The archived chats `listChats` hides — same projection, the rows where

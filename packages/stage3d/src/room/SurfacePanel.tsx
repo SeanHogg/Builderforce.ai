@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { DoubleSide } from 'three';
+import { WORLD_SURFACE } from '../kit/surface';
 import { useImageTexture } from './useImageTexture';
 
 /**
@@ -40,6 +41,8 @@ export interface SurfacePanelProps {
   imageUrl?: string | undefined;
   /** `contain` letterboxes inside the face; `cover` fills it. Default `cover`. */
   fit?: 'cover' | 'contain';
+  /** With no image, the face is a lit panel giving off this much of its own colour (a screen that is on). Absent: unlit. */
+  glow?: number;
   onClick?: (event: ThreeEvent<MouseEvent>) => void;
   /** Lifts the face very slightly off whatever it is mounted on, so a panel and
    *  its backing board do not fight for the same depth. */
@@ -62,6 +65,7 @@ export function SurfacePanel({
   color,
   imageUrl,
   fit = 'cover',
+  glow,
   onClick,
   offset = 0.01,
   content,
@@ -88,7 +92,9 @@ export function SurfacePanel({
       <planeGeometry args={[drawWidth, drawHeight]} />
       {texture
         ? <meshBasicMaterial map={texture} toneMapped={false} side={DoubleSide} />
-        : <meshBasicMaterial color={color} toneMapped={false} side={DoubleSide} />}
+        : glow === undefined
+          ? <meshBasicMaterial color={color} toneMapped={false} side={DoubleSide} />
+          : <meshStandardMaterial color={color} {...WORLD_SURFACE} emissive={color} emissiveIntensity={glow} side={DoubleSide} />}
     </mesh>
   );
   if (!content || !(content.pixelWidth > 0)) return face;

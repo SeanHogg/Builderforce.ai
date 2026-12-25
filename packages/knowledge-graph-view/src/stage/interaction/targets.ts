@@ -129,13 +129,13 @@ export function badgeAnchorOf(t: Target): readonly [number, number, number] {
  * The place targets given their plate's anchor: a tagged place (keyed by the first row its object opens) takes the label point
  * of the place anchor that opens that row (`placeAnchors`), so its badge and its plate stand together on the object. Others unchanged.
  */
-export function pinToPlates(targets: readonly Target[], anchors: readonly Pick<PlaceAnchor, 'rows' | 'label'>[]): Target[] {
+export function pinToPlates(targets: readonly Target[], anchors: readonly Pick<PlaceAnchor, 'id' | 'rows' | 'label'>[]): Target[] {
     if (!anchors.length) return [...targets];
-    const labelOf = new Map<string, PlaceAnchor['label']>();
-    for (const anchor of anchors) if (anchor.rows[0]) labelOf.set(anchor.rows[0].id, anchor.label);
+    const anchorOfRow = new Map<string, Pick<PlaceAnchor, 'id' | 'label'>>();
+    for (const anchor of anchors) if (anchor.rows[0]) anchorOfRow.set(anchor.rows[0].id, anchor);
     return targets.map((t) => {
-        const pin = t.source === 'place' ? labelOf.get(t.ref) : undefined;
-        return pin ? { ...t, pin } : t;
+        const anchor = t.source === 'place' ? anchorOfRow.get(t.ref) : undefined;
+        return anchor ? { ...t, pin: anchor.label, plate: anchor.id } : t;
     });
 }
 

@@ -51,6 +51,30 @@ function isRunRow(row: RunMessage | PackMessage): row is RunMessage {
   return typeof row.content === "string" && !("tool_calls" in row) && !("tool_call_id" in row);
 }
 
+interface PackRowMemo {
+  role: RunMessage["role"];
+  content: string;
+  task: RunMessage["task"];
+  parts: RunMessage["parts"];
+  meta: RunMessage["meta"];
+  toolCalls: RunMessage["toolCalls"];
+  toolCallId: RunMessage["toolCallId"];
+  row: PackMessage;
+}
+
+/** The packer row of each run row, kept while every field `toPackRow` reads is the same value, so an unchanged row is not rebuilt each turn. */
+const PACK_ROWS = new WeakMap<RunMessage, PackRowMemo>();
+
+/** `toPackRow(row)`, built once per unchanged row. The packer never mutates its input rows, so the kept row is safe to hand again. */
+export function packRowOf(row: RunMessage): PackMessage {
+  const seen = PACK_ROWS.get(row);
+  if (seen && seen.role === row.role && seen.content === row.content && seen.task === row.task && seen.parts === row.parts
+    && seen.meta === row.meta && seen.toolCalls === row.toolCalls && seen.toolCallId === row.toolCallId) return seen.row;
+  const packed = toPackRow(row);
+  PACK_ROWS.set(row, { role: row.role, content: row.content, task: row.task, parts: row.parts, meta: row.meta, toolCalls: row.toolCalls, toolCallId: row.toolCallId, row: packed });
+  return packed;
+}
+
 /** Fold `rows` to the budget `options` name, summarising the dropped middle through `summarize`. */
 export async function foldRows(
   rows: readonly (RunMessage | PackMessage)[],
@@ -59,8 +83,16 @@ export async function foldRows(
 ): Promise<FoldResult> {
   // A caller may hand rows in the pack's own OpenAI shape (`tool_calls`, `tool_call_id`, `content: unknown`): they are converted to the
   // run's rows first (`toRunRow`), so a tool pair survives the fold instead of being read as a bare row.
-  const packed = rows.map((row) => toPackRow(isRunRow(row) ? row : toRunRow(row)));
+  const packed = rows.map((row) => (isRunRow(row) ? packRowOf(row) : toPackRow(toRunRow(row))));
   const result = await compactMessages(packed as unknown as Array<Record<string, unknown>>, options, summarize);
   const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages as unknown as PackMessage[]) : undefined;
-  return { result, messages: result.messages.map(toRunRow), ...(fold ? { fold } : {}) };
+  // The rows back in the run's shape are built when read: a turn whose transcript already fits never reads them.
+  let messages: RunMessage[] | undefined;
+  return {
+    result,
+    get messages(): RunMessage[] {
+      return (messages ??= result.messages.map(toRunRow));
+    },
+    ...(fold ? { fold } : {}),
+  };
 }

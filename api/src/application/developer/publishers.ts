@@ -32,7 +32,7 @@ import { connections, tenants } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { tenantRoleOf, type TenantRole } from '../tenant/tenantRoles';
-import { hasMinRole, roleRefusalFields } from '../../domain/shared/types';
+import { hasMinRole, withRoleRefusal } from '../../domain/shared/types';
 import { isPublisherState, publishes, type PublisherState } from './extensionContract';
 
 export class PublisherError extends Error {
@@ -167,7 +167,7 @@ export async function requirePublisherRole(
   const role = await tenantRoleOf(db, tenantId, userId);
   if (!role) throw new PublisherError('you are not a member of this workspace', 403);
   if (!hasMinRole(role, minimum)) {
-    throw Object.assign(new PublisherError(`this action requires the ${minimum} role`, 403), roleRefusalFields(minimum));
+    throw withRoleRefusal(new PublisherError(`this action requires the ${minimum} role`, 403), minimum);
   }
   if (tenant.publisherSuspendedAt && minimum !== 'owner') {
     throw new PublisherError('this publisher is suspended', 403);

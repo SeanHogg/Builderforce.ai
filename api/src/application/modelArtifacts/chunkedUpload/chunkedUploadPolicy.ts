@@ -16,10 +16,32 @@ export const CHUNKED_PART_BYTES = ARTIFACT_DIGEST_PART_BYTES;
 /** R2 takes at most 10 000 parts; 8 192 parts of 32 MiB is 256 GiB. */
 export const CHUNKED_MAX_PARTS = 8192;
 export const CHUNKED_FILE_MAX_BYTES = CHUNKED_PART_BYTES * CHUNKED_MAX_PARTS;
-export const CHUNKED_MAX_FILES = 64;
+/**
+ * The most parts one upload declares across its files (1 TiB). A complete reads one row per part and
+ * the manifest digests come from them, so without a bound an upload could be sent whole and then be too
+ * large to complete; it is refused when it opens instead.
+ */
+export const CHUNKED_MAX_UPLOAD_PARTS = 32_768;
 /** An upload that received no part for this long is abandoned; the next upload of the tenant aborts it. */
 export const STALE_UPLOAD_MS = 24 * 60 * 60 * 1000;
 export const STALE_SWEEP_LIMIT = 10;
+/**
+ * How long one sweep may go on STARTING on uploads. It runs in `waitUntil`, which the platform cancels
+ * about 30 s after the response; half of that leaves the last upload started as long again to finish.
+ * One cut off part-way keeps its retired row ({@link UPLOAD_RETIRED_AT}), so a later sweep finishes it.
+ */
+export const STALE_SWEEP_BUDGET_MS = 15 * 1000;
+/**
+ * The claim stamp of a RETIRED upload: it ended without an artifact, and its R2 bytes are being
+ * removed. Far in the future, so it never goes stale: no complete can claim the upload again, no part
+ * lands, and no artifact can be registered from it. Only its removal is left, by whoever retired it or,
+ * if that request was cut off, by the stale sweep. To a caller it already reads as absent.
+ */
+export const UPLOAD_RETIRED_AT = new Date('9999-01-01T00:00:00.000Z');
+
+export function isRetired(session: Pick<UploadSessionRecord, 'completingAt'>): boolean {
+  return session.completingAt?.getTime() === UPLOAD_RETIRED_AT.getTime();
+}
 /**
  * A complete claim older than this belonged to a complete that crashed (a Worker request cannot
  * run this long): it may be claimed again, and the stale sweep may drop the session.
@@ -63,9 +85,9 @@ export function expectedPartBytes(fileBytes: number, n: number): number | null {
 /**
  * The upload `id` as `caller` may see it: the tenant's, AND opened by the same kind of caller —
  * a job token continues only an upload its own job opened, a person's session only one a person
- * opened. Anything else reads as absent, so an id never confirms it exists.
+ * opened. Anything else reads as absent, so an id never confirms it exists; so does a retired upload.
  */
 export async function findOwnedSession(sessions: Pick<UploadSessionRepository, 'findForTenant'>, caller: UploadCaller, id: string): Promise<UploadSessionRecord | null> {
   const session = await sessions.findForTenant(caller.tenantId, id);
-  return session && session.jobId === caller.jobId ? session : null;
+  return session && session.jobId === caller.jobId && !isRetired(session) ? session : null;
 }

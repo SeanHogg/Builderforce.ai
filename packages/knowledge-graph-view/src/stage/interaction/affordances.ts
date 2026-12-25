@@ -89,6 +89,8 @@ export interface Target {
     tag?: HandleTag;
     /** A place's name-plate anchor (world units, `PlaceAnchor.label`): its badge pins there, above the plate (`pinToPlates`). */
     pin?: Vec3;
+    /** That plate's place (`PlaceAnchor.id`): the badge clears its measured height (`plateHeightOf`). */
+    plate?: string;
 }
 
 /** The shell's existing paths an action routes through; an absent port hides its chips. */

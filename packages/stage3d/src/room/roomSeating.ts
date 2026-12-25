@@ -111,7 +111,7 @@ export interface RoomSeat {
  * The `index`-th place in a room that may have CHAIRS.
  *
  * A designed room seats people on its furniture, in the order the designer placed
- * it (`roomDesignSeats`); the standup room has none and seats everyone on the ring.
+ * it (`roomDesignSeats`); a room with nothing to sit on seats everyone on the ring.
  * Whoever finds no chair — the eleventh person in a ten-chair boardroom — stands on
  * a wider ring behind the seated, rather than on top of the table the ring would
  * otherwise cross. One function, so the room, the roster and the viewer's own
@@ -166,7 +166,7 @@ export function assignRoomSeats(
 }
 
 /**
- * The room's palette: nine colours READ from the `--stage-room-*` tokens in
+ * The room's palette: the colours READ from the `--stage-room-*` tokens in
  * `@builderforce/design-system/tokens.css` (both themes live there, and nowhere else),
  * plus the three theme-chosen numbers in {@link ROOM_LIGHTING}.
  *
@@ -188,6 +188,18 @@ export interface RoomPalette {
   body: string;
   /** Body colour for the viewer, so you can find yourself. */
   self: string;
+  /** Furniture: table tops and shelves; seats; legs, posts and frames. */
+  wood: string;
+  fabric: string;
+  metal: string;
+  /** Furniture with a colour of its own: a partition, a blank poster, a counter's body and top, a plant's pot. */
+  partition: string;
+  poster: string;
+  enamel: string;
+  worktop: string;
+  pot: string;
+  /** The dark case round a screen. */
+  bezel: string;
   /** HSL lightness generated bodies use, so they read at the same weight
    *  against this theme's ground. */
   bodyLightness: number;
@@ -195,8 +207,9 @@ export interface RoomPalette {
   sun: number;
 }
 
-/** The nine colour roles of a room palette. */
-export type RoomColorRole = 'sky' | 'floor' | 'wall' | 'table' | 'panel' | 'chair' | 'card' | 'body' | 'self';
+/** The colour roles of a room palette. */
+export type RoomColorRole = 'sky' | 'floor' | 'wall' | 'table' | 'panel' | 'chair' | 'card' | 'body' | 'self'
+  | 'wood' | 'fabric' | 'metal' | 'partition' | 'poster' | 'enamel' | 'worktop' | 'pot' | 'bezel';
 
 /** Role → [`--stage-room-<role>`, fallback token]: the token-name map `useRoomPalette` resolves. */
 export const ROOM_TOKENS = {
@@ -209,6 +222,15 @@ export const ROOM_TOKENS = {
   card: ['--stage-room-card', '--stage-border'],
   body: ['--stage-room-body', '--stage-accent'],
   self: ['--stage-room-self', '--stage-accent'],
+  wood: ['--stage-room-wood', '--stage-border'],
+  fabric: ['--stage-room-fabric', '--stage-accent'],
+  metal: ['--stage-room-metal', '--stage-border'],
+  partition: ['--stage-room-partition', '--stage-border'],
+  poster: ['--stage-room-poster', '--stage-accent'],
+  enamel: ['--stage-room-enamel', '--stage-border'],
+  worktop: ['--stage-room-worktop', '--stage-border'],
+  pot: ['--stage-room-pot', '--stage-border'],
+  bezel: ['--stage-room-bezel', '--stage-border'],
 } as const satisfies Readonly<Record<RoomColorRole, readonly [string, string]>>;
 
 /** The numbers a theme chooses (not colours, so not tokens): body lightness and the two light intensities. */

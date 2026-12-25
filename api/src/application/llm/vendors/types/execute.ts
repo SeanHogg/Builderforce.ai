@@ -82,20 +82,27 @@ export function buildOpenAIChatBody(params: VendorCallParams, opts?: OpenAIChatB
   };
 }
 
+/** The per-call fields a vendor module hands to the transport untouched. */
+type ChatCallPassthrough = Pick<VendorCallParams, 'title' | 'timeoutMs' | 'signal' | 'egress' | 'observeHeaders'>;
+
+/** One OpenAI-shaped chat request, streamed or not. */
+export interface ChatCallArgs extends ChatCallPassthrough {
+  vendorId: VendorId;
+  endpoint: string;
+  apiKey: string;
+  model: string;
+  body: Record<string, unknown>;
+  headers?: Record<string, string>;
+  /** Reads a non-streamed 2xx body. Default: the OpenAI response shape. */
+  parseResponse?: ResponseParser;
+}
+
 /**
- * Forward the three optional per-call passthrough fields (`title`, `timeoutMs`,
- * `signal`) as a spreadable object, omitting each when unset. Every OpenAI-shaped
- * vendor module (openaiCompatible factory, googleai, cloudflare, openrouter,
- * ollama) hand-rolled this identical triple-spread; this is the single source so
- * a new passthrough field is added in ONE place.
+ * The five optional per-call fields of {@link ChatCallPassthrough}, each omitted when unset, for
+ * `chatVendorCalls` to spread into the request. A new passthrough field is added to that type and
+ * here, and every chat vendor then forwards it.
  */
-export function forwardCallOpts(params: VendorCallParams): {
-  title?: string;
-  timeoutMs?: number;
-  signal?: AbortSignal;
-  egress?: VendorEgress;
-  observeHeaders?: (headers: Headers) => void;
-} {
+export function forwardCallOpts(params: VendorCallParams): ChatCallPassthrough {
   return {
     ...(params.title ? { title: params.title } : {}),
     ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
@@ -156,7 +163,7 @@ function throwStatusLadder(
 // prefixes while collapsing three near-identical transports into one.
 // ---------------------------------------------------------------------------
 
-export async function executeVendorPost<T>(args: {
+export interface VendorPostArgs<T> {
   vendorId: string;
   endpoint: string;
   apiKey: string;
@@ -190,7 +197,9 @@ export async function executeVendorPost<T>(args: {
   onEmbeddedError?: (vendorId: string, model: string, msg: string) => never;
   /** Called (throws) for a non-cascade, non-auth 4xx (400/422 etc.). */
   onFatal: (vendorId: string, model: string, status: number, errText: string) => never;
-}): Promise<T> {
+}
+
+export async function executeVendorPost<T>(args: VendorPostArgs<T>): Promise<T> {
   const {
     vendorId, endpoint, apiKey, model, body, headers, timeoutMs, signal, egress, observeHeaders,
     logPrefix, authFailoverNoun, parseResponse, onEmbeddedError, onFatal,
@@ -235,35 +244,13 @@ export async function executeVendorPost<T>(args: {
   }, onFatal));
 }
 
-export async function executeChatCompletion(args: {
-  vendorId: VendorId;
-  endpoint: string;
-  apiKey: string;
-  model: string;
-  body: Record<string, unknown>;
-  headers?: Record<string, string>;
-  title?: string;
-  parseResponse?: ResponseParser;
-  timeoutMs?: number;
-  signal?: AbortSignal;
-  egress?: VendorEgress;
-  observeHeaders?: (headers: Headers) => void;
-}): Promise<VendorCallResult> {
-  const { vendorId, endpoint, apiKey, model, body, headers, title, timeoutMs, signal, egress, observeHeaders } = args;
-  const parseResponse = args.parseResponse ?? parseOpenAIResponse;
+export async function executeChatCompletion(args: ChatCallArgs): Promise<VendorCallResult> {
+  const { title, headers, parseResponse = parseOpenAIResponse, ...call } = args;
 
   return executeVendorPost<VendorCallResult>({
-    vendorId,
-    endpoint,
-    apiKey,
-    model,
-    body,
+    ...call,
     // X-Title first so a caller-supplied `headers` entry still wins (spread last).
     headers: { 'X-Title': title ?? 'Builderforce.ai', ...(headers ?? {}) },
-    ...(timeoutMs != null ? { timeoutMs } : {}),
-    ...(signal ? { signal } : {}),
-    ...(egress ? { egress } : {}),
-    ...(observeHeaders ? { observeHeaders } : {}),
     logPrefix: 'vendors',
     authFailoverNoun: 'model',
     parseResponse: (raw): VendorCallResult => {
@@ -295,19 +282,7 @@ export async function executeChatCompletion(args: {
 // and a VendorRetryableError is thrown so the orchestrator can cascade.
 // ---------------------------------------------------------------------------
 
-export async function executeChatCompletionStream(args: {
-  vendorId: VendorId;
-  endpoint: string;
-  apiKey: string;
-  model: string;
-  body: Record<string, unknown>;
-  headers?: Record<string, string>;
-  title?: string;
-  timeoutMs?: number;
-  signal?: AbortSignal;
-  egress?: VendorEgress;
-  observeHeaders?: (headers: Headers) => void;
-}): Promise<VendorStreamResult> {
+export async function executeChatCompletionStream(args: ChatCallArgs): Promise<VendorStreamResult> {
   const { vendorId, endpoint, apiKey, model, body, headers, title, timeoutMs, signal, egress, observeHeaders } = args;
 
   const resp = await fetchWithVendorTimeout(vendorId, model, endpoint, {

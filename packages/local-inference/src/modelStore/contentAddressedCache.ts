@@ -51,7 +51,8 @@ export function contentAddressedCache(storage: () => CacheStorage, bucket: strin
       }
     },
 
-    put(key: string, body: ReadableStream<Uint8Array>, headers: Record<string, string>) {
+    /** `verifiedSha256`: the digest `body` already checks itself against (port.ts `putStream`); absent = hashed here. */
+    put(key: string, body: ReadableStream<Uint8Array>, headers: Record<string, string>, verifiedSha256?: string) {
       return mutate(blobsName, async () => {
         const caches = storage();
         const aliases = await caches.open(bucket);
@@ -59,22 +60,22 @@ export function contentAddressedCache(storage: () => CacheStorage, bucket: strin
         // An interrupted renderer can leave an unpublished stage or blob.
         await collect(aliases, blobs);
         const stage = PREFIX + 'stage/' + crypto.randomUUID();
-        const hash = new Sha256();
+        const hash = verifiedSha256 ? undefined : new Sha256();
         try {
-          const hashed = body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+          const staged = hash ? body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
             transform(chunk, controller) { hash.update(chunk); controller.enqueue(chunk); },
-          }));
+          })) : body;
           // A body that errors — short, or not matching its artifact digest (`download.ts`
           // pipes every artifact file through `verifyingTransform`) — rejects this put, so the
           // alias below is never published and `collect` drops the stage: an unverified file
           // never counts as cached.
-          await blobs.put(stage, new Response(hashed));
-          const digest = hash.hex();
+          await blobs.put(stage, new Response(staged));
+          const digest = verifiedSha256 ?? hash!.hex();
           const address = PREFIX + 'sha256/' + digest;
           if (!await blobs.match(address)) {
-            const staged = await blobs.match(stage);
-            if (!staged) throw new Error('model_stage_evicted');
-            await blobs.put(address, staged);
+            const complete = await blobs.match(stage);
+            if (!complete) throw new Error('model_stage_evicted');
+            await blobs.put(address, complete);
           }
           // Publish only once the complete, immutable blob is durable.
           await aliases.put(key, new Response(null, { headers: { ...headers, [ADDRESS]: address } }));

@@ -32,6 +32,12 @@ export interface ModelEvalRecord {
   createdAt: Date;
 }
 
+/**
+ * An eval as a page of verdicts reads it: without the per-row samples. Its own type, so it cannot
+ * stand in for an arm of the two-sample comparison (`decidePromotion`), which would then judge no rows.
+ */
+export type EvalVerdictRecord = Omit<ModelEvalRecord, 'metrics'> & { metrics: EvalMetrics };
+
 export type NewModelEvalRecord = Omit<ModelEvalRecord, 'id' | 'createdAt' | 'source'> & { source: EvalSource };
 
 /** One (artifact, dataset) pair a batched read asks about. */
@@ -53,6 +59,10 @@ export interface ModelEvalRepository {
    * (`evalIsPromotable` in promotionGate.ts states the rule; the query applies it).
    */
   latestFor(tenantId: number, artifactId: string, datasetId: string): Promise<ModelEvalRecord | null>;
-  /** {@link latestFor} for many pairs in ONE query, keyed by {@link evalPairKey}; absent = none. */
-  latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, ModelEvalRecord>>;
+  /**
+   * {@link latestFor} for many pairs in ONE query, keyed by {@link evalPairKey}; absent = none.
+   * `metrics.rowScores` is left out: a page of verdicts never reads the samples, and a client eval
+   * may carry 10 000 of them. A two-sample comparison reads them through {@link latestFor}.
+   */
+  latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, EvalVerdictRecord>>;
 }

@@ -290,7 +290,7 @@ dependencies:
 objective: Anyone can download Synapse, the desktop app, pick an AI project type and run a model fitted to their machine offline and unmetered; developers can also install the bfi CLI and server on its own. Synapse is the primary channel, the CLI the secondary one.
 acceptance:
   - Installers are signed and notarized (COM-G038) and Synapse updates itself (COM-G039).
-  - `@seanhogg/bfi-node` and `@seanhogg/bfi-web` are on npm (COM-G040); the extension is on Open VSX (COM-G041).
+  - `@seanhogg/bfi-node` and `@seanhogg/bfi-web` are on npm (COM-G040); the extension is on Open VSX (REL-G013).
   - bfi loads at least the Llama, Gemma, Mistral and Phi GGUF families besides qwen3/qwen35 (COM-G042), each with a greedy-equivalence test against llama.cpp output.
 evidence:
   - 2026-12-23: tags `bfi-v2026.12.23` and `synapse-v2026.12.23` pushed at builderforce-inference d238ad6 after a passing Synapse verify run (51481381671) and Release dry run (51482412122).

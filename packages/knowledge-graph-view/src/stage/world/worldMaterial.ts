@@ -7,9 +7,10 @@
 
 import { useEffect, useMemo } from 'react';
 import { MeshStandardMaterial, type ColorRepresentation, type MeshStandardMaterialParameters } from 'three';
+import { WORLD_SURFACE } from '@builderforce/stage3d/kit';
 
-/** The design's surface: matte, a hint of metal. */
-export const WORLD_SURFACE = { roughness: 0.75, metalness: 0.04 } as const;
+/** The design's surface, the stage's ONE source (the room's furniture takes it too). */
+export { WORLD_SURFACE };
 
 /** A lit world material; `options` override the defaults (the ground's roughness 1, a translucent wall). */
 export function worldMaterial(color?: ColorRepresentation, options: MeshStandardMaterialParameters = {}): MeshStandardMaterial {

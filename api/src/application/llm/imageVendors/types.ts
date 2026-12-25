@@ -31,6 +31,7 @@ import {
   VendorRetryableError,
   executeVendorPost,
   fetchWithVendorTimeout,
+  type VendorPostArgs,
 } from '../vendors/types';
 
 // Re-export the shared primitives so image vendor modules import them from
@@ -140,37 +141,20 @@ export function imageVendorTimeoutMs(callerSupplied?: number): number {
  *     config bugs are visible).
  *   - `VendorFatalError` for everything else (400 etc.) — caller surfaces.
  */
-export async function executeImageGeneration(args: {
-  vendorId: ImageVendorId;
-  endpoint: string;
-  apiKey: string;
-  model: string;
-  body: Record<string, unknown>;
-  headers?: Record<string, string>;
-  timeoutMs?: number;
-  /** `GET` for prompt-in-URL vendors (Pollinations). Default `POST`. */
-  method?: 'POST' | 'GET';
-  /** Override the `Authorization` header (`null` omits it) — see `executeVendorPost`. */
-  authorization?: string | null;
-  /** Read the 2xx body as bytes-or-JSON ({@link readImageBody}) instead of JSON only. */
-  binary?: boolean;
-  parseResponse: (raw: unknown) => ImageGenResult;
-}): Promise<ImageGenResult> {
-  const { vendorId, endpoint, apiKey, model, body, headers, timeoutMs, parseResponse } = args;
+export async function executeImageGeneration(
+  args: Pick<VendorPostArgs<ImageGenResult>, 'endpoint' | 'apiKey' | 'model' | 'body' | 'headers' | 'timeoutMs' | 'method' | 'authorization' | 'parseResponse'> & {
+    vendorId: ImageVendorId;
+    /** Read the 2xx body as bytes-or-JSON ({@link readImageBody}) instead of JSON only. */
+    binary?: boolean;
+  },
+): Promise<ImageGenResult> {
+  const { binary, timeoutMs, ...call } = args;
   return executeVendorPost<ImageGenResult>({
-    vendorId,
-    endpoint,
-    apiKey,
-    model,
-    body,
-    ...(headers ? { headers } : {}),
-    ...(args.method ? { method: args.method } : {}),
-    ...(args.authorization !== undefined ? { authorization: args.authorization } : {}),
-    ...(args.binary ? { readOk: readImageBody } : {}),
+    ...call,
+    ...(binary ? { readOk: readImageBody } : {}),
     timeoutMs: imageVendorTimeoutMs(timeoutMs),
     logPrefix: 'imageVendors',
     authFailoverNoun: 'model',
-    parseResponse,
     // No `onEmbeddedError` — the image surface has never had a 200-embedded-error
     // guard (image bodies aren't OpenAI `{ error }`-shaped); behavior preserved.
     onFatal: (vId, m, status, errText): never => {

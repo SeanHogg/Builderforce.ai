@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { tenantCatalogRows } from "@seanhogg/builderforce-local-inference";
@@ -63,6 +63,33 @@ describe("createFileModelStore — tenant source", () => {
     expect(await store.status(REF)).toBe("absent");
     await store.remove(REF);
     expect(existsSync(path.join(dir, "tenant", "art1"))).toBe(false);
+  });
+
+  it("regression: open and status refuse incomplete payloads and malformed completion markers", async () => {
+    const dir = tempDir();
+    const store = createFileModelStore(dir, vi.fn(), { rows: () => ROWS, manifestOf,
+      tenantFetch: async url => body(url.endsWith("model.gguf") ? "WEIGHT" : "TOKS") });
+    await store.download(REF);
+    const folder = path.join(dir, "tenant", "art1");
+    for (const [file, content] of [["tokenizer.json", "T"], ["manifest.json", "{"]] as const) {
+      writeFileSync(path.join(folder, file), content);
+      expect(await store.status(REF)).toBe("absent");
+      await expect(store.open(REF)).rejects.toThrow("model_not_downloaded");
+      await store.download(REF);
+      expect(await store.status(REF)).toBe("ready");
+    }
+  });
+
+  it("regression: a linked tenant root cannot redirect a download or removal", async () => {
+    const dir = tempDir();
+    const outside = tempDir();
+    symlinkSync(outside, path.join(dir, "tenant"), process.platform === "win32" ? "junction" : "dir");
+    const tenantFetch = vi.fn();
+    const store = createFileModelStore(dir, vi.fn(), { rows: () => ROWS, manifestOf, tenantFetch });
+    await expect(store.download(REF)).rejects.toThrow("tenant_path_invalid");
+    await expect(store.remove(REF)).rejects.toThrow("tenant_path_invalid");
+    expect(tenantFetch).not.toHaveBeenCalled();
+    expect(existsSync(path.join(outside, "art1"))).toBe(false);
   });
 
   it("fails a tenant download plainly when the host has no authenticated client", async () => {

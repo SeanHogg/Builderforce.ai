@@ -8,6 +8,10 @@ export * from './types';
 export { cmp } from './compare';
 export * from './tween';
 export * from './depth';
+export * from './surface';
+export * from './placementCamera';
+// Which palette role paints each furniture kind (data only): the furniture and the room designer's swatch share it.
+export { FURNITURE_ROLE } from '../room/furnitureRole';
 export * from './projection';
 export * from './projector';
 export { PICK_TARGET_PX, LINK_TARGET_PX, PickIndex, nearestSlot, type PickCounters, type PickOptions, type StageHit } from './pick';

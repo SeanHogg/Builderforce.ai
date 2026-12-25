@@ -23,8 +23,8 @@
  * A chair is where somebody sits. Storing a seat list beside the chairs would
  * be the same fact twice, and the first drag that moved a chair without its
  * seat would put a person in mid-air. `roomDesignSeats` reads the seats OFF the
- * furniture that carries them; a design with no seated furniture (the standup
- * room, a ring round one table) says so with an empty list, and the room falls
+ * furniture that carries them; a design with nothing to sit on (tables alone,
+ * say) says so with an empty list, and the room falls
  * back to the ring it has always drawn.
  *
  * ── WHY A PRESET IS A FUNCTION AND THE LAYOUT ID IS KEPT ──────────────────
@@ -104,14 +104,14 @@ export const ROOM_FURNITURE_SPECS: Readonly<Record<RoomFurnitureKind, RoomFurnit
   stool: { footprint: [0.4, 0.7, 0.4], seats: [[0, 0.35]], rests: false, solid: false },
   sofa: { footprint: [1.9, 0.8, 0.9], seats: [[-0.5, 0.75], [0.5, 0.75]], rests: false, solid: true },
   partition: { footprint: [1.7, 1.4, 0.06], seats: [], rests: false, solid: true },
-  whiteboard: { footprint: [1.8, 1.2, 0.06], seats: [], rests: false, solid: true, wallMounted: true, color: '#f4f6f8', takesImage: true },
-  screen: { footprint: [2.4, 1.4, 0.08], seats: [], rests: false, solid: true, wallMounted: true, color: '#0f172a', takesImage: true },
+  whiteboard: { footprint: [1.8, 1.2, 0.06], seats: [], rests: false, solid: true, wallMounted: true, color: '#f7f9fb', takesImage: true },
+  screen: { footprint: [2.4, 1.4, 0.08], seats: [], rests: false, solid: true, wallMounted: true, color: '#1f5fd6', takesImage: true },
   poster: { footprint: [1.0, 1.4, 0.04], seats: [], rests: false, solid: false, wallMounted: true, takesImage: true },
   shelf: { footprint: [1.2, 1.8, 0.35], seats: [], rests: false, solid: true },
-  fridge: { footprint: [0.8, 1.8, 0.75], seats: [], rests: false, solid: true, color: '#d9dee5' },
-  plant: { footprint: [0.5, 1.3, 0.5], seats: [], rests: false, round: true, solid: true, color: '#3f8f4f' },
-  lamp: { footprint: [0.35, 1.6, 0.35], seats: [], rests: false, round: true, solid: false, color: '#f5e6b8' },
-  rug: { footprint: [3, 0.02, 2], seats: [], rests: false, solid: false, color: '#7c6f9c' },
+  fridge: { footprint: [0.8, 1.8, 0.75], seats: [], rests: false, solid: true, color: '#eef1f4' },
+  plant: { footprint: [0.5, 1.3, 0.5], seats: [], rests: false, round: true, solid: true, color: '#3c8d4f' },
+  lamp: { footprint: [0.35, 1.6, 0.35], seats: [], rests: false, round: true, solid: false, color: '#f3e7c9' },
+  rug: { footprint: [3, 0.02, 2], seats: [], rests: false, solid: false, color: '#6b4c8f' },
   model: { footprint: [1, 1, 1], seats: [], rests: false, solid: true, takesModel: true },
 };
 

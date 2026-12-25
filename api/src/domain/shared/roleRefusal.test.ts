@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertMinRole, roleRefusal, roleRefusalBody } from './roleRefusal';
+import { assertMinRole, roleRefusal, roleRefusalBody, withRoleRefusal } from './roleRefusal';
 import { ForbiddenError, statusOf } from './errors';
 import { TenantRole } from './types';
 
@@ -33,6 +33,26 @@ describe('roleRefusal', () => {
     expect(err.message).toBe("Requires at least 'owner' role, caller has 'manager'");
     expect(err.code).toBe('role_required');
     expect(err.details).toEqual({ requiredRole: 'owner' });
+  });
+});
+
+describe('withRoleRefusal', () => {
+  class OwnWordsError extends Error {
+    readonly status = 403;
+  }
+
+  it('marks the caller\'s own error as a role refusal, keeping its class and its words', () => {
+    const own = new OwnWordsError('Only a manager can change the approval requirement for this board');
+    const marked = withRoleRefusal(own, TenantRole.MANAGER);
+    expect(marked).toBe(own);
+    expect(marked).toBeInstanceOf(OwnWordsError);
+    expect(marked.message).toBe('Only a manager can change the approval requirement for this board');
+    expect(marked.code).toBe('role_required');
+    expect(marked.details).toEqual({ requiredRole: 'manager' });
+  });
+
+  it('accepts the wire spelling of a role', () => {
+    expect(withRoleRefusal(new ForbiddenError('x'), 'owner').details).toEqual({ requiredRole: 'owner' });
   });
 });
 

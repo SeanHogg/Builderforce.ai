@@ -16,7 +16,7 @@ import type {
 import { sha256HexBytes } from '../../domain/shared/hash';
 import type { OwnModelSpanSink } from './ownModelSpanSink';
 import type { TenantModelWriter } from './registerArtifact';
-import { evalPairKey, type EvalPair, type ModelEvalRecord, type ModelEvalRepository, type NewModelEvalRecord } from './modelEvalRepository';
+import { evalPairKey, type EvalPair, type EvalVerdictRecord, type ModelEvalRecord, type ModelEvalRepository, type NewModelEvalRecord } from './modelEvalRepository';
 import { evalIsPromotable, evalSourceOf } from './promotionGate';
 import type { TenantModelInput, TenantModelView } from '../llm/tenantModelService';
 
@@ -263,11 +263,14 @@ export class FakeModelEvals implements ModelEvalRepository {
   async latestFor(tenantId: number, artifactId: string, datasetId: string): Promise<ModelEvalRecord | null> {
     return [...this.rows].reverse().find((r) => r.tenantId === tenantId && r.artifactId === artifactId && r.datasetId === datasetId && this.promotable(r)) ?? null;
   }
-  async latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, ModelEvalRecord>> {
-    const out = new Map<string, ModelEvalRecord>();
+  /** As the SQL: the per-row samples are left out. */
+  async latestForMany(tenantId: number, pairs: readonly EvalPair[]): Promise<Map<string, EvalVerdictRecord>> {
+    const out = new Map<string, EvalVerdictRecord>();
     for (const pair of pairs) {
       const found = await this.latestFor(tenantId, pair.artifactId, pair.datasetId);
-      if (found) out.set(evalPairKey(pair), found);
+      if (!found) continue;
+      const { rowScores: _samples, ...metrics } = found.metrics;
+      out.set(evalPairKey(pair), { ...found, metrics });
     }
     return out;
   }

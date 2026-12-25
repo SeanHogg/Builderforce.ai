@@ -22,19 +22,9 @@
  * upgrade specific catalog entries to PREMIUM if you onboard a larger model.
  */
 
-import {
-  buildOpenAIChatBody,
-  executeChatCompletion,
-  forwardCallOpts,
-  VendorFatalError,
-  type AiModelTier,
-  type VendorCallParams,
-  type VendorCallResult,
-  type VendorEnv,
-  type VendorModelEntry,
-  type VendorModule,
-} from './types';
-import { catalogById } from '../catalogIndex';
+import { chatVendorCalls, type VendorEnv, type VendorModelEntry, type VendorModule } from './types';
+import { tierLookup } from '../catalogIndex';
+import { joinSentinel, splitCloudflareSentinel } from '../vendorSentinel';
 
 // Paid Workers AI checkpoints joining the PRO paid pool (autoRoutableModelsByTier
 // pulls STANDARD/PREMIUM/ULTRA), LED by Cloudflare (PAID_LEAD_VENDOR) so the free
@@ -64,12 +54,6 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', tier: 'STANDARD', label: 'Llama 3.3 70B FP8 Fast (Cloudflare)', brand: 'Meta',        contextWindow: 24000,  capabilities: ['tools', 'structured_output'] },
 ];
 
-const CATALOG_BY_ID = catalogById(CATALOG);
-
-function tierForCloudflareModel(modelId: string): AiModelTier {
-  return CATALOG_BY_ID.get(modelId)?.tier ?? 'STANDARD';
-}
-
 /**
  * Cloudflare's OpenAI-compatible chat-completions endpoint. The account id is in the
  * path; the model id rides in the body like every other OpenAI-shaped vendor.
@@ -82,33 +66,23 @@ export const cloudflareModule: VendorModule = {
   id: 'cloudflare',
   // No `acceptsPromptCacheKey` (drop): Workers AI does not document the field.
   catalog: CATALOG,
-  tierFor: tierForCloudflareModel,
+  tierFor: tierLookup(CATALOG, 'STANDARD'),
   apiKeyFrom(env: VendorEnv): string | null {
     // Both must be present — the URL needs the account id, the header needs
     // the token. Composing into a single sentinel string keeps the registry's
     // `apiKeyFrom` contract (string | null) unchanged; we split it back inside
     // `call` below. Format: `<token>::<accountId>`.
-    const token     = env.CLOUDFLARE_AI_API_TOKEN ?? null;
-    const accountId = env.CLOUDFLARE_ACCOUNT_ID ?? null;
-    if (!token || !accountId) return null;
-    return `${token}::${accountId}`;
+    return joinSentinel(env.CLOUDFLARE_AI_API_TOKEN, env.CLOUDFLARE_ACCOUNT_ID);
   },
-  async call(params: VendorCallParams): Promise<VendorCallResult> {
-    const [token, accountId] = params.apiKey.split('::');
-    if (!token || !accountId) {
-      throw new VendorFatalError('cloudflare', 500, 'malformed cloudflare apiKey sentinel (expected "<token>::<accountId>")');
-    }
-    // Shared OpenAI transport: standard request + response + 4xx classification
-    // (incl. the 413 context-overflow cascade and capacity-limit failover).
-    return executeChatCompletion({
-      vendorId: 'cloudflare',
-      endpoint: endpointFor(accountId),
-      apiKey: token,
-      model: params.model,
-      body: buildOpenAIChatBody(params),
-      ...forwardCallOpts(params),
-    });
-  },
+  // Shared OpenAI transport: standard request + response + 4xx classification
+  // (incl. the 413 context-overflow cascade and capacity-limit failover).
+  call: chatVendorCalls({
+    vendorId: 'cloudflare',
+    connect(params) {
+      const { token, accountId } = splitCloudflareSentinel(params.apiKey);
+      return { endpoint: endpointFor(accountId), apiKey: token };
+    },
+  }).call,
   // No `callStream` — streaming dispatch skips Cloudflare (records `skippedNoStream`);
   // the cloud coding loop is non-streaming, so Cloudflare is reached on the `call` path.
 };

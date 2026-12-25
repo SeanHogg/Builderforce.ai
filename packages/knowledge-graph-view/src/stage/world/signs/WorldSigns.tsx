@@ -24,7 +24,8 @@ import { WorldActivityContext } from '../../../viewSpec/worldActivity';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
 import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import type { WorldLayerProps } from '../worldLayers';
-import { DRAWER_STRIP_PX, keepOnStage, nearness, PHONE_STAGE_PX, pinOnStage, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
+import { cameraDistance, DRAWER_STRIP_PX, keepOnStage, PHONE_STAGE_PX, pinOnStage, ZOOM_BANDS, type KeepOptions, type PlacedSign } from './keepOnStage';
+import { setPlateHeights } from './plateHeights';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
 import { gateAnchor } from '../landmarks';
 import { placeAnchors, useBusyPlaceIds, usePlaceAnchors, type PlaceAnchor } from '../placeAnchors';
@@ -60,8 +61,6 @@ const pointOf = ([x, y, z]: readonly [number, number, number]): WorldPoint => ({
 const gatePoint = (anchors: readonly PlaceAnchor[]): WorldPoint => pointOf(gateAnchor(anchors).label);
 /** Every sign keeps clear of the World drawer's collapsed strip over the stage's left edge (`DRAWER_STRIP_PX`). */
 const CLEAR_DRAWER: KeepOptions = { left: DRAWER_STRIP_PX };
-/** Storey labels show from this near (mockup rig.r < 62), in `nearness` px. */
-const STOREY_NEAR = 18;
 const NOT_BUSY: ReadonlySet<string> = new Set();
 
 /** The signs' DOM: the gate anchor, a plate per place, then a sign, storey labels and a badge per website lot, placed every stage frame. */
@@ -85,36 +84,40 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
     // Every commit (declared before the placement, so it runs first): the signs' content or set may have changed.
     useLayoutEffect(() => {
         const el = root.current;
-        els.current = el ? signElements(el) : null;
-        sizes.clear();
-        if (el) watch.watch([...(anchor ? [anchor] : []), ...els.current!.plates.values(), ...els.current!.signs.values()]);
+        const found = els.current = el ? signElements(el) : null;
+        const sized = found ? [...(anchor ? [anchor] : []), ...found.plates.values(), ...found.signs.values()] : [];
+        sizes.refresh(sized);
+        watch.watch(sized);
     });
+    useLayoutEffect(() => () => { setPlateHeights(bus, new Map()); }, [bus]);
     const move = useCallback(() => {
         const projector = bus.projector, found = els.current;
         if (!projector || !found) return;
         const xy = new Float64Array(2);
         const project = (p: WorldPoint) => { const ok = projector.project(p.x, p.y, p.z, xy); return { ok, x: xy[0]!, y: xy[1]! }; };
-        const near = nearness(projector.pxPerWorld), placed: PlacedSign[] = [], writes: SignWrite[] = [];
+        const distance = cameraDistance(projector), placed: PlacedSign[] = [], writes: SignWrite[] = [], heights = new Map<string, number>();
         // The read pass: every placement reads its sign's size from the cache (a measure only when stale), writing nothing.
         if (anchor) {
             const at = keepOnStage(project(gatePoint(anchors)), sizes.get(anchor), projector.width, placed, { ...CLEAR_DRAWER, bottom: projector.height });
-            writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: near < ZOOM_BANDS.far } });
+            writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: distance > ZOOM_BANDS.far } });
         }
         // A plate stands on its object: pinned at its label anchor, hidden while that is off the free stage (never edge-clamped).
         for (const place of anchors) {
             const plate = found.plates.get(place.id);
             if (!plate) continue;
-            const at = pinOnStage(project(pointOf(place.label)), sizes.get(plate), projector, placed, CLEAR_DRAWER);
+            const size = sizes.get(plate);
+            if (size.height > 0) heights.set(place.id, size.height);
+            const at = pinOnStage(project(pointOf(place.label)), size, projector, placed, CLEAR_DRAWER);
             writes.push({ el: plate, hidden: !at, at });
         }
-        const readable = near >= (projector.width < PHONE_STAGE_PX ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
+        const readable = distance < (projector.width < PHONE_STAGE_PX ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
         for (const lot of lots) {
             const sign = found.signs.get(lot.row.id), badge = found.badges.get(lot.row.id);
             let shown = false;
             if (sign) {
                 const at = readable ? keepOnStage(project(lot.sign), sizes.get(sign), projector.width, placed, CLEAR_DRAWER) : null;
                 shown = !!at;
-                writes.push({ el: sign, hidden: !shown, at, flag: { name: 'near', on: near >= ZOOM_BANDS.lotDetail } });
+                writes.push({ el: sign, hidden: !shown, at, flag: { name: 'near', on: distance <= ZOOM_BANDS.lotDetail } });
             }
             if (badge) {
                 const at = shown ? null : project(lot.badge);
@@ -123,12 +126,14 @@ export function SignsOverlay({ bus, places, anchors: given, busy = NOT_BUSY, lot
             for (const folder of lot.folders) {
                 const label = found.storeys.get(`${lot.row.id}|${folder.name}`);
                 if (!label) continue;
-                const at = near >= STOREY_NEAR ? project(folder.at) : null;
+                const at = distance < ZOOM_BANDS.storey ? project(folder.at) : null;
                 writes.push({ el: label, hidden: !at?.ok, at: at?.ok ? at : null });
             }
         }
         // The write pass: after every read of the frame. A sign it resized (shown again, a flag flipped) is re-placed next frame.
-        if (applySignWrites(writes, sizes)) bus.invalidate();
+        // So is a badge standing over a plate whose height changed (`plateHeights`).
+        const resized = applySignWrites(writes, sizes), taller = setPlateHeights(bus, heights);
+        if (resized || taller) bus.invalidate();
     }, [bus, anchor, lots, anchors, sizes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     return <div ref={root} className="aw-world-signs">

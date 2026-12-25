@@ -15,6 +15,7 @@ import { listKnowledgeFacts, listKnowledgeScopes } from '../knowledge/listKnowle
 import { buildSftDataset } from './trainingDataset';
 import type { BuildDatasetDeps } from './buildDataset';
 import type { DatasetSplitDeps } from './datasetSplit';
+import { DatasetSplitCache } from './datasetSplitCache';
 import type { DatasetSourcePorts } from './sources/datasetSource';
 import { gatewayExampleGenerator, type GenerationRequestContext } from './sources/generateSource';
 
@@ -31,10 +32,13 @@ export function datasetSourcePorts(env: Env, db: Db, request: GenerationRequestC
   };
 }
 
+/** ONE per isolate: every request reads the same UPLOADS bucket. */
+const isolateSplits = new DatasetSplitCache();
+
 /** The split reader eval uses; null when R2 is not configured. */
 export function datasetSplitDeps(env: Env, db: Db): DatasetSplitDeps | null {
   if (!env.UPLOADS) return null;
-  return { datasets: new IdeDatasetDbRepository(db), blobs: new R2DatasetBlobStore(env.UPLOADS) };
+  return { datasets: new IdeDatasetDbRepository(db), blobs: new R2DatasetBlobStore(env.UPLOADS), splits: isolateSplits };
 }
 
 /** null when R2 is not configured (the routes answer 503). */

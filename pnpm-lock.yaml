@@ -1500,6 +1500,9 @@ importers:
 
   packages/agent-tools:
     dependencies:
+      '@babel/parser':
+        specifier: 7.29.14
+        version: 7.29.14
       '@repomix/tree-sitter-wasms':
         specifier: ^0.1.19
         version: 0.1.19

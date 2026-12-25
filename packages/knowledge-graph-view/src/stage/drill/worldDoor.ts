@@ -5,6 +5,7 @@
  */
 
 import { worldDoorStep, type WorldDoorStep } from '@builderforce/agent-world/placement';
+import { placementCamera } from '@builderforce/stage3d/kit';
 import { U } from '../../compute/tasks/placement/levelGeometry';
 import { isWorldCamera } from '../../compute/tasks/placement/request';
 import type { Placement } from '../types';
@@ -17,7 +18,7 @@ export interface WorldDoorScope { inside: string | null; /** Standing on the bui
  * or one of its floors. Nowhere else (a class or a function, another camera), and never without the world camera model.
  */
 export function worldDoorScope(p: Pick<Placement, 'cacheKey' | 'worldFloors'>, rig: { readonly cameraModel: object | null; readonly orbiting: boolean } | null, top: string | undefined): WorldDoorScope | undefined {
-    if (!rig?.cameraModel || !rig.orbiting || !isWorldCamera(p.cacheKey.split('|')[1] ?? '')) return undefined;
+    if (!rig?.cameraModel || !rig.orbiting || !isWorldCamera(placementCamera(p))) return undefined;
     if (p.worldFloors) return top === 'package' || top === 'layer' ? { inside: p.worldFloors.buildingId, atBuilding: top === 'package' } : undefined;
     return top === undefined || top === 'system' || top === 'app' ? { inside: null, atBuilding: false } : undefined;
 }

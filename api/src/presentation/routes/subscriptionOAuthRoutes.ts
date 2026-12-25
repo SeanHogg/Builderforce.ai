@@ -48,7 +48,7 @@ import {
 } from '../../application/llm/tenantProviderKeyService';
 import { clearProviderAuthAlert } from '../../application/llm/providerAuthAlerts';
 import { parseOptionalBody, z } from './requestBody';
-import { accessOrRefusal } from './llm/access';
+import { withAccess } from './llm/withAccess';
 
 /** Both optional: `state` may ride inside the paste, and a device grant has no paste. */
 const CompleteConnectBody = z.object({ code: z.string().nullish(), state: z.string().nullish() });
@@ -242,9 +242,7 @@ export function mountSubscriptionOAuthRoutes(router: Hono<HonoEnv>): void {
     // Begin: mint PKCE + state, stash the verifier server-side, hand the browser
     // the authorize URL. The verifier never leaves the server — only the S256
     // challenge travels in the URL.
-    router.post(`/provider-keys/${adapter.provider}/oauth/start`, async (c) => {
-      const access = await accessOrRefusal(c);
-      if (access instanceof Response) return access;
+    router.post(`/provider-keys/${adapter.provider}/oauth/start`, withAccess(async (c, access) => {
       const kv = (c.env as { AUTH_CACHE_KV?: KVNamespace }).AUTH_CACHE_KV;
       if (!kv) return c.json({ error: 'OAuth connect unavailable (AUTH_CACHE_KV unbound)', code: 'oauth_unconfigured' }, 503);
 
@@ -286,13 +284,11 @@ export function mountSubscriptionOAuthRoutes(router: Hono<HonoEnv>): void {
       }
       await kv.put(pendingKey(adapter, access.tenantId, state), JSON.stringify({ verifier, challenge }), { expirationTtl: OAUTH_PKCE_TTL_SECONDS });
       return c.json({ authorizeUrl, state, grant: 'paste' });
-    });
+    }));
 
     // Finish: recover the verifier by `state` (which is also the CSRF check),
     // exchange the code, store the tokens encrypted.
-    router.post(`/provider-keys/${adapter.provider}/oauth/complete`, async (c) => {
-      const access = await accessOrRefusal(c);
-      if (access instanceof Response) return access;
+    router.post(`/provider-keys/${adapter.provider}/oauth/complete`, withAccess(async (c, access) => {
       const kv = (c.env as { AUTH_CACHE_KV?: KVNamespace }).AUTH_CACHE_KV;
       if (!kv) return c.json({ error: 'OAuth connect unavailable (AUTH_CACHE_KV unbound)', code: 'oauth_unconfigured' }, 503);
 
@@ -359,6 +355,6 @@ export function mountSubscriptionOAuthRoutes(router: Hono<HonoEnv>): void {
       // Single-use verifier — drop it once it has done its job.
       await dropPendingRecord(kv, key);
       return c.json({ ok: true, provider: adapter.provider, authType: 'oauth' });
-    });
+    }));
   }
 }

@@ -4,6 +4,7 @@
  * all on a low-power device, with Save-Data on, or under reduced motion. Pure: the stage passes the device's numbers in.
  */
 
+import { placementCamera } from '@builderforce/stage3d/kit';
 import { SUN_SHADOW } from '../lighting';
 import type { Placement } from '../types';
 
@@ -51,7 +52,7 @@ export interface WorldCanvasProps {
  * yet) places the same world level, so a fresh session is lit exactly as a reviewed repository. Pure.
  */
 export function isWorldLevel(placement: Pick<Placement, 'cacheKey' | 'level'> | null | undefined): boolean {
-    return !!placement && placement.cacheKey.split('|')[1] === 'world' && placement.level?.level === 'world';
+    return !!placement && placementCamera(placement) === 'world' && placement.level?.level === 'world';
 }
 
 export function worldCanvasProps(world: boolean, quality: WorldQuality): WorldCanvasProps {

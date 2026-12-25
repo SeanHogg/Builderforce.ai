@@ -98,7 +98,11 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     // Preserve the ONE mixed provider/connection precedence in the picker payload.
     // Appending every OpenRouter registration after every direct provider made the
     // prompt order disagree with the priority drawer whenever a connection was #1.
-    const providerModels = byoModelsFor(byoProviderRows, modelSelections);
+    const modelsByVendor = new Map<string, ReturnType<typeof byoModelsFor>>();
+    for (const model of byoModelsFor(byoProviderRows, modelSelections)) {
+      const listed = modelsByVendor.get(model.vendor);
+      if (listed) listed.push(model); else modelsByVendor.set(model.vendor, [model]);
+    }
     // A connection's models carry the OpenRouter catalog's window (the client's window-fit gate reads it); the
     // catalog is read only when a connection exists, and an id it does not know carries none.
     const connectionWindowOf = openRouterConnections.length > 0
@@ -108,10 +112,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
       ...byoProviderRows.map((row) => ({
         priority: row.priority,
         tie: `provider:${row.provider}`,
-        models: providerModels.filter((model) => {
-          const vendor = byoVendorIdFor(row.provider, row.authType);
-          return model.vendor === vendor;
-        }),
+        models: modelsByVendor.get(byoVendorIdFor(row.provider, row.authType)) ?? [],
       })),
       ...openRouterConnections.map((connection) => ({
         priority: connection.priority,

@@ -64,7 +64,8 @@ export const knowledgePackSource: DatasetSourceEntry = {
   async collect(input, ports) {
     const scopes = await ports.knowledge.scopes(input.tenantId, input.projectId);
     const wanted = rootIdsOption(input.options);
-    const chosen = wanted ? scopes.filter((s) => wanted.includes(s.rootId)) : scopes;
+    const wantedIds = new Set(wanted);
+    const chosen = wanted ? scopes.filter((s) => wantedIds.has(s.rootId)) : scopes;
     if (wanted && chosen.length !== wanted.length) {
       const known = new Set(scopes.map((s) => s.rootId));
       return { ok: false, code: 'invalid_options', error: `unknown knowledge root: ${wanted.filter((id) => !known.has(id)).join(', ')}` };

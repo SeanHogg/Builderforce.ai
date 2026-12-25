@@ -30,7 +30,8 @@ import { DEFAULT_HANDOFF_RESERVE_TOKENS, handoffTokenBudget } from '@builderforc
 import { priceTierBoundary } from '@builderforce/model-catalog';
 import { isCostLeverOn } from '@builderforce/cost-levers';
 import type { CostLeverId } from '../../contract.js';
-import { defaultEstimateTokens, packHandoff, tokensOf, type PackMessage } from './pack.js';
+import { defaultEstimateTokens, packHandoff, type PackMessage } from './pack.js';
+import { packRowsTokens, toolListTokens } from './tokenMemo.js';
 
 /** Cost lever C9 - cap the budget at the model's long-context price-tier boundary. */
 export const C9_TIER_LEVER: CostLeverId = 'c9_price_tier_budget';
@@ -118,16 +119,16 @@ export interface CompactResult {
 /** THE estimator — gate, packer and reporting all count with it (the packer's own). */
 const estimateTokens = defaultEstimateTokens;
 
-/** Tokens the advertised tool schemas cost. */
+/** Tokens the advertised tool schemas cost. A list of the same schemas is serialized once (`toolListTokens`). */
 export function toolsTokensOf(tools: unknown): number {
   if (tools == null) return 0;
-  if (Array.isArray(tools) && tools.length === 0) return 0;
+  if (Array.isArray(tools)) return tools.length === 0 ? 0 : toolListTokens(tools);
   return estimateTokens(JSON.stringify(tools) ?? '');
 }
 
-/** Tokens the messages cost, counted exactly as the packer counts them. */
+/** Tokens the messages cost, counted exactly as the packer counts them; an unchanged row is counted once (`packRowsTokens`). */
 function messagesTokens(messages: readonly Msg[]): number {
-  return tokensOf(messages as unknown as readonly PackMessage[], estimateTokens);
+  return packRowsTokens(messages);
 }
 
 const elisionNote = (chars: number): string => ` …[${chars} chars elided to fit the context budget]`;

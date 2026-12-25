@@ -29,11 +29,12 @@
  * nothing behind it. Absent is honest; present-and-ignored is the failure above.
  */
 
+import { AD_TARGETING_DIMENSIONS, targetingDimensionsUsed, type AdTargetingDimension } from '@builderforce/creation-canvas-contract';
 import { AdsProviderError } from './adsNormalize';
 
-/** The dimensions of a targeting spec, as a vocabulary an adapter can refuse by name. */
-export const AD_TARGETING_DIMENSIONS = ['geo', 'age', 'gender', 'interests', 'placements', 'devices'] as const;
-export type AdTargetingDimension = typeof AD_TARGETING_DIMENSIONS[number];
+// The dimensions of a targeting spec (a vocabulary an adapter can refuse by name) and which ones
+// a spec constrains are ONE rule shared with the web ad-set form (`adTargetingDimensions.ts`).
+export { AD_TARGETING_DIMENSIONS, isUntargeted, targetingDimensionsUsed, type AdTargetingDimension } from '@builderforce/creation-canvas-contract';
 
 /** Which surfaces an ad may appear on — normalized to the five every network has a name
  *  for. A network that groups two of them together maps both onto its own one. */
@@ -87,28 +88,6 @@ const isGender = (value: unknown): value is AdGender =>
 export function isAdTargetingDimension(value: unknown): value is AdTargetingDimension {
   return typeof value === 'string' && (AD_TARGETING_DIMENSIONS as readonly string[]).includes(value);
 }
-
-/**
- * Which dimensions this spec actually CONSTRAINS.
- *
- * An absent key or an empty list is not a constraint, so it is not a dimension the
- * network has to support — asking Snapchat for "no device filter" must not be refused
- * for lacking device targeting it was never asked to apply.
- */
-export function targetingDimensionsUsed(targeting: AdTargeting): AdTargetingDimension[] {
-  const used: AdTargetingDimension[] = [];
-  if (targeting.countries?.length) used.push('geo');
-  if (targeting.ageMin != null || targeting.ageMax != null) used.push('age');
-  if (targeting.genders?.length) used.push('gender');
-  if (targeting.interests?.length) used.push('interests');
-  if (targeting.placements?.length) used.push('placements');
-  if (targeting.devices?.length) used.push('devices');
-  return used;
-}
-
-/** True when nothing at all is constrained — the caller asked for everyone. */
-export const isUntargeted = (targeting: AdTargeting): boolean =>
-  targetingDimensionsUsed(targeting).length === 0;
 
 /**
  * Refuse, by name, any dimension this network cannot place.

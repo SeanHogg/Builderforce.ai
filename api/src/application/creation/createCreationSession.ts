@@ -35,6 +35,7 @@ export interface CreateCreationSessionInput {
   projectIds?: readonly number[] | undefined;
   /** Present ⇒ seed ONE room card from it (`roomDesignSeed.ts`). */
   roomDesign?: unknown;
+  slidesMarkdown?: string;
   /** The `Idempotency-Key`, '' when none. */
   requestKey: string;
 }
@@ -171,6 +172,14 @@ export async function createCreationSession(deps: CreateCreationSessionDeps, inp
     // on two different boards depending on whether the person was signed in. The chat
     // and the `initial:` timeline row below are the whole starter; the first turn does
     // the rest.
+  }
+  if (input.slidesMarkdown) {
+    objectRows.push({
+      id: newId(), sessionId, kind: 'slides', resourceType: null, resourceId: null,
+      canvasData: { x: 120 + objectRows.length * 360, y: 100, w: 480, h: 360 },
+      content: { kind: 'slides', title: input.title, markdown: input.slidesMarkdown },
+      createdBy: userId, updatedBy: userId,
+    });
   }
   // A room to sell (the VS Code World's Sell): the board starts with that ONE room card, written by the same primitive below.
   // It stands beside the cards already seeded (one column per card), never on top of the chat.

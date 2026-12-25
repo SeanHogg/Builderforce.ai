@@ -78,6 +78,9 @@ export type { AnalyzerName, AnalyzerSpec, AnalyzerToolProgress, AnalyzerToolStat
 export { DEFAULT_MEASURE_MAX_FILES, HARD_MEASURE_MAX_FILES, measuredPathsOf, measureCodeSize } from './measureCodeSize.js';
 export type { CodeSizeMeasurement, CodeSizePort } from './measureCodeSize.js';
 export { codeSizePortOf, measureCodeSizeTool } from './measureCodeSizeTool.js';
+export { PerformanceMeter } from "./performanceMeter.js";
+export { compareSource, supportsPerformancePath } from "./sourcePerformance.js";
+export { analyzePerformance, measurePerformance, type PerformanceCounters } from './performance.js';
 export { analyzeRunEfficiencyTool, type RunEfficiencyPort } from './analyzeRunEfficiencyTool.js';
 // The code pack for memory's knowledge graph (PRD 38); also the `./knowledge` subpath.
 export * from './knowledge/index.js';

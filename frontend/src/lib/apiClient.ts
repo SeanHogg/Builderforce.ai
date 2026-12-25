@@ -37,9 +37,22 @@ import { planLimitErrorFromResponse } from './planLimitError';
 import { dispatchApiError } from './errors/apiErrorEvent';
 import { fetchWithTransportReport, TRANSPORT_FAILURE_STATUS } from './errors/transportFailure';
 import { signalTermsGate } from './errors/termsGateEvent';
-import { roleRefusalText } from './errors/roleRefusal';
+import type { roleRefusalText as RoleRefusalText } from './errors/roleRefusal';
 import { LOCALE_HEADER, readLocaleCookie } from '@/i18n/config';
 import { noteSignedOutRead } from '@/domains/guest/application/guestWall';
+
+/**
+ * The localized role sentence (Developer, Manager, Owner) for a refusal (`errors/roleRefusal`). Loaded on the
+ * first non-ok answer, never statically: this transport is on every route's first paint and a
+ * refusal is not (`check-root-closure.mjs`). A chunk that fails to load (a tab opened before a
+ * deploy) is RECORDED (`recordedFailure`, itself loaded on demand: `reportError` imports this
+ * transport) and answers null, so the caller reports the API's own error, never a chunk-load error.
+ */
+const roleRefusalText: typeof RoleRefusalText = async (status, code, details) => {
+  const loaded = await import('./errors/roleRefusal').catch(async (caught: unknown) =>
+    (await import('./reportError')).recordedFailure('Loading the role-refusal sentence', null)(caught));
+  return loaded ? loaded.roleRefusalText(status, code, details) : null;
+};
 
 export function getApiBaseUrl(): string {
   return AUTH_API_URL;
@@ -335,7 +348,7 @@ async function reportApiFailure(
       url,
       status: res.status,
       code,
-      // A Developer-role refusal toasts as the localized role sentence (`errors/roleRefusal`), never the server's words.
+      // A role refusal toasts as the localized role sentence (`errors/roleRefusal`), never the server's words.
       message: (await roleRefusalText(res.status, code, details)) ?? errorMessage(body, res),
       details,
       requestId: res.headers.get('x-request-id') ?? undefined,

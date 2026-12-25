@@ -9,16 +9,13 @@
  */
 
 import {
-  executeImageGeneration,
   noImageError,
   parseImageSize,
   type ImageGenParams,
   type ImageGenResult,
-  type ImageModelTier,
   type ImageVendorModelEntry,
-  type ImageVendorModule,
 } from './types';
-import { catalogById } from '../catalogIndex';
+import { singleCallImageVendor } from './singleCallImageVendor';
 
 const ENDPOINT = 'https://api.together.xyz/v1/images/generations';
 
@@ -30,12 +27,6 @@ const ENDPOINT = 'https://api.together.xyz/v1/images/generations';
 const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'black-forest-labs/FLUX.1-schnell-Free', tier: 'FREE', label: 'Flux Schnell (Together · Free)', brand: 'Black Forest Labs' },
 ];
-
-const CATALOG_BY_ID = catalogById(CATALOG);
-
-function tierForTogetherModel(modelId: string): ImageModelTier {
-  return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';
-}
 
 function buildBody(params: ImageGenParams): Record<string, unknown> {
   const dim = parseImageSize(params.size);
@@ -71,20 +62,11 @@ function parseTogetherResponse(model: string, raw: unknown): ImageGenResult {
   };
 }
 
-export const togetherImageModule: ImageVendorModule = {
+export const togetherImageModule = singleCallImageVendor({
   id: 'together',
   catalog: CATALOG,
-  tierFor: tierForTogetherModel,
-  apiKeyFrom(env) { return env.TOGETHER_API_KEY ?? null; },
-  async generate(params: ImageGenParams): Promise<ImageGenResult> {
-    return executeImageGeneration({
-      vendorId: 'together',
-      endpoint: ENDPOINT,
-      apiKey: params.apiKey,
-      model: params.model,
-      body: buildBody(params),
-      ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
-      parseResponse: (raw) => parseTogetherResponse(params.model, raw),
-    });
-  },
-};
+  defaultTier: 'FREE',
+  apiKeyFrom: (env) => env.TOGETHER_API_KEY ?? null,
+  request: (params) => ({ endpoint: ENDPOINT, body: buildBody(params) }),
+  parse: parseTogetherResponse,
+});

@@ -4,6 +4,7 @@
  * with its prompt; the person edits and sends it. Never a model call.
  */
 import type { ReactNode } from 'react';
+import { HeaderIcon } from '@seanhogg/builderforce-brain-ui';
 import { t, type MessageKey } from '../i18n/t';
 
 export interface RovrStarter {
@@ -15,19 +16,11 @@ export interface RovrStarter {
   icon: ReactNode;
 }
 
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
-  );
-}
-
 export const ROVR_STARTERS: readonly RovrStarter[] = [
-  { id: 'audit', label: 'suggestAudit', prompt: 'suggestAuditPrompt', icon: <Glyph d="M9 11l3 3 8-8M20 12v7H4V5h11" /> },
-  { id: 'summarize', label: 'suggestSummarize', prompt: 'suggestSummarizePrompt', icon: <Glyph d="M4 6h16M4 12h10M4 18h7" /> },
-  { id: 'fill', label: 'suggestFill', prompt: 'suggestFillPrompt', icon: <Glyph d="M4 5h16v14H4zM8 10h8M8 14h5" /> },
-  { id: 'task', label: 'suggestTask', prompt: 'suggestTaskPrompt', icon: <Glyph d="M9 11l3 3 8-8M20 12v7H4V5h11" /> },
+  { id: 'audit', label: 'suggestAudit', prompt: 'suggestAuditPrompt', icon: <HeaderIcon d="M9 11l3 3 8-8M20 12v7H4V5h11" /> },
+  { id: 'summarize', label: 'suggestSummarize', prompt: 'suggestSummarizePrompt', icon: <HeaderIcon d="M4 6h16M4 12h10M4 18h7" /> },
+  { id: 'fill', label: 'suggestFill', prompt: 'suggestFillPrompt', icon: <HeaderIcon d="M4 5h16v14H4zM8 10h8M8 14h5" /> },
+  { id: 'task', label: 'suggestTask', prompt: 'suggestTaskPrompt', icon: <HeaderIcon d="M9 11l3 3 8-8M20 12v7H4V5h11" /> },
 ];
 
 export function rovrStarters() {

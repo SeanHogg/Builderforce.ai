@@ -13,25 +13,17 @@ import { computeCostMillicents } from '@builderforce/spend-contract';
 import { openRouterEmbeddingModule } from './openrouter';
 import { voyageEmbeddingModule } from './voyage';
 import { cloudflareEmbeddingModule } from './cloudflare';
-import type { EmbeddingVendorModelEntry } from './types';
+import { catalogById } from '../catalogIndex';
 
-const CATALOGS: ReadonlyArray<ReadonlyArray<EmbeddingVendorModelEntry>> = [
-  openRouterEmbeddingModule.catalog,
-  voyageEmbeddingModule.catalog,
-  cloudflareEmbeddingModule.catalog,
-];
-
-function entryOf(model: string): EmbeddingVendorModelEntry | undefined {
-  for (const catalog of CATALOGS) {
-    const hit = catalog.find((entry) => entry.id === model);
-    if (hit) return hit;
-  }
-  return undefined;
-}
+const ENTRY_BY_ID = catalogById([
+  ...openRouterEmbeddingModule.catalog,
+  ...voyageEmbeddingModule.catalog,
+  ...cloudflareEmbeddingModule.catalog,
+]);
 
 /** Vendor cost of embedding `promptTokens` with `model`, in millicents; undefined = not declared here. */
 export function embeddingCostMillicents(model: string, promptTokens: number): number | undefined {
-  const rate = entryOf(model)?.inputUsdPerMillionTokens;
+  const rate = ENTRY_BY_ID.get(model)?.inputUsdPerMillionTokens;
   if (rate === undefined) return undefined;
   if (rate <= 0) return 0;
   return computeCostMillicents(

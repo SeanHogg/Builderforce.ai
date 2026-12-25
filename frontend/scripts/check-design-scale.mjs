@@ -126,8 +126,12 @@ const BASELINE = {
    * `TalentDetailClient`, `ContributorsView` and `AgentExecutionControl` (2 each) and a
    * handful of single sites stopped mixing colours by hand. Slack had turned the Release
    * run red.
+   *
+   * 148 -> 144 (2026-12-24) — slack, not a raise: the measured tree is four lower
+   * (`BuilderWorkspace`, `TalentDetailClient`, `LlmUsageContent` and a few single sites
+   * no longer mix colours by hand). Slack had turned the Release run red.
    */
-  themeLockedColours: 148,
+  themeLockedColours: 144,
   /**
    * ONE, and it is `UnreadBadge`'s `borderRadius: size` — a live expression, not a
    * literal, so there is no scale step to name. Came down from 6 when the résumé
@@ -334,8 +338,11 @@ const BASELINE = {
    * 3104 → 3101 (2026-12-16): slack, not a raise — three fewer literal font sizes; slack had turned the check red.
    *
    * 3101 → 3100 (2026-12-18): slack, not a raise — one fewer literal font size; slack had turned the check red.
+   *
+   * 3089 → 3039 (2026-12-24): slack, not a raise — the descriptor splits and the usage/login/workforce passes left
+   * fifty fewer literal font sizes; slack had turned the Release run red.
    */
-  offScaleFontSizes: 3089,
+  offScaleFontSizes: 3039,
   /**
    * Page-column literals on the PUBLIC surface — a `max-width` (or `width`)
    * typed as a number between 900px and 1500px on a marketing file.

@@ -57,6 +57,12 @@ vi.mock('./llm/creditGate', async (orig) => ({
   }),
 }));
 
+// Pricing the call reads the live OpenRouter catalog; never leave the process for it (see llmRoutes.test.ts).
+vi.mock('../../application/llm/modelCatalog', async (orig) => ({
+  ...(await orig<typeof import('../../application/llm/modelCatalog')>()),
+  getCatalogCached: async () => [],
+}));
+
 const { createLlmRoutes } = await import('./llmRoutes');
 
 /** Drizzle-shaped chain: `.limit(1)` pops the key row then the tenant row; a bare

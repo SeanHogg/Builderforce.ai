@@ -26,18 +26,13 @@
  */
 
 import {
-  buildOpenAIChatBody,
-  executeChatCompletion,
-  executeChatCompletionStream,
-  forwardCallOpts,
+  chatVendorCalls,
   VendorFatalError,
-  type VendorCallParams,
-  type VendorCallResult,
   type VendorEnv,
   type VendorModelEntry,
   type VendorModule,
-  type VendorStreamResult,
 } from './types';
+import { joinSentinel } from '../vendorSentinel';
 
 const CATALOG: ReadonlyArray<VendorModelEntry> = [
   { id: 'default', label: 'Configured deployment (Azure OpenAI)', brand: 'Microsoft', tier: 'PREMIUM' },
@@ -60,33 +55,13 @@ export const azureOpenAiModule: VendorModule = {
   tierFor: () => 'PREMIUM',
   autoRoute: false,
   apiKeyFrom(env: VendorEnv): string | null {
-    const key = env.AZURE_OPENAI_API_KEY ?? null;
-    const endpoint = env.AZURE_OPENAI_ENDPOINT ?? null;
-    if (!key || !endpoint) return null;
-    return `${key}::${endpoint}`;
+    return joinSentinel(env.AZURE_OPENAI_API_KEY, env.AZURE_OPENAI_ENDPOINT);
   },
-  async call(params: VendorCallParams): Promise<VendorCallResult> {
-    const { key, endpoint } = splitSentinel(params.apiKey);
-    return executeChatCompletion({
-      vendorId: 'azure-openai',
-      endpoint,
-      apiKey: key,
-      model: params.model,
-      body: buildOpenAIChatBody(params),
-      headers: { 'api-key': key },
-      ...forwardCallOpts(params),
-    });
-  },
-  async callStream(params: VendorCallParams): Promise<VendorStreamResult> {
-    const { key, endpoint } = splitSentinel(params.apiKey);
-    return executeChatCompletionStream({
-      vendorId: 'azure-openai',
-      endpoint,
-      apiKey: key,
-      model: params.model,
-      body: buildOpenAIChatBody(params),
-      headers: { 'api-key': key },
-      ...forwardCallOpts(params),
-    });
-  },
+  ...chatVendorCalls({
+    vendorId: 'azure-openai',
+    connect(params) {
+      const { key, endpoint } = splitSentinel(params.apiKey);
+      return { endpoint, apiKey: key, headers: { 'api-key': key } };
+    },
+  }),
 };

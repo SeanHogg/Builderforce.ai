@@ -1,4 +1,3 @@
-import { reportCaughtError } from '../../observability/caughtErrorReporter';
 /**
  * Image-vendor registry — single source of truth for which vendor owns which
  * image model, tier classification, and dispatch. Mirrors the chat
@@ -16,7 +15,6 @@ import { huggingFaceImageModule } from './huggingface';
 import { pollinationsImageModule } from './pollinations';
 import { togetherImageModule } from './together';
 import {
-  VendorRetryableError,
   type ImageGenParams,
   type ImageGenResult,
   type ImageModelTier,
@@ -24,7 +22,7 @@ import {
   type ImageVendorId,
   type ImageVendorModule,
 } from './types';
-import { createMediaVendorRegistry, MediaCascadeExhaustedError } from '../mediaVendorRegistry';
+import { createMediaVendorRegistry, MediaCascadeExhaustedError, walkMediaCascade, type MediaDispatchAttempt } from '../mediaVendorRegistry';
 
 /**
  * Vendor priority — the ONE list everything else derives from. Free vendors
@@ -85,12 +83,7 @@ export function imageModelsByTierPrefixed(...tiers: ImageModelTier[]): string[] 
 
 type ImageDispatchBody = Omit<ImageGenParams, 'apiKey' | 'model'>;
 
-export interface ImageDispatchAttempt {
-  model: string;
-  vendor: ImageVendorId;
-  status: number;
-  error: string;
-}
+export type ImageDispatchAttempt = MediaDispatchAttempt<ImageVendorId>;
 
 /**
  * Thrown when every candidate in the image cascade fails. Carries the
@@ -122,30 +115,17 @@ export async function dispatchImageVendor(params: ImageDispatchParams): Promise<
     throw new Error('dispatchImageVendor: modelChain is empty');
   }
 
-  const attempts: ImageDispatchAttempt[] = [];
-  const skippedNoKey: string[] = [];
-
-  for (const model of modelChain) {
-    const { vendorId, vendorModel } = REGISTRY.resolve(model);
-    const mod = REGISTRY.module(vendorId);
-    const apiKey = mod.apiKeyFrom(env);
-    if (!apiKey) {
-      skippedNoKey.push(`${vendorId}:${model}`);
-      continue;
-    }
-
-    try {
-      const result = await mod.generate({ ...rest, apiKey, model: vendorModel });
-      return { ...result, modelUsed: model, vendorUsed: vendorId, attempts };
-    } catch (err) {
-      if (err instanceof VendorRetryableError) {
-        attempts.push({ model, vendor: vendorId, status: err.status, error: err.message });
-        reportCaughtError(err, { source: "application/llm/imageVendors/registry.ts", operation: "dispatchImageVendor", level: 'warning', context: { logMessage: `[imageVendors] ${vendorId}/${model} returned ${err.status}; trying next in chain (${attempts.length}/${modelChain.length} failed)` } });
-        continue;
-      }
-      throw err; // VendorFatalError bubbles
-    }
-  }
-
-  throw new ImageCascadeExhaustedError(attempts, skippedNoKey);
+  const { result, used, attempts } = await walkMediaCascade({
+    surface: 'imageVendors',
+    operation: 'dispatchImageVendor',
+    advancing: 'trying next in chain',
+    candidates: modelChain.map((model) => {
+      const { vendorId, vendorModel } = REGISTRY.resolve(model);
+      return { vendor: vendorId, model, vendorModel };
+    }),
+    apiKeyOf: (vendor) => REGISTRY.module(vendor).apiKeyFrom(env),
+    call: ({ vendor, vendorModel }, apiKey) => REGISTRY.module(vendor).generate({ ...rest, apiKey, model: vendorModel }),
+    exhausted: (failed, skippedNoKey) => new ImageCascadeExhaustedError(failed, skippedNoKey),
+  });
+  return { ...result, modelUsed: used.model, vendorUsed: used.vendor, attempts };
 }

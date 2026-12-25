@@ -2466,6 +2466,8 @@
     "tenantRoleLabel": "{role, select, viewer {Viewer} contributor {Contributor} developer {Developer} manager {Manager} owner {Owner} other {{role}}}",
     "tenantRoleDescription": "{role, select, viewer {Read-only access to boards, work, and the workforce.} contributor {Edit the canvases shared with you; read-only everywhere else in the workspace.} developer {Build and run agents, work the board, and see delivery insights.} manager {Invite people, manage roles and integrations, and see every insight lens.} owner {Full control, including billing, API keys, and deleting the workspace.} other {}}",
     "requiresDeveloperRole": "Requires Developer role",
+    "requiresManagerRole": "Requires Manager role",
+    "requiresOwnerRole": "Requires Owner role",
     "closePanel": "Close panel",
     "panel": "Panel",
     "copy": "Copy",

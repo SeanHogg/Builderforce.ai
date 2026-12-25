@@ -4,11 +4,13 @@
  * this port (implemented in `infrastructure/modelArtifacts/ownModelSpanDbSink.ts`), so both
  * land as the same `telemetry_spans` row (`application/telemetry/telemetrySpanRow.ts`).
  *
- * Recording a metric must never fail the stage it measures: {@link emitOwnModelSpan} REPORTS a
- * failed write and returns.
+ * Recording a metric must never fail the stage it measures, nor slow it: {@link emitOwnModelSpan}
+ * REPORTS a failed write, and inside a request hands the write to `waitUntil` instead of holding
+ * the response for it.
  */
 import { mintTraceId, type OwnModelSpan } from '@builderforce/model-artifact';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { deferPastResponse } from '../shared/requestScope';
 
 export interface OwnModelSpanSink {
   write(tenantId: number, span: OwnModelSpan): Promise<void>;
@@ -28,8 +30,17 @@ export function newOwnModelTraceId(): string {
   return mintTraceId(() => bytes[i++]! / 256);
 }
 
+/**
+ * Record `span`. In a request the write finishes past the response and this resolves at once; with
+ * no invocation to attach to (a test, a non-Worker caller) it is awaited, so it is never lost.
+ */
 export async function emitOwnModelSpan(sink: OwnModelSpanSink | undefined, tenantId: number, span: OwnModelSpan): Promise<void> {
   if (!sink) return;
+  const write = writeReported(sink, tenantId, span);
+  if (!deferPastResponse(write)) await write;
+}
+
+async function writeReported(sink: OwnModelSpanSink, tenantId: number, span: OwnModelSpan): Promise<void> {
   try {
     await sink.write(tenantId, span);
   } catch (err) {

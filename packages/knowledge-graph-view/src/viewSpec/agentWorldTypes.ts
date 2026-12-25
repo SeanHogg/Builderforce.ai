@@ -43,6 +43,8 @@ export interface SiteSignState {
     eta?: string;
     /** Loading has been slow (>10s): offer copy diagnostics. */
     slow?: boolean;
+    /** What the person should do first (already translated), said by the site sign in place of the status' own words. */
+    guidance?: { title: string; body: string };
 }
 
 export const REPLAY_MODES = ['live', 'commit', 'range'] as const;
@@ -149,6 +151,7 @@ export interface AgentWorldSurfaceProps {
     replay?: ReplaySelection;
     onReplay?: (next: ReplaySelection) => void;
     initialTab?: AgentWorldTab;
+    /** Whether the drawer starts open. Absent ⇒ open, except where it would cover the site's guidance (a narrow screen). */
     initiallyOpen?: boolean;
     widePanel?: boolean;
     stageLabels?: import('../labels').KnowledgeGraphLabels;

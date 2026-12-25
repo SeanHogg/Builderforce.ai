@@ -111,7 +111,7 @@ export async function authed<T>(
   if (!res) return undefined;
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    // A Developer-role refusal reads as the localized role sentence (status and code kept), never the server's words.
+    // A role refusal (Developer, Manager or Owner) reads as the localized role sentence (status and code kept), never the server's words.
     const refusal = roleRefusalError(res.status, body);
     if (refusal) throw refusal;
     // Status rides ALONGSIDE the message (unchanged, so message-matching callers are

@@ -29,11 +29,10 @@ import {
   sizeToAspectRatio,
   type ImageGenParams,
   type ImageGenResult,
-  type ImageModelTier,
   type ImageVendorModelEntry,
   type ImageVendorModule,
 } from './types';
-import { catalogById } from '../catalogIndex';
+import { tierLookup } from '../catalogIndex';
 import { errorMessageOf } from '../../../domain/shared/errors';
 
 const ENDPOINT = 'https://api.fluxapi.ai/api/v1/flux/kontext/generate';
@@ -43,12 +42,6 @@ const CATALOG: ReadonlyArray<ImageVendorModelEntry> = [
   { id: 'flux-kontext-pro', tier: 'PREMIUM', label: 'Flux Kontext Pro (FluxAPI)', brand: 'Black Forest Labs' },
   { id: 'flux-kontext-max', tier: 'PREMIUM', label: 'Flux Kontext Max (FluxAPI)', brand: 'Black Forest Labs' },
 ];
-
-const CATALOG_BY_ID = catalogById(CATALOG);
-
-function tierForFluxApiModel(modelId: string): ImageModelTier {
-  return CATALOG_BY_ID.get(modelId)?.tier ?? 'PREMIUM';
-}
 
 function buildBody(params: ImageGenParams): Record<string, unknown> {
   return {
@@ -212,7 +205,7 @@ async function fetchFluxTask(apiKey: string, model: string, taskId: string, time
 export const fluxApiModule: ImageVendorModule = {
   id: 'fluxapi',
   catalog: CATALOG,
-  tierFor: tierForFluxApiModel,
+  tierFor: tierLookup(CATALOG, 'PREMIUM'),
   apiKeyFrom(env) { return env.FLUX_API_KEY ?? null; },
   async generate(params: ImageGenParams): Promise<ImageGenResult> {
     // Initial POST. We capture the RAW envelope (parseResponse passthrough) so we

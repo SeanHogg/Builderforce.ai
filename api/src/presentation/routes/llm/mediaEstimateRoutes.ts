@@ -15,7 +15,7 @@ import { resolveVideoChain } from '../../../application/credits/videoChainPolicy
 import { imageModelPoolForPlan } from '../../../application/llm/ImageProxyService';
 import { videoSecondsFor } from '../../../application/llm/videoVendors/registry';
 import { requestDb } from '../../../application/shared/dbHandle';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 
 const MAX_IMAGES = 10;
 const MAX_SECONDS = 600;
@@ -29,10 +29,7 @@ function positive(raw: string | undefined): number | undefined {
 }
 
 export function mountMediaEstimateRoutes(router: Hono<HonoEnv>): void {
-  router.get('/v1/media/estimate', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.get('/v1/media/estimate', withAccess(async (c, access) => {
     const kind = c.req.query('kind');
     const model = c.req.query('model') || undefined;
     const policy = await mediaCreditPolicy(requestDb(c), c.env, access);
@@ -61,5 +58,5 @@ export function mountMediaEstimateRoutes(router: Hono<HonoEnv>): void {
     }
 
     return c.json({ error: '`kind` must be image, video or voice' }, 400);
-  });
+  }));
 }

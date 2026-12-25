@@ -98,6 +98,7 @@ export function localBrainApplication(ctx: vscode.ExtensionContext): LocalApplic
     // A saved consolidation marker (auto fold or manual Consolidate) also promotes the session stash to long-term memory.
     persistence: promoteOnConsolidationMarker(mergeLocalTicketSummaries(pruneRailReadMarkOnDelete(createLocalBrainPersistence({
       store: historyStore,
+      deliverSlides: async deck => (await import("../bfApi/slideDelivery")).deliverEditorSlides(ctx.secrets, deck),
       deviceId,
       summarizeUnavailable: vscode.l10n.t("Summarizing a chat needs a BuilderForce account. This conversation is only on this machine."),
       // "Consolidate" / "Fork" summarize through the run's own gateway route.

@@ -77,9 +77,10 @@ export function SiteSign({ site, copy, onAction, plan, diagnostics }: { diagnost
     const progress = site.status === 'loading' && site.filesTotal ? Math.min(100, (100 * (site.filesDone ?? 0)) / site.filesTotal) : null;
     return (
         <aside className="aw-sign" data-testid="agent-world-site-sign" data-status={site.status} data-tone={STATUS_TONE[site.status]}
-            data-busy={siteBusy(site, plan) ? '' : undefined} aria-live="polite">
+            data-busy={siteBusy(site, plan) ? '' : undefined} data-guidance={site.guidance ? '' : undefined} aria-live={site.guidance ? undefined : 'polite'}>
             <div className="aw-sign__hd"><p className="aw-sign__title">{copy.signTitle}</p><LodPips level={siteLod(site)} copy={copy} /></div>
-            <p className="aw-sign__status">{copy[STATUS_COPY[site.status]]}</p>
+            {site.guidance ? <div role="status"><p className="aw-sign__status">{site.guidance.title}</p><p className="aw-sign__meta">{site.guidance.body}</p></div>
+                : <p className="aw-sign__status">{copy[STATUS_COPY[site.status]]}</p>}
             <div className="aw-sign__body">
                 {site.step ? <p className="aw-sign__meta">{site.step}</p> : null}
                 {site.phase ? <p className="aw-sign__meta">{fillTemplate(copy.now, { phase: site.phase })}</p> : null}

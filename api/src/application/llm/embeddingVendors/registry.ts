@@ -1,4 +1,3 @@
-import { reportCaughtError } from '../../observability/caughtErrorReporter';
 /**
  * Embeddings-vendor registry — single source of truth for which vendor owns
  * which embedding model and how to walk the failover cascade. Mirrors the chat
@@ -13,15 +12,13 @@ import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { openRouterEmbeddingModule } from './openrouter';
 import { voyageEmbeddingModule } from './voyage';
 import { cloudflareEmbeddingModule } from './cloudflare';
-import { MediaCascadeExhaustedError } from '../mediaVendorRegistry';
+import { MediaCascadeExhaustedError, walkMediaCascade, type MediaDispatchAttempt } from '../mediaVendorRegistry';
 import { parseVendorPrefixFrom } from '../vendorPrefix';
 import {
-  VendorRetryableError,
   type EmbeddingGenParams,
   type EmbeddingGenResult,
   type EmbeddingVendorEnv,
   type EmbeddingVendorId,
-  type EmbeddingVendorModelEntry,
   type EmbeddingVendorModule,
 } from './types';
 
@@ -45,18 +42,10 @@ const MODULES_BY_ID: Record<EmbeddingVendorId, EmbeddingVendorModule> = {
   cloudflare: cloudflareEmbeddingModule,
 };
 
-const INDEX: Map<string, { vendor: EmbeddingVendorId; entry: EmbeddingVendorModelEntry }> = new Map();
-for (const mod of MODULES) {
-  for (const entry of mod.catalog) {
-    INDEX.set(entry.id, { vendor: mod.id, entry });
-  }
-}
+/** The vendor that catalogs a bare model id. */
+const VENDOR_BY_MODEL = new Map(MODULES.flatMap((mod) => mod.catalog.map((entry) => [entry.id, mod.id] as const)));
 
-const VENDOR_PREFIXES: ReadonlyArray<{ prefix: string; vendor: EmbeddingVendorId }> = [
-  { prefix: 'openrouter/', vendor: 'openrouter' },
-  { prefix: 'voyage/',     vendor: 'voyage' },
-  { prefix: 'cloudflare/', vendor: 'cloudflare' },
-];
+const VENDOR_PREFIXES = MODULES.map(({ id }) => ({ prefix: `${id}/`, vendor: id }));
 
 /**
  * Parse an explicit vendor-prefixed model id (`voyage/voyage-3-lite`). Returns
@@ -75,12 +64,7 @@ export function parseEmbeddingVendorPrefix(modelId: string): { vendor: Embedding
 
 type EmbeddingDispatchBody = Omit<EmbeddingGenParams, 'apiKey' | 'model'>;
 
-interface EmbeddingDispatchAttempt {
-  vendor: EmbeddingVendorId;
-  model: string;
-  status: number;
-  error: string;
-}
+type EmbeddingDispatchAttempt = MediaDispatchAttempt<EmbeddingVendorId>;
 
 /**
  * Thrown when every vendor in the embeddings cascade fails. Carries the
@@ -127,8 +111,7 @@ export function resolveEmbeddingCandidates(model?: string): Array<{ vendor: Embe
     return [{ vendor: prefix.vendor, model: prefix.modelId || mod.defaultModel }];
   }
 
-  const known = model ? INDEX.get(model) : undefined;
-  const primaryVendor = known?.vendor ?? PRIMARY_VENDOR;
+  const primaryVendor = VENDOR_BY_MODEL.get(model ?? '') ?? PRIMARY_VENDOR;
 
   const ordered: Array<{ vendor: EmbeddingVendorId; model: string }> = [];
   // Primary vendor uses the pinned model when given, else its default.
@@ -150,31 +133,14 @@ export function resolveEmbeddingCandidates(model?: string): Array<{ vendor: Embe
  */
 export async function dispatchEmbeddingVendor(params: EmbeddingDispatchParams): Promise<EmbeddingDispatchResult> {
   const { env, model, ...rest } = params;
-  const candidates = resolveEmbeddingCandidates(model);
-
-  const attempts: EmbeddingDispatchAttempt[] = [];
-  const skippedNoKey: string[] = [];
-
-  for (const { vendor, model: candidateModel } of candidates) {
-    const mod = MODULES_BY_ID[vendor];
-    const apiKey = mod.apiKeyFrom(env);
-    if (!apiKey) {
-      skippedNoKey.push(`${vendor}:${candidateModel}`);
-      continue;
-    }
-
-    try {
-      const result = await mod.embed({ ...rest, apiKey, model: candidateModel });
-      return { ...result, vendorUsed: vendor, attempts };
-    } catch (err) {
-      if (err instanceof VendorRetryableError) {
-        attempts.push({ vendor, model: candidateModel, status: err.status, error: err.message });
-        reportCaughtError(err, { source: "application/llm/embeddingVendors/registry.ts", operation: "dispatchEmbeddingVendor", level: 'warning', context: { logMessage: `[embeddingVendors] ${vendor}/${candidateModel} returned ${err.status}; failing over (${attempts.length}/${candidates.length} failed)` } });
-        continue;
-      }
-      throw err; // VendorFatalError bubbles
-    }
-  }
-
-  throw new EmbeddingCascadeExhaustedError(attempts, skippedNoKey);
+  const { result, used, attempts } = await walkMediaCascade({
+    surface: 'embeddingVendors',
+    operation: 'dispatchEmbeddingVendor',
+    advancing: 'failing over',
+    candidates: resolveEmbeddingCandidates(model),
+    apiKeyOf: (vendor) => MODULES_BY_ID[vendor].apiKeyFrom(env),
+    call: (candidate, apiKey) => MODULES_BY_ID[candidate.vendor].embed({ ...rest, apiKey, model: candidate.model }),
+    exhausted: (failed, skippedNoKey) => new EmbeddingCascadeExhaustedError(failed, skippedNoKey),
+  });
+  return { ...result, vendorUsed: used.vendor, attempts };
 }

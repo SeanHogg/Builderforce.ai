@@ -81,14 +81,17 @@ export function needsMessageShapeSanitizing(model: string): boolean {
   return strictShapeResolver(model);
 }
 
+function toParts(content: unknown): unknown[] {
+  if (Array.isArray(content)) return content;
+  return typeof content === 'string' && content.length > 0 ? [{ type: 'text', text: content }] : [];
+}
+
 /** Merge two message contents without losing either. Both string → newline-joined;
  *  otherwise both are promoted to a content-part array. */
 function mergeContent(a: unknown, b: unknown): unknown {
   if (typeof a === 'string' && typeof b === 'string') {
     return a.length === 0 ? b : b.length === 0 ? a : `${a}\n\n${b}`;
   }
-  const toParts = (v: unknown): unknown[] =>
-    Array.isArray(v) ? v : typeof v === 'string' && v.length > 0 ? [{ type: 'text', text: v }] : [];
   return [...toParts(a), ...toParts(b)];
 }
 
@@ -133,6 +136,9 @@ export function sanitizeMessageShape(messages: readonly ChatMessageLike[]): Chat
   // assistant turn, and every strict vendor accepts that — merging them would
   // destroy the tool_call_id ↔ result pairing.
   const alternating: ChatMessageLike[] = [];
+  // The last turn's part list once a merge has made it OURS: the rest of a run is appended to it,
+  // because re-copying the merged parts for every message made a long run quadratic.
+  let mergedParts: unknown[] | null = null;
   for (const message of withLead) {
     const prev = alternating[alternating.length - 1];
     const mergeable = prev
@@ -141,10 +147,17 @@ export function sanitizeMessageShape(messages: readonly ChatMessageLike[]): Chat
       && !Array.isArray(prev.tool_calls)
       && !Array.isArray(message.tool_calls);
     if (mergeable) {
-      alternating[alternating.length - 1] = { ...prev, content: mergeContent(prev.content, message.content) };
       changed = true;
+      if (mergedParts) {
+        for (const part of toParts(message.content)) mergedParts.push(part);
+        continue;
+      }
+      const content = mergeContent(prev.content, message.content);
+      alternating[alternating.length - 1] = { ...prev, content };
+      if (Array.isArray(content)) mergedParts = content;
       continue;
     }
+    mergedParts = null;
     alternating.push(message);
   }
 

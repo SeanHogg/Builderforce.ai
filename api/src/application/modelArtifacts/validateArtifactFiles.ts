@@ -6,7 +6,7 @@
  * bundle's required files, each file's magic, a GGUF's architecture) are the registry's and
  * live in `@builderforce/model-artifact` `validateArtifactFiles`, which reads only a file's
  * HEADER. {@link validateArtifactHeaders} (headers in hand) and {@link validateArtifactHeadersLazily}
- * (one header read at a time, the intake's path) are the only places the API calls it, both over
+ * (headers asked for one after another, the intake's path) are the only places the API calls it, both over
  * the package's ONE rule, so a small upload (every byte in hand, the header is the whole file) and
  * a chunked one (the first bytes of part 1) are held to the same rule. This module adds only the storage policy the API owns:
  * safe, unique paths and the per-file size limit.
@@ -56,15 +56,19 @@ export type ArtifactFilesVerdict = ArtifactHeadersVerdict<ArtifactUploadFile>;
 
 const refuse = (reason: string, path?: string): { ok: false; reason: string; path?: string } => ({ ok: false, reason, ...(path ? { path } : {}) });
 
+/** The most files one artifact holds, whichever door it comes through: every step costs a storage call per file. */
+export const ARTIFACT_MAX_FILES = 64;
+
 /**
- * Storage policy, checked before a byte is read: at least one file, each path safe and unique
- * (returned normalised), each size positive and within `maxFileBytes`.
+ * Storage policy, checked before a byte is read: at least one file and at most {@link ARTIFACT_MAX_FILES},
+ * each path safe and unique (returned normalised), each size positive and within `maxFileBytes`.
  */
 export function checkUploadPaths<F extends { path: string; size: number }>(
   input: readonly F[],
   maxFileBytes: number,
 ): { ok: true; files: F[] } | { ok: false; reason: string; path?: string } {
   if (input.length === 0) return refuse('an artifact needs at least one file');
+  if (input.length > ARTIFACT_MAX_FILES) return refuse(`an artifact holds at most ${ARTIFACT_MAX_FILES} files`);
   const files: F[] = [];
   const seen = new Set<string>();
   for (const file of input) {
@@ -98,9 +102,9 @@ export function validateArtifactHeaders<F extends ArtifactHeaderFile>(
 }
 
 /**
- * The same policy and rule, reading each file's header only when the rule asks for it — ONE header
- * in memory at a time (the intake's path: a chunked upload's headers live in its parts table, and a
- * many-file upload must not load them all at once). Same {@link ARTIFACT_HEADER_BYTES} budget.
+ * The same policy and rule, asking for each file's header only when the rule needs it and keeping
+ * none (the intake's path: a chunked upload's headers live in its parts table, and a many-file
+ * upload must not load them all at once). How many are read ahead is the reader's own bound. Same {@link ARTIFACT_HEADER_BYTES} budget.
  */
 export async function validateArtifactHeadersLazily<F extends ArtifactSizedFile>(
   format: ArtifactFormat,

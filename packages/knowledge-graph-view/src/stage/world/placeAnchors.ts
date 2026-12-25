@@ -33,20 +33,6 @@ export interface PlaceAnchor {
 
 const scaled = ([x, y, z]: readonly [number, number, number], unit: number): Triple => [x * unit, y * unit, z * unit];
 
-/**
- * The plaza's place field (mockup units): where the design stands its place objects round the HQ — the PLACES table's homes
- * (M:1084-1104), the kiosk arcs, the board pad, the connector docks behind the creations and up to twelve plinths a creation
- * kind — with a landmark's footprint (6) of margin. The ground (`GROUND_SIZE`) runs far past it; nothing stands out there.
- */
-export const PLACE_FIELD = { minX: -56, maxX: 56, minZ: -54, maxZ: 34 } as const;
-
-/** The anchor's object and its plate both stand inside the {@link PLACE_FIELD} (`unit` scales mockup units). */
-export function inPlaceField(anchor: Pick<PlaceAnchor, 'position' | 'label'>, unit: number = U): boolean {
-    const inside = ([x, , z]: Triple) => x >= PLACE_FIELD.minX * unit && x <= PLACE_FIELD.maxX * unit
-        && z >= PLACE_FIELD.minZ * unit && z <= PLACE_FIELD.maxZ * unit;
-    return inside(anchor.position) && inside(anchor.label);
-}
-
 export function isLandmarkAnchor(anchor: PlaceAnchor): anchor is LandmarkAnchor {
     return anchor.group === 'landmark';
 }

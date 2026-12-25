@@ -14,6 +14,7 @@ import { cleanTitle } from './creationSessionTitle';
 
 const CreateSessionBody = z.object({
   title: z.string().optional(),
+  slidesMarkdown: z.string().trim().min(1).max(100_000).optional(),
   description: z.string().optional(),
   initialPrompt: z.string().optional(),
   projectIds: z.array(z.number()).optional(),
@@ -37,6 +38,7 @@ export function mountCreateSessionRoute(router: Hono<HonoEnv>, { db, sessionQuot
     const result = await createCreationSession({ db, quota: () => sessionQuota(c, tenantId), publicCanvas }, {
       tenantId, segmentId, userId,
       title: cleanTitle(body.title, initialPrompt ? initialPrompt.slice(0, 80) : 'Untitled session'),
+      ...(body.slidesMarkdown && { slidesMarkdown: body.slidesMarkdown }),
       requestedTitle: body.title,
       description: body.description,
       initialPrompt,

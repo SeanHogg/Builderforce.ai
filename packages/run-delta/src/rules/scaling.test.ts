@@ -6,6 +6,7 @@ import { a11yViolation } from './ilities/a11yViolation.js';
 import { routeSchemaChanged } from './ilities/routeSchemaChanged.js';
 import { nestedIteration } from './performance/nestedIteration.js';
 import { renderHot } from './performance/renderHot.js';
+import { superlinearInLoop } from './performance/superlinearInLoop.js';
 
 /**
  * Regression for the WS9 review's quadratics (H2): each rule that walked a span list per item now sweeps or
@@ -35,6 +36,10 @@ const CASES: Array<{ rule: DeltaRule; path: string; unit: (k: number, side: 'bef
     {
         rule: nestedIteration, path: 'src/n.ts',
         unit: (k, s) => `export const f${k} = (xs, ys) => xs.map((x) => ys.find((y) => y === x${s === 'after' ? ' + 1' : ''}));\n`,
+    },
+    {
+        rule: superlinearInLoop, path: 'src/s.ts',
+        unit: (k, s) => `export const s${k} = (xs, ys) => { for (const x of xs) { const seen = new Set(ys${s === 'after' ? '.keys()' : ''}); use(seen, x); } };\n`,
     },
     {
         rule: renderHot, path: 'src/R.tsx',

@@ -10,11 +10,21 @@
 import type { RunMessage, TurnSize } from "../../contract.js";
 import type { HandoffAccessor } from "./handoff.js";
 import { toolsTokensOf } from "./compact.js";
-import { defaultEstimateTokens, tokensOf, type PackMessage } from "./pack.js";
+import { defaultEstimateTokens, type PackMessage } from "./pack.js";
+import { runRowTokenCounter } from "./tokenMemo.js";
 
-/** What a transcript costs as a request's input, by the compaction's OWN estimate (the rows as the hand-off packer MEASURES them: thinking blocks and pictures counted), never a second estimator. */
+/** One row's hand-off-view tokens, counted once while the row is unchanged (`tokenMemo.ts`). */
+const handoffRowTokens = runRowTokenCounter(toHandoffView);
+
+/**
+ * What a transcript costs as a request's input, by the compaction's OWN estimate (the rows as the hand-off packer MEASURES them:
+ * thinking blocks and pictures counted), never a second estimator. The sum `tokensOf(rows.map(toHandoffView))` gives; a row the
+ * last turn already counted is not re-viewed or re-serialized.
+ */
 export function transcriptTokens(rows: readonly RunMessage[]): number {
-  return tokensOf(rows.map(toHandoffView), defaultEstimateTokens);
+  let total = 0;
+  for (const row of rows) total += handoffRowTokens(row);
+  return total;
 }
 
 /** What one turn's request will carry besides the transcript, and how long the reply may run. */

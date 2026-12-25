@@ -13,6 +13,7 @@ import {
     meshFormatFromFileName, roomDesignSummary,
     updateRoomFloor, updateRoomWall, type CanvasRoomDesign, type RoomFurnitureKind, type RoomLayoutId,
 } from '@builderforce/creation-canvas-contract';
+import { hexColor } from '@builderforce/design-system/tokens';
 import type { RoomPalette } from '@builderforce/stage3d';
 import { RoomPieceInspector } from './RoomPieceInspector';
 import { useFurnitureDesigner } from './useFurnitureDesigner';
@@ -152,9 +153,9 @@ export function RoomDesignerRail({ design, change, applyPreset, title, rooms, se
                     <input type="number" min={2.4} max={10} step={0.1} value={design.wall.height}
                         onChange={(event) => { const n = numberIn(event.target.value, 2.4, 10); if (n !== null) designer.editRoom((current) => updateRoomWall(current, { height: n })); }} /></label>
                 <label className="aw-rd-field"><span>{labels.floorColor}</span>
-                    <input type="color" value={design.floor.color ?? palette.floor} onChange={(event) => { const color = event.target.value; designer.editRoom((current) => updateRoomFloor(current, { color })); }} /></label>
+                    <input type="color" value={hexColor(design.floor.color ?? palette.floor)} onChange={(event) => { const color = event.target.value; designer.editRoom((current) => updateRoomFloor(current, { color })); }} /></label>
                 <label className="aw-rd-field"><span>{labels.wallColor}</span>
-                    <input type="color" value={design.wall.color ?? palette.wall} onChange={(event) => { const color = event.target.value; designer.editRoom((current) => updateRoomWall(current, { color })); }} /></label>
+                    <input type="color" value={hexColor(design.wall.color ?? palette.wall)} onChange={(event) => { const color = event.target.value; designer.editRoom((current) => updateRoomWall(current, { color })); }} /></label>
                 {(design.floor.color || design.wall.color) && <button type="button" className="ds-btn sm"
                     onClick={() => designer.editRoom((current) => updateRoomWall(updateRoomFloor(current, { color: undefined }), { color: undefined }))}>{labels.resetColors}</button>}
             </section>

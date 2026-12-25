@@ -10,6 +10,23 @@ import { brainEventSink } from './eventSink';
 // VS Code chat #128305: the ship gate sent a complete final report back, the re-prompt (no tools on offer) ended in an xAI
 // doom-loop StreamInterruptedError, and the run settled as an ERROR although its answer already existed.
 
+it('delivers the same deck for a tool-free answer and persists the board link once', async () => {
+  const run = runCtx();
+  const decks: unknown[] = [];
+  Object.assign(run, { convo: [] });
+  Object.assign(run.req, {
+    userTurn: 'Create slides about progress',
+    persistence: {
+      deliverSlides: async (deck: unknown) => { decks.push(deck); return '[Status](/create/board)'; },
+      sendMessages: async (_id: unknown, rows: unknown[]) => rows,
+    },
+  });
+  const output = 'Slide 1: Status\n- Ready';
+  await settleBrainRun(run, { kind: 'finished', output, state: {} as RunState } as RunOutcome, { step: 1 });
+  expect(decks).toEqual([{ title: 'Status', markdown: '## Status\n- Ready' }]);
+  expect(run.c.appended.map(row => row.content)).toEqual([output + '\n\n[Status](/create/board)']);
+});
+
 const KEPT = 'loop.reprompt_failed_answer_kept';
 const failed: RunOutcome = { kind: 'failed', reason: 'stream interrupted', state: {} as RunState };
 

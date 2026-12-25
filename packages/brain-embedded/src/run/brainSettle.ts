@@ -7,6 +7,7 @@
  * `chatErrorAction` reads what it always read. A run its USD cap stopped does not settle as a reply (`persistBudgetStop`).
  */
 
+import { slideDeckForTurn } from './slideDelivery';
 import { RUN_CANCELLED_REASON, type RunOutcome } from '@builderforce/agent-run';
 import { StreamInterruptedError, type StreamChatResult } from '../streamChatCompletion';
 import { providerFailureEvent } from '../providerFailure';
@@ -82,7 +83,21 @@ export async function settleBrainRun(run: BrainRunContext, outcome: RunOutcome, 
     toolCalls: [],
     ...(served ? { resolvedModel: served.model, ...(served.account ? { account: served.account } : {}) } : {}),
   } as unknown as StreamChatResult);
-  const assistantMsg = last.settled ?? (await settleReply(run, text, result, last.requested));
+  let delivered = text;
+  if (!req.childLineage && !last.settled && outcome.kind === 'finished' && req.persistence.deliverSlides && !c.abort?.signal.aborted) {
+    const prompt = typeof req.userTurn === 'string' ? req.userTurn :
+      req.userTurn?.map(part => part.type === 'text' ? part.text : '').join('\n') ?? '';
+    const deck = req.persistence.authoredSlides?.() ?? slideDeckForTurn(prompt, text, req.resolvedSystemPrompt?.includes('CAPABILITY: SLIDES.'));
+    if (deck) {
+      try {
+        const link = await req.persistence.deliverSlides(deck);
+        if (link) delivered += '\n\n' + link;
+      } catch (error) {
+        recordRunFailure(c, 'agent.loop', String(error));
+      }
+    }
+  }
+  const assistantMsg = last.settled ?? (await settleReply(run, delivered, result, last.requested));
   // Only a run that PAUSED on a question leaves the chat blocked on a human. A plain
   // `finished` reply (the run completed its answer) is NOT pending — marking it would
   // stick the '?' on every chat that ever settled. The flag rides the 'paused' outcome

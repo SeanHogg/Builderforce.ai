@@ -62,10 +62,15 @@ describe('the left panel overlays a full-bleed stage', () => {
 
     it('regression: an open drawer casts the theme shadow over the world and slides, except under reduced motion', () => {
         expect(declarationsOf(surfaceCss, '.aw-drawer[data-open=true]')).toMatch(/box-shadow:\s*var\(--stage-shadow\)/);
-        expect(surfaceCss).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.aw-drawer\s*\{\s*transition:width \.22s ease/);
-        // Outside that block the drawer only ever turns its transition off (the reduced-motion rule).
+        expect(surfaceCss).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.aw-drawer\[data-open=true\]\s*\{\s*animation:aw-drawer-in \.22s ease;\s*\}/);
+        expect(surfaceCss).toMatch(/@keyframes aw-drawer-in\s*\{\s*from\s*\{\s*transform:translateX\(calc\(28px - 100%\)\);\s*\}\s*to\s*\{\s*transform:none;\s*\}\s*\}/);
+        // Outside that block nothing animates the drawer.
         const outside = surfaceCss.replace(/@media \(prefers-reduced-motion: no-preference\)\s*\{[^{}]*\{[^{}]*\}\s*\}/g, '');
-        expect(declarationsOf(outside, '.aw-drawer')).not.toMatch(/transition\s*:\s*(?!none)/);
+        const drawerRules = (css: string) => rules(css).filter(rule => rule.selectors.some(selector => /\.aw-drawer(\[[^\]]*\])*$/.test(selector)));
+        expect(drawerRules(outside).length).toBeGreaterThan(0);
+        for (const { selectors, body } of drawerRules(outside)) expect(body, selectors.join()).not.toMatch(/animation/);
+        // Its size is read while it slides (the framing, the resizer), so no width, min-width or anything else of it transitions.
+        for (const css of shellSheets) for (const { selectors, body } of drawerRules(css)) expect(body, selectors.join()).not.toMatch(/transition/);
     });
 
     it('regression: the open drawer is an overlay inside the stage, beside the stage content (never a flow sibling of the stage)', () => {

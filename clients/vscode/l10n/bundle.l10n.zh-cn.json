@@ -2258,5 +2258,7 @@
   "exploring the code": "探索代码",
   "chat": "聊天",
   "quick utility tasks": "快速辅助任务",
-  "Requires Developer role": "需要开发者角色"
+  "Requires Developer role": "需要开发者角色",
+  "Requires Manager role": "需要管理者角色",
+  "Requires Owner role": "需要所有者角色"
 }

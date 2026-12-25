@@ -6,6 +6,7 @@ import { readMcpConfig, readSynapseConnectors, type LaunchSpec, type McpConfigHo
 import * as bfApi from "../bfApi";
 import { getWebBaseUrl } from "../gateway/gateway";
 import { clearPlatformToolsCache } from "../platform/platformTools";
+import { isForbidden } from "../shared/httpStatus";
 import { messageOf } from "../shared/messageOf";
 
 /**
@@ -239,7 +240,7 @@ export async function manageMcpServers(
     const message = messageOf(remote.error);
     // 403 is the owner gate, and saying so is more useful than the raw status.
     void vscode.window.showErrorMessage(
-      /HTTP 403/.test(message)
+      isForbidden(remote.error)
         ? vscode.l10n.t("BuilderForce: only a workspace owner can manage MCP servers.")
         : vscode.l10n.t("BuilderForce: could not load MCP servers ({0}).", message),
     );
@@ -299,7 +300,7 @@ export async function manageMcpServers(
   } catch (e) {
     const message = messageOf(e);
     void vscode.window.showErrorMessage(
-      /HTTP 403/.test(message)
+      isForbidden(e)
         ? vscode.l10n.t("BuilderForce: only a workspace owner can manage MCP servers.")
         : vscode.l10n.t("BuilderForce: could not register the MCP server ({0}).", message),
     );

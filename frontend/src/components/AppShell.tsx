@@ -18,7 +18,6 @@ import { useMobileNav } from '@/lib/useMobileNav';
 import { NavCountsProvider } from '@/lib/navCounts';
 import { ShellIndex } from './shell/ShellIndex';
 import { ShellPanel } from './shell/ShellPanel';
-import { TeamBar } from './team/TeamBar';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 // A reference page whose title is DATA (a diagnostic, named by the API catalog)
 // tells the panel what to call it; the provider is the wire between them and has
@@ -46,6 +45,13 @@ const GuestAccountPrompt = dynamic(
   () => import('./guest/GuestAccountPrompt').then((module) => module.GuestAccountPrompt),
   { ssr: false },
 );
+
+/**
+ * Off the first paint too: the roster renders nothing until a board is on the stage and its
+ * roster read has answered, so its chips (and their avatar sizing, `lib/avatarSources`) must
+ * not cost every route its parse (`check-root-closure.mjs`).
+ */
+const TeamBar = dynamic(() => import('./team/TeamBar').then((module) => module.TeamBar));
 
 function isProjectIdPage(pathname: string | null): boolean {
   return pathname != null && /^\/projects\/[^/]+$/.test(pathname);

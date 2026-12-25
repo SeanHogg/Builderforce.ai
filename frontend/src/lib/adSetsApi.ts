@@ -37,10 +37,10 @@ const json = { 'Content-Type': 'application/json' };
 // The targeting vocabulary
 // ---------------------------------------------------------------------------
 
-/** The dimensions of a targeting spec — a network refuses any it cannot place BY NAME,
- *  so a surface must only offer the ones the chosen account declares. */
-export const AD_TARGETING_DIMENSIONS = ['geo', 'age', 'gender', 'interests', 'placements', 'devices'] as const;
-export type AdTargetingDimension = typeof AD_TARGETING_DIMENSIONS[number];
+// The dimensions of a targeting spec (a network refuses any it cannot place BY NAME, so a surface
+// must only offer the ones the chosen account declares) and which ones a spec constrains — ONE
+// rule with the server's per-network refusal (`@builderforce/creation-canvas-contract`).
+export { AD_TARGETING_DIMENSIONS, isUntargeted, targetingDimensionsUsed, type AdTargetingDimension } from '@builderforce/creation-canvas-contract';
 
 /** Which surfaces an ad may appear on, normalized to the five every network names. */
 export const AD_PLACEMENTS = ['feed', 'search', 'stories', 'video', 'audience_network'] as const;
@@ -74,29 +74,6 @@ export interface AdTargeting {
   placements?: AdPlacement[];
   devices?: AdDevice[];
 }
-
-/**
- * Which dimensions a spec actually CONSTRAINS.
- *
- * An absent key or an empty list is not a constraint, so it is not a dimension the
- * network has to support. The mirror of `targetingDimensionsUsed` on the server, and
- * the reason a form can tell "this audience is everyone" from "this audience is narrow"
- * without a round trip.
- */
-export function targetingDimensionsUsed(targeting: AdTargeting): AdTargetingDimension[] {
-  const used: AdTargetingDimension[] = [];
-  if (targeting.countries?.length) used.push('geo');
-  if (targeting.ageMin != null || targeting.ageMax != null) used.push('age');
-  if (targeting.genders?.length) used.push('gender');
-  if (targeting.interests?.length) used.push('interests');
-  if (targeting.placements?.length) used.push('placements');
-  if (targeting.devices?.length) used.push('devices');
-  return used;
-}
-
-/** True when nothing at all is constrained — the caller asked for everyone. */
-export const isUntargeted = (targeting: AdTargeting): boolean =>
-  targetingDimensionsUsed(targeting).length === 0;
 
 /**
  * Every gender ticked is not a constraint — it is the default.

@@ -282,6 +282,7 @@ function activeGuestPersistence(): BrainPersistenceAdapter {
 }
 
 const dispatchingGuestPersistence: BrainPersistenceAdapter = {
+  deliverSlides: async deck => (await import('../canvas/deliverSlides')).deliverSlides(deck),
   listChats: (...args) => activeGuestPersistence().listChats(...args),
   getChat: (...args) => activeGuestPersistence().getChat(...args),
   createChat: (...args) => activeGuestPersistence().createChat(...args),

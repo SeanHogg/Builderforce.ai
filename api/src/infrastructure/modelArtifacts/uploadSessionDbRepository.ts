@@ -1,17 +1,21 @@
 /**
  * Drizzle implementation of the `UploadSessionRepository` port: the chunked artifact upload's
  * `model_artifact_uploads` / `model_artifact_upload_parts` (migrations 1425, 1426, 1430). Every read of a
- * session is tenant-scoped, and so is the claim. The claim, its release and the part commit (which
- * also stamps the session's `last_part_at`) are each ONE statement, proven on PGlite
- * (`uploadSessionDbRepository.pglite.test.ts`).
+ * session is tenant-scoped, and so is the claim. The claim, its release, the part commit (which
+ * also stamps the session's `last_part_at`) and the registration (which consumes the session and
+ * inserts the `model_artifacts` row) are each ONE statement, proven on PGlite
+ * (`uploadSessionDbRepository.pglite.test.ts`, `uploadSessionRegister.pglite.test.ts`).
  */
-import { and, asc, eq, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, getTableColumns, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { artifactBaseOf, type ArtifactFormat } from '@builderforce/model-artifact';
 import type { Db } from '../database/connection';
 import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
 import { isUuid } from '../../domain/shared/uuid';
-import { modelArtifactUploadParts, modelArtifactUploads } from '../database/schema';
+import { modelArtifactUploadParts, modelArtifactUploads, modelArtifacts } from '../database/schema';
 import { rowsOf } from '../database/resultRows';
+import { artifactRecordOf, artifactValuesOf } from './artifactDbRepository';
+import type { ArtifactRecord, NewArtifactRecord } from '../../application/modelArtifacts/artifactRepository';
+import { UPLOAD_RETIRED_AT } from '../../application/modelArtifacts/chunkedUpload/chunkedUploadPolicy';
 import type {
   NewUploadPartRecord,
   PartWriter,
@@ -231,6 +235,41 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
     return !!row;
   }
 
+  async registerArtifact(id: string, claimedAt: Date, record: NewArtifactRecord): Promise<ArtifactRecord | null> {
+    // ONE statement: the DELETE locks the session row and re-tests the claim on it, and the INSERT takes its
+    // one row from what the DELETE removed. A retaken, retired or missing session therefore inserts nothing,
+    // and an insert that fails rolls the DELETE back with it.
+    const consumed = this.db.$with('consumed').as(
+      this.db
+        .delete(modelArtifactUploads)
+        .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.tenantId, record.tenantId), eq(modelArtifactUploads.completingAt, claimedAt)))
+        .returning({ id: modelArtifactUploads.id }),
+    );
+    const { createdAt: _createdAt, ...columns } = getTableColumns(modelArtifacts);
+    const values = artifactValuesOf(record);
+    // `insert … select` names every column in the table's order; `created_at` is the last.
+    const selected = (Object.keys(columns) as Array<keyof typeof columns>).map((key) => sql`${sql.param(values[key], columns[key])}`);
+    const [row] = await this.db
+      .with(consumed)
+      .insert(modelArtifacts)
+      .select(sql`select ${sql.join([...selected, sql`now()`], sql`, `)} from ${consumed}`)
+      .returning();
+    return row ? artifactRecordOf(row) : null;
+  }
+
+  async retire(id: string, claimedAt: Date, r2Prefix: string, tenantId: number): Promise<{ registered: boolean } | null> {
+    const named = this.db
+      .select({ id: modelArtifacts.id })
+      .from(modelArtifacts)
+      .where(and(eq(modelArtifacts.tenantId, tenantId), eq(modelArtifacts.r2Prefix, r2Prefix)));
+    const [row] = await this.db
+      .update(modelArtifactUploads)
+      .set({ completingAt: UPLOAD_RETIRED_AT })
+      .where(and(eq(modelArtifactUploads.id, id), eq(modelArtifactUploads.tenantId, tenantId), eq(modelArtifactUploads.completingAt, claimedAt)))
+      .returning({ registered: sql<boolean>`${exists(named)}` });
+    return row ?? null;
+  }
+
   async delete(id: string, claimedAt: Date, tenantId: number): Promise<boolean> {
     // Fenced on the caller's claim, like `releaseClaim`: a retaken stale claim is never deleted from under
     // its new holder. The parts go with the row (ON DELETE CASCADE).
@@ -247,8 +286,10 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
       .from(modelArtifactUploads)
       .where(and(
         eq(modelArtifactUploads.tenantId, tenantId),
-        // A live complete holds the session; only a stale (crashed) claim may be swept.
-        claimFree(cutoffs.claimStaleBefore),
+        // A live complete holds the session; only a stale (crashed) claim, or a retired upload, may be swept.
+        or(claimFree(cutoffs.claimStaleBefore), eq(modelArtifactUploads.completingAt, UPLOAD_RETIRED_AT)),
+        // Idle since then means opened before then: this bound stops the index scan short of the newer sessions.
+        lt(modelArtifactUploads.createdAt, cutoffs.idleBefore),
         sql`${lastActivity} < ${cutoffs.idleBefore}`,
       ))
       .orderBy(asc(modelArtifactUploads.createdAt))

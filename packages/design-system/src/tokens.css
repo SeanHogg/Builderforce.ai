@@ -172,6 +172,16 @@
   --stage-room-card: #5a6578;
   --stage-room-body: #7c83fd;
   --stage-room-self: #34d399;
+  /* The furniture (the mockup's `furnitureMesh`, M:1647-1665): the same materials in both themes; the light does the rest. */
+  --stage-room-wood: #a87b51;
+  --stage-room-fabric: #5b7bb5;
+  --stage-room-metal: #9aa3ad;
+  --stage-room-partition: #9aa6b5;
+  --stage-room-poster: #4c8dff;
+  --stage-room-enamel: #eef1f4;
+  --stage-room-worktop: #c9ccd1;
+  --stage-room-pot: #8a5a3c;
+  --stage-room-bezel: var(--stage-place-cabinet);
 }
 
 /* Touch: a finger still gets a comfortable target. The compact metrics above are for a mouse. */
@@ -231,4 +241,14 @@ html[data-theme='light'] {
   --stage-room-card: #b6c0d0;
   --stage-room-body: #4c6ef5;
   --stage-room-self: #0ca678;
+  /* The furniture (the mockup's `furnitureMesh`, M:1647-1665): the same materials in both themes; the light does the rest. */
+  --stage-room-wood: #a87b51;
+  --stage-room-fabric: #5b7bb5;
+  --stage-room-metal: #9aa3ad;
+  --stage-room-partition: #9aa6b5;
+  --stage-room-poster: #4c8dff;
+  --stage-room-enamel: #eef1f4;
+  --stage-room-worktop: #c9ccd1;
+  --stage-room-pot: #8a5a3c;
+  --stage-room-bezel: var(--stage-place-cabinet);
 }

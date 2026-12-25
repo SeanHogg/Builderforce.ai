@@ -14,7 +14,7 @@ import { tenantModelsVersionKey } from '../llm/tenantModelService';
 import { artifactsVersionKey } from './artifactReads';
 import { promotedArtifactIds, type BatchPromotionEvals } from './artifactPromotion';
 import { tenantModelRoles, tenantRoutingRow, type TenantRoutingInput, type TenantRoutingRow } from './tenantRoutingRows';
-import { reportedFallback } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 import { deferPastResponse } from '../shared/requestScope';
 import { beginOwnModelRoute } from './ownModelRouteSpan';
 import type { OwnModelSpanSink } from './ownModelSpanSink';
@@ -25,9 +25,12 @@ export interface TenantRoutingCandidate extends Omit<TenantRoutingInput, 'promot
   datasetId: string | null;
 }
 
-/** The read of a tenant's registered models that name an artifact (the port the edge implements). */
+/** The most role-opted models one tenant's routing judges: the last updated win, and a cut is reported. */
+export const TENANT_ROUTING_LIMIT = 200;
+
+/** The read of a tenant's ROLE-OPTED models that name an artifact, the last updated first (the port the edge implements). */
 export interface TenantRoutingCandidateReader {
-  candidatesFor(tenantId: number): Promise<TenantRoutingCandidate[]>;
+  candidatesFor(tenantId: number, limit: number): Promise<TenantRoutingCandidate[]>;
 }
 
 export interface TenantRoutingPorts {
@@ -59,6 +62,19 @@ export async function promotedRoutingRows(
   return rows;
 }
 
+/** At most {@link TENANT_ROUTING_LIMIT} candidates. One more is asked for, so a model that stops routing is reported, never silent. */
+async function boundedCandidates(candidates: TenantRoutingCandidateReader, tenantId: number): Promise<TenantRoutingCandidate[]> {
+  const found = await candidates.candidatesFor(tenantId, TENANT_ROUTING_LIMIT + 1);
+  if (found.length <= TENANT_ROUTING_LIMIT) return found;
+  reportCaughtError(new Error(`tenant ${tenantId} has more than ${TENANT_ROUTING_LIMIT} role-opted models; the ones updated longest ago do not route`), {
+    source: 'modelArtifacts/tenantRoutingCatalog.ts',
+    operation: 'routingLimit',
+    context: { tenantId, found: found.length, kept: TENANT_ROUTING_LIMIT },
+    level: 'warning',
+  });
+  return found.slice(0, TENANT_ROUTING_LIMIT);
+}
+
 export async function loadTenantRoutingRows(ports: TenantRoutingPorts, tenantId: number): Promise<TenantRoutingRow[]> {
   const [models, artifacts] = await Promise.all([
     getCacheVersion(ports.cache, tenantModelsVersionKey(tenantId)),
@@ -67,7 +83,7 @@ export async function loadTenantRoutingRows(ports: TenantRoutingPorts, tenantId:
   return getOrSetCached(
     ports.cache,
     `tenant_routing_rows:${tenantId}:m${models}:a${artifacts}`,
-    async () => promotedRoutingRows(tenantId, await ports.candidates.candidatesFor(tenantId), ports.evals),
+    async () => promotedRoutingRows(tenantId, await boundedCandidates(ports.candidates, tenantId), ports.evals),
     // A new eval moves no version token; a short TTL bounds how long a fresh pass waits to route.
     { kvTtlSeconds: 120 },
   );

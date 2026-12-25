@@ -2480,6 +2480,8 @@
     "tenantRoleLabel": "{role, select, viewer {Betrachter} contributor {Mitwirkender} developer {Entwickler} manager {Manager} owner {Eigentümer} other {{role}}}",
     "tenantRoleDescription": "{role, select, viewer {Nur-Lese-Zugriff auf Boards, Arbeit und Belegschaft.} contributor {Mit dir geteilte Canvases bearbeiten; überall sonst im Workspace nur Lesezugriff.} developer {Agenten erstellen und ausführen, das Board bearbeiten und Delivery-Insights sehen.} manager {Personen einladen, Rollen und Integrationen verwalten und alle Insight-Ansichten sehen.} owner {Volle Kontrolle, einschließlich Abrechnung, API-Schlüsseln und Löschen des Workspace.} other {}}",
     "requiresDeveloperRole": "Erfordert die Rolle „Entwickler“",
+    "requiresManagerRole": "Erfordert die Rolle „Manager“",
+    "requiresOwnerRole": "Erfordert die Rolle „Eigentümer“",
     "closePanel": "Panel schließen",
     "panel": "Panel",
     "copy": "Kopieren",

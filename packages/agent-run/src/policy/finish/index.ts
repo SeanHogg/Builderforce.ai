@@ -25,6 +25,7 @@ import type { FinishHook, PolicyContext } from "../hooks.js";
 import { evaluateFinishGates, matchesRequiredReviewSignoff, missingReviewVerdictMessage, type FinishGatePorts, type RequiredReviewSignoff } from "./gates.js";
 import { askCodeHealth, type CodeHealthPort, type CodeHealthStopInput } from "./codeHealth.js";
 import { applyVerifyPhase } from "../verify/runEndMemory.js";
+import { performanceRepair } from "./performance.js";
 import { codeHealthPathsOf } from "../../runState.js";
 import { applyWorkEvidence, MAX_OPEN_WORK_HOLDS, outstandingWork, type RunWorkPort, type WorkEvidence } from "../../workPlan.js";
 
@@ -148,7 +149,7 @@ export function createFinishHook(ports: FinishPorts = {}): FinishHook {
   const review = async (ctx: PolicyContext) => {
     const owed = await openWork(ctx);
     if (owed) return { block: owed, reason: LINKED_WORK_OPEN };
-    const repair = ports.codeHealth && await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state));
+    const repair = (ports.codeHealth && await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state))) ?? await performanceRepair(ctx);
     return { block: repair ?? null, reason: repair ? 'code_health' as const : undefined };
   };
   return {

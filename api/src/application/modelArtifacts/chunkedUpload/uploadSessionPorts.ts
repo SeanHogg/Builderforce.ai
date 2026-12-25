@@ -6,7 +6,7 @@
  * they share. Types only — no behaviour lives here.
  */
 import type { ArtifactBase, ArtifactFormat } from '@builderforce/model-artifact';
-import type { ArtifactMultipartStore } from '../artifactRepository';
+import type { ArtifactMultipartStore, ArtifactRecord, NewArtifactRecord } from '../artifactRepository';
 import type { StoreArtifactDeps } from '../artifactIntake';
 import type { StoreJobArtifactDeps } from '../../training/storeJobArtifact';
 
@@ -121,6 +121,22 @@ export interface UploadSessionRepository {
    */
   holdsClaim(id: string, claimedAt: Date, tenantId: number): Promise<boolean>;
   /**
+   * Register the upload's artifact and consume the session in ONE statement: the `model_artifacts` row
+   * is inserted only if this statement removed the session under the caller's claim
+   * (`completing_at = claimedAt`). Null when it removed nothing (the claim was retaken, or the session
+   * is retired or gone): then no row was written. An insert that THROWS leaves the session in place.
+   */
+  registerArtifact(id: string, claimedAt: Date, record: NewArtifactRecord): Promise<ArtifactRecord | null>;
+  /**
+   * End the upload without an artifact: turn the caller's claim into the retired one
+   * (`UPLOAD_RETIRED_AT`) ONLY while it is still the upload's. From then on nothing can be registered
+   * from it, so its bytes may be removed, and the row stays until they are. Retiring a retired upload
+   * again succeeds. `registered`: an artifact already names `r2Prefix` (a session left behind by a
+   * release that registered and dropped in two steps), so the bytes are that artifact's and must
+   * stay. Null when the claim was retaken or the session is gone.
+   */
+  retire(id: string, claimedAt: Date, r2Prefix: string, tenantId: number): Promise<{ registered: boolean } | null>;
+  /**
    * Removes the session and its parts ONLY while the caller's claim is still the upload's
    * (`WHERE id = $id AND completing_at = $claimedAt`). False when it matched nothing: the claim went stale
    * and another caller retook it (the upload is theirs), or the session is already gone.
@@ -128,8 +144,8 @@ export interface UploadSessionRepository {
   delete(id: string, claimedAt: Date, tenantId: number): Promise<boolean>;
   /**
    * This tenant's abandoned sessions, oldest first (CANDIDATES: the sweep still claims each before
-   * dropping it): no live claim, and the session's
-   * `coalesce(last_part_at, created_at)` older than `cutoffs.idleBefore`.
+   * dropping it): no live claim, or retired by a request cut off before it removed the bytes; and the
+   * session's `coalesce(last_part_at, created_at)` older than `cutoffs.idleBefore`.
    */
   listStale(tenantId: number, cutoffs: StaleUploadCutoffs, limit: number): Promise<UploadSessionRecord[]>;
 }

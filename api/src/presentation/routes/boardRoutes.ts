@@ -37,7 +37,7 @@ import type { Context } from 'hono';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { authMiddleware, isManager, requireRole } from '../middleware/authMiddleware';
 import { requireTenantId } from '../middleware/tenantContext';
-import { TenantRole, MANAGER_ROLE_REQUIRED, roleRefusalFields } from '../../domain/shared/types';
+import { TenantRole, MANAGER_ROLE_REQUIRED, withRoleRefusal } from '../../domain/shared/types';
 import { ForbiddenError, RequestValidationError } from '../../domain/shared/errors';
 import {
   boards,
@@ -306,7 +306,7 @@ export function createBoardRoutes(db: Db): Hono<HonoEnv> {
     // and the API's requireRole convention). Other board settings stay open to
     // any workspace member, so this is gated per-field rather than on the route.
     if (body.requireExecutionApproval !== undefined && !isManager(c)) {
-      throw Object.assign(new ForbiddenError('Only a manager can change the approval requirement for this board'), roleRefusalFields(TenantRole.MANAGER));
+      throw withRoleRefusal(new ForbiddenError('Only a manager can change the approval requirement for this board'), TenantRole.MANAGER);
     }
 
     const row = await updateBoardRow(c.env as Env, db, {

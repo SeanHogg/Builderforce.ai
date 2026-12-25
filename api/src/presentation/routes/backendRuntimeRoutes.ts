@@ -39,7 +39,7 @@ import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import { findProjectForTenant } from '../../application/backend';
 import { siteCollectionWriter } from '../../application/backend/siteCollectionWriter';
 import { listSiteRecordsForHandler, MAX_PAYLOAD_BYTES } from '../../application/ide/siteData';
-import { accessOrRefusal } from './llm/access';
+import { withAccess } from './llm/withAccess';
 
 /** Same ceiling the in-process runtime applies — a handler runs inside a
  *  webhook's latency budget wherever it happens to be deployed. */
@@ -58,10 +58,7 @@ const capWriteBody = bodyLimit({
 export function createBackendRuntimeRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
-  router.get('/projects/:projectId/collections/:name', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.get('/projects/:projectId/collections/:name', withAccess<'/projects/:projectId/collections/:name'>(async (c, access) => {
     const project = await findProjectForTenant(db, access.tenantId, Number(c.req.param('projectId')));
     // 404 rather than 403: the existence of another tenant's project is itself
     // information, and a deployed backend has no business learning it.
@@ -83,7 +80,7 @@ export function createBackendRuntimeRoutes(db: Db): Hono<HonoEnv> {
     });
 
     return c.json(read);
-  });
+  }));
 
   /**
    * The WRITE half: a self-hosted handler's `dataWrite` step (HOST-G015). Not a new
@@ -94,10 +91,7 @@ export function createBackendRuntimeRoutes(db: Db): Hono<HonoEnv> {
    * BEFORE it is read (declared `content-length` and the streamed bytes both), at the
    * form submit's own cap plus the `{ "record": … }` envelope — never parsed whole first.
    */
-  router.post('/projects/:projectId/collections/:name', capWriteBody, async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.post('/projects/:projectId/collections/:name', capWriteBody, withAccess<'/projects/:projectId/collections/:name'>(async (c, access) => {
     const project = await findProjectForTenant(db, access.tenantId, Number(c.req.param('projectId')));
     if (!project) return c.json({ error: 'Project not found' }, 404);
 
@@ -110,7 +104,7 @@ export function createBackendRuntimeRoutes(db: Db): Hono<HonoEnv> {
     const result = await write({ collection: c.req.param('name'), record: body.record });
     if (!result.ok) return c.json({ error: result.error ?? 'The write was refused' }, (result.status ?? 502) as ContentfulStatusCode);
     return c.json({ ok: true, id: result.id ?? null }, 201);
-  });
+  }));
 
   return router;
 }

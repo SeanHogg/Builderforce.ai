@@ -11,6 +11,7 @@
  */
 import { SERVER_EVAL_ENGINES, acceptsClientEval, type ArtifactFormat, type EvalSource } from '@builderforce/model-artifact';
 import { mean, stdev } from '../eval/driftMonitor';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { ModelEvalRecord, ModelEvalRepository } from './modelEvalRepository';
 
 export interface VariantSummary {
@@ -154,13 +155,26 @@ export function evalIsPromotable(e: Pick<ModelEvalRecord, 'source' | 'engine'>, 
   return evalSourceOf(e) === 'server' || acceptsClientEval(format);
 }
 
-type GateEval = Pick<ModelEvalRecord, 'scored' | 'metrics'>;
+/** One arm of the two-sample comparison: its per-row samples are REQUIRED, so a verdict read without them is not one. */
+interface GateArm {
+  scored: boolean;
+  metrics: { rowScores: number[] };
+}
 
-/** The gate over already-loaded evals: {@link evaluatePromotion}'s decision, pure. */
+interface GateIds {
+  candidateArtifactId: string;
+  incumbentArtifactId: string | null;
+}
+
+const armOf = (e: ModelEvalRecord | null): GateArm | null => (e ? { scored: e.scored, metrics: { rowScores: e.metrics.rowScores ?? [] } } : null);
+
+/** The gate over already-loaded evals: {@link evaluatePromotion}'s decision, pure. With no incumbent only `scored` is read. */
+export function decidePromotion(candidate: Pick<GateArm, 'scored'> | null, incumbent: 'none', ids: GateIds, options?: PromotionGateOptions): PromotionDecision;
+export function decidePromotion(candidate: GateArm | null, incumbent: GateArm | null, ids: GateIds, options?: PromotionGateOptions): PromotionDecision;
 export function decidePromotion(
-  candidate: GateEval | null,
-  incumbent: GateEval | null | 'none',
-  ids: { candidateArtifactId: string; incumbentArtifactId: string | null },
+  candidate: (Pick<GateArm, 'scored'> & Partial<GateArm>) | null,
+  incumbent: GateArm | null | 'none',
+  ids: GateIds,
   options?: PromotionGateOptions,
 ): PromotionDecision {
   if (!candidate || !candidate.scored) return { promote: false, reason: 'the candidate has no scored eval on this dataset' };
@@ -168,9 +182,9 @@ export function decidePromotion(
   if (!incumbent || !incumbent.scored) return { promote: false, reason: 'the incumbent has no scored eval on this dataset to compare against' };
   const cmp = compareVariants(
     ids.incumbentArtifactId ?? '',
-    incumbent.metrics.rowScores ?? [],
+    incumbent.metrics.rowScores,
     ids.candidateArtifactId,
-    candidate.metrics.rowScores ?? [],
+    candidate.metrics?.rowScores ?? [],
     { minSamples: options?.minSamples ?? HELD_OUT_MIN_SAMPLES },
   );
   return passesPromotionGate(cmp, { minSamples: HELD_OUT_MIN_SAMPLES, ...options });
@@ -186,8 +200,17 @@ export async function evaluatePromotion(
   input: EvaluatePromotionInput,
 ): Promise<PromotionDecision> {
   // `latestFor` returns only promotable evals (`evalIsPromotable`).
-  const candidate = await deps.evals.latestFor(input.tenantId, input.candidateArtifactId, input.datasetId);
-  if (!candidate || !candidate.scored || noIncumbent(input)) return decidePromotion(candidate, 'none', input, input.options);
-  const incumbent = await deps.evals.latestFor(input.tenantId, input.incumbentArtifactId!, input.datasetId);
-  return decidePromotion(candidate, incumbent, input, input.options);
+  const latest = (artifactId: string) => deps.evals.latestFor(input.tenantId, artifactId, input.datasetId);
+  if (noIncumbent(input)) return decidePromotion(await latest(input.candidateArtifactId), 'none', input, input.options);
+  // Read together; the incumbent's failure matters only once there is a candidate to compare it with.
+  const [candidate, incumbent] = await Promise.all([
+    latest(input.candidateArtifactId),
+    latest(input.incumbentArtifactId!).then((found) => ({ found }), (error: unknown) => ({ error })),
+  ]);
+  if ('error' in incumbent) {
+    if (candidate?.scored) throw incumbent.error;
+    reportCaughtError(incumbent.error, { source: 'modelArtifacts.promotionGate', operation: 'latestIncumbent', context: { tenantId: input.tenantId, artifactId: input.incumbentArtifactId }, level: 'warning' });
+    return decidePromotion(candidate, 'none', input, input.options);
+  }
+  return decidePromotion(armOf(candidate), armOf(incumbent.found), input, input.options);
 }

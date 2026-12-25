@@ -17,19 +17,17 @@
  */
 
 import {
-  VendorFatalError,
-  executeImageGeneration,
   imageResultFromBase64,
   noImageError,
   parseImageSize,
   type ImageBody,
   type ImageGenParams,
   type ImageGenResult,
-  type ImageModelTier,
   type ImageVendorModelEntry,
-  type ImageVendorModule,
 } from './types';
 import { catalogById } from '../catalogIndex';
+import { joinSentinel, splitCloudflareSentinel } from '../vendorSentinel';
+import { singleCallImageVendor } from './singleCallImageVendor';
 
 /** How a model takes its output size. `none` = fixed-size model (Flux Schnell). */
 type SizeInput = 'dims' | 'none';
@@ -53,10 +51,6 @@ const CATALOG: ReadonlyArray<CloudflareImageModel> = [
 ];
 
 const CATALOG_BY_ID = catalogById(CATALOG);
-
-function tierForCloudflareImageModel(modelId: string): ImageModelTier {
-  return CATALOG_BY_ID.get(modelId)?.tier ?? 'FREE';
-}
 
 /** Workers AI SD-family bounds: each side in [256, 2048], a multiple of 64. */
 function clampSide(px: number): number {
@@ -88,31 +82,20 @@ export function parseCloudflareImageBody(
   return imageResultFromBase64(model, image, 'image/jpeg', responseFormat);
 }
 
-export const cloudflareImageModule: ImageVendorModule = {
+export const cloudflareImageModule = singleCallImageVendor({
   id: 'cloudflare',
   catalog: CATALOG,
-  tierFor: tierForCloudflareImageModel,
-  apiKeyFrom(env) {
-    // Same `<token>::<accountId>` sentinel the chat Cloudflare vendor composes —
-    // both halves are required, so either missing reads as "unbound".
-    const token = env.CLOUDFLARE_AI_API_TOKEN ?? null;
-    const accountId = env.CLOUDFLARE_ACCOUNT_ID ?? null;
-    return token && accountId ? `${token}::${accountId}` : null;
-  },
-  async generate(params: ImageGenParams): Promise<ImageGenResult> {
-    const [token, accountId] = params.apiKey.split('::');
-    if (!token || !accountId) {
-      throw new VendorFatalError('cloudflare', 500, 'malformed cloudflare apiKey sentinel (expected "<token>::<accountId>")');
-    }
-    return executeImageGeneration({
-      vendorId: 'cloudflare',
+  defaultTier: 'FREE',
+  // Both halves are needed (the URL carries the account, the header the token).
+  apiKeyFrom: (env) => joinSentinel(env.CLOUDFLARE_AI_API_TOKEN, env.CLOUDFLARE_ACCOUNT_ID),
+  request(params) {
+    const { token, accountId } = splitCloudflareSentinel(params.apiKey);
+    return {
       endpoint: `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${params.model}`,
       apiKey: token,
-      model: params.model,
       body: buildCloudflareImageBody(params),
       binary: true,
-      ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
-      parseResponse: (raw) => parseCloudflareImageBody(params.model, raw as ImageBody, params.responseFormat),
-    });
+    };
   },
-};
+  parse: (model, raw, responseFormat) => parseCloudflareImageBody(model, raw as ImageBody, responseFormat),
+});

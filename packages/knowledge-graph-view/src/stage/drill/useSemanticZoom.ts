@@ -21,7 +21,7 @@ import { folderOfKey, markOfFolderId, structuralDepth } from '../../surface/tran
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { enterKeyOf, type DrillModel } from '../../surface/transit/useDrill';
 import type { StageBus } from '../anchor/stageBus';
-import { ZOOM_BANDS, type ZoomBand, bandOf, drawnPx, focusOf, sequenceLodOf, stepBand, zoomForBand, now, TWEEN_MS, rigOf } from '@builderforce/stage3d/kit';
+import { ZOOM_BANDS, type ZoomBand, bandOf, drawnPx, focusOf, sequenceLodOf, stepBand, zoomForBand, now, TWEEN_MS, rigOf, placementCamera } from '@builderforce/stage3d/kit';
 import type { Placement } from '../types';
 import { codeTargetOf, type CodeTarget } from './codeText';
 import { RUNG_OF_BAND, RUNG_SYSTEM, rungOf } from './levelRung';
@@ -83,7 +83,6 @@ export const REACH_PX = 48;
 /** The Sequence has no code band: its last is the method band. */
 const SEQUENCE_LAST = 2;
 
-const cameraOf = (p: Placement): string => p.cacheKey.split('|')[1] ?? '';
 const hasSemanticMap = (camera: string): boolean => isWorldCamera(camera) || camera === '3d';
 
 export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap, reducedMotion: boolean): SemanticZoom {
@@ -130,7 +129,7 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
         const rig = rigOf(bus);
         if (rig && !rig.canChangeZoomLevel) return;
         const at = rig?.focusPoint ?? [proj.width / 2, proj.height / 2];
-        const camera = cameraOf(p);
+        const camera = placementCamera(p);
         // Sequence: the band follows the size of its participants at every level. At code depth (a method is open) it draws
         // that method's calls, which have no bands, so the zoom there steps nothing. Flow's level is the drill's, not a zoom's.
         if (camera === 'sequence') {
@@ -215,11 +214,11 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
         const scale = p && slot >= 0 ? p.scale[slot] ?? 0 : 0;
         // A station the level on show does not draw is a jump: it is entered with its parent levels.
         if (station && slot < 0) { s.drill.enterPath(stationId); return; }
-        if (p && isWorldCamera(cameraOf(p))) {
+        if (p && isWorldCamera(placementCamera(p))) {
             if (!enterWorldFloor(p, bus, s.map, s.drill, station ? s.map.keyOfStation(station) : stationId)) s.drill.enter(stationId);
             return;
         }
-        if (!rig || !p || !(scale > 0) || s.band >= CODE || !hasSemanticMap(cameraOf(p))) { s.drill.enter(stationId); return; }
+        if (!rig || !p || !(scale > 0) || s.band >= CODE || !hasSemanticMap(placementCamera(p))) { s.drill.enter(stationId); return; }
         rig.flyTo(p.position[slot * 3]!, p.position[slot * 3 + 2]!, zoomForBand(s.band + 1, scale), now(), ms, p.position[slot * 3 + 1]);
     }, [bus, ms]);
 
@@ -310,7 +309,7 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
             if (f) c = cands[slots.indexOf(f.slot)];
         }
         // A narrow viewport can frame every district chip off-screen. The district rail still has a real first child.
-        if (!c && goal.current === RUNG_SYSTEM && p && isWorldCamera(cameraOf(p))) c = folders[0];
+        if (!c && goal.current === RUNG_SYSTEM && p && isWorldCamera(placementCamera(p))) c = folders[0];
         if (!c) return false;
         if (s.band === CODE - 1 && !(s.drill.hasMembers?.(c.id) && s.drill.canEnter(c.id).can)) return enterCode(c.key.slice('node:'.length));
         zoomInto(c.id);

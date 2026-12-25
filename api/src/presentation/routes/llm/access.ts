@@ -19,7 +19,8 @@ export {
 /**
  * Authenticate the request, or answer why not: the tenant's access, or the Response to return.
  * The ONE spelling of the per-route `try { requireTenantAccess } catch { respondToAccessError }`
- * pair (code signal G13), so a handler is `const access = await accessOrRefusal(c); if (access instanceof Response) return access;`.
+ * pair (code signal G13). A route handler gets it through `withAccess` (`./withAccess`); call this
+ * directly only when something must be decided before the caller is authenticated.
  */
 export async function accessOrRefusal(c: Context<HonoEnv>): Promise<TenantAccess | Response> {
   return orRefusal(c, () => requireTenantAccess(c));

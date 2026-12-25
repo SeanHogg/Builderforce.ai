@@ -10,8 +10,8 @@
  * The steps, the same for both:
  *
  *   1. validate each file's header and declared size with the format's registry validator
- *      (`validateArtifactHeadersLazily`): headers are read through the door's `readHeader` ONE
- *      file at a time — nothing is registered yet;
+ *      (`validateArtifactHeadersLazily`): it asks the door's `readHeader` for one file
+ *      after another (a door may read a bounded few ahead) — nothing is registered yet;
  *   2. an adapter or a fine-tune may only point at an artifact this tenant owns;
  *   3. the door's {@link ArtifactWriter} puts (or finalises) the bytes under
  *      `models/<tenantId>/<artifactId>/<path>` and digests each file;
@@ -19,7 +19,8 @@
  *   5. ONE `own_model.artifact` span (§4a), on failure too, with `error` set.
  *
  * Atomic from the caller's view: a refusal writes nothing, and a failed write or insert removes
- * every key the writer had already written. The result is typed, never a thrown string.
+ * every key the writer handed over (the chunked door removes its own, once its session is retired).
+ * The result is typed, never a thrown string.
  */
 import {
   manifestWithTrace,
@@ -30,7 +31,7 @@ import {
   type ArtifactManifest,
   type ArtifactProvenance,
 } from '@builderforce/model-artifact';
-import { bumpCacheVersion, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
+import { bumpCacheVersionSafe, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { ArtifactBlobStore, ArtifactRecord, ArtifactRepository } from './artifactRepository';
 import { artifactR2Prefix } from './artifactLayout';
@@ -72,7 +73,7 @@ export interface ArtifactDescription {
 
 export interface ArtifactIntakeInput<F extends ArtifactSizedFile> extends ArtifactDescription {
   files: readonly F[];
-  /** One file's kept header, read when the validator asks for it (one at a time). */
+  /** One file's kept header, asked for one file after another; the door bounds what it reads ahead. */
   readHeader: ArtifactHeaderReader<F>;
   /** The per-file size limit of this door. */
   maxFileBytes: number;
@@ -95,7 +96,8 @@ export interface ArtifactWriteTiming {
 /**
  * How a door's bytes reach R2. `write` returns each file's manifest entry (path, sha256, bytes);
  * it pushes every key it has written onto `written` AS IT GOES, so a later failure can remove
- * exactly those, and THROWS on failure.
+ * exactly those, and THROWS on failure, once nothing of it is still in flight. A door whose keys
+ * another request may be registering pushes none, and removes them itself when that is safe.
  */
 export interface ArtifactWriter<F extends ArtifactSizedFile> {
   write(r2Prefix: string, files: readonly F[], written: string[], timing: ArtifactWriteTiming, clock: () => number): Promise<ArtifactFile[]>;
@@ -103,8 +105,11 @@ export interface ArtifactWriter<F extends ArtifactSizedFile> {
 
 const SOURCE = 'modelArtifacts.intakeArtifact';
 
+/** The intake's ports: a door may bind its own `insert` (the chunked door's is fenced on its session). */
+export type ArtifactIntakeDeps = Omit<StoreArtifactDeps, 'repo'> & { repo: Pick<ArtifactRepository, 'findById' | 'insert'> };
+
 export async function intakeArtifact<F extends ArtifactSizedFile>(
-  deps: StoreArtifactDeps,
+  deps: ArtifactIntakeDeps,
   input: ArtifactIntakeInput<F>,
   writer: ArtifactWriter<F>,
 ): Promise<StoreArtifactResult> {
@@ -236,16 +241,20 @@ export async function insertArtifactRecord(
     traceId: reg.traceId,
     createdBy: reg.createdBy ?? null,
   });
-  if (deps.cache) await bumpCacheVersion(deps.cache, artifactsVersionKey(reg.tenantId));
+  // The row is committed: a cache that cannot be bumped is reported, never thrown, or the caller would remove
+  // a registered artifact's files. The cached list is then stale until its TTL.
+  if (deps.cache) await bumpCacheVersionSafe(deps.cache, artifactsVersionKey(reg.tenantId), 'registerArtifact', { tenantId: reg.tenantId, artifactId: artifact.id });
   return artifact;
 }
 
-/** Remove stored files; a failure is reported (the files are orphaned under a prefix no row names), never thrown. */
-export async function removeArtifactFiles(blobs: Pick<ArtifactBlobStore, 'delete'>, keys: readonly string[]): Promise<void> {
-  if (keys.length === 0) return;
+/** Remove stored files. A failure is reported, never thrown: false, and the files may still be there. */
+export async function removeArtifactFiles(blobs: Pick<ArtifactBlobStore, 'delete'>, keys: readonly string[]): Promise<boolean> {
+  if (keys.length === 0) return true;
   try {
     await blobs.delete(keys);
+    return true;
   } catch (err) {
     reportCaughtError(err, { source: SOURCE, operation: 'removeFiles', context: { keys: keys.length }, level: 'warning' });
+    return false;
   }
 }

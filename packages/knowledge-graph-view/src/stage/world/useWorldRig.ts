@@ -7,7 +7,7 @@
 
 import { useContext, useEffect } from 'react';
 import { WORLD_CAMERA_MOTION, worldCameraModel, worldTrackDistance, worldZoomKnob, type WorldCameraModel } from '@builderforce/agent-world/placement';
-import { now, ORBIT_DEG_PER_PX, type RigController } from '@builderforce/stage3d/kit';
+import { now, ORBIT_DEG_PER_PX, placementCamera, type RigController } from '@builderforce/stage3d/kit';
 import { ZOOM_STEP, type PanZoom } from '@builderforce/stage3d/stage';
 import { U } from '../../compute/tasks/placement/levelGeometry';
 import { isWorldCamera } from '../../compute/tasks/placement/request';
@@ -20,7 +20,7 @@ import type { Placement } from '../types';
 
 /** A world placement's camera: the city (or a system, an app) or a building's interior; null for a code level or another camera. */
 export function worldCameraOf(placement: Pick<Placement, 'cacheKey' | 'level' | 'worldFloors'>): { interior: boolean } | null {
-    if (!isWorldCamera(placement.cacheKey.split('|')[1] ?? '')) return null;
+    if (!isWorldCamera(placementCamera(placement))) return null;
     const level = placement.level?.level;
     if (level === 'class' || level === 'function') return null;
     return { interior: placement.worldFloors !== undefined };

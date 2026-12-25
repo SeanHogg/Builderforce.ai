@@ -69,6 +69,9 @@ export const tenantModels = pgTable('tenant_models', {
 }, (t) => ({
   uqSlug:   uniqueIndex('uq_tenant_models_slug').on(t.tenantId, t.slug),
   uqLiveProject: uniqueIndex('uq_tenant_models_live_project').on(t.tenantId, t.projectId).where(sql`${t.live}`),
+  /** Routing's candidates: the tenant's role-opted models that name an artifact, newest first (1431; the read's own predicate). */
+  byRoutable: index('idx_tenant_models_routable').on(t.tenantId, t.updatedAt.desc())
+    .where(sql`${t.artifactId} IS NOT NULL AND (jsonb_typeof(${t.params} -> 'roles') = 'array' OR jsonb_typeof(${t.params}) = 'string')`),
 }));
 
 /**
@@ -134,7 +137,8 @@ export const modelEvals = pgTable('model_evals', {
   source:           varchar('source', { length: 8 }),
   createdAt:        timestamp('created_at').notNull().defaultNow(),
 }, (t) => ({
-  byArtifact: index('idx_model_evals_artifact').on(t.artifactId),
+  /** The newest eval of an (artifact, dataset) pair (1431). */
+  byLatest: index('idx_model_evals_latest').on(t.artifactId, t.datasetId, t.createdAt.desc()),
 }));
 
 /**

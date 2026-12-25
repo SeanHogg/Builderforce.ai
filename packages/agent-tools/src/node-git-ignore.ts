@@ -24,6 +24,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { gitDirAbove } from "./node-git-discovery.js";
 import { gitStartTurn } from "./node-git-start-gate.js";
 
 /** A full walk's verdict for a root-relative POSIX path (file or directory). */
@@ -62,6 +63,8 @@ function splitNul(out: string): string[] {
  * when it, or any ancestor directory, is in the set.
  */
 export async function gitIgnoredMatcher(root: string, signal?: AbortSignal): Promise<GitIgnoredMatcher> {
+  // No work tree ⇒ git would exit "not a git repository": the same answer, without starting a process.
+  if (!(await gitDirAbove(root))) return NOTHING_IGNORED;
   const out = await runGit(root, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"], undefined, [0], signal);
   if (out === null) return NOTHING_IGNORED;
   const ignored = new Set(splitNul(out));
@@ -77,7 +80,7 @@ export async function gitIgnoredMatcher(root: string, signal?: AbortSignal): Pro
 
 /** The subset of root-relative POSIX `rels` that git ignores. Tracked files are never ignored. */
 export async function gitIgnoredSubset(root: string, rels: readonly string[]): Promise<Set<string>> {
-  if (rels.length === 0) return new Set();
+  if (rels.length === 0 || !(await gitDirAbove(root))) return new Set();
   // check-ignore exits 1 when NONE of the paths is ignored — a normal answer, not a failure.
   const out = await runGit(root, ["check-ignore", "--stdin", "-z"], `${rels.join("\0")}\0`, [0, 1]);
   return new Set(out === null ? [] : splitNul(out));

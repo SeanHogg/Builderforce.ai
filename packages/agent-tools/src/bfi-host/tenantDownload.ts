@@ -26,7 +26,7 @@ import {
 } from '@builderforce/model-artifact';
 import { tenantRowTraceId, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import { isMissing } from './partFile.js';
-import { tenantManifestProblem, writeTenantManifest } from './tenantSidecar.js';
+import { checkTenantPaths, tenantManifestProblem, writeTenantManifest } from './tenantSidecar.js';
 
 /** Node's native incremental sha256 (it satisfies `IncrementalHash` as it is). */
 export const nodeSha256: HashFactory = () => createHash('sha256');
@@ -68,10 +68,13 @@ function planOf(row: LocalCatalogModel, manifest: ArtifactManifest | undefined):
     const problem = tenantManifestProblem(artifactId, manifest);
     if (problem) throw new Error(`tenant_manifest_invalid: ${row.ref}: ${problem}`);
     const byPath = new Map(manifest.files.map((f) => [f.path, f]));
+    const rowFiles = new Set(files);
+    if (byPath.size !== manifest.files.length || rowFiles.size !== files.length) {
+        throw new Error(`tenant_manifest_invalid: duplicate file in ${row.ref}`);
+    }
     const entries = files.map((file) => byPath.get(file));
     const unlisted = files.find((_, i) => !entries[i]);
     if (unlisted !== undefined) throw new Error(`tenant_manifest_invalid: ${row.ref}: ${unlisted} is not in the manifest`);
-    const rowFiles = new Set(files);
     const extra = manifest.files.find((f) => !rowFiles.has(f.path));
     if (extra) throw new Error(`tenant_manifest_invalid: ${extra.path} is not in the row`);
     return { manifest, entries: entries as ArtifactFile[] };
@@ -103,6 +106,7 @@ export async function downloadTenantArtifact(row: LocalCatalogModel, deps: Tenan
     await withDownloadSpan(sink, metrics, async () => {
         const plan = planOf(row, manifest);
         entries = plan.entries;
+        await checkTenantPaths(deps.dir, plan.manifest.id, entries.map(file => file.path));
         await transfer(entries, resolved);
         // LAST: the manifest says the artifact is complete (bfi lists it, the worker serves it).
         await writeTenantManifest(deps.dir, plan.manifest);

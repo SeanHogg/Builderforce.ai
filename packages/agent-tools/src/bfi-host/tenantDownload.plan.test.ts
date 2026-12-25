@@ -70,6 +70,13 @@ describe("downloadTenantArtifact plan", () => {
     expect(spans[0]!.traceId).toMatch(/^[0-9a-f]{32}$/);
   });
 
+  it("regression: repeated manifest paths are refused before transfer", async () => {
+    const transfer = vi.fn();
+    await expect(downloadTenantArtifact(ROW!, deps({ ...LEGACY, files: [...LEGACY.files, ...LEGACY.files] }, []), transfer))
+      .rejects.toThrow("tenant_manifest_invalid: duplicate file");
+    expect(transfer).not.toHaveBeenCalled();
+  });
+
   it("regression: an unavailable manifest is refused with a span", async () => {
     const spans: OwnModelSpan[] = [];
     await expect(downloadTenantArtifact(ROW!, deps(undefined, spans), async () => {})).rejects.toThrow(/tenant_manifest_unavailable/);

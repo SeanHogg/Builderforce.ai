@@ -115,7 +115,7 @@ export enum TenantStatus {
 export { TenantRole, ROLE_ORDER, isTenantRole, parseTenantRole, hasMinRole, roleRefusalFields } from '@builderforce/tenant-role';
 export type { TenantRoleName, RoleRefusalFields } from '@builderforce/tenant-role';
 // The API's role-refusal builders (one wording, one code) sit beside the ladder they refuse on.
-export { MANAGER_ROLE_REQUIRED, roleRefusal, roleRefusalBody, assertMinRole } from './roleRefusal';
+export { MANAGER_ROLE_REQUIRED, roleRefusal, roleRefusalBody, assertMinRole, withRoleRefusal } from './roleRefusal';
 export type { RoleRefusalBody } from './roleRefusal';
 
 export enum TenantPlan {

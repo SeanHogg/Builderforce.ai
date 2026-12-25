@@ -132,7 +132,7 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
         if (stored.code === 'format_not_produced') return c.json({ error: stored.reason, code: stored.code }, 400);
         return storeFailure(c, stored);
       }
-      return artifactCreated(c, services.store.repo, tenantId, stored.artifact);
+      return artifactCreated(c, stored.artifact);
     }
 
     const badId = badFormArtifactId(form);
@@ -156,7 +156,7 @@ export function createModelArtifactRoutes(db: Db): Hono<HonoEnv> {
       traceId: trace.data ?? null,
     });
     if (!result.ok) return storeFailure(c, result);
-    return artifactCreated(c, services.store.repo, tenantId, result.artifact);
+    return artifactCreated(c, result.artifact);
   });
 
   router.get('/models/artifacts', authMiddleware, async (c) => {

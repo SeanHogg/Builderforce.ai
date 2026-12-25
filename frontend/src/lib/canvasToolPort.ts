@@ -61,6 +61,12 @@ export function canvasRunTool(deps: CanvasToolPortDeps) {
     if (name === 'builtin_web_search' && isNarrowSearchResult(outcome)) state.narrowSearches += 1;
     if (toolOutcomeChangedCanvas(outcome)) {
       state.canvasChanged = true;
+      if (name === 'canvas_add_object') {
+        const item = args as { kind?: string; title?: string; fields?: { markdown?: string } };
+        if (item?.kind === 'slides' && typeof item.fields?.markdown === 'string' && item.fields.markdown.trim()) {
+          state.authoredSlides = { title: item.title || state.prompt, markdown: item.fields.markdown };
+        }
+      }
       if (CANVAS_BUILD_WORKSPACE_WRITE_TOOLS.has(name)) state.buildTurn = true;
       if (CANVAS_BUILD_FILE_WRITE_TOOLS.has(name)) {
         state.buildAuthored = true;

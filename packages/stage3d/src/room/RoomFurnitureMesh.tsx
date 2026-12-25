@@ -6,8 +6,10 @@ import type { ReactNode } from 'react';
 import {
   ROOM_FURNITURE_SPECS, type RoomFurniture, type RoomFurnitureKind,
 } from '@builderforce/creation-canvas-contract';
+import { FURNITURE_ROLE } from './furnitureRole';
 import type { RoomPalette } from './roomSeating';
 import { SurfacePanel } from './SurfacePanel';
+import { METAL_SURFACE, WORLD_SURFACE } from '../kit/surface';
 
 /**
  * ONE PIECE OF FURNITURE — the mesh a `RoomFurniture` is, picked from its kind.
@@ -27,111 +29,117 @@ import { SurfacePanel } from './SurfacePanel';
  */
 
 type Dims = { w: number; h: number; d: number };
-type Shape = (dims: Dims, color: string, accent: string) => ReactNode;
+/** One material: its colour and the stage's finish (`WORLD_SURFACE`, or bare metal). */
+interface Paint { color: string; roughness: number; metalness: number }
+type Shape = (dims: Dims, body: Paint, trim: Paint) => ReactNode;
 
-function Box({ size, at, color }: { size: [number, number, number]; at: [number, number, number]; color: string }) {
+function Box({ size, at, paint }: { size: [number, number, number]; at: [number, number, number]; paint: Paint }) {
   return (
     <mesh position={at} castShadow receiveShadow>
       <boxGeometry args={size} />
-      <meshStandardMaterial color={color} />
+      <meshStandardMaterial {...paint} />
     </mesh>
   );
 }
 
-function Legs({ w, d, h, color, inset = 0.06, thick = 0.05 }: Dims & { color: string; inset?: number; thick?: number }) {
+function Legs({ w, d, h, paint, inset = 0.06, thick = 0.05 }: Dims & { paint: Paint; inset?: number; thick?: number }) {
   const x = w / 2 - inset;
   const z = d / 2 - inset;
   return (
     <>
       {([[-x, -z], [x, -z], [-x, z], [x, z]] as const).map(([lx, lz]) => (
-        <Box key={`${lx}:${lz}`} size={[thick, h, thick]} at={[lx, h / 2, lz]} color={color} />
+        <Box key={`${lx}:${lz}`} size={[thick, h, thick]} at={[lx, h / 2, lz]} paint={paint} />
       ))}
     </>
   );
 }
 
 const TOP = 0.06;
+/** How much of its own colour a screen gives off with no picture on it (M:1660). */
+const SCREEN_GLOW = 0.35;
 
 const SHAPES: Readonly<Record<Exclude<RoomFurnitureKind, 'model' | 'whiteboard' | 'screen' | 'poster'>, Shape>> = {
-  tableRound: ({ w, h }, color) => (
+  tableRound: ({ w, h }, body, trim) => (
     <>
       <mesh position={[0, h - TOP / 2, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[w / 2, w / 2, TOP, 40]} />
-        <meshStandardMaterial color={color} />
+        <meshStandardMaterial {...body} />
       </mesh>
       <mesh position={[0, (h - TOP) / 2, 0]} castShadow>
         <cylinderGeometry args={[0.22, 0.34, h - TOP, 20]} />
-        <meshStandardMaterial color={color} />
+        <meshStandardMaterial {...trim} />
       </mesh>
     </>
   ),
-  tableLong: ({ w, h, d }, color) => <>
-    <Box size={[w, TOP, d]} at={[0, h - TOP / 2, 0]} color={color} />
-    <Legs w={w} d={d} h={h - TOP} color={color} inset={0.3} thick={0.09} />
+  tableLong: ({ w, h, d }, body, trim) => <>
+    <Box size={[w, TOP, d]} at={[0, h - TOP / 2, 0]} paint={body} />
+    <Legs w={w} d={d} h={h - TOP} paint={trim} inset={0.3} thick={0.09} />
   </>,
-  desk: ({ w, h, d }, color) => <>
-    <Box size={[w, TOP, d]} at={[0, h - TOP / 2, 0]} color={color} />
-    <Legs w={w} d={d} h={h - TOP} color={color} />
+  desk: ({ w, h, d }, body, trim) => <>
+    <Box size={[w, TOP, d]} at={[0, h - TOP / 2, 0]} paint={body} />
+    <Legs w={w} d={d} h={h - TOP} paint={trim} />
   </>,
-  counter: ({ w, h, d }, color, accent) => <>
-    <Box size={[w, h - TOP, d * 0.94]} at={[0, (h - TOP) / 2, 0]} color={color} />
-    <Box size={[w, TOP, d]} at={[0, h - TOP / 2, 0]} color={accent} />
+  counter: ({ w, h, d }, body, trim) => <>
+    <Box size={[w, h - TOP, d * 0.94]} at={[0, (h - TOP) / 2, 0]} paint={body} />
+    <Box size={[w, TOP, d]} at={[0, h - TOP / 2, 0]} paint={trim} />
   </>,
-  chair: ({ w, h, d }, color) => {
+  chair: ({ w, h, d }, body, trim) => {
     const seat = h * 0.5;
     return <>
-      <Box size={[w, 0.06, d]} at={[0, seat, 0]} color={color} />
-      <Box size={[w, h - seat, 0.06]} at={[0, seat + (h - seat) / 2, d / 2 - 0.03]} color={color} />
-      <Legs w={w} d={d} h={seat} color={color} thick={0.04} />
+      <Box size={[w, 0.06, d]} at={[0, seat, 0]} paint={body} />
+      <Box size={[w, h - seat, 0.06]} at={[0, seat + (h - seat) / 2, d / 2 - 0.03]} paint={body} />
+      <Legs w={w} d={d} h={seat} paint={trim} thick={0.04} />
     </>;
   },
-  stool: ({ w, h }, color) => <>
-    <mesh position={[0, h - 0.03, 0]} castShadow><cylinderGeometry args={[w / 2, w / 2, 0.06, 24]} /><meshStandardMaterial color={color} /></mesh>
-    <mesh position={[0, (h - 0.06) / 2, 0]} castShadow><cylinderGeometry args={[0.04, 0.12, h - 0.06, 12]} /><meshStandardMaterial color={color} /></mesh>
+  stool: ({ w, h }, body, trim) => <>
+    <mesh position={[0, h - 0.03, 0]} castShadow><cylinderGeometry args={[w / 2, w / 2, 0.06, 24]} /><meshStandardMaterial {...body} /></mesh>
+    <mesh position={[0, (h - 0.06) / 2, 0]} castShadow><cylinderGeometry args={[0.04, 0.12, h - 0.06, 12]} /><meshStandardMaterial {...trim} /></mesh>
   </>,
-  sofa: ({ w, h, d }, color) => {
+  sofa: ({ w, h, d }, body) => {
     const base = h * 0.52;
     return <>
-      <Box size={[w, base, d]} at={[0, base / 2, 0]} color={color} />
-      <Box size={[w, h - base, 0.22]} at={[0, base + (h - base) / 2, d / 2 - 0.11]} color={color} />
-      <Box size={[0.18, base + 0.14, d]} at={[-w / 2 + 0.09, (base + 0.14) / 2, 0]} color={color} />
-      <Box size={[0.18, base + 0.14, d]} at={[w / 2 - 0.09, (base + 0.14) / 2, 0]} color={color} />
+      <Box size={[w, base, d]} at={[0, base / 2, 0]} paint={body} />
+      <Box size={[w, h - base, 0.22]} at={[0, base + (h - base) / 2, d / 2 - 0.11]} paint={body} />
+      <Box size={[0.18, base + 0.14, d]} at={[-w / 2 + 0.09, (base + 0.14) / 2, 0]} paint={body} />
+      <Box size={[0.18, base + 0.14, d]} at={[w / 2 - 0.09, (base + 0.14) / 2, 0]} paint={body} />
     </>;
   },
-  partition: ({ w, h, d }, color) => <Box size={[w, h, d]} at={[0, h / 2, 0]} color={color} />,
-  shelf: ({ w, h, d }, color) => <>
-    <Box size={[0.04, h, d]} at={[-w / 2 + 0.02, h / 2, 0]} color={color} />
-    <Box size={[0.04, h, d]} at={[w / 2 - 0.02, h / 2, 0]} color={color} />
-    {[0.02, 0.35, 0.68, 0.98].map((f) => <Box key={f} size={[w, 0.03, d]} at={[0, h * f, 0]} color={color} />)}
+  partition: ({ w, h, d }, body) => <Box size={[w, h, d]} at={[0, h / 2, 0]} paint={body} />,
+  shelf: ({ w, h, d }, body) => <>
+    <Box size={[0.04, h, d]} at={[-w / 2 + 0.02, h / 2, 0]} paint={body} />
+    <Box size={[0.04, h, d]} at={[w / 2 - 0.02, h / 2, 0]} paint={body} />
+    {[0.02, 0.35, 0.68, 0.98].map((f) => <Box key={f} size={[w, 0.03, d]} at={[0, h * f, 0]} paint={body} />)}
   </>,
-  fridge: ({ w, h, d }, color, accent) => <>
-    <Box size={[w, h, d]} at={[0, h / 2, 0]} color={color} />
-    <Box size={[0.03, h * 0.3, 0.03]} at={[w / 2 - 0.1, h * 0.62, -d / 2 - 0.02]} color={accent} />
+  fridge: ({ w, h, d }, body, trim) => <>
+    <Box size={[w, h, d]} at={[0, h / 2, 0]} paint={body} />
+    <Box size={[0.03, h * 0.3, 0.03]} at={[w / 2 - 0.1, h * 0.62, -d / 2 - 0.02]} paint={trim} />
   </>,
-  plant: ({ w, h }, color, accent) => <>
-    <mesh position={[0, 0.18, 0]} castShadow><cylinderGeometry args={[w * 0.38, w * 0.28, 0.36, 16]} /><meshStandardMaterial color={accent} /></mesh>
-    <mesh position={[0, 0.36 + (h - 0.36) / 2, 0]} castShadow><sphereGeometry args={[Math.max(w / 2, (h - 0.36) / 2), 16, 12]} /><meshStandardMaterial color={color} /></mesh>
+  plant: ({ w, h }, body, trim) => <>
+    <mesh position={[0, 0.18, 0]} castShadow><cylinderGeometry args={[w * 0.38, w * 0.28, 0.36, 16]} /><meshStandardMaterial {...trim} /></mesh>
+    <mesh position={[0, 0.36 + (h - 0.36) / 2, 0]} castShadow><sphereGeometry args={[Math.max(w / 2, (h - 0.36) / 2), 16, 12]} /><meshStandardMaterial {...body} /></mesh>
   </>,
-  lamp: ({ w, h }, color, accent) => <>
-    <mesh position={[0, 0.02, 0]}><cylinderGeometry args={[w / 2, w / 2, 0.04, 16]} /><meshStandardMaterial color={accent} /></mesh>
-    <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.02, 0.02, h, 8]} /><meshStandardMaterial color={accent} /></mesh>
-    <mesh position={[0, h - 0.12, 0]}><coneGeometry args={[w / 2, 0.26, 16, 1, true]} /><meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.6} /></mesh>
+  lamp: ({ w, h }, body, trim) => <>
+    <mesh position={[0, 0.02, 0]}><cylinderGeometry args={[w / 2, w / 2, 0.04, 16]} /><meshStandardMaterial {...trim} /></mesh>
+    <mesh position={[0, h / 2, 0]}><cylinderGeometry args={[0.02, 0.02, h, 8]} /><meshStandardMaterial {...trim} /></mesh>
+    <mesh position={[0, h - 0.12, 0]}><coneGeometry args={[w / 2, 0.26, 16, 1, true]} /><meshStandardMaterial {...body} emissive={body.color} emissiveIntensity={0.6} /></mesh>
   </>,
-  rug: ({ w, h, d }, color) => (
+  rug: ({ w, h, d }, body) => (
     <mesh position={[0, h / 2 + 0.004, 0]} receiveShadow>
       <boxGeometry args={[w, h, d]} />
-      <meshStandardMaterial color={color} />
+      <meshStandardMaterial {...body} />
     </mesh>
   ),
 };
 
-/** Which theme role paints a kind that has no colour of its own. */
-function paletteColor(kind: RoomFurnitureKind, palette: RoomPalette): string {
-  switch (kind) {
-    case 'chair': case 'stool': case 'sofa': return palette.body;
-    case 'partition': case 'shelf': case 'poster': return palette.panel;
-    default: return palette.table;
-  }
+/** The stage's matte finish in `color` (the mockup's `mat(color)`). */
+const matte = (color: string): Paint => ({ color, ...WORLD_SURFACE });
+
+/** A piece's second material: a counter's top, a plant's pot, a screen's bezel, else the bare metal of its legs, post, handle or frame. */
+function trimPaint(kind: RoomFurnitureKind, palette: RoomPalette): Paint {
+  if (kind === 'counter') return matte(palette.worktop);
+  if (kind === 'plant') return matte(palette.pot);
+  if (kind === 'screen') return matte(palette.bezel);
+  return { color: palette.metal, ...METAL_SURFACE };
 }
 
 /** The dimensions a piece is drawn at. Exported so its collider matches its mesh. */
@@ -164,24 +172,26 @@ export interface RoomFurnitureMeshProps {
 export function RoomFurnitureMesh({ item, palette, selected = false, renderModel }: RoomFurnitureMeshProps) {
   const spec = ROOM_FURNITURE_SPECS[item.kind];
   const dims = furnitureDims(item);
-  const color = item.color ?? spec.color ?? paletteColor(item.kind, palette);
-  const accent = palette.chair;
+  const color = item.color ?? spec.color ?? palette[FURNITURE_ROLE[item.kind]];
+  const paint = matte(color);
+  const trim = trimPaint(item.kind, palette);
 
   let body: ReactNode;
   if (spec.wallMounted) {
     // A board on the wall: a frame, and its face (a picture when it has one).
     body = <>
-      <Box size={[dims.w + 0.06, dims.h + 0.06, Math.max(0.02, dims.d)]} at={[0, 0, 0]} color={accent} />
-      <SurfacePanel width={dims.w} height={dims.h} color={color} imageUrl={item.imageUrl} fit="contain" offset={dims.d / 2 + 0.004} />
+      <Box size={[dims.w + 0.06, dims.h + 0.06, Math.max(0.02, dims.d)]} at={[0, 0, 0]} paint={trim} />
+      <SurfacePanel width={dims.w} height={dims.h} color={color} imageUrl={item.imageUrl} fit="contain" offset={dims.d / 2 + 0.004}
+        {...(item.kind === 'screen' ? { glow: SCREEN_GLOW } : {})} />
     </>;
   } else if (item.kind === 'model') {
     const size = Math.max(dims.w, dims.h, dims.d);
-    const placeholder = <Box size={[dims.w, dims.h, dims.d]} at={[0, dims.h / 2, 0]} color={color} />;
+    const placeholder = <Box size={[dims.w, dims.h, dims.d]} at={[0, dims.h / 2, 0]} paint={paint} />;
     body = item.model && renderModel
       ? renderModel({ model: item.model, color, fallback: placeholder, size })
       : placeholder;
   } else {
-    body = SHAPES[item.kind as keyof typeof SHAPES](dims, color, accent);
+    body = SHAPES[item.kind as keyof typeof SHAPES](dims, paint, trim);
   }
 
   return (

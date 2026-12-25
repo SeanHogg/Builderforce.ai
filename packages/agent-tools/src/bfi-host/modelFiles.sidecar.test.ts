@@ -172,6 +172,17 @@ describe("tenant download digest", () => {
     expect(await store.status(BASE.ref)).toBe("ready");
   });
 
+  it("regression: a matching size cannot hide a different artifact digest or owner", async () => {
+    const dir = tempDir();
+    const store = createFileModelStore(dir, vi.fn(), { rows: () => ROWS, tenantFetch: async () => body("WEIGHT"), manifestOf: manifestsOf(BASE_MANIFEST) });
+    await store.download(BASE.ref);
+    for (const stale of [manifestFor(BASE_LISTING, { "model.gguf": "OTHER!" }), { ...BASE_MANIFEST, tenantId: 2 }]) {
+      storeManifest(dir, stale);
+      expect(await store.status(BASE.ref)).toBe("absent");
+      await expect(store.open(BASE.ref)).rejects.toThrow("model_not_downloaded");
+    }
+  });
+
   it("a tenant download with no manifest to verify against is refused", async () => {
     const store = createFileModelStore(tempDir(), vi.fn(), { rows: () => ROWS, tenantFetch: async () => body("WEIGHT") });
     await expect(store.download(BASE.ref)).rejects.toThrow(/^tenant_manifest_unavailable/);

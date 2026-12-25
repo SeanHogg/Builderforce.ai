@@ -42,24 +42,48 @@ function alive(pid: number): boolean {
 export const reportStoreProblem = (line: string): void => console.error(line);
 
 /**
+ * The folders ONE operation already listed, each as its part file names by the target they belong
+ * to: a model of many files in one folder lists that folder once, not once per file. A part written
+ * after the listing belongs to a live writer, so it is no orphan to sweep.
+ */
+export type ListedPartFolders = Map<string, Promise<ReadonlyMap<string, readonly string[]>>>;
+
+/** The part file names in the folder `where`, by the target name each belongs to. */
+async function partNamesByTarget(where: string): Promise<ReadonlyMap<string, readonly string[]>> {
+    const byTarget = new Map<string, string[]>();
+    for (const entry of await fs.readdir(where)) {
+        if (!isPartFileName(entry)) continue;
+        const target = PART.test(entry) ? entry.replace(PART, '') : entry.slice(0, -'.part'.length);
+        const names = byTarget.get(target);
+        if (names) names.push(entry);
+        else byTarget.set(target, [entry]);
+    }
+    return byTarget;
+}
+
+/**
  * Part files of `target` beside it; `orphans` = only those whose writer is gone (or the legacy
  * unowned `.part`). A folder that does not exist yet has none; any other readdir failure is
  * REPORTED (to `report`) and reads as none — the write that follows surfaces a real problem.
  */
-export async function partsOf(target: string, orphans: boolean, report: (line: string) => void = reportStoreProblem): Promise<string[]> {
+export async function partsOf(
+    target: string,
+    orphans: boolean,
+    report: (line: string) => void = reportStoreProblem,
+    listed: ListedPartFolders = new Map(),
+): Promise<string[]> {
     const where = path.dirname(target);
-    const name = path.basename(target);
-    let entries: string[];
+    const listing = listed.get(where) ?? partNamesByTarget(where);
+    listed.set(where, listing);
+    let names: readonly string[];
     try {
-        entries = await fs.readdir(where);
+        names = (await listing).get(path.basename(target)) ?? [];
     } catch (e) {
-        if (!isMissing(e)) report(`[bfi] part files of ${target} unreadable: ${messageOf(e)}`);
+        listed.delete(where);
+        if (!isMissingDir(e)) report(`[bfi] part files of ${target} unreadable: ${messageOf(e)}`);
         return [];
     }
-    return entries
-        .filter((entry) => entry === `${name}.part` || (entry.startsWith(`${name}.part-`) && PART.test(entry)))
-        .filter((entry) => !orphans || !PART.test(entry) || !alive(Number(PART.exec(entry)![1])))
-        .map((entry) => path.join(where, entry));
+    return names.filter((name) => !orphans || !PART.test(name) || !alive(Number(PART.exec(name)![1]))).map((name) => path.join(where, name));
 }
 
 export interface SweepOptions {
@@ -71,11 +95,13 @@ export interface SweepOptions {
      * pid-owned `<name>.part-<pid>-<nonce>` form this convention writes is ever removed.
      */
     includeLegacy?: boolean;
+    /** The folders the caller's operation already listed; default: list the target's folder now. */
+    listed?: ListedPartFolders;
 }
 
 /** Delete `target`'s orphaned part files (a crashed writer's leftovers). */
-export async function sweepOrphanParts(target: string, { includeLegacy = true }: SweepOptions = {}): Promise<void> {
-    const orphans = (await partsOf(target, true)).filter((orphan) => includeLegacy || PART.test(orphan));
+export async function sweepOrphanParts(target: string, { includeLegacy = true, listed }: SweepOptions = {}): Promise<void> {
+    const orphans = (await partsOf(target, true, reportStoreProblem, listed)).filter((orphan) => includeLegacy || PART.test(orphan));
     await Promise.all(orphans.map((orphan) => fs.rm(orphan, { force: true })));
 }
 
@@ -127,8 +153,11 @@ export async function writeThroughPart(
     }
 }
 
-/** The fs "no such file" failure: a missing file is an answer, not an error. */
-export const isMissing = (e: unknown): boolean => (e as NodeJS.ErrnoException)?.code === 'ENOENT';
+/** A folder that is not there. A `readdir`'s own rule: its ENOTDIR says a FILE sits at the folder's place, a problem to report. */
+export const isMissingDir = (e: unknown): boolean => (e as NodeJS.ErrnoException)?.code === 'ENOENT';
+
+/** The fs "no such file" failure, a file where a parent folder should be (ENOTDIR) included: a missing file is an answer, not an error. */
+export const isMissing = (e: unknown): boolean => isMissingDir(e) || (e as NodeJS.ErrnoException)?.code === 'ENOTDIR';
 
 /** An error's message, for a report line. */
 export const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));

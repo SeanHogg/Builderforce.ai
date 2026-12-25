@@ -211,10 +211,6 @@
   width: min(40rem, calc(100% - 32px));
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .aw-drawer { transition: none; }
-}
-
 .aw-empty-lot, .aw-agent-plates { position: absolute; inset: 0; overflow: hidden; }
 .aw-agent-plates { z-index: 2; pointer-events: none; }
 .aw-agent-plates > div { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; }
@@ -267,8 +263,10 @@
 .aw-drawer[data-open=true] { overflow:hidden; min-width:min(18rem,90%); }
 .aw-drawer__head .aw-tab[aria-selected=true] { flex:2; white-space:nowrap; }
 /* The world never moves or resizes for the panel (mockup M:31, M:37-43): nothing under .aw-stage reacts to the drawer's
-   open state. An open drawer overlays the stage and casts its shadow over it (M:43); its width slides (M:42). */
-@media (prefers-reduced-motion: no-preference) { .aw-drawer { transition:width .22s ease, box-shadow .22s ease; } }
+   open state. An open drawer overlays the stage and casts its shadow over it (M:43). It has its full width at once (the framing and the resizer read
+   it) and slides in from the collapsed strip by transform alone (M:42). No fill mode: once in, it holds no transform. */
+@media (prefers-reduced-motion: no-preference) { .aw-drawer[data-open=true] { animation:aw-drawer-in .22s ease; } }
+@keyframes aw-drawer-in { from { transform:translateX(calc(28px - 100%)); } to { transform:none; } }
 .aw-drawer[data-open=true] { box-shadow:var(--stage-shadow); }
 .aw-site-label { padding:2px 5px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:4px; white-space:nowrap; cursor:pointer; font:inherit; font-size:11px; }
 .aw-empty-lot { background:var(--stage-bg,var(--bf-surface)); }
@@ -383,6 +381,7 @@
   .aw-srcpop { position:fixed; left:0; right:0; bottom:64px; width:auto; max-height:60vh; border-radius:12px 12px 0 0; }
   .aw-clock { display:none; }
   .aw-drawer[data-open=true]:is([data-wide=true], :has(.aw-edwrap)) { width:100% !important; max-width:100%; }
+  .aw-drawer[data-open=true] { box-shadow:none; }
   .aw-resizer { display:none; }
   .aw-ohead { flex-wrap:wrap; }
   .aw-edwrap:has(.aw-edtree) { grid-template-columns:118px minmax(0,1fr); }

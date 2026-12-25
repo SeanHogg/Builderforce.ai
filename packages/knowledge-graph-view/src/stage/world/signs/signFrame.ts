@@ -11,26 +11,41 @@ export type ReadSize = (el: HTMLElement) => SignSize;
 /** The one layout read: the sign's box. */
 export const readSize: ReadSize = (el) => ({ width: el.offsetWidth, height: el.offsetHeight });
 
+const isEmpty = (size: SignSize) => size.width === 0 && size.height === 0;
+
 /** Each sign's measured size, kept until something can have changed it. */
 export class SignSizes {
     private readonly sizes = new Map<HTMLElement, SignSize>();
+    /** The signs whose size may have changed since it was measured. */
+    private readonly stale = new Set<HTMLElement>();
 
     constructor(private readonly read: ReadSize = readSize) {}
 
     /**
-     * The sign's size: cached, else measured now (a read pass only — never after this frame's writes). A hidden sign's 0 × 0
-     * is kept until the write pass shows it, which drops it (`applySignWrites`) and asks for the frame that measures it.
+     * The sign's size: cached, else measured now (a read pass only — never after this frame's writes). A hidden sign measures
+     * 0 × 0, which would fit anywhere: it keeps the last size it had on show, so a plate hidden at the edge stays hidden
+     * instead of flashing. Showing it again re-measures it (`applySignWrites`).
      */
     get(el: HTMLElement): SignSize {
-        let size = this.sizes.get(el);
-        if (!size) { size = this.read(el); this.sizes.set(el, size); }
+        const last = this.sizes.get(el);
+        if (last && !this.stale.has(el)) return last;
+        this.stale.delete(el);
+        const now = this.read(el);
+        const size = last && el.hidden && isEmpty(now) ? last : now;
+        this.sizes.set(el, size);
         return size;
     }
 
-    invalidate(el: Element): void { this.sizes.delete(el as HTMLElement); }
+    invalidate(el: Element): void { if (this.sizes.has(el as HTMLElement)) this.stale.add(el as HTMLElement); }
 
-    /** The signs re-rendered: every size is measured afresh (and departed signs are let go). */
-    clear(): void { this.sizes.clear(); }
+    /** The signs re-rendered as `live`: each is measured afresh, and the ones that are gone are let go. */
+    refresh(live: Iterable<HTMLElement>): void {
+        const kept = new Set(live);
+        for (const el of this.sizes.keys()) {
+            if (kept.has(el)) this.stale.add(el);
+            else { this.sizes.delete(el); this.stale.delete(el); }
+        }
+    }
 }
 
 /** What a frame does to one sign: show or hide it, place it (its bottom-centre, px), and set a size-changing flag. */
@@ -43,9 +58,9 @@ export interface SignWrite {
 }
 
 /**
- * The write pass: applies every write, and drops the cached size of a sign a write could have resized (a flipped flag,
+ * The write pass: applies every write, and marks stale the cached size of a sign a write could have resized (a flipped flag,
  * a sign shown again after being hidden), so the next frame's read pass measures it. Writes only what changed. True when a
- * size was dropped: the stage draws on demand, so the caller asks for that next frame.
+ * size went stale: the stage draws on demand, so the caller asks for that next frame.
  */
 export function applySignWrites(writes: readonly SignWrite[], sizes: SignSizes): boolean {
     let remeasure = false;

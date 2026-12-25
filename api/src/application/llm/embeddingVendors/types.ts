@@ -25,6 +25,7 @@ import {
   VendorRetryableError,
   executeVendorPost,
   fetchWithVendorTimeout,
+  type VendorPostArgs,
 } from '../vendors/types';
 
 // Re-export the shared primitives so embedding vendor modules import them from
@@ -131,28 +132,14 @@ export function embeddingVendorTimeoutMs(callerSupplied?: number): number {
  *     visible) so the dispatcher fails over to the next vendor.
  *   - `VendorFatalError` for everything else (400 etc.) — caller surfaces.
  */
-export async function executeEmbeddings(args: {
-  vendorId: EmbeddingVendorId;
-  endpoint: string;
-  apiKey: string;
-  model: string;
-  body: Record<string, unknown>;
-  headers?: Record<string, string>;
-  timeoutMs?: number;
-  parseResponse: (raw: unknown) => EmbeddingGenResult;
-}): Promise<EmbeddingGenResult> {
-  const { vendorId, endpoint, apiKey, model, body, headers, timeoutMs, parseResponse } = args;
+export async function executeEmbeddings(
+  args: Pick<VendorPostArgs<EmbeddingGenResult>, 'endpoint' | 'apiKey' | 'model' | 'body' | 'headers' | 'timeoutMs' | 'parseResponse'> & { vendorId: EmbeddingVendorId },
+): Promise<EmbeddingGenResult> {
   return executeVendorPost<EmbeddingGenResult>({
-    vendorId,
-    endpoint,
-    apiKey,
-    model,
-    body,
-    ...(headers ? { headers } : {}),
-    timeoutMs: embeddingVendorTimeoutMs(timeoutMs),
+    ...args,
+    timeoutMs: embeddingVendorTimeoutMs(args.timeoutMs),
     logPrefix: 'embeddingVendors',
     authFailoverNoun: 'vendor',
-    parseResponse,
     // Some providers (notably OpenRouter) return 200 with { error: ... } embedded.
     onEmbeddedError: (vId, m, msg): never => {
       throw new VendorRetryableError(vId, m, 0, `embedded: ${msg}`);
@@ -189,5 +176,26 @@ export function parseOpenAIEmbeddings(vendorId: EmbeddingVendorId, model: string
     model: typeof r.model === 'string' ? r.model : model,
     ...(r.usage ? { usage: r.usage } : {}),
     raw,
+  };
+}
+
+/** A vendor speaking the OpenAI `/embeddings` wire verbatim (OpenRouter, Voyage). */
+export function openAIEmbeddingVendor(
+  { endpoint, headers, ...module }: Omit<EmbeddingVendorModule, 'embed'> & { endpoint: string; headers?: Record<string, string> },
+): EmbeddingVendorModule {
+  return {
+    ...module,
+    async embed({ apiKey, model, input, extraBody, timeoutMs }) {
+      return executeEmbeddings({
+        vendorId: module.id,
+        endpoint,
+        apiKey,
+        model,
+        body: { model, input, ...(extraBody ?? {}) },
+        headers,
+        timeoutMs,
+        parseResponse: (raw) => parseOpenAIEmbeddings(module.id, model, raw),
+      });
+    },
   };
 }

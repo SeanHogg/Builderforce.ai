@@ -10,7 +10,7 @@ import type { AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import { CANVAS_DOCK_IDS, CANVAS_SURFACE_IDS, SURFACE_LANDMARKS, TOUR_LANDMARK } from '../../viewSpec/placeLandmarks';
 import { KG_TOKENS, WORLD_TOKENS, type ThemeColors, type WorldColors } from '../../scene/themeColors';
 import { U } from '../../compute/tasks/placement/levelGeometry';
-import { isLandmarkAnchor, inPlaceField, PLACE_FIELD, placeAnchors } from './placeAnchors';
+import { isLandmarkAnchor, placeAnchors, type PlaceAnchor } from './placeAnchors';
 import { isLandmarkKind } from './landmarks/landmarkSites';
 import { PLACE_BUILDERS } from './landmarks/placeBuilders';
 import { landmarkTones } from './landmarks/landmarkTones';
@@ -30,6 +30,19 @@ const CANVAS_PLACES: AgentWorldRow[] = [
 
 const colors = Object.fromEntries(Object.entries(KG_TOKENS).map(([tone]) => [tone, '#59636f'])) as ThemeColors;
 const world = Object.fromEntries(Object.entries(WORLD_TOKENS).map(([tone]) => [tone, '#59636f'])) as WorldColors;
+
+/**
+ * The plaza's place field (mockup units): where the design stands its place objects round the HQ — the PLACES table's homes
+ * (M:1084-1104), the kiosk arcs, the board pad, the connector docks behind the creations and up to twelve plinths a creation
+ * kind — with a landmark's footprint (6) of margin. The ground (`GROUND_SIZE`) runs far past it; nothing stands out there.
+ */
+const PLACE_FIELD = { minX: -56, maxX: 56, minZ: -54, maxZ: 34 } as const;
+
+/** The anchor's object and its plate both stand inside the {@link PLACE_FIELD}. */
+function inPlaceField(anchor: Pick<PlaceAnchor, 'position' | 'label'>): boolean {
+    return [anchor.position, anchor.label].every(([x, , z]) => x >= PLACE_FIELD.minX * U && x <= PLACE_FIELD.maxX * U
+        && z >= PLACE_FIELD.minZ * U && z <= PLACE_FIELD.maxZ * U);
+}
 
 describe('every Canvas place stands as its object', () => {
     it('regression: every landmark kind the Canvas emits resolves to a builder that draws meshes', () => {

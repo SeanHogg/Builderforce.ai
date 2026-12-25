@@ -12,13 +12,10 @@ import { requestDb } from '../../../application/shared/dbHandle';
 import { tenantUsageDetail, tenantUsageSummary } from '../../../application/llm/usageReports';
 import { getCachedBuilderInsightsSnapshot } from '../../../application/insights/builderInsights';
 import { positiveIntOrNull, boundedIntParam, daysParam, limitParam } from '../queryParams';
-import { accessOrRefusal } from './access';
+import { withAccess } from './withAccess';
 
 export function mountUsageRoutes(router: Hono<HonoEnv>): void {
-  router.get('/v1/usage', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.get('/v1/usage', withAccess(async (c, access) => {
     const days = daysParam(c.req.query('days'), 30, 90);
     // A thin adapter over THE usage query use case (application/llm/usageQuery), which
     // resolves the ledger's own database — the operational one in production.
@@ -41,14 +38,12 @@ export function mountUsageRoutes(router: Hono<HonoEnv>): void {
       billingStatus: access.billingStatus,
       ...summary,
     });
-  });
+  }));
 
   // Builder-level Insights snapshot — the cheap, cacheable "current state" the IDE/CLI
   // poll-once or render on demand. Tenant (and caller) scoped, optionally narrowed to
   // one project via ?projectId= (bad/blank values collapse to whole-tenant scope).
-  router.get('/v1/builder-insights', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
+  router.get('/v1/builder-insights', withAccess(async (c, access) => {
     const db = requestDb(c);
     const snapshot = await getCachedBuilderInsightsSnapshot(db, c.env, {
       tenantId: access.tenantId,
@@ -56,7 +51,7 @@ export function mountUsageRoutes(router: Hono<HonoEnv>): void {
       projectId: positiveIntOrNull(c.req.query('projectId')),
     });
     return c.json(snapshot);
-  });
+  }));
 
   // Server-Sent Events — the PUSH surface. Emits a snapshot immediately, then one
   // every 60s (up to ~5 min), then closes; the client reconnects. Aborts on client
@@ -67,10 +62,7 @@ export function mountUsageRoutes(router: Hono<HonoEnv>): void {
   // would only re-emit the same frame. Each tick is wrapped so a transient DB error
   // emits an `event: error` frame rather than tearing down the stream. Cloudflare
   // Workers compatible (ReadableStream + new Response).
-  router.get('/v1/builder-insights/stream', async (c) => {
-    const access = await accessOrRefusal(c);
-    if (access instanceof Response) return access;
-
+  router.get('/v1/builder-insights/stream', withAccess(async (c, access) => {
     const db = requestDb(c);
     const scope = {
       tenantId: access.tenantId,
@@ -134,5 +126,5 @@ export function mountUsageRoutes(router: Hono<HonoEnv>): void {
         connection: 'keep-alive',
       },
     });
-  });
+  }));
 }

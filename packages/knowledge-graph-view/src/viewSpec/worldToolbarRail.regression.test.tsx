@@ -26,7 +26,7 @@ const RAIL_ORDER = ['north', 'out', 'track', 'in', 'reset', 'flat', 'help'];
 
 const railOrder = (rail: HTMLElement) => [...rail.children].map(el => (el as HTMLElement).dataset.nav ?? (el.getAttribute('role') === 'slider' ? 'track' : '?'));
 
-/** A host stage that never publishes a knowledge view (the Canvas with no project: its "no project" note). */
+/** A host stage that never publishes a knowledge view, only a note of its own. */
 function NoProjectNote() {
     return <p role="status">no project</p>;
 }
@@ -85,7 +85,7 @@ describe('regression: the HUD row is never absent', () => {
         expect(row.compareDocumentPosition(modes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('regression: the Canvas with no project (a stage that never publishes, under the page header) still shows the row and the pill after the modes', () => {
+    it('regression: a stage that never publishes, under the page header, still shows the row and the pill after the modes', () => {
         const tools = document.createElement('div');
         document.body.appendChild(tools);
         render(<AgentWorldSurface stage={<NoProjectNote />} site={{ status: 'ready' }} header={{ tools }}
@@ -135,7 +135,7 @@ describe('regression: ONE camera rail, the mockup\'s', () => {
         expectOneRail();
     });
 
-    it('regression: the Canvas with no project, under the page header, draws the same one rail', () => {
+    it('regression: a stage that never publishes, under the page header, draws the same one rail', () => {
         const tools = document.createElement('div');
         document.body.appendChild(tools);
         render(<AgentWorldSurface stage={<NoProjectNote />} site={{ status: 'ready' }} header={{ tools }} />);

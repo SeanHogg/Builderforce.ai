@@ -2854,7 +2854,8 @@ export const ideTrainingLogs = pgTable('ide_training_logs', {
   message:   text('message').notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, (t) => ({
-  byJob: index('idx_ide_training_logs_job_id').on(t.jobId),
+  /** A job's lines in order: the log list, and the stream's seek past its cursor (1432). */
+  byJobCreated: index('idx_ide_training_logs_job_created').on(t.jobId, t.createdAt),
 }));
 
 // ═══ PRD 20 §5 step 2 — target-schema tables ═══

@@ -42,9 +42,11 @@ export interface ModelStore {
   /**
    * Store a body as it arrives. All-or-nothing: a stream that errors leaves nothing under
    * `key`. `size` is the declared byte length (recorded for `size`/`open`); an adapter that
-   * can only store whole buffers collects the stream first.
+   * can only store whole buffers collects the stream first. `sha256` (lowercase hex) is given only
+   * for a body that VERIFIES ITSELF against it — one that errors instead of closing on any other
+   * bytes (`verifyingTransform`) — so a content-addressed adapter need not hash the bytes again.
    */
-  putStream(key: string, body: ReadableStream<Uint8Array>, meta?: { size?: number }): Promise<void>;
+  putStream(key: string, body: ReadableStream<Uint8Array>, meta?: { size?: number; sha256?: string }): Promise<void>;
   /** The stored model as a stream, or undefined when absent. */
   open(key: string): Promise<ModelStoreStream | undefined>;
   has(key: string): Promise<boolean>;

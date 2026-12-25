@@ -29,6 +29,8 @@ export interface RunTally {
   model?: string;
   /** Input + output tokens across every turn. */
   tokens: number;
+  /** Requests with both token counts, so partial provider usage cannot pass a budget. */
+  usageReports?: number;
   /** Prompt-cache reads across every turn. */
   cacheReadTokens: number;
   /** The run's cost so far (see `costTally.ts`): the millicents billed while every turn was priced, `null` once a
@@ -96,6 +98,9 @@ export function tallyTurn(tally: RunTally, model: string | undefined, usage: Mod
   // A turn with no usage at all is an unpriced turn too: it latches the run's cost unknown.
   tally.costMc = foldTurnCost(tally.costMc, usage?.costMc);
   if (!usage) return;
+  if (usage.inputTokens !== undefined && usage.outputTokens !== undefined) {
+    tally.usageReports = (tally.usageReports ?? 0) + 1;
+  }
   tally.tokens += (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
   tally.cacheReadTokens += usage.cacheReadTokens ?? 0;
 }

@@ -1,9 +1,9 @@
-export { TENANT_MANIFEST_SIDECAR, type ArtifactManifest } from '@builderforce/model-artifact';
 /**
  * `@builderforce/model-studio` — the ONE Model Studio (docs/specs/own-model.md §5, UP-G006),
  * mounted by the web workspace and the VS Code webview (and so Synapse) under one
  * `<ModelStudioHostProvider host={...}>`.
  */
+export { TENANT_MANIFEST_SIDECAR, type ArtifactManifest } from '@builderforce/model-artifact';
 export {
   ModelStudioHostProvider,
   useStudioHost,

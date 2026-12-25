@@ -163,7 +163,8 @@ export function toolCallHooks(run: KernelRun, shared: ToolHookShared): Pick<Loop
         return { result: { data: { ok: false, error: "A blocker report is only accepted on the offered forced change turn while no child work is running." }, isError: true } };
       }
       const menu = run.selection?.tools;
-      if (menu?.includes(REPORT_BLOCKER_TOOL) && !menu.some((tool) => tool.function.name === call.name)) {
+      const offered = menu ? menuIndex(menu) : undefined;
+      if (offered?.blocker && !offered.names.has(call.name)) {
         return { result: { data: { ok: false, error: INVALID_BLOCKER_TURN }, isError: true } };
       }
       if (blocksChildSpawn(input.task.dispatch, call.name)) {

@@ -2466,6 +2466,8 @@
     "tenantRoleLabel": "{role, select, viewer {观察者} contributor {协作者} developer {开发者} manager {管理者} owner {所有者} other {{role}}}",
     "tenantRoleDescription": "{role, select, viewer {对看板、工作项和团队成员的只读访问权限。} contributor {可编辑与你共享的画布；在工作区的其他地方为只读。} developer {构建和运行智能体、处理看板任务，并查看交付洞察。} manager {邀请成员、管理角色和集成，并查看所有洞察视图。} owner {完全控制权，包括账单、API 密钥以及删除工作区。} other {}}",
     "requiresDeveloperRole": "需要开发者角色",
+    "requiresManagerRole": "需要管理者角色",
+    "requiresOwnerRole": "需要所有者角色",
     "closePanel": "关闭面板",
     "panel": "面板",
     "copy": "复制",

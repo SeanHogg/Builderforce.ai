@@ -35,6 +35,14 @@ describe('agent assignment tools', () => {
     getProject.mockClear();
   });
 
+  it('regression: a tool refusal is THE shared Manager role refusal, with a sentence the tool caller reads', async () => {
+    const args = { projectId: 12, agentKind: 'workforce', agentRef: 'agent-1', name: 'Ada' };
+    const error = await tool('project_agents.add').run(ctx(TenantRole.DEVELOPER), args).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: 'role_required', details: { requiredRole: 'manager' } });
+    expect((error as Error).message).toBe("Requires at least 'manager' role, caller has 'developer'");
+    expect(svc.assign).not.toHaveBeenCalled();
+  });
+
   it('refuses project staffing to a developer and admits a manager', async () => {
     const args = { projectId: 12, agentKind: 'workforce', agentRef: 'agent-1', name: 'Ada' };
     await expect(tool('project_agents.add').run(ctx(TenantRole.DEVELOPER), args)).rejects.toThrow(/manager/);

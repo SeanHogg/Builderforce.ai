@@ -35,8 +35,17 @@ export const MANAGER_ROLE_REQUIRED: Readonly<RoleRefusalBody> = Object.freeze({
 
 /** A thrown tenant-role refusal: a 403 whose body carries the code and the required role. */
 export function roleRefusal(minimum: TenantRole | TenantRoleName, context: RoleRefusalContext): ForbiddenError & RoleRefusalFields {
-  const { error, ...fields } = roleRefusalBody(minimum, context);
-  return Object.assign(new ForbiddenError(error), fields);
+  return withRoleRefusal(new ForbiddenError(roleRefusalBody(minimum, context).error), minimum);
+}
+
+/**
+ * `error` (a domain error with its own wording — a board's approval rule, a publisher refusal)
+ * marked as a tenant-role refusal of `minimum`: the same code and required role every client
+ * maps, on the error the caller already throws. For a thrown error only: a route that answers its
+ * own JSON body spreads `roleRefusalFields` into it (`ideRoutes` `WRITE_REFUSED`).
+ */
+export function withRoleRefusal<E extends Error>(error: E, minimum: TenantRole | TenantRoleName): E & RoleRefusalFields {
+  return Object.assign(error, roleRefusalFields(minimum));
 }
 
 /** Throw {@link roleRefusal} unless `actual` meets `minimum` — the gate `requireRole` and every inline role check share. */

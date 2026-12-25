@@ -183,7 +183,7 @@ function tenantRow(artifact: TenantArtifactListing): LocalCatalogModel | null {
  */
 function adapterRow(artifact: TenantArtifactListing, byId: ReadonlyMap<string, TenantArtifactListing>): LocalCatalogModel | null {
   const files = safeFiles(artifact);
-  const weights = files?.find((f) => f.path === TENANT_ADAPTER_WEIGHTS_FILE) ?? files?.find((f) => f.path.toLowerCase().endsWith(ADAPTER_EXT));
+  const weights = files?.find((f) => f.path.split('/').pop() === TENANT_ADAPTER_WEIGHTS_FILE) ?? files?.find((f) => f.path.toLowerCase().endsWith(ADAPTER_EXT));
   if (!files || !weights) return null;
   const resolved = resolveTenantAdapterBase(artifact, byId, LOCAL_MODEL_CATALOG);
   const base = resolved?.kind === 'tenant' ? tenantRow(resolved.listing) : resolved?.row;

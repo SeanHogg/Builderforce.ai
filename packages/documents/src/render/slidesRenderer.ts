@@ -39,7 +39,7 @@ function contentSlide(pptx: Presentation, slide: MdSlide): void {
   if (slide.bullets.length) {
     s.addText(
       slide.bullets.slice(0, 8).map((b) => ({ text: b, options: { bullet: true, breakLine: true } })),
-      { x: 0.7, y, w: 8.6, h: Math.min(3.4, 0.38 * Math.min(slide.bullets.length, 8) + 0.2), fontSize: 15, color: BRAND.ink, fontFace: BRAND.font, valign: 'top' },
+      { x: 0.7, y, w: 8.6, h: slide.table ? Math.min(3.4, 0.38 * slide.bullets.length + 0.2) : 5.5, fit: 'shrink', fontSize: 15, color: BRAND.ink, fontFace: BRAND.font, valign: 'top' },
     );
     y += Math.min(3.4, 0.38 * Math.min(slide.bullets.length, 8) + 0.35);
   }

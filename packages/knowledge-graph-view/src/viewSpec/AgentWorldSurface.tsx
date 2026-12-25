@@ -33,6 +33,7 @@ import { SelectedPane } from './SelectedPane';
 import { readRaw, remember, SHELL_KEYS } from './shellStorage';
 import { SiteSign, visibleSignAction } from './SiteSign';
 import { StageVeil } from './StageVeil';
+import { narrowViewport } from './WorldViewsMenu';
 import { useShellState } from './useShellState';
 import { useWorldKeys } from './useWorldKeys';
 import { useStageWatchdog } from './useStageWatchdog';
@@ -68,7 +69,7 @@ const PINPOINT_TYPES = 'image/png,image/jpeg,image/webp';
 
 export function AgentWorldSurface({
     copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, onPause, canPause, site, onSiteAction, replay: replayProp, onReplay,
-    initialTab = 'needsYou', initiallyOpen = true, widePanel, stageLabels, onTab, focusTab, interactive = true,
+    initialTab = 'needsYou', initiallyOpen, widePanel, stageLabels, onTab, focusTab, interactive = true,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
     budget, branch, events, editorTree, objectView: hostObject, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
@@ -77,7 +78,8 @@ export function AgentWorldSurface({
     // A host with its own page header: no header row here, and the tools go into the host's mount.
     const hostTools = header === 'shell' ? undefined : header.tools;
     const copy = useMemo(() => ({ ...AGENT_WORLD_COPY_EN, ...copyProp }), [copyProp]);
-    const shell = useShellState({ initialTab, initiallyOpen, focusTab, selectedId: selected?.id, onTab });
+    // On a narrow screen an open drawer covers the sign's guidance, so there it starts collapsed unless the host says otherwise.
+    const shell = useShellState({ initialTab, initiallyOpen: initiallyOpen ?? !(site?.guidance && narrowViewport()), focusTab, selectedId: selected?.id, onTab });
     const { open, tab, setTab, choose, pickedPlace, setPickedPlace, placeTab, setPlaceTab, fullView, openFull, closeFull, setMode } = shell;
     const siteSelection = places.find(row => row.id === pickedPlace);
     const drawerSelection = siteSelection ?? people?.find(row => row.id === pickedPlace) ?? selected;

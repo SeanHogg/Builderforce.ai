@@ -108,6 +108,8 @@ export async function downloadModel(
       }),
     );
     const body = expected ? counted.pipeThrough(verifyingTransform(createArtifactDigestVerifier(expected, () => new Sha256()))) : counted;
-    await store.putStream(key, body, { size: total });
+    // The body errors unless it hashes to this, so the store does not hash a gigabyte a second time.
+    const sha256 = expected?.digestAlg === 'sha256' ? expected.sha256 : undefined;
+    await store.putStream(key, body, { size: total, ...(sha256 ? { sha256 } : {}) });
   });
 }

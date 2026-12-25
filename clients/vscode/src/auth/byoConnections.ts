@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { LLM_PROVIDER_INFO } from "@builderforce/model-catalog";
 import * as bfApi from "../bfApi";
+import { isForbidden } from "../shared/httpStatus";
 import { messageOf } from "../shared/messageOf";
 import { connectProviderInteractively, editorAccounts } from "./providerConnect";
 import { testAccountFromEditor } from "./localAccountTest";
@@ -208,7 +209,7 @@ export async function manageByoConnections(secrets: vscode.SecretStorage): Promi
   } catch (e) {
     const message = messageOf(e);
     void vscode.window.showErrorMessage(
-      /HTTP 403/.test(message)
+      isForbidden(e)
         ? vscode.l10n.t("BuilderForce: only a workspace owner can manage connections.")
         : vscode.l10n.t("BuilderForce: could not load connections ({0}).", message),
     );

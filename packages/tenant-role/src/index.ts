@@ -81,8 +81,3 @@ export function refusedRole(status: unknown, code: unknown, details: unknown): T
   if (status !== 403 || code !== ROLE_REQUIRED_CODE) return null;
   return parseTenantRole((details as { requiredRole?: unknown } | null | undefined)?.requiredRole);
 }
-
-/** Is this answer the server refusing an action that needs the Developer role? */
-export function isDeveloperRoleRefusal(status: unknown, code: unknown, details: unknown): boolean {
-  return refusedRole(status, code, details) === TenantRole.DEVELOPER;
-}
