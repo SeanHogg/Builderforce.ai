@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { trackActivity } from '@/lib/activity/tracker';
+import { isConsentPromptOpen, useConsentPromptOpen } from '@/lib/analyticsConsent';
 import { readSectionTourHistory, writeSectionTourHistory } from '@/lib/onboarding/browserSectionTourHistory';
 import { registerSectionVisit, resolveSectionTour, type SectionTourHistory } from '@/lib/onboarding/sectionTourPolicy';
 
@@ -29,8 +30,13 @@ export function useSectionTour({ sectionId, version, audienceId, enabled = true,
     trackActivity(kind, { metadata: { sectionId, tourVersion: version, ...activityRef.current, ...metadata } });
   }, [sectionId, version]);
 
+  const consentPromptOpen = useConsentPromptOpen();
+
   useEffect(() => {
     if (!enabled || !audienceId) return;
+    // The offer would cover the consent card, so the visit is not spent until the card is gone.
+    // The live read covers a card that opened in this same commit, after this render.
+    if (consentPromptOpen || isConsentPromptOpen()) return;
     const visitKey = `${sectionId}:${audienceId}:${version}`;
     if (visitedAudienceRef.current === visitKey) return;
     visitedAudienceRef.current = visitKey;
@@ -42,7 +48,7 @@ export function useSectionTour({ sectionId, version, audienceId, enabled = true,
       setPhase('offer');
       record('onboarding_tour_offer_shown', { visit: result.history.visits });
     }
-  }, [audienceId, enabled, minimumVisits, record, sectionId, version]);
+  }, [audienceId, consentPromptOpen, enabled, minimumVisits, record, sectionId, version]);
 
   const persistOutcome = useCallback((outcome: 'dismissed' | 'completed', lastStep?: number) => {
     if (!audienceId || !historyRef.current) return;
