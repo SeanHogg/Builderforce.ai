@@ -9,7 +9,9 @@ import {
 } from "./batch-openai.js";
 import { type VoyageBatchRequest, runVoyageEmbeddingBatches } from "./batch-voyage.js";
 import { enforceEmbeddingMaxInputTokens } from "./embedding-chunk-limits.js";
+import { FIRST_EMBEDDING_REVISION } from "./embedding-fingerprint.js";
 import { estimateUtf8Bytes } from "./embedding-input-limits.js";
+import { UNKNOWN_REVISION } from "./embedding-revision.js";
 import { fingerprintHeaderNames } from "./headers-fingerprint.js";
 import {
   chunkMarkdown,
@@ -183,6 +185,11 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
       return embeddings;
     }
 
+    if (this.embeddingRevision.held) {
+      throw new Error(
+        "the local embedding engine cannot embed yet, so new notes are not indexed (the stored index is kept)",
+      );
+    }
     const missingChunks = missing.map((m) => m.chunk);
     const batches = this.buildEmbeddingBatches(missingChunks);
     const toCache: Array<{ hash: string; embedding: number[] }> = [];
@@ -203,7 +210,9 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
     return embeddings;
   }
 
-  protected computeProviderKey(): string {
+  protected computeProviderKey(
+    revision = this.provider?.engine ? UNKNOWN_REVISION : undefined,
+  ): string {
     // FTS-only mode: no provider, use a constant key
     if (!this.provider) {
       return hashText(JSON.stringify({ provider: "none", model: "fts-only" }));
@@ -241,13 +250,15 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
     }
     // Generic (voyage / local / future) branch: no per-provider client to inspect,
     // so fingerprint the CONFIGURED remote header names (never values). Omitted
-    // when no headers are configured so pre-existing index keys stay valid.
+    // when no headers are configured so pre-existing index keys stay valid. So is the
+    // local engine's embedding revision while it is the first one.
     const headerNames = fingerprintHeaderNames(this.settings.remote?.headers);
     return hashText(
       JSON.stringify({
         provider: this.provider.id,
         model: this.provider.model,
         ...(headerNames.length > 0 ? { headerNames } : {}),
+        ...(revision && revision !== FIRST_EMBEDDING_REVISION ? { revision } : {}),
       }),
     );
   }

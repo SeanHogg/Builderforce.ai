@@ -18,7 +18,9 @@
     "A path holding a lone UTF-16 surrogate (U+D800-U+DFFF unpaired) is refused. JSON text cannot carry one through serde_json, and a Rust String cannot hold one, so those cases live in tsOnly.pathsInvalidUtf16 as arrays of UTF-16 code units: the TS readers build each string with String.fromCharCode and must refuse it; the Rust reader skips tsOnly (Rust rejects such text before any path check runs).",
     "manifests.validText and manifests.invalidText are manifests given as the sidecar's raw content, for what a parsed fixture cannot carry: json is the exact text of the file (encoded as UTF-8), bytes the exact byte values. Both readers decode and parse it exactly as they read a sidecar from disk (TS: strict UTF-8 with any byte-order mark kept, then JSON.parse; Rust: serde_json::from_slice), then apply every rule above. Both readers must judge these alike, so they are shared, not tsOnly.",
     "Refused anywhere in the text, in any field, used or not: invalid UTF-8; a byte-order mark; a lone UTF-16 surrogate escape (\\ud800-\\udfff unpaired) in any string or key; nesting deeper than 127 levels, the top-level object being level 1 (serde_json's recursion limit of 128 refuses the 128th); a number that overflows to infinity (1e400).",
-    "A number token reads as the nearest double, as JS JSON.parse reads it (serde_json with its float_roundtrip feature), so 5.9999999999999999 is the whole number 6 and 1e-400 is 0."
+    "A number token reads as the nearest double, as JS JSON.parse reads it (serde_json with its float_roundtrip feature), so 5.9999999999999999 is the whole number 6 and 1e-400 is 0.",
+    "No two files of a manifest may be one file on some platform, whatever platform reads it: two paths are the same file when they are equal after the trailing dots and spaces of every segment are dropped and the whole is put in upper case, then in lower case (full Unicode case mapping, so ß and SS are one).",
+    "adapterWeights: a lora-adapter's weights are adapter_model.safetensors at the root; else the one file of exactly that name in a folder; else the one file whose name ends in .safetensors in any case. Several at the step that decides, or none, serve nothing. The listing order never matters. adapter_config.json must be listed in the folder of the weights. serves is the pair a reader opens, or null when it must refuse the adapter."
   ],
   "tsOnly": {
     "pathsInvalidUtf16": [
@@ -28,6 +30,53 @@
       [56832, 47, 109, 46, 103, 103, 117, 102]
     ]
   },
+  "adapterWeights": [
+    {
+      "note": "the root weights win over nested ones listed before them",
+      "files": ["checkpoint-1/adapter_config.json", "checkpoint-1/adapter_model.safetensors", "adapter_model.safetensors", "adapter_config.json"],
+      "serves": { "weights": "adapter_model.safetensors", "config": "adapter_config.json" }
+    },
+    {
+      "note": "one nested pair is served from its folder",
+      "files": ["lora/adapter_config.json", "lora/adapter_model.safetensors"],
+      "serves": { "weights": "lora/adapter_model.safetensors", "config": "lora/adapter_config.json" }
+    },
+    {
+      "note": "a nested pair is served beside another safetensors file",
+      "files": ["optimizer.safetensors", "lora/adapter_model.safetensors", "lora/adapter_config.json"],
+      "serves": { "weights": "lora/adapter_model.safetensors", "config": "lora/adapter_config.json" }
+    },
+    {
+      "note": "two nested checkpoints and no root weights are ambiguous",
+      "files": ["checkpoint-1/adapter_config.json", "checkpoint-1/adapter_model.safetensors", "checkpoint-2/adapter_config.json", "checkpoint-2/adapter_model.safetensors"],
+      "serves": null
+    },
+    {
+      "note": "a single weights file of another name is served",
+      "files": ["adapter.safetensors", "adapter_config.json"],
+      "serves": { "weights": "adapter.safetensors", "config": "adapter_config.json" }
+    },
+    {
+      "note": "the extension of a single weights file matches in any case",
+      "files": ["adapter_config.json", "ADAPTER.SAFETENSORS"],
+      "serves": { "weights": "ADAPTER.SAFETENSORS", "config": "adapter_config.json" }
+    },
+    {
+      "note": "two weights files of other names are ambiguous",
+      "files": ["adapter_config.json", "a.safetensors", "b.safetensors"],
+      "serves": null
+    },
+    {
+      "note": "a configuration outside the folder of the weights is not theirs",
+      "files": ["adapter_config.json", "lora/adapter_model.safetensors"],
+      "serves": null
+    },
+    {
+      "note": "an adapter that lists no weights is refused",
+      "files": ["adapter_config.json"],
+      "serves": null
+    }
+  ],
   "digestVectors": [
     { "alg": "sha256", "input": { "utf8": "" }, "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
     { "alg": "sha256", "input": { "utf8": "abc" }, "expected": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
@@ -132,9 +181,39 @@
         "folder": "base1",
         "note": "an unknown numeric metric key, and a null metric (absent)",
         "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "metrics": { "suite": "held-out", "rows": 9007199254740991, "metrics": { "exact": 0.5, "bleu": 0.25, "judge": null }, "scored": true, "engine": "bfi", "artifactDigest": "sha256:ab" }, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "folder": "base1",
+        "note": "one file name in two folders, and names that differ by more than case",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "a/model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }, { "path": "b/model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }, { "path": "a/.model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
       }
     ],
     "invalid": [
+      {
+        "reason": "two paths that differ in case only",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }, { "path": "MODEL.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "two paths that differ by a trailing dot",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }, { "path": "model.gguf.", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "two paths whose folders differ by a trailing space",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "sub/model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }, { "path": "sub /model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "one path listed twice",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }, { "path": "model.gguf", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
+      {
+        "reason": "two paths that are one under full Unicode case mapping",
+        "folder": "base1",
+        "manifest": { "id": "base1", "tenantId": 1, "format": "gguf", "architecture": "qwen3", "license": "apache-2.0", "provenance": {}, "files": [{ "path": "weiß.bin", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }, { "path": "WEISS.bin", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bytes": 6 }] }
+      },
       {
         "reason": "names another folder",
         "folder": "evil",

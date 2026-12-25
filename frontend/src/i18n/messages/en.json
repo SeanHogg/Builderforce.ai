@@ -574,6 +574,7 @@
     "localReasonF16": "Needs WebGPU 16-bit shaders, which this GPU does not offer.",
     "localReasonBuffer": "Needs larger GPU buffers than this device allows.",
     "localReasonEngine": "This engine is not available here yet.",
+    "localReasonArchitecture": "This model's type isn't supported by the local engine yet.",
     "localReasonVram": "Needs more GPU memory than this device has.",
     "localReasonMemory": "Needs more memory than this device has to run without a GPU.",
     "localBackendGpu": "GPU",
@@ -1632,6 +1633,8 @@
       "terminalReady": "Type a command to start a shell.",
       "trainTag": "Train",
       "fileLoadFailed": "Failed to load {path} — click again to retry.",
+      "datasetGroupInvalid": "{path} was saved, but it was not added to your training datasets: a row has a “group” that is not text or is too long. Fix it and create the file again.",
+      "datasetNotRegistered": "{path} was saved, but it could not be added to your training datasets.",
       "fileFetchFailed": "{path} — failed to fetch",
       "scaffoldRestoredCorrupt": "{path} was corrupt — restored from the starter template",
       "scaffoldRestoredEmpty": "{path} was empty — restored from the starter template",
@@ -40121,7 +40124,7 @@
           "Resumable Hugging Face downloads with sha256 verification, and import-ollama to reuse an existing Ollama library without downloading it again.",
           "Synapse, the desktop app, which runs bfi for you inside its AI project types, fits the model to your machine, and hosts MCP connectors, a private Evermind memory and a local code index."
         ],
-        "status": "The CPU path ships. GPU backends (CUDA, ROCm, Metal, Vulkan) compile, but GPU throughput against llama-bench has not been measured, and release binaries are not signed yet.",
+        "status": "The CPU path ships. GPU backends (CUDA, ROCm, Metal, Vulkan) compile, but GPU throughput against llama-bench has not been measured, and release binaries are not signed yet. Bonsai 2, Qwen3.5 and Llama models do not load in the current release.",
         "quickStartNote": "Install the CLI from source with Cargo, check that a model fits this machine, pull it and start the server.",
         "usage": "Synapse is Builderforce on the desktop. It serves local models to Claude Code, your scripts and the Builderforce extension. The extension finds the bf-context service through ~/.builderforce/desktop.json and a bfi serve engine through ~/.builderforce/bfi.json, and the context service and code index feed it as well."
       },
@@ -40276,7 +40279,8 @@
     "errDenied": "The connection was declined.",
     "errExpired": "That code expired — reconnect again.",
     "errStart": "Could not start reconnecting.",
-    "errFailed": "Could not reconnect."
+    "errFailed": "Could not reconnect.",
+    "errManagerRequired": "Requires Manager role"
   },
   "knowledgeGraph": {
     "title": "Knowledge",
@@ -43552,7 +43556,7 @@
         },
         {
           "question": "Which models can I run?",
-          "answer": "The Qwen3 family and the Bonsai hybrid family. Synapse fetches a size that fits your device, down to small Bonsai 1-bit models of 248 MB, 572 MB or 1.16 GB."
+          "answer": "The Qwen3 and Bonsai 1-bit families. Synapse fetches a size that fits your device, down to small Bonsai 1-bit models of 248 MB, 572 MB or 1.16 GB."
         },
         {
           "question": "Why does my computer warn me when I open the installer?",

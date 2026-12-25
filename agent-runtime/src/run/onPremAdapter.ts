@@ -30,7 +30,7 @@
 
 import { randomUUID } from "node:crypto";
 import { RUN_CANCELLED_REASON, offeredSchemas, ownerRunSystemPrompt, workFinishPorts } from "@builderforce/agent-run";
-import type { ChildModelSeam, ContextSource, EventSink, ModelSampling, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
+import type { ChildModelSeam, ContextSource, EventSink, ModelSampling, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunStore, RunWorkPort } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder, type CapabilityProvider, type PolicyGate, type RunKnowledgeLog } from "@builderforce/agent-tools";
 import type { QueuedSteer, SteeringChannel } from "../infra/relay-steering.js";
 import { logWarn } from "../logger.js";
@@ -165,13 +165,9 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
   const setupAt = Date.now();
   const signal = params.abortController?.signal;
   const steering = params.steering ? acknowledgedSteering(params.steering) : undefined;
-  let settled: RunState | undefined;
-  const store: RunStore = inMemoryStore({
-    save: (state) => {
-      settled = state;
-    },
-    ...(params.commitMemory ? { commitMemory: params.commitMemory } : {}),
-  });
+  // Nothing reads a saved state: the run's record is read off the outcome's own state, which every settle returns. So the store
+  // keeps nothing (`durable: false`), and only the terminal settle takes a checkpoint.
+  const store: RunStore = inMemoryStore(params.commitMemory ? { commitMemory: params.commitMemory } : {});
   /** The run has settled: refuse further steers and hand back the ones it never reached. */
   const settleSteering = (): void => {
     if (!params.steering) return;
@@ -258,7 +254,9 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
     }, setupAt, (outcome) => {
       // Close before anything else can await so no steer slips past the last drain.
       settleSteering();
-      if (settled) params.onRunRecord?.(RunKnowledgeRecorder.restore(settled.memory));
+      // The state the run settled with: every outcome carries it (finished, failed, paused, yielded at the step budget), and nothing
+      // after the settle changes its memory. A run that throws before settling has no outcome and no record, as before.
+      params.onRunRecord?.(RunKnowledgeRecorder.restore(outcome.state.memory));
       return resultOf(outcome);
     });
   } catch (err) {

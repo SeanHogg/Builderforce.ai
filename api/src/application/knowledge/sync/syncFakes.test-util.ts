@@ -104,6 +104,8 @@ export function fakeLedger(w: World): KnowledgeLedgerPort {
     },
     sources: {
       list: async (root) => [...inner(w.sources, root).values()],
+      counts: async (roots) => new Map(roots.flatMap((root) => (w.sources.has(root) ? [[root, inner(w.sources, root).size] as const] : []))),
+      listMany: async (roots) => new Map(roots.flatMap((root) => (w.sources.has(root) ? [[root, [...inner(w.sources, root).values()]] as const] : []))),
       upsert: async (root, rows) => { for (const r of rows) inner(w.sources, root).set(r.sourceId, r); },
       mark: async (root, ids) => { for (const id of ids) inner(w.sources, root).set(id, { sourceId: id, path: '', hash: '' }); },
       markers: async (limit) => [...w.sources].flatMap(([rootId, m]) => [...m.values()].filter((r) => r.hash === '').map((r) => ({ rootId, sourceId: r.sourceId }))).slice(0, limit),

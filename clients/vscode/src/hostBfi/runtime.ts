@@ -49,10 +49,11 @@ import {
   type LocalDeviceSupport,
 } from "@seanhogg/builderforce-local-inference";
 import { createEngineWorker, type EngineWorkerHandle } from "@seanhogg/builderforce-brain-embedded";
-import { bfiSupportWithoutWasm, createBfiEmbedder, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
+import { bfiSupportWithoutWasm, createBfiEmbedder, withGpuRefused, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
-import { HOST_BFI_TRACES_FRAME, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
+import { nativeFailureLine } from "./nativeFailure";
+import { HOST_BFI_TRACES_FRAME, isHostBfiGpuRefusedFrame, isHostBfiSpanFrame, type HostBfiTracesFrame, type HostBfiWorkerData } from "./protocol";
 import { tenantTracesOf, withTenantServeSpans } from "./tenantServeSpans";
 
 export interface HostBfiRuntimeOptions {
@@ -84,6 +85,11 @@ export interface HostBfiRuntimeOptions {
   postSpan?: (span: OwnModelSpan) => void;
   /** Where a failure that is not a thrown error is reported (default `console.error`). */
   report?: (line: string) => void;
+  /**
+   * The native addon is here but did not load, so the host runs the slower wasm: called once
+   * per runtime (default: a line to `report`). Never called where the build ships no addon.
+   */
+  onNativeFailure?: (error: unknown) => void;
 }
 
 /** Where this extension kept its models before the shared store (OWN-G006): migrated once. */
@@ -112,6 +118,8 @@ export interface HostBfiRuntime {
   embedder(): BfiEmbedder | null;
   /** The embedding model's cached file as `<path>@<save time>`, or undefined when it is not cached. */
   embeddingModelStamp(): string | undefined;
+  /** The embedding recipe revision the addon states; undefined where the host has no addon. */
+  embeddingRevision(): Promise<string | undefined>;
   dispose(): void;
 }
 
@@ -135,12 +143,9 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   // is never mapped. "Native" is claimed only when it really loads on this machine: a
   // worker that fell back to the wasm must not outrank a webview's WebGPU.
   let loaded: { module: BfiModule | null } | undefined;
-  const nativeModule = (): BfiModule | null =>
-    (loaded ??= {
-      module: (options.loadNative ?? ((file, onFailure) => loadNativeBfi<BfiModule>({ loadBfiNode }, file, onFailure)))(addon, (error) =>
-        console.error("[bfi] the native engine did not load; the host worker runs the wasm:", error),
-      ),
-    }).module;
+  const loadNative = options.loadNative ?? ((file, onFailure) => loadNativeBfi<BfiModule>({ loadBfiNode }, file, onFailure));
+  const onNativeFailure = options.onNativeFailure ?? ((error: unknown) => report(nativeFailureLine(error)));
+  const nativeModule = (): BfiModule | null => (loaded ??= { module: loadNative(addon, onNativeFailure) }).module;
   const nativePath = (): string | undefined => (nativeModule() ? addon : undefined);
   const data: HostBfiWorkerData = {
     wasmPath: path.join(out, HOST_BFI_WASM_FILE),
@@ -181,6 +186,8 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   let disposed = false;
   /** The running worker, and the tenant traces it last received (spawn data or a traces frame). */
   let live: { worker: Pick<Worker, "postMessage">; traces: string } | undefined;
+  /** The models the running worker's GPU refused; a fresh worker tries them again. */
+  const gpuRefused = new Set<string>();
   /** A tenant row listed after the spawn: hand the worker the new trace map, so its serve span rides the host's trace. */
   const pushTenantTraces = (): void => {
     if (!live) return;
@@ -207,6 +214,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       // credentials); every other frame is the engine protocol's.
       w.on("message", (message: unknown) => {
         if (isHostBfiSpanFrame(message)) options.postSpan?.(message.span);
+        else if (isHostBfiGpuRefusedFrame(message)) gpuRefused.add(message.ref);
         else events.onMessage(message);
       });
       w.on("error", (e: Error) => {
@@ -221,7 +229,10 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     },
     onMessage: (message) => options.bridge.receive(message),
     // The bridge keyed what was in flight by the stable port below.
-    onStopped: () => options.bridge.fail(port),
+    onStopped: () => {
+      gpuRefused.clear();
+      options.bridge.fail(port);
+    },
     ...(options.idleMs !== undefined ? { idleMs: options.idleMs } : {}),
   });
   /** What the bridge holds: stable across worker generations. */
@@ -231,9 +242,11 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     await migrated;
     // A downloaded tenant model attaches the port too; a LoRA adapter reads ready only with its base.
     const refs = [...REFS, ...tenantRows().filter((row) => row.runtime === "bfi").map((row) => row.ref)];
+    // Unreadable is UNKNOWN, never "no model": the port stays as it is, so a passing I/O error
+    // cannot end the answer a worker is streaming.
     const ready = await store.anyReady(refs).catch((e: unknown) => {
       report(`[bfi] model cache unreadable: ${e instanceof Error ? e.message : String(e)}`);
-      return false;
+      return undefined;
     });
     // Disposed while the cache was being read: attach nothing.
     if (disposed) return;
@@ -245,7 +258,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
         probeTimeoutMs: HOST_BFI_PROBE_TIMEOUT_MS,
         ...(nativePath() ? { preferred: true } : {}),
       });
-    } else if (!ready && detach) {
+    } else if (ready === false && detach) {
       const d = detach;
       detach = undefined;
       d();
@@ -258,7 +271,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
 
   const support = async (): Promise<LocalDeviceSupport> => {
     const native = nativeModule();
-    return native ? native.BfiEngine.support() : bfiSupportWithoutWasm(data.deviceMemoryBytes);
+    return withGpuRefused(await (native ? native.BfiEngine.support() : bfiSupportWithoutWasm(data.deviceMemoryBytes)), gpuRefused);
   };
 
   // The declared default embedder (memory's `EMBEDDER_CHAIN`) over the native addon, and the
@@ -275,6 +288,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     store,
     embedder: () => embedding.embedder(),
     embeddingModelStamp: () => embedding.stamp(),
+    embeddingRevision: () => embedding.revision(),
     get native() {
       return nativeModule() !== null;
     },

@@ -43,7 +43,7 @@ const MODULES_BY_ID: Record<EmbeddingVendorId, EmbeddingVendorModule> = {
 };
 
 /** The vendor that catalogs a bare model id. */
-const VENDOR_BY_MODEL = new Map(MODULES.flatMap((mod) => mod.catalog.map((entry) => [entry.id, mod.id] as const)));
+const VENDOR_BY_MODEL: ReadonlyMap<string, EmbeddingVendorId> = new Map(MODULES.flatMap((mod) => mod.catalog.map((entry) => [entry.id, mod.id] as const)));
 
 const VENDOR_PREFIXES = MODULES.map(({ id }) => ({ prefix: `${id}/`, vendor: id }));
 

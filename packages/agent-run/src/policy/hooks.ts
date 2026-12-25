@@ -294,6 +294,8 @@ export interface ContextHook {
   /** Composed by openRun for fresh runs, after recall and before model preflight. */
   prefetch?: typeof import("./context/openingAnswer.js").prefetchContext;
   openingAnswer?: typeof import("./context/openingAnswer.js").openingAnswer;
+  /** The task-only greeting check, asked BEFORE the context pack is built: an answer here skips the pack and its recall. */
+  openingGreeting?: typeof import("./context/openingAnswer.js").greetingAnswer;
   /**
    * The recall lines the run should carry, queried with the prompt and the focus terms.
    * Runs once, before turn 1; `ctx.ports.context.pack` answers the pack already built.

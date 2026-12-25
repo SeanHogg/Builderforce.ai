@@ -9,7 +9,8 @@
  *     promotion gate counts it only for formats no server engine can evaluate;
  *   - the engine can run or evaluate the artifact's format (`reachableEngines` plus the
  *     registry's `evalOn`, so the notebook PyTorch, `torch-notebook`, may score its weights);
- *   - `rows` is no more than the dataset's eval split, so a train row cannot pad the score;
+ *   - `rows` is no more than the dataset's eval split (the manifest's `evalRows`; a manifest from
+ *     before that field is counted from the split), so a train row cannot pad the score;
  *   - `scored` agrees with the metrics: a scored eval carries at least one metric, an unscored
  *     one carries none (no neutral fallback number rides along).
  *
@@ -18,7 +19,7 @@
  */
 import { artifactDigest, startStage, type EngineId, type EvalMetrics, type EvalSummary, type MetricValue } from '@builderforce/model-artifact';
 import { sha256Bytes } from '../../domain/shared/hash';
-import { readDatasetSplit, type DatasetSplitDeps } from '../dataset/datasetSplit';
+import { readEvalRowCount, type DatasetSplitDeps } from '../dataset/datasetSplit';
 import type { ArtifactRepository } from './artifactRepository';
 import { engineAllowedFor } from './evalServeAdapters';
 import { round4 } from './evalMetrics';
@@ -99,12 +100,10 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
   if (summary.artifactDigest !== digest) return refuse('artifactDigest does not match the stored artifact');
   if (!input.transcriptDigest.trim()) return refuse('transcriptDigest is required');
 
-  const split = await readDatasetSplit(deps.datasets, input.tenantId, input.datasetId, 'eval');
-  if (!split.ok) return fail('dataset_not_found', `dataset ${input.datasetId}: ${split.code.replace(/_/g, ' ')}`);
+  const held = await readEvalRowCount(deps.datasets, input.tenantId, input.datasetId);
+  if (!held.ok) return fail('dataset_not_found', `dataset ${input.datasetId}: ${held.code.replace(/_/g, ' ')}`);
   if (!Number.isInteger(summary.rows) || summary.rows < 0) return refuse('rows must be a non-negative integer');
-  // A CPT (corpus) dataset's held-out side is its corpus rows; an instruction dataset's, its Q/A rows.
-  const evalRows = split.shape === 'corpus' ? split.corpus.length : split.rows.length;
-  if (summary.rows > evalRows) return refuse(`rows (${summary.rows}) exceeds the eval split (${evalRows})`);
+  if (summary.rows > held.evalRows) return refuse(`rows (${summary.rows}) exceeds the eval split (${held.evalRows})`);
 
   const clean = cleanMetrics(summary.metrics ?? {});
   if (typeof clean === 'string') return refuse(clean);
@@ -116,7 +115,7 @@ export async function recordClientEval(deps: RecordClientEvalDeps, input: Record
   const record = await deps.evals.insert({
     tenantId: input.tenantId,
     artifactId: artifact.id,
-    datasetId: split.dataset.id,
+    datasetId: held.dataset.id,
     suite: 'held-out',
     // Checked by engineAllowedFor above.
     engine: summary.engine as EngineId,

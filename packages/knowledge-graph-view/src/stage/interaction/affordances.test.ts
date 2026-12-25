@@ -8,13 +8,13 @@ import {
     type ActionPorts,
 } from './affordances';
 import { kindOfPlace } from '../world/placeRegistry';
-import { clampBar, fitHandles, modesFor, FAR_PX, NEAR_PX } from './handleLayout';
+import { clampBar, fitHandles, modesFor } from './handleLayout';
 import { fitRim, rimTarget } from './HoverRim';
 import { placeRing, pulseOpacity, ringTarget } from './SelectionRing';
 import { haloTargets } from './StageHalos';
 import { designKeyAction, gripTargets } from './DesignGrips';
 import { agentTargets, anchorOf, markTargets, rosterKey, tagTargets } from './targets';
-import { target } from './targetFixture';
+import { target, viewAt } from './targetFixture';
 
 describe('the affordance tables', () => {
     it('regression: every interactive kind has a badge icon, a primary verb from ACTIONS and a bar of known actions', () => {
@@ -102,11 +102,11 @@ describe('the targets', () => {
 
 describe('the declutter', () => {
     it('regression: far is a dot, mid an icon, near the verb (always for an asked badge); overlaps move up, then shrink', () => {
-        expect(modesFor({ width: 800, height: 600, pxPerWorld: FAR_PX / 2 }, false, 0)).toEqual(['dot']);
-        expect(modesFor({ width: 800, height: 600, pxPerWorld: FAR_PX }, false, 0)).toEqual(['icon', 'dot']);
-        expect(modesFor({ width: 800, height: 600, pxPerWorld: NEAR_PX }, false, 0)[0]).toBe('verb');
-        expect(modesFor({ width: 800, height: 600, pxPerWorld: FAR_PX / 2 }, true, 9)[0]).toBe('verb');
-        const view = { width: 800, height: 600, pxPerWorld: NEAR_PX };
+        expect(modesFor(viewAt(116), false, 0)).toEqual(['dot']);
+        expect(modesFor(viewAt(57), false, 0)).toEqual(['icon', 'dot']);
+        expect(modesFor(viewAt(39), false, 0)[0]).toBe('verb');
+        expect(modesFor(viewAt(116), true, 9)[0]).toBe('verb');
+        const view = viewAt(39);
         const placed = fitHandles([
             { key: 'a', x: 400, y: 300, verbWidth: 60, asked: false },
             { key: 'b', x: 402, y: 300, verbWidth: 60, asked: false },

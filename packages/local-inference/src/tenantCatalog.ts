@@ -12,6 +12,9 @@
  * bfi's order) is a `bfi` row the engine loads over that base. Every other format (evermind,
  * safetensors, hf-bundle) is served in the cloud or converted first, so it has no local row.
  *
+ * A GGUF of a family `bfi` cannot load is still a row, so the person sees the model and why it does
+ * not run: its `requires.architecture` makes the fit refuse it (`architecture_unsupported`).
+ *
  * Pure: the artifact listing comes in, rows come out. The listing shape is structural so
  * this package keeps no dependency on the API.
  */
@@ -44,7 +47,7 @@ export interface TenantArtifactListing {
   format: string;
   /** The display name the tenant gave the registered model; falls back to the id. */
   label?: string;
-  /** Model family / architecture (`qwen3`), for grouping. */
+  /** Model family / architecture (`qwen3`), for grouping and, for a `gguf`, whether the engine can load it. */
   architecture?: string;
   files: readonly TenantArtifactFile[];
   /** Parameter count, when the manifest records it. */
@@ -169,6 +172,8 @@ function tenantRow(artifact: TenantArtifactListing): LocalCatalogModel | null {
       minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES,
       // The CPU backend holds the weights and a KV cache in RAM: twice the weights, never under 2 GiB.
       ...(local.runtime === 'bfi' ? { cpu: { minDeviceMemoryBytes: Math.max(2 * GIB, 2 * bytes) } } : {}),
+      // The fit refuses a family bfi cannot load. An adapter's row spreads its base's `requires`, so it is judged by the base.
+      ...(local.runtime === 'bfi' && artifact.architecture ? { architecture: artifact.architecture } : {}),
     },
   };
 }

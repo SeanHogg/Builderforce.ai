@@ -23,6 +23,7 @@
 import { XmlToolCallFilter, extractXmlToolCalls } from './xmlToolCalls';
 import { typeXmlToolArgs } from './xmlToolArgTypes';
 import { detectRepetitionLoop } from '@builderforce/agent-loop';
+import { computeUseOfUsage, type ComputeUse } from '@builderforce/agent-run';
 import { brainRequestError } from './chatError';
 import { describeNetworkError, isConnectFailure, retryOnConnectFailure } from './networkErrorDetail';
 import { readWithIdleWatchdog, StreamIdleError, STREAM_IDLE_MS } from './streamIdleWatchdog';
@@ -413,6 +414,8 @@ export interface StreamChatResult {
    * endpoint, no credential.
    */
   localFirst?: LocalFirstAttemptSummary[];
+  /** What an ON-DEVICE engine reported it used for the request (`usage.compute`, parsed by `parseComputeUse`). Absent ⇒ not measured. */
+  compute?: ComputeUse;
 }
 
 interface DeltaToolCall {
@@ -604,8 +607,11 @@ async function runStreamChatCompletion(
   // as the last non-empty usage seen so a mid-stream partial can't clobber the
   // final totals.
   let usage: CompletionUsage | undefined;
+  // An on-device engine's compute use (`usage.compute`, bfi): the ONE parser reads it; the last chunk that carried one wins.
+  let compute: ComputeUse | undefined;
   const readUsage = (u: unknown): void => {
     if (!u || typeof u !== 'object') return;
+    compute = computeUseOfUsage(u) ?? compute;
     const o = u as {
       prompt_tokens?: unknown;
       completion_tokens?: unknown;
@@ -667,7 +673,7 @@ async function runStreamChatCompletion(
     });
     finishReason = choice?.finish_reason ?? null;
     handlers.onDone?.(finishReason);
-    return { text, toolCalls: [...assemble(toolAcc), ...typeXmlToolArgs(xmlCalls, opts.tools)], finishReason, resolvedModel: resolvedModel(), resolvedVendor: resolvedVendor(), account: account(), byoUnresolved: byoUnresolved(), providerCap: providerCap(), usage, upstream, ...(routing ? { gateway: routing } : {}) };
+    return { text, toolCalls: [...assemble(toolAcc), ...typeXmlToolArgs(xmlCalls, opts.tools)], finishReason, resolvedModel: resolvedModel(), resolvedVendor: resolvedVendor(), account: account(), byoUnresolved: byoUnresolved(), providerCap: providerCap(), usage, upstream, ...(routing ? { gateway: routing } : {}), ...(compute ? { compute } : {}) };
   }
 
   const decoder = new TextDecoder();
@@ -703,7 +709,7 @@ async function runStreamChatCompletion(
         const tail = xml.flush();
         if (tail) handlers.onTextDelta?.(tail);
         handlers.onDone?.(finishReason);
-        return { text: xml.cleanText(), toolCalls: allToolCalls(), finishReason, resolvedModel: resolvedModel(), resolvedVendor: resolvedVendor(), account: account(), byoUnresolved: byoUnresolved(), providerCap: providerCap(), usage, upstream, ...(routing ? { gateway: routing } : {}) };
+        return { text: xml.cleanText(), toolCalls: allToolCalls(), finishReason, resolvedModel: resolvedModel(), resolvedVendor: resolvedVendor(), account: account(), byoUnresolved: byoUnresolved(), providerCap: providerCap(), usage, upstream, ...(routing ? { gateway: routing } : {}), ...(compute ? { compute } : {}) };
       }
       let parsed: {
         model?: string;
@@ -788,7 +794,7 @@ async function runStreamChatCompletion(
   const tail = xml.flush();
   if (tail) handlers.onTextDelta?.(tail);
   handlers.onDone?.(finishReason);
-  return { text: xml.cleanText(), toolCalls: allToolCalls(), finishReason, resolvedModel: resolvedModel(), resolvedVendor: resolvedVendor(), account: account(), byoUnresolved: byoUnresolved(), providerCap: providerCap(), usage, upstream, ...(routing ? { gateway: routing } : {}) };
+  return { text: xml.cleanText(), toolCalls: allToolCalls(), finishReason, resolvedModel: resolvedModel(), resolvedVendor: resolvedVendor(), account: account(), byoUnresolved: byoUnresolved(), providerCap: providerCap(), usage, upstream, ...(routing ? { gateway: routing } : {}), ...(compute ? { compute } : {}) };
 }
 
 function assemble(acc: Map<number, { id: string; name: string; args: string }>): AssembledToolCall[] {

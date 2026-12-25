@@ -13,24 +13,26 @@
  * scanner, not a parser: `lines.push(\`import { test } from '@playwright/test';\`)`
  * inside a template literal is reported as an import of `@playwright/test`, and
  * the first run of the source-package guard duly demanded that the canvas
- * contract declare a dependency on Playwright it does not have. Parsing costs
- * nothing here — only files that survive the `mustContain` pre-filter are parsed
- * at all — and it is the difference between a guard people trust and one they
+ * contract declare a dependency on Playwright it does not have. Parsing is the
+ * main cost of a scan, so only files that survive the `mustContain` pre-filter are
+ * parsed, once — and it is the difference between a guard people trust and one they
  * learn to add exceptions to.
  *
  * This module owns ONE thing: turning a set of directories into the list of bare
  * specifiers their source files import, with a file and line for each. What those
  * specifiers OUGHT to be is `declaredDependencies.mjs`'s question, and which
- * packages they resolve to is `../sourcePackageGraph.mjs`'s.
+ * packages they resolve to is `../sourcePackageGraph.mjs`'s. Reading one file is
+ * `sourceFacts.mjs`'s, and what survives to the next run `importFactsCache.mjs`'s.
  */
 import { existsSync, statSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { builtinModules } from 'node:module';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { collectSourceFiles as walkSourceFiles } from './collectSourceFiles.mjs';
+import { createDirLister } from './dirLister.mjs';
 import { isTestSourceName } from './hashTree.mjs';
-import { lineResolver, loadParser, moduleReaches } from './oxcParse.mjs';
+import { loadParser, moduleReaches } from './oxcParse.mjs';
 import { SKIP_DIRS } from './skipDirs.mjs';
+import { createSourceFacts } from './sourceFacts.mjs';
 
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
@@ -51,10 +53,11 @@ export { loadParser, loadParser as loadTypeScript };
  *
  * @param {string} dir Absolute.
  * @param {(name: string) => boolean} [skip] Extra directory names to skip.
+ * @param {(dir: string) => import('node:fs').Dirent[]} [listDir] See `collectSourceFiles`.
  * @returns {string[]} Absolute paths. Empty when `dir` does not exist.
  */
-export function collectModuleSources(dir, skip) {
-  return walkSourceFiles(dir, { match: SOURCE_FILE, skipDirs: SKIP_DIRS, skip, missingOk: true, allowFile: true });
+export function collectModuleSources(dir, skip, listDir) {
+  return walkSourceFiles(dir, { match: SOURCE_FILE, skipDirs: SKIP_DIRS, skip, missingOk: true, allowFile: true, listDir });
 }
 
 /**
@@ -108,8 +111,38 @@ export function isTestFile(file) {
   return isTestSourceName(name) || /\.config\.[cm]?[jt]s$/.test(name);
 }
 
+/** `fn` over `items`, at most `READ_CONCURRENCY` at a time, results in item order. */
+async function mapPooled(items, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await fn(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, items.length) }, worker));
+  return results;
+}
+
+/** The `mustContain` filter as a list; undefined when there is none. */
+const needleList = (mustContain) => (mustContain === undefined ? undefined : [mustContain].flat());
+
+/** The bare (non-relative, non-builtin) imports among a file's `reaches`. */
+function bareSites(repoRoot, file, reaches) {
+  /** @type {ImportSite[]} */
+  const sites = [];
+  for (const [specifier, line] of reaches) {
+    if (specifier.startsWith('.') || specifier.startsWith('/')) continue;
+    if (BUILTINS.has(specifier) || BUILTINS.has(packageRoot(specifier))) continue;
+    sites.push({ specifier, file, relative: toPosix(relative(repoRoot, file)), line, isTest: isTestFile(file) });
+  }
+  return sites;
+}
+
 /**
- * The bare (non-relative, non-builtin) specifiers imported anywhere under `dirs`.
+ * The bare (non-relative, non-builtin) specifiers imported anywhere under `dirs`, each file counted once.
  *
  * @param {object} options
  * @param {(file: string, text: string) => import('./oxcParse.mjs').ParsedModule} options.ts The parser from `loadParser`.
@@ -117,65 +150,14 @@ export function isTestFile(file) {
  * @param {string[]} options.dirs Absolute directories (or files) to scan.
  * @param {string | string[]} [options.mustContain] Skip any file whose text contains
  *   none of these substrings. A cheap pre-filter for the callers that only care about one
- *   family of specifiers over a very large tree; preprocessing every file in
- *   `frontend/` to find nine `@builderforce/` imports is the whole cost of the run.
- * @param {(file: string, text: string) => void} [options.onFile] Sees every file read,
- *   before `mustContain` filters it — so a caller can take a second cheap fact from the
- *   same read instead of reading the tree twice.
- * @returns {ImportSite[]}
+ *   family of specifiers over a very large tree.
+ * @returns {Promise<ImportSite[]>}
  */
-export async function scanBareImports({ ts, repoRoot, dirs, mustContain, onFile }) {
-  const needles = mustContain === undefined ? null : [mustContain].flat();
-  const files = [];
-  const seen = new Set();
-  for (const dir of dirs) {
-    for (const file of collectModuleSources(dir)) {
-      if (seen.has(file)) continue;
-      seen.add(file);
-      files.push(file);
-    }
-  }
-
-  /** @type {ImportSite[][]} */
-  const perFile = new Array(files.length);
-  let next = 0;
-
-  // Reads are the whole cost of this guard — ~9,000 source files, and a
-  // synchronous pass over them takes three times as long as a concurrent one on
-  // Windows, where every open goes through the filesystem filter driver. The
-  // pool is bounded so a large tree cannot exhaust file handles.
-  async function worker() {
-    while (next < files.length) {
-      const index = next;
-      next += 1;
-      const file = files[index];
-      const text = await readFile(file, 'utf8');
-      onFile?.(file, text);
-      if (needles && !needles.some((needle) => text.includes(needle))) {
-        perFile[index] = [];
-        continue;
-      }
-      const test = isTestFile(file);
-      /** @type {ImportSite[]} */
-      const sites = [];
-      const lineOf = lineResolver(text);
-      for (const { specifier, pos } of parseModuleSpecifiers(ts, file, text)) {
-        if (specifier.startsWith('.') || specifier.startsWith('/')) continue;
-        if (BUILTINS.has(specifier) || BUILTINS.has(packageRoot(specifier))) continue;
-        sites.push({
-          specifier,
-          file,
-          relative: toPosix(relative(repoRoot, file)),
-          line: lineOf(pos),
-          isTest: test,
-        });
-      }
-      perFile[index] = sites;
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, files.length) }, worker));
-  return perFile.flat();
+export async function scanBareImports({ ts, repoRoot, dirs, mustContain }) {
+  const files = [...new Set(dirs.flatMap((dir) => collectModuleSources(dir)))];
+  const factsOf = createSourceFacts({ ts });
+  const needles = needleList(mustContain);
+  return (await mapPooled(files, async (file) => bareSites(repoRoot, file, (await factsOf(file, needles))?.reaches ?? []))).flat();
 }
 
 /**
@@ -185,30 +167,36 @@ export async function scanBareImports({ ts, repoRoot, dirs, mustContain, onFile 
  */
 const RELATIVE_SUFFIXES = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '/index.ts', '/index.tsx', '/index.js'];
 
-/** The source file a relative import resolves to, or null when nothing on disk matches. */
-export function resolveRelativeFile(fromFile, specifier) {
+const isFileOnDisk = (path) => existsSync(path) && statSync(path).isFile();
+
+/**
+ * The source file a relative import resolves to, or null when nothing on disk matches.
+ *
+ * @param {string} fromFile
+ * @param {string} specifier
+ * @param {(path: string) => boolean} [isFile] Defaults to asking the disk; `createDirLister().isFile` asks its listings.
+ */
+export function resolveRelativeFile(fromFile, specifier, isFile = isFileOnDisk) {
   const base = resolve(fromFile, '..', specifier);
   const stems = /\.[cm]?jsx?$/.test(base) ? [base.replace(/\.([cm]?)js(x?)$/, '.$1ts$2'), base] : [base];
   for (const stem of stems) {
     for (const suffix of RELATIVE_SUFFIXES) {
       const candidate = stem + suffix;
-      if (SOURCE_FILE.test(candidate) && existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+      if (SOURCE_FILE.test(candidate) && isFile(candidate)) return candidate;
     }
   }
   return null;
 }
 
-/** A quick, over-inclusive read of the `../` specifiers in a file — confirmed by the parser before use. */
-const PARENT_SPECIFIER = /['"`](\.\.\/[^'"`\n]+)['"`]/g;
-
 /**
- * A scanner that reads each directory once.
+ * A scanner that reads each directory once, and parses each file once.
  *
  * The projects in this repo overlap heavily — `frontend/tsconfig.json` compiles
  * `frontend/`, and the VS Code canvas project compiles `frontend/src` through its
  * own `@/*` alias — so a guard that walks per project reads the same tens of
- * thousands of files several times over. The cache is per scanner instance, and
- * a guard process is short-lived, so it never goes stale.
+ * thousands of files several times over. What it remembers is per scanner instance,
+ * and a guard process is short-lived, so it never goes stale. Give every reader in one
+ * run the SAME scanner (and `lister`): two scanners read the files they share twice.
  *
  * `reachOutside` answers the second question a project's sources raise: which files
  * OUTSIDE its source dirs it compiles because something inside reaches them by
@@ -223,48 +211,78 @@ const PARENT_SPECIFIER = /['"`](\.\.\/[^'"`\n]+)['"`]/g;
  * read finds (a `./` one cannot leave the dir its file is in), and only a file with
  * one that lands outside the project is parsed. Bounded by `limit` reached files.
  *
- * @param {{ ts: (file: string, text: string) => import('./oxcParse.mjs').ParsedModule, repoRoot: string, limit?: number }} options
+ * @param {{
+ *   ts: (file: string, text: string) => import('./oxcParse.mjs').ParsedModule,
+ *   repoRoot: string,
+ *   limit?: number,
+ *   lister?: ReturnType<typeof createDirLister>,
+ *   cache?: ReturnType<typeof import('./importFactsCache.mjs').openImportFactsCache>,
+ * }} options
  * @returns {{
  *   scan: (dirs: string[], mustContain?: string | string[]) => Promise<ImportSite[]>,
  *   reachOutside: (dirs: string[], mustContain?: string | string[]) => Promise<string[]>,
  *   reachFrom: (entry: string, root: string) => Promise<Set<string>>,
  * }}
  */
-export function createImportScanner({ ts, repoRoot, limit = 2000 }) {
-  /** @type {Map<string, Promise<ImportSite[]>>} */
-  const cache = new Map();
-  /** @type {Map<string, string[]>} file → the bases its `../` specifiers point at (quick read). */
-  const parentBases = new Map();
-  /** @type {Map<string, string[]>} scanned dir → its source files. */
+export function createImportScanner({ ts, repoRoot, limit = 2000, lister = createDirLister(), cache }) {
+  const factsOf = createSourceFacts({ ts, cache });
+  /** @type {Map<string, string[]>} dir (or file) → its source files. */
   const filesByDir = new Map();
+  /** @type {Map<string, { file: string, bases: string[] }[]>} dir → its files with a `../` specifier, and where each points. */
+  const parentsByDir = new Map();
+  /** @type {Map<string, Promise<ImportSite[]>>} dir and filter → the sites under it. */
+  const sitesByDir = new Map();
+  /** @type {Map<string, ImportSite[]>} file → its bare imports, whichever dirs it was found under. */
+  const sitesByFile = new Map();
   /** @type {Map<string, Promise<string[]>>} file → files its relative imports resolve to (parsed). */
   const parsedTargets = new Map();
 
-  const recordFile = (dir) => (file, text) => {
-    if (!filesByDir.has(dir)) filesByDir.set(dir, []);
-    filesByDir.get(dir).push(file);
-    if (parentBases.has(file)) return;
-    parentBases.set(
-      file,
-      text.includes('../') ? [...text.matchAll(PARENT_SPECIFIER)].map((match) => resolve(file, '..', match[1])) : [],
-    );
+  const filesUnder = (dir) => {
+    let files = filesByDir.get(dir);
+    if (!files) {
+      // A reached file is scanned as a "dir" of its own: the listings already know it is one.
+      files = SOURCE_FILE.test(dir) && lister.isFile(dir) ? [dir] : collectModuleSources(dir, undefined, lister.list);
+      filesByDir.set(dir, files);
+    }
+    return files;
+  };
+
+  const parentsUnder = async (dir, needles) => {
+    let found = parentsByDir.get(dir);
+    if (!found) {
+      found = [];
+      for (const file of filesUnder(dir)) {
+        const parents = (await factsOf(file, needles))?.parents ?? [];
+        if (parents.length > 0) found.push({ file, bases: parents.map((specifier) => resolve(file, '..', specifier)) });
+      }
+      parentsByDir.set(dir, found);
+    }
+    return found;
+  };
+
+  const sitesIn = async (file, needles) => {
+    const facts = await factsOf(file, needles);
+    if (!facts || (needles && !facts.contains[needles.join(',')])) return [];
+    let sites = sitesByFile.get(file);
+    if (!sites) {
+      sites = bareSites(repoRoot, file, facts.reaches);
+      sitesByFile.set(file, sites);
+    }
+    return sites;
   };
 
   const relativeTargets = (file) => {
     let targets = parsedTargets.get(file);
-    // A non-script entry (a package's exported `./tokens.css`) reaches no module, and is not JavaScript to parse.
-    if (!targets && !SOURCE_FILE.test(file)) {
-      targets = Promise.resolve([]);
-      parsedTargets.set(file, targets);
-    }
     if (!targets) {
-      targets = readFile(file, 'utf8').then((text) =>
-        parseModuleSpecifiers(ts, file, text)
-          .map(({ specifier }) => specifier)
-          .filter((specifier) => specifier.startsWith('.'))
-          .map((specifier) => resolveRelativeFile(file, specifier))
-          .filter((target) => target !== null),
-      );
+      // A non-script entry (a package's exported `./tokens.css`) reaches no module, and is not JavaScript to parse.
+      targets = SOURCE_FILE.test(file)
+        ? factsOf(file).then((facts) =>
+            (facts?.reaches ?? [])
+              .filter(([specifier]) => specifier.startsWith('.'))
+              .map(([specifier]) => resolveRelativeFile(file, specifier, lister.isFile))
+              .filter((target) => target !== null),
+          )
+        : Promise.resolve([]);
       parsedTargets.set(file, targets);
     }
     return targets;
@@ -278,15 +296,13 @@ export function createImportScanner({ ts, repoRoot, limit = 2000 }) {
 
   const scanner = {
     async scan(dirs, mustContain) {
+      const needles = needleList(mustContain);
       const pending = dirs.map((dir) => {
-        const key = [dir, [mustContain ?? ''].flat().join(',')].join('|');
-        let sites = cache.get(key);
+        const key = [dir, (needles ?? ['']).join(',')].join('|');
+        let sites = sitesByDir.get(key);
         if (!sites) {
-          // A dir's files are recorded on its FIRST scan only, whatever its filter.
-          const onFile = filesByDir.has(dir) ? undefined : recordFile(dir);
-          if (onFile) filesByDir.set(dir, []);
-          sites = scanBareImports({ ts, repoRoot, dirs: [dir], mustContain, onFile });
-          cache.set(key, sites);
+          sites = mapPooled(filesUnder(dir), (file) => sitesIn(file, needles)).then((perFile) => perFile.flat());
+          sitesByDir.set(key, sites);
         }
         return sites;
       });
@@ -294,6 +310,8 @@ export function createImportScanner({ ts, repoRoot, limit = 2000 }) {
     },
 
     async reachFrom(entry, root) {
+      // Named by a manifest, not found by a listing: one that is not there is a mistake, never a file deleted meanwhile.
+      if (SOURCE_FILE.test(entry) && !lister.isFile(entry)) throw new Error(`the entry ${entry} is not a file`);
       const reached = new Set([entry]);
       const pending = [entry];
       while (pending.length) {
@@ -311,9 +329,12 @@ export function createImportScanner({ ts, repoRoot, limit = 2000 }) {
     async reachOutside(dirs, mustContain) {
       await scanner.scan(dirs, mustContain);
       const inside = (file) => dirs.some((dir) => file === dir || file.startsWith(dir + sep));
-      const pending = dirs
-        .flatMap((dir) => filesByDir.get(dir) ?? [])
-        .filter((file) => (parentBases.get(file) ?? []).some((base) => !inside(base)));
+      const needles = needleList(mustContain);
+      /** @type {string[]} */
+      const pending = [];
+      for (const dir of dirs) {
+        for (const { file, bases } of await parentsUnder(dir, needles)) if (!bases.every(inside)) pending.push(file);
+      }
 
       /** @type {Set<string>} */
       const reached = new Set();
@@ -332,14 +353,4 @@ export function createImportScanner({ ts, repoRoot, limit = 2000 }) {
     },
   };
   return scanner;
-}
-
-/** Convenience for callers that only want the distinct specifier set. */
-export function distinctSpecifiers(sites) {
-  return [...new Set(sites.map((site) => site.specifier))].sort();
-}
-
-/** Absolute path helper shared by the callers that build `dirs`. */
-export function fromRepo(repoRoot, ...segments) {
-  return resolve(repoRoot, ...segments.flatMap((segment) => segment.split('/')));
 }

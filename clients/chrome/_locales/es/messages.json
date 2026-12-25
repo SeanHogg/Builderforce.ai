@@ -513,6 +513,10 @@
     "message": "Este motor aún no está disponible aquí.",
     "description": "Why a model cannot run: engine missing"
   },
+  "lmReasonArchitecture": {
+    "message": "El motor local aún no admite este tipo de modelo.",
+    "description": "Why a model cannot run: the local engine loads no model of this family"
+  },
   "lmReasonVram": {
     "message": "Requiere más memoria de GPU de la que tiene este dispositivo.",
     "description": "Why a model cannot run: not enough GPU memory"
@@ -1766,6 +1770,10 @@
   "connErrFailed": {
     "message": "No se pudo volver a conectar.",
     "description": "Composer Status tab, Connected accounts: errFailed"
+  },
+  "connErrManagerRequired": {
+    "message": "Requiere el rol de Gerente",
+    "description": "Composer Status tab, Connected accounts: errManagerRequired"
   },
   "tabKnowledge": {
     "message": "Conocimiento",

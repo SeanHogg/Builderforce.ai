@@ -1,11 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bfiSupportWithoutWasm } from './bfiSupport';
+import { gpu } from '../test/fakeBfi';
+import { bfiSupportWithoutWasm, withGpuRefused, withPeerBackends } from './bfiSupport';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 const GIB = 1024 ** 3;
+
+describe('withGpuRefused', () => {
+  it('regression: a merged record names the models either side\'s GPU refused, each once', () => {
+    const own = withGpuRefused(gpu, ['a', 'b']);
+    const peer = withGpuRefused(gpu, ['b', 'c']);
+    expect([...(withPeerBackends(own, ['webgpu'], peer).gpuRefused ?? [])].sort()).toEqual(['a', 'b', 'c']);
+    expect(withPeerBackends(own, ['webgpu'], undefined).gpuRefused).toEqual(['a', 'b']);
+  });
+
+  it('leaves a record whose GPU refused nothing as it is', () => {
+    expect(withGpuRefused(gpu, [])).toBe(gpu);
+  });
+});
 
 describe('bfiSupportWithoutWasm — device probes come from memory-engine/device', () => {
   it('regression: reads SIMD through the shared detector — no SIMD means no CPU backend and no WebGPU either', async () => {

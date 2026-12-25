@@ -17,9 +17,11 @@ export {
     type BfiEmbedResult, type BfiTextEmbedder, type BonsaiEmbedderSourceOptions,
 } from './bonsaiEmbedder.js';
 export {
-    HOST_EMBEDDER_NO_ENGINE, HOST_EMBEDDER_NO_MODEL, configureHostEmbedder, hostEmbedder, hostEmbedderConfigured,
+    HOST_EMBEDDER_NO_ENGINE, HOST_EMBEDDER_NO_MODEL, HOST_EMBEDDER_OLDER_ENGINE, HOST_EMBEDDER_REBUILDING, HOST_EMBEDDER_REBUILT, HOST_EMBEDDER_RECIPE_REFUSED,
+    configureHostEmbedder, hostEmbedder, hostEmbedderConfigured, hostEmbeddingRevision,
     type HostEmbedderConfig,
 } from './hostEmbedder.js';
+export { acceptedRevisions, engineVectorFingerprint } from './embeddingRevisions.js';
 export {
     KNOWLEDGE_INDEX_DIR, KNOWLEDGE_INDEX_EXT, indexFileName, rootFileStem, knowledgeIndexDir, knowledgeIndexPath, readStoredIndex, writeIndexAtomic,
 } from './persistence.js';

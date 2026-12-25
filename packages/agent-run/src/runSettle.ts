@@ -3,7 +3,7 @@
  * event and return the outcome.
  */
 
-import { RUN_CANCELLED_REASON, type RunBlockerReport, type RunMessage, type RunOutcome, type RunState } from "./contract.js";
+import { RUN_CANCELLED_REASON, type RunBlockerReport, type RunMessage, type RunOutcome, type RunState, type RunStore } from "./contract.js";
 import type { PolicyHooks } from "./policy/index.js";
 import { currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { checkpointSnapshot, newApprovalId } from "./runState.js";
@@ -62,7 +62,7 @@ export async function settle(
   // The settle's own spans wait until it knows whether it ends the run (`decideSettle` below); its stage span closes inside.
   openSettle(state);
   try {
-    return await measureWorkflow(input.ports.events, workflowScope(input, state.step), 'settle', () => settleCore(input, hooks, state, transcript, kind, extra), (result) => result.kind === 'failed' ? isRunCancelled(result) ? 'cancelled' : 'failed' : result.kind === 'paused' ? 'blocked' : 'completed');
+    return await measureWorkflow(input.ports.events, workflowScope(input, state.step), 'settle', () => settleCore(input, hooks, state, transcript, kind, extra), (result) => result.kind === 'failed' ? isRunCancelled(result) ? 'cancelled' : 'failed' : result.kind === 'paused' ? 'blocked' : 'completed', undefined, () => settleCounters(input.ports.store));
   } finally {
     closeSettle(state);
   }
@@ -114,15 +114,7 @@ async function settleCore(input: RunAgentInput, hooks: PolicyHooks, state: RunSt
   // and its settle is never collected, so the trace is the same on every host (`spanCollector`).
   const terminal = (kind === "finished" || kind === "failed") && !resumable;
   decideSettle(state, terminal);
-  // EVERY save hands the store its own snapshot, never the live object: the live state goes on after a yield or a pause (more
-  // spans, the next tick), and even after a terminal save the host still appends its own spans and work evidence to it.
-  const saved = checkpointSnapshot(state);
-  try {
-    await measureWorkflow(input.ports.events, { ...workflowScope(input, state.step), operation: 'store_save' }, 'settle', () => input.ports.store.save(saved));
-  } catch (err) {
-    // A store that cannot save still returns the state to the caller, who holds it, and the failure is on the run's trace.
-    await emit(input.ports.events, { kind: "run.store_save_failed", step: state.step, outcome: kind, reason: err instanceof Error ? err.message : String(err) });
-  }
+  if (savesAt(input.ports.store, terminal)) await saveCheckpoint(input, state, kind);
 
   // A yielded tick has not finished: the next tick resumes and the trace is one run. Nor has a run that ended in an
   // exception the surface re-throws (a platform eviction): it resumes. Neither writes a row or closes the trace.
@@ -165,5 +157,38 @@ async function settleCore(input: RunAgentInput, hooks: PolicyHooks, state: RunSt
   if (kind === "finished") return { kind, output: extra.output ?? "", state, ...carried };
   if (kind === "paused") return { kind, question: extra.question ?? "", approvalId: extra.approvalId ?? newApprovalId(state), state };
   return { kind, reason: extra.reason ?? "failed", state, ...carried, ...(extra.cause !== undefined ? { cause: extra.cause } : {}), ...(extra.exhausted ? { exhausted: true } : {}), ...(extra.failureStreak !== undefined ? { failureStreak: extra.failureStreak } : {}), ...(extra.blocker ? { blocker: extra.blocker } : {}) };
+}
+
+/**
+ * Whether this settle hands the store a checkpoint. A durable store gets one at every settle, so a later tick, a parked approval
+ * or a re-armed eviction resumes from it. A store that keeps nothing (`durable: false`) gets one only at the TERMINAL settle. A
+ * yield, a pause or a resumable exception returns the live state in the outcome, and the host holds the state from there. A copy
+ * nobody reads is not taken, and no save span is recorded for it: a save that did not happen is not measured as a 0 ms one.
+ */
+export function savesAt(store: Pick<RunStore, "durable">, terminal: boolean): boolean {
+  return terminal || store.durable !== false;
+}
+
+/**
+ * The settle span's own fact: whether the run's store is durable (`durable: 1`) and so was handed this settle's checkpoint whatever
+ * the settle's kind. A reader of the spans (the bench's `missingDurableSaves`) can then tell a store that keeps nothing, whose
+ * yielded settles have no `store_save` by design, from a durable one that lost a save.
+ */
+export function settleCounters(store: Pick<RunStore, "durable">): { durable: 0 | 1 } {
+  return { durable: store.durable === false ? 0 : 1 };
+}
+
+/**
+ * EVERY save hands the store its own snapshot, never the live object: the live state goes on after a yield or a pause (more
+ * spans, the next tick), and even after a terminal save the host still appends its own spans and work evidence to it.
+ */
+async function saveCheckpoint(input: RunAgentInput, state: RunState, kind: RunOutcome["kind"]): Promise<void> {
+  const saved = checkpointSnapshot(state);
+  try {
+    await measureWorkflow(input.ports.events, { ...workflowScope(input, state.step), operation: 'store_save' }, 'settle', () => input.ports.store.save(saved));
+  } catch (err) {
+    // A store that cannot save still returns the state to the caller, who holds it, and the failure is on the run's trace.
+    await emit(input.ports.events, { kind: "run.store_save_failed", step: state.step, outcome: kind, reason: err instanceof Error ? err.message : String(err) });
+  }
 }
 

@@ -574,6 +574,7 @@
     "localReasonF16": "需要 WebGPU 16 位着色器，但此 GPU 不支持。",
     "localReasonBuffer": "所需的 GPU 缓冲区超出此设备的上限。",
     "localReasonEngine": "此处暂不支持该引擎。",
+    "localReasonArchitecture": "本地引擎暂不支持此类型的模型。",
     "localReasonVram": "所需的 GPU 显存超出此设备的容量。",
     "localReasonMemory": "无 GPU 运行时所需的内存超出此设备的容量。",
     "localBackendGpu": "GPU",
@@ -1632,6 +1633,8 @@
       "terminalReady": "输入命令以启动 Shell。",
       "trainTag": "训练",
       "fileLoadFailed": "无法加载 {path} — 请再次点击重试。",
+      "datasetGroupInvalid": "{path} 已保存，但未添加到你的训练数据集：有一行的“group”不是文本或过长。请修正后重新创建该文件。",
+      "datasetNotRegistered": "{path} 已保存，但无法添加到你的训练数据集。",
       "fileFetchFailed": "{path} — 获取失败",
       "scaffoldRestoredCorrupt": "{path} 已损坏 — 已从初始模板恢复",
       "scaffoldRestoredEmpty": "{path} 为空 — 已从初始模板恢复",
@@ -40863,7 +40866,7 @@
           "可断点续传的 Hugging Face 下载并进行 sha256 校验，以及 import-ollama，可直接复用现有的 Ollama 模型库而无需重新下载。",
           "Synapse 桌面应用：在它的 AI 项目类型中为你运行 bfi，按你的机器适配模型，并承载 MCP 连接器、私有的 Evermind 记忆和本地代码索引。"
         ],
-        "status": "CPU 路径已发布。GPU 后端（CUDA、ROCm、Metal、Vulkan）可以编译，但尚未测量与 llama-bench 相比的 GPU 吞吐量，发布的二进制文件也尚未签名。",
+        "status": "CPU 路径已发布。GPU 后端（CUDA、ROCm、Metal、Vulkan）可以编译，但尚未测量与 llama-bench 相比的 GPU 吞吐量，发布的二进制文件也尚未签名。当前版本还无法加载 Bonsai 2、Qwen3.5 和 Llama 模型。",
         "quickStartNote": "用 Cargo 从源码安装 CLI，检查模型是否适合这台电脑，下载模型并启动服务器。",
         "usage": "Synapse 就是桌面上的 Builderforce。它为 Claude Code、你的脚本以及 Builderforce 扩展提供本地模型。扩展通过 ~/.builderforce/desktop.json 找到 bf-context 服务，通过 ~/.builderforce/bfi.json 找到 bfi serve 引擎，而上下文服务和代码索引也为扩展提供支持。"
       },
@@ -41018,7 +41021,8 @@
     "errDenied": "连接请求被拒绝。",
     "errExpired": "该代码已过期 — 请重新连接。",
     "errStart": "无法开始重新连接。",
-    "errFailed": "无法重新连接。"
+    "errFailed": "无法重新连接。",
+    "errManagerRequired": "需要管理者角色"
   },
   "knowledgeGraph": {
     "title": "知识",
@@ -44497,7 +44501,7 @@
         },
         {
           "question": "我可以运行哪些模型？",
-          "answer": "Qwen3 系列和 Bonsai 混合系列。Synapse 会下载适合你设备的规模，最小可到 248 MB、572 MB 或 1.16 GB 的 Bonsai 1-bit 模型。"
+          "answer": "Qwen3 系列和 Bonsai 1-bit 系列。Synapse 会下载适合你设备的规模，最小可到 248 MB、572 MB 或 1.16 GB 的 Bonsai 1-bit 模型。"
         },
         {
           "question": "为什么打开安装程序时电脑会发出警告？",

@@ -5,24 +5,26 @@
  * The engine is brain-embedded's `createBfiEmbedder` (the native addon in the editor and the
  * agent runtime, the wasm in a page); it is taken structurally so this package imports
  * neither. The port's fingerprint is built from the declaration (`EMBEDDER_CHAIN`) and the
- * width and recipe the ENGINE returned — never from a constant here — so a store written
+ * width and recipe REVISION the ENGINE returned — never from a constant here — so a store written
  * by another model, another recipe revision or another width is another fingerprint and is
- * re-embedded, not mixed. A recipe the engine reports that differs from the declaration is
- * refused: the declaration's `revision` is bumped together with the engine's recipe.
+ * re-embedded, not mixed. A recipe the declaration does not accept is refused
+ * (`embeddingRevisions.ts`), and so is any answer whose revision is not the one the engine
+ * stated in its support record and gave at first.
  */
 
-import { EMBEDDER_CHAIN, declaredEmbedderFingerprint, type EmbedderDeclaration, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import { EMBEDDER_CHAIN, type EmbedderDeclaration, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import type { IdleScheduler, WarmEmbedderSource } from './contract.js';
 import { idleLoadedEmbedder } from './embedderChain.js';
+import { checkRecipe, engineVectorFingerprint, type EmbedRecipe } from './embeddingRevisions.js';
 
 /** What `createBfiEmbedder(...).embed` returns, structurally. */
-export interface BfiEmbedResult {
+export interface BfiEmbedResult extends EmbedRecipe {
     vectors: Float32Array[];
     dimensions: number;
-    pooling: string;
-    normalised: boolean;
-    revision: string;
 }
+
+/** The revision the engine states (`engineEmbeddingRevision`); undefined where it cannot be asked. Rejects a refused recipe. */
+export type StatedRevision = () => Promise<string | undefined>;
 
 /** A host's embedding engine, structurally (`BfiEmbedder` of `@seanhogg/builderforce-brain-embedded/bfi`). */
 export interface BfiTextEmbedder {
@@ -37,30 +39,23 @@ export function defaultEmbedderLink(): EmbedderDeclaration {
     return EMBEDDER_CHAIN[0]!;
 }
 
-function checkRecipe(link: EmbedderDeclaration, got: BfiEmbedResult): void {
-    if (got.pooling !== link.pooling || got.normalised !== link.normalised || got.revision !== link.revision) {
-        throw new Error(
-            `embedder ${link.id}: the engine's recipe (${got.pooling}, ${got.normalised ? 'l2' : 'raw'}, ${got.revision}) is not the declared one ` +
-            `(${link.pooling}, ${link.normalised ? 'l2' : 'raw'}, ${link.revision}); bump the declaration's revision with the engine's`,
-        );
-    }
-}
-
 /**
- * The port over `engine`, its width learned by one probe embed. Throws when the engine's
- * recipe is not the declared one.
+ * The port over `engine`, its width and revision learned by one probe embed. Throws when the
+ * engine's recipe is not one the declaration accepts, or not the one it `stated`.
  */
-export async function bonsaiPort(engine: BfiTextEmbedder, link: EmbedderDeclaration = defaultEmbedderLink()): Promise<EmbedderPort> {
+export async function bonsaiPort(engine: BfiTextEmbedder, link: EmbedderDeclaration = defaultEmbedderLink(), stated?: StatedRevision): Promise<EmbedderPort> {
+    const expected = await stated?.();
     const probe = await engine.embed([DIMS_PROBE]);
-    checkRecipe(link, probe);
+    checkRecipe(link, probe, expected);
     const dims = probe.dimensions;
-    const fingerprint = declaredEmbedderFingerprint(link, dims);
+    const revision = probe.revision;
+    const fingerprint = engineVectorFingerprint(link, dims, revision);
     return {
         fingerprint,
         dims,
         async embed(texts) {
             const out = await engine.embed(texts);
-            checkRecipe(link, out);
+            checkRecipe(link, out, revision);
             if (out.dimensions !== dims) throw new Error(`embedder ${link.id}: ${out.dimensions} dims, expected ${dims}`);
             if (out.vectors.length !== texts.length) throw new Error(`embedder ${link.id}: ${out.vectors.length} vectors for ${texts.length} texts`);
             return out.vectors;
@@ -77,6 +72,7 @@ export interface BonsaiEmbedderSourceOptions {
     /** Told why the model could not load. */
     report?: (error: unknown) => void;
     link?: EmbedderDeclaration;
+    stated?: StatedRevision;
 }
 
 /**
@@ -88,7 +84,7 @@ export function bonsaiEmbedderSource(options: BonsaiEmbedderSourceOptions): Warm
     return idleLoadedEmbedder({
         id: link.id,
         stamp: options.stamp,
-        load: () => bonsaiPort(options.engine, link),
+        load: () => bonsaiPort(options.engine, link, options.stated),
         idle: options.idle,
         ...(options.report ? { report: options.report } : {}),
     });

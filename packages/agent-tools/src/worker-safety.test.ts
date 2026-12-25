@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const SRC = dirname(fileURLToPath(import.meta.url));
 
 /** Modules published behind a node-only export condition (see package.json `exports`). */
-const NODE_ONLY_MODULES = new Set(["node-path.ts", "node-symbols.ts", "node-git-ignore.ts", "node-desktop.ts", "node-research.ts", "node-git-remote.ts", "node-prefetch.ts", "node-posix-shell.ts", "node-git-history.ts", "node-local-sqlite.ts", "node-knowledge-store.ts", "node-process.ts", "node-text-search.ts", "node-index-layout.ts", "node-watch-port.ts", "node-workspace.ts", "node-workspace-fs.ts"]);
+const NODE_ONLY_MODULES = new Set(["node-path.ts", "node-symbols.ts", "node-git-ignore.ts", "node-desktop.ts", "node-research.ts", "node-git-remote.ts", "node-prefetch.ts", "node-posix-shell.ts", "node-git-history.ts", "node-local-sqlite.ts", "node-knowledge-store.ts", "node-process.ts", "node-text-search.ts", "node-index-layout.ts", "node-watch-port.ts", "node-workspace.ts", "node-workspace-fs.ts", "node-bfi-host.ts", "node-file-facts.ts", "node-git-start-gate.ts"]);
 
 function sourceFiles(): string[] {
   return readdirSync(SRC)
@@ -133,6 +133,23 @@ describe("worker safety: document-contract stays zod-free", () => {
         if (specifier === "zod" || specifier.startsWith("zod/") || specifier === "@builderforce/document-contract") {
           offenders.push(`${relative(SRC, file)}: ${specifier}`);
         }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("worker safety: the package root's whole import graph", () => {
+  // regression: sourcePerformance imported `#performance-parser`, which the `node` condition (Next's server build) resolved to the
+  // Node-only tree parser. The scan below reads top-level files for `node:` only, so neither that nor a `node-*/` folder was seen.
+  it("regression: reaches no Node-only parser, no `node-*` module and no conditional `#` import", () => {
+    const offenders: string[] = [];
+    for (const file of reachableFiles(join(SRC, "index.ts"))) {
+      const path = relative(SRC, file).split(sep).join("/");
+      if (/^node-/.test(path)) offenders.push(path);
+      for (const specifier of codeImports(file)) {
+        const nodeParser = specifier.startsWith("@builderforce/code/") && isNodeOnlySubpath(`.${specifier.slice("@builderforce/code".length)}`);
+        if (nodeParser || specifier.startsWith("#")) offenders.push(`${path}: ${specifier}`);
       }
     }
     expect(offenders).toEqual([]);

@@ -26,6 +26,7 @@ export type KimiConnectState =
 function failureMessage(failure: ReconnectFailure): string {
   if (failure.reason === 'denied') return t('kimiDenied');
   if (failure.reason === 'expired') return t('kimiExpired');
+  if (failure.reason === 'manager_required') return t('connErrManagerRequired');
   return t('kimiFailed', failure.detail ?? failure.reason);
 }
 

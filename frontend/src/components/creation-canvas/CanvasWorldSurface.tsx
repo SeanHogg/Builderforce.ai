@@ -124,6 +124,8 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       agents={focus.agents}
       replay={focus.replay ?? LIVE_REPLAY}
       initialTab={focus.initialTab}
+      // As in the mockup, the World opens uncovered; only a link that names a chat or an agent opens the panel on it.
+      initiallyOpen={focus.chats.length > 0 || focus.agents.length > 0}
       focusTab={stationTab}
       interactive={interactive}
       onGo={onGo}

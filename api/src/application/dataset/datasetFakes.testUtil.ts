@@ -37,6 +37,9 @@ export class FakeDatasetBlobs implements DatasetBlobStore {
   async getText(key: string): Promise<string | null> {
     return this.objects.get(key)?.text ?? null;
   }
+  async exists(key: string): Promise<boolean> {
+    return this.objects.has(key);
+  }
 }
 
 export function storedFact(key: string, content: string, path?: string): StoredFact {
@@ -75,7 +78,7 @@ export function fakeSourcePorts(state: Partial<FakeSourceState> = {}): { ports: 
     ports: {
       knowledge: {
         scopes: async () => s.scopes,
-        facts: async (_tenantId, _projectId, rootId) => s.facts[rootId] ?? null,
+        facts: async (_tenantId, _projectId, rootIds) => new Map(rootIds.flatMap((id) => (s.facts[id] ? [[id, s.facts[id]] as const] : []))),
       },
       runTraces: {
         sft: async (_tenantId, filter) => {

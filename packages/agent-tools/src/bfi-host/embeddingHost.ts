@@ -13,6 +13,7 @@ import type { EmbedderDeclaration } from '@seanhogg/builderforce-memory/knowledg
 import { formatLocalModelRef } from '@seanhogg/builderforce-local-inference';
 import type { HfModelStore } from '@seanhogg/builderforce-local-inference/model-store';
 import { defaultEmbedderLink, type BfiTextEmbedder } from '../knowledge/index/bonsaiEmbedder.js';
+import { engineEmbeddingRevision } from '../knowledge/index/embeddingRevisions.js';
 import { fileStamp, modelFileStamp } from './modelFiles.js';
 
 /** What `createBfiEmbedder` takes, with the host's module type `M` left open. */
@@ -42,7 +43,14 @@ export interface EmbeddingHost<E> {
     embedder(): E | null;
     /** The model's cached file as `<path>@<save time>`, or undefined when it is not cached. */
     stamp(): string | undefined;
+    /** The recipe revision the addon's support record states (`engineEmbeddingRevision`); undefined where there is no addon. */
+    revision(): Promise<string | undefined>;
     dispose(): void;
+}
+
+/** The addon's support record: compile-time constants and this machine's devices, read without a loaded model. */
+interface SupportingModule {
+    BfiEngine?: { support?(): Promise<object> };
 }
 
 export function createEmbeddingHost<M, E extends BfiTextEmbedder & { dispose(): void }>(
@@ -51,12 +59,18 @@ export function createEmbeddingHost<M, E extends BfiTextEmbedder & { dispose(): 
     const link = options.link ?? defaultEmbedderLink();
     const ref = formatLocalModelRef('bfi', link.model);
     let embedder: E | null | undefined;
+    let stated: string | undefined;
     return {
         embedder() {
             if (embedder !== undefined) return embedder;
             const native = options.native();
             embedder = native ? options.createEmbedder({ loadBfi: async () => native, store: options.store, model: link.model }) : null;
             return embedder;
+        },
+        async revision() {
+            const engine = (options.native() as SupportingModule | null)?.BfiEngine;
+            // The recipe is compiled into the addon, so one answer holds for the process; a failed read is asked again.
+            return (stated ??= engineEmbeddingRevision(await engine?.support?.(), link));
         },
         stamp: () => (options.modelFile ? fileStamp(options.modelFile) : modelFileStamp(options.modelDir, ref)),
         dispose() {

@@ -13,8 +13,10 @@
 import type { EmbedderPort, PartitionRegistry } from '@seanhogg/builderforce-memory/knowledge';
 import { isCodePath, loadCodePartitions } from '../codePack.js';
 import type { HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles } from './contract.js';
+import { reportHostEmbedder } from './hostEmbedder.js';
 import { createHostKnowledgeIndex } from './hostIndex.js';
-import { knowledgeIndexPath } from './persistence.js';
+import { idlePerKey } from './idle.js';
+import { knowledgeIndexPath, olderIndexPaths } from './persistence.js';
 import { rootRelOf } from '../rootId.js';
 import { seedCodeCards, type SeedGraphBuilder, type SymbolFile } from './seedCode.js';
 
@@ -67,6 +69,8 @@ export function createKnowledgeIndexRegistry(o: KnowledgeIndexRegistryOptions): 
     const seeded = new Map<string, Set<string>>();
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     const seeding = new Map<string, Promise<void>>();
+    /** Per root: the host has one scheduler, and one root's pass must not replace another's. */
+    const idleFor = idlePerKey(o.idle, (e) => o.onError?.(e));
 
     const workspaceOf = (rootId: string): string | undefined => {
         // A workspace folder's id, or `<folder id>:<rel>` for a folder reviewed inside it (`rootIdFor`).
@@ -94,9 +98,11 @@ export function createKnowledgeIndexRegistry(o: KnowledgeIndexRegistryOptions): 
         const workspace = workspaceOf(rootId);
         index = createHostKnowledgeIndex({
             rootId,
-            ...(workspace && o.files ? { path: knowledgeIndexPath(workspace, rootId), files: o.files } : {}),
+            ...(workspace && o.files ? { path: knowledgeIndexPath(workspace, rootId), olderPaths: olderIndexPaths(workspace, rootId), files: o.files } : {}),
             ...(o.embedder ? { embedder: o.embedder } : {}),
-            idle: o.idle,
+            idle: idleFor(rootId),
+            detachRebuild: true,
+            notice: reportHostEmbedder,
             ...(isCodeRoot(rootId, workspace) ? { seed: seed(rootId, workspace), waitForSeed: () => seeding.get(rootId) } : {}),
             ...(o.onError ? { onError: o.onError } : {}),
         });

@@ -18,8 +18,11 @@
  *   4. {@link insertArtifactRecord}: the manifest, the `model_artifacts` row, the list-cache bump;
  *   5. ONE `own_model.artifact` span (§4a), on failure too, with `error` set.
  *
- * Atomic from the caller's view: a refusal writes nothing, and a failed write or insert removes
- * every key the writer handed over (the chunked door removes its own, once its session is retired).
+ * Atomic from the caller's view: a refusal writes nothing, and a failed write or an insert the database
+ * refused removes every key the writer handed over (the chunked door removes its own, once its session
+ * is retired). An insert that failed any other way may have committed, or may yet: its row is looked up,
+ * and found, it is the success it was. Not found ({@link RegistrationUnknownError}), the files are kept
+ * and reported, because no row now does not prove there will be none (`artifactRegistration.ts`).
  * The result is typed, never a thrown string.
  */
 import {
@@ -35,9 +38,11 @@ import { bumpCacheVersionSafe, type CacheEnv } from '../../infrastructure/cache/
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { ArtifactBlobStore, ArtifactRecord, ArtifactRepository } from './artifactRepository';
 import { artifactR2Prefix } from './artifactLayout';
+import { RegistrationUnknownError, insertOrFind } from './artifactRegistration';
 import { artifactsVersionKey } from './artifactReads';
 import { emitOwnModelSpan, newOwnModelTraceId, wallClock, type OwnModelSpanSink } from './ownModelSpanSink';
 import {
+  storedArchitecture,
   validateArtifactHeadersLazily,
   type ArtifactHeaderReader,
   type ArtifactHeadersVerdict,
@@ -61,7 +66,7 @@ export interface ArtifactDescription {
   tenantId: number;
   format: ArtifactFormat;
   createdBy?: string | null;
-  /** Overrides what validation reads (a GGUF's own header wins when this is absent). */
+  /** What the caller declares; a GGUF's own header wins over it ({@link storedArchitecture}). */
   architecture?: string | null;
   base?: ArtifactBase | null;
   adapterOf?: string | null;
@@ -106,7 +111,7 @@ export interface ArtifactWriter<F extends ArtifactSizedFile> {
 const SOURCE = 'modelArtifacts.intakeArtifact';
 
 /** The intake's ports: a door may bind its own `insert` (the chunked door's is fenced on its session). */
-export type ArtifactIntakeDeps = Omit<StoreArtifactDeps, 'repo'> & { repo: Pick<ArtifactRepository, 'findById' | 'insert'> };
+export type ArtifactIntakeDeps = Omit<StoreArtifactDeps, 'repo'> & { repo: Pick<ArtifactRepository, 'findById' | 'findByPrefix' | 'insert'> };
 
 export async function intakeArtifact<F extends ArtifactSizedFile>(
   deps: ArtifactIntakeDeps,
@@ -156,15 +161,16 @@ export async function intakeArtifact<F extends ArtifactSizedFile>(
       id,
       r2Prefix,
       files,
-      architecture: input.architecture?.trim() || verdict.architecture || '',
+      architecture: storedArchitecture(verdict.architecture, input.architecture),
       traceId,
     });
     await emitOwnModelSpan(deps.spans, input.tenantId, timer.finish(metrics));
     return { ok: true, artifact };
   } catch (err) {
     Object.assign(metrics, timing);
-    await removeArtifactFiles(deps.blobs, written);
-    reportCaughtError(err, { source: SOURCE, operation: 'store', context: { tenantId: input.tenantId, format: input.format } });
+    const kept = err instanceof RegistrationUnknownError ? written.length : 0;
+    if (!kept) await removeArtifactFiles(deps.blobs, written);
+    reportCaughtError(err, { source: SOURCE, operation: 'store', context: { tenantId: input.tenantId, format: input.format, ...(kept ? { r2Prefix, filesKept: kept } : {}) } });
     return fail('storage_failed', 'the artifact could not be stored');
   }
 }
@@ -201,9 +207,9 @@ export interface ArtifactRegistration extends ArtifactDescription {
   traceId: string;
 }
 
-/** The manifest, the `model_artifacts` row and the list-cache bump. THROWS when the insert does. */
+/** The manifest, the `model_artifacts` row and the list-cache bump. THROWS when the row is not known to exist ({@link insertOrFind}). */
 export async function insertArtifactRecord(
-  deps: { repo: Pick<ArtifactRepository, 'insert'>; cache?: CacheEnv },
+  deps: { repo: Pick<ArtifactRepository, 'findByPrefix' | 'insert'>; cache?: CacheEnv },
   reg: ArtifactRegistration,
 ): Promise<ArtifactRecord> {
   // The journey trace rides IN the manifest, so a host that rebuilds the artifact's row from its
@@ -222,7 +228,7 @@ export async function insertArtifactRecord(
     },
     reg.traceId,
   );
-  const artifact = await deps.repo.insert({
+  const artifact = await insertOrFind(deps.repo, {
     id: reg.id,
     tenantId: reg.tenantId,
     format: reg.format,

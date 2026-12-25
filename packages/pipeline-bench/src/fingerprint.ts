@@ -31,6 +31,7 @@ export function orderedSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric
  */
 function logicalSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
   const ordered = orderedSpans(metrics);
+  const lastKernel = lastKernelTicks(ordered);
   const path: WorkflowMetric[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const m = ordered[i]!;
@@ -44,9 +45,53 @@ function logicalSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
         continue;
       }
     }
+    if (isTickCheckpoint(m, i, lastKernel)) continue;
     path.push(m);
   }
   return path;
+}
+
+/**
+ * Where each run's last kernel tick opened, by run id (one entry per run, its sub-agents included). Only a durable store is handed
+ * a checkpoint at a yield or a pause; a store that keeps nothing (`RunStore.durable: false`) is handed only the terminal save. So
+ * whether a tick's save shows depends on the host's storage, not on the pipeline: see {@link isTickCheckpoint}.
+ */
+function lastKernelTicks(ordered: readonly WorkflowMetric[]): Map<string | undefined, number> {
+  const last = new Map<string | undefined, number>();
+  ordered.forEach((m, i) => { if (m.stage === "kernel" && !m.operation) last.set(m.runId, i); });
+  return last;
+}
+
+/**
+ * A save that a later kernel tick of the same run follows is a tick's checkpoint, and is left out of the compared path. The
+ * terminal save, which no kernel follows, stays on every host. Raw spans still drive timings and operation counts, and a save that
+ * was skipped is absent from them, never a 0. The durable restore pair above reads the save off the ordered spans, so it is matched
+ * before the save is dropped.
+ */
+function isTickCheckpoint(m: WorkflowMetric, at: number, lastKernel: ReadonlyMap<string | undefined, number>): boolean {
+  return m.stage === "settle" && m.operation === "store_save" && (lastKernel.get(m.runId) ?? -1) > at;
+}
+
+/**
+ * How many non-terminal settles of a DURABLE store have no `store_save`. The path drops tick saves whatever the store, so without
+ * this a durable host that lost them (a store wrongly declared `durable: false`, a broken save rule) would match a correct one, and
+ * its resume would break unseen. A settle is read off its CLOSED span, which carries the store's durability (`durable: 1`); a span
+ * without that counter (an older recording) is not judged. A settle is non-terminal when a later kernel tick of the same run opens
+ * after it; its save is the `store_save` of the same run and step.
+ */
+export function missingDurableSaves(metrics: readonly WorkflowMetric[]): number {
+  const lastKernelAt = new Map<string | undefined, number>();
+  const saved = new Set<string>();
+  for (const m of metrics) {
+    if (m.stage === "kernel" && !m.operation) lastKernelAt.set(m.runId, Math.max(lastKernelAt.get(m.runId) ?? -Infinity, m.startedAt));
+    else if (m.stage === "settle" && m.operation === "store_save") saved.add(`${m.runId ?? ""}:${m.step}`);
+  }
+  let missing = 0;
+  for (const m of metrics) {
+    if (m.stage !== "settle" || m.operation || m.status === "running" || m.counters?.durable !== 1) continue;
+    if ((lastKernelAt.get(m.runId) ?? -Infinity) > m.startedAt && !saved.has(`${m.runId ?? ""}:${m.step}`)) missing += 1;
+  }
+  return missing;
 }
 
 /** `stage` or `stage:operation` per span, timings stripped; a step repeated back to back (one per kernel turn) counts once. */
@@ -61,6 +106,14 @@ export function stagePath(metrics: readonly WorkflowMetric[]): string[] {
     last.set(lane, name);
     return [{ ordinal, name, ...(lane ? { lane } : {}) }];
   }));
+}
+
+/**
+ * A span of the run's deterministic finish: the surface's close-out (`close_out`) or a verified reply's whole decision
+ * (`verified_reply`, recorded as `close_out` before it had its own name), so a fingerprint reads the same across that rename.
+ */
+export function isDeterministicFinishSpan(operation: string | undefined): boolean {
+  return operation === "close_out" || operation === "verified_reply";
 }
 
 /** Who answered: the prefetch gate, the memory answer, or the kernel. */
@@ -166,10 +219,11 @@ function routeSequence(turns: NonNullable<BenchRun["turns"]>): string[] {
 /** The run's fingerprint, read in canonical tool names (`toolNames`) before acceptance and consistency. */
 export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: StopOutcome, toolNames?: ToolNames): Fingerprint {
   const run = canonicalRun(surfaceRun, toolNames);
+  const missing = missingDurableSaves(run.workflow);
   const derived: Fingerprint["helpers"] = {
     prefetchVerdict: answeredBy(run) === "prefetch" ? "ANSWER" : run.helpers?.prefetchVerdict,
     memoryVerdict: answeredBy(run) === "memory" ? "hit" : run.helpers?.memoryVerdict,
-    deterministicFinish: run.workflow.some((m) => m.operation === "close_out"),
+    deterministicFinish: run.workflow.some((m) => isDeterministicFinishSpan(m.operation)),
     // D4: the temperature each role asked with, read off the recorded turns (a surface's own report of it is overridden).
     samplingByRole: samplingByRoleOf(run.turns) ?? run.helpers?.samplingByRole,
     // D2, in canonical names: whether every turn's advertised order agrees (compared), and what the first tool-carrying turn
@@ -188,5 +242,6 @@ export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: St
     toolSequence: laneSequence(run.toolCalls),
     modelTurns: { ...run.modelTurns },
     accepted: acceptanceFailures(prompt, run, stop).length === 0,
+    ...(missing > 0 ? { missingDurableSaves: missing } : {}),
   };
 }

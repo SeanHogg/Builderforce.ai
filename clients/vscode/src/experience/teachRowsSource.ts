@@ -15,6 +15,9 @@ export async function loadTeachRows(provider: ExperienceHostProvider): Promise<D
   const [skills, summaries] = await Promise.all([host.store.listSkills(), host.store.listEpisodes()]);
   const episodes = (await Promise.all(summaries.map((s) => host.store.getEpisode(s.id)))).filter((e): e is Episode => !!e);
   const documents = engine.experienceDocuments(episodes, skills);
-  const items = [...skills, ...episodes].map((item) => ({ id: item.id, name: item.name, program: item.program }));
+  const items = [
+    ...skills.map(({ id, name, program, sourceEpisode }) => ({ id, name, program, sourceEpisode })),
+    ...episodes.map(({ id, name, program }) => ({ id, name, program })),
+  ];
   return teachDatasetRows(documents, items);
 }

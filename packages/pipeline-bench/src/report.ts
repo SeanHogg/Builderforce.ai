@@ -4,9 +4,9 @@
  * share, waste, request drift, Stop latency). Pure: the CLI renders it (`reportMarkdown.ts`) and writes the JSON.
  */
 
-import { WORKFLOW_STAGES, type WorkflowMetric, type WorkflowOperation, type WorkflowStage } from "@builderforce/agent-run";
+import { WORKFLOW_STAGES, summarizeComputeUse, workflowAttempts, type ComputeUseSummary, type WorkflowMetric, type WorkflowOperation, type WorkflowStage } from "@builderforce/agent-run";
 import { stageKey, type BenchMode, type BenchRun, type FirstTokenSource, type RequestDrift, type StageSample } from "./contract.js";
-import { answeredBy, orderedSpans, totalTurns } from "./fingerprint.js";
+import { answeredBy, isDeterministicFinishSpan, orderedSpans, totalTurns } from "./fingerprint.js";
 import { cellStandardsFails } from "./standardsFails.js";
 import { cellEfficiency } from "./efficiencyFindings.js";
 import { percentile } from "@builderforce/code/measure";
@@ -72,6 +72,12 @@ export interface CellReport {
   efficiencyMeasured?: number;
   /** Distinct efficiency rules some repeat could not measure. Present exactly when {@link efficiencyFindings} is. */
   efficiencyUnmeasured?: number;
+  /**
+   * On-device compute use of the cell's model requests (§7 criterion 7): each field's p50 over the requests that reported it,
+   * `unmeasured` when none did. A replay cell runs no inference, so every field is `unmeasured` (never 0). Absent only on a
+   * report written before this field existed.
+   */
+  compute?: ComputeUseSummary;
   errors: string[];
 }
 
@@ -159,13 +165,24 @@ function catalogCache(runs: readonly BenchRun[]): Pick<CellReport, "catalogCache
   } };
 }
 
+/** Each repeat's spans once (a live and a durable copy of one span count once), streamed into the ONE compute summary. */
+function* attemptsOf(runs: readonly BenchRun[]): Generator<WorkflowMetric> {
+  for (const run of runs) yield* workflowAttempts(run.workflow);
+}
+
+/** The cell's compute use: one pass over its repeats' spans (`summarizeComputeUse`). */
+export function cellCompute(runs: readonly BenchRun[]): ComputeUseSummary {
+  return summarizeComputeUse(attemptsOf(runs));
+}
+
 /** One (prompt, surface)'s report over its repeats. */
 export function cellReport(records: readonly BenchRecord[]): CellReport {
   const runs = records.map((r) => r.run);
   const first = runs[0]!;
   const turns = runs.map((r) => totalTurns(r.modelTurns));
   const clocks = firstTokenClocks(runs);
-  const saved = runs.map(run => orderedSpans(run.workflow.filter(m => m.status === "completed" && m.operation === "close_out"))
+  // The verified reply's decision carries the turn it saved (`verified_reply`); a trace recorded before it was named reads `close_out`.
+  const saved = runs.map(run => orderedSpans(run.workflow.filter(m => m.status === "completed" && isDeterministicFinishSpan(m.operation)))
     .reduce((n, m) => n + (m.counters?.modelTurnsAvoided ?? 0), 0));
   const promptBytes = runs.flatMap((r) => (r.turns ?? []).flatMap((t) => (t.promptBytes !== undefined ? [t.promptBytes] : [])));
   const stops = runs.flatMap(run => {
@@ -203,6 +220,7 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     },
     ...cellStandardsFails(runs),
     ...cellEfficiency(runs),
+    compute: cellCompute(runs),
     errors: runs.flatMap((r) => (r.error ? [r.error] : [])),
   };
 }

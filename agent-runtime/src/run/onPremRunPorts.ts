@@ -99,7 +99,11 @@ export function onPremPolicy(input: OnPremPolicyInput): RunPolicy {
   };
 }
 
-/** The store of a one-invocation run: nothing is loaded and nothing kept, but for what the surface names. */
+/**
+ * The store of a one-invocation run: nothing is loaded and nothing kept, but for what the surface names. With no `save` of the
+ * surface's own it keeps nothing (`durable: false`), so only the terminal settle checkpoints. A surface that names its own `save`
+ * reads what it is handed, so its store stays durable and every settle saves to it.
+ */
 export function inMemoryStore(own: Partial<RunStore> = {}): RunStore {
-  return { load: () => undefined, save: () => undefined, ...own };
+  return { load: () => undefined, save: () => undefined, ...(own.save ? {} : { durable: false as const }), ...own };
 }

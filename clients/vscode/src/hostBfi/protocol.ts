@@ -1,8 +1,8 @@
 /**
  * What the extension host hands its `bfi` worker. Every frame between them is
  * brain-embedded's: the page-engine frames and the engine-worker lifecycle's
- * (`engineWorker.invalidate` / `engineWorker.fatal`) — except the two frames below: the span
- * frame, worker to host only, and the tenant-traces frame, host to worker only.
+ * (`engineWorker.invalidate` / `engineWorker.fatal`) — except the frames below: the span and
+ * GPU-refused frames, worker to host only, and the tenant-traces frame, host to worker only.
  *
  * Pure — no Node imports — shared by `runtime.ts` and `worker.ts`.
  */
@@ -26,7 +26,7 @@ export interface HostBfiWorkerData {
 }
 
 /**
- * The worker's ONE frame of its own beside brain-embedded's: a finished `own_model.serve` span
+ * A frame of the worker's own beside brain-embedded's: a finished `own_model.serve` span
  * of a tenant model's first decode (`tenantServeSpans.ts`). The worker has no API client, so
  * the host posts it (`ownModelSpanPoster.ts`); the host consumes the frame and never hands it to
  * the page-engine bridge.
@@ -36,6 +36,22 @@ export const HOST_BFI_SPAN_FRAME = "hostBfi.ownModelSpan";
 export interface HostBfiSpanFrame {
   type: typeof HOST_BFI_SPAN_FRAME;
   span: import("@builderforce/model-artifact").OwnModelSpan;
+}
+
+/**
+ * The worker's GPU refused a model (`BfiEngineOptions.onGpuRefused`). The picker reads the host's
+ * support record, not the worker's, so the host adds the ref to it and the row's badge says CPU.
+ */
+export const HOST_BFI_GPU_REFUSED_FRAME = "hostBfi.gpuRefused";
+
+export interface HostBfiGpuRefusedFrame {
+  type: typeof HOST_BFI_GPU_REFUSED_FRAME;
+  ref: string;
+}
+
+export function isHostBfiGpuRefusedFrame(message: unknown): message is HostBfiGpuRefusedFrame {
+  const frame = message as { type?: unknown; ref?: unknown } | null | undefined;
+  return frame?.type === HOST_BFI_GPU_REFUSED_FRAME && typeof frame.ref === "string";
 }
 
 /**

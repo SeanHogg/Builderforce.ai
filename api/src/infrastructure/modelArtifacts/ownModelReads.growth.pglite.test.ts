@@ -10,7 +10,7 @@ import type { Env } from '../../env';
 import type { Db } from '../database/connection';
 import { __clearL1CacheForTests } from '../cache/readThroughCache';
 import { listArtifacts } from '../../application/modelArtifacts/artifactReads';
-import { TENANT_ROUTING_LIMIT, loadTenantRoutingRows } from '../../application/modelArtifacts/tenantRoutingCatalog';
+import { TENANT_ROUTING_LIMIT, TENANT_ROUTING_MAX_PAGES, loadTenantRoutingRows } from '../../application/modelArtifacts/tenantRoutingCatalog';
 import { ArtifactDbRepository } from './artifactDbRepository';
 import { ModelEvalDbRepository } from './modelEvalDbRepository';
 import { TenantRoutingCandidateDbReader } from './tenantRoutingBinding';
@@ -59,6 +59,13 @@ const evals = (n: number, over: number) => `
   INSERT INTO model_evals (tenant_id, artifact_id, dataset_id, engine, source, scored, rows, metrics, artifact_digest, created_at)
   SELECT 7, ${uuid(`1 + g % ${over}`)}, 'ds', 'bfi', 'client', true, 20, '{"rougeL":0.5,"rowScores":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]}', 'e' || g, now() - g * interval '1 second'
     FROM generate_series(1, ${n}) g`;
+/** `n` role-opted models, model `g` serving artifact `g`; `age` (SQL over `g`) says how long ago it was updated. */
+const opted = (n: number, age = `g * interval '1 minute'`) => `
+  INSERT INTO tenant_models (tenant_id, name, slug, params, artifact_id, updated_at)
+  SELECT 7, 'm' || g, 'm' || g, '{"roles":["code"]}', ${uuid('g')}, now() - ${age} FROM generate_series(1, ${n}) g`;
+
+/** The slugs tenant 7's routing load answers. */
+const routed = async () => (await loadTenantRoutingRows({ cache: CACHE, candidates: new TenantRoutingCandidateDbReader(db), evals: new ModelEvalDbRepository(db) }, 7)).map((row) => row.slug);
 
 interface PlanNode {
   'Node Type': string; 'Index Name'?: string; 'Actual Rows': number; 'Actual Loops': number;
@@ -136,30 +143,61 @@ describe('reads of a tenant with 100, 1 000 and 10 000 rows', () => {
   });
 
   it('regression: the routing catalog reads and answers at most TENANT_ROUTING_LIMIT models, the last updated first', async () => {
-    const models = (n: number) => `INSERT INTO tenant_models (tenant_id, name, slug, params, artifact_id, updated_at)
-      SELECT 7, 'm' || g, 'm' || g, '{"roles":["code"]}', ${uuid('g')}, now() - g * interval '1 minute' FROM generate_series(1, ${n}) g`;
-    const ports = { cache: CACHE, candidates: new TenantRoutingCandidateDbReader(db), evals: new ModelEvalDbRepository(db) };
     let slugs: string[] = [];
-    const costs = await grown((n) => [artifacts(n), evals(n, n), models(n)], async () => {
-      slugs = (await loadTenantRoutingRows(ports, 7)).map((row) => row.slug);
-    });
+    const costs = await grown((n) => [artifacts(n), evals(n, n), opted(n)], async () => { slugs = await routed(); });
     expect(costs.map((c) => c.queries)).toEqual([2, 2, 2]);
     expect(slugs).toEqual(Array.from({ length: TENANT_ROUTING_LIMIT }, (_, i) => `m${i + 1}`));
     // A model and its artifact (one more than the limit, to know it was cut), then per candidate its newest eval and the format.
     expectBounded(costs, 2 * (TENANT_ROUTING_LIMIT + 1) + 2 * TENANT_ROUTING_LIMIT, 'idx_tenant_models_routable', 'idx_model_evals_latest');
     // Each load past the limit says so once, with the tenant and the counts: here at 1 000 and at 10 000.
-    const cut = { source: 'modelArtifacts/tenantRoutingCatalog.ts', operation: 'routingLimit', context: { tenantId: 7, found: TENANT_ROUTING_LIMIT + 1, kept: TENANT_ROUTING_LIMIT }, level: 'warning' };
+    const cut = { source: 'modelArtifacts/tenantRoutingCatalog.ts', operation: 'routingLimit', context: { tenantId: 7, pages: 1, kept: TENANT_ROUTING_LIMIT }, level: 'warning' };
     expect(reported).toEqual([cut, cut]);
+  });
+
+  it.each([
+    ['unpromoted (their newest eval is not scored)', `UPDATE model_evals SET scored = false WHERE artifact_id <> ${uuid('251')}`],
+    ['without a dataset', `UPDATE model_artifacts SET source_dataset_id = NULL WHERE id <> ${uuid('251')}`],
+  ])('regression: 250 newer models %s take no place from an older promoted one', async (_why, spoil) => {
+    await seed(artifacts(251), evals(251, 251), opted(251), spoil);
+    expect(await routed()).toEqual(['m251']);
+    expect(reported).toEqual([]);
+  });
+
+  it('regression: a tenant whose models are all unpromoted costs a bounded number of pages, and the cut is reported', async () => {
+    const costs = await grown((n) => [artifacts(n), evals(n, n), opted(n), 'UPDATE model_evals SET scored = false'], async () => {
+      expect(await routed()).toEqual([]);
+    });
+    // Per page the models and their artifacts, then the evals.
+    expect(costs.map((c) => c.queries)).toEqual([2, 2 * TENANT_ROUTING_MAX_PAGES, 2 * TENANT_ROUTING_MAX_PAGES]);
+    // Each page reads its models, one more, and the one the last page ended at; then per model its eval and the format.
+    expectBounded(costs, TENANT_ROUTING_MAX_PAGES * (2 * (TENANT_ROUTING_LIMIT + 1) + 1 + 2 * TENANT_ROUTING_LIMIT), 'idx_tenant_models_routable', 'idx_model_evals_latest');
+    // Not at 1 000: there, every model was judged.
+    expect(reported).toEqual([{ source: 'modelArtifacts/tenantRoutingCatalog.ts', operation: 'routingLimit', context: { tenantId: 7, pages: TENANT_ROUTING_MAX_PAGES, kept: 0 }, level: 'warning' }]);
+  });
+
+  it('regression: pages neither skip nor repeat a model, also when many were updated at one time, and one whose artifact is not the tenant\'s ends no page early', async () => {
+    // m1 is the newest; m2..m6 share one time, with microseconds; m7 is the oldest. m1 names another tenant's artifact.
+    await seed(artifacts(7), opted(7, `(CASE WHEN g = 1 THEN interval '0' WHEN g = 7 THEN interval '2 hours' ELSE interval '1 hour 1 microsecond' END)`),
+      `UPDATE model_artifacts SET tenant_id = 8 WHERE id = ${uuid('1')}`);
+    const reader = new TenantRoutingCandidateDbReader(db);
+    const slugs: string[] = [];
+    let page = await reader.candidatesFor(7, 2);
+    let pages = 1;
+    for (; page.next && pages < 10; pages++) {
+      slugs.push(...page.candidates.map((c) => c.slug));
+      page = await reader.candidatesFor(7, 2, page.next);
+    }
+    slugs.push(...page.candidates.map((c) => c.slug));
+    expect(pages).toBe(4);
+    expect(slugs.at(-1)).toBe('m7');
+    expect([...slugs].sort()).toEqual(['m2', 'm3', 'm4', 'm5', 'm6', 'm7']);
   });
 
   it('regression: a role-opted model updated before 10 000 others still routes, and reading it costs no row of theirs', async () => {
     await seed(artifacts(10_001), evals(10_001, 10_001),
       `INSERT INTO tenant_models (tenant_id, name, slug, params, artifact_id, updated_at)
        SELECT 7, 'm' || g, 'm' || g, CASE WHEN g = 10001 THEN '{"roles":["code"]}'::jsonb ELSE '{"temperature":1}'::jsonb END, ${uuid('g')}, now() - g * interval '1 minute' FROM generate_series(1, 10001) g`);
-    const candidates = new TenantRoutingCandidateDbReader(db);
-    const cost = await costOf(async () => {
-      expect((await loadTenantRoutingRows({ cache: CACHE, candidates, evals: new ModelEvalDbRepository(db) }, 7)).map((row) => row.slug)).toEqual(['m10001']);
-    });
+    const cost = await costOf(async () => { expect(await routed()).toEqual(['m10001']); });
     expect(cost.rowsRead).toBe(4);
     expect(reported).toEqual([]);
   });
@@ -180,7 +218,7 @@ describe('reads of a tenant with 100, 1 000 and 10 000 rows', () => {
       `INSERT INTO tenant_models (tenant_id, name, slug, params, artifact_id) VALUES
         (7, 'a', 'no-roles', '{}', ${uuid('1')}), (7, 'b', 'no-artifact', '{"roles":["code"]}', NULL), (7, 'c', 'routes', '{"roles":["code"]}', ${uuid('3')})`,
       `INSERT INTO tenant_models (tenant_id, name, slug, params, artifact_id) VALUES (7, 'd', 'string-params', to_jsonb('{"roles":["code"]}'::text), ${uuid('3')})`);
-    expect((await new TenantRoutingCandidateDbReader(db).candidatesFor(7, 10)).map((c) => c.slug).sort()).toEqual(['routes', 'string-params']);
+    expect((await new TenantRoutingCandidateDbReader(db).candidatesFor(7, 10)).candidates.map((c) => c.slug).sort()).toEqual(['routes', 'string-params']);
   });
 
   it('regression: the stale sweep reads no session opened since the cutoff, however many are open', async () => {

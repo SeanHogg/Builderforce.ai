@@ -4,7 +4,7 @@
  * ports (`application/modelArtifacts/tenantRoutingCatalog.ts`), for a cloud run and for the
  * gateway completion seed.
  */
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, notInArray, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { buildDatabase, type Db } from '../database/connection';
 import { modelArtifacts, tenantModels } from '../database/schema';
@@ -14,6 +14,8 @@ import {
   tenantRoutingRowsForRun,
   type TenantRoutingCandidate,
   type TenantRoutingCandidateReader,
+  type TenantRoutingCursor,
+  type TenantRoutingPage,
   type TenantRoutingPorts,
 } from '../../application/modelArtifacts/tenantRoutingCatalog';
 import type { TenantRoutingRow } from '../../application/modelArtifacts/tenantRoutingRows';
@@ -30,39 +32,62 @@ import { OwnModelSpanDbSink } from './ownModelSpanDbSink';
  */
 const optedIntoRoles = sql`(jsonb_typeof(${tenantModels.params} -> 'roles') = 'array' OR jsonb_typeof(${tenantModels.params}) = 'string')`;
 
-/** A tenant's role-opted models that name one of its artifacts, the last updated first. */
+/**
+ * After a page: updated no later than its last model, less the models already read at that very time (a bulk
+ * edit gives many models one time). The time travels as text: a `Date` would drop its microseconds.
+ */
+const pastCursor = (after: TenantRoutingCursor) => and(
+  sql`${tenantModels.updatedAt} <= ${after.updatedAt}::timestamp`,
+  notInArray(tenantModels.id, after.ids),
+);
+
+/** A tenant's role-opted models that name an artifact, the last updated first, one page at a time. */
 export class TenantRoutingCandidateDbReader implements TenantRoutingCandidateReader {
   constructor(private readonly db: Db) {}
 
-  async candidatesFor(tenantId: number, limit: number): Promise<TenantRoutingCandidate[]> {
-    // Limited before the join, so it stops at the index's first rows.
+  async candidatesFor(tenantId: number, limit: number, after: TenantRoutingCursor | null = null): Promise<TenantRoutingPage> {
+    // Limited before the join, so it stops at the index's first rows. One more than the page: is there another?
     const opted = this.db
-      .select({ slug: tenantModels.slug, params: tenantModels.params, artifactId: tenantModels.artifactId, tenantId: tenantModels.tenantId, updatedAt: tenantModels.updatedAt })
+      .select({
+        id: tenantModels.id,
+        slug: tenantModels.slug,
+        params: tenantModels.params,
+        artifactId: tenantModels.artifactId,
+        tenantId: tenantModels.tenantId,
+        updatedAt: tenantModels.updatedAt,
+        updatedAtText: sql<string>`${tenantModels.updatedAt}::text`.as('updated_at_text'),
+      })
       .from(tenantModels)
-      .where(and(eq(tenantModels.tenantId, tenantId), isNotNull(tenantModels.artifactId), optedIntoRoles))
+      .where(and(eq(tenantModels.tenantId, tenantId), isNotNull(tenantModels.artifactId), optedIntoRoles, after ? pastCursor(after) : undefined))
       .orderBy(desc(tenantModels.updatedAt))
-      .limit(limit)
+      .limit(limit + 1)
       .as('opted');
     const hits = await this.db
       .select({
+        id: opted.id,
         slug: opted.slug,
         params: opted.params,
-        artifactId: modelArtifacts.id,
-        format: modelArtifacts.format,
-        r2Prefix: modelArtifacts.r2Prefix,
-        traceId: modelArtifacts.traceId,
+        updatedAt: opted.updatedAtText,
+        artifact: { id: modelArtifacts.id, format: modelArtifacts.format, r2Prefix: modelArtifacts.r2Prefix, traceId: modelArtifacts.traceId, architecture: modelArtifacts.architecture },
         datasetId: modelArtifacts.sourceDatasetId,
       })
       .from(opted)
-      .innerJoin(modelArtifacts, and(eq(modelArtifacts.id, opted.artifactId), eq(modelArtifacts.tenantId, opted.tenantId)))
+      // LEFT: a model whose artifact is not the tenant's is no candidate, but it must not make the page look like the last.
+      .leftJoin(modelArtifacts, and(eq(modelArtifacts.id, opted.artifactId), eq(modelArtifacts.tenantId, opted.tenantId)))
       .orderBy(desc(opted.updatedAt));
-    return hits.map((hit) => ({
-      slug: hit.slug,
-      params: parseJsonObject(hit.params),
-      artifact: { id: hit.artifactId, format: hit.format, r2Prefix: hit.r2Prefix, traceId: hit.traceId },
-      datasetId: hit.datasetId,
-    }));
+    const page = hits.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      candidates: page.flatMap(({ slug, params, artifact, datasetId }): TenantRoutingCandidate[] => (artifact ? [{ slug, params: parseJsonObject(params), artifact, datasetId }] : [])),
+      next: hits.length > limit && last ? cursorAt(last.updatedAt, page, after) : null,
+    };
   }
+}
+
+/** The cursor at `updatedAt`: every model read at that time, by this page and, when it began there too, those before. */
+function cursorAt(updatedAt: string, page: ReadonlyArray<{ id: string; updatedAt: string }>, before: TenantRoutingCursor | null): TenantRoutingCursor {
+  const ids = page.filter((model) => model.updatedAt === updatedAt).map((model) => model.id);
+  return { updatedAt, ids: before?.updatedAt === updatedAt ? [...before.ids, ...ids] : ids };
 }
 
 export function tenantRoutingPortsFor(env: Env, db: Db): TenantRoutingPorts {

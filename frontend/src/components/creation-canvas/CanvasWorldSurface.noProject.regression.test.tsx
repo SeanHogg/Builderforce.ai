@@ -41,6 +41,14 @@ describe('CanvasWorldSurface with no project', () => {
     expect(mocks.createSource).not.toHaveBeenCalled();
   });
 
+  it('regression: the World opens uncovered, and an agent asked for by name opens the panel', () => {
+    const plain = render(<CanvasWorldSurface projectId={null} />);
+    expect(screen.getByTestId('agent-world-drawer').getAttribute('data-open')).toBe('false');
+    plain.unmount();
+    render(<CanvasWorldSurface projectId={null} reading="room" agentsRequest={{ agentId: 'ada', nonce: 1 }} />);
+    expect(screen.getByTestId('agent-world-drawer').getAttribute('data-open')).toBe('true');
+  });
+
   it('regression: a board with a project keeps its knowledge stage, with no lot and no guidance', () => {
     const { container } = render(<CanvasWorldSurface projectId={7} />);
     expect(screen.getByTestId('canvas-knowledge-surface').contains(screen.getByTestId('world-graph'))).toBe(true);

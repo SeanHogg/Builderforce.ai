@@ -23,7 +23,7 @@ import {
   type LocalCatalogModel,
   type LocalDeviceSupport,
 } from "@seanhogg/builderforce-local-inference";
-import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
+import { anyModelReady, type FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 
@@ -108,9 +108,9 @@ export function createModelProvisioner(deps: ProvisionDeps): ModelProvisioner {
   const run = async (): Promise<ProvisionOutcome> => {
     if (!deps.available()) return "unavailable";
     const rows = localCatalogFor("bfi").filter((row) => row.format === "gguf" && row.source.kind === "hf-file");
-    const states = await Promise.all(rows.map((row) => deps.store.status(row.ref)));
-    // Anything already cached (a picker download) is the user's choice: nothing to do.
-    if (states.includes("ready")) return "cached";
+    // Anything already cached (a picker download) is the user's choice: nothing to do. A file that
+    // cannot be read hides no other, and with none ready it stops the run: never an unasked download over it.
+    if (await anyModelReady((ref) => deps.store.status(ref), rows.map((row) => row.ref), hostLog)) return "cached";
     const model = chooseAutoModel(await deps.support(), rows);
     if (!model) return "no-fit";
     return download(model, false);

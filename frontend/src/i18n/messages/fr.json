@@ -588,6 +588,7 @@
     "localReasonF16": "Nécessite les shaders WebGPU 16 bits, que ce GPU ne propose pas.",
     "localReasonBuffer": "Nécessite des tampons GPU plus grands que ce que cet appareil autorise.",
     "localReasonEngine": "Ce moteur n’est pas encore disponible ici.",
+    "localReasonArchitecture": "Le moteur local ne prend pas encore en charge ce type de modèle.",
     "localReasonVram": "Nécessite plus de mémoire GPU que cet appareil n’en possède.",
     "localReasonMemory": "Sans GPU, nécessite plus de mémoire que cet appareil n’en possède.",
     "localBackendGpu": "GPU",
@@ -689,8 +690,8 @@
   },
   "boardConfig": {
     "approvalHeading": "Approbation d'exécution",
-    "approvalToggle": "Exiger l'approbation d'un responsable avant d'exécuter les tickets élevés ou urgents",
-    "approvalOnHint": "Activé — l'exécution d'un ticket élevé ou urgent ouvre une demande d'approbation du responsable avant qu'un agent ne l'exécute.",
+    "approvalToggle": "Exiger l'approbation d'un gestionnaire avant d'exécuter les tickets élevés ou urgents",
+    "approvalOnHint": "Activé — l'exécution d'un ticket élevé ou urgent ouvre une demande d'approbation du gestionnaire avant qu'un agent ne l'exécute.",
     "approvalOffHint": "Désactivé — les tickets élevés et urgents s'exécutent immédiatement, sans étape d'approbation. À utiliser avec prudence : cela contourne le contrôle de gouvernance de ce tableau.",
     "bannerManage": "Gérer le paramètre d'approbation",
     "parking": "En attente",
@@ -1646,6 +1647,8 @@
       "terminalReady": "Saisissez une commande pour démarrer un shell.",
       "trainTag": "Entraînement",
       "fileLoadFailed": "Impossible de charger {path} — cliquez à nouveau pour réessayer.",
+      "datasetGroupInvalid": "{path} a été enregistré, mais pas ajouté à vos jeux de données d’entraînement : une ligne a un « group » qui n’est pas du texte ou qui est trop long. Corrigez-le et créez à nouveau le fichier.",
+      "datasetNotRegistered": "{path} a été enregistré, mais n’a pas pu être ajouté à vos jeux de données d’entraînement.",
       "fileFetchFailed": "{path} — échec de la récupération",
       "scaffoldRestoredCorrupt": "{path} était corrompu — restauré depuis le modèle de départ",
       "scaffoldRestoredEmpty": "{path} était vide — restauré depuis le modèle de départ",
@@ -2471,7 +2474,7 @@
     "view": "Voir",
     "typeSecurity": "Sécurité",
     "clearanceNeeded": "Autorisation requise",
-    "clearanceNeededBody": "Ceci est un élément de sécurité restreint. Vous n'avez pas l'autorisation d'en voir les détails. Demandez l'accès à un propriétaire ou responsable de l'espace.",
+    "clearanceNeededBody": "Ceci est un élément de sécurité restreint. Vous n'avez pas l'autorisation d'en voir les détails. Demandez l'accès à un propriétaire ou gestionnaire de l'espace.",
     "typeProduct": "Produit",
     "typeDesign": "Design",
     "typeIncident": "Incident",
@@ -2480,7 +2483,7 @@
     "tenantRoleLabel": "{role, select, viewer {Observateur} contributor {Contributeur} developer {Développeur} manager {Gestionnaire} owner {Propriétaire} other {{role}}}",
     "tenantRoleDescription": "{role, select, viewer {Accès en lecture seule aux tableaux, au travail et à l’effectif.} contributor {Modifier les canevas partagés avec vous ; lecture seule partout ailleurs dans l’espace de travail.} developer {Créer et exécuter des agents, travailler le tableau et voir les analyses de livraison.} manager {Inviter des personnes, gérer les rôles et les intégrations, et voir toutes les vues d’analyse.} owner {Contrôle total, y compris la facturation, les clés d’API et la suppression de l’espace de travail.} other {}}",
     "requiresDeveloperRole": "Nécessite le rôle Développeur",
-    "requiresManagerRole": "Nécessite le rôle Responsable",
+    "requiresManagerRole": "Nécessite le rôle Gestionnaire",
     "requiresOwnerRole": "Nécessite le rôle Propriétaire",
     "closePanel": "Fermer le panneau",
     "panel": "Panneau",
@@ -4329,7 +4332,7 @@
         "same_lane_reentry": "L'exécution qui vient de se terminer desservait déjà cette colonne : la protection anti-boucle a empêché un relancement immédiat. Rien ne s'exécute.",
         "tenant_token_limit": "L'espace de travail n'a plus de crédits IA : l'autonomie est en pause pour tous ses tickets jusqu'à l'ajout de crédits ou leur renouvellement.",
         "cloud_run_limit": "L'espace de travail a épuisé son quota de minutes de conteneur et ses crédits. Réessayer n'y changera rien : achetez des crédits, passez à un forfait supérieur ou attendez la réinitialisation. Les exécutions on-premise et VS Code restent illimitées.",
-        "execution_disabled": "L'exécution des agents est désactivée pour cet espace de travail : rien ne s'exécute — « Exécuter maintenant » compris — tant qu'un responsable ne l'a pas réactivée dans les paramètres."
+        "execution_disabled": "L'exécution des agents est désactivée pour cet espace de travail : rien ne s'exécute — « Exécuter maintenant » compris — tant qu'un gestionnaire ne l'a pas réactivée dans les paramètres."
       }
     },
     "chatModes": {
@@ -7473,7 +7476,7 @@
     "pipelineFactOwned": "Le fait « {key} » a été rédigé par une personne : cet apprentissage ne l’écrase pas. Modifiez ou retirez ce fait, ou rejetez l’apprentissage.",
     "pipelineOpenFact": "Ouvrir le fait",
     "pipelineContradicts": "Contredit la base",
-    "pipelineUnavailable": "La revue des apprentissages est réservée aux managers.",
+    "pipelineUnavailable": "La revue des apprentissages est réservée aux gestionnaires.",
     "learningsAll": "Toutes les régions",
     "learningsRegionNote": "{region} porte l'état en direct du modèle, affiché sur la carte — il n'a aucun élément appris distinct à lister.",
     "learningsEmptyRegion": "Rien appris dans {region} pour l'instant.",
@@ -7649,7 +7652,7 @@
     "writeBlocked": "{count} tentatives d’écriture bloquées",
     "saving": "Enregistrement…",
     "accessTitle": "Visibilité des tickets de sécurité",
-    "accessSubtitle": "Choisissez qui peut voir les tickets de SÉCURITÉ restreints créés par l'agent de Sécurité. Masqués pour tous par défaut ; les propriétaires et responsables les voient toujours.",
+    "accessSubtitle": "Choisissez qui peut voir les tickets de SÉCURITÉ restreints créés par l'agent de Sécurité. Masqués pour tous par défaut ; les propriétaires et gestionnaires les voient toujours.",
     "accessHumans": "Membres de l'équipe",
     "accessHumansHint": "Tous les membres humains de cet espace peuvent voir les tickets de sécurité.",
     "accessHired": "Agents recrutés",
@@ -12422,7 +12425,7 @@
       "Revue de diff par étapes : toutes les modifications des agents sont mises en tampon pour acceptation/rejet.",
       "Maillage agentHost à agentHost : répartissez les tâches sur une flotte ; `remote:auto[caps]` les achemine automatiquement vers le meilleur pair.",
       "Télémétrie des workflows : les tâches instrumentées émettent des spans JSONL en local et les transmettent à la chronologie Builderforce.ai.",
-      "Points de contrôle d'approbation appliqués : `requestApproval()` bloque l'exécution de l'agent jusqu'à l'approbation d'un manager.",
+      "Points de contrôle d'approbation appliqués : `requestApproval()` bloque l'exécution de l'agent jusqu'à l'approbation d'un gestionnaire.",
       "Compétences gérées par le portail et chargées au démarrage ; tâches cron gérées par le portail et exécutées selon leur planning.",
       "Sécurité & gouvernance : RBAC, confiance des appareils, dispatch signé HMAC et pistes d'audit.",
       "Intégration CI/CD et déploiements privés/auto-hébergés.",
@@ -12462,7 +12465,7 @@
       },
       {
         "title": "Contrôle avec intervention humaine",
-        "description": "Les points de contrôle d'approbation bloquent l'exécution de l'agent jusqu'à ce qu'un manager approuve dans le portail Builderforce.ai. Visibilité des workflows, auditabilité et validation humaine — appliquées, et non facultatives."
+        "description": "Les points de contrôle d'approbation bloquent l'exécution de l'agent jusqu'à ce qu'un gestionnaire approuve dans le portail Builderforce.ai. Visibilité des workflows, auditabilité et validation humaine — appliquées, et non facultatives."
       },
       {
         "title": "Maillage AgentHost à AgentHost",
@@ -17689,7 +17692,7 @@
         "noTeamMembers": "Aucun membre dans cette équipe.",
         "role": {
           "owner": "Propriétaire",
-          "manager": "Responsable",
+          "manager": "Gestionnaire",
           "developer": "Développeur",
           "contributor": "Contributeur",
           "viewer": "Lecteur",
@@ -19508,7 +19511,7 @@
     },
     "title": "Retenue par la barrière de sécurité",
     "intro": "Cette pull request ne peut pas encore être fusionnée :",
-    "override": "Un responsable peut accepter le risque du commit actuel (Gouvernance, Analyses de vulnérabilités, Lancer une analyse). Tout push ultérieur nécessite une nouvelle décision.",
+    "override": "Un gestionnaire peut accepter le risque du commit actuel (Gouvernance, Analyses de vulnérabilités, Lancer une analyse). Tout push ultérieur nécessite une nouvelle décision.",
     "validating": "validation…",
     "loading": "Chargement de la pull request…"
   },
@@ -20876,14 +20879,14 @@
     "failedToRevert": "Échec de l’annulation de cette exécution",
     "lateSteerContinued": "Arrivé après le dernier tour de cette exécution — poursuivi dans l’exécution #{id}.",
     "lateSteerOpenRun": "Ouvrir l’exécution #{id}",
-    "lateSteerAwaitingApproval": "Arrivé après le dernier tour de cette exécution — son exécution de suivi attend l’approbation d’un responsable.",
+    "lateSteerAwaitingApproval": "Arrivé après le dernier tour de cette exécution — son exécution de suivi attend l’approbation d’un gestionnaire.",
     "lateSteerNotContinued": "Arrivé après le dernier tour de cette exécution — aucune exécution de suivi n’a démarré : {reason}",
     "lateSteerReleased": "Arrivé après l’annulation de cette exécution — il n’a pas été transmis.",
     "title": "Coupe-circuit d’exécution des agents",
     "disabledBody": "L’exécution des agents du locataire est bloquée. Les chats VS Code et Brain, Canvas/Create et les outils MCP de la page restent disponibles.",
     "enabledBody": "Contournement d’urgence de l’espace de travail. La désactivation arrête les agents du locataire et bloque les exécutions manuelles, planifiées, d’intégration et autonomes de la plateforme ; le travail interactif dans VS Code et Brain reste disponible.",
     "confirmTitle": "Désactiver toute l’exécution des agents ?",
-    "confirmBody": "Cela annule immédiatement les agents du locataire en file d’attente, en cours ou en pause, et bloque les exécutions manuelles, planifiées et autonomes de la plateforme jusqu’à ce qu’un responsable réactive l’exécution. Les chats VS Code et Brain, Canvas/Create et les outils MCP de la page restent disponibles.",
+    "confirmBody": "Cela annule immédiatement les agents du locataire en file d’attente, en cours ou en pause, et bloque les exécutions manuelles, planifiées et autonomes de la plateforme jusqu’à ce qu’un gestionnaire réactive l’exécution. Les chats VS Code et Brain, Canvas/Create et les outils MCP de la page restent disponibles.",
     "disableAll": "Désactiver et arrêter tous les agents",
     "enable": "Activer l’exécution des agents",
     "updating": "Mise à jour…",
@@ -21850,7 +21853,7 @@
     "title": "Incidents",
     "subtitle": "Salles de crise d'incidents en direct, rotations d'astreinte, politiques d'escalade et votre annuaire de contacts professionnels.",
     "subnavLabel": "Vues des incidents",
-    "needManager": "Nécessite le rôle de responsable",
+    "needManager": "Nécessite le rôle Gestionnaire",
     "tab": {
       "incidents": "Incidents",
       "oncall": "Astreinte",
@@ -22053,7 +22056,7 @@
     "reportingTitle": "Rapport de surveillance",
     "reportingSubtitle": "Métriques d’incidents et de moniteurs agrégées sur tous les tableaux.",
     "loading": "Chargement…",
-    "needManager": "Rôle de responsable requis",
+    "needManager": "Rôle Gestionnaire requis",
     "boardNamePlaceholder": "Nom du nouveau tableau",
     "newBoard": "Nouveau tableau",
     "emptyBoards": "Aucun tableau de surveillance pour l’instant. Créez-en un pour commencer.",
@@ -22170,7 +22173,7 @@
     "invite": "Inviter",
     "roles": {
       "developer": "Développeur",
-      "manager": "Responsable",
+      "manager": "Gestionnaire",
       "viewer": "Observateur"
     },
     "statusSending": "Envoi…",
@@ -22396,7 +22399,7 @@
       "readFailed": "Ces couleurs n’ont pas pu être lues — saisissez-les à la main.",
       "candidates": "Autres couleurs trouvées — cliquez pour en faire la couleur principale :"
     },
-    "needManager": "Rôle Manager requis",
+    "needManager": "Rôle Gestionnaire requis",
     "discard": "Abandonner la demande",
     "discardConfirm": "Abandonner « {title} » ? Ses réponses et son registre des risques partent avec elle."
   },
@@ -23447,7 +23450,7 @@
     "correctAria": "Présence de {name}",
     "source": {
       "derived": "Enregistré depuis la salle",
-      "manual": "Corrigé par un manager",
+      "manual": "Corrigé par un gestionnaire",
       "pto": "En congé approuvé",
       "rsvp": "A décliné l’invitation"
     }
@@ -23555,7 +23558,7 @@
       "catalogIntro": "Chaque domaine est un ensemble de vues BuilderForce réelles qu’une page hôte affiche avec un seul composant. Activez un domaine ci-dessous et chacune de ses vues devient montable.",
       "viewCount": "{count, plural, one {# vue} other {# vues}}",
       "live": "Active",
-      "previewNote": "Aperçu de l’installation complète. Les vues que votre hôte peut réellement monter sont celles des domaines qu’un propriétaire ou un manager active ci-dessus."
+      "previewNote": "Aperçu de l’installation complète. Les vues que votre hôte peut réellement monter sont celles des domaines qu’un propriétaire ou un gestionnaire active ci-dessus."
     },
     "install": {
       "title": "One script, every capability",
@@ -36426,7 +36429,7 @@
     "removeConnectionMessage": "Les membres de {label} se connecteront de nouveau par mot de passe. Leurs comptes sont conservés.",
     "removeConnectionTitle": "Supprimer cette connexion ?",
     "role_developer": "Développeur",
-    "role_manager": "Responsable",
+    "role_manager": "Gestionnaire",
     "role_owner": "Propriétaire",
     "role_viewer": "Lecteur",
     "rotate": "Renouveler",
@@ -36917,8 +36920,8 @@
     "reopenCeremony": "Rouvrir la session",
     "retroLoadFailed": "Impossible de charger les rétrospectives.",
     "pokerLoadFailed": "Impossible de charger les sessions.",
-    "createFailedManager": "Création impossible (rôle manager requis).",
-    "statusFailedManager": "Impossible de changer le statut (rôle manager requis).",
+    "createFailedManager": "Création impossible (rôle Gestionnaire requis).",
+    "statusFailedManager": "Impossible de changer le statut (rôle Gestionnaire requis).",
     "addFailed": "Ajout impossible.",
     "addStoryFailed": "Impossible d’ajouter la story.",
     "voteFailed": "Vote impossible.",
@@ -37372,7 +37375,7 @@
     "emailChannel": "E-mail",
     "scheduled": "Envoi prévu le {time}.",
     "scheduleInvalid": "Choisissez une date future avant la clôture.",
-    "suppression": "Les responsables peuvent envoyer. Les contacts désabonnés ou bloqués sont exclus.",
+    "suppression": "Les gestionnaires peuvent envoyer. Les contacts désabonnés ou bloqués sont exclus.",
     "noticeFormUnpublished": "Publiez le formulaire avant de l'envoyer ou de le fermer.",
     "noticeFormNoAudience": "L'envoi nécessite une audience — ajoutez des destinataires ou sélectionnez une audience marketing.",
     "noticeFormBlocked": "Impossible d'envoyer : {blockers}. Corrigez-les avant de réessayer.",
@@ -37949,7 +37952,7 @@
       "foreign": "Numéro fiscal étranger"
     },
     "reportTitle": "Rapport 1099 de fin d’année",
-    "reportIntro": "Chaque bénéficiaire payé cette année, s’il atteint le seuil de déclaration, et un CSV prêt pour le déclarant. Accès réservé aux managers et propriétaires.",
+    "reportIntro": "Chaque bénéficiaire payé cette année, s’il atteint le seuil de déclaration, et un CSV prêt pour le déclarant. Accès réservé aux gestionnaires et propriétaires.",
     "year": "Année",
     "showAllRecipients": "Afficher tous les bénéficiaires, pas seulement les déclarations",
     "downloadCsv": "Télécharger le CSV",
@@ -38257,7 +38260,7 @@
       "heldBecause": "Retenue par la barrière de sécurité parce que :",
       "notHeld": "La barrière autorise actuellement ce commit.",
       "acceptTitle": "Accepter le risque d’une pull request",
-      "acceptIntro": "Une pull request que les analyses n’ont pas pu couvrir entièrement (trop volumineuse, ou un analyseur indisponible) est bloquée à la fusion. Un responsable peut accepter son risque pour son commit actuel, en indiquant un motif. Un push ultérieur nécessite une nouvelle décision. Les résultats restent ouverts et visibles.",
+      "acceptIntro": "Une pull request que les analyses n’ont pas pu couvrir entièrement (trop volumineuse, ou un analyseur indisponible) est bloquée à la fusion. Un gestionnaire peut accepter son risque pour son commit actuel, en indiquant un motif. Un push ultérieur nécessite une nouvelle décision. Les résultats restent ouverts et visibles.",
       "pickPr": "Pull request ouverte",
       "noPrs": "Aucune pull request ouverte dans ce segment.",
       "reason": "Motif",
@@ -38315,7 +38318,7 @@
       "crumb": "Gouvernance · Demandes des personnes concernées",
       "intro": "Applique cette demande uniquement aux données de ce segment. Les données des autres segments ne sont jamais touchées.",
       "disposition": {
-        "export": "Compile un export de tout ce que ce segment détient sur la personne et le met à disposition au téléchargement. La demande n’est terminée que lorsqu’un responsable confirme que la personne l’a reçu.",
+        "export": "Compile un export de tout ce que ce segment détient sur la personne et le met à disposition au téléchargement. La demande n’est terminée que lorsqu’un gestionnaire confirme que la personne l’a reçu.",
         "suppress_and_erase": "Ajoute la personne à la liste de non-contact, puis efface les enregistrements du segment la concernant là où un chemin d’effacement existe.",
         "suppress": "Ajoute la personne à la liste de non-contact. C’est le traitement complet pour ce type de demande.",
         "manual": "Ce type de demande nécessite l’intervention d’une personne. L’exécution l’enregistre comme en cours."
@@ -38381,7 +38384,7 @@
       "noEntries": "Aucune entrée pour l’instant.",
       "loadFailed": "Chargement impossible.",
       "deleteFailed": "Échec de la suppression.",
-      "saveFailed": "Échec de l’enregistrement (rôle manager requis pour les modifications).",
+      "saveFailed": "Échec de l’enregistrement (rôle Gestionnaire requis pour les modifications).",
       "required": "{field} est obligatoire",
       "release": {
         "targetDate": "Date cible",
@@ -38829,7 +38832,7 @@
       "colSource": "Provenance",
       "colWhen": "Enregistrée",
       "type": {
-        "override": "Risque accepté par un responsable",
+        "override": "Risque accepté par un gestionnaire",
         "automated": "Automatique",
         "manual": "Manuelle"
       },
@@ -38852,7 +38855,7 @@
     "seed": "Charger la base SOC 2",
     "seeding": "Chargement…",
     "loadFailed": "Impossible de charger les contrôles SOC 2.",
-    "seedFailed": "Échec du chargement (rôle de responsable requis).",
+    "seedFailed": "Échec du chargement (rôle Gestionnaire requis).",
     "updateFailed": "Échec de la mise à jour.",
     "readiness": "Préparation <strong>{pct} %</strong> ({ready}/{inScope} dans le périmètre)",
     "categoryReady": "· {pct} % prêt",
@@ -40863,7 +40866,7 @@
           "Des téléchargements Hugging Face reprenables avec vérification sha256, et import-ollama pour réutiliser une bibliothèque Ollama existante sans la retélécharger.",
           "Synapse, l’application de bureau, qui exécute bfi pour vous dans ses types de projets IA, adapte le modèle à votre machine et héberge les connecteurs MCP, une mémoire Evermind privée et un index de code local."
         ],
-        "status": "Le chemin CPU est livré. Les backends GPU (CUDA, ROCm, Metal, Vulkan) compilent, mais le débit GPU face à llama-bench n'a pas été mesuré, et les binaires de version ne sont pas encore signés.",
+        "status": "Le chemin CPU est livré. Les backends GPU (CUDA, ROCm, Metal, Vulkan) compilent, mais le débit GPU face à llama-bench n'a pas été mesuré, et les binaires de version ne sont pas encore signés. Les modèles Bonsai 2, Qwen3.5 et Llama ne se chargent pas dans la version actuelle.",
         "quickStartNote": "Installez la CLI depuis les sources avec Cargo, vérifiez qu'un modèle tient sur cette machine, téléchargez-le et démarrez le serveur.",
         "usage": "Synapse, c'est Builderforce sur le bureau. Il sert les modèles locaux à Claude Code, à vos scripts et à l'extension Builderforce. L'extension trouve le service bf-context via ~/.builderforce/desktop.json et un moteur bfi serve via ~/.builderforce/bfi.json, et le service de contexte et l'index de code l'alimentent aussi."
       },
@@ -41018,7 +41021,8 @@
     "errDenied": "La connexion a été refusée.",
     "errExpired": "Ce code a expiré — reconnectez-vous.",
     "errStart": "Impossible de lancer la reconnexion.",
-    "errFailed": "Impossible de reconnecter."
+    "errFailed": "Impossible de reconnecter.",
+    "errManagerRequired": "Nécessite le rôle Gestionnaire"
   },
   "knowledgeGraph": {
     "title": "Connaissances",
@@ -44497,7 +44501,7 @@
         },
         {
           "question": "Quels modèles puis-je exécuter ?",
-          "answer": "La famille Qwen3 et la famille hybride Bonsai. Synapse télécharge une taille adaptée à votre appareil, jusqu’aux petits modèles Bonsai 1 bit de 248 Mo, 572 Mo ou 1,16 Go."
+          "answer": "Les familles Qwen3 et Bonsai 1 bit. Synapse télécharge une taille adaptée à votre appareil, jusqu’aux petits modèles Bonsai 1 bit de 248 Mo, 572 Mo ou 1,16 Go."
         },
         {
           "question": "Pourquoi mon ordinateur m’avertit-il quand j’ouvre le programme d’installation ?",

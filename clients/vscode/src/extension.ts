@@ -52,6 +52,7 @@ import { registerWorkspace } from "./context/desktopContext";
 import { bindModelPickStore, clearGatewayPick, onModelChange, setSelectedModel } from "./models/modelState";
 import { applyModelPick } from "./models/modelPick";
 import { modelChoiceLabels } from "./models/modelChoiceLabels";
+import { architectureUnsupportedText } from "./models/localModelLabels";
 // The model list itself: one builder for the composer `/` menu AND this picker.
 import { buildModelItems, installStepDurability, modelCategoryLabel, type ChatModelSelection, type ModelCategory, type ModelChoiceLabels, NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
 import { watchDroppedWorkspace } from "./workspace/workspaceDrop";
@@ -125,7 +126,7 @@ import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
 import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
 import { installOwnModelHost, refreshTenantModelsForPicker } from "./hostBfi/installOwnModelHost";
-import { installedTenantModelRows } from "./models/tenantModelRows";
+import { downloadableTenantRow } from "./models/tenantModelRows";
 import { configureHostEmbedder } from "@builderforce/agent-tools/knowledge-index";
 import { messageOf } from "./shared/messageOf";
 import { createModelProvisioner, hostModelProvisioner } from "./hostBfi/provision";
@@ -228,6 +229,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   configureHostEmbedder({
     engine: () => hostBfi.embedder(),
     stamp: () => hostBfi.embeddingModelStamp(),
+    revision: () => hostBfi.embeddingRevision(),
     report: (error) => logLine(`[knowledge-index] embedder: ${messageOf(error)}`),
   });
   // Where the native `bfi` engine runs, Hybrid's first local-first turn with nothing
@@ -240,7 +242,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
         store: hostBfi.store,
         support: () => hostBfi.support(),
         onReady: () => hostBfi.refresh(),
-        rowOf: (ref) => installedTenantModelRows()?.rows().find((row) => row.ref === ref),
+        rowOf: downloadableTenantRow,
         report: provisionProgressReporter(),
       }),
     ),
@@ -1597,7 +1599,7 @@ function localModelRows(
   // composer's menu must name a runtime the same way, and the group heading and funding
   // sentence are already translated once in `modelChoiceLabels`.
   const items = buildModelItems(
-    { local: localModelOptions(models), byo: [], free: [], plan: [], paid: [] },
+    { local: localModelOptions(models, architectureUnsupportedText()), byo: [], free: [], plan: [], paid: [] },
     labels, undefined, { signedIn: false },
   );
   // The builder files each row by where it RUNS (`runsOnDevice`): an engine on this machine under "On this device", a hosted
@@ -1609,7 +1611,7 @@ function localModelRows(
       tier = item.category;
       rows.push({ label: modelCategoryLabel(tier, labels), kind: vscode.QuickPickItemKind.Separator });
     }
-    rows.push({ label: `$(vm) ${item.label}`, detail: item.detail, selection: item.selection });
+    rows.push({ label: `$(vm) ${item.label}`, detail: item.detail, selection: item.unavailable ? undefined : item.selection });
   }
   return rows;
 }
@@ -1685,7 +1687,7 @@ async function pickModel(context: vscode.ExtensionContext): Promise<boolean> {
     const items = buildModelItems(
       {
         configured: configuredModels.map((model) => ({ id: model.ref, label: model.name })),
-        local: localModelOptions(localModels),
+        local: localModelOptions(localModels, architectureUnsupportedText()),
         byo: byo.models.map((model) => ({ id: model.id, vendor: model.vendor })),
         free: freeModels,
         plan: models,
@@ -1709,7 +1711,7 @@ async function pickModel(context: vscode.ExtensionContext): Promise<boolean> {
         label: `${GLYPH[item.key] ?? ""}${item.label}`,
         description: modelCategoryLabel(item.category, labels),
         detail: item.detail,
-        selection: item.selection,
+        selection: item.unavailable ? undefined : item.selection,
       });
     }
 

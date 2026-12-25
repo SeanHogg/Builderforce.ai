@@ -31,13 +31,19 @@
  *    (socket, FIFO, device) is never listed;
  *  - `tolerateVanished`: a directory that cannot be read because it is missing, is not a directory, or is a link loop
  *    (`ENOENT`, `ENOTDIR`, `ELOOP`), and a followed link whose target is gone, contribute nothing instead of throwing.
- *    This also covers a missing `dir` itself. Any other error (permissions, I/O) still throws.
+ *    This also covers a missing `dir` itself. Any other error (permissions, I/O) still throws;
+ *  - `listDir`: reads one directory (default: `readdirSync` with file types). Pass `createDirLister().list`
+ *    (`dirLister.mjs`) when one run walks overlapping trees, so each directory is read from disk once.
  */
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { basename, resolve, sep } from 'node:path';
 
 const TS_FILE = /\.tsx?$/;
-const VANISHED = new Set(['ENOENT', 'ENOTDIR', 'ELOOP']);
+/** The error codes that mean "it is not there". */
+export const VANISHED = new Set(['ENOENT', 'ENOTDIR', 'ELOOP']);
+
+/** One directory's entries, with their types: the default `listDir`. */
+export const readDir = (dir) => readdirSync(dir, { withFileTypes: true });
 
 /** `match` for "every non-test `.ts` source": the name ends `.ts` and not `.test.ts` (`.tsx` is not accepted). */
 export const isNonTestTs = (name) => name.endsWith('.ts') && !name.endsWith('.test.ts');
@@ -53,11 +59,12 @@ export const isNonTestTs = (name) => name.endsWith('.ts') && !name.endsWith('.te
  *   sorted?: boolean,
  *   symlinks?: 'include' | 'skip' | 'follow',
  *   tolerateVanished?: boolean,
+ *   listDir?: (dir: string) => import('node:fs').Dirent[],
  * }} [opts]
  * @returns {string[]}
  */
 export function collectSourceFiles(dir, opts = {}) {
-  const { match = TS_FILE, skipDirs = [], skip, missingOk = false, allowFile = false, sorted = false, symlinks = 'include', tolerateVanished = false } = opts;
+  const { match = TS_FILE, skipDirs = [], skip, missingOk = false, allowFile = false, sorted = false, symlinks = 'include', tolerateVanished = false, listDir = readDir } = opts;
   if (missingOk && !existsSync(dir)) return [];
   const accepts = typeof match === 'function' ? match : (name) => match.test(name);
   if (allowFile && !statSync(dir).isDirectory()) return accepts(basename(dir)) ? [dir] : [];
@@ -105,14 +112,16 @@ export function collectSourceFiles(dir, opts = {}) {
   const visit = (current) => {
     let entries;
     try {
-      entries = readdirSync(current, { withFileTypes: true });
+      entries = listDir(current);
     } catch (error) {
       tolerate(error);
       return;
     }
-    if (sorted) entries.sort((a, b) => (a.name < b.name ? -1 : 1));
+    if (sorted) entries = [...entries].sort((a, b) => (a.name < b.name ? -1 : 1));
+    const here = resolve(current);
+    const prefix = here.endsWith(sep) ? here : here + sep; // a drive or filesystem root already ends with one
     for (const entry of entries) {
-      const full = resolve(current, entry.name);
+      const full = prefix + entry.name;
       const kind = kindOf(entry, full);
       if (kind === 'dir') {
         if (!skipped.has(entry.name) && !skipsByRule?.(entry.name, current) && !skip?.(entry.name, current)) walk(full);

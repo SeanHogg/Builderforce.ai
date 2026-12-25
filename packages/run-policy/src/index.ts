@@ -46,7 +46,6 @@ export {
   DEFAULT_HANDOFF_RESERVE_TOKENS,
   handoffReserveTokens,
   handoffTokenBudget,
-  toolSchemaTokens,
   type HandoffTokenBudgetInput,
 } from './handoffBudget.js';
 export { ROLE_OUTPUT_CAPS, cappedMaxTokens, roleOutputCap, type OutputCapRole } from './outputCaps.js';

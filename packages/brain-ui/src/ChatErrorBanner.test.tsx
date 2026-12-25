@@ -32,6 +32,26 @@ describe('ChatErrorBanner model_lacks_tools', () => {
   });
 });
 
+describe('ChatErrorBanner local_engine_failed', () => {
+  it.each([
+    ['gpu_lost', 'gpuLost', 'the GPU device was lost (driver reset); restart the editor to use it again'],
+    ['bfi_unsupported_type', 'modelFormatUnsupported', 'tensor blk.0.attn_q.weight has type IQ2_XXS'],
+  ] as const)('regression: words %s for the reader, in the host language when the host has one', (code, label, detail) => {
+    const banner = (localized?: string) =>
+      renderToStaticMarkup(
+        <ChatErrorBanner
+          onDismiss={onDismiss}
+          error={`${code}: ${detail}`}
+          action={{ kind: 'local_engine_failed', engineCode: code }}
+          {...(localized ? { labels: { [label]: localized } } : {})}
+        />,
+      );
+    expect(banner()).toContain(asMarkup(labels[label]));
+    expect(banner()).not.toContain(code);
+    expect(banner('Localized reason')).toContain('Localized reason');
+  });
+});
+
 describe('ChatErrorBanner failover_off (PRD 51 D3)', () => {
   it('regression: words the remedy and offers the model menu twice (failover control, choose model)', () => {
     const html = renderToStaticMarkup(

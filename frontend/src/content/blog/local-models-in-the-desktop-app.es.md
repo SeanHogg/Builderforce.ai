@@ -20,7 +20,7 @@ Esa brecha ya está cerrada. Synapse, la aplicación de escritorio, ejecuta los 
 }
 ```
 
-Las familias de modelos son Qwen3 y la híbrida Bonsai. En un equipo más pequeño, Synapse descarga uno de los pequeños modelos Bonsai de 1 bit, de 248 MB, 572 MB o 1,16 GB, el que tu dispositivo pueda manejar. No eliges una cuantización ni lees una tabla de memoria. La aplicación hace las cuentas antes de descargar nada.
+Las familias de modelos son Qwen3 y Bonsai de 1 bit. En un equipo más pequeño, Synapse descarga uno de los pequeños modelos Bonsai de 1 bit, de 248 MB, 572 MB o 1,16 GB, el que tu dispositivo pueda manejar. No eliges una cuantización ni lees una tabla de memoria. La aplicación hace las cuentas antes de descargar nada.
 
 Puedes chatear con un modelo en el dispositivo sin cuenta. Para crear un proyecto necesitas una cuenta gratuita.
 

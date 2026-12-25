@@ -33,7 +33,8 @@ import type { Env } from '../../env';
 import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 import type { AnalysisSnapshotPort, ExtractedCachePort } from './knowledgePorts';
 import { readBundled } from './knowledgeBundles';
-import type { KnowledgeLedgerPort } from './knowledgeLedger';
+import type { ExtractedLoc, KnowledgeLedgerPort, SourceRow } from './knowledgeLedger';
+import { ROOT_FAN_OUT, ROWS_PER_QUERY, rootBatches } from './knowledgeRootBatches';
 
 const SOURCE = 'application/knowledge/knowledgeBlobs.ts';
 /** Blobs fetched per graph build when the bundle is cold; the rest arrive on the next build. */
@@ -127,19 +128,35 @@ export async function listSources(bucket: R2Bucket, prefix: string): Promise<Sou
 /**
  * The root's current sources: the `knowledge_sources` rows (written by pack sync and by `setSource`) over the
  * legacy per-source R2 objects, a row winning for the same source id. Without a ledger it is the legacy listing.
+ * `rows` are the root's ledger rows when the caller has read them already (`eachRoot`).
  */
 export async function listRootSources(
-  bucket: R2Bucket | undefined, ledger: KnowledgeLedgerPort | undefined, tenantId: number, projectId: number, rootId: string,
+  bucket: R2Bucket | undefined, ledger: KnowledgeLedgerPort | undefined, tenantId: number, projectId: number, rootId: string, rows?: readonly SourceRow[],
 ): Promise<SourceEntry[]> {
   const legacy = bucket ? await listSources(bucket, knowledgeBlobKeys(tenantId, projectId).sources(rootId)) : [];
   if (!ledger) return legacy;
   const byId = new Map(legacy.map((s) => [sourceId(s.path, s.hash), s] as const));
-  for (const r of await ledger.sources.list(rootId)) {
+  for (const r of rows ?? await ledger.sources.list(rootId)) {
     // A removal marker (hash '') hides the legacy object of that source: the legacy object is advisory from then on.
     if (r.hash === '') byId.delete(r.sourceId); else byId.set(r.sourceId, { path: r.path, hash: r.hash });
   }
   return [...byId.values()];
 }
+
+type Locate = KnowledgeLedgerPort['index']['locate'];
+
+/** The index lookup of several roots at once: `hashes` are asked for here, {@link ROWS_PER_QUERY} at a time, and each root picks its own. */
+async function locateTogether(ledger: KnowledgeLedgerPort, hashes: ReadonlySet<string>): Promise<Locate> {
+  const all = [...hashes];
+  const known = new Map<string, ExtractedLoc>();
+  for (let i = 0; i < all.length; i += ROWS_PER_QUERY) {
+    for (const loc of await ledger.index.locate(all.slice(i, i + ROWS_PER_QUERY))) known.set(loc.hash, loc);
+  }
+  return async (wanted) => wanted.flatMap((h) => known.get(h) ?? []);
+}
+
+/** A root's sources against its bundle: what the bundle holds, and the hashes it lacks. */
+interface RootGap { rootId: string; sources: readonly SourceEntry[]; prior: Bundle; wanted: string[]; missing: string[] }
 
 export function r2ExtractedCache(env: Pick<Env, 'UPLOADS'>, tenantId: number, projectId: number, ledger?: KnowledgeLedgerPort): ExtractedCachePort {
   const keys = knowledgeBlobKeys(tenantId, projectId);
@@ -169,16 +186,19 @@ export function r2ExtractedCache(env: Pick<Env, 'UPLOADS'>, tenantId: number, pr
   };
 
   /** Bodies for `hashes`: through the bundle index first (ranged reads), the legacy per-hash object for the rest. */
-  const bodiesOf = async (b: R2Bucket, hashes: readonly string[], over: KnowledgeLedgerPort | undefined = ledger): Promise<Map<string, Extracted[]>> => {
+  const bodiesOf = async (b: R2Bucket, hashes: readonly string[], locate: Locate | undefined = ledger?.index.locate): Promise<Map<string, Extracted[]>> => {
     const found = new Map<string, Extracted[]>();
-    if (over && hashes.length > 0) {
-      for (const [h, body] of await readBundled(b, await over.index.locate(hashes))) found.set(h, body);
+    if (locate && hashes.length > 0) {
+      for (const [h, body] of await readBundled(b, await locate(hashes))) found.set(h, body);
     }
     const rest = hashes.filter((h) => !found.has(h)).slice(0, MAX_BLOB_FETCHES_PER_BUILD);
     const fetched = await mapBounded(rest, FETCH_CONCURRENCY, (h) => readJson<Extracted[]>(b, keys.extracted(h)));
     rest.forEach((h, i) => { if (fetched[i]) found.set(h, fetched[i]!); });
     return found;
   };
+
+  const rootExtracted = async (rootId: string): Promise<Extracted[]> =>
+    env.UPLOADS ? extractedOf(env.UPLOADS, rootId, await listRootSources(env.UPLOADS, ledger, tenantId, projectId, rootId), true) : [];
 
   return {
     async get(hash) {
@@ -198,9 +218,39 @@ export function r2ExtractedCache(env: Pick<Env, 'UPLOADS'>, tenantId: number, pr
       await putSource(parts.rootId, parts.path, hash, '');
     },
 
-    async rootExtracted(rootId) {
-      if (!env.UPLOADS) return [];
-      return extractedOf(env.UPLOADS, rootId, await listRootSources(env.UPLOADS, ledger, tenantId, projectId, rootId), true);
+    rootExtracted,
+
+    async eachRoot(rootIds, visit) {
+      const b = env.UPLOADS;
+      if (!b || !ledger) {
+        await mapBounded(rootIds, ROOT_FAN_OUT, async (rootId) => visit(rootId, await rootExtracted(rootId)));
+        return;
+      }
+      for (const batch of rootBatches(rootIds, await ledger.sources.counts(rootIds))) {
+        const rows = await ledger.sources.listMany(batch);
+        // A root its bundle covers is done at once. The rest wait, so the index is asked once, for what they lack and nothing else.
+        let waiting: RootGap[] = [];
+        let held = 0;
+        const flush = async (): Promise<void> => {
+          const gaps = waiting;
+          waiting = [];
+          held = 0;
+          const locate = await locateTogether(ledger, new Set(gaps.flatMap((gap) => gap.missing)));
+          await mapBounded(gaps, ROOT_FAN_OUT, async (gap) => visit(gap.rootId, await fillGap(b, gap, true, locate)));
+        };
+        let flushing = Promise.resolve();
+        await mapBounded(batch, ROOT_FAN_OUT, async (rootId) => {
+          const gap = await gapOf(b, rootId, await listRootSources(b, ledger, tenantId, projectId, rootId, rows.get(rootId) ?? []));
+          if (gap.missing.length === 0) return visit(rootId, await fillGap(b, gap, true));
+          waiting.push(gap);
+          held += gap.sources.length;
+          // The batch was sized by ledger rows; sources only the legacy listing names were not in it, so what waits is bounded here too.
+          // One flush at a time, and no further root is read while it runs; the bound is read in turn, so roots that pass it together share one.
+          flushing = flushing.then(async () => { if (held > ROWS_PER_QUERY) await flush(); });
+          await flushing;
+        });
+        await flush();
+      }
     },
 
     async deleteRootSources(rootId) {
@@ -248,16 +298,22 @@ export function r2ExtractedCache(env: Pick<Env, 'UPLOADS'>, tenantId: number, pr
    * for the current sources, so a baseline build never displaces them.
    */
   async function extractedOf(b: R2Bucket, rootId: string, sources: readonly SourceEntry[], refreshBundle: boolean): Promise<Extracted[]> {
+    return fillGap(b, await gapOf(b, rootId, sources), refreshBundle);
+  }
+
+  async function gapOf(b: R2Bucket, rootId: string, sources: readonly SourceEntry[]): Promise<RootGap> {
     const prior = (await readJson<Bundle>(b, keys.bundle(rootId))) ?? {};
     const wanted = [...new Set(sources.map((s) => s.hash))].sort();
-    const missingAll = wanted.filter((h) => !(h in prior));
-    const missing = missingAll.slice(0, MAX_BLOB_FETCHES_PER_BUILD);
+    return { rootId, sources, prior, wanted, missing: wanted.filter((h) => !(h in prior)) };
+  }
+
+  async function fillGap(b: R2Bucket, { rootId, sources, prior, wanted, missing }: RootGap, refreshBundle: boolean, locate?: Locate): Promise<Extracted[]> {
     // Indexed bodies are read in coalesced ranged windows (a few subrequests for thousands of bodies); only the
     // rest are fetched one object each, still bounded per build.
-    const fetched = missing.length > 0 ? await bodiesOf(b, missingAll) : new Map<string, Extracted[]>();
+    const fetched = missing.length > 0 ? await bodiesOf(b, missing, locate) : new Map<string, Extracted[]>();
     const bundle: Bundle = {};
     for (const h of wanted) if (prior[h]) bundle[h] = prior[h]!;
-    for (const h of missingAll) { const body = fetched.get(h); if (body) bundle[h] = body; }
+    for (const h of missing) { const body = fetched.get(h); if (body) bundle[h] = body; }
     if (refreshBundle && (missing.length > 0 || Object.keys(prior).length !== Object.keys(bundle).length)) {
       await writeJson(b, keys.bundle(rootId), bundle).catch((error: unknown) => {
         // The bundle is a read-through cache; the next build re-fetches what it lacks.

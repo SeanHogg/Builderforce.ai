@@ -8,7 +8,7 @@
  *
  * Pure and `vscode`-free.
  */
-import type { LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
+import { localArchitectureRefusal, type LocalCatalogModel } from "@seanhogg/builderforce-local-inference";
 
 /** One local row's routing facts. */
 export interface TenantRoutingEntry {
@@ -37,7 +37,8 @@ export interface TenantModelRoutingView {
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string" && s.length > 0) : []);
 
-/** Each row's routing facts; a row whose artifact is not in the listing has none. */
+/** Each row's routing facts; a row whose artifact is not in the listing, or whose family the
+ *  local engine cannot load, has none (so no stage routes to it or offers its download). */
 export function tenantRoutingOf(
   rows: readonly LocalCatalogModel[],
   artifacts: readonly TenantArtifactRoutingView[],
@@ -52,7 +53,7 @@ export function tenantRoutingOf(
     roles.set(m.artifactId, [...new Set([...(roles.get(m.artifactId) ?? []), ...own])]);
   }
   return rows.flatMap((row) => {
-    if (row.source.kind !== "tenant") return [];
+    if (row.source.kind !== "tenant" || localArchitectureRefusal(row)) return [];
     const artifactId = row.source.artifactId;
     if (!promoted.has(artifactId)) return [];
     return [{

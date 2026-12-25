@@ -200,7 +200,9 @@ export function createCompactionHook(hookOptions: CompactionHookOptions = {}): C
         if (!hookOptions.fold || (handed && !handed.noteOnly)) return handed;
       }
       const options = compactionOptions(ctx, hookOptions);
-      const { result, messages, fold } = await foldRows(handed ? handed.messages : ctx.messages, options, options.summarize);
+      const folded = await foldRows(handed ? handed.messages : ctx.messages, options, options.summarize);
+      // `folded.messages` converts the folded rows when read: it is read only below the two returns, so a turn that fits converts none.
+      const { result, fold } = folded;
       if (result.budgetExceeded) {
         return handed ?? {
           messages: [...ctx.messages], dropped: 0, budgetExceeded: result.budgetExceeded,
@@ -209,7 +211,7 @@ export function createCompactionHook(hookOptions: CompactionHookOptions = {}): C
       }
       if (!result.compacted) return handed;
       return {
-        messages,
+        messages: folded.messages,
         dropped: result.droppedMessages,
         reserveTokens: options.reserveOutputTokens,
         beforeTokens: result.beforeTokens,

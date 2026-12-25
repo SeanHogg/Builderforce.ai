@@ -148,6 +148,7 @@ const CONNECTIONS_KEY: Readonly<Record<string, MessageKey>> = {
   errExpired: 'connErrExpired',
   errStart: 'connErrStart',
   errFailed: 'connErrFailed',
+  errManagerRequired: 'connErrManagerRequired',
 };
 
 const PICKER_KEY: Readonly<Record<string, MessageKey>> = {

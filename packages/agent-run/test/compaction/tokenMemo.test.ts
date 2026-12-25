@@ -8,6 +8,8 @@ import { compactMessages, foldRows, toolsTokensOf } from '../../src/policy/compa
 import { packRowOf } from '../../src/policy/compaction/fold.js';
 import { defaultEstimateTokens, tokensOf } from '../../src/policy/compaction/pack.js';
 import { toHandoffView, toPackRow, toRunRow, transcriptTokens } from '../../src/policy/compaction/rows.js';
+import { packRowTokens, runRowTokenCounter } from '../../src/policy/compaction/tokenMemo.js';
+import { jsonListChars } from '../../src/jsonListChars.js';
 
 function transcript(turns: number): RunMessage[] {
   const rows: RunMessage[] = [{ role: 'system', content: 'You are a coding agent.' }, { role: 'user', content: 'Fix the bug in parser.ts', task: true }];
@@ -94,5 +96,102 @@ describe('tokenMemo', () => {
     const again = await foldRows(rows, fits);
     expect(again.result.compacted).toBe(false);
     expect(stringify).not.toHaveBeenCalled();
+  });
+});
+
+// The oracles below never go through a memo: the memory package's own `tokensOf` / `defaultEstimateTokens` over freshly built views,
+// and `JSON.stringify` of the whole list.
+const handoffOracle = (rows: readonly RunMessage[]) => tokensOf(rows.map(toHandoffView), defaultEstimateTokens);
+const listOracle = (list: readonly unknown[]) => defaultEstimateTokens(JSON.stringify(list));
+
+describe('tokenMemo: a REPLACED field is read again (regression)', () => {
+  const row = (): RunMessage => ({ role: 'assistant', content: 'checking', toolCalls: [{ id: 'a', name: 'read_file', arguments: '{"path":"x.ts"}' }] });
+  const replacements: Array<[string, (r: RunMessage) => void]> = [
+    ['parts', (r) => { r.parts = [{ type: 'thinking', thinking: 'a long thought '.repeat(60) }]; }],
+    ['task', (r) => { r.task = true; }],
+    ['meta', (r) => { r.meta = { provider: 'p', stop: 'end_turn' }; }],
+    ['toolCallId', (r) => { r.toolCallId = 'answered-call'; }],
+    ['toolCalls', (r) => { r.toolCalls = [{ id: 'b', name: 'edit_file', arguments: JSON.stringify({ path: 'y.ts', content: 'z'.repeat(400) }) }]; }],
+  ];
+  for (const [field, replace] of replacements) {
+    it(`regression: a replaced ${field} gives the uncached count and a rebuilt packer row`, () => {
+      const r = row();
+      expect(transcriptTokens([r])).toBe(handoffOracle([r]));
+      const packed = packRowOf(r);
+      expect(packRowTokens(packed)).toBe(tokensOf([toPackRow(r)], defaultEstimateTokens));
+      replace(r);
+      expect(transcriptTokens([r])).toBe(handoffOracle([r]));
+      const rebuilt = packRowOf(r);
+      expect(rebuilt).not.toBe(packed);
+      expect(rebuilt).toEqual(toPackRow(r));
+      expect(packRowTokens(rebuilt)).toBe(tokensOf([toPackRow(r)], defaultEstimateTokens));
+    });
+  }
+
+  it('regression: a packer row whose content or tool_calls is replaced is counted again', () => {
+    const packed: Record<string, unknown> = { role: 'assistant', content: 'short', tool_calls: [{ id: 'a', type: 'function', function: { name: 'f', arguments: '{}' } }] };
+    expect(packRowTokens(packed)).toBe(tokensOf([packed as never], defaultEstimateTokens));
+    packed.content = 'a much longer text '.repeat(40);
+    expect(packRowTokens(packed)).toBe(tokensOf([packed as never], defaultEstimateTokens));
+    packed.tool_calls = [{ id: 'b', type: 'function', function: { name: 'g', arguments: JSON.stringify({ q: 'w'.repeat(300) }) } }];
+    expect(packRowTokens(packed)).toBe(tokensOf([packed as never], defaultEstimateTokens));
+  });
+
+  it('regression: a counter over a view recounts a row whose custom flag or role is replaced', () => {
+    const counter = runRowTokenCounter(toHandoffView);
+    const r: RunMessage = { role: 'user', content: 'context', parts: [{ type: 'thinking', thinking: 'why' }] };
+    expect(counter(r)).toBe(handoffOracle([r]));
+    r.custom = true;
+    expect(counter(r)).toBe(handoffOracle([r]));
+    r.role = 'assistant';
+    expect(counter(r)).toBe(handoffOracle([r]));
+  });
+});
+
+describe('tokenMemo: masking and tool lists (regression)', () => {
+  it('regression: observation masking across repeated turns counts what an uncached count gives', async () => {
+    const rows: RunMessage[] = [{ role: 'system', content: 'You are a coding agent.' }, { role: 'user', content: 'Fix the parser', task: true }];
+    const options = { maxTokens: 100_000_000, reserveOutputTokens: 0, tools, maskObservationsAfterTurns: 2 };
+    let masked = 0;
+    for (let turn = 0; turn < 12; turn += 1) {
+      rows.push({ role: 'assistant', content: '', toolCalls: [{ id: `m${turn}`, name: 'read_file', arguments: JSON.stringify({ path: `f${turn}.ts` }) }] });
+      rows.push({ role: 'tool', toolCallId: `m${turn}`, content: `line ${turn}\n`.repeat(80) });
+      const folded = await foldRows(rows, options);
+      expect(folded.result.beforeTokens).toBe(tokensOf(rows.map(toPackRow), defaultEstimateTokens) + listOracle(tools));
+      expect(folded.result.afterTokens).toBe(tokensOf(folded.result.messages as never, defaultEstimateTokens) + listOracle(tools));
+      masked = Math.max(masked, folded.result.maskedObservations ?? 0);
+    }
+    expect(masked).toBeGreaterThan(0);
+  });
+
+  it('regression: two tool lists that share their first schema, counted alternately, both count exactly and stay cached', () => {
+    const a = [tools[0]!, ...tools.slice(1, 4)];
+    const b = [tools[0]!, ...tools.slice(6, 12)];
+    toolsTokensOf(a);
+    toolsTokensOf(b);
+    const stringify = vi.spyOn(JSON, 'stringify');
+    const counts: Array<[number, number]> = [];
+    for (let turn = 0; turn < 4; turn += 1) counts.push([toolsTokensOf(a), toolsTokensOf(b)]);
+    expect(stringify).not.toHaveBeenCalled();
+    stringify.mockRestore();
+    for (const [ca, cb] of counts) {
+      expect(ca).toBe(listOracle(a));
+      expect(cb).toBe(listOracle(b));
+    }
+  });
+
+  it('regression: jsonListChars is JSON.stringify(list).length - the sum of the elements, k - 1 commas and 2 brackets', () => {
+    const lists: unknown[][] = [
+      [],
+      [tools[0]],
+      tools,
+      [...tools].reverse(),
+      [{ d: 'quote " and \\ backslash and \n newline', u: 'unicode é ✓ 𝄞' }, null, 7, 'text', true, [1, [2]]],
+      [undefined, () => 1, Symbol('s')],
+      // eslint-disable-next-line no-sparse-arrays
+      [1, , 3],
+    ];
+    for (const list of lists) expect(jsonListChars(list)).toBe(JSON.stringify(list).length);
+    for (let k = 1; k <= tools.length; k += 1) expect(toolsTokensOf(tools.slice(0, k))).toBe(listOracle(tools.slice(0, k)));
   });
 });

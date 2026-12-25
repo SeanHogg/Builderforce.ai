@@ -25,6 +25,7 @@
     "ledger": "packages/agent-run/src/telemetry/workflowHooks.ts",
     "finish": "packages/agent-run/src/runSettle.ts",
     "finish:close_out": "packages/brain-embedded/src/runStore/deterministicFinish.ts",
+    "finish:verified_reply": "packages/agent-run/src/kernelHooks.ts",
     "settle": "packages/agent-run/src/runSettle.ts",
     "grade": "packages/agent-run/src/telemetry/outcomeRow.ts",
     "outcome": "packages/agent-run/src/runSettle.ts",

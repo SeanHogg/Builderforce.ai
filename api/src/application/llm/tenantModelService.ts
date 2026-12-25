@@ -13,7 +13,8 @@
  * surface re-implements the expansion.
  */
 import { and, desc, eq } from 'drizzle-orm';
-import { tenantModels, marketplacePersonas, modelArtifacts } from '../../infrastructure/database/schema';
+import { tenantModels, marketplacePersonas } from '../../infrastructure/database/schema';
+import { findTenantModelWithArtifact } from '../../infrastructure/modelArtifacts/tenantModelArtifactRead';
 import { resolveServing, type TenantModelServing } from './tenantModelResolution';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
@@ -30,6 +31,7 @@ import { tenantModelRoles } from '../modelArtifacts/tenantRoutingRows';
 import { ownModelRefScopeFor } from '../../infrastructure/modelArtifacts/ownModelRefScopeBinding';
 import { assertOwnedModelRefs } from '../modelArtifacts/ownedEvermindRef';
 import { artifactsVersionKey } from '../modelArtifacts/artifactReads';
+import { reportTenantModelListCut } from '../modelArtifacts/tenantModelListCut';
 import type { Env } from '../../env';
 
 /** The ref prefix a model field carries to point at a tenant model — the ref grammar's ONE
@@ -130,7 +132,7 @@ export function tenantModelView(r: TenantModelRow) {
   };
 }
 
-/** A tenant's models, last updated first (cached), up to the ceiling every unpaged list has. */
+/** A tenant's models, last updated first (cached), up to the ceiling every unpaged list has; a cut is reported once per load. */
 export async function listTenantModels(env: Env, db: Db, tenantId: number) {
   const version = await getCacheVersion(env, versionKey(tenantId));
   return getOrSetCached(
@@ -143,6 +145,7 @@ export async function listTenantModels(env: Env, db: Db, tenantId: number) {
         .where(eq(tenantModels.tenantId, tenantId))
         .orderBy(desc(tenantModels.updatedAt))
         .limit(LIST_ROW_CAP);
+      if (rows.length === LIST_ROW_CAP) await reportTenantModelListCut(db, tenantId, rows.length);
       return rows.map(tenantModelView);
     },
     { kvTtlSeconds: 120 },
@@ -295,13 +298,9 @@ export async function resolveTenantModel(
     env,
     tenantModelResolveKey(tenantId, slug, version, artifactsVersion),
     async (): Promise<ResolvedTenantModel | null> => {
-      const [hit] = await db
-        .select({ row: tenantModels, artifactFormat: modelArtifacts.format, artifactPrefix: modelArtifacts.r2Prefix })
-        .from(tenantModels)
-        .leftJoin(modelArtifacts, and(eq(modelArtifacts.id, tenantModels.artifactId), eq(modelArtifacts.tenantId, tenantModels.tenantId)))
-        .where(and(eq(tenantModels.tenantId, tenantId), eq(tenantModels.slug, slug)));
+      const hit = await findTenantModelWithArtifact(db, tenantId, slug);
       if (!hit) return null;
-      const { row } = hit;
+      const { row, artifact } = hit;
 
       let personaBlock: string | null = null;
       if (row.personaId) {
@@ -318,9 +317,6 @@ export async function resolveTenantModel(
 
       // The registered artifact's format picks the serving path (tenantModelResolution.ts);
       // a row without one keeps the legacy `baseModel` / `trained_model_ref` path.
-      const artifact = hit.artifactFormat && hit.artifactPrefix
-        ? { format: hit.artifactFormat, r2Prefix: hit.artifactPrefix }
-        : null;
       const scope = ownModelRefScopeFor(env ?? {}, tenantId);
       const { baseModel, serving } = await resolveServing(row, artifact, (ref) => scope.owns(ref));
 

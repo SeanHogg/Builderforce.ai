@@ -20,6 +20,7 @@
  */
 
 import { formatLocalModelRef, localCatalogModel, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
+import { createWithinLimit } from './bfiCreate';
 import { cancellable } from './bfiStreams';
 import type { BfiModule } from './bfiEngine';
 import { reportPageEngineFailure } from './engineFailure';
@@ -64,6 +65,8 @@ export interface BfiEmbedderOptions {
   /** The model's id in the local-inference catalog (`bonsai-4b-q1_0`), from the declared chain. */
   model: string;
   batch?: number;
+  /** How long the engine may take to open (default `BFI_ENGINE_CREATE_TIMEOUT_MS`). */
+  createTimeoutMs?: number;
 }
 
 export interface BfiEmbedder {
@@ -129,7 +132,7 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
     engine ??= (async () => {
       const model = row();
       if ((await options.store.status(model.ref)) !== 'ready') throw new Error('bfi embed: the embedding model is not downloaded');
-      const made = (await (await options.loadBfi()).BfiEngine.create({ backend: 'cpu' })) as unknown as BfiEmbedEngine;
+      const made = (await createWithinLimit(await options.loadBfi(), 'cpu', options.createTimeoutMs)) as unknown as BfiEmbedEngine;
       if (typeof made.embed !== 'function') {
         made.dispose?.();
         throw new Error('bfi_embed_unsupported: this bfi build predates the embed call; rebuild and re-vendor the addon');

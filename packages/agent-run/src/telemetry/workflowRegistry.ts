@@ -71,6 +71,9 @@ export const WORKFLOW_OPERATION_DEFS = {
   host_settle: { stage: 'settle', per: 'invocation' },
   // The surface's close-out runs once per finish attempt.
   close_out: { stage: 'finish', per: 'step' },
+  // A verified edit reply's whole finish decision (`kernelHooks` `beforeTurn`), at most once a step; the close-out it reaches through
+  // the gate is its own `close_out` span, so the decision is never counted as a second close-out.
+  verified_reply: { stage: 'finish', per: 'step' },
   // The finish checks that are NOT the gate (`workflowHooks`): the reviewer sign-off verdict (`signoffSettleBlock`) and the delegated
   // children's live work (`liveChildren`). Each runs once per finish attempt, so a clean answered step holds one top-level `finish`.
   signoff_check: { stage: 'finish', per: 'step' },

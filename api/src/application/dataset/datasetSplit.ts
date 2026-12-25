@@ -12,7 +12,7 @@ import type { DatasetSplitCache } from './datasetSplitCache';
 
 export interface DatasetSplitDeps {
   datasets: Pick<DatasetRepository, 'findForTenant'>;
-  blobs: Pick<DatasetBlobStore, 'getText'>;
+  blobs: Pick<DatasetBlobStore, 'getText' | 'exists'>;
   /** Splits already computed over `blobs`; without one, every read computes its own. */
   splits?: DatasetSplitCache;
 }
@@ -36,16 +36,51 @@ export type DatasetSplitRead =
   | ({ ok: true; dataset: DatasetRecord } & ComputedSplit)
   | { ok: false; code: 'dataset_not_found' | 'dataset_not_ready' | 'dataset_file_missing' };
 
+type DatasetSplitRefusal = Extract<DatasetSplitRead, { ok: false }>;
+
+export type EvalRowCount = { ok: true; dataset: DatasetRecord; evalRows: number } | DatasetSplitRefusal;
+
 export async function readDatasetSplit(deps: DatasetSplitDeps, tenantId: number, datasetId: string, side: Split): Promise<DatasetSplitRead> {
+  const found = await readyDataset(deps, tenantId, datasetId);
+  return found.ok ? readSide(deps, found.dataset, side) : found;
+}
+
+/**
+ * How many rows a dataset holds out, without reading them: the `evalRows` its build counted into the
+ * manifest, with the split it wrote, once the JSONL is known to be there. A dataset whose manifest lacks the field (or that has none) is counted
+ * the long way, from its split: one read of the JSONL, kept in `splits` like any other.
+ */
+export async function readEvalRowCount(deps: DatasetSplitDeps, tenantId: number, datasetId: string): Promise<EvalRowCount> {
+  const found = await readyDataset(deps, tenantId, datasetId);
+  if (!found.ok) return found;
+  const { dataset } = found;
+  const inMemory = deps.splits?.get(dataset.r2Key, 'eval') !== undefined;
+  const manifestText = inMemory ? undefined : await deps.blobs.getText(datasetManifestKey(dataset.r2Key));
+  const recorded = parseDatasetManifest(manifestText ?? null)?.evalRows;
+  if (typeof recorded === 'number' && Number.isInteger(recorded) && recorded >= 0) {
+    // A manifest outlives a JSONL that was deleted: the count stands only for rows that are still there.
+    return (await deps.blobs.exists(dataset.r2Key)) ? { ok: true, dataset, evalRows: recorded } : { ok: false, code: 'dataset_file_missing' };
+  }
+  const split = await readSide(deps, dataset, 'eval', manifestText);
+  // A CPT (corpus) dataset's held-out side is its corpus rows; an instruction dataset's, its Q/A rows. The other is empty.
+  return split.ok ? { ok: true, dataset, evalRows: split.rows.length + split.corpus.length } : split;
+}
+
+async function readyDataset(deps: DatasetSplitDeps, tenantId: number, datasetId: string): Promise<{ ok: true; dataset: DatasetRecord } | DatasetSplitRefusal> {
   const dataset = await deps.datasets.findForTenant(tenantId, datasetId);
   if (!dataset) return { ok: false, code: 'dataset_not_found' };
   if (dataset.status !== 'ready' || !dataset.r2Key) return { ok: false, code: 'dataset_not_ready' };
+  return { ok: true, dataset };
+}
+
+/** One side of a ready dataset; `storedManifest` is its manifest's text when the caller has read it already. */
+async function readSide(deps: DatasetSplitDeps, dataset: DatasetRecord, side: Split, storedManifest?: string | null): Promise<DatasetSplitRead> {
   const known = deps.splits?.get(dataset.r2Key, side);
   if (known) return { ok: true, dataset, ...known };
 
   const [text, manifestText] = await Promise.all([
     deps.blobs.getText(dataset.r2Key),
-    deps.blobs.getText(datasetManifestKey(dataset.r2Key)),
+    storedManifest === undefined ? deps.blobs.getText(datasetManifestKey(dataset.r2Key)) : storedManifest,
   ]);
   if (text === null) return { ok: false, code: 'dataset_file_missing' };
   const { split, total } = computeSplit(dataset.id, text, manifestText, side);

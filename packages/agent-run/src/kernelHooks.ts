@@ -113,7 +113,9 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       if (summary && steering === "none" && !input.signal?.aborted) {
         const pctx = contextAt(ctx.step, ctx.stepInCall);
         pctx.content = summary;
-        const accepted = await measureWorkflow(ports.events, { ...workflowScope(input, ctx.step), operation: "close_out" }, "finish", async () => {
+        // The verified reply's WHOLE decision is its own operation: the surface's close-out runs inside it (the gate's), and is
+        // counted there once, as `close_out`.
+        const accepted = await measureWorkflow(ports.events, { ...workflowScope(input, ctx.step), operation: "verified_reply" }, "finish", async () => {
           if (await hooks.finish.liveChildren?.(pctx) || hooks.finish.settleBlock(pctx) || hooks.subagents.backstop(pctx)) return false;
           if (await verifyBlock(pctx) || await hooks.finish.gate(pctx)) return false;
           if (await hooks.guards.finish?.(pctx, { block: null })) return false;

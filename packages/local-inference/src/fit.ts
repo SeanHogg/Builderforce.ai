@@ -11,8 +11,12 @@
  * working set under the memory the browser will grant ({@link cpuMemoryCeiling}), and the
  * device's RAM at least the row's floor. Every constant is Rust's (`kv_plan`, generated
  * into `bfiLimits.generated.ts` at vendor time); the engine applies the same rule.
+ *
+ * A backend is offered only the GGUF families it loads ({@link deviceArchitectures}): a row of
+ * a family no supported backend loads fits none, whatever the memory.
  */
 
+import { LOADABLE_GGUF_ARCHITECTURES, MODEL_ARCHITECTURE_UNSUPPORTED, isLoadableArchitecture } from '@builderforce/model-artifact';
 import { BFI_CPU_LIMITS } from './bfiLimits.generated.js';
 import type { LocalCatalogModel } from './catalog.js';
 
@@ -32,6 +36,12 @@ export interface LocalCpuSupport {
   maxMemoryBytes?: number;
   /** The device's RAM, when the host can read it (`navigator.deviceMemory`, `os.totalmem()`). */
   deviceMemoryBytes?: number;
+  /** The GGUF families (`general.architecture`) this backend loads; absent from engines that
+   *  predate the field, which load the default list. Empty when the backend is not supported. */
+  architectures?: readonly string[];
+  /** The weight types this backend runs, as the engine names them (`Q4_K`); absent = unknown, from an
+   *  engine that predates the field, never "none". */
+  weightTypes?: readonly string[];
 }
 
 /** The engine's WebGPU backend (`BfiEngine.support().backends.webgpu`). */
@@ -41,6 +51,10 @@ export interface LocalWebGpuSupport {
   maxBufferBytes: number;
   maxStorageBufferBindingSizeBytes?: number;
   f16: boolean;
+  /** As in {@link LocalCpuSupport.architectures}. */
+  architectures?: readonly string[];
+  /** As in {@link LocalCpuSupport.weightTypes}. */
+  weightTypes?: readonly string[];
 }
 
 /** What the device offers. The top level is the WebGPU adapter (contract version 2);
@@ -62,10 +76,13 @@ export interface LocalDeviceSupport {
   /** Requested adapter preference, not a claim about the selected hardware. */
   requestedPowerPreference?: 'high-performance' | 'low-power';
   backends?: { webgpu?: LocalWebGpuSupport; cpu?: LocalCpuSupport };
+  /** Refs of the models the GPU refused to load (too large, or a weight type it cannot run). */
+  gpuRefused?: readonly string[];
 }
 
 /** Why a model cannot run here — a stable code a picker maps to copy. */
 export type LocalModelUnfit =
+  | typeof MODEL_ARCHITECTURE_UNSUPPORTED
   | 'webgpu_unavailable'
   | 'shader_f16_unavailable'
   | 'buffer_too_small'
@@ -142,9 +159,13 @@ export function deviceMemoryFit(availableBytes: number | null | undefined, requi
   return { fits: false, availableBytes, requiredBytes };
 }
 
-function webGpuFit(model: Pick<LocalCatalogModel, 'requires'>, support: LocalDeviceSupport): LocalModelFit {
+function webGpuFit(model: Pick<LocalCatalogModel, 'requires'> & Partial<Pick<LocalCatalogModel, 'ref'>>, support: LocalDeviceSupport): LocalModelFit {
   if (!support.supported) {
     return { fits: false, reason: 'webgpu_unavailable', ...(support.reason ? { detail: support.reason } : {}) };
+  }
+  // The engine tried: what it refused outranks what the figures below predict.
+  if (model.ref !== undefined && support.gpuRefused?.includes(model.ref)) {
+    return { fits: false, reason: 'webgpu_unavailable', detail: 'the GPU refused this model' };
   }
   if (model.requires.f16 && !support.f16) return { fits: false, reason: 'shader_f16_unavailable' };
   const bindingBytes = support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes;
@@ -165,14 +186,48 @@ function cpuFits(model: Pick<LocalCatalogModel, 'requires' | 'bytes'>, cpu: Loca
   return need <= (cpu.maxMemoryBytes ?? cpuMemoryCeiling(cpu.deviceMemoryBytes));
 }
 
+/**
+ * Why the engine cannot load this row: no GGUF of its family (`requires.architecture`, an
+ * adapter's is its base's) loads, or undefined. Needs no support record, so a listing, a route and
+ * a download ask it before any engine starts. `loadable` is the engine's own list, when a host has one.
+ */
+export function localArchitectureRefusal(
+  model: Pick<LocalCatalogModel, 'requires'>,
+  loadable?: readonly string[],
+): typeof MODEL_ARCHITECTURE_UNSUPPORTED | undefined {
+  return isLoadableArchitecture(model.requires.architecture, loadable) ? undefined : MODEL_ARCHITECTURE_UNSUPPORTED;
+}
+
+/** The families a SUPPORTED backend loads: its own list, or the default for an engine that sends none. */
+const backendArchitectures = (backend: { architectures?: readonly string[] } | undefined): readonly string[] =>
+  backend?.architectures ?? LOADABLE_GGUF_ARCHITECTURES;
+
+/**
+ * The GGUF families THIS device loads: every supported backend's list together. An unsupported
+ * backend adds none (it reports an empty list, which says nothing about the other backend), so
+ * the answer is empty when the device has no backend at all.
+ */
+export function deviceArchitectures(support: LocalDeviceSupport): string[] {
+  const { webgpu, cpu } = support.backends ?? {};
+  return [...new Set([
+    ...(support.supported ? backendArchitectures(webgpu) : []),
+    ...(cpu?.supported ? backendArchitectures(cpu) : []),
+  ])];
+}
+
 export function localModelFit(
-  model: Pick<LocalCatalogModel, 'requires'> & Partial<Pick<LocalCatalogModel, 'bytes'>>,
+  model: Pick<LocalCatalogModel, 'requires'> & Partial<Pick<LocalCatalogModel, 'bytes' | 'ref'>>,
   support: LocalDeviceSupport,
 ): LocalModelFit {
-  const gpu = webGpuFit(model, support);
-  if (gpu.fits) return gpu;
   const cpu = support.backends?.cpu;
-  if (!model.requires.cpu || !cpu?.supported) return gpu;
+  const refused: LocalModelFit = { fits: false, reason: MODEL_ARCHITECTURE_UNSUPPORTED, detail: model.requires.architecture };
+  // With no backend at all the device is what is missing, not the family: that is `webGpuFit`'s answer.
+  if ((support.supported || cpu?.supported) && localArchitectureRefusal(model, deviceArchitectures(support))) return refused;
+  // Each backend is judged by its OWN list: a family only the CPU loads is placed on the CPU.
+  const gpuLoads = !support.supported || !localArchitectureRefusal(model, backendArchitectures(support.backends?.webgpu));
+  const gpu = gpuLoads ? webGpuFit(model, support) : refused;
+  if (gpu.fits) return gpu;
+  if (!model.requires.cpu || !cpu?.supported || localArchitectureRefusal(model, backendArchitectures(cpu))) return gpu;
   if (cpuFits({ requires: model.requires, bytes: model.bytes ?? 0 }, cpu)) return { fits: true, backend: 'cpu' };
   // A CPU-capable row the device cannot hold: memory, not the GPU, is what is short.
   return { fits: false, reason: 'memory_insufficient' };

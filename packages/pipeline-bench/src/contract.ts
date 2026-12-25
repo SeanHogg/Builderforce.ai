@@ -262,6 +262,11 @@ export interface Fingerprint {
   toolSequence: string[];
   modelTurns: Record<string, number>;
   accepted: boolean;
+  /**
+   * Non-terminal settles of a DURABLE store (`settle` span counter `durable: 1`) that have no `store_save`. The path leaves tick
+   * saves out, so this is where a durable host that lost one is reported (`compareFingerprints`, field `durableSave`). Absent ⇒ none.
+   */
+  missingDurableSaves?: number;
 }
 
 export const stageKey = (stage: string, operation?: string): string => (operation ? `${stage}:${operation}` : stage);

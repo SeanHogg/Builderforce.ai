@@ -115,4 +115,17 @@ describe.skipIf(cannotLink !== undefined)(`createFileModelStore — a tenant fol
     await expect(store.anyReady([refOf("bad"), refOf("good")])).rejects.toMatchObject({ code: "EACCES" });
     expect(lines()).toEqual([]);
   });
+
+  it("regression: an I/O error on one model's folder is reported and does not hide a ready model", async () => {
+    const { store } = linkedStore();
+    const lstat = fs.lstat.bind(fs) as (target: string) => Promise<unknown>;
+    vi.spyOn(fs, "lstat").mockImplementation((async (target: string) => {
+      if (String(target).includes(`${path.sep}lora`)) throw Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" });
+      return lstat(target);
+    }) as never);
+    expect(await store.anyReady([refOf("lora"), refOf("good")])).toBe(true);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(`${refOf("lora")} unreadable: EPERM`));
+    // With nothing ready the answer is unknown, never "no".
+    await expect(store.anyReady([refOf("lora")])).rejects.toMatchObject({ code: "EPERM" });
+  });
 });

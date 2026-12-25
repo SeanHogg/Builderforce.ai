@@ -14,12 +14,11 @@ import { AGENT_WORLD_COPY_EN as copy } from '../../viewSpec/agentWorldCopy';
 import type { AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import { placeAnchors } from '../world/placeAnchors';
 import { kindOfPlace } from '../world/placeRegistry';
-import { fitHandles, FAR_PX, NEAR_PX, PLATE_CLEAR_PX } from './handleLayout';
+import { fitHandles, modesFor, plateClearance } from './handleLayout';
 import { hoverTargetOn } from './hoverPick';
 import { anchorOf, badgeAnchorOf, pinToPlates } from './targets';
-import { target } from './targetFixture';
+import { target, viewAt } from './targetFixture';
 import { WorldTooltip } from './WorldTooltip';
-import { U } from '../../compute/tasks/placement/levelGeometry';
 
 const projector = { width: 800, height: 600, key: 'k', pxPerWorld: 10, project(_x: number, _y: number, _z: number, out: number[]) { out[0] = 400; out[1] = 300; return true; } } as unknown as Projector;
 const bus = { projector, proxyRoot: null, onFrame: () => () => true, onSettle: () => () => true } as unknown as StageBus;
@@ -77,19 +76,24 @@ describe('the pin chip above the name plate', () => {
     });
 
     it('regression: a pinned badge stands clear above its plate', () => {
-        const view = { width: 800, height: 600, pxPerWorld: NEAR_PX };
+        const view = viewAt(39);
         const [plain] = fitHandles([{ key: 'a', x: 400, y: 300, verbWidth: 60, asked: true }], view);
-        const [pinned] = fitHandles([{ key: 'a', x: 400, y: 300, verbWidth: 60, asked: true, lift: PLATE_CLEAR_PX }], view);
-        expect(pinned!.top).toBe(300 - PLATE_CLEAR_PX);
+        const [pinned] = fitHandles([{ key: 'a', x: 400, y: 300, verbWidth: 60, asked: true, lift: plateClearance() }], view);
+        expect(pinned!.top).toBe(300 - plateClearance());
         expect(pinned!.top).toBeLessThan(plain!.top);
     });
 
     it('regression: the badge zoom bands are the mockup\'s camera distances (icon from rig.r 58 in, verbs from 40 in), not a dot at the opening view', () => {
-        // The mockup opens at rig.r 52: about 21 px per mockup metre, i.e. 21 / U px per world unit.
-        const opening = 21 / U;
-        expect(opening).toBeGreaterThanOrEqual(FAR_PX);
-        expect(NEAR_PX).toBeGreaterThan(FAR_PX);
-        expect(NEAR_PX * U).toBeCloseTo(28, 5);
-        expect(FAR_PX * U).toBeCloseTo(19, 5);
+        // The mockup opens at rig.r 52, and reads the distance alone: a short stage shows the same badges as a tall one.
+        for (const height of [600, 900]) {
+            expect(modesFor(viewAt(52, height), false, 0), `${height}px`).toEqual(['icon', 'dot']);
+            expect(modesFor(viewAt(57.9, height), false, 0), `${height}px`).toEqual(['icon', 'dot']);
+            expect(modesFor(viewAt(58.1, height), false, 0), `${height}px`).toEqual(['dot']);
+            expect(modesFor(viewAt(40.1, height), false, 0), `${height}px`).toEqual(['icon', 'dot']);
+            expect(modesFor(viewAt(39.9, height), false, 2)[0], `${height}px`).toBe('verb');
+            expect(modesFor(viewAt(39.9, height), false, 3)[0], `${height}px`).toBe('icon');
+            const [opening] = fitHandles([{ key: 'a', x: 400, y: 300, verbWidth: 60, asked: false }], viewAt(52, height));
+            expect(opening!.mode, `${height}px`).toBe('icon');
+        }
     });
 });

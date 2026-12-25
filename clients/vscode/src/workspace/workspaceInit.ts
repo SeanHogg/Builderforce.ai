@@ -15,7 +15,7 @@ import { resolveModelRoute, type ModelRoute } from "../models/modelRouting";
 import { pickedChoice } from "../models/modelState";
 import { createInitBudget } from "./initBudget";
 import { ttlCache } from "../localFirst/ttlCache";
-import { localModelLabels } from "../models/localModelLabels";
+import { architectureUnsupportedText, localModelLabels } from "../models/localModelLabels";
 import { inferenceModeLabels } from "../models/inferenceModeLabels";
 import { translationLabels } from "./translationLabels";
 import { currentInferenceMode, inferenceModeInit } from "../models/inferenceModeSetting";
@@ -226,7 +226,7 @@ const localModelRows = ttlCache<string, Promise<LocalModelRows>>(5_000);
 function localModelRowsNow(): Promise<LocalModelRows> {
   const hit = localModelRows.get("rows");
   if (hit) return hit.value;
-  const probe = listLocalModels(getLocalModelsConfig()).then(localModelOptions);
+  const probe = listLocalModels(getLocalModelsConfig()).then((models) => localModelOptions(models, architectureUnsupportedText()));
   localModelRows.set("rows", probe);
   probe.then(() => localModelRows.set("rows", probe), () => localModelRows.invalidate("rows"));
   return probe;

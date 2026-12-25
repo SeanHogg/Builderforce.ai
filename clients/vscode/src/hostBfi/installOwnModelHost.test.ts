@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
@@ -12,7 +13,10 @@ const h = vi.hoisted(() => ({
   uninstallPoster: vi.fn(),
   fetchAuthed: vi.fn(),
   rowsArgs: [] as unknown[],
+  warn: vi.fn(),
 }));
+
+vi.mock("vscode", () => ({ l10n: { t: (text: string) => text }, window: { showWarningMessage: h.warn } }));
 
 vi.mock("./runtime", () => ({
   installHostBfiRuntime: (options: Record<string, unknown>) => {
@@ -74,6 +78,41 @@ describe("installOwnModelHost", () => {
     await expect(tenantFetch("/api/models/artifacts/a1/files/model.gguf")).resolves.toBe(res);
     h.fetchAuthed.mockResolvedValueOnce(undefined);
     await expect(tenantFetch("/api/x")).rejects.toThrow("not_signed_in");
+  });
+
+  describe("the native engine did not load (OWN-G041)", () => {
+    const SLOWER = "Local models run slower in this window because the built-in engine did not load.";
+    const REINSTALL = `${SLOWER} Reinstall the extension to fix it.`;
+    const fail = (error: unknown) => {
+      h.warn.mockClear();
+      const report = vi.fn();
+      installOwnModelHost(context() as never, {} as never, report);
+      expect(h.warn).not.toHaveBeenCalled();
+      (h.runtimeOptions!.onNativeFailure as (error: unknown) => void)(error);
+      return report;
+    };
+
+    it("regression: the error is reported and the window warned, with no reinstall advice", () => {
+      const report = fail(new Error("vulkan-1.dll not found"));
+      expect(report).toHaveBeenCalledWith(expect.stringContaining("vulkan-1.dll not found"));
+      expect(h.warn.mock.calls).toEqual([[SLOWER]]);
+    });
+
+    it("regression: a build mismatch, known by its code, adds the reinstall advice", () => {
+      const report = fail(Object.assign(new Error("other build"), { code: "addon_mismatch" }));
+      expect(report).toHaveBeenCalledWith(expect.stringContaining("other build"));
+      expect(h.warn.mock.calls).toEqual([[REINSTALL]]);
+    });
+
+    it("the message text never decides the advice", () => {
+      fail(new Error("addon_mismatch"));
+      expect(h.warn.mock.calls).toEqual([[SLOWER]]);
+    });
+
+    it.each(["", ".de", ".es", ".fr", ".zh-cn"])("both warnings are in bundle.l10n%s.json", (locale) => {
+      const bundle = JSON.parse(readFileSync(new URL(`../../l10n/bundle.l10n${locale}.json`, import.meta.url), "utf8"));
+      for (const key of [SLOWER, REINSTALL]) expect(bundle[key], key).toBeTruthy();
+    });
   });
 });
 

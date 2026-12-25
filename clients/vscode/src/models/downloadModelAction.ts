@@ -11,6 +11,8 @@ import * as vscode from "vscode";
 import { adapterBaseName, type ChatErrorAction } from "@seanhogg/builderforce-brain-embedded/chatError";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
 import { messageOf } from "../shared/messageOf";
+import { architectureUnsupportedText } from "./localModelLabels";
+import { isUnsupportedTenantModel } from "./tenantModelRows";
 
 export const DOWNLOAD_MODEL_COMMAND = "builderforce.downloadModel";
 
@@ -18,9 +20,12 @@ export const DOWNLOAD_MODEL_COMMAND = "builderforce.downloadModel";
 export interface DownloadModelPorts {
   ensureModel(ref: string): Promise<ProvisionOutcome>;
   warn(message: string): void;
+  /** Whether the local engine could never load `ref` (its family): refused before any download. */
+  isUnsupported?(ref: string): boolean;
 }
 
 const livePorts: DownloadModelPorts = {
+  isUnsupported: isUnsupportedTenantModel,
   ensureModel: (ref) => hostModelProvisioner.ensureModel(ref),
   warn: (message) => void vscode.window.showWarningMessage(message),
 };
@@ -69,6 +74,10 @@ export async function downloadNamedModel(ref: unknown, ports: DownloadModelPorts
   if (typeof ref !== "string" || ref.trim().length === 0) {
     ports.warn(vscode.l10n.t("No model was named to download."));
     return "invalid";
+  }
+  if (ports.isUnsupported?.(ref)) {
+    ports.warn(architectureUnsupportedText());
+    return "no-fit";
   }
   const outcome = await ensureOrWarn(ref, ports);
   const message = downloadOutcomeMessage(outcome, ref);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { tenantCatalogRows } from "@seanhogg/builderforce-local-inference";
@@ -80,16 +80,49 @@ describe("createFileModelStore — tenant source", () => {
     }
   });
 
-  it("regression: a linked tenant root cannot redirect a download or removal", async () => {
+  it("regression: a tenant root moved to another drive and linked back downloads, reads, opens and removes there", async () => {
     const dir = tempDir();
+    const moved = tempDir();
+    symlinkSync(moved, path.join(dir, "tenant"), process.platform === "win32" ? "junction" : "dir");
+    const store = createFileModelStore(dir, vi.fn(), { rows: () => ROWS, manifestOf,
+      tenantFetch: async url => body(url.endsWith("model.gguf") ? "WEIGHT" : "TOKS") });
+    await store.download(REF);
+    expect(readFileSync(path.join(moved, "art1", "weights", "model.gguf"), "utf8")).toBe("WEIGHT");
+    expect(await store.status(REF)).toBe("ready");
+    const opened = await store.open(REF);
+    expect(opened.bytes).toBe(6);
+    await opened.stream.cancel();
+    // Removal through the linked root deletes this artifact's folder and nothing beside it.
+    mkdirSync(path.join(moved, "art2"));
+    writeFileSync(path.join(moved, "art2", "model.gguf"), "OTHER");
+    await store.remove(REF);
+    expect(existsSync(path.join(moved, "art1"))).toBe(false);
+    expect(readFileSync(path.join(moved, "art2", "model.gguf"), "utf8")).toBe("OTHER");
+  });
+
+  it("regression: below a linked root, a linked artifact folder is refused, and nothing is written or deleted through a link", async () => {
+    const link = (target: string, at: string) => symlinkSync(target, at, process.platform === "win32" ? "junction" : "dir");
+    const dir = tempDir();
+    const moved = tempDir();
     const outside = tempDir();
-    symlinkSync(outside, path.join(dir, "tenant"), process.platform === "win32" ? "junction" : "dir");
+    writeFileSync(path.join(outside, "keep.txt"), "KEEP");
+    link(moved, path.join(dir, "tenant"));
+    link(outside, path.join(moved, "art1"));
     const tenantFetch = vi.fn();
     const store = createFileModelStore(dir, vi.fn(), { rows: () => ROWS, manifestOf, tenantFetch });
     await expect(store.download(REF)).rejects.toThrow("tenant_path_invalid");
     await expect(store.remove(REF)).rejects.toThrow("tenant_path_invalid");
+    expect(readdirSync(outside)).toEqual(["keep.txt"]);
+
+    // A link INSIDE the artifact folder: a download is refused; a removal deletes the link, not what it leads to.
+    rmSync(path.join(moved, "art1"));
+    mkdirSync(path.join(moved, "art1"));
+    link(outside, path.join(moved, "art1", "weights"));
+    await expect(store.download(REF)).rejects.toThrow("tenant_path_invalid");
     expect(tenantFetch).not.toHaveBeenCalled();
-    expect(existsSync(path.join(outside, "art1"))).toBe(false);
+    await store.remove(REF);
+    expect(existsSync(path.join(moved, "art1"))).toBe(false);
+    expect(readdirSync(outside)).toEqual(["keep.txt"]);
   });
 
   it("fails a tenant download plainly when the host has no authenticated client", async () => {

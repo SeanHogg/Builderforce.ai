@@ -12,7 +12,8 @@
  */
 
 import { defaultEstimateTokens, elisionMarker, handoffLine, isVolatileTail, messageTokens, packHandoff, tokensOf, type HandoffMessage } from "@seanhogg/builderforce-memory/handoff";
-import { handoffReserveTokens, handoffTokenBudget, toolSchemaTokens } from "@builderforce/run-policy";
+import { handoffReserveTokens, handoffTokenBudget } from "@builderforce/run-policy";
+import { toolsTokensOf } from "./compact.js";
 
 /** How a host's row maps to the packer's, and how the packer's note maps back. */
 export interface HandoffAccessor<M> {
@@ -81,7 +82,8 @@ export async function packForModelHandoff<M>(input: ModelHandoffInput<M>, access
     messages: all,
     targetContextTokens: packTargetTokens(input.contextWindow, input.priceTierBoundary, reserve),
     reserveOutputTokens: reserve,
-    toolsTokens: toolSchemaTokens(input.tools, defaultEstimateTokens) + (input.extraTokens ?? 0),
+    // The compaction estimator's own per-schema count: `defaultEstimateTokens(JSON.stringify(tools))`, no schema serialized twice.
+    toolsTokens: toolsTokensOf(input.tools) + (input.extraTokens ?? 0),
     from: input.from,
     to: input.to,
     ...(input.pinned ? { pinned: (view: HandoffMessage) => { const row = back.get(view); return row !== undefined && input.pinned!(row); } } : {}),

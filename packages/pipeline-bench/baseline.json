@@ -72,6 +72,9 @@
     "finish:close_out": {
       "p50Ms": 50
     },
+    "finish:verified_reply": {
+      "p50Ms": 50
+    },
     "finish:user_stop": {
       "p50Ms": 500
     },
@@ -106,6 +109,9 @@
           "p50Ms": 15
         },
         "finish:close_out": {
+          "p50Ms": 15
+        },
+        "finish:verified_reply": {
           "p50Ms": 15
         },
         "grade": {
@@ -199,6 +205,9 @@
         "finish:close_out": {
           "p50Ms": 15
         },
+        "finish:verified_reply": {
+          "p50Ms": 15
+        },
         "grade": {
           "p50Ms": 15
         },
@@ -290,6 +299,9 @@
         "finish:close_out": {
           "p50Ms": 15
         },
+        "finish:verified_reply": {
+          "p50Ms": 15
+        },
         "grade": {
           "p50Ms": 15
         },
@@ -379,6 +391,9 @@
           "p50Ms": 15
         },
         "finish:close_out": {
+          "p50Ms": 15
+        },
+        "finish:verified_reply": {
           "p50Ms": 15
         },
         "grade": {
@@ -569,6 +584,9 @@
         "finish:close_out": {
           "p50Ms": 15
         },
+        "finish:verified_reply": {
+          "p50Ms": 15
+        },
         "grade": {
           "p50Ms": 15
         },
@@ -661,6 +679,9 @@
           "p50Ms": 15
         },
         "finish:close_out": {
+          "p50Ms": 15
+        },
+        "finish:verified_reply": {
           "p50Ms": 15
         },
         "grade": {

@@ -8,6 +8,8 @@ author: Sean Hogg
 
 # Synapse now runs models itself
 
+> **Update, 25 December 2026:** Bonsai 2, including the 27B model named below, is not supported in the current release. The engine reads its file formats, but support for the model itself is still being built and tested. We will update this post once it has passed.
+
 > **Update, 23 December 2026:** the engine now runs inside the desktop app's AI project types: pick one and Synapse fetches a model sized for your machine and runs it offline, unmetered. Read [Your own AI models, on your own machine](/blog/local-models-in-the-desktop-app).
 
 Synapse now runs models itself. Ollama is not required.

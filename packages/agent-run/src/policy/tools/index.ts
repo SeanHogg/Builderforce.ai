@@ -38,7 +38,7 @@
  * No `node:*` imports, no DOM: this file is compiled into the Worker, the browser and Node.
  */
 
-import type { Capability, ToolSchema } from "@builderforce/agent-tools";
+import type { ToolSchema } from "@builderforce/agent-tools";
 import type { PolicyContext, PolicyToolCall, ToolsHook } from "../hooks.js";
 import { selectCatalog } from "./catalog.js";
 import { selectPlatformCatalog } from "./platform.js";
@@ -49,12 +49,20 @@ import { UPDATE_TASK_STATE_SCHEMA, UPDATE_TASK_STATE_TOOL, applyTaskStateUpdate 
 import { isChatReplyScope, CHAT_REPLY_SCOPED_TOOLS } from "./toolset.js";
 import { coveredReadAnswer, recordServedRead } from "./readCoverage.js";
 import { declaredBy, gateCall, isToolWithheld } from "./gates.js";
+import { catalogCaps, catalogRequest, turnSelection, type CatalogRequest } from "./selectionInputs.js";
 
-/** The tool that records a reviewer's verdict — required of a run whose policy owes a sign-off. */
-const SIGNOFF_TOOL = "builtin_kanban_signoff";
-
-/** The schemas this run may call this turn — the ONE catalog strategy (see {@link toolsHook}). */
+/**
+ * The schemas this run may call this turn — the ONE catalog strategy (see {@link toolsHook}). Made once per turn while its
+ * inputs are unchanged (`turnSelection`): the kernel's asks of the step, each dispatched call's preflight and `tool_search`
+ * read the same selection instead of re-running it.
+ */
 function selectedTools(ctx: PolicyContext, offered: readonly ToolSchema[]): ToolSchema[] {
+  const request = catalogRequest(ctx);
+  return turnSelection(ctx, offered, request, () => selectionOf(ctx, offered, request));
+}
+
+/** The selection itself, for `ctx` and its catalog request. */
+function selectionOf(ctx: PolicyContext, offered: readonly ToolSchema[], request: CatalogRequest): ToolSchema[] {
     const { policy, task } = ctx;
     // A tool an unscoped `block` gate withholds is never advertised (governance, every surface).
     // Offered schemas carry no mutates flag; the surface may declare one per name (`platform.declared`), else a tool outside the catalog stays fail-closed (mutate).
@@ -73,9 +81,8 @@ function selectedTools(ctx: PolicyContext, offered: readonly ToolSchema[]): Tool
       });
     }
 
-    // A run owing a sign-off cannot finish without the tool that records it, so it is always advertised.
-    const required = policy.signoff ? [SIGNOFF_TOOL] : [];
-    const pinned = [...pinnedNames(ctx), ...required];
+    // A run owing a sign-off cannot finish without the tool that records it, so it is always advertised (`catalogRequest`).
+    const { pinned, required, prompt } = request;
 
     // A surface whose own tools are the whole catalog advertises exactly those, ranked by
     // the same selector; the shared registry's core set is a repository's catalog, not a board's.
@@ -88,8 +95,7 @@ function selectedTools(ctx: PolicyContext, offered: readonly ToolSchema[]): Tool
     // The ONE catalog strategy: role core set + tool_search + find_symbol, with the
     // pinned, required and prompt-named tools kept. The lexical selector then trims an
     // oversized catalog to the turn's fixed set (stable advertised bytes).
-    // Tools the persona or the governance text names are advertised as well as the ones the task names.
-    const prompt = [task.persona, task.prompt].filter(Boolean).join("\n");
+    // Tools the persona or the governance text names are advertised as well as the ones the task names (`prompt`).
     const catalog = selectCatalog(tools, policy.role, catalogCaps(ctx), { pinned, required, prompt });
     const selected = selectToolsForTurn(catalog, { query: task.prompt, pinned });
     return policy.levers.includes("c3_task_state") ? [...selected.tools, UPDATE_TASK_STATE_SCHEMA] : selected.tools;
@@ -139,22 +145,6 @@ export const toolsHook: ToolsHook = {
   observe: (ctx, call, result, isError) => (ctx.ports.platform?.readsCovered ? undefined : recordServedRead(ctx, call, result, isError)),
   gate: gateCall,
 };
-
-// The capability set is the surface's to report (`CapabilityProvider.capabilities`): the
-// catalog adds `find_symbol` wherever `repo.symbols` backs it, cloud included.
-function catalogCaps(ctx: PolicyContext): ReadonlySet<Capability> {
-  return ctx.ports.capabilities?.capabilities ?? new Set<Capability>();
-}
-
-// Pinned tools are the ones the run already called: a tool the model used stays
-// advertised, so the turn's set never drops what the run is mid-way through using.
-function pinnedNames(ctx: PolicyContext): readonly string[] {
-  const names = new Set<string>(ctx.state.loadedTools ?? []);
-  for (const message of ctx.messages) {
-    for (const call of message.toolCalls ?? []) if (call.name) names.add(call.name);
-  }
-  return [...names];
-}
 
 /** Re-exports so the module's tests (brought along from the sources) import one home. */
 export {

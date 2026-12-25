@@ -24,7 +24,7 @@ import { toolsTokensOf } from "./policy/compaction/compact.js";
 import { capToolResult, resultCapFor } from "./policy/tools/index.js";
 import { renderTaskState } from "./policy/tools/taskState.js";
 import { appendRows, currentView, emit, policyContext, type RunAgentInput, type TurnFacts } from "./runContext.js";
-import { measureTurnTail } from "./turnTail.js";
+import { measureTurnTail, preparedTail } from "./turnTail.js";
 import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
 import { tallyRetriedRequest, tallyTurnAsked } from "./telemetry/runTally.js";
 import { rememberPerformanceRead } from "./policy/finish/performance.js";
@@ -136,7 +136,7 @@ export async function completeTurn(
   const requestMaxTokens = sentMaxTokens(decided);
   // The brief and the sections were made once for this step in `beforeTurn` (the spend hold was sized to them); a turn the kernel
   // hooks did not prepare makes them here.
-  const { brief, sections } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);
+  const { brief, sections, rendered } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);
   const fields = hooks.model.turnFields?.(mctx);
   const reasoning = hooks.guards.reasoning?.(pctx);
 
@@ -150,8 +150,9 @@ export async function completeTurn(
     ...(fields ?? {}),
   };
   const progressNote = renderTaskState(state.taskState);
-  // One context render per turn. Each request owns its array and the coder brief precedes the tail.
-  const tail = measureTurnTail(state, withVolatileTail([], pack, brief ?? null, sections));
+  // One context render per turn: the one `prepareTurn` made (the hold was sized from it), else - a turn the kernel hooks did not
+  // prepare - made here. Each request owns its array and the coder brief precedes the tail.
+  const tail = rendered ? preparedTail(state, rendered) : measureTurnTail(state, withVolatileTail([], pack, brief ?? null, sections));
   const requestFor = (askedModel: string | undefined, ask: Partial<TurnAsk>, ...extra: RunMessage[]): ModelRequest => ({
     messages: [...transcript, ...extra, ...tail],
     ...(askedModel ? { model: askedModel, strict: ask?.strict ?? false } : {}),

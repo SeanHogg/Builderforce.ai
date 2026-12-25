@@ -2,7 +2,7 @@
  * The shapes of the structured Brain run diagnostics (split out of `brainTriage.ts`, which re-exports every name here).
  * Types only — `brainDiagnosticsCompute.ts` derives them from a trace.
  */
-import type { WorkflowSummary } from '@builderforce/agent-run';
+import type { ComputeUseSummary, WorkflowSummary } from '@builderforce/agent-run';
 import type { ExecutionPathReport } from './executionPath';
 import type { StreamFailureDetail } from './streamFailureDetail';
 import type { RunProgress } from './runProgress';
@@ -29,6 +29,8 @@ import type { MemoryAnsweredTurn, MemoryUsageSummary } from './brainTraceReaders
  */
 export interface BrainDiagnostics {
   workflow?: WorkflowSummary;
+  /** On-device compute use of the run's model requests (p50 per field, `unmeasured` per field none reported); absent when no request reported any. */
+  compute?: ComputeUseSummary;
   /** Each run's executor and timed hops (`executionPath.ts`); absent when no workflow span was measured. */
   executionPath?: ExecutionPathReport;
   turns: number;

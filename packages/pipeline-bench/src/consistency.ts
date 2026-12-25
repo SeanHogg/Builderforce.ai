@@ -44,7 +44,7 @@ export function consistencyRules(profile: SurfaceProfile, stepOwners: StepOwners
 export interface ConsistencyFinding {
   surface: string;
   prompt: string;
-  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `repeatPath`, `missing` or `recording`. */
+  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `durableSave`, `repeatPath`, `missing` or `recording`. */
   field: string;
   expected: string;
   actual: string;
@@ -183,6 +183,18 @@ export function repeatPathFindings(repeats: readonly Fingerprint[], profile: Con
   return [];
 }
 
+/**
+ * A durable store's non-terminal settle with no checkpoint save (`Fingerprint.missingDurableSaves`): the compared path leaves tick
+ * saves out, so a durable host that lost them is named here, once per (prompt, surface) fingerprint, against the save's owner.
+ */
+export function durableSaveFindings(fp: Fingerprint, profile: ConsistencyRules): ConsistencyFinding[] {
+  if (!fp.missingDurableSaves) return [];
+  return [{
+    surface: fp.surface, prompt: fp.promptId, field: "durableSave", expected: "a store_save at every settle of a durable store",
+    actual: `${fp.missingDurableSaves} non-terminal settle(s) without one`, divergesAt: ownerOf("settle:store_save", profile),
+  }];
+}
+
 /** A selected surface the prompt runs on that produced no fingerprint for it: the cell is missing, never silently skipped. */
 export function missingSurfaceFindings(fingerprints: readonly Fingerprint[], expected: Readonly<Record<string, readonly string[]>>): ConsistencyFinding[] {
   const present = new Set(fingerprints.map((fp) => `${fp.promptId}\u0000${fp.surface}`));
@@ -219,7 +231,7 @@ export function compareFingerprints(fingerprints: readonly Fingerprint[], profil
   const findings: ConsistencyFinding[] = [];
   for (const fp of fingerprints) {
     if (!fp.accepted) findings.push({ surface: fp.surface, prompt: fp.promptId, field: "accepted", expected: "true", actual: "false", divergesAt: ownerOf("accepted", profile) });
-    findings.push(...toolNamingFindings(fp, profile));
+    findings.push(...toolNamingFindings(fp, profile), ...durableSaveFindings(fp, profile));
   }
   if (fingerprints.length < 2) return findings;
 

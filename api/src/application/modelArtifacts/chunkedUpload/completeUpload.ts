@@ -39,6 +39,7 @@ import { sha256Bytes } from '../../../domain/shared/hash';
 import { recordJobArtifact, resolveJobArtifact, type JobArtifactTarget } from '../../training/storeJobArtifact';
 import type { ArtifactRecord, ArtifactUploadedPart } from '../artifactRepository';
 import { intakeArtifact, type ArtifactIntakeDeps, type ArtifactWriter, type StoreArtifactResult } from '../artifactIntake';
+import { RegistrationRejectedError } from '../artifactRegistration';
 import { fanOutFiles } from '../fileFanOut';
 import type { ArtifactSizedFile } from '../validateArtifactFiles';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
@@ -135,34 +136,20 @@ function multipartWriter(multipart: ChunkedUploadDeps['multipart'], retryable: {
 
 /**
  * The intake's repository for one claimed upload: its `insert` registers the artifact AND consumes the
- * session in one statement, only under `claimedAt`. When that answers no artifact, or an error, the
- * artifact is looked up by its prefix (this upload's alone): one found was registered from this
- * upload by a statement whose answer was lost, so the complete succeeds with it. Otherwise a retaken
- * claim sets `claim.lost`, and both throw, so the intake records the attempt as failed.
+ * session in one statement, only under `claimedAt`. No artifact answered: the claim was retaken (or an
+ * earlier send of the statement consumed the session), so it sets `claim.lost` and throws. The intake
+ * then looks the artifact up by its prefix (this upload's alone), as after any insert that throws, and
+ * succeeds with the one it finds.
  */
 function fencedRepo(deps: ChunkedUploadDeps, session: UploadSessionRecord, claimedAt: Date, claim: { lost: boolean }): ArtifactIntakeDeps['repo'] {
-  const report = (err: unknown, operation: string) => reportCaughtError(err, { source: 'modelArtifacts.chunkedUpload', operation, context: { uploadId: session.id, tenantId: session.tenantId }, level: 'warning' });
   return {
     findById: (tenantId, id) => deps.store.repo.findById(tenantId, id),
+    findByPrefix: (tenantId, r2Prefix) => deps.store.repo.findByPrefix(tenantId, r2Prefix),
     async insert(record) {
-      let failure: unknown = null;
-      try {
-        const artifact = await deps.sessions.registerArtifact(session.id, claimedAt, record);
-        if (artifact) return artifact;
-      } catch (err) {
-        failure = err;
-      }
-      const registered = await deps.store.repo.findByPrefix(record.tenantId, record.r2Prefix).catch((err: unknown) => {
-        report(err, 'findRegistered');
-        return null;
-      });
-      if (registered) {
-        if (failure) report(failure, 'registerAnswerLost');
-        return registered;
-      }
-      if (failure) throw failure;
+      const artifact = await deps.sessions.registerArtifact(session.id, claimedAt, record);
+      if (artifact) return artifact;
       claim.lost = true;
-      throw new Error('the upload was taken over before its artifact was registered');
+      throw new RegistrationRejectedError('the upload was taken over before its artifact was registered');
     },
   };
 }
@@ -267,7 +254,7 @@ async function completeClaimed(
     return { ok: false, code: 'incomplete_upload', reason: `${retryable.part.path}: a part is not the one stored; re-send it and complete again`, path: retryable.part.path };
   }
   // Taken over before the insert: the completed objects are the new holder's to register or remove.
-  if (claim.lost) return lost();
+  if (!result.ok && claim.lost) return lost();
   if (!result.ok) {
     // Terminal (the intake recorded the span): the session and everything it stored go, under this claim
     // only. An insert that committed unseen (its answer AND the lookup after it were lost) has consumed the

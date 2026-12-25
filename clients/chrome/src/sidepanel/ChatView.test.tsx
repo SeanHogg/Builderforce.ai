@@ -5,6 +5,7 @@
  * record in memory, Rovr's run-time parts (`prepareRun`) and a scripted stream. Pins what
  * moving Rovr onto the shared path promises:
  *   - a typed turn is sent, saved on the device and answered through the hook;
+ *   - a standalone greeting is answered by the shared run itself, with no model call;
  *   - a refused turn (`no_local_model`, Local only) shows the shared banner, and its
  *     "Switch to Hybrid" moves the mode, then re-sends the SAME turn (`retryLastTurn`) —
  *     one user row on the device, never two;
@@ -158,10 +159,22 @@ describe('Rovr ChatView on the shared conversation hook', () => {
     const { services, records } = await panel(stream);
     render(<Harness services={services} />);
 
-    await type('hi');
+    await type('fix the build');
 
     await waitFor(() => expect(screen.getByText('Hello from Rovr.')).toBeTruthy());
     expect(stream).toHaveBeenCalledTimes(1);
+    expect(await userRows(records)).toEqual(['fix the build']);
+  });
+
+  it('regression: a standalone greeting is answered in kind and saved, without asking a model', async () => {
+    const stream = vi.fn<BrainStreamFn>(async () => answer('Hello from Rovr.'));
+    const { services, records } = await panel(stream);
+    render(<Harness services={services} />);
+
+    await type('hi');
+
+    await waitFor(() => expect(screen.getByText('Hi!')).toBeTruthy());
+    expect(stream).not.toHaveBeenCalled();
     expect(await userRows(records)).toEqual(['hi']);
   });
 
@@ -202,7 +215,7 @@ describe('Rovr ChatView on the shared conversation hook', () => {
     const stream = vi.fn<BrainStreamFn>(async () => answer('Hello from Rovr.'));
     const { services, records, otherWindow } = await panel(stream);
     render(<Harness services={services} />);
-    await type('hi');
+    await type('fix the build');
     await waitFor(() => expect(screen.getByText('Hello from Rovr.')).toBeTruthy());
     const [chat] = await records.listChats();
 

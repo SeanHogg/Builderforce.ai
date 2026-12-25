@@ -24,12 +24,15 @@ export function ReorderableList({
   labels,
   onReorder,
   onRemove,
+  disabled = false,
 }: {
   keys: string[];
   /** Display label per key; a key with no entry shows the key itself. */
   labels: Record<string, string>;
   onReorder: (next: string[]) => void;
   onRemove?: (key: string) => void;
+  /** Show the order without letting it change. */
+  disabled?: boolean;
 }) {
   const t = useTranslations('providerKeys');
   const labelFor = (key: string) => labels[key] ?? key;
@@ -40,13 +43,12 @@ export function ReorderableList({
       {keys.map((key, i) => (
         <li
           key={key}
-          {...drag.dragHandleProps(key)}
-          {...drag.dropTargetProps(key)}
+          {...(disabled ? {} : { ...drag.dragHandleProps(key), ...drag.dropTargetProps(key) })}
           aria-label={t('precedence.rowLabel', { provider: labelFor(key), position: i + 1 })}
           style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', flexWrap: 'wrap',
             background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)',
-            cursor: 'grab', opacity: drag.draggingKey === key ? 0.4 : 1,
+            cursor: disabled ? 'default' : 'grab', opacity: drag.draggingKey === key ? 0.4 : 1,
             outline: drag.dropKey === key ? '2px dashed var(--coral-bright)' : 'none',
             outlineOffset: 2, transition: 'opacity 120ms ease',
           }}
@@ -66,18 +68,18 @@ export function ReorderableList({
           <button
             type="button"
             onClick={() => drag.nudge(key, -1)}
-            disabled={i === 0}
+            disabled={disabled || i === 0}
             aria-label={t('precedence.moveUp', { provider: labelFor(key) })}
-            style={{ ...buttonPrimary, padding: '2px 9px', opacity: i === 0 ? 0.4 : 1 }}
+            style={{ ...buttonPrimary, padding: '2px 9px', opacity: disabled || i === 0 ? 0.4 : 1 }}
           >
             ↑
           </button>
           <button
             type="button"
             onClick={() => drag.nudge(key, 1)}
-            disabled={i === keys.length - 1}
+            disabled={disabled || i === keys.length - 1}
             aria-label={t('precedence.moveDown', { provider: labelFor(key) })}
-            style={{ ...buttonPrimary, padding: '2px 9px', opacity: i === keys.length - 1 ? 0.4 : 1 }}
+            style={{ ...buttonPrimary, padding: '2px 9px', opacity: disabled || i === keys.length - 1 ? 0.4 : 1 }}
           >
             ↓
           </button>
@@ -85,8 +87,9 @@ export function ReorderableList({
             <button
               type="button"
               onClick={() => onRemove(key)}
+              disabled={disabled}
               aria-label={t('openRouter.removeModel', { model: labelFor(key) })}
-              style={{ ...buttonDanger, padding: '2px 9px' }}
+              style={{ ...buttonDanger, padding: '2px 9px', opacity: disabled ? 0.4 : 1 }}
             >
               ×
             </button>

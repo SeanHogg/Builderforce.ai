@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHostPageEngineBridge } from "../panels/pageEngineBridge";
 import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
+import { HOST_BFI_GPU_REFUSED_FRAME } from "./protocol";
 import { installHostBfiRuntime } from "./runtime";
 
 /**
@@ -27,11 +28,13 @@ function fakeStore(initial: string[] = []): FileModelStore & { files: Set<string
 }
 
 function fakeSpawn() {
-  const workers: Array<{ posted: unknown[]; terminate: ReturnType<typeof vi.fn> }> = [];
+  const workers: Array<{ posted: unknown[]; terminate: ReturnType<typeof vi.fn>; say(message: unknown): void }> = [];
   const spawn = vi.fn((_script: string, _data: unknown) => {
-    const w = { posted: [] as unknown[], terminate: vi.fn(async () => 0) };
+    const heard: Array<(message: unknown) => void> = [];
+    const w = { posted: [] as unknown[], terminate: vi.fn(async () => 0), say: (message: unknown) => heard.forEach((hear) => hear(message)) };
     workers.push(w);
-    return { postMessage: (m: unknown) => w.posted.push(m), on: vi.fn(), terminate: w.terminate } as never;
+    const on = vi.fn((event: string, hear: (message: unknown) => void) => void (event === "message" && heard.push(hear)));
+    return { postMessage: (m: unknown) => w.posted.push(m), on, terminate: w.terminate } as never;
   });
   return { spawn, workers };
 }
@@ -114,6 +117,39 @@ describe("installHostBfiRuntime", () => {
     expect(reads).toBe(3);
     expect(attach).toHaveBeenCalledTimes(1);
     expect(o.bridge.connected("bfi")).toBe(true);
+  });
+
+  it("regression: a cache that cannot be read is reported and leaves the running worker attached", async () => {
+    const { spawn, workers } = fakeSpawn();
+    const store = fakeStore([BONSAI]);
+    const o = options(store, spawn);
+    const report = vi.fn();
+    const runtime = installHostBfiRuntime({ ...o, report });
+    await flush();
+    void o.bridge.probe({ fresh: true });
+    await flush();
+    store.anyReady = vi.fn(async () => Promise.reject(new Error("EIO: i/o error")));
+    await runtime.refresh();
+    expect(report).toHaveBeenCalledWith("[bfi] model cache unreadable: EIO: i/o error");
+    expect(o.bridge.connected("bfi")).toBe(true);
+    expect(workers[0]!.terminate).not.toHaveBeenCalled();
+  });
+
+  it("regression: a model the worker's GPU refused is named in the host's support record, until the worker stops", async () => {
+    const { spawn, workers } = fakeSpawn();
+    const store = fakeStore([BONSAI]);
+    const o = options(store, spawn);
+    const receive = vi.spyOn(o.bridge, "receive");
+    const runtime = installHostBfiRuntime(o);
+    await flush();
+    void o.bridge.probe({ fresh: true });
+    await flush();
+    workers[0]!.say({ type: HOST_BFI_GPU_REFUSED_FRAME, ref: BONSAI });
+    expect((await runtime.support()).gpuRefused).toEqual([BONSAI]);
+    expect(receive).not.toHaveBeenCalled();
+    await store.remove(BONSAI);
+    await runtime.refresh();
+    expect((await runtime.support()).gpuRefused ?? []).toEqual([]);
   });
 
   it("attaches nothing when disposed while a refresh is reading the cache", async () => {
@@ -199,6 +235,32 @@ describe("installHostBfiRuntime", () => {
       await flush();
       expect(spawn.mock.calls[0]![1]).not.toHaveProperty("nativePath");
     });
+  });
+
+  it("regression: an addon that will not load is told once per runtime; no addon says nothing (OWN-G041)", async () => {
+    const failure = new Error("wrong build");
+    const failing = vi.fn((_addon: string | undefined, onFailure?: (error: unknown) => void) => (onFailure?.(failure), null));
+    const start = async (extra: object) => {
+      const onNativeFailure = vi.fn();
+      const runtime = installHostBfiRuntime({ ...options(fakeStore([BONSAI]), fakeSpawn().spawn), onNativeFailure, ...extra });
+      await flush();
+      void runtime.native;
+      await runtime.support();
+      return onNativeFailure;
+    };
+    expect((await start({ nativePath: "/ext/out/bfi_node.win32-x64.node", loadNative: failing })).mock.calls).toEqual([[failure]]);
+    expect(failing).toHaveBeenCalledTimes(1);
+    // The real loader: a platform this build ships no addon for is expected.
+    expect(await start({ nativePath: null })).not.toHaveBeenCalled();
+    expect(await start({})).not.toHaveBeenCalled();
+  });
+
+  it("without a listener the native failure still reaches the log", async () => {
+    const report = vi.fn();
+    const loadNative = (_addon: string | undefined, onFailure?: (error: unknown) => void) => (onFailure?.(new Error("wrong build")), null);
+    const runtime = installHostBfiRuntime({ ...options(fakeStore(), fakeSpawn().spawn), nativePath: "/x.node", loadNative, report });
+    expect(runtime.native).toBe(false);
+    expect(report).toHaveBeenCalledWith(expect.stringContaining("wrong build"));
   });
 
   it("dispose detaches", async () => {

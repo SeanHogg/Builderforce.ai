@@ -112,7 +112,8 @@ export function drizzleKnowledgeStore(db: Db, tenantId: number, projectId: numbe
           ne(projectFacts.source, QA_CACHE_SOURCE),
           or(isNull(projectFacts.expiresAt), gt(projectFacts.expiresAt, now)),
         ))
-        .orderBy(sql`${projectFacts.updatedAt} DESC`)
+        // A batch write stamps every fact with one time, so the key (unique in the project) decides which of them the limit keeps.
+        .orderBy(sql`${projectFacts.updatedAt} DESC`, projectFacts.key)
         .limit(MAX_SCOPE_FACTS);
       const out: StoredFact[] = [];
       for (const r of rows) {

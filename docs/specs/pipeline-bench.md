@@ -65,14 +65,14 @@ flowchart TB
 | 5 | start | Run id, journal, change set, state restore | 21 → 1 (−95%) | 0 / 0 | 0 / 1 |
 | 6 | compose | Compose the policy modules | 21 → 1 (−95%) | 0 / 0 | 0 / 0 |
 | 7 | work | Load the work ledger, plan validation | re-planned after each yield (5) → once | 0 / 0 | 0 / 1 |
-| 8 | opening · context_pack | Opening rows and the context pack | once → once | 0 / 9 | 0 / 4 |
+| 8 | opening · context_pack | Opening rows and the context pack | once → once; a greeting is answered first and skips the pack, PreFetch and recall (kernel 3 → 0 calls, Brain preamble recall 1 → 0) | 0 / 9 | 0 / 4 |
 | 9 | kernel · model_request | One model turn | 21 → 21 requests; the 6 per-run caches are no longer rebuilt each step; a retry or coder hand-off no longer re-renders the context | 4 / 28 | 4 / 24 |
 | 9a–c | tool_selection · turn_compaction · turn_decision | The turn's tool menu, compaction, and model decision | newly timed | — | 1 / 4 · 0 / 2 · 0 / 1 |
 | 10 | dispatch | Gate each tool call, then run it | 20 → 20 calls; the gates are unchanged | 4 / 47 | 4 / 48 |
 | 11 | spawn | Start sub-agents | unchanged | 5 / 11 | 5 / 12 |
 | 12 | ledger | Open-work check before finishing | unchanged | 0 / 1 | 0 / 1 |
-| 13 | finish · close_out | Deterministic finish, with no model turn where possible | on all hosts through agent-run | 0 / 3 | 1 / 3 |
-| 14 | settle · store_save | Persist state, consolidate memory | checkpoint saves unchanged (6 per run); span rows: one per closed span → 0 | 0 / 2 | 1 / 3 |
+| 13 | finish · close_out | Deterministic finish, with no model turn where possible | on all hosts through agent-run; a verified reply records `verified_reply` plus one `close_out` (was 2 `close_out`) | 0 / 3 | 1 / 3 |
+| 14 | settle · store_save | Persist state, consolidate memory | non-durable stores (Brain, agent reply, every on-prem store) snapshot only at the terminal settle: 20 / 200 / 1,418 → 1 / 1 / 1; durable stores and cloud unchanged; span rows: one per closed span → 0 | 0 / 2 | 1 / 3 |
 | 15 | grade | Build the outcome row | trace and efficiency report computed once, at settle | 0 / 1 | 0 / 1 |
 | 16 | outcome | Deliver the answer | delivers the trace once in the final payload | 0 / 8 | 0 / 6 |
 | ✕ | user_stop | Stop from any step; the whole tree settles | unchanged | 0 / 2 | 1 / 2 |
@@ -87,6 +87,79 @@ flowchart TB
 | Re-render the context on a provider retry or coder hand-off | 1 per extra request | removed |
 | Write one telemetry row per closed span (cloud `timelineSink`, on-prem `persistSpan`) | 1 per span | 0 |
 | Parse the trace separately for the path and the summary | 2 passes | 1 pass |
+
+### Do we need 16 steps? No: six phases
+
+The 16 labels are spans in `packages/agent-run/src/telemetry/workflowRegistry.ts`. They do not count passes the run makes. Eight of them wrap trivial synchronous calls, or record work that already ran:
+- `route`
+- `start`
+- `compose`
+- `work`
+- `opening`
+- `grade`
+- the two `answered_*` labels
+
+Underneath, the code does six real phases, plus Stop. Other coding agents have about the same set of concerns. Goose has more steps than we do, so the number of steps is not the cost. The cost is work repeated inside each phase.
+
+| Agent | What one turn does | Count |
+|---|---|---|
+| Codex CLI (`codex-rs/core/src/session/turn.rs`) | Admission, pre-sampling compact, input hooks, skills, a sampling loop with approval inside tool execution, follow-up or auto-compact, stop hooks, rollout persistence | ~9 |
+| OpenHands (`conversation/impl/local_conversation.py`, `agent/agent.py`) | Status, stop hooks, stuck detector, confirmation, condenser, model call, security check, execute, per-event persistence | ~9 |
+| Aider (`aider/coders/base_coder.py`) | Format messages with the repo map, token check, send, apply edits, auto-commit, lint, test, reflection | ~8 |
+| Cline (`sdk/packages/agents/src/agent-runtime.ts`) | Init once, beforeRun hooks, prepare the turn with compaction, stream with retry, record, completion guard, tool approval, execute | ~9 |
+| Goose (`state_machine_builder.rs`) | About 25 ordered operations, then inference | ~26 |
+| Claude Agent SDK (`agent-sdk/agent-loop`) | Receive, evaluate, execute tools (permissions and hooks; read-only tools in parallel), repeat, result | 5 + hooks |
+
+**What every agent has:**
+- context building or compaction before the model call;
+- a model call with retry;
+- tool approval inline before each tool;
+- read-only tools run in parallel;
+- a completion check;
+- a turn or budget limit;
+- per-event or per-step persistence.
+
+**What only we have:** the `route` step and the deterministic and memory answers. Grade has a near counterpart only in Aider's lint-and-test reflection.
+
+**The six phases, and the repeated work each one still contains:**
+
+| Phase | Steps it absorbs | Repeated work found (file:line) | Fix |
+|---|---|---|---|
+| Admit | 1, 2, 5, 6, 7, opening | 4 synchronous spans around trivial calls | One `prepare` span. This is labels only and saves almost nothing, so it comes last. |
+| Context | 8, 3, 4 | A greeting waits for the context pack and host reads 2–6 (`openingAnswer.ts:42` runs after `runAgent.ts:137`) | A8: run the task-only greeting check first, after the policy gates |
+| Turn | 9, 9a–c | The tail block was rendered twice per turn (`turnExtras.ts:39`, `runTurn.ts:154`) — A3. The tools policy could be asked 3 times per turn (`kernelSelection.ts:30`) — A6. In-process hosts re-enter the kernel every step (`openRun.ts:194`) — A1 | A3: render once. A6: memoize. A1: in-process hosts loop continuously |
+| Dispatch | 10, 11 | The full tool selection is recomputed on every tool call (`policy/tools/index.ts:127`) | A5: read the turn's own selection |
+| Finish check | 12, 13 | Checked: no kernel path runs the close-out twice per attempt; a verified-reply step recorded two `close_out` spans | A7: the decision span is now `verified_reply` |
+| Settle | 14, 15, 16 | A deep-copied checkpoint is saved every step to stores that discard it (`runSettle.ts:119`; Brain/VSIX, agent reply and every on-prem store). Cloud stays durable: each DO tick runs one step and the restore pair needs its save | A2: `RunStore.durable: false` skips non-terminal saves |
+
+**What must stay separate:**
+- Policy gates first, failing closed.
+- Governance before every tool call.
+- A durable checkpoint before the outcome on hosts that persist.
+- Cancellation at every boundary.
+- The cross-surface parity check.
+
+**Status, 25 December 2026.** A2, A3, A5/A6, A7 and A8 are written with `regression:` equivalence tests and are in review; tests have not been run yet. Measured with harnesses on the real kernel, before = origin/main code:
+
+| Fix | Operation | Before | After | Output |
+|---|---|---|---|---|
+| A2 | checkpoint snapshots, 20 / 200 / 2,000 steps | 20 / 200 / 1,418 | 1 / 1 / 1 | same requests and outcome |
+| A2 | rows copied, same sizes | 2,240 / 202,400 / 6,430,862 | 207 / 2,007 / 5,741 | — |
+| A3 | tail renders per turn, 1 / 10 / 100 KB tail | 2 | 1 | request sha256 identical |
+| A5/A6 | full tool selections, 2,000 calls | 2,400 | 200 | same tools advertised and loaded |
+| A5 | transcript rows read for pins, 2,000 calls | 240,800 | 200 | same pins |
+| A7 | `close_out` spans in a verified-reply step | 2 | 1 + 1 `verified_reply` | same finish events |
+| A8 | greeting: pack / PreFetch / recall / Brain recall | 1 / 1 / 1 / 1 | 0 / 0 / 0 / 0 | same text |
+| tokenMemo | `toRunRow` per fitting turn, 100 / 1,000 / 10,000 rows | 100 / 1,000 / 10,000 | 0 | exact counts |
+
+Latency: tail work 9.5 / 16.8 / 73.1 → 5.4 / 6.8 / 25.5 µs; whole-run and fitting-turn latency within noise. Peak memory: unmeasured. A1 follows, and the `prepare` span merge comes last.
+
+**Kernel review with the deterministic tools.** `bench performance` analysed 37 kernel files:
+- 0 failed;
+- 278 review findings;
+- both probes passed.
+
+The flagged nesting in `runAgentLoop` is linear in the total number of tool calls, so it is not a real O(n³). The real structural item is the per-step checkpoint copy (A2 above, and incremental checkpoints after that).
 
 ## 3. Results
 

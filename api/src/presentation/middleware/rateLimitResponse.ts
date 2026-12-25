@@ -21,12 +21,12 @@ export interface RetryWindow {
   resetAt: string;
 }
 
-/** The 429 for an exhausted window, with `Retry-After` set. */
+/** The 429 for an exhausted window, with `Retry-After` set. `code` names a limit a client explains itself. */
 export function rateLimitedResponse(
-  c: Context<HonoEnv>, window: RetryWindow, error: string = RATE_LIMIT_EXCEEDED_MESSAGE,
+  c: Context<HonoEnv>, window: RetryWindow, error: string = RATE_LIMIT_EXCEEDED_MESSAGE, code?: string,
 ): Response {
   c.header('Retry-After', String(window.retryAfterSeconds));
-  return c.json({ error, resetAt: window.resetAt }, 429);
+  return c.json({ error, resetAt: window.resetAt, ...(code ? { code } : {}) }, 429);
 }
 
 /** Count one request against `key`; a 429 when over `limit` per minute, else null. */

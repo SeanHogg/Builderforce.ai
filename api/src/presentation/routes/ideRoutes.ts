@@ -157,8 +157,8 @@ const ImportDatasetBody = z.object({
   projectId: zProjectId,
   name: zNonEmptyString,
   capabilityPrompt: zOptionalString,
-  /** The corpus itself: {instruction, input?, output} rows, as the trainer expects. */
-  examples: z.array(z.object({ instruction: z.string().optional(), input: z.string().optional(), output: z.string().optional() })),
+  /** The corpus itself: {instruction, input?, output, group?} rows, as the trainer expects; rows of one group are split together (`importedRows` checks it). */
+  examples: z.array(z.object({ instruction: z.string().optional(), input: z.string().optional(), output: z.string().optional(), group: z.unknown().optional() })),
   classifications: z.unknown().optional(),
   usePolicy: z.unknown().optional(),
   sourceSessionId: z.string().optional(),

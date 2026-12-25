@@ -35,6 +35,7 @@ import {
 } from '@seanhogg/builderforce-local-inference';
 import { isVolatileTail } from '@seanhogg/builderforce-memory/handoff';
 import { estimateTokensFromChars, profileWorkload } from '@builderforce/workload';
+import { jsonListChars } from '@builderforce/agent-run';
 import type { ChatCompletionMessage, StreamChatOptions, StreamChatResult } from './streamChatCompletion';
 import { summarizeLocalFirstAttempt, type LocalFirstAttemptSummary } from './localFirstTraces';
 import { NOT_SIGNED_IN } from './chatError';
@@ -62,7 +63,8 @@ export function localFirstWorkload(call: {
   role?: string;
   maxTokens?: number;
 }): LocalFirstWorkload {
-  const chars = JSON.stringify(call.messages).length + (call.tools ? JSON.stringify(call.tools).length : 0);
+  // The tools' share is `JSON.stringify(call.tools).length`, summed per schema (`jsonListChars`) so none is serialized twice.
+  const chars = JSON.stringify(call.messages).length + (call.tools ? jsonListChars(call.tools) : 0);
   return profileWorkload({
     role: call.role,
     hasTools: (call.tools?.length ?? 0) > 0,

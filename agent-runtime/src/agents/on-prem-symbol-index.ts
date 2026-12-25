@@ -18,7 +18,8 @@ import fs from "node:fs";
 import { join, resolve } from "node:path";
 import { symbolSnapshotLocation } from "@builderforce/agent-tools/node-index-layout";
 import { sharedSymbolIndex, type SymbolExtractor, type WorkspaceSymbolIndex } from "@builderforce/agent-tools/node-symbols";
-import { TREE_SITTER_RUNTIME_WASM, treeSitterSymbolExtractor } from "@builderforce/code/parse/node";
+import type { SourceTreeParse } from "@builderforce/agent-tools";
+import { duplicateSyntaxPort, TREE_SITTER_RUNTIME_WASM, treeSitterSymbolExtractor } from "@builderforce/code/parse/node";
 import { nodeWatchPort } from "@builderforce/agent-tools/node-watch-port";
 import { resolveBuilderForceAgentsPackageRootSync } from "../infra/builderforce-root.js";
 import { onPremRootId } from "./knowledge/index/onPremRootId.js";
@@ -53,6 +54,12 @@ function onPremExtractor(): SymbolExtractor {
   }
   return extractor;
 }
+
+/** The performance checks' tree parser over the same shipped grammars; the wasm directory is looked up when a file is parsed. */
+export const onPremSourceTreeParse: SourceTreeParse = (path, source, read) => {
+  const wasmDir = onPremTreeSitterDir();
+  return duplicateSyntaxPort(wasmDir ? { wasmDir } : {})(path, source, read);
+};
 
 /** Roots whose index already follows the change feed (one subscription per root, for the process). */
 const followed = new Map<string, () => void>();

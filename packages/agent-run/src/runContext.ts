@@ -11,6 +11,7 @@ import type { EventSink, RunEvent, RunMessage, RunPolicy, RunPorts, RunState, Ru
 import type { PolicyContext, PolicyModules, PolicyToolCall } from "./policy/index.js";
 import type { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
 import type { TurnInterruption } from "./surface.js";
+import { transcriptRewritten } from "./transcriptEpoch.js";
 
 /** What a caller hands the agent. */
 export interface RunAgentInput {
@@ -73,6 +74,8 @@ export function policyContext(input: RunAgentInput, state: RunState, view: TurnV
  */
 export function applyCompaction(state: RunState, view: TurnView, result: { messages: RunMessage[]; dropped: number; noteOnly?: true; reused?: true; reserveTokens?: number }, step: number): void {
   view.messages.splice(0, view.messages.length, ...result.messages);
+  // The rows were replaced in place: a reader keeping what it read of this transcript reads it again (`transcriptEpoch.ts`).
+  transcriptRewritten(view.messages);
   state.messages = view.messages;
   // A model hand-off that only told the incoming model it took over added a row and took none away: it is not a compaction.
   if (result.noteOnly) return;

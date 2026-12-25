@@ -5,6 +5,7 @@ import { faultMessage } from '@/lib/apiClient';
 import type { ProviderAuthType } from '@/lib/builderforceApi';
 import type { LlmProvider } from '@builderforce/model-catalog';
 import type { ProviderModelChoice } from '@/lib/providerModelsApi';
+import { useManagerGate } from '@/lib/useDeveloperGate';
 import { useProviderModels } from '@/lib/useProviderModels';
 import { ReorderableList } from './ReorderableList';
 import { buttonPrimary, inputStyle, sectionTitle } from './providerKeysStyles';
@@ -39,6 +40,7 @@ export function ProviderModelPicker({
 }) {
   const t = useTranslations('providerKeys.models');
   const toast = useToast();
+  const gate = useManagerGate('integrations.manage');
   const { view, draft, setDraft, error, saving, save, dirty } = useProviderModels(provider, authType);
   const [query, setQuery] = useState('');
   const [onlyOnAccount, setOnlyOnAccount] = useState(false);
@@ -93,6 +95,7 @@ export function ProviderModelPicker({
           labels={{}}
           onReorder={setDraft}
           onRemove={(id) => setDraft(draft.filter((m) => m !== id))}
+          disabled={!gate.allowed}
         />
       )}
 
@@ -132,7 +135,7 @@ export function ProviderModelPicker({
             key={choice.id}
             choice={choice}
             checked={draft.includes(choice.id)}
-            disabled={atMax && !draft.includes(choice.id)}
+            disabled={!gate.allowed || (atMax && !draft.includes(choice.id))}
             onToggle={() => toggle(choice.id)}
             t={t}
           />
@@ -146,12 +149,13 @@ export function ProviderModelPicker({
         <button
           type="button"
           onClick={onSave}
-          disabled={!dirty || saving}
+          disabled={!gate.allowed || !dirty || saving}
+          title={gate.title}
           style={{ ...buttonPrimary, opacity: !dirty || saving ? 0.5 : 1 }}
         >
           {saving ? t('saving') : t('save')}
         </button>
-        {draft.length > 0 && (
+        {draft.length > 0 && gate.allowed && (
           <button type="button" onClick={() => setDraft([])} disabled={saving} style={buttonPrimary}>
             {t('clear')}
           </button>

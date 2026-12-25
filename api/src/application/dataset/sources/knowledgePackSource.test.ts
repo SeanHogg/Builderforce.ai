@@ -13,8 +13,8 @@ describe('knowledge-pack source', () => {
   });
 
   it('groups facts by their source document, so one document never straddles the split', () => {
-    expect(factGroup('docs', storedFact('claim:1', 'x', 'a.md'))).toBe(factGroup('docs', storedFact('claim:2', 'y', 'a.md')));
-    expect(factGroup('docs', storedFact('claim:1', 'x', 'a.md'))).not.toBe(factGroup('docs', storedFact('claim:3', 'z', 'b.md')));
+    expect(factGroup(storedFact('claim:1', 'x', 'a.md'))).toBe(factGroup(storedFact('claim:2', 'y', 'a.md')));
+    expect(factGroup(storedFact('claim:1', 'x', 'a.md'))).not.toBe(factGroup(storedFact('claim:3', 'z', 'b.md')));
   });
 
   it('is deterministic: the same facts always make the same rows', () => {
@@ -22,8 +22,8 @@ describe('knowledge-pack source', () => {
     const first = knowledgeRows({ rootId: 'docs', title: 'Docs' }, facts, new Set());
     const second = knowledgeRows({ rootId: 'docs', title: 'Docs' }, facts, new Set());
     expect(first).toEqual(second);
-    expect(first.rows).toEqual([{ instruction: factQuestion('Docs', 'a.md'), output: 'One.', group: 'docs::a.md' }]);
-    expect(first.corpus).toEqual([{ text: 'One.', group: 'docs::a.md' }]);
+    expect(first.rows).toEqual([{ instruction: factQuestion('Docs', 'a.md'), output: 'One.', group: 'a.md' }]);
+    expect(first.corpus).toEqual([{ text: 'One.', group: 'a.md' }]);
   });
 
   it('reads only the requested roots', async () => {

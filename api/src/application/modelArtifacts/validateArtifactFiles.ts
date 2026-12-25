@@ -133,5 +133,15 @@ export function validateArtifactFiles(format: ArtifactFormat, input: readonly Ar
   return { ok: true, files: verdict.files.map((f) => ({ ...f.file, path: f.path })), architecture: verdict.architecture };
 }
 
+/**
+ * The architecture an artifact is stored with: the ONE rule of every path that writes one. What the
+ * file's own header says wins, spelled as the file spells it, because that is what the engine reads.
+ * A caller's declaration (possibly a spelling variant, so never a refusal) counts only when the header
+ * gave none, as for every format but gguf. '' when neither names one (the row then stores null).
+ */
+export function storedArchitecture(fromHeader: string | null, declared: string | null | undefined): string {
+  return fromHeader?.trim() ? fromHeader : (declared?.trim() ?? '');
+}
+
 /** The size limit of a file in a single-request upload. */
 export const SINGLE_REQUEST_FILE_MAX_BYTES = MODEL_ARTIFACT_FILE_MAX_BYTES;

@@ -24,7 +24,10 @@ import {
   type RunPorts,
   type SpendMeter,
   type RunTask,
+  type RunMessage,
 } from '@builderforce/agent-run';
+import type { ChatCompletionMessage } from '../streamChatCompletion';
+import { toRunMessage } from './runMessages';
 import type { ShipPolicy } from '@builderforce/run-guards';
 import { CODE_CHANGE_TOOLS } from '../localWorkspaceTools';
 import { brainDispatchLineage } from '../runLineage';
@@ -111,6 +114,17 @@ export function brainRunTask(b: Pick<BrainRunBinding, 'req' | 'request'>): RunTa
     ...(req.projectId != null ? { projectId: req.projectId } : {}),
     dispatch: lineage ? { source: 'subagent', ...lineage } : { source: 'chat' },
   };
+}
+
+/**
+ * THE kernel task of one Brain run: {@link brainRunTask} plus the conversation as run rows, the person's request row pinned as the
+ * TASK (compaction keeps it, whatever comes before it). The preamble's greeting check and `runPrepared` read this one builder.
+ */
+export function brainKernelTask(b: Pick<BrainRunBinding, 'req' | 'request'>, convo: readonly ChatCompletionMessage[]): RunTask & { transcript: RunMessage[] } {
+  const transcript = convo.map(toRunMessage);
+  const request = transcript.map((row) => row.role).lastIndexOf('user');
+  if (request >= 0) transcript[request] = { ...transcript[request]!, task: true };
+  return { ...brainRunTask(b), transcript };
 }
 
 /**

@@ -3,34 +3,38 @@
  * (`@seanhogg/builderforce-memory/knowledge`), recorded with the index and checked on open.
  * A hosted provider's is its chain link's (`hostedEmbedderFingerprint`); `provider: "local"` on
  * the chain's own model is the declared Bonsai fingerprint; a user-supplied GGUF
- * (`modelPath`) has no declared link, so its fingerprint names the path the user chose. A stored fingerprint that is missing or not current is stale: the
- * index is re-embedded, never compared.
+ * (`modelPath`) has no declared link, so its fingerprint names the path the user chose. Both run on this machine's
+ * engine, so both carry the revision that engine STATED (`embedding-revision.ts`), never one written here. A stored
+ * fingerprint that is missing or not current is stale: the index is re-embedded, never compared.
  */
 
-import { defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+import { defaultEmbedderLink, engineVectorFingerprint } from "@builderforce/agent-tools/knowledge-index.js";
 import {
-  declaredEmbedderFingerprint,
   formatEmbeddingFingerprint,
   isFingerprintCurrent,
 } from "@seanhogg/builderforce-memory/knowledge";
 import { hostedEmbedderFingerprint } from "./embeddings-hosted.js";
 import type { EmbeddingProvider } from "./embeddings.js";
 
-export function memoryEmbeddingFingerprint(
-  provider: Pick<EmbeddingProvider, "id" | "model">,
-  dimension: number,
-): string {
+/** The first embedding revision: what every index and key written before revisions were read from the engine holds. */
+export const FIRST_EMBEDDING_REVISION = "r1";
+
+/** What labels a provider's vectors; `revision` is the local engine's, absent for a provider without one. */
+export type EmbeddingIdentity = Pick<EmbeddingProvider, "id" | "model"> & { revision?: string };
+
+export function memoryEmbeddingFingerprint(provider: EmbeddingIdentity, dimension: number): string {
+  const revision = provider.revision ?? FIRST_EMBEDDING_REVISION;
   if (provider.id === "openai" || provider.id === "gemini" || provider.id === "voyage") {
     return hostedEmbedderFingerprint(provider.id, provider.model, dimension);
   }
   if (provider.id === "local" && provider.model === defaultEmbedderLink().model) {
-    // The chain's own model (Bonsai on bfi): the declared fingerprint every bfi host shares.
-    return declaredEmbedderFingerprint(defaultEmbedderLink(), dimension);
+    // The chain's own model (Bonsai on bfi): the fingerprint every bfi host on this engine revision shares.
+    return engineVectorFingerprint(defaultEmbedderLink(), dimension, revision);
   }
   return formatEmbeddingFingerprint({
     vendor: provider.id,
     model: provider.model,
-    revision: "r1",
+    revision,
     dimension,
     pooling: "vendor",
     normalised: true,
@@ -43,7 +47,7 @@ export function memoryEmbeddingFingerprint(
  */
 export function memoryIndexFingerprintStale(
   stored: string | undefined,
-  provider: Pick<EmbeddingProvider, "id" | "model"> | null | undefined,
+  provider: EmbeddingIdentity | null | undefined,
   dimension: number | undefined,
 ): boolean {
   if (!provider || !dimension) {

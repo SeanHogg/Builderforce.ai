@@ -46,8 +46,9 @@ export interface ChatModelOptions {
   /** Models a runtime reached FROM the user's own machine serves (`local/<runtime>/<model>`).
    *  `runtime` is the display name of what serves it (Ollama, FreeToken, Kimi Code). Whether the
    *  weights run on this device is the runtime registry's `onDevice` (`runsOnDevice`): a hosted runtime
-   *  (Kimi Code) listed here is the user's own ACCOUNT, and is grouped there, not under "On this device". */
-  local?: Array<{ id: string; label: string; runtime: string }>;
+   *  (Kimi Code) listed here is the user's own ACCOUNT, and is grouped there, not under "On this device".
+   *  `unavailable` is the host's localized reason the model cannot run here: listed with it, not selectable. */
+  local?: Array<{ id: string; label: string; runtime: string; unavailable?: string }>;
   /** Models the tenant's own connected provider accounts can serve. */
   byo: Array<{ id: string; vendor: string; cost?: string }>;
   /**
@@ -73,6 +74,8 @@ export interface ModelItem {
   selection: ChatModelSelection;
   /** A tooltip for the row, where one sentence says more than the detail line (an account row reached from this machine). */
   title?: string;
+  /** Listed so the person sees why (`detail`), but cannot be picked. */
+  unavailable?: true;
 }
 
 /**
@@ -223,10 +226,10 @@ export function buildModelItems(
     : [];
   const normalized = (value: string | { id: string; cost?: string }) => (typeof value === 'string' ? { id: value } : value);
   const seen = new Set<string>();
-  const add = (id: string, label: string, detail: string, category: ModelCategory, title?: string) => {
+  const add = (id: string, label: string, detail: string, category: ModelCategory, extra?: Pick<ModelItem, 'title' | 'unavailable'>) => {
     if (!id || seen.has(id)) return;
     seen.add(id);
-    items.push({ key: `model:${id}`, label, detail, category, selection: { mode: 'model', model: id }, ...(title ? { title } : {}) });
+    items.push({ key: `model:${id}`, label, detail, category, selection: { mode: 'model', model: id }, ...extra });
   };
   // Ahead of every funded group: an on-device model spends nothing and runs on
   // hardware the user already owns, which makes it the cheapest route on the list.
@@ -235,8 +238,9 @@ export function buildModelItems(
   // accounts, below.
   const hosted: Array<NonNullable<ChatModelOptions['local']>[number]> = [];
   for (const model of options.local ?? []) {
-    if (runsOnDevice(model.id)) add(model.id, model.label, labels.localDetail.replace('{runtime}', model.runtime), 'local');
-    else hosted.push(model);
+    if (!runsOnDevice(model.id)) hosted.push(model);
+    else if (model.unavailable) add(model.id, model.label, model.unavailable, 'local', { unavailable: true });
+    else add(model.id, model.label, labels.localDetail.replace('{runtime}', model.runtime), 'local');
   }
   if (viewer.signedIn) {
     for (const value of options.free) {
@@ -257,7 +261,7 @@ export function buildModelItems(
     }
   }
   for (const model of hosted) {
-    add(model.id, model.label, labels.byoDetail.replace('{vendor}', model.runtime), 'byo', labels.hostedTip.replace('{vendor}', model.runtime));
+    add(model.id, model.label, labels.byoDetail.replace('{vendor}', model.runtime), 'byo', { title: labels.hostedTip.replace('{vendor}', model.runtime) });
   }
   if (!viewer.signedIn) return items;
   for (const model of options.byo) {

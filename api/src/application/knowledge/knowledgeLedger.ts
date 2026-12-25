@@ -77,6 +77,10 @@ export interface ExtractedIndexPort {
 export interface SourcesLedgerPort {
   /** Every row of the root, markers included (`hash` ''). */
   list(rootId: string): Promise<SourceRow[]>;
+  /** How many rows `list` answers for each root, in ONE query; a root with no row is absent. */
+  counts(rootIds: readonly string[]): Promise<Map<string, number>>;
+  /** `list` for many roots in ONE query; a root with no row is absent. The caller bounds the rows (`rootBatches`). */
+  listMany(rootIds: readonly string[]): Promise<Map<string, SourceRow[]>>;
   /** Records sources (a later write of a source replaces it, a marker included). ONE statement. */
   upsert(rootId: string, rows: readonly SourceRow[]): Promise<void>;
   /** Marks sources removed (a row with hash ''): the source is gone even if its legacy object could not be deleted. */
@@ -112,6 +116,10 @@ export interface KnowledgeLedgerPort {
   /** Runs `work` in ONE transaction that holds the project's sync lock, on a ledger bound to that transaction. */
   exclusive<T>(work: (ledger: KnowledgeLedgerPort) => Promise<T>): Promise<T>;
 }
+
+/** A `knowledge_sources` row as selected. */
+interface StoredSource { source_id: string; path: string; hash: string }
+const toSourceRow = (r: StoredSource): SourceRow => ({ sourceId: r.source_id, path: r.path, hash: r.hash });
 
 const json = (value: unknown): string => JSON.stringify(value);
 /** Postgres `lock_not_available` (55P03), however the driver wraps it. */
@@ -198,7 +206,28 @@ export function drizzleLedger(db: Db, tenantId: number, projectId: number): Know
     sources: {
       async list(rootId) {
         const result = await db.execute(sql`SELECT source_id, path, hash FROM knowledge_sources WHERE ${scope} AND root_id = ${rootId}`);
-        return rowsOf<{ source_id: string; path: string; hash: string }>(result).map((r) => ({ sourceId: r.source_id, path: r.path, hash: r.hash }));
+        return rowsOf<StoredSource>(result).map(toSourceRow);
+      },
+
+      async counts(rootIds) {
+        if (rootIds.length === 0) return new Map();
+        const result = await db.execute(sql`
+          SELECT root_id, count(*)::int AS n FROM knowledge_sources
+          WHERE ${scope} AND root_id IN (SELECT jsonb_array_elements_text(${json(rootIds)}::jsonb)) GROUP BY root_id`);
+        return new Map(rowsOf<{ root_id: string; n: number }>(result).map((r) => [r.root_id, r.n]));
+      },
+
+      async listMany(rootIds) {
+        const out = new Map<string, SourceRow[]>();
+        if (rootIds.length === 0) return out;
+        const result = await db.execute(sql`
+          SELECT root_id, source_id, path, hash FROM knowledge_sources
+          WHERE ${scope} AND root_id IN (SELECT jsonb_array_elements_text(${json(rootIds)}::jsonb))`);
+        for (const r of rowsOf<StoredSource & { root_id: string }>(result)) {
+          const rows = out.get(r.root_id);
+          if (rows) rows.push(toSourceRow(r)); else out.set(r.root_id, [toSourceRow(r)]);
+        }
+        return out;
       },
 
       async upsert(rootId, rows) {

@@ -16,8 +16,8 @@ import type { DatasetFilter, SftRecord } from '../trainingDataset';
 /** The project knowledge a `knowledge-pack` build reads (the cached knowledge list reads). */
 export interface KnowledgeFactsPort {
   scopes(tenantId: number, projectId: number): Promise<Array<{ rootId: string; title: string }>>;
-  /** null for an unknown root. */
-  facts(tenantId: number, projectId: number, rootId: string): Promise<StoredFact[] | null>;
+  /** The facts of every root named, read together; an unknown root is absent. */
+  facts(tenantId: number, projectId: number, rootIds: readonly string[]): Promise<ReadonlyMap<string, StoredFact[]>>;
 }
 
 /** The scored run-trace export (`trainingDataset.buildSftDataset`). */
@@ -74,7 +74,7 @@ export type DatasetSourceCollection =
       corpus?: CorpusRow[];
       meta: DatasetSourceMeta;
     }
-  | { ok: false; code: 'invalid_options' | 'empty' | 'source_failed'; error: string };
+  | { ok: false; code: 'invalid_options' | 'invalid_group' | 'empty' | 'source_failed'; error: string };
 
 export interface DatasetSourceEntry {
   id: string;

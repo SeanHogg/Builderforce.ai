@@ -11,12 +11,13 @@
  *
  * Every install is disposed with the extension. `extension.ts` keeps only the call.
  */
-import type * as vscode from "vscode";
+import * as vscode from "vscode";
 import { fetchAuthed } from "../bfApi/transport";
 import { installedTenantModelRows, type TenantModelRows } from "../models/tenantModelRows";
 import { installEditorTenantModelRows, type TenantModelRowsHost } from "../models/tenantModelRowsHost";
 import type { HostPageEngineBridge } from "../panels/pageEngineBridge";
 import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
+import { isAddonMismatch, nativeFailureLine } from "./nativeFailure";
 import { createOwnModelSpanPoster, installOwnModelSpanPoster } from "./ownModelSpanPoster";
 import { installHostBfiRuntime, type HostBfiRuntime } from "./runtime";
 
@@ -51,6 +52,15 @@ export function installOwnModelHost(
     tenantManifest: (artifactId) => tenantModels?.rows.manifestOf(artifactId),
     postSpan: ownModelSpans,
     report,
+    // The runtime calls this at most once, and a window has one runtime: one warning per window.
+    onNativeFailure: (error) => {
+      report(nativeFailureLine(error));
+      void vscode.window.showWarningMessage(
+        isAddonMismatch(error)
+          ? vscode.l10n.t("Local models run slower in this window because the built-in engine did not load. Reinstall the extension to fix it.")
+          : vscode.l10n.t("Local models run slower in this window because the built-in engine did not load."),
+      );
+    },
   });
   context.subscriptions.push({ dispose: () => hostBfi.dispose() });
   const rows = installEditorTenantModelRows(context.secrets, hostBfi, report);

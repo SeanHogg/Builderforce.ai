@@ -1,3 +1,5 @@
+> **Actualización, 25 de diciembre de 2026:** Bonsai 2, incluido el modelo 27B que se menciona más abajo, no es compatible con la versión actual. El motor lee sus formatos de archivo, pero la compatibilidad con el modelo en sí todavía se está desarrollando y probando. Actualizaremos esta entrada cuando supere las pruebas.
+
 > **Actualización, 23 de diciembre de 2026:** el motor ahora funciona dentro de los tipos de proyecto de IA de la aplicación de escritorio: elige uno y Synapse descarga un modelo ajustado a tu equipo y lo ejecuta sin conexión y sin medición. Lee [Tus propios modelos de IA, en tu propio equipo](/blog/local-models-in-the-desktop-app).
 
 Synapse ahora ejecuta los modelos por sí mismo. Ya no hace falta Ollama.

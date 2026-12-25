@@ -5,7 +5,7 @@ import * as context from "../../src/turnContext.js";
 import { TEST_POLICY, TEST_TASK } from "../support/policyContext.js";
 
 it("regression: a model retry reuses one context render while isolating request arrays", async () => {
-  const render = vi.spyOn(context, "withVolatileTail");
+  const render = vi.spyOn(context, "renderTurnTail");
   const requests: string[] = [];
   const ports: RunPorts = {
     model: { complete: async request => {

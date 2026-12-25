@@ -20,7 +20,7 @@ Diese Lücke ist jetzt geschlossen. Synapse, die Desktop-App, führt Modelle auf
 }
 ```
 
-Die Modellfamilien sind Qwen3 und die hybride Bonsai-Familie. Auf einem kleineren Rechner lädt Synapse eines der kleinen Bonsai-1-Bit-Modelle mit 248 MB, 572 MB oder 1,16 GB, je nachdem, was Ihr Gerät verkraftet. Sie wählen keine Quantisierung und lesen keine Speichertabelle. Die App rechnet, bevor sie irgendetwas herunterlädt.
+Die Modellfamilien sind Qwen3 und Bonsai 1-Bit. Auf einem kleineren Rechner lädt Synapse eines der kleinen Bonsai-1-Bit-Modelle mit 248 MB, 572 MB oder 1,16 GB, je nachdem, was Ihr Gerät verkraftet. Sie wählen keine Quantisierung und lesen keine Speichertabelle. Die App rechnet, bevor sie irgendetwas herunterlädt.
 
 Mit einem Modell auf dem Gerät können Sie ohne Konto chatten. Für ein Projekt brauchen Sie ein kostenloses Konto.
 

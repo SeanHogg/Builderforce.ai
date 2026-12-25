@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
-import { readTsconfig, resolveThroughPaths } from './tsconfigPaths.mjs';
+import { toPosix } from './moduleImports.mjs';
+import { findTsconfigProjects, readTsconfig, resolveThroughPaths } from './tsconfigPaths.mjs';
 
 function withTree(files, run) {
   const root = mkdtempSync(join(tmpdir(), 'tsconfig-paths-'));
@@ -86,4 +87,53 @@ test('a child that declares its own paths and include keeps them untouched', () 
       assert.deepEqual(config.include, ['**/*.ts']);
     },
   );
+});
+
+test('regression: a tsconfig that cannot be parsed is reported by name, never dropped in silence', () => {
+  withTree({ 'good/tsconfig.json': rootConfig, 'bad/tsconfig.json': '{ nope' }, (tmp) => {
+    const bad = join(tmp, 'bad', 'tsconfig.json');
+    assert.throws(() => findTsconfigProjects(tmp), (error) => error.message.includes(bad));
+
+    const unreadable = [];
+    const found = findTsconfigProjects(tmp, { onUnreadable: (file) => unreadable.push(file) });
+    assert.deepEqual(unreadable, [bad]);
+    assert.deepEqual(found.map((project) => project.relative), ['good/tsconfig.json']);
+  });
+});
+
+/** Which config each unusable project was refused for, and why. */
+function refusals(root) {
+  const refused = {};
+  findTsconfigProjects(root, { onUnreadable: (file, error) => (refused[toPosix(relative(root, file))] = [toPosix(relative(root, error.file)), error.reason]) });
+  return refused;
+}
+
+test('regression: a broken parent is the file at fault, not the config that extends it', () => {
+  const extending = (parent) => JSON.stringify({ extends: parent });
+  withTree({ 'base.json': '{ nope', 'mid/tsconfig.json': extending('../base.json'), 'leaf/tsconfig.json': extending('../mid/tsconfig.json') }, (tmp) => {
+    const refused = refusals(tmp);
+    assert.deepEqual(Object.keys(refused).sort(), ['leaf/tsconfig.json', 'mid/tsconfig.json']);
+    for (const [atFault, reason] of Object.values(refused)) {
+      assert.equal(atFault, 'base.json');
+      assert.match(reason, /^is not valid JSON: /);
+    }
+    assert.throws(() => findTsconfigProjects(tmp), (error) => error.message.includes(join(tmp, 'base.json')));
+  });
+});
+
+test('regression: a config that cannot be read is not reported as bad JSON', () => {
+  // `base.json` exists and is a directory, which fails the read on every platform.
+  withTree({ 'base.json/x': '', 'app/tsconfig.json': JSON.stringify({ extends: '../base.json' }), 'nil/tsconfig.json': 'null' }, (tmp) => {
+    const refused = refusals(tmp);
+    assert.equal(refused['app/tsconfig.json'][0], 'base.json');
+    assert.match(refused['app/tsconfig.json'][1], /^could not be read: EISDIR/);
+    assert.deepEqual(refused['nil/tsconfig.json'], ['nil/tsconfig.json', 'does not hold a JSON object']);
+    assert.throws(() => readTsconfig(join(tmp, 'gone.json')), (error) => /^could not be read: ENOENT/.test(error.reason));
+  });
+});
+
+test('regression: a config saved with a byte order mark is read', () => {
+  withTree({ 'app/tsconfig.json': `\uFEFF${rootConfig}` }, (tmp) => {
+    assert.deepEqual(findTsconfigProjects(tmp).map((project) => project.paths), [{ '@x/a': ['../pkg/src/index.ts'] }]);
+  });
 });

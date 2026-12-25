@@ -47,6 +47,18 @@ const amount = (v: unknown): number | null => (typeof v === "number" && Number.i
 const layers = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
 /** A finite share, clamped to [0, 1]; null when it is not a finite number. */
 const share = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null);
+/**
+ * One numeric field as it is READ BACK from a persisted counter: the write-side rule, strictly. Unlike the parser's clamping
+ * {@link share}, an out-of-range busy share is not a measurement, so it is `null` (unmeasured), never clamped.
+ */
+export function readComputeNumber(field: ComputeNumericField, v: unknown): number | null {
+  if (field === "gpuBusyShare") return typeof v === "number" && v >= 0 && v <= 1 ? v : null;
+  if (field === "layersOffloaded" || field === "layersTotal") return layers(v);
+  return amount(v);
+}
+/** More layers offloaded than the model has is not a measurement of this model (false when either count is unmeasured). */
+export const offloadedExceedsTotal = (offloaded: number | null, total: number | null): boolean =>
+  offloaded !== null && total !== null && offloaded > total;
 const device = (v: unknown): ComputeDevice | null => (v === "gpu" || v === "cpu" ? v : null);
 const adapter = (v: unknown): string | null => {
   if (typeof v !== "string") return null;
@@ -67,8 +79,7 @@ export function parseComputeUse(raw: unknown): ComputeUse | undefined {
     adapter: adapter(raw.adapter),
     gpuBusyMs: amount(raw.gpuBusyMs),
     gpuBusyShare: share(raw.gpuBusyShare),
-    // More layers offloaded than the model has is not a measurement of this model.
-    layersOffloaded: offloaded !== null && total !== null && offloaded > total ? null : offloaded,
+    layersOffloaded: offloadedExceedsTotal(offloaded, total) ? null : offloaded,
     layersTotal: total,
     peakVramBytes: amount(raw.peakVramBytes),
     peakRamBytes: amount(raw.peakRamBytes),

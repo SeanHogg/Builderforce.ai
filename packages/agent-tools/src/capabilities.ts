@@ -679,6 +679,9 @@ export interface CapabilityProvider {
   readonly research?: LocalResearchCapability;
   readonly shell?: ShellCapability;
   readonly staticCheck?: StaticCheckCapability;
+  /** The host's tree parser for the source performance checks. Not a capability of its own: a host that cannot load one
+   *  (the Worker, a browser) omits it, and those checks then answer `unmeasured` for the languages that need it. */
+  readonly sourceTreeParse?: import("./treePerformance.js").SourceTreeParse;
   readonly human?: HumanCapability;
   readonly prd?: PrdWriteCapability;
   readonly web?: WebCapability;

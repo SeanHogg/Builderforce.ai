@@ -11,6 +11,7 @@
 
 import type { LocalTurnFeatures } from '@seanhogg/builderforce-memory-engine';
 import { estimateTokensFromChars } from '@builderforce/workload';
+import { jsonListChars } from '@builderforce/agent-run';
 import { isVolatileTail } from '@seanhogg/builderforce-memory/handoff';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 
@@ -43,7 +44,7 @@ export function localTurnFeatures(
   const last = users[users.length - 1];
   const promptChars = last ? contentChars(last.content) : 0;
   const totalChars = call.messages.reduce((n, m) => n + contentChars(m.content), 0)
-    + (call.tools?.length ? JSON.stringify(call.tools).length : 0);
+    + (call.tools?.length ? jsonListChars(call.tools) : 0); // `JSON.stringify(call.tools).length`, per schema
   const promptTokens = estimateTokensFromChars(promptChars);
   const attachments = last && typeof last.content !== 'string' ? last.content.filter((p) => p.type !== 'text').length : 0;
   return {

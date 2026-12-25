@@ -14,6 +14,7 @@
 
 import { renderPolicyDirectives, type ToolSchema } from "@builderforce/agent-tools";
 import { volatileTail } from "@seanhogg/builderforce-memory/handoff";
+import { defaultEstimateTokens, messageTokens } from "./policy/compaction/pack.js";
 
 import type { ContextPack, RunMessage, RunPolicy, RunState, RunTask } from "./contract.js";
 import type { PolicyHooks } from "./policy/index.js";
@@ -107,6 +108,35 @@ export function turnContextBlock(pack: ContextPack, brief: string | null, sectio
  * from the persisted pack.
  */
 export function withVolatileTail(transcript: readonly RunMessage[], pack: ContextPack, brief: string | null, sections: readonly string[] = []): RunMessage[] {
-  const tail = volatileTail([turnContextBlock(pack, brief, sections)]);
-  return tail ? [...transcript, tail] : [...transcript];
+  const { row } = tailRow(pack, brief, sections);
+  return row ? [...transcript, row] : [...transcript];
+}
+
+/** The ONE render of the tail: the block and the tagged row it rides as (null when there is nothing to say). No estimate is taken here. */
+function tailRow(pack: ContextPack, brief: string | null, sections: readonly string[]): { block: string | null; row: RunMessage | null } {
+  const block = turnContextBlock(pack, brief, sections);
+  return { block, row: volatileTail([block]) };
+}
+
+/**
+ * One turn's volatile tail, rendered ONCE: the rows the request carries after its transcript and the two estimates read of it.
+ * The kernel renders it in `prepareTurn` (`kernelStep.ts`) and the spend hold, the request and the hand-off figure all reuse it.
+ * It is per turn and never persisted: it rides the step's selection, which no checkpoint holds.
+ */
+export interface RenderedTail {
+  /** The tagged tail row, or none when the pack, the brief and the sections say nothing. */
+  rows: readonly RunMessage[];
+  /** The block's own estimate: what the spend hold adds for the tail (`tailTokens`). */
+  blockTokens: number;
+  /** The tail row's estimate, framing included: what a model hand-off charges (`turnTail.ts`). */
+  rowTokens: number;
+}
+
+export function renderTurnTail(pack: ContextPack, brief: string | null, sections: readonly string[] = []): RenderedTail {
+  const { block, row } = tailRow(pack, brief, sections);
+  return {
+    rows: row ? [row] : [],
+    blockTokens: block ? defaultEstimateTokens(block) : 0,
+    rowTokens: row ? messageTokens(row, defaultEstimateTokens) : 0,
+  };
 }

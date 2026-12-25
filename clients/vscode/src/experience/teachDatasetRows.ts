@@ -11,7 +11,8 @@ import type { DatasetRow } from "@builderforce/model-artifact";
  *   instruction = what was taught (the skill or recording name),
  *   input       = where it runs (the program),
  *   output      = the written procedure,
- *   group       = the recording id, so one recording never lands on both sides of the split.
+ *   group       = the recording's id (a skill's source episode), so one recording never lands on both sides of the
+ *                 split, however many skills were compiled from it.
  */
 
 /** One procedure the engine wrote (`ExperienceDocument`). */
@@ -25,6 +26,8 @@ export interface TeachItem {
   id: string;
   name: string;
   program: string;
+  /** The episode a skill was compiled from; an episode has none. */
+  sourceEpisode?: string;
 }
 
 export function teachDatasetRows(documents: readonly TeachDocument[], items: readonly TeachItem[]): DatasetRow[] {
@@ -37,7 +40,7 @@ export function teachDatasetRows(documents: readonly TeachDocument[], items: rea
     if (!text || !item) continue;
     const instruction = item.name.trim() || item.program.trim();
     if (!instruction) continue;
-    rows.push({ instruction, input: item.program.trim(), output: text, group: item.id });
+    rows.push({ instruction, input: item.program.trim(), output: text, group: item.sourceEpisode?.trim() || item.id });
   }
   return rows;
 }

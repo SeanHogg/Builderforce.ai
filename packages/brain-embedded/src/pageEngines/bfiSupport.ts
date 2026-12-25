@@ -23,18 +23,30 @@ import { webGpuSupport } from './webgpu';
  *  support read failed — the reason is reported where it happened). */
 export const BFI_UNSUPPORTED: LocalDeviceSupport = { supported: false, reason: 'bfi_unavailable', f16: false, maxBufferBytes: 0 };
 
-/** Whether the store holds any Bonsai model — the one check that decides whether the
- *  wasm (or its worker) is needed yet. A failed lookup reads as "not downloaded". */
-export async function anyBfiModelDownloaded(store: Pick<HfModelStore, 'status'>): Promise<boolean> {
+/** The models among `refs` the store holds. A failed lookup is reported and reads as "not
+ *  downloaded", so one unreadable model never hides the others. */
+export async function downloadedRefs(store: Pick<HfModelStore, 'status'>, refs: readonly string[]): Promise<ReadonlySet<string>> {
   const states = await Promise.all(
-    localCatalogFor('bfi').map((row) =>
-      store.status(row.ref).catch((e: unknown) => {
+    refs.map((ref) =>
+      store.status(ref).catch((e: unknown) => {
         reportPageEngineFailure('bfi', 'cache_lookup', e);
         return 'absent' as const;
       }),
     ),
   );
-  return states.includes('ready');
+  return new Set(refs.filter((_, i) => states[i] === 'ready'));
+}
+
+/** Whether the store holds any Bonsai model — the one check that decides whether the
+ *  wasm (or its worker) is needed yet. */
+export async function anyBfiModelDownloaded(store: Pick<HfModelStore, 'status'>): Promise<boolean> {
+  return (await downloadedRefs(store, localCatalogFor('bfi').map((row) => row.ref))).size > 0;
+}
+
+/** `support` naming the models the GPU refused beside those it already names; unchanged when there are none. */
+export function withGpuRefused(support: LocalDeviceSupport, refs: Iterable<string>): LocalDeviceSupport {
+  const all = new Set([...(support.gpuRefused ?? []), ...refs]);
+  return all.size > 0 ? { ...support, gpuRefused: [...all] } : support;
 }
 
 /** `support` restricted to the backends a host RUNS `bfi` on: any other backend reads as
@@ -66,7 +78,8 @@ export function withPeerBackends(
   if (!peer) return local;
   const top = backends.includes('webgpu') ? local : { ...local, ...topLevel(peer) };
   return {
-    ...top,
+    // A peer that is preferred for the GPU (the editor's native engine) names what it refused there.
+    ...withGpuRefused(top, peer.gpuRefused ?? []),
     backends: {
       ...(backends.includes('webgpu') ? pick(local, 'webgpu') : pick(peer, 'webgpu')),
       ...(backends.includes('cpu') ? pick(local, 'cpu') : pick(peer, 'cpu')),

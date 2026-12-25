@@ -10,6 +10,7 @@
  * a web page and an MV3 service worker, and a test pins it without patching globals.
  */
 
+import type { MODEL_ARCHITECTURE_UNSUPPORTED } from '@builderforce/model-artifact';
 import { formatLocalModelRef } from './ref.js';
 import { localAuthHeaders, localModelsUrl, normalizeLocalBaseUrl } from './endpoint.js';
 import {
@@ -46,8 +47,12 @@ export interface LocalModel {
    * but not fetched) or `downloading` (a fetch is in flight). Absent/`ready` = servable
    * now. Routing only ever serves `ready` rows; the others exist so a picker can offer an
    * opt-in Download (PRD 42 · Part A2). Only the `browser` built-in runtime reports these.
+   * `unsupported` = a tenant model the engine cannot load at all (`reason`): listed so the
+   * person sees why, never served and never downloaded.
    */
-  state?: 'ready' | 'downloadable' | 'downloading';
+  state?: 'ready' | 'downloadable' | 'downloading' | 'unsupported';
+  /** Why an `unsupported` row cannot run. */
+  reason?: typeof MODEL_ARCHITECTURE_UNSUPPORTED;
 }
 
 /**

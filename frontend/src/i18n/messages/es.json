@@ -588,6 +588,7 @@
     "localReasonF16": "Requiere sombreadores WebGPU de 16 bits, que esta GPU no ofrece.",
     "localReasonBuffer": "Requiere búferes de GPU más grandes de los que permite este dispositivo.",
     "localReasonEngine": "Este motor aún no está disponible aquí.",
+    "localReasonArchitecture": "El motor local aún no admite este tipo de modelo.",
     "localReasonVram": "Requiere más memoria de GPU de la que tiene este dispositivo.",
     "localReasonMemory": "Sin GPU, necesita más memoria de la que tiene este dispositivo.",
     "localBackendGpu": "GPU",
@@ -1646,6 +1647,8 @@
       "terminalReady": "Escribe un comando para iniciar una shell.",
       "trainTag": "Entrenamiento",
       "fileLoadFailed": "No se pudo cargar {path}: haz clic de nuevo para reintentar.",
+      "datasetGroupInvalid": "{path} se guardó, pero no se añadió a tus conjuntos de datos de entrenamiento: una fila tiene un «group» que no es texto o es demasiado largo. Corrígelo y vuelve a crear el archivo.",
+      "datasetNotRegistered": "{path} se guardó, pero no se pudo añadir a tus conjuntos de datos de entrenamiento.",
       "fileFetchFailed": "{path}: no se pudo obtener",
       "scaffoldRestoredCorrupt": "{path} estaba dañado: restaurado desde la plantilla inicial",
       "scaffoldRestoredEmpty": "{path} estaba vacío: restaurado desde la plantilla inicial",
@@ -40863,7 +40866,7 @@
           "Descargas de Hugging Face reanudables con verificación sha256, e import-ollama para reutilizar una biblioteca de Ollama existente sin volver a descargarla.",
           "Synapse, la aplicación de escritorio, que ejecuta bfi por ti dentro de sus tipos de proyecto de IA, ajusta el modelo a tu equipo y aloja conectores MCP, una memoria Evermind privada y un índice de código local."
         ],
-        "status": "La ruta de CPU ya está disponible. Los backends de GPU (CUDA, ROCm, Metal, Vulkan) compilan, pero el rendimiento en GPU frente a llama-bench no se ha medido, y los binarios de las versiones todavía no están firmados.",
+        "status": "La ruta de CPU ya está disponible. Los backends de GPU (CUDA, ROCm, Metal, Vulkan) compilan, pero el rendimiento en GPU frente a llama-bench no se ha medido, y los binarios de las versiones todavía no están firmados. Los modelos Bonsai 2, Qwen3.5 y Llama no se cargan en la versión actual.",
         "quickStartNote": "Instala la CLI desde el código fuente con Cargo, comprueba que un modelo cabe en este equipo, descárgalo y arranca el servidor.",
         "usage": "Synapse es Builderforce en el escritorio. Sirve modelos locales a Claude Code, a tus scripts y a la extensión de Builderforce. La extensión encuentra el servicio bf-context a través de ~/.builderforce/desktop.json y un motor bfi serve a través de ~/.builderforce/bfi.json, y el servicio de contexto y el índice de código también la alimentan."
       },
@@ -41018,7 +41021,8 @@
     "errDenied": "Se rechazó la conexión.",
     "errExpired": "Ese código caducó: vuelve a conectar.",
     "errStart": "No se pudo iniciar la reconexión.",
-    "errFailed": "No se pudo volver a conectar."
+    "errFailed": "No se pudo volver a conectar.",
+    "errManagerRequired": "Requiere el rol de Gerente"
   },
   "knowledgeGraph": {
     "title": "Conocimiento",
@@ -44497,7 +44501,7 @@
         },
         {
           "question": "¿Qué modelos puedo ejecutar?",
-          "answer": "La familia Qwen3 y la familia híbrida Bonsai. Synapse descarga un tamaño que cabe en tu dispositivo, hasta pequeños modelos Bonsai de 1 bit de 248 MB, 572 MB o 1,16 GB."
+          "answer": "Las familias Qwen3 y Bonsai de 1 bit. Synapse descarga un tamaño que cabe en tu dispositivo, hasta pequeños modelos Bonsai de 1 bit de 248 MB, 572 MB o 1,16 GB."
         },
         {
           "question": "¿Por qué mi equipo me avisa al abrir el instalador?",

@@ -28,6 +28,8 @@ export interface DatasetExample {
   instruction: string;
   input?: string;
   output: string;
+  /** Rows sharing a group stay on one side of the train/eval split. */
+  group?: string;
 }
 
 /** Extensions that can carry a line-delimited corpus. */
@@ -71,6 +73,8 @@ export function parseJsonlDataset(content: string): DatasetExample[] | null {
       instruction: record.instruction,
       output: record.output,
       ...(typeof record.input === 'string' ? { input: record.input } : {}),
+      // Sent as written, a malformed one included: the server owns the rule and refuses it with a reason; dropping it here would split the group unseen.
+      ...(record.group !== undefined && record.group !== null ? { group: record.group as string } : {}),
     });
   }
   return examples;

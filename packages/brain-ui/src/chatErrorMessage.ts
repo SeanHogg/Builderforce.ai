@@ -18,6 +18,10 @@ function engineMessage(code: ChatErrorAction['engineCode'], labels: ChatErrorBan
       return labels.engineDetached;
     case 'model_keeps_crashing':
       return labels.modelKeepsCrashing;
+    case 'gpu_lost':
+      return labels.gpuLost;
+    case 'bfi_unsupported_type':
+      return labels.modelFormatUnsupported;
     default:
       return fallback;
   }

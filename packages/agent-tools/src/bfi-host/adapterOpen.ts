@@ -25,8 +25,9 @@ import {
     type LocalCatalogModel,
 } from '@seanhogg/builderforce-local-inference';
 import type { HfOpenedModel } from '@seanhogg/builderforce-local-inference/model-store';
+import { anyModelReady } from './anyReady.js';
 import type { FileModelStore } from './modelFiles.js';
-import { messageOf, reportStoreProblem } from './partFile.js';
+import { messageOf } from './partFile.js';
 
 export interface TenantAdapterStoreDeps {
     /** The row a ref names (the static catalog, then the tenant rows). */
@@ -126,17 +127,6 @@ export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps
         status,
         open,
         download,
-        /** A model whose files cannot be read is reported and counts as not ready: it never hides the others. */
-        async anyReady(refs) {
-            const states = await Promise.all(
-                refs.map((ref) =>
-                    status(ref).catch((e: unknown) => {
-                        reportStoreProblem(`[bfi] model ${ref} unreadable: ${messageOf(e)}; skipped`);
-                        return 'absent' as const;
-                    }),
-                ),
-            );
-            return states.includes('ready');
-        },
+        anyReady: (refs) => anyModelReady(status, refs),
     };
 }
