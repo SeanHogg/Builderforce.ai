@@ -50,6 +50,7 @@ import {
 } from './validateArtifactFiles';
 
 export interface StoreArtifactDeps {
+  uploads?: Pick<import('./chunkedUpload/uploadSessionPorts').ChunkedUploadDeps, 'sessions' | 'multipart'>;
   repo: ArtifactRepository;
   blobs: ArtifactBlobStore;
   /** For the list/manifest read-through cache; absent in unit tests. */
