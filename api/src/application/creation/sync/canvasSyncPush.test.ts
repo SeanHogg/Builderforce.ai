@@ -157,13 +157,13 @@ function harness() {
     importSyncedCanvasMedia: (e, c, s) => importSyncedCanvasMedia(e, c, s, tx),
   };
   const stores = createMemorySyncStores({ importers, now: () => NOW });
-  const push = (events: Array<ReturnType<typeof ev>>, role = AUTH.role, destination = DESTINATION) => handleSyncPush({
+  const push = (events: Array<ReturnType<typeof ev>>) => handleSyncPush({
     batchId: 'batch-1',
     protocolVersion: SYNC_PROTOCOL_VERSION,
     deviceId: 'device-a',
-    destination,
+    destination: DESTINATION,
     events,
-  }, { auth: { ...AUTH, role }, now: NOW, stores });
+  }, { auth: AUTH, now: NOW, stores });
   return { stores, push };
 }
 
@@ -177,33 +177,6 @@ beforeEach(() => {
   world.timeline.clear();
   world.snapshots.length = 0;
   world.explodeOn.clear();
-});
-
-describe('handleSyncPush — the workspace role a board push needs', () => {
-  const FORBIDDEN = { ok: false, status: 403, code: 'destination_bind_forbidden' };
-
-  it('regression: a contributor can sync a board they made, as the board routes already let them', async () => {
-    const response = await harness().push([boardEvent(), cardEvent(2, CARD_A)], 'contributor');
-    expect(statuses(response)).toEqual(['accepted', 'accepted']);
-  });
-
-  it('still refuses a contributor on a board they only view', async () => {
-    world.boards.set(BOARD, { tenantId: 7, status: 'active', roles: { 'user-7': 'viewer' }, objects: new Set() });
-    const response = await harness().push([{ ...cardEvent(2, CARD_A), dependsOn: [] }], 'contributor');
-    expect(response.ok && response.receipts[0]).toMatchObject({ status: 'rejected', detail: 'canvas_board_forbidden' });
-  });
-
-  it('still refuses a contributor when the push holds anything but boards, or names a project', async () => {
-    const chat = ev(9, 'chat', uuid(9), { title: 'Chat' });
-    expect(await harness().push([boardEvent(), chat], 'contributor')).toEqual(FORBIDDEN);
-    const project = uuid(77);
-    expect(await harness().push([boardEvent()], 'contributor', { ...DESTINATION, projectId: project })).toEqual(FORBIDDEN);
-    expect(await harness().push([], 'contributor')).toMatchObject({ ok: false });
-  });
-
-  it('still refuses a workspace viewer', async () => {
-    expect(await harness().push([boardEvent()], 'viewer')).toEqual(FORBIDDEN);
-  });
 });
 
 describe('handleSyncPush — canvas entities', () => {

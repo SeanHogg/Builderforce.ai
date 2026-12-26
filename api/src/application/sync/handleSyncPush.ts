@@ -39,7 +39,7 @@
  * Receipts come back in INPUT order, one per event.
  */
 
-import { CANVAS_ENTITY_TYPES, hashSyncPayload, isJournalEventId, parseSyncId, type SyncReceipt } from '../../domain/sync/syncProtocol';
+import { hashSyncPayload, isJournalEventId, parseSyncId, type SyncReceipt } from '../../domain/sync/syncProtocol';
 import { PROJECT_MEMORY_FACT_KIND } from '@builderforce/local-first';
 import { reportedFallback } from '../observability/caughtErrorReporter';
 import { isUniqueViolation } from '../../infrastructure/database/uniqueViolation';
@@ -319,8 +319,6 @@ export async function handleSyncPush(body: unknown, deps: SyncPushDeps): Promise
   const bound = await resolveSyncDestination(batch.destination, deps.auth, deps.stores, {
     purpose: 'push',
     projectsCreatedInBatch,
-    canvasOnly: batch.events.length > 0
-      && batch.events.every((event) => (CANVAS_ENTITY_TYPES as readonly string[]).includes(event.entityType)),
   });
   if (!bound.ok) return { ok: false, status: bound.status, code: bound.code };
 
