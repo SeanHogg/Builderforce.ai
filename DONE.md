@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Canvas outline focus and page engine error messages (extension 2026.11.335)
+
+The Canvas tests cover both layouts. World focus returns to the board, while a hosted flat board keeps its outline beside the settings. The page engine preserves unknown refusal messages verbatim and keeps recognized codes in transcripts for translation.
+
 ## Resolved 2026-12-26 — Agent CLI packaging and release jobs
 
 - The CLI bundles the embedder adapter and checks the imports of the packed package (`4aa8bdd53` and `3317b713c`).

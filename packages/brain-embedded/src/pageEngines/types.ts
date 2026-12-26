@@ -10,6 +10,7 @@
  */
 
 import type { LocalRuntimeId, LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
+import { LOCAL_ENGINE_FAILURE_LABEL } from '../localEngineFailure';
 import { reportPageEngineFailure } from './engineFailure';
 
 /** The request as the streamer sends it: OpenAI `chat.completions` JSON. Gateway-only
@@ -80,9 +81,12 @@ export function chatFailure(runtime: LocalRuntimeId, error: unknown): PageEngine
   return new PageEngineError(500, runtime + '_engine_failed', errorMessage(error));
 }
 
-/** An engine's refusal in words that carry its code: a streamer and a saved transcript row keep only the
- *  message, and the chat's error banner localizes by the code (`chatErrorAction`). */
-export const codedMessage = (e: PageEngineError): string => (e.message.includes(e.code) ? e.message : `${e.code}: ${e.message}`);
+/** Transcripts keep only the message. Preserve the codes the banner can translate,
+ *  leaving unrecognized engine details verbatim alongside the structured code. */
+export function codedMessage(e: PageEngineError): string {
+  if (!Object.hasOwn(LOCAL_ENGINE_FAILURE_LABEL, e.code) || e.message.includes(e.code)) return e.message;
+  return e.code + ': ' + e.message;
+}
 
 /** What an aborted request rejects with — re-thrown, never answered with a status. */
 export const abortReason = (signal: AbortSignal): unknown => signal.reason ?? new DOMException('Aborted', 'AbortError');
