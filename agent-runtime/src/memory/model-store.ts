@@ -1,7 +1,7 @@
 /**
  * Which database file a memory index of this machine's own embedder lives in: one per provider and model, named by the rule the
  * knowledge index names its files by (`defaultModelInfixes`). The first default keeps the configured name; a later one adds
- * its model to it.
+ * its model to it. The general recipe has a separate generation starting at r4.
  *
  * WHY a whole file and not only the vectors: every runtime rebuilds the file it opens when the model in it is not its own, and
  * a rebuild REPLACES that file. So nothing a newer runtime keeps in an older one's file survives, whichever table it is in. All
@@ -14,7 +14,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { EMBEDDER_CHAIN, QWEN3_EMBEDDING } from "@seanhogg/builderforce-memory/knowledge";
-import { defaultModelInfixes } from "@builderforce/agent-tools/knowledge-index.js";
+import { acceptedRevisions, defaultModelInfixes } from "@builderforce/agent-tools/knowledge-index.js";
 import { openLocalSqlite } from "@builderforce/agent-tools/node-local-sqlite.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import type { EmbeddingProvider } from "./embeddings.js";
@@ -30,6 +30,19 @@ function modelStorePaths(storePath: string): string[] {
   return defaultModelInfixes().map((infix) => path.join(dir, `${name}${infix}${ext}`));
 }
 
+// The build chooses the database generation even when the addon is cold. The engine
+// still chooses the fingerprint and cache key of every vector inside that database.
+// A runtime predating r4 can replace its entire database during sync, so leave the
+// original in place for it and seed a sibling for local general-recipe models.
+const GENERAL_SUFFIX = ".r4";
+
+function generalStore(file: string): string {
+  const general = EMBEDDER_CHAIN.find((link) => link.id === "bonsai");
+  if (!general || !acceptedRevisions(general).includes("r4")) return file;
+  const { dir, name, ext } = path.parse(file);
+  return path.join(dir, name + GENERAL_SUFFIX + ext);
+}
+
 /** Keep the original default file and give every other provider/model pair a stable sibling. */
 export function modelStorePath(
   storePath: string,
@@ -40,12 +53,16 @@ export function modelStorePath(
   if (provider.id === "local") {
     const declared = EMBEDDER_CHAIN.filter((link) => link.engine === "bfi").reverse();
     const index = declared.findIndex((link) => link.model === provider.model);
-    if (index >= 0) return modelStorePaths(storePath)[index]!;
+    if (index >= 0) {
+      const file = modelStorePaths(storePath)[index]!;
+      return declared[index]!.id === "bonsai" ? generalStore(file) : file;
+    }
     if (provider.model === QWEN3_EMBEDDING.model) return path.join(dir, `${name}.${QWEN3_EMBEDDING.model}${ext}`);
   }
   // Custom model names may contain path separators or differ only by case.
   const key = createHash("sha256").update(JSON.stringify([provider.id, provider.model])).digest("hex");
-  return path.join(dir, `${name}.${key}${ext}`);
+  const file = path.join(dir, `${name}.${key}${ext}`);
+  return provider.id === "local" ? generalStore(file) : file;
 }
 
 /**
@@ -58,9 +75,14 @@ export function startFromEarlierStore(storePath: string, own: string): void {
   }
   const paths = modelStorePaths(storePath);
   const target = paths.indexOf(own);
-  if (target < 1) return;
-  const earlier = paths.slice(0, target).findLast((file) => fs.existsSync(file));
-  if (!earlier) {
+  const ext = path.extname(storePath);
+  const suffix = GENERAL_SUFFIX + ext;
+  const earlier = own.endsWith(suffix)
+    ? own.slice(0, -suffix.length) + ext
+    : paths.slice(0, Math.max(0, target))
+        .flatMap((file, i) => i === 0 ? [file, generalStore(file)] : [file])
+        .findLast((file) => fs.existsSync(file));
+  if (!earlier || !fs.existsSync(earlier)) {
     return;
   }
   const part = `${own}.tmp-${randomUUID()}`;

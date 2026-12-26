@@ -17,6 +17,7 @@ const engine = vi.hoisted(() => ({
   warm: true,
   model: "bonsai-4b-q1_0",
   texts: [] as string[],
+  revisions: ["r1", "r2"],
 }));
 
 vi.mock("./embeddings.js", () => {
@@ -43,7 +44,7 @@ vi.mock("@seanhogg/builderforce-memory/knowledge", async (original) => {
   const real = await original<typeof import("@seanhogg/builderforce-memory/knowledge")>();
   return {
     ...real,
-    EMBEDDER_CHAIN: real.EMBEDDER_CHAIN.map((l, i) => (i === 0 ? { ...l, acceptedRevisions: ["r1", "r2"] } : l)),
+    EMBEDDER_CHAIN: real.EMBEDDER_CHAIN.map((l, i) => (i === 0 ? { ...l, acceptedRevisions: engine.revisions } : l)),
   };
 });
 
@@ -60,6 +61,7 @@ describe("memory index under an engine whose embedding revision changes", () => 
 
   beforeEach(async () => {
     vi.stubEnv("BUILDERFORCE_AGENTS_TEST_MEMORY_UNSAFE_REINDEX", "0");
+    engine.revisions.splice(2);
     Object.assign(engine, { revision: "r1", warm: true, model: "bonsai-4b-q1_0", texts: [] });
     workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), "builderforce-mem-revision-"));
     const memDir = getDefaultMemoryDirs(workspaceDir)[1]!;
@@ -229,4 +231,46 @@ describe("memory index under an engine whose embedding revision changes", () => 
     expect(vectorsOf(older)).toEqual(["[0,1]", "[0,1]"]);
     expect((await manager!.search("lease")).length).toBeGreaterThan(0);
   });
+
+  it.each(["bonsai-4b-q1_0", "/models/mine.gguf"])(
+    "regression: %s keeps its r2 database through a cold start, r4 rebuild and rollback",
+    async (model) => {
+      Object.assign(engine, { model, revision: "r2" });
+      await open();
+      await manager!.sync();
+      const oldFile = manager!.status().dbPath!;
+      await close();
+      const before = await fs.readFile(oldFile);
+
+      engine.revisions.push("r4");
+      Object.assign(engine, { revision: "r4", warm: false });
+      const cold = await open();
+      const nextFile = manager!.status().dbPath!;
+      expect(nextFile).toBe(oldFile.replace(/\.sqlite$/, ".r4.sqlite"));
+      expect(cold.db.prepare("SELECT * FROM embedding_cache").all()).toEqual([]);
+      expect((await manager!.search("lease")).length).toBeGreaterThan(0);
+      await manager!.sync();
+      expect(engine.texts).toEqual([]);
+      expect(vectorsOf(cold)).toEqual(["[0,1]", "[0,1]"]);
+
+      // Restart before completing the rebuild. No r2 vector may answer an r4 query.
+      engine.warm = true;
+      const ready = await open();
+      expect((await manager!.search("lease")).length).toBeGreaterThan(0);
+      expect(engine.texts).toEqual([]);
+      await manager!.sync();
+      expect(engine.texts).toHaveLength(2);
+      expect(vectorsOf(ready)).toEqual(["[1,0]", "[1,0]"]);
+      await close();
+      expect(await fs.readFile(oldFile)).toEqual(before);
+
+      engine.revisions.splice(2);
+      engine.revision = "r2";
+      const rollback = await open();
+      expect(manager!.status().dbPath).toBe(oldFile);
+      await manager!.sync();
+      expect(engine.texts).toEqual([]);
+      expect(vectorsOf(rollback)).toEqual(["[0,1]", "[0,1]"]);
+    },
+  );
 });
