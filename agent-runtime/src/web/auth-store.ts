@@ -4,6 +4,7 @@ import path from "node:path";
 import { formatCliCommand } from "../cli/command-format.js";
 import { resolveOAuthDir } from "../config/paths.js";
 import { info, success } from "../globals.js";
+import { isLegacyWhatsAppAuthFile } from "../infra/state-migrations.fs.js";
 import { logCaughtError } from "../logger.js";
 import { getChildLogger } from "../logging.js";
 import { DEFAULT_ACCOUNT_ID } from "../routing/session-key.js";
@@ -104,24 +105,12 @@ export async function webAuthExists(authDir: string = resolveDefaultWebAuthDir()
 
 async function clearLegacyBaileysAuthState(authDir: string) {
   const entries = await fs.readdir(authDir, { withFileTypes: true });
-  const shouldDelete = (name: string) => {
-    if (name === "oauth.json") {
-      return false;
-    }
-    if (name === "creds.json" || name === "creds.json.bak") {
-      return true;
-    }
-    if (!name.endsWith(".json")) {
-      return false;
-    }
-    return /^(app-state-sync|session|sender-key|pre-key)-/.test(name);
-  };
   await Promise.all(
     entries.map(async (entry) => {
       if (!entry.isFile()) {
         return;
       }
-      if (!shouldDelete(entry.name)) {
+      if (!isLegacyWhatsAppAuthFile(entry.name)) {
         return;
       }
       await fs.rm(path.join(authDir, entry.name), { force: true });

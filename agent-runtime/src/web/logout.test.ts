@@ -69,4 +69,26 @@ describe("web logout", () => {
     expect(fs.existsSync(path.join(credsDir, "creds.json"))).toBe(false);
     expect(fs.existsSync(path.join(credsDir, "session-abc.json"))).toBe(false);
   });
+
+  it("regression: a legacy logout leaves no .bak or newer key file that a relink would read back", async () => {
+    // Baileys 7.1+ keeps the previous content of every key file as .bak and reads it when the file itself is gone.
+    const credsDir = await makeCaseDir();
+    const keep = ["oauth.json", "telegram-allowFrom.json", "lid-mapping-123_reverse.json"];
+    const login = [
+      "creds.json",
+      "creds.json.bak",
+      "creds.json.tmp",
+      "session-123.0.json.bak",
+      "pre-key-1.json.tmp",
+      "identity-key-123.0.json",
+      "message-secret-abc.json",
+    ];
+    for (const name of [...keep, ...login]) {
+      fs.writeFileSync(path.join(credsDir, name), "{}");
+    }
+
+    await logoutWeb({ authDir: credsDir, isLegacyAuthDir: true, runtime: runtime as never });
+
+    expect(fs.readdirSync(credsDir).toSorted()).toEqual(keep.toSorted());
+  });
 });

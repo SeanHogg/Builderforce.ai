@@ -34,14 +34,19 @@ export function fileExists(p: string): boolean {
   }
 }
 
+/**
+ * What Baileys' `useMultiFileAuthState` keeps in an auth folder: `creds.json`, one file per key record, and beside
+ * each the `.bak` (previous content) and `.tmp` (unfinished write) of Baileys 7.1 and later. A `.bak` left behind is
+ * read as the record itself, so whoever clears or moves the login must take it along.
+ *
+ * `lid-mapping-*` is left out on purpose: it is a phone-number directory that every account may read from this folder.
+ */
+const WHATSAPP_AUTH_FILE =
+  /^(creds|(app-state-sync|device-list|identity-key|message-secret|pre-key|sender-key|session|tctoken)-.*)\.json(\.bak|\.tmp)?$/;
+
+/** Whether `name` in the shared credentials folder belongs to a WhatsApp login (and is not, say, `oauth.json`). */
 export function isLegacyWhatsAppAuthFile(name: string): boolean {
-  if (name === "creds.json" || name === "creds.json.bak") {
-    return true;
-  }
-  if (!name.endsWith(".json")) {
-    return false;
-  }
-  return /^(app-state-sync|session|sender-key|pre-key)-/.test(name);
+  return WHATSAPP_AUTH_FILE.test(name);
 }
 
 export function readSessionStoreJson5(storePath: string): {
