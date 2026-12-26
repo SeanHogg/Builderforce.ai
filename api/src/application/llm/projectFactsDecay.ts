@@ -118,9 +118,9 @@ export async function listProjectFactScopes(db: Db): Promise<Array<{ tenantId: n
       // list on failure means the sweep silently does nothing and no fact anywhere in
       // the workspace ever decays, so this is an error, not a warning.
       reportCaughtError(err, { source: 'project-facts', operation: 'list-fact-scopes', level: 'error' });
-      return [] as Array<{ tenantId: number; projectId: number }>;
+      return [] as Array<{ tenantId: number; projectId: number | null }>;
     });
-  return rows.filter((r) => Number.isInteger(r.tenantId) && Number.isInteger(r.projectId));
+  return rows.filter((r): r is { tenantId: number; projectId: number } => Number.isInteger(r.tenantId) && Number.isInteger(r.projectId));
 }
 
 /** Decay across every project scope, for the scheduled sweep. */

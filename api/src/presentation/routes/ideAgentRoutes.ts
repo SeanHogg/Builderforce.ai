@@ -9,6 +9,7 @@ import type { Env, HonoEnv } from '../../env';
 import { recordHit, scopedHitKey } from '../../application/counters/hitCounters';
 import { requestDb } from '../../application/shared/dbHandle';
 import { requireRole } from '../middleware/authMiddleware';
+import { assertMinRole } from '../../domain/shared/roleRefusal';
 import { TenantRole } from '../../domain/shared/types';
 import { ingestAgentKnowledge } from '../../application/agent/agentKnowledge';
 import { agentModelFailureStatus, registerAgentModel } from '../../application/agent/agentTenantModel';
@@ -172,14 +173,15 @@ export function createIdeAgentRoutes(): Hono<HonoEnv> {
     const db = requestDb(c);
     const tenantId = c.get('tenantId') as number;
     const projectId = await ownedAgentProjectId(db, tenantId, agentId);
-    if (projectId === null || !(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Agent not found' }, 404);
+    if (projectId === 'account') assertMinRole(c.get('role'), TenantRole.OWNER);
+    else if (projectId === null || !(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Agent not found' }, 404);
     const body = await parseBody(c, IngestKnowledgeBody);
     const docs = [
       ...(body.text?.trim() ? [{ text: body.text }] : []),
       ...((body.documents ?? []).filter((d): d is { name?: string; text: string } => Boolean(d?.text?.trim()))),
     ];
     if (docs.length === 0) return c.json({ error: 'text or documents required' }, 400);
-    const chunks = await ingestAgentKnowledge(c.env, db, tenantId, agentId, docs);
+    const chunks = await ingestAgentKnowledge(c.env, db, tenantId, agentId, docs, { projectId: projectId === 'account' ? null : projectId, userId: c.get('userId') });
     return c.json({ chunks });
   });
 

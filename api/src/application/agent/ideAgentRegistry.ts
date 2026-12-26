@@ -101,14 +101,14 @@ export async function writeAgentMambaState(db: Db, tenantId: number, agentId: st
   return row;
 }
 
-/** The project of the tenant's own agent, or null. */
-export async function ownedAgentProjectId(db: Db, tenantId: number, agentId: string): Promise<number | null> {
+/** The tenant's agent home. Missing agents never resolve to the account. */
+export async function ownedAgentProjectId(db: Db, tenantId: number, agentId: string): Promise<number | 'account' | null> {
   const [agent] = await db
     .select({ projectId: ideAgents.projectId })
     .from(ideAgents)
     .where(and(eq(ideAgents.id, agentId), eq(ideAgents.tenantId, tenantId)))
     .limit(1);
-  return agent ? Number(agent.projectId) : null;
+  return !agent ? null : agent.projectId === null ? 'account' : Number(agent.projectId);
 }
 
 /** One `agent_inference_logs` row for a workforce chat turn. */

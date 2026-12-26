@@ -48,9 +48,9 @@ describe('agent scope keys', () => {
     expect(agentFactKey('a-1', 2) < agentFactKey('a-1', 10)).toBe(true);
   });
 
-  it('gives an agent a home only when it has a project', () => {
+  it('keeps an explicit account home distinct from an invalid project', () => {
     expect(agentKnowledgeHome(3, 42)).toEqual({ tenantId: 3, projectId: 42 });
-    expect(agentKnowledgeHome(3, null)).toBeNull();
+    expect(agentKnowledgeHome(3, null)).toEqual({ tenantId: 3, projectId: null });
     expect(agentKnowledgeHome(3, 0)).toBeNull();
   });
 });

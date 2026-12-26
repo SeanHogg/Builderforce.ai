@@ -1,3 +1,7 @@
+## Resolved 2026-12-26 — Account knowledge
+
+- Active account owners can replace documents for an agent without a project. Knowledge belongs to the account and follows owner transfers. Project agents keep their existing permissions.
+
 ## Resolved 2026-12-26 — Model uploads and embedded chat
 
 - OWN-G027. Small model uploads use the same registration claim and cleanup process as chunked uploads. A delayed registration cannot delete a saved model’s files.
