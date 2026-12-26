@@ -5,6 +5,8 @@ import type { HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles } from 
 import type { ReadGateOptions } from './readGate.js';
 
 export interface HostIndexOptions {
+    /** The host whose generation this index stores. Defaults to native. */
+    embeddingHost?: 'native' | 'web';
     rootId: string;
     /** The index file; absent (or no `files`) ⇒ in memory only. */
     path?: string;

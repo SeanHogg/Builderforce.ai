@@ -6,22 +6,34 @@
  */
 
 import {
-    EMBEDDER_CHAIN, declaredEmbedderFingerprint, formatEmbeddingFingerprint, knowledgeIndexHeader, parseEmbeddingFingerprint,
+    EMBEDDER_CHAIN, QWEN3_EMBEDDING, acceptedRevisions, declaredEmbedderFingerprint, embedderChainFor, formatEmbeddingFingerprint, knowledgeIndexHeader, parseEmbeddingFingerprint,
     type EmbedderDeclaration, type EmbedderPort,
 } from '@seanhogg/builderforce-memory/knowledge';
 import type { DenseRanking } from './contract.js';
 
-/** What a declaration may say that the type of an earlier memory package does not have. */
-type LaterDeclaration = EmbedderDeclaration & { acceptedRevisions?: readonly string[]; engineKey?: string; ranking?: DenseRanking };
+export { acceptedRevisions, engineEmbeddingRevision, checkRecipe, type EmbedRecipe } from '@seanhogg/builderforce-memory/knowledge';
 
-/** The revisions `link`'s engine may report, oldest first. A memory package from before the list declares only `revision`. */
-export function acceptedRevisions(link: EmbedderDeclaration): readonly string[] {
-    return (link as LaterDeclaration).acceptedRevisions ?? [link.revision];
+/** The host selects its history before loading an engine. Sibling revisions never supersede one another. */
+export function indexChain(host: 'native' | 'web' = 'native'): readonly EmbedderDeclaration[] {
+    return host === 'web' ? embedderChainFor('browser') : EMBEDDER_CHAIN;
 }
 
-/** The fusion values `link` declares for its vectors; none ⇒ the index's own. */
+/** A supplied port must also belong to this host. Other providers use their own fingerprints. */
+export function acceptsPort(port: EmbedderPort, host: 'native' | 'web' = 'native'): boolean {
+    const key = parseEmbeddingFingerprint(port.fingerprint);
+    if (!key) return true;
+    // Qwen may be explicitly selected even before becoming a default. Its absence from
+    // the browser chain does not make it a custom provider.
+    const link = [...indexChain(host), QWEN3_EMBEDDING].find(l => l.engine === 'bfi' && l.vendor === key.vendor && l.model === key.model);
+    if (!link) return true;
+    return (host !== 'web' || link.surfaces.includes('browser')) && acceptedRevisions(link).includes(key.revision)
+        && key.pooling === link.pooling && key.normalised === link.normalised
+        && key.dimension === port.dims && (link.dimension === undefined || link.dimension === port.dims);
+}
+
+/** The fusion values the declared model uses for its vectors. */
 export function declaredRanking(link: EmbedderDeclaration): DenseRanking | undefined {
-    return (link as LaterDeclaration).ranking;
+    return link.ranking;
 }
 
 /** The chain's `bfi` links, oldest first: the defaults before this one, then the default. */
@@ -45,65 +57,9 @@ export function embeddingGenerations(chain: readonly EmbedderDeclaration[] = EMB
     return defaultsOldestFirst(chain).flatMap((link, i) => acceptedRevisions(link).map((revision) => `${infixes[i]}.${revision}`.slice(1)));
 }
 
-/** The revision every engine ran before engines stated one. */
-const UNSTATED_REVISION = 'r1';
-
-/**
- * The recipe revision a `bfi` engine states for `link` in its support record: the ONE place it is read, for the vector labels
- * and for a host's cache keys alike. A link with an `engineKey` is stated in `embeddingModels` under that key and nowhere
- * else, any other in `embedding`. Both are looked for by presence: the record's `contractVersion` did not move with them.
- *
- *   - no record (the addon could not load) ⇒ undefined: the revision is UNKNOWN, and nothing may be labelled by a guess;
- *   - a record with neither field ⇒ an engine from before them, which runs `r1`: refused by a link that does not accept it;
- *   - a link's own entry missing ⇒ throws: that engine does not know the model;
- *   - a field that is malformed, or names a recipe `link` does not accept ⇒ throws: that engine is refused.
- *
- * The field names the recipe only, and the recipe in every answer has the last word (`bonsaiEmbedder.ts`). It is there even where the engine cannot embed, so it never says an embedder is available.
- */
-export function engineEmbeddingRevision(support: object | null | undefined, link: EmbedderDeclaration): string | undefined {
-    if (!support) return undefined;
-    const { embedding, embeddingModels } = support as { embedding?: unknown; embeddingModels?: Record<string, unknown> | null };
-    const { engineKey } = link as LaterDeclaration;
-    if (engineKey === undefined && embedding === undefined && embeddingModels === undefined && acceptedRevisions(link).includes(UNSTATED_REVISION)) return UNSTATED_REVISION;
-    if (engineKey !== undefined && !(embeddingModels && Object.hasOwn(embeddingModels, engineKey))) {
-        throw new Error(`embedder ${link.id}: this engine does not state how it embeds ${engineKey}, so it is not used for it. Update the engine`);
-    }
-    const stated = engineKey === undefined ? embedding : embeddingModels![engineKey];
-    const recipe = (typeof stated === 'object' && stated !== null ? stated : {}) as Partial<EmbedRecipe>;
-    if (typeof recipe.revision !== 'string') throw new Error(`embedder ${link.id}: the engine's support record states no readable embedding recipe (${JSON.stringify(stated) ?? 'none'})`);
-    checkRecipe(link, recipe as EmbedRecipe);
-    return recipe.revision;
-}
-
-/**
- * The label of vectors `link`'s engine made: the ONE way to label them, always with the `revision` that engine reported and
- * never the declared one. Throws for a revision the link does not accept. (`declaredEmbedderFingerprint` alone is for links
- * whose vendor reports no revision. Its own `revision` argument is not used here: a memory package from before it ignores it.)
- */
+/** The reported revision is mandatory for engine vectors, even where the declaration has a legacy fallback. */
 export function engineVectorFingerprint(link: EmbedderDeclaration, dimension: number, revision: string): string {
-    const accepted = acceptedRevisions(link);
-    if (!accepted.includes(revision)) throw new Error(`embedder ${link.id}: revision ${revision} is not accepted (${accepted.join(', ')})`);
-    return declaredEmbedderFingerprint({ ...link, revision }, dimension);
-}
-
-/** The recipe an engine says it runs: in its support record, and with every answer. */
-export interface EmbedRecipe {
-    pooling: string;
-    normalised: boolean;
-    revision: string;
-}
-
-/** Throws unless `got` is `link`'s recipe at a revision it accepts, or at exactly `revision` once that is known. */
-export function checkRecipe(link: EmbedderDeclaration, got: EmbedRecipe, revision?: string): void {
-    const accepted = revision === undefined ? acceptedRevisions(link) : [revision];
-    if (got.pooling === link.pooling && got.normalised === link.normalised && accepted.includes(got.revision)) return;
-    const why = revision === undefined
-        ? "bump the declaration's revision with the engine's"
-        : 'the engine changed its recipe, so these vectors cannot be compared with the ones before';
-    throw new Error(
-        `embedder ${link.id}: the engine's recipe (${got.pooling}, ${got.normalised ? 'l2' : 'raw'}, ${got.revision}) is not the declared one ` +
-        `(${link.pooling}, ${link.normalised ? 'l2' : 'raw'}, ${accepted.join(' or ')}); ${why}`,
-    );
+    return declaredEmbedderFingerprint(link, dimension, revision);
 }
 
 /** The revisions `link` accepts that are newer than `revision`: an engine at `revision` keeps their vectors. None for one it does not accept. */

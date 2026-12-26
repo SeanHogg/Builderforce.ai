@@ -3,9 +3,10 @@
  * spells its accepted list (or its absence), so these hold with a memory package from before `acceptedRevisions` and after it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EMBEDDER_CHAIN, createKnowledgeIndex, loadKnowledgeIndex, parseEmbeddingFingerprint, type EmbedderDeclaration } from '@seanhogg/builderforce-memory/knowledge';
+import { EMBEDDER_CHAIN, QWEN3_EMBEDDING, createKnowledgeIndex, loadKnowledgeIndex, parseEmbeddingFingerprint, type EmbedderDeclaration } from '@seanhogg/builderforce-memory/knowledge';
 import { bonsaiPort, type BfiTextEmbedder } from './bonsaiEmbedder.js';
-import { acceptedRevisions, engineEmbeddingRevision, engineVectorFingerprint, holdsNewerVectors, newerFingerprints } from './embeddingRevisions.js';
+import { acceptedRevisions, acceptsPort, embeddingGenerations, engineEmbeddingRevision, engineVectorFingerprint, holdsNewerVectors, indexChain, newerFingerprints } from './embeddingRevisions.js';
+import { fingerprintOf } from './qwenLink.test-util.js';
 import { configureHostEmbedder, hostEmbedder, hostEmbeddingRevision } from './hostEmbedder.js';
 import { createHostKnowledgeIndex } from './hostIndex.js';
 import { indexFileName, olderIndexPaths } from './persistence.js';
@@ -29,6 +30,31 @@ function engine(revision: string) {
 afterEach(() => configureHostEmbedder(undefined));
 
 describe('the revision an engine states in support()', () => {
+    it('regression: a supplied Qwen port outside the default chain must be native r3 and 1024 wide', () => {
+        const port = (revision: string, dims = 1024, label = dims, link = QWEN3_EMBEDDING) => ({
+            fingerprint: fingerprintOf(link, revision, label), dims, embed: async (texts: string[]) => texts.map(() => new Float32Array(dims)),
+        });
+        expect(acceptsPort(port('r3'), 'native')).toBe(true);
+        expect(acceptsPort(port('r3-web'), 'native')).toBe(false);
+        expect(acceptsPort(port('r3', 2), 'native')).toBe(false);
+        expect(acceptsPort(port('r3', 2, 1024), 'native')).toBe(false);
+        expect(acceptsPort(port('r3', 1024, 2), 'native')).toBe(false);
+        for (const revision of ['r3', 'r3-web']) expect(acceptsPort(port(revision), 'web')).toBe(false);
+        const other = port('custom', 2, 2, { ...QWEN3_EMBEDDING, vendor: 'another-provider' });
+        expect(acceptsPort(other, 'web')).toBe(true);
+    });
+
+    it('regression: sibling generations never supersede each other on disk or in the accepted history', () => {
+        for (const [host, own, other] of [['native', 'r4', 'r4-web'], ['web', 'r4-web', 'r4']] as const) {
+            const chain = indexChain(host);
+            const link = chain.find(l => l.id === 'bonsai')!;
+            expect(embeddingGenerations(chain)).toEqual(['r1', 'r2', own]);
+            expect(newerFingerprints(engineVectorFingerprint(link, 4, 'r2'), chain)).toEqual([engineVectorFingerprint(link, 4, own)]);
+            expect(() => engineVectorFingerprint(link, 4, other)).toThrow(/not accepted/);
+            expect(() => engineEmbeddingRevision({ embedding: recipe(other) }, link)).toThrow(/not the declared one/);
+        }
+    });
+
     it('regression: no record at all is unknown, never r1', () => {
         expect(engineEmbeddingRevision(undefined, both)).toBeUndefined();
         expect(engineEmbeddingRevision(null, both)).toBeUndefined();

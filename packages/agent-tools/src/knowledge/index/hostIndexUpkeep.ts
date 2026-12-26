@@ -18,6 +18,7 @@ import type { EmbedderPort, IndexDoc } from '@seanhogg/builderforce-memory/knowl
 import { createTimeBudget } from '../timeBudgetedYield.js';
 import { upsertBudget, upsertInSlices } from './cooperativeUpsert.js';
 import { withEmbedDeadline } from './embedDeadline.js';
+import { acceptsPort, indexChain } from './embeddingRevisions.js';
 import { EmbedderRebuild, lacksVectors, REBUILD_RETRY_MS } from './embedderRebuild.js';
 import { compactInSlices, loadInSlices, serializeInSlices, takeTerms } from './engineSlices.js';
 import { recordStoredSignatures, type GraphRecords } from './hostIndexGraph.js';
@@ -64,6 +65,7 @@ const neverCoded = (index: LoadedIndex): boolean => index.size() > 0 && !lacksVe
 
 export class HostIndexUpkeep {
     private readonly rebuild: EmbedderRebuild;
+    private refusedFingerprint: string | undefined;
     /** What this session changed since its last save: the card, or undefined for a removed one. */
     private readonly unsaved = new Map<string, IndexDoc | undefined>();
     /** When the last save failed; undefined once one succeeds. */
@@ -72,6 +74,7 @@ export class HostIndexUpkeep {
     constructor(private readonly o: HostIndexOptions, private readonly host: UpkeepHost) {
         const { live, gate } = host;
         this.rebuild = new EmbedderRebuild({
+            chain: indexChain(o.embeddingHost),
             rootId: o.rootId, onError: host.report,
             ...(o.files ? { files: o.files } : {}), ...(o.path ? { path: o.path } : {}), ...(o.notice ? { notice: o.notice } : {}),
             host: {
@@ -95,6 +98,14 @@ export class HostIndexUpkeep {
 
     async warmEmbedder(): Promise<EmbedderPort | undefined> {
         const warm = await this.o.embedder?.().catch(() => undefined);
+        if (warm && !acceptsPort(warm, this.o.embeddingHost)) {
+            if (this.refusedFingerprint !== warm.fingerprint) {
+                this.refusedFingerprint = warm.fingerprint;
+                this.host.report(new Error(`Incompatible embedding revision for this host: ${warm.fingerprint}`));
+            }
+            return undefined;
+        }
+        this.refusedFingerprint = undefined;
         return warm && withEmbedDeadline(warm, this.o.embedDeadlineMs);
     }
 

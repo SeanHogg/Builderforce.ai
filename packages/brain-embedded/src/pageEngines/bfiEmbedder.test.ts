@@ -42,8 +42,9 @@ function fakeBfi(embed?: BfiEmbedEngine['embed']) {
     dispose: vi.fn(),
   };
   const create = vi.fn(async () => instance);
-  const module = { BfiEngine: { create, support: vi.fn(), contextFor: vi.fn() } } as unknown as BfiModule;
-  return { module, instance, create };
+  const support = vi.fn<() => Promise<object>>(async () => ({}));
+  const module = { BfiEngine: { create, support, contextFor: vi.fn() } } as unknown as BfiModule;
+  return { module, instance, create, support };
 }
 
 const answer: NonNullable<BfiEmbedEngine['embed']> = async (json) => response((JSON.parse(json) as { input: string[] }).input.length);
@@ -68,9 +69,10 @@ describe('createBfiEmbedder', () => {
   });
 
   it('reports the width and the recipe the ENGINE returned', async () => {
-    const { module } = fakeBfi(async (json) => response((JSON.parse(json) as { input: string[] }).input.length, 5, 'r7'));
+    const { module, support } = fakeBfi(async (json) => response((JSON.parse(json) as { input: string[] }).input.length, 5, 'r4'));
+    support.mockResolvedValue({ embedding: { revision: 'r4', pooling: 'last-token', normalised: true } });
     const out = await createBfiEmbedder({ loadBfi: async () => module, store: fakeStore([REF]), model: MODEL }).embed(['a']);
-    expect(out).toMatchObject({ dimensions: 5, pooling: 'last-token', normalised: true, revision: 'r7' });
+    expect(out).toMatchObject({ dimensions: 5, pooling: 'last-token', normalised: true, revision: 'r4' });
     expect(out.vectors[0]).toBeInstanceOf(Float32Array);
     expect(out.vectors[0]).toHaveLength(5);
   });

@@ -28,6 +28,19 @@ describe('the declared default link', () => {
 });
 
 describe('bonsaiPort', () => {
+    it('regression: the probe and all later answers must match native r4, including supplied labels', async () => {
+        const e = engine({ revision: 'r4' });
+        const port = await bonsaiPort(e, link, async () => 'r4');
+        expect(parseEmbeddingFingerprint(port.fingerprint)?.revision).toBe('r4');
+        for (const revision of ['r2', 'r4-web']) {
+            await expect(bonsaiPort(engine({ revision }), link, async () => 'r4')).rejects.toThrow(/changed its recipe/);
+            e.embed.mockResolvedValueOnce({ pooling: link.pooling, normalised: link.normalised, revision, dimensions: 4, vectors: [new Float32Array(4)] });
+            await expect(port.embed(['a'])).rejects.toThrow(/changed its recipe/);
+        }
+        await expect(bonsaiPort(engine({ revision: 'r4-web' }), link, async () => 'r4-web')).rejects.toThrow(/r4-web/);
+        await expect(bonsaiPort(engine({ revision: 'r4', wasm: true }))).rejects.toThrow(/wasm engine/);
+    });
+
     it('learns the width from the engine and fingerprints the declared model at that width', async () => {
         const port = await bonsaiPort(engine({}, 2560));
         expect(port.dims).toBe(2560);
