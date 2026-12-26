@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
 import { BFI_NOTICES } from '../../scripts/lib/bfiNotices.mjs';
+import { NOTICES_FILE } from '../../scripts/lib/bundleNotices.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, 'dist', 'extension');
@@ -37,9 +38,14 @@ function collect(dir, files = {}) {
 }
 
 const files = collect(root);
-const missing = ['LICENSE', ...BFI_NOTICES.map((name) => `bfi/${name}`)].filter((name) => !files[name]);
+const missing = ['LICENSE', NOTICES_FILE, ...BFI_NOTICES.map((name) => `bfi/${name}`)].filter((name) => !files[name]);
 if (missing.length) {
   console.error(`[rovr] dist/extension lacks ${missing.join(', ')} — every copy must carry the licence notices; run \`node build.mjs --production\` again.`);
+  process.exit(1);
+}
+// The panel bundles agent-loop's reasoning parser and brain-ui, which are ported from OpenClaw in part.
+if (!files[NOTICES_FILE].toString().includes('OpenClaw')) {
+  console.error(`[rovr] ${NOTICES_FILE} does not name OpenClaw, and the panel contains code ported from it.`);
   process.exit(1);
 }
 fs.writeFileSync(target, zipSync(files, { level: 9 }));

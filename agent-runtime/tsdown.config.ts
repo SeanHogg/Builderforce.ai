@@ -4,6 +4,7 @@ import { declarationPathPackages } from "./scripts/declarationPathPackages.ts";
 import { jsoncParserEsmResolve } from "./scripts/jsoncParserEsmResolve.ts";
 import { memoryBundleResolve } from "./scripts/memoryBundleResolve.ts";
 import { packageEsmEntryResolve } from "./scripts/packageEsmEntryResolve.ts";
+import { recordInputs } from "./scripts/recordedInputs.mjs";
 
 // Bare packages tsconfig `paths` point at a `.d.ts` for tsc (today `web-tree-sitter`, loaded lazily
 // by packages/code's tree-sitter extractor): the bundle inlines each from its runtime ESM entry.
@@ -41,7 +42,7 @@ const base = {
   inlineOnly: false,
 } satisfies UserConfig;
 
-export default defineConfig([
+const configs: UserConfig[] = [
   { ...base, entry: "src/index.ts" },
   { ...base, entry: "src/entry.ts" },
   { ...base, entry: "src/agents/builderforcellm-local-worker.ts" },
@@ -52,4 +53,9 @@ export default defineConfig([
   { ...base, entry: "src/plugin-sdk/account-id.ts", outDir: "dist/plugin-sdk" },
   { ...base, entry: "src/extensionAPI.ts" },
   { ...base, entry: ["src/hooks/bundled/*/handler.ts", "src/hooks/llm-slug-generator.ts"] },
-]);
+];
+
+// What each bundle contains, for dist/THIRD_PARTY_NOTICES (scripts/write-third-party-notices.ts).
+const record = recordInputs(configs.length);
+
+export default defineConfig(configs.map((config) => ({ ...config, plugins: [base.plugins, record] })));

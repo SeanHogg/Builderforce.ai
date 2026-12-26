@@ -10,11 +10,13 @@ MIT-licensed. These files in packages/ are ported from it too:
 - agent-loop/src/reasoningTags.test.ts
 - agent-run/test/compaction/reserveFloor.test.ts
 - agent-loop/src/reasoning.ts (in part)
+- agent-run/src/policy/compaction/memoryFlush.ts (in part)
 - agent-run/src/policy/compaction/reserve.ts (in part)
 - agent-run/src/policy/tools/truncation.ts (in part)
 - agent-tools/src/node-code-index/sqlite-memory-vector.ts (in part)
 - agent-tools/src/node-code-index/sqlite-memory-write.ts (in part)
 - agent-tools/src/node-local-sqlite.ts (in part)
+- agent-tools/src/workspaceCommandPolicy.ts (in part)
 - code-shield/src/rules/behaviorRules.ts (in part)
 
 The agent runtime also ships dist/canvas-host/a2ui/a2ui.bundle.js, which contains the A2UI renderer, Lit,

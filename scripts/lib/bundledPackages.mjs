@@ -16,7 +16,7 @@ import { foldLineEndings } from './textHash.mjs';
 const SCOPED = /^(@[^/]+\/[^/]+|[^/]+)/;
 
 /** `…/node_modules/<name>/<rest>` split at the last node_modules; `null` for a path outside one. */
-function packagePath(file) {
+export function packagePath(file) {
   const path = file.replaceAll('\\', '/');
   const at = path.lastIndexOf('node_modules/');
   if (at === -1) return null;
@@ -66,22 +66,30 @@ const byName =(entries) => [...entries].sort(([a], [b]) => (a < b ? -1 : 1));
 /**
  * @param {{ outputs: Record<string, { inputs: Record<string, { bytesInOutput: number }> }> }} metafile
  * @param {string} workingDir  The directory the metafile's paths are relative to.
- * @returns {{ packages: Map<string, string | null>, direct: Map<string, string | null>, unmapped: string[], unrecognised: string[] }}
+ * @returns {{ packages: Map<string, string | null>, installs: Map<string, string>, absent: Map<string, string>, direct: Map<string, string | null>, unmapped: string[], unrecognised: string[] }}
  *   `packages`: name → its installed directory (`null`: only found inside another bundle), by name.
+ *   `installs`: every installed directory something came from → its package's name, so two versions of a package are two entries.
+ *   `absent`: a package found only inside another bundle and not installed → the package it was found in.
  *   `direct`: the ones esbuild itself read → their installed version. Only these are known to be the version bundled.
  *   `unmapped`: the packages with a bundled file whose contents no source map names, so nothing inside it was looked for.
  *   `unrecognised`: `<package>: <source>` for each source outside its package that names no package this file can tell.
  */
 export function bundleContents(metafile, workingDir) {
   const packages = new Map();
+  const installs = new Map();
+  const absent = new Map();
   const direct = new Map();
   const unmapped = new Set();
   const unrecognised = new Set();
   const seen = new Set();
   const visit = (file, name, dir) => {
     if (dir !== null || !packages.has(name)) packages.set(name, dir);
+    if (dir !== null) installs.set(dir.replaceAll('\\', '/'), name);
     if (seen.has(file)) return;
     seen.add(file);
+    follow(file, name, dir);
+  };
+  const follow = (file, name, dir) => {
     const sources = dir === null ? null : mapSources(file);
     if (sources === null) unmapped.add(name);
     for (const source of sources ?? []) {
@@ -89,6 +97,7 @@ export function bundleContents(metafile, workingDir) {
       if (inner === null && !isOwnSource(source, file, dir)) unrecognised.add(`${name}: ${source}`);
       if (inner === null || inner.name === name) continue;
       const innerDir = installedDir(inner.name, dir);
+      if (innerDir === null) absent.set(inner.name, name);
       visit(join(innerDir ?? inner.name, inner.rest), inner.name, innerDir);
     }
   };
@@ -103,7 +112,8 @@ export function bundleContents(metafile, workingDir) {
       visit(real, owner.name, dir);
     }
   }
-  return { packages: new Map(byName(packages)), direct: new Map(byName(direct)), unmapped: [...unmapped].sort(), unrecognised: [...unrecognised].sort() };
+  for (const [name, dir] of packages) if (dir !== null) absent.delete(name);
+  return { packages: new Map(byName(packages)), installs: new Map(byName(installs)), absent: new Map(byName(absent)), direct: new Map(byName(direct)), unmapped: [...unmapped].sort(), unrecognised: [...unrecognised].sort() };
 }
 
 /** Only the `packages` of {@link bundleContents}. */

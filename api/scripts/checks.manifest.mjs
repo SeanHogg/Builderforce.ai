@@ -82,6 +82,11 @@ export default [
   ['check:pinned-texts', '../../scripts/lib/pinnedTexts.test.mjs'],
   ['check:native-lint-configs', '../../scripts/lib/nativeLintConfigs.test.mjs'],
   ['check:bundled-packages', '../../scripts/lib/bundledPackages.test.mjs'],
+  ['check:package-notices', '../../scripts/lib/packageNotices.test.mjs'],
+  ['check:bundle-notices', '../../scripts/lib/bundleNotices.test.mjs'],
+  ['check:web-notices', '../../scripts/lib/webpackInputs.test.mjs'],
+  ['check:left-out-parts', '../../scripts/lib/leftOutParts.test.mjs'],
+  ['check:rollup-inputs', '../../scripts/lib/rollupInputs.test.mjs'],
   ['check:native-addon-format','../../scripts/lib/nativeAddonFormat.test.mjs'],
   ['check:schema', 'check-schema-drift.mjs'],
   // Type-checks, passes every stubbed test, and fails on EVERY execution against a real

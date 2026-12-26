@@ -26,6 +26,8 @@ COPY server.mjs sessionState.mjs sessionBrowserState.mjs chatPublisher.mjs runRe
 # source-only packages, so the plugin is built by the ONE path every deploy takes: `npm run deploy:worker` (api/package.json)
 # runs `build:session-plugin` (buildPlugin.mjs) before `wrangler deploy` builds this image. A missing plugins/ fails this COPY.
 COPY plugins ./plugins
+# The third-party notices of those bundles, written by the same build.
+RUN test -s plugins/THIRD_PARTY_NOTICES
 
 ENV NODE_ENV=production
 ENV PORT=8080

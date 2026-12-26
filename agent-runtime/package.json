@@ -63,7 +63,7 @@
     "android:run": "cd ../apps/android && ./gradlew :app:installDebug && adb shell am start -n ai.builderforce.android/.MainActivity",
     "android:test": "cd ../apps/android && ./gradlew :app:testDebugUnitTest",
     "bootstrap": "pnpm -C .. install --ignore-scripts --filter \"{./agent-runtime/**}...\" && pnpm -C .. install --filter \"{./agent-runtime/**}...\"",
-    "build": "pnpm canvas:a2ui:bundle && tsdown && pnpm build:plugin-sdk:dts && node --import tsx scripts/write-plugin-sdk-entry-dts.ts && node --import tsx scripts/canvas-a2ui-copy.ts && node --import tsx scripts/copy-hook-metadata.ts && node --import tsx scripts/copy-export-html-templates.ts && node --import tsx scripts/copy-tree-sitter-wasm.ts && node --import tsx scripts/copy-bfi-node-addons.ts && node --import tsx scripts/write-build-info.ts && node --import tsx scripts/write-cli-compat.ts",
+    "build": "pnpm canvas:a2ui:bundle && tsdown && pnpm build:plugin-sdk:dts && node --import tsx scripts/write-plugin-sdk-entry-dts.ts && node --import tsx scripts/canvas-a2ui-copy.ts && node --import tsx scripts/copy-hook-metadata.ts && node --import tsx scripts/copy-export-html-templates.ts && node --import tsx scripts/copy-tree-sitter-wasm.ts && node --import tsx scripts/copy-bfi-node-addons.ts && node --import tsx scripts/write-third-party-notices.ts && node --import tsx scripts/write-build-info.ts && node --import tsx scripts/write-cli-compat.ts",
     "build:clean": "node scripts/clean-dist.mjs && pnpm build",
     "build:plugin-sdk:dts": "tsc -p tsconfig.plugin-sdk.dts.json",
     "build:windows": "set \"PATH=C:\\Program Files\\Git\\bin;%PATH%\" && pnpm build",
