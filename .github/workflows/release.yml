@@ -203,6 +203,27 @@ jobs:
         working-directory: ${{ matrix.dir }}
         run: bash "$GITHUB_WORKSPACE/.github/scripts/run-parallel.sh" "npm run type-check" "npm test"
 
+      # Compare the packed copies with the repository licence and the pinned notices
+      # for rrweb, postcss and the other bundled projects. Run on PRs as well.
+      - name: Check the Insights npm archive and its CDN notices
+        if: matrix.package == '@seanhogg/builderforce-insights'
+        id: insights
+        working-directory: ${{ matrix.dir }}
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run size
+          pack_dir=$(mktemp -d)
+          npm pack --ignore-scripts --pack-destination "$pack_dir"
+          archives=("$pack_dir"/*.tgz)
+          test "${#archives[@]}" -eq 1
+          archive=${archives[0]}
+          key=$(node --input-type=module -e "import { NOTICES_KEY } from './scripts/license-banner.mjs'; console.log(NOTICES_KEY)")
+          tar -xOzf "$archive" package/LICENSE | cmp - "$GITHUB_WORKSPACE/LICENSE"
+          tar -xOzf "$archive" package/THIRD_PARTY_NOTICES | cmp - THIRD_PARTY_NOTICES
+          tar -xOzf "$archive" "package/dist/assets/$key" | cmp - THIRD_PARTY_NOTICES
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
       - name: Publish if the version is new
         if: github.event_name != 'pull_request'
         working-directory: ${{ matrix.dir }}
@@ -210,6 +231,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PACKAGE_NAME: ${{ matrix.package }}
+          INSIGHTS_ARCHIVE: ${{ steps.insights.outputs.archive }}
           PACK_WITH_PNPM: ${{ matrix.pack-with-pnpm }}
           STAGE_ON_OIDC_DENIAL: ${{ matrix.stage-on-oidc-denial }}
         run: |
@@ -217,7 +239,10 @@ jobs:
             bash "$GITHUB_WORKSPACE/.github/scripts/assert-api-revision.sh" "$RUNTIME_ID_MIGRATION_COMMIT"
           fi
           args=()
-          if [ "$PACK_WITH_PNPM" = "true" ]; then
+          if [[ "$PACKAGE_NAME" == '@seanhogg/builderforce-insights' ]]; then
+            test -s "$INSIGHTS_ARCHIVE"
+            args+=("$INSIGHTS_ARCHIVE")
+          elif [ "$PACK_WITH_PNPM" = "true" ]; then
             pack_dir=$(mktemp -d)
             pnpm pack --pack-destination "$pack_dir"
             args+=("$pack_dir"/*.tgz)

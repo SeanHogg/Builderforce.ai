@@ -263,6 +263,24 @@ test('regression: pipeline-bench rebuilds the allowed native dependencies its sc
   assert.match(text, /--filter "\{\.\/agent-runtime\}\.\.\." --filter "\{\.\/api\}\.\.\." rebuild/);
 });
 
+test('regression: publish the Insights archive whose licence and pinned replay notices passed inspection', () => {
+  const block = jobBlock('package-npm');
+  const check = block.slice(block.indexOf('if: matrix.package == \'@seanhogg/builderforce-insights\''), block.indexOf('- name: Publish if the version is new'));
+  assert.match(check, /id: insights[\s\S]*set -euo pipefail[\s\S]*npm run build\s+npm run size\s+[\s\S]*npm pack --ignore-scripts/);
+  assert.match(check, /import \{ NOTICES_KEY \} from '\.\/scripts\/license-banner\.mjs'/);
+  for (const [file, expected] of [
+    ['package/LICENSE', '"$GITHUB_WORKSPACE/LICENSE"'],
+    ['package/THIRD_PARTY_NOTICES', 'THIRD_PARTY_NOTICES'],
+    ['"package/dist/assets/$key"', 'THIRD_PARTY_NOTICES'],
+  ]) {
+    assert.ok(check.includes(`tar -xOzf "$archive" ${file} | cmp - ${expected}`), file);
+  }
+  assert.ok(check.includes('echo "archive=$archive" >> "$GITHUB_OUTPUT"'));
+  assert.ok(block.includes('INSIGHTS_ARCHIVE: ${{ steps.insights.outputs.archive }}'));
+  assert.match(block, /test -s "\$INSIGHTS_ARCHIVE"\s+args\+=\("\$INSIGHTS_ARCHIVE"\)[\s\S]*npm-publish-if-new\.sh" "\$PACKAGE_NAME" "\$\{args\[@\]\}"/);
+  assert.match(jobBlock('publish-cdn'), /npm run build\s+npm run size[\s\S]*cdn-publish\.sh/);
+});
+
 test('regression: the agent-runtime jobs install its ui and extensions from ONE filter set', () => {
   const text = readGithub('workflows/agent-release.yml');
   // pnpm 10 matches `{./agent-runtime}` against that one directory; only the `/**` glob takes ui and extensions/*.
