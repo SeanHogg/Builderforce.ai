@@ -82,7 +82,16 @@ export function checkpointSnapshot(state: RunState): RunState {
   // The two append-only lists keep a shallow copy: a transcript row and a collected span are never mutated once appended, and the
   // transcript is the one list large enough that copying its rows would cost.
   const copy = {} as Record<string, unknown>;
-  for (const [key, value] of Object.entries(state)) {
+  for (const key of Object.keys(state)) {
+    // Save an independent array without publishing a mutable view to the live run.
+    // Its next write can keep updating the same ordered set.
+    const paths = key === "writtenPaths" ? delivered.pending.get(state)
+      : key === "changedPaths" ? changed.pending.get(state) : undefined;
+    if (paths) {
+      copy[key] = [...paths];
+      continue;
+    }
+    const value = state[key as keyof RunState];
     copy[key] = key === "messages" || key === "spans" ? (Array.isArray(value) ? value.slice() : value) : copyPlain(value);
   }
   return copy as unknown as RunState;
@@ -135,10 +144,10 @@ export function asMessages(raw: readonly unknown[]): RunMessage[] {
 }
 
 /** Accumulate consecutive updates in insertion order. Reading exposes a mutable array to
- * hosts, so retire the index on the first read or replacement, including at a checkpoint. */
+ * hosts, so retire the index on the first host read or replacement. */
 function pathAccumulator(key: "writtenPaths" | "changedPaths") {
   const pending = new WeakMap<RunState, Set<string>>();
-  return (state: RunState): Set<string> => {
+  function edit(state: RunState): Set<string> {
     const current = pending.get(state);
     if (current) return current;
     const paths = new Set(state[key]);
@@ -154,7 +163,8 @@ function pathAccumulator(key: "writtenPaths" | "changedPaths") {
     });
     pending.set(state, paths);
     return paths;
-  };
+  }
+  return { edit, pending };
 }
 
 const delivered = pathAccumulator("writtenPaths");
@@ -165,12 +175,12 @@ export function rememberWrite(state: RunState, call: ParsedToolCall, ok: boolean
   if (!ok) return;
   // A path the run deleted is no longer part of what it delivers.
   if (call.name === "delete_file") {
-    for (const path of namedWritePathsOf(call.args)) delivered(state).delete(path);
+    for (const path of namedWritePathsOf(call.args)) delivered.edit(state).delete(path);
     return;
   }
   if (call.name !== "write_file" && call.name !== "edit_file") return;
   // A batched `edit_file({ edits: [...] })` names its files per entry, not at the top level.
-  for (const path of namedWritePathsOf(call.args)) delivered(state).add(path);
+  for (const path of namedWritePathsOf(call.args)) delivered.edit(state).add(path);
 }
 
 /** An approval id for a pause that named none, stable for the rest of the run. */
@@ -188,7 +198,7 @@ export function rememberChange(state: RunState, call: ParsedToolCall, ok: boolea
   rememberWrite(state, call, ok);
   // A failed direct write changes nothing, but a failed delegation or command may already have written what it reports.
   const added = changedFilesOfCall(call.name, call.args, data, ok ? isDirectWriteTool : () => false);
-  for (const path of added) changed(state).add(path);
+  for (const path of added) changed.edit(state).add(path);
 }
 
 /** What the code-health gate measures: every changed path, plus the written ones (a child's absorbed writes arrive there). */
