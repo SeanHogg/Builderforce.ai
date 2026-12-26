@@ -164,6 +164,8 @@ export default [
   ['check:tests-unchanged-scope', '../../scripts/lib/oracleScope.test.mjs'],
   // The publish guard's built-output import scan (scripts/lib/distImports.mjs). Plain node:test.
   ['check:publishable-deps-scan', '../../scripts/lib/distImports.test.mjs'],
+  // The rules of the agent CLI's install guard (scripts/check-installable-tarball.mjs, run in agent-release.yml). Plain node:test.
+  ['check:installable-tarball-rules', '../../scripts/lib/installableTarball.test.mjs'],
   // Per-file ratchet over raw `c.req.json` reads; parseBody (requestBody.ts) is the
   // one validated read. Seeded 2026-09-06; the counts can only fall.
   ['check:unvalidated-bodies', 'check-unvalidated-bodies.mjs'],
