@@ -118,6 +118,17 @@ test('regression: a prebuilt file of ours without a source map or notices stops 
   assert.throws(() => run(['node_modules/@seanhogg/installed/index.js']), /@seanhogg\/installed 1\.0\.0 carries no THIRD_PARTY_NOTICES/);
 });
 
+test('regression: our insights package holds our own source only, until a file without a source map is bundled', () => {
+  // regression: its modules name our private packages, so the web app's build stopped; its replay files hold rrweb.
+  const dir = 'node_modules/@seanhogg/builderforce-insights';
+  put(`${dir}/package.json`, { name: '@seanhogg/builderforce-insights', version: '1.0.0' });
+  put(`${dir}/dist/errors.mjs`, '');
+  put(`${dir}/dist/errors.mjs.map`, { sources: ['../src/errors.ts', '../../packages/write-outbox/src/policy.ts'] });
+  put(`${dir}/dist/player.js`, '');
+  assert.doesNotThrow(() => run([`${dir}/dist/errors.mjs`]));
+  assert.throws(() => run([`${dir}/dist/errors.mjs`, `${dir}/dist/player.js`]), /builderforce-insights 1\.0\.0: .* its source maps no longer show that/);
+});
+
 test('regression: a part whose notices are another file is named only when that file covers it', () => {
   const source = join(root, 'engine-notices');
   put('engine-notices', 'cocoa 0.25.0 MIT (helper)');

@@ -19,7 +19,7 @@ function shippedNotice({ name, version, url, files }, dir) {
  * @param {string} dir  Where the package is installed.
  * @param {object} read  What the bundle showed (`bundleContents`).
  * @param {string[]} read.unmapped      Packages with a bundled file that has no source map.
- * @param {string[]} read.unrecognised  `<package>: <source>` for each source outside its package.
+ * @param {string[]} read.unrecognised  `<package>: <source>` for each source outside its package that nobody has read.
  * @param {typeof OWN_CONTENTS} [contents]
  */
 export function ownContents(dir, { unmapped, unrecognised }, contents = OWN_CONTENTS) {

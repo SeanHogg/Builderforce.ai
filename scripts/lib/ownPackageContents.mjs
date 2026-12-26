@@ -12,6 +12,8 @@ import { published } from './noticeChoices.mjs';
 export const OWN_CONTENTS = [
   ...['builderforce-memory', 'builderforce-memory-engine', 'builderforce-memory-mcp', 'builderforce-local-inference', 'builderforce-sdk', 'builderforce-webcontainers-core']
     .map((name) => ({ name: `@seanhogg/${name}`, nothing: 'Compiled file by file: its dependencies stay imports, and each file has a source map.' })),
+  // rrweb is only in its replay files (player.js, recorder.js): they have no source map, so bundling one stops the build.
+  { name: '@seanhogg/builderforce-insights', nothing: 'Its modules hold our own source, and each has a source map.' },
   {
     name: '@seanhogg/builderforce-mcp', version: '0.1.1',
     nothing: 'Its bundles have no source map. Every package they use is still an import (@modelcontextprotocol/sdk, jsonc-parser, smol-toml).',

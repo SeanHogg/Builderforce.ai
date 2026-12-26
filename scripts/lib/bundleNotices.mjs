@@ -99,14 +99,14 @@ export function bundleNotices({ product, workingDir = process.cwd(), elsewhere =
     const { files, built, lost, opaque } = workspaceFiles(inputs.map(({ metafile }) => metafile), workingDir, repoRoot);
     const { installs, absent, unmapped, unrecognised } = bundleContents({ outputs: { ...outputs, ...built.outputs } }, workingDir);
     const roots = new Set(files.map(packageRoot).filter((dir) => dir !== null && existsSync(join(dir, NOTICES_FILE))).map((dir) => dir.replaceAll('\\', '/')));
+    const unread = unrecognised.filter((source) => !isPackagesOwn(source));
     const results = [...new Set([...installs.keys(), ...roots, ...opaque, ...folders])].map((dir) => {
       const { name } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
       const result = packageNotice(dir);
       if (result.notice !== null || !isOwnPackage(name) || Object.hasOwn(elsewhere, name)) return result;
-      return { notice: null, inner: ownContents(dir, { unmapped: opaque.includes(dir) ? [...unmapped, name] : unmapped, unrecognised }) };
+      return { notice: null, inner: ownContents(dir, { unmapped: opaque.includes(dir) ? [...unmapped, name] : unmapped, unrecognised: unread }) };
     });
     const inner = results.flatMap((result) => result.inner ?? []);
-    const unread = unrecognised.filter((source) => !isPackagesOwn(source));
     const named = results.flatMap(({ notice }) => notice ?? []);
     const contained = containedNotices(named);
     const containedNames = new Set(contained.notices.map(({ name }) => name));

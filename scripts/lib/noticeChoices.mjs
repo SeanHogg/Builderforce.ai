@@ -218,6 +218,8 @@ export const SUPPLIED = [
  * @type {Array<{ name: string, prefix: string, folder?: string }>}
  */
 export const UNREAD_SOURCES = [
+  // Our private packages next to it (interaction-contract, write-outbox), built in from this repository.
+  { name: '@seanhogg/builderforce-insights', prefix: '../../packages/' },
   { name: 'drizzle-orm', prefix: '../../../src/' },
   // Private packages of Babel's repository, built into its parser under the same LICENSE.
   { name: '@babel/parser', prefix: '../../babel-helper-', folder: '@babel/babel-helper-' },
