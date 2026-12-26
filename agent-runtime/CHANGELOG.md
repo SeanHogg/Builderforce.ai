@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.10.30
+
+- Memory search keeps a database per embedding provider and model. The first local default keeps the original filename. A new default can start from a consistent copy of its predecessor without replacing an existing database.
+
 ## 2026.10.27 — BREAKING (memory tool contract)
 
 ### BREAKING — one memory tool contract everywhere (MEM-G117)

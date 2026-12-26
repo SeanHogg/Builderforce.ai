@@ -1,3 +1,10 @@
+## Resolved 2026-12-26 — Local knowledge and model recovery
+
+- OWN-G035. Memory vectors carry the engine revision. Separate database files keep model changes from replacing a previous index.
+- OWN-G042. Loading, searching, saving and rebuilding the index yield to the host. A rebuilt index can reuse lexical terms, and hosts read the revision from the header.
+- OWN-G036. A GPU tensor type refusal can fall back to CPU. The client remembers that choice for the model.
+- OWN-G041. The editor logs a native load failure and warns once. Only a build mismatch prompts a reinstall.
+
 ## Resolved 2026-12-26 — Local model messages and Canvas focus
 
 - OWN-G048. Local engine errors use translated messages in web, VS Code and Chrome. The embedded engine keeps the original cause for retry decisions. Runtime packaging checks for missing native addons.

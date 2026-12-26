@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createBfiEmbedder } from './bfiEmbedder';
+import type { BfiModule } from './bfiModule';
+
+/** What an engine says of its vectors besides the numbers: the recipe of every batch, what it cut, and what it refuses. */
+const MODEL = 'bonsai-4b-q1_0';
+interface Said { revision?: string; pooling?: string; normalised?: boolean; cut?: number[] }
+
+function embedderOver(says: (batch: number) => Said, module: { support?: () => Promise<object>; wasm?: true } = {}, open?: () => Promise<never>) {
+  let batch = 0;
+  const instance = {
+    load: vi.fn(async () => ({})), unload: vi.fn(), dispose: vi.fn(),
+    embed: vi.fn(async (json: string) => {
+      const { cut, ...recipe } = says(batch++);
+      const { input } = JSON.parse(json) as { input: string[] };
+      return JSON.stringify({
+        data: input.map((_, index) => ({ index, embedding: [index, 1], ...(cut?.[index] ? { cut_tokens: cut[index] } : {}) })),
+        bfi: { dimensions: 2, pooling: 'last-token', normalised: true, revision: 'r1', ...recipe },
+      });
+    }),
+  };
+  const create = vi.fn(async () => instance);
+  const loadBfi = async () => ({ ...(module.wasm ? { wasm: true } : {}), BfiEngine: { create, support: module.support ?? (async () => ({})) } }) as unknown as BfiModule;
+  const store = {
+    status: async () => 'ready' as const,
+    open: open ?? (async () => ({ stream: new ReadableStream<Uint8Array>({ start: (c) => c.close() }), bytes: 1 })),
+  };
+  return { embedder: createBfiEmbedder({ loadBfi, store, model: MODEL, batch: 2 }), instance, create };
+}
+
+describe('the recipe of an answer', () => {
+  it('regression: a later batch with another recipe refuses the whole answer', async () => {
+    for (const other of [{ revision: 'r2' }, { pooling: 'mean' }, { normalised: false }]) {
+      const { embedder } = embedderOver((batch) => (batch === 0 ? {} : other));
+      await expect(embedder.embed(['a', 'b', 'c'])).rejects.toThrow(`the ${Object.keys(other)[0]} changed between batches`);
+    }
+  });
+
+  it('regression: vectors of the wasm engine say so', async () => {
+    expect((await embedderOver(() => ({}), { wasm: true }).embedder.embed(['a'])).wasm).toBe(true);
+    expect('wasm' in await embedderOver(() => ({})).embedder.embed(['a'])).toBe(false);
+  });
+});
+
+describe('what an engine cut', () => {
+  const later = { support: async () => ({ embeddingModels: {} }) };
+
+  it('regression: is per text and in order; a text it says nothing of was read whole', async () => {
+    const { embedder } = embedderOver((batch) => ({ cut: batch === 0 ? [0, 9] : [4] }), later);
+    expect((await embedder.embed(['a', 'b', 'c'])).cutTokens).toEqual([0, 9, 4]);
+  });
+
+  it('regression: is unknown from an engine of before the field, and where its support record cannot be read', async () => {
+    expect('cutTokens' in await embedderOver(() => ({})).embedder.embed(['a'])).toBe(false);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { embedder } = embedderOver(() => ({}), { support: async () => { throw new Error('no record'); } });
+      expect('cutTokens' in await embedder.embed(['a'])).toBe(false);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('no record'));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe('a refused model file', () => {
+  it('regression: an engine that does not embed with it is dropped, so a replaced file is loaded anew', async () => {
+    const { embedder, instance, create } = embedderOver((batch) => {
+      if (batch === 0) throw new Error('embedding_refused: this file names end token 151645, and qwen3-embedding-0.6b is embedded with end token 151643');
+      return {};
+    });
+    await expect(embedder.embed(['a'])).rejects.toThrow(/^embedding_refused: /);
+    await embedder.embed(['a']);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(instance.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: a file the store does not open leaves no engine behind', async () => {
+    const { embedder, instance } = embedderOver(() => ({}), {}, async () => { throw new Error('model_file_refused: another file'); });
+    await expect(embedder.embed(['a'])).rejects.toThrow(/^model_file_refused: /);
+    expect(instance.dispose).toHaveBeenCalledTimes(1);
+  });
+});

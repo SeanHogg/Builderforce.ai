@@ -19,7 +19,7 @@ import { createTimeBudget } from '../timeBudgetedYield.js';
 import { upsertBudget, upsertInSlices } from './cooperativeUpsert.js';
 import { withEmbedDeadline } from './embedDeadline.js';
 import { EmbedderRebuild, lacksVectors, REBUILD_RETRY_MS } from './embedderRebuild.js';
-import { compactInSlices, loadInSlices, serializeInSlices } from './engineSlices.js';
+import { compactInSlices, loadInSlices, serializeInSlices, takeTerms } from './engineSlices.js';
 import { recordStoredSignatures, type GraphRecords } from './hostIndexGraph.js';
 import type { HostIndexOptions } from './hostIndexOptions.js';
 import type { PersistedIndexStore } from './hostIndexStore.js';
@@ -81,7 +81,10 @@ export class HostIndexUpkeep {
                 exclusive: (work) => host.exclusive(work),
                 takeIn: async () => { if (await host.store.changedOnDisk(createTimeBudget())) await this.takeIn(); },
                 swap: async (next) => {
-                    await gate.write(async () => { live.index = next; });
+                    await gate.write(async () => {
+                        takeTerms(next, live.index);
+                        live.index = next;
+                    });
                     live.churn = 0;
                     live.unembedded = false;
                 },
@@ -163,6 +166,7 @@ export class HostIndexUpkeep {
             // the rebuild lands. Loaded before the gate: no write can come in between (the exclusive section).
             const rebound = await loadInSlices(await serializeInSlices(live.index!, budget), embedder, budget);
             await gate.write(async () => {
+                takeTerms(rebound, live.index);
                 live.index = rebound;
                 live.bound = embedder?.fingerprint;
             });
@@ -226,6 +230,7 @@ export class HostIndexUpkeep {
         await recordStoredSignatures(records, theirs, upsertBudget(this.o.pause));
         store.follow(read);
         await gate.write(async () => {
+            takeTerms(theirs, live.index);
             live.index = theirs;
             live.bound = embedder?.fingerprint;
         });

@@ -9,12 +9,12 @@
 import { localCatalogModel, type LocalCatalogModel } from '../catalog.js';
 import { downloadModel, type ModelFetch } from './download.js';
 import { createCacheStorageModelStore } from './cacheStorageModelStore.js';
-import type { HubLfsLookup } from './hubLfsDigests.js';
+import { hubFileOf, type HubLfsLookup } from './hubLfsDigests.js';
 import type { ModelStore, ModelStoreFailureSink } from './port.js';
 
-/** Where a published file is fetched from (Hugging Face redirects to its CDN). */
-export function hfResolveUrl(repo: string, file: string): string {
-  return `https://huggingface.co/${repo}/resolve/main/${file}`;
+/** Where a published file is fetched from (Hugging Face redirects to its CDN), at `revision` when the row pins one. */
+export function hfResolveUrl(repo: string, file: string, revision = 'main'): string {
+  return `https://huggingface.co/${repo}/resolve/${revision}/${file}`;
 }
 
 export type HfFetch = ModelFetch;
@@ -64,7 +64,7 @@ export interface HfModelStoreOptions {
   onFailure?: ModelStoreFailureSink;
 }
 
-type HfRow = LocalCatalogModel & { source: { kind: 'hf-file'; repo: string; file: string } };
+type HfRow = LocalCatalogModel & { source: Extract<LocalCatalogModel['source'], { kind: 'hf-file' }> };
 
 /** The catalog row for an `hf-file` model, or a thrown `unknown_model`. */
 function hfRow(ref: string): HfRow {
@@ -73,6 +73,7 @@ function hfRow(ref: string): HfRow {
   return row as HfRow;
 }
 
+/** The key a file is stored under: never the pinned revision's URL, so a copy stored before the pin is still found. */
 const urlOf = (ref: string): string => {
   const { source } = hfRow(ref);
   return hfResolveUrl(source.repo, source.file);
@@ -92,10 +93,11 @@ export function createHfModelStore(options: HfModelStoreOptions = {}): HfModelSt
     },
 
     async download(ref, onProgress, signal) {
+      const { bytes, source } = hfRow(ref);
       await downloadModel(
         store,
         urlOf(ref),
-        { url: urlOf(ref), bytes: hfRow(ref).bytes, hubFile: { repo: hfRow(ref).source.repo, path: hfRow(ref).source.file } },
+        { url: hfResolveUrl(source.repo, source.file, source.pin?.revision), bytes, hubFile: hubFileOf(source) },
         {
           ...(options.fetch ? { fetch: options.fetch } : {}),
           ...(options.hubDigests ? { hubDigests: options.hubDigests } : {}),

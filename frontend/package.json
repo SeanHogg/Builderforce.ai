@@ -1,6 +1,6 @@
 {
   "name": "builderforce-frontend",
-  "version": "2026.10.110",
+  "version": "2026.10.111",
   "private": true,
   "scripts": {
     "clean": "node -e \"const fs=require('fs');const p='.next';if(fs.existsSync(p)){fs.rmSync(p,{recursive:true});console.log('Removed .next');}else{console.log('.next not found');}\"",
@@ -69,7 +69,7 @@
     "@seanhogg/builderforce-embedded": "workspace:*",
     "@seanhogg/builderforce-insights": "^2026.11.30",
     "@seanhogg/builderforce-mcp": "workspace:*",
-    "@seanhogg/builderforce-memory": "^2026.10.111",
+    "@seanhogg/builderforce-memory": "^2026.10.113",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@seanhogg/builderforce-sdk": "workspace:*",
     "@seanhogg/builderforce-studio": "workspace:*",

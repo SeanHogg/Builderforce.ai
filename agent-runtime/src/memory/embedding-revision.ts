@@ -65,7 +65,10 @@ export async function settleEmbeddingRevision(
   return { revision, providerKey, held: stated === undefined };
 }
 
-/** Whether a query embedded now can be compared with the vectors stored under `storedKey` (undefined: nothing stored yet). */
+/**
+ * Whether a query can be embedded now and compared with the vectors stored under `storedKey` (undefined: nothing stored yet).
+ * It cannot while the model is not loaded, or its file is refused: the stored texts answer then.
+ */
 export async function queryComparable(
   engine: EmbeddingEngine | undefined,
   keyFor: KeyFor,
@@ -75,5 +78,5 @@ export async function queryComparable(
     return true;
   }
   const revision = await engine.revision();
-  return revision !== undefined && keyFor(revision) === storedKey;
+  return revision !== undefined && keyFor(revision) === storedKey && (await engine.warm());
 }

@@ -17,6 +17,13 @@ export const nodeSha256: HashFactory = () => createHash('sha256');
 /** 4 MiB reads of a stored file (one bridge round trip per chunk when a webview pulls them). */
 export const READ_CHUNK_BYTES = 4 * 1024 * 1024;
 
+/** The sha256 of `file`, in hex. */
+export async function sha256OfFile(file: string): Promise<string> {
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(file, { highWaterMark: READ_CHUNK_BYTES })) hash.update(chunk as Buffer);
+    return hash.digest('hex');
+}
+
 /**
  * Whether `file` already on disk IS the manifest entry's file: the right size and, read back in
  * chunks, the right digest under the entry's own algorithm (`fileDigestAlg`: absent = `sha256`,

@@ -985,6 +985,9 @@
     "message": "Ce modèle n’a pas pu répondre sur cet appareil. Renvoyez le message ou choisissez un autre modèle.",
     "description": "Chat error: the on-device model failed for a reason with no sentence of its own"
   },
+  "embeddingInputTruncated": {
+    "message": "Le modèle de plongement a utilisé uniquement les 1 024 premiers jetons d’un texte long. Le texte original reste inchangé."
+  },
   "modelCannotRunHere": {
     "message": "{reason} Choisissez un autre modèle.",
     "description": "Chat error: {reason} is the model list's own sentence on why this device cannot run the model"

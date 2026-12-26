@@ -1087,6 +1087,9 @@
   "{0} is ready. Hybrid now runs turns on this machine first.": "{0} 已就绪。混合模式现在会优先在本机上运行对话轮次。",
   "{0} is downloaded and runs on this machine.": "{0} 已下载，并在本机上运行。",
   "Could not download {0} for on-device turns: {1}": "无法下载用于设备端对话轮次的 {0}：{1}",
+  "Download {0} ({1}) so that knowledge search on this machine also finds matches by meaning?": "是否下载 {0}（{1}），让本机上的知识搜索也能按含义查找匹配内容？",
+  "Downloading {0} for knowledge search…": "正在下载用于知识搜索的 {0}…",
+  "Could not download {0} for knowledge search: {1}": "无法下载用于知识搜索的 {0}：{1}",
   "Open the visualization beside the chat": "在聊天旁打开可视化视图",
   "BuilderForce extension version {version}": "BuilderForce 扩展版本 {version}",
   "On this machine": "在本机运行",
@@ -2301,5 +2304,6 @@
   "This connection was tested a moment ago. Try again in a few seconds.": "此连接刚刚测试过。请几秒后重试。",
   "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.": "你的 {provider} 账户只能通过智能体主机访问，而当前在线的主机都不是由工作区管理者或你本人注册的，因此本次运行使用了共享模型池，而不是你自己的模型。请让管理者注册该主机，或连接你自己的主机。",
   "Requires Manager role": "需要管理者角色",
-  "Requires Owner role": "需要所有者角色"
+  "Requires Owner role": "需要所有者角色",
+  "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.": "嵌入模型仅使用了长文本的前 1,024 个词元。原文未更改。"
 }

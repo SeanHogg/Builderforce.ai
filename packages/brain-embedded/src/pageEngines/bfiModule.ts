@@ -56,5 +56,7 @@ export interface BfiEngineStatic {
 }
 
 export interface BfiModule {
+  /** Set by the wasm loader (`bfiLoader.ts`): its vectors are not the same as the native engine's. */
+  wasm?: true;
   BfiEngine: BfiEngineStatic;
 }

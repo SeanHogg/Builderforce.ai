@@ -1087,6 +1087,9 @@
   "{0} is ready. Hybrid now runs turns on this machine first.": "{0} está listo. Híbrido ahora ejecuta los turnos primero en esta máquina.",
   "{0} is downloaded and runs on this machine.": "{0} está descargado y se ejecuta en esta máquina.",
   "Could not download {0} for on-device turns: {1}": "No se pudo descargar {0} para los turnos en el dispositivo: {1}",
+  "Download {0} ({1}) so that knowledge search on this machine also finds matches by meaning?": "¿Descargar {0} ({1}) para que la búsqueda de conocimiento en esta máquina también encuentre coincidencias por significado?",
+  "Downloading {0} for knowledge search…": "Descargando {0} para la búsqueda de conocimiento…",
+  "Could not download {0} for knowledge search: {1}": "No se pudo descargar {0} para la búsqueda de conocimiento: {1}",
   "Open the visualization beside the chat": "Abrir la visualización junto al chat",
   "BuilderForce extension version {version}": "Versión de la extensión de BuilderForce: {version}",
   "On this machine": "En este equipo",
@@ -2301,5 +2304,6 @@
   "This connection was tested a moment ago. Try again in a few seconds.": "Esta conexión se probó hace un momento. Vuelve a intentarlo en unos segundos.",
   "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.": "A tu cuenta de {provider} solo se puede acceder a través de un host de agentes, y ningún host en línea ahora fue registrado por un gerente del espacio de trabajo ni por ti, así que esta ejecución usó el grupo de modelos compartido en lugar de tu propio modelo. Pide a un gerente que registre el host o conecta uno propio.",
   "Requires Manager role": "Requiere el rol de Gerente",
-  "Requires Owner role": "Requiere el rol de Propietario"
+  "Requires Owner role": "Requiere el rol de Propietario",
+  "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.": "El modelo de embeddings solo ha usado los primeros 1024 tokens de un texto largo. El texto original no ha cambiado."
 }

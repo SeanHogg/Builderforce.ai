@@ -1111,6 +1111,9 @@
     "message": "This model couldn't answer on this device. Send again, or pick another model.",
     "description": "Chat error: the on-device model failed for a reason with no sentence of its own"
   },
+  "embeddingInputTruncated": {
+    "message": "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged."
+  },
   "modelCannotRunHere": {
     "message": "{reason} Pick another model.",
     "description": "Chat error: {reason} is the model list's own sentence on why this device cannot run the model"

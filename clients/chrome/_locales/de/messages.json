@@ -985,6 +985,9 @@
     "message": "Dieses Modell konnte auf diesem Gerät nicht antworten. Sende die Nachricht erneut oder wähle ein anderes Modell.",
     "description": "Chat error: the on-device model failed for a reason with no sentence of its own"
   },
+  "embeddingInputTruncated": {
+    "message": "Das Einbettungsmodell hat nur die ersten 1.024 Token eines langen Textes verwendet. Der Originaltext bleibt unverändert."
+  },
   "modelCannotRunHere": {
     "message": "{reason} Wähle ein anderes Modell.",
     "description": "Chat error: {reason} is the model list's own sentence on why this device cannot run the model"

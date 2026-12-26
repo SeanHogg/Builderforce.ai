@@ -14,14 +14,15 @@
  *     would re-embed every card at each change of app. Each embedding generation has its own file: `<rootId>.idx` for `r1`,
  *     `<rootId>.r2.idx` for `r2` ({@link indexFileName}). An app with no file of its own yet starts from the older one, cards
  *     and review claims included ({@link olderIndexPaths}, `hostIndexStore.ts`), and never writes to it. ACCEPTED LIMIT: after
- *     that first import, claims an older app saves do not reach the newer file.
+ *     that first import, claims an older app saves do not reach the newer file. A new default model is a new generation in the
+ *     same way (`<rootId>.<model>.<revision>.idx`), and starts from the files of the default before it.
  */
 
-import { EMBEDDER_CHAIN, sha256Hex, type CooperativeBudget, type EmbedderPort, type loadKnowledgeIndex } from '@seanhogg/builderforce-memory/knowledge';
+import { sha256Hex, type CooperativeBudget, type EmbedderPort, type loadKnowledgeIndex } from '@seanhogg/builderforce-memory/knowledge';
 import { FNV_OFFSET_BASIS, FNV_PRIME, FNV_SECOND_SEED } from '@builderforce/code/hash';
 import { createTimeBudget } from '../timeBudgetedYield.js';
 import type { KnowledgeIndexFiles } from './contract.js';
-import { acceptedRevisions } from './embeddingRevisions.js';
+import { embeddingGenerations } from './embeddingRevisions.js';
 import { loadInSlices } from './engineSlices.js';
 
 /** The directory under a workspace root that holds every root's index. */
@@ -39,8 +40,8 @@ export function rootFileStem(rootId: string): string {
 }
 
 /**
- * The index file's names for a root id, one per embedding generation, newest first. The first revision of `revisions` (oldest
- * first) keeps the plain name; a later one is in it. The list is this BUILD's (what its engine may report), not the engine's
+ * The index file's names for a root id, one per embedding generation, newest first. The first of `revisions` (oldest
+ * first, `embeddingGenerations`) keeps the plain name; a later one is in it. The list is this BUILD's (what its engine may report), not the engine's
  * answer, so every app of this build shares one file whether or not it has an engine.
  */
 function indexFileNames(rootId: string, revisions: readonly string[]): string[] {
@@ -48,10 +49,8 @@ function indexFileNames(rootId: string, revisions: readonly string[]): string[] 
     return revisions.map((revision, i) => `${stem}${i === 0 ? '' : `.${revision}`}${KNOWLEDGE_INDEX_EXT}`).reverse();
 }
 
-const buildRevisions = (): readonly string[] => acceptedRevisions(EMBEDDER_CHAIN[0]!);
-
 /** The index file's name for a root id. */
-export function indexFileName(rootId: string, revisions: readonly string[] = buildRevisions()): string {
+export function indexFileName(rootId: string, revisions: readonly string[] = embeddingGenerations()): string {
     return indexFileNames(rootId, revisions)[0]!;
 }
 
@@ -74,7 +73,7 @@ export function knowledgeIndexPath(workspaceRoot: string, rootId: string, revisi
 }
 
 /** The absolute paths apps of earlier embedding generations keep this root's index at, newest first; none while there is one generation. */
-export function olderIndexPaths(workspaceRoot: string, rootId: string, revisions: readonly string[] = buildRevisions()): string[] {
+export function olderIndexPaths(workspaceRoot: string, rootId: string, revisions: readonly string[] = embeddingGenerations()): string[] {
     return indexFileNames(rootId, revisions).slice(1).map((name) => join(knowledgeIndexDir(workspaceRoot), name));
 }
 

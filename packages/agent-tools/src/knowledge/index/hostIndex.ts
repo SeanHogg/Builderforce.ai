@@ -18,14 +18,15 @@
 
 import {
     createKnowledgeIndex,
-    type IndexDoc, type IndexHit, type KnowledgeGraph, type SimilarPair,
+    type IndexDoc, type IndexHit, type IndexTier, type KnowledgeGraph, type SimilarPair,
 } from '@seanhogg/builderforce-memory/knowledge';
 import { createTimeBudget } from '../timeBudgetedYield.js';
 import type { HostKnowledgeIndexCore, Recall, StagedGraph } from './contract.js';
 import { upsertBudget } from './cooperativeUpsert.js';
 import { commitCards, stageCards, type CommitTarget } from './hostIndexCommit.js';
 import { lacksVectors } from './embedderRebuild.js';
-import { compactInSlices, digestInSlices, searchInSlices } from './engineSlices.js';
+import { isFileRefusal } from './embeddingRefused.js';
+import { compactInSlices, digestInSlices, searchInSlices, similarPairsInSlices } from './engineSlices.js';
 import { guardedSink } from './guardedSink.js';
 import { cardsOfFiles, clearRecords, forgetRecords, recalledHits, recordStoredSignatures, type GraphRecords } from './hostIndexGraph.js';
 import type { HostIndexOptions } from './hostIndexOptions.js';
@@ -40,6 +41,8 @@ export type { HostIndexOptions } from './hostIndexOptions.js';
 export { META_TEXT_EXCERPT } from './hostIndexGraph.js';
 export { NEAR_DUPLICATE_MAX_PAIRS, NEAR_DUPLICATE_MIN, SIMILAR_PAIRS_PER_ID } from './hostIndexPairs.js';
 export { COMPACT_CHURN } from './hostIndexUpkeep.js';
+
+const NEAR_DUPLICATES = { minSimilarity: NEAR_DUPLICATE_MIN, maxPairs: NEAR_DUPLICATE_MAX_PAIRS, idPrefix: 'src:' };
 
 class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
     index: LoadedIndex | undefined;
@@ -59,6 +62,8 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
     private readonly adjacency: GraphRecords['adjacency'] = new Map();
     private readonly records: GraphRecords = { hashes: this.hashes, meta: this.meta, adjacency: this.adjacency };
     private nearDup: SimilarPair[] | undefined;
+    /** The {@link nearDuplicatesCooperative} pass under way. */
+    private pairing: Promise<SimilarPair[] | undefined> | undefined;
     private mutating = false;
     /** Every engine mutation (upsert slices, removes, `similar`'s cards, the idle pass's compaction) and every swap of the engine runs behind this, after running reads drain ({@link read}). */
     private readonly gate: ReadGate;
@@ -125,6 +130,17 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
         });
     }
 
+    /**
+     * {@link read} for a pairs pass, once more when it fails: a write that stopped waiting for the pass (`readGate.ts`) changed
+     * the index under it, and the second one runs after that write.
+     */
+    private readPairs(work: (index: LoadedIndex) => Promise<SimilarPair[]>): Promise<SimilarPair[]> {
+        return this.read(work).catch((e: unknown) => {
+            this.report(e);
+            return this.read(work);
+        });
+    }
+
     /** Mutations and the idle pass run one at a time (the idle pass may swap the index). */
     private exclusive<T>(work: () => Promise<T>): Promise<T> {
         const mutate = async (): Promise<T> => {
@@ -143,9 +159,26 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
         return run;
     }
 
-    /** The hits for `q`, without the claims a review is still comparing. */
-    private async found(index: LoadedIndex, q: string, k: number): Promise<IndexHit[]> {
-        return (await searchInSlices(index, q, k, createTimeBudget())).filter((h) => !this.provisional.has(h.id));
+    /** The hits for `q`, without the claims a review is still comparing. A refused model file leaves the vector tier out: `tiers` is then what answered. */
+    private async found(index: LoadedIndex, q: string, k: number): Promise<{ hits: IndexHit[]; tiers?: IndexTier[] }> {
+        let tiers: IndexTier[] | undefined;
+        const hits = await searchInSlices(index, q, k, createTimeBudget()).catch((e: unknown) => {
+            if (!isFileRefusal(e)) throw e;
+            tiers = index.tiers().filter((tier) => tier !== 'dense');
+            return searchInSlices(index, q, k, createTimeBudget(), tiers);
+        });
+        return { hits: hits.filter((h) => !this.provisional.has(h.id)), ...(tiers ? { tiers } : {}) };
+    }
+
+    /** `write`, and once more without an embedder when the model file was refused during it (it left nothing behind). */
+    private async unlessRefused<T>(write: () => Promise<T>): Promise<T> {
+        try {
+            return await write();
+        } catch (e) {
+            if (!isFileRefusal(e)) throw e;
+            await this.upkeep.pass();
+            return write();
+        }
     }
 
     /** Inside the read gate. */
@@ -160,7 +193,7 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
     async search(q: string, k = 10): Promise<IndexHit[]> {
         return this.read(async (index) => {
             void this.upkeep.notice();
-            return this.found(index, q, k);
+            return (await this.found(index, q, k)).hits;
         });
     }
 
@@ -168,8 +201,8 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
         const k = opts.k ?? 8;
         return this.read(async (index) => {
             void this.upkeep.notice();
-            const found = await this.found(index, q, k);
-            return { hits: recalledHits(this.records, index, found, opts.hops ?? 1, k * 2), tiers: index.tiers(), digest: await this.digestOf(index) };
+            const { hits, tiers = index.tiers() } = await this.found(index, q, k);
+            return { hits: recalledHits(this.records, index, hits, opts.hops ?? 1, k * 2), tiers, digest: await this.digestOf(index) };
         });
     }
 
@@ -186,27 +219,28 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
         const fresh: IndexDoc[] = ids.filter((id) => texts.has(id)).map((id) => ({ id, text: texts.get(id)! }));
         if (this.bound && this.index && lacksVectors(this.index)) {
             this.upkeep.schedule();
-            return this.read((index) => pairsTouching(index, ids));
+            return this.readPairs((index) => pairsTouching(index, ids, createTimeBudget()));
         }
-        return this.exclusive(async () => {
+        return this.unlessRefused(() => this.exclusive(async () => {
             // The idle pass may have swapped the index since `ready()`.
             const index = this.index!;
             // A claim an earlier run already indexed keeps its card (label + sections, entity keys): upsert replaces by id, and the raw claim text is the poorer card.
             const unseen = fresh.filter((d) => !index.has(d.id));
             if (unseen.length > 0) await this.gate.write(async () => {
                 // Never a compaction that would embed the whole index here, behind the gate.
-                const before = this.bound && !lacksVectors(index) ? index.digest() : undefined;
+                const budget = createTimeBudget();
+                const before = this.bound && !lacksVectors(index) ? await digestInSlices(index, budget) : undefined;
                 await index.upsert(unseen);
                 this.upkeep.noteUnembedded(index);
                 for (const doc of unseen) this.provisional.add(doc.id);
-                if (before !== undefined && index.digest() !== before) {
-                    await compactInSlices(index, createTimeBudget());
+                if (before !== undefined && await digestInSlices(index, budget) !== before) {
+                    await compactInSlices(index, budget);
                     this.churn = 0;
                     this.upkeep.schedule();
                 }
             });
-            return pairsTouching(index, ids);
-        });
+            return pairsTouching(index, ids, createTimeBudget());
+        }));
     }
 
     /**
@@ -222,10 +256,26 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
             return [];
         }
         if (this.nearDup) return this.nearDup;
-        const pairs = index.similarPairs({ minSimilarity: NEAR_DUPLICATE_MIN, maxPairs: NEAR_DUPLICATE_MAX_PAIRS, idPrefix: 'src:' });
+        const pairs = index.similarPairs(NEAR_DUPLICATES);
         // A synchronous query during an asynchronous upsert sees the current rows, but may not cache an intermediate state.
         if (!this.mutating) this.nearDup = pairs;
         return pairs;
+    }
+
+    /**
+     * Passes the read gate, so searches go on and a write waits for it. Callers at once share one pass. As best-effort as the
+     * synchronous form: it does not wait for a load, and never rejects. Undefined when the pass failed twice.
+     */
+    async nearDuplicatesCooperative(): Promise<SimilarPair[] | undefined> {
+        if (!this.index) return this.nearDuplicates();
+        return this.pairing ??= this.readPairs(async (index) => {
+            const pairs = this.nearDup ?? await similarPairsInSlices(index, NEAR_DUPLICATES, createTimeBudget());
+            // Not those of an engine that a write replaced without waiting for this pass.
+            if (!this.mutating && this.index === index) this.nearDup = pairs;
+            return pairs;
+        }).catch((e: unknown): undefined => {
+            this.report(e);
+        }).finally(() => { this.pairing = undefined; });
     }
 
     /** The review's graph upsert: the only one that settles provisional cards (the graph is the truth about what was written). */
@@ -297,7 +347,7 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
      * ({@link persistable}).
      */
     private async commit(batch: readonly StagedGraph[], removeIds: readonly string[], settle: ReadonlySet<string> | undefined, kept: boolean): Promise<void> {
-        await this.exclusive(async () => {
+        await this.unlessRefused(() => this.exclusive(async () => {
             if (kept) await this.persistable();
             const staged = await stageCards(batch, this.o.pause);
             await this.gate.write(async () => {
@@ -308,7 +358,7 @@ class HostIndex implements HostKnowledgeIndexCore, LiveEngine {
                 if (changed > 0) this.upkeep.noteUnembedded(this.index!);
                 if (settle) this.provisional.clear();
             });
-        });
+        }));
         this.upkeep.schedule();
     }
 

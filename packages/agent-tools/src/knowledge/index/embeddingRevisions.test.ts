@@ -3,7 +3,7 @@
  * spells its accepted list (or its absence), so these hold with a memory package from before `acceptedRevisions` and after it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EMBEDDER_CHAIN, parseEmbeddingFingerprint, type EmbedderDeclaration } from '@seanhogg/builderforce-memory/knowledge';
+import { EMBEDDER_CHAIN, createKnowledgeIndex, loadKnowledgeIndex, parseEmbeddingFingerprint, type EmbedderDeclaration } from '@seanhogg/builderforce-memory/knowledge';
 import { bonsaiPort, type BfiTextEmbedder } from './bonsaiEmbedder.js';
 import { acceptedRevisions, engineEmbeddingRevision, engineVectorFingerprint, holdsNewerVectors, newerFingerprints } from './embeddingRevisions.js';
 import { configureHostEmbedder, hostEmbedder, hostEmbeddingRevision } from './hostEmbedder.js';
@@ -139,5 +139,22 @@ describe('a declaration without the accepted list', () => {
         expect(newerFingerprints(fingerprint, [both])).toEqual([fingerprint.replace('|r1|', '|r2|')]);
         expect(newerFingerprints('some-other-model', [both])).toEqual([]);
         expect(holdsNewerVectors(new Uint8Array(), scriptedEmbedder(fingerprint), [old])).toBe(false);
+    });
+
+    it('regression: a stored index says so from its head, in the revision and the width the engine would accept', async () => {
+        const at = (revision: string) => scriptedEmbedder(engineVectorFingerprint(both, 2560, revision));
+        const stored = async (embedder: ReturnType<typeof scriptedEmbedder>) => {
+            const index = createKnowledgeIndex({ embedder });
+            await index.upsert([{ id: 'src:a', text: 'a card' }]);
+            await index.compact();
+            return index.serialize();
+        };
+        const [first, second] = [await stored(at('r1')), await stored(at('r2'))];
+        for (const [bytes, embedder] of [[second, at('r1')], [first, at('r1')], [second, at('r2')], [second, { ...at('r1'), dims: 7 }]] as const) {
+            const asked = newerFingerprints(embedder.fingerprint, [both]).some((fingerprint) => loadKnowledgeIndex(bytes, { ...embedder, fingerprint }).tiers().includes('dense'));
+            expect(holdsNewerVectors(bytes, embedder, [both])).toBe(asked);
+        }
+        // Nothing after the head is read.
+        expect(holdsNewerVectors(second.subarray(0, 200), at('r1'), [both])).toBe(true);
     });
 });

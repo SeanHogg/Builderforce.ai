@@ -14966,6 +14966,7 @@
     "conversationTooLong": "Cette conversation est trop longue pour ce modèle. Démarrez une nouvelle discussion ou choisissez un modèle avec un contexte plus grand.",
     "modelLoadFailed": "Ce modèle n’a pas pu être chargé sur cet appareil. Supprimez-le et téléchargez-le à nouveau, ou choisissez un autre modèle.",
     "engineFailed": "Ce modèle n’a pas pu répondre sur cet appareil. Renvoyez le message ou choisissez un autre modèle.",
+    "embeddingInputTruncated": "Le modèle de plongement a utilisé uniquement les 1 024 premiers jetons d’un texte long. Le texte original reste inchangé.",
     "modelCannotRunHere": "{reason} Choisissez un autre modèle.",
     "continuationTimedOut": "Cela a pris trop de temps. Votre message est conservé et sera lu avec votre prochain message.",
     "modelUnresponsive": "{model} ne répond pas. Choisissez un autre modèle pour continuer.",

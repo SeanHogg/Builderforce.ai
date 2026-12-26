@@ -323,6 +323,7 @@ export const MESSAGE_KEYS = [
   'conversationTooLong',
   'modelLoadFailed',
   'engineFailed',
+  'embeddingInputTruncated',
   'modelCannotRunHere',
   'failoverOff',
   'failoverSettings',

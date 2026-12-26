@@ -15,6 +15,7 @@
  */
 
 import { cancelBodyThenThrow, lfsSha256OfEtag, type DownloadDigestSource, type HubLfsDigest } from '@builderforce/model-artifact';
+import type { LocalModelSource } from '../catalog.js';
 import type { ModelFetch } from './download.js';
 
 /** The hub host every `hf-file` row resolves from (`hfResolveUrl`). */
@@ -120,20 +121,32 @@ export function createHubLfsLookup(fetchImpl: ModelFetch, report: (error: unknow
   };
 }
 
-/** A hub file's digest source for `expectedDownloadDigest`: the API digest when the lookup has one. */
+/** A published file to download, with the sha256 its catalog row pins, if any. */
+export interface HubFile {
+  repo: string;
+  path: string;
+  sha256?: string;
+}
+
+/** The {@link HubFile} an `hf-file` row downloads. */
+export function hubFileOf({ repo, file, pin }: Extract<LocalModelSource, { kind: 'hf-file' }>): HubFile {
+  return { repo, path: file, ...(pin ? { sha256: pin.sha256 } : {}) };
+}
+
+/** A hub file's digest source for `expectedDownloadDigest`: the pinned sha256, else the API digest when the lookup has one. */
 export async function hubDownloadSource(
   lookup: HubLfsLookup | undefined,
-  file: { repo: string; path: string },
+  file: HubFile,
   bytes: number,
 ): Promise<DownloadDigestSource> {
-  const lfs = await lookup?.(file.repo, file.path);
+  const lfs = file.sha256 ? { sha256: file.sha256, bytes } : await lookup?.(file.repo, file.path);
   return { hubFile: { path: file.path, bytes, ...(lfs ? { lfs } : {}) } };
 }
 
 /** What a download names itself as: an artifact file (its manifest entry) or a hub file (repo and path). */
 export interface DownloadFileOf {
   artifactFile?: DownloadDigestSource['artifactFile'];
-  hubFile?: { repo: string; path: string };
+  hubFile?: HubFile;
 }
 
 /**

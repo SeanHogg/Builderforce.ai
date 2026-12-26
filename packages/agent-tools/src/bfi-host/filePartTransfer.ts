@@ -18,7 +18,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { cancelBodyThenThrow, createArtifactDigestVerifier, expectedArtifactDigest, expectedDownloadDigest, type ArtifactFile, type ExpectedArtifactDigest } from '@builderforce/model-artifact';
-import { downloadDigestSourceOf, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
+import { downloadDigestSourceOf, type HubFile, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
 import { fileMatches, nodeSha256, verifiedInPlace } from './fileDigest.js';
 import { partFileOf, renameOverTarget, sweepOrphanParts, type ListedPartFolders, type RenameRetry } from './partFile.js';
 import type { StagedFile } from './tenantStaging.js';
@@ -30,8 +30,8 @@ export interface FilePart {
     fetch(signal: AbortSignal | undefined): Promise<Response>;
     /** The bytes to expect when the response states no length (0 = no check). */
     fallbackBytes: number;
-    /** A Hugging Face file: verified against the hub's LFS sha256 (`expectedHubFileDigest`). */
-    hubFile?: { repo: string; path: string };
+    /** A Hugging Face file: verified against its pinned sha256, else the hub's LFS sha256 (`expectedHubFileDigest`). */
+    hubFile?: HubFile;
     /** Rejects when `target` is not safe to write. Run before its folder is made and again before the
      *  rename: a long transfer leaves time for a folder to become a link out of the store. */
     check?: () => Promise<unknown>;

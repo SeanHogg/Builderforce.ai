@@ -132,6 +132,7 @@ export {
   localCatalogFor,
   localCatalogModel,
   localEngineFor,
+  type HfFilePin,
   type LocalCatalogModel,
   type LocalModelEntry,
   type LocalModelFormat,

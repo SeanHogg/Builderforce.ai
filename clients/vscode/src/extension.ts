@@ -127,7 +127,8 @@ import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
 import { installOwnModelHost, refreshTenantModelsForPicker } from "./hostBfi/installOwnModelHost";
 import { downloadableTenantRow } from "./models/tenantModelRows";
-import { configureHostEmbedder } from "@builderforce/agent-tools/knowledge-index";
+import { embedderOnlyRow } from "./hostBfi/embedderDownload";
+import { installHostEmbedder } from "./hostBfi/embedderDownloadHost";
 import { messageOf } from "./shared/messageOf";
 import { createModelProvisioner, hostModelProvisioner } from "./hostBfi/provision";
 import { provisionProgressReporter } from "./hostBfi/provisionProgress";
@@ -223,15 +224,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   registerStallDiagnostics(context);
   // Own Model: span poster, host bfi runtime, the tenant's own model rows (`hostBfi/installOwnModelHost.ts`).
   const { hostBfi } = installOwnModelHost(context, hostPageEngines, logLine);
-  // The knowledge index's embedder is the declared chain's Bonsai over this host's native
-  // engine (no addon ⇒ none: exact + lexical). Resolved per call, so the addon loads only
-  // when the index first asks.
-  configureHostEmbedder({
-    engine: () => hostBfi.embedder(),
-    stamp: () => hostBfi.embeddingModelStamp(),
-    revision: () => hostBfi.embeddingRevision(),
-    report: (error) => logLine(`[knowledge-index] embedder: ${messageOf(error)}`),
-  });
+  installHostEmbedder(hostBfi, logLine);
   // Where the native `bfi` engine runs, Hybrid's first local-first turn with nothing
   // cached provisions a Bonsai it can serve (`hostBfi/provision.ts`) — whether it does is
   // read on that turn, so the addon is not loaded at activation.
@@ -242,7 +235,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
         store: hostBfi.store,
         support: () => hostBfi.support(),
         onReady: () => hostBfi.refresh(),
-        rowOf: downloadableTenantRow,
+        rowOf: (ref) => downloadableTenantRow(ref) ?? embedderOnlyRow(ref),
         report: provisionProgressReporter(),
       }),
     ),

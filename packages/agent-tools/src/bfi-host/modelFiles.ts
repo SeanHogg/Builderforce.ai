@@ -25,10 +25,11 @@ import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import type { ArtifactFile, ArtifactManifest, ExpectedArtifactDigest } from '@builderforce/model-artifact';
 import { localCatalogModel, tenantFilePath, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
-import { hfResolveUrl, type HfModelStore, type HfOpenedModel, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
+import { hfResolveUrl, hubFileOf, type HfModelStore, type HfOpenedModel, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
 import { withTenantAdapters } from './adapterOpen.js';
 import { READ_CHUNK_BYTES } from './fileDigest.js';
 import { transferPart, type FilePart } from './filePartTransfer.js';
+import { createFileDigests, openAsPinned } from './pinnedFile.js';
 import { partsOf, reportStoreProblem, type ListedPartFolders } from './partFile.js';
 import { createSharedTransfers } from './sharedTransfer.js';
 import { createSidecarReads } from './sidecarReads.js';
@@ -132,9 +133,11 @@ export function fileStamp(file: string): string | undefined {
 /**
  * `store` with ONE model's bytes read from `file` instead of the store's own directory: a
  * user-supplied GGUF becomes the model file the host loads. Downloads and removal still go to
- * `store` (they never touch the user's file).
+ * `store` (they never touch the user's file). A model whose row pins its file is opened from no other
+ * (`pinnedFile.ts`); `storeDir` is where that check is remembered between starts.
  */
-export function withModelFileOverride(store: FileModelStore, file: string): FileModelStore {
+export function withModelFileOverride(store: FileModelStore, file: string, storeDir?: string): FileModelStore {
+    const digests = createFileDigests(storeDir);
     return {
         ...store,
         async status() {
@@ -143,7 +146,7 @@ export function withModelFileOverride(store: FileModelStore, file: string): File
         async anyReady() {
             return (await sizeOf(file)) > 0;
         },
-        open: (ref) => openModelFile(ref, file),
+        open: (ref) => openAsPinned(localCatalogModel(ref), file, digests, () => openModelFile(ref, file), true),
     };
 }
 
@@ -169,6 +172,7 @@ export function createFileModelStore(
     fetchImpl: FileFetch = (input, init) => fetch(input, init),
     options: FileModelStoreOptions = {},
 ): FileModelStore {
+    const digests = createFileDigests(dir);
     /** The sidecars the status reads already checked, held only for the artifacts still listed. */
     const sidecars: ReadyReads = createSidecarReads();
     const tenantRow = rowsByRef(options.rows ?? (() => []), (rows) =>
@@ -179,14 +183,14 @@ export function createFileModelStore(
     /** The source switch: every downloadable kind becomes the same list of file parts. */
     const planOfRow = (row: LocalCatalogModel): FilePlan => {
         if (row.source.kind === 'hf-file') {
-            const { repo, file } = row.source;
+            const { repo, file, pin } = row.source;
             return {
                 row,
                 parts: [{
                     target: path.join(dir, file),
                     fallbackBytes: row.bytes,
-                    hubFile: { repo, path: file },
-                    fetch: (signal) => fetchImpl(hfResolveUrl(repo, file), { credentials: 'omit', ...(signal ? { signal } : {}) }),
+                    hubFile: hubFileOf(row.source),
+                    fetch: (signal) => fetchImpl(hfResolveUrl(repo, file, pin?.revision), { credentials: 'omit', ...(signal ? { signal } : {}) }),
                 }],
             };
         }
@@ -278,7 +282,10 @@ export function createFileModelStore(
     /** A catalog file as it is; a tenant artifact verified against its manifest, which is written last. */
     const transferAndRecord = async (ref: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<void> => {
         const { row, parts } = planOf(ref);
-        if (row.source.kind !== 'tenant') return transfer(row, parts, onProgress, signal);
+        if (row.source.kind !== 'tenant') {
+            await transfer(row, parts, onProgress, signal);
+            return;
+        }
         await downloadTenantArtifact(row, tenantDownloads, (entries, resolved, staged) => transfer(row, parts, onProgress, signal, entries, resolved, staged));
     };
 
@@ -286,7 +293,7 @@ export function createFileModelStore(
     const openPlan = async (plan: FilePlan): Promise<HfOpenedModel> => {
         const { ref, source } = plan.row;
         const file = plan.parts[0]!.target;
-        if (source.kind !== 'tenant') return openModelFile(ref, file);
+        if (source.kind !== 'tenant') return openAsPinned(plan.row, file, digests, () => openModelFile(ref, file));
         const openReady = async (): Promise<HfOpenedModel> => {
             if (!(await ready(plan))) throw new Error(`model_not_downloaded: ${ref}`);
             return openModelFile(ref, file);

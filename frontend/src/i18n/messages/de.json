@@ -14966,6 +14966,7 @@
     "conversationTooLong": "Diese Unterhaltung ist zu lang für dieses Modell. Starte einen neuen Chat oder wähle ein Modell mit größerem Kontext.",
     "modelLoadFailed": "Dieses Modell konnte auf diesem Gerät nicht geladen werden. Entferne es und lade es erneut herunter, oder wähle ein anderes Modell.",
     "engineFailed": "Dieses Modell konnte auf diesem Gerät nicht antworten. Sende die Nachricht erneut oder wähle ein anderes Modell.",
+    "embeddingInputTruncated": "Das Einbettungsmodell hat nur die ersten 1.024 Token eines langen Textes verwendet. Der Originaltext bleibt unverändert.",
     "modelCannotRunHere": "{reason} Wähle ein anderes Modell.",
     "continuationTimedOut": "Das hat zu lange gedauert. Deine Nachricht ist gespeichert und wird mit deiner nächsten Nachricht gelesen.",
     "modelUnresponsive": "{model} antwortet nicht. Wähle ein anderes Modell, um fortzufahren.",

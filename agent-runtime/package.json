@@ -1,6 +1,6 @@
 {
   "name": "@seanhogg/builderforce-agents",
-  "version": "2026.10.29",
+  "version": "2026.10.30",
   "description": "BuilderForce Agents â€” distributed AI coding agent runtime with secure orchestration",
   "keywords": [
     "ai",
@@ -223,7 +223,7 @@
   },
   "optionalDependencies": {
     "@napi-rs/keyring": "2.1.2",
-    "@seanhogg/builderforce-memory": "^2026.10.111",
+    "@seanhogg/builderforce-memory": "^2026.10.113",
     "@seanhogg/builderforce-memory-mcp": "^2026.10.107"
   },
   "engines": {

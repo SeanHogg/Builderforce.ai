@@ -985,6 +985,9 @@
     "message": "此模型无法在本设备上作答。请重新发送，或选择其他模型。",
     "description": "Chat error: the on-device model failed for a reason with no sentence of its own"
   },
+  "embeddingInputTruncated": {
+    "message": "嵌入模型仅使用了长文本的前 1,024 个词元。原文未更改。"
+  },
   "modelCannotRunHere": {
     "message": "{reason}请选择其他模型。",
     "description": "Chat error: {reason} is the model list's own sentence on why this device cannot run the model"

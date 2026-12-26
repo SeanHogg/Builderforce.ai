@@ -26,6 +26,11 @@ export interface HostKnowledgeIndex {
     similar(ids: string[], texts?: ReadonlyMap<string, string>): Promise<SimilarPair[]>;
     /** `src:` pairs, for `buildGraph`'s `input.nearDuplicates`. */
     nearDuplicates(): SimilarPair[];
+    /**
+     * The pairs of {@link nearDuplicates}, found in slices: on a large index the synchronous form holds the host's thread for
+     * seconds. Undefined when they could not be found (reported): not the same as [], which says there are none.
+     */
+    nearDuplicatesCooperative?(): Promise<SimilarPair[] | undefined>;
     /** `toCards(g)` → upsert → compact when churn > 10% (on idle). */
     upsertFromGraph(g: KnowledgeGraph): Promise<void>;
     /** Drop the cards `similar` added for a review's unwritten claims (a review that stopped before its graph upsert). */
@@ -101,6 +106,26 @@ export interface KnowledgeIndexFiles {
     list?(dir: string): Promise<string[]>;
     /** Creates `path` with `text` only when it does not exist (`wx`): whether THIS call created it. Without it two apps on one index take no lock (`indexLock.ts`). */
     createExclusive?(path: string, text: string): Promise<boolean>;
+}
+
+/** How a search weighs a model's vectors against its text matches (memory's `DenseRanking`; an earlier package has no such type and ignores it). */
+export interface DenseRanking {
+    rrfK: number;
+    vectorWeight: number;
+}
+
+/** Vectors, and how many tokens of each text the model did not read (0: it read the whole text). */
+export interface CountedVectors {
+    vectors: Float32Array[];
+    /** In the order of the texts; undefined: the engine does not say. */
+    cutTokens?: readonly number[];
+}
+
+/** An `EmbedderPort` with what a host's own engine says besides the vectors. */
+export interface HostEmbedderPort extends EmbedderPort {
+    ranking?: DenseRanking;
+    /** `embed`, with what was cut. Absent: nothing is known of it. */
+    embedCounted?(texts: string[]): Promise<CountedVectors>;
 }
 
 /**

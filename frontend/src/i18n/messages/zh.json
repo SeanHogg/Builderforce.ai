@@ -14952,6 +14952,7 @@
     "conversationTooLong": "这段对话对此模型来说太长。请开始新的聊天，或选择上下文更大的模型。",
     "modelLoadFailed": "无法在本设备上加载此模型。请将其移除并重新下载，或选择其他模型。",
     "engineFailed": "此模型无法在本设备上作答。请重新发送，或选择其他模型。",
+    "embeddingInputTruncated": "嵌入模型仅使用了长文本的前 1,024 个词元。原文未更改。",
     "modelCannotRunHere": "{reason}请选择其他模型。",
     "continuationTimedOut": "这花了太长时间。你的消息已保留，将与你的下一条消息一起被读取。",
     "modelUnresponsive": "{model} 没有响应。请选择其他模型以继续。",

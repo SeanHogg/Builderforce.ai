@@ -14937,6 +14937,7 @@
     "conversationTooLong": "This conversation is too long for this model. Start a new chat, or pick a model with a larger context.",
     "modelLoadFailed": "This model couldn't be loaded on this device. Remove it and download it again, or pick another model.",
     "engineFailed": "This model couldn't answer on this device. Send again, or pick another model.",
+    "embeddingInputTruncated": "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.",
     "modelCannotRunHere": "{reason} Pick another model.",
     "continuationTimedOut": "That took too long. Your message is kept and will be read with your next message.",
     "modelUnresponsive": "{model} isn't responding. Choose another model to continue.",

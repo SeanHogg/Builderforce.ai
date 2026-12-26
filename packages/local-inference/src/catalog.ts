@@ -54,11 +54,21 @@ export const ENGINE_BY_FORMAT: Record<LocalModelFormat, 'bfi' | 'onnx'> = Object
   LOCAL_MODEL_FORMATS.map((format) => [format, localEngineOf(format)]),
 ) as Record<LocalModelFormat, 'bfi' | 'onnx'>;
 
+/** The one published file a row stands for: what a download fetches and is checked against. */
+export interface HfFilePin {
+  /** The repo commit it is fetched from, in place of `main`. */
+  revision: string;
+  /** Its sha256. A host's file store opens no other file as this model (agent-tools `pinnedFile.ts`). */
+  sha256: string;
+  /** The row had no pin when people downloaded it: another file already on disk is still opened, and reported. Never a new download. */
+  keepsOther?: true;
+}
+
 /** Where a model's weights come from — the download manager's whole instruction. */
 export type LocalModelSource =
-  /** One file the host streams from `https://huggingface.co/<repo>/resolve/main/<file>`
-   *  into its own cache (the `bfi` engine loads it from there). */
-  | { kind: 'hf-file'; repo: string; file: string }
+  /** One file the host streams from `https://huggingface.co/<repo>/resolve/<revision>/<file>`
+   *  into its own cache (the `bfi` engine loads it from there); `main` without a `pin`. */
+  | { kind: 'hf-file'; repo: string; file: string; pin?: HfFilePin }
   /** A WebLLM prebuilt — WebLLM downloads and caches it itself. */
   | { kind: 'webllm'; modelId: string }
   /** A model the TENANT trained and registered (`model_artifacts`): the host streams each
@@ -155,6 +165,7 @@ function bonsai(
   contextTokens: number,
   layers: number,
   cpuMinMemory: number,
+  pin?: HfFilePin,
 ): LocalCatalogModel {
   const model = `bonsai-${size.toLowerCase()}-q1_0`;
   return {
@@ -171,10 +182,43 @@ function bonsai(
     tools: true,
     uses: ['chat'],
     recommended: true,
-    source: { kind: 'hf-file', repo: `prism-ml/Bonsai-${size}-gguf`, file: `Bonsai-${size}-Q1_0.gguf` },
+    source: { kind: 'hf-file', repo: `prism-ml/Bonsai-${size}-gguf`, file: `Bonsai-${size}-Q1_0.gguf`, ...(pin ? { pin } : {}) },
     requires: { minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES, cpu: { minDeviceMemoryBytes: cpuMinMemory } },
   };
 }
+
+/** Qwen3-Embedding 0.6B: vectors for the knowledge index, never a chat model. Its id is the declared embedder's
+ *  (`QWEN3_EMBEDDING` in memory). Shape from the publisher's `config.json`; the largest tensor is the token
+ *  embedding, 151,669 × 1,024 at 34 bytes per 32 weights. */
+const QWEN3_EMBEDDING: LocalCatalogModel = {
+  ref: formatLocalModelRef('bfi', 'qwen3-embedding-0.6b-q8_0'),
+  format: 'gguf',
+  runtime: 'bfi',
+  model: 'qwen3-embedding-0.6b-q8_0',
+  label: 'Qwen3-Embedding 0.6B (Q8_0)',
+  family: 'qwen3-embedding',
+  params: 600_000_000,
+  bytes: 639_150_592,
+  contextTokens: 32_768,
+  kv: { layers: 28, kvHeads: 8, headDim: 128 },
+  tools: false,
+  uses: ['embedding'],
+  recommended: false,
+  source: {
+    kind: 'hf-file',
+    repo: 'Qwen/Qwen3-Embedding-0.6B-GGUF',
+    file: 'Qwen3-Embedding-0.6B-Q8_0.gguf',
+    pin: { revision: '370f27d7550e0def9b39c1f16d3fbaa13aa67728', sha256: '06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439' },
+  },
+  requires: { minBufferBytes: 165_015_872, cpu: { minDeviceMemoryBytes: 4 * GIB }, architecture: 'qwen3' },
+};
+
+/** The Bonsai 4B file of today: the knowledge index's default embedder. */
+const BONSAI_4B_PIN: HfFilePin = {
+  revision: '78f2c2bacd0904ffaba24b4873ed975e5818354a',
+  sha256: '4524b3f997f0f06444e568d1f26e2efd69effa3218c7ad3047432fb171e42168',
+  keepsOther: true,
+};
 
 /** 4-bit ONNX Bonsai builds. The engine is {@link ENGINE_BY_FORMAT}, not the GGUF provisioner. */
 const ONNX_BONSAI: ReadonlyArray<{ size: string; params: number; bytes: number; file: string }> = [
@@ -249,8 +293,9 @@ export const LOCAL_MODEL_CATALOG: readonly LocalCatalogModel[] = [
   // 8 GiB on a desktop (`assumedDeviceMemoryBytes`); 4B needs 4 GiB, 8B 8 GiB — and every
   // row must also fit `cpuMemoryCeiling` (half the RAM, wasm32's cap).
   bonsai('1.7B', 1_700_000_000, 248_302_272, 32_768, 28, 2 * GIB),
-  bonsai('4B', 4_000_000_000, 572_270_624, 32_768, 36, 4 * GIB),
+  bonsai('4B', 4_000_000_000, 572_270_624, 32_768, 36, 4 * GIB, BONSAI_4B_PIN),
   bonsai('8B', 8_190_000_000, 1_158_654_496, 65_536, 36, 8 * GIB),
+  QWEN3_EMBEDDING,
   ...WEBLLM_CATALOG.map(webllm),
 ];
 
