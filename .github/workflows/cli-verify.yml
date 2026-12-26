@@ -1,0 +1,152 @@
+name: Verify the public agent CLI and retire two broken versions
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['bench/cli-verify-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-verify-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.registry.outputs.version }}
+      integrity: ${{ steps.registry.outputs.integrity }}
+    steps:
+      - uses: actions/setup-node@v6
+        with: &node
+          node-version: 24
+          package-manager-cache: false
+      - name: Read the declared agent version from main
+        id: declared
+        env: &github
+          GH_TOKEN: ${{ github.token }}
+        run: &declared |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then test "$head" = "$GITHUB_SHA"; fi
+          gh api "repos/$GITHUB_REPOSITORY/contents/agent-runtime/package.json?ref=$head" \
+            -H 'Accept: application/vnd.github.raw+json' |
+            jq -er 'select(.name == "@seanhogg/builderforce-agents") | .version |
+              select(test("^2026\\.10\\.(29|[3-9][0-9]|[1-9][0-9]{2,})\\z")) | "version=" + .' >> "$GITHUB_OUTPUT"
+      - name: Check public latest and release metadata
+        id: registry
+        env:
+          DECLARED: ${{ steps.declared.outputs.version }}
+        run: &registry |
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
+          const read = async url => {
+            const response = await fetch(url, { redirect: 'error', cache: 'no-store' });
+            if (!response.ok) throw Error('Public npm read failed ' + response.status);
+            return response.json();
+          };
+          const name = '@seanhogg/builderforce-agents';
+          const registry = 'https://registry.npmjs.org';
+          const id = '@seanhogg%2fbuilderforce-agents';
+          const pkg = await read(registry + '/' + id);
+          const version = pkg['dist-tags'].latest;
+          const current = pkg.versions[version];
+          const { DECLARED, VERIFIED, INTEGRITY, NOTICE, CONFIRM } = process.env;
+          if (version !== DECLARED || current.name !== name || current.version !== version || current.deprecated)
+            throw Error('Public latest must match the corrected version declared on main');
+          const integrity = current.dist.integrity;
+          if (!/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity)) throw Error('Missing SHA512');
+          if (NOTICE && (version !== VERIFIED || integrity !== INTEGRITY)) throw Error('Verified release changed');
+          // Cross-check the registry statement against the tarball digest and release workflow.
+          const proofs = await read(registry + '/-/npm/v1/attestations/' + id + '@' + version);
+          const proof = proofs.attestations.find(a => a.predicateType === 'https://slsa.dev/provenance/v1');
+          const statement = JSON.parse(Buffer.from(proof.bundle.dsseEnvelope.payload, 'base64'));
+          const source = statement.predicate.buildDefinition.externalParameters.workflow;
+          const digest = Buffer.from(integrity.slice(7), 'base64').toString('hex');
+          if (source.repository !== 'https://github.com/SeanHogg/Builderforce.ai' ||
+              source.ref !== 'refs/heads/main' || source.path !== '.github/workflows/release.yml' ||
+              !statement.subject.some(s => s.digest.sha512 === digest))
+            throw Error('Release workflow or tarball digest mismatch');
+          if (NOTICE) {
+            for (const n of [27, 28]) {
+              const target = '2026.10.' + n;
+              const entry = pkg.versions[target];
+              if (entry.name !== name || entry.version !== target) throw Error('Missing version ' + target);
+              if (entry.deprecated && entry.deprecated !== NOTICE) throw Error('Conflicting notice on ' + target);
+              if (CONFIRM && entry.deprecated !== NOTICE) throw Error('Notice missing on ' + target);
+              console.log('pending' + n + '=' + !entry.deprecated);
+            }
+          }
+          console.log('version=' + version);
+          console.log('integrity=' + integrity);
+          NODE
+
+  install:
+    needs: resolve
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/setup-node@v6
+        with: *node
+      - name: Install the exact public release and run its command
+        shell: bash
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          folder=$(mktemp -d)
+          npm install --global --prefix "$folder" --no-audit --no-fund --ignore-scripts=false \
+            --registry=https://registry.npmjs.org/ "@seanhogg/builderforce-agents@$VERSION"
+          command="$folder/bin/builderforce"
+          if [[ "$RUNNER_OS" == Windows ]]; then command="$folder/builderforce"; fi
+          printed=$("$command" --version)
+          echo "$printed"
+          [[ "$printed" =~ (^|[^0-9.])${VERSION//./\\.}([^0-9.-]|$) ]]
+
+  deprecate:
+    needs: [resolve, install]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERIFIED: ${{ needs.resolve.outputs.version }}
+      INTEGRITY: ${{ needs.resolve.outputs.integrity }}
+      NOTICE: 'This agent CLI version cannot be installed. Upgrade to @seanhogg/builderforce-agents@latest.'
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - name: Reject a superseded dispatch
+        id: declared
+        env: *github
+        run: *declared
+      - name: Recheck latest and both notices before any write
+        id: check
+        env:
+          DECLARED: ${{ steps.declared.outputs.version }}
+        run: *registry
+      - name: Mark only the two broken versions
+        if: steps.check.outputs.pending27 == 'true' || steps.check.outputs.pending28 == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NEED27: ${{ steps.check.outputs.pending27 }}
+          NEED28: ${{ steps.check.outputs.pending28 }}
+        run: |
+          set -euo pipefail
+          test -n "$NODE_AUTH_TOKEN"
+          if [[ "$NEED27" == true ]]; then npm deprecate @seanhogg/builderforce-agents@2026.10.27 "$NOTICE"; fi
+          if [[ "$NEED28" == true ]]; then npm deprecate @seanhogg/builderforce-agents@2026.10.28 "$NOTICE"; fi
+      - name: Confirm both notices through the public registry
+        env:
+          DECLARED: ${{ steps.declared.outputs.version }}
+          CONFIRM: 'yes'
+        run: *registry
