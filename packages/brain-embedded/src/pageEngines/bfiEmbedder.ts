@@ -20,6 +20,9 @@
  */
 
 import { formatLocalModelRef, localCatalogModel, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
+import {
+  checkRecipe, EMBEDDER_CHAIN, embedderForHost, engineEmbeddingRevision, QWEN3_EMBEDDING, type EmbedRecipe,
+} from '@seanhogg/builderforce-memory/knowledge';
 import { createWithinLimit } from './bfiCreate';
 import { cancellable } from './bfiStreams';
 import type { BfiModule } from './bfiEngine';
@@ -39,13 +42,13 @@ export interface BfiEmbedding {
   vectors: Float32Array[];
   /** The model's width, read from its weights by the engine. */
   dimensions: number;
-  /** The recipe the engine reports: `last-token` pooling, `revision` `r1`. */
+  /** The recipe reported by this host's engine. */
   pooling: string;
   normalised: boolean;
   revision: string;
   /** How many tokens of each text the engine left out (0: it read the whole text). Absent on an engine that does not say. */
   cutTokens?: number[];
-  /** The wasm engine made these vectors: they are not the native engine's, though both report one revision. */
+  /** The wasm engine made these vectors. Keep them separate even on older builds that shared a revision. */
   wasm?: true;
 }
 
@@ -115,19 +118,30 @@ const RECIPE = ['dimensions', 'pooling', 'normalised', 'revision'] as const;
 interface LiveEmbedEngine {
   engine: BfiEmbedEngine;
   wasm: boolean;
+  check(recipe: EmbedRecipe): void;
   /** Its answers say what was cut: the engines that do also state their per-model recipes. */
   statesCuts: boolean;
 }
 
-/** Whether the module's answers say what was cut. A support record that cannot be read leaves it unknown, and is reported. */
-async function statesCuts(module: BfiModule): Promise<boolean> {
+/** An unreadable record is reported. Only legacy engines could answer without stating a recipe. */
+async function embeddingContract(module: BfiModule, model: string): Promise<Omit<LiveEmbedEngine, 'engine'>> {
+  const wasm = module.wasm === true;
+  const declared = [...EMBEDDER_CHAIN, QWEN3_EMBEDDING].find(link => link.engine === 'bfi' && link.model === model);
+  if (!declared || (wasm && !declared.surfaces.includes('browser'))) {
+    throw new Error(`bfi embed: no declared embedding recipe for ${model} on this host`);
+  }
+  const link = embedderForHost(declared, wasm ? 'web' : 'native');
+  let support: object | undefined;
   try {
-    const support: object | undefined = await module.BfiEngine.support();
-    return support !== undefined && 'embeddingModels' in support;
+    support = await module.BfiEngine.support();
   } catch (e) {
     reportPageEngineFailure('bfi', 'probe', e);
-    return false;
   }
+  const revision = engineEmbeddingRevision(support ?? {}, link);
+  return {
+    wasm, statesCuts: !!support && 'embeddingModels' in support,
+    check: recipe => checkRecipe(link, recipe, revision),
+  };
 }
 
 /** Errors after which this engine is of no use: its device is gone, or it does not embed with the loaded file (a replaced file needs a new load). */
@@ -162,6 +176,7 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
       const model = row();
       if ((await options.store.status(model.ref)) !== 'ready') throw new Error('bfi embed: the embedding model is not downloaded');
       const module = await options.loadBfi();
+      const contract = await embeddingContract(module, options.model);
       const made = (await createWithinLimit(module, 'cpu', options.createTimeoutMs)) as unknown as BfiEmbedEngine;
       if (typeof made.embed !== 'function') {
         made.dispose?.();
@@ -180,7 +195,7 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
       } finally {
         source?.cancel();
       }
-      return { engine: made, wasm: module.wasm === true, statesCuts: await statesCuts(module) };
+      return { engine: made, ...contract };
     })();
     // A failed start is not kept: the next call tries again.
     const started = engine;
@@ -207,6 +222,7 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
           const parsed = parseEmbeddings(await live.engine.embed!(JSON.stringify({ input: slice }), signal), slice.length);
           // Every batch names its recipe: one answer never holds vectors of two.
           for (const field of RECIPE) if (recipe && recipe[field] !== parsed.bfi[field]) throw new Error(`bfi embed: the ${field === 'dimensions' ? 'width' : field} changed between batches`);
+          live.check(parsed.bfi);
           recipe = parsed.bfi;
           for (const item of [...parsed.data].sort((a, b) => a.index - b.index)) {
             vectors.push(Float32Array.from(item.embedding));

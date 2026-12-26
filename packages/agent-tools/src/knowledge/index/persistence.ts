@@ -12,7 +12,8 @@
  *     file, then a rename), so a crash mid-write leaves the previous index whole;
  *   - generations: an app installed before `r2` rebuilds any index whose vectors are not `r1`'s, so sharing one file with it
  *     would re-embed every card at each change of app. Each embedding generation has its own file: `<rootId>.idx` for `r1`,
- *     `<rootId>.r2.idx` for `r2` ({@link indexFileName}). An app with no file of its own yet starts from the older one, cards
+ *     `<rootId>.r2.idx` for `r2`, then `.r4.idx` natively or `.r4-web.idx` in the browser ({@link indexFileName}).
+ *     An app with no file of its own yet starts from the latest older generation on that host, cards
  *     and review claims included ({@link olderIndexPaths}, `hostIndexStore.ts`), and never writes to it. ACCEPTED LIMIT: after
  *     that first import, claims an older app saves do not reach the newer file. A new default model is a new generation in the
  *     same way (`<rootId>.<model>.<revision>.idx`), and starts from the files of the default before it.

@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMBEDDER_CHAIN, createKnowledgeIndex, loadKnowledgeIndex, parseEmbeddingFingerprint, type EmbedderDeclaration } from '@seanhogg/builderforce-memory/knowledge';
 import { bonsaiPort, type BfiTextEmbedder } from './bonsaiEmbedder.js';
-import { acceptedRevisions, engineEmbeddingRevision, engineVectorFingerprint, holdsNewerVectors, newerFingerprints } from './embeddingRevisions.js';
+import { acceptedRevisions, embeddingGenerations, engineEmbeddingRevision, engineVectorFingerprint, holdsNewerVectors, indexChain, newerFingerprints } from './embeddingRevisions.js';
 import { configureHostEmbedder, hostEmbedder, hostEmbeddingRevision } from './hostEmbedder.js';
 import { createHostKnowledgeIndex } from './hostIndex.js';
 import { indexFileName, olderIndexPaths } from './persistence.js';
@@ -29,6 +29,17 @@ function engine(revision: string) {
 afterEach(() => configureHostEmbedder(undefined));
 
 describe('the revision an engine states in support()', () => {
+    it('regression: sibling generations never supersede each other on disk or in the accepted history', () => {
+        for (const [host, own, other] of [['native', 'r4', 'r4-web'], ['web', 'r4-web', 'r4']] as const) {
+            const chain = indexChain(host);
+            const link = chain.find(l => l.id === 'bonsai')!;
+            expect(embeddingGenerations(chain)).toEqual(['r1', 'r2', own]);
+            expect(newerFingerprints(engineVectorFingerprint(link, 4, 'r2'), chain)).toEqual([engineVectorFingerprint(link, 4, own)]);
+            expect(() => engineVectorFingerprint(link, 4, other)).toThrow(/not accepted/);
+            expect(() => engineEmbeddingRevision({ embedding: recipe(other) }, link)).toThrow(/not the declared one/);
+        }
+    });
+
     it('regression: no record at all is unknown, never r1', () => {
         expect(engineEmbeddingRevision(undefined, both)).toBeUndefined();
         expect(engineEmbeddingRevision(null, both)).toBeUndefined();

@@ -8,6 +8,16 @@ const hostOver = (native: object | null) =>
 const addon = (support: () => Promise<object>) => ({ BfiEngine: { support } });
 
 describe("the revision an embedding host states", () => {
+  it("regression: caches native Bonsai r4 and rejects the browser sibling before any model loads", async () => {
+    const says = (revision: string) => vi.fn(async () => ({ embedding: { revision, pooling: "last-token", normalised: true } }));
+    const support = says("r4");
+    const native = hostOver(addon(support));
+    expect(await native.revision()).toBe("r4");
+    expect(await native.revision()).toBe("r4");
+    expect(support).toHaveBeenCalledTimes(1);
+    await expect(hostOver(addon(says("r4-web"))).revision()).rejects.toThrow(/r4-web/);
+  });
+
   it("regression: is unknown where the host has no addon", async () => {
     expect(await hostOver(null).revision()).toBeUndefined();
   });

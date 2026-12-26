@@ -29,7 +29,7 @@
  * could not be saved has not failed: the host saves again, and the partial files stay until it has.
  */
 
-import type { EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import type { EmbedderDeclaration, EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import type { ReplicaLock } from '../replicaLock.js';
 import { createTimeBudget } from '../timeBudgetedYield.js';
 import type { KnowledgeIndexFiles } from './contract.js';
@@ -64,6 +64,7 @@ export interface RebuildHost {
 }
 
 export interface EmbedderRebuildOptions {
+    chain?: readonly EmbedderDeclaration[];
     host: RebuildHost;
     rootId: string;
     /** Where the index lives; absent ⇒ an interrupted rebuild starts over. */
@@ -179,7 +180,7 @@ export class EmbedderRebuild {
     }
 
     private keepsNewer(snap: Snapshot, embedder: EmbedderPort): boolean {
-        if (!lacksVectors(snap.live) || !holdsNewerVectors(snap.bytes, embedder)) return false;
+        if (!lacksVectors(snap.live) || !holdsNewerVectors(snap.bytes, embedder, this.o.chain)) return false;
         this.newer = snap.live;
         if (!this.toldNewer) {
             this.toldNewer = true;

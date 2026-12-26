@@ -14,6 +14,7 @@ import type { EmbedderPort, PartitionRegistry } from '@seanhogg/builderforce-mem
 import { isCodePath, loadCodePartitions } from '../codePack.js';
 import type { HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles } from './contract.js';
 import { reportHostEmbedder } from './hostEmbedder.js';
+import { embeddingGenerations, indexChain } from './embeddingRevisions.js';
 import { createHostKnowledgeIndex } from './hostIndex.js';
 import { idlePerKey } from './idle.js';
 import { knowledgeIndexPath, olderIndexPaths } from './persistence.js';
@@ -26,6 +27,8 @@ export const RESEED_DEBOUNCE_MS = 3_000;
 const PARTITIONS_FILE = '.builderforce/partitions.json';
 
 export interface KnowledgeIndexRegistryOptions {
+    /** Native by default. A browser store gets its own generation even when no model is loaded. */
+    embeddingHost?: 'native' | 'web';
     /** Absolute workspace roots, read per call (folders can change). */
     workspaceRoots(): readonly string[];
     /** The knowledge-graph root id of a workspace root (what the graph's `src:` refs name). */
@@ -65,6 +68,8 @@ export async function readSeedPartitions(files: KnowledgeIndexFiles | undefined,
 }
 
 export function createKnowledgeIndexRegistry(o: KnowledgeIndexRegistryOptions): KnowledgeIndexRegistry {
+    const embeddingHost = o.embeddingHost ?? 'native';
+    const generations = embeddingGenerations(indexChain(embeddingHost));
     const indexes = new Map<string, HostKnowledgeIndexCore>();
     const seeded = new Map<string, Set<string>>();
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -98,7 +103,10 @@ export function createKnowledgeIndexRegistry(o: KnowledgeIndexRegistryOptions): 
         const workspace = workspaceOf(rootId);
         index = createHostKnowledgeIndex({
             rootId,
-            ...(workspace && o.files ? { path: knowledgeIndexPath(workspace, rootId), olderPaths: olderIndexPaths(workspace, rootId), files: o.files } : {}),
+            embeddingHost,
+            ...(workspace && o.files ? {
+                path: knowledgeIndexPath(workspace, rootId, generations), olderPaths: olderIndexPaths(workspace, rootId, generations), files: o.files,
+            } : {}),
             ...(o.embedder ? { embedder: o.embedder } : {}),
             idle: idleFor(rootId),
             detachRebuild: true,
