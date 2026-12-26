@@ -8,7 +8,7 @@
  * Node only (fs, crypto).
  */
 import { createHash } from 'node:crypto';
-import { promises as fs } from 'node:fs';
+import { promises as fs, statSync, type BigIntStats } from 'node:fs';
 import * as path from 'node:path';
 import type { HfFilePin, LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import type { HfOpenedModel } from '@seanhogg/builderforce-local-inference/model-store';
@@ -35,10 +35,25 @@ export interface FileDigests {
     tellOther(file: string, pin: { sha256: string; bytes: number }, label: string): void;
 }
 
+function fileIdentity({ dev, ino, ctimeNs, mtimeNs }: BigIntStats): string {
+    return [dev, ino, ctimeNs, mtimeNs].join(':');
+}
+
+/** Custom files are never identified by a catalog key. */
+export function suppliedFileStamp(file: string): string | undefined {
+    try {
+        const stat = statSync(file, { bigint: true });
+        return stat.isFile() ? `${path.resolve(file)}@${stat.size}:${fileIdentity(stat)}` : undefined;
+    } catch (error) {
+        if (!isMissing(error)) reportStoreProblem('custom model stamp: ' + messageOf(error));
+        return undefined;
+    }
+}
+
 async function stateOf(file: string): Promise<FileState | undefined> {
     try {
-        const { size, dev, ino, ctimeNs, mtimeNs } = await fs.stat(file, { bigint: true });
-        return { path: path.resolve(file), size: Number(size), identity: [dev, ino, ctimeNs, mtimeNs].join(':') };
+        const stat = await fs.stat(file, { bigint: true });
+        return { path: path.resolve(file), size: Number(stat.size), identity: fileIdentity(stat) };
     } catch (e) {
         if (isMissing(e)) return undefined;
         throw e;

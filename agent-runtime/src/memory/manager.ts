@@ -122,6 +122,11 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
   >();
   private sessionWarm = new Set<string>();
   private syncing: Promise<void> | null = null;
+  private syncProgress: {
+    listeners: Set<(value: MemorySyncProgressUpdate) => void>;
+    latest: MemorySyncProgressUpdate | undefined;
+    forced: boolean;
+  } | undefined;
 
   static async get(params: {
     cfg: BuilderForceAgentsConfig;
@@ -561,13 +566,39 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     force?: boolean;
     progress?: (update: MemorySyncProgressUpdate) => void;
   }): Promise<void> {
+    const notify = (listener: (value: MemorySyncProgressUpdate) => void, value: MemorySyncProgressUpdate) => {
+      try {
+        listener({ ...value });
+      } catch (error) {
+        log.warn(`memory sync progress failed: ${String(error)}`);
+      }
+    };
     if (this.syncing) {
+      if (params?.force && !this.syncProgress?.forced) {
+        await this.syncing;
+        return this.sync(params);
+      }
+      const listener = params?.progress;
+      if (listener && this.syncProgress && !this.syncProgress.listeners.has(listener)) {
+        this.syncProgress.listeners.add(listener);
+        if (this.syncProgress.latest) notify(listener, this.syncProgress.latest);
+      }
       return this.syncing;
     }
-    this.syncing = this.runSync(params).finally(() => {
+    const listeners = new Set<(value: MemorySyncProgressUpdate) => void>();
+    if (params?.progress) listeners.add(params.progress);
+    const state = this.syncProgress = { listeners, forced: !!params?.force, latest: undefined as MemorySyncProgressUpdate | undefined };
+    this.syncing = Promise.resolve().then(() => this.runSync({
+      ...params,
+      progress: (value) => {
+        state.latest = value;
+        for (const listener of [...listeners]) notify(listener, value);
+      },
+    })).finally(() => {
       this.syncing = null;
+      this.syncProgress = undefined;
     });
-    return this.syncing ?? Promise.resolve();
+    return this.syncing;
   }
 
   async readFile(params: {

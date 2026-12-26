@@ -91,8 +91,10 @@ export function useDatasetBuild(projectId: number | string) {
 export type DatasetBuildState = ReturnType<typeof useDatasetBuild>;
 
 /** The split counts of a build, when its manifest carries them. */
-export function builtCounts(dataset: BuiltDataset): { rows: number; trainRows: number; evalRows: number } | null {
-  const manifest = dataset.manifest as { rows?: unknown; trainRows?: unknown; evalRows?: unknown } | undefined;
+export function builtCounts(dataset: BuiltDataset): { rows: number; trainRows: number; evalRows: number; incompleteSplit: boolean } | null {
+  const manifest = dataset.manifest as { rows?: unknown; trainRows?: unknown; evalRows?: unknown; evalRatio?: unknown } | undefined;
   if (!manifest || typeof manifest.rows !== 'number') return null;
-  return { rows: manifest.rows, trainRows: Number(manifest.trainRows ?? 0), evalRows: Number(manifest.evalRows ?? 0) };
+  const incompleteSplit = manifest.rows > 0 && Number(manifest.evalRatio) > 0 &&
+    (manifest.trainRows === 0 || manifest.evalRows === 0);
+  return { rows: manifest.rows, incompleteSplit, trainRows: Number(manifest.trainRows ?? 0), evalRows: Number(manifest.evalRows ?? 0) };
 }

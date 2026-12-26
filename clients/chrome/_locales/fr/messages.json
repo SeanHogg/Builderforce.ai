@@ -1913,5 +1913,9 @@
   "translationGetTranslator": {
     "message": "Télécharger",
     "description": "Chat: action beside the hint that opens the model picker's Download"
+  },
+  "modelStudioIncompleteSplit": {
+    "message": "Toutes les lignes sont dans le même sous-ensemble. Ajoutez des exemples provenant d’autres groupes indépendants et recréez le jeu de données pour obtenir des données d’entraînement et d’évaluation.",
+    "description": "Model Studio dataset split warning"
   }
 }

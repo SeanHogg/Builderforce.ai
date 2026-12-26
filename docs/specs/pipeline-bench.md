@@ -267,6 +267,14 @@ The 55869e0ce row is slower in `dispatch` too, which that change did not touch, 
 
 **Dispatch is the largest measured part of the loop.** Across 110 executions with a kernel, the loop recorded 1,970 ms (12 / 46 ms p50 / p95). Dispatch accounted for 814 ms, model requests 551 ms, tool selection 118 ms, compaction 36 ms and turn decisions 25 ms. Dispatch totals were 481 ms in VS Code and 215 ms on-prem. The five other hosts together took 118 ms.
 
+### Measured follow-up · 26 December 2026
+
+| Priority and workload | Before | After | Verification |
+|---|---|---|---|
+| 1 · VS Code reruns a cached check after an edit | 3 fingerprints, 6 Git calls | 2 fingerprints, 4 Git calls | Reuse the invalidating read as the pre-command snapshot. The changed check still executes and compares against a fresh post-command snapshot. Nine tests passed. |
+
+Seven alternating local trials of the Git reads alone measured 713 → 391 ms median, faster in six pairs. This isolates Git launch cost on Windows. The recorded `node verify.mjs` command does not use the cache. In 15 standalone runs each, empty Node startup, direct verification and shell verification measured 95, 122 and 200 ms median. No speedup is claimed for that command. The independent acceptance verifier still runs outside the dispatch clock.
+
 ### Priorities for speed and consistency
 
 1. **Measure command startup and verification separately.** `run_command` accounted for 280 ms across 25 calls. Just ten `multi-edit-test` calls to `node verify.mjs` cost 277 ms, 34% of all dispatch time. VS Code measured 31 / 36 ms per call and on-prem 23 / 26 ms. Compare process launch, verifier execution and result handling on the same runner. Preserve isolation, cancellation and every verification. The data do not yet identify which part dominates.

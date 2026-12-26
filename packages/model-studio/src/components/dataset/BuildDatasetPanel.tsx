@@ -130,6 +130,11 @@ export function BuildDatasetPanel({ projectId, onBuilt, onOpenJourney }: BuildDa
               ))}
             </dl>
           )}
+          {counts?.incompleteSplit && (
+            <div role="alert" style={{ color: 'var(--text-primary)', fontSize: '0.8rem', overflowWrap: 'anywhere' }}>
+              {t('build.incompleteSplit')}
+            </div>
+          )}
           <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', overflowWrap: 'anywhere' }}>
             {t('build.datasetId', { id: state.built.id })} · {t('build.traceId', { id: state.built.traceId })}
           </div>

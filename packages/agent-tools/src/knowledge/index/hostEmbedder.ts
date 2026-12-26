@@ -44,6 +44,8 @@ export interface HostEmbedderConfig {
     revision?(): Promise<string | undefined>;
     /** Told why there is no embedder, and why a model load failed. */
     report?(error: unknown): void;
+    /** A supplied model has its own identity even when it uses the catalog recipe. */
+    localModelId?(stamp: string): string;
     /** First text over the engine limit in this load, including queries. */
     onTruncated?(): void;
     /** The scheduler the load waits for; default the index's own debounce. Injected by tests. */
@@ -94,6 +96,7 @@ function bonsaiSource(): WarmEmbedderSource | undefined {
         },
         idle: config.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS),
         stated: async () => config?.revision?.(),
+        ...(config.localModelId ? { localModelId: config.localModelId } : {}),
         ...(config.onTruncated ? { onTruncated: config.onTruncated } : {}),
         ...(config.report ? { report: config.report } : {}),
     });

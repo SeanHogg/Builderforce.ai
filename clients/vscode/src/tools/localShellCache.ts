@@ -136,11 +136,11 @@ function completed(r: ShellResult): boolean {
 }
 
 /** The earlier result of this command, when the workspace is exactly as it was then. */
-export async function cachedResult(owner: JobOwner, dir: string, command: string): Promise<ShellResult | undefined> {
+export async function cachedResult(owner: JobOwner, dir: string, command: string, before: Promise<string | null>): Promise<ShellResult | undefined> {
   const key = keyOf(owner, dir, command);
   const hit = cache.get(key);
   if (!hit) return undefined;
-  if ((await workspaceFingerprint(dir)) !== hit.fingerprint) {
+  if ((await before) !== hit.fingerprint) {
     cache.delete(key);
     return undefined;
   }

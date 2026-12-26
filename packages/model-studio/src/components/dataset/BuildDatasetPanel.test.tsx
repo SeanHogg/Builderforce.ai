@@ -73,3 +73,14 @@ describe('BuildDatasetPanel', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 });
+
+it.each([[3, 0], [0, 3]])('regression: warns about an unsplittable dataset (%i training, %i held out)', async (trainRows, evalRows) => {
+  const listDatasetSources = vi.fn().mockResolvedValue([{ id: 'generate' }]);
+  const buildDataset = vi.fn().mockResolvedValue({ id: 'single', name: 'one', manifest: { rows: 3, trainRows, evalRows, evalRatio: 0.1 } });
+  renderWithHost(<BuildDatasetPanel projectId={4} />, makeTestHost({ client: { listDatasetSources, buildDataset } }));
+  await vi.waitFor(() => expect(optionTexts()).toEqual(['modelStudio.build.source.generate']));
+  fireEvent.change(screen.getByRole('textbox', { name: 'modelStudio.build.field.capabilityPrompt' }), { target: { value: 'Write SQL' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'modelStudio.build.nameLabel' }), { target: { value: 'one' } });
+  fireEvent.click(screen.getByRole('button', { name: 'modelStudio.build.run' }));
+  expect(await screen.findByText('modelStudio.build.incompleteSplit')).toBeTruthy();
+});

@@ -2305,5 +2305,6 @@
   "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.": "Votre compte {provider} n’est joignable que par un hôte d’agents, et aucun hôte en ligne actuellement n’a été enregistré par un gestionnaire de l’espace de travail ni par vous ; cette exécution a donc utilisé le pool de modèles partagé au lieu de votre propre modèle. Demandez à un gestionnaire d’enregistrer l’hôte, ou connectez le vôtre.",
   "Requires Manager role": "Nécessite le rôle Gestionnaire",
   "Requires Owner role": "Nécessite le rôle Propriétaire",
-  "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.": "Le modèle de plongement a utilisé uniquement les 1 024 premiers jetons d’un texte long. Le texte original reste inchangé."
+  "The embedding model used only the first 1,024 tokens of a long text. The original text is unchanged.": "Le modèle de plongement a utilisé uniquement les 1 024 premiers jetons d’un texte long. Le texte original reste inchangé.",
+  "All rows landed in one split. Add examples from more independent groups and rebuild to get both training and evaluation data.": "Toutes les lignes sont dans le même sous-ensemble. Ajoutez des exemples provenant d’autres groupes indépendants et recréez le jeu de données pour obtenir des données d’entraînement et d’évaluation."
 }

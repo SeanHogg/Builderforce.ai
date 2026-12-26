@@ -105,6 +105,7 @@
       "building": "Building...",
       "run": "Build dataset",
       "done": "Built {name}",
+      "incompleteSplit": "All rows landed in one split. Add examples from more independent groups and rebuild to get both training and evaluation data.",
       "datasetId": "Dataset {id}",
       "traceId": "Trace {id}",
       "viewPipeline": "View pipeline"

@@ -1913,5 +1913,9 @@
   "translationGetTranslator": {
     "message": "Descargar",
     "description": "Chat: action beside the hint that opens the model picker's Download"
+  },
+  "modelStudioIncompleteSplit": {
+    "message": "Todas las filas quedaron en una sola partición. Añade ejemplos de más grupos independientes y vuelve a crear el conjunto para obtener datos de entrenamiento y evaluación.",
+    "description": "Model Studio dataset split warning"
   }
 }

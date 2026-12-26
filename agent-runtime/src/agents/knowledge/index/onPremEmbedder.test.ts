@@ -145,3 +145,37 @@ describe("regression: the Bfi embedder specifier", () => {
     expect(Object.keys(manifest.exports)).toContain(subpath);
   });
 });
+
+it("regression: custom GGUF knowledge vectors never use a catalog name or expose a local path", async () => {
+  const h = host({ model: false });
+  const fingerprints = new Set<string>();
+  for (const name of ["first.gguf", "second.gguf"]) {
+    const modelFile = path.join(h.deps.modelDir!, name);
+    writeFileSync(modelFile, name);
+    installOnPremEmbedder({ ...h.deps, modelFile });
+    expect(await onPremEmbedder(modelFile)).toBeUndefined();
+    await h.runIdle();
+    const port = await onPremEmbedder(modelFile);
+    expect(port?.fingerprint).toMatch(/^emb1\|local\|gguf-[0-9a-f]{64}\|/);
+    expect(port?.fingerprint).not.toContain(name);
+    fingerprints.add(port!.fingerprint);
+  }
+  expect(fingerprints.size).toBe(2);
+  expect(h.store.download).not.toHaveBeenCalled();
+});
+
+it("regression: a replaced GGUF cannot label resident vectors with a new file identity", async () => {
+  const h = host({ model: false });
+  const modelFile = path.join(h.deps.modelDir!, "replace.gguf");
+  writeFileSync(modelFile, "one");
+  installOnPremEmbedder({ ...h.deps, modelFile });
+  await onPremEmbedder(modelFile);
+  await h.runIdle();
+  const original = await onPremEmbedder(modelFile);
+  expect((await original!.embed(["before"]))[0]).toEqual(new Float32Array(4));
+  writeFileSync(modelFile, "two replacement");
+  await expect(original!.embed(["after"])).rejects.toThrow(/changed/);
+  await onPremEmbedder(modelFile);
+  await h.runIdle();
+  expect(await onPremEmbedder(modelFile)).toBeUndefined();
+});
