@@ -3,6 +3,10 @@
 - The CLI bundles the embedder adapter and checks the imports of the packed package (`4aa8bdd53` and `3317b713c`).
 - Packaging, startup checks on Windows and Linux, and publication run in separate jobs (`70f5282ec`). REL-G031 tracks verification of the published replacement.
 
+## Resolved 2026-12-26 — Editor translations
+
+- Removed 100 unused messages per editor language. All 1,676 translation calls resolve and the five catalogs agree on placeholders.
+
 ## Resolved 2026-12-26 — Account knowledge migration test uses the Node URL type
 
 The migration fixture passes a Node URL to readFileSync so the API type check uses matching filesystem and URL declarations.
