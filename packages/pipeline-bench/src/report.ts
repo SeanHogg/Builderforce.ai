@@ -62,6 +62,8 @@ export interface CellReport {
   userStopMs?: Distribution;
   /** Turns whose masked request hash changed from the recorded one; turns with no recorded hash. */
   drift: { changed: number; unrecorded: number };
+  /** Current repeats against the first run. Historical cassette coverage is independent. */
+  repeatChecks?: ReturnType<typeof compareRepeats>;
   /** Informational (D8 §2.5): how many engineering standards failed in any repeat's ledger; absent when no repeat carried one. */
   standardsFails?: number;
   /** The ids behind {@link standardsFails}, first-seen order; present exactly when it is. */
@@ -216,6 +218,7 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     repeats: runs.length,
     stages: stageSamples(runs),
     dispatchByTool: dispatchByTool(runs),
+    ...(records.length > 1 ? { repeatChecks: compareRepeats(records) } : {}),
     ...catalogCache(runs),
     endToEndMs: dist(runs.map((r) => r.endToEndMs)),
     overheadMs: dist(runs.map((r) => Math.max(0, r.endToEndMs - (r.modelMs ?? 0)))),
@@ -239,6 +242,28 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     ...cellEfficiency(runs),
     compute: cellCompute(runs),
     errors: runs.flatMap((r) => (r.error ? [r.error] : [])),
+  };
+}
+
+/** Compare by lane and ordinal so interleaved children do not manufacture drift.
+ * Only counts enter the report, never answer text, request bodies or hashes. */
+function compareRepeats(records: readonly BenchRecord[]) {
+  const first = records[0]!;
+  const reference = new Map(first.drift.map(d => [d.turn, d.hash]));
+  let requestDifferences = 0, answerDifferences = 0, verificationDifferences = 0;
+  let requests = false, verified = false;
+  for (let i = 1; i < records.length; i++) {
+    const { run, drift } = records[i]!;
+    requests ||= first.drift.length > 0 || drift.length > 0;
+    verified ||= first.run.verified !== undefined || run.verified !== undefined;
+    if (drift.length !== reference.size || drift.some(d => reference.get(d.turn) !== d.hash) || new Set(drift.map(d => d.turn)).size !== reference.size) requestDifferences++;
+    if (run.outcomeText !== first.run.outcomeText) answerDifferences++;
+    if (run.verified !== first.run.verified) verificationDifferences++;
+  }
+  return {
+    comparisons: records.length - 1, answerDifferences,
+    ...(requests ? { requestDifferences } : {}),
+    ...(verified ? { verificationDifferences } : {}),
   };
 }
 
