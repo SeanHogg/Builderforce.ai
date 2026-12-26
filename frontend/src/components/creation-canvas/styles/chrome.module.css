@@ -258,11 +258,11 @@
        this wrapper (see `CreationCanvas.tsx`), so the band it publishes is everything in it. */
   :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome { position:absolute; z-index:20; top:0; left:0; right:0; display:flex; flex-direction:column; }
   /* A sheet opened from it (the ••• menu, the stage stepper, the invite panel, the template browser) goes over the prompt
-     (`.composerDock`, 21), as `.region` does for the desktop header's menus. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome:has([data-placement='sheet'], [role='dialog'], .templateFilters) { z-index:22; }
+     (`.composerDock`, 21) and the Brain pill in its header row (`.brainDockLauncher`, 22). */
+  :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome:has([data-placement='sheet'], [role='dialog'], .templateFilters) { z-index:23; }
 }
 /* On a screen this short (a phone at 200% zoom) the prompt is taller than what the app bar leaves it. The bar stays on top:
    the way back and the ••• menu must be reachable, and the box to type in is at the prompt's other end. */
 @media (max-height:480px) and (max-width:767px) {
-  :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome { z-index:22; }
+  :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome { z-index:23; }
 }

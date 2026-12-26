@@ -20,7 +20,7 @@ import { questionGlyph } from './ui/glyphs';
 export const questionSegItem = (labels: KnowledgeGraphLabels, id: QuestionId): SegItem => ({ id, label: chipLabel(labels, id), glyph: questionGlyph(id) });
 
 /** The All questions trigger's content: the icon of the question it names (else More), its words and the ▾. */
-export const moreTrigger = (glyphId: string, words: string) => <>{questionGlyph(glyphId) ?? questionGlyph('more')}<span>{words}</span><span aria-hidden="true"> ▾</span></>;
+export const moreTrigger = (glyphId: string, words: string) => <>{questionGlyph(glyphId) ?? questionGlyph('more')}<span className="kg-more-words">{words}</span><span aria-hidden="true"> ▾</span></>;
 
 export interface QuestionBarProps {
     labels: KnowledgeGraphLabels;

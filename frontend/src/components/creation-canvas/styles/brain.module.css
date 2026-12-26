@@ -207,6 +207,15 @@
   /* Centred above the composer rather than pinned to a corner: it carries a COUNT now,
        which is an announcement and not a corner affordance. */
   :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-side='left'], :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-side='right'] { left:50%; right:auto; transform:translateX(-50%); min-height:44px; padding:0 16px 0 10px; font-size:13px; }
+  /* While the prompt floats, the pill sits IN the prompt's header row, centred between its name and its two buttons, so
+       it covers neither the World nor its timeline. `--composer-space` is the prompt's measured top edge; the row's middle
+       is 21px below it (1px border, 8px padding, half of a 24px button). Over the prompt (21), under an open sheet (23). */
+  :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncher[data-prompt='float'] { z-index:22; left:112px; right:76px; bottom:calc(var(--composer-space) - 37px); box-sizing:border-box; width:fit-content; max-width:170px; height:32px; min-height:0; margin-inline:auto; padding:0 12px 0 10px; font-size:12px; transform:none; }
+  :global([data-canvas-shell]:not([data-host='editor'])) .brainDockLauncherText { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* The prompt's own menus open upward over its header row: the pill steps aside while one is open. */
+  :global([data-canvas-shell]:not([data-host='editor']):has([data-testid='canvas-composer'] :is([aria-expanded='true'], .bf-cmp-typeahead))) .brainDockLauncher[data-prompt='float'] { visibility:hidden; }
+  /* No floating prompt: `--composer-space` is 0 and the World's 64px timeline is the bottom edge. */
+  :global([data-canvas-shell]:not([data-host='editor']):has(.aw-timeline)) .brainDockLauncher:not([data-prompt='float']) { bottom:calc(var(--composer-space) + 72px); }
   /* A phone has no room for a reading measure — the column IS the viewport. The rail
        still owns the left edge, so the transcript starts clear of it. */
   :global([data-canvas-shell]:not([data-host='editor'])) .chatSurface { --chat-surface-width:100%; }

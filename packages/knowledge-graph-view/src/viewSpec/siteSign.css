@@ -9,3 +9,19 @@
    open drawer above 760px. Narrower, an open drawer covers it, so there the drawer starts collapsed (AgentWorldSurface.tsx). */
 .aw-stage > .aw-sign[data-guidance] { inset: auto calc(var(--bf-ctl-size, 32px) + 38px) 12px auto; }
 .aw-sign[data-guidance] .aw-sign__status { display: block; max-width: none; white-space: normal; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* The web canvas on a phone (never the editor's World): the guidance is a short strip across the bottom of the stage, right of
+   the 28px drawer strip. The pips float at the end of the first line and the words flow round them, so a long language wraps
+   and never runs under them; "Site" is kept for assistive tech only. */
+@media (max-width: 760px) {
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance] { display: block; inset: auto 12px 12px 40px; width: auto; max-width: none; padding: 6px 8px; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance] .aw-sign__hd { float: inline-end; margin-block-end: -4px; margin-inline-start: 8px; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance] .aw-sign__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance] [role='status'] { line-height: 1.3; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance] [role='status'] > p { display: inline; line-height: inherit; overflow-wrap: anywhere; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance] .aw-sign__status { margin-inline-end: 6px; }
+}
+/* A stage too short to hold the control column above the strip: the strip ends before the column. */
+@media (max-width: 420px) and (max-height: 740px), (min-width: 421px) and (max-width: 760px) and (max-height: 820px) {
+  [data-canvas-shell]:not([data-host='editor']) .aw-stage > .aw-sign[data-guidance] { inset-inline-end: calc(var(--aw-rail-ctl, calc(var(--bf-ctl-size, 32px) + 20px)) + 18px); }
+}

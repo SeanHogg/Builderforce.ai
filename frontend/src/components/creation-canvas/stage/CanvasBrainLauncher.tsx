@@ -30,7 +30,8 @@ export const CanvasBrainLauncher = memo(function CanvasBrainLauncher() {
   const { brainDock } = useSessionDockSlice();
   const { updateBrainDock } = useCanvasComposerRuntime();
   const { brainPlacement, brainNode, brainUnreadReplies: unreadReplies } = useCanvasActionGroup('brain');
-  const { brainDockDrawn } = useCanvasChatPlacement();
+  // The placement in effect, not the stored preference: a prompt set to dock floats while the Brain panel is shut.
+  const { brainDockDrawn, effectivePromptPlacement } = useCanvasChatPlacement();
   const side = brainDock.side;
   /**
    * Brain is closed and has no other way back. PRESENTING DOES NOT HIDE IT: a presentation is shown beside the
@@ -56,14 +57,15 @@ export const CanvasBrainLauncher = memo(function CanvasBrainLauncher() {
   return (
     <SurfaceLauncher
       className={styles.brainDockLauncher}
-      dataAttrs={{ 'data-testid': 'canvas-brain-launcher', 'data-side': side, 'data-state': decisions > 0 ? 'conflicts' : thinking ? 'running' : unreadReplies > 0 ? 'unread' : 'idle' }}
+      // `data-prompt`: on a phone the pill sits in the floating prompt's header row (`brain.module.css`).
+      dataAttrs={{ 'data-testid': 'canvas-brain-launcher', 'data-side': side, 'data-prompt': effectivePromptPlacement === 'float' ? 'float' : 'none', 'data-state': decisions > 0 ? 'conflicts' : thinking ? 'running' : unreadReplies > 0 ? 'unread' : 'idle' }}
       // The conflicts card lives in the DOCKED conversation, so that is where this opens.
       // Opening the Brain never ends a presentation: the two are shown side by side.
       onOpen={() => updateBrainDock({ open: true, ...(decisions > 0 ? { mode: 'docked' as const } : {}) })}
       running={thinking}
       label={label}
       markSize={14}
-      text={decisions > 0 || unreadReplies > 0 ? unread : t('brain')}
+      text={<span className={styles.brainDockLauncherText}>{decisions > 0 || unreadReplies > 0 ? unread : t('brain')}</span>}
     />
   );
 });
