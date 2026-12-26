@@ -146,4 +146,6 @@ export async function refreshKimiOAuth(
   const error = new Error(`Kimi token refresh failed (HTTP ${status}): ${detail}`) as Error & { status?: number };
   // The credential resolver reads `status` to decide `revoked` versus a transient blip: a
   // spent or revoked refresh token must disconnect, not retry forever.
-  error.status = outc
+  error.status = outcome.kind === 'unauthorized' ? 401 : status;
+  throw error;
+}

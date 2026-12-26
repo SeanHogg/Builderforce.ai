@@ -100,22 +100,26 @@ async function buildLocked(repo, job, lock, reader) {
 
   rmSync(job.stamp, { force: true });
   const ok = (await build(job, lock)) && job.complete();
-  const moved = movedInputs(before, look());
+  const moved = movedInputs(before, look(createInputReader(repo)));
   if (moved.length) return { status: 'moved', moved };
   if (!ok) return { status: 'failed' };
   writeFileSync(job.stamp, `${before.digest}\n`);
   return { status: 'built' };
 }
 
-async function buildOne(repo, job) {
+async function buildOne(repo, job, levelReader) {
   try {
     if (!existsSync(join(repo, 'node_modules'))) throw new Error(`${repo} has no node_modules: install first`);
+    let reader = levelReader;
     const lock = await acquireLock(lockFile(repo, job), {
       waitMs: LOCK_WAIT_MS,
-      onWait: (pid) => say(`${job.name}: waiting for process ${pid}, which is building it`),
+      onWait: (pid) => {
+        reader = undefined; // what was read before the wait may be old by now
+        say(`${job.name}: waiting for process ${pid}, which is building it`);
+      },
     });
     try {
-      return await buildLocked(repo, job, lock);
+      return await buildLocked(repo, job, lock, reader ?? createInputReader(repo));
     } finally {
       await lock.release();
     }
@@ -125,13 +129,16 @@ async function buildOne(repo, job) {
   }
 }
 
-/** The builds of one level, at most `limit` at a time; a failure never stops its siblings. */
-async function runLevel(repo, jobs, limit, record) {
+/**
+ * The builds of one level, at most `limit` at a time; a failure never stops its siblings. Those that start at once share
+ * `reader`. One that starts after another build looks for itself: people edit while builds run.
+ */
+async function runLevel(repo, jobs, limit, reader, record) {
   let next = 0;
   const worker = async () => {
-    while (next < jobs.length) {
+    for (let shared = reader; next < jobs.length; shared = undefined) {
       const job = jobs[next++];
-      record(job, await buildOne(repo, job));
+      record(job, await buildOne(repo, job, shared));
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, jobs.length) }, worker));

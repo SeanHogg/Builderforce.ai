@@ -11,7 +11,7 @@ import { unembeddedMarkerPath } from './hostIndexStore.js';
 import { SAVE_LOCK_WAIT_MS, tryIndexLock } from './indexLock.js';
 import { partialVectorsPath } from './partialVectors.js';
 import { knowledgeIndexPath } from './persistence.js';
-import { fileGraph, manualIdle, memoryFiles, scriptedEmbedder, sharedDisk, withinGuard, type MemoryFiles } from './testkit.test-util.js';
+import { fileGraph, manualIdle, memoryFiles, scriptedEmbedder, sharedDisk, type MemoryFiles } from './testkit.test-util.js';
 
 vi.mock('@seanhogg/builderforce-memory/knowledge', async (original) => {
     const real = await original<typeof import('@seanhogg/builderforce-memory/knowledge')>();

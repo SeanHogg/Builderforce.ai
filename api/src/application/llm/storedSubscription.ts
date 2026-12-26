@@ -19,11 +19,12 @@ import type { LlmProvider } from './llmProviderCatalog';
 import { loadProviderRow } from './loadProviderRow';
 import { isRevokedRefresh } from './subscriptionOAuthCode';
 import type { ByoUnresolvedReason, SubscriptionOAuthTokens } from './tenantCredentialTypes';
-import { invalidateProviderCredential, writeProviderCredential } from './tenantProviderKeyStore';
+import { invalidateProviderCredential, replaceUnchangedOAuthCredential, writeProviderCredential } from './tenantProviderKeyStore';
 
 type Env = HonoEnv['Bindings'];
 
-/** How long a caller waits for another's refresh, and how long a silent holder keeps the lock. */
+/** How long a caller waits for another's refresh, and how long a silent holder keeps the lock. A
+ *  refresh is at most two provider requests of `OAUTH_REQUEST_TIMEOUT_MS`, which end well before that. */
 const LOCK_WAIT = '8s';
 const HOLDER_IDLE_LIMIT = '30s';
 
@@ -58,10 +59,28 @@ async function decodeTokens<T extends SubscriptionOAuthTokens>(
   }
 }
 
+/**
+ * Save, outside the failed transaction, tokens the provider has already issued: the refresh token
+ * they came from is spent, so losing them would disconnect the account for everyone. Written once,
+ * and only over the credential they were refreshed from.
+ */
+async function keepIssuedTokens(
+  env: Env, tenantId: number, provider: LlmProvider, issued: { from: string; tokens: SubscriptionOAuthTokens }, cause: unknown,
+): Promise<void> {
+  const report = (error: unknown, operation: string) => reportCaughtError(error, {
+    source: 'application/llm/storedSubscription.ts', operation, context: { tenantId, provider },
+  }, { env });
+  report(cause, 'storeRotated');
+  await replaceUnchangedOAuthCredential(env, tenantId, provider, JSON.stringify(issued.tokens), issued.from)
+    .catch((error: unknown) => report(error, 'keepIssuedTokens'));
+}
+
 /** The stored tokens under the row lock, refreshed when still unusable once the lock is held. */
 async function rotateUnderLock<T extends SubscriptionOAuthTokens>(
   env: Env, tenantId: number, provider: LlmProvider, rules: SubscriptionRules<T>,
 ): Promise<StoredSubscription<T>> {
+  /** The provider's answer, and the ciphertext it replaces, from the moment the provider gave it. */
+  const issued: Array<{ from: string; tokens: T }> = [];
   const outcome = await inTransaction(buildDatabase(env), async (tx): Promise<StoredSubscription<T> & { rotated?: true }> => {
     await tx.execute(sql`SELECT set_config('lock_timeout', ${LOCK_WAIT}, true), set_config('idle_in_transaction_session_timeout', ${HOLDER_IDLE_LIMIT}, true)`);
     const [row] = await tx
@@ -75,11 +94,16 @@ async function rotateUnderLock<T extends SubscriptionOAuthTokens>(
     if (!stored) return { tokens: null, reason: 'undecryptable' };
     if (rules.usable(stored)) return { tokens: stored };
     const tokens = await rules.refresh(stored.refresh);
+    issued.push({ from: row.keyEnc, tokens });
     await writeProviderCredential(tx as unknown as Db, env, tenantId, provider, JSON.stringify(tokens), 'oauth', null);
     return { tokens, rotated: true };
+  }).catch(async (error: unknown): Promise<StoredSubscription<T> & { rotated?: true }> => {
+    if (!issued[0]) throw error;
+    await keepIssuedTokens(env, tenantId, provider, issued[0], error);
+    return { tokens: issued[0].tokens, rotated: true };
   });
   if (outcome.rotated) {
-    // The new tokens are committed. A cached copy that outlives a failed drop is re-read from
+    // The new tokens are stored. A cached copy that outlives a failed drop is re-read from
     // the database before anything is rotated, so it must not cost this caller its answer.
     await invalidateProviderCredential(env, tenantId, provider).catch((error: unknown) => {
       reportCaughtError(error, {

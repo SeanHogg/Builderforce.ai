@@ -41,9 +41,16 @@ export function documentNames(
   const idOf = new Map<string, number>();
   const nameOfPath = new Map<string, number>();
   const sameDocument: Array<[number, number]> = [];
+  // A fact is listed under every root that has a file at one of its paths, so each written path is keyed once.
+  const keys = new Map<string, string>();
   for (const [rootId, facts] of factsOf) {
     const folder = keyOf(folders.get(rootId) ?? '');
-    for (const path of new Set(facts.map((f) => keyOf(f.fileAnchors[0]?.path ?? '')))) {
+    for (const written of new Set(facts.map((f) => f.fileAnchors[0]?.path ?? ''))) {
+      let path = keys.get(written);
+      if (path === undefined) {
+        path = keyOf(written);
+        keys.set(written, path);
+      }
       if (!path) continue;
       const name = folder ? `${folder}/${path}` : path;
       let id = idOf.get(name);

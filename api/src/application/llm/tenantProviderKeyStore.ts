@@ -18,6 +18,16 @@ import type { SubscriptionOAuthTokens } from './tenantCredentialTypes';
 type Env = HonoEnv['Bindings'];
 
 /**
+ * What a write puts over a stored credential. A NEW `id` on every write, because the row is
+ * replaced IN PLACE: without it a rotated key (or a reconnected account) is indistinguishable
+ * from the credential it replaced, and last month's spend silently re-attributes to a credential
+ * that never incurred it. Minting here retires the old instance — historical usage keeps naming
+ * it — and starts a new one. See migration 0953.
+ */
+const newInstance = (keyEnc: string, authType: 'api_key' | 'oauth') =>
+  ({ id: sql`gen_random_uuid()`, keyEnc, authType, updatedAt: sql`NOW()` });
+
+/**
  * THE credential upsert: encrypt at rest, upsert in place. `db` may be a transaction handle; the
  * caller drops the cached copies ({@link invalidateProviderCredential}) once the write is committed.
  */
@@ -36,13 +46,28 @@ export async function writeProviderCredential(
     .values({ tenantId, provider, keyEnc, authType, createdByUserId: userId })
     .onConflictDoUpdate({
       target: [tenantLlmProviderKeys.tenantId, tenantLlmProviderKeys.provider],
-      // A NEW `id` on every write, because this row is upserted IN PLACE: without it a
-      // rotated key (or a reconnected account) is indistinguishable from the credential it
-      // replaced, and last month's spend silently re-attributes to a credential that never
-      // incurred it. Minting here retires the old instance — historical usage keeps naming
-      // it — and starts a new one. See migration 0953.
-      set: { id: sql`gen_random_uuid()`, keyEnc, authType, updatedAt: sql`NOW()` },
+      set: newInstance(keyEnc, authType),
     });
+}
+
+/**
+ * Store an OAuth credential over the one whose ciphertext is still `previousKeyEnc`. False, and
+ * nothing written, when the row was changed or removed since that was read.
+ */
+export async function replaceUnchangedOAuthCredential(
+  env: Env, tenantId: number, provider: LlmProvider, plaintext: string, previousKeyEnc: string,
+): Promise<boolean> {
+  const keyEnc = await encryptSecretForStorage(plaintext, credentialSecret(env), { tenantId });
+  const replaced = await buildDatabase(env)
+    .update(tenantLlmProviderKeys)
+    .set(newInstance(keyEnc, 'oauth'))
+    .where(and(
+      eq(tenantLlmProviderKeys.tenantId, tenantId),
+      eq(tenantLlmProviderKeys.provider, provider),
+      eq(tenantLlmProviderKeys.keyEnc, previousKeyEnc),
+    ))
+    .returning({ id: tenantLlmProviderKeys.id });
+  return replaced.length > 0;
 }
 
 /**

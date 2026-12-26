@@ -123,6 +123,43 @@ describe('rotating a stored subscription', () => {
     expect((await stored())!.auth_type).toBe('api_key');
   });
 
+  describe('when the transaction fails after the provider answered', () => {
+    /** Run the work, then lose the transaction before it commits; `meanwhile` lands after it. */
+    const loseCommit = (meanwhile: () => Promise<unknown> = async () => undefined) => {
+      const db = box.db as { transaction: (work: (tx: unknown) => Promise<unknown>) => Promise<unknown> };
+      const run = db.transaction.bind(db);
+      return vi.spyOn(db, 'transaction').mockImplementationOnce(async (work) => {
+        await run(async (tx) => { await work(tx); throw new Error('commit lost'); }).catch(async (error: unknown) => {
+          await meanwhile();
+          throw error;
+        });
+      });
+    };
+
+    it('regression: the new tokens are saved once and used, and the failure is reported', async () => {
+      loseCommit();
+      expect((await resolve()).tokens).toMatchObject({ access: 'A2', refresh: 'R2' });
+      expect(JSON.parse((await stored())!.key_enc.slice(4))).toMatchObject({ access: 'A2', refresh: 'R2' });
+      expect(box.report).toHaveBeenCalledWith(expect.objectContaining({ message: 'commit lost' }), expect.objectContaining({ operation: 'storeRotated' }), expect.anything());
+      expect((await resolve()).tokens?.access).toBe('A2');
+      expect(presented).toEqual(['R1']);
+    });
+
+    it('regression: a credential changed meanwhile is not overwritten', async () => {
+      loseCommit(() => store({ access: 'B1', refresh: 'S1', expires: Date.now() + HOUR }));
+      expect((await resolve()).tokens?.access).toBe('A2');
+      expect(JSON.parse((await stored())!.key_enc.slice(4))).toMatchObject({ access: 'B1', refresh: 'S1' });
+    });
+
+    it('a second failed save is reported too, and this caller still gets the token', async () => {
+      loseCommit(() => pg.exec('ALTER TABLE tenant_llm_provider_keys RENAME TO away'));
+      try {
+        expect((await resolve()).tokens?.access).toBe('A2');
+      } finally { await pg.exec('ALTER TABLE away RENAME TO tenant_llm_provider_keys'); }
+      expect(box.report).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ operation: 'keepIssuedTokens' }), expect.anything());
+    });
+  });
+
   it('a cache that cannot be dropped after the rotation is reported and does not lose the new token', async () => {
     box.invalidate.mockRejectedValue(new Error('kv down'));
     expect((await resolve()).tokens?.access).toBe('A2');

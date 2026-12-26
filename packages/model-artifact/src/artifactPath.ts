@@ -86,8 +86,7 @@ export function isSafeArtifactPath(path: unknown): path is string {
   if (path.startsWith('/') || path.includes('\\') || path.includes(':')) return false;
   for (let i = 0; i < path.length; i += 1) if (isControlCode(path.charCodeAt(i))) return false;
   if (hasLoneSurrogate(path)) return false;
-  // The root completion marker cannot also be a payload file or a payload directory.
-  const root = withoutTrailingDotsAndSpaces(path.split('/', 1)[0]!).toLowerCase();
-  if (root === TENANT_MANIFEST_SIDECAR) return false;
+  // The root completion marker cannot also be a payload file or a payload directory, on any filesystem.
+  if (foldedArtifactPath(path.split('/', 1)[0]!) === TENANT_MANIFEST_SIDECAR) return false;
   return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..' && !isBlank(segment));
 }
