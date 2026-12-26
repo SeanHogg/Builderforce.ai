@@ -1,3 +1,19 @@
+## ✅ RESOLVED 2026-12-25 — The Agent World on a phone matches the mockup's layout
+
+Live at 360x780 the World was 354px tall, under a three-row toolbar, with the site card and the Brain pill over it. Web canvas only; desktop and VS Code keep their layout.
+
+- **Height.** The board fills the shell: the 50px kept for a session bar that now floats is gone (`CreationCanvas.module.css`). The health chip takes a row above the World only when the app has problems (`AppHealthPill`, `onlyProblems`).
+- **Toolbar.** Two rows: the pressed question is an icon, and "All questions" shortens instead of wrapping (`worldHud.css`).
+- **Site card.** A short strip across the bottom, its text complete, wrapping round the L0-L3 pips (`siteSign.css`).
+- **Brain pill.** It sits in the floating prompt's header row, and clears the timeline when the prompt is closed (`CanvasBrainLauncher`, `data-prompt`).
+- **Measured.** The new styles applied to the live page at 360x780, dark and light, before the health chip change: World 354 → 404px (572px with the prompt closed), site card 110 → 65px, no sideways scroll.
+- **Review.** One fresh review, no blocking defect; its spacing finding is fixed. Duplicate check against 65a14b843: touched files 0 after, clones 0, unused exports and files 0.
+- **Still different from the mockup:** the prompt and the bottom navigation, which the mockup does not draw on a phone, take the rest of the height.
+
+## ✅ RESOLVED 2026-12-25 — The iOS build finds its lint configuration again
+
+`agent-runtime/.swiftformat` was deleted in a clean-up and the later restore missed it, so the iOS lint step failed. The file is back, `native-apps.yml` runs when either shared lint configuration changes, and `scripts/lib/nativeLintConfigs.test.mjs` fails if one goes missing. All five native app jobs passed (run 51869070642).
+
 ## ✅ RESOLVED 2026-12-25 — The pipeline bench catches a surface whose checkpoint store changes kind
 
 - **Gap.** Stores that keep nothing now skip the per-step checkpoint (`RunStore.durable: false`). A cloud or workforce store marked that way by mistake would lose durable resume, and on workforce no replay finding would have said so.

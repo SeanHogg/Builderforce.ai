@@ -77,10 +77,23 @@
   .aw-zoomrail__track { display:none; }
   .aw-modes .lbl, .aw-modes .ds-tab[aria-pressed=true] .lbl { display:none; }
 }
+/* The web canvas on a phone (never the editor's World): the HUD is two rows, three question icons with "All 13 questions",
+   then Colour and Height. The pressed question is an icon too (its button has an accessible name), and the All questions words
+   shorten rather than wrap where a language, or the question they name, is longer than the row. `!important` is what wins over
+   the inline styles of `Seg` and `Menu`. */
+@media (max-width:760px) {
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] > [data-seg] > .lbl { display:none; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-slot { min-width:0; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] { flex-wrap:nowrap !important; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] > [data-seg] { flex:none; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] > div { flex:0 1 auto !important; min-width:0; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group > [role=group] :is([data-pending-control], [aria-haspopup]) { min-width:0; max-width:100%; padding-inline:4px !important; gap:4px !important; }
+  [data-canvas-shell]:not([data-host='editor']) .aw-hud-group .kg-more-words { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+}
 @media (max-width:420px) {
   /* The compact rail (mockup 567, `#zoomrail { width:58px }`): a coarse pointer's 44px controls would run the 6-control column
      off a short phone stage, so they cap at 36px while the tap target stays >= 32px; the column scrolls before it overruns. */
-  .aw-topbar, .aw-zoomrail { --aw-rail-ctl:max(32px, min(var(--bf-ctl-size,32px), 36px)); }
+  .aw-topbar, .aw-zoomrail, .aw-sign { --aw-rail-ctl:max(32px, min(var(--bf-ctl-size,32px), 36px)); }
   .aw-topbar { left:36px; right:calc(var(--aw-rail-ctl) + 18px); gap:4px; }
   .aw-zoomrail { right:6px; top:8px; padding:3px; gap:3px; width:calc(var(--aw-rail-ctl) + 8px); max-height:calc(100% - 16px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
   .aw-zoomrail .ds-btn { width:var(--aw-rail-ctl); height:var(--aw-rail-ctl); min-width:32px; min-height:32px; border-radius:7px; }

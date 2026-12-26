@@ -55,7 +55,7 @@ export function Seg({ label, items, value, onPick, trailing, style }: SegProps) 
                         onClick={() => onPick(item.id)}
                     >
                         {item.glyph}
-                        {shown ? <span>{item.label}</span> : <span style={visuallyHidden}>{item.label}</span>}
+                        {shown ? <span className="lbl">{item.label}</span> : <span style={visuallyHidden}>{item.label}</span>}
                     </button>
                 );
             })}

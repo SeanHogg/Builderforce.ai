@@ -338,18 +338,20 @@
   /* On a phone the dock is a bottom sheet, so it claims NO side. The width is
          written inline by the component, and !important is what lets the phone
          layout win against it — otherwise the palette toggle and the board chrome
-         are pushed a dock's width off a 360px screen. */
+         are pushed a dock's width off a 360px screen.
+
+         No height here: the board fills the shell as on a desktop. The app bar floats over
+         it (`.canvasPhoneChrome`), and `--canvas-top-chrome-space` reserves its band. */
       --brain-dock-left:0px !important;
       --brain-dock-right:0px !important;
-      height:calc(100% - 50px);
   }
+  /* With no floating prompt the Brain pill (44px, 8px above the timeline) stands at the bottom of the
+       World: the site card, which must be read in full, stands above it. */
+  .flowWrap:has([data-testid='canvas-brain-launcher']:not([data-prompt='float'])) :global(.aw-stage > .aw-sign[data-guidance]) { bottom:60px; }
   /* The composer is a dock on phones, so the interactive viewport must end
        above it. Nodes and React Flow controls can no longer settle underneath
        the prompt. */
   .flowWrap :global(.react-flow) { height:calc(100% - var(--composer-space)); }
-  /* The phone session bar is 50px, not 54 — keep the board's height in step with
-       it while the canvas owns the viewport. */
-  &[data-fullscreen='true'] .flowWrap { height:calc(100% - 50px); }
   .flowWrap :global(.react-flow__minimap) { display:none; }
   .flowWrap :global(.react-flow__controls) { display:none; }
   /* BRAIN NEVER COVERS THE SURFACE UNINVITED, and on a phone that means a SHEET with a

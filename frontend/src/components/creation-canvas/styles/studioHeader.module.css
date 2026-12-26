@@ -106,6 +106,9 @@
 @media (max-width:720px) {
   .pillText { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 }
+/* The health chip of a phone's World (`AppHealthPill onlyProblems`): its own width at the row's start, its count always read. */
+.problemsRow { display:flex; align-self:flex-start; padding:4px 8px; }
+.problemsRow .pillText { position:static; width:auto; height:auto; overflow:visible; clip:auto; }
 
 .account { display:flex; align-items:center; gap:4px; }
 .account:empty { display:none; }
