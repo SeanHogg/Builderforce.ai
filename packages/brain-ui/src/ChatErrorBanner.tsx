@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ChatErrorAction } from '@seanhogg/builderforce-brain-embedded';
 import { chatErrorMessage } from './chatErrorMessage';
+import { DEFAULT_LOCAL_MODEL_LABELS } from './localModels/labels';
 import type { ComposerMenuSection } from './promptOptions/PromptOptionsMenu';
 
 /**
@@ -59,6 +60,14 @@ export interface ChatErrorBannerLabels {
   gpuLost: string;
   /** The model file holds a weight type no backend here runs - replaces `bfi_unsupported_type`. */
   modelFormatUnsupported: string;
+  /** The model's own chat template refuses this conversation - replaces `prompt_refused`. */
+  promptRefused: string;
+  /** No local engine loads the model's family - replaces `architecture_unsupported`. The model list's own field and
+   *  string (`LocalModelLabels.localReasonArchitecture`): a host passes that one, never a second copy. */
+  localReasonArchitecture: string;
+  /** The GPU has too little memory for the model - replaces `gpu_out_of_memory` and `gpu_buffer_limit`. The model
+   *  list's own string too (`LocalModelLabels.localReasonVram`). */
+  localReasonVram: string;
   /** A continuation took too long - replaces `continuation_timed_out`; the words are kept and read with the next message. */
   continuationTimedOut: string;
   /** The selected model is not answering - replaces the raw interruption. Must contain the literal `{model}` token. */
@@ -116,6 +125,9 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   modelKeepsCrashing: 'This model keeps crashing on this device. Remove it, or try another model.',
   gpuLost: "The GPU stopped working, and this model can't run without it. Restart the app to use the GPU again, or pick another model.",
   modelFormatUnsupported: "This model file uses a number format that can't run on this device. Pick another model.",
+  promptRefused: "This model can't accept this conversation. Start a new chat, or pick another model.",
+  localReasonArchitecture: DEFAULT_LOCAL_MODEL_LABELS.localReasonArchitecture,
+  localReasonVram: DEFAULT_LOCAL_MODEL_LABELS.localReasonVram,
   continuationTimedOut: 'That took too long. Your message is kept and will be read with your next message.',
   modelUnresponsive: "{model} isn't responding. Choose another model to continue.",
   chooseAnotherModel: 'Choose model',

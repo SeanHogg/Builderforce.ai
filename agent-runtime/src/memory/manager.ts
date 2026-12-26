@@ -292,36 +292,8 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       await this.waitForLexicalWarmup();
       const scopeAtSearch = this.readMeta()?.scopeKey;
 
-      // Extract keywords for better FTS matching on conversational queries
-      // e.g., "that thing we discussed about the API" → ["discussed", "API"]
-      const keywords = extractKeywords(cleaned);
-      const searchTerms = keywords.length > 0 ? keywords : [cleaned];
-
-      // Search with each keyword and merge results. Without FTS, every term ranks the same
-      // stored rows, so the table is read (and each embedding parsed) once per search.
-      const stored = this.fts.available
-        ? undefined
-        : listChunks({ db: this.db, sourceFilter: this.buildSourceFilter() });
-      const resultSets = await Promise.all(
-        searchTerms.map((term) =>
-          stored
-            ? this.searchStoredText(term, candidates, stored)
-            : this.searchKeyword(term, candidates).catch(() => []),
-        ),
-      );
-
-      // Merge and deduplicate results, keeping highest score for each chunk
-      const seenIds = new Map<string, (typeof resultSets)[0][0]>();
-      for (const results of resultSets) {
-        for (const result of results) {
-          const existing = seenIds.get(result.id);
-          if (!existing || result.score > existing.score) {
-            seenIds.set(result.id, result);
-          }
-        }
-      }
-
-      const merged = (await this.scopedMatches([...seenIds.values()], scopeAtSearch))
+      const matches = await this.searchText(cleaned, candidates);
+      const merged = (await this.scopedMatches(matches, scopeAtSearch))
         .toSorted((a, b) => b.score - a.score)
         .filter((entry) => entry.score >= minScore)
         .slice(0, maxResults);
@@ -330,16 +302,15 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     }
 
     const scopeAtSearch = this.readMeta()?.scopeKey;
-    const keywordResults = hybrid.enabled
-      ? await this.searchKeyword(cleaned, candidates).catch(() => [])
-      : [];
-
     // Vectors of another embedding revision wait for the sync that replaces them; until then the text matches answer.
     const comparable = await queryComparable(
       this.provider.engine,
       (revision) => this.computeProviderKey(revision),
       this.readMeta()?.providerKey,
     );
+    const keywordResults = hybrid.enabled
+      ? await this.searchKeyword(cleaned, candidates).catch(() => [])
+      : [];
     const queryVec = comparable ? await this.embedQueryWithTimeout(cleaned) : [];
     const hasVector = queryVec.some((v) => v !== 0);
     const vectorResults = hasVector
@@ -347,8 +318,13 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       : [];
 
     if (!hybrid.enabled) {
-      const scoped = await this.scopedMatches(vectorResults, scopeAtSearch);
-      return scoped.filter((entry) => entry.score >= minScore).slice(0, maxResults);
+      // With hybrid search off there is no keyword index either: the stored texts are searched.
+      const found = comparable ? vectorResults : await this.searchText(cleaned, candidates);
+      const scoped = await this.scopedMatches(found, scopeAtSearch);
+      return scoped
+        .toSorted((a, b) => b.score - a.score)
+        .filter((entry) => entry.score >= minScore)
+        .slice(0, maxResults);
     }
 
     const allowedIds = new Set(
@@ -366,6 +342,42 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     });
 
     return merged.filter((entry) => entry.score >= minScore).slice(0, maxResults);
+  }
+
+  /** The text matches of `query`'s keywords, each chunk once with its best score. */
+  private async searchText(
+    query: string,
+    candidates: number,
+  ): Promise<Array<MemorySearchResult & { id: string }>> {
+    // Extract keywords for better FTS matching on conversational queries
+    // e.g., "that thing we discussed about the API" → ["discussed", "API"]
+    const keywords = extractKeywords(query);
+    const searchTerms = keywords.length > 0 ? keywords : [query];
+
+    // Search with each keyword and merge results. Without FTS, every term ranks the same
+    // stored rows, so the table is read (and each embedding parsed) once per search.
+    const stored = this.fts.available
+      ? undefined
+      : listChunks({ db: this.db, sourceFilter: this.buildSourceFilter() });
+    const resultSets = await Promise.all(
+      searchTerms.map((term) =>
+        stored
+          ? this.searchStoredText(term, candidates, stored)
+          : this.searchKeyword(term, candidates).catch(() => []),
+      ),
+    );
+
+    // Merge and deduplicate results, keeping highest score for each chunk
+    const seenIds = new Map<string, (typeof resultSets)[0][0]>();
+    for (const results of resultSets) {
+      for (const result of results) {
+        const existing = seenIds.get(result.id);
+        if (!existing || result.score > existing.score) {
+          seenIds.set(result.id, result);
+        }
+      }
+    }
+    return [...seenIds.values()];
   }
 
   /** Legacy rows and explicit shared stores are authorized against their current source text. */

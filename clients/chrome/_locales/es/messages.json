@@ -501,6 +501,10 @@
     "message": "Requiere WebGPU, que este navegador o GPU no ofrece.",
     "description": "Why a model cannot run: no WebGPU"
   },
+  "lmReasonGpuRefused": {
+    "message": "La GPU de este dispositivo no puede ejecutar este modelo.",
+    "description": "Why a model cannot run: the GPU tried it and refused, and there is no CPU engine"
+  },
   "lmReasonF16": {
     "message": "Requiere sombreadores WebGPU de 16 bits, que esta GPU no ofrece.",
     "description": "Why a model cannot run: no 16-bit shaders"
@@ -952,6 +956,26 @@
   "modelKeepsCrashing": {
     "message": "Este modelo se bloquea una y otra vez en este dispositivo. Quítalo o prueba otro modelo.",
     "description": "Chat error: this model crashed repeatedly on this device and is refused for now"
+  },
+  "gpuLost": {
+    "message": "La GPU ha dejado de funcionar y este modelo no puede ejecutarse sin ella. Reinicia Chrome para volver a usar la GPU o elige otro modelo.",
+    "description": "Chat error: the GPU went away and the model does not fit the CPU"
+  },
+  "modelFormatUnsupported": {
+    "message": "Este archivo de modelo usa un formato numérico que no puede ejecutarse en este dispositivo. Elige otro modelo.",
+    "description": "Chat error: the model file holds a weight type no engine here runs"
+  },
+  "promptRefused": {
+    "message": "Este modelo no puede aceptar esta conversación. Inicia un chat nuevo o elige otro modelo.",
+    "description": "Chat error: the model's own chat template refused the conversation"
+  },
+  "failoverOff": {
+    "message": "Tu modelo falló y la conmutación por error está desactivada, así que ningún otro modelo respondió. Activa la selección automática por error o elige otro modelo.",
+    "description": "Chat error: the chosen model failed and automatic failover is off"
+  },
+  "failoverSettings": {
+    "message": "Ajustes de conmutación por error",
+    "description": "Error banner button: open the model menu at the failover control"
   },
   "continuationTimedOut": {
     "message": "Esto tardó demasiado. Tu mensaje se ha guardado y se leerá junto con tu próximo mensaje.",
@@ -1774,6 +1798,14 @@
   "connErrManagerRequired": {
     "message": "Requiere el rol de Gerente",
     "description": "Composer Status tab, Connected accounts: errManagerRequired"
+  },
+  "connErrDeveloperRequired": {
+    "message": "Requiere el rol de Desarrollador",
+    "description": "Composer Status tab, Connected accounts: errDeveloperRequired"
+  },
+  "connErrTestCooldown": {
+    "message": "Esta conexión se probó hace un momento. Vuelve a intentarlo en unos segundos.",
+    "description": "Composer Status tab, Connected accounts: errTestCooldown"
   },
   "tabKnowledge": {
     "message": "Conocimiento",

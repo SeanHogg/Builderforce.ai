@@ -16,6 +16,7 @@
 import {
   DEFAULT_TOOL_FAILURE_STREAK,
   type AfterToolCallsDecision,
+  type BetweenStepsDecision,
   type LoopDispatchResult,
   type LoopResult,
   type LoopRunArgs,
@@ -102,6 +103,10 @@ export async function runAgentLoop<M>(args: LoopRunArgs<M>): Promise<LoopResult>
   const holdIfPaused = (): Promise<void> => args.pause?.wait(signal) ?? Promise.resolve();
 
   for (; ctx.step < stepCap() && !finished && ctx.stepInCall < maxThisCall; ctx.step++, ctx.stepInCall++) {
+    if (ctx.stepInCall > 0) {
+      const crossed: BetweenStepsDecision | void = await hooks.betweenSteps?.(ctx);
+      if (crossed && crossed.output !== undefined) ctx.output = crossed.output;
+    }
     await holdIfPaused();
     if (await isCancelled()) {
       cancelled = true;

@@ -87,6 +87,11 @@ export interface StudioFiles {
    * folder through `showOpenDialog` (folders only) and writes each file through its stream sessions.
    */
   openSaveFolder?(install?: ArtifactManifest): Promise<SaveFolder | 'cancelled' | null>;
+  /**
+   * Whether `openSaveFolder` has a picker to open, answered without opening it: an export one folder
+   * cannot hold is then refused before the person picks one. Absent ⇒ unknown, known only by its answer.
+   */
+  hasFolderPicker?(): boolean;
   /** The `Content-Disposition` filename of a server-named download, else `fallback` (the web's `lib/download` helper). */
   filenameFromResponse(res: Response, fallback: string): string;
 }

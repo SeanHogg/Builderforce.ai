@@ -10,9 +10,9 @@
  *     workspace folder's `.builderforce/knowledge/`.
  */
 
-import { appendFile, mkdir, open, readFile, readdir, rename, rm, stat as nodeStat, type FileHandle } from "node:fs/promises";
-import { dirname } from "node:path";
+import { appendFile, mkdir, readFile, readdir, rename, rm, stat as nodeStat } from "node:fs/promises";
 import * as vscode from "vscode";
+import { createExclusiveFile } from "@builderforce/agent-tools/node-index-layout";
 import type { KnowledgeFs } from "./vscodeDirectorySource";
 import { isAliasConfigFile, noteAliasConfigChanged } from "./aliasConfigEvents";
 import type { KnowledgeFiles } from "./knowledgeStores";
@@ -23,6 +23,9 @@ const WATCH_DEBOUNCE_MS = 400;
 
 /** `.builderforce/cache/` holds the knowledge SQLite file: every review write there would wake the watcher, so its events are dropped. */
 export const isKnowledgeCachePath = (path: string): boolean => /(^|\/)\.builderforce\/cache(\/|$)/.test(path.replace(/\\/g, "/"));
+
+/** THE exclusive create of a file on disk. */
+export { createExclusiveFile };
 
 const uriOf = (path: string): vscode.Uri => vscode.Uri.file(path);
 
@@ -149,32 +152,6 @@ export function workspaceKnowledgeFiles(folderPath: string): KnowledgeFiles {
     },
     createExclusive: (name, text) => createExclusiveFile(vscode.Uri.joinPath(dir, name).fsPath, text),
   };
-}
-
-/**
- * Creates `path` with `text` only when it does not exist — the OS's atomic exclusive create
- * (`open(path, "wx")`), so of two hosts racing for one file exactly one wins. True when THIS
- * call created it, false when it already existed; any other failure rejects. A write that
- * fails after the create removes the half file, so a crashed create never holds the name.
- */
-export async function createExclusiveFile(path: string, text: string): Promise<boolean> {
-  await mkdir(dirname(path), { recursive: true });
-  let handle: FileHandle;
-  try {
-    handle = await open(path, "wx");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-    throw error;
-  }
-  try {
-    await handle.writeFile(text, "utf8");
-  } catch (error) {
-    await handle.close().catch(() => undefined);
-    await rm(path, { force: true }).catch(() => undefined);
-    throw error;
-  }
-  await handle.close();
-  return true;
 }
 
 /** A root's `.builderforce/ignore` through the workspace fs; a write goes to a temp file first and replaces the ignore file by rename (atomic). */

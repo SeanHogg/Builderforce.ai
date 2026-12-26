@@ -45,6 +45,19 @@ describe("the revision a memory sync works under", () => {
     });
   });
 
+  it("regression: a newer revision's index is kept from an older engine; an older one's is replaced", async () => {
+    expect(await settleEmbeddingRevision(engine("r1"), keyFor, "key:r2")).toEqual({
+      revision: "r2",
+      providerKey: "key:r2",
+      held: true,
+    });
+    expect(await settleEmbeddingRevision(engine("r2"), keyFor, "key:r1")).toEqual({
+      revision: "r2",
+      providerKey: "key:r2",
+      held: false,
+    });
+  });
+
   it("regression: a query is compared only with vectors of its own revision", async () => {
     expect(await queryComparable(undefined, keyFor, "key:none")).toBe(true);
     expect(await queryComparable(engine("r2"), keyFor, undefined)).toBe(true);

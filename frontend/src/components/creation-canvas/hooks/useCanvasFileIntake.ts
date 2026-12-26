@@ -6,6 +6,7 @@ import { type CanvasHostCapture, canvasSurface } from '@/lib/canvasHost';
 import type { CreationNodeData, CreationObjectKind } from '../types';
 import { IMPORT_COLUMN_GAP, IMPORT_ROW_GAP, MAX_DROPPED_FILES, nextPaint } from '../canvasFileDrop';
 import { newNode } from '../canvasNodeHelpers';
+import { showAddedCanvasCards } from '../frameCanvasCards';
 import { useCanvasImportTranslation } from './useCanvasImportTranslation';
 import { type AttachmentBytesStrategy, type CanvasMediaSink, type ImportedCanvasObject, importCanvasFile } from '@/domains/canvas/application/ImportCanvasFile';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
@@ -96,6 +97,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
     setNodes((current) => [...current, ...placeAppendedRef.current(current, stubs)]);
     setSelectedId(stubs[0]!.id);
     setSelectedIds(stubs.map((node) => node.id));
+    showAddedCanvasCards(flowRef, stubs.map((node) => node.id));
     openBrainDock();
     await nextPaint();
 

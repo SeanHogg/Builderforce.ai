@@ -74,16 +74,22 @@ function chunkContent(chunk: unknown): { hasContent: boolean; completionTokens?:
  * starts streaming (the model is loaded first), `firstTokenMs` the time to the first content
  * chunk, `decodeTokensPerSec` the completion tokens (the engine's reported usage, else one per
  * content chunk) over the time from the first token to the last. Catalog rows pass through.
- * A failed first decode still finishes its span, with the error.
+ * A failed first decode still finishes its span, with the error. "First" is per journey trace: when
+ * a model's known trace changes (a workspace switch under a live worker), its next decode is
+ * recorded on the new one.
  */
 export function withTenantDecodeSpans<E extends ChatEngine>(engine: E, deps: TenantServeSpanDeps & { ref: (model: string) => string }): E {
   const clock = deps.clock ?? (() => Date.now());
-  const spanned = new Set<string>();
+  // The trace each model was last recorded on ("" = none known, so one was minted): one entry per
+  // model, replaced when its trace changes, so switching sessions never grows it.
+  const spanned = new Map<string, string>();
   const chatCompletions = async (body: { model?: unknown }, signal?: AbortSignal): Promise<AsyncIterable<unknown>> => {
     const row = deps.rowOf(deps.ref(typeof body.model === "string" ? body.model : ""));
-    if (row?.source.kind !== "tenant" || spanned.has(row.ref)) return engine.chatCompletions(body, signal);
-    spanned.add(row.ref);
-    const stage = startStage("serve", tenantSpanTraceId(row, deps), clock);
+    if (row?.source.kind !== "tenant") return engine.chatCompletions(body, signal);
+    const known = tenantSpanTraceId(row, { traceOf: deps.traceOf, mintTrace: () => "" });
+    if (spanned.get(row.ref) === known) return engine.chatCompletions(body, signal);
+    spanned.set(row.ref, known);
+    const stage = startStage("serve", known || tenantSpanTraceId(row, deps), clock);
     const startedAt = clock();
     const base = { engine: engineOf(row), host: "vsix", residentBytes: row.bytes, cacheHit: false };
     let loadMs = 0;

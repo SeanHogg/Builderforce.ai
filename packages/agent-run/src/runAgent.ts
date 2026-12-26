@@ -46,7 +46,8 @@ import { turnRouting } from "./policy/model/index.js";
 import { portInterruptWatch } from "./policy/steering/index.js";
 import { announceRow, appendRows, currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { asMessages, freshState, planOpeningWork, newApprovalId } from "./runState.js";
-import { causeOf, completeTurn, dispatchCall, forgetCause, isResumable, offeredSchemas } from "./runTurn.js";
+import { causeOf, completeTurn, dispatchCall, isResumable } from "./runTurn.js";
+import { endStep, enterStep, offeredNow, settleHold, stepFacts } from "./stepBoundary.js";
 import { SYNTHESIS_MAX_TOKENS, synthesizeFinal } from "./runSynthesis.js";
 import { closingSections, tailTokens } from "./turnExtras.js";
 import { grantedReply, holdTurn } from "./kernelBudget.js";
@@ -108,6 +109,8 @@ export interface PreparedAgent {
   state: RunState & { messages: RunMessage[]; telemetry: RunTally };
   hooks: ReturnType<typeof workflowHooks>;
   spans: SpanCollection;
+  /** Runs as each step begins, whichever way the run crosses its steps: `openRun` clears what it keeps per step. */
+  stepBegan?: () => void;
 }
 
 /**
@@ -116,20 +119,25 @@ export interface PreparedAgent {
  * so a durable resume rebuilds the same answer. No restore, no compose.
  */
 export function beginTick(prepared: PreparedAgent): void {
-  forgetCause(prepared.state);
+  enterStep(prepared);
   prepared.spans.tick();
 }
 
+/**
+ * Drive the kernel once: to an outcome, or to a yield after `checkpointSteps` steps. `Infinity` is a host that stops for no checkpoint
+ * and still resumes at the caller's own `maxSteps`; absent, `maxSteps` is the last step there is (`hasStepAfter`).
+ */
 export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, checkpointSteps?: number): Promise<RunOutcome> {
   const input = withEvents(raw, prepared.spans.events);
   const { task, policy, ports, signal } = input;
-  const { state, hooks } = prepared;
+  const { state, hooks, stepBegan } = prepared;
   beginTick(prepared);
-  const scope = workflowScope(input, state.step);
+  const startStep = state.step;
+  const scope = workflowScope(input, startStep);
   if (state.pipeline === undefined && input.pipeline !== undefined) state.pipeline = input.pipeline;
   // The run's counters live on its state, so a resumed tick adds to what earlier ticks counted.
   const tally = state.telemetry;
-  const offered = offeredSchemas(ports, { rungs: state.stall?.rungs ?? {} }, task.dispatch);
+  const offered = offeredNow({ input, state });
   // The pack is built ONCE, before turn 1, and carried in the state: a resumed tick
   // renders the same per-turn context tail from it rather than rebuilding (or losing) it.
   let pack: ContextPack = state.context ?? EMPTY_PACK;
@@ -198,10 +206,10 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
     // A checkpoint yields control to the host, but does not spend the remaining retry budget.
     hasStepAfter: (at) => at.step + 1 < (policy.budgets.steps ?? Number.POSITIVE_INFINITY)
       && (checkpointSteps !== undefined || at.stepInCall + 1 < (input.maxSteps ?? Number.POSITIVE_INFINITY)),
-    turnContent: "",
+    ...stepFacts(state),
     stopped: false,
     turnOpen: false,
-    facts: { ...state.continuation, refused: false },
+    ...(stepBegan ? { stepBegan } : {}),
     cache: input.cacheStreak ?? new CacheServedStreak(state.reads.servedStreak),
     ...(budget ? { budget } : {}),
   };
@@ -225,17 +233,17 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
         tool: (call, result) => announceRow(input, toolRow(call.id, result, ports.platform?.verbatimText === true)),
       },
       ports: {
-        complete: (ctx) => completeTurn(input, state, hooks, ctx, offered, transcript, pack, run.selection),
+        complete: (ctx) => completeTurn(input, state, hooks, ctx, run.offered, transcript, pack, run.selection),
         dispatch: (call, ctx) => dispatchCall(input, state, call, run.watch, run.facts, ctx.step),
         ...(isReadOnly ? { isReadOnly } : {}),
       },
       hooks: kernelHooks(run),
       ...(state.failureStreak ? { initialFailureStreak: state.failureStreak } : {}),
-      budget: { startStep: state.step, maxSteps: Math.min(input.maxSteps ?? Infinity, checkpointSteps ?? Infinity), ...(policy.budgets.steps !== undefined ? { stepCap: policy.budgets.steps } : {}) },
+      budget: { startStep, maxSteps: Math.min(input.maxSteps ?? Infinity, checkpointSteps ?? Infinity), ...(policy.budgets.steps !== undefined ? { stepCap: policy.budgets.steps } : {}) },
       ...(signal ? { signal } : {}),
       ...(input.pause ? { pause: input.pause } : {}),
     });
-    kernelDone(loopResult.cancelled || signal?.aborted ? 'cancelled' : loopResult.finished && !loopResult.ok ? 'failed' : 'completed', { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
+    kernelDone(loopResult.cancelled || signal?.aborted ? 'cancelled' : loopResult.finished && !loopResult.ok ? 'failed' : 'completed', { steps: loopResult.step - startStep, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
     // A Stop mid-batch ends the loop without `afterToolCalls`: what the step's calls claimed is settled here.
     await settleRequested(run, loopResult.step);
   } catch (err) {
@@ -243,26 +251,13 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
     await settleRequested(run, state.step);
     // A turn that errored was never charged: its reservation on a shared ledger goes back. One abandoned by an abort while its
     // request was OUT may still be billed by the provider: that hold is charged as an estimate instead (`forfeit`), never silently returned.
-    if (signal?.aborted && run.turnOpen) budget?.forfeit();
-    else budget?.release();
+    settleHold(run);
     const reason = err instanceof Error ? err.message : String(err);
     return settle(input, hooks, state, transcript, "failed", { reason, ...(signal?.aborted || !isResumable(input, err) ? {} : { cause: err }) });
   }
 
-  // The loop is over: a reservation no turn settled goes back to the shared ledger (a stop before the model was asked), or is
-  // charged as an estimate when an abort cut off the request it was held for.
-  if (signal?.aborted && run.turnOpen) budget?.forfeit();
-  else budget?.release();
-  run.turnOpen = false;
-  state.step = loopResult.step;
-  if (run.selection?.retried && run.selection.forced) state.retryForced = run.selection.forced;
-  else delete state.retryForced;
-  const { retries, finalTruncations, finalContinue } = run.facts;
-  if (retries || finalTruncations || finalContinue) state.continuation = { retries, finalTruncations, finalContinue };
-  else delete state.continuation;
-  if (loopResult.failureStreak) state.failureStreak = loopResult.failureStreak;
-  else delete state.failureStreak;
-  state.reads = { ...state.reads, servedStreak: run.cache.state() };
+  // The loop is over: its last step ends as every step before it did.
+  endStep(run, loopResult.step, loopResult.failureStreak);
 
   // A Stop, or a steered stop command: the run settles cancelled, with no further turn.
   if (run.stopped || loopResult.cancelled || signal?.aborted) {
@@ -303,7 +298,7 @@ export async function runTick(raw: RunAgentInput, prepared: PreparedAgent, check
       try {
         // A run the failure breaker stopped says so: the closing prompt names the streak (`StallStyle.failureSynthesis`).
         // A hold the ledger granted for a SHORTER reply is what the closing turn is capped to (the hold is that reply's worst case).
-        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why, budget, Math.min(SYNTHESIS_MAX_TOKENS, grantedReply(held) ?? SYNTHESIS_MAX_TOKENS), offered);
+        output = await synthesizeFinal(input, state, hooks, transcript, pack, tally, closing, why, budget, Math.min(SYNTHESIS_MAX_TOKENS, grantedReply(held) ?? SYNTHESIS_MAX_TOKENS), run.offered);
       } catch (err) {
         // Whatever escaped the synthesis turn settles the run the way any other port exception does: the cause rides only when the
         // surface says it is resumable (`synthesizeFinal` rethrows only those); anything else fails the run terminal.

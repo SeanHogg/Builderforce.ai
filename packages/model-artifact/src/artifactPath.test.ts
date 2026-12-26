@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { hasLoneSurrogate, isSafeArtifactPath } from './artifactPath';
+import { foldedArtifactPath, hasLoneSurrogate, isSafeArtifactPath } from './artifactPath';
 
 const golden = JSON.parse(readFileSync(new URL('../test-fixtures/manifest-golden.json', import.meta.url), 'utf8')) as {
   paths: { valid: string[]; invalid: string[] };
@@ -48,6 +48,28 @@ describe('isSafeArtifactPath — the ONE artifact-path rule', () => {
       expect(isSafeArtifactPath(`a/${ws}b`)).toBe(true);
     }
     expect(isSafeArtifactPath('a/\u200b')).toBe(true);
+  });
+});
+
+describe('foldedArtifactPath — the ONE comparison key', () => {
+  it('regression: the key of every character is its own key, and that of its other spellings', () => {
+    // regression: U+1E9E folded to ß, whose own key is ss.
+    const unstable: string[] = [];
+    for (let code = 0; code <= 0x10ffff; code += 1) {
+      if (code >= 0xd800 && code <= 0xdfff) continue;
+      const char = String.fromCodePoint(code);
+      const spellings = [char.normalize('NFD'), char.normalize('NFC'), char.toUpperCase(), char.toLowerCase()];
+      // A character with one spelling is its own key.
+      if (spellings.every((spelling) => spelling === char)) continue;
+      const key = foldedArtifactPath(char);
+      if ([key, ...spellings].some((spelling) => foldedArtifactPath(spelling) !== key)) unstable.push(`U+${code.toString(16)}`);
+    }
+    expect(unstable).toEqual([]);
+  });
+
+  it('regression: only the ROOT name is held to the completion marker\'s key', () => {
+    expect(isSafeArtifactPath('manife\u017ft.json')).toBe(false);
+    expect(isSafeArtifactPath('nested/manife\u017ft.json')).toBe(true);
   });
 });
 

@@ -11,6 +11,7 @@ import type { KnowledgeIndexFiles } from "@builderforce/agent-tools/knowledge-in
 import { logLine } from "../../diagnostics/errorReporter";
 import { isFileNotFound } from "../../shared/fileSystemErrors";
 import { messageOf } from "../../shared/messageOf";
+import { createExclusiveFile } from "@builderforce/agent-tools/node-index-layout";
 import { configureHostKnowledgeIndex, markKnowledgeFileChanged } from "./hostKnowledgeIndex";
 import { knowledgeRunsAt } from "../visualizerSession";
 
@@ -36,6 +37,16 @@ export function workspaceIndexFiles(): KnowledgeIndexFiles {
     rename: (from, to) => Promise.resolve(fs.rename(uriOf(from), uriOf(to), { overwrite: true })),
     mkdir: (dir) => Promise.resolve(fs.createDirectory(uriOf(dir))),
     remove: (path) => Promise.resolve(fs.delete(uriOf(path), { useTrash: false })),
+    async list(dir) {
+      try {
+        return (await fs.readDirectory(uriOf(dir))).filter(([, type]) => type === vscode.FileType.File).map(([name]) => name);
+      } catch (error) {
+        if (isFileNotFound(error)) return [];
+        throw error;
+      }
+    },
+    // The workspace fs has no exclusive create; the index is a file on this disk.
+    createExclusive: createExclusiveFile,
   };
 }
 

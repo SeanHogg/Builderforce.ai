@@ -41,15 +41,27 @@ export class FakeUploadSessions implements UploadSessionRepository {
     const row = this.rows.get(id);
     return row && row.tenantId === tenantId ? { ...row } : null;
   }
-  private readonly writers = new Map<string, PartWriter>();
+  private readonly writers = new Map<string, PartWriter & { at: Date }>();
   private slot(w: PartWriter) { return [w.uploadId, w.path, w.partNumber].join('|'); }
+  /** The writer now holding each reserved slot. */
+  reservedBy(): string[] { return [...this.writers.values()].map((w) => w.writerId); }
+  /** As the SQL: a slot another writer holds is refused until that reservation is older than `staleBefore`. */
   async reservePart(w: PartWriter, staleBefore: Date): Promise<boolean> {
     const row = this.rows.get(w.uploadId);
     const key = this.slot(w);
-    if (!row || row.tenantId !== w.tenantId || !claimFree(row, staleBefore) || this.writers.has(key)) return false;
-    this.writers.set(key, w);
+    const held = this.writers.get(key);
+    if (!row || row.tenantId !== w.tenantId || !claimFree(row, staleBefore) || (held && held.at >= staleBefore)) return false;
+    this.writers.set(key, { ...w, at: this.now });
     this.lastPartAt.set(w.uploadId, this.now);
     this.parts.delete(key);
+    return true;
+  }
+  /** As the SQL: only the slot's current writer, with no live claim on the upload, holds it anew from now. */
+  async renewPart(w: PartWriter, claimStaleBefore: Date): Promise<boolean> {
+    const row = this.rows.get(w.uploadId);
+    const held = this.writers.get(this.slot(w));
+    if (!row || row.tenantId !== w.tenantId || !claimFree(row, claimStaleBefore) || held?.writerId !== w.writerId) return false;
+    held.at = this.now;
     return true;
   }
   async abandonPart(w: PartWriter): Promise<void> {

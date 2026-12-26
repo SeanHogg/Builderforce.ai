@@ -101,6 +101,9 @@ export interface HostBfiRuntime {
   /** Re-read the cache and attach / detach the port to match. Serialized: a call while
    *  one runs queues exactly one follow-up. */
   refresh(): Promise<void>;
+  /** Hand the running worker the traces of the rows as they are NOW (none after a session reset),
+   *  without the cache read of {@link refresh}: the port stays attached and a running answer goes on. */
+  pushTenantTraces(): void;
   /** The cache as the webview's model store sees it (the panel answers its frames). */
   readonly files: ModelFileServer;
   /** The cache itself — where a provisioned model lands (`provision.ts`). */
@@ -293,6 +296,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       return nativeModule() !== null;
     },
     support,
+    pushTenantTraces,
     refresh() {
       if (!inflight) {
         inflight = run().finally(() => {

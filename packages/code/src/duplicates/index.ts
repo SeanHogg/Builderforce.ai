@@ -15,4 +15,5 @@ export { PLATFORM_AXES, platformSplitOf, type PlatformAxis } from "./platforms.j
 export { partialParseError, syntaxFingerprint } from "./syntax/syntaxFingerprint.js";
 export { SYNTAX_LANGUAGES, syntaxLanguageOf } from "./syntax/languages.js";
 export { TREE_SITTER_GRAMMAR_VERSION } from "../parse/grammars.js";
+export { UnionFind } from "./unionFind.js";
 export type { SyntaxLanguage, SyntaxNode, SyntaxParse, TestRule, UnitRule } from "./syntax/types.js";

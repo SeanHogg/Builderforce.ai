@@ -157,4 +157,72 @@ describe("installHostBfiRuntime — tenant rows", () => {
     expect(postMessage.mock.calls.filter(([m]) => (m as { type?: string }).type === HOST_BFI_TRACES_FRAME)).toHaveLength(sent);
     expect(sent).toBe(1);
   });
+
+  it.each([["finishes", undefined], ["fails", new Error("engine trapped")]])("regression: a first decode that %s after a workspace switch is posted for the workspace it started in", async (_how, failure) => {
+    const bridge = createHostPageEngineBridge({ probeTimeoutMs: 20 });
+    const { spawn, handlers } = fakeSpawn();
+    // Unknown at the spawn: the first token is minted later, with no session change to announce it.
+    let tenantId: number | undefined;
+    const posted: Array<[string, unknown]> = [];
+    const runtime = installHostBfiRuntime({
+      extensionPath: "/ext", storagePath: "/s", bridge, store: fakeStore([BASE]), spawn, tenantRows: () => ROWS,
+      workspace: () => ({ tenantId }),
+      postSpan: (span, startedIn) => void posted.push([span.kind, startedIn]),
+    });
+    await flush();
+    void bridge.probe({ fresh: true });
+    await flush();
+    const spawned = (spawn as unknown as { mock: { calls: Array<[string, HostBfiWorkerData]>; results: Array<{ value: { postMessage: ReturnType<typeof vi.fn> } }> } }).mock;
+    const postMessage = spawned.results[0]!.value.postMessage;
+    // The worker's side, as `worker.ts` wires it: every frame the host posts, then a decode held open.
+    const traces = createTenantTraceMap(spawned.calls[0]![1].tenantTraces, spawned.calls[0]![1].workspace);
+    postMessage.mockImplementation((message: unknown) => void traces.receive(message));
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const engine = withTenantDecodeSpans(
+      { chatCompletions: async (_request: { model: string }) => (async function* () { await held; if (failure) throw failure; yield { choices: [{ delta: { content: "hi" } }] }; })() },
+      {
+        rowOf: (ref) => ROWS.find((r) => r.ref === ref),
+        ref: (model) => formatLocalModelRef("bfi", model),
+        traceOf: traces.traceOf,
+        workspace: traces.workspace,
+        post: (span, workspace) => handlers.get("message")!({ type: HOST_BFI_SPAN_FRAME, span, workspace }),
+      },
+    );
+    tenantId = 1;
+    void bridge.probe({ fresh: true });
+    await flush();
+    const stream = await engine.chatCompletions({ model: ROWS.find((r) => r.ref === BASE)!.model });
+    const drained = (async () => { for await (const chunk of stream) void chunk; })().catch((e: unknown) => e);
+    tenantId = 2;
+    runtime.pushTenantTraces();
+    expect(traces.workspace()).toEqual({ tenantId: 2 });
+    release();
+    expect(await drained).toBe(failure);
+    expect(posted).toEqual([["own_model.serve", { tenantId: 1 }]]);
+  });
+
+  it("regression: after a session reset the worker's traces are emptied at once, and its port stays attached", async () => {
+    const bridge = createHostPageEngineBridge({ probeTimeoutMs: 20 });
+    const listed = tenantCatalogRows([{ id: "base1", format: "gguf", files: [{ path: "model.gguf", bytes: 10 }], traceId: "e".repeat(32) }]);
+    let rows = listed;
+    const { spawn } = fakeSpawn();
+    const store = fakeStore([listed[0]!.ref]);
+    const runtime = installHostBfiRuntime({ extensionPath: "/ext", storagePath: "/s", bridge, store, spawn, tenantRows: () => rows });
+    await flush();
+    void bridge.probe({ fresh: true });
+    await flush();
+    const spawned = (spawn as unknown as { mock: { calls: Array<[string, HostBfiWorkerData]>; results: Array<{ value: { postMessage: ReturnType<typeof vi.fn> } }> } }).mock;
+    const traces = createTenantTraceMap(spawned.calls[0]![1].tenantTraces);
+    expect(traces.traceOf("base1")).toBe("e".repeat(32));
+    const cacheReads = vi.mocked(store.anyReady).mock.calls.length;
+
+    rows = [];
+    runtime.pushTenantTraces();
+    for (const [message] of spawned.results[0]!.value.postMessage.mock.calls) traces.receive(message);
+    expect(traces.traceOf("base1")).toBeUndefined();
+    await flush();
+    expect(vi.mocked(store.anyReady).mock.calls).toHaveLength(cacheReads);
+    expect(bridge.connected("bfi")).toBe(true);
+  });
 });

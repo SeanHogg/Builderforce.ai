@@ -1,10 +1,11 @@
 /**
  * The {@link ModelRoute} contract — where one turn runs, and with which model — and the
- * error an unauthorized route fails with. Pure data: resolving a route and choosing its
+ * error a refused route fails with. Pure data: resolving a route and choosing its
  * transport stay together in `modelRouting.ts` (the ONE router; `modelRouting.test.ts`
  * guards that no other module reaches for a transport).
  */
 
+import { BrainRequestError } from "@seanhogg/builderforce-brain-embedded";
 import {
   localRuntime,
   type LocalEndpoint,
@@ -49,9 +50,16 @@ export interface ModelRoute {
    */
   unauthorized?: { provider: LocalRuntimeId; detail: string };
   /**
-   * Hybrid, a real turn: the pick could not be authorized on this machine, so the turn is
-   * answered with Auto. Carried so `routeStream` tells the person through the same
-   * fallback notice a failed pick gets, instead of free models answering unexplained.
+   * The pick can never run (the local engine loads no model of its family) and nothing else may
+   * answer: Specific, and a reviewer's own pick in every mode. The turn fails with this typed code
+   * ({@link refusedPickError}); `detail` is the localized reason.
+   */
+  refused?: { model: string; code: string; detail: string };
+  /**
+   * The pick cannot run on this machine and another model answers: Hybrid answers with Auto (not
+   * authorized, not downloaded, or a family the engine cannot load), Local only with another model
+   * on this machine (the family only). Carried so `routeStream` tells the person through the same
+   * fallback notice a failed pick gets, instead of other models answering unexplained.
    */
   pickUnavailable?: { model: string; detail: string };
   /**
@@ -73,6 +81,12 @@ export interface RouteRequest {
   choice?: EffectiveModelChoice;
   /** Route a reviewer directly to its own pick while respecting Local only. */
   exactModel?: boolean;
+}
+
+/** The typed error a turn on a {@link ModelRoute.refused} route fails with: `<code>: <detail>`, as the
+ *  engines word theirs, so a saved error row is classified from its text too. */
+export function refusedPickError({ code, detail }: NonNullable<ModelRoute["refused"]>): BrainRequestError {
+  return new BrainRequestError(`${code}: ${detail}`, { status: 422, code });
 }
 
 /** The error a turn on an {@link ModelRoute.unauthorized} route fails with. */

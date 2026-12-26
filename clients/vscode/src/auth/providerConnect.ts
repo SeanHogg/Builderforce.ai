@@ -30,6 +30,7 @@ import { getApiKey } from "../gateway/gateway";
 import { gatewayRequest } from "../gateway/gatewayRequest";
 import { sleep } from "../shared/sleep";
 import { connectedAccounts } from "./localProviderCredentials";
+import { connectionsNeedManager } from "./managerRefusal";
 import type { ConnectedAccounts } from "@builderforce/provider-connect/accounts";
 import { messageOf } from "../shared/messageOf";
 import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
@@ -42,6 +43,8 @@ function failureMessage(label: string, error: unknown): string {
       return vscode.l10n.t("BuilderForce: the {0} connection was declined.", label);
     case "expired":
       return vscode.l10n.t("BuilderForce: the {0} connection request expired before it was approved. Start again.", label);
+    case "manager_required":
+      return connectionsNeedManager();
     case "unavailable":
       return vscode.l10n.t("BuilderForce: could not start connecting {0} ({1}).", label, messageOf(error));
     default:

@@ -185,9 +185,9 @@ export interface RunStore {
   /**
    * `false`: the store keeps nothing it is handed. Its `save` discards the state and nothing reads it back, because the host holds
    * the run's state through the returned outcome. A settle that does NOT end the run (a yield, a pause, a resumable exception)
-   * then takes no checkpoint and makes no save, so it records no `store_save` span. The terminal settle saves as it does on every
-   * store. Absent ⇒ durable: every settle hands the store its own checkpoint. Declare it ONLY on a store whose saved states
-   * nobody reads, never on one that keeps the last state it was handed.
+   * then takes no checkpoint and makes no save, so it records no `store_save` span, and the run stays in ONE kernel loop (`openRun`).
+   * The terminal settle saves as on every store. Absent ⇒ durable: the run stops after every step, and every settle hands the store its
+   * own checkpoint. Declare it ONLY on a store whose saved states nobody reads, never on one that keeps the last state it was handed.
    */
   durable?: false;
   /** The run-end write-back: the consolidated memory the run produced. */

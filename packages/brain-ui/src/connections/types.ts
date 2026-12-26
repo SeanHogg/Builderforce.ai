@@ -16,6 +16,8 @@ export interface ProviderConnection {
   authType: 'oauth' | 'api_key';
   health: ConnectionHealth;
   reconnectable: boolean;
+  /** False when this person's role is below the one a Test needs; absent when that is not known. */
+  testAllowed?: false;
 }
 
 export interface ProviderConnectStart {
@@ -28,14 +30,22 @@ export interface ProviderConnectStart {
 
 /**
  * Error contract: a rejected `start`, `completePaste` or `awaitDevice` carries
- * `{ reason: 'unavailable' | 'denied' | 'expired' | 'cancelled' | 'failed', detail?: string }`
+ * `{ reason: 'unavailable' | 'denied' | 'expired' | 'cancelled' | 'failed' | 'manager_required', detail?: string }`
  * (provider-connect's `ProviderConnectError`); anything else reads as `failed`.
  */
 export interface ProviderConnectionsPort {
   /** `null` ⇒ the gateway refused this caller the list (403) — the section says so. */
   list(): Promise<ProviderConnection[] | null>;
-  /** `health` is null when the probe could not say (no verdict persisted) — the row keeps its own. */
-  test(provider: string): Promise<{ ok: boolean; health: ConnectionHealth | null; message: string | null }>;
+  /**
+   * `health` is null when the probe could not say (no verdict persisted) — the row keeps its own.
+   * `refusal` says no probe ran: the person's role, or the pause between two tests of one account.
+   */
+  test(provider: string): Promise<{
+    ok: boolean;
+    health: ConnectionHealth | null;
+    message: string | null;
+    refusal?: 'developer_required' | 'cooldown';
+  }>;
   start(provider: string): Promise<ProviderConnectStart>;
   completePaste(provider: string, code: string, state: string): Promise<void>;
   awaitDevice(provider: string, start: ProviderConnectStart, signal: AbortSignal): Promise<void>;
@@ -77,6 +87,12 @@ export interface ConnectionsLabels {
   errExpired: string;
   errStart: string;
   errFailed: string;
+  /** Reconnecting requires the Manager role. */
+  errManagerRequired: string;
+  /** Testing requires the Developer role. */
+  errDeveloperRequired: string;
+  /** The same connection was tested a moment ago. */
+  errTestCooldown: string;
 }
 
 export const DEFAULT_CONNECTIONS_LABELS: ConnectionsLabels = {
@@ -106,6 +122,9 @@ export const DEFAULT_CONNECTIONS_LABELS: ConnectionsLabels = {
   errExpired: 'That code expired — reconnect again.',
   errStart: 'Could not start reconnecting.',
   errFailed: 'Could not reconnect.',
+  errManagerRequired: 'Requires Manager role',
+  errDeveloperRequired: 'Requires Developer role',
+  errTestCooldown: 'This connection was tested a moment ago. Try again in a few seconds.',
 };
 
 export function connectionsLabels(overrides?: Partial<ConnectionsLabels>): ConnectionsLabels {

@@ -36,7 +36,7 @@
 import { sql } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { notifyBrokenProviders } from './byoCredentialAlerting';
+import { claimAlertNotice, connectionAlertSubject, notifyBrokenProviders } from './byoCredentialAlerting';
 import { BATCH_SIZES } from '../operations/batchSizes';
 import type { ByoCredentialAlertRow } from '../../infrastructure/email/EmailService';
 import { eachRow } from '../operations/eachRow';
@@ -105,28 +105,18 @@ export async function runByoCredentialHealthForTenant(
 
   // TRANSITION, not state: only an account that has an alert NOW and had none before is
   // news. `previousAlert` was read before the probe wrote, so this comparison is honest.
-  const newlyBroken: ByoCredentialAlertRow[] = [
-    ...providerProbes
-      .filter((p) => p.result.alert && !p.previousAlert)
-      .map((p) => ({
-        provider: p.result.provider,
-        reason: p.result.alert!.reason,
-        status: p.result.alert!.status,
-        vendor: p.result.alert!.vendor,
-        detail: p.result.error ?? '',
-      })),
+  // A live run that saw the same break first has already claimed its notice.
+  const probed = [
+    ...providerProbes.map((p) => ({ ...p, subject: p.result.provider as string, name: p.result.provider as string })),
     // Named by LABEL: an operator holding several registrations must be told WHICH one
     // stopped working, and a bare "openrouter" would be true and useless.
-    ...connectionProbes
-      .filter((p) => p.result.alert && !p.previousAlert)
-      .map((p) => ({
-        provider: `OpenRouter · ${p.label}`,
-        reason: p.result.alert!.reason,
-        status: p.result.alert!.status,
-        vendor: p.result.alert!.vendor,
-        detail: p.result.error ?? '',
-      })),
+    ...connectionProbes.map((p) => ({ ...p, subject: connectionAlertSubject(p.result.connectionId), name: `OpenRouter · ${p.label}` })),
   ];
+  const newlyBroken: ByoCredentialAlertRow[] = [];
+  for (const { result: { alert, error }, previousAlert, subject, name } of probed) {
+    if (!alert || previousAlert || !(await claimAlertNotice(env, tenantId, subject))) continue;
+    newlyBroken.push({ provider: name, reason: alert.reason, status: alert.status, vendor: alert.vendor, detail: error ?? '' });
+  }
   const recovered = [...providerProbes, ...connectionProbes].filter((p) => p.result.ok && p.previousAlert).length;
 
   const notified = await notifyBrokenProviders(env, tenantId, newlyBroken);

@@ -263,8 +263,9 @@ export interface Fingerprint {
   modelTurns: Record<string, number>;
   accepted: boolean;
   /**
-   * Non-terminal settles of a DURABLE store (`settle` span counter `durable: 1`) that have no `store_save`. The path leaves tick
+   * Non-terminal settles of a DURABLE store (`settle` span counter `durable: 1`) that have no completed `store_save`. The path leaves tick
    * saves out, so this is where a durable host that lost one is reported (`compareFingerprints`, field `durableSave`). Absent ⇒ none.
+   * A cell's fingerprint carries its worst repeat's count (`analyze.ts`).
    */
   missingDurableSaves?: number;
 }

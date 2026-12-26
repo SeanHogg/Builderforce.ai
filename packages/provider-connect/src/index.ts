@@ -15,11 +15,13 @@ export {
 } from './connect.js';
 export {
   completePasteConnect,
+  connectionAccess,
   connectionHealth,
   createProviderConnectionsClient,
   listProviderConnections,
   testProviderConnection,
   type ConnectionHealth,
+  type ConnectionTestRefusal,
   type LocalProviderTest,
   type ProviderConnection,
   type ProviderConnectionsClient,

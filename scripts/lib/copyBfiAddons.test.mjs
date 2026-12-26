@@ -6,7 +6,8 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { copyBfiAddons } from './copyBfiAddons.mjs';
+import { fileURLToPath } from 'node:url';
+import { copyBfiAddons, missingBfiAddons } from './copyBfiAddons.mjs';
 
 /** A minimal PE for x64: MZ, e_lfanew 0x80, "PE\0\0", machine 0x8664. */
 function pe() {
@@ -65,6 +66,47 @@ test('the loader face is copied only when asked', () => {
   } finally {
     done();
   }
+});
+
+/** The vendoring record of `fixture`'s package: it also lists `darwin-arm64`, whose file is not there. */
+const recorded = (from) => writeFileSync(join(from, 'SOURCE.json'), JSON.stringify({ platforms: { 'darwin-arm64': {}, 'linux-x64': {}, 'win32-x64': {} } }));
+
+test('regression: packaging without an addon the vendoring record lists fails, for that target and for the universal package', () => {
+  const { from, to, done } = fixture();
+  try {
+    recorded(from);
+    assert.throws(() => copyBfiAddons({ from, to, target: 'darwin-arm64', packaging: true }), /bfi_node\.darwin-arm64\.node/);
+    assert.throws(() => copyBfiAddons({ from, to, packaging: true }), /bfi_node\.darwin-arm64\.node/);
+    assert.deepEqual(copyBfiAddons({ from, to, target: 'win32-x64', packaging: true }), ['bfi_node.win32-x64.node']);
+  } finally {
+    done();
+  }
+});
+
+test('packaging a target that has no addon at all passes and ships none', () => {
+  const { from, to, done } = fixture();
+  try {
+    recorded(from);
+    for (const target of ['alpine-x64', 'win32-arm64']) assert.deepEqual(copyBfiAddons({ from, to, target, packaging: true }), []);
+  } finally {
+    done();
+  }
+});
+
+test('regression: a developer build only warns about the missing addon', (t) => {
+  const { from, to, done } = fixture();
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  try {
+    recorded(from);
+    assert.equal(copyBfiAddons({ from, to, packaging: false }).length, 2);
+    assert.match(String(warn.mock.calls[0].arguments[0]), /bfi_node\.darwin-arm64\.node/);
+  } finally {
+    done();
+  }
+});
+
+test('the addons this repo vendors are all there, so its own packages build', () => {
+  assert.deepEqual(missingBfiAddons({ from: fileURLToPath(new URL('../../packages/bfi-node', import.meta.url)) }), []);
 });
 
 test('regression: a mislabelled binary fails the copy, it is never shipped', () => {

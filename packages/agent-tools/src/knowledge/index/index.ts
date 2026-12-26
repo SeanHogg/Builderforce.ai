@@ -21,7 +21,7 @@ export {
     configureHostEmbedder, hostEmbedder, hostEmbedderConfigured, hostEmbeddingRevision,
     type HostEmbedderConfig,
 } from './hostEmbedder.js';
-export { acceptedRevisions, engineVectorFingerprint } from './embeddingRevisions.js';
+export { acceptedRevisions, engineVectorFingerprint, newerRevisions } from './embeddingRevisions.js';
 export {
     KNOWLEDGE_INDEX_DIR, KNOWLEDGE_INDEX_EXT, indexFileName, rootFileStem, knowledgeIndexDir, knowledgeIndexPath, readStoredIndex, writeIndexAtomic,
 } from './persistence.js';

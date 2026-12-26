@@ -11,9 +11,11 @@
  * functions, and the tab can read status and reconnect without leaving the chat.
  */
 import { isLlmProvider, llmProviderInfo } from '@builderforce/model-catalog';
+import { TenantRole, hasMinRole, parseTenantRole, refusedRole } from '@builderforce/tenant-role';
 import {
   ProviderConnectError,
   awaitDeviceApproval,
+  connectRefusal,
   startProviderConnect,
   type DeviceApprovalDeps,
   type ProviderConnectStart,
@@ -51,6 +53,20 @@ export interface ProviderConnection {
   health: ConnectionHealth;
   /** A subscription connect can be run again from the chat; an API key is replaced in settings. */
   reconnectable: boolean;
+  /** False when the gateway said this person's role is below the one a Test needs. Absent when it did not say: the gateway decides. */
+  testAllowed?: false;
+}
+
+/** Testing a connection sends a real call on the workspace's account, which requires this role. */
+const TEST_ROLE = TenantRole.DEVELOPER;
+
+/** The stable code of a Test refused because the same connection was tested a moment ago. */
+const TEST_COOLDOWN_CODE = 'connection_test_cooldown';
+
+/** What a tenant role may do with the workspace's connections. A role that is not known is not a refusal: the gateway decides. */
+export function connectionAccess(roleName: unknown): { manage: boolean; test: boolean } {
+  const role = parseTenantRole(roleName);
+  return { manage: role === null || hasMinRole(role, TenantRole.MANAGER), test: role === null || hasMinRole(role, TEST_ROLE) };
 }
 
 function toConnection(detail: unknown): ProviderConnection | null {
@@ -77,9 +93,18 @@ export async function listProviderConnections(request: GatewayRequest): Promise<
   if (res.status === 403) return null;
   if (res.status !== 200) throw new Error(errorDetail(res.body, res.status));
   const details = field(res.body, 'details');
-  return Array.isArray(details)
-    ? details.map(toConnection).filter((c): c is ProviderConnection => c !== null)
-    : [];
+  if (!Array.isArray(details)) return [];
+  const rows = details.map(toConnection).filter((c): c is ProviderConnection => c !== null);
+  return connectionAccess(field(res.body, 'role')).test ? rows : rows.map((row) => ({ ...row, testAllowed: false }));
+}
+
+/** Why the gateway refused to run a Test at all; each host words it in the person's language. */
+export type ConnectionTestRefusal = 'developer_required' | 'cooldown';
+
+/** The refusal an answer is, or null for any other outcome. */
+function connectionTestRefusal(status: unknown, code: unknown, details: unknown): ConnectionTestRefusal | null {
+  if (refusedRole(status, code, details) === TEST_ROLE) return 'developer_required';
+  return status === 429 && code === TEST_COOLDOWN_CODE ? 'cooldown' : null;
 }
 
 export interface ProviderTestResult {
@@ -92,6 +117,8 @@ export interface ProviderTestResult {
   health: ConnectionHealth | null;
   /** The gateway's sentence for a failed probe (what failed, and what to do). */
   message: string | null;
+  /** Present when no probe ran because the gateway refused the Test itself. */
+  refusal?: ConnectionTestRefusal;
 }
 
 /** Run the connection probe — the same one the settings card's Test button and the daily sweep run. */
@@ -99,7 +126,9 @@ export async function testProviderConnection(request: GatewayRequest, provider: 
   const res = await request(`/llm/provider-keys/${encodeURIComponent(provider)}/test`, { method: 'POST' });
   if (res.status === 200 && field(res.body, 'ok') === true) return { ok: true, health: 'ok', message: null };
   const alert = field(res.body, 'authAlert');
+  const refusal = connectionTestRefusal(res.status, field(res.body, 'code'), field(res.body, 'details'));
   return {
+    ...(refusal ? { refusal } : {}),
     ok: false,
     health: alert ? connectionHealth(alert) : null,
     message: errorDetail(res.body, res.status),
@@ -132,7 +161,7 @@ export async function completePasteConnect(
   if (errorCode === 'oauth_code_spent' || errorCode === 'oauth_state_expired') {
     throw new ProviderConnectError('expired', errorDetail(res.body, res.status));
   }
-  throw new ProviderConnectError('failed', errorDetail(res.body, res.status));
+  throw connectRefusal(res, 'failed');
 }
 
 /** Everything a surface needs to show connections and reconnect one, over ONE gateway port. */

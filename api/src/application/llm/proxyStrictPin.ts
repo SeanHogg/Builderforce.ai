@@ -11,6 +11,7 @@ import {
 } from './vendors';
 import { loadCooldowns, loadCooledVendors } from '../../infrastructure/auth/cooldownStore';
 import { loadByoCooldown } from './byoCooldown';
+import { providerForVendor } from './llmProviderCatalog';
 import type { ChatCompletionRequest, ProxyResult } from './proxyTypes';
 import type { ProxyRuntime } from './proxyConfig';
 
@@ -53,7 +54,9 @@ export async function dispatchStrict(
   // Naming the reason is what lets the credential probe tell an owner to connect a
   // runtime rather than accusing their working key.
   if (vendorRequiresLocalEgress(vendor) && !cfg.hostEgress) {
-    return strictUnavailableResult(model, 'local_egress_required');
+    const provider = providerForVendor(vendor);
+    const untrusted = provider !== null && cfg.byoDiagnostics.unresolvedReasons?.[provider] === 'host_not_trusted';
+    return strictUnavailableResult(model, untrusted ? 'host_not_trusted' : 'local_egress_required');
   }
 
   // A vendor the tenant serves from their OWN account is exempt from the global
@@ -93,7 +96,7 @@ export async function dispatchStrict(
  */
 function strictUnavailableResult(
   model: string,
-  reason: 'cooldown' | 'vendor_key_unconfigured' | 'plan_tier' | 'vendor_outage' | 'byo_provider_required' | 'local_egress_required',
+  reason: 'cooldown' | 'vendor_key_unconfigured' | 'plan_tier' | 'vendor_outage' | 'byo_provider_required' | 'local_egress_required' | 'host_not_trusted',
   byo?: {
     requiredVendor: string;
     connectedVendors: readonly string[];
@@ -110,7 +113,9 @@ function strictUnavailableResult(
       + `${byo.configuredProviders.length
         ? ` Connected: ${byo.configuredProviders.map((p) => (byo.unresolvedReasons[p] ? `${p} (unusable: ${byo.unresolvedReasons[p]})` : `${p} (ok)`)).join(', ')}.`
         : ' No provider is connected on this workspace.'}`
-    : '';
+    : reason === 'host_not_trusted'
+      ? ' It is reachable only through an agent host, and none online was registered by a manager of this workspace or by you.'
+      : '';
   const body = JSON.stringify({
     error: `Strict-pin: model '${model}' is unavailable (${reason}).${byoSuffix}`,
     code: 'model_unavailable',

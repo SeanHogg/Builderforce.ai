@@ -501,6 +501,10 @@
     "message": "Nécessite WebGPU, que ce navigateur ou ce GPU ne propose pas.",
     "description": "Why a model cannot run: no WebGPU"
   },
+  "lmReasonGpuRefused": {
+    "message": "Le GPU de cet appareil ne peut pas exécuter ce modèle.",
+    "description": "Why a model cannot run: the GPU tried it and refused, and there is no CPU engine"
+  },
   "lmReasonF16": {
     "message": "Nécessite les shaders WebGPU 16 bits, que ce GPU ne propose pas.",
     "description": "Why a model cannot run: no 16-bit shaders"
@@ -952,6 +956,26 @@
   "modelKeepsCrashing": {
     "message": "Ce modèle plante sans cesse sur cet appareil. Supprimez-le ou essayez un autre modèle.",
     "description": "Chat error: this model crashed repeatedly on this device and is refused for now"
+  },
+  "gpuLost": {
+    "message": "Le GPU a cessé de fonctionner et ce modèle ne peut pas s’exécuter sans lui. Redémarrez Chrome pour réutiliser le GPU, ou choisissez un autre modèle.",
+    "description": "Chat error: the GPU went away and the model does not fit the CPU"
+  },
+  "modelFormatUnsupported": {
+    "message": "Ce fichier de modèle utilise un format numérique qui ne peut pas s’exécuter sur cet appareil. Choisissez un autre modèle.",
+    "description": "Chat error: the model file holds a weight type no engine here runs"
+  },
+  "promptRefused": {
+    "message": "Ce modèle ne peut pas accepter cette conversation. Démarrez une nouvelle discussion ou choisissez un autre modèle.",
+    "description": "Chat error: the model's own chat template refused the conversation"
+  },
+  "failoverOff": {
+    "message": "Votre modèle a échoué et le basculement est désactivé, donc aucun autre modèle n’a répondu. Activez la sélection automatique en cas d’échec, ou choisissez un autre modèle.",
+    "description": "Chat error: the chosen model failed and automatic failover is off"
+  },
+  "failoverSettings": {
+    "message": "Paramètres de basculement",
+    "description": "Error banner button: open the model menu at the failover control"
   },
   "continuationTimedOut": {
     "message": "Cela a pris trop de temps. Votre message est conservé et sera lu avec votre prochain message.",
@@ -1774,6 +1798,14 @@
   "connErrManagerRequired": {
     "message": "Nécessite le rôle Gestionnaire",
     "description": "Composer Status tab, Connected accounts: errManagerRequired"
+  },
+  "connErrDeveloperRequired": {
+    "message": "Nécessite le rôle Développeur",
+    "description": "Composer Status tab, Connected accounts: errDeveloperRequired"
+  },
+  "connErrTestCooldown": {
+    "message": "Cette connexion vient d’être testée. Réessayez dans quelques secondes.",
+    "description": "Composer Status tab, Connected accounts: errTestCooldown"
   },
   "tabKnowledge": {
     "message": "Connaissances",

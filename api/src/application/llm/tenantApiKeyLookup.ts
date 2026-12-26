@@ -26,6 +26,7 @@ export async function findKeyRowForExchange(db: Db, keyHash: string) {
       createdByUserId: tenantApiKeys.createdByUserId,
       client: tenantApiKeys.client,
       scopesJson: tenantApiKeys.scopesJson,
+      allowedOrigins: tenantApiKeys.allowedOrigins,
     })
     .from(tenantApiKeys)
     .where(tenantApiKeyHashIs(keyHash))

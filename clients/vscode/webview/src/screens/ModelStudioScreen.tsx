@@ -35,6 +35,8 @@ import { useModelStudioRole } from './modelStudioRole';
 const openSaveTarget = createSaveTargetOpener(request);
 /** A multi-file export's ONE folder dialog; each file then streams into it the same way (stable reference too). */
 const openSaveFolder = createSaveFolderOpener(request);
+/** The editor always has a folder dialog. */
+const hasFolderPicker = () => true;
 
 export function ModelStudioScreen({ init }: { init: InitData }) {
   const { locale, messages } = canvasMessages(init);
@@ -74,7 +76,7 @@ function ModelStudioMount({ init }: { init: InitData }) {
   // PythonTrainingImport reads the blueprint through this client (`fetchProjectBlueprint`), so every slot mounts here.
   // The host's read of the workspace role, sent after `init` (`modelStudio.role`); unknown until then, so every gate starts enabled.
   const role = useModelStudioRole();
-  const host = useStudioHostKit({ downloadHost: 'vsix', client, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources, role });
+  const host = useStudioHostKit({ downloadHost: 'vsix', client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, datasetSources, role });
 
   const projectId = init.project?.id;
   if (projectId == null) return <div className="bf-center">{t('noProject')}</div>;

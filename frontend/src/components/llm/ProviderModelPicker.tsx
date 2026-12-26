@@ -151,12 +151,18 @@ export function ProviderModelPicker({
           onClick={onSave}
           disabled={!gate.allowed || !dirty || saving}
           title={gate.title}
-          style={{ ...buttonPrimary, opacity: !dirty || saving ? 0.5 : 1 }}
+          style={{ ...buttonPrimary, opacity: !gate.allowed || !dirty || saving ? 0.5 : 1 }}
         >
           {saving ? t('saving') : t('save')}
         </button>
-        {draft.length > 0 && gate.allowed && (
-          <button type="button" onClick={() => setDraft([])} disabled={saving} style={buttonPrimary}>
+        {draft.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setDraft([])}
+            disabled={!gate.allowed || saving}
+            title={gate.title}
+            style={{ ...buttonPrimary, opacity: !gate.allowed || saving ? 0.5 : 1 }}
+          >
             {t('clear')}
           </button>
         )}

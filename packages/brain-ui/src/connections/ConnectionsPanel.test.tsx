@@ -133,6 +133,44 @@ describe('<ConnectionsPanel>', () => {
     unmount();
   });
 
+  it('regression: a reconnect that requires the Manager role says so in the host\'s words, and opens no page', async () => {
+    const client = port({
+      start: vi.fn(async () => { throw Object.assign(new Error('refused'), { reason: 'manager_required', detail: 'server sentence' }); }),
+    });
+    const openUrl = vi.fn();
+    const { el, unmount } = await mount(<ConnectionsPanel connections={{ client, openUrl }} labels={{ errManagerRequired: 'Nécessite le rôle Gestionnaire' }} />);
+    await act(async () => { buttonNamed(el, 'Reconnect').click(); });
+    expect(el.querySelector('[role="alert"]')?.textContent).toBe('Nécessite le rôle Gestionnaire');
+    expect(openUrl).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it('regression: Test is disabled with the reason written beside it for someone below the Developer role', async () => {
+    const client = port({ list: vi.fn(async () => [{ ...gemini, testAllowed: false as const }]) });
+    const { el, unmount } = await mount(<ConnectionsPanel connections={{ client, openUrl: vi.fn() }} labels={{ errDeveloperRequired: 'Nécessite le rôle Développeur' }} />);
+    const button = buttonNamed(el, 'Test');
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe('Nécessite le rôle Développeur');
+    expect(el.textContent).toContain('Nécessite le rôle Développeur');
+    unmount();
+  });
+
+  it('regression: a Test the gateway refused is worded by the host, and leaves the health alone', async () => {
+    const refused = (refusal: 'developer_required' | 'cooldown') => ({ ok: false, health: null, message: 'server sentence', refusal });
+    const client = port({
+      list: vi.fn(async () => [gemini]),
+      test: vi.fn().mockResolvedValueOnce(refused('cooldown')).mockResolvedValueOnce(refused('developer_required')),
+    });
+    const { el, unmount } = await mount(<ConnectionsPanel connections={{ client, openUrl: vi.fn() }} labels={{ errTestCooldown: 'Patientez' }} />);
+    await act(async () => { buttonNamed(el, 'Test').click(); });
+    expect(el.textContent).toContain('Patientez');
+    await act(async () => { buttonNamed(el, 'Test').click(); });
+    expect(el.textContent).toContain('Requires Developer role');
+    expect(el.textContent).toContain('Working');
+    expect(el.textContent).not.toContain('server sentence');
+    unmount();
+  });
+
   it('Test repaints the row from the probe verdict', async () => {
     const client = port({ test: vi.fn(async () => ({ ok: false, health: 'capacity' as const, message: 'xAI: allowance depleted' })) });
     const { el, unmount } = await mount(<ConnectionsPanel connections={{ client, openUrl: vi.fn() }} />);

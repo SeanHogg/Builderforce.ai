@@ -83,7 +83,10 @@ function RoleModelSelect({ labels, role, plan, items, tier, onPick }: {
       {value === '' && <option value="" disabled>{labels.agentsNoModel}</option>}
       {sections.map((section) => (
         <optgroup key={section.group} label={modelGroupLabel(section.group, labels)}>
-          {section.items.map((item) => <option key={item.key} value={item.key} disabled={item.unavailable}>{item.label}</option>)}
+          {section.items.map((item) => (
+            // An option holds one line of text: a model that cannot run here carries its reason beside its name.
+            <option key={item.key} value={item.key} disabled={item.unavailable}>{item.unavailable ? `${item.label} · ${item.detail}` : item.label}</option>
+          ))}
           {section.poolPinsLocked && <option disabled value="">{labels.agentsPinPool} · {labels.agentsProBadge}</option>}
         </optgroup>
       ))}

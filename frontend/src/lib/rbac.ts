@@ -52,6 +52,9 @@ export const CAPABILITIES = {
   // PATCH /api/tenants/:id/spend-limits (+ the per-seat variant).
   'billing.spendLimits':  'owner',
   'integrations.manage':  'manager',
+  // Testing a model connection: one real call on the workspace's own account. Mirrors
+  // withRole(DEVELOPER) on POST /llm/provider-keys/:provider/test and /llm/openrouter-connections/:id/test.
+  'integrations.test':    'developer',
   // Bring-your-own MCP servers — registering an external tool server binds a
   // workspace credential and widens what every agent here can call. Mirrors
   // requireRole(OWNER) on /api/tenants/:tenantId/mcp-extensions.

@@ -15,6 +15,8 @@ export function formatByoUnresolvedHeader(
 ): string {
   const parts = new Map<string, ByoUnresolvedReason>();
   for (const p of unresolvedProviders(creds)) parts.set(p, creds.unresolvedReasons[p] ?? 'undecryptable');
+  // The one reason a provider carries although its credential resolved.
+  for (const [p, reason] of Object.entries(creds.unresolvedReasons)) if (reason === 'host_not_trusted') parts.set(p, reason);
   // A provider connected in ANOTHER workspace isn't configured here, so it isn't in
   // `unresolvedProviders`; add it (don't overwrite a same-tenant reason if both apply).
   for (const p of otherWorkspace) if (!parts.has(p)) parts.set(p, 'other-workspace');

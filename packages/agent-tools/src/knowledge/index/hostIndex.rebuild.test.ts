@@ -11,7 +11,7 @@ import { createHostKnowledgeIndex, type HostIndexOptions } from './hostIndex.js'
 import { partialVectorsPath } from './partialVectors.js';
 import { knowledgeIndexPath } from './persistence.js';
 import { createKnowledgeIndexRegistry } from './registry.js';
-import { deferred, fileGraph, manualIdle, memoryFiles, pendingAfter, scriptedEmbedder, withinGuard, type MemoryFiles } from './testkit.test-util.js';
+import { deferred, fileGraph, manualIdle, memoryFiles, scriptedEmbedder, withinGuard, type MemoryFiles } from './testkit.test-util.js';
 
 const ROOT = 'repo';
 const PATH = knowledgeIndexPath('/ws', ROOT);
@@ -159,6 +159,31 @@ describe('host knowledge index — re-embedding under a changed embedder', () =>
         expect((await index.recall('file501.ts')).tiers).toContain('dense');
     });
 
+    it.each([1, OPEN_ROUNDS])('regression: writes in %i rounds cost one compaction, not one a round', async (busy) => {
+        const files = await storedByOld(20);
+        const embedder = scriptedEmbedder('new-model');
+        const { index, errors } = host(files, embedder);
+        await index.size();
+        const engine = Object.getPrototypeOf(loadKnowledgeIndex(files.store.get(PATH)!)) as { compact(): Promise<void> };
+        const compact = engine.compact;
+        let compactions = 0;
+        vi.spyOn(engine, 'compact').mockImplementation(async function (this: typeof engine) {
+            await compact.call(this);
+            compactions++;
+        });
+        let rounds = 0;
+        embedder.before = async () => {
+            if (rounds < busy) await index.upsertGraph(fileGraph(ROOT, 1, 500 + rounds++));
+        };
+        await withinGuard(index.flush(), 10_000);
+        expect(compactions).toBe(1);
+        expect(errors).toEqual([]);
+        embedder.before = undefined;
+        expect(await index.size()).toBe(20 + busy);
+        expect((await index.recall('file500.ts')).tiers).toContain('dense');
+        expect(loadKnowledgeIndex(files.store.get(PATH)!, embedder).storage().nodes).toBe(20 + busy);
+    });
+
     it('regression: after an interruption the next session embeds only the cards that were not finished', async () => {
         const files = await storedByOld(3 * BATCH);
         const expected = await compacted(files.store.get(PATH)!);
@@ -278,18 +303,21 @@ describe('host knowledge index — re-embedding under a changed embedder', () =>
         expect((await index.recall('file7.ts')).tiers).toContain('dense');
     });
 
-    it('regression: similar() during a re-embedding waits for it and pairs over the new vectors; it never embeds the index behind the gate', async () => {
+    it('regression: similar() during a re-embedding answers at once, without the claims it cannot compare yet, and embeds nothing', async () => {
         const files = await storedByOld(300);
         const embedder = scriptedEmbedder('new-model');
         const { index } = host(files, embedder);
         await index.size();
+        const similar = () => index.similar([refOf(9000)], new Map([[refOf(9000), 'file7.ts src/mod0/file7.ts']]));
         const parked = park(embedder);
-        const pairs = index.similar([refOf(9000)], new Map([[refOf(9000), 'file7.ts src/mod0/file7.ts']]));
+        const flushed = index.flush();
         await withinGuard(parked.entered);
-        expect(await pendingAfter(pairs)).toBe(true);
-        expect((await withinGuard(index.recall('file7.ts'))).tiers).toEqual(['exact', 'lexical']);
+        expect(await withinGuard(similar())).toEqual([]);
+        expect(await index.size()).toBe(300);
+        expect(embedder.texts).toEqual([]);
         parked.release();
-        expect((await pairs).length).toBeGreaterThan(0);
+        await flushed;
+        expect((await similar()).length).toBeGreaterThan(0);
     });
 
     it('regression: no embedder leaves the stored vectors as they are, writes included, and they serve again when it is back', async () => {

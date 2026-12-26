@@ -54,6 +54,29 @@ describe("an older artifact's serve spans share the host's trace", () => {
     expect(spans.map((s) => s.traceId)).toEqual([HOST_TRACE]);
   });
 
+  it("regression: after a workspace switch under a live worker, the first decode is recorded on the new trace, once per trace", async () => {
+    let trace: string | undefined = HOST_TRACE;
+    const spans: OwnModelSpan[] = [];
+    let minted = 0;
+    const wrapped = withTenantDecodeSpans(engine, {
+      rowOf: (ref) => FROM_DISK.find((r) => r.ref === ref),
+      ref: (model) => formatLocalModelRef("bfi", model),
+      post: (span) => spans.push(span),
+      traceOf: () => trace,
+      mintTrace: () => String(++minted).repeat(32),
+    });
+    const decodeTwice = async () => {
+      for (let i = 0; i < 2; i++) for await (const _ of await wrapped.chatCompletions({ model: MODEL })) void _;
+    };
+    await decodeTwice();
+    // The host emptied the map at the switch: recorded once on a minted trace, never on the ended session's.
+    trace = undefined;
+    await decodeTwice();
+    trace = "f".repeat(32);
+    await decodeTwice();
+    expect(spans.map((s) => s.traceId)).toEqual([HOST_TRACE, "1".repeat(32), "f".repeat(32)]);
+  });
+
   it("regression: the host's download span of the same artifact rides that trace too", async () => {
     const spans: OwnModelSpan[] = [];
     const store = {

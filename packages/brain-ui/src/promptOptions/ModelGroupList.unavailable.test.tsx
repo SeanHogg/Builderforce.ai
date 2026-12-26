@@ -34,7 +34,7 @@ describe('ModelOption', () => {
     const el = button({ ...ITEM, unavailable: true }, onPick);
     act(() => el.click());
     expect(el.textContent).toContain("This model's type isn't supported by the local engine yet.");
-    expect(el.disabled).toBe(true);
+    expect(el.getAttribute('aria-disabled')).toBe('true');
     expect(el.className).toContain('is-locked');
     expect(onPick).not.toHaveBeenCalled();
   });

@@ -30,6 +30,8 @@ export interface HostIndexOptions {
      * per load (`upsertBudget`). Tests inject one.
      */
     pause?: () => Promise<void>;
+    /** How long embedding `texts` texts may take before it counts as failed (`embedDeadline.ts`). Tests inject one. */
+    embedDeadlineMs?: (texts: number) => number;
     /** How long a write waits for running reads, and its timer (`readGate.ts`). Tests inject them. */
     readDrain?: Pick<ReadGateOptions, 'drainTimeoutMs' | 'timer'>;
 }

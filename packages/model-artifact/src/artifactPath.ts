@@ -61,6 +61,12 @@ function isBlank(segment: string): boolean {
   return true;
 }
 
+/** `segment` without the trailing dots and spaces Windows drops from a file name. */
+const withoutTrailingDotsAndSpaces = (segment: string): string => segment.replace(/[. ]+$/, '');
+
+export const foldedArtifactPath = (path: string): string =>
+  path.split('/').map(withoutTrailingDotsAndSpaces).join('/').normalize('NFC').toUpperCase().toLowerCase().normalize('NFC');
+
 export const TENANT_MANIFEST_SIDECAR = 'manifest.json';
 
 export function isSafeArtifactPath(path: unknown): path is string {
@@ -69,7 +75,7 @@ export function isSafeArtifactPath(path: unknown): path is string {
   for (let i = 0; i < path.length; i += 1) if (isControlCode(path.charCodeAt(i))) return false;
   if (hasLoneSurrogate(path)) return false;
   // The root completion marker cannot also be a payload file or a payload directory.
-  const root = path.split('/', 1)[0]!.replace(/[. ]+$/, '').toLowerCase();
+  const root = withoutTrailingDotsAndSpaces(path.split('/', 1)[0]!).toLowerCase();
   if (root === TENANT_MANIFEST_SIDECAR) return false;
   return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..' && !isBlank(segment));
 }

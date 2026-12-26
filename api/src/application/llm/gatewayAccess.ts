@@ -163,6 +163,7 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
     return grant(c, {
       ...(await keyActor(c, createdByUserId ?? null, adminIssued === true, creator)),
       tenantId: actingTenantId, tenantApiKeyId: keyId, tenantApiKeyScopes: keyScopes ?? null,
+      tenantApiKeyAllowedOrigins: allowlist, tenantApiKeyClient: keyClient ?? null,
       apiKey: apiKeyPolicyOf({ id: keyId, client: keyClient ?? null, defaultBaseline, monthlyBudgetCents, rpm: keyRpm }),
     });
   }

@@ -232,7 +232,9 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const llmProduct = servedProduct(access, poolAccess, result.byoFunded === true);
 
     const upstreamHeaders = await buildCompletionHeaders(c, {
-      access, result, traceId, llmProduct, byoVendors, tenantCreds,
+      access, result, traceId, llmProduct, byoVendors,
+      // With the providers this call skipped for want of a trusted host, not only the unresolved ones.
+      tenantCreds: { ...tenantCreds, unresolvedReasons: proxyOptions.byoDiagnostics.unresolvedReasons },
       body: body as { tools?: unknown }, caps: capResult,
     });
 

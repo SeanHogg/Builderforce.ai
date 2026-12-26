@@ -54,7 +54,11 @@
       "artifactExportIncomplete": "The export stopped before every file was saved. These files were already saved and stay where you saved them: {detail}.",
       "artifactPartialFileRemains": "The download of {detail} stopped, and its empty file could not be removed. You may need to delete it yourself.",
       "artifactDigestMismatch": "{detail} could not be verified against its published digest, so it was not saved.",
-      "artifactPathUnsafe": "The model lists a file path that would leave the chosen folder ({detail}), so nothing was saved there."
+      "artifactPathUnsafe": "The model lists a file path that would leave the chosen folder ({detail}), so nothing was saved there.",
+      "artifactPathsConflict": "The model lists two files that cannot both be saved on every computer ({detail}), so nothing was saved.",
+      "artifactFolderTaken": "The chosen folder already contains {detail}, from an earlier or unfinished save. Move or delete it, or choose another folder.",
+      "artifactFileChanged": "{detail} was changed by another program while the model was being saved, so the save was stopped. If that file is still there, move or delete it, then save again.",
+      "artifactExportInProgress": "This model is already being saved to a folder with this name ({detail}). Wait for that export to finish, then try again."
     },
     "tab": {
       "overview": "Overview",
@@ -571,6 +575,7 @@
     "localDownloadingUnknown": "Downloading…",
     "localBuiltInRequirement": "Needs about 22 GB of free disk and a GPU with over 4 GB of video memory, or 16 GB of RAM and 4 CPU cores. The browser manages this model.",
     "localReasonWebgpu": "Needs WebGPU, which this browser or GPU does not offer.",
+    "localReasonGpuRefused": "This device's GPU can't run this model.",
     "localReasonF16": "Needs WebGPU 16-bit shaders, which this GPU does not offer.",
     "localReasonBuffer": "Needs larger GPU buffers than this device allows.",
     "localReasonEngine": "This engine is not available here yet.",
@@ -14909,6 +14914,9 @@
     "engineCrashed": "The on-device model crashed. Send again to restart it.",
     "engineDetached": "The on-device model stopped before it finished. Send again to retry.",
     "modelKeepsCrashing": "This model keeps crashing on this device. Remove it, or try another model.",
+    "gpuLost": "The GPU stopped working, and this model can't run without it. Reload the page to use the GPU again, or pick another model.",
+    "modelFormatUnsupported": "This model file uses a number format that can't run on this device. Pick another model.",
+    "promptRefused": "This model can't accept this conversation. Start a new chat, or pick another model.",
     "continuationTimedOut": "That took too long. Your message is kept and will be read with your next message.",
     "modelUnresponsive": "{model} isn't responding. Choose another model to continue.",
     "chooseAnotherModel": "Choose model",
@@ -19384,6 +19392,8 @@
       "failedFallback": "Connection test failed: {status}.",
       "localEgressRemedy": "This account is reachable only from a machine of your own. Connect a Builderforce runtime and every call routes through it; the credential itself needs no change.",
       "localEgressRemedyLink": "Connect a runtime on the Agents page",
+      "hostNotTrustedRemedy": "This account is reachable only through an agent host, and no host online now was registered by a workspace manager or by you. Ask a manager to register the host, or connect one of your own; the credential itself needs no change.",
+      "cooldown": "This connection was tested a moment ago. Try again in a few seconds.",
       "failedGeneric": "Connection test failed",
       "failedTitle": "{label} connection failed",
       "statusTitle": "{label} — {status}",
@@ -19410,7 +19420,8 @@
         "not_found": "connection not found",
         "no_test_model": "no model selected to test",
         "key_unresolved": "saved key could not be used",
-        "local_egress_required": "needs a runtime of your own — nothing was sent"
+        "local_egress_required": "needs a runtime of your own — nothing was sent",
+        "host_not_trusted": "no host online that may carry your calls — nothing was sent"
       },
       "tokensUsed": "AI tokens used",
       "builderforceTokens": "BuilderForce BYO tokens",
@@ -40280,7 +40291,9 @@
     "errExpired": "That code expired — reconnect again.",
     "errStart": "Could not start reconnecting.",
     "errFailed": "Could not reconnect.",
-    "errManagerRequired": "Requires Manager role"
+    "errManagerRequired": "Requires Manager role",
+    "errDeveloperRequired": "Requires Developer role",
+    "errTestCooldown": "This connection was tested a moment ago. Try again in a few seconds."
   },
   "knowledgeGraph": {
     "title": "Knowledge",

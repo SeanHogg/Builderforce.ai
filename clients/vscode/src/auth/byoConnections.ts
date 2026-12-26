@@ -1,15 +1,17 @@
 import * as vscode from "vscode";
 import { LLM_PROVIDER_INFO } from "@builderforce/model-catalog";
+import { connectionAccess, testProviderConnection } from "@builderforce/provider-connect";
 import * as bfApi from "../bfApi";
-import { isForbidden } from "../shared/httpStatus";
+import { gatewayRequest } from "../gateway/gatewayRequest";
 import { messageOf } from "../shared/messageOf";
+import { connectionsNeedManager, isManagerRefusal, testRefusalText } from "./managerRefusal";
 import { connectProviderInteractively, editorAccounts } from "./providerConnect";
 import { testAccountFromEditor } from "./localAccountTest";
 
 /**
  * Manage BYO (bring-your-own) model provider connections from the editor.
  *
- * This allows workspace owners to connect their own frontier-model accounts
+ * This allows workspace managers to connect their own frontier-model accounts
  * (Anthropic, OpenAI, Google, etc.) and use them instead of Builderforce's
  * metered pool. Connected providers unlock model choice on the free plan and
  * route calls through the tenant's own account (billed to them, not Builderforce).
@@ -47,11 +49,8 @@ function describeProvider(provider: bfApi.ByoProvider): string {
   return vscode.l10n.t("Connected");
 }
 
-/** Get all available providers that can be added */
-async function getAvailableProviders(
-  secrets: vscode.SecretStorage,
-): Promise<Array<{ id: string; label: string; supportsOAuth: boolean }>> {
-  const connected = await bfApi.listByoProviders(secrets);
+/** The providers that can still be added, given the ones already connected. */
+function availableToAdd(connected: readonly bfApi.ByoProvider[]): Array<{ id: string; label: string; supportsOAuth: boolean }> {
   const connectedIds = new Set(connected.map((p) => p.id));
 
   // Return providers that aren't yet connected
@@ -90,7 +89,9 @@ async function addProviderWithKey(
   } catch (e) {
     const message = messageOf(e);
     void vscode.window.showErrorMessage(
-      vscode.l10n.t("BuilderForce: could not connect {0} ({1}).", info.label, message),
+      isManagerRefusal(e)
+        ? connectionsNeedManager()
+        : vscode.l10n.t("BuilderForce: could not connect {0} ({1}).", info.label, message),
     );
   }
   return false;
@@ -132,14 +133,17 @@ async function testConnection(secrets: vscode.SecretStorage, provider: bfApi.Byo
       void (local.ok ? vscode.window.showInformationMessage(text) : vscode.window.showWarningMessage(text));
       return;
     }
-    const result = await bfApi.testByoProvider(secrets, provider.id);
-    if (result?.ok) {
+    const result = await testProviderConnection(gatewayRequest(secrets), provider.id);
+    const refused = testRefusalText(result.refusal);
+    if (result.ok) {
       void vscode.window.showInformationMessage(
         vscode.l10n.t("BuilderForce: {0} connection is working.", label),
       );
+    } else if (refused) {
+      void vscode.window.showWarningMessage(vscode.l10n.t("BuilderForce: {0}", refused));
     } else {
       void vscode.window.showWarningMessage(
-        vscode.l10n.t("BuilderForce: {0} connection failed: {1}", label, result?.error ?? "Unknown error"),
+        vscode.l10n.t("BuilderForce: {0} connection failed: {1}", label, result.message ?? "Unknown error"),
       );
     }
   } catch (e) {
@@ -173,7 +177,9 @@ async function removeConnection(secrets: vscode.SecretStorage, provider: bfApi.B
   } catch (e) {
     const message = messageOf(e);
     void vscode.window.showErrorMessage(
-      vscode.l10n.t("BuilderForce: could not disconnect {0} ({1}).", label, message),
+      isManagerRefusal(e)
+        ? connectionsNeedManager()
+        : vscode.l10n.t("BuilderForce: could not disconnect {0} ({1}).", label, message),
     );
   }
 }
@@ -209,20 +215,21 @@ export async function manageByoConnections(secrets: vscode.SecretStorage): Promi
   } catch (e) {
     const message = messageOf(e);
     void vscode.window.showErrorMessage(
-      isForbidden(e)
-        ? vscode.l10n.t("BuilderForce: only a workspace owner can manage connections.")
+      isManagerRefusal(e)
+        ? connectionsNeedManager()
         : vscode.l10n.t("BuilderForce: could not load connections ({0}).", message),
     );
     return;
   }
 
-  // Get available providers that can be added
-  let availableProviders: Array<{ id: string; label: string; supportsOAuth: boolean }> = [];
-  try {
-    availableProviders = await getAvailableProviders(secrets);
-  } catch {
-    // Non-fatal - just means we can't show available providers
-  }
+  // A picker row cannot be disabled, so a row this role may not use names the role it needs, and
+  // picking it says why before anything is asked for. An unknown role is refused by the server.
+  const access = connectionAccess(await bfApi.activeWorkspaceRole(secrets));
+  const needsManager = access.manage ? undefined : vscode.l10n.t("Requires Manager role");
+  const needsDeveloper = access.test ? undefined : vscode.l10n.t("Requires Developer role");
+  const refuseChange = () => void vscode.window.showErrorMessage(connectionsNeedManager());
+
+  const availableProviders = availableToAdd(providers);
 
   // Build quick pick items
   const items: QuickPickItemWithId[] = [];
@@ -232,7 +239,7 @@ export async function manageByoConnections(secrets: vscode.SecretStorage): Promi
     items.push({
       label: vscode.l10n.t("$(add) Add model provider…"),
       id: ADD_PROVIDER,
-      description: vscode.l10n.t("Connect a new BYO provider"),
+      description: needsManager ?? vscode.l10n.t("Connect a new BYO provider"),
     });
   }
 
@@ -258,6 +265,7 @@ export async function manageByoConnections(secrets: vscode.SecretStorage): Promi
   const selectedId: string | undefined = pick.id;
 
   if (selectedId === ADD_PROVIDER) {
+    if (!access.manage) return refuseChange();
     // Show available providers to add
     const addPick = await vscode.window.showQuickPick(
       availableProviders.map((p) => ({
@@ -297,19 +305,19 @@ export async function manageByoConnections(secrets: vscode.SecretStorage): Promi
       {
         label: vscode.l10n.t("$(debug-alt) Test connection"),
         action: "test",
-        description: vscode.l10n.t("Verify the connection is working"),
+        description: needsDeveloper ?? vscode.l10n.t("Verify the connection is working"),
       },
       {
         label: vscode.l10n.t("$(refresh) Reconnect / Renew"),
         action: "reconnect",
-        description: info?.supportsOAuth
+        description: needsManager ?? (info?.supportsOAuth
           ? vscode.l10n.t("Re-authenticate via OAuth or enter new API key")
-          : vscode.l10n.t("Enter a new API key"),
+          : vscode.l10n.t("Enter a new API key")),
       },
       {
         label: vscode.l10n.t("$(trash) Disconnect"),
         action: "remove",
-        description: vscode.l10n.t("Remove this provider connection"),
+        description: needsManager ?? vscode.l10n.t("Remove this provider connection"),
       },
     ],
     {
@@ -319,6 +327,11 @@ export async function manageByoConnections(secrets: vscode.SecretStorage): Promi
   );
 
   if (!action) return;
+  if (action.action === "test" && needsDeveloper) {
+    void vscode.window.showErrorMessage(vscode.l10n.t("BuilderForce: {0}", needsDeveloper));
+    return;
+  }
+  if (action.action !== "test" && !access.manage) return refuseChange();
 
   switch (action.action) {
     case "test":

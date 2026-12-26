@@ -40,6 +40,7 @@ export function ModelSelect({
   disabled,
 }: ModelSelectProps) {
   const t = useTranslations('modelSelect');
+  const tList = useTranslations('chatInput');
   const { models, codingModels, tenantModels, byoModels, canUsePremiumModels, premiumModels } = useLlmModels();
   const pool = variant === 'coding' && codingModels.length > 0 ? codingModels : models;
   // Premium = any paid OpenRouter model, unlocked by billing details + a validated card.
@@ -66,8 +67,11 @@ export function ModelSelect({
       {includeDefault && <option value="">{defaultLabel}</option>}
       {tenantModels.length > 0 && (
         <optgroup label={t('yourLlms')}>
+          {/* One no engine can serve is listed with the reason and cannot be picked; one saved earlier still shows. */}
           {tenantModels.map((m) => (
-            <option key={m.id} value={m.ref}>{m.name}</option>
+            <option key={m.id} value={m.ref} disabled={!!m.unavailableReason}>
+              {m.unavailableReason ? `${m.name} · ${tList('localReasonArchitecture')}` : m.name}
+            </option>
           ))}
         </optgroup>
       )}

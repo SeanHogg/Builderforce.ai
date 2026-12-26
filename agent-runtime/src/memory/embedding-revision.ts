@@ -1,16 +1,18 @@
 /**
  * Which embedding revision a memory sync works under, where this machine's own engine makes the vectors (OWN-G035). The
  * index's provider key (and with it every embedding-cache row) carries the revision the ENGINE states, so vectors of two
- * revisions never share a key. Two states are told apart from a changed revision, because neither may start a rebuild:
+ * revisions never share a key. Three states do not start a rebuild:
  *
  *   - the revision is UNKNOWN (the native addon did not load): nothing can be embedded, and nothing is labelled by a guess;
- *   - the engine states another revision but cannot embed now (model not loaded, no usable backend).
+ *   - the engine states another revision but cannot embed now (model not loaded, no usable backend);
+ *   - the index holds a NEWER revision than the engine's (`newerRevisions`, the knowledge index's rule): another app on this
+ *     store made them, and two apps replacing each other's vectors would embed everything at every change of app.
  *
- * In both the stored index stays under its own key for that sync, and no text is embedded ({@link SettledRevision.held}).
+ * In each the stored index stays under its own key for that sync, and no text is embedded ({@link SettledRevision.held}).
  * A hosted provider has no engine here: its key and label are what they were.
  */
 
-import { acceptedRevisions, defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+import { acceptedRevisions, defaultEmbedderLink, newerRevisions } from "@builderforce/agent-tools/knowledge-index.js";
 
 /** The local engine behind a provider. */
 export interface EmbeddingEngine {
@@ -48,11 +50,16 @@ export async function settleEmbeddingRevision(
   const stated = await engine.revision();
   const revision = stated ?? UNKNOWN_REVISION;
   const providerKey = keyFor(revision);
+  const link = defaultEmbedderLink();
   const other =
     storedKey === providerKey
       ? undefined
-      : acceptedRevisions(defaultEmbedderLink()).find((accepted) => keyFor(accepted) === storedKey);
-  if (storedKey && other !== undefined && (stated === undefined || !(await engine.warm()))) {
+      : acceptedRevisions(link).find((accepted) => keyFor(accepted) === storedKey);
+  if (
+    storedKey &&
+    other !== undefined &&
+    (stated === undefined || newerRevisions(link, stated).includes(other) || !(await engine.warm()))
+  ) {
     return { revision: other, providerKey: storedKey, held: true };
   }
   return { revision, providerKey, held: stated === undefined };

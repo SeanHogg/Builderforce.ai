@@ -793,6 +793,7 @@
   "{tokens} context": "Contexte de {tokens}",
   "Download failed — try again.": "Échec du téléchargement — réessayez.",
   "Needs WebGPU, which this editor or GPU does not offer.": "Nécessite WebGPU, que cet éditeur ou ce GPU ne propose pas.",
+  "This device's GPU can't run this model.": "Le GPU de cet appareil ne peut pas exécuter ce modèle.",
   "Needs WebGPU 16-bit shaders, which this GPU does not offer.": "Nécessite les shaders WebGPU 16 bits, que ce GPU ne propose pas.",
   "Needs larger GPU buffers than this device allows.": "Nécessite des tampons GPU plus grands que ce que cet appareil autorise.",
   "This engine is not available here yet.": "Ce moteur n’est pas encore disponible ici.",
@@ -1031,6 +1032,7 @@
   "The GPU stopped working, and this model can't run without it. Restart the editor to use the GPU again, or pick another model.": "Le GPU a cessé de fonctionner et ce modèle ne peut pas s’exécuter sans lui. Redémarrez l’éditeur pour réutiliser le GPU, ou choisissez un autre modèle.",
   "Local models run slower in this window because the built-in engine did not load.": "Les modèles locaux sont plus lents dans cette fenêtre, car le moteur intégré ne s’est pas chargé.",
   "Local models run slower in this window because the built-in engine did not load. Reinstall the extension to fix it.": "Les modèles locaux sont plus lents dans cette fenêtre, car le moteur intégré ne s’est pas chargé. Réinstallez l’extension pour résoudre le problème.",
+  "This model can't accept this conversation. Start a new chat, or pick another model.": "Ce modèle ne peut pas accepter cette conversation. Démarrez une nouvelle discussion ou choisissez un autre modèle.",
   "This model file uses a number format that can't run on this device. Pick another model.": "Ce fichier de modèle utilise un format numérique qui ne peut pas s’exécuter sur cet appareil. Choisissez un autre modèle.",
   "This model keeps crashing on this device. Remove it, or try another model.": "Ce modèle plante sans cesse sur cet appareil. Supprimez-le ou essayez un autre modèle.",
   "{0} isn't responding. Choose another model to continue.": "{0} ne répond pas. Choisissez un autre modèle pour continuer.",
@@ -2264,6 +2266,8 @@
   "chat": "le chat",
   "quick utility tasks": "les tâches utilitaires rapides",
   "Requires Developer role": "Nécessite le rôle Développeur",
+  "This connection was tested a moment ago. Try again in a few seconds.": "Cette connexion vient d’être testée. Réessayez dans quelques secondes.",
+  "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.": "Votre compte {provider} n’est joignable que par un hôte d’agents, et aucun hôte en ligne actuellement n’a été enregistré par un gestionnaire de l’espace de travail ni par vous ; cette exécution a donc utilisé le pool de modèles partagé au lieu de votre propre modèle. Demandez à un gestionnaire d’enregistrer l’hôte, ou connectez le vôtre.",
   "Requires Manager role": "Nécessite le rôle Gestionnaire",
   "Requires Owner role": "Nécessite le rôle Propriétaire"
 }

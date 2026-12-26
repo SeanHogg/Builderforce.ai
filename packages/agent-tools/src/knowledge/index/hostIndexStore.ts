@@ -14,11 +14,19 @@
  * nothing re-derives (a review's graph, a review's retire) must not be acknowledged on it — retiring the stand-in would discard
  * it — so the host asks {@link PersistedIndexStore.persistable} first and, while the file still cannot be read, refuses it
  * with {@link IndexUnreadableError}. A host with no file (in memory) is always a successor: nothing there changes.
+ *
+ * Two apps may have one file open. The store remembers what the file held when this session last loaded or wrote it, and
+ * {@link PersistedIndexStore.save} looks again, under a lock both apps take (`indexLock.ts`): a file another app has written
+ * since is never written over. The host then takes that one in and puts this session's own changes on it
+ * (`hostIndexUpkeep.ts`), so both apps' cards, and the newer vectors of the two, are kept. ACCEPTED LIMIT: an app from before
+ * this check still writes over whatever is there.
  */
 
-import type { EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import type { CooperativeBudget, EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeIndexFiles } from './contract.js';
-import { deleteIndexFile, readStoredIndexOutcome, writeIndexAtomic, type LoadedIndex } from './persistence.js';
+import { digestInSlices, serializeInSlices } from './engineSlices.js';
+import { withSaveLock } from './indexLock.js';
+import { deleteIndexFile, readStoredIndexOutcome, stampOf, writeIndexAtomic, type LoadedIndex, type StoredIndexRead } from './persistence.js';
 
 /** Beside the index at `path`: present while it holds cards without a vector ({@link PersistedIndexStore.save}). */
 export const unembeddedMarkerPath = (path: string): string => `${path}.unembedded`;
@@ -31,9 +39,14 @@ export class IndexUnreadableError extends Error {
     }
 }
 
+/** What a save did: the file holds the index; it may not be written now; another app has written the file since this session read it. */
+export type SaveOutcome = 'saved' | 'withheld' | 'changed';
+
 export class PersistedIndexStore {
     /** The digest the file holds as far as this session knows (loaded or last written); undefined: unknown or none. */
     private persisted: string | undefined;
+    /** What tells the bytes at `path` when this session last read or wrote them; undefined: there were none. */
+    private seen: string | undefined;
     /** The live engine descends from the file ({@link load}); false before a load, after an unreadable one and after {@link forget}. */
     private successor = false;
     /** Why the file last failed to read (an unreadable load, or a {@link readableAgain} that still failed). */
@@ -55,24 +68,26 @@ export class PersistedIndexStore {
     }
 
     /** The stored index bound to `embedder`, or undefined (the caller builds a fresh one); settles whether that may be saved. */
-    async load(embedder: EmbedderPort | undefined): Promise<LoadedIndex | undefined> {
+    async load(embedder: EmbedderPort | undefined, budget: CooperativeBudget): Promise<LoadedIndex | undefined> {
         this.persisted = undefined;
+        this.seen = undefined;
         if (!this.files || !this.path) {
             this.successor = true;
             return undefined;
         }
         this.source = this.path;
         for (const path of [this.path, ...this.olderPaths]) {
-            const read = await readStoredIndexOutcome(this.files, path, embedder);
+            const read = await readStoredIndexOutcome(this.files, path, embedder, budget);
             this.successor = read.kind !== 'unreadable';
             if (read.kind === 'unreadable') {
                 this.unreadable = read.error;
                 this.onUnreadable(read.error);
                 return undefined;
             }
+            if (path === this.path) this.seen = read.stamp;
             if (read.kind === 'none') continue;
             this.source = path;
-            if (!this.imported) this.persisted = read.index.digest();
+            if (!this.imported) this.persisted = await digestInSlices(read.index, budget);
             return read.index;
         }
         return undefined;
@@ -116,22 +131,51 @@ export class PersistedIndexStore {
     }
 
     /**
-     * Writes `index` over the file (atomically) when it is a successor of it and its digest moved; otherwise writes nothing.
-     * Whether the file holds `index` now. `unembedded`: some of its cards were written while its stored vectors could not be
+     * Writes `index` over the file (atomically) when it is a successor of what is there and its digest moved. `unembedded`: some of its cards were written while its stored vectors could not be
      * extended (no embedder, or another revision's), which the file itself does not say: a marker beside it does, written
      * before it and deleted once an index without such cards is saved ({@link hasUnembedded}).
      */
-    async save(index: LoadedIndex, unembedded: boolean): Promise<boolean> {
+    async save(index: LoadedIndex, unembedded: boolean, budget: CooperativeBudget): Promise<SaveOutcome> {
+        const { files, path } = this;
+        if (!files || !path || !this.successor) return 'withheld';
+        const digest = await digestInSlices(index, budget);
+        if (digest === this.persisted && unembedded === this.marked) return 'saved';
+        const bytes = digest === this.persisted ? undefined : await serializeInSlices(index, budget);
+        const stamp = bytes && await stampOf(bytes, budget);
+        return withSaveLock(files, path, async (assertHeld) => {
+            if (await this.changedOnDisk(budget)) return 'changed';
+            if (unembedded && !this.marked) await this.mark(files, path, true);
+            if (bytes) {
+                await writeIndexAtomic(files, path, bytes, digest, assertHeld);
+                this.persisted = digest;
+                this.seen = stamp;
+                this.source = path;
+            }
+            if (!unembedded && this.marked) await this.mark(files, path, false);
+            return 'saved';
+        });
+    }
+
+    /** Whether another app has written the file since this session last read or wrote it. A file that is gone has nothing to keep. */
+    async changedOnDisk(budget: CooperativeBudget): Promise<boolean> {
         if (!this.files || !this.path || !this.successor) return false;
-        const digest = index.digest();
-        if (unembedded && !this.marked) await this.mark(this.files, this.path, true);
-        if (digest !== this.persisted) {
-            await writeIndexAtomic(this.files, this.path, index.serialize(), digest);
-            this.persisted = digest;
-            this.source = this.path;
-        }
-        if (!unembedded && this.marked) await this.mark(this.files, this.path, false);
-        return true;
+        const bytes = await this.files.read(this.path);
+        return !!bytes?.byteLength && await stampOf(bytes, budget) !== this.seen;
+    }
+
+    /** What another app has written, bound to `embedder`; {@link follow} it once it is the live index. Rejects when it cannot be read. */
+    async reread(embedder: EmbedderPort | undefined, budget: CooperativeBudget): Promise<Exclude<StoredIndexRead, { kind: 'unreadable' }>> {
+        const read = await readStoredIndexOutcome(this.files!, this.path!, embedder, budget);
+        if (read.kind === 'unreadable') throw read.error;
+        return read;
+    }
+
+    /** The live index continues `read` ({@link reread}): the next {@link save} may replace it. */
+    follow(read: StoredIndexRead): void {
+        if (read.kind === 'unreadable') return;
+        this.seen = read.stamp;
+        this.persisted = undefined;
+        if (read.kind === 'loaded') this.source = this.path;
     }
 
     /** Whether an earlier session, or another app on the same file, saved cards that have no vector yet (see {@link save}). */

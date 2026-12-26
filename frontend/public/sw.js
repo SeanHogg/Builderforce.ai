@@ -40,8 +40,8 @@ const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, RSC_CACHE];
 
 // THE allow-list of routes that keep working offline once visited. A route opts
 // in by being listed here (`/create` covers `/create` and `/create/*`). Only the
-// device-board shell below is precached: the contract is runtime caching after a
-// first online visit.
+// device-board shell below is precached, and `/create/new` is warmed once a board
+// is opened: the contract is otherwise runtime caching after a first online visit.
 const OFFLINE_CAPABLE_ROUTES = ['/create'];
 
 function isOfflineCapable(pathname) {
@@ -186,17 +186,42 @@ const PRECACHE_URLS = [
   '/agentHost.png',
 ];
 
-/** A device's first offline board open needs the shell's own route chunk as well as its HTML. */
-async function precacheDeviceBoardShell() {
-  const request = new Request(new URL(DEVICE_BOARD_SHELL, self.location.origin));
+/** Keep a page with no network: its HTML, and the scripts and styles that HTML names and this device does not hold yet. */
+async function precachePage(path, init) {
+  const request = new Request(new URL(path, self.location.origin), init);
   const response = await fetch(request);
   if (!response.ok || response.redirected) return;
   const html = await response.clone().text();
   const assets = [...new Set(Array.from(html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?#]+)"/g), (match) => match[1]))];
   const staticCache = await caches.open(STATIC_CACHE);
-  await staticCache.addAll(assets);
+  const held = await Promise.all(assets.map((asset) => staticCache.match(asset)));
+  await staticCache.addAll(assets.filter((_, index) => !held[index]));
   const pages = await caches.open(PAGES_CACHE);
   await pages.put(request, response);
+}
+
+// "New app" (`/create/new`) makes a board on this device, so it can work with no network. Not precached at install (a visitor who
+// never opens the Canvas does not pay for it): the first board opened online warms it, once per version. It shares all but about
+// 0.2 MB of its 2 MB with the board's own page.
+const NEW_BOARD_PAGE = '/create/new';
+let newBoardWarmed;
+
+function warmNewBoardPage() {
+  newBoardWarmed ??= caches.open(PAGES_CACHE)
+    .then((pages) => pages.match(NEW_BOARD_PAGE))
+    .then((held) => (held ? undefined : precachePage(NEW_BOARD_PAGE, { priority: 'low' })))
+    .catch((error) => {
+      // Best effort, and tried again at the next board opened.
+      newBoardWarmed = undefined;
+      console.warn('[sw] /create/new was not kept for offline use', error);
+    });
+  return newBoardWarmed;
+}
+
+/** After the board's own page has answered, so the warm never holds it back. */
+function warmAfterBoard(event, answer) {
+  // Always present in a real service worker; absent only in minimal test globals.
+  event.waitUntil?.(answer.then(warmNewBoardPage, () => undefined));
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +233,8 @@ self.addEventListener('install', (event) => {
       caches.open(SHELL_CACHE)
         .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => { /* non-fatal */ })),
       // Best effort: a failed shell fetch must not fail the install (it is cached again on the first visit).
-      precacheDeviceBoardShell().catch(() => { /* non-fatal */ }),
+      // A device's first offline board open needs the shell's own route chunk as well as its HTML.
+      precachePage(DEVICE_BOARD_SHELL).catch(() => { /* non-fatal */ }),
     ])
     // Intentionally no self.skipWaiting() — let the update banner drive activation
   );
@@ -242,20 +268,25 @@ self.addEventListener('fetch', (event) => {
   // with a runtime copy. A cache miss offline: RSC fails the fetch (Next then
   // hard-navigates, which the navigation branch answers); HTML gets /offline.html.
   if (isOfflineCapable(url.pathname)) {
+    const board = DEVICE_BOARD_PATH.exec(url.pathname);
+    const isShell = url.pathname === DEVICE_BOARD_SHELL;
     if (isRscRequest(request, url)) {
-      event.respondWith(networkFirstWithCache(request, RSC_CACHE, () => Response.error()));
+      const answer = networkFirstWithCache(request, RSC_CACHE, () => Response.error());
+      event.respondWith(answer);
+      // A link to a board that is only on screen is prefetched: nobody has opened it.
+      if ((board || isShell) && request.headers.get('Next-Router-Prefetch') !== '1') warmAfterBoard(event, answer);
       return;
     }
     if (request.mode === 'navigate') {
-      const board = DEVICE_BOARD_PATH.exec(url.pathname);
-      const isShell = url.pathname === DEVICE_BOARD_SHELL;
-      event.respondWith(networkFirstWithCache(
+      const answer = networkFirstWithCache(
         request,
         PAGES_CACHE,
         board ? () => deviceBoardFallback(url, board, offlinePage) : offlinePage,
         isShell ? new Request(url.origin + DEVICE_BOARD_SHELL) : request,
         board ? (res) => deviceBoardFallback(url, board, () => res) : undefined,
-      ));
+      );
+      event.respondWith(answer);
+      if (board || isShell) warmAfterBoard(event, answer);
       return;
     }
   }

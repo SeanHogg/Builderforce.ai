@@ -10,7 +10,6 @@ import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { getDefaultMemoryDirs } from "./internal.js";
 import type { MemoryIndexManager } from "./index.js";
 import { getRequiredMemoryIndexManager } from "./test-manager-helpers.js";
-import { hasNodeSqliteSupport } from "./test-sqlite-support.js";
 
 /** The engine on this machine: what it states, whether its model is loaded, and what it embedded. */
 const engine = vi.hoisted(() => ({
@@ -55,9 +54,7 @@ type Internals = {
   vector: { available: boolean | null };
 };
 
-const describeIfSqlite = hasNodeSqliteSupport ? describe : describe.skip;
-
-describeIfSqlite("memory index under an engine whose embedding revision changes", () => {
+describe("memory index under an engine whose embedding revision changes", () => {
   let workspaceDir = "";
   let manager: MemoryIndexManager | undefined;
 
@@ -83,7 +80,7 @@ describeIfSqlite("memory index under an engine whose embedding revision changes"
   });
 
   /** One start of the runtime on the workspace. */
-  async function open(): Promise<Internals> {
+  async function open(query: object = {}): Promise<Internals> {
     await close();
     const cfg = {
       agents: {
@@ -96,7 +93,7 @@ describeIfSqlite("memory index under an engine whose embedding revision changes"
             cache: { enabled: true },
             chunking: { tokens: 4000, overlap: 0 },
             sync: { watch: false, onSessionStart: false, onSearch: false },
-            query: { minScore: 0 },
+            query: { minScore: 0, ...query },
           },
         },
         list: [{ id: "main", default: true }],
@@ -206,5 +203,30 @@ describeIfSqlite("memory index under an engine whose embedding revision changes"
     const hits = await manager!.search("lease");
     expect(hits.length).toBeGreaterThan(0);
     expect(engine.texts).toEqual([]);
+  });
+
+  it("regression: with hybrid search off, that query is answered from the stored texts", async () => {
+    const query = { hybrid: { enabled: false } };
+    await open(query);
+    await manager!.sync();
+    engine.revision = "r2";
+    await open(query);
+    const hits = await manager!.search("when does the lease end");
+    expect(hits.map((hit) => path.basename(hit.path))).toEqual(["MEMORY.md"]);
+    expect(engine.texts).toEqual([]);
+  });
+
+  it("regression: an r1 engine leaves an r2 index as it is, so two apps on one store do not embed it in turns", async () => {
+    engine.revision = "r2";
+    await open();
+    await manager!.sync();
+    engine.revision = "r1";
+    const older = await open();
+    const meta = older.readMeta();
+    await manager!.sync();
+    expect(engine.texts).toEqual([]);
+    expect(older.readMeta()).toEqual(meta);
+    expect(vectorsOf(older)).toEqual(["[0,1]", "[0,1]"]);
+    expect((await manager!.search("lease")).length).toBeGreaterThan(0);
   });
 });

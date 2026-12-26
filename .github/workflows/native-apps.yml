@@ -9,11 +9,15 @@ on:
     paths:
       - 'apps/**'
       - 'agent-runtime/Swabble/**'
+      - 'agent-runtime/.swiftformat'
+      - 'agent-runtime/.swiftlint.yml'
       - '.github/workflows/native-apps.yml'
   pull_request:
     paths:
       - 'apps/**'
       - 'agent-runtime/Swabble/**'
+      - 'agent-runtime/.swiftformat'
+      - 'agent-runtime/.swiftlint.yml'
       - '.github/workflows/native-apps.yml'
   workflow_dispatch:
 

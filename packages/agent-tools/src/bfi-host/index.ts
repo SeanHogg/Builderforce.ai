@@ -1,5 +1,6 @@
 export { nativeAddonPath, loadNativeBfi, type AddonLookup, type BfiNodeFace } from './native.js';
-export { createFileModelStore, fileStamp, modelFileStamp, withModelFileOverride, type FileFetch, type FileModelStore, type FileModelStoreOptions } from './modelFiles.js';
+export { createFileModelStore, fileStamp, modelFileStamp, withModelFileOverride, type FileFetch, type FileModelStore, type FileModelStoreOptions, type TenantCatalogSnapshot } from './modelFiles.js';
+export type { SpanWorkspace } from './tenantDownload.js';
 export { anyModelReady } from './anyReady.js';
 export { storedTenantRows, storedTenantRowsReader } from './tenantSidecar.js';
 // The ONE write-beside-then-rename part-file name, its orphan sweep and THE blocked-rename retry; the editor's

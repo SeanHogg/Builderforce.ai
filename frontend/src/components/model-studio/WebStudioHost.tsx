@@ -21,6 +21,8 @@ const WEB_HOST_BASE: StudioHostBase = {
   // several large files go into ONE folder picked from the click.
   openSaveTarget,
   openSaveFolder,
+  // Asked from a click, so there is a window; Firefox and Safari have no folder picker.
+  hasFolderPicker: () => 'showDirectoryPicker' in window,
   trainingWorker: createTrainingWorker,
 };
 

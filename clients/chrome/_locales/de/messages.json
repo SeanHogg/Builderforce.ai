@@ -501,6 +501,10 @@
     "message": "Erfordert WebGPU, das dieser Browser oder diese GPU nicht bietet.",
     "description": "Why a model cannot run: no WebGPU"
   },
+  "lmReasonGpuRefused": {
+    "message": "Die GPU dieses Geräts kann dieses Modell nicht ausführen.",
+    "description": "Why a model cannot run: the GPU tried it and refused, and there is no CPU engine"
+  },
   "lmReasonF16": {
     "message": "Erfordert WebGPU-16-Bit-Shader, die diese GPU nicht bietet.",
     "description": "Why a model cannot run: no 16-bit shaders"
@@ -952,6 +956,26 @@
   "modelKeepsCrashing": {
     "message": "Dieses Modell stürzt auf diesem Gerät immer wieder ab. Entferne es oder probiere ein anderes Modell.",
     "description": "Chat error: this model crashed repeatedly on this device and is refused for now"
+  },
+  "gpuLost": {
+    "message": "Die GPU funktioniert nicht mehr, und dieses Modell läuft nicht ohne sie. Starte Chrome neu, um die GPU wieder zu verwenden, oder wähle ein anderes Modell.",
+    "description": "Chat error: the GPU went away and the model does not fit the CPU"
+  },
+  "modelFormatUnsupported": {
+    "message": "Diese Modelldatei verwendet ein Zahlenformat, das auf diesem Gerät nicht läuft. Wähle ein anderes Modell.",
+    "description": "Chat error: the model file holds a weight type no engine here runs"
+  },
+  "promptRefused": {
+    "message": "Dieses Modell kann diese Unterhaltung nicht annehmen. Starte einen neuen Chat oder wähle ein anderes Modell.",
+    "description": "Chat error: the model's own chat template refused the conversation"
+  },
+  "failoverOff": {
+    "message": "Dein Modell ist ausgefallen und der Failover ist aus, daher hat kein anderes Modell geantwortet. Aktiviere die automatische Failover-Auswahl oder wähle ein anderes Modell.",
+    "description": "Chat error: the chosen model failed and automatic failover is off"
+  },
+  "failoverSettings": {
+    "message": "Failover-Einstellungen",
+    "description": "Error banner button: open the model menu at the failover control"
   },
   "continuationTimedOut": {
     "message": "Das hat zu lange gedauert. Deine Nachricht ist gespeichert und wird mit deiner nächsten Nachricht gelesen.",
@@ -1774,6 +1798,14 @@
   "connErrManagerRequired": {
     "message": "Erfordert die Rolle „Manager“",
     "description": "Composer Status tab, Connected accounts: errManagerRequired"
+  },
+  "connErrDeveloperRequired": {
+    "message": "Erfordert die Rolle „Entwickler“",
+    "description": "Composer Status tab, Connected accounts: errDeveloperRequired"
+  },
+  "connErrTestCooldown": {
+    "message": "Diese Verbindung wurde gerade erst getestet. Versuchen Sie es in einigen Sekunden erneut.",
+    "description": "Composer Status tab, Connected accounts: errTestCooldown"
   },
   "tabKnowledge": {
     "message": "Wissen",

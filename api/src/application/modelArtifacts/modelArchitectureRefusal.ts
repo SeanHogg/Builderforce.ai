@@ -12,11 +12,15 @@ export interface DeviceOnlyModel {
   architecture?: string;
 }
 
-/** A call to a model NO engine loads: it runs on device only, and the local engine cannot load its family. 422, typed. */
+/**
+ * A call to a model NO engine loads: it runs on device only, and the local engine cannot load its family. 422, typed.
+ * The message starts with the code too (`<code>: <detail>`, as the engines word theirs): a chat keeps only the text of
+ * a failed step, and the client finds the reader's own sentence by the code in it.
+ */
 export class ModelArchitectureUnsupportedError extends StatusError<422> {
   constructor(slug: string, { artifactId, format, architecture }: DeviceOnlyModel) {
     super(
-      `Model ${slug} is a ${architecture} model. This model's type isn't supported by the local engine yet.`,
+      `${MODEL_ARCHITECTURE_UNSUPPORTED}: Model ${slug} is a ${architecture} model. This model's type isn't supported by the local engine yet.`,
       422,
       { fields: { code: MODEL_ARCHITECTURE_UNSUPPORTED, format, architecture, artifactId } },
     );

@@ -54,7 +54,11 @@
       "artifactExportIncomplete": "La exportación se detuvo antes de guardar todos los archivos. Estos archivos ya se guardaron y permanecen donde los guardaste: {detail}.",
       "artifactPartialFileRemains": "La descarga de {detail} se detuvo y no se pudo eliminar su archivo vacío. Es posible que tengas que borrarlo tú mismo.",
       "artifactDigestMismatch": "No se pudo verificar {detail} con su huella digital publicada, así que no se guardó.",
-      "artifactPathUnsafe": "El modelo incluye una ruta de archivo que saldría de la carpeta elegida ({detail}), así que no se guardó nada allí."
+      "artifactPathUnsafe": "El modelo incluye una ruta de archivo que saldría de la carpeta elegida ({detail}), así que no se guardó nada allí.",
+      "artifactPathsConflict": "El modelo incluye dos archivos que no se pueden guardar juntos en todos los equipos ({detail}), así que no se guardó nada.",
+      "artifactFolderTaken": "La carpeta elegida ya contiene {detail}, de un guardado anterior o sin terminar. Muévelo o elimínalo, o elige otra carpeta.",
+      "artifactFileChanged": "Otro programa modificó {detail} mientras se guardaba el modelo, así que se detuvo el guardado. Si ese archivo sigue ahí, muévelo o elimínalo y vuelve a guardar.",
+      "artifactExportInProgress": "Este modelo ya se está guardando en una carpeta con este nombre ({detail}). Espera a que termine esa exportación e inténtalo de nuevo."
     },
     "tab": {
       "overview": "Resumen",
@@ -585,6 +589,7 @@
     "localDownloadingUnknown": "Descargando…",
     "localBuiltInRequirement": "Requiere unos 22 GB de disco libre y una GPU con más de 4 GB de memoria de vídeo, o 16 GB de RAM y 4 núcleos de CPU. El navegador gestiona este modelo.",
     "localReasonWebgpu": "Requiere WebGPU, que este navegador o GPU no ofrece.",
+    "localReasonGpuRefused": "La GPU de este dispositivo no puede ejecutar este modelo.",
     "localReasonF16": "Requiere sombreadores WebGPU de 16 bits, que esta GPU no ofrece.",
     "localReasonBuffer": "Requiere búferes de GPU más grandes de los que permite este dispositivo.",
     "localReasonEngine": "Este motor aún no está disponible aquí.",
@@ -14938,6 +14943,9 @@
     "engineCrashed": "El modelo de este dispositivo se ha bloqueado. Vuelve a enviar para reiniciarlo.",
     "engineDetached": "El modelo de este dispositivo se detuvo antes de terminar. Vuelve a enviar para reintentarlo.",
     "modelKeepsCrashing": "Este modelo se bloquea una y otra vez en este dispositivo. Quítalo o prueba otro modelo.",
+    "gpuLost": "La GPU ha dejado de funcionar y este modelo no puede ejecutarse sin ella. Recarga la página para volver a usar la GPU o elige otro modelo.",
+    "modelFormatUnsupported": "Este archivo de modelo usa un formato numérico que no puede ejecutarse en este dispositivo. Elige otro modelo.",
+    "promptRefused": "Este modelo no puede aceptar esta conversación. Inicia un chat nuevo o elige otro modelo.",
     "continuationTimedOut": "Esto tardó demasiado. Tu mensaje se ha guardado y se leerá junto con tu próximo mensaje.",
     "modelUnresponsive": "{model} no responde. Elige otro modelo para continuar.",
     "chooseAnotherModel": "Elegir modelo",
@@ -19399,6 +19407,8 @@
       "failedFallback": "La prueba de conexión falló: {status}.",
       "localEgressRemedy": "A esta cuenta solo se puede acceder desde una máquina tuya. Conecta un runtime de Builderforce y todas las llamadas se enrutarán por él; la credencial en sí no necesita cambios.",
       "localEgressRemedyLink": "Conectar un runtime en la página Agentes",
+      "hostNotTrustedRemedy": "A esta cuenta solo se puede acceder a través de un host de agentes, y ningún host en línea ahora fue registrado por un gerente del espacio de trabajo ni por ti. Pide a un gerente que registre el host o conecta uno propio; la credencial en sí no necesita cambios.",
+      "cooldown": "Esta conexión se probó hace un momento. Vuelve a intentarlo en unos segundos.",
       "failedGeneric": "La prueba de conexión falló",
       "failedTitle": "Falló la conexión con {label}",
       "statusTitle": "{label}: {status}",
@@ -19425,7 +19435,8 @@
         "not_found": "conexión no encontrada",
         "no_test_model": "no hay ningún modelo seleccionado para probar",
         "key_unresolved": "no se pudo usar la clave guardada",
-        "local_egress_required": "necesita un runtime propio: no se envió nada"
+        "local_egress_required": "necesita un runtime propio: no se envió nada",
+        "host_not_trusted": "ningún host en línea puede transportar tus llamadas: no se envió nada"
       },
       "tokensUsed": "Tokens de IA usados",
       "builderforceTokens": "Tokens BYO de BuilderForce",
@@ -41022,7 +41033,9 @@
     "errExpired": "Ese código caducó: vuelve a conectar.",
     "errStart": "No se pudo iniciar la reconexión.",
     "errFailed": "No se pudo volver a conectar.",
-    "errManagerRequired": "Requiere el rol de Gerente"
+    "errManagerRequired": "Requiere el rol de Gerente",
+    "errDeveloperRequired": "Requiere el rol de Desarrollador",
+    "errTestCooldown": "Esta conexión se probó hace un momento. Vuelve a intentarlo en unos segundos."
   },
   "knowledgeGraph": {
     "title": "Conocimiento",

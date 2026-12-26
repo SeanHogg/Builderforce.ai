@@ -19,7 +19,7 @@
  *
  * Unit tested over its injected deps (the defaults bind the installed instances).
  */
-import { isRoutableTenantModel, startStage, type OwnModelSpan } from "@builderforce/model-artifact";
+import { MODEL_ARCHITECTURE_UNSUPPORTED, isRoutableTenantModel, startStage, type OwnModelSpan } from "@builderforce/model-artifact";
 import { tenantRowTraceId, type LocalModel } from "@seanhogg/builderforce-local-inference";
 import { hostModelProvisioner, type ProvisionOutcome } from "../hostBfi/provision";
 import { postOwnModelSpan } from "../hostBfi/ownModelSpanSink";
@@ -112,7 +112,12 @@ export function decideTenantStageModel(role: string, current: string | undefined
   const best = candidates[0]!;
   const chosen = current ?? best.ref;
   const reason: TenantRouteReason = chosen === best.ref ? "tenant_model_ranked_first" : "outranked";
-  if (!decisionChanged(deps, role, `${chosen}\u0000${reason}\u0000${best.ref}`)) return chosen;
+  const traceId = tenantRowTraceId(
+    { source: { kind: "tenant", artifactId: best.artifactId, files: [], ...(best.traceId ? { traceId: best.traceId } : {}) } },
+    () => tenantTraceId(best.artifactId),
+  );
+  // The trace is part of the decision: the same legacy id under another session is a new journey, which needs its own span.
+  if (!decisionChanged(deps, role, `${chosen}\u0000${reason}\u0000${best.ref}\u0000${traceId}`)) return chosen;
   const span = timer.finish(
     {
       role,
@@ -126,10 +131,7 @@ export function decideTenantStageModel(role: string, current: string | undefined
   );
   deps.postSpan({
     ...span,
-    traceId: tenantRowTraceId(
-      { source: { kind: "tenant", artifactId: best.artifactId, files: [], ...(best.traceId ? { traceId: best.traceId } : {}) } },
-      () => tenantTraceId(best.artifactId),
-    ),
+    traceId,
     attributes: { ...span.attributes, decisionMs: span.durationMs, host: "vsix" },
   });
   return chosen;
@@ -174,16 +176,25 @@ const defaultPickDeps: TenantPickDeps = {
 /**
  * A PICKED page-runtime model's turn (`modelRouting.resolveChoiceRoute`): a tenant model picked
  * while it was only `downloadable` is fetched before its first decode; a turn never decodes a
- * model that is not on disk. Undefined = the pick may run here (or this is not a turn). Not
- * fetched ⇒ the route the turn takes instead: Hybrid tells the person the pick is unavailable
- * (`pickUnavailable`: "not downloaded", or why the engine can never load it) and answers with Auto; otherwise the choice goes to the
- * gateway as it stands, like a pin whose runtime is gone.
+ * model that is not on disk. Undefined = the pick may run here (nothing is fetched off a turn).
+ * Otherwise, the route taken instead:
+ *  - a family the engine can never load, turn or not: `refused` (typed) where only the pick may
+ *    answer (Specific, a reviewer's own pick), else `pickUnavailable` with the reason, and
+ *    another model answers (Hybrid: Auto; Local only: another model on this machine);
+ *  - not fetched: Hybrid says "not downloaded" (`pickUnavailable`) and answers with Auto; the
+ *    other modes keep the choice as it stands, like a pin whose runtime is gone.
  */
 export async function routeTenantPick(choice: ModelRoute, request: RouteRequest, deps: TenantPickDeps = defaultPickDeps): Promise<ModelRoute | undefined> {
-  if (!request.turn) return undefined;
+  const { model, inferenceMode } = choice;
+  if (!model) return undefined;
   // A family the engine cannot load is refused before any download is asked for.
-  const refusal = choice.model ? await deps.refusal?.(choice.model) : undefined;
-  if (!refusal && (await ensureTenantModelReady(choice.model, deps))) return undefined;
-  deps.log(`[route] ${choice.model} ${refusal ? "is of a type the local engine cannot load" : "could not be downloaded to this machine"}; routing to the gateway.`);
-  return choice.inferenceMode === "hybrid" && choice.model ? { ...choice, pickUnavailable: { model: choice.model, detail: refusal ?? "not downloaded" } } : choice;
+  const refusal = await deps.refusal?.(model);
+  if (!refusal && (!request.turn || (await ensureTenantModelReady(model, deps)))) return undefined;
+  const pickOnly = inferenceMode === "specific" || request.exactModel === true;
+  if (request.turn || request.exactModel) {
+    const next = pickOnly ? "failing the turn" : inferenceMode === "local-only" ? "only another model on this machine may answer" : "answering with Auto";
+    deps.log(`[route] ${model} ${refusal ? "is of a type the local engine cannot load" : "could not be downloaded to this machine"}; ${next}.`);
+  }
+  if (refusal && pickOnly) return { ...choice, refused: { model, code: MODEL_ARCHITECTURE_UNSUPPORTED, detail: refusal } };
+  return refusal || inferenceMode === "hybrid" ? { ...choice, pickUnavailable: { model, detail: refusal ?? "not downloaded" } } : choice;
 }

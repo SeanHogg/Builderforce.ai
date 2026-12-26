@@ -14,7 +14,7 @@ describe('localModelFit — a model the GPU refused', () => {
   });
 
   it('regression: does not fit when the CPU cannot hold it', () => {
-    expect(localModelFit(row, { ...device, backends: {} })).toMatchObject({ fits: false, reason: 'webgpu_unavailable' });
+    expect(localModelFit(row, { ...device, backends: {} })).toMatchObject({ fits: false, reason: 'gpu_refused' });
     expect(localModelFit(row, { ...device, backends: { cpu: { ...cpu, maxMemoryBytes: 1 } } })).toEqual({ fits: false, reason: 'memory_insufficient' });
   });
 });

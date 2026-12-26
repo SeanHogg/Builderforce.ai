@@ -7,6 +7,7 @@
  * PUT    /openrouter-connections/:id        → update   (premium entitlement)
  * POST   /openrouter-connections/:id/test   → probe    (premium entitlement)
  * DELETE /openrouter-connections/:id        → remove
+ * Create, update and remove require the Manager role; the test requires Developer.
  */
 import type { Context, Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
@@ -26,7 +27,9 @@ import { reportedFallback } from '../../../application/observability/caughtError
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { evaluatePremiumModelAccess, premiumModelGateBody } from '../../../domain/tenant/planFeatures';
 import type { TenantAccess } from './access';
-import { withAccess } from './withAccess';
+import { TenantRole } from '../../../domain/shared/types';
+import { connectionTestCooldown } from './connectionTestCooldown';
+import { withAccess, withRole } from './withAccess';
 
 /**
  * Premium entitlement for the OpenRouter connection surface. Creating, editing and
@@ -73,7 +76,7 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
     });
   }));
 
-  router.post('/openrouter-connections', withAccess(async (c, access) => {
+  router.post('/openrouter-connections', withRole(TenantRole.MANAGER, async (c, access) => {
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const body = await parseOptionalBody(c, OpenRouterConnectionBody);
@@ -89,7 +92,7 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
     return c.json(result.connection, 201);
   }));
 
-  router.put('/openrouter-connections/:id', withAccess(async (c, access) => {
+  router.put('/openrouter-connections/:id', withRole(TenantRole.MANAGER, async (c, access) => {
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const id = Number(c.req.param('id'));
@@ -119,11 +122,13 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
   // is exactly as capable of being silently broken (a rotated OpenRouter key, a model id
   // that OpenRouter retired), and until now nothing on this surface could tell an operator
   // so. Same verdict shape, same probe module — see `probeOpenRouterConnection`.
-  router.post('/openrouter-connections/:id/test', withAccess(async (c, access) => {
+  router.post('/openrouter-connections/:id/test', withRole(TenantRole.DEVELOPER, async (c, access) => {
     const gated = requireOpenRouterEntitlement(c, access);
     if (gated) return gated;
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'invalid connection id' }, 400);
+    const cooling = await connectionTestCooldown(c, access, `connection:${id}`);
+    if (cooling) return cooling;
     const probe = await probeOpenRouterConnection(c.env, access.tenantId, id);
     if (probe.status === 'not_found') return c.json({ error: 'not_found', code: 'not_found' }, 404);
     if (probe.ok) {
@@ -160,7 +165,7 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
     });
   }));
 
-  router.delete('/openrouter-connections/:id', withAccess(async (c, access) => {
+  router.delete('/openrouter-connections/:id', withRole(TenantRole.MANAGER, async (c, access) => {
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'invalid connection id' }, 400);
     const deleted = await deleteOpenRouterConnection(c.env, access.tenantId, id);

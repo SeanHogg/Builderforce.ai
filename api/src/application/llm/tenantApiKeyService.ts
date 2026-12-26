@@ -17,6 +17,7 @@ export {
   isTenantApiScope,
   scopesOfKeyRow,
   keyHasScope,
+  keyIsUnrestricted,
   keyMayActAsMember,
   keyMayActInOtherWorkspace,
   originAllowed,

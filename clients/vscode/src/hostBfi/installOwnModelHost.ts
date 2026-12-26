@@ -17,7 +17,7 @@ import { installedTenantModelRows, type TenantModelRows } from "../models/tenant
 import { installEditorTenantModelRows, type TenantModelRowsHost } from "../models/tenantModelRowsHost";
 import type { HostPageEngineBridge } from "../panels/pageEngineBridge";
 import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
-import { isAddonMismatch, nativeFailureLine } from "./nativeFailure";
+import { firstNativeFailureOf, isAddonMismatch, nativeFailureLine } from "./nativeFailure";
 import { createOwnModelSpanPoster, installOwnModelSpanPoster } from "./ownModelSpanPoster";
 import { installHostBfiRuntime, type HostBfiRuntime } from "./runtime";
 
@@ -27,7 +27,7 @@ export interface OwnModelHost {
 }
 
 export function installOwnModelHost(
-  context: Pick<vscode.ExtensionContext, "extensionPath" | "globalStorageUri" | "secrets" | "subscriptions">,
+  context: Pick<vscode.ExtensionContext, "extension" | "extensionPath" | "globalState" | "globalStorageUri" | "secrets" | "subscriptions">,
   bridge: HostPageEngineBridge,
   report: (line: string) => void,
 ): OwnModelHost {
@@ -52,9 +52,10 @@ export function installOwnModelHost(
     tenantManifest: (artifactId) => tenantModels?.rows.manifestOf(artifactId),
     postSpan: ownModelSpans,
     report,
-    // The runtime calls this at most once, and a window has one runtime: one warning per window.
+    // Every window logs it; the person is told once per extension version on this machine.
     onNativeFailure: (error) => {
       report(nativeFailureLine(error));
+      if (!firstNativeFailureOf(context.extension.packageJSON.version as string, context.globalState, report)) return;
       void vscode.window.showWarningMessage(
         isAddonMismatch(error)
           ? vscode.l10n.t("Local models run slower in this window because the built-in engine did not load. Reinstall the extension to fix it.")

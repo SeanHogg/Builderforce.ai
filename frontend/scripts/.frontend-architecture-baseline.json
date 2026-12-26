@@ -10,7 +10,7 @@
     "app/knowledge/[id]/KnowledgeDocClient.tsx": 1099,
     "app/marketplace/MarketplacePageClient.tsx": 1162,
     "components/ObservabilityContent.tsx": 1027,
-    "components/ProviderKeysSettings.tsx": 1328,
+    "components/ProviderKeysSettings.tsx": 1304,
     "components/TaskMgmtContent.tsx": 2657,
     "components/agent/AgentExecutionPanel.tsx": 945,
     "components/manager/ManagerContent.tsx": 976,

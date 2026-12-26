@@ -8,6 +8,7 @@ import { projectEvermindNodePatch } from '../canvasProjectSync';
 import { faultText } from '@/lib/apiClient';
 import type { CreationNodeData, CreationObjectKind } from '../types';
 import { newNode } from '../canvasNodeHelpers';
+import { frameCanvasCards } from '../frameCanvasCards';
 import { createFlowStepData } from '@/domains/workflow/domain/flowStepObject';
 import { type Edge, MarkerType, type ReactFlowInstance } from '@xyflow/react';
 import { webModelStudioClient } from '@/lib/modelStudio/webModelStudioClient';
@@ -46,7 +47,7 @@ export function useCanvasEvermindActions() {
     if (existing.length) {
       const start = existing.find((node) => node.data.pipelineStep === 1) ?? existing[0]!;
       setSelectedId(start.id); setSelectedIds([start.id]); openNodeInspector(start.id);
-      window.setTimeout(() => void flowRef.current?.fitView({ nodes: [selectedNode, ...existing].map((node) => ({ id: node.id })), padding: .16, duration: 400 }), 0);
+      frameCanvasCards(flowRef, [selectedNode, ...existing].map((node) => node.id), { padding: .16, duration: 400 });
       setNotice(t('noticeDatasetStepOne'));
       return;
     }
@@ -86,7 +87,7 @@ export function useCanvasEvermindActions() {
     setNodes((current) => { const base = current.map((node) => node.id === selectedNode.id ? { ...node, data: { ...node.data, pipelineExpanded: true } } : node); return [...base, ...placeAppendedRef.current(base, [...created, ...stageSteps])]; });
     setEdges((current) => [...current, ...sequence.map((edge) => ({ ...edge, id: crypto.randomUUID(), type: 'smoothstep', animated: true, markerEnd: { type: MarkerType.ArrowClosed } }))]);
     setSelectedId(dataset!.id); setSelectedIds([dataset!.id]); openNodeInspector(dataset!.id);
-    window.setTimeout(() => void flowRef.current?.fitView({ nodes: [selectedNode, ...created, ...stageSteps].map((node) => ({ id: node.id })), padding: .16, duration: 400 }), 0);
+    frameCanvasCards(flowRef, [selectedNode, ...created, ...stageSteps].map((node) => node.id), { padding: .16, duration: 400 });
     setNotice(t('noticeDatasetStepOne'));
   }, [flowRef, nodes, openNodeInspector, placeAppendedRef, selectedNode, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
 

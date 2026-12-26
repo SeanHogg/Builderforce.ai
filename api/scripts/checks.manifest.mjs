@@ -34,6 +34,11 @@ export default [
   ['check:single-workspace-rules', '../../scripts/check-single-workspace.test.mjs'],
   ['check:workspace-packages', '../../scripts/lib/workspacePackages.test.mjs'],
   ['check:linked-packages', '../../scripts/linkedPackages.test.mjs'],
+  // What scripts/ensure-linked-builds.mjs calls a current dist, whose source it counts as an input of one, and the lock its
+  // builds take. Its own runs: checks.ci.manifest.mjs.
+  ['check:linked-build-stamp', '../../scripts/lib/linkedBuildStamp.test.mjs'],
+  ['check:linked-build-sources', '../../scripts/lib/linkedBuildSources.test.mjs'],
+  ['check:cross-process-lock', '../../scripts/lib/crossProcessLock.test.mjs'],
   ['check:pnpm-lockfile', '../../scripts/lib/pnpmLockfile.test.mjs'],
   ['check:pre-push-install', '../../scripts/lib/prePushInstall.test.mjs'],
   // Also repo-level (docs/done/2026-11.md, typed entity ids archive §8): every UUID check and whole-string integer id parse goes through
@@ -74,6 +79,7 @@ export default [
   ['check:license-files', '../../scripts/check-license-files.mjs'],
   ['check:license-files-rule', '../../scripts/lib/licenseFiles.test.mjs'],
   ['check:pinned-texts', '../../scripts/lib/pinnedTexts.test.mjs'],
+  ['check:native-lint-configs', '../../scripts/lib/nativeLintConfigs.test.mjs'],
   ['check:bundled-packages', '../../scripts/lib/bundledPackages.test.mjs'],
   ['check:package-notices', '../../scripts/lib/packageNotices.test.mjs'],
   ['check:bundle-notices', '../../scripts/lib/bundleNotices.test.mjs'],

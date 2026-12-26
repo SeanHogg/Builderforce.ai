@@ -47,6 +47,8 @@ export interface CommitTarget {
      * the error leaves the commit (nothing may read or persist it).
      */
     discard(): void;
+    /** The cards the commit changed, once the engine holds them: `next` is what the engine was given. */
+    changed?(next: IndexDoc[]): void;
 }
 
 /** One graph's built cards, with each card's {@link cardSignature}. */
@@ -122,6 +124,7 @@ export async function commitCards(
         throw e;
     }
     // Every engine change is in: the rest is synchronous and cannot leave a half-applied revision.
+    target.changed?.(staged.flatMap((s) => s.cards.filter((c, i) => target.records.hashes.get(c.id) !== s.signatures[i])));
     let changed = 0;
     for (const s of staged) changed += recordCards(target.records, s.graph, s.cards, s.signatures);
     if (removeIds.length > 0) forgetRecords(target.records, removeIds);

@@ -6,7 +6,7 @@
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { HonoEnv } from '../../env';
-import { buildDatabase } from '../../infrastructure/database/connection';
+import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { tenantLlmProviderKeys } from '../../infrastructure/database/schema';
 import { encryptSecretForStorage } from '../../infrastructure/auth/MfaService';
 import { credentialSecret } from '../integrations/credentialCrypto';
@@ -17,8 +17,12 @@ import type { SubscriptionOAuthTokens } from './tenantCredentialTypes';
 
 type Env = HonoEnv['Bindings'];
 
-/** The one credential upsert both setters share: encrypt at rest, upsert in place, invalidate the cached rows/models. */
-async function upsertProviderCredential(
+/**
+ * THE credential upsert: encrypt at rest, upsert in place. `db` may be a transaction handle; the
+ * caller drops the cached copies ({@link invalidateProviderCredential}) once the write is committed.
+ */
+export async function writeProviderCredential(
+  db: Db,
   env: Env,
   tenantId: number,
   provider: LlmProvider,
@@ -27,7 +31,6 @@ async function upsertProviderCredential(
   userId: string | null,
 ): Promise<void> {
   const keyEnc = await encryptSecretForStorage(plaintext, credentialSecret(env), { tenantId });
-  const db = buildDatabase(env);
   await db
     .insert(tenantLlmProviderKeys)
     .values({ tenantId, provider, keyEnc, authType, createdByUserId: userId })
@@ -40,9 +43,28 @@ async function upsertProviderCredential(
       // it — and starts a new one. See migration 0953.
       set: { id: sql`gen_random_uuid()`, keyEnc, authType, updatedAt: sql`NOW()` },
     });
-  // A new credential can serve a different model set (a Token Plan is a subset of
-  // pay-as-you-go), so the cached "what this account can call" list must follow it.
+}
+
+/**
+ * Drop every cached copy of a provider credential. A new credential can serve a different model
+ * set (a Token Plan is a subset of pay-as-you-go), so the cached "what this account can call"
+ * list goes with the rows.
+ */
+export async function invalidateProviderCredential(env: Env, tenantId: number, provider: LlmProvider): Promise<void> {
   await Promise.all([invalidateProviderModelCaches(env, tenantId, provider), invalidateTenantProviderRows(env, tenantId)]);
+}
+
+/** The write both setters share. */
+async function upsertProviderCredential(
+  env: Env,
+  tenantId: number,
+  provider: LlmProvider,
+  plaintext: string,
+  authType: 'api_key' | 'oauth',
+  userId: string | null,
+): Promise<void> {
+  await writeProviderCredential(buildDatabase(env), env, tenantId, provider, plaintext, authType, userId);
+  await invalidateProviderCredential(env, tenantId, provider);
 }
 
 /** Store (or replace) a tenant's provider API key, encrypted at rest. */
@@ -111,5 +133,5 @@ export async function deleteTenantProviderKey(env: Env, tenantId: number, provid
       eq(tenantLlmProviderKeys.provider, provider),
     ));
   // The row's model selection went with it (ON DELETE CASCADE) — the cached copy must too.
-  await Promise.all([invalidateProviderModelCaches(env, tenantId, provider), invalidateTenantProviderRows(env, tenantId)]);
+  await invalidateProviderCredential(env, tenantId, provider);
 }

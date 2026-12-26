@@ -76,7 +76,7 @@ import { hostPageEngines } from "../panels/pageEngineBridge";
 import { localSuccessFederation, localSuccessStore, localSuccessTuning } from "../localFirst/localSuccessStorage";
 import { assertPlatformCapability, platformFetch, platformPolicy } from "../platform/platformPolicy";
 import { currentInferenceMode } from "./inferenceModeSetting";
-import { unauthorizedError, type ModelRoute, type RouteRequest } from "./modelRoute";
+import { refusedPickError, unauthorizedError, type ModelRoute, type RouteRequest } from "./modelRoute";
 import { createOnDeviceTasks } from "../tickets/onDeviceTasks";
 import { routeTenantPick } from "./tenantRoleModels";
 import { logLocalFirstAttempt } from "./localFirstAttemptLog";
@@ -262,11 +262,9 @@ export function routeNeedsSpecificModel(route: ModelRoute): boolean {
  * is a caller that skipped {@link routeRequiresSignIn}, and throwing here is better than
  * sending an unauthenticated turn that fails opaquely at the gateway.
  *
- * `onFallback` is told when Hybrid's pick failed (transport-class) and the turn was
- * answered with Auto — the surface that started the turn shows the one-line notice
- * (the webview through its run host, the chat participant in its response stream); it is
- * also told once, up front, when the pick could not be authorized here
- * ({@link ModelRoute.pickUnavailable}).
+ * `onFallback` is told when Hybrid's pick failed (transport-class) and Auto answered, and once, up
+ * front, when the pick cannot run here ({@link ModelRoute.pickUnavailable}): the surface that started
+ * the turn shows the one-line notice (the webview's run host, the participant's response stream).
  */
 export function routeStream(
   route: ModelRoute,
@@ -275,10 +273,10 @@ export function routeStream(
   failoverPolicy?: NonNullable<HostModelStreamInput["failoverPolicy"]>,
 ): BrainStreamFn {
   if (route.unauthorized) throw unauthorizedError(route.unauthorized);
+  if (route.refused) throw refusedPickError(route.refused);
   if (routeNeedsLocalModel(route)) throw new Error(NO_LOCAL_MODEL);
   if (!apiKey && routeRequiresSignIn(route)) throw new Error(NOT_SIGNED_IN);
-  // The pick never ran (it could not be authorized here): say so once, the way a pick that
-  // failed mid-call is told — the turn is answered with Auto either way.
+  // The pick cannot run here and another model answers: say so once, like a pick that failed mid-call.
   if (route.pickUnavailable) onFallback?.({ from: route.pickUnavailable.model, reason: route.pickUnavailable.detail });
   const cloud = gatewayStreamForRoute(route, apiKey);
   const local = route.local;
@@ -335,12 +333,14 @@ export async function routeComplete(
   options?: CompletionOptions,
 ): Promise<string> {
   if (route.unauthorized) throw unauthorizedError(route.unauthorized);
+  if (route.refused) throw refusedPickError(route.refused);
+  const model = route.pickUnavailable ? undefined : route.model; // answered with Auto: the gateway is never sent a local ref
   if (hasImageParts(messages)) {
     // An image goes to a vision model through the gateway - never to an on-device text model.
     if (route.local || localOnly(route)) throw new Error(IMAGE_NEEDS_GATEWAY);
     if (routeNeedsSpecificModel(route)) throw new Error(NO_SPECIFIC_MODEL);
     assertPlatformCapability("gateway-inference");
-    return complete(secrets, messages, route.model, signal, options);
+    return complete(secrets, messages, model, signal, options);
   }
   const text = textOnly(messages);
   if (route.local) return completeLocal(route.local.endpoint, route.local.model, text, signal, hostPageEngines.fetch());
@@ -351,7 +351,7 @@ export async function routeComplete(
     return completeLocalFirst({
       probes: route.localFirst.probes,
       messages: text,
-      cloud: cloudPermitted ? () => complete(secrets, messages, route.model, signal, options) : null,
+      cloud: cloudPermitted ? () => complete(secrets, messages, model, signal, options) : null,
       noModel: localOnly(route) || signedIn ? NO_LOCAL_MODEL : NOT_SIGNED_IN,
       fetch: hostPageEngines.fetch(),
       ...(signal ? { signal } : {}),
@@ -360,7 +360,7 @@ export async function routeComplete(
   }
   if (localOnly(route)) throw new Error(NO_LOCAL_MODEL);
   assertPlatformCapability("gateway-inference");
-  return complete(secrets, messages, route.model, signal, options);
+  return complete(secrets, messages, model, signal, options);
 }
 
 /**

@@ -16,7 +16,7 @@
 import type { ProviderConnectionsPort, ProviderConnectStart } from './types';
 
 export type ReconnectPhase = 'idle' | 'starting' | 'paste' | 'device' | 'finishing';
-export type ReconnectFailureReason = 'unavailable' | 'denied' | 'expired' | 'failed';
+export type ReconnectFailureReason = 'unavailable' | 'denied' | 'expired' | 'failed' | 'manager_required';
 
 export interface ReconnectFailure {
   reason: ReconnectFailureReason;
@@ -35,7 +35,7 @@ export interface ReconnectState {
 
 type FlowClient = Pick<ProviderConnectionsPort, 'start' | 'completePaste' | 'awaitDevice'>;
 
-const REASONS: readonly ReconnectFailureReason[] = ['unavailable', 'denied', 'expired', 'failed'];
+const REASONS: readonly ReconnectFailureReason[] = ['unavailable', 'denied', 'expired', 'failed', 'manager_required'];
 
 /** The port's error contract is `{ reason, detail? }`; `cancelled` is the person's choice, not a failure. */
 function failureOf(error: unknown): ReconnectFailure | null {

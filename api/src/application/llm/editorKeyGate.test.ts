@@ -60,6 +60,12 @@ describe('assertExchangeableKeyRow', () => {
     expect(assertExchangeableKeyRow(row({ revokedAt: new Date('2026-01-01') }))).toEqual(refusal);
   });
 
+  it('regression: refuses a key limited to allowed origins the same way; an empty list is no limit', () => {
+    expect(assertExchangeableKeyRow(row({ allowedOrigins: ['https://app.example.com'] })))
+      .toMatchObject({ ok: false, status: 401, code: 'invalid_api_key' });
+    expect(assertExchangeableKeyRow(row({ allowedOrigins: [] }))).toMatchObject({ ok: true });
+  });
+
   it('refuses a scoped key (it may not act as the member) with the same 401', () => {
     expect(assertExchangeableKeyRow(row({ scopesJson: ['replay:ingest'] })))
       .toMatchObject({ ok: false, status: 401, code: 'invalid_api_key' });

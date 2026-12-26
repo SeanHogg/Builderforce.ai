@@ -481,8 +481,9 @@ async function treeSitterManifest(codePackage) {
  */
 function copyBfiNative() {
   const dir = path.dirname(createRequire(import.meta.url).resolve("@seanhogg/bfi-node/package.json"));
-  const addons = copyBfiAddons({ from: dir, to: "out", target: process.env.BFI_NATIVE_TARGET });
-  if (!addons.length) console.warn("[esbuild] no bfi-node addon vendored: the host bfi worker will run the wasm.");
+  // `--production` is what every package is built with (`vscode:prepublish`): one without an addon it should have never ships.
+  const addons = copyBfiAddons({ from: dir, to: "out", target: process.env.BFI_NATIVE_TARGET, packaging: production });
+  if (!addons.length) console.warn("[esbuild] no bfi-node addon for this target: the host bfi worker will run the wasm.");
 }
 
 /**

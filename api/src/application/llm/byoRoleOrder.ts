@@ -34,7 +34,7 @@
  *
  * THE SERVER DOES NOT VOUCH FOR WHAT IT CANNOT OBSERVE. A vendor that requires local egress
  * (`vendorRequiresLocalEgress` — Kimi Code, ollama-local, freetoken) is reachable by the
- * gateway only through an online agent host of the tenant (`buildHostEgressForVendors`).
+ * gateway only through an online agent host that may carry the caller's call (`buildHostEgressForVendors`).
  * Without one the gateway never dispatches it, and the editor's own calls to that account
  * never reach the server — so an alert, low-headroom mark or 5xx streak on it is never
  * cleared and says nothing about the account now. For such a vendor the answer therefore
@@ -95,10 +95,21 @@ interface ByoRoleOrderQuery {
   agentic: boolean;
 }
 
-/** The cached answer: the order plus whether a BYO provider is configured — the input the
+/** The answer: the order plus whether a BYO provider is configured — the input the
  *  route's funding-order read needs (`resolveFundingOrder`), without a second credential read. */
 interface ByoRoleOrderAnswer extends ByoRoleOrder {
   byoConfigured: boolean;
+}
+
+/** The cached answer. Whether a host may carry the call depends on WHO asks, so it holds the
+ *  order for both cases and the tenant's cache entry stays the same for every caller. */
+interface CachedByoRoleOrder {
+  byoConfigured: boolean;
+  /** The connected vendors that need local egress; empty = the two orders are the same. */
+  localEgressVendors: string[];
+  withoutHost: ByoRoleOrder;
+  /** Absent when no connected vendor needs a host. */
+  withHost?: ByoRoleOrder;
 }
 
 /**
@@ -175,7 +186,7 @@ const BYO_ROLE_ORDER_TTL_SECONDS = 60;
 /** One entry per tenant × routing token × query; every part comes from a closed set or a
  *  tenant-validated project id. A role-less query has its own slot (`r-`), never `code`'s. */
 export function byoRoleOrderCacheKey(tenantId: number, query: ByoRoleOrderQuery, version: string): string {
-  return `byo-role-order:${tenantId}:r${query.role ?? '-'}:p${query.projectId ?? '-'}:s${query.arcStage ?? '-'}:a${query.agentic ? 1 : 0}:v:${version}`;
+  return `byo-role-order:2:${tenantId}:r${query.role ?? '-'}:p${query.projectId ?? '-'}:s${query.arcStage ?? '-'}:a${query.agentic ? 1 : 0}:v:${version}`;
 }
 
 /**
@@ -183,18 +194,25 @@ export function byoRoleOrderCacheKey(tenantId: number, query: ByoRoleOrderQuery,
  * (`routingInputsVersion`: derived from the provider rows and model selections, bumped by
  * the connection, alert and headroom writers). Throws when the credentials cannot be read —
  * the route answers 5xx rather than an empty order the client would read as "nothing
- * connected".
+ * connected". `callerUserId` is the person asking (null = none): it decides, outside the
+ * cached entry, whether an online host may carry their call.
  */
-export async function loadByoRoleOrder(env: Env, db: Db, tenantId: number, query: ByoRoleOrderQuery): Promise<ByoRoleOrderAnswer> {
+export async function loadByoRoleOrder(
+  env: Env,
+  db: Db,
+  tenantId: number,
+  callerUserId: string | null,
+  query: ByoRoleOrderQuery,
+): Promise<ByoRoleOrderAnswer> {
   const version = await routingInputsVersion(env, tenantId);
-  return getOrSetCached(env, byoRoleOrderCacheKey(tenantId, query, version), async () => {
+  const cached = await getOrSetCached(env, byoRoleOrderCacheKey(tenantId, query, version), async (): Promise<CachedByoRoleOrder> => {
     const creds = await resolveTenantLlmCredentials(env, tenantId);
     const connected = byoVendorIdsFromCredentials(creds);
     // Exactly the completion route's reads: evidence at the finest scope (project → tenant
     // → global) for the role and arc stage — and none at all for a role-less call, which
     // the route never reads stats for — and prices only for a cost-first call.
     const role = query.role;
-    const [demotedVendors, stats, prices, hostEgress] = await Promise.all([
+    const [demotedVendors, stats, prices] = await Promise.all([
       loadByoDemotedVendors(env, connected, creds.alertedVendors ?? []),
       role
         ? roleRoutingStats(env, db, {
@@ -205,18 +223,27 @@ export async function loadByoRoleOrder(env: Env, db: Db, tenantId: number, query
           })
         : undefined,
       pricesForCall(env, role ?? null, query.arcStage),
-      // The gateway's own local-egress decision: null without an online host (and without
-      // any connected vendor that needs one — then no entry asks).
-      buildHostEgressForVendors(env, tenantId, connected),
     ]);
-    const order = byoRoleOrderFor(creds, {
+    const view = registryCatalogView(prices);
+    const orderWith = (localEgress: boolean): ByoRoleOrder => byoRoleOrderFor(creds, {
       ...(role ? { role } : {}),
       ...(query.arcStage ? { arcStage: query.arcStage } : {}),
       agentic: query.agentic,
       demotedVendors,
       ...(stats ? { stats } : {}),
-      localEgress: hostEgress !== null,
-    }, registryCatalogView(prices));
-    return { ...order, byoConfigured: creds.configuredProviders.length > 0 };
+      localEgress,
+    }, view);
+    const localEgressVendors = [...connected].filter((vendor) => vendorRequiresLocalEgress(vendor as VendorId));
+    return {
+      byoConfigured: creds.configuredProviders.length > 0,
+      localEgressVendors,
+      withoutHost: orderWith(false),
+      ...(localEgressVendors.length > 0 ? { withHost: orderWith(true) } : {}),
+    };
   }, { kvTtlSeconds: BYO_ROLE_ORDER_TTL_SECONDS, l1TtlMs: 15_000 });
+  // The gateway's own local-egress decision for this caller: null without an online host that
+  // may carry their call, and read only when a connected vendor needs one.
+  const hostEgress = await buildHostEgressForVendors(env, tenantId, callerUserId, cached.localEgressVendors);
+  const order = (hostEgress && cached.withHost) || cached.withoutHost;
+  return { ...order, byoConfigured: cached.byoConfigured };
 }

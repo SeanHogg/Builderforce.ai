@@ -101,6 +101,12 @@ describe('useStudioHostKit', () => {
     expect(renderKit({ ...makeBase(), openSaveFolder }).files.openSaveFolder).toBe(openSaveFolder);
   });
 
+  it('regression: a host that knows whether it has a folder picker passes that through; another leaves it unknown', () => {
+    expect(renderKit(makeBase()).files.hasFolderPicker).toBeUndefined();
+    const hasFolderPicker = () => true;
+    expect(renderKit({ ...makeBase(), hasFolderPicker }).files.hasFolderPicker).toBe(hasFolderPicker);
+  });
+
   it('regression: a host-only dataset source is kept when given', () => {
     const datasetSources = [{ id: 'workspace' }] as unknown as StudioHostBase['datasetSources'];
     const host = renderKit({ ...makeBase(), datasetSources });

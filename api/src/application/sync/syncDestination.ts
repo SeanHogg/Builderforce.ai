@@ -37,9 +37,16 @@ export type SyncDestinationPurpose = 'push' | 'pull';
  * read-only on projects). Reading a destination (pull) needs any membership.
  * The project-in-tenant half is checked by {@link resolveSyncDestination}
  * before this runs. Tighten here — and only here — if binding moves to admins.
+ *
+ * One narrower case: a push that carries ONLY canvas entities and names no project
+ * (`boardsOnly`) needs `contributor`, the workspace seat a board editor holds. The board's
+ * own role is the write gate there (each canvas importer reads it fresh), exactly as it is
+ * on the `/api/creation-sessions` routes; refusing it here left a contributor's boards
+ * waiting on their device for ever.
  */
-export function mayBindSyncDestination(auth: SyncAuthContext, purpose: SyncDestinationPurpose): boolean {
-  return hasMinRole(auth.role, purpose === 'push' ? TenantRole.DEVELOPER : TenantRole.VIEWER);
+export function mayBindSyncDestination(auth: SyncAuthContext, purpose: SyncDestinationPurpose, boardsOnly = false): boolean {
+  if (purpose === 'pull') return hasMinRole(auth.role, TenantRole.VIEWER);
+  return hasMinRole(auth.role, boardsOnly ? TenantRole.CONTRIBUTOR : TenantRole.DEVELOPER);
 }
 
 export interface BoundSyncDestination {
@@ -77,7 +84,12 @@ export async function resolveSyncDestination(
   raw: EntityDestination,
   auth: SyncAuthContext,
   stores: Pick<SyncStores, 'findMapping' | 'references'>,
-  options: { purpose: SyncDestinationPurpose; projectsCreatedInBatch?: ReadonlySet<string> },
+  options: {
+    purpose: SyncDestinationPurpose;
+    projectsCreatedInBatch?: ReadonlySet<string>;
+    /** Every event of the push is a canvas entity (see {@link mayBindSyncDestination}). */
+    canvasOnly?: boolean;
+  },
 ): Promise<ResolveSyncDestinationResult> {
   const normalised = normaliseSyncDestination(raw, auth);
   if (!normalised.ok) return { ok: false, status: 400, code: normalised.code };
@@ -105,7 +117,8 @@ export async function resolveSyncDestination(
     projectPending = verdict === 'pending' && options.purpose === 'push';
   }
 
-  if (!mayBindSyncDestination(auth, options.purpose)) {
+  const boardsOnly = options.canvasOnly === true && destination.projectId === undefined && destination.ticketId === undefined;
+  if (!mayBindSyncDestination(auth, options.purpose, boardsOnly)) {
     return { ok: false, status: 403, code: 'destination_bind_forbidden' };
   }
   return { ok: true, destination, key: destinationKey(destination), projectPending };

@@ -15,8 +15,9 @@
  * and us should ever cache or prefetch a credential. `no-store` says the same to anything
  * that would.
  *
- * Members only. An agent-host token has no person behind it, and this hands out
- * a personal credential — those callers already reach the provider through the relay,
+ * Members only, of any role: everyone who may chat needs it. An agent-host token has no person
+ * behind it, and a key limited by scopes or origins does not act as its creator (`withMember`),
+ * and this hands out a personal credential — those callers already reach the provider through the relay,
  * where the token never leaves the request.
  */
 import type { Hono } from 'hono';
@@ -24,10 +25,10 @@ import type { HonoEnv } from '../../env';
 import { isSupportedProvider } from '../../application/llm/tenantProviderKeyService';
 import { issueLocalCredential, supportsLocalCredential } from '../../application/llm/localCredential';
 import { parseOptionalBody, z } from './requestBody';
-import { withAccess } from './llm/withAccess';
+import { withMember } from './llm/withAccess';
 
 export function mountLocalCredentialRoutes(router: Hono<HonoEnv>): void {
-  router.post('/provider-keys/:provider/local-credential', withAccess<'/provider-keys/:provider/local-credential'>(async (c, access) => {
+  router.post('/provider-keys/:provider/local-credential', withMember<'/provider-keys/:provider/local-credential'>(async (c, access) => {
     c.header('Cache-Control', 'no-store');
     if (!access.userId) {
       return c.json({ error: 'A local credential is issued to a signed-in member only.', code: 'member_required' }, 403);

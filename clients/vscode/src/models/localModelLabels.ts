@@ -37,6 +37,7 @@ export function localModelLabels(): Record<string, string> {
     localDownloadingUnknown: t("Downloading…"),
     localBuiltInRequirement: t("Needs about 22 GB of free disk and a GPU with over 4 GB of video memory, or 16 GB of RAM and 4 CPU cores. The browser manages this model."),
     localReasonWebgpu: t("Needs WebGPU, which this editor or GPU does not offer."),
+    localReasonGpuRefused: t("This device's GPU can't run this model."),
     localReasonF16: t("Needs WebGPU 16-bit shaders, which this GPU does not offer."),
     localReasonBuffer: t("Needs larger GPU buffers than this device allows."),
     localReasonVram: t("Needs more GPU memory than this device has."),

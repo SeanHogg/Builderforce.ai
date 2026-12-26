@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkBudgets, type Baseline, type BudgetBreach } from "./baseline.js";
-import { consistencyFindings, missingSurfaceFindings, recordingFindings, repeatPathFindings, type ConsistencyFinding, type ConsistencyRules } from "./consistency.js";
+import { consistencyFindings, durableStoreFindings, missingSurfaceFindings, recordingFindings, repeatPathFindings, type ConsistencyFinding, type ConsistencyRules } from "./consistency.js";
 import type { BenchMode, BenchPrompt, Fingerprint } from "./contract.js";
 import { fingerprint } from "./fingerprint.js";
 import { ratchetFindings, type FindingRatchet } from "./knownFindings.js";
@@ -50,8 +50,14 @@ function repeatFingerprints(records: readonly BenchRecord[], prompts: readonly B
   });
 }
 
-/** A cell's fingerprint: the first repeat's path and helpers, accepted only when EVERY repeat was. */
-const cellFingerprint = (repeats: readonly Fingerprint[]): Fingerprint => ({ ...repeats[0]!, accepted: repeats.every((fp) => fp.accepted) });
+/**
+ * A cell's fingerprint: the first repeat's path and helpers, accepted only when EVERY repeat was, with the WORST repeat's count of
+ * missing durable saves (absent when no repeat missed one).
+ */
+function cellFingerprint(repeats: readonly Fingerprint[]): Fingerprint {
+  const missing = Math.max(...repeats.map((fp) => fp.missingDurableSaves ?? 0));
+  return { ...repeats[0]!, accepted: repeats.every((fp) => fp.accepted), ...(missing > 0 ? { missingDurableSaves: missing } : {}) };
+}
 
 /** One fingerprint per (prompt, surface). */
 export function cellFingerprints(records: readonly BenchRecord[], prompts: readonly BenchPrompt[], rules?: Pick<ConsistencyRules, "surfaces">): Fingerprint[] {
@@ -88,11 +94,13 @@ export function analyze(input: {
   const fingerprints = repeats.map(cellFingerprint);
   const parityFingerprints = fingerprints.filter((fp) => compared(fp.surface));
   const expected = Object.fromEntries(input.prompts.map((p) => [p.id, (input.surfaces ?? []).filter((s) => compared(s) && runsOn(p, s))]));
+  const comparedRuns = input.records.map((r) => r.run).filter((run) => compared(run.surface));
   const findings = [
     ...consistencyFindings(parityFingerprints, input.rules),
     ...repeats.filter((cell) => compared(cell[0]!.surface)).flatMap((cell) => repeatPathFindings(cell, input.rules)),
     ...missingSurfaceFindings(parityFingerprints, expected),
-    ...recordingFindings(input.records.map((r) => r.run).filter((run) => compared(run.surface)), input.rules),
+    ...recordingFindings(comparedRuns, input.rules),
+    ...durableStoreFindings(comparedRuns, input.rules),
   ];
   const ratchet = ratchetFindings(findings, input.baseline.knownFindings);
   const breaches = checkBudgets(report, input.baseline);

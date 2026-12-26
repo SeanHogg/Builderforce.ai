@@ -12,9 +12,24 @@
  *   - the body is STREAMED to storage while the store hashes it (never buffered whole), and the
  *     part's own sha256 is recorded with R2's etag — complete composes the file's
  *     `sha256-parts-32MiB` digest from these; part 1 keeps the file's first ARTIFACT_HEADER_BYTES
- *     (the package's one header budget) for the format validator at complete.
+ *     (the package's one header budget) for the format validator at complete;
+ *   - one writer at a time holds the part's slot (`reservePart`). A reservation older than
+ *     `COMPLETE_CLAIM_STALE_MS` may be taken over, and the body's last bytes reach R2 only while this
+ *     writer still holds the slot (`PartBody`), so a slow writer that was taken over never replaces the
+ *     part its successor committed.
  *
- * Every failure emits ONE `own_model.artifact` span (`chunkedFailureSpan`).
+ * TWO CASES THE FENCE CANNOT CLOSE, because R2 may store a part after the slot is someone else's:
+ *   - R2 takes longer than `COMPLETE_CLAIM_STALE_MS` (15 minutes) to store a part once its last bytes
+ *     went, and the slot is taken over meanwhile;
+ *   - R2's answer is a network error, so the slot is released and the part re-sent, but R2 stores the
+ *     first send later, after the re-sent part committed.
+ * Either way the stored part's etag is no longer the recorded one, so complete is refused with
+ * `InvalidPart` and nothing wrong is ever registered. What that costs (a re-sent part, or the upload)
+ * is `RetryablePart` in completeUpload.ts.
+ *
+ * The body is read only once the slot is reserved, and given up on every failure. Every failure answered
+ * here emits ONE `own_model.artifact` span (`chunkedFailureSpan`). A session lookup that THROWS emits none
+ * (the upload's trace is unknown and the database is failing): its error goes to the caller as it is.
  */
 import { ARTIFACT_HEADER_BYTES } from '@builderforce/model-artifact';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
@@ -22,7 +37,7 @@ import { normaliseArtifactPath } from '../artifactLayout';
 import type { ArtifactStoredPart } from '../artifactRepository';
 import { claimStaleBefore, completeClaimHeld, expectedPartBytes, findOwnedSession } from './chunkedUploadPolicy';
 import { chunkedFailureSpan, orphanUploadTrace } from './chunkedUploadSpans';
-import { keepHead } from './keepHead';
+import { PartBody } from './partBody';
 import type { ChunkedUploadDeps, UploadCaller } from './uploadSessionPorts';
 
 export interface UploadPartInput extends UploadCaller {
@@ -41,8 +56,23 @@ export type UploadPartResult =
 
 type UploadPartFailure = Extract<UploadPartResult, { ok: false }>;
 
-export async function uploadPart(deps: Pick<ChunkedUploadDeps, 'sessions' | 'multipart' | 'store' | 'now'>, input: UploadPartInput): Promise<UploadPartResult> {
+type UploadPartDeps = Pick<ChunkedUploadDeps, 'sessions' | 'multipart' | 'store' | 'now'>;
+
+export async function uploadPart(deps: UploadPartDeps, input: UploadPartInput): Promise<UploadPartResult> {
+  const body = new PartBody(input.body);
+  try {
+    return await receivePart(deps, input, body);
+  } catch (err) {
+    // Not answered as a refusal (the session lookup threw, say): the caller reports it, unchanged.
+    body.discard('the part was not received');
+    throw err;
+  }
+}
+
+async function receivePart(deps: UploadPartDeps, input: UploadPartInput, body: PartBody): Promise<UploadPartResult> {
+  // Every refusal and answered failure ends here: the body is given up and ONE span is written.
   const fail = async (code: UploadPartFailure['code'], reason: string, traceId: string, format: string | null): Promise<UploadPartResult> => {
+    body.discard(reason);
     await chunkedFailureSpan(deps.store, { tenantId: input.tenantId, traceId, format, operation: 'uploadPart', code, reason });
     return { ok: false, code, reason };
   };
@@ -61,27 +91,31 @@ export async function uploadPart(deps: Pick<ChunkedUploadDeps, 'sessions' | 'mul
   if (expected === null) return refuse(`${file.path} has no part ${input.partNumber}`);
   if (input.bytes !== expected) return refuse(`part ${input.partNumber} of ${file.path} must be ${expected} bytes, got ${input.bytes}`);
 
-  const kept = input.partNumber === 1 ? keepHead(input.body, ARTIFACT_HEADER_BYTES) : null;
   const writer = { tenantId: session.tenantId, uploadId: session.id, path: file.path, partNumber: input.partNumber, writerId: crypto.randomUUID() };
-  let reserved = false;
+  const staleBefore = claimStaleBefore(now);
+  const busy = () => fail('upload_completing', 'this part or upload is busy', session.traceId, session.format);
+  // Until the database says otherwise: a reservation whose answer was lost is given up too.
+  let mayHold = true;
   let recorded = false;
   let stored: ArtifactStoredPart;
   try {
-    reserved = await deps.sessions.reservePart(writer, claimStaleBefore(now));
-    if (!reserved) return fail('upload_completing', 'this part or upload is busy', session.traceId, session.format);
-    stored = await deps.multipart.uploadPart(file.key, file.multipartUploadId, input.partNumber, kept ? kept.body : input.body, expected);
-    recorded = await deps.sessions.putPart({
-      ...writer,
-      etag: stored.etag,
-      sha256: stored.sha256,
+    mayHold = await deps.sessions.reservePart(writer, staleBefore);
+    if (!mayHold) return await busy();
+    const bytes = body.open({
       bytes: expected,
-      header: kept ? kept.head() : null,
-    }, claimStaleBefore(now));
+      headBytes: input.partNumber === 1 ? ARTIFACT_HEADER_BYTES : 0,
+      stillOwner: () => deps.sessions.renewPart(writer, staleBefore),
+    });
+    stored = await deps.multipart.uploadPart(file.key, file.multipartUploadId, input.partNumber, bytes, expected);
+    recorded = await deps.sessions.putPart({ ...writer, etag: stored.etag, sha256: stored.sha256, bytes: expected, header: body.head() }, staleBefore);
   } catch (err) {
+    // Refused by the fence, not by storage: another request has this part (or a complete has the upload).
+    if (body.superseded) return await busy();
+    // R2 may still store a part it answered with a network error (the second case in the header).
     reportCaughtError(err, { source: 'modelArtifacts.chunkedUpload', operation: 'uploadPart', context: { uploadId: session.id, partNumber: input.partNumber } });
-    return fail('storage_failed', 'the part could not be stored', session.traceId, session.format);
+    return await fail('storage_failed', 'the part could not be stored', session.traceId, session.format);
   } finally {
-    if (reserved && !recorded) {
+    if (mayHold && !recorded) {
       await deps.sessions.abandonPart(writer).catch((err) => {
         reportCaughtError(err, { source: 'modelArtifacts.chunkedUpload', operation: 'abandonPart', context: { uploadId: session.id } });
       });

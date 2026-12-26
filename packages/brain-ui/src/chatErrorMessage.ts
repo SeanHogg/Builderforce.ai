@@ -14,7 +14,9 @@ function engineMessage(code: ChatErrorAction['engineCode'], labels: ChatErrorBan
   switch (code) {
     case 'bfi_engine_crashed':
       return labels.engineCrashed;
+    // The turn whose GPU went away is over; sent again, it runs without that GPU or says `gpu_lost`.
     case 'page_engine_detached':
+    case 'webgpu_unavailable':
       return labels.engineDetached;
     case 'model_keeps_crashing':
       return labels.modelKeepsCrashing;
@@ -22,6 +24,13 @@ function engineMessage(code: ChatErrorAction['engineCode'], labels: ChatErrorBan
       return labels.gpuLost;
     case 'bfi_unsupported_type':
       return labels.modelFormatUnsupported;
+    case 'architecture_unsupported':
+      return labels.localReasonArchitecture;
+    case 'gpu_out_of_memory':
+    case 'gpu_buffer_limit':
+      return labels.localReasonVram;
+    case 'prompt_refused':
+      return labels.promptRefused;
     default:
       return fallback;
   }

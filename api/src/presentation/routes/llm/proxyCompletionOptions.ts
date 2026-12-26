@@ -6,6 +6,8 @@
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../../env';
 import type { TenantLlmCredentials } from '../../../application/llm/tenantProviderKeyService';
+import { untrustedHostReasons } from '../../../application/llm/egressHosts';
+import { callingPerson } from '../../../application/llm/gatewayAccessTypes';
 import { buildHostEgressForVendors } from '../../../application/llm/hostEgress';
 import { byoRoutingOptions } from '../../../application/llm/tenantProxy';
 import type { CreditPolicy } from '../../../application/credits/creditPolicy';
@@ -23,8 +25,11 @@ export async function proxyCompletionOptions(
   // overflow whenever the tenant cannot fund a paid call (Free, or a paid plan at zero
   // credits). Funded paid plans keep the paid fallback.
   // Local egress for a vendor whose upstream refuses OUR machine rather than our key
-  // (Kimi Code); null when this tenant has no runtime connected.
-  const hostEgress = await buildHostEgressForVendors(c.env, access.tenantId, byoVendors as Set<string>);
+  // (Kimi Code); null when this tenant has no runtime connected that may carry this person's
+  // call. When one is online but may not, the skipped provider says so in `unresolvedReasons`.
+  const caller = callingPerson(access);
+  const hostEgress = await buildHostEgressForVendors(c.env, access.tenantId, caller, byoVendors);
+  const hostReasons = hostEgress ? {} : await untrustedHostReasons(c.env, access.tenantId, caller, byoVendors);
   // Free tier first, connected accounts first, or inferred — the ONE rule
   // (`fundingOrder.ts`), read the ONE way (`requestFundingOrder`).
   const fundingOrder = await requestFundingOrder(c, access, {
@@ -44,7 +49,7 @@ export async function proxyCompletionOptions(
     ...fundingOrder,
     byoDiagnostics: {
       configuredProviders: creds.configuredProviders,
-      unresolvedReasons: creds.unresolvedReasons as Record<string, string>,
+      unresolvedReasons: { ...creds.unresolvedReasons, ...hostReasons },
     },
   };
 }

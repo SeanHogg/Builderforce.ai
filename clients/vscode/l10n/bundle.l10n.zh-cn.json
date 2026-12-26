@@ -793,6 +793,7 @@
   "{tokens} context": "{tokens} 上下文",
   "Download failed — try again.": "下载失败，请重试。",
   "Needs WebGPU, which this editor or GPU does not offer.": "需要 WebGPU，但此编辑器或 GPU 不支持。",
+  "This device's GPU can't run this model.": "此设备的 GPU 无法运行此模型。",
   "Needs WebGPU 16-bit shaders, which this GPU does not offer.": "需要 WebGPU 16 位着色器，但此 GPU 不支持。",
   "Needs larger GPU buffers than this device allows.": "所需的 GPU 缓冲区超出此设备的上限。",
   "This engine is not available here yet.": "此处暂不支持该引擎。",
@@ -1031,6 +1032,7 @@
   "The GPU stopped working, and this model can't run without it. Restart the editor to use the GPU again, or pick another model.": "GPU 已停止工作，而此模型没有 GPU 就无法运行。请重启编辑器以重新使用 GPU，或选择其他模型。",
   "Local models run slower in this window because the built-in engine did not load.": "内置引擎未能加载，因此本地模型在此窗口中运行较慢。",
   "Local models run slower in this window because the built-in engine did not load. Reinstall the extension to fix it.": "内置引擎未能加载，因此本地模型在此窗口中运行较慢。请重新安装扩展以解决此问题。",
+  "This model can't accept this conversation. Start a new chat, or pick another model.": "此模型无法接受这段对话。请开始新的聊天，或选择其他模型。",
   "This model file uses a number format that can't run on this device. Pick another model.": "此模型文件使用的数值格式无法在本设备上运行。请选择其他模型。",
   "This model keeps crashing on this device. Remove it, or try another model.": "此模型在本设备上反复崩溃。请将其移除，或换用其他模型。",
   "{0} isn't responding. Choose another model to continue.": "{0} 没有响应。请选择其他模型以继续。",
@@ -2264,6 +2266,8 @@
   "chat": "聊天",
   "quick utility tasks": "快速辅助任务",
   "Requires Developer role": "需要开发者角色",
+  "This connection was tested a moment ago. Try again in a few seconds.": "此连接刚刚测试过。请几秒后重试。",
+  "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.": "你的 {provider} 账户只能通过智能体主机访问，而当前在线的主机都不是由工作区管理者或你本人注册的，因此本次运行使用了共享模型池，而不是你自己的模型。请让管理者注册该主机，或连接你自己的主机。",
   "Requires Manager role": "需要管理者角色",
   "Requires Owner role": "需要所有者角色"
 }

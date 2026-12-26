@@ -25,6 +25,10 @@ export const STUDIO_ERROR_CODES = [
   'artifactPartialFileRemains',
   'artifactDigestMismatch',
   'artifactPathUnsafe',
+  'artifactPathsConflict',
+  'artifactFolderTaken',
+  'artifactFileChanged',
+  'artifactExportInProgress',
   'roleRequired',
 ] as const;
 

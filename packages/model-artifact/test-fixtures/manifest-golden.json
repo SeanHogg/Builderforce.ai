@@ -1,7 +1,8 @@
 {
   "description": "Golden cases for the §2 tenant ArtifactManifest sidecar (tenant/<artifactId>/manifest.json). Every implementation (TS isSafeArtifactPath / tenantManifestProblem, bfi manifest.rs) must accept every 'valid' entry and refuse every 'invalid' one. A manifest case is checked against the folder it sits in.",
   "rules": [
-    "The root name manifest.json is reserved for the completion marker, including case variants and Windows trailing spaces or dots.",
+    "The folded key of a path is made in this order: drop the trailing dots and spaces of every segment; NFC; lower case; upper case; lower case; NFC (full Unicode case mapping, so \u00df, \u1e9e and SS are one; normalized, so one letter in NFC and NFD is one). It only compares paths: a path is stored as written. Implementations agree on every character their Unicode tables share; one whose data is newer than a host's tables can fold differently there.",
+    "The root name manifest.json is reserved for the completion marker: a path is refused when the folded key of its first segment is manifest.json, so case variants, trailing dots or spaces and letters that fold to its own (\u017f, \ufb06) are refused too.",
     "This fixture is the parity spec: where an implementation disagrees with it, the implementation changes.",
     "Paths are '/'-separated and relative. Refused: blank paths; a leading '/'; any ':' (drive or stream); any '\\'; any segment that is empty, '.', '..' or blank; any control character U+0000-U+001F or U+007F.",
     "A path is at most 512 UTF-16 code units long (MAX_ARTIFACT_PATH_LENGTH, a JS string's length): 512 is valid, 513 is refused.",
@@ -19,7 +20,8 @@
     "manifests.validText and manifests.invalidText are manifests given as the sidecar's raw content, for what a parsed fixture cannot carry: json is the exact text of the file (encoded as UTF-8), bytes the exact byte values. Both readers decode and parse it exactly as they read a sidecar from disk (TS: strict UTF-8 with any byte-order mark kept, then JSON.parse; Rust: serde_json::from_slice), then apply every rule above. Both readers must judge these alike, so they are shared, not tsOnly.",
     "Refused anywhere in the text, in any field, used or not: invalid UTF-8; a byte-order mark; a lone UTF-16 surrogate escape (\\ud800-\\udfff unpaired) in any string or key; nesting deeper than 127 levels, the top-level object being level 1 (serde_json's recursion limit of 128 refuses the 128th); a number that overflows to infinity (1e400).",
     "A number token reads as the nearest double, as JS JSON.parse reads it (serde_json with its float_roundtrip feature), so 5.9999999999999999 is the whole number 6 and 1e-400 is 0.",
-    "No two files of a manifest may be one file on some platform, whatever platform reads it: two paths are the same file when they are equal after the trailing dots and spaces of every segment are dropped and the whole is put in upper case, then in lower case (full Unicode case mapping, so ß and SS are one).",
+    "No two files of a manifest may be one file on some platform, whatever platform reads it: two paths are the same file when their folded keys are equal. Nor may one file be a folder another file needs: a path whose folded key is a whole-segment prefix of another's conflicts with it (a.json and a.json/config.json).",
+    "fileSets: lists of paths, each path safe on its own. A manifest (and an upload) listing a valid set is accepted; one listing a conflicting set is refused, and conflict is the pair the refusal names: the first file that conflicts with one listed before it, after the earliest it conflicts with.",
     "adapterWeights: a lora-adapter's weights are adapter_model.safetensors at the root; else the one file of exactly that name in a folder; else the one file whose name ends in .safetensors in any case. Several at the step that decides, or none, serve nothing. The listing order never matters. adapter_config.json must be listed in the folder of the weights. serves is the pair a reader opens, or null when it must refuse the adapter."
   ],
   "tsOnly": {
@@ -77,6 +79,35 @@
       "serves": null
     }
   ],
+  "fileSets": {
+    "valid": [
+      { "note": "a nested adapter and its readme", "files": ["lora/adapter_config.json", "lora/adapter_model.safetensors", "README.md"] },
+      { "note": "an adapter at the root beside a checkpoint's", "files": ["adapter_config.json", "adapter_model.safetensors", "checkpoint-1/adapter_config.json", "checkpoint-1/adapter_model.safetensors"] },
+      { "note": "a name that only starts like another's folder", "files": ["a.json", "a.json5/config.json", "a/config.json"] },
+      { "note": "one name at two depths", "files": ["config.json", "a/config.json", "a/b/config.json"] },
+      { "note": "a leading dot or space is part of the name", "files": ["config.json", ".config.json", " config.json"] },
+      { "note": "letters that no case mapping joins", "files": ["mod\u00e8le.gguf", "modele.gguf"] }
+    ],
+    "conflicting": [
+      { "note": "one path twice", "files": ["adapter_config.json", "adapter_model.safetensors", "adapter_config.json"], "conflict": ["adapter_config.json", "adapter_config.json"] },
+      { "note": "names that differ in case only", "files": ["adapter_config.json", "adapter_model.safetensors", "README.md", "readme.md"], "conflict": ["README.md", "readme.md"] },
+      { "note": "a trailing dot", "files": ["README.md", "README.md."], "conflict": ["README.md", "README.md."] },
+      { "note": "a trailing space", "files": ["README.md ", "README.md"], "conflict": ["README.md ", "README.md"] },
+      { "note": "folders that differ in case and a trailing dot", "files": ["Lora/notes.txt", "lora./NOTES.txt"], "conflict": ["Lora/notes.txt", "lora./NOTES.txt"] },
+      { "note": "a file, then a folder of its name", "files": ["a.json", "a.json/config.json"], "conflict": ["a.json", "a.json/config.json"] },
+      { "note": "a folder, then a file of its name", "files": ["b.txt", "a.json/x/config.json", "a.json/config.json", "a.json"], "conflict": ["a.json/x/config.json", "a.json"] },
+      { "note": "a nested file that is a folder after folding", "files": ["sub/A.json. ", "SUB/a.JSON/deep/config.json"], "conflict": ["sub/A.json. ", "SUB/a.JSON/deep/config.json"] },
+      { "note": "a segment of dots only folds to no name inside the folder", "files": ["a", "a/..."], "conflict": ["a", "a/..."] },
+      { "note": "the long s", "files": ["\u017fet.gguf", "set.gguf"], "conflict": ["\u017fet.gguf", "set.gguf"] },
+      { "note": "the final sigma", "files": ["\u03b1\u03c2", "\u03b1\u03c3"], "conflict": ["\u03b1\u03c2", "\u03b1\u03c3"] },
+      { "note": "the sharp s and SS, as a folder", "files": ["stra\u00dfe/m.gguf", "STRASSE"], "conflict": ["stra\u00dfe/m.gguf", "STRASSE"] },
+      { "note": "one name in NFC and NFD", "files": ["mod\u00e8le.gguf", "mode\u0300le.gguf"], "conflict": ["mod\u00e8le.gguf", "mode\u0300le.gguf"] },
+      { "note": "a folder in NFD, then a file of its name in NFC and another case", "files": ["mode\u0300le/m.gguf", "MOD\u00c8LE"], "conflict": ["mode\u0300le/m.gguf", "MOD\u00c8LE"] },
+      { "note": "marks in another order that only normalizing before the case mapping joins", "files": ["\u1fb4.gguf", "\u1fbc\u0301.gguf"], "conflict": ["\u1fb4.gguf", "\u1fbc\u0301.gguf"] },
+      { "note": "a letter whose case mapping splits it, that only normalizing again joins", "files": ["\u0390.gguf", "\u03aa\u0301.gguf"], "conflict": ["\u0390.gguf", "\u03aa\u0301.gguf"] },
+      { "note": "the capital sharp s and the small one, that only lower case first joins", "files": ["stra\u1e9ee.gguf", "stra\u00dfe.gguf"], "conflict": ["stra\u1e9ee.gguf", "stra\u00dfe.gguf"] }
+    ]
+  },
   "digestVectors": [
     { "alg": "sha256", "input": { "utf8": "" }, "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
     { "alg": "sha256", "input": { "utf8": "abc" }, "expected": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
@@ -104,6 +135,8 @@
       "manifest.json",
       "Manifest.JSON. ",
       "MANIFEST.json/payload",
+      "manife\u017ft.json",
+      "manife\ufb06.json. /payload",
       "../model.gguf",
       "a/../b.gguf",
       "a/./b.gguf",

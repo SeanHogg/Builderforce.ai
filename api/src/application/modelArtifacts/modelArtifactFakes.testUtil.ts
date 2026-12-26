@@ -123,12 +123,18 @@ export class FakeBlobStore implements ArtifactBlobStore {
 /**
  * R2 multipart over a {@link FakeBlobStore}: parts are held per upload until `complete`
  * concatenates them (in part order, as R2 does) into the blob store.
+ *
+ * As R2: a part exists only once its WHOLE body arrived; the part stored LAST under a number replaces
+ * the earlier one; every write gets its own etag (opaque: the same bytes sent twice differ); and a
+ * complete naming an etag that is not the current one is refused as `InvalidPart` (10025).
  */
 export class FakeMultipartStore implements ArtifactMultipartStore {
-  readonly open = new Map<string, { key: string; contentType: string; parts: Map<number, Uint8Array> }>();
+  readonly open = new Map<string, { key: string; contentType: string; parts: Map<number, { bytes: Uint8Array; etag: string; writes: number }> }>();
   readonly aborted: string[] = [];
   readonly completed: string[] = [];
   failComplete: Error | null = null;
+  /** Awaited once a part's whole body arrived, before the part replaces the stored one (a slow commit). */
+  beforePartStored: (() => Promise<void>) | null = null;
   private seq = 0;
 
   constructor(readonly blobs: FakeBlobStore) {}
@@ -144,17 +150,22 @@ export class FakeMultipartStore implements ArtifactMultipartStore {
     const data = new Uint8Array(await new Response(body).arrayBuffer());
     // As R2's FixedLengthStream: a body of any other length than declared fails the part.
     if (data.byteLength !== bytes) throw new Error(`part body is ${data.byteLength} bytes, declared ${bytes}`);
-    upload.parts.set(partNumber, data);
-    return { partNumber, etag: `etag-${uploadId}-${partNumber}`, sha256: await sha256HexBytes(data) };
+    const sha256 = await sha256HexBytes(data);
+    await this.beforePartStored?.();
+    if (this.open.get(uploadId) !== upload) throw new Error('no such multipart upload');
+    const writes = (upload.parts.get(partNumber)?.writes ?? 0) + 1;
+    const etag = `etag-${uploadId}-${partNumber}${writes > 1 ? `-w${writes}` : ''}`;
+    upload.parts.set(partNumber, { bytes: data, etag, writes });
+    return { partNumber, etag, sha256 };
   }
   async complete(key: string, uploadId: string, parts: readonly ArtifactUploadedPart[]): Promise<void> {
     if (this.failComplete) throw this.failComplete;
     const upload = this.open.get(uploadId);
     if (!upload || upload.key !== key) throw new Error('no such multipart upload');
     const chunks = [...parts].sort((a, b) => a.partNumber - b.partNumber).map((p) => {
-      const bytes = upload.parts.get(p.partNumber);
-      if (!bytes || p.etag !== `etag-${uploadId}-${p.partNumber}`) throw new Error(`part ${p.partNumber} was not uploaded`);
-      return bytes;
+      const stored = upload.parts.get(p.partNumber);
+      if (stored?.etag !== p.etag) throw new Error('completeMultipartUpload: One or more of the specified parts could not be found. (10025)');
+      return stored.bytes;
     });
     const total = new Uint8Array(chunks.reduce((n, c) => n + c.byteLength, 0));
     let at = 0;

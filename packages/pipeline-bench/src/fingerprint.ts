@@ -73,18 +73,19 @@ function isTickCheckpoint(m: WorkflowMetric, at: number, lastKernel: ReadonlyMap
 }
 
 /**
- * How many non-terminal settles of a DURABLE store have no `store_save`. The path drops tick saves whatever the store, so without
- * this a durable host that lost them (a store wrongly declared `durable: false`, a broken save rule) would match a correct one, and
- * its resume would break unseen. A settle is read off its CLOSED span, which carries the store's durability (`durable: 1`); a span
- * without that counter (an older recording) is not judged. A settle is non-terminal when a later kernel tick of the same run opens
- * after it; its save is the `store_save` of the same run and step.
+ * How many non-terminal settles of a store that SAYS it is durable have no completed `store_save`. The path drops tick saves
+ * whatever the store, so without this a durable host that lost them (a broken save rule, a save that failed or never closed) would
+ * match a correct one, and its resume would break unseen. A settle is read off its CLOSED span, which carries the store's
+ * durability; only `durable: 1` is judged. A span without that counter (an older recording) is not, and neither is `durable: 0`: a
+ * store wrongly flagged so is caught by {@link ownerStoreKeepsNothing} against what its surface declares. A settle is non-terminal
+ * when a later kernel tick of the same run opens after it; its save is the completed `store_save` of the same run and step.
  */
 export function missingDurableSaves(metrics: readonly WorkflowMetric[]): number {
   const lastKernelAt = new Map<string | undefined, number>();
   const saved = new Set<string>();
   for (const m of metrics) {
     if (m.stage === "kernel" && !m.operation) lastKernelAt.set(m.runId, Math.max(lastKernelAt.get(m.runId) ?? -Infinity, m.startedAt));
-    else if (m.stage === "settle" && m.operation === "store_save") saved.add(`${m.runId ?? ""}:${m.step}`);
+    else if (m.stage === "settle" && m.operation === "store_save" && m.status === "completed") saved.add(`${m.runId ?? ""}:${m.step}`);
   }
   let missing = 0;
   for (const m of metrics) {
@@ -92,6 +93,15 @@ export function missingDurableSaves(metrics: readonly WorkflowMetric[]): number 
     if ((lastKernelAt.get(m.runId) ?? -Infinity) > m.startedAt && !saved.has(`${m.runId ?? ""}:${m.step}`)) missing += 1;
   }
   return missing;
+}
+
+/**
+ * Whether the owner run's store says it keeps nothing: any of the run's OWN settle spans carries `durable: 0`. The terminal settle
+ * carries the counter too, so one tick is enough. A sub-agent's settles are left out, since its store is its own, and an absent
+ * counter (an older recording, a span still running) is never read as 0.
+ */
+export function ownerStoreKeepsNothing(metrics: readonly WorkflowMetric[]): boolean {
+  return metrics.some((m) => m.stage === "settle" && !m.operation && !m.depth && !m.parentRunId && m.counters?.durable === 0);
 }
 
 /** `stage` or `stage:operation` per span, timings stripped; a step repeated back to back (one per kernel turn) counts once. */

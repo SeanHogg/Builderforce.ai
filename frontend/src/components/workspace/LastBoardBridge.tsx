@@ -33,7 +33,7 @@
  * dashboard".
  */
 
-import { canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
@@ -126,6 +126,15 @@ export function LastBoardBridge() {
   const stageHosted = canvas?.stageHosted ?? false;
   const hasBoard = canvas?.active != null;
   const open = canvas?.open;
+  /**
+   * Every page UNDER the canvas (`/create/<id>`, `/create/new`, `/create/local`, …) names or makes its
+   * own board, so there is nothing to restore there. And finding the last board takes a read: the person
+   * may have a board by the time it answers. Both are asked again then, because restoring over the board
+   * the URL names showed people a different board from the one they opened.
+   */
+  const boardSpokenFor = hasBoard || canvasSegmentOf(pathname) !== null;
+  const boardSpokenForRef = useRef(boardSpokenFor);
+  boardSpokenForRef.current = boardSpokenFor;
 
   /**
    * The guest half — and the reason `/integrations` looked nothing like the
@@ -152,7 +161,7 @@ export function LastBoardBridge() {
    * indexable page exactly as before.
    */
   useEffect(() => {
-    if (isAuthenticated || hasBoard || !open) return;
+    if (isAuthenticated || boardSpokenFor || !open) return;
     if (!panelOpen(pathname)) return;
     if (ran.current) return;
     ran.current = true;
@@ -160,15 +169,17 @@ export function LastBoardBridge() {
     // Their own board first; a fresh local one only where starting one is
     // allowed (see `mayStartFreshBoard` — never on a public reference page).
     void (async () => {
-      const sessionId = (await listLocalCreationSessions())[0]?.sessionId
+      const held = await listLocalCreationSessions();
+      if (boardSpokenForRef.current) return;
+      const sessionId = held[0]?.sessionId
         ?? (mayStartFreshBoard(pathname, false) ? createLocalCreationSession('') : null);
       if (!sessionId) return;
       open(boardOnStage(sessionId, 'local'));
     })().catch((error: unknown) => void reportStudioFailure('LastBoardBridge.guest', error));
-  }, [hasBoard, isAuthenticated, open, pathname]);
+  }, [boardSpokenFor, isAuthenticated, open, pathname]);
 
   useEffect(() => {
-    if (!isAuthenticated || !hasTenant || !stageHosted || hasBoard || !open) return;
+    if (!isAuthenticated || !hasTenant || !stageHosted || boardSpokenFor || !open) return;
     if (ran.current) return;
     ran.current = true;
 
@@ -178,6 +189,7 @@ export function LastBoardBridge() {
       // are already shared/read-through, so this is not an extra request.
       const remembered = readLastCanvas();
       const sessionId = remembered?.sessionId ?? (await fetchRecentCanvases())[0]?.id;
+      if (boardSpokenForRef.current) return;
       if (sessionId) {
         // Landing on the dashboard right after sign-in is the case §6.8 names.
         // Anywhere else, the board goes on the stage and the route stays put —
@@ -202,7 +214,7 @@ export function LastBoardBridge() {
       // Created on this device in the workspace and synced; the pointer to it is set when the server accepts it.
       open(boardOnStage(createLocalCreationSession(''), 'server'));
     })().catch((error: unknown) => void reportStudioFailure('LastBoardBridge.account', error));
-  }, [hasBoard, hasTenant, isAuthenticated, open, pathname, router, stageHosted]);
+  }, [boardSpokenFor, hasTenant, isAuthenticated, open, pathname, router, stageHosted]);
 
   return null;
 }

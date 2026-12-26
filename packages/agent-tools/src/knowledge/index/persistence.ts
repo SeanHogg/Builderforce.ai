@@ -17,9 +17,12 @@
  *     that first import, claims an older app saves do not reach the newer file.
  */
 
-import { EMBEDDER_CHAIN, loadKnowledgeIndex, sha256Hex, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import { EMBEDDER_CHAIN, sha256Hex, type CooperativeBudget, type EmbedderPort, type loadKnowledgeIndex } from '@seanhogg/builderforce-memory/knowledge';
+import { FNV_OFFSET_BASIS, FNV_PRIME, FNV_SECOND_SEED } from '@builderforce/code/hash';
+import { createTimeBudget } from '../timeBudgetedYield.js';
 import type { KnowledgeIndexFiles } from './contract.js';
 import { acceptedRevisions } from './embeddingRevisions.js';
+import { loadInSlices } from './engineSlices.js';
 
 /** The directory under a workspace root that holds every root's index. */
 export const KNOWLEDGE_INDEX_DIR = '.builderforce/knowledge';
@@ -54,6 +57,12 @@ export function indexFileName(rootId: string, revisions: readonly string[] = bui
 
 const join = (dir: string, name: string): string => `${dir.replace(/[\\/]+$/, '')}/${name}`;
 
+const lastSlash = (path: string): number => Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+/** The folder of `path`; '' when it names none. */
+export const dirOf = (path: string): string => path.slice(0, Math.max(lastSlash(path), 0));
+/** The file name of `path`. */
+export const baseOf = (path: string): string => path.slice(lastSlash(path) + 1);
+
 /** The absolute directory for `workspaceRoot`. */
 export function knowledgeIndexDir(workspaceRoot: string): string {
     return join(workspaceRoot, KNOWLEDGE_INDEX_DIR);
@@ -77,25 +86,54 @@ export type LoadedIndex = ReturnType<typeof loadKnowledgeIndex>;
  *   - `none`: no file, an empty one, or bytes that do not load — nothing on disk worth keeping, a fresh index may replace it;
  *   - `unreadable`: the read itself failed (`files.read` rejected: a transient error, a lock). The disk may still hold a good
  *     index, so whatever is built in its place must never be written over it (`hostIndexStore.ts`).
+ * `stamp` tells the bytes read from any others ({@link stampOf}); undefined: there are none.
  */
 export type StoredIndexRead =
-    | { kind: 'loaded'; index: LoadedIndex }
-    | { kind: 'none' }
+    | { kind: 'loaded'; index: LoadedIndex; stamp: string }
+    | { kind: 'none'; stamp: string | undefined }
     | { kind: 'unreadable'; error: unknown };
 
+/** Words stamped between two looks at the budget. */
+const STAMP_SLICE = 1 << 18;
+
+/** What tells the contents of an index file from any others: their length and two 32-bit FNV-1a lanes over their words. Not a security hash. */
+export async function stampOf(bytes: Uint8Array, budget: CooperativeBudget): Promise<string> {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const words = bytes.byteLength >>> 2;
+    let a = FNV_OFFSET_BASIS;
+    let b = FNV_SECOND_SEED;
+    for (let from = 0; from < words; from += STAMP_SLICE) {
+        if (budget.due()) await budget.pause();
+        const to = Math.min(words, from + STAMP_SLICE);
+        for (let i = from; i < to; i++) {
+            const word = view.getUint32(i * 4, true);
+            a = Math.imul(a ^ word, FNV_PRIME);
+            b = Math.imul(b ^ word, FNV_PRIME);
+        }
+    }
+    for (let i = words * 4; i < bytes.byteLength; i++) {
+        a = Math.imul(a ^ bytes[i]!, FNV_PRIME);
+        b = Math.imul(b ^ bytes[i]!, FNV_PRIME);
+    }
+    return `${bytes.byteLength}:${a >>> 0}:${b >>> 0}`;
+}
+
 /** Reads and loads the stored index, telling a missing or corrupt file apart from a failed read ({@link StoredIndexRead}). */
-export async function readStoredIndexOutcome(files: KnowledgeIndexFiles, path: string, embedder: EmbedderPort | undefined): Promise<StoredIndexRead> {
+export async function readStoredIndexOutcome(
+    files: KnowledgeIndexFiles, path: string, embedder: EmbedderPort | undefined, budget: CooperativeBudget = createTimeBudget(),
+): Promise<StoredIndexRead> {
     let bytes: Uint8Array | undefined;
     try {
         bytes = await files.read(path);
     } catch (error) {
         return { kind: 'unreadable', error };
     }
-    if (!bytes || bytes.byteLength === 0) return { kind: 'none' };
+    if (!bytes || bytes.byteLength === 0) return { kind: 'none', stamp: undefined };
+    const stamp = await stampOf(bytes, budget);
     try {
-        return { kind: 'loaded', index: loadKnowledgeIndex(bytes, embedder) };
+        return { kind: 'loaded', index: await loadInSlices(bytes, embedder, budget), stamp };
     } catch {
-        return { kind: 'none' };
+        return { kind: 'none', stamp };
     }
 }
 
@@ -110,13 +148,14 @@ export async function deleteIndexFile(files: KnowledgeIndexFiles, path: string):
     await (files.remove ? files.remove(path) : files.write(path, new Uint8Array()));
 }
 
-/** Write `bytes` to `path` atomically: a sibling temp file, then a rename over it. */
-export async function writeIndexAtomic(files: KnowledgeIndexFiles, path: string, bytes: Uint8Array, digest: string): Promise<void> {
-    const dir = path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')));
+/** Write `bytes` to `path` atomically: a sibling temp file, then a rename over it. `beforeRename` may throw to leave `path` as it is. */
+export async function writeIndexAtomic(files: KnowledgeIndexFiles, path: string, bytes: Uint8Array, digest: string, beforeRename?: () => void): Promise<void> {
+    const dir = dirOf(path);
     if (dir) await files.mkdir(dir);
     const temp = `${path}.${digest.slice(0, 12)}.tmp`;
     await files.write(temp, bytes);
     try {
+        beforeRename?.();
         await files.rename(temp, path);
     } catch (e) {
         await files.remove?.(temp).catch(() => undefined);

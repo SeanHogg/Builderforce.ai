@@ -28,6 +28,7 @@ import type { UsdBudget } from "./policy/budget/usd.js";
 import type { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
 import { LINKED_WORK_OPEN, lastFinishReason } from "./policy/finish/index.js";
 import { settleRequested, toolCallHooks } from "./kernelToolHooks.js";
+import { crossStep } from "./stepBoundary.js";
 import { observeSpecCheck, specValidationRetry } from "./policy/verify/specValidation.js";
 import { bumpMutations, tallyCall, tallyTurn, tallyVerify, type RunTally } from "./telemetry/runTally.js";
 import { isReadOnlyShellCall, isWorkingTreeWriteTool, resolveToolAlias, type ToolSchema } from "@builderforce/agent-tools";
@@ -40,7 +41,10 @@ export interface KernelRun {
   state: RunState;
   hooks: PolicyHooks;
   transcript: RunMessage[];
+  /** The tools the run can dispatch at its current step (`stepBoundary.ts` asks again at every step). */
   offered: ToolSchema[];
+  /** Runs as each step begins (`PreparedAgent.stepBegan`). */
+  stepBegan?: () => void;
   /** The context pack the run carries (rendered into every request's volatile tail). */
   pack: ContextPack;
   tally: RunTally;
@@ -72,10 +76,10 @@ export interface KernelRun {
 
 /** The kernel hooks for one invocation of the run. */
 export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
-  const { input, state, hooks, transcript, offered, tally } = run;
+  const { input, state, hooks, transcript, tally } = run;
   const { ports, policy } = input;
 
-  const contextAt = (step: number, turn: number): PolicyContext => policyContext(input, state, currentView(transcript, offered), step, turn);
+  const contextAt = (step: number, turn: number): PolicyContext => policyContext(input, state, currentView(transcript, run.offered), step, turn);
   const append = (...rows: RunMessage[]): void => appendRows(input, transcript, ...rows);
 
   /** The verify a finish waits on (`RunPolicy.verify`): a failing verdict refuses it. */
@@ -100,6 +104,11 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
   const { takeSteers, takeJoined, lateSteerNote, takeFollowUps, flushFinishDirections } = steeringTakers(run, contextAt);
 
   return {
+    betweenSteps: (ctx) => {
+      starts.clear();
+      return crossStep(run, ctx);
+    },
+
     beforeTurn: async (ctx) => {
       run.turnOpen = false;
       // A step that ended some way no hook saw (a Stop mid-batch) leaves nothing claimed into this one.

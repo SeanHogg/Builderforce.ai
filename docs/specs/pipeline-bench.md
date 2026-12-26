@@ -4,7 +4,8 @@
 - **Unification:** done. Every client and execution host runs one entry (`openRun` → `runAgent` → `runAgentLoop`), one policy and one tool registry.
 - **Replay benchmark:** all 34 cells match paths and timing budgets. 22 of the 34 cells meet every acceptance check; the other 12 are known turn-limit misses.
 - **Efficiency rules:** 0 findings on all seven hosts.
-- **Open:** the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
+- **Six phases (§2):** five fixes are on main (b0bc8942a) and replayed one phase at a time. The reductions are proven by counts. Paired on one runner, they leave total replay time unchanged (−1.4%, faster in 5 of 8 pairs). A1 and A4 are not built.
+- **Open:** A1 and A4, the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
 
 History for each change is in `git log` and in [DONE.md](../../DONE.md#shared-agent-pipeline-and-web-workspace). This document holds only the current design, the results and the open work.
 
@@ -139,20 +140,65 @@ Underneath, the code does six real phases, plus Stop. Other coding agents have a
 - Cancellation at every boundary.
 - The cross-surface parity check.
 
-**Status, 25 December 2026.** A2, A3, A5/A6, A7 and A8 are written with `regression:` equivalence tests and are in review; tests have not been run yet. Measured with harnesses on the real kernel, before = origin/main code:
+**Status, 25 December 2026.** A2, A3, A5/A6, A7 and A8 are on main and reviewed. 16 of the tests that came with them failed in CI. All 16 were errors in the tests or in the oracle list, not in the pipeline; the repair is on main (65a14b843). Measured with harnesses on the real kernel, before = the code each fix replaced:
 
 | Fix | Operation | Before | After | Output |
 |---|---|---|---|---|
 | A2 | checkpoint snapshots, 20 / 200 / 2,000 steps | 20 / 200 / 1,418 | 1 / 1 / 1 | same requests and outcome |
 | A2 | rows copied, same sizes | 2,240 / 202,400 / 6,430,862 | 207 / 2,007 / 5,741 | — |
 | A3 | tail renders per turn, 1 / 10 / 100 KB tail | 2 | 1 | request sha256 identical |
-| A5/A6 | full tool selections, 2,000 calls | 2,400 | 200 | same tools advertised and loaded |
+| A5/A6 | full tool selections, 2,000 calls | 2,400 | 206 (whole results) / 200 (oversized results) | same tools advertised and loaded |
 | A5 | transcript rows read for pins, 2,000 calls | 240,800 | 200 | same pins |
 | A7 | `close_out` spans in a verified-reply step | 2 | 1 + 1 `verified_reply` | same finish events |
 | A8 | greeting: pack / PreFetch / recall / Brain recall | 1 / 1 / 1 / 1 | 0 / 0 / 0 / 0 | same text |
 | tokenMemo | `toRunRow` per fitting turn, 100 / 1,000 / 10,000 rows | 100 / 1,000 / 10,000 | 0 | exact counts |
 
-Latency: tail work 9.5 / 16.8 / 73.1 → 5.4 / 6.8 / 25.5 µs; whole-run and fitting-turn latency within noise. Peak memory: unmeasured. A1 follows, and the `prepare` span merge comes last.
+Local time for the same operations:
+
+| Operation | Before | After |
+|---|---:|---:|
+| Tail work per turn, 1 / 10 / 100 KB | 9.2 / 13.2 / 71.6 µs | 4.8 / 6.4 / 24.5 µs |
+| Tool selection, 2,000 calls, whole results | 240–303 ms | 51–68 ms |
+| Tool selection, 2,000 calls, oversized results | 592–602 ms | 119–131 ms |
+| Fitting turn, 1,000 / 10,000 rows | 2.53 / 28.43 ms | 1.56 / 10.96 ms |
+
+Retained memory changed by −0.1% to +12.9%, which is within the noise of that measurement. Peak memory is `unmeasured`.
+
+**Hosted replay, one phase at a time** (34 cells × 10 repeats per phase, each phase stacked on the one before):
+
+| Phase added | Median cell p50 / p95 (ms) | Overhead p50 / p95 (ms) | `route` total, not changed by any phase (ms) | Budget breaches |
+|---|---:|---:|---:|---:|
+| Base (ab1747c12) | 6 / 25 | 5 / 23 | 126 | 0 |
+| Compute telemetry | 8 / 32 | 5 / 29 | 134 | 0 |
+| Context (A8) | 11 / 41 | 7 / 38 | 173 | 0 |
+| Turn memos (A5/A6) | 9 / 29 | 6 / 26 | 126 | 0 |
+| Turn tail (A3) | 8 / 33 | 5 / 29 | 132 | 0 |
+| Dispatch | 9 / 33 | 6 / 30 | 132 | 0 |
+| Finish check (A7) | 11 / 44 | 7 / 42 | 188 | 2 |
+| Settle (A2), all phases | 8 / 29 | 5 / 27 | 115 | 0 |
+
+- **Proven by counts:** `context_pack` samples fell from 340 to 270, because greetings skip the pack. The 20 `finish:close_out` samples of the verified reply became 20 `verified_reply`. Every phase made the same 82 model turns and 85 tool calls, with 0 new findings.
+- **These times cannot be compared across rows.** Each phase ran on a different runner, and `route`, which no phase changed, moved as much as the changed steps. The two breaches in the finish phase did not recur in the settle phase or in the 16 paired runs below; their cause was not established.
+
+**Paired timing, base against all five phases** (one hosted runner, 8 alternating pairs, 34 cells × 10 repeats per run, run 51869027264; median of the 8 runs):
+
+| Measure | Base | All phases | Faster in |
+|---|---:|---:|---:|
+| Sum of cell p50 (ms) | 598 | 598 | 5 of 8 |
+| Sum of cell p95 (ms) | 1,268 | 1,312 | 5 of 8 |
+| Sum of overhead p50 (ms) | 504 | 502 | 5 of 8 |
+| `context_pack` total (ms) | 190 | 159 (−16%) | 8 of 8 |
+| `settle` total (ms) | 185 | 180 (−4%) | 7 of 8 |
+| `tool_selection` total (ms) | 187 | 194 | 2 of 8 |
+| `route` total, control (ms) | 134 | 136 | 3 of 8 |
+
+- **Result:** the phases remove work, but not a measurable share of a replay's total time. The replay's runs are short (at most 8 turns), so savings that grow with the length of a run (the settle snapshots and the memos) barely show; the local harness table above measures those.
+- **Median cell p95 rose in all 8 pairs** (33.5 → 36.5 ms). The first context-pack build is a one-time warm-up. Greetings no longer build a pack, so `cloud/memory-recall` now pays it (first build 4–5 → 9–10 ms). Greeting and memory-recall together are unchanged (107 → 106 ms).
+- The phases were first written as one batch, which is why they had to be separated afterwards. `AE-G118` in [ROADMAP.md](../../ROADMAP.md) tracks making the runtime prevent that.
+
+**Checkpoint check.** `surfaceProfile.json` declares which surfaces keep a durable checkpoint (cloud and workforce). A replay fails with a `durableStore` finding when a surface's completed `store_save` spans say otherwise. Proven by replaying two deliberately broken branches: cloud gave 6 `durableStore` findings and workforce gave 5. The older path check caught 4 of the 6 on cloud and none on workforce.
+
+**Order of the remaining work:** A1 (in-process hosts loop continuously, `openRun.ts:194`), A4 (small: the kernel already has one token estimator and counts an unchanged row once; two array copies and the masking scan remain on a turn that fits), incremental checkpoints for durable stores, and last the `prepare` span merge.
 
 **Kernel review with the deterministic tools.** `bench performance` analysed 37 kernel files:
 - 0 failed;
@@ -448,6 +494,7 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 - [x] The repeated per-step work is removed. Steps 5 to 7 run once per invocation. Step 1's setup reads run concurrently. There is no per-span database write. The trace is delivered once in the outcome.
 - [x] The efficiency rules run in every settle, in the agent tool and in every bench cell, with 0 findings on all seven hosts.
 - [x] The duplicate audit took 102 groups to 0 in the eight measured directories.
+- [ ] The six phases (§2) are built and each is measured: A1 and A4 are open. The five built phases are measured one at a time by counts, and together by paired run time.
 - [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). Keep the budgets and all cells.
 - [ ] Cut tool-execution cost: ship the git-spawn fix, add per-tool `dispatch` timing, then fix the next largest proven cause.
 - [ ] The nested-scan audit of the kernel's hot paths finds zero unnecessary nested scans or recomputation of unchanged state, and each fix is measured.

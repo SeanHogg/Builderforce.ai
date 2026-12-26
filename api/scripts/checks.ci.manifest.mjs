@@ -12,4 +12,7 @@ export default [
   // The whole-tree scanner (`scripts/scan-codebase.mjs`) over a small FIXTURE tree, single and `--all`: it spawns real
   // scans with 240 s / 480 s timeouts (plain node:test).
   ['check:scan-codebase', '../../scripts/scan-codebase.test.mjs'],
+  // scripts/ensure-linked-builds.mjs run by several processes at once over a small FIXTURE workspace: it starts dozens of
+  // node and npm processes (plain node:test).
+  ['check:linked-builds-concurrent', '../../scripts/ensure-linked-builds.concurrent.test.mjs'],
 ];

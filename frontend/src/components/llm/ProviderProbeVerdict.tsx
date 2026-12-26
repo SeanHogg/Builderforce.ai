@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useToast } from '@/components/ToastProvider';
 import { CopyButton } from '@/components/CopyButton';
-import { buttonPrimary } from '@/components/llm/providerKeysStyles';
+import { ConnectionTestButton } from '@/components/llm/ConnectionTestButton';
+import { ApiRequestError } from '@/lib/apiClient';
 import type { ProbeDiagnostic, ProviderDiagnostic } from '@/lib/builderforceApi';
 
 /**
@@ -47,10 +48,17 @@ interface ProbeResult {
  * Statuses that are NOT a verdict against the credential, so they read amber:
  *   • `upstream_error` — the key WORKED and the model provider broke;
  *   • `local_egress_required` — the key was never presented (no runtime of the owner's own);
+ *   • `host_not_trusted` — the key was never presented (no host online that may carry the call);
  *   • `capacity` — the account's usage window or budget is spent; the key is valid and
  *     replacing it cannot help (a Qwen Token Plan 429, xAI's weekly SuperGrok limit).
  */
-const WARN_STATUSES: ReadonlySet<string> = new Set(['upstream_error', 'local_egress_required', 'capacity']);
+const WARN_STATUSES: ReadonlySet<string> = new Set(['upstream_error', 'local_egress_required', 'host_not_trusted', 'capacity']);
+
+/** The statuses that need a host: the provider was never reached, and the Agents page is where one is connected. */
+const HOST_REMEDY: Readonly<Record<string, string>> = {
+  local_egress_required: 'diagnostic.localEgressRemedy',
+  host_not_trusted: 'diagnostic.hostNotTrustedRemedy',
+};
 
 /** Localized label for a probe/diagnostic status id; an id with no copy degrades to the
  *  humanized raw value rather than rendering a bare key. */
@@ -135,6 +143,11 @@ export function useProbeRunner(t: ProbeT) {
       }
       return { verdict, result };
     } catch (e) {
+      if (e instanceof ApiRequestError && e.code === 'connection_test_cooldown') {
+        // Tested a moment ago: no probe ran, so this says nothing about the account.
+        toast.warning(t('diagnostic.cooldown'), { title: label });
+        return { verdict: { message: t('diagnostic.cooldown'), tone: 'warn' }, result: null };
+      }
       const message = e instanceof Error ? e.message : t('diagnostic.failedGeneric');
       toast.error(message, { title: t('diagnostic.failedTitle', { label }) });
       return { verdict: { message, tone: 'error' }, result: null };
@@ -143,7 +156,7 @@ export function useProbeRunner(t: ProbeT) {
 }
 
 /**
- * The remedy for `local_egress_required` — decides its OWN visibility off the status.
+ * The remedy for a status that needs a host — decides its OWN visibility off the status.
  *
  * The state label alone ("needs a runtime of your own") told an operator WHAT was missing
  * and nothing about what a runtime is or where to connect one. This is the one line that
@@ -151,10 +164,11 @@ export function useProbeRunner(t: ProbeT) {
  * installed and paired, and the credential itself is fine.
  */
 function LocalEgressRemedy({ status, t }: { status: string | undefined; t: ProbeT }) {
-  if (status !== 'local_egress_required') return null;
+  const remedy = status === undefined ? undefined : HOST_REMEDY[status];
+  if (!remedy) return null;
   return (
     <div style={{ fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.5 }}>
-      {t('diagnostic.localEgressRemedy')}{' '}
+      {t(remedy)}{' '}
       <Link href="/agents" style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'underline' }}>
         {t('diagnostic.localEgressRemedyLink')}
       </Link>
@@ -171,7 +185,7 @@ function LocalEgressRemedy({ status, t }: { status: string | undefined; t: Probe
  */
 function healthTone(diagnostic: ProviderDiagnostic | null): ProbeTone | 'muted' {
   if (!diagnostic) return 'muted';
-  if (diagnostic.authAlert || diagnostic.status === 'local_egress_required') return 'warn';
+  if (diagnostic.authAlert || HOST_REMEDY[diagnostic.status]) return 'warn';
   return diagnostic.usable ? 'ok' : 'muted';
 }
 
@@ -197,9 +211,7 @@ export function ProviderHealthHeader({
         <span style={{ flex: 1, minWidth: 0, fontSize: 'var(--font-size-small)', fontWeight: 700, color }}>
           {t('diagnostic.currentStatus', { status: diagnostic?.status ? stateLabel(t, diagnostic.status) : t('diagnostic.checking') })}
         </span>
-        <button type="button" onClick={onTest} disabled={testing || !configured} style={{ ...buttonPrimary, opacity: testing || !configured ? 0.5 : 1 }}>
-          {testing ? t('diagnostic.testing') : t('diagnostic.test')}
-        </button>
+        <ConnectionTestButton testing={testing} configured={configured} onTest={onTest} t={t} />
       </div>
       <LocalEgressRemedy status={diagnostic?.status} t={t} />
     </div>
