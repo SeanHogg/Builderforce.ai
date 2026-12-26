@@ -7,7 +7,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { DEFAULT_TOOL_FAILURE_STREAK } from "@builderforce/agent-loop";
 import type { Capability } from "@builderforce/agent-tools";
-import { openRun, type ModelCompletion, type RunPolicy, type RunPorts, type WorkflowMetric } from "@builderforce/agent-run";
+import { openRun, type ModelCompletion, type RunPolicy, type RunPorts, type RunState, type WorkflowMetric } from "@builderforce/agent-run";
 import { analyze } from "./analyze.js";
 import type { Baseline } from "./baseline.js";
 import { benchPrompt, benchRun } from "./benchRun.test-util.js";
@@ -30,18 +30,22 @@ interface Script {
   toolFails?: boolean;
   /** The model requests the run makes, its closing one included. */
   turns?: number;
+  /** The step the host is evicted at once, after its tool selection began and before its model request. */
+  evictedAt?: number;
 }
 
 /** The spans of a real run on a store of the given kind: by default {@link STEPS} model turns, the last one its answer. */
-async function realRun(durable: boolean, { reply = writesThenAnswers, policy, toolFails = false, turns = STEPS }: Script = {}): Promise<WorkflowMetric[]> {
+async function realRun(durable: boolean, { reply = writesThenAnswers, policy, toolFails = false, turns = STEPS, evictedAt }: Script = {}): Promise<WorkflowMetric[]> {
   const metrics: WorkflowMetric[] = [];
   let turn = 0;
+  let evictAt = evictedAt;
+  const evicted = new Error("the host was reset");
   const ports: RunPorts = {
     model: {
       complete: async (): Promise<ModelCompletion> => reply(turn += 1),
     },
     capabilities: { capabilities: new Set<Capability>() },
-    store: { load: () => undefined, save: () => undefined, ...(durable ? {} : { durable: false as const }) },
+    store: { load: () => undefined, save: () => undefined, ...(durable ? {} : { durable: false as const }), ...(evictedAt === undefined ? {} : { isResumable: (err: unknown) => err === evicted }) },
     events: { emit: () => undefined, workflow: (metric) => { metrics.push(metric); } },
     human: { ask: async () => ({ kind: "paused" }) },
     context: { pack: () => ({ focus: [], facts: [], recall: [] }) },
@@ -50,16 +54,27 @@ async function realRun(durable: boolean, { reply = writesThenAnswers, policy, to
       schemas: () => [{ type: "function", function: { name: "write_file", description: "Write a file", parameters: { type: "object", properties: {} } } }],
       selection: { query: "", limit: 5, required: new Set<string>() },
       execute: async () => (toolFails ? { data: { ok: false, error: "EACCES: permission denied" }, isError: true } : { data: { ok: true } }),
+      ...(evictedAt === undefined ? {} : {
+        turn: ({ step }: { step: number }): void => {
+          if (step !== evictAt) return;
+          evictAt = undefined;
+          throw evicted;
+        },
+      }),
     },
   };
-  const outcome = await openRun({
+  const open = (resume?: RunState) => openRun({
     task: { prompt: "Write the files", dispatch: { source: "chat" } },
     policy: {
       entryPoint: "vscode", toolScope: "chat-work", role: "general", levers: [], budgets: {}, inference: "hybrid", verify: "none",
       approvalGates: [], delegation: { requested: false, readsBeforeNudge: 6 }, ...policy,
     },
     ports,
+    ...(resume ? { resume } : {}),
   });
+  let outcome = await open();
+  // Parked on an approval gate, or evicted: the host resumes it once, in a new invocation, from the saved JSON.
+  if (outcome.kind === "paused" || (outcome.kind === "failed" && outcome.cause === evicted)) outcome = await open(JSON.parse(JSON.stringify(outcome.state)) as RunState);
   expect(outcome.kind).toBe("finished");
   expect(turn).toBe(turns);
   return metrics;
@@ -112,6 +127,16 @@ describe("stagePath: the two crossings are one pipeline path", () => {
       mode: "replay", records: [{ run: runOf("cloud", lost), drift: [] }], prompts: [benchPrompt()], rules, baseline, surfaces: ["cloud"],
     }).findings;
     expect(findings).toContainEqual(expect.objectContaining({ surface: "cloud", field: "durableSave", actual: "1 non-terminal settle(s) without one" }));
+  });
+
+  it("regression: a fast run whose spans all opened in one millisecond reports each lost step save, and never the terminal one", () => {
+    const tied = checkpointed.map((m) => ({ ...m, startedAt: checkpointed[0]!.startedAt }));
+    const saves = tied.filter((m) => m.operation === "store_save" && m.status === "completed");
+    expect(saves).toHaveLength(STEPS);
+    expect(missingDurableSaves(tied)).toBe(0);
+    expect(saves.map((save) => missingDurableSaves(tied.filter((m) => m.id !== save.id)))).toEqual([1, 1, 1, 0]);
+    expect(stagePath(tied)).toEqual(stagePath(checkpointed));
+    expect(boundaries(tied)).toEqual(boundaries(checkpointed));
   });
 
   it("any other step that differs is still a difference", () => {
@@ -171,8 +196,77 @@ describe("regression: a checkpoint with nothing done since the one before", () =
     expect(stagePath(extra)).not.toEqual(stagePath(checkpointed));
     expect(stagePath(extra).filter((step) => step === "settle")).toHaveLength(2);
     expect(stepBoundaryFindings([runOf("cloud", extra)], rules)).toEqual([expect.objectContaining({
-      field: "stepBoundary", actual: "the run settled and reopened the kernel with nothing done in between", detail: "1 boundary(ies)",
+      field: "stepBoundary", actual: "the run settled and reopened the kernel with no model request in between", detail: "1 boundary(ies)",
     })]);
+  });
+
+  /** The durable run with an extra settle and kernel opening right before the given span of step 2. */
+  const placedBefore = (span: WorkflowMetric): { extra: WorkflowMetric[]; inside: WorkflowMetric[] } => {
+    const sequence = Number(span.id.split(":").pop());
+    const extra = (["settle", "kernel"] as const).map((stage, i): WorkflowMetric => ({
+      ...checkpointed.find((m) => m.stage === stage && !m.operation && m.status !== "running" && m.step === 2)!,
+      // The instant the span opened, and a sequence just before it: after everything opened earlier in the step.
+      id: `${span.startedAt}:${sequence - 0.5 + i / 4}`, startedAt: span.startedAt,
+    }));
+    return { extra, inside: [...checkpointed, ...extra] };
+  };
+
+  it("regression: one placed inside a step, between the model request and its tool call, is reported and stays on the path", () => {
+    const { extra, inside } = placedBefore(orderedSpans(checkpointed).find((m) => m.stage === "dispatch" && !m.operation && m.step === 2)!);
+    const at = orderedSpans(inside).findIndex((m) => m.id === extra[0]!.id);
+    const around = orderedSpans(inside).slice(at, at + 3);
+    expect(around.map((m) => m.stage)).toEqual(["settle", "kernel", "dispatch"]);
+    const request = orderedSpans(inside).findIndex((m) => m.operation === "model_request" && m.step === 2);
+    expect(request).toBeGreaterThan(-1);
+    expect(request).toBeLessThan(at);
+
+    expect(boundaries(inside)).toEqual([{ child: false, durable: true, unsettled: 0, reopened: STEPS, idle: 1 }]);
+    expect(stagePath(inside)).not.toEqual(stagePath(checkpointed));
+    expect(stagePath(inside).filter((step) => step === "settle")).toHaveLength(2);
+    expect(stepBoundaryFindings([runOf("cloud", inside)], rules)).toEqual([expect.objectContaining({ field: "stepBoundary", detail: "1 boundary(ies)" })]);
+  });
+
+  it.each([
+    ["tool_selection", "turn_compaction"], ["turn_compaction", "turn_decision"], ["turn_decision", "model_request"],
+  ])("regression: one placed between a step's %s and its %s, before the model is asked, is reported and stays on the path", (before, after) => {
+    const { extra, inside } = placedBefore(orderedSpans(checkpointed).find((m) => m.operation === after && m.step === 2)!);
+    const ordered = orderedSpans(inside).filter((m) => m.stage === "kernel" || m.stage === "settle");
+    const at = ordered.findIndex((m) => m.id === extra[0]!.id);
+    expect(ordered.slice(at - 1, at + 3).map((m) => m.operation ?? m.stage)).toEqual([before, "settle", "kernel", after]);
+
+    expect(boundaries(inside)).toEqual([{ child: false, durable: true, unsettled: 0, reopened: STEPS, idle: 1 }]);
+    expect(stagePath(inside)).not.toEqual(stagePath(checkpointed));
+    expect(stagePath(inside).filter((step) => step === "settle")).toHaveLength(2);
+    expect(stepBoundaryFindings([runOf("cloud", inside)], rules)).toEqual([expect.objectContaining({ field: "stepBoundary", detail: "1 boundary(ies)" })]);
+  });
+
+  it("regression: a run evicted before its model request and re-armed has no finding; the same crossing without the eviction does", async () => {
+    const rearmed = await realRun(true, { evictedAt: 2 });
+    const opened = orderedSpans(rearmed);
+    expect(opened.filter((m) => m.stage === "start" && !m.operation)).toHaveLength(2);
+    expect(opened.filter((m) => m.operation === "tool_selection" && m.step === 2)).toHaveLength(2);
+    expect(opened.filter((m) => m.operation === "model_request" && m.step === 2)).toHaveLength(1);
+    expect(boundaries(rearmed)).toEqual([{ child: false, durable: true, unsettled: 0, reopened: STEPS - 1, idle: 0 }]);
+    expect(missingDurableSaves(rearmed)).toBe(0);
+    expect(stepBoundaryFindings([runOf("cloud", rearmed)], rules)).toEqual([]);
+
+    // An invocation that yields having asked nothing settles normally: no interruption explains it.
+    const yielded = rearmed.map((m) => (m.stage === "settle" && m.status === "failed" ? { ...m, status: "completed" as const } : m));
+    expect(boundaries(yielded)[0]).toMatchObject({ idle: 1 });
+  });
+
+  it("regression: a run parked on an approval and resumed asks the model again before the approved call, so it has no finding", async () => {
+    const resumed = await realRun(true, {
+      // The parked write is asked for again after the resume, then the script goes on.
+      reply: (turn) => writesThenAnswers(Math.max(1, turn - 1)), turns: STEPS + 1,
+      policy: { approvalGates: [{ id: "ask-first", effect: "require-approval", tool: "write_file", paths: ["f1.ts"], reason: "writes need a person" }] },
+    });
+    const opened = orderedSpans(resumed);
+    expect(opened.filter((m) => m.operation === "approval_wait")).toHaveLength(1);
+    expect(opened.filter((m) => m.stage === "start" && !m.operation)).toHaveLength(2);
+    expect(boundaries(resumed)).toEqual([{ child: false, durable: true, unsettled: 0, reopened: STEPS - 1, idle: 0 }]);
+    expect(missingDurableSaves(resumed)).toBe(0);
+    expect(stepBoundaryFindings([runOf("cloud", resumed)], rules)).toEqual([]);
   });
 });
 

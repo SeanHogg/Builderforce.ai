@@ -4,8 +4,8 @@
 - **Unification:** done. Every client and execution host runs one entry (`openRun` → `runAgent` → `runAgentLoop`), one policy and one tool registry.
 - **Replay benchmark:** all 34 cells match paths and timing budgets. 22 of the 34 cells meet every acceptance check; the other 12 are known turn-limit misses.
 - **Efficiency rules:** 0 findings on all seven hosts.
-- **Six phases (§2):** five fixes are on main (b0bc8942a) and replayed one phase at a time. The reductions are proven by counts. Paired on one runner, they leave total replay time unchanged (−1.4%, faster in 5 of 8 pairs). A1 and A4 are not built.
-- **Open:** A1 and A4, the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
+- **Six phases (§2):** five fixes are on main (b0bc8942a) and replayed one phase at a time. The reductions are proven by counts. Paired on one runner, they leave total replay time unchanged (−1.4%, faster in 5 of 8 pairs). A1 is on main (79a3536c1): settle time fell 12% on the surfaces it changes, and total time did not change measurably. A4 is not built.
+- **Open:** A4, the 12 known turn-limit misses, the GPU compute measures, the complexity checks in CI, and the live benchmark (paused until paid runs resume).
 
 History for each change is in `git log` and in [DONE.md](../../DONE.md#shared-agent-pipeline-and-web-workspace). This document holds only the current design, the results and the open work.
 
@@ -198,9 +198,24 @@ Retained memory changed by −0.1% to +12.9%, which is within the noise of that 
 
 **Checkpoint check.** `surfaceProfile.json` declares which surfaces keep a durable checkpoint (cloud and workforce). A replay fails with a `durableStore` finding when a surface's completed `store_save` spans say otherwise. Proven by replaying two deliberately broken branches: cloud gave 6 `durableStore` findings and workforce gave 5. The older path check caught 4 of the 6 on cloud and none on workforce.
 
-The same declaration says how a surface crosses its steps: a durable one settles and reopens the kernel once per step, any other stays in one kernel loop. The compared path leaves that crossing out, so the two kinds share one path. A surface that makes the wrong one fails with a `stepBoundary` finding: a step entered with no settle, a settle repeated with nothing done in between, or a settle mid-run on a store that keeps nothing.
+The same declaration says how a surface crosses its steps: a durable one settles and reopens the kernel once per step, any other stays in one kernel loop. The compared path leaves that crossing out, so the two kinds share one path. A surface that makes the wrong one fails with a `stepBoundary` finding: a step entered with no settle, a settle repeated with no model request in between, or a settle mid-run on a store that keeps nothing.
 
-**A1 is built:** a run whose store keeps nothing takes all its steps in one kernel loop (`openRun.ts`). Its effect on speed is not measured yet.
+**A1 is built:** a run whose store keeps nothing takes all its steps in one kernel loop (`openRun.ts`). On a scripted run of 10, 50 or 200 steps, kernel entries and settles fall from one per step to one per run, with the same requests, transcript and events.
+
+**A1 paired timing** (one hosted runner, 8 alternating pairs, 34 cells × 10 repeats per run, run 51896616805; before = main with only A1's source reverted; medians of the 8 runs, change = median of the paired changes):
+
+| Measure | Before | A1 | Change | Faster in |
+|---|---:|---:|---:|---:|
+| `settle` total, the 23 non-durable cells (ms) | 91.5 | 80.0 | −12.0% | 8 of 8 |
+| `settle` total, the 11 durable cells, unchanged by A1 (ms) | 133.5 | 134.5 | −4.6% | 5 of 8 |
+| Sum of cell p50, non-durable (ms) | 362.5 | 357.0 | −1.2% | 5 of 8 |
+| Sum of cell p50, all cells (ms) | 776.5 | 779.5 | −0.4% | 5 of 8 |
+| Sum of cell p95, all cells (ms) | 1,588.5 | 1,562.0 | −1.0% | 6 of 8 |
+| `route` total, control (ms) | 175 | 175 | +0.8% | 3 of 8 |
+
+- **Noise:** the durable cells run the same code in both versions, so their −4.6% (5 of 8) shows how far a stage moves by chance here. The −12.0% is the only change that held in every pair.
+- **Result:** A1 removes settle work, too little to show in a replay's total time. The replay's runs have at most 8 turns, and the saving grows with the number of steps.
+- **One budget sits on its limit:** `cloud/plan-only` `host_model_setup` p50 measured 16–17 ms against 15 in 3 of 8 runs before and 6 of 8 after. A1 does not change that step or that surface. Its time follows the speed of the hosted machine: over 12 runs it was 8–10 ms on the fastest (replay total 493 ms) and 15–17 ms on the slowest (817 ms), about 2% of the total each time. The budget stays; the work inside the step is being reduced.
 
 **Order of the remaining work:** A4 (small: the kernel already has one token estimator and counts an unchanged row once; two array copies and the masking scan remain on a turn that fits), incremental checkpoints for durable stores, and last the `prepare` span merge.
 
@@ -498,7 +513,7 @@ Use **Copy diagnostics** in Web or VSIX after the owner and its children settle.
 - [x] The repeated per-step work is removed. Steps 5 to 7 run once per invocation. Step 1's setup reads run concurrently. There is no per-span database write. The trace is delivered once in the outcome.
 - [x] The efficiency rules run in every settle, in the agent tool and in every bench cell, with 0 findings on all seven hosts.
 - [x] The duplicate audit took 102 groups to 0 in the eight measured directories.
-- [ ] The six phases (§2) are built and each is measured: A1 and A4 are open. The five built phases are measured one at a time by counts, and together by paired run time.
+- [ ] The six phases (§2) are built and each is measured: A4 is open. The first five are measured one at a time by counts and together by paired run time; A1 is measured by both on its own.
 - [ ] Reach 34/34 accepted cells. Planning, single-edit and child tasks use 4, 6 and 8 turns against limits of 2, 4 and 6 (12 known findings). Keep the budgets and all cells.
 - [ ] Cut tool-execution cost: ship the git-spawn fix, add per-tool `dispatch` timing, then fix the next largest proven cause.
 - [ ] The nested-scan audit of the kernel's hot paths finds zero unnecessary nested scans or recomputation of unchanged state, and each fix is measured.

@@ -258,7 +258,7 @@ export function durableStoreFindings(runs: readonly BenchRun[], profile: Pick<Co
 
 /**
  * A run that crossed its steps the wrong way for its store. A surface declared durable must settle at every step boundary, or a resume
- * restarts further back, and settle once per step, not again with nothing done in between; one declared not durable must stay in one
+ * restarts further back, and settle once per step, not again with no model request in between; one declared not durable must stay in one
  * kernel loop, since a settle there saves nothing. The compared path
  * leaves the durable crossing out (`stepCheckpointSpans`), so this is where either mistake shows. The owner run is held to the
  * surface's declaration, and a sub-agent to what its own store says. A run with neither is not judged.
@@ -272,7 +272,7 @@ export function stepBoundaryFindings(runs: readonly BenchRun[], profile: Consist
       if (!wrong) continue;
       const who = lane.child ? "a sub-agent" : "the run";
       const did = !durable ? "settled and reopened the kernel between steps"
-        : lane.unsettled ? "entered a step with no settle before it" : "settled and reopened the kernel with nothing done in between";
+        : lane.unsettled ? "entered a step with no settle before it" : "settled and reopened the kernel with no model request in between";
       return {
         surface: run.surface, prompt: run.promptId, field: "stepBoundary",
         expected: durable ? "one settle at every step boundary (durable store)" : "one kernel loop across the steps (a store that keeps nothing)",
