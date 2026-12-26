@@ -1,7 +1,7 @@
 import { multiselect, select } from "@clack/prompts";
 import { stylePromptHint, stylePromptMessage } from "./prompt-style.js";
 
-function styleChoicePrompt<P extends { message: string; options: { hint?: string }[] }>(
+function styleChoicePrompt<P extends { message: string; options: readonly { hint?: string }[] }>(
   params: P,
 ): P {
   return {
@@ -14,9 +14,9 @@ function styleChoicePrompt<P extends { message: string; options: { hint?: string
 }
 
 export function selectStyled<T>(params: Parameters<typeof select<T>>[0]) {
-  return select(styleChoicePrompt(params));
+  return select<T>(styleChoicePrompt(params));
 }
 
 export function multiselectStyled<T>(params: Parameters<typeof multiselect<T>>[0]) {
-  return multiselect(styleChoicePrompt(params));
+  return multiselect<T>(styleChoicePrompt(params));
 }

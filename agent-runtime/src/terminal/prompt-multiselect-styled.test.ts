@@ -1,4 +1,5 @@
-import { expect, it, vi } from "vitest";
+import type { multiselect } from "@clack/prompts";
+import { expect, expectTypeOf, it, vi } from "vitest";
 
 const { multiselectMock } = vi.hoisted(() => ({ multiselectMock: vi.fn() }));
 
@@ -36,4 +37,17 @@ it("multiselectStyled styles the message and hints and keeps the other params", 
     ],
     initialValues: ["state"],
   });
+});
+
+it("regression: multiselectStyled accepts readonly literal options and keeps the value type", () => {
+  const options = [
+    { value: "state", label: "State" },
+    { value: "app", label: "App" },
+  ] as const;
+
+  const result = multiselectStyled<"state" | "app">({ message: "Pick scopes", options });
+
+  // Clack's cancel value is an unexported unique symbol, so take the type from clack itself.
+  expectTypeOf(result).toEqualTypeOf<ReturnType<typeof multiselect<"state" | "app">>>();
+  expect(multiselectMock).toHaveBeenLastCalledWith({ message: "msg:Pick scopes", options });
 });
