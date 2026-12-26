@@ -83,10 +83,9 @@ test('regression: a package of ours without notices needs a table entry that sti
   assert.deepEqual(run([{ name: '@seanhogg/box', version: '2.0.0', inside }]).notices.map(({ name, texts }) => [name, texts]), [['inner', ['Copyright Inner']]]);
 });
 
-test('regression: builderforce-webcontainers names what its workers contain', () => {
-  const entry = OWN_CONTENTS.find(({ name }) => name === '@seanhogg/builderforce-webcontainers');
-  const names = entry.inside.map(({ name }) => name);
-  for (const name of ['drizzle-orm', 'workers-qb', 'sucrase', 'esbuild-wasm', 'vado']) assert.ok(names.includes(name), name);
+test('regression: builderforce-webcontainers brings its own notices, so no table speaks for it', () => {
+  // regression: it carried drizzle-orm and others without a word until 2026.11.74, and OWN_CONTENTS had to list them for one version.
+  assert.deepEqual(OWN_CONTENTS.filter(({ name }) => name.startsWith('@seanhogg/builderforce-webcontainers')), []);
   for (const own of OWN_CONTENTS) assert.ok(own.nothing ? !own.inside : own.version && own.inside.every((part) => part.texts?.length || part.files?.length), own.name);
 });
 

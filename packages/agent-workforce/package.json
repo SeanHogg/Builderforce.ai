@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@seanhogg/builderforce-memory": "^2026.10.111",
-    "@seanhogg/builderforce-webcontainers": "2026.11.73"
+    "@seanhogg/builderforce-webcontainers": "2026.11.74"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
