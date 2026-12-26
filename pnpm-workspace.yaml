@@ -63,7 +63,7 @@ overrides:
   # The deprecated `request` stack, replaced by the maintained Cypress forks (agent-runtime's tree only).
   request: npm:@cypress/request@3.0.10
   request-promise: npm:@cypress/request-promise@5.0.0
-  # agent-runtime declares the published brain-embedded; the workspace copy is the one it runs against.
+  # brain-embedded is not on npm: every project, whatever range it declares, runs against the workspace copy.
   '@seanhogg/builderforce-brain-embedded': workspace:*
   # frontend lifted d3-sankey's d3 v1/v2 (its only older-d3 consumer, also via brain-ui in chrome and vscode) to v3.
   # Scoped to d3-sankey instead of the bare d3-array/d3-shape/d3-path overrides the frontend carried.
