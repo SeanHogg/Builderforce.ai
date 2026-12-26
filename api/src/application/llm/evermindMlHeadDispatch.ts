@@ -10,14 +10,12 @@
 import type { Env } from '../../env';
 import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { coordinatorStub, type LearnDispatchResult } from './projectEvermind';
-import { dispatchCoordinator } from './projectEvermind/coordinator';
+import { dispatchCoordinator, NO_COORDINATOR } from './projectEvermind/coordinator';
 
 /** The version token a project's head for `target` is cached under; bumped on merge. */
 export function mlHeadVersionKey(tenantId: number, projectId: number, target: string): string {
   return `evermind-ml-head:${tenantId}:${projectId}:${target}`;
 }
-
-const NO_COORDINATOR: LearnDispatchResult = { ok: false, status: 503, body: { error: 'concurrent learning not configured (no coordinator binding)' } };
 
 /**
  * Send a head contribution (the delta-wire body plus its `holdout` rows) to the
