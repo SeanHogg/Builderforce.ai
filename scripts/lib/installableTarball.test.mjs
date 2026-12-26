@@ -38,12 +38,34 @@ test('no answer from the registry is reported as that, never as a pass or as mis
   assert.match(problem, /could not be checked/);
 });
 
-test('a package that is imported but not installed fails; installed ones and ink\'s debugger do not', () => {
-  const manifest = { dependencies: { chalk: '1' }, optionalDependencies: { keyring: '1' }, devDependencies: { hidden: '1' } };
+const statically = (...specifiers) => specifiers.map((specifier) => ({ specifier, dynamic: false }));
+const dynamically = (...specifiers) => specifiers.map((specifier) => ({ specifier, dynamic: true }));
+
+test('a package that is imported but not declared fails, once; declared ones and ink\'s debugger do not', () => {
+  const manifest = { dependencies: { chalk: '1' }, devDependencies: { hidden: '1' } };
   const built = [
-    { file: 'dist/a.js', specifiers: ['chalk', 'keyring', './b.js', 'node:fs'] },
-    { file: 'dist/b.js', specifiers: ['hidden/sub', 'react-devtools-core', 'fs'] },
-    { file: 'dist/c.js', specifiers: ['hidden'] },
+    { file: 'dist/a.js', imports: statically('chalk', './b.js', 'node:fs') },
+    { file: 'dist/b.js', imports: [...dynamically('hidden/sub'), ...statically('react-devtools-core', 'fs')] },
+    { file: 'dist/c.js', imports: statically('hidden') },
   ];
   assert.deepEqual(uninstalledImports(manifest, built), ['dist/b.js imports hidden, which is neither bundled nor a dependency']);
+});
+
+test('regression: an optional dependency may be imported dynamically, not statically', () => {
+  const manifest = {
+    dependencies: { both: '1' }, optionalDependencies: { keyring: '1', both: '1' },
+    peerDependencies: { canvas: '1', needed: '1' }, peerDependenciesMeta: { canvas: { optional: true } },
+  };
+  assert.deepEqual(uninstalledImports(manifest, [{ file: 'dist/a.js', imports: [...dynamically('keyring', 'both', 'canvas'), ...statically('needed')] }]), []);
+  const problems = uninstalledImports(manifest, [{ file: 'dist/a.js', imports: statically('keyring/sub', 'both', 'canvas') }]);
+  assert.deepEqual(problems.map((line) => /^dist\/a\.js imports (\w+) statically, which is optional/.exec(line)?.[1]), ['both', 'canvas', 'keyring']);
+});
+
+test('regression: an extension may import what it declares and the CLI itself, and nothing else', () => {
+  const manifest = { name: '@own/cli', dependencies: { chalk: '1' } };
+  const extension = { dependencies: { matrix: '1' }, optionalDependencies: { crypto: '1' }, devDependencies: { hidden: '1' } };
+  const imports = [...statically('matrix', 'chalk', '@own/cli/plugin-sdk', 'hidden'), ...dynamically('crypto')];
+  assert.deepEqual(uninstalledImports(manifest, [{ file: 'extensions/chat/index.ts', imports, extension }]), ['extensions/chat/index.ts imports hidden, which is neither bundled nor a dependency']);
+  // What one extension declares is no other's, nor the CLI's.
+  assert.equal(uninstalledImports(manifest, [{ file: 'extensions/chat/a.ts', imports: [], extension }, { file: 'dist/a.js', imports: statically('matrix') }]).length, 1);
 });

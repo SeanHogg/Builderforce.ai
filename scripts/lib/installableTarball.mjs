@@ -1,6 +1,6 @@
 /**
- * The rules behind `check-installable-tarball.mjs`: can a user install the packed tarball from the registry, and does its
- * bundle import only what that install brings? Pure: the registry is asked through `lookup`.
+ * The rules behind `check-installable-tarball.mjs`: can a user install the packed tarball from the registry, and is nothing
+ * undeclared imported by what it holds? Pure: the registry is asked through `lookup`.
  */
 import { isNotAPackage, packageNameOf } from './distImports.mjs';
 
@@ -65,21 +65,41 @@ export async function unresolvedDependencies(manifest, lookup) {
   return checked.filter((line) => line !== null);
 }
 
+/** What a manifest declares: `always` there after an install, or `optional`, which npm may leave out and still succeed. */
+function declaredPackages({ dependencies = {}, optionalDependencies = {}, peerDependencies = {}, peerDependenciesMeta = {} }) {
+  const optional = new Set([...Object.keys(optionalDependencies), ...Object.keys(peerDependencies).filter((name) => peerDependenciesMeta[name]?.optional)]);
+  // npm takes a name listed in both as optional.
+  return { optional, always: new Set([...Object.keys(dependencies), ...Object.keys(peerDependencies)].filter((name) => !optional.has(name))) };
+}
+
 /**
- * The packages the built files import and no install brings: one that was moved to devDependencies but not bundled.
+ * The packages the packed files import and nothing declares: one that was moved to devDependencies but not bundled. And
+ * those declared only as optional but imported statically: without them the file does not load. `import(variable)` and
+ * `require(variable)` can't be checked.
+ *
+ * An extension may import what its own manifest declares, and this package itself. Its dependencies come with an install
+ * of the extension, not of this package.
  *
  * @param {Record<string, unknown>} manifest
- * @param {Iterable<{ file: string, specifiers: string[] }>} built  What every built JavaScript file imports, read by a
- *   parser: a bundled library may quote an import in one of its messages.
- * @returns {string[]}  One line for each package, with the first file that imports it.
+ * @param {Iterable<{ file: string, imports: Array<{ specifier: string, dynamic: boolean }>, extension?: object | null }>} built
+ *   From `builtImports.mjs`.
+ * @returns {string[]}  One line for each package and problem, with the first file that has it.
  */
 export function uninstalledImports(manifest, built) {
-  const known = new Set([...installedDependencies(manifest).map(({ name }) => name), ...Object.keys(UNINSTALLED_IMPORTS)]);
+  const own = declaredPackages(manifest);
+  const extensions = new Map([[null, { always: new Set(), optional: new Set() }]]);
   const found = new Map();
-  for (const { file, specifiers } of built) {
-    for (const name of specifiers.filter((specifier) => !isNotAPackage(specifier)).map(packageNameOf)) {
-      if (!known.has(name) && !found.has(name)) found.set(name, file);
+  for (const { file, imports, extension = null } of built) {
+    if (!extensions.has(extension)) extensions.set(extension, declaredPackages(extension));
+    const { always, optional } = extensions.get(extension);
+    for (const { specifier, dynamic } of imports) {
+      const name = packageNameOf(specifier);
+      if (isNotAPackage(specifier) || name === manifest.name || Object.hasOwn(UNINSTALLED_IMPORTS, name) || own.always.has(name) || always.has(name)) continue;
+      const declared = own.optional.has(name) || optional.has(name);
+      if (declared && dynamic) continue;
+      const problem = declared ? `${name} statically, which is optional: import it with import() and handle its absence` : `${name}, which is neither bundled nor a dependency`;
+      if (!found.has(problem)) found.set(problem, file);
     }
   }
-  return [...found].sort().map(([name, file]) => `${file} imports ${name}, which is neither bundled nor a dependency`);
+  return [...found].sort().map(([problem, file]) => `${file} imports ${problem}`);
 }

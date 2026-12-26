@@ -116,11 +116,12 @@ jobs:
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
 
       # The step above starts the CLI on THIS checkout's node_modules, which also has what npm lacks. This one installs
-      # the tarball from the registry into an empty folder, as a user does.
+      # the tarball from the registry into an empty folder, as a user does, and reads what it imports. It does not start
+      # it: starting the package belongs in a job that cannot publish.
       - name: Install the packed CLI into an empty folder
         env:
           AGENT_TARBALL: ${{ steps.package.outputs.archive }}
-        run: node "$GITHUB_WORKSPACE/scripts/check-installable-tarball.mjs" "$AGENT_TARBALL" builderforce
+        run: node "$GITHUB_WORKSPACE/scripts/check-installable-tarball.mjs" "$AGENT_TARBALL"
 
       # Built above, so skip `prepack` rather than build the same dist twice.
       - uses: ./.github/actions/npm-publish-auth
