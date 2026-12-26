@@ -205,6 +205,17 @@ test('regression: a source an installed package does not publish counts as that 
   assert.ok(noticedPackages(run(['packages/parsed/dist/index.js'])).has('deep'));
 });
 
+test('regression: esbuild-wasm brings the licence of Go, also when one of our packages holds it', () => {
+  // regression: its LICENSE.md is esbuild's own, and nothing named Go's wasm_exec.js or Node's parseArgs.
+  library('node_modules/esbuild-wasm', 'esbuild-wasm', '0.24.2');
+  assert.match(run(['node_modules/esbuild-wasm/index.js']), /^Go 1\.23\.1\n-+\n[^]*Copyright \(c\) 2009 The Go Authors/m);
+  const dir = 'node_modules/@seanhogg/builderforce-webcontainers';
+  put(`${dir}/package.json`, { name: '@seanhogg/builderforce-webcontainers', version: '2026.11.73' });
+  for (const file of ['index.js', 'src/database/valkey/vendor/LICENSE-vado', 'src/database/valkey/vendor/NOTICE-vado', 'src/database/valkey/vendor/LICENSE-valkey']) put(`${dir}/${file}`, 'text');
+  const names = noticedPackages(run([`${dir}/index.js`]));
+  for (const name of ['esbuild-wasm', 'Go', 'Node.js']) assert.ok(names.has(name), name);
+});
+
 test('regression: a package that is only inside another one is named by the table, for the version it was read in', () => {
   // regression: mermaid's parser carries langium and chevrotain, which nobody installs, and Rovr's build stopped.
   library('node_modules/@mermaid-js/parser', '@mermaid-js/parser', '1.2.1', { 'index.js.map': { sources: ['../../../node_modules/langium/lib/a.js'] } });

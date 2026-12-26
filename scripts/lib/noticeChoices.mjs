@@ -243,6 +243,11 @@ export const UNREAD_SOURCES = [
  * @type {Array<Supplied & { inside: { name: string, version: string } }>}
  */
 export const CONTAINED = [
+  {
+    // Its browser build and esbuild.wasm: Go's wasm_exec.js, and the Go runtime and library the program is compiled with.
+    name: 'Go', version: '1.23.1', inside: { name: 'esbuild-wasm', version: '0.24.2' }, remark: 'The Go version is the one esbuild.wasm names.',
+    texts: [{ file: 'go.txt', url: raw('golang/go', 'go1.23.1', 'LICENSE'), sha256: '2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067' }],
+  },
   // Tables FormatJS generates from Unicode's data and builds into its parser; its repository names the version at each tag.
   ...[['3.5.16', '48.2.0', 'b49d0e9f8ead51ca8b7df6fec89cc3ae6809198b4b9d43c74216da0118f23f5b'], ['3.5.23', '49.0.0', '65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804']].flatMap(([parser, cldr, sha256]) =>
     ['@formatjs_generated/cldr.core', '@formatjs_generated/unicode'].map((name) => ({

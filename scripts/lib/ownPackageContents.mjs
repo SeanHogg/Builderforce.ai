@@ -1,5 +1,11 @@
 import { published } from './noticeChoices.mjs';
 
+/** `util.parseArgs` in the core package (src/node/utilParseArgs.ts), which the process worker bundles. */
+const NODE_PARSE_ARGS = {
+  name: 'Node.js', version: null, remark: 'util.parseArgs, ported from Node 20 (lib/internal/util/parse_args). The text is the part of the file for Node.js itself.',
+  texts: [{ file: 'nodejs.txt', url: 'https://github.com/nodejs/node/blob/v20.19.0/LICENSE', sha256: 'fbc04dcc36cecba7c042277274bbbd510ec34c496bd1ebbaf8d5febd1f403ac3' }],
+};
+
 /**
  * What is third-party inside our own published packages that carry no THIRD_PARTY_NOTICES yet, as data (`ownPackages.mjs`
  * applies it). One of two answers:
@@ -10,7 +16,7 @@ import { published } from './noticeChoices.mjs';
  * @type {Array<{ name: string, version?: string, nothing?: string, inside?: Array<object> }>}
  */
 export const OWN_CONTENTS = [
-  ...['builderforce-memory', 'builderforce-memory-engine', 'builderforce-memory-mcp', 'builderforce-local-inference', 'builderforce-sdk', 'builderforce-webcontainers-core']
+  ...['builderforce-memory', 'builderforce-memory-engine', 'builderforce-memory-mcp', 'builderforce-local-inference', 'builderforce-sdk']
     .map((name) => ({ name: `@seanhogg/${name}`, nothing: 'Compiled file by file: its dependencies stay imports, and each file has a source map.' })),
   // rrweb is only in its replay files (player.js, recorder.js): they have no source map, so bundling one stops the build.
   { name: '@seanhogg/builderforce-insights', nothing: 'Its modules hold our own source, and each has a source map.' },
@@ -19,9 +25,14 @@ export const OWN_CONTENTS = [
     nothing: 'Its bundles have no source map. Every package they use is still an import (@modelcontextprotocol/sdk, jsonc-parser, smol-toml).',
   },
   {
+    // Compiled file by file, with source maps: read for ported code.
+    name: '@seanhogg/builderforce-webcontainers-core', version: '2026.11.73', inside: [NODE_PARSE_ARGS],
+  },
+  {
     // Read from the metafiles of its two build scripts (`build-sw.mjs`, `build-launcher.mjs`) at the released commit.
     name: '@seanhogg/builderforce-webcontainers', version: '2026.11.73',
     inside: [
+      NODE_PARSE_ARGS,
       ...[['@jridgewell/gen-mapping', '0.3.13'], ['@jridgewell/sourcemap-codec', '1.6.0'], ['@jridgewell/trace-mapping', '0.3.31']]
         .map(([name, version]) => part(name, version, 'jridgewell-sourcemaps.txt', '769d154fbde32a915af110b1123650bc79f4cbe675acc66e005265bf069c6c6c')),
       part('@jridgewell/resolve-uri', '3.1.2', 'jridgewell-resolve-uri.txt', 'b8778b155bfde5a28b023a558753c0fa058a52bb9de35c343c250be1bbcdedab'),
