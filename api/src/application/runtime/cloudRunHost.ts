@@ -224,7 +224,7 @@ export async function openCloudRunHost(
     resume?.routing
       ? refreshRunCreditRouting(env, tenantId, resume.routing, () => runSubmitterLimitsExempt(env, tenantId, executionId, admission))
       // Admission records the submitter's TRUE exemption (one read per run; resumed ticks carry it).
-      : runSubmitterLimitsExempt(env, tenantId, executionId, admission).then((limitsExempt) => resolveCloudRouting(env, tenantId, undefined, { limitsExempt })),
+      : resolveCloudRouting(env, tenantId, undefined, { limitsExempt: runSubmitterLimitsExempt(env, tenantId, executionId, admission) }),
     resolveTenantLlmCredentials(env, tenantId),
   ]);
 

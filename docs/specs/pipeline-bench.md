@@ -273,6 +273,7 @@ The 55869e0ce row is slower in `dispatch` too, which that change did not touch, 
 |---|---|---|---|
 | 1 · VS Code reruns a cached check after an edit | 3 fingerprints, 6 Git calls | 2 fingerprints, 4 Git calls | Reuse the invalidating read as the pre-command snapshot. The changed check still executes and compares against a fresh post-command snapshot. Nine tests passed. |
 | 2 · Construct chat, planning and closing requests | 6 calls to `nextTurn` | 3 calls | Ordinary and closing requests reuse the decision that set sampling and budget. The three roles and forced tool choice matched. 53 tests passed. No measured change to historical request hashes. |
+| 3 · Cloud admission with an unresolved submitter lookup | 0 plan reads started before release | 1 plan read started before release | The two independent reads now overlap. Both versions issued one read each and kept the Free plan closed to paid models. 30 tests passed. Hosted latency pending. |
 
 Seven alternating local trials of the Git reads alone measured 713 → 391 ms median, faster in six pairs. This isolates Git launch cost on Windows. The recorded `node verify.mjs` command does not use the cache. In 15 standalone runs each, empty Node startup, direct verification and shell verification measured 95, 122 and 200 ms median. No speedup is claimed for that command. The independent acceptance verifier still runs outside the dispatch clock.
 
