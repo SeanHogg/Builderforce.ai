@@ -42,7 +42,7 @@ function fakeBfi(embed?: BfiEmbedEngine['embed']) {
     dispose: vi.fn(),
   };
   const create = vi.fn(async () => instance);
-  const support = vi.fn<() => Promise<object>>();
+  const support = vi.fn<() => Promise<object>>(async () => ({}));
   const module = { BfiEngine: { create, support, contextFor: vi.fn() } } as unknown as BfiModule;
   return { module, instance, create, support };
 }

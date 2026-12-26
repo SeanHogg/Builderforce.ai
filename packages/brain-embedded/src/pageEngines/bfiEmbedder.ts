@@ -118,7 +118,7 @@ const RECIPE = ['dimensions', 'pooling', 'normalised', 'revision'] as const;
 interface LiveEmbedEngine {
   engine: BfiEmbedEngine;
   wasm: boolean;
-  check(recipe: EmbedRecipe): void;
+  check(recipe: EmbedRecipe & { dimensions: number }): void;
   /** Its answers say what was cut: the engines that do also state their per-model recipes. */
   statesCuts: boolean;
 }
@@ -131,16 +131,23 @@ async function embeddingContract(module: BfiModule, model: string): Promise<Omit
     throw new Error(`bfi embed: no declared embedding recipe for ${model} on this host`);
   }
   const link = embedderForHost(declared, wasm ? 'web' : 'native');
-  let support: object | undefined;
+  let support: object;
   try {
     support = await module.BfiEngine.support();
+    if (!support || typeof support !== 'object' || Array.isArray(support)) throw new Error('bfi embed: missing support record');
   } catch (e) {
     reportPageEngineFailure('bfi', 'probe', e);
+    throw e;
   }
-  const revision = engineEmbeddingRevision(support ?? {}, link);
+  const revision = engineEmbeddingRevision(support, link);
   return {
-    wasm, statesCuts: !!support && 'embeddingModels' in support,
-    check: recipe => checkRecipe(link, recipe, revision),
+    wasm, statesCuts: 'embeddingModels' in support,
+    check(recipe) {
+      checkRecipe(link, recipe, revision);
+      if (link.dimension !== undefined && recipe.dimensions !== link.dimension) {
+        throw new Error(`bfi embed: ${model} returned ${recipe.dimensions} dimensions, expected ${link.dimension}`);
+      }
+    },
   };
 }
 

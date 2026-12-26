@@ -6,7 +6,7 @@
  */
 
 import {
-    EMBEDDER_CHAIN, acceptedRevisions, declaredEmbedderFingerprint, embedderChainFor, formatEmbeddingFingerprint, knowledgeIndexHeader, parseEmbeddingFingerprint,
+    EMBEDDER_CHAIN, QWEN3_EMBEDDING, acceptedRevisions, declaredEmbedderFingerprint, embedderChainFor, formatEmbeddingFingerprint, knowledgeIndexHeader, parseEmbeddingFingerprint,
     type EmbedderDeclaration, type EmbedderPort,
 } from '@seanhogg/builderforce-memory/knowledge';
 import type { DenseRanking } from './contract.js';
@@ -19,11 +19,16 @@ export function indexChain(host: 'native' | 'web' = 'native'): readonly Embedder
 }
 
 /** A supplied port must also belong to this host. Other providers use their own fingerprints. */
-export function acceptsPort(port: EmbedderPort, chain: readonly EmbedderDeclaration[]): boolean {
+export function acceptsPort(port: EmbedderPort, host: 'native' | 'web' = 'native'): boolean {
     const key = parseEmbeddingFingerprint(port.fingerprint);
     if (!key) return true;
-    const link = chain.find(l => l.engine === 'bfi' && l.vendor === key.vendor && l.model === key.model);
-    return !link || acceptedRevisions(link).includes(key.revision);
+    // Qwen may be explicitly selected even before becoming a default. Its absence from
+    // the browser chain does not make it a custom provider.
+    const link = [...indexChain(host), QWEN3_EMBEDDING].find(l => l.engine === 'bfi' && l.vendor === key.vendor && l.model === key.model);
+    if (!link) return true;
+    return (host !== 'web' || link.surfaces.includes('browser')) && acceptedRevisions(link).includes(key.revision)
+        && key.pooling === link.pooling && key.normalised === link.normalised
+        && key.dimension === port.dims && (link.dimension === undefined || link.dimension === port.dims);
 }
 
 /** The fusion values the declared model uses for its vectors. */

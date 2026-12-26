@@ -65,7 +65,6 @@ const neverCoded = (index: LoadedIndex): boolean => index.size() > 0 && !lacksVe
 
 export class HostIndexUpkeep {
     private readonly rebuild: EmbedderRebuild;
-    private readonly chain: ReturnType<typeof indexChain>;
     private refusedFingerprint: string | undefined;
     /** What this session changed since its last save: the card, or undefined for a removed one. */
     private readonly unsaved = new Map<string, IndexDoc | undefined>();
@@ -74,9 +73,8 @@ export class HostIndexUpkeep {
 
     constructor(private readonly o: HostIndexOptions, private readonly host: UpkeepHost) {
         const { live, gate } = host;
-        this.chain = indexChain(o.embeddingHost);
         this.rebuild = new EmbedderRebuild({
-            chain: this.chain,
+            chain: indexChain(o.embeddingHost),
             rootId: o.rootId, onError: host.report,
             ...(o.files ? { files: o.files } : {}), ...(o.path ? { path: o.path } : {}), ...(o.notice ? { notice: o.notice } : {}),
             host: {
@@ -100,7 +98,7 @@ export class HostIndexUpkeep {
 
     async warmEmbedder(): Promise<EmbedderPort | undefined> {
         const warm = await this.o.embedder?.().catch(() => undefined);
-        if (warm && !acceptsPort(warm, this.chain)) {
+        if (warm && !acceptsPort(warm, this.o.embeddingHost)) {
             if (this.refusedFingerprint !== warm.fingerprint) {
                 this.refusedFingerprint = warm.fingerprint;
                 this.host.report(new Error(`Incompatible embedding revision for this host: ${warm.fingerprint}`));
