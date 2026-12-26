@@ -58,6 +58,17 @@ export function withoutMarkedSkipDirs(_dir: string, entries: WorkspaceEntry[]): 
 }
 const byPath = (a: WorkspaceEntry, b: WorkspaceEntry): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
+/** Collect errors alongside entries so a later failure cannot overtake an earlier directory. */
+async function listDirectory(fs: WorkspaceFs, dir: string) {
+  const entries: WorkspaceEntry[] = [];
+  try {
+    for await (const entry of fs.list(dir, {})) entries.push(entry);
+    return { entries };
+  } catch (error) {
+    return { error };
+  }
+}
+
 /** Collect root-relative file paths from `start`, bounded and sorted. */
 export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<WalkResult> {
   const cap = o.unbounded ? Number.POSITIVE_INFINITY : (o.maxFiles ?? LIST_MAX_FILES);
@@ -68,21 +79,27 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
   const queue: string[] = [o.start];
   let truncated = false;
   let listed = 0;
-  let first = true;
+  const width = fs.parallelList ? 4 : 1;
+  let batch: Awaited<ReturnType<typeof listDirectory>>[] = [];
+  let batchStart = 0;
   // A read index, not `shift()`: shifting an array of thousands of queued folders is O(n) each, O(n²) over a large tree.
   for (let head = 0; head < queue.length; head++) {
     if (out.length >= cap || listed >= maxDirs) { truncated = true; break; }
     const dir = queue[head] ?? "";
-    let entries: WorkspaceEntry[] = [];
-    try {
-      for await (const e of fs.list(dir, {})) entries.push(e);
-    } catch (e) {
+    if (head === batchStart + batch.length) {
+      batchStart = head;
+      const count = Math.min(width, maxDirs - listed, queue.length - head);
+      batch = count <= 1 ? [await listDirectory(fs, dir)]
+        : await Promise.all(queue.slice(head, head + count).map(path => listDirectory(fs, path)));
+    }
+    const result = batch[head - batchStart]!;
+    if ("error" in result) {
       // The directory the caller NAMED failing is the caller's answer; a nested one is reported and skipped.
-      if (first) throw e;
-      o.onError?.(dir, e);
+      if (head === 0) throw result.error;
+      o.onError?.(dir, result.error);
       continue;
     }
-    first = false;
+    let entries = result.entries;
     listed++;
     entries.sort(byPath);
     if (o.filterEntries) entries = o.filterEntries(dir, entries);

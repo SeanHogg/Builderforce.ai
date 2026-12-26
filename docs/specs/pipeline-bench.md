@@ -73,6 +73,25 @@ Negative changes mean less time. Zero is a measured millisecond value. Close-out
 
 ## 3. Measured improvements
 
+### Workspace discovery and map consistency
+
+Local Windows measurements, 20 alternating pairs after two warm-ups. Times are p50 / p95 ms. The Node workspace lists up to four directories concurrently and consumes results in breadth-first order. Other hosts remain serial unless they opt in.
+
+| Workload | Before | After | Median change |
+|---|---:|---:|---:|
+| List `agent-run/src`, 158 files | 8.61 / 11.17 | 5.60 / 6.18 | −35% |
+| List `agent-tools/src`, 788 files | 12.42 / 18.99 | 8.08 / 9.06 | −35% |
+| List basic replay fixture, 2 files | 0.104 / 0.132 | 0.105 / 0.177 | +1% |
+| Full `repo_map`, `agent-run/src` | 194.41 / 392.14 | 193.39 / 272.27 | −0.5% |
+| Full `repo_map`, `agent-tools/src` | 1,158.71 / 1,701.39 | 1,201.61 / 1,492.94 | +3.7% |
+| Simulated 64-file map, exact two-file byte limit | 64.04 / 80.09 | 16.27 / 32.10 | −75% |
+
+The two larger listings improved in 20/20 pairs each. Full maps improved in only 11/20 and 9/20 pairs respectively, with identical output. The larger map's median regressed. No consistent full-map speedup was measured.
+
+The simulation delayed reads and alternated which file finished first. Charging bytes in listing order reduced distinct outputs from two to one. Once the budget filled, reads stopped after the first 16-file batch instead of fetching all 64. Production uses a 24 MiB budget. This case measures exact exhaustion only.
+
+### Earlier isolated changes
+
 These comparisons isolate one change at a time. They use different workloads, so the savings cannot be added to predict end-to-end latency.
 
 | Workload | Before | After | Improvement |

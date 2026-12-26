@@ -182,6 +182,7 @@ export function nodeWorkspaceFs(root: string, options: NodeWorkspaceOptions = {}
   }
 
   return {
+    parallelList: true,
     list: (dir) => list(dir),
     read,
     async write(p, content) {
