@@ -1,3 +1,8 @@
+## Resolved 2026-12-26 — Agent CLI packaging and release jobs
+
+- The CLI bundles the embedder adapter and checks the imports of the packed package (`4aa8bdd53` and `3317b713c`).
+- Packaging, startup checks on Windows and Linux, and publication run in separate jobs (`70f5282ec`). REL-G031 tracks verification of the published replacement.
+
 ## Resolved 2026-12-26 — Index rebuilds and dataset splits
 
 - OWN-G033. Exact and lexical search stay available during embedding rebuilds. Saved batches survive a restart. The runtime shares progress with callers joining a sync and honors follow-up requests for a full reindex.
