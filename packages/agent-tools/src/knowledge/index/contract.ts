@@ -97,6 +97,10 @@ export interface KnowledgeIndexFiles {
     rename(from: string, to: string): Promise<void>;
     mkdir(dir: string): Promise<void>;
     remove?(path: string): Promise<void>;
+    /** The names of the files directly in `dir`; [] when it does not exist. Without it an interrupted rebuild's temp files stay. */
+    list?(dir: string): Promise<string[]>;
+    /** Creates `path` with `text` only when it does not exist (`wx`): whether THIS call created it. Without it two apps on one index take no lock (`indexLock.ts`). */
+    createExclusive?(path: string, text: string): Promise<boolean>;
 }
 
 /**

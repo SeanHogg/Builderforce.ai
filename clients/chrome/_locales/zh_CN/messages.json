@@ -501,6 +501,10 @@
     "message": "需要 WebGPU，但此浏览器或 GPU 不支持。",
     "description": "Why a model cannot run: no WebGPU"
   },
+  "lmReasonGpuRefused": {
+    "message": "此设备的 GPU 无法运行此模型。",
+    "description": "Why a model cannot run: the GPU tried it and refused, and there is no CPU engine"
+  },
   "lmReasonF16": {
     "message": "需要 WebGPU 16 位着色器，但此 GPU 不支持。",
     "description": "Why a model cannot run: no 16-bit shaders"
@@ -952,6 +956,26 @@
   "modelKeepsCrashing": {
     "message": "此模型在本设备上反复崩溃。请将其移除，或换用其他模型。",
     "description": "Chat error: this model crashed repeatedly on this device and is refused for now"
+  },
+  "gpuLost": {
+    "message": "GPU 已停止工作，而此模型没有 GPU 就无法运行。请重启 Chrome 以重新使用 GPU，或选择其他模型。",
+    "description": "Chat error: the GPU went away and the model does not fit the CPU"
+  },
+  "modelFormatUnsupported": {
+    "message": "此模型文件使用的数值格式无法在本设备上运行。请选择其他模型。",
+    "description": "Chat error: the model file holds a weight type no engine here runs"
+  },
+  "promptRefused": {
+    "message": "此模型无法接受这段对话。请开始新的聊天，或选择其他模型。",
+    "description": "Chat error: the model's own chat template refused the conversation"
+  },
+  "failoverOff": {
+    "message": "你的模型失败了，且故障转移已关闭，因此没有其他模型作答。请开启故障转移时自动选择，或选择其他模型。",
+    "description": "Chat error: the chosen model failed and automatic failover is off"
+  },
+  "failoverSettings": {
+    "message": "故障转移设置",
+    "description": "Error banner button: open the model menu at the failover control"
   },
   "continuationTimedOut": {
     "message": "这花了太长时间。你的消息已保留，将与你的下一条消息一起被读取。",
@@ -1774,6 +1798,14 @@
   "connErrManagerRequired": {
     "message": "需要管理者角色",
     "description": "Composer Status tab, Connected accounts: errManagerRequired"
+  },
+  "connErrDeveloperRequired": {
+    "message": "需要开发者角色",
+    "description": "Composer Status tab, Connected accounts: errDeveloperRequired"
+  },
+  "connErrTestCooldown": {
+    "message": "此连接刚刚测试过。请几秒后重试。",
+    "description": "Composer Status tab, Connected accounts: errTestCooldown"
   },
   "tabKnowledge": {
     "message": "知识",

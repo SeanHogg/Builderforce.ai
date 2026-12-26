@@ -129,6 +129,21 @@ export class UploadSessionDbRepository implements UploadSessionRepository {
     return rowsOf(result).length === 1;
   }
 
+  async renewPart(writer: PartWriter, claimStaleBefore: Date): Promise<boolean> {
+    if (!isUuid(writer.uploadId)) return false;
+    // A takeover and this UPDATE meet on the part row's lock, and each re-tests it: either the takeover
+    // sees the renewed time and is refused, or this sees the new writer and matches nothing.
+    const result = await this.db.execute(sql`
+      UPDATE model_artifact_upload_parts p SET created_at = now()
+        FROM model_artifact_uploads
+       WHERE model_artifact_uploads.id = p.upload_id AND model_artifact_uploads.id = ${writer.uploadId}::uuid
+         AND model_artifact_uploads.tenant_id = ${writer.tenantId} AND ${claimFree(claimStaleBefore)}
+         AND p.file_path = ${writer.path} AND p.part_number = ${writer.partNumber} AND p.writer_id = ${writer.writerId}::uuid
+      RETURNING p.upload_id
+    `);
+    return rowsOf(result).length === 1;
+  }
+
   async abandonPart(writer: PartWriter): Promise<void> {
     await this.db.execute(sql`
       DELETE FROM model_artifact_upload_parts p USING model_artifact_uploads u

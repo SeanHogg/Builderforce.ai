@@ -37,6 +37,7 @@ import {
   nativeAddonPath,
   type FileFetch,
   type FileModelStore,
+  type SpanWorkspace,
 } from "@builderforce/agent-tools/node-bfi-host";
 import type { ArtifactManifest, OwnModelSpan } from "@builderforce/model-artifact";
 import { addonFileName, loadBfiNode } from "@seanhogg/bfi-node";
@@ -82,7 +83,9 @@ export interface HostBfiRuntimeOptions {
   /** A tenant artifact's §2 manifest (`TenantModelRows.manifestOf`): its files are verified against it. */
   tenantManifest?: (artifactId: string) => ArtifactManifest | undefined;
   /** Receives each `own_model.serve` / `own_model.download` span of a tenant download (`ownModelSpanPoster.ts`). */
-  postSpan?: (span: OwnModelSpan) => void;
+  postSpan?: (span: OwnModelSpan, startedIn?: SpanWorkspace) => void;
+  /** The workspace in use now: each span is posted with the one its stage started in; none by default. */
+  workspace?: () => SpanWorkspace;
   /** Where a failure that is not a thrown error is reported (default `console.error`). */
   report?: (line: string) => void;
   /**
@@ -101,6 +104,9 @@ export interface HostBfiRuntime {
   /** Re-read the cache and attach / detach the port to match. Serialized: a call while
    *  one runs queues exactly one follow-up. */
   refresh(): Promise<void>;
+  /** Hand the running worker the workspace and the rows' traces as they are NOW (no traces after a session reset),
+   *  without the cache read of {@link refresh}: the port stays attached and a running answer goes on. */
+  pushTenantTraces(): void;
   /** The cache as the webview's model store sees it (the panel answers its frames). */
   readonly files: ModelFileServer;
   /** The cache itself — where a provisioned model lands (`provision.ts`). */
@@ -164,6 +170,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     data.modelDir,
   ).catch((e: unknown) => report(`[bfi] model store migration failed: ${e instanceof Error ? e.message : String(e)}`));
   const tenantRows = options.tenantRows ?? (() => []);
+  const workspace = options.workspace ?? ((): SpanWorkspace => ({ tenantId: undefined }));
   const baseStore =
     options.store ??
     createFileModelStore(data.modelDir, undefined, {
@@ -173,29 +180,30 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       hubDigests: createHubLfsLookup((input, init) => fetch(input, init), (e) => report(`[bfi] hub LFS digest lookup failed: ${e instanceof Error ? e.message : String(e)}`)),
       ...(options.tenantFetch ? { tenantFetch: options.tenantFetch } : {}),
       ...(options.tenantManifest ? { manifestOf: options.tenantManifest } : {}),
-      ...(options.postSpan ? { postSpan: options.postSpan } : {}),
+      ...(options.postSpan ? { postSpan: options.postSpan, workspace } : {}),
     });
   const store = options.postSpan
     ? withTenantServeSpans(baseStore, {
         rowOf: (ref) => localCatalogModel(ref) ?? tenantRows().find((row) => row.ref === ref),
         post: options.postSpan,
+        workspace,
       })
     : baseStore;
   const spawnWorker = options.spawn ?? ((script, workerData) => new Worker(script, { workerData }));
   let detach: (() => void) | undefined;
   let disposed = false;
-  /** The running worker, and the tenant traces it last received (spawn data or a traces frame). */
+  /** The running worker, and the tenant traces and workspace it last received (spawn data or a traces frame). */
   let live: { worker: Pick<Worker, "postMessage">; traces: string } | undefined;
   /** The models the running worker's GPU refused; a fresh worker tries them again. */
   const gpuRefused = new Set<string>();
   /** A tenant row listed after the spawn: hand the worker the new trace map, so its serve span rides the host's trace. */
   const pushTenantTraces = (): void => {
     if (!live) return;
-    const tenantTraces = tenantTracesOf(tenantRows());
-    const traces = JSON.stringify(tenantTraces);
+    const now = { tenantTraces: tenantTracesOf(tenantRows()), workspace: workspace() };
+    const traces = JSON.stringify(now);
     if (traces === live.traces) return;
     live.traces = traces;
-    live.worker.postMessage({ type: HOST_BFI_TRACES_FRAME, tenantTraces } satisfies HostBfiTracesFrame);
+    live.worker.postMessage({ type: HOST_BFI_TRACES_FRAME, ...now } satisfies HostBfiTracesFrame);
   };
 
   const worker = createEngineWorker({
@@ -203,9 +211,10 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       const native = nativePath();
       // Each tenant artifact's host-memoized trace, so a row the worker rebuilds from an older
       // manifest (no trace) serves on the SAME trace as its route and download spans.
-      const spawned: HostBfiWorkerData = { ...data, ...(native ? { nativePath: native } : {}), tenantTraces: tenantTracesOf(tenantRows()) };
+      const now = { tenantTraces: tenantTracesOf(tenantRows()), workspace: workspace() };
+      const spawned: HostBfiWorkerData = { ...data, ...(native ? { nativePath: native } : {}), ...now };
       const w = spawnWorker(path.join(out, HOST_BFI_WORKER_FILE), spawned);
-      const current = { worker: w, traces: JSON.stringify(spawned.tenantTraces) };
+      const current = { worker: w, traces: JSON.stringify(now) };
       live = current;
       const gone = () => {
         if (live === current) live = undefined;
@@ -213,7 +222,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       // A tenant model's first-decode span is the host's to send (the worker holds no
       // credentials); every other frame is the engine protocol's.
       w.on("message", (message: unknown) => {
-        if (isHostBfiSpanFrame(message)) options.postSpan?.(message.span);
+        if (isHostBfiSpanFrame(message)) options.postSpan?.(message.span, message.workspace ?? { tenantId: undefined });
         else if (isHostBfiGpuRefusedFrame(message)) gpuRefused.add(message.ref);
         else events.onMessage(message);
       });
@@ -236,7 +245,13 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     ...(options.idleMs !== undefined ? { idleMs: options.idleMs } : {}),
   });
   /** What the bridge holds: stable across worker generations. */
-  const port: PageEnginePort = { post: (message) => worker.port().post(message) };
+  const port: PageEnginePort = {
+    post(message) {
+      // Ahead of each request: the workspace can become known (the first token) with no session change.
+      pushTenantTraces();
+      worker.port().post(message);
+    },
+  };
 
   const run = async (): Promise<void> => {
     await migrated;
@@ -293,6 +308,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       return nativeModule() !== null;
     },
     support,
+    pushTenantTraces,
     refresh() {
       if (!inflight) {
         inflight = run().finally(() => {

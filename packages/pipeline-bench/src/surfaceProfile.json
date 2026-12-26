@@ -1,5 +1,5 @@
 {
-  "$comment": "Each surface's OWN steps (docs/specs/pipeline-bench.md §6): differences the consistency check allows as DATA, as `stage` or `stage:operation`, with the file that owns each. Shared steps are owned in stepOwners.json. Recorded from the surfaces' code as they are today (WP-B baseline). All shipped surfaces use canonical catalog names. A non-identity toolNames entry produces a toolNaming finding. Vocabulary keys preserve access to historical recordings. `recording` is where the surface's tool calls are recorded (pipeline-bench §4, driver kit rules): `events`, THE recording point, the run's own event stream (`recorder.events`: every call the kernel emits as `tool.dispatched`, meta tools and gate refusals included, each sub-agent on its lane; read-coverage stubs and parked-approval results emit no `tool.dispatched` (`kernelHooks.ts`) and are not recorded; rovr hands its event seam no spawn index, so its sub-agents' calls are recorded on `main`, one stream with no lane); `dispatcher`, the kit's fallback for a surface whose run emits no run events (`recorder.wrapTool` around its tool dispatcher, which records every call the dispatcher makes, read-coverage stubs and parked-approval results included); `auditRows`, the calls the surface persisted, read back after the run (the cloud). The driver kit stamps the point a run used on `BenchRun.recording` (`events` or `dispatcher`), and the consistency check compares it to this declaration; the cloud's read-back is not stamped, and an unstamped run is skipped by the check (`recordingFindings`), so the cloud's `auditRows` is declared but not yet verified. Every point marks a call blocked from its own result alone (`isBlockedResult`). `reference` maps a vocabulary to the ONE surface that records its cassettes (`vocabulary.ts`): the pipeline is one pipeline, so the canonical cassette is recorded from the VSIX alone and every other canonical surface replays it; whatever a replaying surface asks differently is request drift or a consistency finding. All shipped surfaces use the same catalog names and canonical recording.",
+  "$comment": "Each surface's OWN steps (docs/specs/pipeline-bench.md §6): differences the consistency check allows as DATA, as `stage` or `stage:operation`, with the file that owns each. Shared steps are owned in stepOwners.json. Recorded from the surfaces' code as they are today (WP-B baseline). All shipped surfaces use canonical catalog names. A non-identity toolNames entry produces a toolNaming finding. Vocabulary keys preserve access to historical recordings. `recording` is where the surface's tool calls are recorded (pipeline-bench §4, driver kit rules): `events`, THE recording point, the run's own event stream (`recorder.events`: every call the kernel emits as `tool.dispatched`, meta tools and gate refusals included, each sub-agent on its lane; read-coverage stubs and parked-approval results emit no `tool.dispatched` (`kernelHooks.ts`) and are not recorded; rovr hands its event seam no spawn index, so its sub-agents' calls are recorded on `main`, one stream with no lane); `dispatcher`, the kit's fallback for a surface whose run emits no run events (`recorder.wrapTool` around its tool dispatcher, which records every call the dispatcher makes, read-coverage stubs and parked-approval results included); `auditRows`, the calls the surface persisted, read back after the run (the cloud). The driver kit stamps the point a run used on `BenchRun.recording` (`events` or `dispatcher`), and the consistency check compares it to this declaration; the cloud's read-back is not stamped, and an unstamped run is skipped by the check (`recordingFindings`), so the cloud's `auditRows` is declared but not yet verified. Every point marks a call blocked from its own result alone (`isBlockedResult`). `durable` is whether the store the surface hands its OWNER run is durable (`RunStore.durable`, absent there meaning durable; every closed settle span carries it as counter `durable`): true for a host that resumes a run from its saved state (the workforce's env-host store; the cloud, whose own `save` does nothing because the tick's outcome carries the state to the Durable Object's cursor), false for one whose run is a single continuous loop in one process (the Brain surfaces, on-prem). A surface declared true whose own settle says 0 is a `durableStore` finding (`durableStoreFindings`); sub-agent runs are not judged. `reference` maps a vocabulary to the ONE surface that records its cassettes (`vocabulary.ts`): the pipeline is one pipeline, so the canonical cassette is recorded from the VSIX alone and every other canonical surface replays it; whatever a replaying surface asks differently is request drift or a consistency finding. All shipped surfaces use the same catalog names and canonical recording.",
   "reference": {
     "canonical": "vscode"
   },
@@ -19,21 +19,24 @@
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",
-      "recording": "events"
+      "recording": "events",
+      "durable": false
     },
     "rovr": {
       "ownOperations": [],
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",
-      "recording": "events"
+      "recording": "events",
+      "durable": false
     },
     "canvas": {
       "ownOperations": [],
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",
-      "recording": "events"
+      "recording": "events",
+      "durable": false
     },
     "cloud": {
       "ownOperations": [
@@ -46,28 +49,32 @@
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",
-      "recording": "auditRows"
+      "recording": "auditRows",
+      "durable": true
     },
     "on-prem": {
       "ownOperations": [],
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",
-      "recording": "events"
+      "recording": "events",
+      "durable": false
     },
     "workforce": {
       "ownOperations": [],
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",
-      "recording": "events"
+      "recording": "events",
+      "durable": true
     },
     "browser-worker": {
       "ownOperations": [],
       "allowedHelpers": [],
       "toolNames": {},
       "vocabulary": "canonical",
-      "recording": "events"
+      "recording": "events",
+      "durable": false
     }
   },
   "owners": {

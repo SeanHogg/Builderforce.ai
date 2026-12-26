@@ -37,3 +37,26 @@ describe("nodeIndexFiles.read (the real disk adapter)", () => {
     expect((await readStoredIndexOutcome(nodeIndexFiles, path.join(dir, "absent.idx"), undefined)).kind).toBe("none");
   });
 });
+
+describe("nodeIndexFiles.list and createExclusive", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "node-index-files-"));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("lists a folder's names, and none for a folder that does not exist", async () => {
+    await writeFile(path.join(dir, "a.idx"), "x");
+    expect(await nodeIndexFiles.list!(dir)).toEqual(["a.idx"]);
+    expect(await nodeIndexFiles.list!(path.join(dir, "absent"))).toEqual([]);
+  });
+
+  it("lets exactly one of several creators win, in a folder it makes", async () => {
+    const file = path.join(dir, "new", "x.lock");
+    const won = await Promise.all(Array.from({ length: 8 }, (_, i) => nodeIndexFiles.createExclusive!(file, String(i))));
+    expect(won.filter(Boolean)).toHaveLength(1);
+    expect(new TextDecoder().decode(await nodeIndexFiles.read(file))).toBe(String(won.indexOf(true)));
+  });
+});

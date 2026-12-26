@@ -44,6 +44,8 @@ export interface StudioHostBase {
   openSaveTarget?: StudioFiles['openSaveTarget'];
   /** Opens ONE folder from the click for a multi-file export (`StudioFiles.openSaveFolder`); absent ⇒ a picker per file. */
   openSaveFolder?: StudioFiles['openSaveFolder'];
+  /** Whether that folder picker exists here, without opening it (`StudioFiles.hasFolderPicker`). */
+  hasFolderPicker?: StudioFiles['hasFolderPicker'];
   trainingWorker: TrainingWorkerFactory;
   datasetSources?: readonly HostDatasetSource[];
   /** The person's role in the active workspace (`ModelStudioHost.role`): the web's `useRole()`, the editor's init frame. Absent = unknown. */
@@ -59,7 +61,7 @@ export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
   const translate = useTranslations();
   const fmt = useFormat();
   const errorText = useErrorText();
-  const { client, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources, role } = base;
+  const { client, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, datasetSources, role } = base;
 
   return useMemo<ModelStudioHost>(() => ({
     client,
@@ -73,6 +75,7 @@ export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
       filenameFromResponse,
       ...(openSaveTarget ? { openSaveTarget } : {}),
       ...(openSaveFolder ? { openSaveFolder } : {}),
+      ...(hasFolderPicker ? { hasFolderPicker } : {}),
     },
     engines: studioEngines(trainingWorker),
     ui: STUDIO_UI_KIT,
@@ -80,5 +83,5 @@ export function useStudioHostKit(base: StudioHostBase): ModelStudioHost {
     slots: STUDIO_SLOTS,
     ...(datasetSources ? { datasetSources } : {}),
     ...(role ? { role } : {}),
-  }), [base.downloadHost, client, translate, fmt, errorText, saveBlob, openSaveTarget, openSaveFolder, trainingWorker, datasetSources, role]);
+  }), [base.downloadHost, client, translate, fmt, errorText, saveBlob, openSaveTarget, openSaveFolder, hasFolderPicker, trainingWorker, datasetSources, role]);
 }

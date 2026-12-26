@@ -180,8 +180,10 @@ export function useBoardOpen() {
         hydratedRef.current = true;
       } else {
         record('failed');
-        // Never opened on this device and the server is out of reach: say so; nothing is on screen to lose.
-        setNotice(faultText(outcome.kind === 'offline' && outcome.error ? new Error(outcome.error) : new Error('load'), t('noticeLoadSessionFailed')));
+        // Never opened on this device, and the server is out of reach or does not give this person the board: say so; nothing is on
+        // screen to lose. The reconcile names its own outcomes with a code (`board_not_readable`), which is not a sentence to show.
+        const reason = outcome.kind === 'offline' ? outcome.error : undefined;
+        setNotice(reason && !/^[a-z_]+$/.test(reason) ? faultText(new Error(reason), t('noticeLoadSessionFailed')) : t('noticeLoadSessionFailed'));
       }
       setLoadingSession(false);
     })().catch((error: unknown) => {

@@ -37,4 +37,7 @@ export const connectionsLabels = webviewLabels({
   "conn.errExpired": "That code expired — reconnect again.",
   "conn.errStart": "Could not start reconnecting.",
   "conn.errFailed": "Could not reconnect.",
+  "conn.errManagerRequired": "Requires Manager role",
+  "conn.errDeveloperRequired": "Requires Developer role",
+  "conn.errTestCooldown": "This connection was tested a moment ago. Try again in a few seconds.",
 });

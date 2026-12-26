@@ -96,7 +96,9 @@ export const DEFAULT_BUSY_TIMEOUT_MS = 1_500;
 export const DEFAULT_BUSY_POLL_MS = 25;
 
 export {
+  defaultLeaseLockManager,
   leaseStaleAfterMs,
+  tryWebLock,
   type LeaseLockManager,
   type LeaseRow,
 } from './indexedDbLease.js';

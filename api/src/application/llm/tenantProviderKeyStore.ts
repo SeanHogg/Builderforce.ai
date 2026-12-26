@@ -6,7 +6,7 @@
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { HonoEnv } from '../../env';
-import { buildDatabase } from '../../infrastructure/database/connection';
+import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { tenantLlmProviderKeys } from '../../infrastructure/database/schema';
 import { encryptSecretForStorage } from '../../infrastructure/auth/MfaService';
 import { credentialSecret } from '../integrations/credentialCrypto';
@@ -17,8 +17,22 @@ import type { SubscriptionOAuthTokens } from './tenantCredentialTypes';
 
 type Env = HonoEnv['Bindings'];
 
-/** The one credential upsert both setters share: encrypt at rest, upsert in place, invalidate the cached rows/models. */
-async function upsertProviderCredential(
+/**
+ * What a write puts over a stored credential. A NEW `id` on every write, because the row is
+ * replaced IN PLACE: without it a rotated key (or a reconnected account) is indistinguishable
+ * from the credential it replaced, and last month's spend silently re-attributes to a credential
+ * that never incurred it. Minting here retires the old instance — historical usage keeps naming
+ * it — and starts a new one. See migration 0953.
+ */
+const newInstance = (keyEnc: string, authType: 'api_key' | 'oauth') =>
+  ({ id: sql`gen_random_uuid()`, keyEnc, authType, updatedAt: sql`NOW()` });
+
+/**
+ * THE credential upsert: encrypt at rest, upsert in place. `db` may be a transaction handle; the
+ * caller drops the cached copies ({@link invalidateProviderCredential}) once the write is committed.
+ */
+export async function writeProviderCredential(
+  db: Db,
   env: Env,
   tenantId: number,
   provider: LlmProvider,
@@ -27,22 +41,55 @@ async function upsertProviderCredential(
   userId: string | null,
 ): Promise<void> {
   const keyEnc = await encryptSecretForStorage(plaintext, credentialSecret(env), { tenantId });
-  const db = buildDatabase(env);
   await db
     .insert(tenantLlmProviderKeys)
     .values({ tenantId, provider, keyEnc, authType, createdByUserId: userId })
     .onConflictDoUpdate({
       target: [tenantLlmProviderKeys.tenantId, tenantLlmProviderKeys.provider],
-      // A NEW `id` on every write, because this row is upserted IN PLACE: without it a
-      // rotated key (or a reconnected account) is indistinguishable from the credential it
-      // replaced, and last month's spend silently re-attributes to a credential that never
-      // incurred it. Minting here retires the old instance — historical usage keeps naming
-      // it — and starts a new one. See migration 0953.
-      set: { id: sql`gen_random_uuid()`, keyEnc, authType, updatedAt: sql`NOW()` },
+      set: newInstance(keyEnc, authType),
     });
-  // A new credential can serve a different model set (a Token Plan is a subset of
-  // pay-as-you-go), so the cached "what this account can call" list must follow it.
+}
+
+/**
+ * Store an OAuth credential over the one whose ciphertext is still `previousKeyEnc`. False, and
+ * nothing written, when the row was changed or removed since that was read.
+ */
+export async function replaceUnchangedOAuthCredential(
+  env: Env, tenantId: number, provider: LlmProvider, plaintext: string, previousKeyEnc: string,
+): Promise<boolean> {
+  const keyEnc = await encryptSecretForStorage(plaintext, credentialSecret(env), { tenantId });
+  const replaced = await buildDatabase(env)
+    .update(tenantLlmProviderKeys)
+    .set(newInstance(keyEnc, 'oauth'))
+    .where(and(
+      eq(tenantLlmProviderKeys.tenantId, tenantId),
+      eq(tenantLlmProviderKeys.provider, provider),
+      eq(tenantLlmProviderKeys.keyEnc, previousKeyEnc),
+    ))
+    .returning({ id: tenantLlmProviderKeys.id });
+  return replaced.length > 0;
+}
+
+/**
+ * Drop every cached copy of a provider credential. A new credential can serve a different model
+ * set (a Token Plan is a subset of pay-as-you-go), so the cached "what this account can call"
+ * list goes with the rows.
+ */
+export async function invalidateProviderCredential(env: Env, tenantId: number, provider: LlmProvider): Promise<void> {
   await Promise.all([invalidateProviderModelCaches(env, tenantId, provider), invalidateTenantProviderRows(env, tenantId)]);
+}
+
+/** The write both setters share. */
+async function upsertProviderCredential(
+  env: Env,
+  tenantId: number,
+  provider: LlmProvider,
+  plaintext: string,
+  authType: 'api_key' | 'oauth',
+  userId: string | null,
+): Promise<void> {
+  await writeProviderCredential(buildDatabase(env), env, tenantId, provider, plaintext, authType, userId);
+  await invalidateProviderCredential(env, tenantId, provider);
 }
 
 /** Store (or replace) a tenant's provider API key, encrypted at rest. */
@@ -111,5 +158,5 @@ export async function deleteTenantProviderKey(env: Env, tenantId: number, provid
       eq(tenantLlmProviderKeys.provider, provider),
     ));
   // The row's model selection went with it (ON DELETE CASCADE) — the cached copy must too.
-  await Promise.all([invalidateProviderModelCaches(env, tenantId, provider), invalidateTenantProviderRows(env, tenantId)]);
+  await invalidateProviderCredential(env, tenantId, provider);
 }

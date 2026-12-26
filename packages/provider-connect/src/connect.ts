@@ -10,6 +10,7 @@
  * had drifted: the editor's swallowed `denied`/`expired` and kept polling a code that
  * could never approve for the full fifteen minutes, and ignored the provider's interval.
  */
+import { TenantRole, refusedRole } from '@builderforce/tenant-role';
 import { errorDetail, field, stringField, type GatewayRequest } from './port.js';
 
 /**
@@ -32,14 +33,23 @@ export interface ProviderConnectStart {
   intervalMs: number;
 }
 
-/** Why a connect ended without a connection — each host maps these to its own sentence. */
-export type ProviderConnectFailure = 'unavailable' | 'denied' | 'expired' | 'cancelled' | 'failed';
+/**
+ * Why a connect ended without a connection — each host maps these to its own sentence.
+ * `manager_required`: connecting an account requires the Manager role, and this person has a lower one.
+ */
+export type ProviderConnectFailure = 'unavailable' | 'denied' | 'expired' | 'cancelled' | 'failed' | 'manager_required';
 
 export class ProviderConnectError extends Error {
   constructor(readonly reason: ProviderConnectFailure, readonly detail?: string) {
     super(detail ? `${reason}: ${detail}` : reason);
     this.name = 'ProviderConnectError';
   }
+}
+
+/** The error a refused connect answer is: `manager_required` for that role refusal, else `reason`. */
+export function connectRefusal(res: { status: number; body: unknown }, reason: ProviderConnectFailure): ProviderConnectError {
+  const role = refusedRole(res.status, field(res.body, 'code'), field(res.body, 'details'));
+  return new ProviderConnectError(role === TenantRole.MANAGER ? 'manager_required' : reason, errorDetail(res.body, res.status));
 }
 
 /** Begin a connect. Throws `unavailable` when the gateway cannot start one. */
@@ -50,7 +60,7 @@ export async function startProviderConnect(request: GatewayRequest, provider: st
   } catch (error) {
     throw new ProviderConnectError('unavailable', error instanceof Error ? error.message : String(error));
   }
-  if (res.status !== 200) throw new ProviderConnectError('unavailable', errorDetail(res.body, res.status));
+  if (res.status !== 200) throw connectRefusal(res, 'unavailable');
   const authorizeUrl = stringField(res.body, 'authorizeUrl');
   const state = stringField(res.body, 'state');
   if (!authorizeUrl || !state) throw new ProviderConnectError('unavailable', 'malformed start response');
@@ -110,7 +120,7 @@ export async function awaitDeviceApproval(
     const code = stringField(res.body, 'code');
     if (code === 'oauth_denied') throw new ProviderConnectError('denied', errorDetail(res.body, res.status));
     if (code === 'oauth_state_expired') throw new ProviderConnectError('expired', errorDetail(res.body, res.status));
-    throw new ProviderConnectError('failed', errorDetail(res.body, res.status));
+    throw connectRefusal(res, 'failed');
   }
   throw new ProviderConnectError('expired');
 }

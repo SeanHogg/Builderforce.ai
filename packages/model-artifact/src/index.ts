@@ -87,6 +87,8 @@ export type {
 } from './manifest.js';
 export { downloadTraceOf, isTraceId, manifestWithTrace } from './manifest.js';
 export { TENANT_MANIFEST_SIDECAR, hasLoneSurrogate, isSafeArtifactPath } from './artifactPath.js';
+export { collidingPaths } from './artifactFileSet.js';
+export { adapterBaseRef, artifactLoadIdentity, primaryArtifactFile } from './artifactLoadIdentity.js';
 export { cancelBodyThenThrow, cleanUpThenThrow, reportCleanupFailure, type CancellableBody } from './cleanupThenThrow.js';
 export { artifactBaseOf, type ArtifactBaseFields } from './artifactBase.js';
 export {

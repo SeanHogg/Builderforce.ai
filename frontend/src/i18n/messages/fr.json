@@ -54,7 +54,11 @@
       "artifactExportIncomplete": "L'export s'est arrêté avant que tous les fichiers soient enregistrés. Ces fichiers étaient déjà enregistrés et restent là où vous les avez enregistrés : {detail}.",
       "artifactPartialFileRemains": "Le téléchargement de {detail} s'est arrêté et son fichier vide n'a pas pu être supprimé. Vous devrez peut-être le supprimer vous-même.",
       "artifactDigestMismatch": "{detail} n'a pas pu être vérifié par rapport à son empreinte publiée ; il n'a donc pas été enregistré.",
-      "artifactPathUnsafe": "Le modèle indique un chemin de fichier qui sortirait du dossier choisi ({detail}) ; rien n'y a donc été enregistré."
+      "artifactPathUnsafe": "Le modèle indique un chemin de fichier qui sortirait du dossier choisi ({detail}) ; rien n'y a donc été enregistré.",
+      "artifactPathsConflict": "Le modèle indique deux fichiers qui ne peuvent pas être enregistrés ensemble sur tous les ordinateurs ({detail}) ; rien n'a donc été enregistré.",
+      "artifactFolderTaken": "Le dossier choisi contient déjà {detail}, issu d'un enregistrement précédent ou inachevé. Déplacez-le ou supprimez-le, ou choisissez un autre dossier.",
+      "artifactFileChanged": "Un autre programme a modifié {detail} pendant l'enregistrement du modèle ; l'enregistrement a donc été arrêté. Si ce fichier est toujours là, déplacez-le ou supprimez-le, puis enregistrez à nouveau.",
+      "artifactExportInProgress": "Ce modèle est déjà en cours d'enregistrement dans un dossier portant ce nom ({detail}). Attendez la fin de cet export, puis réessayez."
     },
     "tab": {
       "overview": "Vue d'ensemble",
@@ -585,6 +589,7 @@
     "localDownloadingUnknown": "Téléchargement…",
     "localBuiltInRequirement": "Nécessite environ 22 Go d'espace disque libre et un GPU avec plus de 4 Go de mémoire vidéo, ou 16 Go de RAM et 4 cœurs de processeur. Le navigateur gère ce modèle.",
     "localReasonWebgpu": "Nécessite WebGPU, que ce navigateur ou ce GPU ne propose pas.",
+    "localReasonGpuRefused": "Le GPU de cet appareil ne peut pas exécuter ce modèle.",
     "localReasonF16": "Nécessite les shaders WebGPU 16 bits, que ce GPU ne propose pas.",
     "localReasonBuffer": "Nécessite des tampons GPU plus grands que ce que cet appareil autorise.",
     "localReasonEngine": "Ce moteur n’est pas encore disponible ici.",
@@ -14938,6 +14943,9 @@
     "engineCrashed": "Le modèle sur cet appareil a planté. Renvoyez le message pour le redémarrer.",
     "engineDetached": "Le modèle sur cet appareil s’est arrêté avant d’avoir terminé. Renvoyez le message pour réessayer.",
     "modelKeepsCrashing": "Ce modèle plante sans cesse sur cet appareil. Supprimez-le ou essayez un autre modèle.",
+    "gpuLost": "Le GPU a cessé de fonctionner et ce modèle ne peut pas s’exécuter sans lui. Rechargez la page pour réutiliser le GPU, ou choisissez un autre modèle.",
+    "modelFormatUnsupported": "Ce fichier de modèle utilise un format numérique qui ne peut pas s’exécuter sur cet appareil. Choisissez un autre modèle.",
+    "promptRefused": "Ce modèle ne peut pas accepter cette conversation. Démarrez une nouvelle discussion ou choisissez un autre modèle.",
     "continuationTimedOut": "Cela a pris trop de temps. Votre message est conservé et sera lu avec votre prochain message.",
     "modelUnresponsive": "{model} ne répond pas. Choisissez un autre modèle pour continuer.",
     "chooseAnotherModel": "Choisir un modèle",
@@ -19399,6 +19407,8 @@
       "failedFallback": "Échec du test de connexion : {status}.",
       "localEgressRemedy": "Ce compte n’est joignable que depuis une machine à vous. Connectez un runtime Builderforce et chaque appel passera par lui ; l’identifiant lui-même n’a pas à changer.",
       "localEgressRemedyLink": "Connecter un runtime sur la page Agents",
+      "hostNotTrustedRemedy": "Ce compte n’est joignable que par un hôte d’agents, et aucun hôte en ligne actuellement n’a été enregistré par un gestionnaire de l’espace de travail ni par vous. Demandez à un gestionnaire d’enregistrer l’hôte, ou connectez le vôtre ; l’identifiant lui-même n’a pas à changer.",
+      "cooldown": "Cette connexion vient d’être testée. Réessayez dans quelques secondes.",
       "failedGeneric": "Échec du test de connexion",
       "failedTitle": "Échec de la connexion à {label}",
       "statusTitle": "{label} — {status}",
@@ -19425,7 +19435,8 @@
         "not_found": "connexion introuvable",
         "no_test_model": "aucun modèle sélectionné à tester",
         "key_unresolved": "la clé enregistrée n'a pas pu être utilisée",
-        "local_egress_required": "nécessite votre propre runtime — rien n'a été envoyé"
+        "local_egress_required": "nécessite votre propre runtime — rien n'a été envoyé",
+        "host_not_trusted": "aucun hôte en ligne ne peut acheminer vos appels — rien n'a été envoyé"
       },
       "tokensUsed": "Jetons IA utilisés",
       "builderforceTokens": "Jetons BYO BuilderForce",
@@ -41022,7 +41033,9 @@
     "errExpired": "Ce code a expiré — reconnectez-vous.",
     "errStart": "Impossible de lancer la reconnexion.",
     "errFailed": "Impossible de reconnecter.",
-    "errManagerRequired": "Nécessite le rôle Gestionnaire"
+    "errManagerRequired": "Nécessite le rôle Gestionnaire",
+    "errDeveloperRequired": "Nécessite le rôle Développeur",
+    "errTestCooldown": "Cette connexion vient d’être testée. Réessayez dans quelques secondes."
   },
   "knowledgeGraph": {
     "title": "Connaissances",

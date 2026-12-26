@@ -16,7 +16,7 @@
  */
 
 import { createDeviceStoreCoordinatorLease, type CoordinatorLeaseFence, type SyncLease } from '@builderforce/local-first';
-import type { LeaseLockManager } from '@builderforce/local-first/indexed-db';
+import { defaultLeaseLockManager, type LeaseLockManager } from '@builderforce/local-first/indexed-db';
 
 export interface WebSyncLeaseOptions {
   deviceId: string;
@@ -26,18 +26,13 @@ export interface WebSyncLeaseOptions {
   ttlMs?: number;
 }
 
-function browserLocks(): LeaseLockManager | undefined {
-  const locks = (globalThis as { navigator?: { locks?: Partial<LeaseLockManager> } }).navigator?.locks;
-  return locks && typeof locks.request === 'function' ? (locks as LeaseLockManager) : undefined;
-}
-
 export function createWebSyncLease(options: WebSyncLeaseOptions): SyncLease {
   const inTab = createDeviceStoreCoordinatorLease({
     deviceStore: `web:${options.deviceId}`,
     now: options.now ?? Date.now,
     ttlMs: options.ttlMs ?? 30_000,
   });
-  const locks = options.locks === undefined ? browserLocks() : options.locks ?? undefined;
+  const locks = options.locks === undefined ? defaultLeaseLockManager() : options.locks ?? undefined;
   if (!locks) return inTab;
   const lockName = `builderforce-web-sync:${options.deviceId}`;
   return {

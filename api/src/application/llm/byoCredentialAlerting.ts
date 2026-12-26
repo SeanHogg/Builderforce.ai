@@ -1,4 +1,6 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { MINUTE_MS } from '../../domain/shared/time';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
+import { claimWindow } from '../ratelimit/claimWindow';
 /**
  * BYO credential ALERTING — the single place a broken connected account gets both
  * recorded and COMMUNICATED.
@@ -56,6 +58,21 @@ interface RaiseAlertOutcome {
   notified: string[];
 }
 
+/** How long one notice covers its account: longer than a recorded alert takes to become readable
+ *  everywhere, short enough that a later, separate break is told again. */
+const NOTICE_WINDOW_MS = 2 * MINUTE_MS;
+
+/** The claim subject of an OpenRouter connection; a provider's subject is its id. */
+export const connectionAlertSubject = (connectionId: number): string => `connection:${connectionId}`;
+
+/**
+ * May this caller send the notice that `subject` just broke? The stored alert cannot answer that:
+ * failures that arrive together all read "no alert yet". One atomic claim picks a single sender.
+ */
+export async function claimAlertNotice(env: Env, tenantId: number, subject: string): Promise<boolean> {
+  return (await claimWindow(env, `${tenantId}:byo-alert:${subject}`, NOTICE_WINDOW_MS)) === null;
+}
+
 /**
  * Record an alert and, if this is the first time this provider has broken, email the
  * workspace's owners/managers. `detail` carries the upstream's own diagnostic into the
@@ -68,7 +85,7 @@ export async function raiseProviderAuthAlert(
   detail = '',
 ): Promise<RaiseAlertOutcome> {
   return raiseAuthAlert(
-    env, tenantId, alert.provider,
+    env, tenantId, alert.provider, alert.provider,
     () => loadProviderAuthAlert(env, tenantId, alert.provider),
     () => recordProviderAuthAlert(env, tenantId, alert),
     alert, detail,
@@ -91,7 +108,7 @@ export async function raiseConnectionAuthAlert(
   detail = '',
 ): Promise<RaiseAlertOutcome> {
   return raiseAuthAlert(
-    env, tenantId, `OpenRouter · ${label}`,
+    env, tenantId, connectionAlertSubject(alert.connectionId), `OpenRouter · ${label}`,
     () => loadConnectionAuthAlert(env, tenantId, alert.connectionId),
     () => recordConnectionAuthAlert(env, tenantId, alert),
     alert, detail,
@@ -103,6 +120,8 @@ export async function raiseConnectionAuthAlert(
 async function raiseAuthAlert(
   env: Env,
   tenantId: number,
+  /** The account itself, for the claim — see {@link claimAlertNotice}. */
+  subject: string,
   /** How the account is NAMED in the mail — a provider id, or `OpenRouter · <label>`. */
   displayName: string,
   loadPrevious: () => Promise<unknown>,
@@ -110,9 +129,11 @@ async function raiseAuthAlert(
   alert: { reason: string; status: number; vendor: string },
   detail: string,
 ): Promise<RaiseAlertOutcome> {
-  const previous = await loadPrevious().catch(() => null);
+  const previous = await loadPrevious().catch(reportedFallback(null, {
+    source: 'application/llm/byoCredentialAlerting.ts', operation: 'raiseAuthAlert.loadPrevious', context: { tenantId },
+  }));
   await record();
-  if (previous) return { transitioned: false, notified: [] };
+  if (previous || !(await claimAlertNotice(env, tenantId, subject))) return { transitioned: false, notified: [] };
   const notified = await notifyBrokenProviders(env, tenantId, [{
     provider: displayName,
     reason: alert.reason,

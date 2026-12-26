@@ -7,8 +7,11 @@ import { ConnectToggleButton } from '@/components/integrations/ConnectToggleButt
 import { millicentsToUsd } from '@/lib/spendLimits';
 import { ConsumptionMeterCard } from '@/components/UsageMeter';
 import { ReorderableList } from '@/components/llm/ReorderableList';
+import { ConnectionRoleNotice } from '@/components/llm/ConnectionRoleNotice';
+import { ConnectionTestButton, ConnectionTestNote } from '@/components/llm/ConnectionTestButton';
 import { ProviderModelPicker } from '@/components/llm/ProviderModelPicker';
-import { buttonDanger, buttonPrimary, inputStyle, sectionTitle } from '@/components/llm/providerKeysStyles';
+import { PrecedencePanel } from '@/components/llm/PrecedencePanel';
+import { buttonDanger, buttonPrimary, cardStyle, inputStyle, sectionTitle } from '@/components/llm/providerKeysStyles';
 import { ProbeResultLine, ProviderHealthHeader, useProbeRunner, type ProbeVerdict } from '@/components/llm/ProviderProbeVerdict';
 import {
   openRouterConnectionsApi, providerKeysApi, type ByoPrecedenceEntry, type ConnectionAuthAlert, type OpenRouterCatalogModel,
@@ -22,8 +25,9 @@ import { REPLAY_BLOCK } from '@/lib/replaySensitive';
 import { LLM_PROVIDER_INFO, isLlmProvider, llmProviderInfo, type LlmProvider, type LlmProviderInfo } from '@builderforce/model-catalog';
 import { useProviderReconnect, type ReconnectFailure } from '@seanhogg/builderforce-brain-ui';
 import { webConnections } from '@/lib/providerConnections';
+import { useManagerGate } from '@/lib/useDeveloperGate';
 /**
- * BYO (bring-your-own-provider) credentials. A workspace owner connects their OWN
+ * BYO (bring-your-own-provider) credentials. A workspace manager connects their OWN
  * frontier-model accounts — Anthropic, OpenAI, and/or Google — and the platform
  * routes calls through the tenant's account instead of Builderforce's metered pool.
  * Connecting a provider unlocks that provider's models in every picker and (for a
@@ -55,9 +59,6 @@ const PROVIDERS: readonly ProviderConfig[] = LLM_PROVIDER_INFO.filter((p) => p.c
 /** The self-hosted runtimes — each gets the ONE {@link LocalRuntimeConnectionCard} form. */
 const LOCAL_RUNTIMES: readonly ProviderConfig[] = LLM_PROVIDER_INFO.filter((p) => p.credential === 'local_runtime');
 
-const cardStyle: React.CSSProperties = {
-  background: 'var(--bg-base)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: 20,
-};
 const wrapStyle: React.CSSProperties = {
   display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
 };
@@ -118,33 +119,6 @@ function precedenceLeaderLabel(
 }
 
 /**
- * BYO PRECEDENCE — the ordered list (most-preferred first) the auto-select cloud pin
- * leads its connected flagships by. Shown only when 2+ providers are connected (order
- * is moot with one). Reordering persists the whole list via `setPriority`, so an owner
- * at their Anthropic quota can put **Meta first** and have cloud agents route there.
- */
-function PrecedencePanel({
-  order,
-  labels,
-  onReorder,
-  t,
-}: {
-  order: string[];
-  labels: Record<string, string>;
-  onReorder: (next: string[]) => void;
-  t: TFn;
-}) {
-  return (
-    <div style={{ ...cardStyle, marginBottom: 20 }}>
-      <div style={sectionTitle}>{t('precedence.title')}</div>
-      <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '0 0 12px' }}>{t('precedence.subtitle')}</p>
-      {order.length === 0 && <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)' }}>{t('status.notConnected')}</div>}
-      <ReorderableList keys={order} labels={labels} onReorder={onReorder} />
-    </div>
-  );
-}
-
-/**
  * "Reconnect this account" notice — the operator-facing end of the gateway's
  * auth-class failover signal.
  *
@@ -202,17 +176,6 @@ function UsageStrip({
       })}
       {lastUsedAt ? t('diagnostic.lastUsed', { when: fmt.dateTime(lastUsedAt) }) : ''}
       {children}
-    </div>
-  );
-}
-
-/** "This costs real money" — shown wherever a Test button is, because a probe is a genuine
- *  upstream request billed to the account under test, and an operator who clicks it should
- *  not discover that from their provider's spend dashboard afterwards. */
-function ProbeCostNote({ t }: { t: TFn }) {
-  return (
-    <div style={{ fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.5 }}>
-      {t('diagnostic.testCost')}
     </div>
   );
 }
@@ -353,6 +316,9 @@ function ProviderConnectionCard({
   /** A connect in flight owns the card: removing or replacing the credential under it would
    *  let the late approval store the account straight back. */
   const connectInFlight = reconnect.phase !== 'idle';
+  const gate = useManagerGate('integrations.manage');
+  /** No write may start: one is running, or this person's role does not allow them. */
+  const locked = busy || !gate.allowed;
   const [diagnostic, setDiagnostic] = useState<ProviderDiagnostic | null>(null);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ProbeVerdict | null>(null);
@@ -426,6 +392,7 @@ function ProviderConnectionCard({
     <div style={cardStyle}>
       <div style={sectionTitle}>{config.label}</div>
       <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '0 0 12px' }}>{blurb}</p>
+      <ConnectionRoleNotice />
 
       <div style={{ padding: 12, marginBottom: 14, borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
         <ProviderHealthHeader diagnostic={diagnostic} configured={configured} testing={testing} onTest={testConnection} t={t} />
@@ -436,7 +403,7 @@ function ProviderConnectionCard({
           tokens={diagnostic?.usage.tokens ?? 0}
           lastUsedAt={diagnostic?.usage.lastUsedAt ?? null}
         />
-        <ProbeCostNote t={t} />
+        <ConnectionTestNote t={t} />
         {testResult && <ProbeResultLine result={testResult} t={t} />}
         {/* Dispatch-observed rejection — the reason this "connected" account is not
             actually serving anything. Sits under the status strip because that is
@@ -455,7 +422,7 @@ function ProviderConnectionCard({
           t={t}
         />
         {configured && (
-          <button type="button" onClick={remove} disabled={busy || connectInFlight} style={{ ...buttonDanger, padding: '2px 10px' }}>
+          <button type="button" onClick={remove} disabled={locked || connectInFlight} title={gate.title} style={{ ...buttonDanger, padding: '2px 10px', opacity: locked || connectInFlight ? 0.5 : 1 }}>
             {authType === 'oauth' ? t('disconnect') : t('remove')}
           </button>
         )}
@@ -468,8 +435,9 @@ function ProviderConnectionCard({
             <button
               type="button"
               onClick={() => { setError(null); void reconnect.start(); }}
-              disabled={busy || connectBusy}
-              style={{ ...buttonPrimary, opacity: busy || connectBusy ? 0.5 : 1 }}
+              disabled={locked || connectBusy}
+              title={gate.title}
+              style={{ ...buttonPrimary, opacity: locked || connectBusy ? 0.5 : 1 }}
             >
               {busy || connectBusy ? t('working') : authType === 'oauth' ? t('reconnect', { subscription }) : t('connect', { subscription })}
             </button>
@@ -513,7 +481,7 @@ function ProviderConnectionCard({
                   disabled={busy || connectBusy}
                   style={{ ...inputStyle, flex: '1 1 180px' }}
                 />
-                <button type="button" onClick={() => { setError(null); void reconnect.finish(); }} disabled={busy || connectBusy || !reconnect.code.trim()} style={{ ...buttonPrimary, opacity: busy || connectBusy || !reconnect.code.trim() ? 0.5 : 1, flexShrink: 0 }}>
+                <button type="button" onClick={() => { setError(null); void reconnect.finish(); }} disabled={locked || connectBusy || !reconnect.code.trim()} title={gate.title} style={{ ...buttonPrimary, opacity: locked || connectBusy || !reconnect.code.trim() ? 0.5 : 1, flexShrink: 0 }}>
                   {connectBusy ? t('connecting') : t('finish')}
                 </button>
                 <button type="button" onClick={reconnect.cancel} disabled={busy || connectBusy} style={{ ...buttonDanger, flexShrink: 0 }}>
@@ -536,10 +504,10 @@ function ProviderConnectionCard({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={authType === 'api_key' ? t('keyPlaceholderReplace', { placeholder: config.keyPlaceholder }) : config.keyPlaceholder}
-          disabled={busy}
+          disabled={locked}
           style={{ ...inputStyle, flex: '1 1 180px' }}
         />
-        <button type="button" onClick={saveKey} disabled={busy || connectInFlight || !draft.trim()} style={{ ...buttonPrimary, opacity: busy || connectInFlight || !draft.trim() ? 0.5 : 1, flexShrink: 0 }}>
+        <button type="button" onClick={saveKey} disabled={locked || connectInFlight || !draft.trim()} title={gate.title} style={{ ...buttonPrimary, opacity: locked || connectInFlight || !draft.trim() ? 0.5 : 1, flexShrink: 0 }}>
           {busy ? t('saving') : authType === 'api_key' ? t('replace') : t('save')}
         </button>
       </div>
@@ -582,10 +550,12 @@ function LocalRuntimeConnectionCard({
   // already carries the "(self-hosted)" qualifier for titles.
   const brand = llmProviderInfo(config.id).label;
   const hints = config.localRuntime;
+  const gate = useManagerGate('integrations.manage');
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [busy, setBusy] = useState(false);
+  const locked = busy || !gate.allowed;
   const [error, setError] = useState<string | null>(null);
   const [diagnostic, setDiagnostic] = useState<ProviderDiagnostic | null>(null);
   const [testing, setTesting] = useState(false);
@@ -643,6 +613,7 @@ function LocalRuntimeConnectionCard({
       <div style={sectionTitle}>{config.label}</div>
       <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '0 0 8px' }}>{t('localRuntime.blurb', { brand })}</p>
       <p style={{ fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-muted)', margin: '0 0 12px' }}>{t('localRuntime.hostNote', { brand })}</p>
+      <ConnectionRoleNotice />
 
       <div style={{ padding: 12, marginBottom: 14, borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
         <ProviderHealthHeader diagnostic={diagnostic} configured={configured} testing={testing} onTest={testConnection} t={t} />
@@ -653,7 +624,7 @@ function LocalRuntimeConnectionCard({
           tokens={diagnostic?.usage.tokens ?? 0}
           lastUsedAt={diagnostic?.usage.lastUsedAt ?? null}
         />
-        <ProbeCostNote t={t} />
+        <ConnectionTestNote t={t} />
         {testResult && <ProbeResultLine result={testResult} t={t} />}
         {diagnostic?.authAlert && <AuthAlertNotice alert={diagnostic.authAlert} t={t} />}
       </div>
@@ -663,7 +634,7 @@ function LocalRuntimeConnectionCard({
       <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <ProviderStatusChip label={config.label} subscription={config.label} authType={configured ? 'api_key' : null} t={t} style={{ flex: 1, minWidth: 0 }} />
         {configured && (
-          <button type="button" onClick={remove} disabled={busy} style={{ ...buttonDanger, padding: '2px 10px' }}>
+          <button type="button" onClick={remove} disabled={locked} title={gate.title} style={{ ...buttonDanger, padding: '2px 10px', opacity: locked ? 0.5 : 1 }}>
             {t('remove')}
           </button>
         )}
@@ -677,7 +648,7 @@ function LocalRuntimeConnectionCard({
             value={baseUrl}
             onChange={(e) => setBaseUrl(e.target.value)}
             placeholder={hints?.defaultBaseUrl ?? ''}
-            disabled={busy}
+            disabled={locked}
             style={{ ...inputStyle, marginTop: 5 }}
           />
         </label>
@@ -688,7 +659,7 @@ function LocalRuntimeConnectionCard({
             value={model}
             onChange={(e) => setModel(e.target.value)}
             placeholder={hints?.exampleModel ? t('localRuntime.modelPlaceholder', { model: hints.exampleModel }) : t('localRuntime.modelPlaceholderGeneric', { brand })}
-            disabled={busy}
+            disabled={locked}
             style={{ ...inputStyle, marginTop: 5 }}
           />
         </label>
@@ -699,15 +670,16 @@ function LocalRuntimeConnectionCard({
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder={t('localRuntime.apiKeyPlaceholder')}
-            disabled={busy}
+            disabled={locked}
             style={{ ...inputStyle, marginTop: 5 }}
           />
         </label>
         <button
           type="button"
           onClick={save}
-          disabled={busy || !baseUrl.trim() || !model.trim()}
-          style={{ ...buttonPrimary, alignSelf: 'flex-start', opacity: busy || !baseUrl.trim() || !model.trim() ? 0.5 : 1 }}
+          disabled={locked || !baseUrl.trim() || !model.trim()}
+          title={gate.title}
+          style={{ ...buttonPrimary, alignSelf: 'flex-start', opacity: locked || !baseUrl.trim() || !model.trim() ? 0.5 : 1 }}
         >
           {busy ? t('saving') : configured ? t('replace') : t('save')}
         </button>
@@ -747,6 +719,9 @@ function OpenRouterConnectionsPanel({
   // testing one must not blank out or block the verdict on another.
   const [testingId, setTestingId] = useState<number | null>(null);
   const [testResults, setTestResults] = useState<Record<number, ProbeVerdict>>({});
+  const gate = useManagerGate('integrations.manage');
+  const locked = busy || !gate.allowed;
+  const lockedOpacity = gate.allowed ? 1 : 0.5;
   const confirm = useConfirm();
   const runProbe = useProbeRunner(t);
 
@@ -858,11 +833,12 @@ function OpenRouterConnectionsPanel({
         <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '0 0 12px' }}>
           {t('openRouter.subtitle')}
         </p>
-        <button type="button" style={buttonPrimary} onClick={() => begin()} disabled={busy}>
+        <ConnectionRoleNotice />
+        <button type="button" style={{ ...buttonPrimary, opacity: lockedOpacity }} onClick={() => begin()} disabled={locked} title={gate.title}>
           {t('openRouter.add')}
         </button>
         {/* Stated once for the whole panel, above the rows each Test button sits on. */}
-        <ProbeCostNote t={t} />
+        <ConnectionTestNote t={t} />
       </div>
 
       {connections.map((connection) => (
@@ -905,16 +881,9 @@ function OpenRouterConnectionsPanel({
                   sweep) saw it rejected — the reason this "connected" account serves nothing. */}
               {connection.authAlert && <AuthAlertNotice alert={connection.authAlert} t={t} />}
             </div>
-            <button
-              type="button"
-              style={{ ...buttonPrimary, opacity: testingId === connection.id ? 0.5 : 1 }}
-              disabled={testingId === connection.id}
-              onClick={() => void testConnection(connection)}
-            >
-              {testingId === connection.id ? t('diagnostic.testing') : t('diagnostic.test')}
-            </button>
-            <button type="button" style={buttonPrimary} onClick={() => begin(connection)}>{t('openRouter.edit')}</button>
-            <button type="button" style={buttonDanger} onClick={() => void remove(connection)}>{t('remove')}</button>
+            <ConnectionTestButton testing={testingId === connection.id} onTest={() => void testConnection(connection)} t={t} />
+            <button type="button" style={{ ...buttonPrimary, opacity: lockedOpacity }} disabled={!gate.allowed} title={gate.title} onClick={() => begin(connection)}>{t('openRouter.edit')}</button>
+            <button type="button" style={{ ...buttonDanger, opacity: lockedOpacity }} disabled={!gate.allowed} title={gate.title} onClick={() => void remove(connection)}>{t('remove')}</button>
           </div>
           {testResults[connection.id] && <ProbeResultLine result={testResults[connection.id]!} t={t} />}
         </div>
@@ -984,7 +953,7 @@ function OpenRouterConnectionsPanel({
           </div>
           {error && <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--coral-bright)', marginTop: 9 }}>{error}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-            <button type="button" style={buttonPrimary} disabled={busy} onClick={() => void save()}>{busy ? t('saving') : t('save')}</button>
+            <button type="button" style={{ ...buttonPrimary, opacity: locked ? 0.5 : 1 }} disabled={locked} title={gate.title} onClick={() => void save()}>{busy ? t('saving') : t('save')}</button>
             <button type="button" style={{ ...buttonPrimary, background: 'none' }} disabled={busy} onClick={cancel}>{t('cancel')}</button>
           </div>
         </div>
@@ -1009,6 +978,9 @@ export function ProviderKeysSettings({
   const t = useTranslations('providerKeys');
   const confirm = useConfirm();
   const disconnectProvider = useProviderDisconnect(t);
+  // Disconnecting from a card is a write; opening the drawer to look is not, so Connect stays live.
+  const gate = useManagerGate('integrations.manage');
+  const disconnectGate = (connected: boolean) => (connected ? { disabled: !gate.allowed, title: gate.title } : {});
   const [authByProvider, setAuthByProvider] = useState<Partial<Record<LlmProvider, ProviderAuthType>>>({});
   // BYO precedence — connected providers, most-preferred first. Seeded from the backend
   // order (priority asc, unset last), then kept in sync as providers connect/disconnect.
@@ -1146,6 +1118,7 @@ export function ProviderKeysSettings({
     <div {...REPLAY_BLOCK}>
       <div style={{ ...sectionTitle, fontSize: 'var(--font-size-card-title)', marginBottom: 4 }}>{t('title')}</div>
       <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '0 0 14px' }}>{t('subtitle')}</p>
+      <ConnectionRoleNotice />
 
       {error && <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--coral-bright)', marginBottom: 10 }}>{t('errorPrefix', { message: error })}</div>}
 
@@ -1179,6 +1152,7 @@ export function ProviderKeysSettings({
                   </span>
                   <ConnectToggleButton
                     connected={openRouterConnections.length > 0}
+                    {...disconnectGate(openRouterConnections.length > 0)}
                     name="OpenRouter"
                     onConnect={() => setOpenRouterOpen(true)}
                     onDisconnect={disconnectOpenRouter}
@@ -1204,6 +1178,7 @@ export function ProviderKeysSettings({
                   />
                   <ConnectToggleButton
                     connected={authByProvider[runtime.id] != null}
+                    {...disconnectGate(authByProvider[runtime.id] != null)}
                     name={runtime.label}
                     onConnect={() => setOpenLocalRuntime(runtime.id)}
                     onDisconnect={async () => {
@@ -1252,6 +1227,7 @@ export function ProviderKeysSettings({
                   />
                   <ConnectToggleButton
                     connected={authByProvider[p.id] != null}
+                    {...disconnectGate(authByProvider[p.id] != null)}
                     name={p.label}
                     onConnect={() => setActiveProvider(p.id)}
                     onDisconnect={async () => {
@@ -1317,7 +1293,7 @@ export function ProviderKeysSettings({
 
           <SlideOutPanel open={priorityOpen} onClose={() => onPriorityClose?.()} title={t('precedence.title')} widthStorageKey="provider-precedence">
             <div style={{ padding: 20 }}>
-              <PrecedencePanel order={order} labels={precedenceLabels} onReorder={persistOrder} t={t} />
+              <PrecedencePanel order={order} labels={precedenceLabels} onReorder={persistOrder} />
             </div>
           </SlideOutPanel>
         </>

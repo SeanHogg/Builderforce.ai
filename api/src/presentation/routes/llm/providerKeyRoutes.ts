@@ -12,8 +12,9 @@
  * PUT    /provider-keys/:provider             → set/replace the API key { apiKey }
  * (subscription OAuth, selected-model and local-credential routes are mounted from their own modules)
  * DELETE /provider-keys/:provider             → remove the credential
+ * Each PUT and DELETE requires the Manager role; the test requires Developer.
  */
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { parseOptionalBody } from '../requestBody';
 import { ByoPrecedenceBody, ProviderKeyBody } from '../llmRoutes.schemas';
@@ -41,7 +42,10 @@ import { mountSubscriptionOAuthRoutes } from '../subscriptionOAuthRoutes';
 import { mountLocalCredentialRoutes } from '../localCredentialRoutes';
 import { KIMI_CODE_API_HOST } from '@builderforce/kimi-oauth';
 import { reportedFallback } from '../../../application/observability/caughtErrorReporter';
-import { withAccess } from './withAccess';
+import { TenantRole } from '../../../domain/shared/types';
+import { callingPerson } from '../../../application/llm/gatewayAccessTypes';
+import { connectionTestCooldown } from './connectionTestCooldown';
+import { withAccess, withRole } from './withAccess';
 
 export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
   router.get('/provider-keys', withAccess(async (c, access) => {
@@ -60,6 +64,9 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
     // `providers` (id array) kept for backward compatibility; `details` carries auth type
     // + tenant-set BYO precedence (ordered by `priority`, most-preferred first).
     return c.json({
+      // The caller's role, so a client with no session of its own to read says which controls
+      // that role may use before it is refused one.
+      role: access.role,
       providers: details.map((d) => d.provider),
       details: details.map((d, i) => ({
         ...d,
@@ -91,7 +98,7 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
     // check — which also bounds the cache key to the tenant's projects.
     const query = parseByoOrderQuery({ role: c.req.query('role'), arcStage: c.req.query('arcStage'), agentic: c.req.query('agentic') });
     const { projectId } = await resolveUsageWorkHints(c.env, access.tenantId, { projectId: c.req.query('projectId') });
-    const { byoConfigured, ...order } = await loadByoRoleOrder(c.env, requestDb(c), access.tenantId, {
+    const { byoConfigured, ...order } = await loadByoRoleOrder(c.env, requestDb(c), access.tenantId, callingPerson(access), {
       ...query,
       ...(projectId ? { projectId } : {}),
     });
@@ -121,7 +128,9 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
     // decrypts but is refused upstream is not ready, and neither is one whose vendor is
     // reachable only from a runtime of the tenant's own while none is online — the read
     // used to say `ready` there while the Test button, one line below, said otherwise.
-    const health = await resolveProviderKeyHealth(c.env, access.tenantId, provider, { details, creds, authAlert });
+    const health = await resolveProviderKeyHealth(c.env, access.tenantId, provider, {
+      details, creds, authAlert, callerUserId: callingPerson(access),
+    });
     const { configured, usable } = health;
     // Not connected HERE, but the same person connected it in ANOTHER workspace: say so,
     // so the editor's preflight banner names the real cause (a tenant mismatch) instead of
@@ -145,10 +154,12 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
   // keeps the Integrations card honest — lives in `probeByoProvider`, because the DAILY
   // sweep (runByoCredentialHealthCron) must reach the identical verdict this button does.
   // When they disagreed, the page showed five green cards next to a failing test.
-  router.post('/provider-keys/:provider/test', withAccess<'/provider-keys/:provider/test'>(async (c, access) => {
+  router.post('/provider-keys/:provider/test', withRole<'/provider-keys/:provider/test'>(TenantRole.DEVELOPER, async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
-    const probe = await probeByoProvider(c.env, access.tenantId, provider);
+    const cooling = await connectionTestCooldown(c as unknown as Context<HonoEnv>, access, `provider:${provider}`);
+    if (cooling) return cooling;
+    const probe = await probeByoProvider(c.env, access.tenantId, provider, { callerUserId: callingPerson(access) });
     if (probe.ok) {
       return c.json({ ok: true, status: probe.status, model: probe.model, testedAt: probe.checkedAt });
     }
@@ -162,6 +173,8 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
       // remedy the owner can actually act on.
       error: probe.status === 'local_egress_required'
         ? `${provider} is reachable only from a machine of your own: Kimi Code subscription keys are licensed for personal interactive clients, and Kimi's edge blocks the hosted Builderforce gateway before it can present a key. Nothing was sent, so this says nothing about your key. Connect a Builderforce runtime (the Agents page, /agents — Quick start) and this account routes through YOUR machine — the client the subscription is for. A Moonshot Open Platform key is the alternative if you would rather not run one.`
+        : probe.status === 'host_not_trusted'
+        ? `${provider} is reachable only through an agent host, and none of the hosts online now was registered by a manager of this workspace or by you. Nothing was sent, so this says nothing about your key. Ask a manager to register the host, or connect one of your own (the Agents page, /agents — Quick start).`
         : probe.status === 'upstream_error'
         ? `Your ${provider} credential worked — it was accepted and the request was routed. ${probe.model ?? 'The model'} then returned HTTP ${probe.upstreamStatus}, twice. That is an upstream outage on that model, not a problem with this account: retry shortly.`
         : probe.error
@@ -203,7 +216,7 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
   // Set the BYO precedence — the ordered provider list (most-preferred first) the
   // auto-select cloud pin leads its connected flagships by (e.g. Meta first). Registered
   // BEFORE `:provider` so the literal `priority` segment isn't captured as a provider id.
-  router.put('/provider-keys/priority', withAccess(async (c, access) => {
+  router.put('/provider-keys/priority', withRole(TenantRole.MANAGER, async (c, access) => {
     const body = await parseOptionalBody(c, ByoPrecedenceBody);
     if (!Array.isArray(body.order)) return c.json({ error: 'order must be an array' }, 400);
     const parsed = body.order.map(parsePrecedenceRef);
@@ -214,7 +227,7 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
     return c.json({ ok: true, order: body.order });
   }));
 
-  router.put('/provider-keys/:provider', withAccess<'/provider-keys/:provider'>(async (c, access) => {
+  router.put('/provider-keys/:provider', withRole<'/provider-keys/:provider'>(TenantRole.MANAGER, async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
     const body = await parseOptionalBody(c, ProviderKeyBody);
@@ -251,7 +264,7 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
   // machine (Kimi refuses our egress; the editor and Rovr call it directly) — its own module.
   mountLocalCredentialRoutes(router);
 
-  router.delete('/provider-keys/:provider', withAccess<'/provider-keys/:provider'>(async (c, access) => {
+  router.delete('/provider-keys/:provider', withRole<'/provider-keys/:provider'>(TenantRole.MANAGER, async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider)) return c.json({ error: 'unsupported provider' }, 400);
     await deleteTenantProviderKey(c.env, access.tenantId, provider);

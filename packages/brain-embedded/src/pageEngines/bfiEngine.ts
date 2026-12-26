@@ -48,7 +48,7 @@ import { bfiLoadSource } from './bfiLoadSource';
 import { predictedContext } from './bfiContext';
 import { GpuOpenTimeoutError, createWithinLimit, freeBfiEngine } from './bfiCreate';
 import { cpuRetryIsOurs, createGpuRefusals, gpuFailureCode, reportCpuMove } from './bfiCpuRetry';
-import { bfiError, crashError, unfitError } from './bfiErrors';
+import { bfiError, crashError, gpuLoadError, unfitError } from './bfiErrors';
 import type { BfiEngineInstance, BfiModelInfo, BfiModule } from './bfiModule';
 import { releasing } from './bfiStreams';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, downloadedRefs, restrictBackends, withGpuRefused } from './bfiSupport';
@@ -102,8 +102,8 @@ export interface BfiEngineOptions {
   /** How long an engine may take to open its device, awake (default `BFI_ENGINE_CREATE_TIMEOUT_MS`).
    *  Loading a model's weights is not limited. */
   createTimeoutMs?: number;
-  /** The GPU refused a model for good (`LocalDeviceSupport.gpuRefused`): for a host whose picker reads its
-   *  support record somewhere else than from this engine. */
+  /** The GPU refused a model for as long as this engine lives (`LocalDeviceSupport.gpuRefused`): for a host whose
+   *  picker reads its support record somewhere else than from this engine. */
   onGpuRefused?: (ref: string) => void;
   ttlMs?: number;
   now?: () => number;
@@ -147,7 +147,8 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
   // The models the GPU refused are part of the support record, so the fit, the probe and the picker's
   // badge all put them on the CPU. One it may take again later is not in the picker's.
   const refusals = createGpuRefusals(options.onGpuRefused, options.now);
-  /** The GPU did not open in time: this page engine never asks for it again. */
+  /** The GPU did not open in time: this page engine does not ask for it again. That lasts as long as its
+   *  worker, which stops after a few idle minutes; the next worker tries the GPU afresh. */
   let gpuStuck = false;
   /** Why the GPU last went away, until an engine opens on it again. */
   let gpuLost: string | undefined;
@@ -276,6 +277,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
       source.cancel();
     }
     resident = { ref: row.ref, backend, compat };
+    if (backend === 'webgpu' && !info.fallback) refusals.taken(row.ref);
     if (info.fallback) {
       // The engine itself moved to the CPU: it is the CPU's engine now, and the next turn finds it there.
       const { code, detail } = info.fallback;
@@ -335,16 +337,17 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
       if (!fit.fits) {
         // The device's own reason says what to do ("restart the editor"); a GPU that never opened has none.
         const why = gpuStuck ? gpuLost : (device.backends?.webgpu?.reason ?? device.reason ?? gpuLost);
-        throw unfitError(fit.reason, gpuLost !== undefined && !device.supported ? why : undefined);
+        throw unfitError(fit.reason, gpuLost !== undefined && !device.supported ? why : undefined, refusals.messageOf(row.ref));
       }
 
       const live = await residentEngine(row, fit.backend, device).catch(async (e: unknown) => {
         if (!cpuRetryIsOurs(e, fit.backend, device)) throw toEngineError(e);
 
-        refusals.add(row.ref, gpuFailureCode(e));
+        const refused = toEngineError(gpuLoadError(e));
+        refusals.add(row.ref, gpuFailureCode(e), refused.message);
         dropGpuEngine();
         const cpu = restrictBackends(device, ['cpu']);
-        if (!localModelFit(row, cpu).fits) throw toEngineError(e);
+        if (!localModelFit(row, cpu).fits) throw refused;
 
         reportCpuMove(gpuFailureCode(e), errorMessage(e));
         return residentEngine(row, 'cpu', cpu).catch((retry: unknown) => { throw toEngineError(retry); });

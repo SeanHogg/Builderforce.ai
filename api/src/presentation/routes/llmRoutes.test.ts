@@ -393,9 +393,9 @@ function mockDb(opts: {
    *  day+month scan (sumTenantTextTokensDayAndMonth) used when a monthly cap is
    *  active. */
   usageRow?:  { used?: bigint | number | null; day?: number; month?: number };
-  /** Rows for the local-egress host lookup, which chains `.orderBy().limit()`.
+  /** Rows for the local-egress host lookup (a `selectDistinctOn`), with each registrant's role.
    *  Default `[]` — no runtime connected, so vendors call out directly. */
-  agentHostRows?: Array<{ id: number; connected: boolean; connectedAt: Date | null; lastSeenAt: Date | null }>;
+  agentHostRows?: Array<{ id: number; connectedAt: Date; registeredBy: string; role: string; suspended: boolean }>;
 }) {
   // Drizzle-style chainable selects: each terminal `.limit(1)` resolves
   // with `[row]`. Two distinct lookups happen in the bfk_* path: the key
@@ -419,9 +419,7 @@ function mockDb(opts: {
       // carry the creator's superadmin flag, so the chain must support leftJoin.
       const where = () => ({
         limit: () => Promise.resolve(queue.shift() ?? []),
-        // The online-agent-host lookup (local egress) orders before limiting, and
-        // reads its own canned rows rather than the key/tenant queue.
-        orderBy: () => ({ limit: () => Promise.resolve(opts.agentHostRows ?? []) }),
+        orderBy: () => ({ limit: () => Promise.resolve([]) }),
         then:  (resolve: (v: unknown) => unknown) =>
           resolve(usageRow !== undefined ? [usageRow] : []),
       });
@@ -430,6 +428,9 @@ function mockDb(opts: {
       return chain;
     },
   }));
+  // The online-agent-host lookup (local egress) reads its own canned rows, not the key/tenant queue.
+  const hostChain = { from: () => hostChain, leftJoin: () => hostChain, where: () => hostChain, orderBy: () => Promise.resolve(opts.agentHostRows ?? []) };
+  const selectDistinctOn = vi.fn(() => hostChain);
   const update = vi.fn(() => ({
     set:   () => ({
       where: () => ({
@@ -448,7 +449,7 @@ function mockDb(opts: {
     }),
   }));
 
-  return { select, update, insert } as unknown;
+  return { select, selectDistinctOn, update, insert } as unknown;
 }
 
 /** Minimal in-memory KVNamespace for the idempotency-replay cache [1232]. */
@@ -743,7 +744,9 @@ describe('POST /provider-keys/:provider/test', () => {
   beforeEach(() => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
-      keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
+      // Testing a connection requires the Developer role, so the key belongs to a developer.
+      keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null, createdByUserId: 'user-dev' },
+      membershipRow: { userId: 'user-dev', role: 'developer', isSuperadmin: false },
       tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
     }));
     mocks.resolveTenantLlmCredentials.mockResolvedValue({
@@ -914,9 +917,10 @@ describe('POST /provider-keys/:provider/test', () => {
       unresolvedReasons: {}, vendorPriority: ['kimi'],
     });
     mocks.buildDatabase.mockReturnValue(mockDb({
-      keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
+      keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null, createdByUserId: 'user-dev' },
+      membershipRow: { userId: 'user-dev', role: 'developer', isSuperadmin: false },
       tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
-      agentHostRows: [{ id: 7, connected: true, connectedAt: new Date(), lastSeenAt: new Date() }],
+      agentHostRows: [{ id: 7, connectedAt: new Date(), registeredBy: 'user-mgr', role: 'manager', suspended: false }],
     }));
     mocks.llmProxyForPlan.mockReturnValue({
       complete: vi.fn(async () => ({
@@ -949,7 +953,9 @@ describe('PUT /provider-keys/<local runtime>', () => {
   beforeEach(() => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
-      keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
+      // Storing a connection requires the Manager role, so the key belongs to a manager.
+      keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null, createdByUserId: 'user-mgr' },
+      membershipRow: { userId: 'user-mgr', role: 'manager', isSuperadmin: false },
       tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
     }));
   });
@@ -1006,7 +1012,7 @@ describe('PUT /provider-keys/<local runtime>', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, provider: 'ollama-local' });
     expect(spy).toHaveBeenCalledWith(
-      expect.anything(), 1, 'ollama-local', '::http://127.0.0.1:11434/v1::llama3.1:8b', null,
+      expect.anything(), 1, 'ollama-local', '::http://127.0.0.1:11434/v1::llama3.1:8b', 'user-mgr',
     );
     expect(clearSpy).toHaveBeenCalledWith(expect.anything(), 1, 'ollama-local');
 
@@ -1024,7 +1030,7 @@ describe('PUT /provider-keys/<local runtime>', () => {
 
     expect(res.status).toBe(200);
     expect(spy).toHaveBeenCalledWith(
-      expect.anything(), 1, 'ollama-local', 'proxy-token::http://127.0.0.1:11434::llama3.1:8b', null,
+      expect.anything(), 1, 'ollama-local', 'proxy-token::http://127.0.0.1:11434::llama3.1:8b', 'user-mgr',
     );
     spy.mockRestore();
   });
@@ -1042,7 +1048,7 @@ describe('PUT /provider-keys/<local runtime>', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, provider: 'freetoken' });
     expect(spy).toHaveBeenCalledWith(
-      expect.anything(), 1, 'freetoken', '::http://127.0.0.1:1919::qwen3:8b', null,
+      expect.anything(), 1, 'freetoken', '::http://127.0.0.1:1919::qwen3:8b', 'user-mgr',
     );
     spy.mockRestore();
   });

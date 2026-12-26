@@ -7,7 +7,8 @@
  * manifest entry, a Hugging Face file against the hub's LFS sha256 (else its size). The verified
  * part is ALWAYS renamed over the target — rename is atomic and only verified bytes are ever
  * renamed — so a stale or corrupt file of the same size already there never wins over the bytes
- * just verified. An artifact file already on disk that verifies in place is kept without a fetch.
+ * just verified. An artifact file already on disk that verifies in place is kept without a fetch;
+ * any other lands in the artifact's staging (`PartDigestSource.staged`), swapped in with the rest.
  *
  * Node only (fs, streams).
  */
@@ -16,10 +17,11 @@ import * as path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { cancelBodyThenThrow, createArtifactDigestVerifier, expectedDownloadDigest, type ArtifactFile, type ExpectedArtifactDigest } from '@builderforce/model-artifact';
+import { cancelBodyThenThrow, createArtifactDigestVerifier, expectedArtifactDigest, expectedDownloadDigest, type ArtifactFile, type ExpectedArtifactDigest } from '@builderforce/model-artifact';
 import { downloadDigestSourceOf, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
+import { fileMatches, nodeSha256, verifiedInPlace } from './fileDigest.js';
 import { partFileOf, renameOverTarget, sweepOrphanParts, type ListedPartFolders, type RenameRetry } from './partFile.js';
-import { fileMatches, nodeSha256, verifiedInPlace } from './tenantDownload.js';
+import type { StagedFile } from './tenantStaging.js';
 
 /** One file a model is made of: where it lands and how its bytes are fetched. */
 export interface FilePart {
@@ -44,6 +46,24 @@ export interface PartDigestSource {
     resolved?: ExpectedArtifactDigest[];
     /** The folders this model's download already listed for orphaned parts. */
     listed?: ListedPartFolders;
+    /** Land the file here, not over `target`: what is at `target` may be another version in use (`tenantStaging.ts`). */
+    staged?: StagedFile;
+}
+
+/**
+ * The verified copy of an artifact file already here, if any: the one at its target, else the one an
+ * earlier download staged. With a staging, a target that does not verify is left alone: it may
+ * belong to the installation this download replaces.
+ */
+async function keptCopy(file: string, { entry, staged }: PartDigestSource): Promise<ExpectedArtifactDigest | undefined> {
+    if (!entry) return undefined;
+    if (!staged) return verifiedInPlace(file, entry);
+    const expected = expectedArtifactDigest(entry);
+    if ((await fileMatches(file, expected)) === 'match') return expected;
+    await staged.check();
+    const resumed = await verifiedInPlace(staged.path, entry);
+    if (resumed) staged.landed();
+    return resumed;
 }
 
 /**
@@ -59,11 +79,17 @@ export async function transferPart(
     digests: PartDigestSource = {},
     retry: RenameRetry = {},
 ): Promise<number> {
-    const file = part.target;
+    const { staged } = digests;
+    // A file landing in a staging still has its target checked: a path unsafe to write is refused before its fetch.
+    const file = staged?.path ?? part.target;
+    const check = async (): Promise<void> => {
+        await part.check?.();
+        await staged?.check();
+    };
     await part.check?.();
-    await fs.mkdir(path.dirname(file), { recursive: true });
-    await sweepOrphanParts(file, digests.listed ? { listed: digests.listed } : {});
-    const kept = digests.entry ? await verifiedInPlace(file, digests.entry) : undefined;
+    await fs.mkdir(path.dirname(part.target), { recursive: true });
+    await sweepOrphanParts(part.target, digests.listed ? { listed: digests.listed } : {});
+    const kept = await keptCopy(part.target, digests);
     if (kept) {
         digests.resolved?.push(kept);
         onBytes(kept.bytes, kept.bytes);
@@ -93,18 +119,21 @@ export async function transferPart(
             done(null, chunk);
         },
     });
+    if (staged) await fs.mkdir(path.dirname(file), { recursive: true });
     const tmp = partFileOf(file);
     try {
-        await pipeline(Readable.fromWeb(res.body as unknown as NodeReadableStream), counter, createWriteStream(tmp, { flags: 'wx' }), signal ? { signal } : {});
+        // `flush`: on the disk before the rename, so a power cut never leaves a "ready" name over bytes that were only in memory.
+        await pipeline(Readable.fromWeb(res.body as unknown as NodeReadableStream), counter, createWriteStream(tmp, { flags: 'wx', flush: true }), signal ? { signal } : {});
         if (total > 0 && loaded !== total) throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
         // A mismatch throws here: the finally below deletes the part file, nothing is renamed.
         await verifier?.finish();
-        await part.check?.();
-        // ALWAYS over the target: whatever was there (another process's copy, a stale or corrupt
-        // file) is replaced by the bytes just verified, atomically. A target held open (Windows
-        // EPERM/EBUSY/EACCES — an engine serving it) that verifies against the same `expected`
-        // stands; one that does not is the refusal.
+        await check();
+        // ALWAYS over the target (or the staged place): whatever was there (another process's copy,
+        // a stale or corrupt file) is replaced by the bytes just verified, atomically. A target
+        // held open (Windows EPERM/EBUSY/EACCES — an engine serving it) that verifies against the
+        // same `expected` stands; one that does not is the refusal.
         await renameOverTarget(tmp, file, expected ? async () => (await fileMatches(file, expected)) === 'match' : undefined, retry);
+        staged?.landed();
         return loaded;
     } finally {
         await fs.rm(tmp, { force: true });

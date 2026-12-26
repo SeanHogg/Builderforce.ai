@@ -49,7 +49,8 @@ export function VsCodeChatNotices({ conv, chatsError, onDismissChatsError, bundl
   const byoKey = conv.byoUnresolved.join(',');
   const byoEntries = useMemo(() => parseByoUnresolved(conv.byoUnresolved), [byoKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const byoProviders = byoEntries.map((e) => e.provider).join(', ');
-  const byoOtherWorkspace = byoEntries.length > 0 && byoEntries.every((e) => e.reason === 'other-workspace');
+  const byoAll = (reason: string) => byoEntries.length > 0 && byoEntries.every((e) => e.reason === reason);
+  const byoOtherWorkspace = byoAll('other-workspace');
   const cap = useDismissibleNotice(conv.providerCap);
   const fallbackEvent = useModelFallback(hostModelFallback);
 
@@ -67,6 +68,11 @@ export function VsCodeChatNotices({ conv, chatsError, onDismissChatsError, bundl
             ? t(
                 'app.byoOtherWorkspace',
                 'Your {provider} account is connected in a DIFFERENT workspace, so this run used the shared model pool instead of your own model. Switch to that workspace, or connect it in this one under Settings ▸ API Keys.',
+              )
+            : byoAll('host_not_trusted')
+            ? t(
+                'app.byoHostNotTrusted',
+                'Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.',
               )
             : t(
                 'app.byoUnused',

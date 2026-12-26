@@ -88,28 +88,3 @@ export async function checkTenantPaths(dir: string, id: string, files: readonly 
     }
     return folder;
 }
-
-/**
- * The name a case-insensitive filesystem that drops trailing dots and spaces (Windows, macOS) may
- * give `file`. Upper then lower case, so characters that differ only in one direction
- * (`ſ`/`s`, `ς`/`σ`) fold together too.
- */
-const foldedPath = (file: string): string =>
-    file
-        .split('/')
-        .map((segment) => segment.replace(/[. ]+$/, ''))
-        .join('/')
-        .toUpperCase()
-        .toLowerCase();
-
-/** The first two of `files` that name ONE file on some platform, or undefined. The rule is the same on every platform. */
-export function collidingPaths(files: readonly string[]): readonly [string, string] | undefined {
-    const seen = new Map<string, string>();
-    for (const file of files) {
-        const folded = foldedPath(file);
-        const first = seen.get(folded);
-        if (first !== undefined) return [first, file];
-        seen.set(folded, file);
-    }
-    return undefined;
-}

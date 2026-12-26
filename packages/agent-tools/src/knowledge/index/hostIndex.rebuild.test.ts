@@ -11,7 +11,7 @@ import { createHostKnowledgeIndex, type HostIndexOptions } from './hostIndex.js'
 import { partialVectorsPath } from './partialVectors.js';
 import { knowledgeIndexPath } from './persistence.js';
 import { createKnowledgeIndexRegistry } from './registry.js';
-import { deferred, fileGraph, manualIdle, memoryFiles, pendingAfter, scriptedEmbedder, withinGuard, type MemoryFiles } from './testkit.test-util.js';
+import { deferred, fileGraph, manualIdle, memoryFiles, scriptedEmbedder, withinGuard, type MemoryFiles } from './testkit.test-util.js';
 
 const ROOT = 'repo';
 const PATH = knowledgeIndexPath('/ws', ROOT);
@@ -303,18 +303,21 @@ describe('host knowledge index — re-embedding under a changed embedder', () =>
         expect((await index.recall('file7.ts')).tiers).toContain('dense');
     });
 
-    it('regression: similar() during a re-embedding waits for it and pairs over the new vectors; it never embeds the index behind the gate', async () => {
+    it('regression: similar() during a re-embedding answers at once, without the claims it cannot compare yet, and embeds nothing', async () => {
         const files = await storedByOld(300);
         const embedder = scriptedEmbedder('new-model');
         const { index } = host(files, embedder);
         await index.size();
+        const similar = () => index.similar([refOf(9000)], new Map([[refOf(9000), 'file7.ts src/mod0/file7.ts']]));
         const parked = park(embedder);
-        const pairs = index.similar([refOf(9000)], new Map([[refOf(9000), 'file7.ts src/mod0/file7.ts']]));
+        const flushed = index.flush();
         await withinGuard(parked.entered);
-        expect(await pendingAfter(pairs)).toBe(true);
-        expect((await withinGuard(index.recall('file7.ts'))).tiers).toEqual(['exact', 'lexical']);
+        expect(await withinGuard(similar())).toEqual([]);
+        expect(await index.size()).toBe(300);
+        expect(embedder.texts).toEqual([]);
         parked.release();
-        expect((await pairs).length).toBeGreaterThan(0);
+        await flushed;
+        expect((await similar()).length).toBeGreaterThan(0);
     });
 
     it('regression: no embedder leaves the stored vectors as they are, writes included, and they serve again when it is back', async () => {

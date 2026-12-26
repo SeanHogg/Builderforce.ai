@@ -78,8 +78,11 @@ export type SubscriptionOAuthTokens = AnthropicOAuthTokens | OpenAICodexOAuthTok
  *   • `other-workspace` — NOT connected in THIS tenant, but the SAME user has it connected
  *                         under a DIFFERENT workspace they belong to (a tenant mismatch —
  *                         they connected it somewhere else). Detected separately, per-user.
+ *   • `host_not_trusted`— the credential resolved, but its provider is reachable only through
+ *                         an agent host and the online ones were registered by neither a
+ *                         manager nor the caller (`egressHosts.ts`), so it was skipped.
  */
-export type ByoUnresolvedReason = 'revoked' | 'expired' | 'undecryptable' | 'unsupported-auth' | 'other-workspace' | 'lookup_failed';
+export type ByoUnresolvedReason = 'revoked' | 'expired' | 'undecryptable' | 'unsupported-auth' | 'other-workspace' | 'lookup_failed' | 'host_not_trusted';
 
 /** Result of resolving a tenant's Anthropic credential: the usable auth (or null) plus,
  *  when a credential ROW exists but couldn't be used, WHY. `reason` is undefined both when

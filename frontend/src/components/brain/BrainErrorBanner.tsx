@@ -81,7 +81,6 @@ export function BrainErrorBanner({
         ...(plan ? { upgradeToPlan: t('upgradeToPlan', { plan }) } : {}),
         addCard: t('addCard'),
         signIn: t('signIn'),
-        noModel: t('noModel'),
         ...remedyLabels,
         dismiss: tCommon('dismiss'),
       }}

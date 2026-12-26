@@ -41,8 +41,8 @@ export function routingModeForSelection(selection: ChatModelSelection): 'byo_poo
 
 /** The selectable model surface, grouped by WHO PAYS (see {@link ModelCategory}). */
 export interface ChatModelOptions {
-  /** Tenant-defined named LLM configs (`tenant_model:<slug>`). */
-  configured?: Array<{ id: string; label: string }>;
+  /** Tenant-defined named LLM configs (`tenant_model:<slug>`). `unavailable`: as on `local`, below. */
+  configured?: Array<{ id: string; label: string; unavailable?: string }>;
   /** Models a runtime reached FROM the user's own machine serves (`local/<runtime>/<model>`).
    *  `runtime` is the display name of what serves it (Ollama, FreeToken, Kimi Code). Whether the
    *  weights run on this device is the runtime registry's `onDevice` (`runsOnDevice`): a hosted runtime
@@ -267,7 +267,7 @@ export function buildModelItems(
   for (const model of options.byo) {
     add(model.id, model.id, model.cost ?? labels.byoDetail.replace('{vendor}', byoVendorLabel(model.vendor)), 'byo');
   }
-  for (const model of options.configured ?? []) add(model.id, model.label, model.id, 'configured');
+  for (const model of options.configured ?? []) add(model.id, model.label, model.unavailable ?? model.id, 'configured', model.unavailable ? { unavailable: true } : undefined);
   return items;
 }
 

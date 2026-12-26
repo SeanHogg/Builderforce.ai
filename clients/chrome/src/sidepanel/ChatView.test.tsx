@@ -211,6 +211,17 @@ describe('Rovr ChatView on the shared conversation hook', () => {
     expect(screen.queryByRole('button', { name: 'switchToHybrid' })).toBeNull();
   });
 
+  it("regression: a model of a family no engine loads is told in the model list's own message", async () => {
+    const refusal = 'architecture_unsupported: Model bot is a llama model.';
+    const { services } = await panel(vi.fn<BrainStreamFn>().mockRejectedValue(new Error(refusal)));
+    render(<Harness services={services} />);
+
+    await type('fix the build');
+
+    await waitFor(() => expect(screen.getAllByText('lmReasonArchitecture', { exact: false }).length).toBeGreaterThan(0));
+    expect(screen.queryByText(refusal, { exact: false })).toBeNull();
+  });
+
   it('a row written from another panel window appears live', async () => {
     const stream = vi.fn<BrainStreamFn>(async () => answer('Hello from Rovr.'));
     const { services, records, otherWindow } = await panel(stream);

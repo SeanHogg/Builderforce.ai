@@ -28,9 +28,19 @@ export function useBrainTimelineLabels(overrides?: Partial<BrainTimelineLabels>)
   return useMemo(() => timelineLabelsFrom(lookup, overrides), [lookup, overrides]);
 }
 
-/** The `brain.timeline` catalog as a lookup, stable while the messages are. */
+/** The `brain.timeline` catalog as a lookup, stable while the messages are. The error row's sentences it does not hold are
+ *  not second copies under it: a `localReason*` one is the model list's (`chatInput`), any other the banner's (`brain`). */
 export function useTimelineCatalog(): TimelineCatalogLookup {
-  const messages = useMessages() as { brain?: { timeline?: unknown } } | undefined;
-  const namespace = messages?.brain?.timeline;
-  return useMemo(() => timelineCatalogLookup(namespace), [namespace]);
+  const messages = useMessages() as { brain?: { timeline?: unknown }; chatInput?: unknown } | undefined;
+  const brain = messages?.brain;
+  const chatInput = messages?.chatInput;
+  return useMemo(() => {
+    const timeline = timelineCatalogLookup(brain?.timeline);
+    const banner = timelineCatalogLookup(brain);
+    const modelList = timelineCatalogLookup(chatInput);
+    return (path) => {
+      const field = path.startsWith('chatError.') ? path.slice('chatError.'.length) : undefined;
+      return timeline(path) ?? (field && (field.startsWith('localReason') ? modelList(field) : banner(field)));
+    };
+  }, [brain, chatInput]);
 }

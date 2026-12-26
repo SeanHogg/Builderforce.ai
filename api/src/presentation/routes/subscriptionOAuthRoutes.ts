@@ -48,7 +48,8 @@ import {
 } from '../../application/llm/tenantProviderKeyService';
 import { clearProviderAuthAlert } from '../../application/llm/providerAuthAlerts';
 import { parseOptionalBody, z } from './requestBody';
-import { withAccess } from './llm/withAccess';
+import { TenantRole } from '../../domain/shared/types';
+import { withRole } from './llm/withAccess';
 
 /** Both optional: `state` may ride inside the paste, and a device grant has no paste. */
 const CompleteConnectBody = z.object({ code: z.string().nullish(), state: z.string().nullish() });
@@ -242,7 +243,7 @@ export function mountSubscriptionOAuthRoutes(router: Hono<HonoEnv>): void {
     // Begin: mint PKCE + state, stash the verifier server-side, hand the browser
     // the authorize URL. The verifier never leaves the server — only the S256
     // challenge travels in the URL.
-    router.post(`/provider-keys/${adapter.provider}/oauth/start`, withAccess(async (c, access) => {
+    router.post(`/provider-keys/${adapter.provider}/oauth/start`, withRole(TenantRole.MANAGER, async (c, access) => {
       const kv = (c.env as { AUTH_CACHE_KV?: KVNamespace }).AUTH_CACHE_KV;
       if (!kv) return c.json({ error: 'OAuth connect unavailable (AUTH_CACHE_KV unbound)', code: 'oauth_unconfigured' }, 503);
 
@@ -288,7 +289,7 @@ export function mountSubscriptionOAuthRoutes(router: Hono<HonoEnv>): void {
 
     // Finish: recover the verifier by `state` (which is also the CSRF check),
     // exchange the code, store the tokens encrypted.
-    router.post(`/provider-keys/${adapter.provider}/oauth/complete`, withAccess(async (c, access) => {
+    router.post(`/provider-keys/${adapter.provider}/oauth/complete`, withRole(TenantRole.MANAGER, async (c, access) => {
       const kv = (c.env as { AUTH_CACHE_KV?: KVNamespace }).AUTH_CACHE_KV;
       if (!kv) return c.json({ error: 'OAuth connect unavailable (AUTH_CACHE_KV unbound)', code: 'oauth_unconfigured' }, 503);
 

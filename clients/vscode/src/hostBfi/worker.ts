@@ -27,8 +27,8 @@ import { withTenantDecodeSpans } from "./tenantServeSpans";
 const port = parentPort;
 if (!port) throw new Error("bfiHostWorker must run in a worker thread");
 const data = workerData as HostBfiWorkerData;
-// The host's tenant traces: seeded at spawn, replaced whenever the host's tenant rows change.
-const traces = createTenantTraceMap(data.tenantTraces);
+// The host's tenant traces and workspace: seeded at spawn, replaced whenever either changes there.
+const traces = createTenantTraceMap(data.tenantTraces, data.workspace);
 
 const served = serveEngineWorker(
   {
@@ -84,6 +84,7 @@ const engine = withTenantDecodeSpans(
     ref: (model) => formatLocalModelRef("bfi", model),
     // An older manifest carries no trace: ride the one the host memoized for the artifact.
     traceOf: traces.traceOf,
-    post: (span) => port.postMessage({ type: HOST_BFI_SPAN_FRAME, span } satisfies HostBfiSpanFrame),
+    workspace: traces.workspace,
+    post: (span, workspace) => port.postMessage({ type: HOST_BFI_SPAN_FRAME, span, workspace } satisfies HostBfiSpanFrame),
   },
 );

@@ -12,9 +12,9 @@
  * the cloud run host (`cloudRunHost.ts`, ahead of `openRun` → `runAgent`) resolves it for V2 runs. No
  * surface re-implements the expansion.
  */
-import { and, desc, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { tenantModels, marketplacePersonas } from '../../infrastructure/database/schema';
-import { findTenantModelWithArtifact } from '../../infrastructure/modelArtifacts/tenantModelArtifactRead';
+import { findTenantModelWithArtifact, listTenantModelsWithArtifact } from '../../infrastructure/modelArtifacts/tenantModelArtifactRead';
 import { resolveServing, type TenantModelServing } from './tenantModelResolution';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
@@ -24,7 +24,7 @@ import {
   bumpCacheVersion,
 } from '../../infrastructure/cache/readThroughCache';
 import { slugify as slugifyBase } from '@builderforce/creation-canvas-contract';
-import { TENANT_MODEL_PREFIX } from '@builderforce/model-artifact';
+import { TENANT_MODEL_PREFIX, localEngineRefusal } from '@builderforce/model-artifact';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { parseJsonObject } from '../../domain/shared/json';
 import { tenantModelRoles } from '../modelArtifacts/tenantRoutingRows';
@@ -132,21 +132,20 @@ export function tenantModelView(r: TenantModelRow) {
   };
 }
 
-/** A tenant's models, last updated first (cached), up to the ceiling every unpaged list has; a cut is reported once per load. */
+/**
+ * A tenant's models, last updated first (cached), up to the ceiling every unpaged list has; a cut is reported once per
+ * load. `unavailableReason`: why no engine can serve the model, null when none is known. The key's `r2` is the shape
+ * with that field: an entry cached by an older Worker is never read as one.
+ */
 export async function listTenantModels(env: Env, db: Db, tenantId: number) {
   const version = await getCacheVersion(env, versionKey(tenantId));
   return getOrSetCached(
     env,
-    `tenant_models:list:${tenantId}:v:${version}`,
+    `tenant_models:list:r2:${tenantId}:v:${version}`,
     async () => {
-      const rows = await db
-        .select()
-        .from(tenantModels)
-        .where(eq(tenantModels.tenantId, tenantId))
-        .orderBy(desc(tenantModels.updatedAt))
-        .limit(LIST_ROW_CAP);
-      if (rows.length === LIST_ROW_CAP) await reportTenantModelListCut(db, tenantId, rows.length);
-      return rows.map(tenantModelView);
+      const models = await listTenantModelsWithArtifact(db, tenantId, LIST_ROW_CAP);
+      if (models.length === LIST_ROW_CAP) await reportTenantModelListCut(db, tenantId, models.length);
+      return models.map(({ row, artifact }) => ({ ...tenantModelView(row), unavailableReason: (artifact && localEngineRefusal(artifact)) ?? null }));
     },
     { kvTtlSeconds: 120 },
   );

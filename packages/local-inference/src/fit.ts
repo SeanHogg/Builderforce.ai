@@ -84,6 +84,7 @@ export interface LocalDeviceSupport {
 export type LocalModelUnfit =
   | typeof MODEL_ARCHITECTURE_UNSUPPORTED
   | 'webgpu_unavailable'
+  | 'gpu_refused'
   | 'shader_f16_unavailable'
   | 'buffer_too_small'
   | 'vram_too_small'
@@ -165,7 +166,7 @@ function webGpuFit(model: Pick<LocalCatalogModel, 'requires'> & Partial<Pick<Loc
   }
   // The engine tried: what it refused outranks what the figures below predict.
   if (model.ref !== undefined && support.gpuRefused?.includes(model.ref)) {
-    return { fits: false, reason: 'webgpu_unavailable', detail: 'the GPU refused this model' };
+    return { fits: false, reason: 'gpu_refused' };
   }
   if (model.requires.f16 && !support.f16) return { fits: false, reason: 'shader_f16_unavailable' };
   const bindingBytes = support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes;

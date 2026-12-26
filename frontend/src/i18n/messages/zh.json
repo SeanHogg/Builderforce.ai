@@ -54,7 +54,11 @@
       "artifactExportIncomplete": "导出在所有文件保存完成之前停止了。以下文件已保存，并保留在你保存的位置：{detail}。",
       "artifactPartialFileRemains": "{detail} 的下载已停止，且无法删除其空文件。你可能需要自行删除它。",
       "artifactDigestMismatch": "{detail} 无法通过其公布的摘要校验，因此未被保存。",
-      "artifactPathUnsafe": "该模型列出的文件路径会超出所选文件夹（{detail}），因此没有在那里保存任何内容。"
+      "artifactPathUnsafe": "该模型列出的文件路径会超出所选文件夹（{detail}），因此没有在那里保存任何内容。",
+      "artifactPathsConflict": "该模型列出的两个文件无法在所有计算机上同时保存（{detail}），因此没有保存任何内容。",
+      "artifactFolderTaken": "所选文件夹中已有 {detail}，来自之前的保存或未完成的保存。请将其移走或删除，或选择其他文件夹。",
+      "artifactFileChanged": "保存模型时，{detail} 被其他程序更改，因此保存已停止。如果该文件仍在，请将其移走或删除，然后重新保存。",
+      "artifactExportInProgress": "该模型正在保存到同名文件夹（{detail}）。请等待该导出完成后再试。"
     },
     "tab": {
       "overview": "概览",
@@ -571,6 +575,7 @@
     "localDownloadingUnknown": "正在下载…",
     "localBuiltInRequirement": "需要约 22 GB 可用磁盘空间，以及显存超过 4 GB 的 GPU，或 16 GB 内存和 4 个 CPU 核心。该模型由浏览器管理。",
     "localReasonWebgpu": "需要 WebGPU，但此浏览器或 GPU 不支持。",
+    "localReasonGpuRefused": "此设备的 GPU 无法运行此模型。",
     "localReasonF16": "需要 WebGPU 16 位着色器，但此 GPU 不支持。",
     "localReasonBuffer": "所需的 GPU 缓冲区超出此设备的上限。",
     "localReasonEngine": "此处暂不支持该引擎。",
@@ -14924,6 +14929,9 @@
     "engineCrashed": "设备上的模型已崩溃。请重新发送以重启它。",
     "engineDetached": "设备上的模型在完成前停止了。请重新发送以重试。",
     "modelKeepsCrashing": "此模型在本设备上反复崩溃。请将其移除，或换用其他模型。",
+    "gpuLost": "GPU 已停止工作，而此模型没有 GPU 就无法运行。请重新加载页面以重新使用 GPU，或选择其他模型。",
+    "modelFormatUnsupported": "此模型文件使用的数值格式无法在本设备上运行。请选择其他模型。",
+    "promptRefused": "此模型无法接受这段对话。请开始新的聊天，或选择其他模型。",
     "continuationTimedOut": "这花了太长时间。你的消息已保留，将与你的下一条消息一起被读取。",
     "modelUnresponsive": "{model} 没有响应。请选择其他模型以继续。",
     "chooseAnotherModel": "选择模型",
@@ -19399,6 +19407,8 @@
       "failedFallback": "连接测试失败：{status}。",
       "localEgressRemedy": "此账户只能从您自己的机器访问。连接一个 Builderforce 运行时后，所有调用都会经由它发出；凭证本身无需更改。",
       "localEgressRemedyLink": "在“智能体”页面连接运行时",
+      "hostNotTrustedRemedy": "此账户只能通过智能体主机访问，而当前在线的主机都不是由工作区管理者或您本人注册的。请让管理者注册该主机，或连接您自己的主机；凭证本身无需更改。",
+      "cooldown": "此连接刚刚测试过。请几秒后重试。",
       "failedGeneric": "连接测试失败",
       "failedTitle": "{label} 连接失败",
       "statusTitle": "{label} — {status}",
@@ -19425,7 +19435,8 @@
         "not_found": "未找到该连接",
         "no_test_model": "未选择可测试的模型",
         "key_unresolved": "无法使用已保存的密钥",
-        "local_egress_required": "需要你自己的运行时 — 未发送任何请求"
+        "local_egress_required": "需要你自己的运行时 — 未发送任何请求",
+        "host_not_trusted": "没有可承载你的调用的在线主机 — 未发送任何请求"
       },
       "tokensUsed": "已使用的 AI 令牌",
       "builderforceTokens": "BuilderForce BYO 令牌",
@@ -41022,7 +41033,9 @@
     "errExpired": "该代码已过期 — 请重新连接。",
     "errStart": "无法开始重新连接。",
     "errFailed": "无法重新连接。",
-    "errManagerRequired": "需要管理者角色"
+    "errManagerRequired": "需要管理者角色",
+    "errDeveloperRequired": "需要开发者角色",
+    "errTestCooldown": "此连接刚刚测试过。请几秒后重试。"
   },
   "knowledgeGraph": {
     "title": "知识",

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createArtifactDigestVerifier, isSafeArtifactPath, type ArtifactDigestAlg } from "@builderforce/model-artifact";
 import { tenantManifestProblem } from "./tenantSidecar.js";
 import { parseManifestBytes } from "./tenantManifestJson.js";
-import { nodeSha256 } from "./tenantDownload.js";
+import { nodeSha256 } from "./fileDigest.js";
 
 /**
  * The ONE golden file of sidecar cases (`packages/model-artifact/test-fixtures/manifest-golden.json`)
@@ -19,6 +19,8 @@ interface Golden {
     validText: Array<{ note: string } & TextCase>;
     invalidText: Array<{ reason: string } & TextCase>;
   };
+  /** Lists of file paths a manifest may, or may not, hold together; `conflict` is the pair the refusal names. */
+  fileSets: { valid: Array<{ note: string; files: string[] }>; conflicting: Array<{ note: string; files: string[]; conflict: [string, string] }> };
   digestVectors: Array<{ alg: ArtifactDigestAlg; input: { utf8: string } | { byte: number; length: number }; expected: string }>;
   /** Cases JSON-through-serde cannot carry (lone surrogates), as UTF-16 code units. Rust skips them. */
   tsOnly: { pathsInvalidUtf16: number[][] };
@@ -93,6 +95,26 @@ describe("manifest golden cases", () => {
 
   it.each(golden.manifests.invalidText.map((c) => [c.reason, c] as const))("regression: refuses the sidecar text with %s", (_reason, c) => {
     expect(textProblem(c)).toEqual(expect.any(String));
+  });
+
+  /** A valid manifest listing `files`. */
+  const listing = (files: readonly string[]) => ({
+    id: "base1",
+    tenantId: 1,
+    format: "gguf",
+    architecture: "qwen3",
+    license: "apache-2.0",
+    provenance: {},
+    files: files.map((file) => ({ path: file, sha256: "a".repeat(64), bytes: 1 })),
+  });
+
+  it.each(golden.fileSets.valid.map((c) => [c.note, c] as const))("regression: accepts a manifest listing %s", (_note, c) => {
+    expect(tenantManifestProblem("base1", listing(c.files))).toBeUndefined();
+  });
+
+  it.each(golden.fileSets.conflicting.map((c) => [c.note, c] as const))("regression: refuses a manifest whose files conflict: %s", (_note, c) => {
+    const [first, second] = c.conflict.map((file) => JSON.stringify(file));
+    expect(tenantManifestProblem("base1", listing(c.files))).toContain(`duplicate file: ${first} and ${second} `);
   });
 
   it.each(golden.digestVectors.map((v, i) => [i, v.alg, v] as const))(

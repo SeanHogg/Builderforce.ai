@@ -41,6 +41,8 @@ export function byoReasonHint(reason: string): string {
       return 'it is stored as a subscription (OAuth) but this provider only supports an API key — re-connect it with an API key under Settings ▸ API Keys';
     case 'other-workspace':
       return 'you connected this account in a DIFFERENT workspace — switch to that workspace, or connect it in this one under Settings ▸ API Keys';
+    case 'host_not_trusted':
+      return 'it is reachable only through an agent host, and no host online now was registered by a workspace manager or by you — ask a manager to register the host, or connect one of your own';
     default:
       return 'it could not be used this run — reconnect it under Settings ▸ API Keys';
   }

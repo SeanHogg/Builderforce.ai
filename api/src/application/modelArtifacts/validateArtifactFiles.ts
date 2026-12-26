@@ -13,6 +13,7 @@
  */
 import {
   ARTIFACT_HEADER_BYTES,
+  collidingPaths,
   validateArtifactFiles as validateFormatFiles,
   validateArtifactFilesLazily as validateFormatFilesLazily,
   type ArtifactFormat,
@@ -61,7 +62,11 @@ export const ARTIFACT_MAX_FILES = 64;
 
 /**
  * Storage policy, checked before a byte is read: at least one file and at most {@link ARTIFACT_MAX_FILES},
- * each path safe and unique (returned normalised), each size positive and within `maxFileBytes`.
+ * each path safe (returned normalised), each size positive and within `maxFileBytes`, and no two paths
+ * needing one place on some platform (`collidingPaths`, the rule every installer holds the stored
+ * manifest to: no installer refuses an artifact accepted here for its paths). A name one platform
+ * reserves is NOT refused: Windows cannot create a file named after a device (`CON`, `NUL`), so
+ * writing such an artifact there can still fail.
  */
 export function checkUploadPaths<F extends { path: string; size: number }>(
   input: readonly F[],
@@ -70,15 +75,17 @@ export function checkUploadPaths<F extends { path: string; size: number }>(
   if (input.length === 0) return refuse('an artifact needs at least one file');
   if (input.length > ARTIFACT_MAX_FILES) return refuse(`an artifact holds at most ${ARTIFACT_MAX_FILES} files`);
   const files: F[] = [];
-  const seen = new Set<string>();
   for (const file of input) {
     const path = normaliseArtifactPath(file.path);
     if (!path) return refuse('unsafe file path', file.path);
-    if (seen.has(path)) return refuse('duplicate file path', path);
-    seen.add(path);
     if (!Number.isSafeInteger(file.size) || file.size <= 0) return refuse('empty file', path);
     if (file.size > maxFileBytes) return refuse(`file exceeds ${maxFileBytes} bytes`, path);
     files.push({ ...file, path });
+  }
+  const collision = collidingPaths(files.map((file) => file.path));
+  if (collision) {
+    const [first, second] = collision;
+    return refuse(`duplicate file path: ${JSON.stringify(first)} and ${JSON.stringify(second)} cannot both exist on every platform`, second);
   }
   return { ok: true, files };
 }

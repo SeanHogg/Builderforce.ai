@@ -7,6 +7,7 @@
  * attaches the engine port.
  */
 import type * as vscode from "vscode";
+import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { authed } from "../bfApi/transport";
 import { onSessionChange } from "../bfApi/session";
 import { messageOf } from "../shared/messageOf";
@@ -21,12 +22,13 @@ export interface TenantModelRowsHost {
 
 export function installEditorTenantModelRows(
   secrets: vscode.SecretStorage,
-  host: { store: { status(ref: string): Promise<"absent" | "ready"> }; refresh(): Promise<void> },
+  host: { store: Pick<FileModelStore, "status">; refresh(): Promise<void>; pushTenantTraces(): void },
   report: (line: string) => void,
 ): TenantModelRowsHost {
   const rows = createTenantModelRows({
     fetchJson: (path) => authed(secrets, path, { asTenant: "current" }),
-    status: (ref) => host.store.status(ref),
+    // Against the listing being read: the store's own rows are still the last published answer.
+    status: (ref, snapshot) => host.store.status(ref, snapshot),
     report,
   });
   let disposed = false;
@@ -43,6 +45,10 @@ export function installEditorTenantModelRows(
   onSessionChange(() => {
     if (disposed) return;
     rows.reset();
+    // Before the network read: a decode that starts meanwhile takes neither the ended session's minted
+    // trace nor its workspace. One already running keeps both; its span is posted for that workspace or
+    // refused (`ownModelSpanPoster.ts`). Not a full `host.refresh()`: with no rows it could detach the port and end a running answer.
+    host.pushTenantTraces();
     // The host re-reads even when the new workspace has no rows: the old ones are gone.
     void rows.refresh(true).then(() => host.refresh()).catch(reportFailure);
   });

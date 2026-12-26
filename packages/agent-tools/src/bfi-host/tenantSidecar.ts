@@ -13,12 +13,12 @@
 import { promises as fs, lstatSync, readdirSync, readFileSync, type Stats } from 'node:fs';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { TENANT_MANIFEST_SIDECAR, fileDigestAlg, isArtifactFormat, isSafeArtifactPath, isSha256Hex, isTraceId, type ArtifactManifest } from '@builderforce/model-artifact';
+import { TENANT_MANIFEST_SIDECAR, collidingPaths, isArtifactFormat, isSafeArtifactPath, isSha256Hex, isTraceId, type ArtifactManifest } from '@builderforce/model-artifact';
 import { isSafeArtifactId, tenantModelRef, tenantRowsOfManifests, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import { isMissing, isMissingDir, messageOf, reportStoreProblem, sweepOrphanParts, writeThroughPart, type RenameRetry } from './partFile.js';
 import { createSidecarReads, type HeldManifest, type SidecarReads } from './sidecarReads.js';
 import { manifestJsonProblem, parseManifestBytes } from './tenantManifestJson.js';
-import { checkTenantPaths, collidingPaths, lstatOrMissing, tenantDir, TenantPathError, tenantRootSync } from './tenantPaths.js';
+import { checkTenantPaths, lstatOrMissing, tenantDir, TenantPathError, tenantRootSync } from './tenantPaths.js';
 
 /** The sidecar file's name inside a tenant artifact's folder (`MANIFEST_FILE` in bfi's `manifest.rs`), and that folder. */
 export { TENANT_MANIFEST_SIDECAR, tenantDir };
@@ -118,7 +118,7 @@ export function tenantManifestProblem(artifactId: string, raw: unknown): string 
 }
 
 /** What a sidecar's `bytes` hold for the folder `artifactId`: THE one parse-then-check. Unparseable bytes throw. */
-function manifestOfBytes(artifactId: string, bytes: Uint8Array): HeldManifest {
+export function manifestOfBytes(artifactId: string, bytes: Uint8Array): HeldManifest {
     const raw = parseManifestBytes(bytes);
     const problem = tenantManifestProblem(artifactId, raw);
     return problem ? { problem } : { manifest: raw as ArtifactManifest };
@@ -271,75 +271,12 @@ export async function writeTenantManifest(dir: string, manifest: ArtifactManifes
         });
         return onDisk !== undefined && sameManifestText(onDisk, text);
     };
-    await writeThroughPart(target, (part) => fs.writeFile(part, text, { flag: 'wx' }), sameManifest, retry);
-}
-
-/** What a store's status reads remember of its sidecars: two reads of one unchanged sidecar share one promise. */
-export type ReadyReads = SidecarReads<Promise<HeldManifest>>;
-
-/** The sidecar at `marker`, whose stat is `stat`, read once per version; a read failure is thrown and never remembered. */
-async function readManifest(id: string, marker: string, stat: Stats, reads: ReadyReads): Promise<HeldManifest> {
-    const held = reads.read(id, stat, async () => {
-        const bytes = await fs.readFile(marker);
-        try {
-            return manifestOfBytes(id, bytes);
-        } catch (e) {
-            return { problem: messageOf(e) };
-        }
-    });
-    try {
-        return await held;
-    } catch (e) {
-        reads.forget(id, held);
-        throw e;
-    }
-}
-
-/** A marker counts only if it describes this row and all its payload sizes match. `reads` is the caller's memory between calls. */
-export async function tenantFilesReady(
-    dir: string,
-    id: string,
-    files: readonly string[],
-    expected?: ArtifactManifest,
-    reads: ReadyReads = createSidecarReads(),
-): Promise<boolean> {
-    const folder = await checkTenantPaths(dir, id, files);
-    const marker = path.join(folder, TENANT_MANIFEST_SIDECAR);
-    try {
-        const stat = await manifestStat(marker);
-        if (!stat) return false;
-        const held = await readManifest(id, marker, stat, reads);
-        if ('problem' in held) {
-            reportStoreProblem(`[bfi] tenant model ${id}: invalid manifest: ${held.problem}`);
-            return false;
-        }
-        const stored = held.manifest;
-        const entries = new Map(stored.files.map(file => [file.path, file]));
-        if (entries.size !== files.length || entries.size !== stored.files.length || new Set(files).size !== files.length) return false;
-        // Offline workers only have the sidecar. A connected host can also detect an outdated
-        // download without rehashing gigabytes whenever the picker refreshes.
-        if (expected) {
-            if (expected.id !== id || expected.tenantId !== stored.tenantId || expected.format !== stored.format) return false;
-            if (!Array.isArray(expected.files) || expected.files.length !== entries.size) return false;
-            for (const file of expected.files) {
-                const cached = entries.get(file.path);
-                if (!cached || file.bytes !== cached.bytes || file.sha256 !== cached.sha256 || fileDigestAlg(file) !== fileDigestAlg(cached)) return false;
-            }
-        }
-        for (const file of files) {
-            const info = await fs.lstat(path.join(folder, file));
-            // The manifest's size is the only size rule: an empty file it lists as empty is complete.
-            if (!info.isFile() || info.size !== entries.get(file)?.bytes) return false;
-        }
-        return true;
-    } catch (e) {
-        if (isMissing(e)) return false;
-        throw e;
-    }
+    // `flush`: on the disk before the rename, as every file it lists already is (`filePartTransfer.ts`).
+    await writeThroughPart(target, (part) => fs.writeFile(part, text, { flag: 'wx', flush: true }), sameManifest, retry);
 }
 
 /** The stat of the manifest at `marker`, or undefined when there is none yet (size 0 = none). A linked one is refused, never read. */
-async function manifestStat(marker: string): Promise<Stats | undefined> {
+export async function manifestStat(marker: string): Promise<Stats | undefined> {
     const stat = await lstatOrMissing(marker);
     if (stat?.isSymbolicLink()) throw new TenantPathError('the manifest is a symlink');
     return stat?.isFile() && stat.size > 0 ? stat : undefined;

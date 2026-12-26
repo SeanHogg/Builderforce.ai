@@ -317,6 +317,7 @@ export const brainChatLabels = webviewLabels({
   "app.commandNoChat": "There is no chat to record the command in.",
   "app.reconnect": "Reconnect",
   "app.byoUnused": "Your connected {provider} account couldn’t be used this run (its token looks expired or revoked), so it ran on the shared model pool instead of your own model. Reconnect it in the web app under Settings ▸ API Keys.",
+  "app.byoHostNotTrusted": "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.",
   "app.byoOtherWorkspace": "Your {provider} account is connected in a DIFFERENT workspace, so this run used the shared model pool instead of your own model. Switch to that workspace, or connect it in this one under Settings ▸ API Keys.",
   "app.taskSeed": "Let's work on {task}.",
   "app.taskSeedDispatched": "I just dispatched {task} to run on the platform. Check the latest execution's status and trace, then help me follow up.",

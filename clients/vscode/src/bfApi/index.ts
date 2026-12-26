@@ -123,6 +123,5 @@ export {
   listByoProviders,
   removeByoProvider,
   setByoProviderKey,
-  testByoProvider,
 } from "./byoProviders";
 export type { ByoProvider } from "./byoProviders";

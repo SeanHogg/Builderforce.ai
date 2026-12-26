@@ -69,8 +69,8 @@ export function keyHasScope(scopes: string[] | null, required: TenantApiScope): 
 }
 
 /**
- * May a key with these stored scopes be exchanged for a member session
- * (`/api/auth/tenant-api-key-token`)? Only an UNRESTRICTED key may: a scoped key is a
+ * May a key with these stored scopes act as a member, a member session from
+ * `/api/auth/tenant-api-key-token` included? Only one without scopes may: a scoped key is a
  * least-privilege service token, and minting a full tenant JWT from it would turn
  * "may send recordings" into "may do anything the creator can" — fatal for a public
  * `bfr_` site key.
@@ -80,8 +80,17 @@ export function keyMayActAsMember(scopes: string[] | null): boolean {
 }
 
 /**
+ * Is this key unrestricted: limited neither by scopes (`keyMayActAsMember`) nor by an origin
+ * allowlist? A key limited either way does the work it was issued for and never manages the
+ * workspace, whatever its creator's role.
+ */
+export function keyIsUnrestricted(key: { scopes?: string[] | null; allowedOrigins?: string[] | null }): boolean {
+  return keyMayActAsMember(key.scopes ?? null) && (!key.allowedOrigins || key.allowedOrigins.length === 0);
+}
+
+/**
  * May this key act in a workspace OTHER than the one it is bound to? Only an editor
- * credential: unrestricted (`keyMayActAsMember`), server-only (no origin allowlist), issued
+ * credential: unrestricted (`keyIsUnrestricted`: no scopes, no origin allowlist), issued
  * by device sign-in (a known device `client`) to a real person. The ONE predicate behind
  * the gateway's `x-builderforce-workspace` header.
  */
@@ -91,8 +100,7 @@ export function keyMayActInOtherWorkspace(key: {
   client?: string | null;
   createdByUserId?: string | null;
 }): boolean {
-  return keyMayActAsMember(key.scopes ?? null)
-    && (!key.allowedOrigins || key.allowedOrigins.length === 0)
+  return keyIsUnrestricted(key)
     && isDeviceClient(key.client)
     && !!key.createdByUserId;
 }

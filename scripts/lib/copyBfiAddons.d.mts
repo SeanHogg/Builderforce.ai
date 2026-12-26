@@ -7,4 +7,9 @@ export function copyBfiAddons(options: {
   target?: string;
   /** Also copy `index.js` (the loader) beside the addons. */
   withFace?: boolean;
+  /** Shipped output: an addon `SOURCE.json` lists and the package lacks throws (`true`) or is warned about (`false`). */
+  packaging?: boolean;
 }): string[];
+
+/** The addon files `SOURCE.json` lists for `target` (default: every platform) that are not there. */
+export function missingBfiAddons(options: { from: string; target?: string }): string[];

@@ -9,9 +9,9 @@ import { TenantRole, refusedRole } from "@builderforce/tenant-role";
  * extension turns a non-2xx answer into an error (`authed`, and the callers that read the body
  * themselves such as `publishSite`) it asks this once, so the person reads the localized
  * "Requires Developer role" / "Requires Manager role" / "Requires Owner role" — the web's wording —
- * instead of the server's English sentence. The error keeps `status` and `code`, and the server's
- * own words as its `cause`. Any other answer (every other 403 included) is null: the caller throws
- * what it always threw.
+ * instead of the server's English sentence. The error keeps `status`, `code` and `details` (so a
+ * caller can ask `refusedRole` which role), and the server's own words as its `cause`. Any other
+ * answer (every other 403 included) is null: the caller throws what it always threw.
  *
  * `body` is the parsed JSON body or its raw text.
  */
@@ -20,7 +20,7 @@ export function roleRefusalError(status: number, body: unknown): Error | null {
   const sentence = roleSentence(refusedRole(status, fields?.code, fields?.details));
   if (sentence === null) return null;
   const said = typeof fields?.error === "string" ? fields.error : `HTTP ${status}`;
-  return Object.assign(new Error(sentence), { status, code: fields?.code, cause: new Error(said) });
+  return Object.assign(new Error(sentence), { status, code: fields?.code, details: fields?.details, cause: new Error(said) });
 }
 
 /** The localized sentence for a refused role; null for a role with none (each a literal, so the l10n export finds it). */

@@ -33,6 +33,17 @@ export function memoryFiles(): MemoryFiles {
     return f;
 }
 
+/** `files` as a disk two apps share: they can list a folder and create a file exclusively, so they take locks (`indexLock.ts`). */
+export function sharedDisk(files: MemoryFiles = memoryFiles()): MemoryFiles {
+    files.list = async (dir) => [...files.store.keys()].filter((p) => p.startsWith(`${dir}/`)).map((p) => p.slice(dir.length + 1)).filter((name) => !name.includes('/'));
+    files.createExclusive = async (path, text) => {
+        if (files.store.has(path)) return false;
+        files.store.set(path, new TextEncoder().encode(text));
+        return true;
+    };
+    return files;
+}
+
 /** The switch over {@link flakyReads}: while on, every read of the files rejects with `error` (a transient failure, a lock). */
 export interface FlakyReads {
     readonly error: Error;

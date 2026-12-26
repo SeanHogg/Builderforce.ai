@@ -67,14 +67,19 @@ export function checkRecipe(link: EmbedderDeclaration, got: EmbedRecipe, revisio
     );
 }
 
+/** The revisions `link` accepts that are newer than `revision`: an engine at `revision` keeps their vectors. None for one it does not accept. */
+export function newerRevisions(link: EmbedderDeclaration, revision: string): readonly string[] {
+    const accepted = acceptedRevisions(link);
+    const at = accepted.indexOf(revision);
+    return at < 0 ? [] : accepted.slice(at + 1);
+}
+
 /** The fingerprints that differ from `fingerprint` only by a newer accepted revision; none for a model the chain does not declare. */
 export function newerFingerprints(fingerprint: string, chain: readonly EmbedderDeclaration[] = EMBEDDER_CHAIN): string[] {
     const own = parseEmbeddingFingerprint(fingerprint);
     const link = own && chain.find((l) => l.vendor === own.vendor && l.model === own.model);
     if (!link) return [];
-    const revisions = acceptedRevisions(link);
-    const at = revisions.indexOf(own.revision);
-    return at < 0 ? [] : revisions.slice(at + 1).map((revision) => formatEmbeddingFingerprint({ ...own, revision }));
+    return newerRevisions(link, own.revision).map((revision) => formatEmbeddingFingerprint({ ...own, revision }));
 }
 
 /**

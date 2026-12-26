@@ -1,0 +1,145 @@
+/**
+ * A pick whose family the local engine can never load, in every inference mode (own-model spec
+ * section 4, "Serve"): where only the pick may answer the turn fails with the typed reason; where
+ * another model answers the person is told. `./tenantUnsupported.test.ts` covers the listing.
+ *
+ * Behavioural: the real route decision (`routeTenantPick`), the real sender (`routeStream`,
+ * `routeComplete`, `streamReviewModel`) and the real shared stream; only the editor's IO is stubbed.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const MODEL = "local/bfi/tenant-ll";
+const REASON = "This model's type isn't supported by the local engine yet.";
+
+const h = vi.hoisted(() => ({
+  mode: "hybrid" as "hybrid" | "specific" | "local-only",
+  probes: [] as unknown[],
+  gateway: vi.fn(async (_secrets: unknown, _messages: unknown, _model: string | undefined) => "gateway answer"),
+  cloud: vi.fn(async () => ({ content: "auto" })),
+}));
+
+vi.mock("vscode", () => ({ l10n: { t: (m: string) => m }, commands: {}, window: {} }));
+vi.mock("../gateway/gateway", () => ({
+  complete: h.gateway,
+  getApiKey: async () => "key",
+  getBaseUrl: () => "https://api.example",
+  getLocalModelsConfig: () => ({ enabled: true, localFirst: true, endpoints: {} }),
+}));
+vi.mock("../auth/localEndpointAuth", () => ({}));
+vi.mock("../auth/gatewayAuth", () => ({ gatewayWorkspaceHeaders: undefined }));
+vi.mock("../auth/providerConnect", () => ({ editorAccounts: () => ({ hybridAccounts: async () => ({ accounts: [] }) }) }));
+vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn() }));
+vi.mock("./localModels", () => ({ probeLocalFirstRuntimes: async () => h.probes, probeOnDeviceRuntimes: async () => h.probes }));
+vi.mock("./modelState", () => ({}));
+vi.mock("../native/nativeGatewayStream", () => ({ createNativeStream: () => h.cloud }));
+vi.mock("../hostBfi/provision", () => ({ hostModelProvisioner: { ensure: vi.fn(), ensureModel: vi.fn(async () => "no-fit") } }));
+vi.mock("../hostBfi/ownModelSpanPoster", () => ({ postOwnModelSpan: vi.fn() }));
+vi.mock("../panels/pageEngineBridge", () => ({ hostPageEngines: { connected: () => true, fetch: () => fetch } }));
+vi.mock("../localFirst/localSuccessStorage", () => ({ localSuccessStore: undefined, localSuccessTuning: undefined, localSuccessFederation: undefined }));
+vi.mock("../platform/platformPolicy", () => ({ assertPlatformCapability: vi.fn(), platformPolicy: () => ({ allows: () => true }), platformFetch: vi.fn() }));
+vi.mock("./inferenceModeSetting", () => ({ currentInferenceMode: () => h.mode }));
+vi.mock("./tenantModelRows", () => ({
+  installedTenantModelRows: () => undefined,
+  isUnsupportedTenantModel: (ref: string) => ref === MODEL,
+  tenantLocalModels: () => [],
+  tenantTraceId: () => "",
+}));
+
+import { chatErrorAction } from "@seanhogg/builderforce-brain-embedded";
+import { formatChatErrorVerdict } from "../platform/upgradeAction";
+import { resolveModelRoute, routeComplete, routeStream } from "./modelRouting";
+import { streamReviewModel } from "./reviewModelStream";
+import { routeTenantPick } from "./tenantRoleModels";
+
+const secrets = {} as never;
+const choice = { model: MODEL, modelStrict: true };
+const call = { messages: [], model: MODEL, modelStrict: true } as never;
+const TYPED = { code: "architecture_unsupported", status: 422, message: `architecture_unsupported: ${REASON}` };
+const READY = { runtime: "ollama", ok: true, models: [{ ref: "local/ollama/other", provider: "ollama", model: "other", label: "Other", state: "ready" }] };
+
+const thrown = async (work: () => unknown): Promise<unknown> => {
+  try {
+    await work();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("nothing was thrown");
+};
+
+beforeEach(() => {
+  h.mode = "hybrid";
+  h.probes = [];
+  h.gateway.mockClear();
+  h.cloud.mockClear();
+});
+
+describe("a picked model of a family the engine cannot load", () => {
+  it("regression: Specific fails the turn with the typed reason, never 'no model on this device'", async () => {
+    h.mode = "specific";
+    const route = await resolveModelRoute(secrets, { turn: true, choice });
+    const error = await thrown(() => routeStream(route, "key"));
+    expect(error).toMatchObject(TYPED);
+    expect(chatErrorAction(error)).toEqual({ kind: "local_engine_failed", engineCode: "architecture_unsupported" });
+    expect(h.cloud).not.toHaveBeenCalled();
+  });
+
+  it("regression: Local only with another model here says the pick could not answer", async () => {
+    h.mode = "local-only";
+    h.probes = [READY];
+    const route = await resolveModelRoute(secrets, { turn: true, choice });
+    expect(route.localFirst?.probes).toEqual([READY]);
+    const onFallback = vi.fn();
+    routeStream(route, undefined, onFallback);
+    expect(onFallback).toHaveBeenCalledExactlyOnceWith({ from: MODEL, reason: REASON });
+  });
+
+  it("Hybrid says so and answers with Auto", async () => {
+    const onFallback = vi.fn();
+    const stream = routeStream(await resolveModelRoute(secrets, { turn: true, choice }), "key", onFallback);
+    expect(await stream(call)).toEqual({ content: "auto" });
+    expect(onFallback).toHaveBeenCalledExactlyOnceWith({ from: MODEL, reason: REASON });
+  });
+
+  it.each(["hybrid", "specific", "local-only"] as const)("regression: a reviewer's own pick fails with the typed reason in %s", async (mode) => {
+    h.mode = mode;
+    h.probes = [READY];
+    expect(await thrown(() => streamReviewModel(secrets, call))).toMatchObject(TYPED);
+    expect(h.cloud).not.toHaveBeenCalled();
+  });
+});
+
+describe("a call that is not a turn (a scan, a judgement)", () => {
+  it("regression: it is refused too, and the gateway is never sent the local ref", async () => {
+    const route = await resolveModelRoute(secrets, { choice });
+    expect(route.local).toBeUndefined();
+    expect(await routeComplete(route, secrets, [{ role: "user", content: "x" }])).toBe("gateway answer");
+    expect(h.gateway.mock.calls[0]![2]).toBeUndefined();
+  });
+
+  it("regression: Specific fails it with the typed reason", async () => {
+    h.mode = "specific";
+    const route = await resolveModelRoute(secrets, { choice });
+    expect(await thrown(() => routeComplete(route, secrets, []))).toMatchObject(TYPED);
+    expect(h.gateway).not.toHaveBeenCalled();
+  });
+});
+
+describe("the log line", () => {
+  it.each([
+    ["specific", {}, "failing the turn."],
+    ["hybrid", { exactModel: true }, "failing the turn."],
+    ["local-only", {}, "only another model on this machine may answer."],
+    ["hybrid", {}, "answering with Auto."],
+  ] as const)("regression: in %s %o it says what the turn does next", async (inferenceMode, request, next) => {
+    const log = vi.fn();
+    const deps = { isTenantRef: () => true, ensureModel: vi.fn(), refusal: async () => REASON, log };
+    await routeTenantPick({ model: MODEL, inferenceMode }, { turn: true, ...request }, deps);
+    expect(log).toHaveBeenCalledExactlyOnceWith(`[route] ${MODEL} is of a type the local engine cannot load; ${next}`);
+    expect(deps.ensureModel).not.toHaveBeenCalled();
+  });
+});
+
+it("regression: the native chat reads the localized sentence, not the API's English", () => {
+  const api = "architecture_unsupported: Model bot is a llama model.";
+  expect(formatChatErrorVerdict(api, chatErrorAction(api))).toBe(REASON);
+});

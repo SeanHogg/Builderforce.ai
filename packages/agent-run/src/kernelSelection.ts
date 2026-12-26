@@ -31,7 +31,7 @@ async function selectTools(run: KernelRun, ctx: TurnContext<RunMessage>): Promis
   // The guards' forced-turn ladder (a surface that binds it) decides first, BEFORE the tools are selected: the plan budget's
   // hand-off turn moves the policy to the coding role, which the selection then reads. A provider failure the model policy
   // re-asks takes the SAME forced turn again: a retry never spends what the ladder had decided.
-  const retry = state.retryForced ?? (run.selection?.retried ? run.selection.forced : undefined);
+  const retry = state.retryForced;
   delete state.retryForced;
   const forced = retry ?? await hooks.guards.forcedTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall), { select: async () => (await selectNow()) ?? offered, cache: run.cache });
   // The surface may shape the turn (force it, add to the menu); it is asked once per step, and the policy's selection is its input.

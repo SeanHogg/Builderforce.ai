@@ -3252,7 +3252,7 @@ export const PROVIDER_PROBE_STATES = [
    *  edge refuses the hosted gateway; a self-hosted engine lives at a private address)
    *  and no runtime is connected, so the gateway never dispatched. Emphatically NOT a
    *  verdict on the credential — nothing was presented to judge. */
-  'local_egress_required',
+  'local_egress_required', 'host_not_trusted', // the second: a host is online, but none may carry this person's calls
   // A credential row exists but could not be resolved — mirrors the API's
   // `ByoUnresolvedReason`. Each sends the owner somewhere different.
   'revoked', 'expired', 'undecryptable', 'unsupported-auth', 'other-workspace',
@@ -4430,6 +4430,8 @@ export interface TenantModel {
   trainedModelRef: string | null;
   visibility: 'private' | 'tenant';
   updatedAt: string;
+  /** Why no engine can serve it (the list only, decided by the API); null or absent = not known to be refused. */
+  unavailableReason?: 'architecture_unsupported' | null;
 }
 
 export interface TenantModelInput {

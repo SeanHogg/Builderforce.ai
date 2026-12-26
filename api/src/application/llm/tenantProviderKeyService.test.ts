@@ -28,12 +28,16 @@ function rowsResult() {
   return Object.assign(Promise.resolve(rowsBox.current), {
     limit: () => Promise.resolve(rowsBox.current),
     orderBy: () => Promise.resolve(rowsBox.current),
+    for: () => Promise.resolve(rowsBox.current),
   });
 }
 
 function fakeDb() {
   const reader = () => ({ from: () => ({ where: rowsResult, innerJoin: () => ({ where: rowsResult }) }) });
   return {
+    // A rotation runs in one transaction: `tx.execute` sets its limits, `.for('update')` locks the row.
+    transaction: (work: (tx: unknown) => Promise<unknown>): Promise<unknown> => work(fakeDb()),
+    execute: () => Promise.resolve({ rows: [] }),
     select: reader,
     selectDistinct: reader,
     insert: () => ({

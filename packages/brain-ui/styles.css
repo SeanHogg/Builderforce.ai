@@ -3375,7 +3375,12 @@
 }
 .bf-agents__section:focus { outline: none; }
 .bf-agents__section:focus-visible { outline: 2px solid var(--bf-accent, #4f80ff); outline-offset: 2px; border-radius: 7px; }
-.bf-pmenu__option.is-locked { opacity: 0.55; cursor: default; }
+/* Locked: the name and its tag are dimmed; the detail line says why, so it keeps the text colour. */
+.bf-pmenu__option.is-locked { cursor: default; }
+.bf-pmenu__option.is-locked:hover { background: transparent; }
+.bf-pmenu__option.is-locked .bf-pmenu__optName,
+.bf-pmenu__option.is-locked .bf-pmenu__optTag { opacity: 0.55; }
+.bf-pmenu__option.is-locked .bf-pmenu__optDetail { color: var(--bf-text, inherit); }
 
 .bf-agents__seg {
   display: flex;

@@ -1,5 +1,5 @@
 import * as path from "path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KnowledgeIndexFiles, SymbolFile } from "@builderforce/agent-tools/knowledge-index";
 import { configureHostKnowledgeIndex, getHostKnowledgeIndex, workspaceKnowledgeIndex } from "./hostKnowledgeIndex";
 import { knowledgeRootId } from "../knowledgeRoots";
@@ -31,10 +31,14 @@ function manualIdle() {
   return Object.assign((t: () => Promise<void>) => { task = t; }, { run: async () => { const t = task; task = undefined; await t?.(); } });
 }
 
+/** How long the workspace seed may take. */
+const SEED_WAIT_MS = 60_000;
+
 async function seededSize(): Promise<number> {
   const index = workspaceKnowledgeIndex(ROOT);
   await index.search("warm up");
-  for (let i = 0; i < 100 && (await index.size()) === 0; i++) await new Promise((r) => setTimeout(r, 5));
+  // The seed's first import compiles a parser: seconds on a busy machine.
+  await vi.waitFor(async () => expect(await index.size()).toBeGreaterThan(0), { timeout: SEED_WAIT_MS, interval: 5 });
   return index.size();
 }
 
@@ -59,7 +63,7 @@ describe("editor host knowledge index", () => {
     expect(hits[0]).toMatchObject({ id: `src:${ROOT_ID}::src/billing/invoice.ts`, tier: "exact" });
     await idle.run();
     expect([...files.store.keys()].some((p) => p.replace(/\\/g, "/").startsWith(`${ROOT.replace(/\\/g, "/")}/.builderforce/knowledge/`))).toBe(true);
-  });
+  }, 2 * SEED_WAIT_MS);
 
   it("returns the same index for the same root id", async () => {
     configureHostKnowledgeIndex({ workspaceRoots: () => [ROOT], idle: manualIdle(), symbolFiles: async () => FILES, embedder: async () => undefined });

@@ -4,7 +4,7 @@
  *
  *   GET /provider-keys/:provider/models
  *     → { supported, connected, accountChecked, models: [{ id, onAccount, inCatalog }], selected, maxSelected }
- *   PUT /provider-keys/:provider/models  { models: string[] }  → { ok, selected }
+ *   PUT /provider-keys/:provider/models  { models: string[] }  → { ok, selected } (requires the Manager role)
  *
  * A module of its own (like the subscription OAuth routes) rather than two more handlers in
  * the gateway route file. Every read here is served from a read-through cache — the public
@@ -24,7 +24,8 @@ import {
   replaceProviderModelSelection,
 } from '../../application/llm/providerModelSelection';
 
-import { withAccess } from './llm/withAccess';
+import { TenantRole } from '../../domain/shared/types';
+import { withAccess, withRole } from './llm/withAccess';
 
 /** `models` is validated by `normalizeModelSelection`, which owns the id rules. */
 const ProviderModelsBody = z.object({ models: z.unknown().optional() });
@@ -51,7 +52,7 @@ export function mountProviderModelRoutes(router: Hono<HonoEnv>): void {
     });
   }));
 
-  router.put('/provider-keys/:provider/models', withAccess<'/provider-keys/:provider/models'>(async (c, access) => {
+  router.put('/provider-keys/:provider/models', withRole<'/provider-keys/:provider/models'>(TenantRole.MANAGER, async (c, access) => {
     const provider = c.req.param('provider');
     if (!isSupportedProvider(provider) || !providerSupportsModelChoice(provider)) {
       return c.json({ error: 'unsupported_provider' }, 400);

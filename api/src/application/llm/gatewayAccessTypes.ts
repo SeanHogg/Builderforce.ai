@@ -1,6 +1,7 @@
 import type { TenantPlanSnapshot } from '../tenant/tenantPlanSnapshot';
 import type { TenantRole } from '../../domain/shared/types';
 import type { ApiKeyPolicy } from '../apiWallet/apiKeyPolicy';
+import { keyMayActInOtherWorkspace } from './tenantApiKeyAccessPolicy';
 
 /**
  * Typed error thrown by `requireTenantAccess` so callers can return the right
@@ -27,6 +28,12 @@ export type TenantAccess = TenantPlanSnapshot & {
   /** Endpoint scopes of the authenticating `bfk_*` key. null = unrestricted
    *  (full-tenant key) or a non-key auth path (agentHost / JWT). See migration 0070. */
   tenantApiKeyScopes: string[] | null;
+  /** The origin allowlist of the authenticating `bfk_*` key. null/absent = a server-only key
+   *  or a non-key auth path. */
+  tenantApiKeyAllowedOrigins?: string[] | null;
+  /** What issued the authenticating `bfk_*` key: a device client (VS Code, Chrome), or null/absent
+   *  for a key made by hand and for a non-key auth path. */
+  tenantApiKeyClient?: string | null;
   /** The policy of the authenticating key when it is an API key billed to the `api_usd` wallet
    *  (a hand-made `bfk_*` key); null/absent for every other credential. */
   apiKey?: ApiKeyPolicy | null;
@@ -46,3 +53,20 @@ export type TenantAccess = TenantPlanSnapshot & {
    *  `isSuperadmin`. Always false for agent-host keys and service tokens. */
   limitsExempt: boolean;
 };
+
+/**
+ * The signed-in person making this call, or null when there is none. A key issued by device sign-in
+ * (VS Code, Chrome) is that person's own editor credential, so it names them, as the session it can
+ * be exchanged for would: `userId` is set only while its creator is an active member. Any other key
+ * (made by hand, scoped, origin-bound) names nobody: whoever holds it makes the call.
+ */
+export function callingPerson(access: Pick<TenantAccess,
+  'userId' | 'tenantApiKeyId' | 'tenantApiKeyScopes' | 'tenantApiKeyAllowedOrigins' | 'tenantApiKeyClient'>): string | null {
+  if (!access.tenantApiKeyId) return access.userId ?? null;
+  return keyMayActInOtherWorkspace({
+    scopes: access.tenantApiKeyScopes,
+    allowedOrigins: access.tenantApiKeyAllowedOrigins,
+    client: access.tenantApiKeyClient,
+    createdByUserId: access.userId,
+  }) ? access.userId : null;
+}

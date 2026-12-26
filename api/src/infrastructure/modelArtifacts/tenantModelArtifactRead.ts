@@ -1,35 +1,53 @@
-/** The read behind a `tenant_model:<slug>` ref: the model's row and what its artifact says about serving it. */
-import { and, eq, sql } from 'drizzle-orm';
+/** The reads that need a tenant model's row and what its artifact says about serving it, each in one statement. */
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../database/connection';
 import { modelArtifacts, tenantModels } from '../database/schema';
 
+const adapterBase = alias(modelArtifacts, 'adapter_base');
+
 /**
- * A tenant's model by slug with its registered artifact (null when it has none, or it is not the
- * tenant's), in one statement. `architecture` is the GGUF family the local engine must load: a LoRA
- * adapter's is its base's, joined by primary key beside the adapter's own row.
+ * The GGUF family the local engine must load. A LoRA adapter's is its BASE's, and null when the base
+ * is not one of the tenant's artifacts: what the adapter itself declares names another thing (a
+ * training class, `Qwen3ForCausalLM`), and the device never reads it either.
  */
-export async function findTenantModelWithArtifact(db: Db, tenantId: number, slug: string) {
-  const adapterBase = alias(modelArtifacts, 'adapter_base');
-  const [hit] = await db
+const servedArchitecture = sql<string | null>`case when ${modelArtifacts.format} = 'lora-adapter' then ${adapterBase.architecture} else ${modelArtifacts.architecture} end`;
+
+/** The tenant's models, each beside its registered artifact and an adapter's base (both by primary key). */
+function modelsWithArtifact(db: Db) {
+  return db
     .select({
       row: tenantModels,
       artifactFormat: modelArtifacts.format,
       artifactPrefix: modelArtifacts.r2Prefix,
-      artifactArchitecture: sql<string | null>`coalesce(${adapterBase.architecture}, ${modelArtifacts.architecture})`,
+      artifactArchitecture: servedArchitecture,
     })
     .from(tenantModels)
     .leftJoin(modelArtifacts, and(eq(modelArtifacts.id, tenantModels.artifactId), eq(modelArtifacts.tenantId, tenantModels.tenantId)))
     .leftJoin(adapterBase, and(
-      eq(modelArtifacts.format, 'lora-adapter'),
+      sql`${modelArtifacts.format} = 'lora-adapter'`,
       eq(adapterBase.id, sql`coalesce(${modelArtifacts.adapterOf}, ${modelArtifacts.baseArtifactId})`),
       eq(adapterBase.tenantId, modelArtifacts.tenantId),
-      eq(adapterBase.format, 'gguf'),
-    ))
-    .where(and(eq(tenantModels.tenantId, tenantId), eq(tenantModels.slug, slug)));
-  if (!hit) return null;
-  const artifact = hit.artifactFormat && hit.artifactPrefix
-    ? { format: hit.artifactFormat, r2Prefix: hit.artifactPrefix, architecture: hit.artifactArchitecture }
-    : null;
-  return { row: hit.row, artifact };
+      sql`${adapterBase.format} = 'gguf'`,
+    ));
+}
+
+type Hit = Awaited<ReturnType<typeof modelsWithArtifact>>[number];
+
+/** The row and its artifact: null when it has none, or it is not the tenant's. */
+const withArtifact = ({ row, artifactFormat, artifactPrefix, artifactArchitecture }: Hit) => ({
+  row,
+  artifact: artifactFormat && artifactPrefix ? { format: artifactFormat, r2Prefix: artifactPrefix, architecture: artifactArchitecture } : null,
+});
+
+/** A tenant's model by slug with its registered artifact. */
+export async function findTenantModelWithArtifact(db: Db, tenantId: number, slug: string) {
+  const [hit] = await modelsWithArtifact(db).where(and(eq(tenantModels.tenantId, tenantId), eq(tenantModels.slug, slug)));
+  return hit ? withArtifact(hit) : null;
+}
+
+/** A tenant's models with their registered artifacts, last updated first, at most `limit`. */
+export async function listTenantModelsWithArtifact(db: Db, tenantId: number, limit: number) {
+  const hits = await modelsWithArtifact(db).where(eq(tenantModels.tenantId, tenantId)).orderBy(desc(tenantModels.updatedAt)).limit(limit);
+  return hits.map(withArtifact);
 }

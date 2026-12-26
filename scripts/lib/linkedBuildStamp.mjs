@@ -18,11 +18,15 @@ export function isDistCurrent({ complete, stamp, digest }) {
   return complete === true && typeof stamp === 'string' && stamp.trim() === digest;
 }
 
-/** The verdict of `--check` for the packages found stale: `ok`, and (when not) the message that names them and the fix. */
-export function checkVerdict(staleNames, fixCommand) {
+/**
+ * The verdict of `--check` for the packages found stale: `ok`, and (when not) the message that names them and the fix.
+ * `building`: which of them a process is building at this moment.
+ */
+export function checkVerdict(staleNames, fixCommand, building = []) {
   if (!staleNames.length) return { ok: true, message: '[ensure-linked-builds] every linked dist is current.' };
+  const busy = building.map(({ name, pid }) => `; ${name} is being built now by process ${pid}`).join('');
   return {
     ok: false,
-    message: `[ensure-linked-builds] stale linked dist: ${staleNames.join(', ')} - run ${fixCommand}`,
+    message: `[ensure-linked-builds] stale linked dist: ${staleNames.join(', ')} - run ${fixCommand}${busy}`,
   };
 }

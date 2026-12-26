@@ -7,7 +7,7 @@
  */
 
 export const FNV_OFFSET_BASIS = 2166136261;
-const FNV_PRIME = 16777619;
+export const FNV_PRIME = 16777619;
 
 export function fnv1a32(text: string, seed: number = FNV_OFFSET_BASIS): number {
   let hash = seed >>> 0;

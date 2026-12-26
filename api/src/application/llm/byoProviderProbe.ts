@@ -5,6 +5,8 @@
 import type { Env } from '../../env';
 import { llmProxyForPlan, byoAutoSeedModels } from './LlmProxyService';
 import { byoModelsFor } from './byoModelRouting';
+import { reportedFallback } from '../observability/caughtErrorReporter';
+import { onlyUntrustedHostsOnline } from './egressHosts';
 import { buildHostEgress } from './hostEgress';
 import {
   byoVendorIdFor,
@@ -96,6 +98,7 @@ export async function probeByoProvider(
   opts: ProbeOptions = {},
 ): Promise<ByoProbeResult> {
   const notify = opts.notify ?? true;
+  const callerUserId = opts.callerUserId ?? null;
   const raise = (alert: ProviderAuthAlert, detail: string) => notify
     ? raiseProviderAuthAlert(env, tenantId, alert, detail).then(() => undefined)
     : recordProviderAuthAlert(env, tenantId, alert);
@@ -136,7 +139,7 @@ export async function probeByoProvider(
     openaiCodexAuth: resolved.openaiCodexAuth,
     xaiOAuthToken: resolved.xaiOAuthToken,
     tenantVendorKeys: resolved.vendorKeys,
-    hostEgress: await buildHostEgress(env, tenantId),
+    hostEgress: await buildHostEgress(env, tenantId, callerUserId),
     // Deliberately NOT passing `byoAlertedVendors`: this proxy IS the probe that
     // decides whether an alert should clear, so demoting the vendor it is testing
     // would make the check self-fulfilling. The probe pins one model anyway, so seed
@@ -153,9 +156,11 @@ export async function probeByoProvider(
 
   // Unreachable-from-here, not broken. Leave any existing alert exactly as it was: this
   // probe learned nothing about the credential, so neither raising nor clearing would be
-  // honest, and the status carries the real remedy (connect a runtime).
+  // honest, and the status carries the real remedy (connect a runtime, or have a manager
+  // register the one that is online).
   if (outcome.gatewayReason === 'local_egress_required') {
-    return { provider, ok: false, status: 'local_egress_required', model, checkedAt };
+    const untrusted = await onlyUntrustedHostsOnline(env, tenantId, callerUserId);
+    return { provider, ok: false, status: untrusted ? 'host_not_trusted' : 'local_egress_required', model, checkedAt };
   }
 
   // Raise (not just record): a probe is often the FIRST observation of a breakage, and
@@ -189,7 +194,9 @@ export async function probeTenantByoProviders(
   const creds = await resolveTenantLlmCredentials(env, tenantId);
   const out: Array<{ result: ByoProbeResult; previousAlert: ProviderAuthAlert | null }> = [];
   for (const provider of creds.configuredProviders) {
-    const previousAlert = await loadProviderAuthAlert(env, tenantId, provider).catch(() => null);
+    const previousAlert = await loadProviderAuthAlert(env, tenantId, provider).catch(reportedFallback(null, {
+      source: 'application/llm/byoProviderProbe.ts', operation: 'probeTenantByoProviders.previousAlert', context: { tenantId, provider },
+    }));
     const result = await probeByoProvider(env, tenantId, provider, { creds, ...opts }).catch((err): ByoProbeResult => ({
       provider, ok: false, status: 'failed',
       error: err instanceof Error ? err.message : 'probe failed',

@@ -61,7 +61,8 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.modelKeepsCrashing": t("This model keeps crashing on this device. Remove it, or try another model."),
     "app.gpuLost": t("The GPU stopped working, and this model can't run without it. Restart the editor to use the GPU again, or pick another model."),
     "app.modelFormatUnsupported": t("This model file uses a number format that can't run on this device. Pick another model."),
-    "app.manageLocalModels":t("Manage on-device models"),
+    "app.promptRefused": t("This model can't accept this conversation. Start a new chat, or pick another model."),
+    "app.manageLocalModels": t("Manage on-device models"),
     // A missing adapter base / undownloaded model (`adapter_base_missing`, `model_not_downloaded`): `{0}` is handed back as brain-ui's `{model}` token.
     "app.adapterBaseMissing": t("The base model {0} this adapter was trained on is not on this device yet. Download it to continue.", "{model}"),
     // A base no download here can fetch: the web's sentence, also the native chat's (`downloadModelAction.ts`).

@@ -3,6 +3,7 @@
  * `byoCredentialHealth`.
  */
 import type { Env } from '../../env';
+import { reportedFallback } from '../observability/caughtErrorReporter';
 import { llmProxyForPlan } from './LlmProxyService';
 import { alertHealthStatus } from './providerKeyHealth';
 import {
@@ -213,7 +214,10 @@ export async function probeTenantOpenRouterConnections(
   const connections = await listOpenRouterConnections(env, tenantId);
   const out: Array<{ result: OpenRouterConnectionProbeResult; label: string; previousAlert: ConnectionAuthAlert | null }> = [];
   for (const connection of connections) {
-    const previousAlert = await loadConnectionAuthAlert(env, tenantId, connection.id).catch(() => null);
+    const previousAlert = await loadConnectionAuthAlert(env, tenantId, connection.id)
+      .catch(reportedFallback(null, {
+        source: 'application/llm/openRouterConnectionProbe.ts', operation: 'loadPreviousAlert', context: { tenantId, connectionId: connection.id },
+      }));
     const result = await probeOpenRouterConnection(env, tenantId, connection.id, opts)
       .catch((err): OpenRouterConnectionProbeResult => ({
         connectionId: connection.id, ok: false, status: 'failed', ownKey: connection.hasKey,

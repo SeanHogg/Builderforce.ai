@@ -37,6 +37,7 @@ import {
   type KimiOAuthRequest,
   type KimiParsedBody,
 } from '@builderforce/kimi-oauth';
+import { oauthFetch } from '../shared/providerOAuthConnect';
 import { OAuthDiscoveryError, OAuthExchangeError } from './subscriptionOAuthCode';
 
 
@@ -62,7 +63,7 @@ type KimiDevicePoll =
 
 /** Perform a request the shared protocol module shaped, and hand back the parsed body. */
 async function send(request: KimiOAuthRequest): Promise<{ status: number; body: KimiParsedBody }> {
-  const response = await fetch(request.url, {
+  const response = await oauthFetch(request.url, {
     method: request.method,
     headers: request.headers,
     body: request.body,

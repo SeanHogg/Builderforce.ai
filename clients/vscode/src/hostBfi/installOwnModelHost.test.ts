@@ -26,6 +26,7 @@ vi.mock("./runtime", () => ({
 }));
 vi.mock("./ownModelSpanPoster", () => ({
   createOwnModelSpanPoster: () => h.poster,
+  currentSpanWorkspace: () => ({ tenantId: 1 }),
   installOwnModelSpanPoster: () => h.uninstallPoster,
 }));
 vi.mock("../models/tenantModelRowsHost", () => ({
@@ -39,11 +40,19 @@ vi.mock("../bfApi/transport", () => ({ fetchAuthed: h.fetchAuthed }));
 import { installTenantModelRows } from "../models/tenantModelRows";
 import { installOwnModelHost, refreshTenantModelsForPicker } from "./installOwnModelHost";
 
+/** The machine-wide state every window of the editor shares. */
+function memento() {
+  const values = new Map<string, unknown>();
+  return { get: (key: string) => values.get(key), update: async (key: string, value: unknown) => void values.set(key, value) };
+}
+
 function context() {
   return {
     extensionPath: "/ext",
     globalStorageUri: { fsPath: "/storage" },
     secrets: { get: vi.fn() },
+    extension: { packageJSON: { version: "1.0.0" } },
+    globalState: memento(),
     subscriptions: [] as Array<{ dispose(): void }>,
   };
 }
@@ -102,6 +111,29 @@ describe("installOwnModelHost", () => {
       const report = fail(Object.assign(new Error("other build"), { code: "addon_mismatch" }));
       expect(report).toHaveBeenCalledWith(expect.stringContaining("other build"));
       expect(h.warn.mock.calls).toEqual([[REINSTALL]]);
+    });
+
+    it("regression: warns once per extension version on a machine; every window still reports it", () => {
+      h.warn.mockClear();
+      const globalState = memento();
+      const openWindow = (version: string) => {
+        const report = vi.fn();
+        installOwnModelHost({ ...context(), globalState, extension: { packageJSON: { version } } } as never, {} as never, report);
+        (h.runtimeOptions!.onNativeFailure as (error: unknown) => void)(new Error("no driver"));
+        expect(report).toHaveBeenCalledWith(expect.stringContaining("no driver"));
+        return h.warn.mock.calls.length;
+      };
+      expect([openWindow("1.0.0"), openWindow("1.0.0"), openWindow("1.0.1"), openWindow("1.0.1")]).toEqual([1, 1, 2, 2]);
+    });
+
+    it("a warning that could not be recorded is still shown, and the failure reported", async () => {
+      h.warn.mockClear();
+      const report = vi.fn();
+      const globalState = { get: () => undefined, update: async () => Promise.reject(new Error("storage is read-only")) };
+      installOwnModelHost({ ...context(), globalState } as never, {} as never, report);
+      (h.runtimeOptions!.onNativeFailure as (error: unknown) => void)(new Error("no driver"));
+      expect(h.warn).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(report).toHaveBeenCalledWith(expect.stringContaining("storage is read-only")));
     });
 
     it("the message text never decides the advice", () => {

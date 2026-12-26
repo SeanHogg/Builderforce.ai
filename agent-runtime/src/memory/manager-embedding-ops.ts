@@ -187,7 +187,7 @@ export abstract class MemoryManagerEmbeddingOps extends MemoryManagerSyncOps {
 
     if (this.embeddingRevision.held) {
       throw new Error(
-        "the local embedding engine cannot embed yet, so new notes are not indexed (the stored index is kept)",
+        "the local embedding engine cannot make this index's vectors (it is not ready, or older than the index), so new notes are not indexed (the stored index is kept)",
       );
     }
     const missingChunks = missing.map((m) => m.chunk);

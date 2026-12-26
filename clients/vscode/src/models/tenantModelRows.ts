@@ -23,6 +23,7 @@ import {
   type LocalModel,
   type TenantArtifactListing,
 } from "@seanhogg/builderforce-local-inference";
+import type { TenantCatalogSnapshot } from "@builderforce/agent-tools/node-bfi-host";
 import { downloadTraceOf, isTraceId, type ArtifactDigestAlg, type ArtifactManifest } from "@builderforce/model-artifact";
 import { ttlCache } from "../localFirst/ttlCache";
 import { messageOf } from "../shared/messageOf";
@@ -60,8 +61,9 @@ export interface TenantModelView extends TenantModelRoutingView {
 export interface TenantModelRowsDeps {
   /** The authenticated JSON read (current workspace); undefined when signed out. */
   fetchJson<T>(path: string): Promise<T | undefined>;
-  /** Whether a row's files are in the machine store (the host runtime's store). */
-  status(ref: string): Promise<"absent" | "ready">;
+  /** Whether a row's files are in the machine store (the host runtime's store), looked up in `snapshot`:
+   *  the listing this refresh just read, which `rows()` / `manifestOf()` do not answer yet. */
+  status(ref: string, snapshot: TenantCatalogSnapshot): Promise<"absent" | "ready">;
   /** Where a failed read is reported. */
   report(line: string): void;
   ttlMs?: number;
@@ -86,25 +88,32 @@ export interface TenantModelRows {
    * changed the rows.
    */
   refreshAfterChange(): Promise<boolean>;
-  /** Drop the answer (signed out / another workspace): rows read as none until the next refresh. */
+  /** Drop the answer and the traces minted for it (signed out / another workspace): rows read as none until the next refresh. */
   reset(): void;
 }
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
 
-/** The trace minted for an artifact the API listed without one: ONE per artifact for the session. */
-const mintedTraces = new Map<string, string>();
+/** The traces ONE signed-in session minted, by artifact id, for artifacts the API listed without one. */
+export interface TenantTraceSession {
+  readonly minted: Map<string, string>;
+}
 
-/** The journey trace of `artifactId`: the listed one, else one minted once and kept, so the route, download and decode spans share it. */
-export function tenantTraceId(artifactId: string, listed?: string): string {
+const newTraceSession = (): TenantTraceSession => ({ minted: new Map() });
+
+/** The session in force. `reset()` replaces it whole; a read keeps the one it started under, so a late one writes only there. */
+let traceSession = newTraceSession();
+
+/** The journey trace of `artifactId`: the listed one, else one minted once per session, so the route, download and decode spans share it. */
+export function tenantTraceId(artifactId: string, listed?: string, session: TenantTraceSession = traceSession): string {
   if (isTraceId(listed)) return listed;
-  let trace = mintedTraces.get(artifactId);
-  if (!trace) mintedTraces.set(artifactId, (trace = randomTraceId()));
+  let trace = session.minted.get(artifactId);
+  if (!trace) session.minted.set(artifactId, (trace = randomTraceId()));
   return trace;
 }
 
 /** One artifact view as the listing `tenantCatalogRows` maps; null when it is not a usable view. */
-export function tenantListingOf(view: TenantArtifactView, names: ReadonlyMap<string, string>): TenantArtifactListing | null {
+export function tenantListingOf(view: TenantArtifactView, names: ReadonlyMap<string, string>, session?: TenantTraceSession): TenantArtifactListing | null {
   const id = str(view.id);
   const format = str(view.format);
   if (!id || !format) return null;
@@ -119,7 +128,7 @@ export function tenantListingOf(view: TenantArtifactView, names: ReadonlyMap<str
   });
   const label = names.get(id);
   const architecture = str(view.architecture);
-  const traceId = tenantTraceId(id, downloadTraceOf({ traceId: str(view.manifest?.traceId) }, str(view.traceId)));
+  const traceId = tenantTraceId(id, downloadTraceOf({ traceId: str(view.manifest?.traceId) }, str(view.traceId)), session);
   const baseArtifactId = str(view.baseArtifactId);
   const adapterOf = str(view.adapterOf);
   const baseHfRepo = str(view.baseHfRepo);
@@ -137,14 +146,14 @@ export function tenantListingOf(view: TenantArtifactView, names: ReadonlyMap<str
 }
 
 /** The tenant listing (artifacts plus the names of the registered models over them) as rows. */
-export function tenantRowsOf(artifacts: readonly TenantArtifactView[], models: readonly TenantModelView[]): LocalCatalogModel[] {
+export function tenantRowsOf(artifacts: readonly TenantArtifactView[], models: readonly TenantModelView[], session?: TenantTraceSession): LocalCatalogModel[] {
   const names = new Map<string, string>();
   for (const m of models) {
     const artifactId = str(m.artifactId);
     const name = typeof m.name === "string" ? m.name.trim() : "";
     if (artifactId && name && !names.has(artifactId)) names.set(artifactId, name);
   }
-  const listings = artifacts.map((a) => tenantListingOf(a, names)).filter((l): l is TenantArtifactListing => l !== null);
+  const listings = artifacts.map((a) => tenantListingOf(a, names, session)).filter((l): l is TenantArtifactListing => l !== null);
   return tenantCatalogRows(listings);
 }
 
@@ -154,6 +163,22 @@ export function tenantManifestsOf(artifacts: readonly TenantArtifactView[]): Rea
   for (const view of artifacts) {
     const id = str(view.id);
     if (id && view.manifest && view.manifest.id === id) out.set(id, view.manifest as unknown as ArtifactManifest);
+  }
+  return out;
+}
+
+/**
+ * What the store checks each row against: {@link tenantManifestsOf}, plus a manifest that does NOT name
+ * its own artifact, reported here. The store refuses that one (not ready, no download); leaving it out
+ * would read as "no listing to compare with", the offline case, and could answer ready.
+ */
+function storeManifestsOf(artifacts: readonly TenantArtifactView[], report: (line: string) => void): ReadonlyMap<string, ArtifactManifest> {
+  const out = new Map(tenantManifestsOf(artifacts));
+  for (const view of artifacts) {
+    const id = str(view.id);
+    if (!id || !view.manifest || out.has(id)) continue;
+    report(`[models] tenant model ${id}: its listed manifest names artifact ${String(view.manifest.id)}; unavailable`);
+    out.set(id, view.manifest as unknown as ArtifactManifest);
   }
   return out;
 }
@@ -230,17 +255,22 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
   let generation = 0;
 
   const read = async (): Promise<Answer> => {
+    // Taken before the first await: a read that outlives a reset mints nothing for the session after it.
+    const session = traceSession;
     const [artifacts, models] = await Promise.all([
       deps.fetchJson<{ artifacts?: TenantArtifactView[] }>(TENANT_ARTIFACTS_PATH),
       deps.fetchJson<{ models?: TenantModelView[] }>(TENANT_MODELS_PATH),
     ]);
     // Signed out: the tenant has no models on this machine's pickers.
     if (!artifacts) return NO_ANSWER;
-    const rows = tenantRowsOf(artifacts.artifacts ?? [], models?.models ?? []);
+    const rows = tenantRowsOf(artifacts.artifacts ?? [], models?.models ?? [], session);
+    const manifests = storeManifestsOf(artifacts.artifacts ?? [], deps.report);
+    // Readiness is asked of THIS listing; every other caller keeps the published answer until the commit below.
+    const snapshot: TenantCatalogSnapshot = { rows, manifestOf: (artifactId) => manifests.get(artifactId) };
     const routing = tenantRoutingOf(rows, artifacts.artifacts ?? [], models?.models ?? []);
     const picker = await Promise.all(
       rows.map(async (row) => {
-        const ready = await deps.status(row.ref).then(
+        const ready = await deps.status(row.ref, snapshot).then(
           (s) => s === "ready",
           (e: unknown) => {
             deps.report(`[models] tenant model ${row.ref}: store unreadable: ${messageOf(e)}`);
@@ -250,7 +280,7 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
         return tenantPickerModel(row, ready);
       }),
     );
-    return { rows, models: picker, routing, manifests: tenantManifestsOf(artifacts.artifacts ?? []) };
+    return { rows, models: picker, routing, manifests };
   };
 
   const refresh = (force = false): Promise<boolean> => {
@@ -310,6 +340,8 @@ export function createTenantModelRows(deps: TenantModelRowsDeps): TenantModelRow
       inflight = undefined;
       cache.invalidate();
       last = NO_ANSWER;
+      // Another tenant may list the same legacy id: its journey is not the ended session's.
+      traceSession = newTraceSession();
     },
   };
 }

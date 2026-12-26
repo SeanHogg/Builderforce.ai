@@ -109,8 +109,9 @@ export function CanvasBoardMenuBody({ onDismiss }: { onDismiss: () => void }) {
         {threeD.dropToLayers && <button type="button" className={styles.sessionActionButton} onClick={threeD.dropToLayers} aria-label={tCommands('threeD.dropToLayers')} title={tCommands('threeD.dropToLayers')}><Icon name="drop-to-layers" size={null} /></button>}
       </>}
       {/* WHAT EVERY SURFACE HAS. This canvas's files and its readable outline are about
-          the SESSION, not about which way it is being read. */}
-      {canvasDocksIn('view').map(({ id, icon }) => <button key={id} type="button" className={styles.sessionActionButton} onClick={() => toggle(id)} aria-pressed={open === id} aria-label={dockTitle(id)} title={dockTitle(id)}><Icon {...icon} size={null} /></button>)}
+          the SESSION, not about which way it is being read. On a phone this menu fills the
+          screen, so it leaves when it opens one: it would hide the panel it just opened. */}
+      {canvasDocksIn('view').map(({ id, icon }) => <button key={id} type="button" className={styles.sessionActionButton} onClick={() => { toggle(id); if (phoneViewport) onDismiss(); }} aria-pressed={open === id} aria-label={dockTitle(id)} title={dockTitle(id)}><Icon {...icon} size={null} /></button>)}
     </div>
 
     <span className={commandBarStyles.moreMenuHeading}>{t('createAndView')}</span>

@@ -28,7 +28,28 @@ test.describe('Creation Canvas deployed product matrix', () => {
     const videoId = '44444444-4444-4444-8444-444444444444';
     let publishedAssets = false;
     let generatedVideo = false;
+    const objects = [
+      { id: websiteId, kind: 'website', resourceType: null, resourceId: null, canvasData: { x: 120, y: 120 }, content: { title: 'Launch site', websiteHeadline: 'Ship the idea', websiteBody: 'A real deployed outcome.', websiteCta: 'Begin', websiteAccent: '#3978f6' } },
+      { id: projectObjectId, kind: 'project', resourceType: 'project', resourceId: '77', canvasData: { x: 560, y: 120 }, content: { title: 'Launch project', status: 'Active' } },
+      { id: videoId, kind: 'video', resourceType: null, resourceId: null, canvasData: { x: 120, y: 560 }, content: { title: 'Launch video', prompt: 'A bright product reveal', maxFrames: 1 } },
+    ];
 
+    // The board's cards and title come from the sync pull, and its edits leave through the sync push (057a1dd8e). Neither may reach the server.
+    await page.route('**/api/sync/v1/pull', async (route) => {
+      const { destination, boardIds } = route.request().postDataJSON() as { destination: unknown; boardIds?: string[] };
+      if (!boardIds?.includes(sessionId)) return route.fallback();
+      const at = new Date().toISOString();
+      const record = (entityType: string, id: string, payload: object) => ({ id, entityType, schemaVersion: 1, version: 1, destination, occurredAt: at, updatedAt: at, payload });
+      return route.fulfill({ json: { records: [
+        record('canvas-board', sessionId, { title: 'Delivery E2E', canvasRevision: 1 }),
+        ...objects.map(({ id, ...object }) => record('canvas-object', id, { boardId: sessionId, ...object })),
+        record('canvas-edge', '55555555-5555-4555-8555-555555555555', { boardId: sessionId, source: websiteId, target: projectObjectId, kind: 'delivery', data: { label: 'publishes', metadata: {} } }),
+      ] } });
+    });
+    await page.route('**/api/sync/v1/push', (route) => {
+      const { events } = route.request().postDataJSON() as { events: { eventId: string }[] };
+      return route.fulfill({ json: { receipts: events.map(({ eventId }) => ({ eventId, status: 'accepted', receivedAt: new Date().toISOString() })) } });
+    });
     await page.route('**/api/creation-sessions/quotas', (route) => route.fulfill({ json: { usage: { sessions: 1, templates: 0 }, limits: { sessions: 20, collaboratorsPerSession: 10, templates: 10, historyPerSession: 50, datasetRows: 500, realtimeEditors: 10, artifactBytesPerSession: 10_000_000 } } }));
     await page.route(`**/api/creation-sessions/${sessionId}*`, async (route) => {
       const request = route.request();
@@ -41,11 +62,7 @@ test.describe('Creation Canvas deployed product matrix', () => {
       return route.fulfill({ json: {
         session: { id: sessionId, title: 'Delivery E2E', description: null, status: 'active', preview: null, revision: 1, canvasRevision: 1, lastActivityAt: new Date().toISOString(), createdAt: new Date().toISOString(), role: 'owner' },
         role: 'owner', currentUserId: 'e2e-user', projectIds: [77], members: [], personalViewport: null,
-        objects: [
-          { id: websiteId, kind: 'website', resourceType: null, resourceId: null, canvasData: { x: 120, y: 120 }, content: { title: 'Launch site', websiteHeadline: 'Ship the idea', websiteBody: 'A real deployed outcome.', websiteCta: 'Begin', websiteAccent: '#3978f6' } },
-          { id: projectObjectId, kind: 'project', resourceType: 'project', resourceId: '77', canvasData: { x: 560, y: 120 }, content: { title: 'Launch project', status: 'Active' } },
-          { id: videoId, kind: 'video', resourceType: null, resourceId: null, canvasData: { x: 120, y: 560 }, content: { title: 'Launch video', prompt: 'A bright product reveal', maxFrames: 1 } },
-        ],
+        objects,
         connections: [{ id: '55555555-5555-4555-8555-555555555555', sourceObjectId: websiteId, targetObjectId: projectObjectId, kind: 'delivery', label: 'publishes' }],
       } });
     });
@@ -94,10 +111,13 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await expect(page.getByText('Top requested features', { exact: true }).filter({ visible: true })).toBeVisible();
 
     await openOutline(page);
-    await expect(page.getByRole('button', { name: /focus .*workflow/i }).first()).toBeVisible();
+    // A new board holds only Brain, so everything else in the outline is what the template placed.
+    for (const title of ['Customer feedback', 'Top requested features', 'Feature concept set', 'Opportunity evaluation']) {
+      await expect(page.getByRole('button', { name: `Focus ${title}`, exact: true })).toBeVisible();
+    }
 
     const composer = page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('textbox');
-    await composer.fill('Evaluate this campaign workflow and landing page, then propose improvements');
+    await composer.fill('Evaluate the top requested features and the opportunity evaluation, then propose improvements');
     await page.getByRole('button', { name: /send to brain/i }).click();
     await expect(page.getByText(/review brain changes/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: /apply \d+ selected/i })).toBeEnabled();
@@ -112,15 +132,19 @@ test.describe('Creation Canvas deployed product matrix', () => {
     await prepareCanvasPage(page);
     await openLocalCanvas(page);
 
+    // A new board holds only Brain; the Campaign studio template places a workflow, as a section with its steps.
+    await page.getByRole('button', { name: /more session actions/i }).click();
+    await page.getByRole('button', { name: /^templates$/i }).click();
+    await page.getByRole('button', { name: /^Campaign studio Marketplace/i }).click();
     await openPlace(page, 'Board');
     await openOutline(page);
-    await page.getByRole('button', { name: /focus fall campaign workflow/i }).click();
-    await page.getByRole('button', { name: 'Open on canvas', exact: true }).click();
-    // The workflow editor now focuses a section of the same board.
-    await page.getByTestId('canvas-node-frame').filter({ hasText: 'Fall campaign workflow' }).getByTestId('canvas-frame-open').click();
+    await page.getByRole('button', { name: 'Focus Campaign workflow', exact: true }).click();
+    // The workflow editor focuses a section of the same board, opened from the section itself.
+    await page.getByLabel('Selection actions').getByRole('button', { name: 'Focus', exact: true }).click();
+    await page.getByTestId('canvas-node-frame').filter({ hasText: 'Campaign workflow' }).getByTestId('canvas-frame-open').click();
     const workflow = page.getByTestId('canvas-frame-focus');
     await expect(workflow).toBeVisible();
-    await expect(workflow).toContainText('Fall campaign workflow');
+    await expect(workflow).toContainText('Campaign workflow');
     await workflow.getByRole('button', { name: 'Exit section' }).click();
     await expect(workflow).toBeHidden();
 

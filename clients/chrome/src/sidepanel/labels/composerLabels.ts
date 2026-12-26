@@ -149,6 +149,8 @@ const CONNECTIONS_KEY: Readonly<Record<string, MessageKey>> = {
   errStart: 'connErrStart',
   errFailed: 'connErrFailed',
   errManagerRequired: 'connErrManagerRequired',
+  errDeveloperRequired: 'connErrDeveloperRequired',
+  errTestCooldown: 'connErrTestCooldown',
 };
 
 const PICKER_KEY: Readonly<Record<string, MessageKey>> = {

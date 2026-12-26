@@ -23,7 +23,8 @@ export function modelGroupLabel(group: ModelGroup, labels: PromptOptionsLabels):
   return labels[GROUP_LABEL[group]];
 }
 
-/** One model row (also used by the flat list). An `unavailable` one shows its reason and cannot be picked. */
+/** One model row (also used by the flat list). An `unavailable` one shows its reason and cannot be picked; it is
+ *  `aria-disabled`, not `disabled`, so the keyboard still reaches it and a screen reader says why. */
 export function ModelOption({ item, active, labels, onPick }: {
   item: ModelItem;
   active: boolean;
@@ -35,10 +36,10 @@ export function ModelOption({ item, active, labels, onPick }: {
       type="button"
       role="option"
       aria-selected={active}
-      disabled={item.unavailable}
+      aria-disabled={item.unavailable}
       className={`bf-pmenu__option${active ? ' is-active' : ''}${item.unavailable ? ' is-locked' : ''}`}
       title={item.title}
-      onClick={() => onPick(item)}
+      onClick={() => { if (!item.unavailable) onPick(item); }}
     >
       <span className="bf-pmenu__optName">{item.label}</span>
       <span className="bf-pmenu__optTag">{modelCategoryLabel(item.category, labels)}</span>

@@ -283,13 +283,21 @@
   /* A SHEET, not a popover. `placement='sheet'` is what the actions sheet and the app
        bar's own menus declare: they are not opened from a bar (there is no bar at this
        width), so "above the button that opened me" has no anchor to mean anything against.
-       It stops under the canvas app bar and sits ON the composer, both measured, and
-       scrolls down — the direction a thumb expects. */
+       It starts under the canvas app bar (measured), ends above the bottom navigation, and
+       scrolls between them. It covers the prompt while it is open (`.canvasPhoneChrome` in
+       chrome.module.css raises it): at 200% zoom the prompt fills everything between the
+       app bar and the navigation, so a sheet that stopped at the prompt had no height.
+
+       THE TRIGGERS ARE NOT ITS BOX. Both wrappers are `position:relative` for the desktop
+       popovers; left like that here, a sheet with `left:0; right:0` was as wide as the
+       36px button that opened it. Static, the sheet is laid out in the phone chrome. */
+  :global([data-canvas-shell]:not([data-host='editor'])) .handoffGroup,
+  :global([data-canvas-shell]:not([data-host='editor'])) .canvasAppBarRoster { position:static; }
   :global([data-canvas-shell]:not([data-host='editor'])) .moreMenu[data-placement='sheet'] {
   top:calc(var(--canvas-top-chrome-space) + 8px);
-      right:0; bottom:var(--composer-space); left:0;
+      right:0; bottom:auto; left:0;
       z-index:18;
-      width:auto; max-height:none;
+      width:auto; max-height:calc(100dvh - var(--mobile-nav-height, 0px) - var(--canvas-top-chrome-space) - 8px);
       display:flex; flex-direction:column; gap:4px;
       padding:0 16px 20px;
       border-bottom:0; border-radius:var(--radius-lg) var(--radius-lg) 0 0;
@@ -298,12 +306,12 @@
   :global([data-canvas-shell]:not([data-host='editor'])) .moreMenu { bottom:calc(100% + 10px); right:0; width:min(300px,calc(100vw - 16px)); max-height:calc(100dvh - 120px); overflow-y:auto; overscroll-behavior:contain; grid-template-columns:1fr; box-sizing:border-box; }
   :global([data-canvas-shell]:not([data-host='editor'])) .moreMenu button, :global([data-canvas-shell]:not([data-host='editor'])) .moreMenu label { min-height:40px; padding:8px 10px; font-size:12px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .moreMenu select { max-width:50%; min-height:32px; }
-  :global([data-canvas-shell]:not([data-host='editor'])) .shareMenu { bottom:calc(100% + 10px); right:0; width:min(300px,calc(100vw - 16px)); max-height:calc(100dvh - 120px); overflow-y:auto; overscroll-behavior:contain; box-sizing:border-box; }
+  :global([data-canvas-shell]:not([data-host='editor'])) .shareMenu { top:calc(var(--canvas-top-chrome-space) + 8px); right:8px; bottom:auto; left:8px; width:auto; max-height:calc(100dvh - var(--mobile-nav-height, 0px) - var(--canvas-top-chrome-space) - 16px); overflow-y:auto; overscroll-behavior:contain; box-sizing:border-box; }
   :global([data-canvas-shell]:not([data-host='editor'])) .shareMenu button { min-height:40px; }
   :global([data-canvas-shell]:not([data-host='editor'])) .shareMenu > div { flex-wrap:wrap; }
   :global([data-canvas-shell]:not([data-host='editor'])) .shareMenu input, :global([data-canvas-shell]:not([data-host='editor'])) .shareMenu select { min-height:40px; flex:1 1 140px; }
   /* A big picker sheet, not a tight popover — it still reads from the TOP of the
        screen regardless of where its `•••` trigger sits, so `bottom` is reset rather
        than restated. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .templateMenu { top:8px; right:8px; left:8px; bottom:auto; width:auto; max-height:calc(100% - var(--composer-space) - 16px); box-sizing:border-box; }
+  :global([data-canvas-shell]:not([data-host='editor'])) .templateMenu { top:8px; right:8px; left:8px; bottom:auto; width:auto; max-height:calc(100dvh - var(--mobile-nav-height, 0px) - 16px); box-sizing:border-box; }
 }

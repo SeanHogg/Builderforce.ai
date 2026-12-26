@@ -5,14 +5,15 @@
  * It was written four times (scoped-token mint, the auth middleware's scoped-token branch,
  * the VS Code workspace switch and the key → session exchange), each spelling the same
  * 401 'Invalid or revoked API key'. They all call here now; the predicate itself stays in
- * {@link resolveEditorKeySession} (gateway auth's key loader) and `keyMayActAsMember`.
+ * {@link resolveEditorKeySession} (gateway auth's key loader) and `keyIsUnrestricted`.
  *
  * Application layer: returns a typed refusal, never an HTTP response, so a route / middleware
  * only maps `{ status, code, message }` onto its own envelope.
  */
 import type { Db } from '../../infrastructure/database/connection';
+import { coerceStringArrayOrNull } from '../../domain/shared/jsonColumn';
 import { resolveEditorKeySession } from './gatewayAccess';
-import { scopesOfKeyRow, keyMayActAsMember } from './tenantApiKeyService';
+import { scopesOfKeyRow, keyIsUnrestricted } from './tenantApiKeyService';
 
 type EditorKeyRefusal = {
   ok: false;
@@ -76,13 +77,13 @@ export async function assertLiveEditorKey(
 /**
  * The same gate for a key PRESENTED for exchange (`/api/auth/tenant-api-key-token`), where the
  * caller already holds the key's row (looked up by secret hash): a missing or revoked row, or a
- * scoped key (a public `bfr_` site key above all, which is a least-privilege service token and
- * never becomes a member session), gets the one answer an unknown key gets.
+ * key limited by scopes or an origin allowlist (a public `bfr_` site key above all, which is a
+ * least-privilege token and never becomes a member session), gets the one answer an unknown key gets.
  */
-export function assertExchangeableKeyRow<T extends { revokedAt: Date | null; scopesJson?: unknown }>(
+export function assertExchangeableKeyRow<T extends { revokedAt: Date | null; scopesJson?: unknown; allowedOrigins?: unknown }>(
   row: T | undefined,
 ): { ok: true; row: T } | EditorKeyRefusal {
   if (!row || row.revokedAt) return INVALID_API_KEY;
-  if (!keyMayActAsMember(scopesOfKeyRow(row))) return INVALID_API_KEY;
+  if (!keyIsUnrestricted({ scopes: scopesOfKeyRow(row), allowedOrigins: coerceStringArrayOrNull(row.allowedOrigins) })) return INVALID_API_KEY;
   return { ok: true, row };
 }

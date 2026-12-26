@@ -1,38 +1,17 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary.
 
 import { useTranslations } from 'next-intl';
-import { modelRemedies, requestComposerMenu, type ChatErrorBannerProps } from '@seanhogg/builderforce-brain-ui';
+import { modelRemedies, requestComposerMenu, type ChatErrorBannerLabels, type ChatErrorBannerProps } from '@seanhogg/builderforce-brain-ui';
 import { useWebInferenceMode } from '@/lib/localFirst/useWebInferenceMode';
 import { downloadBrowserModel } from '@/lib/brain/downloadBrowserModel';
 import { useToast } from '@/components/ToastProvider';
 
 type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocalModel' | 'onPickModel' | 'onDownloadModel'> & {
-  labels: Pick<
-    NonNullable<ChatErrorBannerProps['labels']>,
-    | 'noLocalModel'
-    | 'switchToHybrid'
-    | 'downloadLocalModel'
-    | 'noSpecificModel'
-    | 'modelLacksTools'
-    | 'pickModel'
-    | 'engineCrashed'
-    | 'engineDetached'
-    | 'modelKeepsCrashing'
-    | 'continuationTimedOut'
-    | 'manageLocalModels'
-    | 'modelUnresponsive'
-    | 'chooseAnotherModel'
-    | 'failoverOff'
-    | 'failoverSettings'
-    | 'providerSignIn'
-    | 'platformRefusedMode'
-    | 'platformRefusedSync'
-    | 'platformRefusedSetting'
-    | 'adapterBaseMissing'
-    | 'adapterBaseMissingNoDownload'
-    | 'modelNotDownloaded'
-    | 'modelNotDownloadedUnnamed'
-    | 'downloadModel'
+  /** Every label but those `BrainErrorBanner` words itself and the two buttons the web never offers, so a field the shared
+   *  banner gains is a compile error here, never a silently English sentence. */
+  labels: Omit<
+    ChatErrorBannerLabels,
+    'upgrade' | 'upgradeToPlan' | 'addCard' | 'signIn' | 'dismiss' | 'reconnect' | 'signInToProvider'
   >;
 };
 
@@ -54,6 +33,7 @@ type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocal
  */
 export function useModelRemedies(onDismiss: () => void, composerId: string, retry?: () => void): Remedies {
   const t = useTranslations('brain');
+  const tList = useTranslations('chatInput');
   const toast = useToast();
   const inference = useWebInferenceMode();
   return {
@@ -78,6 +58,7 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       modelNotDownloaded: t('modelNotDownloaded', { model: '{model}' }),
       modelNotDownloadedUnnamed: t('modelNotDownloadedUnnamed'),
       downloadModel: t('downloadModel', { model: '{model}' }),
+      noModel: t('noModel'),
       noLocalModel: t('noLocalModel'),
       switchToHybrid: t('switchToHybrid'),
       downloadLocalModel: t('downloadLocalModel'),
@@ -90,6 +71,12 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       engineCrashed: t('engineCrashed'),
       engineDetached: t('engineDetached'),
       modelKeepsCrashing: t('modelKeepsCrashing'),
+      gpuLost: t('gpuLost'),
+      modelFormatUnsupported: t('modelFormatUnsupported'),
+      promptRefused: t('promptRefused'),
+      // A model of a family no local engine loads, or too big for the GPU: the model list's own sentences.
+      localReasonArchitecture: tList('localReasonArchitecture'),
+      localReasonVram: tList('localReasonVram'),
       continuationTimedOut: t('continuationTimedOut'),
       manageLocalModels: t('manageLocalModels'),
       // The selected model stopped answering (`model_unresponsive`): the message names it, the button opens the Model tab.

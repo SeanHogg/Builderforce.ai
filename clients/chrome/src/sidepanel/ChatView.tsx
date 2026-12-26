@@ -46,6 +46,7 @@ import { ConfirmCard } from './ConfirmCard';
 import { connectRequiredProvider } from '../inference/connectedAccount';
 import { KimiConnectCard } from './KimiConnect';
 import { useInferenceModeState, useRun, useServices, useViewerId } from './hooks';
+import { withRovrChatErrors } from './labels/chatErrorLabels';
 import { rovrLookup } from './labels/rovrLookup';
 import { RovrComposer } from './RovrComposer';
 import { rovrStarters } from './rovrStarters';
@@ -107,7 +108,8 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
   const chatOptions = useRovrChatOptions(chat, onChatsChanged);
   // The transcript's copy — and the pending question's, from the same `brain.timeline` catalog.
   const [labels, askLabels] = useMemo(() => {
-    const lookup = timelineCatalogLookup(catalogs[uiCatalogLocale()]);
+    // A failed turn reads the same in the error row and in the banner below (`labels.chatError`).
+    const lookup = withRovrChatErrors(timelineCatalogLookup(catalogs[uiCatalogLocale()]));
     return [
       timelineLabelsFrom(lookup, { assistant: 'Rovr', empty: t('chatEmpty') }),
       { ...stringsFrom(DEFAULT_ASK_USER_LABELS, lookup), askDismiss: t('dismiss') },
@@ -308,33 +310,7 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
               onProviderSignIn={() => onOpenSettings()}
               onUpgrade={() => void chrome.tabs.create({ url: PRICING_URL })}
               onValidateCard={() => void chrome.tabs.create({ url: PRICING_URL })}
-              labels={{
-                signIn: t('signIn'),
-                reconnect: t('signIn'),
-                noModel: t('needModelOrSignIn'),
-                noLocalModel: t('noLocalModel'),
-                switchToHybrid: t('switchToHybrid'),
-                downloadLocalModel: t('downloadLocalModel'),
-                noSpecificModel: t('noSpecificModel'),
-                modelLacksTools: t('modelLacksTools'),
-                pickModel: t('pickModel'),
-                modelUnresponsive: t('modelUnresponsive'),
-                chooseAnotherModel: t('chooseAnotherModel'),
-                providerSignIn: t('providerSignIn'),
-                signInToProvider: t('signInToProvider'),
-            engineCrashed: t('engineCrashed'),
-            engineDetached: t('engineDetached'),
-            modelKeepsCrashing: t('modelKeepsCrashing'),
-            continuationTimedOut: t('continuationTimedOut'),
-            manageLocalModels: t('manageLocalModels'),
-                platformRefusedMode: t('platformRefusedMode'),
-                platformRefusedSync: t('platformRefusedSync'),
-                platformRefusedSetting: t('platformRefusedSetting'),
-                upgrade: t('upgrade'),
-                upgradeToPlan: t('upgradeToPlan'),
-                addCard: t('addCard'),
-                dismiss: t('dismiss'),
-              }}
+              labels={labels.chatError}
             />
           ) : null}
         </>

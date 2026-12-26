@@ -87,6 +87,13 @@ export interface UploadSessionRepository {
   putPart(part: NewUploadPartRecord & PartWriter, claimStaleBefore: Date): Promise<boolean>;
   /** Hide any earlier ETag before touching R2. Different slots may stream in parallel. */
   reservePart(writer: PartWriter, staleBefore: Date): Promise<boolean>;
+  /**
+   * The writer fence, asked before a part's last bytes reach R2 (`PartBody`): true only while the slot is
+   * still this writer's and no live claim holds the upload, and in the same statement the reservation
+   * starts again from now, so nobody can take the slot over while R2 stores the part.
+   */
+  renewPart(writer: PartWriter, claimStaleBefore: Date): Promise<boolean>;
+  /** Give the slot up, only while it is still this writer's (a retry then need not wait for it to go stale). */
   abandonPart(writer: PartWriter): Promise<void>;
   /** Every part of the upload, WITHOUT header bytes. */
   listParts(uploadId: string, tenantId: number): Promise<UploadPartRecord[]>;

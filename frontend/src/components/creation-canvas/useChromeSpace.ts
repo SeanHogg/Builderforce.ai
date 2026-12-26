@@ -72,7 +72,10 @@ export function useChromeSpace(
     const publish = () => {
       const hostBox = element.getBoundingClientRect();
       const box = measured.getBoundingClientRect();
-      const band = edge === 'top' ? box.bottom - hostBox.top : hostBox.bottom - box.top;
+      // The rects are in viewport pixels, the variable is read back in the host's own: under CSS `zoom` those
+      // differ, and an unconverted band was zoomed twice (a 240px prompt reserved 480px at 200%).
+      const zoom = element.currentCSSZoom || 1;
+      const band = (edge === 'top' ? box.bottom - hostBox.top : hostBox.bottom - box.top) / zoom;
       element.style.setProperty(property, `${Math.max(0, Math.round(band) + gap)}px`);
     };
 

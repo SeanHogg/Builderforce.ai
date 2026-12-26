@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { fill } from '../spend/format';
-import { healthLabel, type ComposerConnections, type ConnectionsLabels, type ProviderConnection } from './types';
+import { healthLabel, type ComposerConnections, type ConnectionsLabels, type ProviderConnection, type ProviderConnectionsPort } from './types';
 import { useProviderReconnect, type ReconnectFailure } from './useProviderReconnect';
 
 export interface ConnectionRowProps {
@@ -20,9 +20,18 @@ function failureText(failure: ReconnectFailure, labels: ConnectionsLabels): stri
   switch (failure.reason) {
     case 'denied': return labels.errDenied;
     case 'expired': return labels.errExpired;
+    case 'manager_required': return labels.errManagerRequired;
     case 'unavailable': return failure.detail ? `${labels.errStart} ${failure.detail}` : labels.errStart;
     default: return failure.detail ? `${labels.errFailed} ${failure.detail}` : labels.errFailed;
   }
+}
+
+function testFailureText(
+  { refusal, message }: Awaited<ReturnType<ProviderConnectionsPort['test']>>, labels: ConnectionsLabels,
+): string {
+  if (refusal === 'developer_required') return labels.errDeveloperRequired;
+  if (refusal === 'cooldown') return labels.errTestCooldown;
+  return message ?? labels.errFailed;
 }
 
 export function ConnectionRow({ row, connections, labels, onChanged, onReconnected }: ConnectionRowProps) {
@@ -42,7 +51,7 @@ export function ConnectionRow({ row, connections, labels, onChanged, onReconnect
     try {
       const result = await connections.client.test(row.provider);
       if (result.health) onChanged({ health: result.health });
-      setNote(result.ok ? { ok: true, text: labels.testOk } : { ok: false, text: result.message ?? labels.errFailed });
+      setNote(result.ok ? { ok: true, text: labels.testOk } : { ok: false, text: testFailureText(result, labels) });
     } catch (error) {
       setNote({ ok: false, text: error instanceof Error ? error.message : labels.errFailed });
     } finally {
@@ -93,9 +102,17 @@ export function ConnectionRow({ row, connections, labels, onChanged, onReconnect
         </div>
       ) : (
         <div className="bf-conn__actions">
-          <button type="button" className="bf-conn__btn" disabled={busy} onClick={() => void test()}>
+          <button
+            type="button"
+            className="bf-conn__btn"
+            disabled={busy || row.testAllowed === false}
+            title={row.testAllowed === false ? labels.errDeveloperRequired : undefined}
+            onClick={() => void test()}
+          >
             {testing ? labels.testing : labels.test}
           </button>
+          {/* Beside the button as text too: a touch screen never shows the tooltip. */}
+          {row.testAllowed === false && <span className="bf-conn__kind">{labels.errDeveloperRequired}</span>}
           {row.reconnectable && (
             <button
               type="button"

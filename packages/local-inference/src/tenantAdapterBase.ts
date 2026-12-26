@@ -18,6 +18,7 @@
  * Pure: listings and catalog rows in, the base out.
  */
 
+import { adapterBaseRef } from '@builderforce/model-artifact';
 import type { LocalCatalogModel } from './catalog.js';
 import type { TenantArtifactListing } from './tenantCatalog.js';
 
@@ -52,12 +53,13 @@ export function resolveTenantAdapterBase(
   byId: ReadonlyMap<string, TenantArtifactListing>,
   catalog: readonly LocalCatalogModel[],
 ): TenantAdapterBase | null {
-  const baseId = adapter.adapterOf ?? adapter.baseArtifactId;
-  if (baseId !== undefined) {
-    const listing = byId.get(baseId);
+  const named = adapterBaseRef(adapter);
+  if (!named) return null;
+  if ('artifactId' in named) {
+    const listing = byId.get(named.artifactId);
     return listing && listing.format === 'gguf' ? { kind: 'tenant', listing } : null;
   }
-  const row = adapter.baseHfRepo ? catalogGgufOfHubRepo(adapter.baseHfRepo, catalog) : undefined;
+  const row = catalogGgufOfHubRepo(named.hfRepo, catalog);
   return row ? { kind: 'catalog', row } : null;
 }
 

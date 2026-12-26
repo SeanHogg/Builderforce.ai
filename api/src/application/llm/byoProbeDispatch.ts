@@ -42,6 +42,9 @@ export interface ProbeOptions {
    *  found broken, so a workspace whose whole account set lapsed overnight gets a single
    *  message instead of one per provider. The alert is still recorded either way. */
   notify?: boolean;
+  /** The person running the probe, whose own agent host may then carry it (`egressHosts.ts`).
+   *  Absent for the sweep, which has no person behind it. */
+  callerUserId?: string | null;
 }
 
 /** Cap on the upstream error text carried into a verdict / email. Enough to include a

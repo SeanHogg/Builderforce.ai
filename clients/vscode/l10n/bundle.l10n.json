@@ -793,6 +793,7 @@
   "{tokens} context": "{tokens} context",
   "Download failed — try again.": "Download failed — try again.",
   "Needs WebGPU, which this editor or GPU does not offer.": "Needs WebGPU, which this editor or GPU does not offer.",
+  "This device's GPU can't run this model.": "This device's GPU can't run this model.",
   "Needs WebGPU 16-bit shaders, which this GPU does not offer.": "Needs WebGPU 16-bit shaders, which this GPU does not offer.",
   "Needs larger GPU buffers than this device allows.": "Needs larger GPU buffers than this device allows.",
   "This engine is not available here yet.": "This engine is not available here yet.",
@@ -1031,6 +1032,7 @@
   "The GPU stopped working, and this model can't run without it. Restart the editor to use the GPU again, or pick another model.": "The GPU stopped working, and this model can't run without it. Restart the editor to use the GPU again, or pick another model.",
   "Local models run slower in this window because the built-in engine did not load.": "Local models run slower in this window because the built-in engine did not load.",
   "Local models run slower in this window because the built-in engine did not load. Reinstall the extension to fix it.": "Local models run slower in this window because the built-in engine did not load. Reinstall the extension to fix it.",
+  "This model can't accept this conversation. Start a new chat, or pick another model.": "This model can't accept this conversation. Start a new chat, or pick another model.",
   "This model file uses a number format that can't run on this device. Pick another model.": "This model file uses a number format that can't run on this device. Pick another model.",
   "This model keeps crashing on this device. Remove it, or try another model.": "This model keeps crashing on this device. Remove it, or try another model.",
   "{0} isn't responding. Choose another model to continue.": "{0} isn't responding. Choose another model to continue.",
@@ -2264,6 +2266,8 @@
   "chat": "chat",
   "quick utility tasks": "quick utility tasks",
   "Requires Developer role": "Requires Developer role",
+  "This connection was tested a moment ago. Try again in a few seconds.": "This connection was tested a moment ago. Try again in a few seconds.",
+  "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.": "Your {provider} account can only be reached through an agent host, and no host online now was registered by a workspace manager or by you, so this run used the shared model pool instead of your own model. Ask a manager to register the host, or connect one of your own.",
   "Requires Manager role": "Requires Manager role",
   "Requires Owner role": "Requires Owner role"
 }

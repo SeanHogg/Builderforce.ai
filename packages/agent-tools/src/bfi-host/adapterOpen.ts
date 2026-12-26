@@ -36,6 +36,8 @@ export interface TenantAdapterStoreDeps {
     openRow(row: LocalCatalogModel): Promise<HfOpenedModel>;
     /** The absolute store path of one artifact-relative file of a tenant row. */
     pathOf(row: LocalCatalogModel, file: string): Promise<string>;
+    /** What `read` opened from a tenant row, all of it from one installation (`readOneInstall`); else `release` and refuse. */
+    fromOneInstall<T>(row: LocalCatalogModel, read: () => Promise<T>, release: (opened: T) => Promise<unknown>): Promise<T>;
 }
 
 /** An adapter row with the base it loads over; `baseRow` is absent when this store does not know the base. */
@@ -91,9 +93,13 @@ export function withTenantAdapters(store: Omit<FileModelStore, 'anyReady'>, deps
         const weightsPath = files[0] ?? '';
         const configPath = weightsPath.slice(0, weightsPath.lastIndexOf('/') + 1) + TENANT_ADAPTER_CONFIG_FILE;
         if (!files.includes(configPath)) throw new Error(`adapter_config_invalid: ${ref}: missing ${configPath}`);
-        const config = await readAdapterConfig(ref, await deps.pathOf(row, configPath));
         // The row's first file is its safetensors weights (`tenantCatalogRows`): the store's own open reads it.
-        const weights = await deps.openRow(row);
+        // One installation gives both: a replacement between the two reads would pair two versions.
+        const { config, weights } = await deps.fromOneInstall(
+            row,
+            async () => ({ config: await readAdapterConfig(ref, await deps.pathOf(row, configPath)), weights: await deps.openRow(row) }),
+            (opened) => opened.weights.stream.cancel(),
+        );
         let base: HfOpenedModel;
         try {
             base = await deps.openRow(baseRow);

@@ -58,6 +58,7 @@ import {
 // each importing `infrastructure/auth` — which a route may not do.
 export {
   exchangeCodeForTokens,
+  oauthFetch,
   refreshAccessToken,
   TokenEndpointError,
   type TokenClient,

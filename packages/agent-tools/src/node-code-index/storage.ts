@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { acquireReplicaLock } from "../knowledge/index.js";
-import { codeIndexPath, ensureLocalIndexDir, localIndexStem, readRegularFile, reportIndexFailure, type IndexFailureSink } from "../node-index-layout.js";
+import { codeIndexPath, createExclusiveFile, ensureLocalIndexDir, localIndexStem, readRegularFile, reportIndexFailure, type IndexFailureSink } from "../node-index-layout.js";
 import { sha256Hex } from "@seanhogg/builderforce-memory/knowledge";
 import type { CodeChunk } from "@builderforce/code/chunk";
 
@@ -76,15 +76,7 @@ export async function codeIndexStorage(root: string, rootId?: string, onFailure?
         await rm(temp, { force: true }).catch(() => undefined);
       }
     },
-    async createExclusive(name: string, text: string) {
-      try {
-        await writeFile(join(directory, name), text, { flag: "wx", mode: 0o600 });
-        return true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-        throw error;
-      }
-    },
+    createExclusive: (name: string, text: string) => createExclusiveFile(join(directory, name), text, 0o600),
     rename: (from: string, to: string) => rename(join(directory, from), join(directory, to)),
     remove: (name: string) => rm(join(directory, name), { force: true }),
   };

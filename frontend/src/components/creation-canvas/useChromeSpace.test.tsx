@@ -99,4 +99,12 @@ describe('useChromeSpace', () => {
     const { getByTestId } = render(<Board withDock={false} dockTop={650} />);
     expect(spaceOf(getByTestId('board'))).toBe('0px');
   });
+
+  it('regression: a zoomed page reserves the prompt once, in the board\'s own pixels', async () => {
+    const { getByTestId } = render(<Board withDock dockTop={320} />);
+    expect(spaceOf(getByTestId('board'))).toBe('480px');
+    Object.defineProperty(getByTestId('board'), 'currentCSSZoom', { value: 2 });
+    await resize();
+    expect(spaceOf(getByTestId('board'))).toBe('240px');
+  });
 });

@@ -128,6 +128,18 @@ function tokenRequestBody(
     : { contentType: 'application/x-www-form-urlencoded', body: new URLSearchParams(params).toString() };
 }
 
+/**
+ * How long one request to an OAuth provider may take, its body included. A stored subscription is
+ * refreshed while its row is locked (`storedSubscription.ts`), and the database ends that
+ * transaction after 30 seconds: the longest refresh makes two of these in a row, so two must fit.
+ */
+export const OAUTH_REQUEST_TIMEOUT_MS = 10_000;
+
+/** `fetch` for every request to an OAuth provider: it gives up after {@link OAUTH_REQUEST_TIMEOUT_MS}. */
+export function oauthFetch(url: string, init: RequestInit): Promise<Response> {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(OAUTH_REQUEST_TIMEOUT_MS) });
+}
+
 /** The ONE fetch to a token endpoint, for every grant type. */
 async function requestTokens(
   cfg: TokenClient,
@@ -136,7 +148,7 @@ async function requestTokens(
   label: 'exchange' | 'refresh',
 ): Promise<TokenResponse> {
   const { contentType, body } = tokenRequestBody(cfg, fields, extra);
-  const res = await fetch(cfg.tokenUrl, {
+  const res = await oauthFetch(cfg.tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': contentType, Accept: 'application/json' },
     body,

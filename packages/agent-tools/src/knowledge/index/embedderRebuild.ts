@@ -20,17 +20,25 @@
  *
  * Vectors of a NEWER embedding revision than this host's engine are never replaced (`embeddingRevisions.ts`).
  *
- * One rebuild runs at a time in the process ({@link inTurn}): every index shares the one local model.
+ * One rebuild runs at a time in the process ({@link inTurn}): every index shares the one local model. And one app at a time
+ * rebuilds one index (the `rebuild` lock, `indexLock.ts`): another one leaves it alone and looks again later, when it finds
+ * the vectors in the file ({@link RebuildHost.takeIn}). Only the holder deletes partial files.
  *
  * A failure is reported and leaves the live index as it was. It is not retried here: the next idle pass runs the rebuild
- * again, and searches alone ask for such a pass only once {@link REBUILD_RETRY_MS} has gone by.
+ * again, and searches alone ask for such a pass only once {@link REBUILD_RETRY_MS} has gone by. A rebuild that landed but
+ * could not be saved has not failed: the host saves again, and the partial files stay until it has.
  */
 
-import { loadKnowledgeIndex, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import type { EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import type { ReplicaLock } from '../replicaLock.js';
+import { createTimeBudget } from '../timeBudgetedYield.js';
 import type { KnowledgeIndexFiles } from './contract.js';
 import { holdsNewerVectors } from './embeddingRevisions.js';
+import { compactInSlices, digestInSlices, loadInSlices, serializeInSlices } from './engineSlices.js';
+import { guardedSink } from './guardedSink.js';
 import { HOST_EMBEDDER_OLDER_ENGINE, HOST_EMBEDDER_REBUILDING, HOST_EMBEDDER_REBUILT } from './hostEmbedder.js';
-import { deletePartialVectors, PartialVectors } from './partialVectors.js';
+import { canLock, tryIndexLock } from './indexLock.js';
+import { deletePartialVectors, listPartialVectors, PartialVectors } from './partialVectors.js';
 import type { LoadedIndex } from './persistence.js';
 
 /** Rounds that leave writes free; the one after them holds writes. */
@@ -47,9 +55,11 @@ export interface RebuildHost {
     unembedded(): boolean;
     /** Runs `work` with no write part-way or starting. */
     exclusive<T>(work: () => Promise<T>): Promise<T>;
+    /** Inside {@link exclusive}: when another app has written the file since, its index with this session's own changes becomes the live one. */
+    takeIn(): Promise<void>;
     /** Inside {@link exclusive}: `next`, whose cards all have vectors, becomes the live index, behind the read gate. */
     swap(next: LoadedIndex): Promise<void>;
-    /** Inside {@link exclusive}: saves the live index if it may be; whether the file holds it now. */
+    /** Inside {@link exclusive}: saves the live index if it may be; whether the file holds it now. It may take in another app's first. */
     persist(): Promise<boolean>;
 }
 
@@ -77,23 +87,30 @@ interface Snapshot {
 class RebuildSuperseded extends Error {}
 
 let lastTurn: Promise<void> = Promise.resolve();
-/** `work` (which never rejects) after every rebuild asked for before it, whichever index they are for. */
+/** `work` after every rebuild asked for before it, whichever index they are for. One that fails does not stop the next. */
 function inTurn(work: () => Promise<void>): Promise<void> {
-    lastTurn = lastTurn.then(work);
-    return lastTurn;
+    const mine = lastTurn.then(work);
+    // The failure is `mine`'s caller's.
+    lastTurn = mine.catch(() => undefined);
+    return mine;
 }
 
 export class EmbedderRebuild {
     private current: { fingerprint: string; done: Promise<void> } | undefined;
-    private failedAt: number | undefined;
+    /** When a rebuild last failed, or found another app rebuilding; undefined: nothing to retry. */
+    private stoppedAt: number | undefined;
     /** Partial files may be on disk: from an earlier session until a look says otherwise. */
     private leftovers: boolean;
     /** The live index last found to hold a newer revision's vectors, so later passes need not look again. */
     private newer: LoadedIndex | undefined;
     private toldNewer = false;
+    private readonly report: (e: unknown) => void;
+    private readonly notice: (e: Error) => void;
 
     constructor(private readonly o: EmbedderRebuildOptions) {
         this.leftovers = !!(o.files && o.path);
+        this.report = guardedSink((e) => o.onError(e));
+        this.notice = guardedSink(o.notice && ((e) => o.notice!(e)));
     }
 
     /** Gives every card of the live index a vector of `embedder`, joining such a run already going. Settles when it ends; never rejects. */
@@ -101,39 +118,58 @@ export class EmbedderRebuild {
         if (this.current?.fingerprint === embedder.fingerprint) return this.current.done;
         const entry = { fingerprint: embedder.fingerprint, done: Promise.resolve() };
         this.current = entry;
-        entry.done = inTurn(() => this.rebuild(embedder)).then(() => { if (this.current === entry) this.current = undefined; });
+        entry.done = inTurn(() => this.rebuild(embedder)).catch(this.report).then(() => { if (this.current === entry) this.current = undefined; });
         return entry.done;
     }
 
-    /** A rebuild failed long enough ago for a search to ask for another try. */
+    /** A rebuild stopped long enough ago for a search to ask for another try. */
     retryDue(): boolean {
-        return this.failedAt !== undefined && Date.now() - this.failedAt >= REBUILD_RETRY_MS;
+        return this.stoppedAt !== undefined && Date.now() - this.stoppedAt >= REBUILD_RETRY_MS;
     }
 
-    /** The file holds an index with current vectors: nothing will resume, so what an interrupted rebuild left is deleted. */
-    async settled(): Promise<void> {
-        if (!this.current) await this.deleteLeftovers(0);
+    /** Every card has its vector: nothing to retry. Once that index is `saved` nothing will resume, and what an interrupted rebuild left is deleted. */
+    async settled(saved: boolean): Promise<void> {
+        if (this.current) return;
+        this.stoppedAt = undefined;
+        if (saved) await this.deleteLeftovers();
     }
 
-    private async deleteLeftovers(known: number): Promise<void> {
+    /** `held`: this rebuild's own lock, with the number of files it knows of. */
+    private async deleteLeftovers(held?: { lock: ReplicaLock | undefined; known: number }): Promise<void> {
         const { files, path } = this.o;
         if (!this.leftovers || !files || !path) return;
+        let own: ReplicaLock | undefined;
         try {
-            await deletePartialVectors(files, path, known);
+            if ((await listPartialVectors(files, path))?.length !== 0) {
+                const lock = held ? held.lock : own = await tryIndexLock(files, path, 'rebuild');
+                const alone = !!lock && lock.isFresh?.() !== false;
+                // Another app is rebuilding: they may be its files.
+                if (canLock(files) && !alone) return;
+                await deletePartialVectors(files, path, alone, held?.known);
+            }
             this.leftovers = false;
         } catch (e) {
-            this.o.onError(e);
+            this.report(e);
+        } finally {
+            await own?.release();
         }
     }
 
-    /** Inside the exclusive section: the live index when it still needs `embedder`'s vectors; `seen` when it has not moved since. */
-    private snapshot(embedder: EmbedderPort, seen?: Snapshot): Snapshot | undefined {
+    /** Whether the live index still needs a rebuild under `embedder`. */
+    private needed(embedder: EmbedderPort): boolean {
         const { host } = this.o;
         if (host.bound() !== embedder.fingerprint) throw new RebuildSuperseded();
         const live = host.live();
-        if (live === this.newer || !(lacksVectors(live) || host.unembedded())) return undefined;
-        const digest = live.digest();
-        return seen?.digest === digest ? seen : { live, bytes: live.serialize(), digest };
+        return live !== this.newer && (lacksVectors(live) || host.unembedded());
+    }
+
+    /** Inside the exclusive section: the live index when it still needs `embedder`'s vectors; `seen` when it has not moved since. */
+    private async snapshot(embedder: EmbedderPort, seen?: Snapshot): Promise<Snapshot | undefined> {
+        if (!this.needed(embedder)) return undefined;
+        const live = this.o.host.live();
+        const budget = createTimeBudget();
+        const digest = await digestInSlices(live, budget);
+        return seen?.digest === digest ? seen : { live, bytes: await serializeInSlices(live, budget), digest };
     }
 
     private keepsNewer(snap: Snapshot, embedder: EmbedderPort): boolean {
@@ -141,7 +177,7 @@ export class EmbedderRebuild {
         this.newer = snap.live;
         if (!this.toldNewer) {
             this.toldNewer = true;
-            this.o.notice?.(new Error(
+            this.notice(new Error(
                 `${HOST_EMBEDDER_OLDER_ENGINE}: the vectors stored for ${this.o.rootId} are from a newer engine than this app's (${embedder.fingerprint}); ` +
                 'they are kept, and knowledge search here serves exact + lexical only. Update this app to use them',
             ));
@@ -150,54 +186,84 @@ export class EmbedderRebuild {
     }
 
     private async rebuild(embedder: EmbedderPort): Promise<void> {
-        const { host, rootId, files, path, onError, notice } = this.o;
-        this.failedAt = undefined;
-        let vectors: PartialVectors | undefined;
+        const { host, files, path } = this.o;
+        this.stoppedAt = undefined;
+        let lock: ReplicaLock | undefined;
         try {
-            let snap = await host.exclusive(async () => this.snapshot(embedder));
-            if (!snap || this.keepsNewer(snap, embedder)) return;
-            const searchesWithout = lacksVectors(snap.live);
-            this.leftovers = !!(files && path);
-            const made = vectors = await PartialVectors.open(embedder, files, path, onError);
-            const check = (): void => {
-                // Undefined for a moment while a dropped engine reloads: only another embedder supersedes.
-                const bound = host.bound();
-                if (bound !== undefined && bound !== embedder.fingerprint) throw new RebuildSuperseded();
-            };
-            const land = async (bytes: Uint8Array): Promise<void> => {
-                const next = loadKnowledgeIndex(bytes, made.port(check));
-                await next.compact();
-                await host.swap(next);
-                made.release();
-                if (await host.persist()) await this.deleteLeftovers(made.fileCount);
-            };
-            if (searchesWithout) notice?.(new Error(
+            if (!await host.exclusive(async () => this.needed(embedder))) return;
+            if (files && path) {
+                lock = await tryIndexLock(files, path, 'rebuild');
+                if (!lock && canLock(files)) {
+                    this.stoppedAt = Date.now();
+                    return;
+                }
+            }
+            await this.embedAll(embedder, lock);
+        } catch (e) {
+            if (e instanceof RebuildSuperseded) return;
+            this.stoppedAt = Date.now();
+            this.report(e);
+        } finally {
+            await lock?.release();
+        }
+    }
+
+    private async embedAll(embedder: EmbedderPort, lock: ReplicaLock | undefined): Promise<void> {
+        const { host, rootId, files, path } = this.o;
+        let snap = await host.exclusive(async () => {
+            await host.takeIn();
+            return this.snapshot(embedder);
+        });
+        if (!snap || this.keepsNewer(snap, embedder)) return;
+        const searchesWithout = lacksVectors(snap.live);
+        this.leftovers = !!(files && path);
+        const made = await PartialVectors.open(embedder, files, path, this.report, !!lock);
+        const check = (): void => {
+            // Undefined for a moment while a dropped engine reloads: only another embedder supersedes.
+            const bound = host.bound();
+            if (bound !== undefined && bound !== embedder.fingerprint) throw new RebuildSuperseded();
+        };
+        const land = async (bytes: Uint8Array): Promise<void> => {
+            const budget = createTimeBudget();
+            const next = await loadInSlices(bytes, made.port(check), budget);
+            await compactInSlices(next, budget);
+            // Before the swap: from there on a search's query goes through `next`'s embedder and is no card to keep.
+            const known = made.fileCount;
+            made.release();
+            await host.swap(next);
+            try {
+                // Saving may have taken in another app's index, whose cards need these vectors again: the files stay then.
+                if (await host.persist() && !this.needed(embedder)) await this.deleteLeftovers({ lock, known });
+            } catch (e) {
+                if (!(e instanceof RebuildSuperseded)) this.report(e);
+            }
+        };
+        try {
+            if (searchesWithout) this.notice(new Error(
                 `${HOST_EMBEDDER_REBUILDING}: the embedding model changed; embedding the knowledge cards of ${rootId} again ` +
                 `(${made.size} already done by an earlier run); knowledge search serves exact + lexical until it ends`,
             ));
             for (let round = 0; snap && round < OPEN_ROUNDS; round++) {
                 const from: Snapshot = snap;
-                await made.fill(from.bytes, check);
+                await made.fill(from.bytes, check, createTimeBudget());
                 snap = await host.exclusive(async () => {
-                    const now = this.snapshot(embedder, from);
+                    const now = await this.snapshot(embedder, from);
                     if (now?.digest !== from.digest) return now;
                     await land(from.bytes);
                     return undefined;
                 });
             }
             if (snap) await host.exclusive(async () => {
-                const last = this.snapshot(embedder);
+                const last = await this.snapshot(embedder);
                 if (!last) return;
-                await made.fill(last.bytes, check);
+                await made.fill(last.bytes, check, createTimeBudget());
                 await land(last.bytes);
             });
-            if (searchesWithout) notice?.(new Error(`${HOST_EMBEDDER_REBUILT}: the knowledge cards of ${rootId} are embedded; knowledge search uses their vectors again`));
-        } catch (e) {
-            if (e instanceof RebuildSuperseded) return;
-            this.failedAt = Date.now();
-            onError(e);
         } finally {
-            vectors?.release();
+            made.release();
+        }
+        if (searchesWithout && !await host.exclusive(async () => this.needed(embedder))) {
+            this.notice(new Error(`${HOST_EMBEDDER_REBUILT}: the knowledge cards of ${rootId} are embedded; knowledge search uses their vectors again`));
         }
     }
 }

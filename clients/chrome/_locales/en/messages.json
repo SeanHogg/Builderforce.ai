@@ -627,6 +627,10 @@
     "message": "Needs WebGPU, which this browser or GPU does not offer.",
     "description": "Why a model cannot run: no WebGPU"
   },
+  "lmReasonGpuRefused": {
+    "message": "This device's GPU can't run this model.",
+    "description": "Why a model cannot run: the GPU tried it and refused, and there is no CPU engine"
+  },
   "lmReasonF16": {
     "message": "Needs WebGPU 16-bit shaders, which this GPU does not offer.",
     "description": "Why a model cannot run: no 16-bit shaders"
@@ -1078,6 +1082,26 @@
   "modelKeepsCrashing": {
     "message": "This model keeps crashing on this device. Remove it, or try another model.",
     "description": "Chat error: this model crashed repeatedly on this device and is refused for now"
+  },
+  "gpuLost": {
+    "message": "The GPU stopped working, and this model can't run without it. Restart Chrome to use the GPU again, or pick another model.",
+    "description": "Chat error: the GPU went away and the model does not fit the CPU"
+  },
+  "modelFormatUnsupported": {
+    "message": "This model file uses a number format that can't run on this device. Pick another model.",
+    "description": "Chat error: the model file holds a weight type no engine here runs"
+  },
+  "promptRefused": {
+    "message": "This model can't accept this conversation. Start a new chat, or pick another model.",
+    "description": "Chat error: the model's own chat template refused the conversation"
+  },
+  "failoverOff": {
+    "message": "Your model failed and failover is off, so no other model answered. Turn on auto-select failover, or choose another model.",
+    "description": "Chat error: the chosen model failed and automatic failover is off"
+  },
+  "failoverSettings": {
+    "message": "Failover settings",
+    "description": "Error banner button: open the model menu at the failover control"
   },
   "continuationTimedOut": {
     "message": "That took too long. Your message is kept and will be read with your next message.",
@@ -1902,6 +1926,14 @@
   "connErrManagerRequired": {
     "message": "Requires Manager role",
     "description": "Composer Status tab, Connected accounts: errManagerRequired"
+  },
+  "connErrDeveloperRequired": {
+    "message": "Requires Developer role",
+    "description": "Composer Status tab, Connected accounts: errDeveloperRequired"
+  },
+  "connErrTestCooldown": {
+    "message": "This connection was tested a moment ago. Try again in a few seconds.",
+    "description": "Composer Status tab, Connected accounts: errTestCooldown"
   },
   "tabKnowledge": {
     "message": "Knowledge",

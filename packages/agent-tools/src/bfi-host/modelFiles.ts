@@ -19,24 +19,40 @@
  *
  * Node only (fs, streams).
  */
+import { once } from 'node:events';
 import { createReadStream, promises as fs, statSync } from 'node:fs';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
-import type { ArtifactFile, ArtifactManifest, ExpectedArtifactDigest, OwnModelSpan } from '@builderforce/model-artifact';
+import type { ArtifactFile, ArtifactManifest, ExpectedArtifactDigest } from '@builderforce/model-artifact';
 import { localCatalogModel, tenantFilePath, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import { hfResolveUrl, type HfModelStore, type HfOpenedModel, type HubLfsLookup } from '@seanhogg/builderforce-local-inference/model-store';
 import { withTenantAdapters } from './adapterOpen.js';
+import { READ_CHUNK_BYTES } from './fileDigest.js';
 import { transferPart, type FilePart } from './filePartTransfer.js';
 import { partsOf, reportStoreProblem, type ListedPartFolders } from './partFile.js';
 import { createSharedTransfers } from './sharedTransfer.js';
 import { createSidecarReads } from './sidecarReads.js';
-import { downloadTenantArtifact, READ_CHUNK_BYTES } from './tenantDownload.js';
+import { downloadTenantArtifact, type TenantDownloadDeps } from './tenantDownload.js';
 import { checkTenantPaths, tenantDir, TenantPathError } from './tenantPaths.js';
-import { tenantFilesReady, type ReadyReads } from './tenantSidecar.js';
+import { readOneInstall, tenantFilesReady, type ReadyReads } from './tenantReady.js';
+import type { StagedFile } from './tenantStaging.js';
 
 export type FileFetch = (input: string, init: RequestInit) => Promise<Response>;
 
+/** One immutable read of the tenant's listing: its rows and their §2 manifests, which never change once built. */
+export interface TenantCatalogSnapshot {
+    readonly rows: readonly LocalCatalogModel[];
+    /** As {@link FileModelStoreOptions.manifestOf}, over this listing only. */
+    manifestOf(artifactId: string): ArtifactManifest | undefined;
+}
+
 export interface FileModelStore extends HfModelStore {
+    /**
+     * Whether the model's files are here. With `snapshot`, the ref, an adapter's base and the
+     * expected manifests are looked up in that listing instead of the store's own `rows` /
+     * `manifestOf`, so a host can check a listing it has not published yet.
+     */
+    status(ref: string, snapshot?: TenantCatalogSnapshot): ReturnType<HfModelStore['status']>;
     /** Whether any of `refs` is cached; the editor attaches its worker only then. */
     anyReady(refs: readonly string[]): Promise<boolean>;
 }
@@ -59,7 +75,9 @@ export interface FileModelStoreOptions {
      */
     manifestOf?: (artifactId: string) => ArtifactManifest | undefined;
     /** Receives each tenant download's `own_model.download` span (verified or failed). */
-    postSpan?: (span: OwnModelSpan) => void;
+    postSpan?: TenantDownloadDeps['postSpan'];
+    /** The workspace in use now: each download's span is posted with the one it started in. */
+    workspace?: TenantDownloadDeps['workspace'];
     /** The download span's `host`; default `node`. */
     spanHost?: string;
     /** The hub API's LFS digests (`createHubLfsLookup`), an `hf-file` download's first digest source. */
@@ -95,8 +113,10 @@ async function sizeOf(file: string): Promise<number> {
 async function openModelFile(ref: string, file: string): Promise<HfOpenedModel> {
     const bytes = await sizeOf(file);
     if (bytes === 0) throw new Error(`model_not_downloaded: ${ref}`);
-    const stream = Readable.toWeb(createReadStream(file, { highWaterMark: READ_CHUNK_BYTES })) as unknown as ReadableStream<Uint8Array>;
-    return { stream, bytes };
+    const read = createReadStream(file, { highWaterMark: READ_CHUNK_BYTES });
+    // Open before it is handed out: the file read is the one there now, whatever is renamed over it later.
+    await once(read, 'open');
+    return { stream: Readable.toWeb(read) as unknown as ReadableStream<Uint8Array>, bytes };
 }
 
 /** The stamp of one model file, `<path>@<save time>`; undefined when it is not a file. */
@@ -188,14 +208,14 @@ export function createFileModelStore(
         }
         throw new Error(`unknown_model: ${row.ref}`);
     };
-    const planOf = (ref: string): FilePlan => {
-        const row = rowOf(ref);
+    const planOf = (ref: string, lookup = rowOf): FilePlan => {
+        const row = lookup(ref);
         if (!row) throw new Error(`unknown_model: ${ref}`);
         return planOfRow(row);
     };
-    const ready = async (plan: FilePlan): Promise<boolean> => {
+    const ready = async (plan: FilePlan, manifestOf = options.manifestOf): Promise<boolean> => {
         const { source } = plan.row;
-        if (source.kind === 'tenant') return tenantFilesReady(dir, source.artifactId, source.files, options.manifestOf?.(source.artifactId), sidecars);
+        if (source.kind === 'tenant') return tenantFilesReady(dir, source.artifactId, source.files, manifestOf?.(source.artifactId), sidecars);
         return (await sizeOf(plan.parts[0]!.target)) > 0;
     };
 
@@ -207,10 +227,10 @@ export function createFileModelStore(
      */
     let reading = 0;
     const reported = new Set<string>();
-    const readyOrUnsafe = async (plan: FilePlan): Promise<boolean> => {
+    const readyOrUnsafe = async (plan: FilePlan, manifestOf?: FileModelStoreOptions['manifestOf']): Promise<boolean> => {
         reading++;
         try {
-            return await ready(plan);
+            return await ready(plan, manifestOf);
         } catch (e) {
             if (!(e instanceof TenantPathError)) throw e;
             const { ref } = plan.row;
@@ -230,9 +250,10 @@ export function createFileModelStore(
         signal: AbortSignal | undefined,
         entries?: readonly ArtifactFile[],
         resolved?: ExpectedArtifactDigest[],
+        staged?: readonly StagedFile[],
     ): Promise<void> => {
         const listed: ListedPartFolders = new Map();
-        const digests = (i: number) => ({ hubDigests: options.hubDigests, entry: entries?.[i], resolved, listed });
+        const digests = (i: number) => ({ hubDigests: options.hubDigests, entry: entries?.[i], resolved, listed, staged: staged?.[i] });
         if (parts.length === 1) {
             // One file: the fraction is that file's own, as the catalog's rows always reported it.
             await transferPart(parts[0]!, (loaded, total) => onProgress?.(total > 0 ? Math.min(1, loaded / total) : 0), signal, digests(0));
@@ -251,20 +272,26 @@ export function createFileModelStore(
         spanHost: options.spanHost ?? 'node',
         ...(options.manifestOf ? { manifestOf: options.manifestOf } : {}),
         ...(options.postSpan ? { postSpan: options.postSpan } : {}),
+        ...(options.workspace ? { workspace: options.workspace } : {}),
     };
 
     /** A catalog file as it is; a tenant artifact verified against its manifest, which is written last. */
     const transferAndRecord = async (ref: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<void> => {
         const { row, parts } = planOf(ref);
         if (row.source.kind !== 'tenant') return transfer(row, parts, onProgress, signal);
-        await downloadTenantArtifact(row, tenantDownloads, (entries, resolved) => transfer(row, parts, onProgress, signal, entries, resolved));
+        await downloadTenantArtifact(row, tenantDownloads, (entries, resolved, staged) => transfer(row, parts, onProgress, signal, entries, resolved, staged));
     };
 
-    /** The row's first file, once the whole model is ready. */
+    /** The row's first file, once the whole model is ready; a tenant artifact's from the installation that was checked. */
     const openPlan = async (plan: FilePlan): Promise<HfOpenedModel> => {
         const { ref, source } = plan.row;
-        if (source.kind === 'tenant' && !(await ready(plan))) throw new Error(`model_not_downloaded: ${ref}`);
-        return openModelFile(ref, plan.parts[0]!.target);
+        const file = plan.parts[0]!.target;
+        if (source.kind !== 'tenant') return openModelFile(ref, file);
+        const openReady = async (): Promise<HfOpenedModel> => {
+            if (!(await ready(plan))) throw new Error(`model_not_downloaded: ${ref}`);
+            return openModelFile(ref, file);
+        };
+        return readOneInstall(dir, source.artifactId, ref, openReady, (opened) => opened.stream.cancel());
     };
 
     const store: Omit<FileModelStore, 'anyReady'> = {
@@ -299,10 +326,32 @@ export function createFileModelStore(
         },
     };
     // A tenant LoRA adapter row opens, reads ready and downloads over its base row (`adapterOpen.ts`).
-    return withTenantAdapters(store, {
+    const adapterDeps = {
         rowOf,
-        openRow: (row) => openPlan(planOfRow(row)),
-        pathOf: async (row, file) =>
+        openRow: (row: LocalCatalogModel) => openPlan(planOfRow(row)),
+        pathOf: async (row: LocalCatalogModel, file: string) =>
             row.source.kind === 'tenant' ? path.join(await checkTenantPaths(dir, row.source.artifactId, [file]), file) : path.join(dir, file),
-    });
+        fromOneInstall: <T>(row: LocalCatalogModel, read: () => Promise<T>, release: (opened: T) => Promise<unknown>): Promise<T> =>
+            row.source.kind === 'tenant' ? readOneInstall(dir, row.source.artifactId, row.ref, read, release) : read(),
+    };
+    const published = withTenantAdapters(store, adapterDeps);
+
+    /** The SAME status over a caller's listing, its rows indexed once per snapshot. The shared sidecar memory is never pruned to it. */
+    const statusIn = (snapshot: TenantCatalogSnapshot): FileModelStore['status'] => {
+        const tenantRowIn = rowsByRef(() => snapshot.rows, () => undefined);
+        const lookup = (ref: string) => localCatalogModel(ref) ?? tenantRowIn(ref);
+        const manifestOf = (artifactId: string) => snapshot.manifestOf(artifactId);
+        const status: FileModelStore['status'] = async (ref) => ((await readyOrUnsafe(planOf(ref, lookup), manifestOf)) ? 'ready' : 'absent');
+        return withTenantAdapters({ ...store, status }, { ...adapterDeps, rowOf: lookup }).status;
+    };
+    const snapshotStatus = new WeakMap<TenantCatalogSnapshot, FileModelStore['status']>();
+    return {
+        ...published,
+        async status(ref, snapshot) {
+            if (!snapshot) return published.status(ref);
+            let status = snapshotStatus.get(snapshot);
+            if (!status) snapshotStatus.set(snapshot, (status = statusIn(snapshot)));
+            return status(ref);
+        },
+    };
 }

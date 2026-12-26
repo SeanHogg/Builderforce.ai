@@ -9,6 +9,7 @@ import { type PaletteChoice, parsePaletteChoice, stencilSeed, stencilSize } from
 import { isStepChoice, parseStepChoice } from '@/domains/workflow/domain/flowStepObject';
 import { nodeKindLabel } from '@/domains/workflow/domain/stepCatalog';
 import { canvasNodeDimensions } from '../creationCanvasLayout';
+import { showAddedCanvasCards } from '../frameCanvasCards';
 import { addEdge } from '@xyflow/react';
 import { isCommandTimelineRow } from '@/lib/canvasCommandRows';
 import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasPromptSlice, useCanvasSelection } from '../canvasBoardSlices';
@@ -71,12 +72,13 @@ export function useCanvasObjectPlacement() {
     if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
     const node = appendAtCenter(kind, data, size);
     setSelectedId(node.id); setSelectedIds([node.id]);
+    showAddedCanvasCards(flowRef, [node.id]);
     // A deliberate "add a Project/Task/Website" from the palette is a request to
     // configure it, not a glance at an existing card — so the panel opens WIDE here,
     // where a click on an existing card opens the short one.
     if (node.data.kind !== 'chat') openNodeInspector(node.id);
     setNotice(t('objectAdded', { title: node.data.title }));
-  }, [appendAtCenter, canEdit, openNodeInspector, setNotice, setSelectedId, setSelectedIds, t]);
+  }, [appendAtCenter, canEdit, flowRef, openNodeInspector, setNotice, setSelectedId, setSelectedIds, t]);
 
   /**
    * What choosing an object in the picker DOES.
@@ -123,9 +125,10 @@ export function useCanvasObjectPlacement() {
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]);
     setEdges((current) => addEdge({ id: crypto.randomUUID(), source: fromNodeId, target: node.id, type: connectionKind }, current));
     setSelectedId(node.id); setSelectedIds([node.id]);
+    showAddedCanvasCards(flowRef, [node.id]);
     if (node.data.kind !== 'chat') openNodeInspector(node.id);
     setNotice(t('objectAdded', { title: node.data.title }));
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds: [kind] } });
-  }, [addAtCenter, canEdit, choiceSeed, connectionKind, nodes, openNodeInspector, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setSelectedId, setSelectedIds, t]);
+  }, [addAtCenter, canEdit, choiceSeed, connectionKind, flowRef, nodes, openNodeInspector, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setSelectedId, setSelectedIds, t]);
   return { addAtCenter, choiceSeed, captureIdeaFromComposer, pickObject, appendAtCenter };
 }

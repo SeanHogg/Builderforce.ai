@@ -1,5 +1,6 @@
 import type * as vscode from "vscode";
 import { authed } from "./transport";
+import { notSignedInError } from "./notSignedIn";
 import { getCurrentWorkspace } from "./workspace";
 
 // ---------------------------------------------------------------------------
@@ -24,40 +25,31 @@ export interface ByoProvider {
   hasOauth: boolean;
 }
 
-/** Result of testing a provider connection */
-interface ByoProviderTestResult {
-  ok: boolean;
-  provider: string;
-  error?: string;
-}
-
 /**
  * List the tenant's configured BYO model providers.
- * Returns the providers that have credentials configured (API key or OAuth).
+ * Returns the providers that have credentials configured (API key or OAuth). An empty list means
+ * the tenant has none: signed out, refused, unreachable or an answer without the list all THROW,
+ * so a caller can never offer to "add" an account that is already connected.
  */
 export async function listByoProviders(secrets: vscode.SecretStorage): Promise<ByoProvider[]> {
-  const ws = await getCurrentWorkspace(secrets);
-  if (!ws) return [];
-  try {
-    // `providers` is the bare id array kept for older clients; the per-provider facts are
-    // in `details`. Reading `providers` as objects (as this did) made every connection's
-    // id `undefined`, so the editor offered to "add" providers that were already connected
-    // and never showed how a connected one authenticates.
-    const r = await authed<{
-      details?: Array<{ provider: string; authType?: "api_key" | "oauth"; authAlert?: { reason?: string; status?: number } }>;
-    }>(secrets, `/llm/provider-keys`);
-    return (r?.details ?? []).map((d) => ({
-      id: d.provider,
-      label: d.provider,
-      authType: d.authType ?? "api_key",
-      isConnected: !d.authAlert,
-      ...(d.authAlert ? { error: `${d.authAlert.reason ?? "rejected"} (HTTP ${d.authAlert.status ?? 0})` } : {}),
-      hasApiKey: d.authType !== "oauth",
-      hasOauth: d.authType === "oauth",
-    }));
-  } catch {
-    return [];
-  }
+  // `providers` is the bare id array kept for older clients; the per-provider facts are
+  // in `details`. Reading `providers` as objects (as this did) made every connection's
+  // id `undefined`, so the editor offered to "add" providers that were already connected
+  // and never showed how a connected one authenticates.
+  const r = await authed<{
+    details?: Array<{ provider: string; authType?: "api_key" | "oauth"; authAlert?: { reason?: string; status?: number } }>;
+  }>(secrets, `/llm/provider-keys`);
+  if (!r) throw notSignedInError();
+  if (!Array.isArray(r.details)) throw new Error("/llm/provider-keys → no provider list in the answer");
+  return r.details.map((d) => ({
+    id: d.provider,
+    label: d.provider,
+    authType: d.authType ?? "api_key",
+    isConnected: !d.authAlert,
+    ...(d.authAlert ? { error: `${d.authAlert.reason ?? "rejected"} (HTTP ${d.authAlert.status ?? 0})` } : {}),
+    hasApiKey: d.authType !== "oauth",
+    hasOauth: d.authType === "oauth",
+  }));
 }
 
 /**
@@ -84,19 +76,5 @@ export async function removeByoProvider(secrets: vscode.SecretStorage, provider:
   if (!ws) return undefined;
   return authed<{ ok: boolean }>(secrets, `/llm/provider-keys/${provider}`, {
     method: "DELETE",
-  });
-}
-
-/**
- * Test a BYO provider connection.
- */
-export async function testByoProvider(
-  secrets: vscode.SecretStorage,
-  provider: string,
-): Promise<ByoProviderTestResult | undefined> {
-  const ws = await getCurrentWorkspace(secrets);
-  if (!ws) return undefined;
-  return authed<ByoProviderTestResult>(secrets, `/llm/provider-keys/${provider}/test`, {
-    method: "POST",
   });
 }

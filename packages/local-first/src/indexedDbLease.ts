@@ -87,7 +87,7 @@ export function leaseRowLiveness(
 }
 
 /** Ask for the lock without waiting. Resolves to its release, or undefined when another context holds it. */
-function tryWebLock(locks: LeaseLockManager, name: string): Promise<(() => void) | undefined> {
+export function tryWebLock(locks: LeaseLockManager, name: string): Promise<(() => void) | undefined> {
   return new Promise((resolve, reject) => {
     let release!: () => void;
     const held = new Promise<void>((done) => { release = done; });

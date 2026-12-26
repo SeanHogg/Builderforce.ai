@@ -7,15 +7,17 @@
 
 import { stableStringify } from "@builderforce/agent-tools";
 import type { BenchRun, Fingerprint, ToolRecording } from "./contract.js";
+import { ownerStoreKeepsNothing } from "./fingerprint.js";
 
 /**
  * `surfaceProfile.json`: each surface's OWN steps (`stage` or `stage:operation`), the helpers it may report differently, the
  * name it gives each canonical tool when that differs (`toolNames`: canonical → surface name), the tool vocabulary its cassette
  * turns are keyed by (`vocabulary`, default `canonical`), where its tool calls are recorded (`recording`, default `events`),
- * and the file owning each own step.
+ * whether its owner run's store is durable (`durable`, no default: undeclared is not judged, and the shipped profile's test
+ * requires every surface to declare it), and the file owning each own step.
  */
 export interface SurfaceProfile {
-  surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string>; vocabulary?: string; recording?: ToolRecording }>;
+  surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string>; vocabulary?: string; recording?: ToolRecording; durable?: boolean }>;
   owners: Record<string, string>;
   /** Vocabulary → the one surface that records that vocabulary's cassettes; the vocabulary's other surfaces replay them (`vocabulary.ts`). */
   reference?: Record<string, string>;
@@ -44,7 +46,7 @@ export function consistencyRules(profile: SurfaceProfile, stepOwners: StepOwners
 export interface ConsistencyFinding {
   surface: string;
   prompt: string;
-  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `durableSave`, `repeatPath`, `missing` or `recording`. */
+  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `durableSave`, `durableStore`, `repeatPath`, `missing` or `recording`. */
   field: string;
   expected: string;
   actual: string;
@@ -184,8 +186,9 @@ export function repeatPathFindings(repeats: readonly Fingerprint[], profile: Con
 }
 
 /**
- * A durable store's non-terminal settle with no checkpoint save (`Fingerprint.missingDurableSaves`): the compared path leaves tick
- * saves out, so a durable host that lost them is named here, once per (prompt, surface) fingerprint, against the save's owner.
+ * A durable store's non-terminal settle with no completed checkpoint save (`Fingerprint.missingDurableSaves`): the compared path
+ * leaves tick saves out, so a durable host that lost them is named here, once per (prompt, surface) fingerprint, against the save's
+ * owner. A store that says it is NOT durable is judged by {@link durableStoreFindings}.
  */
 export function durableSaveFindings(fp: Fingerprint, profile: ConsistencyRules): ConsistencyFinding[] {
   if (!fp.missingDurableSaves) return [];
@@ -203,6 +206,18 @@ export function missingSurfaceFindings(fingerprints: readonly Fingerprint[], exp
   })));
 }
 
+/** One finding per run, kept once per (prompt, surface, actual value) across a cell's repeats, in the order first seen. */
+function oncePerCell(runs: readonly BenchRun[], findingOf: (run: BenchRun) => ConsistencyFinding | undefined): ConsistencyFinding[] {
+  const findings = new Map<string, ConsistencyFinding>();
+  for (const run of runs) {
+    const finding = findingOf(run);
+    if (!finding) continue;
+    const key = `${finding.prompt}\u0000${finding.surface}\u0000${finding.actual}`;
+    if (!findings.has(key)) findings.set(key, finding);
+  }
+  return [...findings.values()];
+}
+
 /** The recording point a surface declares when its profile names none: the run's own event stream. */
 const DEFAULT_RECORDING: ToolRecording = "events";
 
@@ -212,18 +227,31 @@ const DEFAULT_RECORDING: ToolRecording = "events";
  * `recording` is not checked.
  */
 export function recordingFindings(runs: readonly BenchRun[], profile: Pick<ConsistencyRules, "surfaces">): ConsistencyFinding[] {
-  const findings = new Map<string, ConsistencyFinding>();
-  for (const run of runs) {
-    if (run.recording === undefined) continue;
+  return oncePerCell(runs, (run) => {
     const declared = profile.surfaces[run.surface]?.recording ?? DEFAULT_RECORDING;
-    const key = `${run.promptId}\u0000${run.surface}\u0000${run.recording}`;
-    if (run.recording === declared || findings.has(key)) continue;
-    findings.set(key, {
+    if (run.recording === undefined || run.recording === declared) return undefined;
+    return {
       surface: run.surface, prompt: run.promptId, field: "recording", expected: declared, actual: run.recording,
       divergesAt: `src/surfaceProfile.json ${run.surface}.recording, or the ${run.surface} bench driver`,
-    });
-  }
-  return [...findings.values()];
+    };
+  });
+}
+
+/**
+ * A run of a surface declared durable (`surfaceProfile.json` `durable`) whose own store says it keeps nothing: the kernel then
+ * skips its tick saves, so a resume would break. Named once per (prompt, surface), whichever repeat showed it, against
+ * the declaration or the host's store: the kernel only does what the store says. Sub-agents' stores are not judged, nor is a run whose settles carry no durability. One direction only: a
+ * surface declared `false` whose store says it is durable is not reported (it saves more than it declares and loses nothing).
+ */
+export function durableStoreFindings(runs: readonly BenchRun[], profile: Pick<ConsistencyRules, "surfaces">): ConsistencyFinding[] {
+  return oncePerCell(runs, (run) => {
+    if (profile.surfaces[run.surface]?.durable !== true || !ownerStoreKeepsNothing(run.workflow)) return undefined;
+    return {
+      surface: run.surface, prompt: run.promptId, field: "durableStore", expected: "a durable store, as src/surfaceProfile.json declares",
+      actual: "a store that keeps nothing (`durable: false`)",
+      divergesAt: `src/surfaceProfile.json ${run.surface}.durable, or the ${run.surface} host's RunStore`,
+    };
+  });
 }
 
 /** Every divergence among one prompt's fingerprints (one per surface). */

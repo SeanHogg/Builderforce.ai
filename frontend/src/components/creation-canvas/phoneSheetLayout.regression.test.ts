@@ -1,0 +1,61 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * regression: on a phone the ••• sheet was 34px wide and ran under the prompt and the bottom navigation, so its rows
+ * ("Accessible canvas outline" among them) could not be pressed. Its trigger's wrapper is `position:relative` for the desktop
+ * popover, which made that 36px button the box `left:0; right:0` were measured in; its `bottom` read `--composer-space`, which is
+ * published on the board and not on the app bar; and the app bar's layer (20) is under the prompt's (21).
+ */
+
+const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const read = (file: string) => strip(readFileSync(resolve(__dirname, 'styles', file), 'utf8'));
+const phoneRules = (css: string) => css.slice(css.lastIndexOf('@media (max-width:767px)'));
+const SHELL = ":global([data-canvas-shell]:not([data-host='editor'])) ";
+
+/** The declarations of the phone rule whose selector list contains exactly this selector. */
+function phoneRule(css: string, selector: string): string {
+  for (const [, selectors, body] of phoneRules(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (selectors!.split(/,\s*(?=:global)/).some((one) => one.trim() === SHELL + selector)) return body!.replace(/\s+/g, '');
+  }
+  throw new Error(`no phone rule for ${selector}`);
+}
+const layerOf = (body: string) => Number(/z-index:(\d+)/.exec(body)?.[1]);
+
+const BAR = read('commandBar.module.css');
+const CHROME = read('chrome.module.css');
+const SHEETS = [".moreMenu[data-placement='sheet']", '.shareMenu', '.templateMenu'];
+
+describe('regression: a phone sheet is laid out in the screen, not in the button that opened it', () => {
+  it.each(['.handoffGroup', '.canvasAppBarRoster'])('regression: %s is not the box its sheet is measured in', (wrapper) => {
+    expect(phoneRule(BAR, wrapper)).toContain('position:static');
+  });
+
+  it.each(SHEETS)('regression: %s spans the screen and ends above the bottom navigation', (sheet) => {
+    const rule = phoneRule(BAR, sheet);
+    expect(rule).toMatch(/left:(0|8px);/);
+    expect(rule).toMatch(/right:(0|8px);/);
+    expect(rule).toContain('width:auto');
+    expect(rule).toContain('bottom:auto');
+    expect(rule).toMatch(/max-height:calc\(100dvh-var\(--mobile-nav-height,0px\)/);
+    // Published on the board, which the app bar is not inside: a rule here that reads it is dropped whole.
+    expect(rule).not.toContain('--composer-space');
+  });
+
+  it('regression: the app bar takes a second row when its controls are wider than the screen', () => {
+    const bar = /\.canvasAppBar\s*\{([^}]*)\}/.exec(CHROME)![1]!.replace(/\s+/g, '');
+    expect(bar).toContain('flex-wrap:wrap');
+    expect(bar).not.toMatch(/(^|;)height:/);
+  });
+
+  it('regression: an open sheet is drawn over the prompt', () => {
+    const prompt = layerOf(/\.composerDock\s*\{([^}]*)\}/.exec(read('composer.module.css'))![1]!.replace(/\s+/g, ''));
+    const open = phoneRule(CHROME, ".canvasPhoneChrome:has([data-placement='sheet'], [role='dialog'], .templateFilters)");
+    expect(layerOf(open)).toBeGreaterThan(prompt);
+    // 360px at 200% is 180x400: the prompt then reaches over the app bar, and ••• with it.
+    const short = CHROME.slice(CHROME.indexOf('@media (max-height:480px) and (max-width:767px)'));
+    expect(short).toContain('.canvasPhoneChrome');
+    expect(layerOf(short.replace(/\s+/g, ''))).toBeGreaterThan(prompt);
+  });
+});

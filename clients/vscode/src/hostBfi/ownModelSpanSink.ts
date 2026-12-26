@@ -6,9 +6,11 @@
  * client at import time. The live poster (`ownModelSpanPoster.ts`) is created and installed at
  * activation (`installOwnModelHost.ts`).
  */
+import type { SpanWorkspace } from "@builderforce/agent-tools/node-bfi-host";
 import type { OwnModelSpan } from "@builderforce/model-artifact";
 
-export type OwnModelSpanPoster = (span: OwnModelSpan) => void;
+/** `startedIn`: the workspace the span's stage started in; omitted only by a decision posted as it is made. */
+export type OwnModelSpanPoster = (span: OwnModelSpan, startedIn?: SpanWorkspace) => void;
 
 let installed: OwnModelSpanPoster | undefined;
 

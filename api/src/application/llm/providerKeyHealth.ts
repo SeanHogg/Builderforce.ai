@@ -19,6 +19,7 @@
 
 import type { Env } from '../../env';
 import { byoVendorIdFor, type LlmProvider, type ProviderAuthType } from './llmProviderCatalog';
+import { onlyUntrustedHostsOnline } from './egressHosts';
 import { onlineAgentHostId } from './hostEgress';
 import type { ProviderAuthAlert } from './providerAuthAlerts';
 import {
@@ -30,8 +31,8 @@ import {
 import { vendorRequiresLocalEgress } from './vendors/registry';
 import type { VendorId } from './vendors/types';
 
-/** Every status the read may answer. `local_egress_required` is the one that is NOT a
- *  verdict on the credential — nothing was presented to judge. */
+/** Every status the read may answer. `local_egress_required` and `host_not_trusted` are NOT
+ *  verdicts on the credential — nothing was presented to judge. */
 type ProviderKeyHealthStatus =
   | 'not_connected'
   | 'capacity'
@@ -62,8 +63,10 @@ interface ProviderKeyHealthFacts {
   authAlert: ProviderAuthAlert | null;
   /** The vendor this credential dispatches to refuses the hosted gateway's egress. */
   requiresLocalEgress: boolean;
-  /** A runtime of the tenant's own is online to carry that egress. */
+  /** A runtime of the tenant's own is online that may carry this caller's egress. */
   localEgressOnline: boolean;
+  /** Runtimes are online, but none that may carry this caller's egress. */
+  onlyUntrustedHosts?: boolean;
 }
 
 /**
@@ -85,7 +88,9 @@ export function deriveProviderKeyHealth(facts: ProviderKeyHealthFacts): Provider
   if (!facts.configured) return 'not_connected';
   if (facts.authAlert) return alertHealthStatus(facts.authAlert);
   if (!facts.usable) return facts.unresolvedReason ?? 'unavailable';
-  if (facts.requiresLocalEgress && !facts.localEgressOnline) return 'local_egress_required';
+  if (facts.requiresLocalEgress && !facts.localEgressOnline) {
+    return facts.onlyUntrustedHosts ? 'host_not_trusted' : 'local_egress_required';
+  }
   return 'ready';
 }
 
@@ -107,6 +112,8 @@ interface ProviderKeyHealthInputs {
   details: ProviderKeySummary[];
   creds: TenantLlmCredentials;
   authAlert: ProviderAuthAlert | null;
+  /** The person asking; absent = nobody, so only a manager-registered host counts. */
+  callerUserId?: string | null;
 }
 
 /**
@@ -118,15 +125,15 @@ export async function resolveProviderKeyHealth(
   env: Env,
   tenantId: number,
   provider: LlmProvider,
-  { details, creds, authAlert }: ProviderKeyHealthInputs,
+  { details, creds, authAlert, callerUserId = null }: ProviderKeyHealthInputs,
 ): Promise<{ status: ProviderKeyHealthStatus; configured: boolean; usable: boolean }> {
   const row = details.find((d) => d.provider === provider);
   const configured = row !== undefined;
   const usable = providersFromCredentials(creds).includes(provider);
   const requiresLocalEgress = row ? providerRequiresLocalEgress(provider, row.authType) : false;
-  const localEgressOnline = requiresLocalEgress && configured && usable && !authAlert
-    ? (await onlineAgentHostId(env, tenantId)) != null
-    : false;
+  const asksHosts = requiresLocalEgress && configured && usable && !authAlert;
+  const localEgressOnline = asksHosts && (await onlineAgentHostId(env, tenantId, callerUserId)) != null;
+  const onlyUntrustedHosts = asksHosts && !localEgressOnline && await onlyUntrustedHostsOnline(env, tenantId, callerUserId);
   const status = deriveProviderKeyHealth({
     configured,
     usable,
@@ -134,6 +141,7 @@ export async function resolveProviderKeyHealth(
     authAlert,
     requiresLocalEgress,
     localEgressOnline,
+    onlyUntrustedHosts,
   });
   return { status, configured, usable };
 }

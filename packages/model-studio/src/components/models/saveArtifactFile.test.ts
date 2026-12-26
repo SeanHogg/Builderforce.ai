@@ -88,6 +88,60 @@ describe('openArtifactExport', () => {
     expect(await destination.targetOf(0)).toBe('cancelled');
   });
 
+  it.each([
+    ['names that differ in case only', ['model.gguf', 'README.md', 'readme.md'], 'README.md, readme.md'],
+    ['a file that is another file\'s folder', ['a.json', 'model.gguf', 'a.json/config.json'], 'a.json, a.json/config.json'],
+  ])('regression: a folder export refuses %s before any file is opened, and gives the folder back', async (_what, paths, detail) => {
+    const { folder } = recordingFolder();
+    const error = await openArtifactExport(paths.map((path) => entry(LARGE, path)), filesWith({ openSaveFolder: async () => folder })).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(StudioError);
+    expect(error).toMatchObject({ code: 'artifactPathsConflict', detail });
+    expect(folder.openFile).not.toHaveBeenCalled();
+    expect(folder.discard).toHaveBeenCalledTimes(1);
+    expect(folder.finish).not.toHaveBeenCalled();
+  });
+
+  it('regression: a host that has a folder picker is not asked for a folder when the paths conflict', async () => {
+    const openSaveFolder = vi.fn();
+    const openSaveTarget = vi.fn();
+    const files = filesWith({ openSaveFolder, openSaveTarget, hasFolderPicker: () => true });
+    const error = await openArtifactExport([entry(LARGE, 'a.gguf'), entry(LARGE, 'A.gguf')], files).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: 'artifactPathsConflict', detail: 'a.gguf, A.gguf' });
+    expect(openSaveFolder).not.toHaveBeenCalled();
+    expect(openSaveTarget).not.toHaveBeenCalled();
+  });
+
+  it('regression: conflicting paths still export per file where the host has no folder picker', async () => {
+    const openSaveTarget = vi.fn(async (_name: string) => recordingTarget().target);
+    const files = filesWith({ openSaveFolder: async () => null, openSaveTarget, hasFolderPicker: () => false });
+    const destination = await openArtifactExport([entry(LARGE, 'a.gguf'), entry(LARGE, 'A.gguf')], files);
+    expect(openSaveTarget.mock.calls.map((call) => call[0])).toEqual(['a.gguf', 'A.gguf']);
+    expect(destination.keepsSaved).toBe(true);
+  });
+
+  it('regression: a nested set of distinct files still exports into the folder', async () => {
+    const { folder, opened } = recordingFolder();
+    const paths = ['lora/adapter_config.json', 'lora/adapter_model.safetensors', 'README.md', 'lora/README.md'];
+    const destination = await openArtifactExport(paths.map((path) => entry(LARGE, path)), filesWith({ openSaveFolder: async () => folder }));
+    for (const index of paths.keys()) await destination.targetOf(index);
+    expect(opened).toEqual(paths);
+    expect(folder.discard).not.toHaveBeenCalled();
+  });
+
+  it('regression: a discard that fails is reported and never replaces the conflict', async () => {
+    const { folder } = recordingFolder();
+    const refusal = new Error('the folder is locked');
+    vi.mocked(folder.discard).mockRejectedValueOnce(refusal);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const error = await openArtifactExport([entry(LARGE, 'a.gguf'), entry(LARGE, 'A.gguf')], filesWith({ openSaveFolder: async () => folder })).catch((e: unknown) => e);
+      expect(error).toMatchObject({ code: 'artifactPathsConflict', detail: 'a.gguf, A.gguf' });
+      expect(warn).toHaveBeenCalledWith(expect.any(String), refusal);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('opens no target for a small file (it is saved as a Blob)', async () => {
     const openSaveTarget = vi.fn();
     expect(await (await openArtifactExport([entry(10)], filesWith({ openSaveTarget }))).targetOf(0)).toBeNull();

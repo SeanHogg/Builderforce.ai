@@ -8,6 +8,7 @@ import type * as vscode from "vscode";
 import { BrainRequestError, NO_LOCAL_MODEL, type BrainStreamFn } from "@seanhogg/builderforce-brain-embedded";
 import { servedRef } from "@seanhogg/builderforce-local-inference";
 import { getApiKey } from "../gateway/gateway";
+import { refusedPickError } from "./modelRoute";
 import { gatewayStreamForRoute, localOnly, resolveModelRoute, routeStream } from "./modelRouting";
 
 /** A review pick resolves independently of the author's route. */
@@ -21,6 +22,8 @@ export async function streamReviewModel(
     exactModel: true,
   });
   opts.signal?.throwIfAborted();
+  // Why the pick was refused comes before "no model on this device": in Local only it is neither.
+  if (route.refused) throw refusedPickError(route.refused);
   if (localOnly(route) && !route.local) throw new Error(NO_LOCAL_MODEL);
   const apiKey = await getApiKey(secrets);
   try {

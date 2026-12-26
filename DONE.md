@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-25 — The pipeline bench catches a surface whose checkpoint store changes kind
+
+- **Gap.** Stores that keep nothing now skip the per-step checkpoint (`RunStore.durable: false`). A cloud or workforce store marked that way by mistake would lose durable resume, and on workforce no replay finding would have said so.
+- **Fix.** `surfaceProfile.json` declares `durable` per surface. `durableStoreFindings` (`packages/pipeline-bench/src/consistency.ts`) compares it with the completed `store_save` spans and names the store or the declaration to correct. The fingerprint takes the worst count across repeats.
+- **Proof.** Hosted replay of the fix: 34 cells, 0 new findings, 0 budget breaches (run 51865645285). Two deliberately broken branches failed as intended: cloud with 6 `durableStore` findings (run 51866318889), workforce with 5 (run 51868145585).
+- **Checks.** 73 bench tests in 8 files and the typecheck pass on the final text. Duplicate check: 154 → 154, touched files 0 → 0.
+
 ## ✅ RESOLVED 2026-12-25 — First visit to the Canvas: nothing covers the World or the privacy choice
 
 Found by opening the live Canvas as a new guest and comparing it with `.builderforce/design/agent-world.html`:

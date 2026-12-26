@@ -6,7 +6,7 @@ import {
   subscriptionAuthorizeUrl,
   type SubscriptionOAuthClient,
 } from './subscriptionOAuthCode';
-import type { TokenResponse } from '../shared/providerOAuthConnect';
+import { oauthFetch, type TokenResponse } from '../shared/providerOAuthConnect';
 
 const DISCOVERY_URL = 'https://auth.x.ai/.well-known/openid-configuration';
 const CLIENT_ID = 'b1a00492-073a-47ea-816f-4c329264a828';
@@ -26,7 +26,7 @@ function trustedEndpoint(value: unknown, field: string): string {
 }
 
 export async function discoverXaiOAuth(): Promise<Discovery> {
-  const response = await fetch(DISCOVERY_URL, { headers: { accept: 'application/json' } });
+  const response = await oauthFetch(DISCOVERY_URL, { headers: { accept: 'application/json' } });
   if (!response.ok) throw new OAuthDiscoveryError(`xAI OAuth discovery failed (${response.status})`);
   const data = await response.json() as Record<string, unknown>;
   return {

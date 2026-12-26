@@ -21,7 +21,7 @@
 
 // The ONE artifact-path rule (a listing or stored manifest cannot steer a download or read outside
 // `tenant/<artifactId>/`); re-exported for the store hosts that import it from here.
-import { artifactFormat, isSafeArtifactPath, isTraceId, type ArtifactDigestAlg, type ArtifactManifest } from '@builderforce/model-artifact';
+import { artifactFormat, isSafeArtifactPath, isTraceId, primaryArtifactFile, type ArtifactDigestAlg, type ArtifactManifest } from '@builderforce/model-artifact';
 export { isSafeArtifactPath };
 import { ENGINE_BY_FORMAT, LOCAL_MODEL_CATALOG, type LocalCatalogModel, type LocalModelFormat } from './catalog.js';
 import { canonicalLocalModelRef, formatLocalModelRef, isSafeArtifactId, parseLocalModelRef, tenantModelId } from './ref.js';
@@ -109,7 +109,7 @@ export function localRefOfBfiModel(name: string, catalog: readonly LocalCatalogM
   return HUB_REPO_ID.test(name) ? catalogGgufOfHubRepo(name, catalog)?.ref : undefined;
 }
 
-/** Formats with a local engine: which runtime row hosts them and the file it loads. */
+/** Formats with a local engine: which runtime row hosts them. */
 const HOST_BY_ENGINE = {
   bfi: { runtime: 'bfi', tools: true },
   onnx: { runtime: 'webllm', tools: false },
@@ -118,8 +118,7 @@ const HOST_BY_ENGINE = {
 function localFormat(format: string) {
   if (!Object.hasOwn(ENGINE_BY_FORMAT, format)) return undefined;
   const id = format as LocalModelFormat;
-  const ext = artifactFormat(id).ext;
-  return ext ? { ...HOST_BY_ENGINE[ENGINE_BY_FORMAT[id]], ext } : undefined;
+  return artifactFormat(id).ext ? HOST_BY_ENGINE[ENGINE_BY_FORMAT[id]] : undefined;
 }
 
 const MIB = 1024 * 1024;
@@ -143,7 +142,7 @@ function tenantRow(artifact: TenantArtifactListing): LocalCatalogModel | null {
   const local = localFormat(format);
   const files = safeFiles(artifact);
   if (!local || !files) return null;
-  const primary = files.find((f) => f.path.toLowerCase().endsWith(local.ext));
+  const primary = primaryArtifactFile(format, files);
   if (!primary) return null;
   const bytes = totalBytes(files);
   const model = tenantModelId(artifact.id);

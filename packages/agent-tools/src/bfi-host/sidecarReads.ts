@@ -23,13 +23,13 @@ export interface SidecarReads<T> {
 }
 
 /** Which file it is: every write renames a new file into place, so any of these changes with it. */
-const stampOf = ({ ino, size, mtimeMs, ctimeMs }: Stats): string => `${ino}:${size}:${mtimeMs}:${ctimeMs}`;
+export const sidecarStamp = ({ ino, size, mtimeMs, ctimeMs }: Stats): string => `${ino}:${size}:${mtimeMs}:${ctimeMs}`;
 
 export function createSidecarReads<T>(): SidecarReads<T> {
     const last = new Map<string, { stamp: string; held: T }>();
     return {
         read(id, stat, load) {
-            const stamp = stampOf(stat);
+            const stamp = sidecarStamp(stat);
             const known = last.get(id);
             if (known?.stamp === stamp) return known.held;
             const held = load();

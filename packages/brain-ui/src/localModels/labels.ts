@@ -35,6 +35,8 @@ export interface LocalModelLabels {
   /** The browser's stated hardware requirement for its built-in model (a row's meta line). */
   localBuiltInRequirement: string;
   localReasonWebgpu: string;
+  /** This device has a GPU, which tried this model and refused it, and there is no CPU engine to run it instead. */
+  localReasonGpuRefused: string;
   localReasonF16: string;
   localReasonBuffer: string;
   localReasonVram: string;
@@ -72,6 +74,7 @@ export const DEFAULT_LOCAL_MODEL_LABELS: LocalModelLabels = {
   localDownloadingUnknown: 'Downloading…',
   localBuiltInRequirement: 'Needs about 22 GB of free disk and a GPU with over 4 GB of video memory, or 16 GB of RAM and 4 CPU cores. The browser manages this model.',
   localReasonWebgpu: 'Needs WebGPU, which this browser or GPU does not offer.',
+  localReasonGpuRefused: "This device's GPU can't run this model.",
   localReasonF16: 'Needs WebGPU 16-bit shaders, which this GPU does not offer.',
   localReasonBuffer: 'Needs larger GPU buffers than this device allows.',
   localReasonVram: 'Needs more GPU memory than this device has.',
@@ -109,6 +112,7 @@ export function localModelLabelsFrom(lookup: LocalModelLabelLookup): LocalModelL
  *  is one entry here rather than a branch in the row. */
 export const LOCAL_UNSUPPORTED_LABEL: Record<NonNullable<LocalModelRow['reason']>, keyof LocalModelLabels> = {
   webgpu_unavailable: 'localReasonWebgpu',
+  gpu_refused: 'localReasonGpuRefused',
   shader_f16_unavailable: 'localReasonF16',
   buffer_too_small: 'localReasonBuffer',
   vram_too_small: 'localReasonVram',

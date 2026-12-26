@@ -54,7 +54,11 @@
       "artifactExportIncomplete": "Der Export wurde abgebrochen, bevor alle Dateien gespeichert waren. Diese Dateien wurden bereits gespeichert und bleiben dort, wo du sie gespeichert hast: {detail}.",
       "artifactPartialFileRemains": "Der Download von {detail} wurde abgebrochen, und die leere Datei konnte nicht entfernt werden. Eventuell musst du sie selbst löschen.",
       "artifactDigestMismatch": "{detail} konnte nicht anhand seiner veröffentlichten Prüfsumme verifiziert werden und wurde daher nicht gespeichert.",
-      "artifactPathUnsafe": "Das Modell nennt einen Dateipfad, der den gewählten Ordner verlassen würde ({detail}), daher wurde dort nichts gespeichert."
+      "artifactPathUnsafe": "Das Modell nennt einen Dateipfad, der den gewählten Ordner verlassen würde ({detail}), daher wurde dort nichts gespeichert.",
+      "artifactPathsConflict": "Das Modell nennt zwei Dateien, die nicht auf jedem Computer zusammen gespeichert werden können ({detail}), daher wurde nichts gespeichert.",
+      "artifactFolderTaken": "Der gewählte Ordner enthält bereits {detail} aus einem früheren oder nicht abgeschlossenen Speichervorgang. Verschiebe oder lösche den Eintrag oder wähle einen anderen Ordner.",
+      "artifactFileChanged": "{detail} wurde von einem anderen Programm geändert, während das Modell gespeichert wurde. Das Speichern wurde daher abgebrochen. Falls die Datei noch vorhanden ist, verschiebe oder lösche sie und speichere dann erneut.",
+      "artifactExportInProgress": "Dieses Modell wird bereits in einem Ordner mit diesem Namen gespeichert ({detail}). Warte, bis dieser Export abgeschlossen ist, und versuche es dann erneut."
     },
     "tab": {
       "overview": "Übersicht",
@@ -585,6 +589,7 @@
     "localDownloadingUnknown": "Wird heruntergeladen…",
     "localBuiltInRequirement": "Benötigt etwa 22 GB freien Speicherplatz und eine GPU mit über 4 GB Videospeicher oder 16 GB RAM und 4 CPU-Kerne. Der Browser verwaltet dieses Modell.",
     "localReasonWebgpu": "Erfordert WebGPU, das dieser Browser oder diese GPU nicht bietet.",
+    "localReasonGpuRefused": "Die GPU dieses Geräts kann dieses Modell nicht ausführen.",
     "localReasonF16": "Erfordert WebGPU-16-Bit-Shader, die diese GPU nicht bietet.",
     "localReasonBuffer": "Erfordert größere GPU-Puffer, als dieses Gerät zulässt.",
     "localReasonEngine": "Diese Engine ist hier noch nicht verfügbar.",
@@ -14938,6 +14943,9 @@
     "engineCrashed": "Das Modell auf diesem Gerät ist abgestürzt. Sende die Nachricht erneut, um es neu zu starten.",
     "engineDetached": "Das Modell auf diesem Gerät hat vor dem Ende aufgehört. Sende die Nachricht erneut, um es noch einmal zu versuchen.",
     "modelKeepsCrashing": "Dieses Modell stürzt auf diesem Gerät immer wieder ab. Entferne es oder probiere ein anderes Modell.",
+    "gpuLost": "Die GPU funktioniert nicht mehr, und dieses Modell läuft nicht ohne sie. Lade die Seite neu, um die GPU wieder zu verwenden, oder wähle ein anderes Modell.",
+    "modelFormatUnsupported": "Diese Modelldatei verwendet ein Zahlenformat, das auf diesem Gerät nicht läuft. Wähle ein anderes Modell.",
+    "promptRefused": "Dieses Modell kann diese Unterhaltung nicht annehmen. Starte einen neuen Chat oder wähle ein anderes Modell.",
     "continuationTimedOut": "Das hat zu lange gedauert. Deine Nachricht ist gespeichert und wird mit deiner nächsten Nachricht gelesen.",
     "modelUnresponsive": "{model} antwortet nicht. Wähle ein anderes Modell, um fortzufahren.",
     "chooseAnotherModel": "Modell wählen",
@@ -19399,6 +19407,8 @@
       "failedFallback": "Verbindungstest fehlgeschlagen: {status}.",
       "localEgressRemedy": "Dieses Konto ist nur von einer eigenen Maschine aus erreichbar. Verbinden Sie eine Builderforce-Runtime, dann laufen alle Aufrufe darüber; die Anmeldedaten selbst müssen nicht geändert werden.",
       "localEgressRemedyLink": "Runtime auf der Seite „Agenten“ verbinden",
+      "hostNotTrustedRemedy": "Dieses Konto ist nur über einen Agenten-Host erreichbar, und kein derzeit verbundener Host wurde von einem Manager des Workspace oder von Ihnen registriert. Bitten Sie einen Manager, den Host zu registrieren, oder verbinden Sie einen eigenen; die Anmeldedaten selbst müssen nicht geändert werden.",
+      "cooldown": "Diese Verbindung wurde gerade erst getestet. Versuchen Sie es in einigen Sekunden erneut.",
       "failedGeneric": "Verbindungstest fehlgeschlagen",
       "failedTitle": "{label}-Verbindung fehlgeschlagen",
       "statusTitle": "{label} — {status}",
@@ -19425,7 +19435,8 @@
         "not_found": "Verbindung nicht gefunden",
         "no_test_model": "kein Modell zum Testen ausgewählt",
         "key_unresolved": "gespeicherter Schlüssel konnte nicht verwendet werden",
-        "local_egress_required": "erfordert eine eigene Laufzeitumgebung – es wurde nichts gesendet"
+        "local_egress_required": "erfordert eine eigene Laufzeitumgebung – es wurde nichts gesendet",
+        "host_not_trusted": "kein Host online, der Ihre Aufrufe übernehmen darf – es wurde nichts gesendet"
       },
       "tokensUsed": "Verbrauchte KI-Token",
       "builderforceTokens": "BuilderForce-BYO-Token",
@@ -41022,7 +41033,9 @@
     "errExpired": "Der Code ist abgelaufen – erneut verbinden.",
     "errStart": "Neu verbinden konnte nicht gestartet werden.",
     "errFailed": "Neu verbinden fehlgeschlagen.",
-    "errManagerRequired": "Erfordert die Rolle „Manager“"
+    "errManagerRequired": "Erfordert die Rolle „Manager“",
+    "errDeveloperRequired": "Erfordert die Rolle „Entwickler“",
+    "errTestCooldown": "Diese Verbindung wurde gerade erst getestet. Versuchen Sie es in einigen Sekunden erneut."
   },
   "knowledgeGraph": {
     "title": "Wissen",

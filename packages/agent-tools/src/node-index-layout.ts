@@ -14,7 +14,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile, type FileHandle } from "node:fs/promises";
 import * as path from "node:path";
 import type { KnowledgeIndexFiles } from "./knowledge/index/contract.js";
 import { rootFileStem, writeIndexAtomic } from "./knowledge/index/persistence.js";
@@ -81,7 +81,42 @@ export const nodeIndexFiles: KnowledgeIndexFiles = {
     await mkdir(dir, { recursive: true });
   },
   remove: (file) => rm(file, { force: true }),
+  async list(dir) {
+    try {
+      return await readdir(dir);
+    } catch (error) {
+      if (missing(error)) return [];
+      throw error;
+    }
+  },
+  createExclusive: (file, text) => createExclusiveFile(file, text),
 };
+
+/**
+ * Creates `file` with `text` only when it does not exist — the OS's atomic exclusive create
+ * (`open(file, "wx")`), so of two hosts racing for one file exactly one wins. True when THIS
+ * call created it, false when it already existed; any other failure rejects. A write that
+ * fails after the create removes the half file, so a crashed create never holds the name.
+ */
+export async function createExclusiveFile(file: string, text: string, mode?: number): Promise<boolean> {
+  await mkdir(path.dirname(file), { recursive: true });
+  let handle: FileHandle;
+  try {
+    handle = await open(file, "wx", mode);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
+  }
+  try {
+    await handle.writeFile(text, "utf8");
+  } catch (error) {
+    await handle.close().catch(() => undefined);
+    await rm(file, { force: true }).catch(() => undefined);
+    throw error;
+  }
+  await handle.close();
+  return true;
+}
 
 function missing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";

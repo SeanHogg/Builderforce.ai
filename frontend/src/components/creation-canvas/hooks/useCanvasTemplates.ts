@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import type { CreationTemplate } from '@/lib/templates/creationTemplates';
 import { expandTemplateWorkflows } from '../expandTemplateWorkflows';
 import { newNode } from '../canvasNodeHelpers';
+import { frameCanvasCards, showAddedCanvasCards } from '../frameCanvasCards';
 import { localizePack } from '@/lib/templates/localizePack';
 import { creationObjectMutableFields } from '../creationObjectRegistry';
 import { trackActivity } from '@/lib/activity/tracker';
@@ -64,7 +65,7 @@ export function useCanvasTemplates() {
     }
     setNodes((current) => [...current, ...placeAppendedRef.current(current, created)]); setEdges((current) => [...current, ...createdEdges]); setTemplateOpen(false); setNotice(t('noticeTemplateAddedMarketplace', { name: templateText(template, 'name') }));
     trackActivity('creation_object_pack_added', { sessionId, metadata: { clientSurface: canvasSurface(), templateId: template.id, objectKinds: template.objects.map((item) => item.kind) } });
-    window.setTimeout(() => void flowRef.current?.fitView({ nodes: created.map(({ id }) => ({ id })), padding: .2, duration: 400 }), 0);
+    frameCanvasCards(flowRef, created.map(({ id }) => id), { padding: .2, duration: 400 });
   }, [canEdit, canvasText, flowRef, locale, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setTemplateOpen, t, templateText]);
 
   const addFramePreset = useCallback((preset: FramePreset) => {
@@ -72,6 +73,7 @@ export function useCanvasTemplates() {
     const position = flowRef.current?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) ?? { x: 500, y: 260 };
     const node = newNode('frame', position); node.data = { ...preset.data, title: preset.name };
     setNodes((current) => [...current, ...placeAppendedRef.current(current, [node])]); setSelectedId(node.id); setTemplateOpen(false); setNotice(t('noticeFramePresetAdded', { name: preset.name }));
+    showAddedCanvasCards(flowRef, [node.id]);
   }, [canEdit, flowRef, placeAppendedRef, setNodes, setNotice, setSelectedId, setTemplateOpen, t]);
 
   const saveFramePreset = useCallback(() => {
@@ -97,7 +99,7 @@ export function useCanvasTemplates() {
       const detail = await creationSessionsApi.get(sessionId);
       const flow = flowFromSession(detail);
       setNodes(flow.nodes); setEdges(flow.edges); setPersistedObjectIds(new Set(flow.nodes.map((node) => node.id))); setTemplateOpen(false); setNotice(t('noticeTemplateAdded', { name: template.name }));
-      window.setTimeout(() => void flowRef.current?.fitView({ nodes: result.objectIds.map((id) => ({ id })), padding: .2, duration: 400 }), 0);
+      frameCanvasCards(flowRef, result.objectIds, { padding: .2, duration: 400 });
     }).catch((error) => setNotice(faultText(error, t('noticeTemplateFailed'))));
   }, [canEdit, commitRevision, flowRef, persistence, revisionRef, sessionId, setEdges, setNodes, setNotice, setPersistedObjectIds, setTemplateOpen, t]);
   return { applyTemplate, applyServerTemplate, addFramePreset, saveFramePreset };

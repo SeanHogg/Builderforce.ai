@@ -13,6 +13,7 @@ import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { BRAIN_RUN_HEARTBEAT_MS } from '@/lib/canvas/livePresence';
 import { createPresenceTracker } from '@/lib/canvas/presenceDelta';
+import { frameCanvasCards } from '../frameCanvasCards';
 import { timelineToLocal } from '../localTimeline';
 import { journalableTimeline } from './journalableTimeline';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
@@ -74,7 +75,7 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
     appliedEntry.current = entry;
     if (target) {
       setSelectedId(target.id);
-      window.setTimeout(() => void flowRef.current?.fitView({ nodes: [{ id: target.id }], padding: 0.45, duration: 350 }), 0);
+      frameCanvasCards(flowRef, [target.id], { padding: 0.45, duration: 350 });
     }
     if (initialSurface === 'app') requestReading(initialReading ?? 'preview');
     if (initialSurface === 'app' && target?.data.kind === 'build') openApp(target.id);

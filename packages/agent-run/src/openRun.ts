@@ -7,11 +7,11 @@
  *   2. restores the admitted route on resume or decides it from the task and host settings, then seeds the model policy;
  *   3. composes ONE module set from the surface's ports through the existing factories — an absent port is the
  *      module's honest default;
- *   4. prepares the agent once and drives its checkpoint ticks.
+ *   4. prepares the agent once and drives it: one kernel loop, or one per step for a store that keeps a checkpoint at each.
  */
 import { ALL_ENTRY_POINTS } from "@builderforce/learned-routing";
 import type { RunOutcome, RunPolicy, RunTask } from "./contract.js";
-import { isRunCancelled } from "./runSettle.js";
+import { isRunCancelled, savesAt } from "./runSettle.js";
 import { createCompactionHook, type CompactionHookOptions } from "./policy/compaction/index.js";
 import { contextHook } from "./policy/context/index.js";
 import { greetingAnswer, openingAnswer, prefetchContext } from "./policy/context/openingAnswer.js";
@@ -153,8 +153,7 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
   if (!input.ports.capabilities && !input.ports.platform?.closed) {
     throw new Error("openRun: a registry provider or a closed native catalog is required");
   }
-  // A durable host returns after one checkpoint. An in-process host consumes
-  // the same checkpoints immediately, keeping the spend ledger for the call.
+  // The spend ledger is the call's: every step of it, checkpointed or not, accrues into one.
   const spendPorts = input.ports.spend || !input.policy.budgets.usd ? input.ports : { ...input.ports, spend: localSpendMeter() };
   // The run's span collector is opened BEFORE the route is measured, so the run carries its `route` span too (`prepareAgent` binds it).
   const spans = collectSpans(spendPorts.events, workflowScope(input));
@@ -185,21 +184,18 @@ export async function openRun(input: OpenRunInput): Promise<RunOutcome> {
     run.pipeline = pipeline ? { route: pipeline.route, score: pipeline.score } : null;
   }
 
-  const prepared = prepareAgent(run, spans);
+  // Each step is judged on its own: a close-out an earlier step ran (a finish that was refused) is not the ending step's.
+  const prepared = { ...prepareAgent(run, spans), stepBegan: () => { closeOutRan.value = false; } };
+  // A run stops for a checkpoint only where its store keeps one (`savesAt`); otherwise it stays in one kernel loop to its end.
+  const checkpointSteps = savesAt(input.ports.store, false) ? 1 : Infinity;
+  const firstStep = run.resume?.step ?? 0;
   let outcome: RunOutcome;
-  let remaining = input.maxSteps ?? Infinity;
-  let tickStart = run.resume?.step ?? 0;
   for (;;) {
-    closeOutRan.value = false;
-    outcome = await runTick(run, prepared, 1);
+    outcome = await runTick(run, prepared, checkpointSteps);
     if (outcome.kind !== "yielded") break;
-    // The live state continues (the store was handed its own snapshot, `checkpointSnapshot`), so `run.resume` IS that live
-    // object after the first tick: the step a tick started from is counted here, never read back off the state.
-    const advanced = outcome.state.step - tickStart;
-    if (advanced <= 0 || advanced >= remaining) return outcome;
-    remaining -= advanced;
-    run.maxSteps = remaining;
-    tickStart = outcome.state.step;
+    // The caller's own step budget is spent: it resumes the run. (A budget that is no number takes no step, and ends here too.)
+    if (!(outcome.state.step - firstStep < (input.maxSteps ?? Infinity))) return outcome;
+    // The live state continues: the store was handed its own snapshot (`checkpointSnapshot`).
     run.resume = outcome.state;
   }
   // A run that settled without passing the finish gate (failed, paused on a question, stopped by the breaker) still gets the

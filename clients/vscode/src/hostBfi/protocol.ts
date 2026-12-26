@@ -6,6 +6,7 @@
  *
  * Pure — no Node imports — shared by `runtime.ts` and `worker.ts`.
  */
+import type { SpanWorkspace } from "@builderforce/agent-tools/node-bfi-host";
 
 export interface HostBfiWorkerData {
   /** Absolute path of the vendored `bfi_web_bg.wasm` copied beside the bundle. */
@@ -23,6 +24,8 @@ export interface HostBfiWorkerData {
    * serve span joins the host's route and download spans instead of minting a trace per spawn.
    */
   tenantTraces?: Record<string, string>;
+  /** The workspace in use at the spawn (later changes arrive as {@link HostBfiTracesFrame}). */
+  workspace?: SpanWorkspace;
 }
 
 /**
@@ -36,6 +39,8 @@ export const HOST_BFI_SPAN_FRAME = "hostBfi.ownModelSpan";
 export interface HostBfiSpanFrame {
   type: typeof HOST_BFI_SPAN_FRAME;
   span: import("@builderforce/model-artifact").OwnModelSpan;
+  /** The workspace the decode started in: the host posts the span for it, whichever is in use by then. */
+  workspace?: SpanWorkspace;
 }
 
 /**
@@ -56,7 +61,8 @@ export function isHostBfiGpuRefusedFrame(message: unknown): message is HostBfiGp
 
 /**
  * The host's ONE frame to its worker beside brain-embedded's: the tenant artifacts' journey
- * traces, re-sent whenever the tenant rows change after the spawn (a model listed later), so a
+ * traces and the workspace in use, re-sent whenever either changes after the spawn (a model listed
+ * later, a switch), so a
  * row the worker rebuilds from an older manifest still serves on the host's trace. The worker
  * replaces its whole map with it and never hands it to the engine protocol.
  */
@@ -65,6 +71,7 @@ export const HOST_BFI_TRACES_FRAME = "hostBfi.tenantTraces";
 export interface HostBfiTracesFrame {
   type: typeof HOST_BFI_TRACES_FRAME;
   tenantTraces: Record<string, string>;
+  workspace?: SpanWorkspace;
 }
 
 export function isHostBfiTracesFrame(message: unknown): message is HostBfiTracesFrame {
@@ -77,18 +84,23 @@ export function isHostBfiTracesFrame(message: unknown): message is HostBfiTraces
   );
 }
 
-/** The worker's trace map: seeded from its spawn data, replaced whole by each {@link HostBfiTracesFrame}. */
-export function createTenantTraceMap(initial: Record<string, string> | undefined): {
+/** The worker's trace map and workspace: seeded from its spawn data, replaced whole by each {@link HostBfiTracesFrame}. */
+export function createTenantTraceMap(initial: Record<string, string> | undefined, startedIn?: SpanWorkspace): {
   traceOf(artifactId: string): string | undefined;
+  /** The workspace the host last named; its `tenantId` is undefined when it named none. */
+  workspace(): SpanWorkspace;
   /** Take `message` when it is a traces frame (true: consumed, not for the engine). */
   receive(message: unknown): boolean;
 } {
   let traces: Record<string, string> = { ...initial };
+  let workspace: SpanWorkspace = startedIn ?? { tenantId: undefined };
   return {
     traceOf: (artifactId) => (Object.prototype.hasOwnProperty.call(traces, artifactId) ? traces[artifactId] : undefined),
+    workspace: () => workspace,
     receive(message) {
       if (!isHostBfiTracesFrame(message)) return false;
       traces = { ...message.tenantTraces };
+      workspace = message.workspace ?? { tenantId: undefined };
       return true;
     },
   };

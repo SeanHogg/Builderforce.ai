@@ -185,7 +185,9 @@ export function useChatModelOptions(): { options: ChatModelOptions; identity: Mo
   // menu's own label defaults only cover rows a host does not price itself.
   return useMemo(() => ({
     options: {
-      configured: lists.tenantModels.map((model) => ({ id: model.ref, label: model.name })),
+      configured: lists.tenantModels.map((model) => ({
+        id: model.ref, label: model.name, ...(model.unavailableReason ? { unavailable: t('localReasonArchitecture') } : {}),
+      })),
       // `byoVendorLabel` is the SHARED vendor map, so a connected account reads the same
       // ('Kimi Code', not 'kimi-code') here, in the editor composer, and in its QuickPick.
       byo: lists.fundingSurface.byo.models.map(({ id, vendor }) => ({ id, vendor, cost: t('byoDetail', { vendor: byoVendorLabel(vendor) }) })),

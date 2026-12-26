@@ -137,6 +137,12 @@ export interface AfterDispatchDecision {
   skipRemaining?: { data: unknown; isError?: boolean };
 }
 
+/** What `betweenSteps` may change about the run the next step starts from. */
+export interface BetweenStepsDecision {
+  /** Replaces the run's best output so far. */
+  output?: string;
+}
+
 /** What `afterToolCalls` may change about the turn it just watched. Named, like every
  *  other hook decision here, because an inline object literal in the hook signature
  *  left the loop's `const after = await hooks.afterToolCalls?.(…)` with nothing to
@@ -147,6 +153,12 @@ export interface AfterToolCallsDecision {
 }
 
 export interface LoopHooks<M> {
+  /**
+   * A step ended and this call may take another: runs before the pause hold and the cancel check, so nothing of the step that ended
+   * is still held while the run waits. `ctx.step` is already the next step's index. Never asked before the first step of a call, nor
+   * after its last.
+   */
+  betweenSteps?(ctx: TurnContext<M>): Promise<BetweenStepsDecision | void> | BetweenStepsDecision | void;
   /** Polled before every step, in addition to `signal`. */
   isCancelled?(ctx: TurnContext<M>): Promise<boolean> | boolean;
   /** Runs before the model is asked (containment limits, compaction, budget checks). `stop` ends the run without a model call. */

@@ -27,6 +27,7 @@ import {
   ArtifactDigestError,
   cancelBodyThenThrow,
   cleanUpThenThrow,
+  collidingPaths,
   type ArtifactFile,
   type ArtifactManifest,
   type DownloadSpanSink,
@@ -83,9 +84,17 @@ export async function openArtifactExport(
 ): Promise<ArtifactExport> {
   const isLarge = largeOver(blobMaxBytes);
   if ((install || manifestFiles.filter(isLarge).length > 1) && files.openSaveFolder) {
+    const conflict = conflictingPaths(manifestFiles);
+    // Refused before the person is asked for a folder, where the host is known to have one to ask for.
+    if (conflict && files.hasFolderPicker?.()) throw conflict;
     const folder = await files.openSaveFolder(install);
     if (folder === 'cancelled') return { targetOf: async () => 'cancelled', abort: async () => undefined, finish: async () => undefined, keepsSaved: true };
-    if (folder) return folderExport(manifestFiles, folder);
+    if (folder) {
+      // The host could not say it had a picker: the chosen folder is given back, because a host
+      // remembers it until it is discarded or finished.
+      if (conflict) await cleanUpThenThrow(conflict, () => folder.discard());
+      return folderExport(manifestFiles, folder);
+    }
     // No folder picker here: a picker per file, below (the answer came back without a network wait).
   }
   return perFileExport(manifestFiles, files, isLarge);
@@ -124,6 +133,15 @@ async function abortAll(targets: readonly SaveTargetOpening[], reason: unknown):
   const results = await Promise.allSettled(targets.filter(isTarget).map((target) => target.abort(reason)));
   const refused = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
   if (refused) throw refused.reason;
+}
+
+/**
+ * The refusal of a file set one folder cannot hold on every platform (`collidingPaths`), or null.
+ * Only a folder export is held to it: per file, the person picks each place.
+ */
+function conflictingPaths(manifestFiles: readonly ArtifactFile[]): StudioError | null {
+  const conflict = collidingPaths(manifestFiles.map((file) => file.path));
+  return conflict ? new StudioError('artifactPathsConflict', conflict.join(', ')) : null;
 }
 
 /** Every file inside the one chosen folder, at its manifest path. */

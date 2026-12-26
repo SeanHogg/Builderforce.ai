@@ -22,14 +22,23 @@ test.beforeEach(async ({ page }) => prepareCanvasPage(page));
 // The stage retains other boards, including their hidden header controls.
 const activeBoard = (page: Page) => page.locator('.stage-split__stage > [data-active="true"]');
 const WORKSPACE_PATH = /\/create\/[a-f0-9-]{36}$/i;
+/** A visitor with no account. A context that does not say so inherits the config's signed-in `storageState`. */
+const GUEST = { storageState: undefined };
+
+/** The first send in a new browser is held until the person says where models run (f792c124c6). */
+async function chooseLocalModels(page: Page) {
+  const modes = page.getByRole('group', { name: 'How should BuilderForce run models?', exact: true });
+  await modes.getByRole('button', { name: /^Local only/ }).press('Enter');
+}
 
 test('anonymous homepage prompt opens an unrestricted local Creation Session', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({ baseURL, ...GUEST });
   const page = await context.newPage();
   await prepareCanvasPage(page);
   await page.goto('/');
   await page.getByRole('textbox', { name: /ai workforce|create|describe/i }).fill('Build a new website');
   await page.getByRole('button', { name: 'Start creating', exact: true }).click();
+  await chooseLocalModels(page);
   await expect(page).toHaveURL(WORKSPACE_PATH);
   await expect(page.getByTestId('canvas-session-title')).toHaveValue('Build a new website');
   await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
@@ -84,6 +93,7 @@ async function openLocalCanvas(page: import('@playwright/test').Page, prompt = '
   await page.goto('/');
   await page.getByRole('textbox', { name: /ai workforce|create|describe/i }).fill(prompt);
   await page.getByRole('button', { name: 'Start creating', exact: true }).click();
+  await chooseLocalModels(page);
   await expect(page).toHaveURL(WORKSPACE_PATH);
   await expect(page.getByTestId('canvas-composer').filter({ visible: true })).toBeVisible();
 }
@@ -92,6 +102,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`phone 390×844 ${theme}: app bar, no command bar`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({
       baseURL,
+      ...GUEST,
       viewport: { width: 390, height: 844 },
     });
     const page = await context.newPage();
@@ -113,6 +124,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`desktop 1440 ${theme}: command bar, no app bar`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({
       baseURL,
+      ...GUEST,
       viewport: { width: 1440, height: 1000 },
     });
     const page = await context.newPage();
@@ -134,6 +146,7 @@ for (const theme of ['light', 'dark'] as const) {
 test('phone 360 still draws the app bar', async ({ browser, baseURL }) => {
   const context = await browser.newContext({
     baseURL,
+    ...GUEST,
     viewport: { width: 360, height: 800 },
   });
   const page = await context.newPage();
@@ -145,7 +158,7 @@ test('phone 360 still draws the app bar', async ({ browser, baseURL }) => {
 });
 
 test('guest bookmarks keep distinct workspaces and explicit readings', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({ baseURL, ...GUEST });
   try {
     const page = await context.newPage();
     await prepareCanvasPage(page);
@@ -178,7 +191,7 @@ test('a guest opening the address of a private workspace cannot read its board',
   await title.blur();
   await expect(title).toHaveValue(privateTitle);
   const path = new URL(page.url()).pathname;
-  const context = await browser.newContext({ baseURL });
+  const context = await browser.newContext({ baseURL, ...GUEST });
   try {
     const guest = await context.newPage();
     await guest.goto(path.replace('/create/', '/studio/'));
@@ -203,8 +216,10 @@ test('narrow World has a working WebGL fallback', async ({ browser, baseURL }) =
     });
     await page.goto('/create/new');
     await expect(page).toHaveURL(WORKSPACE_PATH);
-    await expect(page.getByRole('heading', { name: '3D is not available on this device' })).toBeVisible();
-    await expect(page.getByTestId('agent-world-surface')).toBeVisible();
+    // The World itself says so and stays usable (c54669dca0 removed the separate fallback page and its heading).
+    const world = page.getByTestId('agent-world-surface');
+    await expect(world).toBeVisible();
+    await expect(world.getByTestId('agent-world-nogl')).toBeVisible();
   } finally {
     await context.close();
   }
@@ -215,10 +230,8 @@ async function installKit(page: Page, kit: 'react-node' | 'growth-workforce') {
   await composer.fill('/starter-kit ' + kit);
   const send = page.getByTestId('canvas-composer').filter({ visible: true }).getByRole('button', { name: 'Send to Brain', exact: true });
   await send.press('Enter');
-  // Each smoke test starts with an empty guest profile. The first send is held
-  // until the guest chooses where models run, including a deterministic kit.
-  const modes = page.getByRole('group', { name: 'How should BuilderForce run models?', exact: true });
-  await modes.getByRole('button', { name: /^Local only/ }).press('Enter');
+  // Each smoke test starts with an empty guest profile, so even a deterministic kit is asked.
+  await chooseLocalModels(page);
   await expect(page.getByTestId('canvas-app-workspace')).toBeVisible({ timeout: 60_000 });
 }
 
@@ -240,7 +253,13 @@ test.describe('Web workspace preview smoke', () => {
       await expect(world.getByText(name, { exact: true }).filter({ visible: true }).first()).toBeVisible();
     }
     await world.getByRole('button', { name: 'Launch the agents' }).click();
-    await expect(world.getByRole('region', { name: 'Review what this workforce asks for' })).toBeVisible({ timeout: 60_000 });
+    // The team is briefed first, and the grants are reviewed from the brief (0fddc220c). Nothing runs before they are accepted.
+    const review = world.getByRole('region', { name: 'Review what this workforce asks for' });
+    await world.getByRole('textbox', { name: 'What should the team accomplish?', exact: true }).fill('Draft a post about the best opportunity in the sample sources.', { timeout: 60_000 });
+    await expect(review).toBeHidden();
+    await world.getByRole('button', { name: 'Review permissions and budget', exact: true }).click();
+    await expect(review).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Accept and activate', exact: true })).toBeVisible();
   });
 
   test('a website renders inside the frame and keeps its run across workspace views', async ({ page }) => {
