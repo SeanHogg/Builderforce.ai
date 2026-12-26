@@ -211,9 +211,11 @@ test('regression: esbuild-wasm brings the licence of Go, also when one of our pa
   assert.match(run(['node_modules/esbuild-wasm/index.js']), /^Go 1\.23\.1\n-+\n[^]*Copyright \(c\) 2009 The Go Authors/m);
   const dir = 'node_modules/@seanhogg/builderforce-webcontainers';
   put(`${dir}/package.json`, { name: '@seanhogg/builderforce-webcontainers', version: '2026.11.73' });
-  for (const file of ['index.js', 'src/database/valkey/vendor/LICENSE-vado', 'src/database/valkey/vendor/NOTICE-vado', 'src/database/valkey/vendor/LICENSE-valkey']) put(`${dir}/${file}`, 'text');
-  const names = noticedPackages(run([`${dir}/index.js`]));
-  for (const name of ['esbuild-wasm', 'Go', 'Node.js']) assert.ok(names.has(name), name);
+  put(`${dir}/index.js`, '');
+  // Until 2026.11.74 it brought no notices, and nothing speaks for such a version any more.
+  assert.throws(() => run([`${dir}/index.js`]), /builderforce-webcontainers 2026\.11\.73 carries no THIRD_PARTY_NOTICES/);
+  put(`${dir}/THIRD_PARTY_NOTICES`, 'Go 1.23.1, Copyright (c) 2009 The Go Authors');
+  assert.match(run([`${dir}/index.js`]), /^@seanhogg\/builderforce-webcontainers 2026\.11\.73[^]*Go 1\.23\.1, Copyright \(c\) 2009/m);
 });
 
 test('regression: a package that is only inside another one is named by the table, for the version it was read in', () => {
