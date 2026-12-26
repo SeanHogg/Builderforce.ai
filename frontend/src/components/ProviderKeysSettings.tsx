@@ -953,7 +953,7 @@ function OpenRouterConnectionsPanel({
           </div>
           {error && <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--coral-bright)', marginTop: 9 }}>{error}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-            <button type="button" style={buttonPrimary} disabled={locked} title={gate.title} onClick={() => void save()}>{busy ? t('saving') : t('save')}</button>
+            <button type="button" style={{ ...buttonPrimary, opacity: locked ? 0.5 : 1 }} disabled={locked} title={gate.title} onClick={() => void save()}>{busy ? t('saving') : t('save')}</button>
             <button type="button" style={{ ...buttonPrimary, background: 'none' }} disabled={busy} onClick={cancel}>{t('cancel')}</button>
           </div>
         </div>

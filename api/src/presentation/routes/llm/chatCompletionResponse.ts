@@ -93,7 +93,7 @@ export async function buildCompletionHeaders(c: Context<HonoEnv>, input: Complet
   if (byoVendors.size === 0 && tenantCreds.configuredProviders.length === 0 && isAgenticToolTurn(input.body) && access.userId) {
     otherWorkspace = await providersConnectedElsewhereCached(c.env as Env, access.userId, access.tenantId);
   }
-  const byoUnresolvedHeader = formatByoUnresolvedHeader(tenantCreds, otherWorkspace);
+  const byoUnresolvedHeader = formatByoUnresolvedHeader(tenantCreds, otherWorkspace, result.byoFunded === true);
   if (byoUnresolvedHeader) upstreamHeaders.set('x-builderforce-byo-unresolved', byoUnresolvedHeader);
 
   // BYO providers that hit a usage/capacity cap this request (see cappedByoProviders).

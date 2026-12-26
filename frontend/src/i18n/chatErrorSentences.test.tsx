@@ -29,7 +29,7 @@ const REMEDY_FIELDS = Object.keys(DEFAULT_CHAT_ERROR_LABELS).filter((field) => !
 
 it.each(Object.entries({ en, de, es, fr, zh }))('regression: %s words every remedy and engine failure, in the banner and the transcript', (lang, catalog) => {
   h.messages = catalog as unknown as Catalog;
-  const banner = renderHook(() => useModelRemedies(vi.fn(), 'composer-1')).result.current.labels!;
+  const banner: Partial<typeof DEFAULT_CHAT_ERROR_LABELS> = renderHook(() => useModelRemedies(vi.fn(), 'composer-1')).result.current.labels!;
   const row = renderHook(() => useBrainTimelineLabels()).result.current.chatError!;
   for (const field of REMEDY_FIELDS) {
     expect(banner[field], field).toBeTruthy();

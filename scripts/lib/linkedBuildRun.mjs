@@ -158,16 +158,19 @@ export async function buildStale(repo, plan, limit) {
   for (let round = 1; ; round++) {
     const failed = [];
     const unsettled = new Map();
-    for (const jobs of plan()) {
+    let reader = createInputReader(repo);
+    for (const jobs of plan(reader)) {
       if (!jobs?.length) continue;
       // A level with a failed or moved package leaves its dependants without a good dist to build against: stop here.
       if (failed.length || unsettled.size) break;
-      await runLevel(repo, jobs, limit, (job, { status, moved }) => {
+      reader ??= createInputReader(repo);
+      await runLevel(repo, jobs, limit, reader, (job, { status, moved }) => {
         if (status === 'built') rebuilt.add(job.name);
         if (status === 'failed') failed.push(job.name);
         if (status === 'moved') unsettled.set(job.name, moved);
         if (status === 'current') say(`${job.name}: another process has just built it`);
       });
+      reader = undefined; // the next level starts after builds, and looks again
     }
     if (failed.length || !unsettled.size || round === MAX_ROUNDS) return { rebuilt: [...rebuilt], failed, unsettled };
     for (const [name, files] of unsettled) say(`${name}: changed while it was being built, building it again: ${files.join(', ')}`);
